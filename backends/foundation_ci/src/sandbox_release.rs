@@ -1,10 +1,10 @@
 //! Generate the staged catalog for a complete sandbox release.
 
-use crate::{staging, CiEnvironment};
+use crate::{CiEnvironment, staging};
 use clap::Args;
 use foundation_sandbox_release::{
-    guest_archive, kernel_archive, validate_tag, Catalog, GuestAsset, KernelAsset, CATALOG_FILE,
-    CATALOG_SUMS, CATALOG_VERSION, GUEST_ARCHITECTURES, KERNEL_DRIVERS, RELEASE_GUEST_NAME,
+    CATALOG_FILE, CATALOG_SUMS, CATALOG_VERSION, Catalog, GUEST_ARCHITECTURES, GuestAsset,
+    KERNEL_DRIVERS, KernelAsset, RELEASE_GUESTS, kernel_archive, validate_tag,
 };
 use foundation_tasks::{TaskContext, TaskError, TaskResult, TaskSet};
 use std::{
@@ -49,15 +49,17 @@ pub async fn generate_catalog(dir: &Path, tag: &str) -> Result<Catalog, TaskErro
 
 fn write_catalog(dir: &Path, tag: String) -> Result<Catalog, TaskError> {
     let mut guests = Vec::new();
-    for arch in GUEST_ARCHITECTURES {
-        let file = guest_archive(&tag, arch);
-        let sha256 = recipe_checksum(dir, &file)?;
-        guests.push(GuestAsset {
-            name: Some(RELEASE_GUEST_NAME.to_owned()),
-            arch,
-            file,
-            sha256,
-        });
+    for guest in RELEASE_GUESTS {
+        for arch in GUEST_ARCHITECTURES {
+            let file = guest.archive(&tag, arch);
+            let sha256 = recipe_checksum(dir, &file)?;
+            guests.push(GuestAsset {
+                name: Some(guest.name().to_owned()),
+                arch,
+                file,
+                sha256,
+            });
+        }
     }
     let mut kernels = Vec::new();
     for driver in KERNEL_DRIVERS {

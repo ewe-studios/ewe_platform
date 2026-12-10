@@ -17,16 +17,64 @@ pub const CATALOG_FILE: &str = "sandbox-release-catalog.json";
 pub const CATALOG_SUMS: &str = "sandbox-release-catalog.json.sha256";
 /// Name of the installed first-party guest image.
 pub const RELEASE_GUEST_NAME: &str = "ewe/alpine:3.22.8";
+/// The verified multi-platform index for the release Python recipe.
+pub const RELEASE_PYTHON_OCI: &str = "docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419";
+
+/// The pinned platform manifest selected by the release Python index.
+#[must_use]
+pub fn release_python_platform_digest(arch: GuestArch) -> &'static str {
+    match arch {
+        GuestArch::X86_64 => {
+            "sha256:fbf2c61c22a913e496b04e7cba07834d2b927f92970b5d2b68fdb1f648773474"
+        }
+        GuestArch::Aarch64 => {
+            "sha256:c26342aa191b679dec5a5487644bf0b706422596fe34947dfed43fe1ea861018"
+        }
+    }
+}
+
 /// Name of the first-party Firecracker kernel.
 pub const RELEASE_FIRECRACKER_KERNEL_NAME: &str = "ewe/linux-kernel:6.1.155";
 /// Name of the first-party libkrun kernel.
 pub const RELEASE_LIBKRUN_KERNEL_NAME: &str = "ewe/linux-kernel:6.12.62";
 /// Current version of the catalog format.
-pub const CATALOG_VERSION: u32 = 2;
+pub const CATALOG_VERSION: u32 = 3;
 /// Guest architectures included in a complete release.
 pub const GUEST_ARCHITECTURES: [GuestArch; 2] = [GuestArch::X86_64, GuestArch::Aarch64];
 /// Kernel variants included for each architecture.
 pub const KERNEL_DRIVERS: [KernelDriver; 2] = [KernelDriver::Firecracker, KernelDriver::Libkrun];
+
+/// Guest variants present in a complete version 3 release.
+pub const RELEASE_GUESTS: [ReleaseGuest; 2] = [ReleaseGuest::Alpine, ReleaseGuest::Python];
+
+/// A guest recipe that the operator release builds on both architectures.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ReleaseGuest {
+    /// A minimal Alpine Linux image.
+    Alpine,
+    /// The official Python interpreter on Alpine Linux.
+    Python,
+}
+
+impl ReleaseGuest {
+    /// The exact immutable name used by a recipe.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Alpine => RELEASE_GUEST_NAME,
+            Self::Python => "ewe/python:3.12.16",
+        }
+    }
+
+    /// The archive filename for one operator release and architecture.
+    #[must_use]
+    pub fn archive(self, tag: &str, arch: GuestArch) -> String {
+        match self {
+            Self::Alpine => guest_archive(tag, arch),
+            Self::Python => format!("python-build-{tag}-{}.tar.gz", arch.as_str()),
+        }
+    }
+}
 
 /// The virtual machine driver that loads a kernel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -153,23 +201,29 @@ impl Catalog {
     /// Returns an error for invalid metadata and duplicate archives.
     pub fn validate(&self, expected_tag: Option<&str>) -> Result<(), CatalogError> {
         validate_tag(&self.release_tag, expected_tag)?;
-        if !matches!(self.version, 1 | CATALOG_VERSION) {
+        if !matches!(self.version, 1 | 2 | CATALOG_VERSION) {
             return Err(CatalogError::UnsupportedVersion);
         }
         let mut files = HashSet::new();
         for entry in &self.guests {
             entry.logical_name(self.version)?;
+            let expected = if self.version < CATALOG_VERSION {
+                guest_archive(&self.release_tag, entry.arch)
+            } else {
+                let guest = RELEASE_GUESTS
+                    .into_iter()
+                    .find(|guest| entry.name.as_deref() == Some(guest.name()))
+                    .ok_or(CatalogError::InvalidGuestName)?;
+                guest.archive(&self.release_tag, entry.arch)
+            };
+            if entry.file != expected || !valid_digest(&entry.sha256) || !files.insert(&entry.file)
+            {
+                return Err(CatalogError::InvalidArchive);
+            }
         }
         for entry in &self.kernels {
             entry.logical_name(self.version)?;
         }
-        let guests = self.guests.iter().map(|asset| {
-            (
-                &asset.file,
-                &asset.sha256,
-                guest_archive(&self.release_tag, asset.arch),
-            )
-        });
         let kernels = self.kernels.iter().map(|asset| {
             (
                 &asset.file,
@@ -177,7 +231,7 @@ impl Catalog {
                 kernel_archive(&self.release_tag, asset.driver, asset.arch),
             )
         });
-        for (file, digest, expected) in guests.chain(kernels) {
+        for (file, digest, expected) in kernels {
             if file != &expected || !valid_digest(digest) || !files.insert(file) {
                 return Err(CatalogError::InvalidArchive);
             }
@@ -191,7 +245,12 @@ impl Catalog {
     /// Returns an error for invalid metadata or a missing archive.
     pub fn validate_complete(&self, expected_tag: &str) -> Result<(), CatalogError> {
         self.validate(Some(expected_tag))?;
-        if self.guests.len() != GUEST_ARCHITECTURES.len()
+        let guest_variants = if self.version < CATALOG_VERSION {
+            1
+        } else {
+            RELEASE_GUESTS.len()
+        };
+        if self.guests.len() != GUEST_ARCHITECTURES.len() * guest_variants
             || self.kernels.len() != GUEST_ARCHITECTURES.len() * KERNEL_DRIVERS.len()
         {
             return Err(CatalogError::MissingArchive);

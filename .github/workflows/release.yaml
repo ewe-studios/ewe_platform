@@ -246,7 +246,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bc bison cpio e2fsprogs flex gcc libelf-dev libssl-dev make xz-utils
+            bc binutils bison cpio e2fsprogs flex gcc libelf-dev libssl-dev make uidmap xz-utils
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          unshare --map-auto --map-root-user true
       - name: Build and check the sandbox package
         id: build
         shell: bash
@@ -263,6 +265,7 @@ jobs:
           name: sandbox-recipe-assets-${{ matrix.runner }}
           path: |
             dist/linux-build-*.tar.gz*
+            dist/python-build-*.tar.gz*
             dist/build-kernel-*.tar.gz*
           if-no-files-found: error
 

@@ -129,3 +129,39 @@ Test a candidate that cannot boot and one that cannot answer the service readine
 Test two uploads for the same name. Verify that the losing upload cannot remove the winning guest.
 Test restore around each durable write. Verify that exactly one guest owns the public name.
 On Dark Tower, fetch a distinct service response before and after cutover. Check that failure preserves the first response.
+
+## Build the release Python base
+
+The release adds the exact name `ewe/python:3.12.16` for AMD64 and Arm64 Linux guests.
+The recipe uses the official `python:3.12.16-alpine3.25` image from Docker Hub.
+The recipe pins the multi-platform manifest digest.
+Verify the platform manifest and configuration digests for both architectures.
+Use the existing layer reader for whiteouts, file modes, and links.
+The builder applies the verified layers and recipe metadata without starting a guest.
+A recipe with a RUN instruction uses the ordinary guest build.
+The release script checks the executable machine type in each exported disk.
+The catalog matches each guest by exact name and architecture.
+Keep the old Alpine name, archive, and catalog read support.
+Reject duplicate artifacts and a Python archive without its matching upstream architecture.
+The installer verifies the archive and its image digest before it registers the name.
+It commits the selected architecture's release names together with its kernels.
+The project build records the selected base disk digest in its output manifest.
+
+| Identity | Secure Hash Algorithm 256 (SHA-256) digest |
+| --- | --- |
+| Multi-platform image | `5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419` |
+| AMD64 manifest | `fbf2c61c22a913e496b04e7cba07834d2b927f92970b5d2b68fdb1f648773474` |
+| Arm64 manifest | `c26342aa191b679dec5a5487644bf0b706422596fe34947dfed43fe1ea861018` |
+| AMD64 configuration | `12ac3d9505bf9f341417bbd1483585202bc0b3d8bb83376b71c6e8362b8fcfe8` |
+| Arm64 configuration | `14dd6748857d2faf9ce022e3487dc479fb717628cc8aef6de5c04a7bd4e2a116` |
+
+Rebuild from the pinned manifests and the recipe for each architecture.
+The catalog records the checksum of each produced archive.
+The disk formatter can change filesystem identifiers and timestamps between builds.
+
+Use the installed image in a project with `FROM image:ewe/python:3.12.16`.
+Verify both staged release archives before release publication.
+On clean guest hosts, install the staged catalog and build a project with only that base and its files.
+Confirm Python reports version 3.12.16. Deploy the project through the ordinary authenticated route and verify its service response.
+This disk supports Linux virtual machine (VM) guests.
+[Official Python image tags](https://hub.docker.com/_/python/tags?name=3.12)

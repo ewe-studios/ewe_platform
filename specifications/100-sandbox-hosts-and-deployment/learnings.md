@@ -729,3 +729,19 @@ Do not remove the whole directory from the archive.
 A bounded NAT-PMP address request on Tower returned a public IPv4 address.
 The gateway received no mapping operations.
 The protocol does not supply IPv6. Use the configured HTTPS source when NAT-PMP is unavailable.
+
+## Build a Python release image without hardware virtualization
+
+The release worker can apply verified Open Container Initiative (OCI) layers without running a guest.
+The pinned recipe applies layer contents and changes command metadata.
+A recipe with a RUN instruction still needs a guest.
+The existing layer reader applies whiteouts, permissions, and links.
+The formatter creates the disk from the staged files.
+The result records the platform manifest identity and the emitted disk checksum.
+
+The AMD64 package proof uses the user namespace build on Tower.
+The Arm64 recipe proof uses a native Linux container with the exact cross-built operator.
+The nested Arm64 host gets a local network lease, but external Transport Layer Security (TLS) requests time out.
+It uses the checked upstream Firecracker executable and staged archives for the physical test.
+The operator checks the executable against the source pin before it installs the guest assets.
+The named test verifies stop and an empty authenticated list.

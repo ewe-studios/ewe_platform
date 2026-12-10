@@ -41,6 +41,20 @@ You can deploy the same project directory after `ewe_sandbox image build` writes
 For a program deployment, the client skips the portable export in the root `builds/` directory.
 It includes your other files in that directory. Use the explicit disk and kernel options to send a guest.
 
+### Use the staged Python base
+
+For the release preview, install the staged catalog on a Linux Firecracker builder.
+[Install the staged release artifacts](how-to-install-staged-release-artifacts.md)
+Use this line in the project's `Sandboxfile`.
+
+```Dockerfile
+FROM image:ewe/python:3.12.16
+```
+
+The image supplies Python 3.12.16 on AMD64 and Arm64.
+An image build records the selected base disk checksum in `builds/guest.json`.
+Use the program deployment command with the same project directory and a compatible named host.
+
 ## Read the published service
 
 Set `EXPOSE` to the port that the program uses inside the guest.

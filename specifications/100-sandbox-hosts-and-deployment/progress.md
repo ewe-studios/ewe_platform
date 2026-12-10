@@ -956,3 +956,33 @@ The public DNS and independent client-network acceptance remain separate.
 One continuously running stock Tower listener accepted three fresh native macOS probes before invitation expiry.
 It accepted eight fresh probes after expiry and removed its fixture.
 The prior intermittent timeout remains open in [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794).
+
+## Versioned Python release base
+
+The preview catalog adds `ewe/python:3.12.16` for Linux AMD64 and Arm64.
+The release job builds both disks from the pinned official Python Alpine image.
+It checks each interpreter's architecture before packaging.
+A project build records the exact installed base disk checksum in its output.
+
+The catalog producer checks eight real archives and their checksum files.
+The complete staged catalog has SHA-256 `383b247c965f4de746004878bdde327d63b51efdb9221b82809f1e355669d5fb`.
+The consumer still reads version 1 and version 2 catalogs.
+The schema tests, release tooling tests, and strict operator lint pass on Linux.
+
+| Python artifact | AMD64 SHA-256 | Arm64 SHA-256 |
+| --- | --- | --- |
+| Archive | `807828a3582f8dd56b5cd91538a5937ce1a4a20393fe7d28efe780a6040658f0` | `67583ee5f6dbe6bb2067d33471d0e3766e02450a21a67b2454598ad53c833b9a` |
+| Guest disk | `07d3d334982bef0966f327227270f9a9cd6553de226983400c8c7cfef2502bb5` | `377def04f0af38e5f62dcd3ca494bc90258fa5a07e8da93c57221557f4c0d66c` |
+
+Dark Tower installs the complete catalog and boots the AMD64 image with Firecracker 1.18.0.
+The interpreter reports Python 3.12.16.
+A project builds from the installed digest, deploys through a saved managed TLS host, and returns the expected response.
+Both named guests stop, and the authenticated list is empty.
+
+A native Arm64 Linux container builds the pinned recipe without a guest.
+An Apple M5 runs a Debian host with nested Kernel-based Virtual Machine (KVM) support.
+The package verifies the staged upstream Firecracker executable.
+A fresh install selects its Arm64 archives from the same complete catalog checksum.
+The saved managed TLS host boots the Arm64 disk with Firecracker 1.18.0.
+It reports `aarch64`, Linux 6.1.155, and Python 3.12.16.
+The named guest stops, and the authenticated list is empty.

@@ -62,6 +62,8 @@ pub struct BuildOptions {
     /// Whether every step after `FROM` runs, ignoring the cache, and still
     /// stores its result.
     pub no_cache: bool,
+    /// Allow the pinned Python release recipe to format its verified layers locally.
+    pub release_recipe: bool,
     /// The limits of this build.
     pub limits: BuildLimits,
 }
@@ -74,6 +76,7 @@ impl Default for BuildOptions {
             vcpus: 2,
             memory_mib: 2048,
             no_cache: false,
+            release_recipe: false,
             limits: BuildLimits::default(),
         }
     }

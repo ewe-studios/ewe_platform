@@ -172,9 +172,10 @@ esac
     let args = fs::read_to_string(&upload).unwrap();
     for name in [amd, arm, "operator.tar.gz"] {
         assert!(args.lines().any(|arg| Path::new(arg) == dist.join(name)));
-        assert!(args
-            .lines()
-            .any(|arg| Path::new(arg) == dist.join(format!("{name}.sha256"))));
+        assert!(
+            args.lines()
+                .any(|arg| Path::new(arg) == dist.join(format!("{name}.sha256")))
+        );
     }
 
     verify_sandbox_publication(tools, &dist, &upload, write_asset, run);
@@ -212,6 +213,7 @@ fn verify_sandbox_publication(
         let file = format!("linux-build-{tag}-{arch}.tar.gz");
         write_asset(&file);
         guests.push(serde_json::json!({"arch": arch, "file": file, "sha256": digest}));
+        write_asset(&format!("python-build-{tag}-{arch}.tar.gz"));
         for driver in ["firecracker", "libkrun"] {
             let file = format!("build-kernel-{tag}-{driver}-{arch}.tar.gz");
             write_asset(&file);
@@ -281,9 +283,11 @@ fn verify_sandbox_publication(
     assert_eq!(fs::read_to_string(&state).unwrap(), complete);
     let args = fs::read_to_string(upload).unwrap();
     let already_uploaded = assets[0].split('"').nth(3).unwrap();
-    assert!(!args
-        .lines()
-        .any(|arg| Path::new(arg) == dist.join(already_uploaded)));
+    assert!(
+        !args
+            .lines()
+            .any(|arg| Path::new(arg) == dist.join(already_uploaded))
+    );
 
     fs::remove_file(upload).unwrap();
     let idempotent = run(true, true);
@@ -303,6 +307,8 @@ fn sandbox_catalog_task_writes_verified_recipe_assets() {
     let files = [
         format!("linux-build-{tag}-x86_64.tar.gz"),
         format!("linux-build-{tag}-aarch64.tar.gz"),
+        format!("python-build-{tag}-x86_64.tar.gz"),
+        format!("python-build-{tag}-aarch64.tar.gz"),
         format!("build-kernel-{tag}-firecracker-x86_64.tar.gz"),
         format!("build-kernel-{tag}-firecracker-aarch64.tar.gz"),
         format!("build-kernel-{tag}-libkrun-x86_64.tar.gz"),
@@ -336,7 +342,7 @@ fn sandbox_catalog_task_writes_verified_recipe_assets() {
     assert_eq!(fs::read_to_string(&sidecar).unwrap(), expected_checksum);
     let document: serde_json::Value = serde_json::from_slice(&body).unwrap();
     assert_eq!(document["release_tag"], tag);
-    assert_eq!(document["version"], 2);
+    assert_eq!(document["version"], 3);
     let recipe = include_str!("../../../ci/sandbox-release/guest/Sandboxfile");
     let base = recipe
         .lines()
@@ -344,8 +350,13 @@ fn sandbox_catalog_task_writes_verified_recipe_assets() {
         .unwrap()
         .strip_prefix("FROM ")
         .unwrap();
-    for guest in document["guests"].as_array().unwrap() {
+    let guests = document["guests"].as_array().unwrap();
+    assert_eq!(guests.len(), 4);
+    for guest in &guests[..2] {
         assert_eq!(guest["name"], format!("ewe/{base}"));
+    }
+    for guest in &guests[2..] {
+        assert_eq!(guest["name"], "ewe/python:3.12.16");
     }
     let recipes = [
         include_str!("../../../ci/sandbox-release/firecracker/Kernelfile"),
@@ -366,10 +377,10 @@ fn sandbox_catalog_task_writes_verified_recipe_assets() {
         assert_eq!(kernel["name"], format!("ewe/linux-kernel:{version}"));
     }
     for (index, name) in files.iter().enumerate() {
-        let entry = if index < 2 {
+        let entry = if index < 4 {
             &document["guests"][index]
         } else {
-            &document["kernels"][index - 2]
+            &document["kernels"][index - 4]
         };
         assert_eq!(entry["file"], *name);
         assert_eq!(

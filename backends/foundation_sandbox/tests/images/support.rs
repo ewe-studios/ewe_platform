@@ -5,12 +5,13 @@
 //! the control-plane tests, with a resolver that answers a fixed image.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use foundation_context::Ctx;
 use foundation_sandbox::native::images::ImageStore;
+use foundation_sandbox::shared::BoxFuture;
 use foundation_sandbox::shared::control::testing::{FakeProcessSpawner, SimDriver};
 use foundation_sandbox::shared::control::{MemoryRecordStore, RecordStore, SandboxManager};
 use foundation_sandbox::shared::driver::{SandboxDriver, SlaveEndpoint};
@@ -20,7 +21,6 @@ use foundation_sandbox::shared::ids::DriverId;
 use foundation_sandbox::shared::images::{ImageManifest, ImageResolver};
 use foundation_sandbox::shared::limits::{ArtifactLimits, ImageLimits, SandboxLimits};
 use foundation_sandbox::shared::spec::{GuestArch, ImageRef};
-use foundation_sandbox::shared::BoxFuture;
 
 /// A temporary directory that removes itself.
 pub struct TempDir {
@@ -129,6 +129,7 @@ pub fn manifest(arch: GuestArch) -> ImageManifest {
         user: None,
         kernel: None,
         ports: Vec::new(),
+        base_rootfs_sha256: None,
         rootfs_sha256: String::new(),
         rootfs_size: 0,
         source: "test".to_string(),

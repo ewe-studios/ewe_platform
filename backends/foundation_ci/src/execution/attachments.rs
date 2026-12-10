@@ -1,9 +1,9 @@
 //! Validate release archives and attach them to the release for an existing tag.
-use crate::{workspace::capture, CiEnvironment};
+use crate::{CiEnvironment, workspace::capture};
 use clap::Args;
 use foundation_sandbox_release::{
-    guest_archive, kernel_archive, stable_tag, Catalog, CATALOG_FILE, GUEST_ARCHITECTURES,
-    KERNEL_DRIVERS,
+    CATALOG_FILE, Catalog, GUEST_ARCHITECTURES, KERNEL_DRIVERS, RELEASE_GUESTS, kernel_archive,
+    stable_tag,
 };
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult, TaskSet};
 use serde::Deserialize;
@@ -47,12 +47,13 @@ fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<Pat
         "x86_64-unknown-linux-gnu",
     ]
     .map(|target| format!("agent_sandbox-{tag}-{target}.tar.gz"));
-    let guest_archives = GUEST_ARCHITECTURES.map(|arch| guest_archive(tag, arch));
+    let guest_archives =
+        RELEASE_GUESTS.map(|guest| GUEST_ARCHITECTURES.map(|arch| guest.archive(tag, arch)));
     let kernel_archives = KERNEL_DRIVERS
         .map(|driver| GUEST_ARCHITECTURES.map(|arch| kernel_archive(tag, driver, arch)));
     let stable_assets = hosts
         .iter()
-        .chain(guest_archives.iter())
+        .chain(guest_archives.iter().flatten())
         .chain(kernel_archives.iter().flatten())
         .map(String::as_str)
         .chain(["install-release.sh", CATALOG_FILE]);
