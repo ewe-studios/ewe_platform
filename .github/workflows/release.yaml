@@ -246,7 +246,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bc bison cpio e2fsprogs flex gcc libelf-dev libssl-dev make xz-utils
+            bc bison cpio e2fsprogs flex gcc libelf-dev libseccomp-dev libssl-dev make xz-utils
       - name: Build and check the sandbox package
         id: build
         shell: bash

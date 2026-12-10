@@ -109,6 +109,8 @@ PYTHON
 )
 run_guest() {
     local id=$1 runtime="$work/state/$1" helper monitor status fd
+    test "$("$operator" exec --connect "$address" "$id" -- /bin/uname -m </dev/null)" = "$(uname -m)"
+    test "$("$operator" exec --connect "$address" "$id" -- /bin/uname -r </dev/null)" = "6.1.155"
     "$operator" exec --connect "$address" "$id" -- /usr/local/bin/python3 -c "$guest_service" "$id" </dev/null
     exec {fd}<"$runtime/vmm.log"
     logs+=("$fd")

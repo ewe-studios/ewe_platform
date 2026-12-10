@@ -15,8 +15,8 @@ installation procedure. For a package that uses staged release assets, pass its
 catalog path.
 
 ```sh
-ewe_sandbox doctor --driver firecracker
 ewe_sandbox install --driver firecracker --release-catalog /path/to/sandbox-release-catalog.json
+ewe_sandbox doctor --driver firecracker
 ewe_sandbox install --driver firecracker --check
 ewe_sandbox run --driver firecracker --image ewe/alpine:3.22.8 \
   --kernel-name ewe/linux-kernel:6.1.155 -- /bin/uname -r
@@ -37,7 +37,8 @@ directory.
 ## Build the linked Linux package
 
 Run these build steps on a supported Linux host with Git, a C linker, curl,
-patch, the pinned Rust toolchain, and the Protocol Buffers compiler. Source
+patch, the pinned Rust toolchain, and the Protocol Buffers compiler. Install
+the libseccomp development package to compile the production policy. Source
 preparation checks the pinned commit, interface, dependency lockfile, and
 production syscall filters. It applies three ordered patches without changing
 the submodule.
@@ -67,5 +68,5 @@ published responses, each monitor's filters, and cleanup after each stop.
 ```sh
 bash ci/sandbox-agent-demo/check-linked-host.sh \
   /path/to/ewe_sandbox /path/to/sandbox-release-catalog.json \
-  /path/to/python-guest.ext4 <verified-disk-sha256>
+  /path/to/python-guest.ext4 DISK_SHA256
 ```

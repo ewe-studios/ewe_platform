@@ -91,3 +91,14 @@ A successful boot alone misses runtime policy failures during shutdown.
 The Linux helper still creates private namespaces when host networking is selected.
 Those namespaces and the upstream syscall policy do not provide the upstream jailer configuration.
 The linked monitor still needs a production decision for its filesystem, identity and resource constraints.
+
+| Local patch | Purpose | Upstream status |
+| --- | --- | --- |
+| `01-linked-monitor.patch` | Expose startup. Select the original architecture policy. Use UTC for monitor logs. | Local product adapter. |
+| `02-event-wait.patch` | Use the permitted event wait and terminal operations in the GNU build. | Local compatibility patch. |
+| `03-monitor-join.patch` | Preserve thread completion and the permitted vCPU signal during stop. | Local compatibility patch. |
+
+The native file interface opens regular files. It does not expose a character-device descriptor.
+The linked probe resolves the device with the injected filesystem.
+The Valtron background worker opens the device and makes both KVM control calls.
+The asynchronous caller waits for the result and reports a checked driver error.

@@ -55,7 +55,13 @@ The linked build has no shared Firecracker library.
 The Apple M5 starts a separate Arm64 Linux test host.
 Linux 6.12.121 reports Kernel-based Virtual Machine (KVM) application programming interface version 12.
 The test creates and closes an empty KVM virtual machine.
-The linked Arm64 operator build and two-guest run remain in progress.
+Tower cross-builds the Arm64 GNU operator with Rust 1.98.0 and the Debian GNU linker.
+The linker preserves the Cortex-A53 mitigation.
+The exact executable SHA-256 is `179956219eb534b863108ef2b9cb0649da018bbc5b98535720c8c6c2947e21a3`.
+The M5 Linux host runs both guests. Each service returns its own identifier.
+Both monitor processes use the expected production filter.
+The second service remains available after the first clean stop.
+Both ports and processes close. The Python image digest remains unchanged.
 
 Public releases continue to use the existing package.
 A manual sandbox-only workflow can build the staged linked package.

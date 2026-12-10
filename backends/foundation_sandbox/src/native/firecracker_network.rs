@@ -1847,8 +1847,8 @@ fn spawn_program(program: &str, arguments: &[String]) -> std::io::Result<std::pr
     // is normal in a micro virtual machine (VM) or a container, so the child
     // compares with this identifier, not with 1.
     let parent = libc::pid_t::try_from(std::process::id()).unwrap_or(-1);
-    // SAFETY: `pre_exec` runs in the forked child before `exec`. It calls only
-    // `prctl`, `getppid` and `_exit`.
+    // SAFETY: `pre_exec` runs in the forked child before `exec`. The child
+    // duplicates its descriptor and sets the parent signal with async-safe calls.
     unsafe {
         command.pre_exec(move || {
             if let Some(channel) = &monitor_channel {

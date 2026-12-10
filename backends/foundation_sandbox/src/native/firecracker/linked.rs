@@ -43,14 +43,23 @@ struct Launch {
 pub(crate) async fn check_kvm(
     files: &foundation_nativeapis::native::vfs::NativeFs,
 ) -> io::Result<()> {
+    let device = files
+        .canonicalize_path_async(PathBuf::from("/dev/kvm"))
+        .await
+        .map_err(|error| io::Error::other(error.current_context().to_string()))?;
+    let (complete, result) = futures::channel::oneshot::channel();
+    foundation_core::valtron::run_background_job(move || {
+        let _ = complete.send(check_kvm_device(&device));
+    })
+    .map_err(|error| io::Error::other(error.to_string()))?;
+    result.await.map_err(io::Error::other)?
+}
+
+fn check_kvm_device(device: &std::path::Path) -> io::Result<()> {
     const GET_API_VERSION: libc::c_ulong = 0xae00;
     const CREATE_VM: libc::c_ulong = 0xae01;
     const API_VERSION: libc::c_int = 12;
 
-    let device = files
-        .canonicalize_path_async(PathBuf::from("/dev/kvm"))
-        .await
-        .map_err(io::Error::other)?;
     let file = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
