@@ -340,3 +340,10 @@ Swift compilation uses the native process service from the task context.
 A Cargo build script initializes the Valtron pool with its host context before it runs the task.
 The build script watches the Swift sources. Cargo reruns the task when a watched source changes.
 A build script can package prebuilt Rust libraries without starting a nested Cargo build.
+
+## 36. Credential tests can use the memory provider without Turso
+
+Cargo makes the Turso constructor available only with the Turso feature.
+The storage wrapper already accepts a memory provider.
+Apply the Turso gate to its three tests so the other credential checks run without default features.
+The legacy file loader uses a lazy future to start the read only when its caller polls the future.

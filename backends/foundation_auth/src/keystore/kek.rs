@@ -252,14 +252,16 @@ impl SecretFileKek {
     /// Load the selected file and allow old relative identifiers for existing records.
     /// # Errors
     /// Returns an error if the file is absent or its contents do not form a key.
-    pub async fn load_with_relative_ids(
-        &self,
-        env: &Env,
-    ) -> Result<Arc<dyn KeySealer>, KeyStoreError> {
-        let key = self.read_key()?;
-        Ok(Arc::new(
-            KekSealer::new(self.kek_id.clone(), key, env.clone()).with_relative_file_ids(),
-        ))
+    pub fn load_with_relative_ids<'a>(
+        &'a self,
+        env: &'a Env,
+    ) -> SealFuture<'a, Arc<dyn KeySealer>> {
+        Box::pin(futures_util::future::lazy(move |_| {
+            let key = self.read_key()?;
+            Ok(Arc::new(
+                KekSealer::new(self.kek_id.clone(), key, env.clone()).with_relative_file_ids(),
+            ) as Arc<dyn KeySealer>)
+        }))
     }
 }
 

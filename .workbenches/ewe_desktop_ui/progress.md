@@ -461,3 +461,13 @@ All 89 runtime integration tests pass. They include five platform dispatch tests
 A separate test compiles the Hello application module and checks the registered name and both greetings.
 The Hello server binary passes the Cargo check with the `hello-server` feature.
 The standard Trybuild suite passes all 16 action diagnostic cases.
+
+### Verify authentication with and without Turso
+
+The legacy key loader uses the same boxed future as the main branch.
+Seven focused key source tests pass. They cover deferred file reads and an existing record with a relative key name.
+The two Clippy checks for unused asynchronous declarations pass in the focused build.
+The default Cargo credential suite passes five tests. Three use Turso.
+Two tests pass against the Cargo-built authentication library with no default features.
+The standard no-default and strict lint runs continue in the shared Cargo queue.
+[Authentication package issue](https://github.com/ewe-studios/ewe_platform/issues/1907)
