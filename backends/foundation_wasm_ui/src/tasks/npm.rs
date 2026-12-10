@@ -65,6 +65,10 @@ fn prepare(root: &Path) -> io::Result<()> {
         ui.join(crate::runtime_build::STATS_MODULE),
         js::FOUNDATION_UI_OBSERVATION_JS,
     )?;
+    fs::create_dir_all(ui.join("inspection"))?;
+    for (name, contents) in js::INSPECTION_TOOL_MODULES {
+        fs::write(ui.join(name), contents)?;
+    }
     let tools = crate::runtime_build::bundle_tools(&ui)?;
     fs::write(root.join(crate::runtime_build::TOOLS), tools.readable)?;
     fs::write(root.join("bundle.js"), bundle.readable)?;

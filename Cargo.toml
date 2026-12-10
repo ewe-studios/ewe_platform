@@ -55,6 +55,7 @@ exclude = [
   "backends/foundation_wasm/integration/module",
   "backends/foundation_wasm_ui/integration/module",
   "backends/foundation_testbed/integration/module",
+  "backends/foundation_inspect/tests/wasm_guest",
   "backends/foundation_core/integration/wasm_tests",
   # folded into foundation_compact::ids — pending deletion
   "backends/foundation_rng",

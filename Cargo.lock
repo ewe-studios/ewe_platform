@@ -7185,6 +7185,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_inspect"
+version = "0.1.0"
+dependencies = [
+ "ewe_specs",
+ "foundation_browser",
+ "foundation_wasm",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "foundation_installer"
 version = "0.0.2"
 dependencies = [

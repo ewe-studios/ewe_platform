@@ -1,0 +1,39 @@
+# Foundation Inspect progress
+
+The [approved specification](../../specifications/runtime-design-checks.md) defines the inspection contracts.
+
+## Implemented and checked locally
+
+- Four shared skipped-heading examples pass through the direct JavaScript evaluator.
+- A fresh npm consumer imports the package and reproduces the reports with WebAssembly disabled.
+- The application bundle, its compact form, and the legacy observation module keep their exact bytes.
+- The generated tools bundle includes the new inspection classes.
+- The source-current runtime generator verifies both scripts and the inspection module projection.
+- The installed WebAssembly UI archive passes all seven Chromium profiles.
+- Chromium 157.0.8103.51 boots the example with each runtime script separately.
+- Each browser start requests only its selected script. The tools script also measures the heading.
+- The shell reads headings and body copy, observes a heading edit, and replays the original finding without WebAssembly.
+- Native Rust passes all eight shared rule examples.
+- The browser testbed passes both compiled guest suites. The suites run all eight shared examples.
+- The optimized WebAssembly core reproduces all eight recorded reports through its public adapter.
+
+## Under verification
+
+- The skipped-heading suite registers native Rust, browser JavaScript, and compiled guest drivers.
+- The em-dash suite registers native Rust and compiled guest drivers.
+- Separate browser suites cover heading collection, body copy, live edits, evaluator fallback, and package delivery.
+- The corrected Chromium acceptance and benchmark wait for shared Cargo storage.
+- The other 60 catalog checks and their platform evidence suites remain pending.
+
+## Next catalog unit
+
+- Read the authored outline through the Foundation HTML parser.
+- Give source capture its own acceptance suite with source offsets and authored footer identity.
+- Use the existing heading scenarios for evaluation across the supported engines.
+
+## Related work
+
+- The independent application packager needs both runtime profiles and a clean starter test. [Issue 1879](https://github.com/ewe-studios/ewe_platform/issues/1879)
+- Body copy capture needs to report partial separator evidence when an observation limit applies. [Issue 1885](https://github.com/ewe-studios/ewe_platform/issues/1885)
+- The desktop worktree owns host collection and the GPUI dependency migration. [Issue 1878](https://github.com/ewe-studios/ewe_platform/issues/1878)
+- The specification tracks the remaining catalog checks and platform observations. [Runtime design checks](../../specifications/runtime-design-checks.md)

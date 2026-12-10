@@ -1,0 +1,47 @@
+# Foundation Inspect learnings
+
+## Skipped heading
+
+- The source rule uses an ordered heading list and each heading's nearest footer identity.
+- The rule remembers a footer entrance for one transition if that entrance did not skip a heading level.
+- The browser source drops headings that do not render or have no area.
+- The browser source keeps a heading clipped by a scroller and text intended for a screen reader.
+- The source replaces half of a truncated Unicode surrogate pair with the replacement character.
+
+These details come from the [heading evaluator](https://github.com/pbakaus/impeccable/blob/main/crates/core/src/browser/quality.rs) and [text helper](https://github.com/pbakaus/impeccable/blob/main/crates/foundation/src/js_ext_b.rs).
+
+## Em-dash overuse
+
+- The reference rule counts the Chinese double dash as one mark.
+- The rule counts two hyphens before a non-space character and three between letters or numbers.
+- The browser adapter separates prose from table dash marks and qualifying list separators.
+- The pure evaluator uses the recorded UTF-16 length and subtracts the recorded separators.
+
+## Builds
+
+- The local developer code generator does not support WebAssembly.
+- The testbed clears that override before it invokes Cargo for its guest.
+- A fresh JavaScript consumer can import the inspection modules with WebAssembly disabled.
+- The specification macro resolves registered drivers from its generated test module.
+- Use the crate path for the Chromium driver when the suite and driver have different modules.
+- Full Chrome reached its teardown watchdog during a local diagnostic.
+- The pinned Chromium shell completed both bundle diagnostics and exited normally.
+- A browser fixture with non-ASCII copy needs the declared UTF-8 encoding.
+- The Foundation Browser test server supplies the UTF-8 response header.
+- A static mount routes requests. The file server resolves the full request path below its root.
+- Node waited on compile-cache writes after it installed the runtime archive.
+- A test-scoped `NODE_DISABLE_COMPILE_CACHE=1` bypasses those writes.
+
+## Heading benchmark preflight
+
+Chromium 157.0.8103.51 runs on an Apple M5 with 10 logical processors in this check.
+The check gives both evaluators the same captured snapshot and uses the optimized WebAssembly core.
+Each sample set contains 30 warm evaluations.
+
+| Headings | Direct median and 95th percentile | WebAssembly median and 95th percentile | Browser transfer |
+| --- | --- | --- | --- |
+| 30 | Below timer resolution, 0.10 ms | Below timer resolution, 0.10 ms | 0.39 ms |
+| 3,000 | 0.20 ms, 0.30 ms | 1.40 ms, 1.60 ms | 5.51 ms |
+
+The result matches across both evaluators. The direct rule adds 1,149 compressed bytes as an independent module.
+Disk contention affects the one cold startup measurement. The main benchmark still needs to run through the Cargo test driver.

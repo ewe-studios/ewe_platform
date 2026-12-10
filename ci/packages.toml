@@ -666,6 +666,11 @@ wasm = "enforce"
 # adds `wasm-fetch` to the default features must build for wasm32.
 wasm-runs = ["", "--no-default-features --features wasm-fetch"]
 
+[packages.foundation_inspect]
+runs = ["", "browser-tests"]
+wasm = "enforce"
+wasm-runs = ["", "wasm"]
+
 [packages.foundation_browser]
 # At zero clippy warnings under `--all-targets` (spec 70 feature 109): a new one
 # fails CI.
