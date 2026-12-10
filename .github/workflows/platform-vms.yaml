@@ -57,6 +57,8 @@ jobs:
       os: windows
       mode: ssh
       run: |
+        powershell.exe -NoProfile -File ci/platform-images/tests/windows-native-version.ps1
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         cargo run --locked --profile uat -p foundation_ci -- link-submodules
         cargo run --locked --profile uat -p foundation_ci -- run foundation_jsonschema --profile uat
         cargo build --profile uat -p infrastructure_llama_cpp --features vulkan --examples
