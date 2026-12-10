@@ -16,7 +16,7 @@ use foundation_sandbox::shared::guest_deploy::{
     WorkloadRequirements, WorkloadResult, WorkloadUpload,
 };
 use foundation_sandbox::shared::limits::SandboxLimits;
-use foundation_sandbox::shared::{spec::GuestArch, Secret};
+use foundation_sandbox::shared::{Secret, spec::GuestArch};
 use futures::{StreamExt as _, TryStreamExt as _};
 use sha2::{Digest as _, Sha256};
 
@@ -27,6 +27,7 @@ const PYTHON_RECIPE: &[u8] = b"FROM oci:docker.io/library/python@sha256:5d6f5240
 fn begin(bytes: &[u8]) -> WorkloadBegin {
     WorkloadBegin {
         requirements: WorkloadRequirements {
+            firecracker_launch: foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault,
             name: "web".parse().unwrap(),
             expected_id: None,
             runtime: Some(ProgramRuntimeRequirements::from_recipe(PYTHON_RECIPE).unwrap()),

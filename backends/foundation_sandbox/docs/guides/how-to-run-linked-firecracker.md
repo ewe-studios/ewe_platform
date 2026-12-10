@@ -7,43 +7,41 @@ The linked Linux package runs Firecracker in a separate process of the installed
 
 ## Run the operator
 
-Build the linked preview package for a staged test. The public release uses the
-external Firecracker monitor by default. The preview loads the upstream secure
-computing mode (seccomp) syscall filters.
+The staged static operator uses the pinned upstream jailer by default.
+The administrator provisions Kernel-based Virtual Machine (KVM) access and a Linux control group (cgroup) version 2 subtree.
+The subtree must supply the memory, processor and process-count controllers.
 
-For a hosted preview, select both `sandbox_only` and
-`linked_firecracker_preview` in the Release binaries workflow. The preview
-switch defaults to off. Tag builds keep the public package settings.
+| Host variable | Required value |
+|---|---|
+| `EWE_SANDBOX_JAIL_ROOT` | Protected absolute directory on a filesystem that permits devices. |
+| `EWE_SANDBOX_JAIL_CGROUP` | Path relative to `/sys/fs/cgroup`. |
+| `EWE_SANDBOX_JAIL_FIRST_ID` | First reserved user and group identifier. |
+| `EWE_SANDBOX_JAIL_ID_COUNT` | Number of reserved identifiers. |
+| `EWE_SANDBOX_JAIL_MEMORY_OVERHEAD_MIB` | Monitor memory allowance in mebibytes. |
+| `EWE_SANDBOX_JAIL_TASKS_MAX` | Maximum tasks per guest. |
+| `EWE_SANDBOX_ALLOW_UNJAILED` | Set to `1` only if the host administrator permits direct launch. |
 
-Before a production release can select the linked monitor, its package must
-verify the upstream jailer or equivalent confinement. The production check must
-verify filesystem isolation, a dedicated process identity, and control group
-(cgroup) resource limits for each guest.
-
-Use a Linux host that supplies Kernel-based Virtual Machine (KVM) access. Check the device
-before you launch a guest. For published packages, use the package's normal
-installation procedure. For a package that uses staged release assets, pass its
-catalog path.
+Use a short jail root so that guest socket paths fit the Linux limit.
+Start the control plane with `ewe_sandbox serve --driver-order firecracker`.
 
 ```sh
 ewe_sandbox install --driver firecracker --release-catalog /path/to/sandbox-release-catalog.json
-ewe_sandbox doctor --driver firecracker
 ewe_sandbox install --driver firecracker --check
+ewe_sandbox doctor --driver firecracker
 ewe_sandbox run --driver firecracker --image ewe/alpine:3.22.8 \
   --kernel-name ewe/linux-kernel:6.1.155 -- /bin/uname -r
 ```
 
-The doctor and installer report the linked Firecracker version. The installer
-extracts the guest executable and verifies the selected image and kernel. It
-uses the linked process for Firecracker. Set `EWE_FIRECRACKER` only when you need
-an existing external monitor.
+The installer verifies the matching jailer at `cache/tools/jailer` under the configuration root.
+The default launch fails if the jailer or its configuration is unavailable.
+The server logs failures to `logs/server.log`. A running guest has console and network logs in its runtime directory.
 
-For a local service, run `ewe_sandbox serve --driver firecracker` in one terminal.
-Use `ewe_sandbox list`, `ewe_sandbox create`, and `ewe_sandbox stop` in another
-terminal. Start with `ewe_sandbox serve --help` for the supported options. The
-server records failures under the configuration directory at `logs/server.log`.
-A running guest also keeps monitor and network diagnostics in its runtime
-directory.
+Use `--unjailed` with `create`, `run` or a prebuilt Firecracker guest deployment to request direct launch.
+The host grants direct launch only when its administrator enables it.
+Direct mode keeps the selected guest image, kernel and syscall filters.
+
+The ordinary GNU release retains the existing drivers, including libkrun.
+Selection of the staged static operator for public release needs separate verification.
 
 ## Build the linked Linux package
 
@@ -60,7 +58,7 @@ cargo run --locked --profile uat -p foundation_ci -- check-lockfiles
 EWE_SANDBOX_LINKED_FIRECRACKER=1 bash ci/package_sandbox.sh local-linked-test
 ```
 
-The packaging command builds and verifies the embedded Linux guest and creates
+The packaging command builds the GNU linked preview and verifies the embedded Linux guest. It creates
 the archive in `dist/`. The guest has its own static executable and excludes the
 monitor. The linked product has a separate workspace lockfile. If Cargo reports that
 `source/firecracker/src/firecracker/Cargo.toml` or

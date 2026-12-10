@@ -10,11 +10,11 @@ mod replacement;
 use std::sync::Arc;
 use std::time::Duration;
 
-use flate2::{write::GzEncoder, Compression};
+use flate2::{Compression, write::GzEncoder};
 use foundation_context::Ctx;
 use foundation_nativeapis::shared::vfs::{AsyncVfsDirectory, AsyncVfsFileSystem, MemoryFs};
 use foundation_sandbox::native::artifacts::sha256_hex;
-use foundation_sandbox::native::workload_receive::{stage_workload, DecodedUpload};
+use foundation_sandbox::native::workload_receive::{DecodedUpload, stage_workload};
 use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::guest_deploy::{
     GuestBundleMembers, GuestBundleTarget, WorkloadBegin, WorkloadKind, WorkloadManifest,
@@ -83,6 +83,7 @@ fn make_bundle(disk: &[u8], kernel: &[u8], expected: WorkloadMember) -> (Workloa
         .expect("finish gzip");
     let begin = WorkloadBegin {
         requirements: WorkloadRequirements {
+            firecracker_launch: foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault,
             expected_id: None,
             runtime: None,
             name: "transfer-test".parse().expect("sandbox name"),
@@ -159,10 +160,11 @@ fn workload_receive_verifies_separate_virtual_filesystems() {
         host.write_file_async("/retained".to_string(), b"old deployment".to_vec())
             .await
             .expect("existing host file");
-        assert!(host
-            .read_file_async("/only-client.tar.gz".to_string())
-            .await
-            .is_err());
+        assert!(
+            host.read_file_async("/only-client.tar.gz".to_string())
+                .await
+                .is_err()
+        );
         let source = client
             .read_file_async("/only-client.tar.gz".to_string())
             .await

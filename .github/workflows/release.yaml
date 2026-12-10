@@ -373,6 +373,7 @@ jobs:
         shell: bash
         env:
           SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
+          SANDBOX_LINKED_PREVIEW: ${{ inputs.linked_firecracker_preview }}
         run: |
           set -euo pipefail
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -404,6 +405,11 @@ jobs:
           sandbox() {
             env HOME="$proof/home" "$operator" "$@"
           }
+          launch=()
+          if [[ "$SANDBOX_LINKED_PREVIEW" == true ]]; then
+            export EWE_SANDBOX_ALLOW_UNJAILED=1
+            launch=(--unjailed)
+          fi
           sandbox install --driver firecracker --build-tools --release-catalog "$catalog"
           sandbox install --driver firecracker --release-catalog "$catalog"
 
@@ -438,13 +444,13 @@ jobs:
             fi
           }
           state_entries | sort > "$proof/state-before"
-          reply=$(sandbox run --driver firecracker -- /bin/echo 'Hello from a Firecracker guest.' </dev/null)
+          reply=$(sandbox run --driver firecracker "${launch[@]}" -- /bin/echo 'Hello from a Firecracker guest.' </dev/null)
           printf '%s\n' "$reply"
           test "$reply" = 'Hello from a Firecracker guest.'
           state_entries | sort > "$proof/state-after"
           diff -u "$proof/state-before" "$proof/state-after"
 
-          reply=$(sandbox run --driver firecracker --kernel-name ewe/linux-kernel:6.1.155 \
+          reply=$(sandbox run --driver firecracker "${launch[@]}" --kernel-name ewe/linux-kernel:6.1.155 \
             --image ewe/alpine:3.22.8 -- /bin/sh -c 'uname -r; echo release-guest' </dev/null)
           printf '%s\n' "$reply"
           kernel_archive="$PWD/dist/build-kernel-$SANDBOX_TAG-firecracker-x86_64.tar.gz"
@@ -464,7 +470,7 @@ jobs:
           CMD ["/usr/local/bin/hello"]
           SANDBOXFILE
           sandbox image build --tag guide-program .
-          reply=$(sandbox run --driver firecracker --kernel-name ewe/linux-kernel:6.1.155 \
+          reply=$(sandbox run --driver firecracker "${launch[@]}" --kernel-name ewe/linux-kernel:6.1.155 \
             --image guide-program -- /usr/local/bin/hello </dev/null)
           printf '%s\n' "$reply"
           test "$reply" = 'Hello from your program.'

@@ -33,6 +33,8 @@ pub struct DeployRequest {
     pub name: crate::shared::ids::SlaveName,
     /// The client-side files.
     pub input: DeployInput,
+    /// The launch request for a prebuilt Firecracker guest.
+    pub firecracker_launch: crate::shared::spec::FirecrackerLaunch,
 }
 
 use std::sync::{Arc, Mutex};
@@ -89,12 +91,12 @@ impl GuestBuild {
     /// Supply the build capability for this client context.
     pub fn new(
         run: impl Fn(
-                PathBuf,
-                crate::shared::spec::GuestArch,
-            ) -> crate::shared::BoxFuture<'static, Result<(), NamedHostError>>
-            + Send
-            + Sync
-            + 'static,
+            PathBuf,
+            crate::shared::spec::GuestArch,
+        ) -> crate::shared::BoxFuture<'static, Result<(), NamedHostError>>
+        + Send
+        + Sync
+        + 'static,
     ) -> Self {
         Self { run: Box::new(run) }
     }
@@ -341,6 +343,27 @@ async fn workload_kind<F: AsyncVfsFileSystem + 'static>(
     Ok(kind)
 }
 
+async fn program_runtime<S: AsyncVfsFileSystem + 'static>(
+    source: &Arc<S>,
+    input: &DeployInput,
+    limits: &SandboxLimits,
+    cloudflare: bool,
+) -> Result<Option<crate::shared::guest_deploy::ProgramRuntimeRequirements>, NamedHostError> {
+    if let DeployInput::ProjectOrArchive(path) = input {
+        if cloudflare {
+            let source = Arc::clone(source);
+            let path = path.clone();
+            let limits = limits.clone();
+            return background(move || {
+                archive::program_runtime(&SyncFs::from_arc(source), &path, &limits)
+            })
+            .await
+            .map(Some);
+        }
+    }
+    Ok(None)
+}
+
 /// Deploy a workload through a saved, authenticated sandbox host connection.
 ///
 /// Paths are relative to the selected source filesystem. The operation checks the remote
@@ -391,23 +414,11 @@ where
         .reports
         .iter()
         .any(|report| report.driver == DriverId::CloudflareContainer);
-    let runtime = match &input {
-        DeployInput::ProjectOrArchive(path) if cloudflare => {
-            let source = Arc::clone(&files.source);
-            let path = path.clone();
-            let settings = limits.clone();
-            Some(
-                background(move || {
-                    archive::program_runtime(&SyncFs::from_arc(source), &path, &settings)
-                })
-                .await?,
-            )
-        }
-        _ => None,
-    };
+    let runtime = program_runtime(&files.source, &input, &limits, cloudflare).await?;
     let mut requirements = WorkloadRequirements {
         name: request.name.clone(),
         kind,
+        firecracker_launch: request.firecracker_launch,
         expected_id: route.saved.as_ref().map(|saved| saved.id.clone()),
         runtime,
     };
@@ -511,7 +522,7 @@ async fn finish_activation(
 ) -> Result<WorkloadResult, NamedHostError> {
     use crate::shared::driver::{CreateArtifactStage, CreateProgress};
     use crate::shared::guest_deploy::WorkloadActivationEvent;
-    use futures::future::{select, Either};
+    use futures::future::{Either, select};
 
     let clock = ctx.clock();
     let mut download = None;

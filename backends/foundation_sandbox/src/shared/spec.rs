@@ -12,6 +12,39 @@ use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::serde_helpers::duration_millis_option;
 
+/// How a Firecracker host starts its monitor.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FirecrackerLaunch {
+    /// Use the host launch policy. The linked product requires jailer confinement.
+    #[default]
+    HostDefault,
+    /// Request the direct monitor. The host must allow this mode.
+    Unjailed,
+}
+
+impl FirecrackerLaunch {
+    /// Return whether the request leaves the launch choice to the host.
+    #[must_use]
+    pub fn is_default(&self) -> bool {
+        *self == Self::HostDefault
+    }
+
+    /// Check the requested launch mode against the selected driver.
+    ///
+    /// # Errors
+    /// Returns an invalid spec error if an explicit launch mode names another driver.
+    pub fn validate(self, driver: Option<crate::shared::ids::DriverId>) -> SandboxResult<()> {
+        if self == Self::Unjailed && driver != Some(crate::shared::ids::DriverId::Firecracker) {
+            return Err(invalid(
+                "firecracker_launch",
+                "--unjailed requires the Firecracker driver",
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// What runs a sandbox.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SubstrateKind {
@@ -128,6 +161,9 @@ pub struct SandboxSpec {
     /// The driver to use, or `None` for the first usable driver in the
     /// configured order.
     pub driver: Option<crate::shared::ids::DriverId>,
+    /// A Firecracker launch request, subject to the host policy.
+    #[serde(default, skip_serializing_if = "FirecrackerLaunch::is_default")]
+    pub firecracker_launch: FirecrackerLaunch,
     /// The parent sandbox of a nested child (feature 11).
     ///
     /// It is `Some` exactly when `driver` is `Some(Nested)`. Each path of the
@@ -276,6 +312,7 @@ impl SandboxSpec {
         }
         let driver = target.or(self.driver);
         self.validate_parent(driver)?;
+        self.firecracker_launch.validate(driver)?;
         self.driver = driver;
         Ok(())
     }
@@ -296,6 +333,7 @@ impl SandboxSpec {
     pub fn new(rootfs: RootFs) -> Self {
         Self {
             driver: None,
+            firecracker_launch: FirecrackerLaunch::HostDefault,
             parent: None,
             nested_host: false,
             rootfs,
@@ -349,6 +387,7 @@ impl SandboxSpec {
         }
 
         self.validate_parent(self.driver)?;
+        self.firecracker_launch.validate(self.driver)?;
 
         // An empty workdir means the default (issue #1031); a value that the
         // caller gives must be absolute and must not leave the root.

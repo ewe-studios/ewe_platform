@@ -42,15 +42,15 @@ use std::time::Duration;
 use foundation_context::Ctx;
 use foundation_core::valtron::{from_future, send};
 use foundation_nativeapis::dataplane::netstack::{
-    ethernet_tcp_destination, NetStackConfig, OverlayListener, OverlayStream, OverlayUdp,
-    ETHERNET_HEADER_LEN,
+    ETHERNET_HEADER_LEN, NetStackConfig, OverlayListener, OverlayStream, OverlayUdp,
+    ethernet_tcp_destination,
 };
-use foundation_nativeapis::dataplane::tap::{FrameIo, TapDataPlane, DEFAULT_TAP_MTU};
+use foundation_nativeapis::dataplane::tap::{DEFAULT_TAP_MTU, FrameIo, TapDataPlane};
 use foundation_nativeapis::dataplane::{DataPlane, NetStack, WakeFn};
 use foundation_nativeapis::native::vfs::NativeFs;
+use futures::StreamExt as _;
 use futures::channel::{mpsc, oneshot};
 use futures::future::{BoxFuture, FutureExt as _, Shared};
-use futures::StreamExt as _;
 
 use crate::native::driver_files::{file_error, files};
 use crate::shared::error::{SandboxError, SandboxResult};
@@ -1556,6 +1556,7 @@ pub fn run_helper(parsed: &HelperLaunch, frames: UnixDatagram) -> std::io::Resul
         &frames,
         &mut child,
         parsed.poll_ms,
+        parsed.program_args == [crate::native::firecracker::jailer::SUPERVISOR_ROLE],
     )
     .map_err(|error| step_context("copy the frames", &error))
 }
@@ -1649,24 +1650,13 @@ fn make_namespace() -> std::io::Result<()> {
     )
 }
 
-/// Create the TAP device `name`, set its MTU and set it up.
-///
-/// The device is persistent, because this process closes its descriptor before
-/// Firecracker opens the device. A TAP device has one holder, so the guest frames
-/// reach this helper through an `AF_PACKET` socket, not a second open.
+/// Attach a descriptor to a TAP device in this process's network namespace.
 #[cfg(feature = "cli")]
-fn create_tap(name: &str, mtu: u32) -> std::io::Result<()> {
-    /// The `ifreq` flags of a TAP device: Layer 2 frames and no 4-byte prefix.
+fn attach_tap(name: [libc::c_char; libc::IFNAMSIZ]) -> std::io::Result<std::os::fd::OwnedFd> {
     const IFF_TAP: libc::c_short = 0x0002;
-    /// Do not prepend the packet information header.
     const IFF_NO_PI: libc::c_short = 0x1000;
-    /// The `ioctl` that creates or attaches a TAP device.
     const TUNSETIFF: IoctlRequest = 0x4004_54ca;
-    /// The `ioctl` that keeps a TAP device after its last descriptor closes.
-    const TUNSETPERSIST: IoctlRequest = 0x4004_54cb;
-
-    let interface = kernel_name(name)?;
-    // SAFETY: the path and flags are valid for `open`.
+    // SAFETY: The path and flags are valid for open.
     let fd = unsafe {
         libc::open(
             c"/dev/net/tun".as_ptr(),
@@ -1676,25 +1666,46 @@ fn create_tap(name: &str, mtu: u32) -> std::io::Result<()> {
     if fd < 0 {
         return Err(std::io::Error::last_os_error());
     }
-    let result = (|| {
-        let mut ifr: libc::ifreq = unsafe { std::mem::zeroed() };
-        ifr.ifr_name = interface;
-        ifr.ifr_ifru.ifru_flags = IFF_TAP | IFF_NO_PI;
-        // SAFETY: `ifr` has the kernel layout of `struct ifreq`.
-        if unsafe { libc::ioctl(fd, TUNSETIFF, std::ptr::addr_of_mut!(ifr)) } < 0 {
+    // SAFETY: This call takes ownership of the newly opened descriptor.
+    let fd = unsafe { std::os::fd::OwnedFd::from_raw_fd(fd) };
+    // SAFETY: Zero initializes the kernel interface request before we set the fields.
+    let mut ifr: libc::ifreq = unsafe { std::mem::zeroed() };
+    ifr.ifr_name = name;
+    ifr.ifr_ifru.ifru_flags = IFF_TAP | IFF_NO_PI;
+    // SAFETY: ifr has the kernel's interface request layout.
+    if unsafe { libc::ioctl(fd.as_raw_fd(), TUNSETIFF, std::ptr::addr_of_mut!(ifr)) } < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(fd)
+}
+
+/// Create a persistent TAP device and set its link properties.
+#[cfg(feature = "cli")]
+fn create_tap(name: &str, mtu: u32) -> std::io::Result<()> {
+    const TUNSETPERSIST: IoctlRequest = 0x4004_54cb;
+    let name = kernel_name(name)?;
+    let fd = attach_tap(name)?;
+    set_interface_up_and_mtu(name, mtu)?;
+    // SAFETY: fd is a TAP descriptor. The kernel reads the scalar flag.
+    if unsafe { libc::ioctl(fd.as_raw_fd(), TUNSETPERSIST, 1 as libc::c_ulong) } < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+/// Give a jail identity access to its existing private TAP device.
+#[cfg(feature = "cli")]
+pub(crate) fn jail_tap_owner(name: &str, identity: u32) -> std::io::Result<()> {
+    const TUNSETOWNER: IoctlRequest = 0x4004_54cc;
+    const TUNSETGROUP: IoctlRequest = 0x4004_54ce;
+    let fd = attach_tap(kernel_name(name)?)?;
+    for request in [TUNSETOWNER, TUNSETGROUP] {
+        // SAFETY: fd is a TAP descriptor. The kernel reads the scalar identifier.
+        if unsafe { libc::ioctl(fd.as_raw_fd(), request, libc::c_ulong::from(identity)) } < 0 {
             return Err(std::io::Error::last_os_error());
         }
-        set_interface_up_and_mtu(interface, mtu)?;
-        let persist: libc::c_int = 1;
-        // SAFETY: the descriptor is a TAP device and the argument is an integer.
-        if unsafe { libc::ioctl(fd, TUNSETPERSIST, &persist) } < 0 {
-            return Err(std::io::Error::last_os_error());
-        }
-        Ok(())
-    })();
-    // SAFETY: the descriptor is open and owned by this process.
-    unsafe { libc::close(fd) };
-    result
+    }
+    Ok(())
 }
 
 /// Set `IFF_UP` and the MTU of `name` through a control socket.
@@ -1827,16 +1838,35 @@ fn open_packet_socket(name: &str) -> std::io::Result<(libc::c_int, i32)> {
 /// Start the program after `--`, with a parent-death signal.
 #[cfg(feature = "cli")]
 fn spawn_program(program: &str, arguments: &[String]) -> std::io::Result<std::process::Child> {
+    use crate::native::firecracker::jailer::{CONTROL_DESCRIPTOR, SUPERVISOR_ROLE};
     use crate::native::firecracker::linked::{self, MONITOR_CHANNEL, MONITOR_ROLE};
     let mut command = std::process::Command::new(program);
     let linked = arguments.first().is_some_and(|role| role == MONITOR_ROLE);
-    let monitor_channel = if linked {
+    let jailed = arguments == [SUPERVISOR_ROLE];
+    let channel = if jailed {
+        if program != "/proc/self/exe" {
+            return Err(invalid(
+                "linked jail supervisor must use the same executable",
+            ));
+        }
+        command.arg(SUPERVISOR_ROLE);
+        // SAFETY: The network role inherits this dedicated, open descriptor.
+        unsafe {
+            if libc::fcntl(CONTROL_DESCRIPTOR, libc::F_GETFD) < 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Some((
+                CONTROL_DESCRIPTOR,
+                std::os::fd::OwnedFd::from_raw_fd(CONTROL_DESCRIPTOR),
+            ))
+        }
+    } else if linked {
         // The network helper launches the same product executable inside its namespace.
         if std::env::current_exe()? != std::path::Path::new(program) {
             return Err(invalid("linked Firecracker must use the same executable"));
         }
         command.arg(MONITOR_ROLE);
-        Some(linked::channel(&arguments[1..])?)
+        Some((MONITOR_CHANNEL, linked::channel(&arguments[1..])?))
     } else {
         command.args(arguments);
         None
@@ -1851,16 +1881,19 @@ fn spawn_program(program: &str, arguments: &[String]) -> std::io::Result<std::pr
     // duplicates its descriptor and sets the parent signal with async-safe calls.
     unsafe {
         command.pre_exec(move || {
-            if let Some(channel) = &monitor_channel {
+            if let Some((target, channel)) = &channel {
                 let source = channel.as_raw_fd();
-                let result = if source == MONITOR_CHANNEL {
+                let result = if source == *target {
                     libc::fcntl(source, libc::F_SETFD, 0)
                 } else {
-                    libc::dup2(source, MONITOR_CHANNEL)
+                    libc::dup2(source, *target)
                 };
                 if result < 0 {
                     return Err(std::io::Error::last_os_error());
                 }
+            }
+            if jailed {
+                return Ok(());
             }
             if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL, 0, 0, 0) != 0 {
                 return Err(std::io::Error::last_os_error());
@@ -1882,6 +1915,7 @@ fn pump_frames(
     frames: &UnixDatagram,
     child: &mut std::process::Child,
     poll_ms: i32,
+    jailed: bool,
 ) -> std::io::Result<i32> {
     let mut buffer = vec![0u8; MAX_FRAME_BYTES];
     // One line per direction names how far the first frame of each way went.
@@ -1954,8 +1988,10 @@ fn pump_frames(
                         Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
                         Err(_) => {
                             // The control plane is gone: end the VM.
-                            let _ = child.kill();
-                            let _ = child.wait();
+                            if !jailed {
+                                let _ = child.kill();
+                                let _ = child.wait();
+                            }
                             return Ok(0);
                         }
                     }
@@ -1966,8 +2002,10 @@ fn pump_frames(
             match frames.recv(&mut buffer) {
                 Ok(0) => {
                     // The control plane dropped the channel: end the VM.
-                    let _ = child.kill();
-                    let _ = child.wait();
+                    if !jailed {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                    }
                     return Ok(0);
                 }
                 Ok(len) => {

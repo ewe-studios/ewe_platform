@@ -173,6 +173,9 @@ pub struct SpecArgs {
     /// writable.
     #[arg(long = "read-only")]
     pub read_only: bool,
+    /// Select the direct Firecracker monitor when the host allows it.
+    #[arg(long)]
+    pub unjailed: bool,
 }
 
 /// Where the control plane is.
@@ -1085,7 +1088,7 @@ async fn bind_wireguard_listeners(
     shutdown: Arc<ShutdownSignal>,
     tls: TlsControl,
 ) -> Result<ServeListeners, ServeError> {
-    use crate::native::serve::{bind_control_tls_with_acceptor, TlsSurface};
+    use crate::native::serve::{TlsSurface, bind_control_tls_with_acceptor};
     use crate::native::wireguard::WireGuardHost;
     use foundation_wireguard::native::overlay_acceptor::OverlayAcceptor;
 
@@ -1746,6 +1749,7 @@ fn host_create_spec(
         || args.kernel_name.is_some()
         || args.dns.is_some()
         || args.read_only
+        || args.unjailed
         || !args.publish.is_empty()
         || args.vcpus != 1
         || args.memory_mib != 512
@@ -2760,6 +2764,20 @@ impl RootSelection {
     }
 }
 
+fn spec_driver(args: &SpecArgs) -> Result<Option<DriverId>, i32> {
+    let mut driver = match args.driver.as_deref() {
+        Some(value) => match DriverId::from_str(value) {
+            Ok(driver) => Some(driver),
+            Err(error) => return Err(usage(&error.to_string())),
+        },
+        None => None,
+    };
+    if args.unjailed && driver.is_none() {
+        driver = Some(DriverId::Firecracker);
+    }
+    Ok(driver)
+}
+
 /// Builds a sandbox request from the arguments.
 async fn build_spec(ctx: &Ctx, args: &SpecArgs, root: RootSelection) -> Result<SandboxSpec, i32> {
     if usize::from(args.rootfs.is_some())
@@ -2772,13 +2790,7 @@ async fn build_spec(ctx: &Ctx, args: &SpecArgs, root: RootSelection) -> Result<S
     if args.kernel.is_some() && args.kernel_name.is_some() {
         return Err(usage("--kernel and --kernel-name are alternatives"));
     }
-    let mut driver = match args.driver.as_deref() {
-        Some(value) => match DriverId::from_str(value) {
-            Ok(driver) => Some(driver),
-            Err(error) => return Err(usage(&error.to_string())),
-        },
-        None => None,
-    };
+    let mut driver = spec_driver(args)?;
     let published_tcp = args
         .publish
         .iter()
@@ -2834,6 +2846,12 @@ async fn build_spec(ctx: &Ctx, args: &SpecArgs, root: RootSelection) -> Result<S
     let env = parse_env(&args.env).map_err(|error| usage(&error))?;
     let mut spec = SandboxSpec::new(rootfs);
     spec.driver = driver;
+    if args.unjailed {
+        spec.firecracker_launch = crate::shared::spec::FirecrackerLaunch::Unjailed;
+        spec.firecracker_launch
+            .validate(spec.driver)
+            .map_err(|error| usage(&error.to_string()))?;
+    }
     spec.kernel = args
         .kernel
         .clone()

@@ -30,8 +30,9 @@ use super::input::{
 };
 use super::selection::{Generation, Selections};
 use super::verify::VfsReader;
-use super::{invalid, io, relay, stage_workload, DecodedUpload, StagedWorkload};
+use super::{DecodedUpload, StagedWorkload, invalid, io, relay, stage_workload};
 
+const WORKLOAD_FIRECRACKER_LAUNCH: &str = "ewe.workload.firecracker-launch";
 const WORKLOAD_SHA: &str = "ewe.workload.sha256";
 
 type Progress = futures::channel::mpsc::Sender<CreateProgress>;
@@ -214,6 +215,7 @@ impl NativeWorkloads {
         guest_arch: GuestArch,
         requirements: &WorkloadRequirements,
     ) -> SandboxResult<WorkloadPreflight> {
+        workload_firecracker_launch(ctx, requirements)?;
         let selection = if matches!(requirements.kind, WorkloadKind::Guest { .. }) {
             selections(ctx).await?.read(&requirements.name).await?
         } else {
@@ -407,7 +409,7 @@ impl NativeWorkloads {
         limits: &SandboxLimits,
     ) -> SandboxResult<()> {
         use crate::shared::control::wait_until;
-        use futures::future::{select, Either};
+        use futures::future::{Either, select};
 
         let clock = ctx.clock();
         let deadline = clock.now() + limits.create_deadline();
@@ -494,7 +496,7 @@ async fn create_workload(
     spec: SandboxSpec,
     progress: Option<Progress>,
 ) -> SandboxResult<SandboxHandle> {
-    use futures::future::{select, Either};
+    use futures::future::{Either, select};
 
     let Some(progress) = progress else {
         return control.create(spec).await;
@@ -662,7 +664,12 @@ async fn activate_guest(
             }
             .into());
         }
-        if sha == Some(&begin.sha256) {
+        let mode = workload_firecracker_launch(ctx, &begin.requirements)?;
+        let active_mode = info
+            .labels
+            .get(WORKLOAD_FIRECRACKER_LAUNCH)
+            .map(String::as_str);
+        if sha == Some(&begin.sha256) && mode == active_mode {
             workloads.check_existing_service(old.id(), begin.manifest.service_port)?;
             return workloads.receipt(old, begin.manifest.service_port, None);
         }
@@ -696,6 +703,33 @@ async fn activate_guest(
     .await
 }
 
+fn workload_firecracker_launch(
+    ctx: &Ctx,
+    requirements: &WorkloadRequirements,
+) -> SandboxResult<Option<&'static str>> {
+    let driver = match requirements.kind {
+        WorkloadKind::Guest { target } => Some(target.driver),
+        WorkloadKind::Program { .. } => None,
+    };
+    let launch = requirements.firecracker_launch;
+    launch.validate(driver)?;
+    #[cfg(all(target_os = "linux", feature = "cli", feature = "firecracker"))]
+    if driver == Some(crate::shared::ids::DriverId::Firecracker) {
+        let policy = crate::native::firecracker::jailer::policy(ctx, launch)?;
+        if policy.is_some() {
+            return Ok(Some("jailed"));
+        }
+        if !launch.is_default() {
+            return Ok(Some("unjailed"));
+        }
+    }
+    let _ = ctx;
+    if !launch.is_default() {
+        return Err(invalid("this host does not permit unjailed linked Firecracker").into());
+    }
+    Ok(None)
+}
+
 #[allow(
     clippy::too_many_arguments,
     reason = "starts the candidate from the verified files"
@@ -717,6 +751,11 @@ async fn boot_candidate(
         stage.fs.root().join(disk.trim_start_matches('/')),
     ));
     spec.driver = Some(target.driver);
+    spec.firecracker_launch = begin.requirements.firecracker_launch;
+    if let Some(mode) = workload_firecracker_launch(ctx, &begin.requirements)? {
+        spec.labels
+            .insert(WORKLOAD_FIRECRACKER_LAUNCH.to_string(), mode.to_string());
+    }
     spec.kernel = Some(KernelSource::Path(
         stage.fs.root().join(kernel.trim_start_matches('/')),
     ));
@@ -868,7 +907,7 @@ async fn activate_program(
                 return Err(invalid(
                     "a new program sandbox needs an installed or container base image",
                 )
-                .into())
+                .into());
             }
         };
         published = port
@@ -1026,7 +1065,7 @@ impl ProgramActivation {
         &mut self,
         reply: &mut futures::channel::oneshot::Sender<SandboxResult<WorkloadResult>>,
     ) -> SandboxResult<WorkloadResult> {
-        use futures::future::{select, Either};
+        use futures::future::{Either, select};
 
         let sandbox = &self.target.sandbox;
         let start = start_program(

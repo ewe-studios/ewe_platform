@@ -16,10 +16,10 @@ use foundation_tasks::{OutputStream, TaskContext, TaskEnv, TaskError, TaskResult
 use futures::StreamExt as _;
 
 use crate::host_client::HostName;
-use crate::native::deploy::{cloudflare_on_native_host, CloudflareAccount, CloudflareDeployment};
+use crate::native::deploy::{CloudflareAccount, CloudflareDeployment, cloudflare_on_native_host};
 use crate::native::workload::{DeployFiles, DeployInput, DeployProgress, DeployRequest};
 use crate::shared::ids::SlaveName;
-use crate::shared::{host::SandboxHost, Secret, CLOUDFLARE_SANDBOX_IMAGE};
+use crate::shared::{CLOUDFLARE_SANDBOX_IMAGE, Secret, host::SandboxHost};
 
 /// Deploy a local workload or select a control plane deployment operation.
 #[derive(Debug, Args)]
@@ -40,6 +40,9 @@ pub struct DeployArgs {
     /// The local Linux kernel to load with the disk.
     #[arg(long, requires = "rootfs")]
     kernel: Option<PathBuf>,
+    /// Select direct Firecracker for a prebuilt guest when the host allows it.
+    #[arg(long, requires = "rootfs")]
+    unjailed: bool,
     /// Override the Sandboxfile for the prebuilt guest.
     #[arg(long, requires = "rootfs")]
     file: Option<PathBuf>,
@@ -297,6 +300,11 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
         host: args.host,
         name: args.name.ok_or_else(|| input("supply a sandbox name"))?,
         input: workload,
+        firecracker_launch: if args.unjailed {
+            crate::shared::spec::FirecrackerLaunch::Unjailed
+        } else {
+            crate::shared::spec::FirecrackerLaunch::HostDefault
+        },
     };
     let limits = crate::shared::limits::SandboxLimits::default().with_create_timeout_seconds(
         None,
@@ -340,7 +348,7 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
 
 #[cfg(all(target_os = "linux", feature = "images", feature = "artifacts-remote"))]
 fn guest_builder(source_root: PathBuf) -> std::io::Result<crate::native::workload::GuestBuild> {
-    use crate::native::workload::{background, GuestBuild};
+    use crate::native::workload::{GuestBuild, background};
     use crate::shared::spec::GuestArch;
     use std::process::{Command, Stdio};
 

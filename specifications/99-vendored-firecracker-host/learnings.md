@@ -160,3 +160,29 @@ Use the running image and the monitor's own process identity in the approved lin
 Linux libc declares different request argument types for its device control call.
 Musl uses a narrower value than GNU libc. The tunnel code converts its request
 values before it opens the control socket and retains the same Linux operations.
+
+### Use the running static executable under the upstream jailer
+
+The jailer copies the operator into its private filesystem root. Its argument
+prefix contains the sandbox identifier and three timing values.
+The operator processes this private entry before normal command parsing.
+An isolated supervisor stages `/proc/self/exe` under a protected directory.
+This procedure retains the running build after replacement of the original path.
+
+The upstream jailer exits after starting a new process namespace.
+The supervisor takes the actual monitor identifier from that jail.
+It verifies cgroup membership and holds the monitor descriptor.
+The controller connection controls the monitor lifetime across controller exit.
+
+The jail root must allow device creation and use. A `nodev` mount prevents
+Firecracker from opening the KVM device. Guest data staged from a private
+read-only disk remains private inside its own jail.
+An explicitly writable disk must grant the selected identity access to its
+original inode. The supervisor does not change durable image ownership.
+
+Debian Arm64 rejects attachment to the private TAP device after the monitor
+changes identity. Set the device owner and group while the privileged
+supervisor still holds access to the private network namespace.
+The AMD64 kernel permits attachment without that assignment.
+Both patched hosts start their real networked guests and use the same
+upstream syscall filters.

@@ -222,3 +222,53 @@ Issue #1815 has a portable request type at the Linux tunnel boundary.
 The GNU build passes strict lint and seven data-plane tests.
 Two existing privileged tests stay ignored.
 Both AMD64 and Arm64 static linked operators compile with this change.
+
+### Linked jailer acceptance
+
+The staged static operator uses Firecracker and the upstream jailer at 1.18.0.
+The ordinary GNU operator keeps its existing drivers.
+The host administrator controls direct launch. The request uses `--unjailed`
+only when that host allows it.
+
+An isolated AMD64 test on Dark Tower installs the verified jailer from the
+official archive with a staged release catalog. Both guests boot and publish
+distinct responses. Stopping one leaves the other ready. The test checks
+separate root inodes, user and group identifiers, cgroups, and monitor filters.
+Stopping both removes their monitors, sockets, ports, cgroups, and jail roots.
+The operator uses the actual running build after the executable path changes.
+
+A damaged or absent jailer fails with no direct launch. A later valid create
+succeeds. Killing the isolated controller also cleans up its guest.
+A host that denies direct launch rejects the flag before deployment upload.
+An allowed direct deploy succeeds. Repeating that deploy without the flag
+starts a jailed replacement, even when the uploaded disk bytes are identical.
+The AMD64 direct create and run commands and the jailed run command also pass.
+
+The exact macOS package check for issue #1807 passes on `629891632`.
+The [release validation](https://github.com/ewe-studios/ewe_platform/actions/runs/48459481180)
+passes all four platforms, catalog verification, and an installed AMD64 boot.
+
+The equivalent Arm64 test passes in a disposable Debian Linux 6.12.121 host
+on Apple M5. The host creates a real kernel virtual machine (KVM) before
+testing its two guests. Both guests report Arm64 and Python 3.12.16.
+The patched host gives the selected identity access to its private tunnel
+device before the jailer starts. Issue #1823 tracks that correction.
+The staged operator checks the matching official Arm64 jailer.
+
+| Check | AMD64 on Dark Tower | Arm64 in Apple Virtualization |
+|---|---|---|
+| Default jailed create and one-shot run | Pass | Pass |
+| Authorized direct create and one-shot run | Pass | Pass |
+| Default and authorized direct deploy | Pass | Pass |
+| Authenticated network request without direct permission | Rejected before preparation | Rejected before preparation |
+| Flag used with Docker | Rejected | Rejected |
+| Missing or damaged jailer | Rejected with no fallback | Rejected with no fallback |
+| Failed launch recovery and controller-exit cleanup | Pass | Pass |
+| Two published services and independent stop | Pass | Pass |
+
+The tested AMD64 operator digest is
+`0d17b13c5b5f4b5105e4e8624412fe3b6991b1effbd3e25c59ce7e001e4bb78c`.
+The tested Arm64 operator digest is
+`1171f72c8027e37a9cb36a05cc60f293d03610bfc72d06a1dc3ad5b3cf5a6251`.
+This records staged static runtime acceptance. The full GNU release still
+needs a verified production packaging choice that retains libkrun.

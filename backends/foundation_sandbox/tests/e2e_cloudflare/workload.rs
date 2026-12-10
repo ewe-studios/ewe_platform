@@ -2,7 +2,7 @@
 
 use std::io::Cursor;
 
-use flate2::{write::GzEncoder, Compression};
+use flate2::{Compression, write::GzEncoder};
 use foundation_sandbox::shared::command::Command;
 use foundation_sandbox::shared::control::{SandboxProvider, SandboxRpcClient};
 use foundation_sandbox::shared::guest_deploy::{
@@ -95,6 +95,7 @@ fn e2e_cloudflare_streamed_workload() {
         let client = super::client(Some(&super::token()));
         let name = "stage-proof".parse().unwrap();
         let requirements = WorkloadRequirements {
+            firecracker_launch: foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault,
             name,
             kind: WorkloadKind::Program {
                 arch: GuestArch::X86_64,
@@ -107,12 +108,14 @@ fn e2e_cloudflare_streamed_workload() {
                 .unwrap(),
             ),
         };
-        assert!(client
-            .workload_preflight(requirements.clone())
-            .await
-            .unwrap()
-            .existing_id
-            .is_none());
+        assert!(
+            client
+                .workload_preflight(requirements.clone())
+                .await
+                .unwrap()
+                .existing_id
+                .is_none()
+        );
         let receipt = stage(&client, requirements, "streamed-workload").await;
         let result = activate(&client, receipt.clone())
             .await
@@ -144,6 +147,7 @@ fn e2e_cloudflare_competing_workloads_keep_one_name() {
         let client = super::client(Some(&super::token()));
         let name = "competing-proof".parse().unwrap();
         let mut requirements = WorkloadRequirements {
+            firecracker_launch: foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault,
             name,
             kind: WorkloadKind::Program {
                 arch: GuestArch::X86_64,
@@ -220,6 +224,7 @@ fn e2e_cloudflare_python_workload_relay() {
         let client = super::client(Some(&super::token()));
         let recipe = b"FROM oci:docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419\nCMD [\"python3\", \"service.py\"]\nEXPOSE 8021\n";
         let requirements = WorkloadRequirements {
+            firecracker_launch: foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault,
             name: "python-proof".parse().unwrap(),
             kind: WorkloadKind::Program {
                 arch: GuestArch::X86_64,

@@ -943,6 +943,7 @@ fn machine_config_body() {
     let plan = foundation_sandbox::native::firecracker::driver::FcPlan {
         id: sandbox_id(),
         run_dir: run_dir(),
+        jail_root: None,
         firecracker: PathBuf::from("/bin/firecracker"),
         kernel: PathBuf::from("/kernel"),
         initramfs: PathBuf::from("/initramfs"),
@@ -973,6 +974,7 @@ fn network_interface_leaves_mtu_unset() {
     let plan = foundation_sandbox::native::firecracker::driver::FcPlan {
         id: sandbox_id(),
         run_dir: run_dir(),
+        jail_root: None,
         firecracker: PathBuf::from("/bin/firecracker"),
         kernel: PathBuf::from("/kernel"),
         initramfs: PathBuf::from("/initramfs"),

@@ -65,6 +65,7 @@ fn firecracker_writable_drive() {
     let plan = |mode| FcPlan {
         id: "000000000001".parse().expect("the identifier"),
         run_dir: "/state/000000000001".into(),
+        jail_root: None,
         firecracker: "/bin/firecracker".into(),
         kernel: "/kernel".into(),
         initramfs: "/initramfs".into(),

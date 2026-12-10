@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::ids::DriverId;
 use crate::shared::rpc::messages::ProbeResponse;
-use crate::shared::spec::GuestArch;
+use crate::shared::spec::{FirecrackerLaunch, GuestArch};
 
 /// The target of an ext4 guest disk and its Linux kernel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -53,6 +53,9 @@ pub struct WorkloadRequirements {
     pub name: crate::shared::ids::SlaveName,
     /// The required execution format.
     pub kind: WorkloadKind,
+    /// The Firecracker launch request, subject to the host policy.
+    #[serde(default, skip_serializing_if = "FirecrackerLaunch::is_default")]
+    pub firecracker_launch: FirecrackerLaunch,
     /// The client’s saved instance, when it already has a route.
     #[serde(default)]
     pub expected_id: Option<crate::shared::ids::SandboxId>,
@@ -102,7 +105,7 @@ impl ProgramRuntimeRequirements {
                     return Err(invalid(
                         "the Cloudflare program recipe uses an unsupported instruction",
                     )
-                    .into())
+                    .into());
                 }
             }
         }

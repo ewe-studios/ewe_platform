@@ -77,6 +77,14 @@ pub fn run() -> i32 {
 #[cfg(all(feature = "firecracker", target_os = "linux"))]
 #[must_use]
 pub fn run_linked(monitor: MonitorEntry) -> i32 {
+    use crate::native::firecracker::jailer;
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if args.as_slice() == [jailer::SUPERVISOR_ROLE] {
+        return jailer::run_supervisor();
+    }
+    if let Some(code) = crate::native::firecracker::linked::run_jailed(monitor, &args) {
+        return code;
+    }
     run_with(Runtime {
         monitor: Some(monitor),
     })
@@ -115,9 +123,9 @@ fn run_with(runtime: Runtime) -> i32 {
         .command
     {
         #[cfg(feature = "address-reporter-service")]
-        Role::AddressReporter(args) => i32::from(
-            crate::cli::address_reporter::run(args) != std::process::ExitCode::SUCCESS,
-        ),
+        Role::AddressReporter(args) => {
+            i32::from(crate::cli::address_reporter::run(args) != std::process::ExitCode::SUCCESS)
+        }
         #[cfg(feature = "control")]
         Role::Host(command) => host_command(HostCommand::Sandbox(command), runtime),
         #[cfg(all(feature = "slave", target_os = "linux"))]
@@ -240,6 +248,12 @@ fn host_command(command: HostCommand, runtime: Runtime) -> i32 {
             ctx.store(LinkedRuntime {
                 program: executable,
                 version: entry.version,
+                jailer: crate::native::firecracker::jailer::Policy::discover(|name| {
+                    std::env::var_os(name)
+                })
+                .map_err(|error| error.to_string()),
+                allow_unjailed: std::env::var_os("EWE_SANDBOX_ALLOW_UNJAILED")
+                    .is_some_and(|option| option == "1"),
             });
         }
         config

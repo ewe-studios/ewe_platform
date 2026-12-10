@@ -12,7 +12,7 @@ use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFileSystem, MemoryFs};
 use foundation_sandbox::native::workload::{
-    deploy, prepare_upload, DeployFiles, DeployInput, DeployRequest,
+    DeployFiles, DeployInput, DeployRequest, deploy, prepare_upload,
 };
 use foundation_sandbox::native::workload_receive::stage_workload;
 use foundation_sandbox::shared::guest_deploy::{
@@ -54,14 +54,18 @@ fn guest_transfer_does_not_need_a_shared_filesystem() {
             )
             .await
             .unwrap();
-        assert!(!execution_host
-            .exists_async("/client/guest.ext4".into())
-            .await
-            .unwrap());
-        assert!(!execution_host
-            .exists_async("/client/vmlinux".into())
-            .await
-            .unwrap());
+        assert!(
+            !execution_host
+                .exists_async("/client/guest.ext4".into())
+                .await
+                .unwrap()
+        );
+        assert!(
+            !execution_host
+                .exists_async("/client/vmlinux".into())
+                .await
+                .unwrap()
+        );
 
         let limits = SandboxLimits::default().with_chunk_bytes(128);
         check_public_deploy(
@@ -85,6 +89,8 @@ fn guest_transfer_does_not_need_a_shared_filesystem() {
                 recipe: Some("client/Sandboxfile".into()),
             },
             WorkloadRequirements {
+                firecracker_launch:
+                    foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault,
                 expected_id: None,
                 runtime: None,
                 name: "web".parse().unwrap(),
@@ -227,6 +233,8 @@ async fn check_public_deploy(
                 staging: Arc::clone(staging),
             },
             DeployRequest {
+                firecracker_launch:
+                    foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault,
                 host: None,
                 name: name.clone(),
                 input: DeployInput::Guest {
@@ -289,6 +297,8 @@ fn project_upload_uses_paths_relative_to_the_selected_root() {
             },
             DeployInput::ProjectOrArchive(std::path::PathBuf::new()),
             WorkloadRequirements {
+                firecracker_launch:
+                    foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault,
                 expected_id: None,
                 runtime: None,
                 name: "project".parse().unwrap(),
@@ -406,6 +416,7 @@ async fn program_archive_paths(
         },
         DeployInput::ProjectOrArchive(name.into()),
         WorkloadRequirements {
+            firecracker_launch: foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault,
             expected_id: None,
             runtime: None,
             name: "web".parse().unwrap(),

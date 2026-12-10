@@ -9,8 +9,8 @@
 )]
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use foundation_context::Ctx;
@@ -18,10 +18,11 @@ use foundation_core::env;
 use foundation_http::ShutdownSignal;
 
 use foundation_sandbox::native::connect::ConnectAddr;
-use foundation_sandbox::native::serve::{bind_control, serve_bound, ServeConfig, ServeError};
+use foundation_sandbox::native::serve::{ServeConfig, ServeError, bind_control, serve_bound};
+use foundation_sandbox::shared::Secret;
 use foundation_sandbox::shared::command::Command;
 use foundation_sandbox::shared::control::testing::{
-    in_memory_connector, spec, ScriptedSlave, SimDriver,
+    ScriptedSlave, SimDriver, in_memory_connector, spec,
 };
 use foundation_sandbox::shared::control::{
     ManagerConfig, MemoryRecordStore, SandboxManager, SandboxProvider, SandboxRpcClient,
@@ -32,7 +33,6 @@ use foundation_sandbox::shared::ids::{DriverId, SandboxId};
 use foundation_sandbox::shared::limits::SandboxLimits;
 use foundation_sandbox::shared::listen::ListenAddress;
 use foundation_sandbox::shared::rpc::messages::ExecEventKind;
-use foundation_sandbox::shared::Secret;
 
 /// A socket file that this test removes on drop.
 struct SocketPath(PathBuf);
@@ -283,6 +283,8 @@ fn tcp_needs_token() {
         {
             use foundation_sandbox::shared::guest_deploy::{WorkloadKind, WorkloadRequirements};
             let requirements = WorkloadRequirements {
+                firecracker_launch:
+                    foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault,
                 expected_id: None,
                 runtime: None,
                 name: "auth-proof".parse().expect("sandbox name"),
@@ -543,8 +545,8 @@ fn cli_exec_leaves_existing_sandbox_running() {
 #[cfg(feature = "native-lan")]
 #[test]
 fn https_authenticates_and_returns_identity() {
-    use foundation_sandbox::host_client::{connect_native_https_host, HostIdentity};
-    use foundation_sandbox::native::serve::{bind_control_tls, start_bound, TlsControl};
+    use foundation_sandbox::host_client::{HostIdentity, connect_native_https_host};
+    use foundation_sandbox::native::serve::{TlsControl, bind_control_tls, start_bound};
     use zeroize::Zeroizing;
 
     let _serial = crate::control::support::serial();
@@ -696,9 +698,11 @@ fn private_log_rotates_or_truncates_at_its_configured_limit() {
         assert!(!contents.contains("before-rotation"));
         let previous = path.with_extension("log.1");
         if keep_previous {
-            assert!(std::fs::read_to_string(previous)
-                .expect("previous log")
-                .contains("before-rotation"));
+            assert!(
+                std::fs::read_to_string(previous)
+                    .expect("previous log")
+                    .contains("before-rotation")
+            );
         } else {
             assert!(!previous.exists());
         }

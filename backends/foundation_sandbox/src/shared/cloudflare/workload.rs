@@ -6,21 +6,21 @@ use std::time::Duration;
 use foundation_connectrpc::ConnectResult;
 use foundation_context::Ctx;
 use foundation_db::core::storage_provider::BlobStore;
-use futures::{lock::Mutex, Stream};
+use futures::{Stream, lock::Mutex};
 use serde::{Deserialize, Serialize};
 
 use crate::host_client::HostIdentity;
 use crate::shared::control::record::created_unix_ms;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::guest_deploy::{
-    receive_workload_bytes, WorkloadBegin, WorkloadKind, WorkloadResult, WorkloadUpload,
+    WorkloadBegin, WorkloadKind, WorkloadResult, WorkloadUpload, receive_workload_bytes,
 };
 use crate::shared::limits::SandboxLimits;
 use crate::shared::release_catalog::valid_digest;
 use crate::shared::{BoxByteStream, Secret};
 use sha2::{Digest, Sha256};
 
-use super::{blob_error, DoAlarm};
+use super::{DoAlarm, blob_error};
 
 #[cfg(target_family = "wasm")]
 pub(crate) const WORKLOAD_CANDIDATE_LABEL: &str = "ewe.workload-candidate";
@@ -434,6 +434,9 @@ pub fn preflight(
     use crate::shared::spec::GuestArch;
 
     let guest_arch = GuestArch::X86_64;
+    requested
+        .firecracker_launch
+        .validate(Some(crate::shared::ids::DriverId::CloudflareContainer))?;
     if !matches!(requested.kind, WorkloadKind::Program { arch } if arch == guest_arch) {
         return Err(
             invalid("the registered Cloudflare project does not support this workload").into(),
