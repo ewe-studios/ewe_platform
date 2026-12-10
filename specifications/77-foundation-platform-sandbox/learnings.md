@@ -2770,3 +2770,8 @@ The kernel copied a 4 GiB image when the file clone fell back to copying on an e
 The copy finished and the image registered successfully.
 Track the image commit time separately in [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799).
 The signed package reports total doctor time. It does not report elapsed time for each individual check.
+
+## Feature 19 package scope
+
+Verify an example with the package named in the guide.
+The direct release smoke and the named preview sequence have separate receipts.

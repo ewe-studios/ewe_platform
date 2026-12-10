@@ -1667,3 +1667,11 @@ Doctor reported the hypervisor, signed runner, and block device support in 0.12 
 The guest ran `RUN --network host wget` and reached the isolated host endpoint.
 The image catalog contained Arm64 image `e65dcefbca265a23a01e594ea333a9e0` after the build.
 The full image build took 11,322.48 seconds. The record below tracks the slow commit separately.
+
+## Feature 19 direct command guide
+
+The operator guide uses the installed command after the driver check.
+The optional release smoke script remains a separate check.
+The public product release is `agent_sandbox-v0.0.8`.
+The site labels its named Firecracker example as a preview package command.
+[Operator guide](https://ewe-studios.github.io/agent-sandbox/#sample)
