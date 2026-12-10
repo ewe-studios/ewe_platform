@@ -1718,3 +1718,12 @@ The launch-mode repair passed strict Clippy in the Linux `cli,testing` profile.
 The full profile passed 349 integration tests in 46.15 seconds against `a38fdd8b` plus the three-file repair.
 The boundary scan and the explicit launch selection regression passed.
 The corrected full macOS test is in progress.
+
+The original hosted revision `8d2b06e2a` ran three more times on Apple Silicon with macOS 27.2.1.
+Each run used default test parallelism across ten logical processors and passed all 274 integration tests.
+The integration runs took 39.62 to 44.58 seconds.
+All three named Create cases passed each time, and no process reached the hang sampling threshold.
+
+The macOS source boundary scan also passed on the corrected `288ce397e` files in 8.34 seconds.
+The scan used the existing native test executable to read the corrected source files.
+The full rebuilt macOS profile waits for the shared Cargo target.

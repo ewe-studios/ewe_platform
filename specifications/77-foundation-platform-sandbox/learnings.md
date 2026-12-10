@@ -2802,3 +2802,7 @@ The current readiness fixture waits on the actual restart count instead of the n
 The restart-count repair verified the separate Linux scheduling failure in [#1550](https://github.com/ewe-studios/ewe_platform/issues/1550).
 The later macOS hosted pass predates that repair, so it cannot establish the original macOS cause.
 The launch-mode field belongs to the shared sandbox specification. The command delegates mode selection to that specification.
+
+The original hosted source also passes repeated runs on the local Mac.
+The original runner timeout remains a historical observation with no captured first stalled operation.
+The local results support current test availability. They do not establish a cause for the intermittent timeout.
