@@ -1473,3 +1473,13 @@ It created a Docker guest through the socket, listed and executed it through HTT
 The contender with the same socket failed and released its network port. The first server remained available.
 A network-only restart used the saved profile for bare List without a new enrollment.
 Windows uses the supported network transport while [#1861](https://github.com/ewe-studios/ewe_platform/issues/1861) tracks a private local transport.
+
+### Dark Tower service upgrade
+
+Dark Tower runs the native operator built from `90ec3ef34f179927da004c439d5dfc05cae2fda3`.
+Its SHA-256 digest is `a7a518787dac6df0bf007f275547738b3c4ea6fae1935a214a6e6acf571fed39`.
+An authenticated List confirmed zero guests before the user service restarted.
+A reversible user-service override preserved the existing state, port 7070, certificate, private key and bearer authorization.
+The configuration directory published a mode-0600 `.server.json` with Unix and HTTPS management entries.
+A fresh interactive shell passed bare List. Explicit HTTPS and the existing named profile also passed.
+The old executable and service settings remain in a private backup.

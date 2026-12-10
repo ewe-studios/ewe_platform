@@ -1025,3 +1025,10 @@ A verified legacy HTTPS endpoint could therefore work through a named registrati
 The new private record lists management sockets and authorities without copying credentials.
 A local certificate and an already authorized bearer profile keep their own verification paths.
 The server reserves discovery before it restores guests. A second instance cannot overwrite the active record.
+
+### Verify the ordinary service through a fresh process
+
+A valid registered bearer profile proves that the prior TLS service accepts authorized requests.
+The previous bare List failed because the service had no private socket and published no local discovery record.
+The upgrade opens the private socket and keeps the established bearer path.
+Read the successful bare command from the user's normal interactive shell to verify command lookup and discovery together.
