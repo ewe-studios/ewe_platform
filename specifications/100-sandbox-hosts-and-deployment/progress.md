@@ -1220,4 +1220,6 @@ The firmware trace assertion failed after those checks.
 The workflow now uses one trace file per process and requires a successful firmware library open.
 Six physical Linux replays passed the new trace check.
 The previous check failed in two of those six paired trials.
-The patched hosted workflow still needs its own receipt.
+The [hosted libkrun job](https://github.com/ewe-studios/ewe_platform/actions/runs/48474947250/job/148908124594) passed at `1850c477e`.
+It confirms the guest marker, Linux 6.12.109, exit code 7, the firmware open and runtime directory cleanup.
+[Issue #1822](https://github.com/ewe-studios/ewe_platform/issues/1822) is closed.
