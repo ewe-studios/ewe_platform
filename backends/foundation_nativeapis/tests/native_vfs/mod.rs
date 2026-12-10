@@ -394,6 +394,37 @@ async fn exclusive_file_lock_remains_held_until_its_vfs_handle_drops() {
         .is_some());
 }
 
+#[cfg(target_os = "linux")]
+#[valtron_test]
+async fn dropping_owned_guard_unlocks_while_forked_child_is_alive() {
+    let temp = TempDir::new("owned_lock_fork");
+    let files = NativeFs::new(temp.path()).unwrap();
+    let name = "/lease";
+    let guard = files
+        .try_exclusive_lock_async(name.to_owned())
+        .await
+        .unwrap()
+        .unwrap();
+
+    // The child inherits the open file description. It only calls pause after fork.
+    let child = unsafe { libc::fork() };
+    if child == 0 {
+        loop {
+            unsafe { libc::pause() };
+        }
+    }
+    assert!(child > 0, "fork failed");
+    drop(guard);
+    let reacquired = files.try_exclusive_lock_async(name.to_owned()).await;
+    let mut status = 0;
+    // Stop and reap the child before checking the lock result.
+    let killed = unsafe { libc::kill(child, libc::SIGKILL) };
+    let reaped = unsafe { libc::waitpid(child, &raw mut status, 0) };
+    assert_eq!(killed, 0, "stop the test child");
+    assert_eq!(reaped, child, "reap the test child");
+    assert!(reacquired.unwrap().is_some());
+}
+
 #[cfg(unix)]
 #[valtron_test]
 async fn file_lock_accepts_legacy_owner_mode_and_rejects_link_entries() {

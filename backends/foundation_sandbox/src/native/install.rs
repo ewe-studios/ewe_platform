@@ -236,7 +236,7 @@ async fn stage_install(
     tools_dir: PathBuf,
 ) -> InstallResult<(
     foundation_nativeapis::native::vfs::NativeFs,
-    foundation_nativeapis::native::vfs::native_fs::NativeFile,
+    foundation_nativeapis::native::vfs::native_fs::NativeFileLock,
     PathBuf,
 )> {
     use foundation_context::env::EntropySourceExt as _;

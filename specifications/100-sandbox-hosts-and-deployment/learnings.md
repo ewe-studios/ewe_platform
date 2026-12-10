@@ -1181,3 +1181,10 @@ The default listener binds before the manager creates that directory.
 A long checkout uses a private temporary run directory. That path already exists when binding starts.
 Use a fresh short path in the tampered-record fixture to exercise the ordinary state directory.
 Create the implicit socket parent at server startup. Preserve the client discovery behavior and caller-supplied socket paths.
+
+### Closing a lock descriptor may leave a forked copy open
+
+A child can inherit an open file description until it executes its own program.
+Closing the parent's copy cannot release the lock while that child retains its copy.
+The owned guard unlocks explicitly before it closes its file handle.
+The regression holds the child alive until after the parent tries to acquire the lock again.

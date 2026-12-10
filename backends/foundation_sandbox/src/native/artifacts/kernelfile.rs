@@ -947,7 +947,7 @@ impl ArtifactStore {
         cache: &Path,
         lock: Option<(&Path, &RecipeLock)>,
         entries: Vec<(PathBuf, KernelRecord)>,
-        recipe_guard: foundation_nativeapis::native::vfs::native_fs::NativeFile,
+        recipe_guard: foundation_nativeapis::native::vfs::native_fs::NativeFileLock,
     ) -> SandboxResult<Vec<(PathBuf, KernelRecord)>> {
         let files = self.native_files()?;
         let mut leases = vec![recipe_guard, publication_lease(&files, &cache.join("publish.guard")).await?];

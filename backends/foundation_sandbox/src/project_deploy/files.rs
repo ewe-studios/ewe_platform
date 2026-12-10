@@ -4,7 +4,7 @@ use std::io::ErrorKind;
 
 use async_trait::async_trait;
 use foundation_context::Ctx;
-use foundation_nativeapis::native::vfs::{native_fs::NativeFile, NativeFs};
+use foundation_nativeapis::native::vfs::{native_fs::NativeFileLock, NativeFs};
 use foundation_nativeapis::shared::vfs::{
     error::VfsError, AsyncVfsDirectory, AsyncVfsFile, AsyncVfsFileSystem, OpenMode, VfsFileType,
 };
@@ -36,7 +36,7 @@ pub trait DeploymentFileLocks: Send + Sync {
 
 #[async_trait]
 impl DeploymentFileLocks for NativeFs {
-    type Guard = NativeFile;
+    type Guard = NativeFileLock;
 
     async fn acquire_deployment_lock(&self, path: String) -> Result<Self::Guard, RegistryError> {
         self.try_exclusive_lock_async(path)

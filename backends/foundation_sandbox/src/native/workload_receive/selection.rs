@@ -155,7 +155,7 @@ impl Selections {
     async fn lock(
         &self,
         name: &SlaveName,
-    ) -> SandboxResult<foundation_nativeapis::native::vfs::native_fs::NativeFile> {
+    ) -> SandboxResult<foundation_nativeapis::native::vfs::native_fs::NativeFileLock> {
         self.registry
             .lock(SELECTIONS, &format!("{}.lock", selection_key(name)))
             .await

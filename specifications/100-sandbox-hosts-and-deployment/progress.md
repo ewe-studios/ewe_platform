@@ -1693,3 +1693,12 @@ The child exited with code 125. The kernel reported that the socket parent did n
 The server now prepares the implicit socket directory through its injected filesystem before binding.
 The test still rejects a tampered record while the socket is available.
 [#1888](https://github.com/ewe-studios/ewe_platform/issues/1888)
+
+### Release owned file locks before child execution
+
+A parallel sandbox test sometimes fails when it immediately reacquires a private registry lock.
+The same device selection passes in isolation.
+The Linux filesystem test reproduced the retained lock while a forked child remained alive.
+The test passes with an explicit unlock when the owned guard drops.
+The sandbox registry, publication and installer consumers now use the guard.
+[#1890](https://github.com/ewe-studios/ewe_platform/issues/1890)

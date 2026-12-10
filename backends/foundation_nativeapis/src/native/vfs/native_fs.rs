@@ -382,14 +382,20 @@ impl NativeFs {
     ///
     /// # Errors
     /// Returns an error if the path escapes the root or the system call fails.
-    pub async fn try_exclusive_lock_async(&self, path: String) -> VfsResult<Option<NativeFile>> {
+    pub async fn try_exclusive_lock_async(
+        &self,
+        path: String,
+    ) -> VfsResult<Option<NativeFileLock>> {
         self.try_owned_lock_path_async(PathBuf::from(path)).await
     }
 
     /// Tries to lock an owned guard file at a native path.
     /// # Errors
     /// Returns an error if the guard cannot be opened or locked.
-    pub async fn try_owned_lock_path_async(&self, path: PathBuf) -> VfsResult<Option<NativeFile>> {
+    pub async fn try_owned_lock_path_async(
+        &self,
+        path: PathBuf,
+    ) -> VfsResult<Option<NativeFileLock>> {
         let root = self.root.clone();
         let pool = self.pool.clone();
         self.pool
@@ -397,12 +403,14 @@ impl NativeFs {
                 let path = root.resolve_native(&path, false)?;
                 let file = open_owned_file(&path, 0o022).map_err(io_err)?;
                 match file.try_lock() {
-                    Ok(()) => Ok(Some(NativeFile {
-                        file,
-                        path,
-                        mode: OpenMode::ReadWrite,
-                        pool,
-                        stage: None,
+                    Ok(()) => Ok(Some(NativeFileLock {
+                        file: NativeFile {
+                            file,
+                            path,
+                            mode: OpenMode::ReadWrite,
+                            pool,
+                            stage: None,
+                        },
                     })),
                     Err(std::fs::TryLockError::WouldBlock) => Ok(None),
                     Err(std::fs::TryLockError::Error(source)) => Err(io_err(source)),

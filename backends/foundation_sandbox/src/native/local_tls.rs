@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use foundation_auth::pki::{CaKey, KeyAlgorithm};
 use foundation_context::Ctx;
-use foundation_nativeapis::native::vfs::{native_fs::NativeFile, NativeFs};
+use foundation_nativeapis::native::vfs::{native_fs::NativeFileLock, NativeFs};
 use foundation_nativeapis::shared::vfs::AsyncVfsFileSystem as _;
 use serde::{Deserialize, Serialize};
 
@@ -196,7 +196,7 @@ pub(crate) struct LocalPublication {
     filesystem: NativeFs,
     files: RegistryFiles<NativeFs>,
     instance: String,
-    _lease: NativeFile,
+    _lease: NativeFileLock,
 }
 
 impl LocalPublication {
