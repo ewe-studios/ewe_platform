@@ -81,7 +81,7 @@ const BOOTSTRAP_GLOBALS: &str = r#"
     builtinTracer: () => ({ startSpan: () => ({ end() {}, setAttribute() {}, recordException() {}, setStatus() {} }) }),
     ContextManager: undefined,
     enterSpan: () => undefined,
-    restoreSnapshot: () => undefined,
+    exitSpan: () => undefined,
   };
   internals.__telemetryUtil ??= {
     updateSpanFromClientResponse() {},

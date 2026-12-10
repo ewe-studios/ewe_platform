@@ -1978,3 +1978,14 @@ The authentication and keychain suites pass 414 and 79 runtime tests.
 Strict lint and the authentication documentation step also pass.
 Issue 447 remains open until the dependency updater succeeds.
 [RSA build defect](https://github.com/ewe-studios/ewe_platform/issues/1805) · [Dependency updates](https://github.com/ewe-studios/ewe_platform/issues/447)
+
+## Update embedded Deno in Feature 15
+
+The Deno extension update selects Rustls 0.23.48 and Tokio 1.54.1.
+The embedded runtime passes nine tests without an external JavaScript runtime.
+The loopback Hypertext Transfer Protocol (HTTP) fixture receives no tracing or baggage headers.
+All 31 testbed cases that run pass. Strict lint and 42 locked metadata checks pass.
+The same 16 virtual machine cases stay ignored. They require images and Kernel-based Virtual Machine (KVM) support.
+Three generated Deno extension documentation samples remain ignored. All embedded runtime cases execute.
+Issue 447 stays open for the dependency updater and remaining constraints.
+[Dependency updates](https://github.com/ewe-studios/ewe_platform/issues/447)

@@ -124,22 +124,20 @@ web-sys = { workspace = true, optional = true, features = [
 ] }
 
 # wasm-embedded-js feature — embedded Deno runtime, composed (spec-44, optional).
-# deno_core + the minimal extension set (versions coordinated with deno_core 0.404).
+# Match the web extensions to deno_core 0.414.
 # Deliberately NO deno_crypto (aes =0.8.3 vs turso aes 0.8.4 — see spec-44 §4.4).
-deno_core = { version = "0.404", optional = true }
-# No direct `deno_v8` dependency. deno_core 0.404 names the engine itself
-# (`v8` 149), and deno_v8 0.4 would link a second engine (`v8` 150) into the
-# same binary. That fails the link with duplicate `v8::internal` symbols.
-deno_web = { version = "0.282", optional = true }  # console/url/encoding folded in (those crates are now deprecated stubs)
-deno_webidl = { version = "0.251", optional = true }
-deno_fetch = { version = "0.275", optional = true }  # fetch / Request / Response / Headers
-deno_websocket = { version = "0.256", optional = true }  # WebSocket global (pairs with deno_core 0.404)
-deno_net = { version = "0.243", optional = true }    # net/TLS JS deno_fetch lazy-loads; 0.252 is the release on deno_core 0.404 (0.251 needs 0.412)
-deno_permissions = { version = "0.110", optional = true }  # op_fetch's PermissionsContainer (allow-all for tests)
+deno_core = { version = "0.414", optional = true }
+# Keep the V8 engine selected by deno_core. A second engine duplicates its symbols.
+deno_web = { version = "0.292", optional = true }  # console/url/encoding folded in (those crates are now deprecated stubs)
+deno_webidl = { version = "0.261", optional = true }
+deno_fetch = { version = "0.285", optional = true }  # fetch / Request / Response / Headers
+deno_websocket = { version = "0.266", optional = true }  # WebSocket global
+deno_net = { version = "0.253", optional = true }    # network and TLS modules loaded by deno_fetch
+deno_permissions = { version = "0.120", optional = true }  # op_fetch's PermissionsContainer (allow-all for tests)
 sys_traits = { version = "0.1", features = ["real", "libc"], optional = true }  # RealSys for the permission descriptor parser
 rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"], optional = true }  # CryptoProvider for deno_tls
 deno_error = { version = "0.7", optional = true }  # JsErrorBox for fallible ops
-tokio = { version = "1.53.1", features = ["rt", "time", "net", "io-util"], optional = true }  # drives deno_core's event loop (current-thread); net+io for deno_websocket's TCP dial
+tokio = { version = "1.54.1", features = ["rt", "time", "net", "io-util"], optional = true }  # drives deno_core's event loop (current-thread); net+io for deno_websocket's TCP dial
 
 # clap drives both the vms CLI (`cli`) and the wasm-testbed bin (`wasm`).
 clap = { version = "4", features = ["derive"], optional = true }

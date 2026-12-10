@@ -1239,3 +1239,18 @@ Keep the injected signing entropy and the existing key encoding.
 The linked operator has its own lock. Its older message authentication dependencies also constrain resolution.
 The final graph uses RSA 0.10.0 in each lock that contains RSA.
 [RSA build defect](https://github.com/ewe-studios/ewe_platform/issues/1805)
+
+## Resolve the Deno extension set together
+
+The earlier Deno transport pins Rustls 0.23.40. The newer extensions pin Rustls 0.23.48.
+Deno also needs the asynchronous descriptor registration in Tokio 1.54.
+Deno Fetch now calls the span exit hook even when tracing is disabled.
+Provide the no-operation hook and leave both tracing and header propagation disabled.
+Hickory remains at 0.25.2 because the current Deno network extension requires its 0.25 series.
+Rustls 0.22.4 remains in another dependency graph. The platform library GLib remains at 0.18.5.
+A Tauri 2.13 resolution selects GLib 0.22.11. Application compatibility remains unverified.
+
+The default updater run encounters a dirty `tools/dawn` submodule and fails without a staged change.
+The grouped updater reports a missing manifest while it handles a package inside the root workspace.
+Neither result proves that resolving the Rust packages repairs the updater.
+[Root updater job](https://github.com/ewe-studios/ewe_platform/actions/runs/48268620433/job/148180367263) · [Grouped updater job](https://github.com/ewe-studios/ewe_platform/actions/runs/48268620535/job/148180367108)
