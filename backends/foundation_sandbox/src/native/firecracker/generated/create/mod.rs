@@ -45,6 +45,9 @@ pub struct SnapshotCreateParams {
     /// `snapshot_type` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub snapshot_type: Option<SnapshotCreateParamsSnapshotType>,
+    /// `sync_snapshot_files` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sync_snapshot_files: Option<bool>,
 }
 
 /// `snapshot_type` enum.

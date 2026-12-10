@@ -18,3 +18,11 @@ The integration branch records the upstream submodule at `90f750c9a2cf77a1857f70
 This commit identifies the source import.
 The worker checks stable release `v1.18.0` before updating the shared revision.
 The linked host still needs build and guest tests on Linux AMD64 and Arm64.
+
+### Shared stable revision
+
+The installer, source submodule and generated interface select Firecracker 1.18.0.
+The stable tag resolves to `eaf83bb718a559d324613d566eaf776b31a62340`.
+The earlier source import stays in Git history.
+The tag, source interface and published release digests agree.
+The linked host acceptance remains in progress.
