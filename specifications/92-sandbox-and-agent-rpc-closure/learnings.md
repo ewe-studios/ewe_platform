@@ -1400,3 +1400,11 @@ Cargo can enable a browser feature on a native build.
 That feature does not make the browser's storage bindings available on the native target.
 Make the module target boundary explicit.
 Name the key-value trait so alternate credential adapters cannot select another method.
+
+### Windows guest provisioning and scoped test results
+
+The Windows native Rust toolchain reached the configured sandbox test profile.
+The wider provisioning step reported GitHub download errors for other tools.
+The test archive also had two file paths that differed only in letter case.
+The scoped extraction excluded the unused uppercase record and retained the lowercase one.
+See [issue #1891](https://github.com/ewe-studios/ewe_platform/issues/1891).

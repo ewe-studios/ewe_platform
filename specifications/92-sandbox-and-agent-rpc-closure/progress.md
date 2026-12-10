@@ -2190,3 +2190,11 @@ Two optional test fixtures also compile with the current hashing and lint interf
 The focused native combination passes strict lint. The browser OAuth and session combination compiles for WebAssembly.
 The explicit Transport Layer Security (TLS) provider update has a separate issue.
 [#1895](https://github.com/ewe-studios/ewe_platform/issues/1895) · [#1896](https://github.com/ewe-studios/ewe_platform/issues/1896)
+
+### Native Windows sandbox trial on Dark Tower
+
+The pinned Windows platform image booted a temporary Windows Server 2022 guest.
+The guest built the exact `adf09b85ea0446bcce6ae5f9b4f6d18c9309dc78` operator with the `x86_64-pc-windows-msvc` Rust toolchain.
+Four representative tests from the hosted Windows profile passed inside the guest.
+The full Windows provisioning gate remains open in [issue #444](https://github.com/ewe-studios/ewe_platform/issues/444).
+The [trial guide](../../ci/platform-images/tower-windows-native.md) records the image digest, flags, cases, and cleanup.
