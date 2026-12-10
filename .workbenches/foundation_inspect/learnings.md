@@ -32,7 +32,7 @@ These details come from the [heading evaluator](https://github.com/pbakaus/impec
 - Node waited on compile-cache writes after it installed the runtime archive.
 - A test-scoped `NODE_DISABLE_COMPILE_CACHE=1` bypasses those writes.
 
-## Heading benchmark preflight
+## Heading benchmark
 
 Chromium 157.0.8103.51 runs on an Apple M5 with 10 logical processors in this check.
 The check gives both evaluators the same captured snapshot and uses the optimized WebAssembly core.
@@ -40,8 +40,9 @@ Each sample set contains 30 warm evaluations.
 
 | Headings | Direct median and 95th percentile | WebAssembly median and 95th percentile | Browser transfer |
 | --- | --- | --- | --- |
-| 30 | Below timer resolution, 0.10 ms | Below timer resolution, 0.10 ms | 0.39 ms |
-| 3,000 | 0.20 ms, 0.30 ms | 1.40 ms, 1.60 ms | 5.51 ms |
+| 30 | Below timer resolution, 0.10 ms | Below timer resolution, 0.10 ms | 2.48 ms |
+| 3,000 | 0.20 ms, 0.30 ms | 1.40 ms, 1.60 ms | 15.24 ms |
 
 The result matches across both evaluators. The direct rule adds 1,149 compressed bytes as an independent module.
-Disk contention affects the one cold startup measurement. The main benchmark still needs to run through the Cargo test driver.
+The direct startup takes 18.1 milliseconds. The WebAssembly startup takes 16.3 milliseconds.
+The direct rule serves tools that cannot load WebAssembly and improves warm response on the larger fixture.

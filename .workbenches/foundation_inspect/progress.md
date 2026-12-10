@@ -14,15 +14,16 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 - Each browser start requests only its selected script. The tools script also measures the heading.
 - The shell reads headings and body copy, observes a heading edit, and replays the original finding without WebAssembly.
 - Native Rust passes all eight shared rule examples.
+- The corrected acceptance target passes all 21 native and Chromium scenarios.
+- The Chromium benchmark passes with matching direct JavaScript and optimized WebAssembly findings.
 - The browser testbed passes both compiled guest suites. The suites run all eight shared examples.
 - The optimized WebAssembly core reproduces all eight recorded reports through its public adapter.
 
-## Under verification
+## Acceptance coverage
 
 - The skipped-heading suite registers native Rust, browser JavaScript, and compiled guest drivers.
 - The em-dash suite registers native Rust and compiled guest drivers.
 - Separate browser suites cover heading collection, body copy, live edits, evaluator fallback, and package delivery.
-- The corrected Chromium acceptance and benchmark wait for shared Cargo storage.
 - The other 60 catalog checks and their platform evidence suites remain pending.
 
 ## Next catalog unit
