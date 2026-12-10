@@ -186,3 +186,10 @@ supervisor still holds access to the private network namespace.
 The AMD64 kernel permits attachment without that assignment.
 Both patched hosts start their real networked guests and use the same
 upstream syscall filters.
+
+### Hardware probe portability
+
+GNU and musl declare different types for the device control request.
+The linked Firecracker probe uses `libc::Ioctl` for both requests.
+A hosted static build checks the musl declaration.
+The physical GNU installation check exercises both requests against the kernel.

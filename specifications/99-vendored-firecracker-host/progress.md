@@ -272,3 +272,16 @@ The tested Arm64 operator digest is
 `1171f72c8027e37a9cb36a05cc60f293d03610bfc72d06a1dc3ad5b3cf5a6251`.
 This records staged static runtime acceptance. The full GNU release still
 needs a verified production packaging choice that retains libkrun.
+
+### Linked hardware probe request type
+
+Issue #1800 verifies the request type correction in `1ea14128be`.
+The hosted [static guest build](https://github.com/ewe-studios/ewe_platform/actions/runs/48468715564/job/148887983854)
+passed at `8c0e8f99b`. A later trace assertion in that job failed separately.
+The [downloaded Firecracker demo](https://github.com/ewe-studios/ewe_platform/actions/runs/48468715564/job/148896517679)
+passed at the same revision.
+The exact GNU operator from `1850c477e` passed
+`install --driver firecracker --check` on a physical Linux host.
+It reported linked Firecracker 1.18.0, an available kernel virtual machine
+(KVM), and successful attachment of a private network device.
+Its SHA-256 is `7f1a5deefa13cfe43a704b7b85ecbaba0ed6194729a74812e1ffbdbb8171e061`.
