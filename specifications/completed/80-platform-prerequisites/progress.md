@@ -120,3 +120,14 @@ No code changed. Issue #556 records it, and it is closed.
 - Issue #630: the `ssl-openssl` and `ssl-native-tls` feature sets do not build,
   so their `TlsPeerFacts` impls are unverified. CI never builds them.
 - Feature 01 (migration groups) is next.
+
+## Offline migration gap check
+
+The compile-fail fixture seeds its temporary lockfile from the workspace lock.
+Cargo keeps the selected versions when it resolves the reduced graph offline.
+The compiler then checks the fixture with `--locked --offline`.
+The test requires the exact diagnostic for missing migration number 2.
+The Linux package runs pass with both the full registry cache and a private reduced cache.
+The reduced cache has the locked Serde 1.0.229 archive and omits Serde 1.0.228.
+Both runs use the standard test entry point, including the feature and documentation tests.
+[Issue #1544](https://github.com/ewe-studios/ewe_platform/issues/1544)
