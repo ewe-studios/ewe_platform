@@ -75,6 +75,28 @@ fn clear(path: &Path) -> io::Result<()> {
 }
 
 #[cfg(windows)]
+fn junction_path(path: &Path) -> io::Result<PathBuf> {
+    use std::path::Prefix;
+
+    let mut components = path.components();
+    if let Some(Component::Prefix(prefix)) = components.next() {
+        match prefix.kind() {
+            Prefix::Disk(_) => return Ok(path.to_path_buf()),
+            Prefix::VerbatimDisk(drive) => {
+                let mut local = PathBuf::from(format!("{}:", char::from(drive)));
+                local.push(components.as_path());
+                return Ok(local);
+            }
+            _ => {}
+        }
+    }
+    Err(io::Error::new(
+        io::ErrorKind::InvalidInput,
+        "a submodule junction requires a local drive path",
+    ))
+}
+
+#[cfg(windows)]
 async fn link(ctx: &TaskContext, src: &Path, dst: &Path) -> TaskResult {
     ctx.exec(
         ProcessCommand::new("cmd")
@@ -84,8 +106,14 @@ async fn link(ctx: &TaskContext, src: &Path, dst: &Path) -> TaskResult {
                 "/C",
                 r#"mklink /J "%EWE_SUBMODULE_TARGET%" "%EWE_SUBMODULE_SOURCE%""#,
             ])
-            .env("EWE_SUBMODULE_SOURCE", src)
-            .env("EWE_SUBMODULE_TARGET", dst),
+            .env(
+                "EWE_SUBMODULE_SOURCE",
+                junction_path(src).map_err(TaskError::operation)?,
+            )
+            .env(
+                "EWE_SUBMODULE_TARGET",
+                junction_path(dst).map_err(TaskError::operation)?,
+            ),
     )
     .await
 }

@@ -2027,3 +2027,12 @@ The workspace resolves bindgen 0.73.2 and prettyplease 0.3.0 to the same syn 3.0
 The original lock reproduces the compiler error. The repaired lock compiles the formatter.
 Locked dependency metadata for Apple Silicon also passes.
 The pinned llama package also completes its locked check on Linux.
+
+### Foundation CI host fixtures
+
+The Windows shard fixture enables tests for both member packages.
+The Windows junction call uses regular local drive paths.
+The macOS suite omits the fixture for the Linux-only Clippy recipe.
+Issues #1824, #1825, and #1826 record the separate hosted failures.
+The scoped Linux and Windows compile checks pass.
+The native Windows and macOS replays remain scheduled.

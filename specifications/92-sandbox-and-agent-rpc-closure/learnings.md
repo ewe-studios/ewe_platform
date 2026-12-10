@@ -1287,3 +1287,8 @@ Cargo accepts the parser versions allowed by bindgen's broad dependency range.
 The formatter's unparse function requires the File type of its own syn dependency.
 The lock must select the same type version for these two dependencies.
 The older formatters retain their own compatible parser versions.
+
+The native Windows runner skips a package when its fixture opts out.
+The shard continuation test must enable both packages.
+Windows junction creation needs a local drive path. Containment checks still
+use the canonical path. The Clippy powerset scenario belongs to Linux tests.

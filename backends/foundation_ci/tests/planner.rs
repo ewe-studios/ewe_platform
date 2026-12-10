@@ -422,6 +422,7 @@ fn manifest_consumer_change_selects_the_configured_contract_group() {
 fn shard_execution_continues_and_reports_failures_at_the_end() {
     let dir = fixture();
     let root = dir.path();
+    write(root, "ci/packages.toml", "[defaults]\n");
     write(
         root,
         "core/src/lib.rs",
@@ -589,7 +590,7 @@ fn source_guard_checks_production_code_and_its_allowlist() {
     assert!(String::from_utf8_lossy(&unused.stderr).contains("unused"));
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 #[test]
 fn feature_powerset_requires_single_features_and_groups() {
     use std::os::unix::fs::PermissionsExt;
