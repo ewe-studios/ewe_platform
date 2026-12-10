@@ -369,3 +369,17 @@ The integrated Linux source passes strict lint, five boundary tests, and twelve 
 Three linked-jailer tests also pass.
 
 Run the nonpublishing package matrix on the signed integration candidate before creating the public tag.
+
+### Production release package runner checks
+
+The production-shaped check at `d2b75a939` reached the package matrix.
+The AMD64 job stopped at Linux tool installation. The Arm64 job stopped during
+the static operator build. The catalog and installed boot require both package
+jobs. [Release check 48504990895](https://github.com/ewe-studios/ewe_platform/actions/runs/48504990895)
+
+Both Linux package jobs now use Ubuntu 24.04. The full Linux package build
+gets the Linux user-space application programming interface (UAPI) headers in
+a separate include directory. The installer, catalog, and boot steps remain
+in the workflow. Hosted validation is pending.
+[#1792](https://github.com/ewe-studios/ewe_platform/issues/1792)
+[#1842](https://github.com/ewe-studios/ewe_platform/issues/1842)

@@ -249,3 +249,16 @@ The mapped user cannot act as root on the host.
 The package checks the kernel's UID map before it enforces host-root ownership.
 The real root invocation still rejects a package under an unsafe parent.
 The rootless build succeeds with the same archived operator bytes.
+
+### Release runner image and Linux kernel headers
+
+The AMD64 runner on Ubuntu 26.04 fetched only the Microsoft package index.
+Package installation then stopped because it could not find `libelf-dev`.
+The Ubuntu 24.04 Arm64 runner installed the recipe tools in the same run.
+[AMD64 job](https://github.com/ewe-studios/ewe_platform/actions/runs/48504990895/job/149010762672)
+
+The Arm64 musl compiler could not find `linux/types.h` in `userfaultfd-sys`.
+A clean Ubuntu 24.04 AMD64 container reproduced the missing header.
+A separate include directory for the Linux kernel headers let musl compile
+without adding the GNU C library headers to its search path.
+[Arm64 job](https://github.com/ewe-studios/ewe_platform/actions/runs/48504990895/job/149010762721)
