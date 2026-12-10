@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{release_name::ReleaseGuestName, valid_digest, GuestArch, KernelDriver};
+use crate::{GuestArch, KernelDriver, release_name::ReleaseGuestName, valid_digest};
 
 /// Preset identifier used by the ordinary deployment command.
 pub const AGENT_RPC_PRESET: &str = "agent_rpc";
@@ -19,6 +19,12 @@ pub enum PresetPlatform {
     Firecracker,
     /// An agent-enabled Worker with its compatible image.
     Cloudflare,
+}
+
+impl PresetPlatform {
+    pub(crate) fn supports_arch(self, arch: GuestArch) -> bool {
+        !matches!((self, arch), (Self::Cloudflare, GuestArch::Aarch64))
+    }
 }
 
 /// One immutable artifact selected by its location and digest.
@@ -181,7 +187,7 @@ pub fn resolve_preset<'a>(
     if selected.next().is_some() {
         return Err(PresetResolutionError::Ambiguous);
     }
-    if !entry.artifacts.verified() {
+    if !platform.supports_arch(arch) || !entry.artifacts.verified() {
         return Err(PresetResolutionError::InvalidArtifact);
     }
     Ok(entry)
@@ -193,7 +199,7 @@ pub(crate) fn validate_entries(entries: &[PresetEntry]) -> Result<(), PresetReso
         if PresetReference::versioned_base(&entry.base).is_none() {
             return Err(PresetResolutionError::InvalidName);
         }
-        if !entry.artifacts.verified() {
+        if !entry.artifacts.platform().supports_arch(entry.arch) || !entry.artifacts.verified() {
             return Err(PresetResolutionError::InvalidArtifact);
         }
         if !keys.insert((&entry.base, entry.arch.as_str(), entry.artifacts.platform())) {

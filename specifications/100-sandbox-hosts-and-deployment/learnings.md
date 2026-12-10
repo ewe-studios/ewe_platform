@@ -1211,3 +1211,10 @@ The initial policy address stays with Access. It is absent from the Worker confi
 The Cloudflare deployment adapters use the same configured boot budget for provider requests.
 Reusing its native setup keeps the command interface and the provider budget separate.
 A standalone demo lock needs the same direct dependency edges as its Worker manifest.
+
+### Select preset artifacts for the execution platform
+
+The catalog must match the architecture that runs the preset.
+Cloudflare uses Linux x86-64 regardless of the client platform.
+Docker and Firecracker still require an exact architecture match.
+See [Cloudflare image requirements](https://developers.cloudflare.com/containers/get-started/#the-container-image).

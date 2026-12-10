@@ -1766,3 +1766,13 @@ The test used an injected browser and provider.
 An actual Cloudflare Access browser sign-in remains open.
 The guest did not use the hosted account-provisioning precondition.
 The [published launcher tag](https://hub.docker.com/r/ewestudios/ewe-platform-ci-windows/tags?name=hash-ead932daaece8b88c323) matches the exact Tower manifest.
+
+### Preset execution architectures
+
+The version 4 catalog requires both Linux architectures for Docker and Firecracker.
+Cloudflare Containers requires Linux x86-64.
+Catalog validation rejects a missing supported row and a Cloudflare Arm64 row.
+The eight release tests and two producer task tests pass.
+The version 3 operator release continues to use its guest and kernel catalog.
+The version 4 preset assets remain staged.
+See [issue #1884](https://github.com/ewe-studios/ewe_platform/issues/1884).

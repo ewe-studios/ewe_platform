@@ -276,6 +276,9 @@ impl Catalog {
                     preset::PresetPlatform::Firecracker,
                     preset::PresetPlatform::Cloudflare,
                 ] {
+                    if !platform.supports_arch(arch) {
+                        continue;
+                    }
                     preset::resolve_preset(
                         &self.presets,
                         preset::PresetReference::Preset(preset::AGENT_RPC_PRESET),

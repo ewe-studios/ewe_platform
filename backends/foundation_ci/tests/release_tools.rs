@@ -487,7 +487,7 @@ fn preset_fixture_records(
                 location: format!("docker.io/ewe/agent-rpc@sha256:{}", "a".repeat(64)),
                 sha256: "a".repeat(64),
             };
-            let artifacts = [
+            let mut artifacts = vec![
                 PresetArtifacts::Docker {
                     image: image.clone(),
                 },
@@ -496,11 +496,13 @@ fn preset_fixture_records(
                     kernel: write_preset_fixture(dir, &kernel_file),
                     driver: KernelDriver::Firecracker,
                 },
-                PresetArtifacts::Cloudflare {
-                    modules: write_preset_fixture(dir, &format!("worker-{}.tar.gz", arch.as_str())),
-                    image,
-                },
             ];
+            if arch == foundation_sandbox_release::GuestArch::X86_64 {
+                artifacts.push(PresetArtifacts::Cloudflare {
+                    modules: write_preset_fixture(dir, "worker-x86_64.tar.gz"),
+                    image,
+                });
+            }
             artifacts.into_iter().map(move |artifacts| PresetEntry {
                 base: AGENT_RPC_BASE.into(),
                 arch,

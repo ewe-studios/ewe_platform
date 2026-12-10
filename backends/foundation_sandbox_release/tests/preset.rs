@@ -143,9 +143,38 @@ fn v4_catalog_carries_presets_without_changing_legacy_catalogs() {
         catalog.validate_complete(&catalog.release_tag),
         Err(CatalogError::InvalidPreset)
     );
-    catalog.presets.extend(rows().into_iter().map(|mut entry| {
+    let arm_rows = rows().into_iter().filter_map(|mut entry| {
+        if entry.artifacts.platform() == PresetPlatform::Cloudflare {
+            return None;
+        }
         entry.arch = GuestArch::Aarch64;
-        entry
-    }));
-    assert!(catalog.validate_complete(&catalog.release_tag).is_ok());
+        Some(entry)
+    });
+    catalog.presets.extend(arm_rows);
+    assert_eq!(catalog.presets.len(), 5);
+    assert_eq!(catalog.validate_complete(&catalog.release_tag), Ok(()));
+
+    for index in 0..catalog.presets.len() {
+        let removed = catalog.presets.remove(index);
+        assert_eq!(
+            catalog.validate_complete(&catalog.release_tag),
+            Err(CatalogError::InvalidPreset)
+        );
+        catalog.presets.insert(index, removed);
+    }
+
+    let mut unsupported = rows().pop().unwrap();
+    assert_eq!(unsupported.artifacts.platform(), PresetPlatform::Cloudflare);
+    unsupported.arch = GuestArch::Aarch64;
+    assert_eq!(
+        resolve_preset(
+            std::slice::from_ref(&unsupported),
+            PresetReference::Base(AGENT_RPC_BASE),
+            PresetPlatform::Cloudflare,
+            GuestArch::Aarch64,
+        ),
+        Err(PresetResolutionError::InvalidArtifact)
+    );
+    catalog.presets.push(unsupported);
+    assert_eq!(catalog.validate(None), Err(CatalogError::InvalidPreset));
 }
