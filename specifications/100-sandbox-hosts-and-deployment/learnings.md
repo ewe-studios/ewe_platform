@@ -765,3 +765,6 @@ The installed command and the standalone program use the same reporter startup.
 A completed secure connection only proves the transport. Check the destination acknowledgement and saved state for delivery.
 The client resolves the saved WireGuard hostname on each connection.
 The saved peer and secure control identity remain in effect when the resolver returns another address.
+
+Close the guest command input when the fixture supplies commands to its shell over standard input.
+The regression confirms the changed address, rejection, restoration, and sandbox cleanup.

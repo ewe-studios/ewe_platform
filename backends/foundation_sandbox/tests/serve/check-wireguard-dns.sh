@@ -47,8 +47,9 @@ switch_answer() {
 }
 start_server() {
     local address=$1 state=$2
+    : > "$base/server.log"
     EWE_SANDBOX_CONFIG_DIR="$state" "$operator" serve --wireguard --address "$address" \
-        --port "$port" --endpoint "https://$alias_host:$port" --driver docker >"$base/server.log" 2>&1 &
+        --port "$port" --endpoint "https://$alias_host:$port" --driver docker </dev/null >"$base/server.log" 2>&1 &
     server=$!
     for _ in {1..100}; do
         if grep -q 'listening on https:' "$base/server.log"; then
@@ -90,7 +91,7 @@ test ! -s "$base/changed-list"
 printf '%s\n' 'The saved host authenticated after the resolver answer changed.'
 stage=changed-address-lifecycle
 client create --host replay-peer --name dns-replay --driver docker --image alpine:3.22 > "$base/id" 2> "$base/create.log"
-client exec --name dns-replay -- /bin/echo 'dns-replay-saved-identity' > "$base/result"
+client exec --name dns-replay -- /bin/echo 'dns-replay-saved-identity' </dev/null > "$base/result"
 test "$(cat "$base/result")" = dns-replay-saved-identity
 client stop --name dns-replay
 client list --host replay-peer > "$base/end-list"
