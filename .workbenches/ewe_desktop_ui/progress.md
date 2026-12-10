@@ -169,3 +169,10 @@ Embedded Android and desktop views omit the remote mount. Server-backed views ke
 The acceptance test checks the embedded frame has no live mount.
 The Android driver also checks that the visible launcher has no `ChannelFailed` message.
 Static formatting and whitespace checks pass. Device verification waits for the shared Cargo locks.
+
+### Windows Hello observer
+
+Issue #1819 tracks the Windows desktop observer failure from run 48461142909.
+The observer now reports window enumeration, process session, UI Automation elements, and capture errors separately.
+The hosted run exposed the failure but did not identify its cause.
+The next coordinated Windows run must confirm a repair and preserve both desktop scenarios.

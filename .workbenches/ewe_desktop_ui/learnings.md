@@ -191,3 +191,13 @@ The regression checks both the embedded frame and Android visible text.
 The hosted Windows desktop run separately failed to find an observable window or greeting.
 Its observer reports only a generic timeout when UI Automation finds no matching element.
 The next Windows change must expose whether a window, named element, value, or capture failed.
+
+## 18. Windows acceptance needs stage-specific diagnostics
+
+The first hosted Windows run built both desktop acceptance cases.
+The local case timed out with a generic window-discovery message.
+The remote case completed fixture preparation, then the observation task stalled.
+The observer now records the process session, visible window handles and titles, and named UI Automation elements.
+It also reports missing label values, missing bounds, and capture errors.
+The current evidence does not prove which stage needs a functional change.
+Issue #1819 tracks the next hosted diagnosis and repair.

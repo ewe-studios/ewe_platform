@@ -153,23 +153,61 @@ function Get-ElementText([System.Windows.Automation.AutomationElement] $Element)
     return $null
 }
 
+function Get-UiTreeSummary([IntPtr] $Handle) {
+    try {
+        $root = [System.Windows.Automation.AutomationElement]::FromHandle($Handle)
+        if ($null -eq $root) { return 'UI Automation returned no root element.' }
+        # FindAll reads the full app subtree. The output below keeps only 60 entries.
+        $elements = $root.FindAll(
+            [System.Windows.Automation.TreeScope]::Descendants,
+            [System.Windows.Automation.Condition]::TrueCondition
+        )
+        $summary = [System.Collections.Generic.List[string]]::new()
+        foreach ($element in $elements) {
+            $id = $element.Current.AutomationId
+            $name = $element.Current.Name
+            if ([string]::IsNullOrEmpty($id) -and [string]::IsNullOrEmpty($name)) { continue }
+            $summary.Add(
+                "id='$id' type=$($element.Current.ControlType.ProgrammaticName) name='$name' offscreen=$($element.Current.IsOffscreen)"
+            )
+            if ($summary.Count -ge 60) {
+                $summary.Add('UI tree summary truncated after 60 named elements.')
+                break
+            }
+        }
+        if ($summary.Count -eq 0) { return 'UI Automation found no named descendants.' }
+        return $summary -join '; '
+    }
+    catch {
+        return "UI Automation tree query failed: $($_.Exception.Message)"
+    }
+}
+
 function Get-Observation(
     [IntPtr] $Handle,
     [string] $Mode,
     [string] $Previous
 ) {
     $root = [System.Windows.Automation.AutomationElement]::FromHandle($Handle)
-    if ($null -eq $root) { return $null }
+    if ($null -eq $root) {
+        $script:lastObservationIssue = 'UI Automation returned no root element for the window.'
+        return $null
+    }
 
     $identity = [HelloWindowApi]::Identity($Handle)
     if ($Mode -eq '--splash') {
         $splash = Get-Element $root 'foundation-splash' ([System.Windows.Automation.ControlType]::Image)
         $text = Get-ElementText $splash
-        if ([string]::IsNullOrEmpty($text)) { return $null }
+        if ([string]::IsNullOrEmpty($text)) {
+            $script:lastObservationIssue = 'Missing visible foundation-splash image text.'
+            return $null
+        }
         if ($null -ne (Get-Element $root 'shared-hello' ([System.Windows.Automation.ControlType]::Text))) {
+            $script:lastObservationIssue = 'Hello content appeared before the splash observation.'
             return $null
         }
         if ($null -ne (Get-Element $root 'local-hello' ([System.Windows.Automation.ControlType]::Text))) {
+            $script:lastObservationIssue = 'Local Hello content appeared before the splash observation.'
             return $null
         }
         return [pscustomobject]@{ text = $text; window = [UInt64] $identity }
@@ -177,16 +215,37 @@ function Get-Observation(
 
     $remote = Get-Element $root 'shared-hello' ([System.Windows.Automation.ControlType]::Text)
     $text = Get-ElementText $remote
-    if ([string]::IsNullOrEmpty($text) -or $text -eq $Previous) { return $null }
+    if ($null -eq $remote) {
+        $script:lastObservationIssue = 'Missing shared-hello UI Automation element with ControlType.Text.'
+        return $null
+    }
+    if ([string]::IsNullOrEmpty($text)) {
+        $script:lastObservationIssue = 'shared-hello is present but has no visible Name or Value.'
+        return $null
+    }
+    if ($text -eq $Previous) {
+        $script:lastObservationIssue = "shared-hello still has the previous value '$Previous'."
+        return $null
+    }
 
     $result = [ordered]@{ text = $text; window = [UInt64] $identity }
     if ($Mode -eq '--combined' -or $Mode -eq '--update') {
         $local = Get-Element $root 'local-hello' ([System.Windows.Automation.ControlType]::Text)
         $localText = Get-ElementText $local
-        if ([string]::IsNullOrEmpty($localText)) { return $null }
+        if ($null -eq $local) {
+            $script:lastObservationIssue = 'Missing local-hello UI Automation element with ControlType.Text.'
+            return $null
+        }
+        if ([string]::IsNullOrEmpty($localText)) {
+            $script:lastObservationIssue = 'local-hello is present but has no visible Name or Value.'
+            return $null
+        }
         $localRect = $local.Current.BoundingRectangle
         $remoteRect = $remote.Current.BoundingRectangle
-        if ($localRect.IsEmpty -or $remoteRect.IsEmpty) { return $null }
+        if ($localRect.IsEmpty -or $remoteRect.IsEmpty) {
+            $script:lastObservationIssue = 'A Hello label has no UI Automation bounding rectangle.'
+            return $null
+        }
         $result.local_text = $localText
         $result.local_top = [double] $localRect.Y
         $result.server_top = [double] $remoteRect.Y
@@ -331,20 +390,41 @@ try {
         $destination = $arguments[0]
     }
 
-    $null = Get-Process -Id $pidValue -ErrorAction Stop
+    $desktopProcess = Get-Process -Id $pidValue -ErrorAction Stop
+    $processSessionId = $desktopProcess.SessionId
     $deadline = [DateTime]::UtcNow.AddSeconds(8)
     $observation = $null
     $lastError = $null
+    $visibleWindowCount = 0
+    $lastWindowDetails = $null
+    $lastWindowHandle = [IntPtr]::Zero
+    $selectedWindowSeen = $false
+    $windowSummaries = [System.Collections.Generic.List[string]]::new()
+    $script:lastObservationIssue = 'No visible, non-minimized top-level window belongs to the process.'
     while ([DateTime]::UtcNow -lt $deadline) {
         try { $null = Get-Process -Id $pidValue -ErrorAction Stop }
         catch { throw "Desktop process $pidValue exited before observation." }
 
         $matches = [System.Collections.Generic.List[object]]::new()
         try {
-            foreach ($handle in [HelloWindowApi]::WindowsForProcess([uint32] $pidValue)) {
+            $windows = [HelloWindowApi]::WindowsForProcess([uint32] $pidValue)
+            $visibleWindowCount = $windows.Count
+            foreach ($handle in $windows) {
                 $identity = [HelloWindowApi]::Identity($handle)
+                $title = [HelloWindowApi]::Title($handle)
+                if ($windowSummaries.Count -lt 10) {
+                    $windowSummaries.Add("window=$identity title='$title'")
+                }
+                if ($null -ne $selectedWindow -and $identity -eq $selectedWindow) {
+                    $selectedWindowSeen = $true
+                }
                 if ($null -ne $selectedWindow -and $identity -ne $selectedWindow) { continue }
+                $lastWindowHandle = $handle
+                $lastWindowDetails = "window=$identity title='$title'"
                 $candidate = Get-Observation $handle $mode $previous
+                if ($null -eq $candidate) {
+                    $lastWindowDetails += "; $script:lastObservationIssue"
+                }
                 if ($null -ne $candidate) {
                     $matches.Add([pscustomobject]@{ handle = $handle; observation = $candidate })
                 }
@@ -394,11 +474,29 @@ try {
     }
 
     if ($null -eq $observation) {
-        if ($lastError) { throw $lastError }
-        if ($null -ne $selectedWindow) {
-            throw "Window $selectedWindow in process $pidValue did not meet the observation condition."
+        $diagnostic = $lastWindowDetails
+        if ($windowSummaries.Count -gt 0) {
+            $diagnostic = "Enumerated windows: $($windowSummaries -join ', '). $diagnostic"
         }
-        throw "No matching desktop window in process $pidValue appeared before the deadline."
+        if ($diagnostic) {
+            if ($lastWindowDetails) {
+                $diagnostic += "; UI tree: $(Get-UiTreeSummary $lastWindowHandle)"
+            }
+        }
+        if ($lastError) {
+            if ($diagnostic) { $diagnostic += "; observer error: $lastError" }
+            else { $diagnostic = "observer error: $lastError" }
+        }
+        if ($visibleWindowCount -eq 0) {
+            throw "Process $pidValue stayed alive in Windows session $processSessionId but exposed no visible, non-minimized top-level window. $diagnostic"
+        }
+        if ($null -ne $selectedWindow) {
+            if (-not $selectedWindowSeen) {
+                throw "Selected window $selectedWindow was not among the $visibleWindowCount visible HWNDs for process $pidValue. $diagnostic"
+            }
+            throw "Window $selectedWindow in process $pidValue did not meet the observation condition. $diagnostic"
+        }
+        throw "Process $pidValue exposed $visibleWindowCount visible window(s), but none met the observation condition. $diagnostic"
     }
 
     [Console]::Out.WriteLine(($observation | ConvertTo-Json -Compress -Depth 4))
