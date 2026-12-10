@@ -317,3 +317,6 @@ pub fn resolve_sandbox_route<'a>(
         }
     }
 }
+
+#[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
+pub mod managed_oauth;

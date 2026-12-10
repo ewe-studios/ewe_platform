@@ -1188,3 +1188,11 @@ A child can inherit an open file description until it executes its own program.
 Closing the parent's copy cannot release the lock while that child retains its copy.
 The owned guard unlocks explicitly before it closes its file handle.
 The regression holds the child alive until after the parent tries to acquire the lock again.
+
+### A Managed OAuth grant belongs to one Access resource
+
+The protected endpoint gives clients the resource metadata address.
+Discovery verifies the resource and the Access team before it registers a public client.
+A callback carries a one-use code and state.
+The native adapter keeps the callback on loopback and omits callback URLs from logs.
+The shared client compares the returned resource with the saved resource before it uses renewed credentials.

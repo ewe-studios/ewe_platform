@@ -175,3 +175,6 @@ mod workload_client;
 
 #[cfg(all(target_os = "windows", feature = "cli", feature = "testing"))]
 mod windows_local_pipe;
+
+#[cfg(feature = "managed-oauth")]
+mod managed_oauth;

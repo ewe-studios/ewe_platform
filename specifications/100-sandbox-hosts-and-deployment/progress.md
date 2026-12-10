@@ -1702,3 +1702,17 @@ The Linux filesystem test reproduced the retained lock while a forked child rema
 The test passes with an explicit unlock when the owned guard drops.
 The sandbox registry, publication and installer consumers now use the guard.
 [#1890](https://github.com/ewe-studios/ewe_platform/issues/1890)
+
+### Managed OAuth host registration
+
+The shared Rust client supports Cloudflare Access discovery, authorization, and grant renewal.
+The native operator uses a private credential file and a temporary loopback callback.
+Its authenticated host probe completes before it saves a new registration.
+A repeated sign-in can replace the grant only for the same saved host identity.
+
+The portable contract tests verify provider metadata, callback state, key proof, grant rotation, and rejected resource changes.
+The Linux socket test rejects the wrong host header and state before accepting the valid browser reply.
+The shared code also compiles for WebAssembly.
+A public Cloudflare Access browser sign-in remains a separate acceptance check.
+The staged Linux profile passed 3 OAuth tests, 28 command-line tests, and 5 boundary tests.
+Strict Clippy passed for all targets in that Linux profile.

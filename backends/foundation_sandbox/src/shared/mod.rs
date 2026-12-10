@@ -22,6 +22,9 @@ pub mod image_reference;
 pub mod images;
 pub mod krun_config;
 pub mod limits;
+/// Shared Cloudflare Access OAuth protocol.
+#[cfg(feature = "managed-oauth")]
+pub mod managed_oauth;
 pub mod listen;
 pub mod platform;
 pub use foundation_sandbox_release as release_catalog;

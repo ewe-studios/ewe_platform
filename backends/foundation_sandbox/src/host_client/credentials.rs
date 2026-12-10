@@ -14,7 +14,7 @@ use crate::shared::Secret;
 
 use super::{HostCredentials, NamedHostError};
 
-const DIRECTORY: &str = "/sandbox-host-credentials";
+pub(super) const DIRECTORY: &str = "/sandbox-host-credentials";
 
 /// Read and write host credentials through a private scoped virtual filesystem.
 pub struct FileHostCredentials<F> {
@@ -148,7 +148,7 @@ impl<F: AsyncVfsFileSystem> HostCredentials for FileHostCredentials<F> {
     }
 }
 
-fn credential_path(reference: &str) -> Result<String, NamedHostError> {
+pub(super) fn credential_path(reference: &str) -> Result<String, NamedHostError> {
     let id: SandboxId = reference
         .parse()
         .map_err(|_| NamedHostError::CredentialFailure)?;

@@ -205,3 +205,32 @@ Scenario: Operate a personal control plane from a native client
 Verify session renewal, expired grants, wrong application tokens, and interrupted provisioning.
 Verify that the native client needs no cloudflared executable or separate caller token.
 [Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/)
+
+### Managed OAuth client platforms
+
+The shared Rust client handles discovery, public-client registration, authorization, and renewal.
+It takes an injected Hypertext Transfer Protocol (HTTP) client, browser redirect adapter, clock, and random source.
+The named host client uses its injected credential store.
+The native store saves grants in private files and serializes renewal for each credential.
+
+Linux, macOS, and Windows open the default browser and listen on a temporary loopback socket.
+A mobile or web client supplies its own browser redirect and credential storage.
+The shared protocol does not open a system browser or read a local file.
+
+```gherkin
+Scenario: A native client registers an Access-protected host
+  Given the host allows the loopback redirect and the account can sign in
+  When the operator registers the host without a token file
+  Then the system browser completes the authorization
+  And the client verifies the resource and authenticated host identity
+  And the next connection uses the saved grant or renews it when it expires
+
+Scenario: Another client supplies a redirect adapter
+  Given the provider allows the client's redirect address
+  When the shared client receives the browser response through that adapter
+  Then it rejects an unexpected resource, redirect, or state
+```
+
+Run the portable contract test on each supported build profile.
+Check the native adapters on all three operating systems.
+Record live sign-in evidence for each platform that completes the provider flow.

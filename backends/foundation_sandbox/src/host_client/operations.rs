@@ -52,6 +52,11 @@ pub enum HostEndpoint {
         /// The web address of the deployed control plane.
         url: String,
     },
+    /// A Cloudflare control plane protected by Access Managed OAuth.
+    CloudflareAccess {
+        /// The verified service address.
+        url: String,
+    },
     /// A native control plane that uses a private certificate authority.
     Https {
         /// The verified service address.
@@ -167,6 +172,21 @@ pub trait HostCredentials: Send + Sync {
     /// # Errors
     /// Returns a credential failure.
     async fn read(&self, reference: &str) -> Result<Secret, NamedHostError>;
+
+    /// Resolve credentials for a specific endpoint.
+    ///
+    /// # Errors
+    /// Returns a credential failure if the credential cannot be used.
+    async fn read_for(
+        &self,
+        endpoint: &HostEndpoint,
+        reference: &str,
+    ) -> Result<Secret, NamedHostError> {
+        if matches!(endpoint, HostEndpoint::CloudflareAccess { .. }) {
+            return Err(NamedHostError::CredentialFailure);
+        }
+        self.read(reference).await
+    }
 }
 
 /// An authenticated connection to a control plane.
@@ -538,7 +558,11 @@ impl NamedHostClient {
         &self,
         registration: &HostRegistration,
     ) -> Result<HostSession, NamedHostError> {
-        let secret = self.0.credentials.read(&registration.credential).await?;
+        let secret = self
+            .0
+            .credentials
+            .read_for(&registration.endpoint, &registration.credential)
+            .await?;
         self.0
             .transport
             .connect(&registration.endpoint, secret)

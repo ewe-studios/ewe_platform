@@ -14,6 +14,7 @@ foundation_sandbox_release.workspace = true
 foundation_db = { workspace = true, optional = true }
 toml = { workspace = true, optional = true }
 url = { workspace = true, optional = true }
+zeroize = { workspace = true, optional = true }
 # The injected side effects (`Ctx`: clock, config, entropy and the `Env` entry).
 foundation_context = { path = "../foundation_context", version = "0.0.5" }
 # The valtron stream traits and the executor bridges this crate names in its
@@ -87,7 +88,6 @@ foundation_api_common = { workspace = true, optional = true }
 # is not optional: the control-plane server (`native::serve`) is part of the
 # `control` feature, and the slave server is part of `slave`.
 foundation_http = { path = "../foundation_http", version = "0.0.19", default-features = false, features = ["netio-core"] }
-zeroize = { workspace = true, optional = true }
 foundation_connectrpc_auth = { workspace = true, optional = true }
 # The signal support of `agent_sandbox run` (feature 06) and the fd readiness of
 # the slave (feature 01). The `signal` feature is also the platform handle that
@@ -188,9 +188,10 @@ operator-cli = ["installer", "images", "firecracker", "guest-services", "deploy-
 native-wireguard = ["native-lan", "dep:foundation_wireguard"]
 workload-delivery = ["artifacts", "control", "deployment-registry-files"]
 # The native HTTPS listener and named-host transport.
-native-lan = ["control", "deployment-registry-files", "foundation_auth/secret", "foundation_auth/mtls", "foundation_auth/turso", "foundation_http/ssl", "foundation_netio/ssl", "dep:foundation_connectrpc_auth", "dep:zeroize", "dep:url"]
+native-lan = ["control", "managed-oauth", "deployment-registry-files", "foundation_auth/secret", "foundation_auth/mtls", "foundation_auth/turso", "foundation_http/ssl", "foundation_netio/ssl", "dep:foundation_connectrpc_auth"]
 # The Cloudflare part (feature 07). It needs the control plane (`SandboxManager`)
 # and the `NetClient` seam of the shared container transport.
+managed-oauth = ["dep:foundation_netio", "dep:url", "dep:zeroize"]
 cloudflare = ["control", "dep:foundation_db", "dep:foundation_netio", "dep:serde-wasm-bindgen", "dep:worker"]
 # `SandboxManager` (feature 02).
 control = []
