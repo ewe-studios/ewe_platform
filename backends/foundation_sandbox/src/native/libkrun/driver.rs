@@ -286,7 +286,7 @@ async fn spawn(ctx: Ctx, mut plan: KrunPlan) -> (KrunLaunch, Status) {
             TaskStatus::Ready(Err(SandboxError::HostNotConfigured.into())),
         );
     };
-    match spawn_runner(&host, &mut plan) {
+    match spawn_runner(&host, &mut plan).await {
         Ok(()) => (
             KrunLaunch::Spawn { ctx, plan },
             TaskStatus::Pending(CreateProgress::SubstrateStarted),
@@ -362,11 +362,9 @@ impl SandboxDriver for LibkrunDriver {
     fn default_root(&self, ctx: Ctx) -> BoxFuture<'_, SandboxResult<RootFs>> {
         Box::pin(async move {
             let host = SandboxHost::from_ctx(&ctx)?;
-            let store = crate::native::artifacts::ArtifactStore::new(
-                ctx,
-                host.config.cache_dir.clone(),
-            )
-            .with_limits(host.config.artifact_limits.clone());
+            let store =
+                crate::native::artifacts::ArtifactStore::new(ctx, host.config.cache_dir.clone())
+                    .with_limits(host.config.artifact_limits.clone());
             store
                 .alpine_rootfs_dir(GuestArch::host())
                 .await
@@ -675,7 +673,8 @@ async fn named_kernel(ctx: &Ctx, host: &SandboxHost, name: &str) -> SandboxResul
 
     let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
     store
-        .named_kernel(name, KernelDriver::Libkrun, GuestArch::host()).await?
+        .named_kernel(name, KernelDriver::Libkrun, GuestArch::host())
+        .await?
         .map(|(path, _)| path)
         .ok_or_else(|| {
             SandboxError::BinaryNotFound {
@@ -691,7 +690,8 @@ async fn named_kernel(_ctx: &Ctx, _host: &SandboxHost, name: &str) -> SandboxRes
         field: "kernel".to_string(),
         reason: format!("this build cannot resolve the named kernel {name}; give a file path"),
     }
-    .into())).await
+    .into()))
+    .await
 }
 
 /// Resolves every file of one virtual machine and makes its run directory.
@@ -851,7 +851,7 @@ async fn resolve_program(
 }
 
 /// Starts the runner process of one plan.
-fn spawn_runner(host: &SandboxHost, plan: &mut KrunPlan) -> SandboxResult<()> {
+async fn spawn_runner(host: &SandboxHost, plan: &mut KrunPlan) -> SandboxResult<()> {
     let (extra_fds, lifeline) = make_lifeline()?;
     let args = vec!["krun".to_string(), plan.config_path().display().to_string()];
     let spec = ProcessSpec {
@@ -865,7 +865,7 @@ fn spawn_runner(host: &SandboxHost, plan: &mut KrunPlan) -> SandboxResult<()> {
         kill_with_parent: cfg!(target_os = "linux"),
         extra_fds,
     };
-    let child = host.processes.spawn(spec)?;
+    let child = host.processes.spawn(spec).await?;
     plan.started = Some(KrunStarted {
         child: Arc::from(child),
         lifeline,
@@ -1346,7 +1346,7 @@ async fn run_in(
         kill_with_parent: true,
         extra_fds: Vec::new(),
     };
-    let child = host.processes.spawn(spec).ok()?;
+    let child = host.processes.spawn(spec).await.ok()?;
     let timer = ctx.require_env().ok()?.timer();
     let (exit, timed_out) =
         match select(child.wait(), timer.sleep_until(ctx.clone(), deadline)).await {
@@ -1380,7 +1380,11 @@ async fn probe_dir(ctx: &Ctx, host: &SandboxHost) -> Option<PathBuf> {
         let mut rng = rng.lock().ok()?;
         format!("{:016x}", rng.next_u64())
     };
-    let dir = host.run_root(ctx).await.ok()?.join(format!("probe-{suffix}"));
+    let dir = host
+        .run_root(ctx)
+        .await
+        .ok()?
+        .join(format!("probe-{suffix}"));
     files(ctx)
         .ok()?
         .create_directory_tree_async(dir.clone(), 0o700)

@@ -854,7 +854,7 @@ impl ArtifactStore {
             stderr: stderr.clone(),
             kill_with_parent: true,
             extra_fds: Vec::new(),
-        })?;
+        }).await?;
         let exit = child.wait().await?;
         if exit.code != Some(0) {
             let tail = files.read_file_tail_async(stderr.clone(), self.limits.max_error_message).await

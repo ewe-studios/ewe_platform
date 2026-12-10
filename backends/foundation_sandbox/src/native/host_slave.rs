@@ -100,26 +100,29 @@ impl HostSlaveDriver {
             .await
             .map_err(|error| file_error("write the host slave credential", error))?;
         drop(credential);
-        let child = host.processes.spawn(ProcessSpec {
-            program,
-            args: vec![
-                "slave".to_string(),
-                "--log-level".to_string(),
-                super::SlaveLogLevel::from_ctx(ctx).0.to_string(),
-                "--name".to_string(),
-                name.to_string(),
-                "--listen".to_string(),
-                format!("unix:{}", socket.display()),
-                "--token-file".to_string(),
-                token_file.display().to_string(),
-            ],
-            env: Vec::new(),
-            cwd: dir.clone(),
-            stdout: log.clone(),
-            stderr: log,
-            kill_with_parent: true,
-            extra_fds: Vec::new(),
-        })?;
+        let child = host
+            .processes
+            .spawn(ProcessSpec {
+                program,
+                args: vec![
+                    "slave".to_string(),
+                    "--log-level".to_string(),
+                    super::SlaveLogLevel::from_ctx(ctx).0.to_string(),
+                    "--name".to_string(),
+                    name.to_string(),
+                    "--listen".to_string(),
+                    format!("unix:{}", socket.display()),
+                    "--token-file".to_string(),
+                    token_file.display().to_string(),
+                ],
+                env: Vec::new(),
+                cwd: dir.clone(),
+                stdout: log.clone(),
+                stderr: log,
+                kill_with_parent: true,
+                extra_fds: Vec::new(),
+            })
+            .await?;
         Ok(Substrate {
             endpoint,
             root: RootSetup {
@@ -231,7 +234,8 @@ fn validate_host_spec(spec: &SandboxSpec) -> SandboxResult<()> {
 async fn run_dir(ctx: &Ctx, host: &SandboxHost, id: &SandboxId) -> SandboxResult<PathBuf> {
     let directory = Path::new("host-slaves").join(id.as_str());
     Ok(host
-        .run_root_for(ctx, &directory.join("slave.sock")).await?
+        .run_root_for(ctx, &directory.join("slave.sock"))
+        .await?
         .join(directory))
 }
 

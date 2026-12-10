@@ -923,7 +923,7 @@ async fn spawn(
             kill_with_parent: true,
             extra_fds: vec![(FRAME_DESCRIPTOR, child_fd)],
         };
-        match host.processes.spawn(spec) {
+        match host.processes.spawn(spec).await {
             Ok(child) => match NetworkRuntime::start(
                 config,
                 frames,
@@ -969,7 +969,7 @@ async fn spawn(
             kill_with_parent: true,
             extra_fds,
         };
-        match host.processes.spawn(spec) {
+        match host.processes.spawn(spec).await {
             Ok(vmm) => (Arc::from(vmm), None),
             Err(error) => {
                 return fail(guard, api_factory, error.current_context().clone(), &ctx).await;
@@ -1649,7 +1649,7 @@ async fn probe_version(ctx: &Ctx, host: &SandboxHost) -> Option<String> {
         kill_with_parent: true,
         extra_fds: Vec::new(),
     };
-    let child = host.processes.spawn(spec).ok()?;
+    let child = host.processes.spawn(spec).await.ok()?;
     let timer = ctx.require_env().ok()?.timer();
     let deadline = ctx.clock().now() + SandboxLimits::default().rpc_timeout;
     let timed_out = match select(child.wait(), timer.sleep_until(ctx.clone(), deadline)).await {

@@ -75,7 +75,6 @@ impl SandboxHost {
             .map(|host| (*host).clone())
             .ok_or_else(|| SandboxError::HostNotConfigured.into())
     }
-
 }
 
 /// Turns a slave endpoint into an RPC transport.
@@ -155,7 +154,7 @@ pub trait ProcessSpawner: Send + Sync + 'static {
     ///
     /// # Errors
     /// [`SandboxError::Io`] when the program cannot start.
-    fn spawn(&self, spec: ProcessSpec) -> SandboxResult<Box<dyn ChildProcess>>;
+    fn spawn(&self, spec: ProcessSpec) -> BoxFuture<'_, SandboxResult<Box<dyn ChildProcess>>>;
 
     /// Whether a process with `pid` exists.
     ///
