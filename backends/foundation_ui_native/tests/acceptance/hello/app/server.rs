@@ -35,7 +35,7 @@ fn publish_input(ctx: Ctx, channel: LiveChannel) -> Result<(), Error> {
 }
 
 fn hello_document(view: foundation_ui_http::Html) -> foundation_ui_http::Html {
-    web::document(view, "/")
+    web::document(view, "/", "bundle.js")
 }
 
 #[foundation_core::valtron::valtron(seed = 0)]

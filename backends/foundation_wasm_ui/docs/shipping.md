@@ -31,6 +31,10 @@ The output has the `.wasm`, a JS wrapper per entrypoint (with a
 `__EWE_WASM_LOAD__` seam), optional single-file bundles (wasm as base64), and
 runtime assets.
 
+A browser build writes `bundle.js`, `bundle.tools.js`, and the separate `foundation-ui-stats.js` module.
+The development wrapper imports `bundle.tools.js`. The release wrapper imports `bundle.js`.
+Check the repository runtime artifacts with `ewe-wasm-bundle task run wasm-bundle:runtime --check`.
+
 ## Serving without a bundler
 
 Enable `embedded-js` to embed the runtime modules as string constants. Serve each module at its import path and use a JavaScript media type.
@@ -63,12 +67,14 @@ and [`specifications/42-ui-component/`](../../../specifications/completed/42-ui-
 
 ## Read the current browser document
 
-Import `observeElements` and `waitForTextChange` from
-`@ewe-studios/foundation-wasm-ui`. Classic scripts use the same functions on
-`FoundationUiObservation` after they load the runtime bundle.
+Load the separate `foundation-ui-stats.js` module to measure the current document.
+A page that loads either classic runtime bundle can import the module by its served URL.
+During development and testing, load `bundle.tools.js` for the application runtime and browser test helpers.
+In production, load `bundle.js` or `bundle.min.js`. The package entry and production scripts start without a statistics request.
+Load one runtime bundle per page.
 
 ```javascript
-import { observeElements, waitForTextChange } from "@ewe-studios/foundation-wasm-ui";
+import { observeElements, waitForTextChange } from "@ewe-studios/foundation-wasm-ui/foundation-ui-stats.js";
 
 const selector = "#result";
 const before = observeElements([selector]);

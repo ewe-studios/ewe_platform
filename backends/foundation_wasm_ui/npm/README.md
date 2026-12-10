@@ -13,10 +13,16 @@ Use `bundle.min.js` for the smaller deployment file. Both install `FoundationUiB
 
 ## Observe a browser view
 
-Import `observeElements` and `waitForTextChange` from the package.
-Both classic bundles expose them on `FoundationUiObservation`.
+Use `bundle.tools.js` during development and testing. It runs the same application runtime and installs the observation and test helpers.
+Use `bundle.js` or `bundle.min.js` in production. Load one runtime bundle per page.
+
+Import the observation functions from the separate `foundation-ui-stats.js` export when you only need the statistics module.
+When you serve a classic bundle, copy the statistics module from `ui/runtimes` and import its served URL.
+The package entry and production bundles load independently of the statistics module.
 
 ```js
+import { observeElements, waitForTextChange } from "@ewe-studios/foundation-wasm-ui/foundation-ui-stats.js";
+
 const before = observeElements(["#status"]);
 const status = before.elements[0];
 const changed = await waitForTextChange("#status", status?.text ?? "", {

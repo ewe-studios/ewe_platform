@@ -160,6 +160,14 @@ fn run_plan(args: &ArgMatches) -> Result<(), BoxedError> {
     for file in generator.plan() {
         println!("  {} ({})", file.path.display(), file.kind);
     }
+    let output = args.get_one::<PathBuf>("output").expect("defaulted");
+    for name in ["bundle.js", "bundle.tools.js"] {
+        println!("  {} (runtime bundle)", output.join(name).display());
+    }
+    println!(
+        "  {} (runtime asset)",
+        output.join("foundation-ui-stats.js").display()
+    );
     Ok(())
 }
 
@@ -204,7 +212,7 @@ fn runtime_assets() -> Vec<(&'static str, &'static Path)> {
         "foundation-ui-wire.js",
         "foundation-ui-behaviours.js",
         "foundation-ui-bootstrap.js",
-        "foundation-ui-observation.js",
+        "foundation-ui-stats.js",
         "foundation-ui-actions.js",
         "platform-scheme-interceptor.js",
     );
@@ -212,5 +220,6 @@ fn runtime_assets() -> Vec<(&'static str, &'static Path)> {
         "bundle.js",
         Path::new("backends/foundation_wasm_ui/runtimes/foundation-ui-runtime.min.js"),
     ));
+    browser_assets!("bundle.tools.js");
     assets
 }

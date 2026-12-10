@@ -77,8 +77,7 @@ pub const FOUNDATION_UI_CONNECTIONS_JS: &str =
     include_str!("../runtimes/foundation-ui-connections.js");
 
 /// The browser measurements for text, bounds, and element identity.
-pub const FOUNDATION_UI_OBSERVATION_JS: &str =
-    include_str!("../runtimes/foundation-ui-observation.js");
+pub const FOUNDATION_UI_OBSERVATION_JS: &str = include_str!("../runtimes/foundation-ui-stats.js");
 
 /// The bootstrap module that loads and installs the user interface runtime.
 pub const FOUNDATION_UI_BOOTSTRAP_JS: &str = include_str!("../runtimes/foundation-ui-bootstrap.js");
@@ -94,7 +93,6 @@ pub const BROWSER_MODULES: &[(&str, &str)] = &[
     ("foundation-ui-connections.js", FOUNDATION_UI_CONNECTIONS_JS),
     ("foundation-ui-frames.js", FOUNDATION_UI_FRAMES_JS),
     ("foundation-ui-live.js", FOUNDATION_UI_LIVE_JS),
-    ("foundation-ui-observation.js", FOUNDATION_UI_OBSERVATION_JS),
     ("foundation-ui-recovery.js", FOUNDATION_UI_RECOVERY_JS),
     ("foundation-ui-vocab.js", FOUNDATION_UI_VOCAB_JS),
     ("foundation-ui-wire.js", FOUNDATION_UI_WIRE_JS),

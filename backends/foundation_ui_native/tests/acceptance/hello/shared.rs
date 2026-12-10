@@ -39,13 +39,28 @@ async fn render(platform: NativePlatform, (ctx, actions): (Ctx, ActionRegistry))
 }
 
 pub(super) fn register_index(server: &ServerStub, index: application::IndexView, hold: bool) {
+    register_index_with_runtime(server, index, hold, "bundle.tools.js");
+}
+
+pub(super) fn register_index_with_runtime(
+    server: &ServerStub,
+    index: application::IndexView,
+    hold: bool,
+    runtime: &'static str,
+) {
+    let document: fn(foundation_ui_http::Html) -> foundation_ui_http::Html =
+        if runtime == "bundle.js" {
+            |view| web::document(view, APP_ASSET_PREFIX, "bundle.js")
+        } else {
+            |view| web::document(view, APP_ASSET_PREFIX, "bundle.tools.js")
+        };
     let index = Arc::new(index);
     let route = Arc::new(
         MediaHtmlRoute::new(move |request| {
             let index = Arc::clone(&index);
             async move { web::render(&index, request).await }
         })
-        .with_document(|view| web::document(view, APP_ASSET_PREFIX)),
+        .with_document(document),
     );
     server
         .register_view(

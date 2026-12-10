@@ -296,6 +296,21 @@ The three browser captures measure 756 by 469 pixels.
 Pixels change within a 202-by-34 rectangle below the upper greeting.
 The browser build tools pass all twelve tests, including the Cargo build hook.
 
+### Select the browser runtime by environment
+
+The production browser entry uses `bundle.js`.
+Development and acceptance use `bundle.tools.js` for the same runtime and test helpers.
+Both scripts come from the same application entry and each page loads one runtime script.
+The package also exports `foundation-ui-stats.js` for an explicit import.
+The updated browser evidence is in `.artefacts/hello/web-stats`.
+Thirteen build-tool tests pass, including artifact selection for development and release.
+The official npm archive passes seven Chromium checks.
+The tests cover production startup, explicit module import, and startup with the tools bundle alone.
+The ordinary Hello service renders its greeting in Chromium with only `/bundle.js` as JavaScript.
+Both acceptance cases pass with the tools bundle. The local case also passes with the production bundle.
+Each case checks its single runtime request. The production case checks that neither tooling global appears.
+The development and production local captures match. The update changes pixels below the upper greeting.
+
 ### Extract Android screen support
 
 The Android screen helper resolves and launches the package's normal activity.

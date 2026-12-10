@@ -1,6 +1,6 @@
 //! Observe the shared view through the production runtime in Chromium.
 
-use super::shared::{application::IndexView, register_index};
+use super::shared::{application::IndexView, register_index_with_runtime};
 use super::{HelloObservation, HelloProtocol, RemoteHelloProtocol, RemoteObservation};
 use std::time::Duration;
 
@@ -30,35 +30,43 @@ impl HelloProtocol for BrowserHelloDriver {
         let mut server = blocking::unblock(move || ServerStub::start(ctx, None))
             .await
             .expect("start the fixture server");
-        register_index(
+        let production = std::env::var_os("EWE_HELLO_PRODUCTION_RUNTIME").is_some();
+        let runtime = if production {
+            "bundle.js"
+        } else {
+            "bundle.tools.js"
+        };
+        register_index_with_runtime(
             &server,
             IndexView::new(
                 "hello",
                 super::shared::application::IndexSource::ServerBacked,
             ),
             false,
+            runtime,
         );
-        register_assets(&server).await;
+        register_assets_with_runtime(&server, runtime).await;
         let endpoint = server.endpoint().to_owned();
-        let observation = blocking::unblock(move || observe_local(&browser, &endpoint)).await;
+        let observation =
+            blocking::unblock(move || observe_local(&browser, &endpoint, runtime)).await;
         server.shutdown().await.expect("stop the fixture server");
         observation
     }
 }
 
 pub(super) async fn register_assets(server: &ServerStub) {
-    for (name, source) in foundation_wasm_ui::embedded::BROWSER_MODULES {
-        server
-            .register_asset(name, "text/javascript", source.as_bytes().to_vec())
-            .expect("register the runtime module");
-    }
+    register_assets_with_runtime(server, "bundle.tools.js").await;
+}
+
+async fn register_assets_with_runtime(server: &ServerStub, runtime: &str) {
+    let source: &[u8] = if runtime == "bundle.js" {
+        include_bytes!("../../../../../../foundation_wasm_ui/runtimes/bundle.js")
+    } else {
+        include_bytes!("../../../../../../foundation_wasm_ui/runtimes/bundle.tools.js")
+    };
     server
-        .register_asset(
-            "hello.js",
-            "text/javascript",
-            include_bytes!("../../app/web/hello.js").to_vec(),
-        )
-        .expect("register the Hello script");
+        .register_asset(runtime, "text/javascript", source.to_vec())
+        .expect("register the browser runtime");
     server
         .register_asset(
             "theme.json",
@@ -93,13 +101,14 @@ fn launch_browser() -> BrowserDriver<'static> {
         .expect("launch Chromium for the Hello fixture")
 }
 
-fn observe_local(browser: &BrowserDriver<'_>, endpoint: &str) -> HelloObservation {
+fn observe_local(browser: &BrowserDriver<'_>, endpoint: &str, runtime: &str) -> HelloObservation {
     let page = browser.new_page().expect("open the Hello tab");
     page.goto(&format!("{endpoint}/"))
         .expect("open the Hello page");
-    wait_for_app(&page);
+    wait_for_app(&page, runtime);
     let element = page.locator("#shared-hello");
     let text = match element.expect().to_be_visible() {
+        Ok(()) if runtime == "bundle.js" => element.text().expect("read the production greeting"),
         Ok(()) => {
             page.observe_elements(&["#shared-hello"])
                 .expect("measure the visible greeting")
@@ -144,7 +153,7 @@ impl RemoteHelloProtocol for RemoteBrowserDriver {
             let page = browser.new_page().expect("open the browser tab");
             page.goto(&format!("{}/", endpoint.trim_end_matches('/')))
                 .expect("open the server page");
-            wait_for_app(&page);
+            wait_for_app(&page, "bundle.tools.js");
             let (initial, local_identity) = observe(&page, "initial");
             let previous = initial.server_text.clone();
             replies
@@ -202,11 +211,25 @@ impl RemoteHelloProtocol for RemoteBrowserDriver {
     }
 }
 
-fn wait_for_app(page: &Page<'_>) {
+fn wait_for_app(page: &Page<'_>, runtime: &str) {
     page.locator("#application[data-ready=true]")
         .expect()
         .to_be_visible()
         .expect("wait for the browser runtime to attach");
+    let runtime_requests = page
+        .eval("performance.getEntriesByType('resource').map(entry => new URL(entry.name).pathname).filter(path => path.endsWith('.js')).sort()")
+        .expect("read the browser script requests");
+    assert_eq!(
+        runtime_requests,
+        serde_json::json!([format!("/app/{runtime}")]),
+        "Request exactly one runtime script",
+    );
+    assert_eq!(
+        page.eval("'FoundationUiObservation' in globalThis || '__primalTest' in globalThis")
+            .expect("check the browser tooling")
+            .as_bool(),
+        Some(runtime == "bundle.tools.js"),
+    );
 }
 
 const LOCAL_GREETING: &str = "#hello-local #local-hello";

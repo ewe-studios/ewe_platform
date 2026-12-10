@@ -1,4 +1,4 @@
-"""Install one archive outside the checkout and exercise all three browser entries."""
+"""Exercise production, tooling, and explicit module imports from an installed archive."""
 import argparse
 import functools
 import http.server
@@ -28,6 +28,20 @@ const runtime = {
 registerFrameApp(runtime, {document});
 window.addEventListener('load', async () => {
   const assert = (condition, message) => { if (!condition) throw Error(message); };
+  const tools = globalThis.toolsBundle === true;
+  assert(('FoundationUiObservation' in globalThis) === tools, 'select the observation global by bundle');
+  assert(('__primalTest' in globalThis) === tools, 'select the test global by bundle');
+  if (!tools && !globalThis.statsModule) {
+    document.querySelector('button').click();
+    assert(mount.textContent === 'Updated', 'render the callback without statistics');
+    assert(!('FoundationUiObservation' in globalThis), 'normal rendering installs no observer');
+    document.body.dataset.verified = 'yes';
+    return;
+  }
+  const {observeElements, waitForTextChange} = tools
+    ? globalThis.FoundationUiObservation
+    : await import(globalThis.statsModule);
+  if (tools) assert(__primalTest.batchLayout(['output']).output.width > 0, 'measure with the test helper');
   const measured = () => observeElements(['output', '#missing']);
   const initial = measured();
   const before = initial.elements[0];
@@ -83,27 +97,43 @@ with tempfile.TemporaryDirectory(prefix="ewe-npm-consumer-") as tmp:
     (root / "package.json").write_text(json.dumps({"private": True, "type": "module"}))
     subprocess.run(["npm", "install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", str(archive)], cwd=root, check=True)
     package = root / "node_modules/@ewe-studios/foundation-wasm-ui"
+    assert (package / "ui/runtimes/foundation-ui-stats.js").is_file()
     assert (package / "bundle.min.js").stat().st_size < (package / "bundle.js").stat().st_size
-    (root / "entry.js").write_text('import {WasmLoader, createApp, registerFrameApp, observeElements, waitForTextChange} from "@ewe-studios/foundation-wasm-ui";\n' + exercise)
+    (root / "entry.js").write_text('import {WasmLoader, createApp, registerFrameApp} from "@ewe-studios/foundation-wasm-ui";\n' + exercise)
+    (root / "stats-entry.js").write_text('export {observeElements, waitForTextChange} from "@ewe-studios/foundation-wasm-ui/foundation-ui-stats.js";\n')
     subprocess.run(["npx", "--yes", "esbuild@0.28.2", "entry.js", "--bundle", "--outfile=consumer.js"], cwd=root, check=True)
+    subprocess.run(["npx", "--yes", "esbuild@0.28.2", "stats-entry.js", "--bundle", "--format=esm", "--outfile=stats-consumer.js"], cwd=root, check=True)
+    shutil.copyfile(package / "ui/runtimes/foundation-ui-stats.js", root / "foundation-ui-stats.js")
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=tmp))
     worker = threading.Thread(target=server.serve_forever, daemon=True)
     worker.start()
     try:
-        for filename in ["consumer.js", "bundle.js", "bundle.min.js"]:
+        for filename in ["consumer.js", "bundle.js", "bundle.min.js", "bundle.tools.js"]:
             follow = ""
             if filename != "consumer.js":
                 shutil.copyfile(package / filename, root / filename)
-                follow = "<script>const {createApp, registerFrameApp} = FoundationUiBootstrap; const {WasmLoader} = FoundationWasmRuntime; const {observeElements, waitForTextChange} = FoundationUiObservation;" + exercise + "</script>"
-            (root / "index.html").write_text('<body><button primal:onclick="callback-7">Update</button><output>Initial</output><script src="' + filename + '"></script>' + follow + '</body>')
-            server.scripts = []
-            with tempfile.TemporaryDirectory(dir=root) as profile:
-                run = subprocess.run([options.chrome, "--headless", "--disable-gpu", "--no-sandbox", "--disable-background-networking",
-                                      "--user-data-dir=" + profile, "--virtual-time-budget=1000", "--dump-dom", "http://127.0.0.1:" + str(server.server_port)],
-                                     capture_output=True, text=True, check=True, timeout=60)
-            assert 'data-verified="yes"' in run.stdout, filename
-            assert server.scripts == ["/" + filename], server.scripts
-            print(filename, "verified callback rendering and browser observations")
+                follow = "<script>const {createApp, registerFrameApp} = FoundationUiBootstrap; const {WasmLoader} = FoundationWasmRuntime;" + exercise + "</script>"
+            tools = filename == "bundle.tools.js"
+            if filename != "consumer.js":
+                source = (root / filename).read_text()
+                assert ("FoundationUiObservation" in source) == tools
+                assert ("__primalTest" in source) == tools
+            for enable_stats in ((False,) if tools else (False, True)):
+                stats_path = "/stats-consumer.js" if filename == "consumer.js" else "/foundation-ui-stats.js"
+                opt_in = f"<script>globalThis.statsModule = {json.dumps(stats_path)}</script>" if enable_stats else ""
+                if tools:
+                    opt_in = "<script>globalThis.toolsBundle = true</script>"
+                (root / "index.html").write_text('<body><button primal:onclick="callback-7">Update</button><output>Initial</output>' + opt_in + '<script src="' + filename + '"></script>' + follow + '</body>')
+                server.scripts = []
+                with tempfile.TemporaryDirectory(dir=root) as profile:
+                    run = subprocess.run([options.chrome, "--headless", "--disable-gpu", "--no-sandbox", "--disable-background-networking",
+                                          "--user-data-dir=" + profile, "--virtual-time-budget=1000", "--dump-dom", "http://127.0.0.1:" + str(server.server_port)],
+                                         capture_output=True, text=True, check=True, timeout=60)
+                assert 'data-verified="yes"' in run.stdout, (filename, enable_stats, run.stderr)
+                expected = ["/" + filename, stats_path] if enable_stats else ["/" + filename]
+                assert server.scripts == expected, (filename, enable_stats, server.scripts)
+                mode = "application with tools" if tools else "explicit statistics import" if enable_stats else "production startup without tooling"
+                print(filename, "verified", mode)
     finally:
         server.shutdown()
         server.server_close()

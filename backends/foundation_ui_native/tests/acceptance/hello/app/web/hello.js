@@ -1,4 +1,4 @@
-import { createApp } from "./foundation-ui-bootstrap.js";
+const { createApp } = globalThis.FoundationUiBootstrap;
 
 const mount = document.querySelector("#application");
 const app = createApp({ mount, view: "hello", transport: false });

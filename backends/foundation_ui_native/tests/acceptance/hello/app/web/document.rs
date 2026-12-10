@@ -10,9 +10,11 @@ pub(crate) async fn render(view: &IndexView, request: ViewRequest) -> Result<Htm
         .map_err(|error| ViewError::Render(error.to_string()))
 }
 
-pub(crate) fn document(view: Html, assets: &str) -> Html {
+pub(crate) fn document(view: Html, assets: &str, runtime: &str) -> Html {
     let css = format!("{assets}theme.css");
-    let module = format!("{assets}hello.js");
+    // Evaluate the runtime and app boot in the same module graph. The runtime
+    // installs custom elements on a microtask.
+    let module = format!("import '{assets}{runtime}';\n{}", include_str!("hello.js"));
     let head = element(
         "head",
         &[],
@@ -35,11 +37,7 @@ pub(crate) fn document(view: Html, assets: &str) -> Html {
         &[],
         vec![
             element("main", &[("id", "application")], vec![view]),
-            element(
-                "script",
-                &[("type", "module"), ("src", &module)],
-                Vec::new(),
-            ),
+            element("script", &[("type", "module")], vec![Html::text(module)]),
         ],
     );
     element("html", &[("lang", "en")], vec![head, body])

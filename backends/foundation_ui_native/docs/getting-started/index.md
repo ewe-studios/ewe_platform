@@ -74,7 +74,7 @@ Check that the upper greeting stays **hello** and the lower greeting changes to 
 
 If you chose the browser, follow the FieldNotes web walkthrough in place of the mobile starter. Check that the first click changes the count from `0` to `1`. [Generated web starter](../../../../bin/ewe_ui/doc/getting-started/index.md)
 
-For a negotiated browser index, use Hello as a reference. Its acceptance driver supplies the runtime scripts and generated theme. [Browser asset setup](../../tests/acceptance/hello/infra/drivers/web.rs)
+For a negotiated browser index, use Hello as a reference. Its acceptance driver supplies `bundle.tools.js` and the generated theme. When serving the browser with the Hello demo service, put `bundle.js` in its asset directory. [Browser asset setup](../../tests/acceptance/hello/infra/drivers/web.rs)
 
 ## Troubleshoot a mobile checkout build
 

@@ -252,7 +252,9 @@ The observation library compares the current text before it waits for a change.
 It disconnects its observer after a change or a timeout.
 The browser holds element identities with weak references, which allow it to release removed elements.
 The driver compares identities without adding attributes or changing page content.
-Use the same package API in the module entry and both classic bundles.
+The statistics module remains an explicit package import.
+The development bundle adds the test helpers to the application runtime.
+The production bundle uses the application runtime by itself.
 
 The shared Cargo target reports an unknown desktop action configuration in two browser builds.
 The source helper emits a check for this role. Compare its output with a fresh build.
@@ -274,3 +276,12 @@ Instrumentation tests confirm valid, missing, and invalid asset behavior.
 The first launch test found missing launcher intent flags before device verification.
 Issue #1850 records this defect. The same change fixes the flags and will close the issue.
 The focused Rust tests, Android theme tests, and both Android Hello cases pass.
+
+## 24. Boot the app before a frame mount connects
+
+The classic runtime schedules custom element registration on a microtask.
+A separate app script can install the frame runtime after a mount connects.
+Without a frame binding, the mount sends a POST request and receives status 405.
+Hello imports its selected bundle from the app boot module.
+The module runs app boot before the registration microtask connects the mount.
+[Classic runtime mount issue](https://github.com/ewe-studios/ewe_platform/issues/1851)

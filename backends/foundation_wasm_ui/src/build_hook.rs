@@ -1,12 +1,12 @@
 //! Generate browser runtime scripts for a Cargo consumer.
 pub use crate::binding_build::bindings;
-use crate::runtime_build::{generate, MINIFIED, READABLE};
+use crate::runtime_build::{generate, MINIFIED, READABLE, TOOLS};
 use std::{fs, io, path::Path, prelude::rust_2021::*};
 
 /// Version shared by Cargo and the public JavaScript package.
 pub const RUNTIME_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Build the classic browser runtime in the calling package's Cargo output directory.
+/// Build the classic browser runtime and its optional tooling script in the calling package's Cargo output directory.
 ///
 /// # Errors
 /// Returns a missing output directory, source, or bundling error.
@@ -43,7 +43,7 @@ fn copy_runtime(runtime: &Path, destination: &Path) -> io::Result<()> {
         let entry = entry?;
         let name = entry.file_name();
         if entry.path().extension().is_some_and(|ext| ext == "js")
-            && [READABLE, MINIFIED, "bundle.js"]
+            && [READABLE, MINIFIED, TOOLS, "bundle.js"]
                 .iter()
                 .all(|skip| name != *skip)
         {

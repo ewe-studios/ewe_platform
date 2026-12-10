@@ -175,6 +175,74 @@ fn scanned_modes_generate_the_same_rust_sources_that_build_uses() {
     fs::remove_dir_all(fixture).unwrap();
 }
 
+#[test]
+fn browser_build_selects_one_runtime_and_writes_both_bundles() {
+    use foundation_wasm_ui::build_tools::WasmBundleGenerator;
+    use std::fs;
+
+    let root = tempfile::tempdir().unwrap();
+    let crate_dir = root.path().join("app");
+    fs::create_dir_all(crate_dir.join("src")).unwrap();
+    fs::write(
+        crate_dir.join("Cargo.toml"),
+        "[workspace]\n[package]\nname='sample'\nversion='1.0.0'\nedition='2021'\n[lib]\ncrate-type=['cdylib','rlib']\n",
+    )
+    .unwrap();
+    fs::write(crate_dir.join("src/lib.rs"), "pub fn app() {}").unwrap();
+
+    let production = root.path().join("bundle.js");
+    let tools = root.path().join("bundle.tools.js");
+    let stats = root.path().join("foundation-ui-stats.js");
+    fs::write(&stats, "export const stats = true;").unwrap();
+    fs::write(&production, "globalThis.appRuntime = true;").unwrap();
+    fs::write(
+        &tools,
+        "globalThis.appRuntime = true; globalThis.tools = true;",
+    )
+    .unwrap();
+    let assets = [
+        ("bundle.js", production.as_path()),
+        ("bundle.tools.js", tools.as_path()),
+        ("foundation-ui-stats.js", stats.as_path()),
+    ];
+    for (release, profile, runtime) in [
+        (true, "release", "bundle.js"),
+        (false, "uat", "bundle.tools.js"),
+    ] {
+        let target = crate_dir
+            .join("target/wasm32-unknown-unknown")
+            .join(profile);
+        fs::create_dir_all(&target).unwrap();
+        fs::write(target.join("sample.wasm"), b"\0asm\x01\0\0\0").unwrap();
+        let output = root.path().join(profile);
+        let generator = WasmBundleGenerator::from_annotations(
+            &crate_dir,
+            &output,
+            &[("wasm_bin", "app")],
+            true,
+        )
+        .unwrap();
+        generator
+            .execute_for_lib_crate("sample", release, false, &assets)
+            .unwrap();
+        let wrapper = fs::read_to_string(output.join("app.js")).unwrap();
+        assert_eq!(
+            wrapper
+                .lines()
+                .filter(|line| line.starts_with("import "))
+                .count(),
+            1
+        );
+        assert!(wrapper.contains(&format!("import './{runtime}';")));
+        for (name, source) in assets {
+            assert_eq!(
+                fs::read(output.join(name)).unwrap(),
+                fs::read(source).unwrap()
+            );
+        }
+    }
+}
+
 #[cfg(feature = "tasks")]
 #[test]
 fn runtime_task_checks_both_outputs_without_rewriting_them() {
@@ -185,6 +253,16 @@ fn runtime_task_checks_both_outputs_without_rewriting_them() {
     std::fs::write(
         runtime.join("runtime-entry.js"),
         "globalThis.booted = true;",
+    )
+    .unwrap();
+    std::fs::write(
+        runtime.join("tools-entry.js"),
+        "import './runtime-entry.js'; import './foundation-ui-stats.js';",
+    )
+    .unwrap();
+    std::fs::write(
+        runtime.join("foundation-ui-stats.js"),
+        "globalThis.stats = true;",
     )
     .unwrap();
     let run = |check: bool| {
@@ -201,7 +279,13 @@ fn runtime_task_checks_both_outputs_without_rewriting_them() {
     };
     assert!(run(false).status.success());
     assert!(run(true).status.success());
-    for name in ["foundation-ui-runtime.js", "foundation-ui-runtime.min.js"] {
+    for name in [
+        "bundle.js",
+        "bundle.tools.js",
+        "foundation-ui-stats.js",
+        "foundation-ui-runtime.js",
+        "foundation-ui-runtime.min.js",
+    ] {
         let path = output.join(name);
         let original = std::fs::read(&path).unwrap();
         std::fs::write(&path, b"changed").unwrap();
@@ -243,8 +327,10 @@ fn cargo_hook_generates_both_distributions() {
     for name in [
         "runtime-entry.js",
         "foundation-ui-actions.js",
-        "foundation-ui-observation.js",
         "foundation-ui-vocab.js",
+        "tools-entry.js",
+        "foundation-ui-stats.js",
+        "primal-test.js",
     ] {
         assert!(
             tracked
@@ -257,4 +343,19 @@ fn cargo_hook_generates_both_distributions() {
     let readable = std::fs::read(output.path().join(names[0])).unwrap();
     let minified = std::fs::read(output.path().join(names[1])).unwrap();
     assert!(!minified.is_empty() && minified.len() < readable.len());
+    for bundle in [readable, minified] {
+        let script = String::from_utf8(bundle).unwrap();
+        assert!(!script.contains("FoundationUiObservation"));
+        assert!(!script.contains("__primalTest"));
+    }
+    let tools = std::fs::read_to_string(output.path().join("bundle.tools.js")).unwrap();
+    assert!(tools.contains("FoundationUiObservation"));
+    assert!(tools.contains("__primalTest"));
+    assert!(tools.contains("FoundationUiBootstrap"));
+    let stats = std::fs::read_to_string(output.path().join("foundation-ui-stats.js")).unwrap();
+    assert!(stats.contains("export function observeElements"));
+    assert_eq!(
+        std::fs::read(output.path().join("bundle.js")).unwrap(),
+        std::fs::read(output.path().join("foundation-ui-runtime.js")).unwrap()
+    );
 }
