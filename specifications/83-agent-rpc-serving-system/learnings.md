@@ -1,0 +1,9 @@
+# Learnings
+
+## Verify the distinct owner boundary
+
+A successful second create cannot prove that the first create succeeded.
+The fixture checks both responses and reads both Durable Object identifiers from the instance index.
+The model stub observes the actual prompt histories on the local Worker.
+History for the second owner contains its own marker and no marker from the first owner.
+[Issue #987](https://github.com/ewe-studios/ewe_platform/issues/987)

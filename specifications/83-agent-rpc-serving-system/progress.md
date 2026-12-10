@@ -325,3 +325,12 @@ The simulation manifest declares its authentication dependency directly.
 The locked Cargo metadata check passes for the simulation workspace.
 Cargo regenerates the same lockfile bytes.
 [Crate matrix blocker](https://github.com/ewe-studios/ewe_platform/issues/1717)
+
+## Verify separate Agent RPC owners on one Worker
+
+A local workerd session uses the production authentication and Durable Object registry.
+Two fixture owners create the same instance name.
+The fixture checks distinct object identifiers and separate prompt histories.
+Both deletes succeed and leave no instance index rows.
+The required test rejects either missing identity. The credential-free suite stays usable.
+[Repeat the fixture](../../examples/cf-agent-rpc/README.md#verify-two-owners-with-the-same-instance-name) · [Issue #987](https://github.com/ewe-studios/ewe_platform/issues/987)

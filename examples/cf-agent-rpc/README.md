@@ -49,3 +49,27 @@ caller, so a forged header has no effect.
 `DestroyInstance` uploads the session history to R2 as gzip JSON lines, then
 deletes the DO storage. A failed upload keeps the storage and reports
 `UNAVAILABLE`.
+
+## Verify two owners with the same instance name
+
+Build the example with `worker-build --release` from this directory.
+Use a private directory for three fixture files.
+
+| File | Contents |
+| --- | --- |
+| `public.json` | Public keys for the local Worker's signed-secret verifier. |
+| `owner-a` | A signed Agent RPC access secret for the first test owner. |
+| `owner-b` | A signed Agent RPC access secret for the second test owner. |
+
+Set the audience of both fixture secrets to `https://agents.fixture.invalid`.
+Use separate test identities. Use keys that belong to the fixture.
+Set `CF_AGENT_RPC_FIXTURE_DIR` to that directory and `EWE_WRANGLER_BIN` to the Wrangler executable.
+Run this command from the workspace root.
+
+```sh
+node examples/cf-agent-rpc/test/owner-isolation.mjs
+```
+
+The fixture starts a local Worker with a model stub. Both creates must succeed.
+The model stub checks each owner's prompt history, and the fixture checks that both records are removed.
+The command fails if either fixture identity is missing.
