@@ -5,7 +5,9 @@ Status: proposed architecture. The catalog comes from the [Lets Design check ind
 ## Decision and terms
 
 Application authors need the same finding from the same measurements and rule settings.
-Collect evidence through each host. Evaluate each rule only when the evidence meets its requirements.
+Prefer direct observations from the running browser or device for every check that the host supports.
+After an edit reaches the running application, collect fresh observations and rerun the affected checks.
+Evaluate each rule against one recorded snapshot so the result can be replayed.
 
 | Term | Meaning |
 | --- | --- |
@@ -23,8 +25,8 @@ Collect evidence through each host. Evaluate each rule only when the evidence me
 ```mermaid
 flowchart LR
     Browser[Live browser] --> Snap[Typed observations]
-    Source[Parsed HTML] --> Snap
-    Native[Native window or authored view] --> Snap
+    Source[File or supplied markup fragment] --> Snap
+    Native[Live native window] --> Snap
     Snap --> Wasm[Reference Rust rules in Wasm]
     Snap --> NativeRust[Same Rust rules in a native build]
     Snap --> JS[Selected direct JavaScript checks]
@@ -38,7 +40,9 @@ Each adapter identifies the evidence it can supply. Pure rules inspect those val
 - Extend [foundation-ui-stats.js](../backends/foundation_wasm_ui/runtimes/foundation-ui-stats.js) with side-effect-free reads of named targets, ranges, computed styles, and geometry.
 - Register observation and rule modules through the tooling entry. Development and tests load `bundle.tools.js`. Production loads `bundle.js`.
 - Keep browser session control, viewport selection, screenshots, and error-event collection in [foundation_browser](../backends/foundation_browser).
-- Use `HTMLParser::parse` in [foundation_html](../backends/foundation_html/src/parsers.rs). Its tree retains attributes, children, and source offsets. Report parse failures and unresolved dynamic content.
+- Use `HTMLParser::parse` for file processing or when a caller needs a structured tree from a supplied HTML fragment.
+  The [parser](../backends/foundation_html/src/parsers.rs) retains attributes, children, and source offsets. Label these observations as source evidence.
+  Read the live DOM directly for browser checks. If a required live measurement is unavailable, record the reason and return `unknown`.
 - Implement every reference rule in Rust and compile the core to Wasm. Compile the same source natively for offline checks.
 - Use [foundation_wasm](../backends/foundation_wasm/src) for the Wasm boundary. Pass versioned snapshots and settings into the core. Return findings through the same contract.
 - Keep the catalog separate from collection. Add a rule by declaring its required observations, settings, evaluation function, and evidence fixtures.
@@ -93,8 +97,8 @@ The catalog declares no native surfaces. Prove each native adaptation separately
 | iOS | Use the retained XCTest window for named text, bounds, and captures. Use authored theme data when the caller supplies it. | Distinguish selected-window evidence from full-display captures. |
 | GPUI desktop | Use native window identity, accessibility text and bounds, and actual window captures on each desktop system. | Authored Foundation view data and final window pixels provide separate observations. |
 
-For example, Rust can detect an authored heading jump from level two to level four.
-A browser can separately check the visible headings after the application changes state.
+For example, change a visible heading from level four to level three while the page stays open.
+Observe the updated heading sequence in that document and verify that the original skipped-level finding clears.
 For contrast, record both resolved colors. Return `unknown` when a composited backdrop prevents a reliable measurement.
 
 ## Results and repeatability
