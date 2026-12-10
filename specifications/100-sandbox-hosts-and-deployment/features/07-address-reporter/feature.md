@@ -81,3 +81,12 @@ Keep the current HTTPS source and both reporting destinations.
 Verify successful and malformed replies, a mismatched sender, a private address, and a timeout without real network access.
 Check the real Tower gateway with a read-only discovery or an isolated test destination.
 The outside-network WireGuard acceptance still needs a reachable router path and a separate client network.
+
+### Verified router source
+
+The Linux adapter read Dark Tower's IPv4 default route and sent only the NAT-PMP public address request.
+The gateway returned a public IPv4 address. A controlled in-memory destination verified the address passed validation.
+The reporter tests cover packet sender and shape, timeout, IPv6 configuration, and no publication of a private address.
+Use `router_timeout_milliseconds` in `[service]` to change the two-second default.
+See [Report a changing router address](../../../../backends/foundation_sandbox/docs/guides/how-to-report-a-router-address.md).
+Production DNS and outside-network access were not exercised.

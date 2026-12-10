@@ -81,6 +81,7 @@ The client created a Docker sandbox, received an exact guest reply, stopped the 
 The host refused a revoked device.
 The direct TCP listener returned HTTP status 404 for a management request.
 The signed Apple Silicon package ran directly on macOS and connected to Dark Tower over a local network.
+Dark Tower used a diagnostic build for this successful replay.
 Fresh processes used the saved registration after its invitation expired.
 A separate expired invitation failed enrollment. The native client used only the sandbox name for command and stop.
 The operator tested both the host default and an explicit Docker selection. Both guests stopped.

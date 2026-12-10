@@ -723,3 +723,9 @@ An empty exporter lock identifies files from a partial export.
 Without a lock, only the consistent disk, build record, and checksum identify a copied export.
 An isolated file with a generated-looking name can be an authored input.
 Do not remove the whole directory from the archive.
+
+### Router WAN protocol
+
+A bounded NAT-PMP address request on Tower returned a public IPv4 address.
+The gateway received no mapping operations.
+The protocol does not supply IPv6. Use the configured HTTPS source when NAT-PMP is unavailable.

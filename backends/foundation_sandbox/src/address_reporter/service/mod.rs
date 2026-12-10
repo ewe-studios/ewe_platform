@@ -1,6 +1,8 @@
 //! Native reporter setup for a process that runs under a service manager.
 
 mod https;
+#[cfg(target_os = "linux")]
+mod router_wan;
 
 use std::io::ErrorKind;
 use std::net::IpAddr;
@@ -23,12 +25,14 @@ use serde::{Deserialize, Serialize};
 use crate::project_deploy::{RegistryError, RegistryFiles};
 
 use super::{
-    run, AddressFamily, CloudflareDnsDestination, CredentialSource, Destination, Discovery,
-    EffectError, GatewayHttpsDiscovery, Manifest, ManifestError, ReporterEnv, ReporterError,
-    ReporterState, ReportingDestination,
+    run, AddressDiscovery, AddressFamily, CloudflareDnsDestination, CredentialSource, Destination,
+    Discovery, EffectError, GatewayHttpsDiscovery, Manifest, ManifestError, ReporterEnv,
+    ReporterError, ReporterState, ReportingDestination,
 };
 
 pub use https::HttpsAddressDestination;
+#[cfg(target_os = "linux")]
+pub use router_wan::linux_router_wan_discovery;
 
 /// Why the native reporter cannot start or continue.
 #[derive(Debug, Display, Error)]
@@ -44,7 +48,7 @@ pub enum ServiceError {
     #[display("{_0}")]
     Manifest(ManifestError),
     /// The selected discovery source needs a different native adapter.
-    #[display("the standalone reporter requires the gateway-https discovery source")]
+    #[display("the standalone reporter supports gateway-https or Linux router-wan with ipv4")]
     Source,
     /// The state path cannot be opened or is also the manifest path.
     #[display("the reporter state file path is not available")]
@@ -127,9 +131,26 @@ pub async fn run_service(ctx: &Ctx, files: ServiceFiles) -> Result<(), ServiceEr
     let manifest = manifest_file
         .read_manifest(state_storage.max_record_bytes)
         .await?;
-    if !matches!(manifest.discovery(), Discovery::GatewayHttps { .. }) {
-        return Err(ServiceError::Source);
-    }
+
+    let http = HttpClientBuilder::new()
+        .max_redirects(0)
+        .refuse_https_downgrade(true)
+        .build();
+    let discovery: Arc<dyn AddressDiscovery> = match manifest.discovery() {
+        Discovery::GatewayHttps { .. } => Arc::new(GatewayHttpsDiscovery::new(http.clone())),
+        #[cfg(target_os = "linux")]
+        Discovery::RouterWan { .. } => {
+            let files = ctx.get::<NativeFs>().ok_or(ServiceError::Environment)?;
+            Arc::new(linux_router_wan_discovery(
+                ctx,
+                (*files).clone(),
+                environment.timer(),
+                manifest.router_timeout(),
+                state_storage.max_record_bytes,
+            ))
+        }
+        _ => return Err(ServiceError::Source),
+    };
     let _state_lock = state_storage
         .lock("/", &format!(".{}.lock", state_file.name))
         .await
@@ -137,18 +158,14 @@ pub async fn run_service(ctx: &Ctx, files: ServiceFiles) -> Result<(), ServiceEr
             RegistryError::Busy => ServiceError::StateInUse,
             _ => ServiceError::StateFile,
         })?;
-    let http = HttpClientBuilder::new()
-        .max_redirects(0)
-        .refuse_https_downgrade(true)
-        .build();
     let reporting: Arc<dyn ReportingDestination> = match manifest.destination() {
         Destination::CloudflareDns { .. } => {
-            Arc::new(CloudflareDnsDestination::new(ApiClient::new(http.clone())))
+            Arc::new(CloudflareDnsDestination::new(ApiClient::new(http)))
         }
-        Destination::Https { .. } => Arc::new(HttpsAddressDestination::new(http.clone())),
+        Destination::Https { .. } => Arc::new(HttpsAddressDestination::new(http)),
     };
     ctx.store(ReporterEnv::new(
-        Arc::new(GatewayHttpsDiscovery::new(http)),
+        discovery,
         Arc::new(EnvironmentSecrets),
         reporting,
         Arc::new(FileState {

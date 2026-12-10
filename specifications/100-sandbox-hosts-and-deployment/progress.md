@@ -943,3 +943,16 @@ The staged release catalog assembles and the installed Linux AMD64 image boots.
 The guest reports Linux 6.1.155 and returns `Hello from your program.` from the Sandboxfile copy.
 The signed macOS package is available to the native WireGuard test.
 [Release package run](https://github.com/ewe-studios/ewe_platform/actions/runs/48435304479) · [Installed boot check](https://github.com/ewe-studios/ewe_platform/actions/runs/48435304479/job/148799231497)
+
+### Linux router address discovery
+
+The reporter now accepts `router-wan` with `ipv4` and reads the default gateway through injected effects.
+On Tower, all 26 reporter cases passed, including a real address-only gateway exchange and a controlled destination.
+Strict all-target lint passed for the reporter service profile.
+The public DNS and independent client-network acceptance remain separate.
+
+### Stock native WireGuard probe sweep
+
+One continuously running stock Tower listener accepted three fresh native macOS probes before invitation expiry.
+It accepted eight fresh probes after expiry and removed its fixture.
+The prior intermittent timeout remains open in [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794).

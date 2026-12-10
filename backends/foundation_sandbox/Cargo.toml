@@ -159,7 +159,7 @@ libc = { version = "0.2", optional = true }
 [features]
 address-reporter = ["dep:toml", "dep:url"]
 address-reporter-cloudflare = ["address-reporter", "dep:foundation_cloudflare_zones"]
-address-reporter-service = ["address-reporter-cloudflare", "deployment-registry-files", "dep:clap"]
+address-reporter-service = ["address-reporter-cloudflare", "deployment-registry-files", "dep:clap", "dep:foundation_reactor"]
 # The guest-artifact store (feature 03) and its manifest. It has no TLS: the
 # store itself reads the cache and unpacks archives. A caller that downloads
 # over HTTPS also enables `artifacts-remote`.
