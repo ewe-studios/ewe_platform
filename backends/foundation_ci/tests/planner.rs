@@ -383,6 +383,31 @@ fn plan_rejects_an_unexplained_opt_out() {
 }
 
 #[test]
+fn plan_checks_powerset_exclusion_names() {
+    let fixture = fixture();
+    let root = fixture.path();
+    let binary = env!("CARGO_BIN_EXE_foundation-ci");
+    let plan = |feature| {
+        write(
+            root,
+            "ci/packages.toml",
+            &format!(
+                "[defaults]\npowerset=true\n[packages.tiny-core]\npowerset-exclude=['{feature}']\n"
+            ),
+        );
+        command(root, binary, &["plan", "--packages", "tiny-core"])
+    };
+
+    let output = plan("linux");
+    assert!(output.status.success(), "{output:?}");
+
+    let output = plan("typo");
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr)
+        .contains("tiny-core: powerset-exclude names undefined feature \"typo\""));
+}
+
+#[test]
 fn build_groups_follow_configured_paths_and_member_references() {
     let dir = fixture();
     let root = dir.path();

@@ -6,6 +6,15 @@ Updated 2026-12-10.
 
 [Story 01: Render hello](stories/01-render-hello/hello-test-plan.md). The owner approves implementation in `foundation_ui_native`.
 
+## Linux package check for foundation_ai
+
+The generic Linux job retains all 910 feature combinations that do not enable CUDA.
+The selected `foundation_ai` package also uses the existing CUDA 12.9 image on a standard GitHub runner.
+The hosted job lints and links tests with `testing,cuda,candle-cuda`.
+It checks all targets with `testing,cuda_static`.
+Workflow syntax and the job command paths pass local checks. The hosted CUDA build awaits the pull request run.
+[CUDA compiler issue](https://github.com/ewe-studios/ewe_platform/issues/1670)
+
 ## Done
 
 - Set up the workbench and its check templates.

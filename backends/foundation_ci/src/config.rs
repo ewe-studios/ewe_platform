@@ -40,6 +40,8 @@ pub struct Settings {
     pub clippy_deny_warnings: bool,
     /// Run `cargo hack --feature-powerset` in the clippy and test steps.
     pub powerset: bool,
+    /// Features excluded from the feature powerset.
+    pub powerset_exclude: Vec<String>,
     /// Feature groups that must not be enabled together.
     pub powerset_exclusive: Vec<String>,
     /// Feature groups where at least one member must be enabled.
@@ -78,6 +80,7 @@ impl Default for Settings {
             browser_preparation: false,
             clippy_deny_warnings: false,
             powerset: false,
+            powerset_exclude: Vec::new(),
             powerset_exclusive: Vec::new(),
             powerset_require: Vec::new(),
             wasm_deny_warnings: false,
@@ -259,6 +262,15 @@ impl Policy {
             .map_err(TaskError::operation)?;
         s.validate_modes(name)?;
         s.validate_desktop_tests(name, available)?;
+        let invalid_exclusion = s.powerset_exclude.iter().find(|feature| {
+            s.skip.is_none()
+                && (feature.is_empty() || available.is_some_and(|names| !names.contains(*feature)))
+        });
+        if let Some(feature) = invalid_exclusion {
+            return Err(TaskError::operation(format!(
+                "{name}: powerset-exclude names undefined feature {feature:?}"
+            )));
+        }
         if s.runs.is_empty() {
             s.runs.push(String::new());
         }

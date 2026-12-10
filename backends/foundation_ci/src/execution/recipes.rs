@@ -698,6 +698,10 @@ fn powerset_commands(
     if let Some(target) = target {
         args.extend(["--target", target]);
     }
+    let excluded = s.powerset_exclude.join(",");
+    if !excluded.is_empty() {
+        args.extend(["--exclude-features", &excluded]);
+    }
     for group in &s.powerset_exclusive {
         args.extend(["--mutually-exclusive-features", group.as_str()]);
     }

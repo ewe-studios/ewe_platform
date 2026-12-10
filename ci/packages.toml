@@ -37,6 +37,8 @@
 #   powerset        = true    run `cargo hack --feature-powerset` in the clippy
 #                             and test steps. Every feature combination runs.
 #                             Needs `cargo-hack` in the CI image. Default false.
+#   powerset-exclude = ["a","b"]    omit these features from the powerset.
+#                             Plan checks each name against the package features.
 #   powerset-exclusive = ["a,b"]  feature groups that must not be enabled
 #                             together. Each entry skips those combinations.
 #                             Only used with powerset = true.
@@ -387,6 +389,8 @@ reason = "67 pedantic warnings; clear them and delete this override (#441)"
 # `sse_provider_tests` needs no local backend, so both runs execute the
 # provider and catalog SSE turn suite.
 runs = ["testing", "--no-default-features --features testing"]
+# The generic image has no CUDA compiler. The CUDA job checks those features.
+powerset-exclude = ["cuda", "cuda_static", "candle-cuda", "candle-gpu"]
 timeout-minutes = 90
 # Wasm gate (spec 83 00-foundation): the agentic layer + cloud providers must
 # compile to wasm32 with no local (llamacpp/candle) backends.

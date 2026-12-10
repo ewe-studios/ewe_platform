@@ -24,6 +24,7 @@
 | 20 | A visible greeting needs its native accessibility value | Story 01 | 2026-12-10 |
 | 21 | A sparse color sample can reject a painted window | Story 01 | 2026-12-10 |
 | 33 | Generated view names affect existing action references | Story 01 | 2026-12-11 |
+| 34 | CUDA combinations need the CUDA image | Linux package check | 2026-12-11 |
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -321,3 +322,13 @@ The `view_defaults` attribute uses the implementing type name in snake case.
 Existing action references can depend on a different name.
 The Hello and mobile starter declarations use an explicit name to preserve those references.
 The attribute rejects a name argument when the implementation also declares `NAME`.
+
+## 34. CUDA combinations need the CUDA image
+
+The feature powerset checks combinations of package features.
+The generic Linux image lacks `nvcc`, the CUDA compiler.
+Four feature names select CUDA directly or through another feature.
+An exclusion for these four names retains the CPU combinations in the same job.
+Cargo Hack lists 8,989 commands before the exclusion and 910 after it.
+The hosted CUDA 12.9 image checks `testing,cuda,candle-cuda` and `testing,cuda_static`.
+The job links the combined CUDA test binaries. Device execution needs a graphics processing unit (GPU).
