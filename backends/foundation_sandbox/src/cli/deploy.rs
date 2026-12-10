@@ -316,6 +316,11 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
         .map_err(TaskError::operation)?;
     let staging = task.require::<WorkloadStorage>()?.0.clone();
     let context = task.context().fork();
+    context.store(worker_builder(
+        source.root().to_path_buf(),
+        staging.root().to_path_buf(),
+        limits.clone(),
+    ));
     #[cfg(all(target_os = "linux", feature = "images", feature = "artifacts-remote"))]
     context.store(guest_builder(source.root().to_path_buf()).map_err(TaskError::operation)?);
     let files = DeployFiles {
@@ -344,6 +349,96 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
         .write(OutputStream::Stdout, output.as_bytes())
         .await
         .map_err(TaskError::operation)
+}
+
+fn worker_builder(
+    root: PathBuf,
+    staging: PathBuf,
+    limits: crate::shared::limits::SandboxLimits,
+) -> crate::native::workload::WorkerBuild {
+    use crate::native::workload::WorkerBuild;
+    use crate::shared::error::SandboxError;
+    let runner = Arc::new(WorkerCommands {
+        output_limit: limits.max_error_message,
+    });
+    WorkerBuild::new(move |ctx, project, target| {
+        let runner = runner.clone();
+        let project = root.join(project);
+        let staging = staging.clone();
+        let limits = limits.clone();
+        Box::pin(async move {
+            crate::project_deploy::workload_build::build_project_worker(
+                &ctx, runner, &project, &staging, target, limits,
+            )
+            .await
+            .map_err(|error| {
+                crate::host_client::NamedHostError::Sandbox(SandboxError::Io {
+                    op: "prepare the Worker modules".into(),
+                    message: error.to_string(),
+                })
+            })
+        })
+    })
+}
+
+struct WorkerCommands {
+    output_limit: usize,
+}
+
+impl foundation_deployment_cloudflare::deploy::CommandRunner for WorkerCommands {
+    fn run(
+        &self,
+        spec: foundation_deployment_cloudflare::deploy::CommandSpec,
+    ) -> foundation_deployment_cloudflare::deploy::DeployFuture<
+        '_,
+        Result<
+            foundation_deployment_cloudflare::deploy::CommandOutput,
+            foundation_deployment_cloudflare::deploy::DeployError,
+        >,
+    > {
+        use foundation_deployment_cloudflare::deploy::{CommandOutput, DeployError};
+        use std::io::Read as _;
+        use std::process::{Command, Stdio};
+
+        let limit = self.output_limit as u64;
+        Box::pin(async move {
+            crate::native::workload::background(move || {
+                if spec.stdin.is_some() {
+                    return Err(std::io::Error::other("Worker build input must use a file"));
+                }
+                let mut command = Command::new(spec.program);
+                command
+                    .args(spec.args)
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::piped())
+                    .stderr(Stdio::null());
+                if let Some(directory) = spec.cwd {
+                    command.current_dir(directory);
+                }
+                let mut child = command.spawn()?;
+                let mut stdout = child
+                    .stdout
+                    .take()
+                    .ok_or_else(|| std::io::Error::other("Worker build has no output pipe"))?;
+                let mut capture = Vec::new();
+                let output = (&mut stdout).take(limit).read_to_end(&mut capture);
+                let drain = std::io::copy(&mut stdout, &mut std::io::sink());
+                let status = child.wait()?;
+                output?;
+                drain?;
+                Ok(CommandOutput {
+                    code: status.code().unwrap_or(1),
+                    stdout: String::from_utf8_lossy(&capture).into_owned(),
+                    stderr: String::new(),
+                })
+            })
+            .await
+            .map_err(|error| DeployError::Io {
+                op: "run the Worker builder".into(),
+                message: error.to_string(),
+            })
+        })
+    }
 }
 
 #[cfg(all(target_os = "linux", feature = "images", feature = "artifacts-remote"))]

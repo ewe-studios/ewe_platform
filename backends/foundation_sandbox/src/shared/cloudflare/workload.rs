@@ -15,8 +15,10 @@ use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::guest_deploy::{
     WorkloadBegin, WorkloadKind, WorkloadResult, WorkloadUpload, receive_workload_bytes,
 };
+use crate::shared::ids::{SandboxId, SlaveName};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::release_catalog::valid_digest;
+use crate::shared::worker_workload::WorkerPublication;
 use crate::shared::{BoxByteStream, Secret};
 use sha2::{Digest, Sha256};
 
@@ -25,6 +27,7 @@ use super::{DoAlarm, blob_error};
 #[cfg(target_family = "wasm")]
 pub(crate) const WORKLOAD_CANDIDATE_LABEL: &str = "ewe.workload-candidate";
 const WORKLOAD_SERVICE_PORT: &str = "workload:service-port";
+const WORKER_PUBLICATION: &str = "workload:worker";
 const RECORD: &str = "workload:receipt";
 
 /// The limits for one prepared workload in a Cloudflare deployment.
@@ -69,6 +72,12 @@ pub struct WorkloadOwner {
 }
 
 impl WorkloadOwner {
+    /// The authenticated project's stable identity.
+    #[must_use]
+    pub fn project(&self) -> &HostIdentity {
+        &self.project
+    }
+
     /// Identify a caller after the Worker validates its bearer secret.
     #[must_use]
     pub fn from_bearer(project: HostIdentity, secret: &Secret) -> Self {
@@ -86,6 +95,22 @@ struct Upload {
     expires: u64,
     parts: usize,
     stage: Stage,
+}
+
+/// Provider resources owned by this project's activation candidate.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+pub struct WorkerCandidate {
+    /// The authenticated project that owns the candidate.
+    pub project: HostIdentity,
+    /// The sandbox identifier that determines the provider resource name.
+    pub receipt: SandboxId,
+    /// The selected workload name in this project.
+    pub name: SlaveName,
+    /// The replaced identifier awaiting confirmed cleanup.
+    #[serde(default)]
+    pub previous: Option<SandboxId>,
+    /// The confirmed provider result, when available.
+    pub publication: Option<WorkerPublication>,
 }
 
 /// The activation input of an authenticated workload claim.
@@ -107,6 +132,40 @@ pub struct WorkloadSlot {
     alarm: Arc<dyn DoAlarm>,
     limits: CloudflareWorkloadLimits,
     access: Mutex<()>,
+}
+
+struct WorkerModuleVerifier<'a> {
+    left: &'a [crate::shared::worker_workload::WorkerWorkloadModule],
+    offset: u64,
+    hash: Sha256,
+}
+
+impl WorkerModuleVerifier<'_> {
+    fn receive(&mut self, mut bytes: &[u8]) -> SandboxResult<()> {
+        while let Some(module) = self.left.first() {
+            let remaining = module.artifact.length - self.offset;
+            if remaining != 0 && bytes.is_empty() {
+                break;
+            }
+            let count = bytes
+                .len()
+                .min(usize::try_from(remaining).unwrap_or(usize::MAX));
+            let (data, rest) = bytes.split_at(count);
+            self.hash.update(data);
+            self.offset += count as u64;
+            bytes = rest;
+            if self.offset == module.artifact.length {
+                if format!("{:x}", std::mem::take(&mut self.hash).finalize())
+                    != module.artifact.sha256
+                {
+                    return Err(invalid("a Worker module does not match its checksum").into());
+                }
+                self.left = &self.left[1..];
+                self.offset = 0;
+            }
+        }
+        Ok(())
+    }
 }
 
 impl WorkloadSlot {
@@ -137,6 +196,14 @@ impl WorkloadSlot {
         limits: &SandboxLimits,
     ) -> SandboxResult<()> {
         self.validate(&begin, limits)?;
+        if begin
+            .manifest
+            .worker
+            .as_ref()
+            .is_some_and(|manifest| &manifest.project != owner.project())
+        {
+            return Err(SandboxError::Unauthorized.into());
+        }
         let expiry_ms = u64::try_from(self.limits.receipt_lifetime.as_millis()).unwrap_or(u64::MAX);
         let expires = created_unix_ms(ctx).saturating_add(expiry_ms);
         {
@@ -155,9 +222,25 @@ impl WorkloadSlot {
             .await?;
         }
 
-        let uploaded =
-            receive_workload_bytes(ctx, &begin, input, limits, |data, _| self.part(ctx, data))
-                .await;
+        let mut worker = begin
+            .manifest
+            .worker
+            .as_ref()
+            .map(|manifest| WorkerModuleVerifier {
+                left: &manifest.modules,
+                offset: 0,
+                hash: Sha256::new(),
+            });
+        let uploaded = receive_workload_bytes(ctx, &begin, input, limits, |data, _| {
+            let checked = worker
+                .as_mut()
+                .map_or(Ok(()), |worker| worker.receive(&data));
+            async {
+                checked?;
+                self.part(ctx, data).await
+            }
+        })
+        .await;
         let _access = self.access.lock().await;
         if let Err(error) = uploaded {
             if let Err(cleanup) = self.remove().await {
@@ -318,6 +401,50 @@ impl WorkloadSlot {
             .transpose()
     }
 
+    /// Check whether this object owns a Worker receipt or publication.
+    ///
+    /// # Errors
+    /// Reports a storage error.
+    pub async fn uses_worker(&self) -> SandboxResult<bool> {
+        Ok(self.read().await?.is_some_and(|record| {
+            matches!(record.begin.requirements.kind, WorkloadKind::Worker { .. })
+        }) || self.read_worker_candidate().await?.is_some())
+    }
+
+    /// Store the provider candidate before the authority receives module bytes.
+    ///
+    /// # Errors
+    /// Reports a storage error.
+    pub async fn write_worker_candidate(
+        &self,
+        worker: Option<&WorkerCandidate>,
+    ) -> SandboxResult<()> {
+        if let Some(worker) = worker {
+            let value = serde_json::to_vec(worker)
+                .map_err(|_| invalid("cannot encode the Worker candidate"))?;
+            self.storage.put_blob(WORKER_PUBLICATION, &value).await
+        } else {
+            self.storage.delete_blob(WORKER_PUBLICATION).await
+        }
+        .map_err(|error| blob_error(&error).into())
+    }
+
+    /// Read the provider candidate even after the upload receipt expires.
+    ///
+    /// # Errors
+    /// Reports invalid data or a storage error.
+    pub async fn read_worker_candidate(&self) -> SandboxResult<Option<WorkerCandidate>> {
+        self.storage
+            .get_blob(WORKER_PUBLICATION)
+            .await
+            .map_err(|error| blob_error(&error))?
+            .map(|data| {
+                serde_json::from_slice(&data)
+                    .map_err(|_| invalid("cannot decode the Worker candidate").into())
+            })
+            .transpose()
+    }
+
     fn validate(&self, begin: &WorkloadBegin, limits: &SandboxLimits) -> SandboxResult<()> {
         if begin.length == 0
             || begin.length > self.limits.max_archive_bytes.min(limits.max_unpack_bytes)
@@ -326,11 +453,48 @@ impl WorkloadSlot {
         {
             return Err(invalid("the workload archive length or checksum is invalid").into());
         }
-        if !matches!(begin.requirements.kind, WorkloadKind::Program { .. })
-            || begin.manifest.guest.is_some()
-            || begin.manifest.startup.is_empty()
-        {
-            return Err(invalid("the container workload requires a program manifest").into());
+        let manifest = &begin.manifest;
+        match &begin.requirements.kind {
+            WorkloadKind::Program { .. }
+                if manifest.worker.is_none()
+                    && manifest.guest.is_none()
+                    && !manifest.startup.is_empty() => {}
+            WorkloadKind::Worker { tool } => {
+                let worker = manifest
+                    .worker
+                    .as_ref()
+                    .ok_or_else(|| invalid("the Worker module list is absent"))?;
+                if worker.tool != *tool
+                    || worker.name != begin.requirements.name
+                    || worker.sandboxfile_sha256 != manifest.sandboxfile_sha256
+                    || manifest.guest.is_some()
+                    || !manifest.startup.is_empty()
+                    || manifest.service_port.is_some()
+                    || begin.requirements.runtime.is_some()
+                {
+                    return Err(invalid(
+                        "the Worker manifest differs from its preflight requirements",
+                    )
+                    .into());
+                }
+                worker.validate(
+                    self.limits.max_archive_bytes,
+                    self.limits.max_archive_bytes,
+                    self.limits.max_parts,
+                )?;
+                let declared = worker
+                    .modules
+                    .iter()
+                    .map(|module| module.artifact.length)
+                    .sum::<u64>();
+                if declared != begin.length {
+                    return Err(invalid(
+                        "the Worker modules differ from the declared stream length",
+                    )
+                    .into());
+                }
+            }
+            _ => return Err(invalid("the Cloudflare workload format is invalid").into()),
         }
         let record =
             serde_json::to_vec(begin).map_err(|_| invalid("cannot encode the workload"))?;
@@ -430,7 +594,6 @@ pub fn preflight(
     records: &[crate::shared::control::SandboxInfo],
     runtime: Option<&crate::shared::guest_deploy::CloudflareProgramRuntime>,
 ) -> SandboxResult<crate::shared::guest_deploy::WorkloadPreflight> {
-    use crate::shared::guest_deploy::WorkloadPreflight;
     use crate::shared::spec::GuestArch;
 
     let guest_arch = GuestArch::X86_64;
@@ -445,6 +608,16 @@ pub fn preflight(
     runtime
         .ok_or(SandboxError::HostNotConfigured)?
         .confirm(requested.runtime.as_ref())?;
+    resolve_workload_name(requested, records, Some(guest_arch))
+}
+
+pub(crate) fn resolve_workload_name(
+    requested: &crate::shared::guest_deploy::WorkloadRequirements,
+    records: &[crate::shared::control::SandboxInfo],
+    guest_arch: Option<crate::shared::spec::GuestArch>,
+) -> SandboxResult<crate::shared::guest_deploy::WorkloadPreflight> {
+    use crate::shared::guest_deploy::WorkloadPreflight;
+
     let mut existing_id = None;
     for record in records {
         if record.name()?.as_ref() == Some(&requested.name) {

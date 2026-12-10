@@ -912,3 +912,10 @@ Most of the successful stock List time elapsed before Tower received the handsha
 The failed stock List lacks a corresponding stage trace.
 These results do not locate its deadline in the overlay, Transport Layer Security (TLS), Probe, or List.
 The terminal Create failure has a different known boundary, after the server flush and before the Mac receives the final event.
+
+### Project Worker address activation
+
+An explicit route in the generated provider API requires an existing DNS zone.
+The account `workers.dev` address uses a different provider operation.
+The publication authority selects that operation and checks the account subdomain before module upload.
+It checks that the resulting address remains inside the registered project scope.

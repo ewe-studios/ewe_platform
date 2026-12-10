@@ -52,6 +52,7 @@ fn package(
             startup,
             service_port,
             guest: None,
+            worker: None,
         },
     };
     (begin, bytes)

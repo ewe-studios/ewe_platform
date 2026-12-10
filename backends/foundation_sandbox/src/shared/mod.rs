@@ -35,6 +35,9 @@ pub mod services;
 pub mod spec;
 pub mod unpack;
 pub mod user;
+/// Publish verified modules through an authenticated project authority.
+pub mod worker_publication_client;
+pub mod worker_workload;
 
 /// The Cloudflare part of the platform. Feature 07 fills this module.
 #[cfg(feature = "cloudflare")]
@@ -74,4 +77,4 @@ impl<T> ByteStream for T where T: Stream<Item = SandboxResult<Vec<u8>>> + Send +
 ///
 /// This crate never defines a second secret type. Later features read the
 /// re-export here.
-pub use foundation_auth::server_credential::{extract_bearer_token, Secret};
+pub use foundation_auth::server_credential::{Secret, extract_bearer_token};

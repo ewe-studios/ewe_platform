@@ -61,3 +61,7 @@ fn cloudflare_create_keeps_the_transport_open_for_the_boot_deadline() {
     assert_eq!(cloudflare.rpc_timeout, cloudflare.create_deadline());
     assert!(cloudflare.rpc_timeout > local.rpc_timeout);
 }
+
+mod workload_authority;
+
+mod workload_build;

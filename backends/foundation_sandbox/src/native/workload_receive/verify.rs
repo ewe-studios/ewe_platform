@@ -14,7 +14,7 @@ use crate::shared::limits::ArtifactLimits;
 use crate::shared::sandboxfile::{BaseRef, Sandboxfile, StepKind};
 use crate::shared::spec::GuestArch;
 
-use super::{invalid, io, DISK, KERNEL};
+use super::{DISK, KERNEL, invalid, io};
 
 pub(super) fn check_begin(begin: &WorkloadBegin, limits: &ArtifactLimits) -> SandboxResult<()> {
     let manifest = &begin.manifest;
@@ -24,7 +24,10 @@ pub(super) fn check_begin(begin: &WorkloadBegin, limits: &ArtifactLimits) -> San
     if !valid_digest(&begin.sha256) || !valid_digest(&manifest.sandboxfile_sha256) {
         return Err(invalid("the workload archive and recipe need valid SHA-256 digests").into());
     }
-    match (begin.requirements.kind, &manifest.guest) {
+    if manifest.worker.is_some() || matches!(begin.requirements.kind, WorkloadKind::Worker { .. }) {
+        return Err(super::worker_publication_unsupported());
+    }
+    match (&begin.requirements.kind, &manifest.guest) {
         (WorkloadKind::Program { .. }, None) if !manifest.startup.is_empty() => Ok(()),
         (WorkloadKind::Guest { .. }, Some(guest))
             if [&guest.disk, &guest.kernel].iter().all(|member| {
@@ -151,7 +154,7 @@ pub(super) fn archive(
                         checksum(expected, &format!("{:x}", Sha256::digest(data)))?;
                     }
                     _ => {
-                        return Err(invalid("the guest bundle contains an unexpected member").into())
+                        return Err(invalid("the guest bundle contains an unexpected member").into());
                     }
                 }
             }
@@ -164,7 +167,7 @@ pub(super) fn archive(
     let recipe =
         recipe.ok_or_else(|| invalid("the workload archive must contain a Sandboxfile"))?;
     if let (WorkloadKind::Guest { target }, Some(guest)) =
-        (begin.requirements.kind, &begin.manifest.guest)
+        (&begin.requirements.kind, &begin.manifest.guest)
     {
         if !bundle_manifest
             || !seen.contains(Path::new(DISK))

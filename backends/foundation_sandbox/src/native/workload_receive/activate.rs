@@ -156,7 +156,7 @@ impl NativeWorkloads {
             sandbox.stop().await?;
         }
         let target = WorkloadPreflight {
-            guest_arch: GuestArch::host(),
+            guest_arch: Some(GuestArch::host()),
             existing_id: Some(generation.id),
             replaces_expected: false,
         };
@@ -227,6 +227,7 @@ impl NativeWorkloads {
             Err(error) => return Err(error),
         };
         match requirements.kind {
+            WorkloadKind::Worker { .. } => return Err(super::worker_publication_unsupported()),
             WorkloadKind::Guest { target } => {
                 target.confirm(&ProbeResponse {
                     reports: control.probe().await?,
@@ -282,7 +283,7 @@ impl NativeWorkloads {
             .into());
         }
         Ok(WorkloadPreflight {
-            guest_arch,
+            guest_arch: Some(guest_arch),
             existing_id,
             replaces_expected,
         })
@@ -332,7 +333,7 @@ impl NativeWorkloads {
                 &self.limits,
             )
             .await?;
-            VerifiedInput::native(files, begin.requirements.kind)
+            VerifiedInput::native(files, &begin.requirements.kind)?
         };
         Ok(VerifiedWorkload {
             existing_id: expected.existing_id,
@@ -709,7 +710,7 @@ fn workload_firecracker_launch(
 ) -> SandboxResult<Option<&'static str>> {
     let driver = match requirements.kind {
         WorkloadKind::Guest { target } => Some(target.driver),
-        WorkloadKind::Program { .. } => None,
+        WorkloadKind::Program { .. } | WorkloadKind::Worker { .. } => None,
     };
     let launch = requirements.firecracker_launch;
     launch.validate(driver)?;

@@ -132,7 +132,8 @@ pub async fn local_manager_configured(
             | DriverId::None
             | DriverId::Nested
             | DriverId::CloudflareContainer
-            | DriverId::CloudflareDo => {}
+            | DriverId::CloudflareDo
+            | DriverId::CloudflareWorker => {}
         }
     }
     #[cfg(target_os = "linux")]

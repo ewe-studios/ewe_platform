@@ -3,13 +3,13 @@
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 
-use flate2::{read::GzDecoder, write::GzEncoder, Compression};
+use flate2::{Compression, read::GzDecoder, write::GzEncoder};
 use foundation_nativeapis::shared::vfs::{
     OpenMode, VfsDirectory, VfsFile, VfsFileSystem, VfsFileType,
 };
 use sha2::{Digest, Sha256};
 
-use super::{vfs::Cursor, DeployInput};
+use super::{DeployInput, vfs::Cursor};
 use crate::shared::guest_deploy::{
     GuestBundleMembers, WorkloadKind, WorkloadManifest, WorkloadMember,
 };
@@ -100,6 +100,28 @@ pub(super) fn digest<F: VfsFile>(file: F, max: u64) -> io::Result<WorkloadMember
         length,
         sha256: format!("{:x}", hash.finalize()),
     })
+}
+
+pub(super) fn worker_tool<F: VfsFileSystem>(
+    fs: &F,
+    path: &Path,
+) -> io::Result<Option<crate::shared::sandboxfile::WorkerBase>> {
+    use crate::shared::sandboxfile::{BaseRef, Sandboxfile, StepKind};
+    let path = source_path(path)?;
+    if fs.stat(&path).map_err(io::Error::other)?.file_type != VfsFileType::Directory {
+        return Ok(None);
+    }
+    let recipe = format!("{}/Sandboxfile", path.trim_end_matches('/'));
+    if !fs.exists(&recipe).map_err(io::Error::other)? {
+        return Ok(None);
+    }
+    let bytes = read_text(fs, &recipe, BuildLimits::default().max_file_bytes)?;
+    let text = std::str::from_utf8(&bytes).map_err(io::Error::other)?;
+    let recipe = Sandboxfile::parse(text).map_err(io::Error::other)?;
+    Ok(recipe.steps.into_iter().find_map(|step| match step.kind {
+        StepKind::From(BaseRef::Worker(tool)) => Some(tool),
+        _ => None,
+    }))
 }
 
 fn tar_header(name: &str, length: u64, mode: u32, kind: tar::EntryType) -> io::Result<tar::Header> {
@@ -384,7 +406,7 @@ pub(super) fn package<F: VfsFileSystem, T: VfsFileSystem>(
     stage: &T,
     input: &DeployInput,
     target: &str,
-    kind: WorkloadKind,
+    kind: &WorkloadKind,
     limits: &SandboxLimits,
 ) -> io::Result<(WorkloadManifest, WorkloadMember)> {
     let writer = Cursor::new(stage.create(target, 0o600).map_err(io::Error::other)?);
@@ -395,7 +417,7 @@ pub(super) fn package<F: VfsFileSystem, T: VfsFileSystem>(
                 return Err(invalid("a program archive must select a program target"));
             };
             let result = forward_archive(fs, stage, &path, target, writer, limits)?;
-            if program_arch(stage, Path::new(target), limits)? != Some(arch) {
+            if program_arch(stage, Path::new(target), limits)? != Some(*arch) {
                 return Err(invalid("the archive architecture changed after preflight"));
             }
             return Ok(result);

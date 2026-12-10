@@ -117,7 +117,7 @@ impl ProgramRuntimeRequirements {
 }
 
 /// The execution format the host must accept before upload.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WorkloadKind {
     /// A program archive for the guest architecture.
     Program {
@@ -128,6 +128,11 @@ pub enum WorkloadKind {
     Guest {
         /// The target architecture and driver.
         target: GuestBundleTarget,
+    },
+    /// Prepared modules for a project which can publish a Worker.
+    Worker {
+        /// The pinned build tool selected by the recipe.
+        tool: crate::shared::sandboxfile::WorkerBase,
     },
 }
 
@@ -173,8 +178,9 @@ impl CloudflareProgramRuntime {
 /// Host information confirmed before the client sends artifact bytes.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkloadPreflight {
-    /// The execution host architecture.
-    pub guest_arch: GuestArch,
+    /// The execution architecture of a program or guest disk.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub guest_arch: Option<GuestArch>,
     /// The current sandbox, if the host already has this name.
     pub existing_id: Option<crate::shared::ids::SandboxId>,
     /// Whether this host knows the saved instance as an earlier instance of this name.
@@ -223,6 +229,9 @@ pub struct WorkloadManifest {
     pub service_port: Option<u16>,
     /// The guest disk and kernel metadata for a guest bundle.
     pub guest: Option<GuestBundleMembers>,
+    /// The verified modules for Worker publication.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worker: Option<crate::shared::worker_workload::WorkerWorkload>,
 }
 
 /// Derive the verified startup, service port, and digest from one recipe.
@@ -255,6 +264,7 @@ pub(crate) fn recipe_manifest(
         startup,
         service_port,
         guest,
+        worker: None,
     })
 }
 

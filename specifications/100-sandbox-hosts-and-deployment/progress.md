@@ -1272,3 +1272,18 @@ Four ordinary Create calls completed, saved a route, and supported name-only Exe
 Each final List was empty and the test removed the fixture.
 The test retained the 30-second Create silence limit.
 The original intermittent failures remain open in [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794) and [#1808](https://github.com/ewe-studios/ewe_platform/issues/1808).
+
+### Feature 05 prepared Worker publication
+
+The native client builds a private copy of the project before it transfers the modules.
+It preserves the selected tool version, source hash, module names, and each module hash.
+The registered project checks the publication authority before the build or upload.
+The authority owns the provider credential and the account scope.
+Each receipt fixes a candidate script name. The project selects one ready candidate per workload name.
+
+The local authenticated remote procedure call (RPC) test streams three-byte module chunks.
+The provider fixture confirms script upload, scoped address activation, and exact script deletion.
+The test denies deletion through a different project identity and verifies empty staging.
+The native build fixture builds both exact recipe selectors and checks distinct JavaScript and WebAssembly modules.
+The test does not publish a Worker in the provider account.
+The hosted two-project publication, service response, disconnect expiry, and simultaneous activation receipts remain open.

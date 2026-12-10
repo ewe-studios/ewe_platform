@@ -7,9 +7,9 @@ mod relay;
 mod selection;
 mod verify;
 
-pub(crate) use activate::remember_selected_stop;
 pub use activate::NativeWorkloads;
-pub(crate) use pending::{activation_events, PendingWorkloads, WorkloadCaller};
+pub(crate) use activate::remember_selected_stop;
+pub(crate) use pending::{PendingWorkloads, WorkloadCaller, activation_events};
 
 #[cfg(all(target_os = "linux", feature = "firecracker"))]
 pub(crate) use relay::PortReservations;
@@ -20,10 +20,10 @@ use std::sync::Arc;
 use foundation_connectrpc::ConnectResult;
 use foundation_context::Ctx;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, SyncFs, VfsFileSystem};
-use futures::{channel::oneshot, Stream};
+use futures::{Stream, channel::oneshot};
 
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::guest_deploy::{receive_workload_bytes, WorkloadBegin, WorkloadUpload};
+use crate::shared::guest_deploy::{WorkloadBegin, WorkloadUpload, receive_workload_bytes};
 use crate::shared::ids::SandboxId;
 use crate::shared::limits::{ArtifactLimits, SandboxLimits};
 
@@ -177,6 +177,13 @@ async fn receive_archive<F: AsyncVfsFileSystem + 'static>(
         .await
         .map_err(|error| io("close verified workload archive", &error))?;
     Ok(())
+}
+
+fn worker_publication_unsupported() -> foundation_errstacks::ErrorTrace<SandboxError> {
+    SandboxError::UnsupportedCapability {
+        capability: "this host cannot publish Workers".to_owned(),
+    }
+    .into()
 }
 
 fn invalid(reason: &str) -> SandboxError {

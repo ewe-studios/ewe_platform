@@ -548,3 +548,29 @@ fn account_auth_rejection_keeps_secrets_out_of_diagnostics() {
     assert!(!format!("{error:?}").contains("api-secret-example"));
     assert_eq!(server.join().expect("join the API test server").len(), 1);
 }
+
+#[test]
+fn delete_only_the_configured_script_and_accept_its_absence() {
+    let (address, server) = mock_server(vec![(200, envelope("null")), (404, "{}".into())]);
+    let api = GeneratedCloudflareApi::new(
+        HttpClientBuilder::new().build(),
+        "project-account",
+        "owned-candidate-0123456789ab",
+        format!("http://{address}"),
+        Secret::new("fixture"),
+    );
+    let _pool = initialize_pool(643, Some(3));
+    block_on_future(async move {
+        api.delete_configured_script().await?;
+        api.delete_configured_script().await
+    })
+    .expect("remove the configured candidate idempotently");
+
+    let requests = server.join().expect("the server thread");
+    assert_eq!(requests.len(), 2);
+    for request in requests {
+        assert!(request.starts_with(
+            "DELETE /accounts/project-account/workers/scripts/owned-candidate-0123456789ab "
+        ));
+    }
+}

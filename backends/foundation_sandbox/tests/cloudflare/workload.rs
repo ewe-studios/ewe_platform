@@ -42,6 +42,7 @@ fn begin(bytes: &[u8]) -> WorkloadBegin {
             startup: vec!["python3".into(), "server.py".into()],
             service_port: Some(8080),
             guest: None,
+            worker: None,
         },
     }
 }
@@ -149,7 +150,7 @@ fn preflight_rejects_incompatible_program_and_does_not_claim_a_name() {
     };
     let mut requirements = begin(b"unused").requirements;
     let target = preflight(&requirements, &[], Some(&runtime)).unwrap();
-    assert_eq!(target.guest_arch, GuestArch::X86_64);
+    assert_eq!(target.guest_arch, Some(GuestArch::X86_64));
     assert_eq!(target.existing_id, None);
     requirements.expected_id = Some("1a2b3c4d5e6f".parse().unwrap());
     assert!(preflight(&requirements, &[], Some(&runtime)).is_err());
@@ -208,5 +209,84 @@ fn disconnected_activation_leaves_a_reapable_candidate() {
         );
         assert!(!slot.expire(&ctx).await.unwrap());
         assert_eq!(storage.keys(), Vec::<String>::new());
+    });
+}
+
+#[test]
+fn worker_receipt_verifies_module_boundaries_before_becoming_available() {
+    use foundation_sandbox::shared::guest_deploy::WorkloadMember;
+    use foundation_sandbox::shared::sandboxfile::WorkerBase;
+    use foundation_sandbox::shared::worker_workload::{WorkerWorkload, WorkerWorkloadModule};
+
+    let (ctx, _) = simulated_ctx(596);
+    let storage = Arc::new(MemoryDoStorage::new());
+    let slot = WorkloadSlot::new(
+        storage.clone(),
+        Arc::new(FakeAlarm::new()),
+        CloudflareWorkloadLimits::default(),
+    );
+    let caller = owner(1, "caller one");
+    let first = b"export default {};";
+    let second = b"\0asm\x01\0\0\0";
+    let all = [first.as_slice(), second.as_slice()].concat();
+    let tool = WorkerBase::Wrangler("4.170.0".into());
+    let mut request = begin(&all);
+    request.requirements.kind = WorkloadKind::Worker { tool: tool.clone() };
+    request.requirements.runtime = None;
+    request.manifest.startup.clear();
+    request.manifest.service_port = None;
+    let module = |name: &str, mime: &str, bytes: &[u8]| WorkerWorkloadModule {
+        name: name.into(),
+        content_type: mime.into(),
+        artifact: WorkloadMember {
+            length: bytes.len() as u64,
+            sha256: format!("{:x}", Sha256::digest(bytes)),
+        },
+    };
+    request.manifest.worker = Some(WorkerWorkload {
+        project: caller.project().clone(),
+        name: request.requirements.name.clone(),
+        tool,
+        source_sha256: "b".repeat(64),
+        sandboxfile_sha256: request.manifest.sandboxfile_sha256.clone(),
+        main_module: "main.js".into(),
+        modules: vec![
+            module("main.js", "application/javascript+module", first),
+            module("data.wasm", "application/wasm", second),
+        ],
+    });
+
+    block_on(async {
+        let limits = SandboxLimits::default();
+        let chunks = || {
+            futures::stream::iter(
+                all.chunks(3)
+                    .map(|bytes| Ok(WorkloadUpload::Chunk(bytes.to_vec()))),
+            )
+        };
+        let mut wrong = request.clone();
+        wrong.manifest.worker.as_mut().unwrap().modules[1]
+            .artifact
+            .sha256 = "c".repeat(64);
+        let bad = slot
+            .stage(&ctx, caller.clone(), wrong, chunks(), &limits)
+            .await;
+        assert!(bad.unwrap_err().to_string().contains("Worker module"));
+        assert_eq!(storage.keys(), Vec::<String>::new());
+        let foreign = owner(2, "caller one");
+        assert!(
+            slot.stage(&ctx, foreign, request.clone(), chunks(), &limits)
+                .await
+                .is_err()
+        );
+        assert_eq!(storage.keys(), Vec::<String>::new());
+        slot.stage(&ctx, caller.clone(), request, chunks(), &limits)
+            .await
+            .unwrap();
+        let ClaimedWorkload::Activate { bytes, .. } = slot.claim(&ctx, &caller).await.unwrap()
+        else {
+            panic!("the verified modules must be available for activation");
+        };
+        assert_eq!(bytes.try_collect::<Vec<_>>().await.unwrap().concat(), all);
     });
 }

@@ -102,6 +102,46 @@ impl GuestBuild {
     }
 }
 
+/// Prepared modules and the matching bounded upload stream.
+pub struct PreparedWorkerUpload {
+    /// Verified source and module identity.
+    pub manifest: crate::shared::worker_workload::WorkerWorkload,
+    /// Length and digest of the concatenated module stream.
+    pub archive: crate::shared::guest_deploy::WorkloadMember,
+    /// Module bytes in manifest order.
+    pub bytes: crate::shared::BoxByteStream,
+}
+
+type BuildWorker = dyn Fn(
+        Ctx,
+        PathBuf,
+        crate::shared::worker_workload::WorkerPublicationTarget,
+    ) -> crate::shared::BoxFuture<'static, Result<PreparedWorkerUpload, NamedHostError>>
+    + Send
+    + Sync;
+
+/// Native client capability for building a Worker from a private source snapshot.
+pub struct WorkerBuild {
+    run: Box<BuildWorker>,
+}
+
+impl WorkerBuild {
+    /// Supply a locked Worker builder to the native deployment client.
+    pub fn new(
+        run: impl Fn(
+            Ctx,
+            PathBuf,
+            crate::shared::worker_workload::WorkerPublicationTarget,
+        )
+            -> crate::shared::BoxFuture<'static, Result<PreparedWorkerUpload, NamedHostError>>
+        + Send
+        + Sync
+        + 'static,
+    ) -> Self {
+        Self { run: Box::new(run) }
+    }
+}
+
 fn io_failure(error: impl std::fmt::Display) -> NamedHostError {
     NamedHostError::Sandbox(crate::shared::error::SandboxError::Io {
         op: "prepare the workload upload".to_owned(),
@@ -270,7 +310,7 @@ where
         let source = SyncFs::from_arc(files.source);
         let storage = SyncFs::from_arc(Arc::clone(&stage.filesystem));
         if let (DeployInput::Guest { kernel, .. }, WorkloadKind::Guest { target }) =
-            (&input, requirements.kind)
+            (&input, &requirements.kind)
         {
             if archive::guest_arch(&source, kernel)? != target.arch {
                 return Err(archive::invalid(
@@ -283,7 +323,7 @@ where
             &storage,
             &input,
             &target,
-            requirements.kind,
+            &requirements.kind,
             &limits,
         )?;
         let begin = WorkloadBegin {
@@ -386,6 +426,33 @@ where
     let route = client
         .workload_route(request.host.as_ref(), &request.name)
         .await?;
+    if let DeployInput::ProjectOrArchive(path) = &request.input {
+        let source = Arc::clone(&files.source);
+        let path = path.clone();
+        let recipe = path.clone();
+        if let Some(tool) =
+            background(move || archive::worker_tool(&SyncFs::from_arc(source), &recipe)).await?
+        {
+            return deploy_worker(ctx, client, route, request, (path, tool), limits, progress)
+                .await;
+        }
+    }
+    deploy_program_or_guest(ctx, client, route, files, request, limits, progress).await
+}
+
+async fn deploy_program_or_guest<S, T>(
+    ctx: &Ctx,
+    client: &NamedHostClient,
+    route: crate::host_client::WorkloadRoute,
+    files: DeployFiles<S, T>,
+    request: DeployRequest,
+    limits: SandboxLimits,
+    progress: Arc<dyn Fn(DeployProgress) + Send + Sync>,
+) -> Result<WorkloadResult, NamedHostError>
+where
+    S: AsyncVfsFileSystem + 'static,
+    T: AsyncVfsFileSystem + 'static,
+{
     let target_arch = route
         .session
         .probe
@@ -427,7 +494,7 @@ where
         .provider
         .workload_preflight(requirements.clone())
         .await?;
-    if preflight.guest_arch != target_arch
+    if preflight.guest_arch != Some(target_arch)
         || route.saved.as_ref().is_some_and(|saved| {
             preflight.existing_id.as_ref() != Some(&saved.id) && !preflight.replaces_expected
         })
@@ -454,7 +521,11 @@ where
     });
     let uploaded = match client.reconnect_workload(&route).await {
         Ok(session) => {
-            send_and_activate(ctx, &prepared, &session.provider, &limits, progress).await
+            async {
+                let frames = prepared.frames(Arc::clone(&progress)).await?;
+                send_and_activate(ctx, frames, &session.provider, &limits, progress).await
+            }
+            .await
         }
         Err(error) => Err(error),
     };
@@ -471,9 +542,87 @@ where
     Ok(result)
 }
 
-async fn send_and_activate<F: AsyncVfsFileSystem + 'static>(
+async fn deploy_worker(
     ctx: &Ctx,
-    prepared: &PreparedUpload<F>,
+    client: &NamedHostClient,
+    route: crate::host_client::WorkloadRoute,
+    request: DeployRequest,
+    project: (PathBuf, crate::shared::sandboxfile::WorkerBase),
+    limits: SandboxLimits,
+    progress: Arc<dyn Fn(DeployProgress) + Send + Sync>,
+) -> Result<WorkloadResult, NamedHostError> {
+    use crate::shared::worker_workload::WorkerPublicationTarget;
+    let (project, tool) = project;
+    request.firecracker_launch.validate(None)?;
+    let mut requirements = WorkloadRequirements {
+        name: request.name.clone(),
+        expected_id: route.saved.as_ref().map(|saved| saved.id.clone()),
+        kind: WorkloadKind::Worker { tool: tool.clone() },
+        firecracker_launch: request.firecracker_launch,
+        runtime: None,
+    };
+    let preflight = route
+        .session
+        .provider
+        .workload_preflight(requirements.clone())
+        .await?;
+    if preflight.guest_arch.is_some() {
+        return Err(io_failure(
+            "the selected host cannot activate Worker modules",
+        ));
+    }
+    requirements.expected_id = preflight.existing_id;
+    let builder = ctx
+        .get::<WorkerBuild>()
+        .ok_or_else(|| io_failure("the client has no Worker builder"))?;
+    progress(DeployProgress::Accepted);
+    let prepared = (builder.run)(
+        ctx.clone(),
+        project,
+        WorkerPublicationTarget {
+            project: route.session.identity.clone(),
+            name: request.name.clone(),
+            tool,
+        },
+    )
+    .await?;
+    let length = prepared.archive.length;
+    let header = WorkloadBegin {
+        requirements,
+        length,
+        sha256: prepared.archive.sha256,
+        manifest: crate::shared::guest_deploy::WorkloadManifest {
+            sandboxfile_sha256: prepared.manifest.sandboxfile_sha256.clone(),
+            startup: Vec::new(),
+            service_port: None,
+            guest: None,
+            worker: Some(prepared.manifest),
+        },
+    };
+    progress(DeployProgress::Packaged { bytes: length });
+    let upload_progress = Arc::clone(&progress);
+    let mut sent = 0_u64;
+    let chunks = prepared.bytes.map(move |data| {
+        let data = data.map_err(NamedHostError::from)?;
+        sent = sent.saturating_add(data.len() as u64);
+        upload_progress(DeployProgress::Sending {
+            bytes: sent,
+            total: length,
+        });
+        Ok(WorkloadUpload::Chunk(data))
+    });
+    let frames = futures::stream::iter([Ok(WorkloadUpload::Begin(header))]).chain(chunks);
+    let session = client.reconnect_workload(&route).await?;
+    let result = send_and_activate(ctx, frames, &session.provider, &limits, progress).await?;
+    client
+        .save_workload_route(route, request.name, result.id.clone())
+        .await?;
+    Ok(result)
+}
+
+async fn send_and_activate(
+    ctx: &Ctx,
+    frames: impl futures::Stream<Item = Result<WorkloadUpload, NamedHostError>> + Send + 'static,
     provider: &Arc<dyn crate::shared::control::SandboxProvider>,
     limits: &SandboxLimits,
     progress: Arc<dyn Fn(DeployProgress) + Send + Sync>,
@@ -482,7 +631,6 @@ async fn send_and_activate<F: AsyncVfsFileSystem + 'static>(
     let deadline = limits.create_timeout().map(|timeout| clock.now() + timeout);
     let read_failure = Arc::new(Mutex::new(None));
     let capture = Arc::clone(&read_failure);
-    let frames = prepared.frames(Arc::clone(&progress)).await?;
     let stream = frames.scan((), move |(), frame| {
         let message = match frame {
             Ok(frame) => Some(frame),

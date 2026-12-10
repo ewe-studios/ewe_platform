@@ -54,6 +54,7 @@ fn make_bundle(disk: &[u8], kernel: &[u8], expected: WorkloadMember) -> (Workloa
         sandboxfile_sha256: sha256_hex(recipe),
         startup: vec![],
         service_port: None,
+        worker: None,
         guest: Some(GuestBundleMembers {
             disk: member(disk),
             kernel: expected,

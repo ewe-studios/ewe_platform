@@ -12,6 +12,8 @@ use crate::shared::ids::{SandboxId, SlaveName};
 
 #[cfg(feature = "control")]
 mod operations;
+#[cfg(feature = "workload-client")]
+pub(crate) use operations::WorkloadRoute;
 
 #[cfg(all(
     not(target_family = "wasm"),
@@ -58,7 +60,7 @@ pub use operations::{
 pub(crate) mod https;
 
 #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
-pub use https::{connect_native_https_host, register_native_https_host, NativeHttpsRegistration};
+pub use https::{NativeHttpsRegistration, connect_native_https_host, register_native_https_host};
 
 #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
 pub(crate) mod enrollment;

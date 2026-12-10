@@ -4,9 +4,7 @@ use std::sync::Arc;
 use foundation_context::Ctx;
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_sandbox::native::workload_receive::NativeWorkloads;
-use foundation_sandbox::shared::control::testing::{
-    FakeProcessSpawner, ScriptedSlave, SimDriver,
-};
+use foundation_sandbox::shared::control::testing::{FakeProcessSpawner, ScriptedSlave, SimDriver};
 use foundation_sandbox::shared::control::{
     DropPolicy, ManagerConfig, MemoryRecordStore, SandboxManager, SandboxProvider,
 };

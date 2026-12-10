@@ -446,3 +446,83 @@ async fn program_archive_paths(
         .map(|entry| entry.unwrap().path().unwrap().to_str().unwrap().to_owned())
         .collect()
 }
+
+#[test]
+fn worker_deploys_through_a_host_without_guest_architecture() {
+    use foundation_sandbox::native::workload::{PreparedWorkerUpload, WorkerBuild};
+    use foundation_sandbox::shared::guest_deploy::WorkloadMember;
+    use foundation_sandbox::shared::worker_workload::{WorkerWorkload, WorkerWorkloadModule};
+
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        ctx.store(foundation_core::env::system(&ctx).unwrap());
+        let source = Arc::new(MemoryFs::new(ctx.clone()));
+        let staging = Arc::new(MemoryFs::new(ctx.clone()));
+        source.mkdir_async("/client".into()).await.unwrap();
+        let recipe = b"FROM Cloudflare/wrangler:4.170.0";
+        source
+            .write_file_async("/client/Sandboxfile".into(), recipe.to_vec())
+            .await
+            .unwrap();
+        let limits = SandboxLimits::default();
+        let (client, _, registry) = transport::client_with_arch(
+            &ctx,
+            MemoryFs::new(ctx.clone()),
+            Arc::new(MemoryFs::new(ctx.clone())),
+            &limits,
+            None,
+        );
+        ctx.store(WorkerBuild::new(move |_ctx, project, target| {
+            Box::pin(async move {
+                assert_eq!(project, std::path::Path::new("/client"));
+                let data = b"export default {};".to_vec();
+                let archive = WorkloadMember {
+                    length: data.len() as u64,
+                    sha256: format!("{:x}", Sha256::digest(&data)),
+                };
+                let manifest = WorkerWorkload {
+                    project: target.project,
+                    name: target.name,
+                    tool: target.tool,
+                    source_sha256: "a".repeat(64),
+                    sandboxfile_sha256: format!("{:x}", Sha256::digest(recipe)),
+                    main_module: "index.js".into(),
+                    modules: vec![WorkerWorkloadModule {
+                        name: "index.js".into(),
+                        content_type: "application/javascript+module".into(),
+                        artifact: archive.clone(),
+                    }],
+                };
+                Ok(PreparedWorkerUpload {
+                    manifest,
+                    archive,
+                    bytes: Box::pin(futures::stream::iter([Ok(data)])),
+                })
+            })
+        }));
+        let name = "project-worker".parse().unwrap();
+        let result = deploy(
+            &ctx,
+            &client,
+            DeployFiles { source, staging },
+            DeployRequest {
+                host: None,
+                name,
+                input: DeployInput::ProjectOrArchive("/client".into()),
+                firecracker_launch: foundation_sandbox::shared::spec::FirecrackerLaunch::default(),
+            },
+            limits,
+            Arc::new(|_| {}),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            result.service_address.as_deref(),
+            Some("https://worker.example.invalid")
+        );
+        let name = "project-worker".parse().unwrap();
+        let routes = registry.routes(&name).await.unwrap();
+        assert_eq!(routes.len(), 1);
+        assert_eq!(routes[0].id, result.id);
+    });
+}

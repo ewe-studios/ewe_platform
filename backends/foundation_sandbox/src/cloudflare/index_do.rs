@@ -13,20 +13,22 @@ use foundation_context::Ctx;
 use std::sync::Arc;
 
 use super::http::{simple_request, worker_response};
+use crate::host_client::{HOST_IDENTITY_BINDING, HostIdentity};
 use crate::shared::cloudflare::control::dispatch_streaming;
-use crate::shared::cloudflare::workload::preflight;
-use crate::shared::guest_deploy::{WorkloadPreflight, WorkloadRequirements};
-use crate::shared::rpc::{register_sandbox_service, SandboxService};
+use crate::shared::cloudflare::workload::{preflight, resolve_workload_name};
+use crate::shared::guest_deploy::{WorkloadKind, WorkloadPreflight, WorkloadRequirements};
+use crate::shared::rpc::{SandboxService, register_sandbox_service};
+use crate::shared::worker_workload::WorkerPublicationTarget;
 
+use crate::shared::BoxFuture;
 use crate::shared::cloudflare::SandboxIndex;
 use crate::shared::control::SandboxInfo;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::ids::{SandboxId, SlaveName};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::rpc::messages::ListResponse;
-use crate::shared::BoxFuture;
 
-use super::{connect_error_response, read_bounded_body, INDEX_BINDING, INDEX_PREFIX, LIST_PATH};
+use super::{INDEX_BINDING, INDEX_PREFIX, LIST_PATH, connect_error_response, read_bounded_body};
 
 const RECORD_PREFIX: &str = "sbx:";
 const WORKLOAD_PREFLIGHT_PATH: &str = "/ewe.sandbox.control.v1.SandboxService/WorkloadPreflight";
@@ -39,26 +41,51 @@ struct PromoteWorkload {
 }
 
 struct WorkloadPreflightService {
+    ctx: Ctx,
+    env: SendWrapper<worker::Env>,
     records: ListResponse,
     runtime: Option<crate::shared::guest_deploy::CloudflareProgramRuntime>,
     limits: SandboxLimits,
 }
 
 impl SandboxService for WorkloadPreflightService {
-    fn workload_preflight(
+    async fn workload_preflight(
         &self,
         _ctx: RpcCtx,
         request: Request<WorkloadRequirements>,
-    ) -> impl std::future::Future<Output = ConnectResult<Response<WorkloadPreflight>>> {
-        let answer = preflight(&request.msg, &self.records.sandboxes, self.runtime.as_ref())
-            .map(Response::new)
-            .map_err(|error| {
-                error
-                    .current_context()
-                    .to_connect(self.limits.max_error_message)
-                    .into()
-            });
-        std::future::ready(answer)
+    ) -> ConnectResult<Response<WorkloadPreflight>> {
+        let requirements = request.into_message();
+        let answer = SendWrapper::new(async {
+            let WorkloadKind::Worker { tool } = &requirements.kind else {
+                return preflight(
+                    &requirements,
+                    &self.records.sandboxes,
+                    self.runtime.as_ref(),
+                );
+            };
+            let project = self
+                .env
+                .var(HOST_IDENTITY_BINDING)
+                .map_err(|_| SandboxError::HostNotConfigured)?
+                .to_string()
+                .parse::<HostIdentity>()?;
+            let publisher = super::worker_publisher(&self.env, &self.ctx, self.limits.rpc_timeout)?;
+            publisher
+                .preflight(WorkerPublicationTarget {
+                    project,
+                    name: requirements.name.clone(),
+                    tool: tool.clone(),
+                })
+                .await?;
+            resolve_workload_name(&requirements, &self.records.sandboxes, None)
+        })
+        .await;
+        answer.map(Response::new).map_err(|error| {
+            error
+                .current_context()
+                .to_connect(self.limits.max_error_message)
+                .into()
+        })
     }
 }
 
@@ -243,6 +270,8 @@ impl SandboxIndexObject {
         register_sandbox_service(
             &mut router,
             Arc::new(WorkloadPreflightService {
+                ctx: self.ctx.clone(),
+                env: SendWrapper::new(self.env.clone()),
                 records: self.list().await?,
                 runtime: super::program_runtime(&self.env)?,
                 limits: self.limits.clone(),

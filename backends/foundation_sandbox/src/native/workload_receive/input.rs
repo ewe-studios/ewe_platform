@@ -17,7 +17,7 @@ use crate::shared::limits::{ArtifactLimits, SandboxLimits};
 use crate::shared::sandboxfile::BaseRef;
 use crate::shared::{BoxByteStream, BoxFuture};
 
-use super::{invalid, io, stage_workload, start_stage, verify, DecodedUpload, StagedWorkload};
+use super::{DecodedUpload, StagedWorkload, invalid, io, stage_workload, start_stage, verify};
 
 pub(super) type WorkloadStager = dyn for<'a> Fn(
         &'a Ctx,
@@ -90,10 +90,14 @@ impl ProgramInput {
 }
 
 impl VerifiedInput {
-    pub(super) fn native(stage: StagedWorkload<NativeFs>, kind: WorkloadKind) -> Self {
+    pub(super) fn native(
+        stage: StagedWorkload<NativeFs>,
+        kind: &WorkloadKind,
+    ) -> SandboxResult<Self> {
         match kind {
-            WorkloadKind::Guest { .. } => Self::Guest(GuestInput::Native(stage)),
-            WorkloadKind::Program { .. } => Self::program(stage),
+            WorkloadKind::Worker { .. } => Err(super::worker_publication_unsupported()),
+            WorkloadKind::Guest { .. } => Ok(Self::Guest(GuestInput::Native(stage))),
+            WorkloadKind::Program { .. } => Ok(Self::program(stage)),
         }
     }
 
@@ -116,6 +120,7 @@ pub(super) fn with_injected_staging<F: AsyncVfsFileSystem + 'static>(
         Box::pin(async move {
             let stage = stage_workload(ctx, fs, begin, input, rpc_limits, artifact_limits).await?;
             match begin.requirements.kind {
+                WorkloadKind::Worker { .. } => Err(super::worker_publication_unsupported()),
                 WorkloadKind::Guest { .. } => Ok(VerifiedInput::Guest(GuestInput::Injected(
                     Box::new(move |ctx, target, members, chunk| {
                         Box::pin(materialize_guest(ctx, stage, target, members, chunk))

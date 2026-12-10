@@ -1,0 +1,318 @@
+//! Verify the pinned Wrangler build through the real product adapter.
+
+use std::num::NonZeroUsize;
+use std::path::PathBuf;
+
+use foundation_context::Ctx;
+use foundation_core::valtron::block_on_future;
+use foundation_deployment_cloudflare::deploy::wrangler::WranglerOutputLimits;
+use foundation_deployment_cloudflare::deploy::{
+    CommandOutput, CommandRunner, CommandSpec, DeployError, DeployFuture, DeploymentPlan,
+    FoundationCloudflareDeployer, WorkerDeployment, WorkerModuleKind,
+};
+use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_sandbox::host_client::HostIdentity;
+use foundation_sandbox::project_deploy::workload_build::{
+    PreparedWorkloadModules, prepare_ewe_project, prepare_wrangler_project,
+};
+use foundation_sandbox::shared::guest_deploy::WorkloadMember;
+use foundation_sandbox::shared::ids::SlaveName;
+use foundation_sandbox::shared::sandboxfile::WorkerBase;
+use foundation_sandbox::shared::worker_workload::WorkerPublicationTarget;
+use futures::TryStreamExt as _;
+use sha2::{Digest, Sha256};
+
+struct LocalWrangler;
+
+impl CommandRunner for LocalWrangler {
+    fn run(&self, spec: CommandSpec) -> DeployFuture<'_, Result<CommandOutput, DeployError>> {
+        assert!(spec.stdin.is_none());
+        let mut child = std::process::Command::new(spec.program);
+        if let Some(cwd) = spec.cwd {
+            child.current_dir(cwd);
+        }
+        let output = child
+            .args(spec.args)
+            .env("WRANGLER_SEND_METRICS", "false")
+            .output()
+            .unwrap();
+        Box::pin(std::future::ready(Ok(CommandOutput {
+            code: output.status.code().unwrap(),
+            stdout: String::from_utf8(output.stdout).unwrap(),
+            stderr: String::from_utf8(output.stderr).unwrap(),
+        })))
+    }
+}
+
+#[test]
+fn real_prepared_worker_build_preserves_javascript_and_wasm_modules() {
+    let Some(root) = std::env::var_os("EWE_WORKER_BUILD_FIXTURES") else {
+        assert_ne!(
+            std::env::var("EWE_WORKER_BUILD_REQUIRED").as_deref(),
+            Ok("1")
+        );
+        return;
+    };
+    let root = PathBuf::from(root);
+    let _pool = foundation_core::valtron::initialize_pool(67, Some(2));
+    block_on_future(async move {
+        let ctx = Ctx::host();
+        ctx.store(NativeFs::for_host(&root).unwrap());
+        let plan = DeploymentPlan {
+            worker: WorkerDeployment {
+                name: "ewe-ordinary-prepared-build".into(),
+                main: "index.js".into(),
+                compatibility_date: "2026-05-12".into(),
+                cpu_ms: None,
+            },
+            bindings: Vec::new(),
+            migrations: Vec::new(),
+            containers: Vec::new(),
+            routes: Vec::new(),
+            secrets: Vec::new(),
+        };
+        let invalid = prepare_wrangler_project(
+            &ctx,
+            &LocalWrangler,
+            &root.join("js"),
+            &root,
+            &plan,
+            "0.0.0",
+            WranglerOutputLimits::default(),
+        )
+        .await;
+        assert!(matches!(invalid, Err(DeployError::Build { .. })));
+        for (input, count) in [("js", 1), ("js-wasm", 2)] {
+            let prepared = prepare_wrangler_project(
+                &ctx,
+                &LocalWrangler,
+                &root.join(input),
+                &root,
+                &plan,
+                "4.170.0",
+                WranglerOutputLimits::default(),
+            )
+            .await
+            .unwrap();
+            assert_eq!(prepared.bundle.modules.len(), count);
+            let recipe = b"FROM Cloudflare/wrangler:4.170.0";
+            let described = prepared
+                .describe(
+                    &NativeFs::for_host(&root).unwrap(),
+                    WorkerPublicationTarget {
+                        project: "a".repeat(64).parse::<HostIdentity>().unwrap(),
+                        name: "prepared-example".parse::<SlaveName>().unwrap(),
+                        tool: WorkerBase::Wrangler("4.170.0".into()),
+                    },
+                    "b".repeat(64),
+                    recipe,
+                    WranglerOutputLimits::default(),
+                )
+                .await
+                .unwrap();
+            let manifest = described.manifest;
+            assert_eq!(
+                manifest.sandboxfile_sha256,
+                format!("{:x}", Sha256::digest(recipe))
+            );
+            for (module, file) in manifest.modules.iter().zip(&prepared.bundle.modules) {
+                let bytes = std::fs::read(&file.path).unwrap();
+                assert_eq!(module.artifact.length, bytes.len() as u64);
+                assert_eq!(
+                    module.artifact.sha256,
+                    format!("{:x}", Sha256::digest(bytes))
+                );
+                assert_eq!(module.content_type, file.kind.content_type());
+            }
+            if count == 2 {
+                let wasm = prepared
+                    .bundle
+                    .modules
+                    .iter()
+                    .find(|module| module.kind == WorkerModuleKind::Wasm)
+                    .unwrap();
+                assert_eq!(std::fs::read(&wasm.path).unwrap(), b"\0asm\x01\0\0\0");
+            }
+            verify_module_stream(
+                prepared,
+                &NativeFs::for_host(&root).unwrap(),
+                described.archive,
+            )
+            .await;
+        }
+    });
+}
+
+async fn verify_module_stream(
+    prepared: PreparedWorkloadModules,
+    files: &NativeFs,
+    archive: WorkloadMember,
+) {
+    let expected = prepared
+        .bundle
+        .modules
+        .iter()
+        .flat_map(|module| std::fs::read(&module.path).unwrap())
+        .collect::<Vec<_>>();
+    let mut bytes = prepared.bytes(files, NonZeroUsize::new(3).unwrap());
+    let private = prepared.bundle.modules[0]
+        .path
+        .parent()
+        .unwrap()
+        .parent()
+        .unwrap()
+        .to_path_buf();
+    drop(prepared);
+    assert!(private.exists());
+    let mut streamed = Vec::new();
+    while let Some(part) = bytes.try_next().await.unwrap() {
+        assert!(part.len() <= 3);
+        streamed.extend(part);
+    }
+    assert_eq!(streamed, expected);
+    assert_eq!(archive.length, streamed.len() as u64);
+    assert_eq!(archive.sha256, format!("{:x}", Sha256::digest(streamed)));
+    drop(bytes);
+    assert!(!private.exists());
+}
+
+#[test]
+fn real_ewe_worker_preparation_uses_locked_rust_build() {
+    let Some(root) = std::env::var_os("EWE_RUST_WORKER_BUILD_FIXTURE") else {
+        assert_ne!(
+            std::env::var("EWE_RUST_WORKER_BUILD_REQUIRED").as_deref(),
+            Ok("1")
+        );
+        return;
+    };
+    let root = PathBuf::from(root);
+    let _pool = foundation_core::valtron::initialize_pool(67, Some(2));
+    block_on_future(async move {
+        let ctx = Ctx::host();
+        let files = NativeFs::for_host(&root).unwrap();
+        ctx.store(files.clone());
+        let plan = DeploymentPlan {
+            worker: WorkerDeployment {
+                name: "ewe-ordinary-prepared-rust".into(),
+                main: "build/worker/shim.mjs".into(),
+                compatibility_date: "2026-05-12".into(),
+                cpu_ms: None,
+            },
+            bindings: Vec::new(),
+            migrations: Vec::new(),
+            containers: Vec::new(),
+            routes: Vec::new(),
+            secrets: Vec::new(),
+        };
+        let bad = prepare_ewe_project(
+            &ctx,
+            &LocalWrangler,
+            &root,
+            &root,
+            &plan,
+            "0.0.0",
+            WranglerOutputLimits::default(),
+        )
+        .await;
+        assert!(matches!(bad, Err(DeployError::Build { .. })));
+        let version = FoundationCloudflareDeployer::VERSION;
+        let prepared = prepare_ewe_project(
+            &ctx,
+            &LocalWrangler,
+            &root,
+            &root,
+            &plan,
+            version,
+            WranglerOutputLimits::default(),
+        )
+        .await
+        .unwrap();
+        let recipe = format!("FROM ewe/Cloudflare:{version}");
+        let target = WorkerPublicationTarget {
+            project: "a".repeat(64).parse().unwrap(),
+            name: "prepared-rust".parse().unwrap(),
+            tool: WorkerBase::Ewe(version.into()),
+        };
+        let manifest = prepared
+            .describe(
+                &files,
+                target,
+                "b".repeat(64),
+                recipe.as_bytes(),
+                WranglerOutputLimits::default(),
+            )
+            .await
+            .unwrap()
+            .manifest;
+        assert_eq!(manifest.main_module, "worker/shim.mjs");
+        assert!(
+            manifest
+                .modules
+                .iter()
+                .any(|module| module.content_type == "application/wasm")
+        );
+        assert_eq!(
+            manifest.sandboxfile_sha256,
+            format!("{:x}", Sha256::digest(recipe))
+        );
+    });
+}
+
+#[test]
+fn real_project_snapshot_builds_both_worker_selectors() {
+    use foundation_sandbox::project_deploy::workload_build::build_project_worker;
+    use foundation_sandbox::shared::limits::SandboxLimits;
+    use std::sync::Arc;
+
+    let Some(root) = std::env::var_os("EWE_WORKER_SNAPSHOT_FIXTURES") else {
+        assert_ne!(
+            std::env::var("EWE_WORKER_SNAPSHOT_REQUIRED").as_deref(),
+            Ok("1")
+        );
+        return;
+    };
+    let root = PathBuf::from(root);
+    let _pool = foundation_core::valtron::initialize_pool(67, Some(2));
+    block_on_future(async move {
+        let ctx = Ctx::host();
+        ctx.store(NativeFs::for_host(&root).unwrap());
+        let tools = [
+            ("js", WorkerBase::Wrangler("4.170.0".into())),
+            (
+                "ewe",
+                WorkerBase::Ewe(FoundationCloudflareDeployer::VERSION.into()),
+            ),
+        ];
+        for (selector, tool) in tools {
+            let project = root.join(selector);
+            let target = WorkerPublicationTarget {
+                project: "a".repeat(64).parse().unwrap(),
+                name: "project-snapshot".parse().unwrap(),
+                tool,
+            };
+            let prepared = build_project_worker(
+                &ctx,
+                Arc::new(LocalWrangler),
+                &project,
+                &root,
+                target,
+                SandboxLimits::default(),
+            )
+            .await
+            .unwrap();
+            let bytes = prepared
+                .bytes
+                .try_collect::<Vec<_>>()
+                .await
+                .unwrap()
+                .concat();
+            assert_eq!(prepared.archive.length, bytes.len() as u64);
+            assert_eq!(
+                prepared.archive.sha256,
+                format!("{:x}", Sha256::digest(bytes))
+            );
+            assert_eq!(prepared.manifest.source_sha256.len(), 64);
+            assert_eq!(prepared.manifest.name.as_str(), "project-snapshot");
+        }
+    });
+}
