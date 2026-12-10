@@ -971,3 +971,17 @@ It does not show whether a remote client can reach the public port.
 The isolated fallback enrolled through the LAN and kept the verified certificate authority and identity.
 Only its UDP destination changed. A normal LAN-only literal address does not follow the client outside.
 For a later test, release the mapping before the final lifetime ends to obtain a deletion acknowledgement.
+
+### Hosted sandbox output and fixture checks
+
+The Vault integration test passed before the workflow error. With
+`pipefail`, a test log larger than the pipe buffer can fail the guard after
+`grep -q` finds the expected text and closes the pipe. Shell patterns
+check the complete output without a pipe. The repaired guard requires
+both the named test and the one-pass summary.
+[Vault job](https://github.com/ewe-studios/ewe_platform/actions/runs/48505918859/job/149011810439)
+
+The Cloudflare stream-limit job compiles the full integration test binary.
+Two ordinary program fixtures lacked the new preset field. They select no
+preset explicitly. The exact stream-limit test now compiles and passes.
+[Cloudflare job](https://github.com/ewe-studios/ewe_platform/actions/runs/48505918859/job/149011810846)

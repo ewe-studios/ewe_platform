@@ -102,6 +102,7 @@ fn e2e_cloudflare_streamed_workload() {
                 arch: GuestArch::X86_64,
             },
             expected_id: None,
+            preset: None,
             runtime: Some(
                 ProgramRuntimeRequirements::from_recipe(
                     b"FROM alpine:3.22\nCMD [\"sh\",\"start.sh\"]\n",
@@ -154,6 +155,7 @@ fn e2e_cloudflare_competing_workloads_keep_one_name() {
                 arch: GuestArch::X86_64,
             },
             expected_id: None,
+            preset: None,
             runtime: Some(
                 ProgramRuntimeRequirements::from_recipe(
                     b"FROM alpine:3.22\nCMD [\"sh\",\"start.sh\"]\n",

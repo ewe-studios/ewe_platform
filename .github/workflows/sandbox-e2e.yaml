@@ -203,15 +203,15 @@ jobs:
           if [ "$status" -ne 0 ]; then
             exit "$status"
           fi
-          if printf '%s' "$output" | grep -q "skipping the Vault test"; then
+          if [[ "$output" == *'skipping the Vault test'* ]]; then
             echo "the Vault test skipped: the compose server must make it run" >&2
             exit 1
           fi
-          if ! printf '%s' "$output" | grep -q "1 passed"; then
+          if [[ "$output" != *'test result: ok. 1 passed;'* ]]; then
             echo "the Vault test did not pass: the output has no 1 passed line" >&2
             exit 1
           fi
-          if ! printf '%s' "$output" | grep -q "vault_transit_seals_and_opens"; then
+          if [[ "$output" != *'test kms_vault_transit::vault_transit_seals_and_opens ... ok'* ]]; then
             echo "the Vault test did not run: the filter matched no case" >&2
             exit 1
           fi

@@ -1392,3 +1392,16 @@ It verified all other parsed fields and credential bytes, including the enrolled
 The Mac did not leave the LAN during the bounded window. No offsite handshake or sandbox request ran.
 At 08:04:09 Coordinated Universal Time (UTC) the final lease expired. The deletion request returned NAT-PMP result 2.
 Tower stopped the listener and removed its state. The Mac removed the temporary client profile.
+
+### Sandbox end-to-end check repairs
+
+The Linux slave stream-limit case passes on the local Linux host. The test
+uses the hosted feature set `testing,cloudflare,slave`. Its two unrelated
+program fixtures now set the optional preset field to `None`.
+[#1844](https://github.com/ewe-studios/ewe_platform/issues/1844)
+
+The Vault Transit test passed on the hosted Linux runner. The workflow
+reported a failure in its output check after the test. This branch now uses
+the check from `9189a05da`. The check accepts a long passing log and rejects
+a skipped, missing, or failed test. Exact hosted verification is pending.
+[#1773](https://github.com/ewe-studios/ewe_platform/issues/1773)
