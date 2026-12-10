@@ -133,6 +133,28 @@ def bounds(node):
     return rect if rect.width > 0 and rect.height > 0 else None
 
 
+def element_text(node):
+    name = node.get_name()
+    if name:
+        return name
+    text = node.get_text_iface()
+    if text is None:
+        return ""
+    return Atspi.Text.get_text(text, 0, Atspi.Text.get_character_count(text))
+
+
+def describe_elements(elements):
+    details = []
+    for identifier, node in sorted(elements.items()):
+        rect = bounds(node)
+        area = (rect.x, rect.y, rect.width, rect.height) if rect is not None else None
+        details.append(
+            f"{identifier} role={node.get_role_name()!r} "
+            f"interfaces={node.get_interfaces()!r} text={element_text(node)!r} bounds={area}"
+        )
+    return ", ".join(details) or "no named elements"
+
+
 def observation(args, window, elements):
     remote = elements.get("shared-hello")
     local = elements.get("local-hello")
@@ -144,16 +166,17 @@ def observation(args, window, elements):
         return {"text": text, "window": window.id} if text else None
     if remote is None:
         return None
-    text = remote.get_name()
-    if not text or text == args.update:
+    remote_bounds = bounds(remote)
+    text = element_text(remote)
+    if remote_bounds is None or not text or text == args.update:
         return None
     result = {"text": text, "window": window.id}
     if args.combined or args.update is not None:
         if local is None:
             return None
-        local_bounds, remote_bounds = bounds(local), bounds(remote)
-        local_text = local.get_name()
-        if not local_text or local_bounds is None or remote_bounds is None:
+        local_bounds = bounds(local)
+        local_text = element_text(local)
+        if not local_text or local_bounds is None:
             return None
         result.update(
             local_text=local_text,
@@ -194,7 +217,7 @@ def observe_window(args, window):
     elements = named_elements(accessible)
     found = observation(args, window, elements)
     if found is None:
-        return None, f"Window {window.id} exposes {sorted(elements)}"
+        return None, f"Window {window.id} exposes {describe_elements(elements)}"
     if not (args.splash or args.destination):
         return found, ""
     if not window.focused:

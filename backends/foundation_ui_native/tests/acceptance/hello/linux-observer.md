@@ -44,4 +44,8 @@ The observer reads the labels and bounds from the same accessibility window in b
 The observer passes a live native toolkit fixture on both X11 and Sway.
 It captures the startup artwork and reads both named labels and their bounds.
 It follows the update in the original window and rejects a different window identifier.
-The full Hello acceptance run with GPUI remains pending on both displays.
+The first hosted GPUI run finds the named labels and captures the remote startup artwork.
+The labels expose no text because the renderer sets their label and omits their displayed value.
+The renderer now supplies both fields. The local case checks the text and bounds of the named label.
+The full Hello acceptance rerun remains pending on both displays.
+[Desktop label issue](https://github.com/ewe-studios/ewe_platform/issues/1817)

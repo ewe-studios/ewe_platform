@@ -698,6 +698,7 @@ fn element(
         return Some(
             view.role(Role::Label)
                 .aria_label(node.label().unwrap_or(text).to_owned())
+                .aria_value(text.to_owned())
                 .child(text.to_owned())
                 .into_any_element(),
         );
