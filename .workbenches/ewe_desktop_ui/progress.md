@@ -411,6 +411,16 @@ The hosted desktop cases await the corrected revision.
 [Failing desktop job](https://github.com/ewe-studios/ewe_platform/actions/runs/48588997162/job/149309083077)
 [Desktop fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1867)
 
+### Verify browser bundle task inputs
+
+The platform fixture supplies the application, tooling, and inspection module inputs.
+The browser bundle executable builds and checks both outputs.
+The direct runtime command and the registered task check the same fixture inputs.
+The application script omits inspection code. The tools script includes the application and inspection code.
+The exact test that runs both platform executables awaits a new run.
+The local build stopped during the llama.cpp checkout to let desktop verification proceed.
+[Platform bundle fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1882)
+
 ### Supply defaults for view implementations
 
 Hello keeps the registered action name `show_hello`. The mobile starter keeps `show`.
