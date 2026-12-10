@@ -1430,3 +1430,12 @@ The same unchanged test timed out when it ran alone.
 The wrong-project request can time out, so a general error assertion does not prove the intended permission check.
 The instrumented authorized request reached the provider and issued the expected delete operation.
 The client still timed out before it received the response.
+
+### Repeat the Linux package profiles with a verified fixture cache
+
+The test-only cache avoids download delays between profiles.
+The first fetch took 13.93 seconds. A second process reused the bytes in 1.20 seconds.
+The required network check used a separate cache and verified a fresh download in 9.42 seconds.
+The complete Linux runner returned success.
+Hosted jobs still supply native macOS and Windows tests and installed release archive boot.
+See [issue #1897](https://github.com/ewe-studios/ewe_platform/issues/1897).

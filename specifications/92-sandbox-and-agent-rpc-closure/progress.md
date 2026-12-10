@@ -2234,3 +2234,12 @@ The control plane stops and removes its private listener record.
 All seven sandbox profiles passed on the native Windows Server 2022 guest at `dc2425b8b`.
 A later run of only the Worker publication route test reproduced the hosted cleanup timeout.
 See [issue #1902](https://github.com/ewe-studios/ewe_platform/issues/1902).
+
+### Full Linux sandbox package replay
+
+The official Linux test image ran the repository package runner on Dark Tower.
+The source at `e9197137c` matches master merge `31f1bb5c6` with zero file differences.
+The build, eight strict lint profiles and four WebAssembly profiles passed.
+All 13 Linux runtime profiles passed, with 4,661 tests and 13 source guard checks.
+The operator profile passed 666 tests, including the tampered discovery test.
+The installer profile passed 172 tests in the configured matrix.
