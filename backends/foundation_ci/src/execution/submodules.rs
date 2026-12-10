@@ -75,7 +75,7 @@ fn clear(path: &Path) -> io::Result<()> {
 }
 
 #[cfg(windows)]
-fn junction_path(path: &Path) -> io::Result<PathBuf> {
+fn local_drive_path(path: &Path) -> io::Result<PathBuf> {
     use std::path::Prefix;
 
     let mut components = path.components();
@@ -92,14 +92,14 @@ fn junction_path(path: &Path) -> io::Result<PathBuf> {
     }
     Err(io::Error::new(
         io::ErrorKind::InvalidInput,
-        "a submodule junction requires a local drive path",
+        "a baked submodule requires a local drive path",
     ))
 }
 
 #[cfg(windows)]
 async fn link(_ctx: &TaskContext, src: &Path, dst: &Path) -> TaskResult {
-    let source = junction_path(src).map_err(TaskError::operation)?;
-    let destination = junction_path(dst).map_err(TaskError::operation)?;
+    let source = local_drive_path(src).map_err(TaskError::operation)?;
+    let destination = local_drive_path(dst).map_err(TaskError::operation)?;
     blocking::unblock(move || {
         junction::create(&source, &destination).map_err(|error| {
             TaskError::operation(io::Error::new(
@@ -150,6 +150,9 @@ async fn checkout(ctx: &TaskContext, root: &Path, path: &str, source: &Path) -> 
         .find(|(_, name)| *name == path)
         .and_then(|(key, _)| key.strip_suffix(".path"))
         .ok_or_else(|| TaskError::operation(format!("No submodule name for {path}")))?;
+    // Git interprets a verbatim Windows path as a remote URL.
+    #[cfg(windows)]
+    let source = &local_drive_path(source).map_err(TaskError::operation)?;
     ctx.exec(
         git(root)
             .arg("config")

@@ -905,17 +905,14 @@ fn pinned_submodule_installs_a_baked_copy_and_preserves_existing_files() {
     )
     .unwrap();
     let visit = |mode: &str| {
-        command(
-            &root,
-            env!("CARGO_BIN_EXE_foundation-ci"),
-            &[
-                "link-submodules",
-                "--lock",
-                lock.to_str().unwrap(),
-                "--mode",
-                mode,
-            ],
-        )
+        Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+            .current_dir(&root)
+            .env("GIT_ALLOW_PROTOCOL", "file")
+            .args(["link-submodules", "--lock"])
+            .arg(&lock)
+            .args(["--mode", mode])
+            .output()
+            .expect("run the baked submodule fixture")
     };
     write(&root, &format!("{name}/user.txt"), "keep");
     assert!(!visit("symlink").status.success());

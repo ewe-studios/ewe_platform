@@ -1331,3 +1331,9 @@ A screen from the guest monitor shows whether Windows Setup or local provisionin
 The collector uses the container-local monitor and runs only when explicitly requested for a fresh hosted Windows guest.
 A failed capture preserves the original SSH error.
 The local test stopped deliberately after early provisioning, so its disk does not establish full provisioning success.
+
+### Git local paths on Windows (#1824)
+
+Canonical Windows paths use a verbatim prefix that the Git URL parser does not accept for a local checkout.
+The checkout reuses the local drive path conversion that the junction uses.
+Canonical paths still control filesystem containment.

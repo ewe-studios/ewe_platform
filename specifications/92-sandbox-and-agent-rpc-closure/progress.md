@@ -2080,3 +2080,11 @@ The hosted failure remains open.
 The manual Windows test now offers an optional boot screenshot for a fresh hosted guest.
 The collector preserves SSH exit code 255 and bounds monitor wait time and image size.
 The collector fixture, Linux strict lint, workflow lint, and Nushell syntax check pass.
+
+### Windows baked Git checkout (#1824)
+
+The native Windows junction succeeded in job 148941959400.
+Both profiles then failed because Git interpreted the verbatim baked path as a hostname.
+The baked checkout passes a normal local drive path to Git.
+The focused Linux test and the Windows cross checks pass.
+The fixture permits Git's file protocol only.
