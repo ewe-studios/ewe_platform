@@ -1376,3 +1376,19 @@ A separate Mac connects directly to the Linux control plane with its trusted cer
 It reads the Docker agent through the exact returned route.
 It receives the three model fragments and terminal completion before teardown.
 The integration snapshot passes strict Linux checks, 20 workload tests, one preset parser test, and two file tests.
+
+### Native Mac offsite preparation
+
+The first LAN check used the public route on a disposable native Mac profile.
+The router granted external and internal UDP port 60514 for 120 seconds.
+The private issuer completed in 0.30 seconds. The public-route enrollment probe reached its deadline after 12.06 seconds.
+Tower observed no successful input or output on the test WireGuard socket.
+The router acknowledged deletion. The isolated listener stopped and its state was removed.
+
+A second listener used port 34137. Native Mac LAN enrollment passed in 19.50 seconds.
+A fresh named list passed in 1.29 seconds through the LAN route.
+In that disposable registry, the test replaced only the UDP destination with the granted public endpoint.
+It verified all other parsed fields and credential bytes, including the enrolled identity, were unchanged.
+The Mac did not leave the LAN during the bounded window. No offsite handshake or sandbox request ran.
+At 08:04:09 Coordinated Universal Time (UTC) the final lease expired. The deletion request returned NAT-PMP result 2.
+Tower stopped the listener and removed its state. The Mac removed the temporary client profile.

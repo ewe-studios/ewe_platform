@@ -961,3 +961,13 @@ The owner-only secret read does not create a missing file.
 The model reference is bound to its declared provider and destination.
 
 The separate delayed shutdown observation is tracked in [issue #1838](https://github.com/ewe-studios/ewe_platform/issues/1838).
+
+### Test the saved route before network travel
+
+The Mac could reach the private issuer but Tower received no packets from the initial public address route.
+The observed timeout establishes a local public-route failure on that fixture.
+It does not show whether a remote client can reach the public port.
+
+The isolated fallback enrolled through the LAN and kept the verified certificate authority and identity.
+Only its UDP destination changed. A normal LAN-only literal address does not follow the client outside.
+For a later test, release the mapping before the final lifetime ends to obtain a deletion acknowledgement.
