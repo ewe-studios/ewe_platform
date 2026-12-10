@@ -1,7 +1,8 @@
 //! Tests for the doc-test rustdoc wrapper.
+#[cfg(unix)]
+use foundation_ci::rustdoc_lock::is_nested_cargo;
 use foundation_ci::rustdoc_lock::{
-    expand_args, is_nested_cargo, is_wrapper_args, lock_inputs, looks_like_rustdoc,
-    resolve_real_rustdoc, unit_dirs,
+    expand_args, is_wrapper_args, lock_inputs, looks_like_rustdoc, resolve_real_rustdoc, unit_dirs,
 };
 use std::{
     ffi::OsString,

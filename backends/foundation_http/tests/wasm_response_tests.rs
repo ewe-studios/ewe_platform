@@ -2,7 +2,7 @@
 
 #![cfg(feature = "wasm-test")]
 
-//! Tests for WasmResponse struct.
+//! Tests for `WasmResponse` struct.
 //! These run natively with `--features wasm-test`.
 
 use foundation_http::wasm::response::WasmResponse;
@@ -12,7 +12,7 @@ fn test_wasm_response_default() {
     let resp = WasmResponse::default();
     assert_eq!(resp.status, 0);
     assert!(resp.body.is_none());
-    assert!(resp.headers.is_empty());
+    assert_eq!(resp.headers, []);
 }
 
 #[test]
@@ -20,7 +20,7 @@ fn test_wasm_response_new() {
     let resp = WasmResponse::new(201);
     assert_eq!(resp.status, 201);
     assert!(resp.body.is_none());
-    assert!(resp.headers.is_empty());
+    assert_eq!(resp.headers, []);
 }
 
 #[test]

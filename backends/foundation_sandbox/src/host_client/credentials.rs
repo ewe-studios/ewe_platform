@@ -14,7 +14,7 @@ use crate::shared::Secret;
 
 use super::{HostCredentials, NamedHostError};
 
-const DIRECTORY: &str = "/sandbox-host-credentials";
+pub(super) const DIRECTORY: &str = "/sandbox-host-credentials";
 
 /// Read and write host credentials through a private scoped virtual filesystem.
 pub struct FileHostCredentials<F> {
@@ -75,7 +75,7 @@ impl<F: AsyncVfsFileSystem> FileHostCredentials<F> {
 
     async fn ensure_directory(&self) -> Result<(), NamedHostError> {
         match self.files.mkdir_async(DIRECTORY.into()).await {
-            Ok(_) => Ok(()),
+            Ok(()) => Ok(()),
             Err(error) => {
                 let exists = matches!(error.current_context(), VfsError::AlreadyExists { .. })
                     || matches!(error.current_context(), VfsError::Io { source } if source.kind() == ErrorKind::AlreadyExists);
@@ -128,7 +128,7 @@ impl<F: AsyncVfsFileSystem> HostCredentials for FileHostCredentials<F> {
         if metadata.file_type != VfsFileType::Regular {
             return Err(NamedHostError::CredentialFailure);
         }
-        #[cfg(unix)]
+        #[cfg(any(unix, windows))]
         if metadata.permissions & 0o077 != 0 {
             return Err(NamedHostError::CredentialFailure);
         }
@@ -148,7 +148,7 @@ impl<F: AsyncVfsFileSystem> HostCredentials for FileHostCredentials<F> {
     }
 }
 
-fn credential_path(reference: &str) -> Result<String, NamedHostError> {
+pub(super) fn credential_path(reference: &str) -> Result<String, NamedHostError> {
     let id: SandboxId = reference
         .parse()
         .map_err(|_| NamedHostError::CredentialFailure)?;

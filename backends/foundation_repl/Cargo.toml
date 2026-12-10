@@ -56,5 +56,9 @@ wasm = ["dep:js-sys", "dep:web-sys"]
 # A browser surface via ratzilla. Enable instead of `native`, not alongside it.
 ratzilla = ["dep:ratzilla", "dep:ratatui"]
 
+[[example]]
+name = "boxed_repl"
+required-features = ["native"]
+
 [lints]
 workspace = true

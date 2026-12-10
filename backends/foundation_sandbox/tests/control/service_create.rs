@@ -246,6 +246,14 @@ fn service_create_keeps_every_progress_event() {
     ))
     .expect("the create stream opens");
     let events = futures::executor::block_on(futures::StreamExt::collect::<Vec<_>>(response));
+    #[cfg(not(target_family = "wasm"))]
+    let events = {
+        assert!(matches!(
+            events.first(),
+            Some(Ok(CreateEvent::Progress(CreateProgress::Accepted)))
+        ));
+        &events[1..]
+    };
 
     assert_eq!(
         events.len(),

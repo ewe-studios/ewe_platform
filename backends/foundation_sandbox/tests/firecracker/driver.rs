@@ -3,23 +3,24 @@
 //! The driver runs against a fake API, a fake process spawner and an in-memory
 //! host file system. No virtual machine starts, and no test waits on real time.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use crate::driver_files::DriverFiles;
 use foundation_compact::Instant;
 use foundation_context::env::{Env, Timer, TimerFuture};
 use foundation_context::{Clock, Ctx};
 use foundation_core::env;
-use foundation_core::valtron::{SimulatedClock, Stream};
+use foundation_core::valtron::{block_on_future, SimulatedClock, Stream, TaskStatus};
 use foundation_sandbox::native::firecracker::driver::{
-    boot_args, machine_config, network_interface, sweep_stale_run_dirs, ConfigStep, FcHandle,
-    FirecrackerDriver,
+    boot_args, fc_launch, machine_config, network_interface, sweep_stale_run_dirs, ConfigStep,
+    FcHandle, FcLaunch, FcState, FirecrackerDriver, LaunchGuard,
 };
 use foundation_sandbox::native::firecracker::testing::{ApiCall, FakeFirecrackerApi};
 use foundation_sandbox::native::firecracker::GuestNetworkConfig;
 use foundation_sandbox::native::host::NativeConnector;
-use foundation_sandbox::shared::control::testing::{FakeHostFs, FakeProcessSpawner, ProcessRecord};
+use foundation_sandbox::shared::control::testing::{FakeProcessSpawner, ProcessRecord};
 use foundation_sandbox::shared::driver::{
     CreateProgress, HostReport, SandboxDriver, SlaveEndpoint, StoredRecord, Substrate,
     SubstrateHandle,
@@ -46,6 +47,7 @@ struct ThresholdTimer {
     clock: Arc<SimulatedClock>,
     below: Duration,
     waits: Mutex<Vec<Duration>>,
+    park_next: std::sync::atomic::AtomicBool,
 }
 
 impl ThresholdTimer {
@@ -54,7 +56,13 @@ impl ThresholdTimer {
             clock,
             below,
             waits: Mutex::new(Vec::new()),
+            park_next: std::sync::atomic::AtomicBool::new(false),
         })
+    }
+
+    fn park_preparation_timer(&self) {
+        self.park_next
+            .store(true, std::sync::atomic::Ordering::Relaxed);
     }
 
     fn take_waits(&self) -> Vec<Duration> {
@@ -69,7 +77,11 @@ impl Timer for ThresholdTimer {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(wait);
-        if wait <= self.below {
+        if !self
+            .park_next
+            .swap(false, std::sync::atomic::Ordering::Relaxed)
+            && wait <= self.below
+        {
             Box::pin(async {})
         } else {
             Box::pin(std::future::pending())
@@ -92,8 +104,8 @@ fn sim_ctx(seed: u64, below: Duration) -> (Ctx, Arc<SimulatedClock>, Arc<Thresho
 }
 
 /// A host file system with the programs and files that a launch needs.
-fn seeded_fs() -> FakeHostFs {
-    let fs = FakeHostFs::new();
+fn seeded_fs() -> DriverFiles {
+    let fs = DriverFiles::new();
     fs.insert_file("/bin/firecracker", b"firecracker");
     fs.insert_file("/bin/agent_sandbox-x86_64", b"slave-bytes");
     fs.insert_file("/kernel", b"kernel");
@@ -110,6 +122,8 @@ fn host_config() -> foundation_sandbox::shared::host::HostConfig {
         firecracker_net_path: None,
         krun_runner_path: None,
         libkrun_path: None,
+        libkrun_probe_timeout: foundation_sandbox::shared::host::HostConfig::default()
+            .libkrun_probe_timeout,
         mkfs_ext4_path: None,
         driver_order: vec![DriverId::Firecracker],
         artifact_limits: ArtifactLimits::default(),
@@ -138,17 +152,17 @@ impl SlaveConnector for FailingConnector {
 /// Stores a `SandboxHost` of the fake parts in `ctx`.
 fn install_host(
     ctx: &Ctx,
-    fs: &FakeHostFs,
+    fs: &DriverFiles,
     spawner: &FakeProcessSpawner,
     connector: Arc<dyn SlaveConnector>,
 ) {
     let host = SandboxHost {
         processes: Arc::new(spawner.clone()),
-        fs: Arc::new(fs.clone()),
         connector,
         config: Arc::new(host_config()),
     };
     ctx.store(host);
+    ctx.store(fs.native());
 }
 
 /// A spec with a squashfs root, an explicit kernel and no network.
@@ -202,6 +216,74 @@ fn result_of(
 /// A driver with the fake API.
 fn driver(api: &Arc<FakeFirecrackerApi>) -> FirecrackerDriver {
     FirecrackerDriver::with_api_factory(api.factory())
+}
+
+#[test]
+fn cancel_each_firecracker_launch_stage() {
+    let _guard = serial();
+    for stage in [
+        Some(CreateProgress::Preparing),
+        Some(CreateProgress::SubstrateStarted),
+        Some(CreateProgress::SubstrateConfigured),
+        Some(CreateProgress::Booting),
+        None,
+    ] {
+        let (ctx, _, _) = sim_ctx(42, Duration::from_millis(1));
+        let fs = seeded_fs();
+        let spawner = FakeProcessSpawner::new();
+        install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
+        let mut state = FcState {
+            launch: FcLaunch::Prepare {
+                ctx: ctx.clone(),
+                id: sandbox_id(),
+                spec: sim_spec(),
+                deadline: ctx.clock().now() + Duration::from_secs(10),
+                boot_args: None,
+                network: None,
+            },
+            guard: LaunchGuard::new(),
+            api_factory: FakeFirecrackerApi::new().factory(),
+        };
+        loop {
+            let (next, status) =
+                block_on_future(fc_launch(ctx.clone(), state)).expect("launch has a next step");
+            state = next;
+            match status {
+                TaskStatus::Pending(progress) if Some(progress) == stage => break,
+                TaskStatus::Ready(Ok(_)) if stage.is_none() => break,
+                TaskStatus::Ready(_) => panic!("launch completed before {stage:?}"),
+                _ => {}
+            }
+        }
+        assert!(fs.has_dir(&run_dir()), "run directory exists at {stage:?}");
+        let child = spawner.last_child();
+        assert_eq!(child.is_some(), stage != Some(CreateProgress::Preparing));
+        drop(state);
+        for _ in 0..200 {
+            if !fs.has_dir(&run_dir()) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(!fs.has_dir(&run_dir()), "run directory survives {stage:?}");
+        if let Some(child) = child {
+            assert!(
+                !child.is_live(),
+                "monitor {} survives {stage:?}",
+                child.pid()
+            );
+            assert_eq!(child.signals(), vec![libc::SIGKILL]);
+        }
+        if stage.is_none() {
+            let deadline = ctx.clock().now() + Duration::from_secs(10);
+            let driver = driver(&FakeFirecrackerApi::new());
+            let guest = result_of(run_launch(&driver, &ctx, sim_spec(), deadline))
+                .expect("the next launch succeeds");
+            block_on_future(async move { guest.handle.cleanup().await })
+                .expect("the next guest cleans up");
+            assert!(!fs.has_dir(&run_dir()));
+        }
+    }
 }
 
 #[test]
@@ -387,8 +469,9 @@ fn vmm_exit_early() {
 #[test]
 fn api_never_answers() {
     let _guard = serial();
-    // The boot deadline is 10 s, so the timer answers it at once.
-    let (ctx, _clock, _timer) = sim_ctx(11, Duration::from_secs(11));
+    // Let the native filesystem finish preparation before the API timer fires.
+    let (ctx, _clock, timer) = sim_ctx(11, Duration::from_secs(11));
+    timer.park_preparation_timer();
     let fs = seeded_fs();
     let spawner = FakeProcessSpawner::new();
     install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
@@ -429,9 +512,10 @@ fn await_api_backoff() {
 #[test]
 fn launch_uses_given_deadline() {
     let _guard = serial();
-    // The deadline is 50 ms and the API answers after 100 ms. The timer answers
-    // only the 50 ms wait.
-    let (ctx, _clock, _timer) = sim_ctx(13, Duration::from_millis(60));
+    // The API answers after 100 ms. Let preparation finish, then fire
+    // its 50 ms deadline without waiting for wall time.
+    let (ctx, _clock, timer) = sim_ctx(13, Duration::from_millis(60));
+    timer.park_preparation_timer();
     let fs = seeded_fs();
     let spawner = FakeProcessSpawner::new();
     install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
@@ -545,6 +629,46 @@ fn published_tcp_bind_reports_in_use_and_releases_on_stop() {
 }
 
 #[test]
+fn network_shutdown_flushes_diagnostics_and_returns_write_errors() {
+    use std::os::unix::net::UnixDatagram;
+
+    use foundation_sandbox::native::firecracker_network::NetworkRuntime;
+
+    let _serial = serial();
+    crate::pool::pool();
+    let directory = DriverFiles::new();
+    let context = Ctx::host();
+    context.store(
+        foundation_sandbox::native::host::native_host_file_system().expect("the test filesystem"),
+    );
+    let config = GuestNetworkConfig::default();
+    let log = directory.root().join("network.log");
+    let (control, _guest) = UnixDatagram::pair().expect("frame channel");
+    let runtime = NetworkRuntime::start(&config, control, &context, Some(log.clone()))
+        .expect("start the guest link");
+    crate::pool::block_on(runtime.shutdown()).expect("flush the network log");
+    assert_eq!(
+        std::fs::read_to_string(&log).expect("the final log exists"),
+        "frames_in=0 frames_out=0 accepted=0\n",
+    );
+
+    let linked = directory.root().join("linked.log");
+    std::os::unix::fs::symlink(&log, &linked).expect("link to the valid log");
+    let (control, _guest) = UnixDatagram::pair().expect("frame channel");
+    let runtime = NetworkRuntime::start(&config, control, &context, Some(linked))
+        .expect("diagnostics do not block link startup");
+    let error = crate::pool::block_on(runtime.shutdown()).expect_err("reject the final link");
+    assert!(matches!(
+        error.current_context(),
+        SandboxError::Io { op, .. } if op == "write the Firecracker network log",
+    ));
+    assert_eq!(
+        std::fs::read_to_string(log).expect("the original log is unchanged"),
+        "frames_in=0 frames_out=0 accepted=0\n",
+    );
+}
+
+#[test]
 fn network_configuration_is_opt_in() {
     use std::net::SocketAddr;
 
@@ -615,18 +739,18 @@ fn driver_does_not_call_slave() {
 fn probe_missing_binary() {
     let _guard = serial();
     let (ctx, _clock, _timer) = sim_ctx(19, Duration::from_millis(1));
-    let fs = FakeHostFs::new();
+    let fs = DriverFiles::new();
     fs.insert_file("/bin/agent_sandbox-x86_64", b"slave");
     let spawner = FakeProcessSpawner::new();
     let mut config = host_config();
     config.firecracker_path = Some(PathBuf::from("/bin/missing-firecracker"));
     let host = SandboxHost {
         processes: Arc::new(spawner.clone()),
-        fs: Arc::new(fs.clone()),
         connector: Arc::new(NativeConnector),
         config: Arc::new(config),
     };
     ctx.store(host);
+    ctx.store(fs.native());
     let driver = FirecrackerDriver::new();
     let report: HostReport = crate::pool::block_on(driver.probe(ctx.clone()));
     assert!(!report.usable);
@@ -644,7 +768,7 @@ fn probe_no_kvm() {
     let (ctx, _clock, _timer) = sim_ctx(20, Duration::from_millis(1));
     let fs = seeded_fs();
     let spawner = FakeProcessSpawner::new();
-    spawner.with_version_output(fs.clone(), "Firecracker v1.15.0\n");
+    script_native_probe(&spawner, fs.root(), "--version", "Firecracker v1.15.0\n");
     install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
     let driver = FirecrackerDriver::new();
     let report: HostReport = crate::pool::block_on(driver.probe(ctx.clone()));
@@ -693,7 +817,8 @@ fn sweep_removes_dead() {
     fs.insert_file("/state/000000000001/pid", b"999999");
     let spawner = FakeProcessSpawner::new();
     install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
-    sweep_stale_run_dirs(&ctx, &SandboxLimits::default()).expect("the sweep");
+    crate::pool::block_on(sweep_stale_run_dirs(&ctx, &SandboxLimits::default()))
+        .expect("the sweep");
     assert!(!fs.has_dir(std::path::Path::new("/state/000000000001")));
 }
 
@@ -705,24 +830,24 @@ fn sweep_keeps_live() {
     fs.insert_dir("/state/000000000002");
     fs.insert_file("/state/000000000002/vmm.log", b"");
     let spawner = FakeProcessSpawner::new();
-    let child = spawner
-        .spawn(ProcessSpec {
-            program: PathBuf::from("/bin/sleep"),
-            args: vec!["60".to_string()],
-            env: Vec::new(),
-            cwd: PathBuf::from("/state"),
-            stdout: PathBuf::from("/state/000000000002/out"),
-            stderr: PathBuf::from("/state/000000000002/err"),
-            kill_with_parent: true,
-            extra_fds: Vec::new(),
-        })
-        .expect("the child starts");
+    let child = crate::pool::block_on(spawner.spawn(ProcessSpec {
+        program: PathBuf::from("/bin/sleep"),
+        args: vec!["60".to_string()],
+        env: Vec::new(),
+        cwd: PathBuf::from("/state"),
+        stdout: PathBuf::from("/state/000000000002/out"),
+        stderr: PathBuf::from("/state/000000000002/err"),
+        kill_with_parent: true,
+        extra_fds: Vec::new(),
+    }))
+    .expect("the child starts");
     fs.insert_file(
         "/state/000000000002/pid",
         child.pid().to_string().as_bytes(),
     );
     install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
-    sweep_stale_run_dirs(&ctx, &SandboxLimits::default()).expect("the sweep");
+    crate::pool::block_on(sweep_stale_run_dirs(&ctx, &SandboxLimits::default()))
+        .expect("the sweep");
     assert!(
         fs.has_dir(std::path::Path::new("/state/000000000002")),
         "a live process keeps its directory"
@@ -753,7 +878,8 @@ fn sweep_removes_old_without_pid() {
     }
     let spawner = FakeProcessSpawner::new();
     install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
-    sweep_stale_run_dirs(&ctx, &SandboxLimits::default()).expect("the sweep");
+    crate::pool::block_on(sweep_stale_run_dirs(&ctx, &SandboxLimits::default()))
+        .expect("the sweep");
     assert!(!fs.has_dir(std::path::Path::new("/state/000000000003")));
     for directory in [
         "/state/records",
@@ -772,23 +898,22 @@ fn handle_model() {
     let fs = seeded_fs();
     fs.insert_dir(run_dir());
     let spawner = FakeProcessSpawner::new();
-    let child = spawner
-        .spawn(ProcessSpec {
-            program: PathBuf::from("/bin/firecracker"),
-            args: Vec::new(),
-            env: Vec::new(),
-            cwd: run_dir(),
-            stdout: run_dir().join("console.log"),
-            stderr: run_dir().join("console.log"),
-            kill_with_parent: true,
-            extra_fds: Vec::new(),
-        })
-        .expect("the child starts");
+    let child = crate::pool::block_on(spawner.spawn(ProcessSpec {
+        program: PathBuf::from("/bin/firecracker"),
+        args: Vec::new(),
+        env: Vec::new(),
+        cwd: run_dir(),
+        stdout: run_dir().join("console.log"),
+        stderr: run_dir().join("console.log"),
+        kill_with_parent: true,
+        extra_fds: Vec::new(),
+    }))
+    .expect("the child starts");
     let control = spawner.last_child().expect("the child control");
     let handle = FcHandle::new(
         ctx.clone(),
         Arc::from(child),
-        Arc::new(fs.clone()),
+        Arc::new(fs.native()),
         run_dir(),
         None,
         None,
@@ -818,6 +943,7 @@ fn machine_config_body() {
     let plan = foundation_sandbox::native::firecracker::driver::FcPlan {
         id: sandbox_id(),
         run_dir: run_dir(),
+        jail_root: None,
         firecracker: PathBuf::from("/bin/firecracker"),
         kernel: PathBuf::from("/kernel"),
         initramfs: PathBuf::from("/initramfs"),
@@ -840,7 +966,7 @@ fn machine_config_body() {
 
 /// The network interface request leaves `mtu` unset.
 ///
-/// Firecracker 1.15.0, the pinned and minimum release, rejects the unknown
+/// Firecracker 1.15.0, the minimum external release, rejects the unknown
 /// `mtu` field with status 400 (issue #1446). The guest-network helper sets
 /// the TAP MTU, and the guest interface keeps its default.
 #[test]
@@ -848,6 +974,7 @@ fn network_interface_leaves_mtu_unset() {
     let plan = foundation_sandbox::native::firecracker::driver::FcPlan {
         id: sandbox_id(),
         run_dir: run_dir(),
+        jail_root: None,
         firecracker: PathBuf::from("/bin/firecracker"),
         kernel: PathBuf::from("/kernel"),
         initramfs: PathBuf::from("/initramfs"),
@@ -1031,4 +1158,40 @@ fn guest_boot_args_keep_kernel_and_init_arguments_in_order() {
         guest_boot_args(custom, None),
         "console=ttyS0 param=\"some -- text\" -- slave --help extra"
     );
+}
+
+#[test]
+fn firecracker_preflight_rejects_a_missing_named_kernel() {
+    let _guard = serial();
+    let (ctx, _, _) = sim_ctx(28, Duration::from_millis(1));
+    let fs = seeded_fs();
+    let processes = FakeProcessSpawner::new();
+    install_host(&ctx, &fs, &processes, Arc::new(NativeConnector));
+    let error = crate::pool::block_on(FirecrackerDriver::new().check_kernel(
+        ctx,
+        Some(KernelSource::Named("missing-build-kernel".into())),
+    ))
+    .expect_err("the kernel variant must exist before launch");
+    assert!(
+        matches!(error.current_context(), SandboxError::BinaryNotFound { name } if name == "missing-build-kernel")
+    );
+}
+
+fn script_native_probe(
+    spawner: &FakeProcessSpawner,
+    root: &Path,
+    program: &str,
+    text: &'static str,
+) {
+    let root = root.to_path_buf();
+    spawner.with_native_probe_output(program, move |path| {
+        let relative = path.strip_prefix("/").unwrap_or(path);
+        std::fs::write(root.join(relative), text).map_err(|error| {
+            foundation_sandbox::shared::error::SandboxError::Io {
+                op: "write the probe fixture".to_string(),
+                message: error.to_string(),
+            }
+            .into()
+        })
+    });
 }

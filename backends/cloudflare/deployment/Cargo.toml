@@ -2,9 +2,6 @@
 path = "../../foundation_codegentools"
 version = "0.1.9"
 
-[dependencies]
-foundation_compact = { path = "../../foundation_compact", version = "0.2.7" }
-
 # Native only: `dns_ops.rs` and `types.rs` (both `cfg(not(target_family = "wasm"))`).
 [target.'cfg(not(target_family = "wasm"))'.dependencies.chrono]
 workspace = true
@@ -72,6 +69,7 @@ workspace = true
 workspace = true
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
+foundation_compact = { workspace = true, features = ["std"] }
 async-fs = "2.3.0"
 futures-lite = { workspace = true }
 multer = "3.1.0"
@@ -175,7 +173,7 @@ cloudflare = [
     "cloudflare_waiting_rooms",
     "cloudflare_workers",
     "cloudflare_zones",
-    "dep:foundation_cloudflare_types",
+    "cloudflare_shared",
 ]
 cloudflare_access = [
     "dep:foundation_cloudflare_access",
@@ -230,6 +228,7 @@ cloudflare_all = [
     "cloudflare_waiting_rooms",
     "cloudflare_workers",
     "cloudflare_zones",
+    "cloudflare_shared",
 ]
 cloudflare_analytics = [
     "dep:foundation_cloudflare_analytics",
@@ -321,6 +320,9 @@ cloudflare_security_center = [
 cloudflare_shares = [
     "dep:foundation_cloudflare_shares",
 ]
+cloudflare_shared = [
+    "dep:foundation_cloudflare_types",
+]
 cloudflare_storage = [
     "dep:foundation_cloudflare_storage",
 ]
@@ -354,7 +356,8 @@ cloudflare_zones = [
 default = ["cloudflare"]
 full = ["cloudflare"]
 workers = ["dep:worker", "dep:js-sys", "dep:wasm-bindgen", "dep:serde", "dep:serde_json"]
-zones = ["cloudflare_zones"]
+# Keep native DNS and deployment APIs while excluding unrelated generated groups.
+zones = ["cloudflare_shared", "cloudflare_dns", "cloudflare_zones", "cloudflare_workers"]
 
 [dev-dependencies]
 toml = { workspace = true }

@@ -1,5 +1,7 @@
 # Run an agent in a Firecracker guest
 
+See the [operator how-to](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md) for direct commands and expected results.
+
 Build a Docker base, an ext4 guest image, and a Linux kernel. The agent uses a
 local fixture that returns a predictable reply without a provider account.
 

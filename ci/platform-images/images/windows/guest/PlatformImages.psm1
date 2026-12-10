@@ -45,6 +45,36 @@ function Invoke-Native {
     return $p.ExitCode
 }
 
+# Capture native streams without turning informational stderr into a PowerShell error.
+function Get-NativeVersionLine {
+    param(
+        [Parameter(Mandatory)][string]$FilePath,
+        [string[]]$ArgumentList = @('--version')
+    )
+    $command = Get-Command -Name $FilePath -CommandType Application -ErrorAction Stop
+    $start = New-Object System.Diagnostics.ProcessStartInfo
+    $start.FileName = $command.Source
+    $start.Arguments = ($ArgumentList | ForEach-Object { ConvertTo-PiArgument $_ }) -join ' '
+    $start.UseShellExecute = $false
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $process = [System.Diagnostics.Process]::Start($start)
+    try {
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        $process.WaitForExit()
+        $output = $stdout.GetAwaiter().GetResult()
+        $errors = $stderr.GetAwaiter().GetResult()
+        if ($process.ExitCode -ne 0) {
+            throw ("{0} failed after provisioning with exit code {1}: {2}" -f $FilePath, $process.ExitCode, $errors.Trim())
+        }
+        if ([string]::IsNullOrWhiteSpace($output)) { $output = $errors }
+        return ($output -split '\r?\n', 2)[0]
+    } finally {
+        $process.Dispose()
+    }
+}
+
 # Download a component listed in components.json and check it before use:
 # its sha256, or a valid Authenticode signature from the expected signer.
 function Get-VerifiedDownload {
@@ -169,4 +199,4 @@ function Install-MiseTools {
     Write-PiLog ("mise tools from {0}: {1} directories on PATH" -f $config, $count)
 }
 
-Export-ModuleMember -Function Write-PiLog, Invoke-Native, Get-VerifiedDownload, Set-MachineEnv, Add-MachinePath, Install-MiseTools
+Export-ModuleMember -Function Write-PiLog, Invoke-Native, Get-NativeVersionLine, Get-VerifiedDownload, Set-MachineEnv, Add-MachinePath, Install-MiseTools

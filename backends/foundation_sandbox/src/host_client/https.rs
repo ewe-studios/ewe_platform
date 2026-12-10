@@ -13,7 +13,9 @@ use crate::shared::{control::SandboxRpcClient, limits::SandboxLimits, Secret};
 #[cfg(feature = "native-lan")]
 use foundation_nativeapis::shared::vfs::AsyncVfsFileSystem;
 #[cfg(feature = "native-lan")]
-use foundation_netio::{netcap::ssl::SSLConnector, HttpClientBuilder};
+use foundation_netio::{
+    native::connection::Connector, netcap::ssl::SSLConnector, HttpClientBuilder,
+};
 
 #[cfg(feature = "native-lan")]
 use super::{
@@ -63,7 +65,7 @@ pub(super) async fn connect_https(
     })
 }
 
-pub(super) fn verify_https_endpoint(endpoint: &str) -> Result<(), NamedHostError> {
+pub(crate) fn verify_https_endpoint(endpoint: &str) -> Result<(), NamedHostError> {
     let invalid_endpoint = || NamedHostError::TransportFailure {
         reason: "the control plane needs an HTTPS address without embedded credentials".to_string(),
     };
@@ -125,12 +127,34 @@ pub async fn connect_native_https_host(
 
 #[cfg(feature = "native-lan")]
 pub(super) fn native_http(connector: SSLConnector, limits: &SandboxLimits) -> DynNetClient {
-    HttpClientBuilder::new()
-        .with_tls_connector(connector)
+    native_http_on_route(connector, limits, None)
+}
+
+#[cfg(feature = "native-lan")]
+pub(super) fn native_http_on_route(
+    tls: SSLConnector,
+    limits: &SandboxLimits,
+    route: Option<Arc<dyn Connector>>,
+) -> DynNetClient {
+    let reply_timeout = limits
+        .rpc_timeout
+        .max(limits.create_idle_timeout)
+        .max(limits.upload_idle_timeout);
+    let builder = HttpClientBuilder::new()
+        .with_tls_connector(tls)
         .expect_continue(false)
         .max_redirects(0)
-        .read_timeout(limits.rpc_timeout)
-        .build()
+        .read_timeout(
+            limits
+                .rpc_timeout
+                .max(limits.create_silence_timeout)
+                .max(limits.create_idle_timeout),
+        )
+        .ttfb_timeout(reply_timeout);
+    match route {
+        Some(route) => builder.with_connector(route).build(),
+        None => builder.build(),
+    }
 }
 
 #[cfg(feature = "native-lan")]

@@ -12,7 +12,9 @@
 
 use std::collections::HashMap;
 use std::io::Write;
+use std::net::Shutdown;
 use std::os::fd::{AsRawFd, OwnedFd};
+use std::os::unix::net::UnixStream;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex};
@@ -109,16 +111,9 @@ pub enum ChildOutcome {
 /// One running unpack.
 struct Session {
     child: Child,
-    /// The write end of the child's standard input, non-blocking.
-    stdin: Option<Arc<OwnedFd>>,
+    /// The parent socket for the child's standard input.
+    stdin: Option<Arc<UnixStream>>,
     /// Write readiness of `stdin`, on while bytes are queued.
-    ///
-    /// The reactor holds this descriptor in its selector. A pipe end stays
-    /// open while any reference to its file remains, so the end of the input
-    /// drops this registration before it waits for the child. Otherwise the
-    /// child never sees end of file (the continuous integration runner showed
-    /// eight children asleep in `read` with no descriptor in the test
-    /// process).
     stdin_ready: Option<Arc<FdReadiness>>,
     /// The read end of the child's standard output, non-blocking.
     stdout: Arc<OwnedFd>,
@@ -126,6 +121,37 @@ struct Session {
     stdout_ready: Arc<FdReadiness>,
     sequence: Sequence,
     last_use: Instant,
+}
+
+impl Session {
+    fn end_input(&mut self) -> SandboxResult<()> {
+        // End the input even if a canceled readiness poll still holds a
+        // reference to the socket in the kernel.
+        drop(self.stdin_ready.take());
+        let end = self
+            .stdin
+            .take()
+            .map(|stdin| stdin.shutdown(Shutdown::Write))
+            .transpose();
+        match end {
+            Err(error)
+                if !matches!(
+                    error.kind(),
+                    std::io::ErrorKind::NotConnected | std::io::ErrorKind::BrokenPipe
+                ) =>
+            {
+                let _ = self.child.kill();
+                let _ = self.child.wait();
+                return Err(SandboxError::Io {
+                    op: "end the unpack input".to_string(),
+                    message: error.to_string(),
+                }
+                .into());
+            }
+            _ => {}
+        }
+        Ok(())
+    }
 }
 
 /// The unpack sessions of one prepared slave.
@@ -258,12 +284,16 @@ impl UnpackSessions {
             op: "encode the unpack options".to_string(),
             message: error.to_string(),
         })?;
+        let (stdin, child_input) = UnixStream::pair().map_err(|error| SandboxError::Io {
+            op: "open the unpack input".to_string(),
+            message: error.to_string(),
+        })?;
         let mut child = Command::new(program)
             .arg(UNPACK_CHILD_FLAG)
             .arg(&target)
             .arg(&options_json)
             .env_clear()
-            .stdin(Stdio::piped())
+            .stdin(Stdio::from(OwnedFd::from(child_input)))
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .spawn()
@@ -271,17 +301,12 @@ impl UnpackSessions {
                 op: "start the unpack child".to_string(),
                 message: error.to_string(),
             })?;
-        let stdin = child.stdin.take().ok_or_else(|| SandboxError::Io {
-            op: "write to the unpack child".to_string(),
-            message: "the child has no standard input".to_string(),
-        })?;
-        let stdin: OwnedFd = stdin.into();
         let stdout = child.stdout.take().ok_or_else(|| SandboxError::Io {
             op: "read the unpack child".to_string(),
             message: "the child has no standard output".to_string(),
         })?;
         let stdout: OwnedFd = stdout.into();
-        let (stdin, stdin_ready, stdout, stdout_ready) = match child_pipes(stdin, stdout) {
+        let (stdin, stdin_ready, stdout, stdout_ready) = match child_streams(stdin, stdout) {
             Ok(pipes) => pipes,
             Err(error) => {
                 let _ = child.kill();
@@ -329,7 +354,7 @@ impl UnpackSessions {
 
     /// Writes one tar chunk.
     ///
-    /// The write parks on the pipe's write readiness instead of holding a
+    /// The write parks on the input socket's write readiness instead of holding a
     /// worker, so several unpacks share the pool while a slow reader drains.
     /// The session lock is not held across the await: the protocol sends one
     /// chunk at a time for one upload, so the sequence check already ordered
@@ -434,12 +459,7 @@ impl UnpackSessions {
                 format!("the unpack size {size} is not the stream size {next}"),
             ));
         }
-        // Close the write end, so the child reads the end of its input, and
-        // drop the selector registration too: the reactor keeps a reference to
-        // the descriptor's file, and a pipe end stays open while a reference
-        // remains. Without this drop the child waits in `read` for ever.
-        drop(session.stdin.take());
-        drop(session.stdin_ready.take());
+        session.end_input()?;
         self.stage(&upload_id, 1);
         // The idle timeout bounds the wait for the child result. The session is
         // already out of the map, so the idle sweeper cannot end it: without
@@ -586,16 +606,16 @@ impl UnpackSessions {
     }
 }
 
-/// The child pipe handles and their readiness registrations.
-type ChildPipes = (
-    Arc<OwnedFd>,
+/// The child stream handles and their readiness registrations.
+type ChildStreams = (
+    Arc<UnixStream>,
     Arc<FdReadiness>,
     Arc<OwnedFd>,
     Arc<FdReadiness>,
 );
 
-/// Sets the child pipes non-blocking and registers their readiness.
-fn child_pipes(stdin: OwnedFd, stdout: OwnedFd) -> SandboxResult<ChildPipes> {
+/// Set the child streams non-blocking and register their readiness.
+fn child_streams(stdin: UnixStream, stdout: OwnedFd) -> SandboxResult<ChildStreams> {
     let io_error = |op: &str, error: std::io::Error| {
         foundation_errstacks::ErrorTrace::new(SandboxError::Io {
             op: op.to_string(),

@@ -584,7 +584,18 @@ impl RawStream {
         )
     )]
     pub fn open_read_wake_source(&self) -> Option<ReadWakeSource> {
-        // Overlay: only `AsPlain` wraps a `Connection` that may be an overlay.
+        #[cfg(all(unix, feature = "ssl-rustls"))]
+        if let Some(readiness @ crate::native::connection::ConnReadiness::TlsOverlay(..)) =
+            self.conn_readiness()
+        {
+            return Some(Arc::new(move |waker: &std::task::Waker| {
+                let waker = waker.clone();
+                let wake: crate::native::connection::ConnWaker =
+                    Arc::new(move || waker.wake_by_ref());
+                readiness.register_waker(crate::native::readiness::IoInterest::Readable, wake)
+            }));
+        }
+        // A plain overlay has no kernel descriptor.
         if let RawStreamInner::Plain(inner, _) = &self.inner {
             if let Connection::Overlay(o) = inner.get_core_ref() {
                 let overlay = o.clone_box();

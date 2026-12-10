@@ -1,6 +1,6 @@
 ---
 feature: "A TLS HTTP/2 client for the agent RPC"
-status: "pending"
+status: "complete"
 priority: "medium"
 model: "sonnet"
 phase: "2"
@@ -58,3 +58,40 @@ cargo test -p foundation_connectrpc --profile uat --features testing
 - The client reaches a TLS `h2` endpoint and keeps h2c.
 - The fault cases answer typed errors.
 - #1223 closes, and feature 07 can start.
+
+## Direct TLS implementation plan
+
+Keep the existing cleartext TCP and Unix socket modes.
+Add an explicit native TLS mode to the existing HTTP/2 transport.
+The standalone static slave keeps its current dependency graph.
+
+The caller supplies an HTTP/2 TLS endpoint through the injected context.
+The endpoint specifies the expected server name and trust roots.
+It can include a resolved address for the requested authority.
+The TCP address selects the route. The expected name controls certificate verification.
+A TLS transport rejects a cleartext request or a different authority before the dial.
+
+Reuse the Foundation NetIO Rustls connector and the current nonblocking HTTP/2 pump.
+After the TCP dial, complete the TLS handshake before sending the HTTP/2 preface.
+Request HTTP/2 with Application-Layer Protocol Negotiation (ALPN).
+Reject a missing or different negotiated protocol.
+Return a typed connection error for certificate failure and a protocol error for ALPN failure.
+Do not fall back to cleartext or HTTP/1.1.
+Use the current connect and handshake settings and the injected clock.
+A cancelled call closes the connection during any handshake stage.
+
+```mermaid
+flowchart LR
+    A[Validate TLS endpoint] --> B[Dial TCP]
+    B --> C[Verify certificate and negotiate HTTP/2]
+    C --> D[Exchange HTTP/2 settings]
+    D --> E[Stream the call]
+```
+
+The transport checks TLS before it sends any HTTP/2 request.
+
+Use a local TLS server and fixture certificates.
+Check a valid response, an incorrect trust root, and a name mismatch.
+Check missing HTTP/2 negotiation and verify that the server receives no application request.
+Keep the cleartext dial, stream, cancellation, deadline, and Unix socket tests.
+Verify the TLS-enabled native tests and the lightweight build without TLS.

@@ -213,6 +213,20 @@ pub enum SandboxError {
     /// A response stream ended before its last event.
     #[display("the response stream was lost")]
     StreamLost,
+    /// A create waits too long for stream events or advancing work.
+    #[display("create {name} stalled at {stage} after {done} bytes ({elapsed_ms} ms since progress, stream silent: {silence})")]
+    CreateStalled {
+        /// The sandbox name, if supplied.
+        name: String,
+        /// The last stage the client received.
+        stage: String,
+        /// The bytes received at the last stage.
+        done: u64,
+        /// The time since the last advancing progress.
+        elapsed_ms: u64,
+        /// Whether the stream stopped sending all events.
+        silence: bool,
+    },
     /// The slave has too many open sessions.
     #[display("the slave has too many open sessions")]
     TooManySessions,
@@ -320,9 +334,10 @@ impl SandboxError {
             | Self::UnsupportedCapability { .. }
             | Self::PlatformMismatch { .. }
             | Self::NoContainer => Code::FailedPrecondition,
-            Self::ApiTimeout { .. } | Self::BootTimeout { .. } | Self::ExecTimeout => {
-                Code::DeadlineExceeded
-            }
+            Self::ApiTimeout { .. }
+            | Self::BootTimeout { .. }
+            | Self::CreateStalled { .. }
+            | Self::ExecTimeout => Code::DeadlineExceeded,
             Self::TooManySessions | Self::InputQueueFull => Code::ResourceExhausted,
             Self::SequenceGap => Code::OutOfRange,
             Self::StreamLost => Code::Aborted,
@@ -372,6 +387,7 @@ impl SandboxError {
             Self::SequenceGap => "SequenceGap",
             Self::InputQueueFull => "InputQueueFull",
             Self::StreamLost => "StreamLost",
+            Self::CreateStalled { .. } => "CreateStalled",
             Self::TooManySessions => "TooManySessions",
             Self::ArtifactHashMismatch { .. } => "ArtifactHashMismatch",
             Self::ArtifactUnsafePath { .. } => "ArtifactUnsafePath",
@@ -484,6 +500,19 @@ impl SandboxError {
             Self::BootTimeout { stage, log_tail } => Self::BootTimeout {
                 stage: cut(&stage, max),
                 log_tail: cut_bytes(log_tail, max),
+            },
+            Self::CreateStalled {
+                name,
+                stage,
+                done,
+                elapsed_ms,
+                silence,
+            } => Self::CreateStalled {
+                name: cut(&name, max),
+                stage: cut(&stage, max),
+                done,
+                elapsed_ms,
+                silence,
             },
             Self::NotFound { what } => Self::NotFound {
                 what: cut(&what, max),

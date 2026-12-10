@@ -405,3 +405,82 @@ async fn a_unary_message_over_send_max_bytes_is_rejected() {
     );
     shutdown.turn_on();
 }
+
+struct RequestOwnedH2(H2Transport);
+
+impl Transport for RequestOwnedH2 {
+    fn capabilities(&self) -> foundation_connectrpc::shared::transport::TransportCapabilities {
+        self.0.capabilities()
+    }
+
+    fn open(
+        &self,
+        request: foundation_netio::shared::http::RequestDescriptor,
+    ) -> Result<TransportStream, foundation_connectrpc::shared::transport::TransportError> {
+        self.0.open(request)
+    }
+
+    fn streams_in_request(&self) -> bool {
+        true
+    }
+}
+
+fn request_owned_client(addr: &str) -> Client<Msg, Msg> {
+    Client::new(
+        Arc::new(RequestOwnedH2(H2Transport::new())),
+        &format!("http://{addr}{CLIENT_STREAM}"),
+        codecs(),
+        ClientOptions::new().with_grpc().with_codec("json"),
+    )
+    .expect("build a client that drives both directions in its request")
+}
+
+#[valtron_test]
+async fn request_owned_client_stream_drains_multiple_pipe_windows() {
+    let (addr, shutdown) = start_server();
+    let client = request_owned_client(&addr);
+    let parts = (0..foundation_connectrpc::shared::transport::DEFAULT_PIPE_DEPTH * 3)
+        .map(|index| index.to_string())
+        .collect::<Vec<_>>();
+    let expected = parts.join("+");
+    let response = client
+        .client_stream(ctx(), futures::stream::iter(parts.into_iter().map(Msg::of)))
+        .await;
+    shutdown.turn_on();
+    assert_eq!(
+        response.expect("request-owned client stream").msg,
+        Msg::of(expected)
+    );
+}
+
+#[valtron_test]
+async fn request_owned_client_stream_drops_a_pending_input_on_deadline() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    struct RecordDrop(Arc<AtomicBool>);
+    impl Drop for RecordDrop {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::Release);
+        }
+    }
+
+    let (addr, shutdown) = start_server();
+    let client = request_owned_client(&addr);
+    let dropped = Arc::new(AtomicBool::new(false));
+    let guard = RecordDrop(Arc::clone(&dropped));
+    let pending = futures::stream::once(async move {
+        let _guard = guard;
+        std::future::pending::<Msg>().await
+    });
+    let input = futures::stream::once(async { Msg::of("first") }).chain(pending);
+    let error = client
+        .client_stream(ctx().with_deadline(Duration::from_millis(250)), input)
+        .await
+        .expect_err("the pending input cannot finish before the deadline");
+    shutdown.turn_on();
+    assert_eq!(error.current_context().code(), Code::DeadlineExceeded);
+    assert!(
+        dropped.load(Ordering::Acquire),
+        "the deadline drops the input"
+    );
+}

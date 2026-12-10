@@ -9,8 +9,8 @@
 )]
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use foundation_context::Ctx;
@@ -18,10 +18,11 @@ use foundation_core::env;
 use foundation_http::ShutdownSignal;
 
 use foundation_sandbox::native::connect::ConnectAddr;
-use foundation_sandbox::native::serve::{bind_control, serve_bound, ServeConfig, ServeError};
+use foundation_sandbox::native::serve::{ServeConfig, ServeError, bind_control, serve_bound};
+use foundation_sandbox::shared::Secret;
 use foundation_sandbox::shared::command::Command;
 use foundation_sandbox::shared::control::testing::{
-    in_memory_connector, spec, ScriptedSlave, SimDriver,
+    ScriptedSlave, SimDriver, in_memory_connector, spec,
 };
 use foundation_sandbox::shared::control::{
     ManagerConfig, MemoryRecordStore, SandboxManager, SandboxProvider, SandboxRpcClient,
@@ -32,7 +33,6 @@ use foundation_sandbox::shared::ids::{DriverId, SandboxId};
 use foundation_sandbox::shared::limits::SandboxLimits;
 use foundation_sandbox::shared::listen::ListenAddress;
 use foundation_sandbox::shared::rpc::messages::ExecEventKind;
-use foundation_sandbox::shared::Secret;
 
 /// A socket file that this test removes on drop.
 struct SocketPath(PathBuf);
@@ -261,26 +261,75 @@ fn tcp_needs_token() {
             Some(Secret::new("correct-token")),
         );
 
-        let client = SandboxRpcClient::connect(
-            ctx.clone(),
-            ConnectAddr::Tcp {
-                host: "127.0.0.1".to_string(),
-                port,
-            },
-            client_limits(),
-        )
-        .expect("the client connects");
+        let connect = || {
+            SandboxRpcClient::connect(
+                ctx.clone(),
+                ConnectAddr::Tcp {
+                    host: "127.0.0.1".to_string(),
+                    port,
+                },
+                client_limits(),
+            )
+            .expect("the client connects")
+        };
+        let client = connect();
         let error = crate::pool::block_on(client.list()).expect_err("no token must fail");
-        assert!(matches!(
-            error.current_context(),
-            SandboxError::Unauthorized
-        ));
+        assert_eq!(error.current_context(), &SandboxError::Unauthorized);
         let wrong = client.with_token(Secret::new("wrong-token"));
         let error = crate::pool::block_on(wrong.list()).expect_err("a wrong token must fail");
-        assert!(matches!(
-            error.current_context(),
-            SandboxError::Unauthorized
-        ));
+        assert_eq!(error.current_context(), &SandboxError::Unauthorized);
+
+        #[cfg(feature = "workload-delivery")]
+        {
+            use foundation_sandbox::shared::guest_deploy::{WorkloadKind, WorkloadRequirements};
+            let requirements = WorkloadRequirements {
+                firecracker_launch:
+                    foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault,
+                expected_id: None,
+                runtime: None,
+                preset: None,
+                name: "auth-proof".parse().expect("sandbox name"),
+                kind: WorkloadKind::Program {
+                    arch: foundation_sandbox::shared::spec::GuestArch::host(),
+                },
+            };
+            let error = crate::pool::block_on(wrong.workload_preflight(requirements))
+                .expect_err("preflight requires control-plane authentication");
+            assert_eq!(error.current_context(), &SandboxError::Unauthorized);
+            let id = "aaaaaaaaaaaa".parse().expect("sandbox id");
+            let request = foundation_sandbox::shared::container::PortRequest {
+                method: "GET".to_string(),
+                path: "/".to_string(),
+                headers: vec![],
+                body: vec![],
+            };
+            let Err(error) = crate::pool::block_on(wrong.workload_fetch(id, request)) else {
+                panic!("workload fetch requires control-plane authentication");
+            };
+            assert_eq!(error.current_context(), &SandboxError::Unauthorized);
+            let error =
+                crate::pool::block_on(wrong.workload_upload(Box::pin(futures::stream::empty())))
+                    .expect_err("upload requires control-plane authentication");
+            assert_eq!(error.current_context(), &SandboxError::Unauthorized);
+            let error = crate::pool::block_on(wrong.list())
+                .expect_err("List still requires authentication after a rejected upload");
+            assert!(
+                matches!(error.current_context(), SandboxError::Unauthorized),
+                "the reused client must preserve the authentication error: {error:?}"
+            );
+
+            let error = crate::pool::block_on(
+                wrong.workload_stage(Box::pin(futures::stream::empty()), None),
+            )
+            .expect_err("staging requires control-plane authentication");
+            assert_eq!(error.current_context(), &SandboxError::Unauthorized);
+            let error = crate::pool::block_on(wrong.list())
+                .expect_err("List still requires authentication after a rejected stage");
+            assert!(
+                matches!(error.current_context(), SandboxError::Unauthorized),
+                "the reused client must preserve the authentication error: {error:?}"
+            );
+        }
 
         // Close the keep-alive connection before the drain, so the shutdown
         // does not wait for an idle connection. `with_token` moved `client`
@@ -497,8 +546,8 @@ fn cli_exec_leaves_existing_sandbox_running() {
 #[cfg(feature = "native-lan")]
 #[test]
 fn https_authenticates_and_returns_identity() {
-    use foundation_sandbox::host_client::{connect_native_https_host, HostIdentity};
-    use foundation_sandbox::native::serve::{bind_control_tls, start_bound, TlsControl};
+    use foundation_sandbox::host_client::{HostIdentity, connect_native_https_host};
+    use foundation_sandbox::native::serve::{TlsControl, bind_control_tls, start_bound};
     use zeroize::Zeroizing;
 
     let _serial = crate::control::support::serial();
@@ -558,8 +607,106 @@ fn https_authenticates_and_returns_identity() {
     });
 }
 
+mod create_progress;
+
+#[cfg(all(
+    feature = "workload-delivery",
+    any(target_os = "linux", target_os = "macos")
+))]
+mod workload_staging;
+
 #[cfg(feature = "native-lan")]
 mod enrollment;
 
 #[cfg(feature = "native-lan")]
 mod wireguard;
+
+#[test]
+fn log_records_a_rejected_create_without_request_payload() {
+    use foundation_sandbox::native::diagnostics::{ServerLog, ServerLogConfig};
+
+    let _serial = crate::control::support::serial();
+    let ctx = ctx(81);
+    let root = SocketPath::new("log");
+    std::fs::create_dir(&root.0).expect("create the fixture root");
+    let files = foundation_nativeapis::native::vfs::NativeFs::for_host(&root.0)
+        .expect("open fixture filesystem");
+    ctx.store(
+        crate::pool::block_on({
+            let root = root.0.clone();
+            async move { ServerLog::open(&files, &root, ServerLogConfig::default()).await }
+        })
+        .expect("open diagnostic log"),
+    );
+    let socket = SocketPath::new("log-listen");
+    let shutdown = Arc::new(ShutdownSignal::new());
+    let listen = ListenAddress::Unix {
+        path: socket.0.clone(),
+    };
+    let bound = bind_control(&listen, Arc::clone(&shutdown), &ServeConfig::default())
+        .expect("bind a test listener");
+    let control = Arc::new(foundation_sandbox::shared::control::DisabledControl);
+    let server = serve(ctx.clone(), control, bound, None);
+    let client =
+        SandboxRpcClient::connect(ctx, ConnectAddr::Unix(socket.0.clone()), client_limits())
+            .expect("connect a separate client");
+    let mut request = spec().with_name("diagnostic-fixture".parse().expect("valid name"));
+    request
+        .env
+        .push(("PRIVATE_TEST_VALUE".into(), "redacted-input".into()));
+    let result = crate::pool::block_on(client.create(request));
+    shutdown.turn_on();
+    server.join().expect("stop the test listener");
+    let log = std::fs::read_to_string(ServerLog::path(&root.0)).expect("read the file directly");
+    std::fs::remove_dir_all(&root.0).expect("remove the log fixture");
+    assert!(result.is_err());
+    assert!(log.contains("accepted"), "{log}");
+    assert!(log.contains("NotFound"), "{log}");
+    assert!(log.contains("diagnostic-fixture"), "{log}");
+    assert!(!log.contains("redacted-input"), "{log}");
+}
+
+#[test]
+fn private_log_rotates_or_truncates_at_its_configured_limit() {
+    use foundation_core::valtron::block_on_future_scoped;
+    use foundation_nativeapis::native::vfs::NativeFs;
+    use foundation_sandbox::native::diagnostics::{ServerLog, ServerLogConfig};
+
+    crate::pool::pool();
+    for keep_previous in [true, false] {
+        let root = SocketPath::new("rotation");
+        std::fs::create_dir(&root.0).expect("log root");
+        let files = NativeFs::for_host(&root.0).expect("log filesystem");
+        let log = block_on_future_scoped(ServerLog::open(
+            &files,
+            &root.0,
+            ServerLogConfig {
+                max_bytes: 1,
+                keep_previous,
+                ..ServerLogConfig::default()
+            },
+        ))
+        .expect("open log");
+        block_on_future_scoped(async {
+            log.event(tracing::Level::INFO, "test", "before-rotation")
+                .await;
+            log.event(tracing::Level::INFO, "test", "after-rotation")
+                .await;
+        });
+        let path = ServerLog::path(&root.0);
+        let contents = std::fs::read_to_string(&path).expect("current log");
+        assert!(contents.contains("after-rotation"));
+        assert!(!contents.contains("before-rotation"));
+        let previous = path.with_extension("log.1");
+        if keep_previous {
+            assert!(
+                std::fs::read_to_string(previous)
+                    .expect("previous log")
+                    .contains("before-rotation")
+            );
+        } else {
+            assert!(!previous.exists());
+        }
+        std::fs::remove_dir_all(&root.0).expect("remove the log fixture");
+    }
+}

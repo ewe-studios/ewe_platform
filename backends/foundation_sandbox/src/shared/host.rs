@@ -7,6 +7,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 
 use foundation_connectrpc::shared::transport::Transport;
 use foundation_context::Ctx;
@@ -58,8 +59,6 @@ pub struct SandboxHost {
     /// Starts host processes.
     #[cfg(unix)]
     pub processes: Arc<dyn ProcessSpawner>,
-    /// Reads and writes host files.
-    pub fs: Arc<dyn HostFs>,
     /// Turns a slave endpoint into an RPC transport.
     pub connector: Arc<dyn SlaveConnector>,
     /// The host paths and driver order.
@@ -75,29 +74,6 @@ impl SandboxHost {
         ctx.get::<Self>()
             .map(|host| (*host).clone())
             .ok_or_else(|| SandboxError::HostNotConfigured.into())
-    }
-    /// Use a private short directory if the state path cannot hold a Unix socket.
-    /// Durable state remains under the configured state directory.
-    ///
-    /// # Errors
-    /// Returns a file system error if the short directory is unavailable.
-    pub fn run_root(&self) -> SandboxResult<PathBuf> {
-        self.run_root_for(Path::new("000000000000/slave.sock"))
-    }
-
-    /// Select a run root that supports this relative socket path.
-    ///
-    /// # Errors
-    /// Returns a file system error if the short directory is unavailable.
-    pub fn run_root_for(&self, socket: &Path) -> SandboxResult<PathBuf> {
-        let root = &self.config.state_dir;
-        #[cfg(not(unix))]
-        let _ = socket;
-        #[cfg(unix)]
-        if crate::shared::ids::check_socket_path(&root.join(socket)).is_err() {
-            return self.fs.short_run_directory(root);
-        }
-        Ok(root.clone())
     }
 }
 
@@ -134,6 +110,10 @@ pub struct HostConfig {
     pub krun_runner_path: Option<PathBuf>,
     /// The path of the libkrun library.
     pub libkrun_path: Option<PathBuf>,
+    /// The deadline for all host programs in one libkrun probe.
+    ///
+    /// Default 30 seconds. A cold signed Apple Silicon runner can need 14 seconds to load.
+    pub libkrun_probe_timeout: Duration,
     /// The path of `mkfs.ext4` (feature 12). `None` searches the host.
     pub mkfs_ext4_path: Option<PathBuf>,
     /// The driver order. The default is Firecracker, libkrun and Docker.
@@ -142,6 +122,10 @@ pub struct HostConfig {
     pub artifact_limits: ArtifactLimits,
     /// The limits of the sandbox image store (feature 12).
     pub image_limits: crate::shared::limits::ImageLimits,
+}
+
+pub(crate) fn default_libkrun_probe_timeout() -> Duration {
+    Duration::from_secs(30)
 }
 
 impl Default for HostConfig {
@@ -154,6 +138,7 @@ impl Default for HostConfig {
             firecracker_net_path: None,
             krun_runner_path: None,
             libkrun_path: None,
+            libkrun_probe_timeout: default_libkrun_probe_timeout(),
             mkfs_ext4_path: None,
             driver_order: default_driver_order(),
             artifact_limits: ArtifactLimits::default(),
@@ -169,7 +154,7 @@ pub trait ProcessSpawner: Send + Sync + 'static {
     ///
     /// # Errors
     /// [`SandboxError::Io`] when the program cannot start.
-    fn spawn(&self, spec: ProcessSpec) -> SandboxResult<Box<dyn ChildProcess>>;
+    fn spawn(&self, spec: ProcessSpec) -> BoxFuture<'_, SandboxResult<Box<dyn ChildProcess>>>;
 
     /// Whether a process with `pid` exists.
     ///
@@ -236,258 +221,6 @@ pub struct ProcessExit {
     pub signal: Option<i32>,
 }
 
-/// An exclusive advisory lock on one file.
-///
-/// The lock lives until this value drops. The native host holds the locked file
-/// descriptor; a test fake holds its own token. The wrapped resource is opaque,
-/// so the trait stays free of platform types.
-pub struct FileLock {
-    #[allow(
-        dead_code,
-        reason = "the value holds the lock open and releases it when it drops"
-    )]
-    resource: Arc<dyn std::any::Any + Send + Sync>,
-}
-
-impl FileLock {
-    /// A lock over the resource that releases it when the value drops.
-    #[must_use]
-    pub fn new<R>(resource: R) -> Self
-    where
-        R: std::any::Any + Send + Sync,
-    {
-        Self {
-            resource: Arc::new(resource),
-        }
-    }
-}
-
-impl std::fmt::Debug for FileLock {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        formatter.write_str("FileLock(..)")
-    }
-}
-
-/// The type of one host file-system entry.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum EntryKind {
-    /// A regular file.
-    File,
-    /// A directory.
-    Directory,
-    /// A symbolic link.
-    Symlink,
-    /// Another type, such as a device node or a socket.
-    Other,
-}
-
-/// What the host knows about one file-system entry, without following a
-/// symbolic link.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct EntryMeta {
-    /// The type of the entry.
-    pub kind: EntryKind,
-    /// The permission bits, `mode & 0o7777`.
-    pub mode: u32,
-    /// The size in bytes.
-    pub size: u64,
-}
-
-/// Reads and writes host files.
-pub trait HostFs: Send + Sync + 'static {
-    /// Creates a directory and its parents.
-    ///
-    /// # Errors
-    /// [`SandboxError::Io`] when the directory cannot be created.
-    fn create_dir_all(&self, path: &Path, mode: u32) -> SandboxResult<()>;
-
-    /// Open a private directory for Unix sockets that need shorter paths.
-    ///
-    /// # Errors
-    /// Returns an error if the file system has no private short path.
-    #[cfg(unix)]
-    fn short_run_directory(&self, state: &Path) -> SandboxResult<PathBuf> {
-        crate::shared::ids::check_socket_path(&state.join("000000000000/slave.sock"))?;
-        Ok(state.to_path_buf())
-    }
-
-    /// Make a staged program executable by its owner.
-    ///
-    /// # Errors
-    /// Returns a file error when the permission change fails.
-    #[cfg(unix)]
-    fn set_executable(&self, path: &Path) -> SandboxResult<()> {
-        Err(SandboxError::Io {
-            op: "set executable permission".to_string(),
-            message: format!(
-                "{}: the host cannot change file permissions",
-                path.display()
-            ),
-        }
-        .into())
-    }
-
-    /// Removes a directory and its contents.
-    ///
-    /// # Errors
-    /// [`SandboxError::Io`] when the directory cannot be removed.
-    fn remove_dir_all(&self, path: &Path) -> SandboxResult<()>;
-
-    /// Removes one file. A missing file is not an error.
-    ///
-    /// # Errors
-    /// [`SandboxError::Io`] when the file cannot be removed.
-    fn remove_file(&self, path: &Path) -> SandboxResult<()>;
-
-    /// Writes a file and replaces its contents.
-    ///
-    /// # Errors
-    /// [`SandboxError::Io`] when the file cannot be written.
-    fn write(&self, path: &Path, data: &[u8]) -> SandboxResult<()>;
-
-    /// Reads at most `max` bytes of a file.
-    ///
-    /// # Errors
-    /// [`SandboxError::Io`] when the file cannot be read.
-    fn read(&self, path: &Path, max: usize) -> SandboxResult<Vec<u8>>;
-
-    /// Opens a file for a streamed read.
-    ///
-    /// The caller reads it in bounded chunks. The driver uses it to send the
-    /// slave into a container without holding the whole file (feature 10).
-    ///
-    /// # Errors
-    /// [`SandboxError::Io`] when the file cannot be opened.
-    fn open_read(&self, path: &Path) -> SandboxResult<Box<dyn std::io::Read + Send + Sync>>;
-
-    /// The size of a file in bytes.
-    ///
-    /// # Errors
-    /// [`SandboxError::Io`] when the size cannot be read.
-    fn file_size(&self, path: &Path) -> SandboxResult<u64>;
-
-    /// Reads at most `max` bytes from the end of a file.
-    ///
-    /// # Errors
-    /// [`SandboxError::Io`] when the file cannot be read.
-    fn tail(&self, path: &Path, max: usize) -> SandboxResult<Vec<u8>>;
-
-    /// Whether a file or directory exists.
-    fn exists(&self, path: &Path) -> bool;
-
-    /// Renames a file or a directory. It replaces a file, and it fails when the
-    /// target is a non-empty directory.
-    ///
-    /// # Errors
-    /// [`SandboxError::Io`] when the rename fails.
-    fn rename(&self, from: &Path, to: &Path) -> SandboxResult<()>;
-
-    /// Creates a file for a streamed write. It replaces the file contents.
-    ///
-    /// The caller writes the body in bounded chunks. The returned writer does
-    /// not hold the whole body.
-    ///
-    /// # Errors
-    /// [`SandboxError::Io`] when the file cannot be created.
-    fn create_file(&self, path: &Path) -> SandboxResult<Box<dyn std::io::Write + Send>>;
-
-    /// Opens one file for a streamed read.
-    ///
-    /// The caller reads the body through this handle, so it never holds the
-    /// whole file.
-    ///
-    /// # Errors
-    /// [`SandboxError::Io`] when the file cannot be opened.
-    fn read_stream(&self, path: &Path) -> SandboxResult<Box<dyn std::io::Read + Send>>;
-
-    /// Copies one file, keeping its holes when the file system supports it.
-    ///
-    /// It tries a reflink, then a sparse copy, then a plain copy.
-    ///
-    /// # Errors
-    /// [`SandboxError::Io`] when no copy works.
-    fn clone_file(&self, from: &Path, to: &Path) -> SandboxResult<()>;
-
-    /// Takes an exclusive advisory lock on one file.
-    ///
-    /// A second lock of the same file by another process fails; a second lock
-    /// by this process also fails.
-    ///
-    /// # Errors
-    /// [`SandboxError::Io`] when the file cannot be opened or the lock is held.
-    fn lock_exclusive(&self, path: &Path) -> SandboxResult<FileLock>;
-
-    /// The modification time of a path, when the host can read it.
-    ///
-    /// The default gives `None`: a host that cannot tell never reports a stale
-    /// directory. The sweep of stale run directories uses it.
-    fn modified(&self, _path: &Path) -> Option<foundation_compact::SystemTime> {
-        None
-    }
-
-    /// The direct children of a directory.
-    ///
-    /// The default gives an empty list: a host that cannot list has nothing to
-    /// sweep. The sweep of stale run directories uses it.
-    ///
-    /// # Errors
-    /// [`SandboxError::Io`] when the directory cannot be read.
-    fn read_dir(&self, _path: &Path) -> SandboxResult<Vec<PathBuf>> {
-        Ok(Vec::new())
-    }
-
-    /// Whether the path can be opened for reading and writing.
-    ///
-    /// The default reports [`Self::exists`]. A real host opens the file, so the
-    /// `/dev/kvm` check sees a permission problem. A test fake answers with
-    /// its own rule.
-    fn is_openable_read_write(&self, path: &Path) -> bool {
-        self.exists(path)
-    }
-
-    /// The metadata of one entry, without following a symbolic link.
-    ///
-    /// # Errors
-    /// [`SandboxError::Io`] when the entry cannot be read.
-    fn entry_meta(&self, path: &Path) -> SandboxResult<EntryMeta> {
-        Err(SandboxError::Io {
-            op: "entry_meta".to_string(),
-            message: format!(
-                "{}: this host cannot read an entry without following a link",
-                path.display()
-            ),
-        }
-        .into())
-    }
-
-    /// Resolves every symbolic link and `..` part of one path.
-    ///
-    /// # Errors
-    /// [`SandboxError::Io`] when the path cannot be resolved.
-    fn canonicalize(&self, path: &Path) -> SandboxResult<PathBuf> {
-        Err(SandboxError::Io {
-            op: "canonicalize".to_string(),
-            message: format!(
-                "{}: this host cannot resolve symbolic links",
-                path.display()
-            ),
-        }
-        .into())
-    }
-
-    /// Reads the target of one symbolic link.
-    ///
-    /// # Errors
-    /// [`SandboxError::Io`] when the link cannot be read.
-    fn read_link(&self, path: &Path) -> SandboxResult<PathBuf> {
-        Err(SandboxError::Io {
-            op: "read_link".to_string(),
-            message: format!("{}: this host cannot read a symbolic link", path.display()),
-        }
-        .into())
-    }
-}
-
 /// The guest side effects of the slave.
 ///
 /// The real one is `SlaveHost::native()`, which the slave entry point builds.
@@ -541,6 +274,12 @@ pub trait GuestMounts: Send + Sync + 'static {
     /// # Errors
     /// The operating system error of the file calls.
     fn write_file(&self, path: &Path, data: &[u8]) -> std::io::Result<()>;
+
+    /// Create the empty file only when its path has no entry.
+    ///
+    /// # Errors
+    /// The operating system error of creating a missing file.
+    fn ensure_file(&self, path: &Path) -> std::io::Result<()>;
 }
 
 /// The power state of the guest.

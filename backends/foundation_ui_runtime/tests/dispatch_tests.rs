@@ -13,9 +13,7 @@ use foundation_ui_runtime::state::{
     StateConfig, StateError, StateSigner,
 };
 use foundation_ui_wire::writer::ClientCaps;
-use foundation_ui_wire::{
-    read_frame, MountSurface, OperationT, SetTextT, UiOperationT, WireLimits,
-};
+use foundation_ui_wire::{read_frame, MountSurface, WireLimits};
 
 use super::{
     dispatch_support::request,
@@ -45,6 +43,7 @@ impl StateSigner for CountingSigner {
 
 #[action(server)]
 async fn increment(ctx: &Context, event: Interaction<u32>) -> ActionResult {
+    use foundation_ui_wire::{OperationT, SetTextT, UiOperationT};
     let root = ctx
         .state_root()
         .expect("the host selected a component root");

@@ -343,3 +343,18 @@ fn value_strategy(min: usize, max: usize) -> impl Strategy<Value = String> {
 fn words_strategy(min: usize, max: usize) -> impl Strategy<Value = Vec<String>> {
     proptest::collection::vec(word_strategy(1, 6), min..max)
 }
+
+#[test]
+fn parse_agent_rpc_release_base_without_image_prefix() {
+    use foundation_sandbox::shared::sandboxfile::{BaseRef, Sandboxfile, StepKind};
+    use foundation_sandbox::shared::spec::ImageRef;
+    let base = "ewe/agent-rpc:0.0.5";
+    let parsed = Sandboxfile::parse(&format!("FROM {base}\n")).unwrap();
+    assert_eq!(
+        parsed.steps[0].kind,
+        StepKind::From(BaseRef::Image(ImageRef::Tag(base.to_string()))),
+    );
+    for invalid in ["latest", "0.5", "0.0.05", "0.0.5-alpha"] {
+        assert!(Sandboxfile::parse(&format!("FROM ewe/agent-rpc:{invalid}\n")).is_err());
+    }
+}

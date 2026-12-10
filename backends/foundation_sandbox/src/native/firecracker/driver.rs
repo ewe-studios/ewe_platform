@@ -24,7 +24,14 @@ use foundation_core::valtron::{
 };
 use futures::future::{select, Either};
 
-use crate::native::artifacts::{firecracker_default_root, ArtifactStore};
+use super::linked::{self, LinkedRuntime, MONITOR_CHANNEL, MONITOR_ROLE};
+use crate::native::artifacts::{
+    firecracker_default_root, firecracker_default_root_with_progress, ArtifactStore,
+};
+use crate::native::driver_files::{
+    check_linked_kvm, file_error, files, kvm_is_openable, path_exists, remove_run_dir_logged, tail,
+    writable_root_lock, write_run_file,
+};
 use crate::native::firecracker::client::FirecrackerClient;
 use crate::native::firecracker::generated::boot_source::BootSource;
 use crate::native::firecracker::generated::default::InstanceInfo;
@@ -32,13 +39,15 @@ use crate::native::firecracker::generated::drives::Drive;
 use crate::native::firecracker::generated::machine_config::MachineConfiguration;
 use crate::native::firecracker::generated::network_interfaces::NetworkInterface;
 use crate::native::firecracker::generated::vsock::Vsock;
-use crate::native::firecracker_network::{GuestNetworkConfig, NetworkRuntime, FRAME_DESCRIPTOR};
+use crate::native::firecracker_network::{
+    GuestNetworkConfig, NetworkLogShutdown, NetworkRuntime, FRAME_DESCRIPTOR,
+};
 use crate::shared::driver::{
     Capabilities, CreateProgress, HostCheck, HostReport, LaunchStream, SandboxDriver,
     SlaveEndpoint, StoredRecord, Substrate, SubstrateExit, SubstrateHandle,
 };
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::{ChildProcess, HostFs, ProcessSpec, SandboxHost};
+use crate::shared::host::{ChildProcess, ProcessSpec, SandboxHost};
 use crate::shared::ids::{check_socket_path, DriverId, SandboxId};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::spec::{
@@ -46,6 +55,10 @@ use crate::shared::spec::{
     SandboxSpec,
 };
 use crate::shared::BoxFuture;
+use foundation_nativeapis::native::vfs::{native_fs::NativeFileLock, NativeFs};
+use foundation_nativeapis::shared::vfs::{
+    AsyncVfsDirectory as _, AsyncVfsFileSystem as _, VfsFileType,
+};
 
 /// The lowest Firecracker version that this driver accepts.
 ///
@@ -96,6 +109,8 @@ pub struct FcPlan {
     pub id: SandboxId,
     /// The directory of this VM: sockets and logs.
     pub run_dir: PathBuf,
+    /// The protected jail root that contains the host-facing sockets.
+    pub jail_root: Option<PathBuf>,
     /// The `firecracker` program.
     pub firecracker: PathBuf,
     /// The guest kernel.
@@ -121,20 +136,26 @@ pub struct FcPlan {
     /// Every size and time limit of the sandbox.
     pub limits: SandboxLimits,
     /// The exclusive lock on a writable image. It is held until `cleanup`.
-    pub lock: Option<Arc<crate::shared::host::FileLock>>,
+    pub lock: Option<Arc<NativeFileLock>>,
 }
 
 impl FcPlan {
     /// The API socket path.
     #[must_use]
     pub fn api_socket(&self) -> PathBuf {
-        self.run_dir.join("fc.sock")
+        self.jail_root
+            .as_ref()
+            .unwrap_or(&self.run_dir)
+            .join("fc.sock")
     }
 
     /// The vsock socket path.
     #[must_use]
     pub fn vsock_socket(&self) -> PathBuf {
-        self.run_dir.join("v.sock")
+        self.jail_root
+            .as_ref()
+            .unwrap_or(&self.run_dir)
+            .join("v.sock")
     }
 
     /// The serial console path.
@@ -403,6 +424,61 @@ impl SandboxDriver for FirecrackerDriver {
         })
     }
 
+    fn default_root_with_progress<'a>(
+        &'a self,
+        ctx: Ctx,
+        progress: &'a mut futures::channel::mpsc::Sender<CreateProgress>,
+    ) -> BoxFuture<'a, SandboxResult<RootFs>> {
+        Box::pin(async move {
+            firecracker_default_root_with_progress(&ctx, Some(progress))
+                .await
+                .map(RootFs::SquashfsImage)
+        })
+    }
+
+    fn check_kernel(
+        &self,
+        ctx: Ctx,
+        kernel: Option<KernelSource>,
+    ) -> BoxFuture<'_, SandboxResult<()>> {
+        Box::pin(async move {
+            // Resolve the default before the manager starts the VM boot deadline.
+            let host = SandboxHost::from_ctx(&ctx)?;
+            let files = files(&ctx)?;
+            let store = ArtifactStore::new(ctx, host.config.cache_dir.clone())
+                .with_limits(host.config.artifact_limits.clone());
+            resolve_kernel(&store, &files, kernel.as_ref()).await?;
+            Ok(())
+        })
+    }
+
+    fn check_kernel_with_progress<'a>(
+        &'a self,
+        ctx: Ctx,
+        kernel: Option<KernelSource>,
+        progress: &'a mut futures::channel::mpsc::Sender<CreateProgress>,
+    ) -> BoxFuture<'a, SandboxResult<()>> {
+        if kernel.is_some() {
+            return self.check_kernel(ctx, kernel);
+        }
+        Box::pin(async move {
+            use crate::native::artifacts::{manifest, prepare_firecracker_artifact};
+            use crate::shared::driver::CreateArtifact;
+
+            let host = SandboxHost::from_ctx(&ctx)?;
+            let store = ArtifactStore::new(ctx, host.config.cache_dir.clone())
+                .with_limits(host.config.artifact_limits.clone());
+            prepare_firecracker_artifact(
+                &store,
+                manifest::firecracker_kernel(GuestArch::host()).spec(),
+                CreateArtifact::Kernel,
+                progress,
+            )
+            .await?;
+            Ok(())
+        })
+    }
+
     fn probe(&self, ctx: Ctx) -> BoxFuture<'static, HostReport> {
         let min_version = self.min_version.clone();
         let network = self.network.is_some();
@@ -411,7 +487,7 @@ impl SandboxDriver for FirecrackerDriver {
             // The guest network needs a user and network namespace and `/dev/net/tun`.
             // The driver reports it only when the caller configured it.
             capabilities.network_host = network;
-            let Ok(host) = SandboxHost::from_ctx(&ctx) else {
+            let (Ok(host), Ok(files)) = (SandboxHost::from_ctx(&ctx), files(&ctx)) else {
                 return HostReport {
                     driver: DriverId::Firecracker,
                     usable: false,
@@ -425,22 +501,22 @@ impl SandboxDriver for FirecrackerDriver {
             };
             let mut checks = Vec::new();
 
-            let kvm = host.fs.is_openable_read_write(Path::new("/dev/kvm"));
-            checks.push(HostCheck {
-                name: "kvm".to_string(),
-                ok: kvm,
-                message: if kvm {
-                    "/dev/kvm can be opened for reading and writing".to_string()
-                } else {
-                    "cannot open /dev/kvm for reading and writing: join the kvm group, or run \
-                     `setfacl -m u:$USER:rw /dev/kvm`"
-                        .to_string()
-                },
-            });
+            let linked = ctx.get::<LinkedRuntime>();
+            let kvm = probe_kvm(&files, linked.is_some()).await;
+            let kvm_ok = kvm.ok;
+            checks.push(kvm);
 
-            let program = host.config.firecracker_path.clone();
-            let present = program.as_ref().is_some_and(|path| host.fs.exists(path));
-            let version = if present {
+            let program = linked.as_ref().map_or_else(
+                || host.config.firecracker_path.clone(),
+                |value| Some(value.program.clone()),
+            );
+            let present = match &program {
+                Some(path) => path_exists(&files, path).await,
+                None => false,
+            };
+            let version = if let Some(linked) = &linked {
+                present.then(|| linked.version.to_string())
+            } else if present {
                 probe_version(&ctx, &host).await
             } else {
                 None
@@ -450,6 +526,9 @@ impl SandboxDriver for FirecrackerDriver {
                 name: "firecracker".to_string(),
                 ok: firecracker_ok,
                 message: match (&program, &version) {
+                    (_, Some(version)) if linked.is_some() => {
+                        format!("linked Firecracker {version}")
+                    }
                     (_, Some(version)) => format!("Firecracker {version}"),
                     (Some(path), None) if present => {
                         format!("{} did not print a version", path.display())
@@ -471,11 +550,10 @@ impl SandboxDriver for FirecrackerDriver {
                 },
             });
 
-            let slave = host
-                .config
-                .slave_path
-                .as_ref()
-                .is_some_and(|path| host.fs.exists(path));
+            let slave = match &host.config.slave_path {
+                Some(path) => path_exists(&files, path).await,
+                None => false,
+            };
             checks.push(HostCheck {
                 name: "slave".to_string(),
                 ok: slave,
@@ -494,7 +572,7 @@ impl SandboxDriver for FirecrackerDriver {
 
             HostReport {
                 driver: DriverId::Firecracker,
-                usable: kvm && firecracker_ok && version_ok && slave,
+                usable: kvm_ok && firecracker_ok && version_ok && slave,
                 checks,
                 capabilities,
             }
@@ -508,6 +586,11 @@ impl SandboxDriver for FirecrackerDriver {
         spec: SandboxSpec,
         deadline: Instant,
     ) -> LaunchStream {
+        let guard = Arc::new(LaunchGuard {
+            #[cfg(all(feature = "images", feature = "cli"))]
+            build_snapshot: spec.build_snapshot,
+            inner: Mutex::new(None),
+        });
         let state = FcState {
             launch: FcLaunch::Prepare {
                 ctx,
@@ -517,7 +600,7 @@ impl SandboxDriver for FirecrackerDriver {
                 boot_args: self.boot_args.clone(),
                 network: self.network.clone(),
             },
-            guard: LaunchGuard::new(),
+            guard,
             api_factory: Arc::clone(&self.api_factory),
         };
         match execute(fc_launch::new(state), None) {
@@ -541,10 +624,11 @@ impl SandboxDriver for FirecrackerDriver {
         let id = record.id.clone();
         Box::pin(async move {
             let host = SandboxHost::from_ctx(&ctx)?;
-            let run_dir = host.run_root()?.join(id.as_str());
-            if host.fs.exists(&run_dir) {
-                host.fs.remove_dir_all(&run_dir)?;
-            }
+            let run_dir = host.run_root(&ctx).await?.join(id.as_str());
+            files(&ctx)?
+                .remove_directory_tree_async(run_dir)
+                .await
+                .map_err(|error| file_error("remove Firecracker run directory", error))?;
             Ok(None)
         })
     }
@@ -735,29 +819,31 @@ async fn prepare(
             return fail(guard, api_factory, SandboxError::HostNotConfigured, &ctx).await;
         }
     };
-    let work = prepare_plan(&ctx, &id, &spec, boot_args.as_deref(), network.as_ref());
+    let work = prepare_plan(
+        &ctx,
+        &guard,
+        &id,
+        &spec,
+        boot_args.as_deref(),
+        network.as_ref(),
+    );
     let outcome = match select(Box::pin(work), timer.sleep_until(ctx.clone(), deadline)).await {
         Either::Left((result, _)) => Some(result),
         Either::Right(_) => None,
     };
     match outcome {
-        Some(Ok(plan)) => {
-            if let Ok(host) = SandboxHost::from_ctx(&ctx) {
-                guard.arm_path(host.fs.clone(), plan.run_dir.clone());
-            }
-            (
-                FcState {
-                    launch: FcLaunch::Spawn {
-                        ctx,
-                        plan,
-                        deadline,
-                    },
-                    guard,
-                    api_factory,
+        Some(Ok(plan)) => (
+            FcState {
+                launch: FcLaunch::Spawn {
+                    ctx,
+                    plan,
+                    deadline,
                 },
-                TaskStatus::Pending(CreateProgress::Preparing),
-            )
-        }
+                guard,
+                api_factory,
+            },
+            TaskStatus::Pending(CreateProgress::Preparing),
+        ),
         Some(Err(error)) => fail(guard, api_factory, error.current_context().clone(), &ctx).await,
         None => {
             fail(
@@ -775,10 +861,6 @@ async fn prepare(
 }
 
 #[allow(
-    clippy::unused_async,
-    reason = "the #[task] transition is async; the spawn itself is a short sync call"
-)]
-#[allow(
     clippy::too_many_lines,
     reason = "the spawn steps run in order and share the launch guard and API factory"
 )]
@@ -795,7 +877,11 @@ async fn spawn(
             return fail(guard, api_factory, error.current_context().clone(), &ctx).await;
         }
     };
-    let vmm_args = vec![
+    let files = match files(&ctx) {
+        Ok(files) => files,
+        Err(error) => return fail(guard, api_factory, error.current_context().clone(), &ctx).await,
+    };
+    let mut vmm_args = vec![
         "--api-sock".to_string(),
         plan.api_socket().display().to_string(),
         "--id".to_string(),
@@ -805,16 +891,38 @@ async fn spawn(
         "--level".to_string(),
         "Warning".to_string(),
     ];
+    let linked = ctx.get::<LinkedRuntime>().is_some();
+    let jailed = plan.jail_root.is_some();
+    #[cfg(feature = "cli")]
+    let (jail_control, mut jail_fd) = if jailed {
+        match super::jailer::Control::pair() {
+            Ok((control, fd)) => (Some(control), Some((super::jailer::CONTROL_DESCRIPTOR, fd))),
+            Err(error) => {
+                let error = SandboxError::Io {
+                    op: "make the Firecracker jail control channel".to_string(),
+                    message: error.to_string(),
+                };
+                return fail(guard, api_factory, error, &ctx).await;
+            }
+        }
+    } else {
+        (None, None)
+    };
     let (vmm, network): (Arc<dyn ChildProcess>, Option<NetworkRuntime>) = if let Some(config) =
         &plan.network
     {
-        let Some(helper) = host.config.firecracker_net_path.clone() else {
+        let helper = if jailed {
+            Some(plan.firecracker.clone())
+        } else {
+            host.config.firecracker_net_path.clone()
+        };
+        let Some(helper) = helper else {
             let error = SandboxError::BinaryNotFound {
                 name: "agent_sandbox fc_net".to_string(),
             };
             return fail(guard, api_factory, error, &ctx).await;
         };
-        if !host.fs.exists(&helper) {
+        if !path_exists(&files, &helper).await {
             let error = SandboxError::BinaryNotFound {
                 name: helper.display().to_string(),
             };
@@ -834,7 +942,18 @@ async fn spawn(
         let mut args = config.helper_args();
         args.insert(0, "fc_net".to_string());
         args.push(plan.firecracker.display().to_string());
-        args.extend(vmm_args);
+        if jailed {
+            #[cfg(feature = "cli")]
+            args.push(super::jailer::SUPERVISOR_ROLE.to_string());
+        } else {
+            if linked {
+                args.push(MONITOR_ROLE.to_string());
+            }
+            args.extend(vmm_args);
+        }
+        let extra_fds = vec![(FRAME_DESCRIPTOR, child_fd)];
+        #[cfg(feature = "cli")]
+        let extra_fds = extra_fds.into_iter().chain(jail_fd.take()).collect();
         let spec = ProcessSpec {
             program: helper,
             args,
@@ -844,9 +963,9 @@ async fn spawn(
             // The helper names the step that the runner refused on this stream.
             stderr: plan.helper_log(),
             kill_with_parent: true,
-            extra_fds: vec![(FRAME_DESCRIPTOR, child_fd)],
+            extra_fds,
         };
-        match host.processes.spawn(spec) {
+        match host.processes.spawn(spec).await {
             Ok(child) => match NetworkRuntime::start(
                 config,
                 frames,
@@ -865,6 +984,31 @@ async fn spawn(
             }
         }
     } else {
+        let extra_fds = if jailed {
+            #[cfg(feature = "cli")]
+            {
+                vmm_args = vec![super::jailer::SUPERVISOR_ROLE.to_string()];
+                jail_fd.take().into_iter().collect()
+            }
+            #[cfg(not(feature = "cli"))]
+            Vec::new()
+        } else if linked {
+            match linked::channel(&vmm_args) {
+                Ok(channel) => {
+                    vmm_args = vec![MONITOR_ROLE.to_string()];
+                    vec![(MONITOR_CHANNEL, channel)]
+                }
+                Err(error) => {
+                    let error = SandboxError::Io {
+                        op: "make the linked Firecracker launch channel".into(),
+                        message: error.to_string(),
+                    };
+                    return fail(guard, api_factory, error, &ctx).await;
+                }
+            }
+        } else {
+            Vec::new()
+        };
         let spec = ProcessSpec {
             program: plan.firecracker.clone(),
             args: vmm_args,
@@ -872,20 +1016,52 @@ async fn spawn(
             cwd: plan.run_dir.clone(),
             stdout: plan.console_log(),
             stderr: plan.console_log(),
-            kill_with_parent: true,
-            extra_fds: Vec::new(),
+            kill_with_parent: !jailed,
+            extra_fds,
         };
-        match host.processes.spawn(spec) {
+        match host.processes.spawn(spec).await {
             Ok(vmm) => (Arc::from(vmm), None),
             Err(error) => {
                 return fail(guard, api_factory, error.current_context().clone(), &ctx).await;
             }
         }
     };
-    guard.arm_vmm(Arc::clone(&vmm));
-    if let Err(error) = host
-        .fs
-        .write(&plan.pid_file(), vmm.pid().to_string().as_bytes())
+    #[cfg(feature = "cli")]
+    let vmm = if let Some(control) = jail_control {
+        let policy = ctx
+            .get::<LinkedRuntime>()
+            .and_then(|runtime| runtime.jailer.as_ref().ok().cloned())
+            .expect("jail policy selected during preparation");
+        let launch = super::jailer::Launch {
+            id: plan.id.clone(),
+            policy,
+            jailer: host.config.cache_dir.join("tools/jailer"),
+            jailer_sha256: super::jailer::digest().to_string(),
+            kernel: plan.kernel.clone(),
+            initramfs: plan.initramfs.clone(),
+            disk: plan.rootfs.clone(),
+            writable: plan.root_mode == RootMode::Writable,
+            #[cfg(feature = "images")]
+            build_snapshot: guard.build_snapshot,
+            console: plan.console_log(),
+            tap: plan.network.as_ref().map(|network| network.tap.clone()),
+            memory_mib: plan.memory_mib,
+            vcpus: plan.vcpus,
+        };
+        let patience = deadline.saturating_duration_since(ctx.clock().now());
+        match control.start(Arc::clone(&vmm), launch, patience).await {
+            Ok(child) => child,
+            Err(error) => {
+                let _ = vmm.wait().await;
+                return fail(guard, api_factory, error.current_context().clone(), &ctx).await;
+            }
+        }
+    } else {
+        vmm
+    };
+    guard.arm_vmm(Arc::clone(&vmm), network.as_ref(), plan.lock.clone());
+    if let Err(error) =
+        write_run_file(&files, &plan.pid_file(), vmm.pid().to_string().into_bytes()).await
     {
         return fail(guard, api_factory, error.current_context().clone(), &ctx).await;
     }
@@ -940,7 +1116,7 @@ async fn await_api(
     attempt: u32,
 ) -> (FcState, Status) {
     if let Ok(Some(exit)) = vmm.try_wait() {
-        let log_tail = log_tail(&ctx, &plan);
+        let log_tail = log_tail(&ctx, &plan).await;
         let error = SandboxError::SubstrateExited {
             code: exit.code,
             log_tail,
@@ -950,7 +1126,7 @@ async fn await_api(
     if ctx.clock().now() >= deadline {
         let error = SandboxError::BootTimeout {
             stage: "api".to_string(),
-            log_tail: log_tail(&ctx, &plan),
+            log_tail: log_tail(&ctx, &plan).await,
         };
         return fail(guard, api_factory, error, &ctx).await;
     }
@@ -1031,14 +1207,14 @@ async fn await_api(
             });
             let error = SandboxError::SubstrateExited {
                 code: exit.code,
-                log_tail: log_tail(&ctx, &plan),
+                log_tail: log_tail(&ctx, &plan).await,
             };
             fail(guard, api_factory, error, &ctx).await
         }
         ApiWait::Deadline => {
             let error = SandboxError::BootTimeout {
                 stage: "api".to_string(),
-                log_tail: log_tail(&ctx, &plan),
+                log_tail: log_tail(&ctx, &plan).await,
             };
             fail(guard, api_factory, error, &ctx).await
         }
@@ -1060,7 +1236,7 @@ async fn configure(
     step: ConfigStep,
 ) -> (FcState, Status) {
     if let Ok(Some(exit)) = vmm.try_wait() {
-        let log_tail = log_tail(&ctx, &plan);
+        let log_tail = log_tail(&ctx, &plan).await;
         let error = SandboxError::SubstrateExited {
             code: exit.code,
             log_tail,
@@ -1069,22 +1245,23 @@ async fn configure(
     }
     if step == ConfigStep::Start {
         match api.instance_start().await {
-            Ok(()) => match make_substrate(&ctx, &plan, Arc::clone(&vmm), network) {
-                Ok(substrate) => {
-                    guard.disarm();
-                    (
+            Ok(()) => {
+                match make_substrate(&ctx, &plan, Arc::clone(&vmm), network, Arc::clone(&guard)) {
+                    Ok(substrate) => (
                         FcState {
                             launch: FcLaunch::EmitReady { substrate },
                             guard,
                             api_factory,
                         },
                         TaskStatus::Pending(CreateProgress::Booting),
-                    )
+                    ),
+                    Err(error) => {
+                        fail(guard, api_factory, error.current_context().clone(), &ctx).await
+                    }
                 }
-                Err(error) => fail(guard, api_factory, error.current_context().clone(), &ctx).await,
-            },
+            }
             Err(error) => {
-                let error = configure_error(error.current_context().clone(), &plan, &ctx);
+                let error = configure_error(error.current_context().clone(), &plan, &ctx).await;
                 fail(guard, api_factory, error, &ctx).await
             }
         }
@@ -1138,7 +1315,7 @@ async fn configure(
                 )
             }
             Err(error) => {
-                let error = configure_error(error.current_context().clone(), &plan, &ctx);
+                let error = configure_error(error.current_context().clone(), &plan, &ctx).await;
                 fail(guard, api_factory, error, &ctx).await
             }
         }
@@ -1146,11 +1323,11 @@ async fn configure(
 }
 
 /// Maps an API time-out to the boot-stage error of the fault table.
-fn configure_error(error: SandboxError, plan: &FcPlan, ctx: &Ctx) -> SandboxError {
+async fn configure_error(error: SandboxError, plan: &FcPlan, ctx: &Ctx) -> SandboxError {
     match error {
         SandboxError::ApiTimeout { .. } => SandboxError::BootTimeout {
             stage: "api".to_string(),
-            log_tail: log_tail(ctx, plan),
+            log_tail: log_tail(ctx, plan).await,
         },
         other => other,
     }
@@ -1166,11 +1343,7 @@ async fn fail(
 ) -> (FcState, Status) {
     let _ = ctx;
     if let Some(parts) = guard.take() {
-        if let Some(vmm) = parts.vmm {
-            let _ = vmm.signal(libc::SIGKILL);
-            let _ = vmm.wait().await;
-        }
-        let _ = parts.fs.remove_dir_all(&parts.run_dir);
+        parts.cleanup().await;
     }
     (
         FcState {
@@ -1189,6 +1362,7 @@ async fn fail(
 )]
 async fn prepare_plan(
     ctx: &Ctx,
+    guard: &LaunchGuard,
     id: &SandboxId,
     spec: &SandboxSpec,
     boot_args_override: Option<&str>,
@@ -1196,89 +1370,62 @@ async fn prepare_plan(
 ) -> SandboxResult<FcPlan> {
     check_spec(spec, network_config.is_some())?;
     let host = SandboxHost::from_ctx(ctx)?;
+    let files = files(ctx)?;
     let (rootfs, rootfs_type) = match &spec.rootfs {
         crate::shared::spec::RootFs::Ext4Image(path) => (path.clone(), FsType::Ext4),
         crate::shared::spec::RootFs::SquashfsImage(path) => (path.clone(), FsType::Squashfs),
         _ => return Err(SandboxError::UnsupportedRootFs.into()),
     };
-    if !host.fs.exists(&rootfs) {
+    if !path_exists(&files, &rootfs).await {
         return Err(SandboxError::BinaryNotFound {
             name: rootfs.display().to_string(),
         }
         .into());
     }
     // The Firecracker child starts in its run directory.
-    let child_path = |path: PathBuf| {
-        if path.is_absolute() {
-            Ok(path)
-        } else {
-            host.fs.canonicalize(&path)
+    let rootfs = child_path(&files, rootfs).await?;
+    #[cfg(feature = "cli")]
+    let jail_root =
+        super::jailer::policy(ctx, spec.firecracker_launch)?.map(|policy| policy.root_for(id));
+    #[cfg(not(feature = "cli"))]
+    let jail_root: Option<PathBuf> = {
+        if !spec.firecracker_launch.is_default() {
+            return Err(SandboxError::UnsupportedCapability {
+                capability: "unjailed linked Firecracker".to_string(),
+            }
+            .into());
         }
+        None
     };
-    let rootfs = child_path(rootfs)?;
-    let firecracker = resolve_program(
-        &host,
-        host.config.firecracker_path.as_deref(),
-        "firecracker",
-    )?;
+    let firecracker = if jail_root.is_some() {
+        PathBuf::from("/proc/self/exe")
+    } else if let Some(linked) = ctx.get::<LinkedRuntime>() {
+        resolve_program(&files, Some(&linked.program), "linked Firecracker").await?
+    } else {
+        resolve_program(
+            &files,
+            host.config.firecracker_path.as_deref(),
+            "firecracker",
+        )
+        .await?
+    };
     let slave = resolve_program(
-        &host,
+        &files,
         host.config.slave_path.as_deref(),
         "agent_sandbox guest",
-    )?;
-    let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), host.config.cache_dir.clone());
-    let (kernel, kernel_checksum) = match &spec.kernel {
-        Some(KernelSource::Path(path)) => {
-            if !host.fs.exists(path) {
-                return Err(SandboxError::BinaryNotFound {
-                    name: path.display().to_string(),
-                }
-                .into());
-            }
-            (path.clone(), None)
-        }
-        Some(KernelSource::Named(name)) => {
-            store
-                .resolve_firecracker_kernel(name, GuestArch::host())
-                .await?
-        }
-        _ => (store.firecracker_kernel(GuestArch::host()).await?, None),
-    };
-    let kernel = child_path(kernel)?;
-    let initramfs = child_path(store.slave_initramfs(&slave).await?)?;
+    )
+    .await?;
+    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
+    let (kernel, kernel_checksum) = resolve_kernel(&store, &files, spec.kernel.as_ref()).await?;
+    let kernel = child_path(&files, kernel).await?;
+    let initramfs = child_path(&files, store.slave_initramfs(&slave).await?).await?;
     // A writable image has one writer. The lock is taken before the VM starts,
     // so a second writable sandbox on the same file fails here.
     let lock = if spec.root_mode == RootMode::Writable {
-        let lock = host
-            .fs
-            .lock_exclusive(&rootfs)
-            .map_err(|_| SandboxError::InvalidSpec {
-                field: "rootfs".to_string(),
-                reason: format!(
-                    "the image {} is used by another writable sandbox",
-                    rootfs.display()
-                ),
-            })?;
-        Some(Arc::new(lock))
+        Some(writable_root_lock(&files, &rootfs).await?)
     } else {
         None
     };
-    let run_dir = host.run_root()?.join(id.as_str());
-    host.fs.create_dir_all(&run_dir, 0o700)?;
-    let prepared = (|| -> SandboxResult<()> {
-        check_socket_path(&run_dir.join("v.sock"))?;
-        check_socket_path(&run_dir.join("fc.sock"))?;
-        host.fs.write(&run_dir.join("vmm.log"), b"")?;
-        if let Some(checksum) = &kernel_checksum {
-            host.fs
-                .write(&run_dir.join("kernel.sha256"), checksum.as_bytes())?;
-        }
-        Ok(())
-    })();
-    if let Err(error) = prepared {
-        let _ = host.fs.remove_dir_all(&run_dir);
-        return Err(error);
-    }
     let guest_cid = {
         use foundation_compact::rng::Rng as _;
         let rng = ctx.rng();
@@ -1307,12 +1454,35 @@ async fn prepare_plan(
         }
         _ => None,
     };
+    let run_dir = host.run_root(ctx).await?.join(id.as_str());
+    let sockets = jail_root.as_ref().unwrap_or(&run_dir);
+    check_socket_path(&sockets.join("v.sock"))?;
+    check_socket_path(&sockets.join("fc.sock"))?;
+    guard.arm_path(Arc::clone(&files), run_dir.clone());
+    files
+        .create_directory_tree_async(run_dir.clone(), 0o700)
+        .await
+        .map_err(|error| file_error("create Firecracker run directory", error))?;
+    write_run_file(&files, &run_dir.join("vmm.log"), Vec::new()).await?;
+    if let Some(checksum) = &kernel_checksum {
+        write_run_file(
+            &files,
+            &run_dir.join("kernel.sha256"),
+            checksum.as_bytes().to_vec(),
+        )
+        .await?;
+    }
     let base = boot_args_override.map_or_else(|| boot_args(GuestArch::host()), ToString::to_string);
     let net_args = network.as_ref().map(GuestNetworkConfig::boot_args);
-    let boot_line = guest_boot_args(&base, net_args.as_deref());
+    let mut boot_line = guest_boot_args(&base, net_args.as_deref());
+    if let Some(level) = ctx.get::<crate::native::SlaveLogLevel>() {
+        use std::fmt::Write as _;
+        let _ = write!(boot_line, " ewe.log-level={}", level.0);
+    }
     Ok(FcPlan {
         id: id.clone(),
         run_dir,
+        jail_root,
         firecracker,
         kernel,
         initramfs,
@@ -1327,6 +1497,43 @@ async fn prepare_plan(
         limits: spec.limits.clone(),
         lock,
     })
+}
+
+async fn child_path(files: &NativeFs, path: PathBuf) -> SandboxResult<PathBuf> {
+    if path.is_absolute() {
+        return Ok(path);
+    }
+    files
+        .canonicalize_path_async(path)
+        .await
+        .map_err(|error| file_error("resolve Firecracker child path", error).into())
+}
+
+async fn resolve_kernel(
+    store: &ArtifactStore,
+    files: &NativeFs,
+    kernel: Option<&KernelSource>,
+) -> SandboxResult<(PathBuf, Option<String>)> {
+    match kernel {
+        Some(KernelSource::Path(path)) => {
+            if !path_exists(files, path).await {
+                return Err(SandboxError::BinaryNotFound {
+                    name: path.display().to_string(),
+                }
+                .into());
+            }
+            Ok((path.clone(), None))
+        }
+        Some(KernelSource::Named(name)) => {
+            store
+                .resolve_firecracker_kernel(name, GuestArch::host())
+                .await
+        }
+        _ => store
+            .firecracker_kernel(GuestArch::host())
+            .await
+            .map(|path| (path, None)),
+    }
 }
 
 /// Rejects a spec that Firecracker cannot run, before any process starts.
@@ -1351,8 +1558,8 @@ fn check_spec(spec: &SandboxSpec, network_enabled: bool) -> SandboxResult<()> {
 }
 
 /// Resolves one configured program and checks that it exists.
-fn resolve_program(
-    host: &SandboxHost,
+async fn resolve_program(
+    files: &NativeFs,
     configured: Option<&Path>,
     name: &str,
 ) -> SandboxResult<PathBuf> {
@@ -1361,7 +1568,7 @@ fn resolve_program(
         .ok_or_else(|| SandboxError::BinaryNotFound {
             name: name.to_string(),
         })?;
-    if !host.fs.exists(&path) {
+    if !path_exists(files, &path).await {
         return Err(SandboxError::BinaryNotFound {
             name: path.display().to_string(),
         }
@@ -1376,16 +1583,18 @@ fn make_substrate(
     plan: &FcPlan,
     vmm: Arc<dyn ChildProcess>,
     network: Option<NetworkRuntime>,
+    launch_guard: Arc<LaunchGuard>,
 ) -> SandboxResult<Substrate> {
-    let host = SandboxHost::from_ctx(ctx)?;
-    let handle = FcHandle::new(
+    let mut handle = FcHandle::new(
         ctx.clone(),
         vmm,
-        host.fs.clone(),
+        files(ctx)?,
         plan.run_dir.clone(),
         plan.lock.clone(),
         network,
     );
+    // The result can drop before the controller registers the guest.
+    handle.launch_guard = Some(launch_guard);
     Ok(Substrate {
         endpoint: SlaveEndpoint::FirecrackerVsock {
             uds: plan.vsock_socket(),
@@ -1420,8 +1629,8 @@ pub fn machine_config(plan: &FcPlan) -> MachineConfiguration {
 #[must_use]
 pub fn boot_source(plan: &FcPlan) -> BootSource {
     BootSource {
-        kernel_image_path: plan.kernel.display().to_string(),
-        initrd_path: Some(plan.initramfs.display().to_string()),
+        kernel_image_path: guest_path(plan, &plan.kernel, "/vmlinux"),
+        initrd_path: Some(guest_path(plan, &plan.initramfs, "/initramfs")),
         boot_args: Some(plan.boot_args.clone()),
     }
 }
@@ -1431,7 +1640,7 @@ pub fn boot_source(plan: &FcPlan) -> BootSource {
 pub fn drive(plan: &FcPlan) -> Drive {
     Drive {
         drive_id: "rootfs".to_string(),
-        path_on_host: Some(plan.rootfs.display().to_string()),
+        path_on_host: Some(guest_path(plan, &plan.rootfs, "/rootfs")),
         is_root_device: false,
         is_read_only: Some(plan.root_mode != RootMode::Writable),
         ..Drive::default()
@@ -1443,8 +1652,16 @@ pub fn drive(plan: &FcPlan) -> Drive {
 pub fn vsock(plan: &FcPlan) -> Vsock {
     Vsock {
         guest_cid: i64::from(plan.guest_cid),
-        uds_path: plan.vsock_socket().display().to_string(),
+        uds_path: guest_path(plan, &plan.vsock_socket(), "/v.sock"),
         ..Vsock::default()
+    }
+}
+
+fn guest_path(plan: &FcPlan, host: &Path, jailed: &str) -> String {
+    if plan.jail_root.is_some() {
+        jailed.to_string()
+    } else {
+        host.display().to_string()
     }
 }
 
@@ -1479,24 +1696,59 @@ fn retry_backoff(attempt: u32, base: Duration, cap: Duration) -> Duration {
 }
 
 /// The log tail of one plan.
-fn log_tail(ctx: &Ctx, plan: &FcPlan) -> Vec<u8> {
-    match SandboxHost::from_ctx(ctx) {
-        Ok(host) => read_log_tail(&host.fs, &plan.run_dir, plan.limits.max_error_message),
+async fn log_tail(ctx: &Ctx, plan: &FcPlan) -> Vec<u8> {
+    match files(ctx) {
+        Ok(files) => read_log_tail(&files, &plan.run_dir, plan.limits.max_error_message).await,
         Err(_) => Vec::new(),
     }
 }
 
-/// Runs `firecracker --version` and gives the version.
+async fn probe_kvm(files: &NativeFs, linked: bool) -> HostCheck {
+    if linked {
+        let result = check_linked_kvm(files).await;
+        return HostCheck {
+            name: "kvm".into(),
+            ok: result.is_ok(),
+            message: match result {
+                Ok(()) => "/dev/kvm supports kernel virtual machines".into(),
+                Err(error) => format!("cannot open /dev/kvm or create an empty VM: {error}"),
+            },
+        };
+    }
+
+    let ok = kvm_is_openable(files).await;
+    HostCheck {
+        name: "kvm".into(),
+        ok,
+        message: if ok {
+            "/dev/kvm can be opened for reading and writing".into()
+        } else {
+            "cannot open /dev/kvm for reading and writing: join the kvm group, or run \
+             `setfacl -m u:$USER:rw /dev/kvm`"
+                .into()
+        },
+    }
+}
+
+/// Read the version from the external Firecracker executable.
 async fn probe_version(ctx: &Ctx, host: &SandboxHost) -> Option<String> {
     let program = host.config.firecracker_path.clone()?;
+    let files = files(ctx).ok()?;
     let suffix = {
         use foundation_compact::rng::Rng as _;
         let rng = ctx.rng();
         let mut rng = rng.lock().ok()?;
         format!("{:016x}", rng.next_u64())
     };
-    let dir = host.run_root().ok()?.join(format!("probe-{suffix}"));
-    host.fs.create_dir_all(&dir, 0o700).ok()?;
+    let dir = host
+        .run_root(ctx)
+        .await
+        .ok()?
+        .join(format!("probe-{suffix}"));
+    files
+        .create_directory_tree_async(dir.clone(), 0o700)
+        .await
+        .ok()?;
     let stdout = dir.join("version.out");
     let stderr = dir.join("version.err");
     let spec = ProcessSpec {
@@ -1509,7 +1761,7 @@ async fn probe_version(ctx: &Ctx, host: &SandboxHost) -> Option<String> {
         kill_with_parent: true,
         extra_fds: Vec::new(),
     };
-    let child = host.processes.spawn(spec).ok()?;
+    let child = host.processes.spawn(spec).await.ok()?;
     let timer = ctx.require_env().ok()?.timer();
     let deadline = ctx.clock().now() + SandboxLimits::default().rpc_timeout;
     let timed_out = match select(child.wait(), timer.sleep_until(ctx.clone(), deadline)).await {
@@ -1519,12 +1771,20 @@ async fn probe_version(ctx: &Ctx, host: &SandboxHost) -> Option<String> {
     if timed_out {
         let _ = child.signal(libc::SIGKILL);
         let _ = child.wait().await;
-        let _ = host.fs.remove_dir_all(&dir);
+        remove_run_dir_logged(&files, dir).await;
         return None;
     }
-    let mut output = host.fs.read(&stdout, 4096).unwrap_or_default();
-    output.extend_from_slice(&host.fs.read(&stderr, 4096).unwrap_or_default());
-    let _ = host.fs.remove_dir_all(&dir);
+    let mut output = files
+        .read_file_prefix_async(stdout, 4096)
+        .await
+        .unwrap_or_default();
+    output.extend_from_slice(
+        &files
+            .read_file_prefix_async(stderr, 4096)
+            .await
+            .unwrap_or_default(),
+    );
+    remove_run_dir_logged(&files, dir).await;
     parse_version(&output)
 }
 
@@ -1567,39 +1827,67 @@ pub fn parse_version(output: &[u8]) -> Option<String> {
 
 /// The guard that kills the VMM and removes the run directory when a launch
 /// ends before its result.
+#[derive(Default)]
 pub struct LaunchGuard {
     inner: Mutex<Option<GuardParts>>,
+    #[cfg(all(feature = "images", feature = "cli"))]
+    build_snapshot: Option<super::jailer::BuildSnapshot>,
 }
 
 struct GuardParts {
-    fs: Arc<dyn HostFs>,
+    fs: Arc<NativeFs>,
     vmm: Option<Arc<dyn ChildProcess>>,
     run_dir: PathBuf,
+    network_diagnostics: Option<NetworkLogShutdown>,
+    writable_root_lock: Option<Arc<NativeFileLock>>,
+}
+
+impl GuardParts {
+    async fn cleanup(self) {
+        if let Some(vmm) = self.vmm {
+            let _ = vmm.signal(libc::SIGKILL);
+            let _ = vmm.wait().await;
+        }
+        drop(self.writable_root_lock);
+        if let Some(done) = self.network_diagnostics {
+            if let Err(error) = done.finish().await {
+                tracing::debug!(%error, "the Firecracker diagnostic writer did not finish cleanly");
+            }
+        }
+        remove_run_dir_logged(&self.fs, self.run_dir).await;
+    }
 }
 
 impl LaunchGuard {
     /// An unarmed guard.
     #[must_use]
     pub fn new() -> Arc<Self> {
-        Arc::new(Self {
-            inner: Mutex::new(None),
-        })
+        Arc::new(Self::default())
     }
 
     /// Records the run directory, before any process exists.
-    fn arm_path(&self, fs: Arc<dyn HostFs>, run_dir: PathBuf) {
+    fn arm_path(&self, fs: Arc<NativeFs>, run_dir: PathBuf) {
         *self.inner.lock().unwrap_or_else(PoisonError::into_inner) = Some(GuardParts {
             fs,
             vmm: None,
             run_dir,
+            network_diagnostics: None,
+            writable_root_lock: None,
         });
     }
 
     /// Records the started process.
-    fn arm_vmm(&self, vmm: Arc<dyn ChildProcess>) {
+    fn arm_vmm(
+        &self,
+        vmm: Arc<dyn ChildProcess>,
+        network: Option<&NetworkRuntime>,
+        writable_root_lock: Option<Arc<NativeFileLock>>,
+    ) {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(parts) = inner.as_mut() {
             parts.vmm = Some(vmm);
+            parts.network_diagnostics = network.and_then(NetworkRuntime::diagnostics);
+            parts.writable_root_lock = writable_root_lock;
         }
     }
 
@@ -1629,14 +1917,7 @@ impl Drop for LaunchGuard {
         let Some(parts) = parts else {
             return;
         };
-        let GuardParts { fs, vmm, run_dir } = parts;
-        if let Err(error) = send(from_future(async move {
-            if let Some(vmm) = vmm {
-                let _ = vmm.signal(libc::SIGKILL);
-                let _ = vmm.wait().await;
-            }
-            let _ = fs.remove_dir_all(&run_dir);
-        })) {
+        if let Err(error) = send(from_future(parts.cleanup())) {
             tracing::warn!(error = %error, "could not start the launch clean-up task");
         }
     }
@@ -1646,12 +1927,14 @@ impl Drop for LaunchGuard {
 pub struct FcHandle {
     ctx: Ctx,
     vmm: Arc<dyn ChildProcess>,
-    fs: Arc<dyn HostFs>,
+    fs: Arc<NativeFs>,
     run_dir: PathBuf,
     forced: AtomicBool,
-    lock: std::sync::Mutex<Option<Arc<crate::shared::host::FileLock>>>,
+    lock: std::sync::Mutex<Option<Arc<NativeFileLock>>>,
     /// The guest link. It stops when this handle stops it or drops.
     network: Mutex<Option<NetworkRuntime>>,
+    network_diagnostics: Option<NetworkLogShutdown>,
+    launch_guard: Option<Arc<LaunchGuard>>,
 }
 
 impl FcHandle {
@@ -1660,9 +1943,9 @@ impl FcHandle {
     pub fn new(
         ctx: Ctx,
         vmm: Arc<dyn ChildProcess>,
-        fs: Arc<dyn HostFs>,
+        fs: Arc<NativeFs>,
         run_dir: PathBuf,
-        lock: Option<Arc<crate::shared::host::FileLock>>,
+        lock: Option<Arc<NativeFileLock>>,
         network: Option<NetworkRuntime>,
     ) -> Self {
         Self {
@@ -1672,17 +1955,26 @@ impl FcHandle {
             run_dir,
             forced: AtomicBool::new(false),
             lock: std::sync::Mutex::new(lock),
+            network_diagnostics: network.as_ref().and_then(NetworkRuntime::diagnostics),
             network: Mutex::new(network),
+            launch_guard: None,
         }
     }
 
     /// Stop the guest link, if it is still running.
-    fn stop_network(&self) {
-        let _ = self
+    async fn stop_network(&self) {
+        let network = self
             .network
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take();
+        drop(network);
+        // Concurrent exit and cleanup wait for the same diagnostic writer.
+        if let Some(done) = &self.network_diagnostics {
+            if let Err(error) = done.finish().await {
+                tracing::debug!(%error, "the Firecracker diagnostic writer did not finish cleanly");
+            }
+        }
     }
 
     fn exit(&self, exit: crate::shared::host::ProcessExit) -> SubstrateExit {
@@ -1723,7 +2015,7 @@ impl SubstrateHandle for FcHandle {
                 },
             };
             // The guest is gone, so its link has no peer.
-            self.stop_network();
+            self.stop_network().await;
             result
         })
     }
@@ -1734,50 +2026,53 @@ impl SubstrateHandle for FcHandle {
             // the helper, and the helper then ends the VM. The link stops when the
             // VM exits, because the helper exits with it.
             if let Some(exit) = self.vmm.try_wait()? {
-                self.stop_network();
+                self.stop_network().await;
                 return Ok(self.exit(exit));
             }
             if let Some(exit) = self.wait_with_timeout(grace).await {
-                self.stop_network();
+                self.stop_network().await;
                 return Ok(self.exit(exit));
             }
             self.forced.store(true, Ordering::SeqCst);
             self.vmm.signal(libc::SIGTERM)?;
             if let Some(exit) = self.wait_with_timeout(Duration::from_secs(1)).await {
-                self.stop_network();
+                self.stop_network().await;
                 return Ok(self.exit(exit));
             }
             self.vmm.signal(libc::SIGKILL)?;
             let exit = self.vmm.wait().await?;
-            self.stop_network();
+            self.stop_network().await;
             Ok(self.exit(exit))
         })
     }
 
     fn kill(&self) -> BoxFuture<'_, SandboxResult<SubstrateExit>> {
         Box::pin(async move {
-            self.stop_network();
-            if let Some(exit) = self.vmm.try_wait()? {
-                return Ok(self.exit(exit));
+            let result = async {
+                if let Some(exit) = self.vmm.try_wait()? {
+                    return Ok(self.exit(exit));
+                }
+                self.forced.store(true, Ordering::SeqCst);
+                self.vmm.signal(libc::SIGKILL)?;
+                let exit = self.vmm.wait().await?;
+                Ok(self.exit(exit))
             }
-            self.forced.store(true, Ordering::SeqCst);
-            self.vmm.signal(libc::SIGKILL)?;
-            let exit = self.vmm.wait().await?;
-            Ok(self.exit(exit))
+            .await;
+            self.stop_network().await;
+            result
         })
     }
 
     fn log_tail(&self, max: usize) -> BoxFuture<'_, Vec<u8>> {
-        let bytes = read_log_tail(&self.fs, &self.run_dir, max);
-        Box::pin(async move { bytes })
+        Box::pin(read_log_tail(&self.fs, &self.run_dir, max))
     }
 
     fn cleanup(&self) -> BoxFuture<'_, SandboxResult<()>> {
         Box::pin(async move {
-            self.stop_network();
             if self.vmm.try_wait()?.is_none() {
                 let _ = self.kill().await;
             }
+            self.stop_network().await;
             // Release the writable image lock before the run directory goes,
             // so a later writable sandbox on the same file can start.
             let _lock = self
@@ -1785,8 +2080,12 @@ impl SubstrateHandle for FcHandle {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .take();
-            if self.fs.exists(&self.run_dir) {
-                self.fs.remove_dir_all(&self.run_dir)?;
+            self.fs
+                .remove_directory_tree_async(self.run_dir.clone())
+                .await
+                .map_err(|error| file_error("remove Firecracker run directory", error))?;
+            if let Some(guard) = &self.launch_guard {
+                guard.disarm();
             }
             Ok(())
         })
@@ -1810,23 +2109,18 @@ impl SubstrateHandle for FcHandle {
 
 /// The last `max / 2` bytes of `console.log` and `vmm.log`, joined with a
 /// separator line.
-#[must_use]
-pub fn read_log_tail(fs: &Arc<dyn HostFs>, run_dir: &Path, max: usize) -> Vec<u8> {
+pub async fn read_log_tail(fs: &NativeFs, run_dir: &Path, max: usize) -> Vec<u8> {
     let share = max / 3;
-    let mut bytes = fs
-        .tail(&run_dir.join("console.log"), share)
-        .unwrap_or_default();
+    let mut bytes = tail(fs, run_dir.join("console.log"), share).await;
     // The helper names the step that the runner refused, before Firecracker
     // starts. Without this tail a TAP or packet-socket failure shows only as a
     // missing API socket.
-    let helper = fs
-        .tail(&run_dir.join("helper.log"), share)
-        .unwrap_or_default();
+    let helper = tail(fs, run_dir.join("helper.log"), share).await;
     if !helper.is_empty() {
         bytes.extend_from_slice(b"\n--- helper.log ---\n");
         bytes.extend_from_slice(&helper);
     }
-    let vmm = fs.tail(&run_dir.join("vmm.log"), share).unwrap_or_default();
+    let vmm = tail(fs, run_dir.join("vmm.log"), share).await;
     if !vmm.is_empty() {
         bytes.extend_from_slice(b"\n--- vmm.log ---\n");
         bytes.extend_from_slice(&vmm);
@@ -1843,34 +2137,54 @@ pub fn read_log_tail(fs: &Arc<dyn HostFs>, run_dir: &Path, max: usize) -> Vec<u8
 ///
 /// # Errors
 /// The error of the host file system.
-pub fn sweep_stale_run_dirs(ctx: &Ctx, limits: &SandboxLimits) -> SandboxResult<()> {
+pub async fn sweep_stale_run_dirs(ctx: &Ctx, limits: &SandboxLimits) -> SandboxResult<()> {
     let host = SandboxHost::from_ctx(ctx)?;
+    let files = files(ctx)?;
     let now = ctx.clock().wall_now();
-    let directories = host.fs.read_dir(&host.run_root()?)?;
-    for directory in directories {
-        let is_sandbox = directory
-            .file_name()
-            .and_then(std::ffi::OsStr::to_str)
-            .is_some_and(|name| name.parse::<SandboxId>().is_ok());
-        if !is_sandbox || !host.fs.exists(&directory.join("vmm.log")) {
+    let run_root = host.run_root(ctx).await?;
+    let scoped = files
+        .scope_directory_async(run_root.clone())
+        .await
+        .map_err(|error| file_error("open Firecracker run root", error))?;
+    let directory = scoped
+        .open_directory_async("/".to_owned())
+        .await
+        .map_err(|error| file_error("open Firecracker run root", error))?;
+    let entries = directory
+        .list_async()
+        .await
+        .map_err(|error| file_error("list Firecracker run root", error))?;
+    for entry in entries {
+        if entry.file_type != VfsFileType::Directory || entry.name.parse::<SandboxId>().is_err() {
             continue;
         }
-        let pid_file = directory.join("pid");
-        let pid = host
-            .fs
-            .read(&pid_file, 32)
+        let directory = run_root.join(entry.name);
+        if !path_exists(&files, &directory.join("vmm.log")).await {
+            continue;
+        }
+        let pid = files
+            .read_file_prefix_async(directory.join("pid"), 32)
+            .await
             .ok()
             .and_then(|bytes| String::from_utf8(bytes).ok())
             .and_then(|text| text.trim().parse::<u32>().ok());
         let stale = match pid {
             Some(pid) => !host.processes.is_running(pid),
-            None => host.fs.modified(&directory).is_some_and(|modified| {
-                now.duration_since(modified)
-                    .is_ok_and(|age| age > limits.boot_timeout)
-            }),
+            None => files
+                .stat_path_async(directory.clone())
+                .await
+                .ok()
+                .and_then(|meta| meta.modified)
+                .is_some_and(|modified| {
+                    now.duration_since(modified)
+                        .is_ok_and(|age| age > limits.boot_timeout)
+                }),
         };
         if stale {
-            host.fs.remove_dir_all(&directory)?;
+            files
+                .remove_directory_tree_async(directory)
+                .await
+                .map_err(|error| file_error("remove stale Firecracker run directory", error))?;
         }
     }
     Ok(())

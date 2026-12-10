@@ -422,6 +422,7 @@ fn manifest_consumer_change_selects_the_configured_contract_group() {
 fn shard_execution_continues_and_reports_failures_at_the_end() {
     let dir = fixture();
     let root = dir.path();
+    write(root, "ci/packages.toml", "[defaults]\n");
     write(
         root,
         "core/src/lib.rs",
@@ -587,6 +588,45 @@ fn source_guard_checks_production_code_and_its_allowlist() {
     let unused = run();
     assert!(!unused.status.success());
     assert!(String::from_utf8_lossy(&unused.stderr).contains("unused"));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn feature_powerset_requires_single_features_and_groups() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let fixture = fixture();
+    let root = fixture.path();
+    write(
+        root,
+        "ci/packages.toml",
+        "[packages.tiny-core]\npowerset=true\npowerset-require=[\"std\",\"local,shared\"]\n",
+    );
+    write(
+        root,
+        "cargo",
+        "#!/bin/sh\ncase \"$1\" in\n  clippy) exit 0;;\n  hack) printf '%s\\n' \"$@\";;\n  *) exec \"$TEST_CARGO\" \"$@\";;\nesac\n",
+    );
+    fs::set_permissions(root.join("cargo"), fs::Permissions::from_mode(0o755)).unwrap();
+    let current_path = std::env::var_os("PATH").unwrap();
+    let path = std::env::join_paths(
+        std::iter::once(root.to_path_buf()).chain(std::env::split_paths(&current_path)),
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+        .current_dir(root)
+        .env("PATH", path)
+        .env("TEST_CARGO", env!("CARGO"))
+        .env_remove("GITHUB_ACTIONS")
+        .args(["run", "tiny-core", "--step", "clippy", "--profile", "dev"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        stdout.contains("--features\nstd\n--at-least-one-of\nlocal,shared\n"),
+        "{stdout}"
+    );
 }
 
 #[test]
@@ -822,8 +862,8 @@ fn fixture_commit(dir: &Path) {
 #[test]
 fn pinned_submodule_installs_a_baked_copy_and_preserves_existing_files() {
     let fixture = tempfile::tempdir().unwrap();
-    let root = fixture.path().join("checkout");
-    let baked = fixture.path().join("baked");
+    let root = fixture.path().join("checkout space & literal");
+    let baked = fixture.path().join("baked space %PATH% !");
     let name = "tools/source";
     let repo = baked.join(name);
     for dir in [&root, &repo] {
@@ -865,17 +905,14 @@ fn pinned_submodule_installs_a_baked_copy_and_preserves_existing_files() {
     )
     .unwrap();
     let visit = |mode: &str| {
-        command(
-            &root,
-            env!("CARGO_BIN_EXE_foundation-ci"),
-            &[
-                "link-submodules",
-                "--lock",
-                lock.to_str().unwrap(),
-                "--mode",
-                mode,
-            ],
-        )
+        Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+            .current_dir(&root)
+            .env("GIT_ALLOW_PROTOCOL", "file")
+            .args(["link-submodules", "--lock"])
+            .arg(&lock)
+            .args(["--mode", mode])
+            .output()
+            .expect("run the baked submodule fixture")
     };
     write(&root, &format!("{name}/user.txt"), "keep");
     assert!(!visit("symlink").status.success());
@@ -902,4 +939,82 @@ fn pinned_submodule_installs_a_baked_copy_and_preserves_existing_files() {
     );
     assert!(root.join(name).read_link().is_err());
     assert!(visit("submodule").status.success());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn run_keeps_rustdoc_available_after_replacing_the_runner() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let fixture = tempfile::tempdir().unwrap();
+    let root = fixture.path();
+    write(root, "ci/packages.toml", "[defaults]\n");
+    write(
+        root,
+        "Cargo.toml",
+        "[package]\nname='replaced-ci-runner-fixture'\nversion='0.1.0'\nedition='2021'\n",
+    );
+    write(
+        root,
+        "src/lib.rs",
+        "/// ```\n/// assert_eq!(replaced_ci_runner_fixture::answer(), 42);\n/// ```\npub fn answer() -> u8 { 42 }\n",
+    );
+    let runner = root.join("foundation-ci");
+    fs::copy(env!("CARGO_BIN_EXE_foundation-ci"), &runner).unwrap();
+    write(
+        root,
+        "bin/cargo",
+        r#"#!/bin/sh
+set -eu
+if [ "$1" = metadata ]; then
+    "$FIXTURE_CARGO" "$@"
+    mv "$FIXTURE_RUNNER" "$FIXTURE_RUNNER.old"
+    rm "$FIXTURE_RUNNER.old"
+    printf 'replaced\n' > "$FIXTURE_RUNNER"
+else
+    exec "$FIXTURE_CARGO" "$@"
+fi
+"#,
+    );
+    fs::set_permissions(root.join("bin/cargo"), fs::Permissions::from_mode(0o700)).unwrap();
+    let path = std::env::join_paths(
+        std::iter::once(root.join("bin")).chain(
+            std::env::var_os("PATH")
+                .iter()
+                .flat_map(std::env::split_paths),
+        ),
+    )
+    .unwrap();
+    let scratch = root.join("runner-scratch");
+    fs::create_dir(&scratch).unwrap();
+    let output = Command::new(&runner)
+        .current_dir(root)
+        .env("PATH", path)
+        .env("TMPDIR", &scratch)
+        .env("FIXTURE_CARGO", env!("CARGO"))
+        .env("FIXTURE_RUNNER", &runner)
+        .env_remove("RUSTDOC")
+        .env_remove("EWE_RUSTDOC_REAL")
+        .args([
+            "run",
+            "replaced-ci-runner-fixture",
+            "--step",
+            "test",
+            "--profile",
+            "dev",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(fs::read_to_string(&runner).unwrap(), "replaced\n");
+    assert!(fs::read_dir(scratch).unwrap().all(|entry| !entry
+        .unwrap()
+        .file_name()
+        .to_string_lossy()
+        .starts_with("foundation-ci-rustdoc-")));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && stdout.contains("src/lib.rs - answer"),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }

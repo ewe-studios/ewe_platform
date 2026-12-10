@@ -1,0 +1,23 @@
+[package]
+name = "foundation_sandbox_release"
+version = "0.1.0"
+description = "Release catalog types for sandbox guests and kernels"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+autotests = false
+
+[[test]]
+name = "integration"
+path = "tests/mod.rs"
+
+[dependencies]
+serde = { workspace = true, features = ["derive"] }
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

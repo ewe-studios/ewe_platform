@@ -10,7 +10,7 @@
 //! the container and the run directory (invariant I5).
 
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -18,24 +18,26 @@ use std::time::Duration;
 use foundation_compact::Instant;
 use foundation_context::Ctx;
 use foundation_core::valtron::{
-    execute, from_future, send, task, Stream as ValtronStream, TaskStatus,
+    Stream as ValtronStream, TaskStatus, execute, from_future, send, task,
 };
-use foundation_deployment_docker::client::body::ProgressStream;
 use foundation_deployment_docker::client::ContainerCreateBody;
+use foundation_deployment_docker::client::body::ProgressStream;
 use foundation_deployment_docker::error::DockerError;
 use foundation_deployment_docker::generated::create::{ContainerCreateResponse, CreateImageInfo};
 use foundation_deployment_docker::generated::json::{
     ContainerConfig, ContainerInspectResponse, HostConfig,
 };
 use foundation_errstacks::ErrorTrace;
-use futures::future::{select, Either};
-use serde_json::{json, Map, Value};
+use futures::future::{Either, select};
+use serde_json::{Map, Value, json};
 
 use crate::native::docker::api::{
-    create_body, is_not_found, map_error, slave_tar, DockerApi, LABEL_SANDBOX_DRIVER,
-    LABEL_SANDBOX_ID,
+    DockerApi, LABEL_SANDBOX_DRIVER, LABEL_SANDBOX_ID, create_body, is_not_found, map_error,
+    slave_tar,
 };
-use crate::native::docker::control::{self, exit_of, read_log_tail, DockerContainerControl};
+use crate::native::docker::control::{self, DockerContainerControl, exit_of, read_log_tail};
+use crate::native::driver_files::{file_error, files, remove_run_dir_logged};
+use crate::shared::BoxFuture;
 use crate::shared::container::{
     ContainerControl, ContainerHandle, ContainerId, ContainerInfo, ContainerResources,
     ContainerStatus,
@@ -45,13 +47,13 @@ use crate::shared::driver::{
     SlaveEndpoint, StoredRecord, Substrate, SubstrateExit, SubstrateHandle,
 };
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::{HostFs, SandboxHost};
+use crate::shared::host::SandboxHost;
 use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::spec::{
     GuestArch, NetworkMode, RootFs, RootMode, RootSetup, RootSource, SandboxSpec,
 };
-use crate::shared::BoxFuture;
+use foundation_nativeapis::native::vfs::NativeFs;
 
 /// The port that the slave listens on with the Transmission Control Protocol
 /// (TCP) link.
@@ -319,6 +321,24 @@ impl SandboxDriver for DockerDriver {
         ))))
     }
 
+    fn check_kernel(
+        &self,
+        _ctx: Ctx,
+        kernel: Option<crate::shared::spec::KernelSource>,
+    ) -> BoxFuture<'_, SandboxResult<()>> {
+        use crate::shared::spec::KernelSource;
+        let result = if matches!(kernel, Some(KernelSource::Path(_) | KernelSource::Named(_))) {
+            Err(SandboxError::InvalidSpec {
+                field: "kernel".into(),
+                reason: "Docker uses the kernel of its host".into(),
+            }
+            .into())
+        } else {
+            Ok(())
+        };
+        Box::pin(std::future::ready(result))
+    }
+
     fn probe(&self, ctx: Ctx) -> BoxFuture<'static, HostReport> {
         let config = self.config.clone();
         let api = self.api.clone();
@@ -381,7 +401,7 @@ impl SandboxDriver for DockerDriver {
                     .and_then(|info| info.architecture.as_deref()),
             );
             let (slave_ok, slave_message) = match host.as_ref() {
-                Ok(host) => match resolve_slave(host, arch) {
+                Ok(host) => match resolve_slave(&ctx, host, arch).await {
                     Ok(path) => (true, format!("the slave is at {}", path.display())),
                     Err(error) => (false, error.to_string()),
                 },
@@ -395,7 +415,7 @@ impl SandboxDriver for DockerDriver {
             // A nested host needs `/dev/kvm` on the daemon's host. The check is
             // a report only: it is not part of `usable` (feature 11, section
             // 6.3).
-            let kvm_for_nested = host.is_ok_and(|host| host.fs.exists(Path::new("/dev/kvm")));
+            let kvm_for_nested = kvm_device_present(&ctx).await;
             checks.push(HostCheck {
                 name: "kvm_for_nested".to_string(),
                 ok: kvm_for_nested,
@@ -468,24 +488,25 @@ impl SandboxDriver for DockerDriver {
         let api = self.api.clone();
         Box::pin(async move {
             let Some(api) = api else {
-                remove_run_dir(&ctx, &id)?;
+                remove_run_dir(&ctx, &id).await?;
                 return Ok(None);
             };
             let name = container_name(&id);
             let inspected = match api.inspect_container(&name).await {
                 Ok(inspected) => inspected,
                 Err(error) if is_not_found(&error) => {
-                    remove_run_dir(&ctx, &id)?;
+                    remove_run_dir(&ctx, &id).await?;
                     return Ok(None);
                 }
                 Err(error) => return Err(map_error(error).into()),
             };
             if !container_runs(&inspected) || !has_sandbox_label(&inspected, &id) {
                 let _ = api.remove_container(&name, true).await;
-                remove_run_dir(&ctx, &id)?;
+                remove_run_dir(&ctx, &id).await?;
                 return Ok(None);
             }
-            let substrate = build_substrate(&ctx, &api, &config, &id, &inspected, removal_timeout)?;
+            let substrate =
+                build_substrate(&ctx, &api, &config, &id, &inspected, removal_timeout).await?;
             Ok(Some(substrate))
         })
     }
@@ -717,6 +738,21 @@ async fn prepare(
     if state.config.link == DockerLink::Tcp && spec.network == NetworkMode::None {
         return fail(state, SandboxError::UnsupportedNetwork).await;
     }
+    if state.config.link == DockerLink::Tcp
+        && spec
+            .published_tcp
+            .iter()
+            .any(|port| port.guest_port == SLAVE_PORT)
+    {
+        return fail(
+            state,
+            SandboxError::InvalidSpec {
+                field: "published_tcp".into(),
+                reason: "the workload port is reserved for the Docker slave".into(),
+            },
+        )
+        .await;
+    }
     let image = match &spec.rootfs {
         RootFs::ContainerImage(image) => image.clone(),
         _ => return fail(state, SandboxError::UnsupportedRootFs).await,
@@ -737,26 +773,29 @@ async fn prepare(
         Err(error) => return fail(state, error).await,
     };
     let arch = daemon_arch(info.architecture.as_deref());
-    let slave_path = match resolve_slave(&host, arch) {
+    let slave_path = match resolve_slave(ctx, &host, arch).await {
         Ok(path) => path,
         Err(error) => return fail(state, error).await,
     };
     let run_dir = if state.config.link == DockerLink::Unix {
-        let dir = match host.run_root() {
+        let dir = match host.run_root(ctx).await {
             Ok(root) => root.join(id.as_str()),
             Err(error) => return fail(state, error).await,
         };
-        if let Err(error) = host.fs.create_dir_all(&dir, 0o700) {
-            return fail(state, error).await;
+        let Some(files) = ctx.get::<NativeFs>() else {
+            return fail(state, SandboxError::HostNotConfigured).await;
+        };
+        if let Err(error) = files.create_directory_tree_async(dir.clone(), 0o700).await {
+            return fail(state, file_error("create Docker run directory", error)).await;
         }
-        state.guard.arm_run_dir(Arc::clone(&host.fs), dir.clone());
+        state.guard.arm_run_dir(files, dir.clone());
         Some(dir)
     } else {
         None
     };
     state.guard.arm_api(Arc::clone(&state.api));
     let kvm_device =
-        spec.nested_host && state.config.map_kvm_device && host.fs.exists(Path::new("/dev/kvm"));
+        spec.nested_host && state.config.map_kvm_device && kvm_device_present(ctx).await;
     let plan = Box::new(DockerPlan {
         id: id.clone(),
         image,
@@ -929,7 +968,17 @@ async fn create(state: &DockerState, ctx: &Ctx, plan: Box<DockerPlan>) -> (Docke
         )
         .await;
     }
-    let body = sandbox_body(&plan);
+    let mut body = sandbox_body(&plan);
+    if let Some(level) = ctx.get::<crate::native::SlaveLogLevel>() {
+        let variable = crate::native::SLAVE_LOG_LEVEL_ENV;
+        let environment = body.config.env.get_or_insert_with(Vec::new);
+        environment.retain(|entry| {
+            entry
+                .split_once('=')
+                .is_none_or(|(name, _)| name != variable)
+        });
+        environment.push(format!("{variable}={}", level.0));
+    }
     let created: ContainerCreateResponse = match call_with_timeout(
         ctx,
         timeout,
@@ -965,11 +1014,10 @@ async fn inject(
     plan: Box<DockerPlan>,
     container: String,
 ) -> (DockerState, Status) {
-    let host = match SandboxHost::from_ctx(ctx) {
-        Ok(host) => host,
-        Err(error) => return fail(state, error).await,
+    let Some(files) = ctx.get::<NativeFs>() else {
+        return fail(state, SandboxError::HostNotConfigured).await;
     };
-    let tar = match slave_tar(&host.fs, &plan.slave_path) {
+    let tar = match slave_tar(&files, &plan.slave_path).await {
         Ok(tar) => tar,
         Err(error) => return fail(state, error).await,
     };
@@ -1032,7 +1080,9 @@ async fn start(
         &plan.id,
         &inspected,
         plan.spec.limits.rpc_timeout,
-    ) {
+    )
+    .await
+    {
         Ok(substrate) => substrate,
         Err(error) => return fail(state, error).await,
     };
@@ -1109,7 +1159,7 @@ async fn fail(
             let _ = api.remove_container(&container, true).await;
         }
         if let (Some(fs), Some(run_dir)) = (parts.fs, parts.run_dir) {
-            let _ = fs.remove_dir_all(&run_dir);
+            remove_run_dir_logged(&fs, run_dir).await;
         }
     }
     state.guard.disarm();
@@ -1120,7 +1170,7 @@ async fn fail(
 }
 
 /// Builds the substrate of a running container.
-fn build_substrate(
+async fn build_substrate(
     ctx: &Ctx,
     api: &Arc<dyn DockerApi>,
     config: &DockerDriverConfig,
@@ -1128,9 +1178,9 @@ fn build_substrate(
     inspected: &ContainerInspectResponse,
     removal_timeout: Duration,
 ) -> SandboxResult<Substrate> {
-    let endpoint = endpoint_of(ctx, config, id, inspected)?;
+    let endpoint = endpoint_of(ctx, config, id, inspected).await?;
     let run_dir = if config.link == DockerLink::Unix {
-        Some(run_dir(ctx, id)?)
+        Some(run_dir(ctx, id).await?)
     } else {
         None
     };
@@ -1158,7 +1208,7 @@ fn build_substrate(
 }
 
 /// The slave endpoint of one inspected container.
-fn endpoint_of(
+async fn endpoint_of(
     ctx: &Ctx,
     config: &DockerDriverConfig,
     id: &SandboxId,
@@ -1166,7 +1216,7 @@ fn endpoint_of(
 ) -> SandboxResult<SlaveEndpoint> {
     match config.link {
         DockerLink::Unix => Ok(SlaveEndpoint::Unix {
-            path: run_dir(ctx, id)?.join("slave.sock"),
+            path: run_dir(ctx, id).await?.join("slave.sock"),
         }),
         DockerLink::Tcp => {
             let port = published_port(inspected, SLAVE_PORT).ok_or_else(|| SandboxError::Io {
@@ -1182,21 +1232,32 @@ fn endpoint_of(
 }
 
 /// The run directory of one sandbox.
-fn run_dir(ctx: &Ctx, id: &SandboxId) -> SandboxResult<PathBuf> {
+async fn run_dir(ctx: &Ctx, id: &SandboxId) -> SandboxResult<PathBuf> {
     let host = SandboxHost::from_ctx(ctx)?;
-    Ok(host.run_root()?.join(id.as_str()))
+    Ok(host.run_root(ctx).await?.join(id.as_str()))
 }
 
 /// Removes the run directory of one sandbox, when it exists.
-fn remove_run_dir(ctx: &Ctx, id: &SandboxId) -> SandboxResult<()> {
+async fn remove_run_dir(ctx: &Ctx, id: &SandboxId) -> SandboxResult<()> {
     let Ok(host) = SandboxHost::from_ctx(ctx) else {
         return Ok(());
     };
-    let dir = host.run_root()?.join(id.as_str());
-    if host.fs.exists(&dir) {
-        host.fs.remove_dir_all(&dir)?;
-    }
-    Ok(())
+    let files = files(ctx)?;
+    let dir = host.run_root(ctx).await?.join(id.as_str());
+    files
+        .remove_directory_tree_async(dir)
+        .await
+        .map_err(|error| file_error("remove Docker run directory", error).into())
+}
+
+async fn kvm_device_present(ctx: &Ctx) -> bool {
+    let Some(files) = ctx.get::<NativeFs>() else {
+        return false;
+    };
+    files
+        .stat_path_async(PathBuf::from("/dev/kvm"))
+        .await
+        .is_ok()
 }
 
 /// Whether an inspected container runs.
@@ -1241,7 +1302,7 @@ fn daemon_arch(architecture: Option<&str>) -> GuestArch {
 }
 
 /// Resolves the slave program for `arch`.
-fn resolve_slave(host: &SandboxHost, arch: GuestArch) -> SandboxResult<PathBuf> {
+async fn resolve_slave(ctx: &Ctx, host: &SandboxHost, arch: GuestArch) -> SandboxResult<PathBuf> {
     use crate::shared::host::managed_guest;
 
     let cache = &host.config.cache_dir;
@@ -1250,7 +1311,8 @@ fn resolve_slave(host: &SandboxHost, arch: GuestArch) -> SandboxResult<PathBuf> 
         Some(path) if path != &local_guest => path.clone(),
         _ => managed_guest(cache, arch),
     };
-    if host.fs.exists(&configured) {
+    let files = files(ctx)?;
+    if files.stat_path_async(configured.clone()).await.is_ok() {
         return Ok(configured);
     }
     Err(SandboxError::BinaryNotFound {
@@ -1274,11 +1336,10 @@ pub fn sandbox_body(plan: &DockerPlan) -> ContainerCreateBody {
         // Sidecar: the image keeps its own entry point and command.
         SlaveMode::Sidecar => (None, None),
     };
-    let exposed_ports = (plan.config.link == DockerLink::Tcp).then(|| {
-        let mut ports = Map::new();
-        ports.insert(format!("{SLAVE_PORT}/tcp"), json!({}));
-        Value::Object(ports)
-    });
+    let port_bindings = sandbox_port_bindings(plan);
+    let exposed_ports = port_bindings
+        .as_ref()
+        .map(|ports| Value::Object(ports.keys().map(|name| (name.clone(), json!({}))).collect()));
     // A nested host gets the paths of its artifacts and its run directory
     // (feature 11, section 6.3). A normal container gets no environment
     // variable (invariant I2).
@@ -1310,17 +1371,6 @@ pub fn sandbox_body(plan: &DockerPlan) -> ContainerCreateBody {
         }
         binds.push(bind);
     }
-    let port_bindings = (plan.config.link == DockerLink::Tcp).then(|| {
-        let mut ports = Map::new();
-        ports.insert(
-            format!("{SLAVE_PORT}/tcp"),
-            json!([{
-                "HostIp": plan.config.publish_address,
-                "HostPort": "0",
-            }]),
-        );
-        Value::Object(ports)
-    });
     // A nested host gets `/dev/kvm` when the daemon's host has it, and still no
     // privilege (invariant I6).
     let devices = plan.kvm_device.then(|| {
@@ -1346,12 +1396,29 @@ pub fn sandbox_body(plan: &DockerPlan) -> ContainerCreateBody {
             .to_string(),
         ),
         pids_limit: Some(plan.config.pids_limit),
-        port_bindings,
+        port_bindings: port_bindings.map(Value::Object),
         privileged: Some(false),
         security_opt: Some(vec!["no-new-privileges".to_string()]),
         ..HostConfig::default()
     };
     create_body(config, host)
+}
+
+fn sandbox_port_bindings(plan: &DockerPlan) -> Option<Map<String, Value>> {
+    let mut ports = Map::new();
+    for port in &plan.spec.published_tcp {
+        ports.insert(
+            format!("{}/tcp", port.guest_port),
+            json!([{"HostIp": "127.0.0.1", "HostPort": "0"}]),
+        );
+    }
+    if plan.config.link == DockerLink::Tcp {
+        ports.insert(
+            format!("{SLAVE_PORT}/tcp"),
+            json!([{"HostIp": plan.config.publish_address, "HostPort": "0"}]),
+        );
+    }
+    (!ports.is_empty()).then_some(ports)
 }
 
 /// Why one Engine call did not give a result.
@@ -1372,7 +1439,7 @@ where
         Err(_) => {
             return Err(CallFailure::Docker(DockerError::Unavailable(
                 "the sandbox host is not configured".to_string(),
-            )))
+            )));
         }
     };
     let deadline = ctx.clock().now() + timeout;
@@ -1415,7 +1482,7 @@ pub struct DockerLaunchGuard {
 struct GuardParts {
     api: Option<Arc<dyn DockerApi>>,
     container: Option<String>,
-    fs: Option<Arc<dyn HostFs>>,
+    fs: Option<Arc<NativeFs>>,
     run_dir: Option<PathBuf>,
 }
 
@@ -1432,7 +1499,7 @@ impl DockerLaunchGuard {
         self.with_parts(|parts| parts.api = Some(api));
     }
 
-    fn arm_run_dir(&self, fs: Arc<dyn HostFs>, run_dir: PathBuf) {
+    fn arm_run_dir(&self, fs: Arc<NativeFs>, run_dir: PathBuf) {
         self.with_parts(|parts| {
             parts.fs = Some(fs);
             parts.run_dir = Some(run_dir);
@@ -1494,7 +1561,7 @@ impl Drop for DockerLaunchGuard {
                 let _ = api.remove_container(&container, true).await;
             }
             if let (Some(fs), Some(run_dir)) = (fs, run_dir) {
-                let _ = fs.remove_dir_all(&run_dir);
+                remove_run_dir_logged(&fs, run_dir).await;
             }
         })) {
             tracing::warn!(error = %error, "could not start the launch clean-up task");
@@ -1622,10 +1689,14 @@ impl SubstrateHandle for DockerHandle {
         Box::pin(async move {
             self.remove().await?;
             if let Some(run_dir) = &self.run_dir {
-                let host = SandboxHost::from_ctx(&self.ctx)?;
-                if host.fs.exists(run_dir) {
-                    host.fs.remove_dir_all(run_dir)?;
-                }
+                let files = self
+                    .ctx
+                    .get::<NativeFs>()
+                    .ok_or(SandboxError::HostNotConfigured)?;
+                files
+                    .remove_directory_tree_async(run_dir.clone())
+                    .await
+                    .map_err(|error| file_error("remove Docker run directory", error))?;
             }
             Ok(())
         })

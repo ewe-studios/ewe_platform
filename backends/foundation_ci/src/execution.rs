@@ -294,11 +294,43 @@ fn selected_steps(steps: Vec<String>) -> Vec<String> {
     }
 }
 
+async fn stage_rustdoc(
+    runner: std::path::PathBuf,
+    steps: &[String],
+) -> Result<Option<(tempfile::TempDir, std::path::PathBuf)>, TaskError> {
+    if !steps.iter().any(|step| step == "test") {
+        return Ok(None);
+    }
+    blocking::unblock(move || {
+        let stage = tempfile::Builder::new()
+            .prefix("foundation-ci-rustdoc-")
+            .tempdir()
+            .map_err(|error| {
+                TaskError::operation(format!("Cannot create rustdoc wrapper directory: {error}"))
+            })?;
+        let wrapper = stage
+            .path()
+            .join(format!("foundation-ci{}", std::env::consts::EXE_SUFFIX));
+        // Cargo can replace the path of the running executable on Linux.
+        let source = if cfg!(target_os = "linux") {
+            std::path::Path::new("/proc/self/exe")
+        } else {
+            runner.as_path()
+        };
+        std::fs::copy(source, &wrapper).map_err(|error| {
+            TaskError::operation(format!("Cannot copy rustdoc wrapper: {error}"))
+        })?;
+        Ok(Some((stage, wrapper)))
+    })
+    .await
+}
+
 async fn execute(ctx: TaskContext, names: Vec<String>, options: Options, many: bool) -> TaskResult {
-    let ws = Workspace::load(&ctx).await?;
-    let names = selected_packages(&ws, names, many);
     let env = ctx.require::<CiEnvironment>()?;
     let steps = selected_steps(options.step);
+    let rustdoc = stage_rustdoc(env.binary.clone(), &steps).await?;
+    let ws = Workspace::load(&ctx).await?;
+    let names = selected_packages(&ws, names, many);
     let profile = options
         .profile
         .or_else(|| env.text("CI_PROFILE"))
@@ -345,6 +377,7 @@ async fn execute(ctx: TaskContext, names: Vec<String>, options: Options, many: b
             ctx: &ctx,
             ws: &ws,
             env: &env,
+            rustdoc: rustdoc.as_ref().map(|(_, wrapper)| wrapper.as_path()),
             settings,
             name,
             os,
@@ -397,6 +430,7 @@ struct PackageRun<'a> {
     ctx: &'a TaskContext,
     ws: &'a Workspace,
     env: &'a CiEnvironment,
+    rustdoc: Option<&'a std::path::Path>,
     settings: &'a Settings,
     name: &'a str,
     os: &'a str,
@@ -517,10 +551,12 @@ impl PackageRun<'_> {
     /// [`crate::rustdoc_lock`].
     fn wrap_doctest_rustdoc(&self, cmd: ProcessCommand) -> Result<ProcessCommand, TaskError> {
         use crate::rustdoc_lock::{LOCK_TIMEOUT, REAL_RUSTDOC};
-        let wrapper = std::env::current_exe().map_err(TaskError::operation)?;
+        let wrapper = self
+            .rustdoc
+            .ok_or_else(|| TaskError::operation("Missing rustdoc wrapper for the test step"))?;
         Ok(cmd
             .env("RUSTDOC", wrapper)
-            .env(REAL_RUSTDOC, self.real_rustdoc()?)
+            .env(REAL_RUSTDOC, self.real_rustdoc())
             .env(
                 LOCK_TIMEOUT,
                 self.settings.rustdoc_lock_timeout_seconds.to_string(),
@@ -531,15 +567,14 @@ impl PackageRun<'_> {
     /// the real rustdoc wins, so a nested run does not wrap the wrapper. Then
     /// the caller's `RUSTDOC`, unless it points at this binary. Otherwise ask
     /// the pinned toolchain.
-    fn real_rustdoc(&self) -> Result<std::ffi::OsString, TaskError> {
+    fn real_rustdoc(&self) -> std::ffi::OsString {
         use crate::rustdoc_lock::{resolve_real_rustdoc, REAL_RUSTDOC};
-        let wrapper = std::env::current_exe().map_err(TaskError::operation)?;
         if let Some(value) = resolve_real_rustdoc(
             self.env.get(REAL_RUSTDOC),
             self.env.get("RUSTDOC"),
-            &wrapper,
+            &self.env.binary,
         ) {
-            return Ok(value);
+            return value;
         }
         let output = std::process::Command::new("rustup")
             .args(["which", "rustdoc"])
@@ -550,12 +585,12 @@ impl PackageRun<'_> {
                 if let Ok(text) = String::from_utf8(output.stdout) {
                     let text = text.trim();
                     if !text.is_empty() {
-                        return Ok(text.into());
+                        return text.into();
                     }
                 }
             }
         }
-        Ok("rustdoc".into())
+        "rustdoc".into()
     }
 
     async fn run_command(

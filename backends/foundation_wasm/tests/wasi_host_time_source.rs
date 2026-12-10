@@ -38,7 +38,7 @@ fn the_wasi_clock_reads_the_installed_source() {
 
     // One day in the past, so a real-clock read can never equal it.
     let base = Instant::now()
-        .checked_sub(Duration::from_secs(86_400))
+        .checked_sub(Duration::from_hours(24))
         .expect("one day before now");
 
     WasiHost::new()

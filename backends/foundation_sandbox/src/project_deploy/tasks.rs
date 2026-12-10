@@ -16,7 +16,6 @@ use foundation_deployment_cloudflare::deploy::{
 use foundation_deployment_docker::client::DockerClient;
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, OpenMode, VfsFileType};
-use foundation_netio::HttpClientBuilder;
 use foundation_tasks::{OutputStream, TaskContext, TaskEnv, TaskResult};
 
 pub use foundation_deployment_cloudflare::deploy::{
@@ -79,6 +78,9 @@ where
 pub fn run_native_tasks(tasks: Result<TaskSet, TaskError>) -> ExitCode {
     foundation_tasks::run_entry("project", move |mut runner| {
         Box::pin(async move {
+            let files =
+                crate::native::host::native_host_file_system().map_err(TaskError::operation)?;
+            runner.context().store(files);
             runner.register(tasks?)?;
             runner.run().await
         })
@@ -113,7 +115,7 @@ where
         return Err(TaskError::Cancelled);
     }
     let key = DeploymentKey::new(project, args.name).map_err(TaskError::operation)?;
-    let (root, registry) = open_registry(&task, project, &args.project_root)?;
+    let (root, registry) = open_registry(&task, project, &args.project_root).await?;
     let record = registry.read(&key).await.map_err(TaskError::operation)?;
     let mut plan = plan(ProjectPlanInputs {
         definition: &record.definition,
@@ -138,12 +140,15 @@ where
         .map_err(TaskError::operation)
 }
 
-fn open_registry(
+async fn open_registry(
     task: &TaskContext,
     project: &str,
     path: &Path,
 ) -> Result<(PathBuf, FileRegistry<NativeFs>), TaskError> {
-    let root = NativeFs::new(path)
+    let root = task
+        .require::<NativeFs>()?
+        .scope_directory_async(path.to_path_buf())
+        .await
         .map_err(|_| TaskError::operation(std::io::Error::other("open the project root")))?;
     let path = root.root().to_path_buf();
     let registry =
@@ -183,7 +188,7 @@ where
         return Err(TaskError::Cancelled);
     }
     let key = DeploymentKey::new(project, args.name).map_err(TaskError::operation)?;
-    let (project_root, registry) = open_registry(&task, project, &args.project_root)?;
+    let (project_root, registry) = open_registry(&task, project, &args.project_root).await?;
     let mut record = registry.read(&key).await.map_err(TaskError::operation)?;
     if let Some(hint) = args.durable_object_location_hint {
         if record.definition.durable_object_location_hint != Some(hint) {
@@ -211,33 +216,40 @@ where
         worker_main,
         guest_image: args.guest_image,
     })?;
+    let files = task.require::<NativeFs>()?;
     let mut staged = None;
     let prepared = if let Some(path) = args.wrangler_output {
-        let directory = WorkerStage::new(&project_root, task.context())?;
+        let directory = project_root.join(format!(
+            ".worker-upload-{}",
+            SandboxId::generate(task.context())
+        ));
+        let stage = files
+            .create_staging_directory_async(directory.clone(), 0o700)
+            .await
+            .map_err(TaskError::operation)?;
         let bundle = prepare_wrangler_output(
             &project_root.join(path),
-            &directory.0,
+            &directory,
             &plan,
             WranglerOutputLimits::default(),
         )
         .await
         .map_err(TaskError::operation)?;
-        staged = Some(directory);
+        staged = Some(stage);
         Some(bundle)
     } else {
         None
     };
     let limits = SandboxLimits::default().for_cloudflare();
     let maximum_token_bytes = limits.max_error_message;
-    let http = HttpClientBuilder::new()
-        .read_timeout(limits.boot_timeout)
-        .build();
+    let http = crate::native::deploy::deployment_http_client(&limits);
     let engine = DockerClient::connect_with_defaults().map_err(TaskError::operation)?;
     let mut provider = CloudflareRegistryProvider::new(engine, http, limits);
     if let Some(bundle) = prepared {
         provider = provider.with_prepared_worker(bundle);
     }
     let credentials = TaskCredentials {
+        files,
         token_file: args.token_file,
         maximum_token_bytes,
         references: plan.secrets.clone(),
@@ -264,31 +276,8 @@ where
         .map_err(TaskError::operation)
 }
 
-struct WorkerStage(PathBuf);
-
-impl WorkerStage {
-    fn new(project_root: &Path, ctx: &foundation_context::Ctx) -> Result<Self, TaskError> {
-        let stage = project_root.join(format!(".worker-upload-{}", SandboxId::generate(ctx)));
-        let mut builder = std::fs::DirBuilder::new();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::DirBuilderExt as _;
-            builder.mode(0o700);
-        }
-        builder.create(&stage).map_err(TaskError::operation)?;
-        Ok(Self(stage))
-    }
-}
-
-impl Drop for WorkerStage {
-    fn drop(&mut self) {
-        if let Err(error) = std::fs::remove_dir_all(&self.0) {
-            tracing::warn!(%error, path = %self.0.display(), "cannot remove the Worker upload directory");
-        }
-    }
-}
-
 struct TaskCredentials {
+    files: Arc<NativeFs>,
     token_file: PathBuf,
     maximum_token_bytes: usize,
     references: Vec<SecretRef>,
@@ -305,7 +294,8 @@ impl DeploymentCredentials<CloudflareRegistryCredentials> for TaskCredentials {
             .filter(|token| !token.is_empty())
             .map(Secret::new)
             .ok_or(ProjectDeploymentError::Credentials)?;
-        let control_token = read_private_token(&self.token_file, self.maximum_token_bytes).await?;
+        let control_token =
+            read_private_token(&self.files, &self.token_file, self.maximum_token_bytes).await?;
         let mut secrets = BTreeMap::new();
         for reference in &self.references {
             if reference.source != SecretSource::WorkerSecret {
@@ -331,6 +321,7 @@ impl DeploymentCredentials<CloudflareRegistryCredentials> for TaskCredentials {
 }
 
 pub(crate) async fn read_private_token(
+    files: &NativeFs,
     file: &Path,
     maximum: usize,
 ) -> Result<Secret, ProjectDeploymentError> {
@@ -342,7 +333,10 @@ pub(crate) async fn read_private_token(
         .file_name()
         .and_then(std::ffi::OsStr::to_str)
         .ok_or(ProjectDeploymentError::Credentials)?;
-    let root = NativeFs::new(parent).map_err(|_| ProjectDeploymentError::Credentials)?;
+    let root = files
+        .scope_directory_async(parent.to_path_buf())
+        .await
+        .map_err(|_| ProjectDeploymentError::Credentials)?;
     let file = root
         .open_async(format!("/{leaf}"), OpenMode::Read)
         .await

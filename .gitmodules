@@ -17,3 +17,6 @@
 [submodule "tools/llama.cpp"]
 	path = tools/llama.cpp
 	url = https://github.com/ggml-org/llama.cpp
+[submodule "infrastructure/firecracker"]
+	path = infrastructure/firecracker
+	url = git@github.com:firecracker-microvm/firecracker.git

@@ -1,0 +1,26 @@
+# The linked Linux product has a dependency graph separate from the platform.
+[workspace]
+resolver = "2"
+exclude = ["source/firecracker", "source/firecracker/src/*", "source/vmm-sys-util-0.15.0"]
+
+[package]
+name = "ewe_sandbox_linked"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[[bin]]
+name = "ewe_sandbox"
+path = "src/main.rs"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+firecracker = { path = "source/firecracker/src/firecracker" }
+foundation_sandbox = { path = "../../backends/foundation_sandbox", default-features = false, features = ["operator-cli"] }
+
+[patch.crates-io]
+# Only Firecracker depends on this crate in this product graph.
+vmm-sys-util = { path = "source/vmm-sys-util-0.15.0" }
+
+[profile.release]
+panic = "abort"
+strip = "debuginfo"

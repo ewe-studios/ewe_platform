@@ -128,11 +128,13 @@ workspace = true
 [[example]]
 name = "two_node_mesh"
 path = "examples/two_node_mesh.rs"
+required-features = ["native-mesh"]
 
 # Docker self-assembly example — containers form a mesh from env vars (F10).
 [[example]]
 name = "docker_self_assemble"
 path = "examples/docker_self_assemble.rs"
+required-features = ["native-mesh"]
 
 # Integration test: full wireguard mesh in userspace (spec-55 completeness).
 [[test]]

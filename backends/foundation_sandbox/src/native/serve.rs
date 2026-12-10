@@ -8,7 +8,6 @@
 
 use std::io;
 use std::net::SocketAddr;
-#[cfg(unix)]
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -18,7 +17,9 @@ use foundation_http::native::serve::Serve;
 use foundation_http::native::server::{HttpServer, ServerConfig};
 use foundation_http::shared::app::HttpApp;
 use foundation_http::ShutdownSignal;
-use foundation_netio::native::connection::{Acceptor, Connection};
+use foundation_netio::native::connection::Acceptor;
+#[cfg(unix)]
+use foundation_netio::native::connection::Connection;
 
 use crate::shared::control::service::ControlService;
 use crate::shared::control::SandboxProvider;
@@ -29,8 +30,80 @@ use crate::shared::rpc::sandbox::{procedure, register_sandbox_service};
 use crate::shared::Secret;
 
 /// Read the addresses assigned to active native interfaces.
+///
+/// # Errors
+/// Returns a system error when the interface list is unavailable.
 #[cfg(all(unix, feature = "native-lan"))]
 pub fn native_interface_addresses() -> io::Result<Vec<std::net::IpAddr>> {
+    interface_addresses(None)
+}
+
+/// Read addresses on the lowest-metric default route for the requested family.
+#[cfg(all(unix, feature = "native-lan"))]
+pub(crate) fn preferred_interface_addresses(ipv4: bool) -> io::Result<Vec<std::net::IpAddr>> {
+    #[cfg(target_os = "linux")]
+    {
+        let routes = std::fs::read_to_string(if ipv4 {
+            "/proc/net/route"
+        } else {
+            "/proc/net/ipv6_route"
+        });
+        if let Ok(routes) = routes {
+            if let Some(interface) = default_route_interface(&routes, ipv4) {
+                return interface_addresses(Some(interface.as_bytes()));
+            }
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = ipv4;
+    native_interface_addresses()
+}
+
+#[cfg(all(target_os = "linux", feature = "native-lan"))]
+fn default_route_interface(routes: &str, ipv4: bool) -> Option<&str> {
+    let mut candidates = routes
+        .lines()
+        .filter_map(|line| {
+            let fields: Vec<_> = line.split_ascii_whitespace().collect();
+            let (name, metric, flags) = if ipv4 {
+                if fields.get(1)? != &"00000000" || fields.get(7)? != &"00000000" {
+                    return None;
+                }
+                (
+                    *fields.first()?,
+                    fields.get(6)?.parse::<u32>().ok()?,
+                    u32::from_str_radix(fields.get(3)?, 16).ok()?,
+                )
+            } else {
+                if fields.first()? != &"00000000000000000000000000000000"
+                    || fields.get(1)? != &"00"
+                    || fields.get(2)? != &"00000000000000000000000000000000"
+                    || fields.get(3)? != &"00"
+                {
+                    return None;
+                }
+                (
+                    *fields.get(9)?,
+                    u32::from_str_radix(fields.get(5)?, 16).ok()?,
+                    u32::from_str_radix(fields.get(8)?, 16).ok()?,
+                )
+            };
+            (flags & 1 != 0 && flags & 0x200 == 0 && name != "lo").then_some((metric, name))
+        })
+        .collect::<Vec<_>>();
+    candidates.sort_unstable();
+    let (metric, name) = *candidates.first()?;
+    if candidates
+        .iter()
+        .any(|&(other_metric, other_name)| other_metric == metric && other_name != name)
+    {
+        return None;
+    }
+    Some(name)
+}
+
+#[cfg(all(unix, feature = "native-lan"))]
+fn interface_addresses(preferred: Option<&[u8]>) -> io::Result<Vec<std::net::IpAddr>> {
     struct Interfaces(*mut libc::ifaddrs);
 
     impl Drop for Interfaces {
@@ -42,7 +115,7 @@ pub fn native_interface_addresses() -> io::Result<Vec<std::net::IpAddr>> {
 
     let mut list = std::ptr::null_mut();
     // SAFETY: the system writes the allocated list pointer into list.
-    if unsafe { libc::getifaddrs(&mut list) } != 0 {
+    if unsafe { libc::getifaddrs(&raw mut list) } != 0 {
         return Err(io::Error::last_os_error());
     }
     let list = Interfaces(list);
@@ -54,6 +127,14 @@ pub fn native_interface_addresses() -> io::Result<Vec<std::net::IpAddr>> {
         interface = entry.ifa_next;
         if entry.ifa_addr.is_null() || entry.ifa_flags & libc::IFF_UP.cast_unsigned() == 0 {
             continue;
+        }
+        if let Some(preferred) = preferred {
+            // SAFETY: getifaddrs supplies a null-terminated name for each entry.
+            if entry.ifa_name.is_null()
+                || unsafe { std::ffi::CStr::from_ptr(entry.ifa_name) }.to_bytes() != preferred
+            {
+                continue;
+            }
         }
         // SAFETY: getifaddrs supplies a sockaddr of the family stored in sa_family.
         unsafe {
@@ -163,6 +244,8 @@ pub struct Bound {
     #[cfg(unix)]
     socket_path: Option<(PathBuf, std::fs::Metadata)>,
     local: Option<SocketAddr>,
+    #[cfg(windows)]
+    pipe_name: Option<super::windows_pipe::WindowsPipeName>,
     #[cfg(feature = "native-lan")]
     tls: Option<TlsControl>,
 }
@@ -174,11 +257,86 @@ impl Bound {
         Arc::clone(&self.shutdown)
     }
 
-    /// The TCP address the kernel gave the listener, or `None` for a Unix
-    /// domain socket.
+    /// The bound Windows pipe name, when this is a private pipe listener.
+    #[cfg(windows)]
+    #[must_use]
+    pub fn pipe_name(&self) -> Option<&super::windows_pipe::WindowsPipeName> {
+        self.pipe_name.as_ref()
+    }
+
+    /// The TCP address the kernel gave the listener, if it has one.
     #[must_use]
     pub fn local_addr(&self) -> Option<SocketAddr> {
         self.local
+    }
+}
+
+/// The primary listener and any private local socket for one control plane.
+#[derive(Debug)]
+pub struct NativeListenPlan {
+    /// The requested network listener or the sole local socket.
+    pub primary: ListenAddress,
+    /// The additional private socket for a network listener.
+    pub local_socket: Option<PathBuf>,
+}
+
+impl NativeListenPlan {
+    /// Select the supported local and network listeners.
+    ///
+    /// # Errors
+    /// Returns a configuration error when the options conflict or select no listener.
+    pub fn resolve(
+        requested: Option<ListenAddress>,
+        socket: Option<PathBuf>,
+        no_socket: bool,
+        default_socket: Option<PathBuf>,
+    ) -> Result<Self, &'static str> {
+        if socket.is_some() && (no_socket || !cfg!(unix)) {
+            return Err("--socket requires an enabled Unix socket on this platform");
+        }
+        match requested {
+            Some(ListenAddress::Unix { path }) if cfg!(unix) && !no_socket && socket.is_none() => {
+                Ok(Self {
+                    primary: ListenAddress::Unix { path },
+                    local_socket: None,
+                })
+            }
+            Some(ListenAddress::Unix { .. }) => Err(
+                "the explicit Unix listener conflicts with the socket options or is unsupported",
+            ),
+            Some(primary @ ListenAddress::Tcp { .. }) => Ok(Self {
+                primary,
+                local_socket: if no_socket {
+                    None
+                } else {
+                    socket.or(default_socket)
+                },
+            }),
+            Some(ListenAddress::Vsock { .. }) => {
+                Err("serve accepts a Unix socket or a TCP listener")
+            }
+            None => {
+                let path = socket
+                    .or(default_socket)
+                    .filter(|_| !no_socket)
+                    .ok_or("serve needs a supported local socket or network listener")?;
+                Ok(Self {
+                    primary: ListenAddress::Unix { path },
+                    local_socket: None,
+                })
+            }
+        }
+    }
+}
+
+#[cfg(unix)]
+impl Drop for Bound {
+    fn drop(&mut self) {
+        if let Some((path, original)) = &self.socket_path {
+            if let Err(error) = remove_original_socket(path, original) {
+                tracing::warn!(%error, path = %path.display(), "cannot remove the control socket");
+            }
+        }
     }
 }
 
@@ -206,6 +364,8 @@ pub fn bind_control(
                 #[cfg(unix)]
                 socket_path: None,
                 local,
+                #[cfg(windows)]
+                pipe_name: None,
                 #[cfg(feature = "native-lan")]
                 tls: None,
             })
@@ -216,15 +376,30 @@ pub fn bind_control(
     }
 }
 
+/// The routes available on one native Transport Layer Security listener.
+#[cfg(feature = "native-lan")]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TlsSurface {
+    /// Serve management and managed certificate enrollment.
+    Combined,
+    /// Serve management only. Do not accept invitations on this listener.
+    Control,
+    /// Serve certificate enrollment only. Do not register management routes.
+    Enrollment,
+}
+
 /// The credentials and persistent identity of a native HTTPS listener.
 #[cfg(feature = "native-lan")]
+#[derive(Clone)]
 pub struct TlsControl {
     acceptor: Arc<foundation_netio::native::ssl::SSLAcceptor>,
     access: TlsAccess,
     identity: crate::host_client::HostIdentity,
+    surface: TlsSurface,
 }
 
 #[cfg(feature = "native-lan")]
+#[derive(Clone)]
 enum TlsAccess {
     Bearer(Secret),
     Managed(Arc<super::enrollment::EnrollmentServer>),
@@ -259,6 +434,7 @@ impl TlsControl {
             acceptor: Arc::new(acceptor),
             access: TlsAccess::Bearer(token),
             identity,
+            surface: TlsSurface::Combined,
         })
     }
     /// Use a managed server identity and require enrolled clients on control routes.
@@ -277,7 +453,55 @@ impl TlsControl {
             )),
             identity: enrollment.identity().clone(),
             access: TlsAccess::Managed(enrollment),
+            surface: TlsSurface::Combined,
         })
+    }
+
+    #[cfg(all(unix, feature = "native-wireguard"))]
+    pub(crate) fn enrollment_origin(&self) -> Option<&str> {
+        match &self.access {
+            TlsAccess::Managed(enrollment) => Some(enrollment.endpoint()),
+            TlsAccess::Bearer(_) => None,
+        }
+    }
+
+    /// Limit this listener to the selected set of routes.
+    #[must_use]
+    pub fn with_surface(mut self, surface: TlsSurface) -> Self {
+        self.surface = surface;
+        self
+    }
+}
+
+#[cfg(feature = "native-lan")]
+impl Bound {
+    #[cfg(unix)]
+    pub(crate) fn socket_path(&self) -> Option<&std::path::Path> {
+        self.socket_path.as_ref().map(|(path, _)| path.as_path())
+    }
+
+    pub(crate) fn overlay_origin(&self) -> Option<&str> {
+        let tls = self.tls.as_ref()?;
+        match &tls.access {
+            TlsAccess::Managed(server) if tls.surface == TlsSurface::Control => {
+                Some(server.endpoint())
+            }
+            _ => None,
+        }
+    }
+
+    pub(crate) fn bearer_identity(&self) -> Option<&crate::host_client::HostIdentity> {
+        let tls = self.tls.as_ref()?;
+        matches!(tls.access, TlsAccess::Bearer(_)).then_some(&tls.identity)
+    }
+
+    pub(crate) fn managed_enrollment(&self) -> Option<&super::enrollment::EnrollmentServer> {
+        match &self.tls.as_ref()?.access {
+            TlsAccess::Managed(server) if self.tls.as_ref()?.surface == TlsSurface::Combined => {
+                Some(server)
+            }
+            TlsAccess::Managed(_) | TlsAccess::Bearer(_) => None,
+        }
     }
 }
 
@@ -315,6 +539,8 @@ pub fn bind_control_tls_with_acceptor(
         #[cfg(unix)]
         socket_path: None,
         local: Some(local),
+        #[cfg(windows)]
+        pipe_name: None,
         tls: Some(tls),
     })
 }
@@ -338,6 +564,9 @@ pub fn start_bound(
     .map_err(|error| ServeError::Start(error.to_string()))?;
     Ok(done)
 }
+
+#[cfg(unix)]
+use super::unix_socket::remove_original_socket;
 
 /// Binds a Unix domain socket, removes a stale file and sets mode `0600`.
 #[cfg(unix)]
@@ -387,28 +616,6 @@ fn bind_unix(
     })
 }
 
-#[cfg(unix)]
-fn remove_original_socket(
-    path: &std::path::Path,
-    original: &std::fs::Metadata,
-) -> io::Result<bool> {
-    use std::os::unix::fs::{FileTypeExt as _, MetadataExt as _};
-
-    match std::fs::symlink_metadata(path) {
-        Ok(current)
-            if current.file_type().is_socket()
-                && current.dev() == original.dev()
-                && current.ino() == original.ino() =>
-        {
-            std::fs::remove_file(path)?;
-            Ok(true)
-        }
-        Ok(_) => Ok(false),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(true),
-        Err(error) => Err(error),
-    }
-}
-
 /// A Unix domain socket has no listener on a non-Unix host.
 #[cfg(not(unix))]
 fn bind_unix(
@@ -441,6 +648,19 @@ pub fn serve_bound(
         .get::<crate::host_client::HostIdentity>()
         .map(|identity| identity.as_ref().clone());
     let auth = auth.map(|token| bearer(token, limits));
+    #[cfg(all(
+        any(target_os = "linux", target_os = "macos"),
+        feature = "workload-delivery"
+    ))]
+    let ctx = if bound.socket_path.is_some() {
+        let local = ctx.fork();
+        drop(local.insert(Arc::new(
+            crate::native::workload_receive::WorkloadCaller::Local,
+        )));
+        local
+    } else {
+        ctx
+    };
     let app = control_app(ctx, control, auth, host_identity, limits);
     let mut config = ServerConfig::defaults();
     config.max_body_bytes = limits.max_message_bytes;
@@ -473,19 +693,54 @@ fn tls_app(
     use foundation_auth::client_auth::MtlsAuth;
     use foundation_connectrpc_auth::ClientAuthInterceptor;
 
+    #[cfg(all(unix, feature = "native-wireguard"))]
+    let (peer_binding, peer_ctx) = (ctx.get::<super::wireguard::WireGuardHost>(), ctx.clone());
     let auth: Arc<dyn Interceptor> = match &tls.access {
         TlsAccess::Bearer(token) => bearer(token.clone(), limits),
-        TlsAccess::Managed(server) => Arc::new(ClientAuthInterceptor::new(Arc::new(
-            MtlsAuth::new(Arc::clone(server.trust()), &ctx),
-        ))),
+        TlsAccess::Managed(server) => {
+            let managed = Arc::new(MtlsAuth::new(Arc::clone(server.trust()), &ctx));
+            let provider: Arc<dyn foundation_auth::server_credential::ClientAuth> =
+                Arc::clone(&managed) as Arc<dyn foundation_auth::server_credential::ClientAuth>;
+            #[cfg(all(unix, feature = "native-wireguard"))]
+            let provider = match (tls.surface, peer_binding.as_ref()) {
+                (TlsSurface::Control, Some(host)) => Arc::new(super::wireguard::RoutedClientAuth {
+                    control: managed,
+                    host: Arc::clone(host),
+                })
+                    as Arc<dyn foundation_auth::server_credential::ClientAuth>,
+                _ => provider,
+            };
+            Arc::new(ClientAuthInterceptor::new(provider))
+        }
     };
-    let mut app = control_app(ctx, control, Some(auth), Some(tls.identity.clone()), limits);
-    if let TlsAccess::Managed(server) = &tls.access {
+    let mut app = if tls.surface == TlsSurface::Enrollment {
+        HttpApp::<Arc<dyn Serve>>::with_ctx(ctx)
+    } else {
+        control_app(ctx, control, Some(auth), Some(tls.identity.clone()), limits)
+    };
+    if tls.surface != TlsSurface::Control {
+        let TlsAccess::Managed(server) = &tls.access else {
+            return app;
+        };
         let mut router = Router::new();
         register_sandbox_enrollment(&mut router, Arc::clone(server));
         let enroll: Arc<dyn Serve> = Arc::new(ConnectRpcServe::new(router.into_handler()));
         app.router
             .add_route_any(enrollment_procedure::ENROLL, &enroll);
+        #[cfg(all(unix, feature = "native-wireguard"))]
+        if tls.surface == TlsSurface::Enrollment {
+            if let Some(binding) = peer_binding {
+                use super::wireguard::{procedure, register_sandbox_wire_guard};
+                let auth = Arc::new(ClientAuthInterceptor::new(Arc::new(MtlsAuth::new(
+                    Arc::clone(server.trust()),
+                    &peer_ctx,
+                ))));
+                let mut router = Router::new().with_global_interceptors(vec![auth]);
+                register_sandbox_wire_guard(&mut router, binding);
+                let binding: Arc<dyn Serve> = Arc::new(ConnectRpcServe::new(router.into_handler()));
+                app.router.add_route_any(procedure::BIND_PEER, &binding);
+            }
+        }
     }
     app
 }
@@ -497,11 +752,13 @@ fn control_app(
     host_identity: Option<crate::host_client::HostIdentity>,
     limits: &SandboxLimits,
 ) -> HttpApp<Arc<dyn Serve>> {
-    let service = Arc::new(
-        ControlService::new(control, limits.clone())
-            .with_host_identity(host_identity)
-            .with_guest_arch(crate::shared::spec::GuestArch::host()),
-    );
+    let service = ControlService::new(control, limits.clone())
+        .with_log(&ctx)
+        .with_host_identity(host_identity)
+        .with_guest_arch(crate::shared::spec::GuestArch::host());
+    #[cfg(feature = "workload-delivery")]
+    let service = service.with_workloads(&ctx);
+    let service = Arc::new(service);
     let mut router = Router::new();
     if let Some(auth) = auth {
         router = router.with_global_interceptors(vec![auth]);
@@ -513,6 +770,11 @@ fn control_app(
     for path in [
         procedure::PROBE,
         procedure::CREATE,
+        procedure::WORKLOAD_PREFLIGHT,
+        procedure::WORKLOAD_UPLOAD,
+        procedure::WORKLOAD_STAGE,
+        procedure::WORKLOAD_ACTIVATE,
+        procedure::WORKLOAD_FETCH,
         procedure::GET,
         procedure::LIST,
         procedure::STOP,
@@ -574,6 +836,49 @@ pub fn serve_control_with(
     Ok(())
 }
 
+#[cfg(all(target_os = "linux", feature = "workload-delivery"))]
+fn unix_peer_user(stream: &std::os::unix::net::UnixStream) -> io::Result<libc::uid_t> {
+    use std::os::fd::AsRawFd as _;
+
+    let mut credentials = std::mem::MaybeUninit::<libc::ucred>::uninit();
+    let mut size = libc::socklen_t::try_from(std::mem::size_of::<libc::ucred>())
+        .expect("the peer credential record fits socklen_t");
+    // The stream owns the descriptor and the kernel writes to the supplied record.
+    let status = unsafe {
+        libc::getsockopt(
+            stream.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERCRED,
+            credentials.as_mut_ptr().cast(),
+            &raw mut size,
+        )
+    };
+    if status < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    if size as usize != std::mem::size_of::<libc::ucred>() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "incomplete Unix peer credentials",
+        ));
+    }
+    // The successful call returned one complete credential record.
+    Ok(unsafe { credentials.assume_init() }.uid)
+}
+
+#[cfg(all(target_os = "macos", feature = "workload-delivery"))]
+fn unix_peer_user(stream: &std::os::unix::net::UnixStream) -> io::Result<libc::uid_t> {
+    use std::os::fd::AsRawFd as _;
+
+    let mut uid = 0;
+    let mut gid = 0;
+    // The stream owns the descriptor and the kernel writes both account numbers.
+    if unsafe { libc::getpeereid(stream.as_raw_fd(), &raw mut uid, &raw mut gid) } < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(uid)
+}
+
 /// The acceptor of a Unix domain socket.
 #[cfg(unix)]
 struct UnixAcceptor {
@@ -586,6 +891,16 @@ impl Acceptor for UnixAcceptor {
         use std::os::fd::AsRawFd as _;
         let (stream, _address) = self.listener.accept()?;
         let _ = &self.listener.as_raw_fd();
+        #[cfg(all(
+            any(target_os = "linux", target_os = "macos"),
+            feature = "workload-delivery"
+        ))]
+        if unix_peer_user(&stream)? != unsafe { libc::geteuid() } {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "control socket requires the server account",
+            ));
+        }
         Ok((Connection::Unix(stream), placeholder_address()))
     }
 
@@ -607,6 +922,31 @@ impl Acceptor for UnixAcceptor {
 }
 
 /// An address for a transport that has none.
+#[cfg(unix)]
 fn placeholder_address() -> SocketAddr {
     SocketAddr::from(([0, 0, 0, 0], 0))
+}
+
+/// Claims and binds the Windows private control endpoint.
+///
+/// # Errors
+/// Returns a Windows error if the pipe name is occupied or cannot be secured.
+#[cfg(windows)]
+pub fn bind_control_pipe(
+    name: super::windows_pipe::WindowsPipeName,
+    shutdown: Arc<ShutdownSignal>,
+    config: &ServeConfig,
+) -> Result<Bound, ServeError> {
+    use foundation_nativeapis::native::windows_pipe::PrivatePipeListener;
+
+    let listener = PrivatePipeListener::bind(name.clone(), config.limits.chunk_bytes)
+        .map_err(ServeError::Bind)?;
+    Ok(Bound {
+        acceptor: Arc::new(super::windows_pipe::PipeAcceptor(listener)),
+        shutdown,
+        local: None,
+        pipe_name: Some(name),
+        #[cfg(feature = "native-lan")]
+        tls: None,
+    })
 }

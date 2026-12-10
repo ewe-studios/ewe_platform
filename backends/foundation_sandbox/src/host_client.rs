@@ -12,6 +12,8 @@ use crate::shared::ids::{SandboxId, SlaveName};
 
 #[cfg(feature = "control")]
 mod operations;
+#[cfg(feature = "workload-client")]
+pub(crate) use operations::WorkloadRoute;
 
 #[cfg(all(
     not(target_family = "wasm"),
@@ -42,9 +44,13 @@ mod credentials;
 pub use credentials::FileHostCredentials;
 
 #[cfg(feature = "control")]
+#[cfg(feature = "deploy-cloudflare-cli")]
+pub(crate) use operations::probe_timeout;
+
+#[cfg(feature = "control")]
 pub use operations::{
     HostCredentials, HostEndpoint, HostRegistration, HostRegistry, HostSession, HostTransport,
-    NamedHostClient, NamedHostServices, RegisteredHost,
+    NamedHostClient, NamedHostServices, NativeTlsTrust, RegisteredHost, WireGuardRoute,
 };
 
 #[cfg(all(
@@ -54,13 +60,21 @@ pub use operations::{
 pub(crate) mod https;
 
 #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
-pub use https::{connect_native_https_host, register_native_https_host, NativeHttpsRegistration};
+pub use https::{NativeHttpsRegistration, connect_native_https_host, register_native_https_host};
 
 #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
-mod enrollment;
+pub(crate) mod enrollment;
 
 #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
 pub use enrollment::{connect_native_mtls_host, enroll_native_https_host};
+
+#[cfg(all(unix, feature = "native-wireguard"))]
+pub(crate) mod wireguard;
+
+#[cfg(all(unix, feature = "native-wireguard", feature = "cli"))]
+pub(crate) use wireguard::enroll_native_wireguard_device;
+#[cfg(all(unix, feature = "native-wireguard"))]
+pub use wireguard::enroll_native_wireguard_host;
 
 /// A name for one host registration.
 #[derive(Clone, Debug, Display, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
@@ -303,3 +317,6 @@ pub fn resolve_sandbox_route<'a>(
         }
     }
 }
+
+#[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
+pub mod managed_oauth;

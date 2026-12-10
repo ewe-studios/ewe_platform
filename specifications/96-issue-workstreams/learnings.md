@@ -256,3 +256,60 @@ against a fresh Worker.
 - Set `CARGO_PROFILE_UAT_DEBUG=0` and `CARGO_INCREMENTAL=0` for local runs,
   as the GitHub jobs do. The shared `uat` target holds debug artifacts for
   every profile tree, and the disk fills fast.
+
+## Host checks for audit tests
+
+The Unix-only test function and its import need the same platform condition.
+A Docker daemon can answer on Windows while it can run only Windows images.
+Check the engine operating system before the test tries to start the Linux emulator.
+
+## Example target feature checks
+
+Cargo checks example targets even when their optional APIs are off.
+Declare the required features for each example that uses those APIs.
+
+## Runner replacement during tests
+
+Cargo can replace the CI runner executable when the runner starts its own package tests.
+The documentation check needs the original runner path after Cargo finishes its build.
+Keep the runner that starts these tests outside the build directory.
+
+## Feature combination commands
+
+Cargo Hack requires at least two alternatives for a group condition.
+A requirement with one feature uses the same selection option as a normal Cargo build.
+
+### Distinguish a Cargo workspace query from a build
+
+- The workspace embed macro calls `cargo locate-project` under the documentation compiler.
+- A process name alone cannot distinguish that query from a build. Check the first command argument.
+- Preserve the build guard when process arguments are unavailable.
+
+## Core examples and executor tests
+
+A feature audit can enable the standard library without the Valtron executor.
+Mark executor examples and tests with their required feature.
+Keep the runtime-neutral durable protocol tests active in both modes.
+
+## Audit task exposure
+
+Task registration alone does not expose a public command.
+The ConnectRPC fixtures need a native client in every host test configuration.
+The fixture dependency enables that client without changing production features.
+
+## Keep equivalent catalog assertions together
+
+The catalog test exceeded its strict size check after it gained Python assets.
+Check both archive arrays in their catalog order.
+Keep explicit totals and all name and checksum assertions.
+[Catalog test lint](https://github.com/ewe-studios/ewe_platform/issues/1809)
+
+## The shared build path can change during a run
+
+Cargo can replace a running executable in the shared target.
+On Linux the old file then appears with a deleted path suffix.
+A runner that uses that path as its rustdoc wrapper cannot start documentation tests.
+Copy the running image into usual private scratch before starting Cargo.
+Keep the copy until the last package check ends.
+The documentation input locks and shared target continue to work as before.
+[Runner executable defect](https://github.com/ewe-studios/ewe_platform/issues/1804)

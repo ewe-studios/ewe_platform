@@ -34,18 +34,25 @@ use std::os::fd::FromRawFd as _;
 use std::os::unix::net::UnixDatagram;
 #[cfg(feature = "cli")]
 use std::os::unix::process::CommandExt as _;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex, PoisonError};
 use std::time::Duration;
 
 use foundation_context::Ctx;
+use foundation_core::valtron::{from_future, send};
 use foundation_nativeapis::dataplane::netstack::{
-    ethernet_tcp_destination, NetStackConfig, OverlayListener, OverlayStream, OverlayUdp,
-    ETHERNET_HEADER_LEN,
+    ETHERNET_HEADER_LEN, NetStackConfig, OverlayListener, OverlayStream, OverlayUdp,
+    ethernet_tcp_destination,
 };
-use foundation_nativeapis::dataplane::tap::{FrameIo, TapDataPlane, DEFAULT_TAP_MTU};
+use foundation_nativeapis::dataplane::tap::{DEFAULT_TAP_MTU, FrameIo, TapDataPlane};
 use foundation_nativeapis::dataplane::{DataPlane, NetStack, WakeFn};
+use foundation_nativeapis::native::vfs::NativeFs;
+use futures::StreamExt as _;
+use futures::channel::{mpsc, oneshot};
+use futures::future::{BoxFuture, FutureExt as _, Shared};
 
+use crate::native::driver_files::{file_error, files};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::spec::PublishedTcpPort;
 
@@ -530,11 +537,89 @@ fn ipv4_text(bytes: &[u8]) -> String {
     format!("{}.{}.{}.{}", bytes[0], bytes[1], bytes[2], bytes[3])
 }
 
+type NetworkLogCompletion = Shared<BoxFuture<'static, Result<(), SandboxError>>>;
+
+#[derive(Clone)]
+pub(crate) struct NetworkLogShutdown {
+    stop: Arc<AtomicBool>,
+    completion: NetworkLogCompletion,
+}
+
+impl NetworkLogShutdown {
+    pub(crate) async fn finish(&self) -> Result<(), SandboxError> {
+        self.stop.store(true, Ordering::SeqCst);
+        self.completion.clone().await
+    }
+}
+
+struct NetworkLog {
+    updates: mpsc::Sender<Vec<u8>>,
+    final_snapshot: oneshot::Sender<Vec<u8>>,
+}
+
+impl NetworkLog {
+    fn start(
+        ctx: &Ctx,
+        path: Option<PathBuf>,
+    ) -> SandboxResult<Option<(Self, NetworkLogCompletion)>> {
+        let Some(path) = path else {
+            return Ok(None);
+        };
+        let files = files(ctx)?;
+        let (updates, mut receiver) = mpsc::channel(0);
+        let (final_snapshot, final_value) = oneshot::channel();
+        let (done, completion) = oneshot::channel();
+        send(from_future(async move {
+            // The frame loop can leave only one pending periodic snapshot.
+            while let Some(snapshot) = receiver.next().await {
+                let _ = write_network_log(&files, &path, snapshot).await;
+            }
+            let result = match final_value.await {
+                Ok(snapshot) => write_network_log(&files, &path, snapshot).await,
+                Err(_) => Ok(()),
+            };
+            let _ = done.send(result);
+        }))
+        .map_err(|error| file_error("schedule the Firecracker network log writer", error))?;
+        let completion = async move {
+            completion
+                .await
+                .map_err(|error| file_error("finish the Firecracker network log writer", error))?
+        }
+        .boxed()
+        .shared();
+        Ok(Some((
+            Self {
+                updates,
+                final_snapshot,
+            },
+            completion,
+        )))
+    }
+}
+
+async fn write_network_log(
+    files: &NativeFs,
+    path: &Path,
+    snapshot: Vec<u8>,
+) -> Result<(), SandboxError> {
+    let result = async {
+        let file = files.replace_path_async(path.to_owned(), 0o600).await?;
+        file.write_all_at_async(snapshot, 0).await
+    }
+    .await;
+    result.map_err(|error| {
+        tracing::warn!(%error, path = %path.display(), "cannot write the Firecracker network log");
+        file_error("write the Firecracker network log", error)
+    })
+}
+
 /// One running guest link: the stack, the relays and their thread.
 pub struct NetworkRuntime {
     stop: Arc<AtomicBool>,
     thread: Option<std::thread::JoinHandle<()>>,
     dns_proxy: Option<IpAddr>,
+    diagnostics: Option<NetworkLogCompletion>,
 }
 
 impl std::fmt::Debug for NetworkRuntime {
@@ -555,11 +640,12 @@ impl NetworkRuntime {
     /// # Errors
     /// [`SandboxError::Io`] when a listener cannot bind on the stack address or the
     /// channel cannot become non-blocking.
+    /// Diagnostics also require the injected filesystem and a running task pool.
     pub fn start(
         config: &GuestNetworkConfig,
         frames: UnixDatagram,
         ctx: &Ctx,
-        stats: Option<std::path::PathBuf>,
+        stats: Option<PathBuf>,
     ) -> SandboxResult<Self> {
         frames
             .set_nonblocking(true)
@@ -614,7 +700,7 @@ impl NetworkRuntime {
             listeners.push((listener, target));
         }
 
-        let published = bind_published(config)?;
+        let published = bind_published(config, ctx)?;
 
         // One guest port has one forward. An explicit forward wins over the DNS
         // default, and the first DNS server is the resolver.
@@ -637,6 +723,8 @@ impl NetworkRuntime {
         for (guest_port, host) in udp_targets {
             datagrams.push(UdpRelay::bind(&mut stack, config, guest_port, host)?);
         }
+
+        let (stats, diagnostics) = NetworkLog::start(ctx, stats)?.unzip();
 
         let stop = Arc::new(AtomicBool::new(false));
         let live = Arc::new(AtomicUsize::new(0));
@@ -667,7 +755,30 @@ impl NetworkRuntime {
             stop,
             thread: Some(thread),
             dns_proxy,
+            diagnostics,
         })
+    }
+
+    /// Stop the guest link and wait for its last diagnostic write.
+    ///
+    /// # Errors
+    /// Returns an error if the final diagnostic write fails.
+    pub async fn shutdown(self) -> SandboxResult<()> {
+        let diagnostics = self.diagnostics();
+        drop(self);
+        if let Some(done) = diagnostics {
+            done.finish().await?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn diagnostics(&self) -> Option<NetworkLogShutdown> {
+        self.diagnostics
+            .clone()
+            .map(|completion| NetworkLogShutdown {
+                stop: Arc::clone(&self.stop),
+                completion,
+            })
     }
 
     pub(crate) fn dns_proxy(&self) -> Option<IpAddr> {
@@ -780,7 +891,12 @@ fn is_public_ipv4(address: Ipv4Addr) -> bool {
         )
 }
 
-fn bind_published(config: &GuestNetworkConfig) -> SandboxResult<Vec<(TcpListener, SocketAddr)>> {
+fn bind_published(
+    config: &GuestNetworkConfig,
+    ctx: &Ctx,
+) -> SandboxResult<Vec<(TcpListener, SocketAddr)>> {
+    #[cfg(not(feature = "workload-delivery"))]
+    let _ = ctx;
     config
         .published_tcp
         .iter()
@@ -793,8 +909,16 @@ fn bind_published(config: &GuestNetworkConfig) -> SandboxResult<Vec<(TcpListener
                 }
                 .into());
             }
+            #[cfg(feature = "workload-delivery")]
+            let reserved = ctx
+                .get::<crate::native::workload_receive::PortReservations>()
+                .map(|ports| ports.claim(port.host))
+                .transpose()?
+                .flatten();
+            #[cfg(not(feature = "workload-delivery"))]
+            let reserved = None;
             let bind = || {
-                let listener = TcpListener::bind(port.host)?;
+                let listener = reserved.map_or_else(|| TcpListener::bind(port.host), Ok)?;
                 listener.set_nonblocking(true)?;
                 Ok::<_, std::io::Error>(listener)
             };
@@ -912,7 +1036,7 @@ fn connect_udp(target: SocketAddr) -> std::io::Result<UdpSocket> {
 #[allow(
     clippy::needless_pass_by_value,
     clippy::too_many_arguments,
-    reason = "the network thread owns the poll handles, the config, the counters and the stats path; a borrow cannot cross into it"
+    reason = "the thread owns the poll handles, config, counters and diagnostic sender"
 )]
 fn service_loop(
     mut plane: TapDataPlane<SocketFrames>,
@@ -924,7 +1048,7 @@ fn service_loop(
     stop: Arc<AtomicBool>,
     live: Arc<AtomicUsize>,
     counters: Arc<NetworkCounters>,
-    stats: Option<std::path::PathBuf>,
+    mut stats: Option<NetworkLog>,
 ) {
     let channel_fd = plane.io().socket.as_raw_fd();
     let mut buffer = vec![0u8; config.relay_buffer_bytes];
@@ -967,25 +1091,15 @@ fn service_loop(
             break;
         }
 
-        // A failed link shows its stage in the run directory: no frame from the
-        // guest, no frame to it, or frames with no accepted connection. The
-        // first frames carry their MAC addresses and their ARP fields.
-        let snapshot = counters.snapshot();
-        if snapshot != reported {
-            reported = snapshot;
-            if let Some(path) = &stats {
-                let (first_in, first_out) = counters.first_frames();
-                let mut text = format!(
-                    "frames_in={} frames_out={} accepted={}\n",
-                    snapshot.0, snapshot.1, snapshot.2
-                );
-                for (index, frame) in first_in.iter().enumerate() {
-                    let _ = writeln!(text, "in[{index}]={frame}");
-                }
-                for (index, frame) in first_out.iter().enumerate() {
-                    let _ = writeln!(text, "out[{index}]={frame}");
-                }
-                let _ = std::fs::write(path, text);
+        if let Some(log) = &mut stats {
+            let snapshot = counters.snapshot();
+            if snapshot != reported
+                && log
+                    .updates
+                    .try_send(network_snapshot(&counters, snapshot))
+                    .is_ok()
+            {
+                reported = snapshot;
             }
         }
 
@@ -998,6 +1112,26 @@ fn service_loop(
         // SAFETY: one valid descriptor and a bounded timeout.
         let _ = unsafe { libc::poll(std::ptr::addr_of_mut!(descriptor), 1, poll_ms) };
     }
+    if let Some(log) = stats {
+        let _ = log
+            .final_snapshot
+            .send(network_snapshot(&counters, counters.snapshot()));
+    }
+}
+
+fn network_snapshot(counters: &NetworkCounters, snapshot: (u64, u64, u64)) -> Vec<u8> {
+    let (first_in, first_out) = counters.first_frames();
+    let mut text = format!(
+        "frames_in={} frames_out={} accepted={}\n",
+        snapshot.0, snapshot.1, snapshot.2
+    );
+    for (index, frame) in first_in.iter().enumerate() {
+        let _ = writeln!(text, "in[{index}]={frame}");
+    }
+    for (index, frame) in first_out.iter().enumerate() {
+        let _ = writeln!(text, "out[{index}]={frame}");
+    }
+    text.into_bytes()
 }
 
 fn accept_egress(
@@ -1374,6 +1508,10 @@ fn inherited_frames() -> std::io::Result<UnixDatagram> {
 /// # Errors
 /// Returns the operating system error and the launch or relay step that failed.
 #[cfg(feature = "cli")]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "the helper owns the frame socket until it exits"
+)]
 pub fn run_helper(parsed: &HelperLaunch, frames: UnixDatagram) -> std::io::Result<i32> {
     if parsed.poll_ms < 0 {
         return Err(invalid("the frame check interval must be non-negative"));
@@ -1418,6 +1556,7 @@ pub fn run_helper(parsed: &HelperLaunch, frames: UnixDatagram) -> std::io::Resul
         &frames,
         &mut child,
         parsed.poll_ms,
+        parsed.program_args == [crate::native::firecracker::jailer::SUPERVISOR_ROLE],
     )
     .map_err(|error| step_context("copy the frames", &error))
 }
@@ -1511,24 +1650,13 @@ fn make_namespace() -> std::io::Result<()> {
     )
 }
 
-/// Create the TAP device `name`, set its MTU and set it up.
-///
-/// The device is persistent, because this process closes its descriptor before
-/// Firecracker opens the device. A TAP device has one holder, so the guest frames
-/// reach this helper through an `AF_PACKET` socket, not a second open.
+/// Attach a descriptor to a TAP device in this process's network namespace.
 #[cfg(feature = "cli")]
-fn create_tap(name: &str, mtu: u32) -> std::io::Result<()> {
-    /// The `ifreq` flags of a TAP device: Layer 2 frames and no 4-byte prefix.
+fn attach_tap(name: [libc::c_char; libc::IFNAMSIZ]) -> std::io::Result<std::os::fd::OwnedFd> {
     const IFF_TAP: libc::c_short = 0x0002;
-    /// Do not prepend the packet information header.
     const IFF_NO_PI: libc::c_short = 0x1000;
-    /// The `ioctl` that creates or attaches a TAP device.
     const TUNSETIFF: IoctlRequest = 0x4004_54ca;
-    /// The `ioctl` that keeps a TAP device after its last descriptor closes.
-    const TUNSETPERSIST: IoctlRequest = 0x4004_54cb;
-
-    let interface = kernel_name(name)?;
-    // SAFETY: the path and flags are valid for `open`.
+    // SAFETY: The path and flags are valid for open.
     let fd = unsafe {
         libc::open(
             c"/dev/net/tun".as_ptr(),
@@ -1538,25 +1666,46 @@ fn create_tap(name: &str, mtu: u32) -> std::io::Result<()> {
     if fd < 0 {
         return Err(std::io::Error::last_os_error());
     }
-    let result = (|| {
-        let mut ifr: libc::ifreq = unsafe { std::mem::zeroed() };
-        ifr.ifr_name = interface;
-        ifr.ifr_ifru.ifru_flags = IFF_TAP | IFF_NO_PI;
-        // SAFETY: `ifr` has the kernel layout of `struct ifreq`.
-        if unsafe { libc::ioctl(fd, TUNSETIFF, std::ptr::addr_of_mut!(ifr)) } < 0 {
+    // SAFETY: This call takes ownership of the newly opened descriptor.
+    let fd = unsafe { std::os::fd::OwnedFd::from_raw_fd(fd) };
+    // SAFETY: Zero initializes the kernel interface request before we set the fields.
+    let mut ifr: libc::ifreq = unsafe { std::mem::zeroed() };
+    ifr.ifr_name = name;
+    ifr.ifr_ifru.ifru_flags = IFF_TAP | IFF_NO_PI;
+    // SAFETY: ifr has the kernel's interface request layout.
+    if unsafe { libc::ioctl(fd.as_raw_fd(), TUNSETIFF, std::ptr::addr_of_mut!(ifr)) } < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(fd)
+}
+
+/// Create a persistent TAP device and set its link properties.
+#[cfg(feature = "cli")]
+fn create_tap(name: &str, mtu: u32) -> std::io::Result<()> {
+    const TUNSETPERSIST: IoctlRequest = 0x4004_54cb;
+    let name = kernel_name(name)?;
+    let fd = attach_tap(name)?;
+    set_interface_up_and_mtu(name, mtu)?;
+    // SAFETY: fd is a TAP descriptor. The kernel reads the scalar flag.
+    if unsafe { libc::ioctl(fd.as_raw_fd(), TUNSETPERSIST, 1 as libc::c_ulong) } < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+/// Give a jail identity access to its existing private TAP device.
+#[cfg(feature = "cli")]
+pub(crate) fn jail_tap_owner(name: &str, identity: u32) -> std::io::Result<()> {
+    const TUNSETOWNER: IoctlRequest = 0x4004_54cc;
+    const TUNSETGROUP: IoctlRequest = 0x4004_54ce;
+    let fd = attach_tap(kernel_name(name)?)?;
+    for request in [TUNSETOWNER, TUNSETGROUP] {
+        // SAFETY: fd is a TAP descriptor. The kernel reads the scalar identifier.
+        if unsafe { libc::ioctl(fd.as_raw_fd(), request, libc::c_ulong::from(identity)) } < 0 {
             return Err(std::io::Error::last_os_error());
         }
-        set_interface_up_and_mtu(interface, mtu)?;
-        let persist: libc::c_int = 1;
-        // SAFETY: the descriptor is a TAP device and the argument is an integer.
-        if unsafe { libc::ioctl(fd, TUNSETPERSIST, &persist) } < 0 {
-            return Err(std::io::Error::last_os_error());
-        }
-        Ok(())
-    })();
-    // SAFETY: the descriptor is open and owned by this process.
-    unsafe { libc::close(fd) };
-    result
+    }
+    Ok(())
 }
 
 /// Set `IFF_UP` and the MTU of `name` through a control socket.
@@ -1689,17 +1838,63 @@ fn open_packet_socket(name: &str) -> std::io::Result<(libc::c_int, i32)> {
 /// Start the program after `--`, with a parent-death signal.
 #[cfg(feature = "cli")]
 fn spawn_program(program: &str, arguments: &[String]) -> std::io::Result<std::process::Child> {
+    use crate::native::firecracker::jailer::{CONTROL_DESCRIPTOR, SUPERVISOR_ROLE};
+    use crate::native::firecracker::linked::{self, MONITOR_CHANNEL, MONITOR_ROLE};
     let mut command = std::process::Command::new(program);
-    command.args(arguments).env_clear();
+    let linked = arguments.first().is_some_and(|role| role == MONITOR_ROLE);
+    let jailed = arguments == [SUPERVISOR_ROLE];
+    let channel = if jailed {
+        if program != "/proc/self/exe" {
+            return Err(invalid(
+                "linked jail supervisor must use the same executable",
+            ));
+        }
+        command.arg(SUPERVISOR_ROLE);
+        // SAFETY: The network role inherits this dedicated, open descriptor.
+        unsafe {
+            if libc::fcntl(CONTROL_DESCRIPTOR, libc::F_GETFD) < 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Some((
+                CONTROL_DESCRIPTOR,
+                std::os::fd::OwnedFd::from_raw_fd(CONTROL_DESCRIPTOR),
+            ))
+        }
+    } else if linked {
+        // The network helper launches the same product executable inside its namespace.
+        if std::env::current_exe()? != std::path::Path::new(program) {
+            return Err(invalid("linked Firecracker must use the same executable"));
+        }
+        command.arg(MONITOR_ROLE);
+        Some((MONITOR_CHANNEL, linked::channel(&arguments[1..])?))
+    } else {
+        command.args(arguments);
+        None
+    };
+    command.env_clear();
     // A child that has a different parent when `pre_exec` runs lost its parent
     // before the parent-death signal was set. A parent at process identifier 1
     // is normal in a micro virtual machine (VM) or a container, so the child
     // compares with this identifier, not with 1.
     let parent = libc::pid_t::try_from(std::process::id()).unwrap_or(-1);
-    // SAFETY: `pre_exec` runs in the forked child before `exec`. It calls only
-    // `prctl`, `getppid` and `_exit`.
+    // SAFETY: `pre_exec` runs in the forked child before `exec`. The child
+    // duplicates its descriptor and sets the parent signal with async-safe calls.
     unsafe {
         command.pre_exec(move || {
+            if let Some((target, channel)) = &channel {
+                let source = channel.as_raw_fd();
+                let result = if source == *target {
+                    libc::fcntl(source, libc::F_SETFD, 0)
+                } else {
+                    libc::dup2(source, *target)
+                };
+                if result < 0 {
+                    return Err(std::io::Error::last_os_error());
+                }
+            }
+            if jailed {
+                return Ok(());
+            }
             if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL, 0, 0, 0) != 0 {
                 return Err(std::io::Error::last_os_error());
             }
@@ -1720,6 +1915,7 @@ fn pump_frames(
     frames: &UnixDatagram,
     child: &mut std::process::Child,
     poll_ms: i32,
+    jailed: bool,
 ) -> std::io::Result<i32> {
     let mut buffer = vec![0u8; MAX_FRAME_BYTES];
     // One line per direction names how far the first frame of each way went.
@@ -1792,8 +1988,10 @@ fn pump_frames(
                         Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
                         Err(_) => {
                             // The control plane is gone: end the VM.
-                            let _ = child.kill();
-                            let _ = child.wait();
+                            if !jailed {
+                                let _ = child.kill();
+                                let _ = child.wait();
+                            }
                             return Ok(0);
                         }
                     }
@@ -1804,8 +2002,10 @@ fn pump_frames(
             match frames.recv(&mut buffer) {
                 Ok(0) => {
                     // The control plane dropped the channel: end the VM.
-                    let _ = child.kill();
-                    let _ = child.wait();
+                    if !jailed {
+                        let _ = child.kill();
+                        let _ = child.wait();
+                    }
                     return Ok(0);
                 }
                 Ok(len) => {

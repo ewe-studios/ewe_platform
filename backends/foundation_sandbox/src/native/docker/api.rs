@@ -11,7 +11,7 @@
 use std::collections::VecDeque;
 use std::io::Read;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::Mutex;
 
 use foundation_core::extensions::result_ext::BoxedError;
 use foundation_core::io::readers::Data;
@@ -31,10 +31,11 @@ use foundation_deployment_docker::generated::json::{
 };
 use foundation_deployment_docker::generated::shared::IDResponse;
 use foundation_deployment_docker::generated::wait::ContainerWaitResponse;
+use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_nativeapis::shared::vfs::{AsyncVfsFile as _, OpenMode, VfsError};
 use foundation_netio::shared::http::SendSafeBody;
 
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::HostFs;
 use crate::shared::BoxFuture;
 
 /// The label that names the sandbox of a container.
@@ -383,20 +384,37 @@ pub fn create_body(config: ContainerConfig, host_config: HostConfig) -> Containe
 /// # Errors
 /// [`SandboxError::BinaryNotFound`] when the slave file does not exist, or
 /// [`SandboxError::Io`] when it cannot be opened or its size cannot be read.
-pub fn slave_tar(fs: &Arc<dyn HostFs>, path: &Path) -> SandboxResult<SendSafeBody> {
-    if !fs.exists(path) {
-        return Err(SandboxError::BinaryNotFound {
-            name: path.display().to_string(),
-        }
-        .into());
-    }
-    let file = fs.open_read(path)?;
-    let size = fs.file_size(path)?;
+pub async fn slave_tar(files: &NativeFs, path: &Path) -> SandboxResult<SendSafeBody> {
+    let file = files
+        .open_path_async(path.to_owned(), OpenMode::Read)
+        .await
+        .map_err(|error| match error.current_context() {
+            VfsError::NotFound { .. } => SandboxError::BinaryNotFound {
+                name: path.display().to_string(),
+            },
+            VfsError::Io { source } if source.kind() == std::io::ErrorKind::NotFound => {
+                SandboxError::BinaryNotFound {
+                    name: path.display().to_string(),
+                }
+            }
+            _ => SandboxError::Io {
+                op: "open slave program".into(),
+                message: error.to_string(),
+            },
+        })?;
+    let size = file
+        .metadata_async()
+        .await
+        .map_err(|error| SandboxError::Io {
+            op: "read slave program size".into(),
+            message: error.to_string(),
+        })?
+        .size;
     let directory = header(".ewe/", 0, 0o755, tar::EntryType::Directory);
     let slave = header(".ewe/agent_sandbox", size, 0o755, tar::EntryType::Regular);
     Ok(SendSafeBody::Stream(Some(Box::new(TarStream {
         blocks: VecDeque::from([directory, slave]),
-        file: Some(file),
+        file: Some(Mutex::new(Box::new(file.into_reader()))),
         remaining: size,
         padding: padding_for(size),
         tail: 0,
@@ -436,7 +454,7 @@ struct TarStream {
     /// The headers that come before the file contents.
     blocks: VecDeque<Vec<u8>>,
     /// The slave file, until its last byte is read.
-    file: Option<Box<dyn Read + Send + Sync>>,
+    file: Option<Mutex<Box<dyn Read + Send>>>,
     /// The bytes of the file not read yet.
     remaining: u64,
     /// The zero bytes that pad the file to a 512-byte boundary.
@@ -458,7 +476,11 @@ impl Iterator for TarStream {
             };
             let want = usize::try_from(self.remaining.min(64 * 1024)).unwrap_or(64 * 1024);
             let mut buffer = vec![0_u8; want];
-            return match file.read(&mut buffer) {
+            return match file
+                .get_mut()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .read(&mut buffer)
+            {
                 Ok(0) => Some(Err(Box::new(std::io::Error::new(
                     std::io::ErrorKind::UnexpectedEof,
                     "the slave file ended before its size",

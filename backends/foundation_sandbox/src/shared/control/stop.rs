@@ -27,6 +27,26 @@ where
     }
 }
 
+/// Stop or kill a sandbox at the request of its caller.
+pub(crate) async fn explicit_stop(
+    inner: Arc<Inner>,
+    record: Arc<SandboxRecord>,
+    force: bool,
+) -> SandboxResult<ExitReport> {
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    let _exclusive = inner.name_changes.lock().await;
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    if let Some(name) = record.selected_workload_name() {
+        crate::native::workload_receive::remember_selected_stop(&inner.ctx, &name, &record.id)
+            .await?;
+    }
+    if force {
+        kill_record(Arc::clone(&inner), record).await
+    } else {
+        stop_record(Arc::clone(&inner), record).await
+    }
+}
+
 /// Stops one sandbox: `Shutdown`, the grace wait, then force if needed.
 ///
 /// # Errors

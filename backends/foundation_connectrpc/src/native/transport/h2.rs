@@ -31,6 +31,7 @@ use std::time::{Duration, Instant};
 
 use bytes::Bytes;
 use foundation_context::Ctx;
+use foundation_core::url::Uri;
 use foundation_core::valtron::{
     self, Pipe, PipeReceiver, PipeSender, TaskIterator, TaskStatus, TryRecvError,
 };
@@ -43,6 +44,12 @@ use foundation_netio::shared::http::{
 };
 #[cfg(unix)]
 use foundation_reactor::FdReadiness;
+
+#[cfg(feature = "netio-defaults")]
+use foundation_netio::native::ssl::rustls::RustTlsClientStream;
+
+#[cfg(feature = "netio-defaults")]
+use super::h2_tls::{tls_connection_error, H2TlsEndpoint, ALPN_H2};
 
 use crate::shared::transport::{
     body_stream_from_pipe, BodyStream, HeadStream, Transport, TransportCapabilities,
@@ -79,6 +86,8 @@ type HeadItem = Result<(Status, SimpleHeaders), TransportError>;
 /// needs, so the pump body is socket-agnostic.
 enum H2Socket {
     Tcp(TcpStream),
+    #[cfg(feature = "netio-defaults")]
+    Tls(RustTlsClientStream),
     #[cfg(unix)]
     Unix(std::os::unix::net::UnixStream),
     /// A connect in flight on a non-blocking socket (feature 127).
@@ -231,11 +240,40 @@ impl H2Socket {
         *self = Self::Tcp(stream);
     }
 
+    #[cfg(feature = "netio-defaults")]
+    fn start_tls(&mut self, endpoint: &H2TlsEndpoint) -> Result<(), TransportError> {
+        let plain = std::mem::replace(
+            self,
+            Self::Connecting {
+                socket: None,
+                #[cfg(unix)]
+                retry_addr: None,
+            },
+        );
+        let Self::Tcp(socket) = plain else {
+            return Err(TransportError::Protocol(
+                "HTTP/2 TLS requires a TCP connection".into(),
+            ));
+        };
+        *self = Self::Tls(endpoint.wrap(socket)?);
+        Ok(())
+    }
+
+    fn request_scheme(&self) -> Bytes {
+        #[cfg(feature = "netio-defaults")]
+        if matches!(self, Self::Tls(_)) {
+            return Bytes::from_static(b"https");
+        }
+        Bytes::from_static(b"http")
+    }
+
     /// The raw fd to register with the reactor, if the socket has one.
     #[cfg(unix)]
     fn raw_fd(&self) -> Option<RawFd> {
         match self {
             Self::Tcp(s) => Some(s.as_raw_fd()),
+            #[cfg(feature = "netio-defaults")]
+            Self::Tls(s) => Some(s.as_raw_fd()),
             Self::Unix(s) => Some(s.as_raw_fd()),
             Self::Connecting {
                 socket: Some(s), ..
@@ -275,6 +313,8 @@ impl Read for H2Socket {
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         match self {
             Self::Tcp(s) => s.read(buf),
+            #[cfg(feature = "netio-defaults")]
+            Self::Tls(s) => s.read(buf),
             #[cfg(unix)]
             Self::Unix(s) => s.read(buf),
             // The pump settles the connect before it reads, so this arm is
@@ -292,6 +332,8 @@ impl Write for H2Socket {
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         match self {
             Self::Tcp(s) => s.write(buf),
+            #[cfg(feature = "netio-defaults")]
+            Self::Tls(s) => s.write(buf),
             #[cfg(unix)]
             Self::Unix(s) => s.write(buf),
             Self::Connecting { .. } => Err(io::Error::new(
@@ -303,6 +345,8 @@ impl Write for H2Socket {
     fn flush(&mut self) -> io::Result<()> {
         match self {
             Self::Tcp(s) => s.flush(),
+            #[cfg(feature = "netio-defaults")]
+            Self::Tls(s) => s.flush(),
             #[cfg(unix)]
             Self::Unix(s) => s.flush(),
             Self::Connecting { .. } => Ok(()),
@@ -335,7 +379,10 @@ fn register_socket_readiness(stream: &H2Socket) -> Option<Arc<FdReadiness>> {
 
 // ── H2Transport ────────────────────────────────────────────────────────────
 
-/// HTTP/2 cleartext (h2c prior-knowledge) transport — one connection per call.
+/// Native HTTP/2 transport with one connection per call.
+///
+/// The default uses cleartext HTTP/2. The explicit TLS constructor verifies
+/// the configured HTTPS authority before the HTTP/2 session starts.
 ///
 /// Dials TCP by default (`host:port` from the request URI). Build with
 /// [`unix`](Self::unix) to dial a Unix domain socket instead — the request
@@ -353,6 +400,8 @@ fn register_socket_readiness(stream: &H2Socket) -> Option<Arc<FdReadiness>> {
 /// the pool. This holds for both the TCP and the Unix domain socket paths.
 #[derive(Clone)]
 pub struct H2Transport {
+    #[cfg(feature = "netio-defaults")]
+    tls_endpoint: Option<Arc<H2TlsEndpoint>>,
     /// When set, every `open()` dials this Unix socket instead of TCP.
     #[cfg(unix)]
     unix_path: Option<std::path::PathBuf>,
@@ -374,6 +423,8 @@ impl Default for H2Transport {
         Self {
             #[cfg(unix)]
             unix_path: None,
+            #[cfg(feature = "netio-defaults")]
+            tls_endpoint: None,
             connect_timeout: Self::DEFAULT_CONNECT_TIMEOUT,
             handshake_timeout: Self::DEFAULT_HANDSHAKE_TIMEOUT,
             read_timeout: Self::DEFAULT_READ_TIMEOUT,
@@ -401,6 +452,21 @@ impl H2Transport {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Builds an HTTPS transport to the endpoint in the context.
+    ///
+    /// # Errors
+    /// Returns a typed protocol error when no TLS endpoint is configured.
+    #[cfg(feature = "netio-defaults")]
+    pub fn tls(ctx: &Ctx) -> Result<Self, TransportError> {
+        let endpoint = ctx.get::<H2TlsEndpoint>().ok_or_else(|| {
+            TransportError::Protocol("the context has no HTTP/2 TLS endpoint".into())
+        })?;
+        Ok(Self {
+            tls_endpoint: Some(endpoint),
+            ..Self::default()
+        })
     }
 
     /// An `H2Transport` that dials the given Unix domain socket for every
@@ -451,7 +517,23 @@ impl H2Transport {
     /// TCP and the Unix path create a non-blocking socket and start
     /// `connect(2)`, so an in-flight connect costs no worker and the pump
     /// enforces [`Self::DEFAULT_CONNECT_TIMEOUT`].
-    fn start_dial(&self, host: &str, port: u16) -> Result<(H2Socket, bool), TransportError> {
+    fn start_dial(
+        &self,
+        uri: &Uri,
+        host: &str,
+        port: u16,
+    ) -> Result<(H2Socket, bool), TransportError> {
+        #[cfg(feature = "netio-defaults")]
+        if let Some(endpoint) = &self.tls_endpoint {
+            let address = endpoint.address_for(uri)?;
+            return H2Socket::connect_tcp(address).map_err(tls_connection_error);
+        }
+        let scheme = uri.scheme();
+        if scheme.is_https() || scheme.is_wss() {
+            return Err(TransportError::Protocol(
+                "the cleartext HTTP/2 transport requires an unencrypted request URI".to_string(),
+            ));
+        }
         #[cfg(unix)]
         if let Some(path) = &self.unix_path {
             return H2Socket::connect_unix(path).map_err(|e| TransportError::Connect(Arc::new(e)));
@@ -493,7 +575,7 @@ impl Transport for H2Transport {
         // [`Self::start_dial`]. Only a failure the kernel reports synchronously
         // (a bad address or an immediate refusal) is `Err` here; an in-flight
         // connect is settled by the pump's `Connecting` phase.
-        let (stream, in_flight) = self.start_dial(&host, port)?;
+        let (stream, in_flight) = self.start_dial(&request.request_uri, &host, port)?;
 
         // ── h2 handshake ───────────────────────────────────────────────────────
         // Not run here. The pump runs it (`PumpPhase::Handshaking`) without
@@ -546,6 +628,8 @@ impl Transport for H2Transport {
             #[cfg(unix)]
             watching_writes,
             stream,
+            #[cfg(feature = "netio-defaults")]
+            tls_handshake: self.tls_endpoint.clone(),
             channel,
             state: if in_flight {
                 PumpPhase::Connecting
@@ -664,6 +748,8 @@ struct H2Pump {
     #[cfg(unix)]
     watching_writes: bool,
     stream: H2Socket,
+    #[cfg(feature = "netio-defaults")]
+    tls_handshake: Option<Arc<H2TlsEndpoint>>,
     channel: H2Channel,
     state: PumpPhase,
     /// The instant of the first poll, set from the engine clock.
@@ -931,6 +1017,42 @@ impl H2Pump {
         }
     }
 
+    #[cfg(feature = "netio-defaults")]
+    fn advance_tls(&mut self) -> Result<bool, TransportError> {
+        let Some(endpoint) = &self.tls_handshake else {
+            return Ok(true);
+        };
+        if !matches!(self.stream, H2Socket::Tls(_)) {
+            self.stream.start_tls(endpoint)?;
+        }
+        let H2Socket::Tls(stream) = &self.stream else {
+            return Err(TransportError::Protocol(
+                "the HTTP/2 TLS stream is unavailable".into(),
+            ));
+        };
+        match stream.drive_handshake() {
+            Ok(()) => {
+                if !stream
+                    .negotiated_protocol_is(ALPN_H2)
+                    .map_err(tls_connection_error)?
+                {
+                    return Err(TransportError::Protocol(
+                        "the TLS peer did not negotiate HTTP/2 (ALPN h2)".into(),
+                    ));
+                }
+                self.tls_handshake = None;
+                self.set_writable(false);
+                Ok(true)
+            }
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                let needs_write = stream.needs_write();
+                self.set_writable(needs_write);
+                Ok(false)
+            }
+            Err(error) => Err(tls_connection_error(error)),
+        }
+    }
+
     /// Queue the channel's new output behind any unwritten bytes and write as
     /// much as the non-blocking socket takes.
     ///
@@ -965,9 +1087,17 @@ impl H2Pump {
                 Err(e) => return Err(e),
             }
         }
-        self.stream.flush()?;
-        self.set_writable(false);
-        Ok(true)
+        match self.stream.flush() {
+            Ok(()) => {
+                self.set_writable(false);
+                Ok(true)
+            }
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                self.set_writable(true);
+                Ok(false)
+            }
+            Err(error) => Err(error),
+        }
     }
 
     /// End the call before a response head: publish `err` on the head stream
@@ -1073,6 +1203,28 @@ impl TaskIterator for H2Pump {
                     }
                     Err(e) => {
                         self.fail_before_head(TransportError::Connect(Arc::new(e)));
+                        return None;
+                    }
+                }
+            }
+
+            #[cfg(feature = "netio-defaults")]
+            if self.tls_handshake.is_some() {
+                if self.head_tx.is_closed() {
+                    return None;
+                }
+                if self
+                    .handshake_deadline
+                    .is_some_and(|deadline| now >= deadline)
+                {
+                    self.fail_before_head(TransportError::Timeout);
+                    return None;
+                }
+                match self.advance_tls() {
+                    Ok(true) => {}
+                    Ok(false) => return Some(self.park()),
+                    Err(error) => {
+                        self.fail_before_head(error);
                         return None;
                     }
                 }
@@ -1210,7 +1362,7 @@ impl TaskIterator for H2Pump {
 
                         let req = H2Request {
                             method: Bytes::copy_from_slice(self.method.to_uppercase().as_bytes()),
-                            scheme: Bytes::from_static(b"http"),
+                            scheme: self.stream.request_scheme(),
                             authority,
                             path: Bytes::copy_from_slice(self.path.as_bytes()),
                             headers: h2_headers,

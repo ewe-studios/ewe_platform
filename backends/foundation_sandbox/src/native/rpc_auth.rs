@@ -76,6 +76,8 @@ impl Interceptor for BearerAuth {
             let next = next.clone();
             Box::pin(async move {
                 this.check(&ctx).map_err(|_| this.error())?;
+                #[cfg(feature = "workload-delivery")]
+                let ctx = ctx.with_extension(super::workload_receive::WorkloadCaller::Bearer);
                 next(ctx, call).await
             })
         })
@@ -93,6 +95,8 @@ impl Interceptor for BearerAuth {
                 let next = next.clone();
                 Box::pin(async move {
                     this.check(&ctx).map_err(|_| this.error())?;
+                    #[cfg(feature = "workload-delivery")]
+                    let ctx = ctx.with_extension(super::workload_receive::WorkloadCaller::Bearer);
                     next(ctx, call).await
                 })
             },
@@ -101,12 +105,30 @@ impl Interceptor for BearerAuth {
 }
 
 /// Read a named slave credential from a bounded operator-supplied file.
-pub(super) fn read_slave_token(
-    fs: &dyn crate::shared::host::HostFs,
+pub(super) async fn read_slave_token(
+    files: &foundation_nativeapis::native::vfs::NativeFs,
     path: &std::path::Path,
     limit: usize,
 ) -> SandboxResult<Secret> {
-    let bytes = fs.read(path, limit)?;
+    use foundation_nativeapis::shared::vfs::OpenMode;
+    use std::io::Read as _;
+
+    let error = |error| SandboxError::Io {
+        op: "read the named slave credential".to_owned(),
+        message: format!("{}: {error}", path.display()),
+    };
+    let file = files
+        .open_path_async(path.to_path_buf(), OpenMode::Read)
+        .await
+        .map_err(error)?;
+    let bytes = file
+        .read_with_async(move |reader| {
+            let mut bytes = Vec::new();
+            reader.take(limit as u64).read_to_end(&mut bytes)?;
+            Ok(bytes)
+        })
+        .await
+        .map_err(error)?;
     let token = std::str::from_utf8(&bytes)
         .ok()
         .and_then(|text| text.lines().next())

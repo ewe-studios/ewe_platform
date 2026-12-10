@@ -1422,3 +1422,10 @@ The key client keeps the response status and omits the response text.
 The fixed test key formatter prints only the key identifier.
 The hosted checks fail against the old code and pass against the repairs.
 [Key protection job](https://github.com/ewe-studios/ewe_platform/actions/runs/48108496341/job/147626698718)
+
+## Nested workspace dependencies
+
+The main workspace excludes the simulation crate so its tests use a single-threaded build.
+Cargo inherits dependencies from the current workspace only.
+The simulation manifest declares the local authentication crate at the same version as the main workspace.
+The locked metadata check detects invalid inheritance before the crate matrix runs.

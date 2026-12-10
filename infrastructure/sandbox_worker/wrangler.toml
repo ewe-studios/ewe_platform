@@ -1,6 +1,7 @@
 name = "ewe-sandbox"
 main = "build/index.js"
 compatibility_date = "2026-05-12"
+compatibility_flags = ["enable_request_signal"]
 
 [build]
 command = "worker-build --release"

@@ -31,6 +31,7 @@ pub mod credential_store;
 pub mod discovery; // Feature 03: OIDC Discovery
 pub mod introspection; // Feature 06: Token Introspection
 pub mod jwks; // Feature 02: JWKS Manager
+pub mod cloudflare_access;
 pub mod jwt;
 pub mod middleware;
 pub mod oauth;

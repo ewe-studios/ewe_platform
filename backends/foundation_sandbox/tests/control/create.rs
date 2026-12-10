@@ -295,10 +295,9 @@ fn substrate_early_exit_retries_then_succeeds() {
     let _serial = support::serial();
     let (ctx, _clock, timer) = support::recording_ctx(11);
     let slave = Arc::new(ScriptedSlave::new());
-    // The early exit wins the readiness race on the first two attempts.
-    slave.with_info_pending_calls(2);
     let sim = driver(support::driver_id());
     let substrate = sim.substrate();
+    slave.with_info_pending_until_restarts(Arc::clone(&substrate), 2);
     // The cold container reports two exits with no code, then stays up.
     substrate.with_early_exits(2);
     let (manager, _store) = support::simple_manager(ctx, sim, slave);
@@ -328,7 +327,7 @@ fn substrate_early_exit_never_succeeds_reports_the_exit() {
     let _serial = support::serial();
     let (ctx, _clock, _timer) = support::recording_ctx(12);
     let slave = Arc::new(ScriptedSlave::new());
-    slave.with_info_pending_calls(10);
+    slave.with_info_pending();
     let sim = driver(support::driver_id());
     let substrate = sim.substrate();
     substrate.with_early_exits(10);
@@ -713,4 +712,95 @@ fn typed_create_target_rejects_conflicts_and_requires_nested_parent() {
         .select_creation_target(Some(DriverId::CloudflareContainer))
         .expect("the request selects a container");
     assert_eq!(cloudflare.driver, Some(DriverId::CloudflareContainer));
+}
+
+#[test]
+fn restricted_manager_rejects_other_drivers_and_uses_the_allowed_default() {
+    let _serial = support::serial();
+    let (ctx, _) = support::ctx(151);
+    let docker = driver(DriverId::Docker);
+    let firecracker = driver(DriverId::Firecracker);
+    let store = Arc::new(foundation_sandbox::shared::control::MemoryRecordStore::new());
+    let manager = support::manager(
+        ctx,
+        vec![firecracker.clone(), docker.clone()],
+        Arc::new(ScriptedSlave::new()),
+        ManagerConfig::default().with_only_driver(DriverId::Docker),
+        store,
+    );
+    let mut wanted = spec();
+    wanted.driver = Some(DriverId::Firecracker);
+    let rejected = err(
+        support::block_on(manager.create(wanted)),
+        "reject Firecracker",
+    );
+    assert!(matches!(rejected, SandboxError::InvalidSpec { field, .. } if field == "driver"));
+    let mut no_substrate = spec();
+    no_substrate.substrate = foundation_sandbox::shared::spec::SubstrateKind::None;
+    assert!(support::block_on(manager.create(no_substrate)).is_err());
+    assert!(support::block_on(manager.list()).expect("list").is_empty());
+
+    let sandbox = support::block_on(manager.create(spec())).expect("use the allowed driver");
+    assert_eq!(sandbox.info().driver, DriverId::Docker);
+    assert_eq!(firecracker.launch_calls(), 0);
+    assert_eq!(docker.launch_calls(), 1);
+}
+
+#[test]
+fn create_progress_orders_root_before_kernel() {
+    use foundation_sandbox::shared::driver::{CreateArtifact, CreateArtifactStage, CreatePhase};
+
+    let work = |artifact, stage, done| {
+        CreateProgress::Artifact {
+            artifact,
+            stage,
+            done,
+            total: Some(100),
+        }
+        .advancement()
+        .expect("artifact events carry progress")
+    };
+    let root_ready = work(
+        CreateArtifact::RootFileSystem,
+        CreateArtifactStage::Ready,
+        100,
+    );
+    let kernel_fetch = work(CreateArtifact::Kernel, CreateArtifactStage::Fetching, 0);
+    let kernel_bytes = |done| {
+        work(
+            CreateArtifact::Kernel,
+            CreateArtifactStage::Downloading,
+            done,
+        )
+    };
+    assert!(root_ready < kernel_fetch);
+    assert!(kernel_fetch < kernel_bytes(1));
+    assert!(kernel_bytes(1) < kernel_bytes(2));
+    let duplicate = CreateProgress::Artifact {
+        artifact: CreateArtifact::Kernel,
+        stage: CreateArtifactStage::Downloading,
+        done: 2,
+        total: None,
+    };
+    assert_eq!(duplicate.advancement(), Some(kernel_bytes(2)));
+    assert!(root_ready < kernel_bytes(2));
+    assert_eq!(
+        serde_json::to_value(CreateArtifact::Kernel).expect("serialize kernel"),
+        "kernel"
+    );
+    assert_eq!(
+        serde_json::to_value(CreateArtifact::RootFileSystem).expect("serialize root file system"),
+        "root_file_system"
+    );
+    assert_eq!(
+        CreateProgress::Heartbeat {
+            phase: CreatePhase::Artifact {
+                artifact: CreateArtifact::Kernel,
+                stage: CreateArtifactStage::Downloading,
+            },
+            elapsed_ms: 100,
+        }
+        .advancement(),
+        None,
+    );
 }

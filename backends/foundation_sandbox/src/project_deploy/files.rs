@@ -4,7 +4,7 @@ use std::io::ErrorKind;
 
 use async_trait::async_trait;
 use foundation_context::Ctx;
-use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_nativeapis::native::vfs::{native_fs::NativeFileLock, NativeFs};
 use foundation_nativeapis::shared::vfs::{
     error::VfsError, AsyncVfsDirectory, AsyncVfsFile, AsyncVfsFileSystem, OpenMode, VfsFileType,
 };
@@ -17,6 +17,11 @@ use super::{
 use crate::shared::ids::SandboxId;
 
 const REGISTRY: &str = "/deploy/cf/sandboxes";
+
+#[cfg(feature = "deploy-cloudflare")]
+mod personal;
+#[cfg(feature = "deploy-cloudflare")]
+pub use personal::{PersonalWorkerError, PersonalWorkerRequest};
 
 /// An exclusive lock for an operation on a deployment file.
 ///
@@ -36,7 +41,7 @@ pub trait DeploymentFileLocks: Send + Sync {
 
 #[async_trait]
 impl DeploymentFileLocks for NativeFs {
-    type Guard = std::fs::File;
+    type Guard = NativeFileLock;
 
     async fn acquire_deployment_lock(&self, path: String) -> Result<Self::Guard, RegistryError> {
         self.try_exclusive_lock_async(path)
@@ -153,7 +158,10 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
         self.read_record(path, false).await
     }
 
-    #[cfg(all(feature = "native-lan", not(target_family = "wasm")))]
+    #[cfg(all(
+        not(target_family = "wasm"),
+        any(feature = "native-lan", feature = "workload-delivery")
+    ))]
     pub(crate) async fn read_private_file<T: DeserializeOwned>(
         &self,
         path: String,
@@ -166,15 +174,43 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
         path: String,
         private: bool,
     ) -> Result<Option<T>, RegistryError> {
+        self.read_record_bytes(path, private)
+            .await?
+            .map(|bytes| {
+                let text = std::str::from_utf8(&bytes).map_err(|_| RegistryError::Storage)?;
+                toml::from_str(text).map_err(|_| RegistryError::Storage)
+            })
+            .transpose()
+    }
+
+    #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
+    pub(crate) async fn read_private_json<T: DeserializeOwned>(
+        &self,
+        path: String,
+    ) -> Result<Option<T>, RegistryError> {
+        self.read_record_bytes(path, true)
+            .await?
+            .map(|bytes| serde_json::from_slice(&bytes).map_err(|_| RegistryError::Storage))
+            .transpose()
+    }
+
+    async fn read_record_bytes(
+        &self,
+        path: String,
+        private: bool,
+    ) -> Result<Option<Vec<u8>>, RegistryError> {
         let file = match self.files.open_async(path, OpenMode::Read).await {
             Ok(file) => file,
             Err(error) if missing(error.current_context()) => return Ok(None),
             Err(_) => return Err(RegistryError::Storage),
         };
         if private {
-            let metadata = file.metadata_async().await.map_err(|_| RegistryError::Storage)?;
+            let metadata = file
+                .metadata_async()
+                .await
+                .map_err(|_| RegistryError::Storage)?;
             if metadata.file_type != VfsFileType::Regular
-                || cfg!(unix) && metadata.permissions & 0o077 != 0
+                || cfg!(any(unix, windows)) && metadata.permissions & 0o077 != 0
             {
                 return Err(RegistryError::Storage);
             }
@@ -194,10 +230,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
         if bytes.len() != size {
             return Err(RegistryError::Storage);
         }
-        let text = std::str::from_utf8(&bytes).map_err(|_| RegistryError::Storage)?;
-        toml::from_str(text)
-            .map(Some)
-            .map_err(|_| RegistryError::Storage)
+        Ok(Some(bytes))
     }
 
     pub(crate) async fn write_file<T: Serialize + Sync>(
@@ -209,7 +242,10 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
         self.write_record(directory, name, record, 0o644).await
     }
 
-    #[cfg(all(feature = "native-lan", not(target_family = "wasm")))]
+    #[cfg(all(
+        not(target_family = "wasm"),
+        any(feature = "native-lan", feature = "workload-delivery")
+    ))]
     pub(crate) async fn write_private_file<T: Serialize + Sync>(
         &self,
         directory: &str,
@@ -229,6 +265,28 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
         let bytes = toml::to_string_pretty(record)
             .map_err(|_| RegistryError::Storage)?
             .into_bytes();
+        self.write_record_bytes(directory, name, &bytes, mode).await
+    }
+
+    #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
+    pub(crate) async fn write_private_json<T: Serialize + Sync>(
+        &self,
+        directory: &str,
+        name: &str,
+        record: &T,
+    ) -> Result<(), RegistryError> {
+        let bytes = serde_json::to_vec_pretty(record).map_err(|_| RegistryError::Storage)?;
+        self.write_record_bytes(directory, name, &bytes, 0o600)
+            .await
+    }
+
+    async fn write_record_bytes(
+        &self,
+        directory: &str,
+        name: &str,
+        bytes: &[u8],
+        mode: u32,
+    ) -> Result<(), RegistryError> {
         if bytes.len() as u64 > self.max_record_bytes {
             return Err(RegistryError::Storage);
         }
@@ -239,7 +297,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
             .await
             .map_err(|_| RegistryError::Storage)?;
         let written = self
-            .write_temp(file, &bytes, &temp, format!("{directory}/{name}"))
+            .write_temp(file, bytes, &temp, format!("{directory}/{name}"))
             .await;
         if written.is_err() {
             self.files

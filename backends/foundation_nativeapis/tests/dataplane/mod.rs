@@ -451,10 +451,13 @@ fn netstack_read_while_connecting_is_would_block_not_eof() {
 #[cfg(feature = "tap")]
 const TAP_HOST_IP: [u8; 4] = [169, 254, 169, 1];
 /// The peer address on the Ethernet test link.
+#[cfg(feature = "tap")]
 const TAP_GUEST_IP: [u8; 4] = [169, 254, 169, 2];
 /// The media access control (MAC) address of the stack interface.
+#[cfg(feature = "tap")]
 const TAP_HOST_MAC: [u8; 6] = [0x06, 0x00, 0xac, 0x10, 0x00, 0x01];
 /// The MAC address of the peer.
+#[cfg(feature = "tap")]
 const TAP_GUEST_MAC: [u8; 6] = [0x06, 0x00, 0xac, 0x10, 0x00, 0x02];
 
 #[cfg(feature = "tap")]

@@ -1,0 +1,125 @@
+--- a/src/firecracker/src/main.rs
++++ b/src/firecracker/src/main.rs
+@@ -7,7 +7,7 @@
+      Build with the dev profile instead: `cargo build --features fuzzing`"
+ );
+ 
+-mod api_server;
++pub mod api_server;
+ mod api_server_adapter;
+ mod generated;
+ mod metrics;
+@@ -15,7 +15,6 @@
+ 
+ use std::fs::{self, File};
+ use std::path::PathBuf;
+-use std::process::ExitCode;
+ use std::str::FromStr;
+ use std::sync::{Arc, Mutex};
+ use std::{io, panic};
+@@ -104,21 +103,22 @@
+     }
+ }
+ 
+-fn main() -> ExitCode {
+-    let result = main_exec();
++pub fn linked_main(args: &[String]) -> u8 {
++    let _ = utils::time::LocalTime::now();
++    let result = main_exec(args);
+     if let Err(err) = result {
+         error_unrestricted!("{err}");
+         eprintln!("Error: {err:?}");
+         let exit_code = FcExitCode::from(err) as u8;
+         error_unrestricted!("Firecracker exiting with error. exit_code={exit_code}");
+-        ExitCode::from(exit_code)
++        exit_code
+     } else {
+         info_unrestricted!("Firecracker exiting successfully. exit_code=0");
+-        ExitCode::SUCCESS
+-    }
+-}
+-
+-fn main_exec() -> Result<(), MainError> {
++        0
++    }
++}
++
++fn main_exec(args: &[String]) -> Result<(), MainError> {
+     // Initialize the logger.
+     LOGGER.init().map_err(MainError::SetLogger)?;
+ 
+@@ -280,7 +280,7 @@
+                     .help("Enables PCIe support."),
+             );
+ 
+-    arg_parser.parse_from_cmdline()?;
++    arg_parser.parse(args)?;
+     let arguments = arg_parser.arguments();
+ 
+     if arguments.flag_present("help") {
+--- a/src/firecracker/src/lib.rs
++++ b/src/firecracker/src/lib.rs
+@@ -1,4 +1,12 @@
+ // Copyright 2024 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ // SPDX-License-Identifier: Apache-2.0
+ 
+-pub mod api_server;
++
++// The product builds the same startup as the upstream executable.
++include!("main.rs");
++pub const LINKED_VERSION: &str = FIRECRACKER_VERSION;
++pub fn linked_seccomp_ready() -> bool {
++    seccomp::get_filters(SeccompConfig::Advanced).is_ok_and(|filters| {
++        !filters.is_empty() && filters.values().all(|filter| !filter.is_empty())
++    })
++}
+--- a/src/utils/src/arg_parser.rs
++++ b/src/utils/src/arg_parser.rs
+@@ -48,6 +48,11 @@
+     /// Parse the command line arguments.
+     pub fn parse_from_cmdline(&mut self) -> Result<()> {
+         self.arguments.parse_from_cmdline()
++    }
++
++    /// Parse arguments supplied by the linked monitor's parent.
++    pub fn parse(&mut self, args: &[String]) -> Result<()> {
++        self.arguments.parse(args)
+     }
+ 
+     /// Concatenate the `help` information of every possible argument
+--- a/src/firecracker/build.rs
++++ b/src/firecracker/build.rs
+@@ -22,7 +22,12 @@
+     // Target arch (x86_64 / aarch64)
+     let target_arch = std::env::var("CARGO_CFG_TARGET_ARCH").expect("Missing target arch.");
+ 
+-    let seccomp_json_path = format!("{}/{}.json", JSON_DIR, target);
++    let policy = match target.as_str() {
++        "x86_64-unknown-linux-gnu" => "x86_64-unknown-linux-musl",
++        "aarch64-unknown-linux-gnu" => "aarch64-unknown-linux-musl",
++        _ => target.as_str(),
++    };
++    let seccomp_json_path = format!("{}/{}.json", JSON_DIR, policy);
+     // If the current target doesn't have a default filter, or if we're building a debug binary,
+     // use a default, empty filter.
+     // This is to make sure that Firecracker builds even with libc toolchains for which we don't
+--- a/src/utils/src/time.rs
++++ b/src/utils/src/time.rs
+@@ -36,7 +36,7 @@
+     }
+ }
+ 
+-/// Structure representing the date in local time with nanosecond precision.
++/// Structure representing the UTC date with nanosecond precision.
+ #[derive(Debug)]
+ pub struct LocalTime {
+     /// Seconds in current minute.
+@@ -79,7 +79,7 @@
+         // SAFETY: Safe because the parameters are valid.
+         unsafe {
+             libc::clock_gettime(libc::CLOCK_REALTIME, &mut timespec);
+-            libc::localtime_r(&timespec.tv_sec, &mut tm);
++            libc::gmtime_r(&timespec.tv_sec, &mut tm);
+         }
+ 
+         LocalTime {

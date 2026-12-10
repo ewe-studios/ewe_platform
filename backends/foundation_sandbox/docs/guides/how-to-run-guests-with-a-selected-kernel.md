@@ -1,0 +1,88 @@
+# How to run guests with a selected kernel
+
+Use matching preview host and guest programs for a custom kernel and a Sandboxfile `ADD` build.
+Use an AMD64 Linux execution host for the procedures below.
+Prepare the required kernel and guest files before you start a sandbox.
+
+## Start a Firecracker Python guest
+
+Use the [Firecracker demo recipes](../../../../examples/firecracker-sandbox-demo/README.md) to prepare `vmlinux` and `rootfs.ext4`.
+Run from the directory that contains these two files.
+
+```sh
+ewe_sandbox run --driver firecracker --kernel ./vmlinux --rootfs ./rootfs.ext4 \
+  -- /usr/bin/python3 --version
+```
+
+The guest prints its Python version and stops when that command exits.
+For the two-service demo, use the prepared image with `/opt/firecracker-demo/server.py`.
+
+In two Linux terminals, start separate guests with separate published loopback ports.
+
+```sh
+ewe_sandbox run --driver firecracker --kernel ./vmlinux --rootfs ./rootfs.ext4 \
+  --network host --publish 127.0.0.1:18081:8080 \
+  -- /usr/bin/python3 /opt/firecracker-demo/server.py firecracker-first 8080
+```
+
+```sh
+ewe_sandbox run --driver firecracker --kernel ./vmlinux --rootfs ./rootfs.ext4 \
+  --network host --publish 127.0.0.1:18082:8080 \
+  -- /usr/bin/python3 /opt/firecracker-demo/server.py firecracker-second 8080
+```
+
+In another Linux terminal, request each service's identity.
+
+```sh
+curl --noproxy '*' -fsS http://127.0.0.1:18081/identity
+curl --noproxy '*' -fsS http://127.0.0.1:18082/identity
+```
+
+The replies are `firecracker-first` and `firecracker-second`.
+Press Ctrl-C in each guest terminal. After the first stops, only the second responds.
+The recorded demo check uses a managed control plane and verifies the additional guest isolation checks.
+
+## Start an agent guest
+
+Use the [agent demo recipes](../../../../examples/sandbox-agent-demo/README.md) to prepare the matching disk and kernel.
+The image includes an agent fixture that supplies deterministic replies without a model account.
+
+```sh
+ewe_sandbox run --driver firecracker --kernel ./builds/amd64/vmlinux \
+  --rootfs ./builds/guest.ext4 -- /opt/agent-demo/start-service.sh example
+```
+
+The service listens on guest loopback port 7443. Press Ctrl-C to stop it.
+For the Linux libkrun variant, use a libkrun-profile kernel and the same verified guest disk.
+
+```sh
+ewe_sandbox run --driver libkrun --kernel ./builds/libkrun/amd64/vmlinux \
+  --rootfs ./builds/guest.ext4 -- /bin/uname -r
+```
+
+Here the libkrun profile output is in a separate directory. The checked kernel reports Linux 6.12.62.
+The agent acceptance check verifies streamed replies and teardown in two guests.
+
+## Start a named sandbox on a remote host
+
+With `ewe_sandbox create --kernel PATH`, the client sends the pathname without the file bytes.
+The execution host resolves that path on its own filesystem.
+For the catalog workflow, enroll the host and [install the staged catalog](how-to-install-staged-release-artifacts.md) there.
+In the client terminal, replace `baremetal` with the saved host name.
+
+```sh
+ewe_sandbox create --host baremetal --name alpine-demo --driver firecracker \
+  --image ewe/alpine:3.22.8 --kernel-name ewe/linux-kernel:6.1.155
+ewe_sandbox exec --host baremetal --name alpine-demo -- /bin/uname -r
+ewe_sandbox stop --host baremetal --name alpine-demo
+```
+
+The guest reports kernel `6.1.155`. This example uses the verified preview catalog.
+Guest file uploads write into an already running sandbox.
+[Project deployment](../../../../specifications/100-sandbox-hosts-and-deployment/features/04-project-deployment/feature.md)
+plans one transfer of a client-local kernel and matching guest disk.
+The planned path supports any authenticated client, including another control plane through the public library.
+The client streams the files. The execution host verifies and stores them before it boots the guest.
+That transfer is pending.
+
+See the [release and build acceptance record](README.md#release-and-builds) for the scope of each proof.

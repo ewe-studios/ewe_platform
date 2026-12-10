@@ -57,6 +57,29 @@ pub struct SandboxLimits {
     /// Default 5 s. The calls are local or one hop.
     #[serde(with = "duration_millis")]
     pub rpc_timeout: Duration,
+    /// The most time Create waits without a new stage or additional bytes.
+    ///
+    /// Default 60 s, matching the nginx proxy read timeout.
+    #[serde(with = "duration_millis", default = "default_create_idle")]
+    pub create_idle_timeout: Duration,
+    /// A stage budget for work without a measurable byte count.
+    ///
+    /// When absent, use [`Self::create_idle_timeout`].
+    #[serde(default)]
+    pub create_opaque_timeout_ms: Option<u64>,
+    /// The most time Create waits without receiving any event.
+    ///
+    /// Default 30 s, matching the Caddy HTTP idle check interval.
+    #[serde(with = "duration_millis", default = "default_create_silence")]
+    pub create_silence_timeout: Duration,
+    /// A fixed caller deadline in milliseconds, when supplied.
+    #[serde(default)]
+    pub create_timeout_ms: Option<u64>,
+    /// The interval between Create heartbeats during an opaque wait.
+    ///
+    /// Default 10 s, below the default stream silence limit.
+    #[serde(with = "duration_millis", default = "default_create_heartbeat")]
+    pub create_heartbeat_interval: Duration,
     /// The largest message that a server reads.
     ///
     /// Default 4 MiB: the default maximum message size of the gRPC protocol.
@@ -89,6 +112,10 @@ pub struct SandboxLimits {
     /// Default 60 s: the `client_body_timeout` default of nginx.
     #[serde(with = "duration_millis")]
     pub upload_idle_timeout: Duration,
+    /// The maximum number of verified pending workload receipts per listener.
+    /// Default 100, which matches the recommended concurrent stream limit in RFC 9113.
+    #[serde(default = "default_workload_receipts")]
+    pub max_workload_receipts: usize,
     /// The time one input write retries for queue space.
     ///
     /// Default 30 s: half of the `send_timeout` default of nginx (60 s).
@@ -107,6 +134,22 @@ pub struct SandboxLimits {
     ///
     /// Default 4096: `PATH_MAX` on Linux. A longer path fails the unpack.
     pub max_unpack_path_bytes: usize,
+}
+
+fn default_create_idle() -> Duration {
+    Duration::from_secs(60)
+}
+
+fn default_create_silence() -> Duration {
+    Duration::from_secs(30)
+}
+
+fn default_workload_receipts() -> usize {
+    100
+}
+
+fn default_create_heartbeat() -> Duration {
+    Duration::from_secs(10)
 }
 
 /// The default number of start retries (issue #1361).
@@ -133,6 +176,11 @@ impl Default for SandboxLimits {
             start_settle: default_start_settle(),
             shutdown_grace: Duration::from_secs(5),
             rpc_timeout: Duration::from_secs(5),
+            create_idle_timeout: default_create_idle(),
+            create_opaque_timeout_ms: None,
+            create_silence_timeout: default_create_silence(),
+            create_timeout_ms: None,
+            create_heartbeat_interval: default_create_heartbeat(),
             max_message_bytes: 4 * 1024 * 1024,
             chunk_bytes: 64 * 1024,
             max_exec_sessions: 128,
@@ -140,6 +188,7 @@ impl Default for SandboxLimits {
             max_error_message: 64 * 1024,
             output_drain_timeout: Duration::from_secs(2),
             upload_idle_timeout: Duration::from_secs(60),
+            max_workload_receipts: default_workload_receipts(),
             input_retry_timeout: Duration::from_secs(30),
             max_unpack_entries: 1_000_000,
             max_unpack_bytes: 16 * 1024 * 1024 * 1024,
@@ -461,6 +510,18 @@ pub struct ArtifactLimits {
     /// sends no byte in this time fails the download.
     #[serde(with = "duration_millis")]
     pub idle_timeout: Duration,
+    /// Minimum interval between measured download updates for Create.
+    ///
+    /// Default 250 ms. The first bytes and each new stage are immediate.
+    #[serde(
+        with = "duration_millis",
+        default = "default_artifact_progress_interval"
+    )]
+    pub progress_interval: Duration,
+}
+
+fn default_artifact_progress_interval() -> Duration {
+    Duration::from_millis(250)
 }
 
 impl Default for ArtifactLimits {
@@ -473,6 +534,7 @@ impl Default for ArtifactLimits {
             chunk_bytes: 64 * 1024,
             connect_timeout: Duration::from_secs(10),
             idle_timeout: Duration::from_secs(60),
+            progress_interval: default_artifact_progress_interval(),
         }
     }
 }
@@ -533,6 +595,13 @@ impl ArtifactLimits {
         self
     }
 
+    /// Replaces [`Self::progress_interval`].
+    #[must_use]
+    pub fn with_progress_interval(mut self, value: Duration) -> Self {
+        self.progress_interval = value;
+        self
+    }
+
     /// Whether every time and every size limit is more than zero.
     #[must_use]
     pub fn all_positive(&self) -> bool {
@@ -543,6 +612,7 @@ impl ArtifactLimits {
             && self.chunk_bytes > 0
             && !self.connect_timeout.is_zero()
             && !self.idle_timeout.is_zero()
+            && !self.progress_interval.is_zero()
     }
 }
 
@@ -594,21 +664,25 @@ impl SandboxLimits {
         if driver == Some(super::ids::DriverId::CloudflareContainer) {
             let limits = self.for_cloudflare();
             let wait = limits.create_deadline();
-            return limits.with_rpc_timeout(wait);
+            let limits = limits.with_rpc_timeout(wait);
+            if limits.create_opaque_timeout_ms.is_none() {
+                return limits.with_create_opaque_timeout(wait);
+            }
+            return limits;
         }
         self
     }
 
-    /// The deadline of one create: the driver launch, the readiness wait and
-    /// `Prepare`.
-    ///
-    /// A create runs the driver launch, the readiness wait and `Prepare`, so
-    /// its deadline is the boot deadline and not the deadline of one call.
-    /// The remote client and the server read this one value. Reading it
-    /// through this method keeps the limit's name out of a boundary module.
+    /// The deadline for driver launch, guest readiness, and `Prepare`.
     #[must_use]
     pub fn create_deadline(&self) -> Duration {
         self.boot_timeout
+    }
+
+    /// A fixed caller deadline for the remote operation, when set.
+    #[must_use]
+    pub fn create_timeout(&self) -> Option<Duration> {
+        self.create_timeout_ms.map(Duration::from_millis)
     }
 
     /// Replaces [`Self::shutdown_grace`].
@@ -622,6 +696,61 @@ impl SandboxLimits {
     #[must_use]
     pub fn with_rpc_timeout(mut self, value: Duration) -> Self {
         self.rpc_timeout = value;
+        self
+    }
+
+    /// Replaces [`Self::create_idle_timeout`].
+    #[must_use]
+    pub fn with_create_idle_timeout(mut self, value: Duration) -> Self {
+        self.create_idle_timeout = value;
+        self
+    }
+
+    /// Sets the budget for one stage without a measurable byte count.
+    #[must_use]
+    pub fn with_create_opaque_timeout(mut self, value: Duration) -> Self {
+        self.create_opaque_timeout_ms = Some(u64::try_from(value.as_millis()).unwrap_or(u64::MAX));
+        self
+    }
+
+    /// Replaces [`Self::create_silence_timeout`].
+    #[must_use]
+    pub fn with_create_silence_timeout(mut self, value: Duration) -> Self {
+        self.create_silence_timeout = value;
+        self
+    }
+
+    /// Sets a fixed deadline for a remote create.
+    #[must_use]
+    pub fn with_create_timeout(mut self, value: Duration) -> Self {
+        self.create_timeout_ms = Some(u64::try_from(value.as_millis()).unwrap_or(u64::MAX));
+        self
+    }
+
+    /// Apply optional caller timeout overrides given in seconds.
+    #[must_use]
+    pub fn with_create_timeout_seconds(
+        mut self,
+        idle: Option<u64>,
+        opaque: Option<u64>,
+        overall: Option<u64>,
+    ) -> Self {
+        if let Some(seconds) = idle {
+            self = self.with_create_idle_timeout(Duration::from_secs(seconds));
+        }
+        if let Some(seconds) = opaque {
+            self = self.with_create_opaque_timeout(Duration::from_secs(seconds));
+        }
+        if let Some(seconds) = overall {
+            self = self.with_create_timeout(Duration::from_secs(seconds));
+        }
+        self
+    }
+
+    /// Replaces [`Self::create_heartbeat_interval`].
+    #[must_use]
+    pub fn with_create_heartbeat_interval(mut self, value: Duration) -> Self {
+        self.create_heartbeat_interval = value;
         self
     }
 
@@ -664,6 +793,13 @@ impl SandboxLimits {
     #[must_use]
     pub fn with_output_drain_timeout(mut self, value: Duration) -> Self {
         self.output_drain_timeout = value;
+        self
+    }
+
+    /// Replaces [`Self::max_workload_receipts`].
+    #[must_use]
+    pub fn with_max_workload_receipts(mut self, value: usize) -> Self {
+        self.max_workload_receipts = value;
         self
     }
 
@@ -715,6 +851,7 @@ impl SandboxLimits {
             && self.max_error_message > 0
             && !self.output_drain_timeout.is_zero()
             && !self.upload_idle_timeout.is_zero()
+            && self.max_workload_receipts > 0
             && !self.input_retry_timeout.is_zero()
             && self.max_unpack_entries > 0
             && self.max_unpack_bytes > 0

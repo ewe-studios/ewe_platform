@@ -22,12 +22,12 @@ use foundation_compact::Duration;
 use foundation_connectrpc::{service, ConnectError, ConnectResult, Request, Response, RpcCtx};
 use foundation_context::Ctx;
 use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_nativeapis::shared::vfs::{VfsError, VfsFileType};
 use foundation_netio::native::ssl::rustls::ServerConfig;
 use serde::{Deserialize, Serialize};
 
 use crate::host_client::{FileHostRegistry, HostIdentity};
 use crate::project_deploy::RegistryFiles;
-use crate::shared::host::SandboxHost;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::Secret;
 
@@ -116,14 +116,14 @@ impl EnrollmentInvite {
         );
         let verifier =
             SecretVerifier::new(DOMAIN, vec![secret.verifying_key()], ctx.clone(), policy);
-        let verified = verifier
+        let claims = verifier
             .verify(encoded)
             .map_err(|_| EnrollmentError::Invite)?;
-        let subject = verified.subject.as_deref().ok_or(EnrollmentError::Invite)?;
+        let subject = claims.subject.as_deref().ok_or(EnrollmentError::Invite)?;
         let (pin, identity) = subject.split_once('.').ok_or(EnrollmentError::Invite)?;
         if pin.len() != 64
             || !pin.bytes().all(|byte| byte.is_ascii_hexdigit())
-            || verified.max_uses != Some(1)
+            || claims.max_uses != Some(1)
         {
             return Err(EnrollmentError::Invite);
         }
@@ -145,6 +145,9 @@ fn invite_policy(endpoint: String, lifetime: Duration) -> VerifyPolicy {
 }
 
 /// Select the HTTPS origin advertised by a managed TCP listener.
+///
+/// # Errors
+/// Returns an endpoint error when the address is invalid or ambiguous.
 pub fn advertised_https_origin(
     bind: std::net::SocketAddr,
     advertised: Option<&str>,
@@ -321,6 +324,48 @@ impl EnrollmentServer {
         })
     }
 
+    pub(crate) fn endpoint(&self) -> &str {
+        &self.endpoint
+    }
+
+    pub(crate) fn local_certificate_is_current(
+        &self,
+        certificate: Option<&super::local_tls::LocalCertificate>,
+    ) -> bool {
+        certificate.is_some_and(|certificate| {
+            certificate.expires_at > now(&self.ctx) && certificate.ca_pem == self.ca.ca_cert_pem()
+        })
+    }
+
+    pub(crate) async fn issue_local_certificate(
+        &self,
+        csr: &str,
+    ) -> Result<super::local_tls::LocalCertificate, EnrollmentError> {
+        let client_name = "local-operator";
+        let cert = self
+            .ca
+            .sign_client_csr(csr, client_name, self.config.client_cert_lifetime)
+            .map_err(storage)?;
+        let record = TrustedClient {
+            client_id: None,
+            client_name: client_name.to_owned(),
+            fingerprint_sha256: cert.fingerprint_sha256,
+            enrolled_at: now(&self.ctx),
+            expires_at: cert.not_after,
+            last_seen_at: None,
+            revoked_at: None,
+        };
+        self.trust
+            .record_enrollment(record, &cert.cert_pem)
+            .await
+            .map_err(storage)?;
+        Ok(super::local_tls::LocalCertificate {
+            client_pem: cert.cert_pem,
+            ca_pem: self.ca.ca_cert_pem().into(),
+            expires_at: cert.not_after,
+        })
+    }
+
     /// The persistent identity returned in authenticated control plane probes.
     #[must_use]
     pub fn identity(&self) -> &HostIdentity {
@@ -333,6 +378,27 @@ impl EnrollmentServer {
     /// Returns an error for an invalid lifetime or signing failure.
     pub fn issue_invite(&self, validity: Duration) -> Result<SignedSecret, EnrollmentError> {
         sign_invitation(&self.issuer, &self.endpoint, self.subject(), validity)
+    }
+
+    /// Issue an invitation for a number of seconds using the saved identity.
+    ///
+    /// # Errors
+    /// Returns an error when the identity, endpoint, or validity is invalid.
+    pub async fn issue_invite_from_state_for_seconds(
+        ctx: Ctx,
+        state_dir: &Path,
+        endpoint: &str,
+        config: EnrollmentConfig,
+        seconds: u64,
+    ) -> Result<SignedSecret, EnrollmentError> {
+        Self::issue_invite_from_state(
+            ctx,
+            state_dir,
+            endpoint,
+            config,
+            Duration::from_secs(seconds),
+        )
+        .await
     }
 
     /// Load the saved identity and issue an invitation without opening its trust database.
@@ -476,22 +542,52 @@ impl ManagedIdentity {
             .trim_start_matches('[')
             .trim_end_matches(']')
             .to_owned();
-        let filesystem = SandboxHost::from_ctx(ctx).map_err(storage)?.fs;
-        filesystem
-            .create_dir_all(state_dir, 0o700)
-            .map_err(storage)?;
-        let trust_dir = state_dir.join(DIRECTORY.trim_start_matches('/'));
-        filesystem
-            .create_dir_all(&trust_dir, 0o700)
-            .map_err(storage)?;
-        let files = NativeFs::new(state_dir).map_err(storage)?;
+        let filesystem = ctx.get::<NativeFs>().ok_or(EnrollmentError::Storage)?;
+        let files = filesystem
+            .open_owned_directory_async(state_dir.to_path_buf(), true, 0o022)
+            .await
+            .map_err(storage)?
+            .ok_or(EnrollmentError::Storage)?;
+        let trust_files = files
+            .open_owned_directory_async(DIRECTORY, true, 0o022)
+            .await
+            .map_err(storage)?
+            .ok_or(EnrollmentError::Storage)?;
+        let trust_dir = trust_files.root().to_path_buf();
         let identity = FileHostRegistry::new(ctx, files.clone())
             .local_identity(ctx)
             .await
             .map_err(storage)?;
+        let mut new_root = ctx
+            .get::<super::local_tls::LocalTlsRoot>()
+            .filter(|root| root.root().join("state") == state_dir);
+        if new_root.is_some() {
+            match trust_files
+                .symlink_metadata_async(format!("/{RECORD}"))
+                .await
+            {
+                Ok(metadata) if metadata.file_type == VfsFileType::Regular => new_root = None,
+                Ok(_) => return Err(EnrollmentError::Storage),
+                Err(error) => match error.current_context() {
+                    VfsError::Io { source } if source.kind() == std::io::ErrorKind::NotFound => {}
+                    VfsError::NotFound { .. } => {}
+                    _ => return Err(EnrollmentError::Storage),
+                },
+            }
+        }
+        let (files, identity_directory) = if let Some(root) = new_root {
+            let scoped = root
+                .filesystem(ctx, true)
+                .await
+                .map_err(storage)?
+                .ok_or(EnrollmentError::Endpoint)?;
+            (scoped, super::local_tls::DIRECTORY)
+        } else {
+            (files, DIRECTORY)
+        };
         let mut records = RegistryFiles::new(ctx, files);
         records.max_record_bytes = config.limits.max_error_message as u64;
-        let (record, ca) = open_identity(ctx, &records, host, config).await?;
+        let (record, ca) = open_identity(ctx, &records, identity_directory, host, config).await?;
         let server_key = CaKey::from_pem(record.server_key.expose()).map_err(storage)?;
         let server = ServerIdentity::from_pem(&record.server_cert, &server_key).map_err(storage)?;
         let key = SigningKey::from_pkcs8_pem(record.signing_key.expose(), None).map_err(storage)?;
@@ -509,22 +605,23 @@ impl ManagedIdentity {
 async fn open_identity(
     ctx: &Ctx,
     records: &RegistryFiles<NativeFs>,
+    directory: &str,
     host: String,
     config: &EnrollmentConfig,
 ) -> Result<(IdentityRecord, CertificateAuthority), EnrollmentError> {
     let _guard = records
-        .lock(DIRECTORY, "identity.lock")
+        .lock(directory, "identity.lock")
         .await
         .map_err(storage)?;
     let saved: Option<IdentityRecord> = records
-        .read_private_file(format!("{DIRECTORY}/{RECORD}"))
+        .read_private_file(format!("{directory}/{RECORD}"))
         .await
         .map_err(storage)?;
     let Some(mut record) = saved else {
         let record = IdentityRecord::new(ctx, host, config)?;
         let ca = record.authority(ctx)?;
         records
-            .write_private_file(DIRECTORY, RECORD, &record)
+            .write_private_file(directory, RECORD, &record)
             .await
             .map_err(storage)?;
         return Ok((record, ca));
@@ -546,7 +643,7 @@ async fn open_identity(
         record.server_cert = certificate.cert_pem().into();
         record.server_expires_at = now.saturating_add(config.server_cert_lifetime.as_secs());
         records
-            .write_private_file(DIRECTORY, RECORD, &record)
+            .write_private_file(directory, RECORD, &record)
             .await
             .map_err(storage)?;
     }

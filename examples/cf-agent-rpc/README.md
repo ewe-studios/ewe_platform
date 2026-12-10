@@ -49,3 +49,50 @@ caller, so a forged header has no effect.
 `DestroyInstance` uploads the session history to R2 as gzip JSON lines, then
 deletes the DO storage. A failed upload keeps the storage and reports
 `UNAVAILABLE`.
+
+## Verify two owners with the same instance name
+
+Build the example with `worker-build --release` from this directory.
+Use a private directory for three fixture files.
+
+| File | Contents |
+| --- | --- |
+| `public.json` | Public keys for the local Worker's signed-secret verifier. |
+| `owner-a` | A signed Agent RPC access secret for the first test owner. |
+| `owner-b` | A signed Agent RPC access secret for the second test owner. |
+
+Set the audience of both fixture secrets to `https://agents.fixture.invalid`.
+Use separate test identities. Use keys that belong to the fixture.
+Set `CF_AGENT_RPC_FIXTURE_DIR` to that directory and `EWE_WRANGLER_BIN` to the Wrangler executable.
+Run this command from the workspace root.
+
+```sh
+node examples/cf-agent-rpc/test/owner-isolation.mjs
+```
+
+The fixture starts a local Worker with a model stub. Both creates must succeed.
+The model stub checks each owner's prompt history, and the fixture checks that both records are removed.
+The command fails if either fixture identity is missing.
+
+## Verify Workers AI over Connect and gRPC-Web
+
+Use a disposable Worker with a Workers AI model and its own instance store.
+Use a signed fixture access credential for that Worker's public URL.
+Supply these settings through the environment. Keep the credential out of the repository.
+
+| Setting | Value |
+| --- | --- |
+| `CF_AGENT_RPC_URL` | The fixture Worker's base URL. |
+| `CF_AGENT_RPC_TOKEN` | The fixture owner's access credential. |
+| `CF_AGENT_RPC_MODEL` | The declared Workers AI model name. |
+| `CF_AGENT_RPC_EXPECTED_TEXT` | Optional exact text from a deterministic model fixture. |
+
+Run from the workspace root.
+
+```sh
+cargo test --locked --profile uat -p foundation_ai_agentrpc --features testing --test mod \
+  workers_ai_streams_over_connect_and_grpc_web -- --ignored --nocapture
+```
+
+The test checks nonempty text, one Done event, and the terminal status for each protocol.
+It destroys each instance after the turn. Remove the disposable Worker and its resources after the check.

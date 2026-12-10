@@ -1,0 +1,341 @@
+//! Apply and inspect one Worker-wide Access application.
+
+use serde::{Deserialize, Serialize};
+
+use foundation_context::Ctx;
+
+use crate::deploy::host::StagedWorker;
+use crate::deploy::{
+    validate, Binding, DeployError, DeploymentApi, DeploymentPlan, PreparedWorkerBundle,
+};
+use crate::generated::access::{
+    access_applications_add_an_application_request,
+    access_applications_get_an_access_application_request,
+    access_applications_list_access_applications_request, AccessAppRequest, AccessAppResponse,
+    AccessApplicationsAddAnApplicationArgs, AccessApplicationsGetAnAccessApplicationArgs,
+    AccessApplicationsListAccessApplicationsArgs, AccessDestination, AccessExactEmail,
+    AccessExactEmailSelector, AccessPersonalOauthConfiguration, AccessPersonalOauthRegistration,
+    AccessPersonalWorkerPolicy, AccessPersonalWorkerRequest, AccessPolicySelector,
+    AccessWorkerDestination,
+};
+use crate::generated::workers::{
+    worker_script_post_subdomain_request, WorkerScriptPostSubdomainArgs,
+    WorkerScriptPostSubdomainRequest,
+};
+
+use super::GeneratedCloudflareApi;
+
+/// The provider identities recorded for one personal Worker.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct PersonalAccessApplication {
+    /// Immutable Cloudflare Worker identifier.
+    pub worker_tag: String,
+    /// Access application identifier.
+    pub app_id: String,
+    /// Application audience configured on the Worker.
+    pub audience: String,
+}
+
+impl GeneratedCloudflareApi {
+    /// Stage the reserved Worker without giving it an active Access audience.
+    ///
+    /// The caller must durably reserve the Worker name before this operation.
+    /// The project bundle must contain the personal Worker authentication gate.
+    ///
+    /// # Errors
+    /// Returns an error for invalid inputs or when Cloudflare rejects staging.
+    pub async fn stage_personal_worker(
+        &self,
+        ctx: &Ctx,
+        plan: &DeploymentPlan,
+        bundle: &PreparedWorkerBundle,
+    ) -> Result<String, DeployError> {
+        validate(plan)?;
+        let mut bootstrap = plan.clone();
+        bootstrap.secrets.clear();
+        bootstrap.routes.clear();
+        set_access_bindings(&mut bootstrap, None);
+        if !matches!(
+            self.stage_prepared_worker(ctx, &bootstrap, bundle, &[])
+                .await?,
+            StagedWorker::FirstDeployment(_)
+        ) {
+            return Err(identity_error(
+                "the reserved personal Worker is already present",
+            ));
+        }
+        self.set_personal_url(&plan.worker.name, false).await?;
+        self.worker_tag(&plan.worker.name)
+            .await?
+            .ok_or_else(|| identity_error("the staged Worker has no immutable tag"))
+    }
+
+    /// Prepare a project plan for the saved Access application.
+    ///
+    /// This only checks the app. An administrator can edit its policies.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid team or an app that does not cover this Worker.
+    pub async fn personal_plan(
+        &self,
+        mut plan: DeploymentPlan,
+        team: &str,
+        selected: &PersonalAccessApplication,
+    ) -> Result<DeploymentPlan, DeployError> {
+        if team.is_empty()
+            || team.starts_with('-')
+            || team.ends_with('-')
+            || !team
+                .bytes()
+                .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-')
+        {
+            return Err(identity_error("the Access team label is invalid"));
+        }
+        if self.worker_tag(&plan.worker.name).await?.as_deref() != Some(&selected.worker_tag) {
+            return Err(identity_error("the personal Worker identity changed"));
+        }
+        self.verify_personal_access(selected).await?;
+        set_access_bindings(&mut plan, Some((team, &selected.audience)));
+        validate(&plan)?;
+        Ok(plan)
+    }
+
+    /// Enable the provider address only after verifying Worker-wide coverage.
+    ///
+    /// # Errors
+    /// Returns an error if the saved identity changed or address activation failed.
+    pub async fn enable_personal_worker(
+        &self,
+        name: &str,
+        selected: &PersonalAccessApplication,
+    ) -> Result<(), DeployError> {
+        if self.worker_tag(name).await?.as_deref() != Some(&selected.worker_tag) {
+            return Err(identity_error("the personal Worker identity changed"));
+        }
+        self.verify_personal_access(selected).await?;
+        self.set_personal_url(name, true).await
+    }
+
+    /// Read the immutable tag of one Worker. Access uses this tag as its destination.
+    ///
+    /// # Errors
+    /// Returns an error if Cloudflare refuses the read or omits the immutable tag.
+    pub async fn worker_tag(&self, name: &str) -> Result<Option<String>, DeployError> {
+        self.list_scripts()
+            .await?
+            .into_iter()
+            .find(|worker| worker.id.as_deref() == Some(name))
+            .map(|worker| {
+                worker
+                    .tag
+                    .filter(|tag| !tag.is_empty())
+                    .ok_or_else(|| identity_error("Cloudflare returned no immutable Worker tag"))
+            })
+            .transpose()
+    }
+
+    /// Create protection for all addresses of the given Worker.
+    ///
+    /// # Errors
+    /// Returns an error if the application cannot be created or verified.
+    pub async fn create_personal_access(
+        &self,
+        name: &str,
+        worker_tag: &str,
+        email: &str,
+    ) -> Result<PersonalAccessApplication, DeployError> {
+        let response = access_applications_add_an_application_request(
+            self.http.clone(),
+            &AccessApplicationsAddAnApplicationArgs {
+                account_id: self.account_id.clone(),
+                body: AccessAppRequest::AccessPersonalWorkerRequest(AccessPersonalWorkerRequest {
+                    r#type: "self_hosted".into(),
+                    name: name.into(),
+                    destinations: vec![AccessDestination::AccessWorkerDestination(
+                        AccessWorkerDestination {
+                            r#type: "worker".into(),
+                            worker_id: worker_tag.into(),
+                        },
+                    )],
+                    oauth_configuration: AccessPersonalOauthConfiguration {
+                        enabled: true,
+                        dynamic_client_registration: AccessPersonalOauthRegistration {
+                            enabled: true,
+                            allow_any_on_loopback: true,
+                        },
+                    },
+                    policies: vec![AccessPersonalWorkerPolicy {
+                        decision: "allow".into(),
+                        name: "Initial access".into(),
+                        include: vec![AccessPolicySelector::AccessExactEmailSelector(
+                            AccessExactEmailSelector {
+                                email: AccessExactEmail {
+                                    email: email.into(),
+                                },
+                            },
+                        )],
+                    }],
+                }),
+            },
+            &self.base_url,
+            Some(self.auth()),
+        )
+        .await
+        .map_err(|_| identity_error("Cloudflare refused to create the Access application"))?;
+        let selected = confirmed_application(response.body.result, worker_tag)?;
+        self.verify_personal_access(&selected).await?;
+        Ok(selected)
+    }
+
+    /// Recover the Access application of a reserved Worker after an interrupted create.
+    ///
+    /// # Errors
+    /// Returns an error if the provider read fails or access ownership is ambiguous.
+    pub async fn recover_personal_access(
+        &self,
+        name: &str,
+        worker_tag: &str,
+    ) -> Result<Option<PersonalAccessApplication>, DeployError> {
+        let response = access_applications_list_access_applications_request(
+            self.http.clone(),
+            &AccessApplicationsListAccessApplicationsArgs {
+                account_id: self.account_id.clone(),
+                search: Some(name.into()),
+                ..Default::default()
+            },
+            &self.base_url,
+            Some(self.auth()),
+        )
+        .await
+        .map_err(|_| {
+            identity_error("Cloudflare refused to inspect the reserved Access application")
+        })?;
+        let mut selected = None;
+        for app in response.body.result.unwrap_or_default() {
+            let AccessAppResponse::AccessPersonalWorkerResponse(ref candidate) = app else {
+                return Err(identity_error(
+                    "the reserved Access application has an unexpected type",
+                ));
+            };
+            let attaches_worker = candidate.destinations.iter().any(|destination| {
+                matches!(destination, AccessDestination::AccessWorkerDestination(destination)
+                    if destination.worker_id == worker_tag)
+            });
+            if attaches_worker {
+                if selected.is_some() {
+                    return Err(identity_error(
+                        "multiple Access applications match the Worker",
+                    ));
+                }
+                selected = Some(confirmed_application(Some(app), worker_tag)?);
+            }
+        }
+        if let Some(selected) = &selected {
+            self.verify_personal_access(selected).await?;
+        }
+        Ok(selected)
+    }
+
+    /// Read the saved app and verify its destination, audience, and Managed OAuth mode.
+    ///
+    /// # Errors
+    /// Returns an error for an absent application or changed identity.
+    pub async fn verify_personal_access(
+        &self,
+        selected: &PersonalAccessApplication,
+    ) -> Result<(), DeployError> {
+        let response = access_applications_get_an_access_application_request(
+            self.http.clone(),
+            &AccessApplicationsGetAnAccessApplicationArgs {
+                account_id: self.account_id.clone(),
+                app_id: selected.app_id.clone(),
+            },
+            &self.base_url,
+            Some(self.auth()),
+        )
+        .await
+        .map_err(|_| identity_error("Cloudflare refused to read the Access application"))?;
+        let actual = confirmed_application(response.body.result, &selected.worker_tag)?;
+        if &actual != selected {
+            return Err(identity_error("the Access application identity changed"));
+        }
+        Ok(())
+    }
+
+    async fn set_personal_url(&self, name: &str, enabled: bool) -> Result<(), DeployError> {
+        worker_script_post_subdomain_request(
+            self.http.clone(),
+            &WorkerScriptPostSubdomainArgs {
+                account_id: self.account_id.clone(),
+                script_name: name.to_string(),
+                body: WorkerScriptPostSubdomainRequest {
+                    enabled,
+                    previews_enabled: Some(false),
+                },
+            },
+            &self.base_url,
+            Some(self.auth()),
+        )
+        .await
+        .map_err(|_| identity_error("Cloudflare refused to set the personal Worker address"))?;
+        Ok(())
+    }
+}
+
+fn set_access_bindings(plan: &mut DeploymentPlan, audience: Option<(&str, &str)>) {
+    const MODE: &str = "EWE_SANDBOX_ACCESS_MODE";
+    const TEAM: &str = "EWE_SANDBOX_ACCESS_TEAM";
+    const AUDIENCE: &str = "EWE_SANDBOX_ACCESS_AUDIENCE";
+    plan.bindings
+        .retain(|binding| !matches!(binding.name(), MODE | TEAM | AUDIENCE));
+    plan.bindings.push(Binding::PlainText {
+        name: MODE.into(),
+        value: "personal".into(),
+    });
+    if let Some((team, audience)) = audience {
+        plan.bindings.extend([
+            Binding::PlainText {
+                name: TEAM.into(),
+                value: team.into(),
+            },
+            Binding::PlainText {
+                name: AUDIENCE.into(),
+                value: audience.into(),
+            },
+        ]);
+    }
+}
+
+fn confirmed_application(
+    response: Option<AccessAppResponse>,
+    worker_tag: &str,
+) -> Result<PersonalAccessApplication, DeployError> {
+    if let Some(AccessAppResponse::AccessPersonalWorkerResponse(app)) = response {
+        let exact_destination = matches!(
+            app.destinations.as_slice(),
+            [AccessDestination::AccessWorkerDestination(destination)]
+                if destination.r#type == "worker" && destination.worker_id == worker_tag
+        );
+        if app.r#type == "self_hosted"
+            && exact_destination
+            && !app.aud.is_empty()
+            && !app.id.is_empty()
+            && app.oauth_configuration.and_then(|oauth| oauth.enabled) == Some(true)
+        {
+            return Ok(PersonalAccessApplication {
+                worker_tag: worker_tag.into(),
+                app_id: app.id,
+                audience: app.aud,
+            });
+        }
+    }
+    Err(identity_error(
+        "Access does not protect exactly the selected Worker with Managed OAuth",
+    ))
+}
+
+fn identity_error(reason: &str) -> DeployError {
+    DeployError::Conflict {
+        message: reason.into(),
+    }
+}

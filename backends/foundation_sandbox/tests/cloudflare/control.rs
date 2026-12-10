@@ -67,8 +67,8 @@ fn restore_live() {
 
 #[test]
 fn restore_preserves_the_record_of_a_retired_driver() {
+    use foundation_db::core::storage_provider::BlobStore;
     use foundation_sandbox::shared::cloudflare::store::SANDBOX_KEY;
-    use foundation_sandbox::shared::cloudflare::DoStorage;
     use foundation_sandbox::shared::driver::StoredRecord;
     use foundation_sandbox::shared::ids::DriverId;
     use foundation_sandbox::shared::limits::SandboxLimits;
@@ -104,7 +104,7 @@ fn restore_preserves_the_record_of_a_retired_driver() {
         }
     ));
     assert_eq!(
-        block_on(h.storage.get(SANDBOX_KEY)).expect("read"),
+        block_on(h.storage.get_blob(SANDBOX_KEY)).expect("read"),
         Some(bytes)
     );
 }
@@ -532,4 +532,49 @@ fn create_readiness_parks_on_the_timer_once_per_attempt() {
         .count();
     assert_eq!(short_waits, 20, "one back-off wait for each retry attempt");
     assert_eq!(progress, 4, "the create reports its four progress points");
+}
+
+#[test]
+fn a_fresh_object_expires_only_a_pending_create() {
+    use foundation_connectrpc::CancelSignal;
+    use foundation_sandbox::shared::cloudflare::ContainerStart;
+
+    let h = Harness::new(1733, true, false);
+    let start = || {
+        h.container
+            .start(ContainerStart {
+                entrypoint: Vec::new(),
+                enable_internet: false,
+                env: Vec::new(),
+            })
+            .expect("start the fixture container");
+    };
+    let planner = support::planner(&h, Some(h.id()));
+    start();
+    block_on(planner.on_alarm());
+    assert!(
+        h.container.is_running(),
+        "the alarm leaves an unclaimed container alone"
+    );
+    block_on(planner.arm_create_expiry(CancelSignal::default())).expect("arm Create expiry");
+    drop(planner);
+
+    let planner = support::planner(&h, None);
+    let budget = planner.config().idle_timeout;
+    h.clock.advance_wall(budget / 2);
+    block_on(planner.on_alarm());
+    assert!(
+        h.container.is_running(),
+        "the pending Create is inside its idle budget"
+    );
+    assert!(h.alarm.value().is_some(), "the expiry is still armed");
+
+    h.clock.advance_wall(budget / 2);
+    block_on(planner.on_alarm());
+    assert!(
+        !h.container.is_running(),
+        "expiry destroys the uncommitted container"
+    );
+    assert_eq!(h.container.destroy_count(), 1);
+    assert_eq!(h.alarm.value(), None);
 }

@@ -44,7 +44,7 @@ struct LocalRecord {
     identity: HostIdentity,
 }
 
-fn registry_error(error: RegistryError) -> NamedHostError {
+fn registry_error(error: &RegistryError) -> NamedHostError {
     match error {
         RegistryError::Busy => NamedHostError::RegistryBusy,
         _ => NamedHostError::RegistryFailure,
@@ -61,7 +61,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileHostRegistry<F> {
             .0
             .read_file::<LocalRecord>(path.clone())
             .await
-            .map_err(registry_error)?
+            .map_err(|error| registry_error(&error))?
         {
             return Ok(record.identity);
         }
@@ -70,7 +70,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileHostRegistry<F> {
             .0
             .read_file::<LocalRecord>(path)
             .await
-            .map_err(registry_error)?
+            .map_err(|error| registry_error(&error))?
         {
             return Ok(record.identity);
         }
@@ -86,7 +86,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileHostRegistry<F> {
         self.0
             .write_file(DIRECTORY, LOCAL_IDENTITY, &record)
             .await
-            .map_err(registry_error)?;
+            .map_err(|error| registry_error(&error))?;
         Ok(record.identity)
     }
 
@@ -95,7 +95,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileHostRegistry<F> {
             .0
             .read_file(format!("{DIRECTORY}/{RECORDS}"))
             .await
-            .map_err(registry_error)?
+            .map_err(|error| registry_error(&error))?
             .unwrap_or_default())
     }
 
@@ -103,14 +103,14 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileHostRegistry<F> {
         self.0
             .write_file(DIRECTORY, RECORDS, records)
             .await
-            .map_err(registry_error)
+            .map_err(|error| registry_error(&error))
     }
 
     async fn lock(&self) -> Result<F::Guard, NamedHostError> {
         self.0
             .lock(DIRECTORY, ".lock")
             .await
-            .map_err(registry_error)
+            .map_err(|error| registry_error(&error))
     }
 }
 
@@ -141,6 +141,10 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> HostRegistry for FileHostRegis
             .into_iter()
             .find(|host| &host.registration.name == name)
             .ok_or_else(|| NamedHostError::UnknownHost { name: name.clone() })
+    }
+
+    async fn hosts(&self) -> Result<Vec<RegisteredHost>, NamedHostError> {
+        Ok(self.read().await?.hosts)
     }
 
     async fn routes(&self, name: &SlaveName) -> Result<Vec<SandboxRoute>, NamedHostError> {
@@ -176,6 +180,34 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> HostRegistry for FileHostRegis
             return Err(NamedHostError::DuplicateRoute { name: route.name });
         }
         records.routes.push(route);
+        self.write(&records).await
+    }
+
+    async fn replace_route(
+        &self,
+        previous: &SandboxRoute,
+        replacement: SandboxRoute,
+    ) -> Result<(), NamedHostError> {
+        if previous.host != replacement.host
+            || previous.name != replacement.name
+            || previous.identity != replacement.identity
+        {
+            return Err(NamedHostError::RegistryFailure);
+        }
+        let _guard = self.lock().await?;
+        let mut records = self.read().await?;
+        let current = records
+            .routes
+            .iter_mut()
+            .find(|route| route.host == previous.host && route.name == previous.name)
+            .ok_or(NamedHostError::RegistryFailure)?;
+        if current == &replacement {
+            return Ok(());
+        }
+        if current != previous {
+            return Err(NamedHostError::RegistryFailure);
+        }
+        *current = replacement;
         self.write(&records).await
     }
 

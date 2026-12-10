@@ -362,7 +362,10 @@ fn project_sandbox_only_build_renders_an_independent_worker_with_two_classes() {
         plan.migrations[0].new_sqlite_classes,
         ["SandboxDo", "SandboxIndexDo"]
     );
-    assert!(plan.migrations[0].renamed_classes.is_empty());
+    assert_eq!(
+        plan.migrations[0].renamed_classes,
+        [] as [(String, String); 0]
+    );
 
     let toml = wrangler_toml_with_build(&plan, build.wrangler_build_command());
     assert!(toml.contains(

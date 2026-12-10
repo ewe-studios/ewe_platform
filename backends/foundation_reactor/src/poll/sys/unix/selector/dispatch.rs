@@ -43,10 +43,10 @@ pub enum Selector {
     Epoll(epoll::Selector),
     /// `io_uring` in readiness mode (multishot poll).
     #[cfg(feature = "uring")]
-    Uring(uring::Selector),
+    Uring(Box<uring::Selector>),
     /// `io_uring` in completion mode (multishot recv into a buffer ring).
     #[cfg(feature = "uring")]
-    UringCompletion(uring_completion::Selector),
+    UringCompletion(Box<uring_completion::Selector>),
 }
 
 /// Forward one method to whichever selector this is.
@@ -116,12 +116,12 @@ impl Selector {
             Backend::Epoll => Ok(Selector::Epoll(epoll::Selector::new()?)),
 
             #[cfg(feature = "uring")]
-            Backend::UringReadiness => Ok(Selector::Uring(uring::Selector::new()?)),
+            Backend::UringReadiness => Ok(Selector::Uring(Box::new(uring::Selector::new()?))),
 
             #[cfg(feature = "uring")]
-            Backend::UringCompletion => {
-                Ok(Selector::UringCompletion(uring_completion::Selector::new()?))
-            }
+            Backend::UringCompletion => Ok(Selector::UringCompletion(Box::new(
+                uring_completion::Selector::new()?,
+            ))),
 
             #[cfg(not(feature = "uring"))]
             Backend::UringReadiness | Backend::UringCompletion => Err(io::Error::new(

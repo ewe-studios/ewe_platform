@@ -247,7 +247,7 @@ impl ConnIo {
                 }
                 Ok(())
             }
-            Some(ConnReadiness::Overlay(_)) => {
+            Some(ConnReadiness::Overlay(_) | ConnReadiness::TlsOverlay(..)) => {
                 let waker = waker.clone();
                 let cb: ConnWaker = Arc::new(move || waker.wake_by_ref());
                 self.readiness

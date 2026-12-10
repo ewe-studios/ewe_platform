@@ -11,8 +11,8 @@ crates: ["foundation_sandbox"]
 The owner approves the feature and its implementation on December 7.
 
 The worker for [specification 100](../../../100-sandbox-hosts-and-deployment/progress.md)
-also owns this feature. Changes to the released command go through pull request #1617.
-The new operator name and named host workflows go through draft pull request #1687.
+also owns this feature. Pull requests #1617 and #1687 recorded earlier delivery work.
+The current operator and documentation changes use [pull request #1710](https://github.com/ewe-studios/ewe_platform/pull/1710).
 
 ## Delivery status
 
@@ -22,7 +22,7 @@ The new operator name and named host workflows go through draft pull request #16
 | Public typed operations | The inventory below identifies the remaining operation gaps. |
 | Platform packages | All four host packages pass the integrated check. |
 | Stable installer and shell setup | Release v0.0.8 passes the recorded installer checks. |
-| Direct Firecracker command | The site shows the v0.0.8 command. The current integration artifacts also boot with the direct command. |
+| Direct Firecracker command | Release v0.0.8 passed the direct run check. The site labels its named `ewe_sandbox create` example as a preview. |
 | Driver diagnostics | Keep the guide compatible with the current release. Verify the new selectors before publication. |
 
 ## Glossary
@@ -307,7 +307,7 @@ Scenario: An operator checks all drivers
 Test individual selectors, all-driver selection, unsupported hosts, and denied device access.
 Verify the published command on Linux and the libkrun command on Apple Silicon.
 
-### Run the released Firecracker example
+### Run the historical Firecracker release check
 
 Show the installed command immediately after the Firecracker driver check.
 Use the command directly on AMD64 Linux with Kernel-based Virtual Machine (KVM) access.
@@ -322,28 +322,23 @@ The run command boots the default guest and prints the exact reply.
 Verify guest shutdown and removal of its run directory.
 Ensure the current shell can find the installed command after the first installation.
 
-### Run the released Firecracker sample
+### Run the optional release smoke test
 
-Show the sample command directly after the Firecracker doctor command.
-Pipe the script to Bash with `curl -fsSL`.
-Load the sample from the stable sandbox release selected by the installer. Test the exact published command.
-The current sample requires AMD64 Linux and uses the installed binary to boot a real guest.
-Verify the guest prints `Hello from a Firecracker guest.` and the sample removes its temporary files.
-Ensure the documented sequence can find the installed binary in the current shell after first installation.
+Run the matching script to check a published release on AMD64 Linux with KVM access.
+Check that the guest prints `Hello from a Firecracker guest.` and removes its temporary files.
+Keep this check separate from the operator guide.
 
-### Keep the published guide aligned with the stable release
+### Keep the published guide aligned with each package
 
-Use the current supported command names and options from the latest stable sandbox release.
-Verify each published invocation against the binary that the default installer selects.
-Publish new syntax only after a stable binary supports it.
-When a release changes command syntax, update the site examples and its sample script together.
+Show direct commands after the existing installer and driver check.
+Label commands that require a preview package and identify that package.
+Verify each supported command and option with the documented package.
 Exercise the installation and Firecracker guide in order on a supported Linux host.
-Fail the guide check if the binary rejects a documented command or option.
 
 ### Select release assets for the guide
 
 Publish both scripts as assets of each stable sandbox release from `master`.
-Provide stable project site addresses for the installer and the sample.
+Provide stable addresses for the installer and the optional release test.
 Resolve the sandbox release by product tag and release status.
 Exclude drafts, prereleases, unrelated product releases, and tags outside the history of `master`.
 Serve the matching release assets through the stable entry points.

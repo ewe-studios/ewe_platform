@@ -25,19 +25,24 @@ use crate::generated::workers::{
     public_update_application_request, worker_deployments_create_deployment_request,
     worker_deployments_delete_deployment_request, worker_deployments_get_deployment_request,
     worker_put_script_secret_request, worker_routes_create_route_request,
-    worker_script_list_workers_request, worker_script_post_subdomain_request,
-    worker_script_upload_worker_module_request, worker_subdomain_get_subdomain_request,
-    worker_versions_upload_version_request, CcCreateApplicationRequest,
-    CcDurableObjectsConfigurationScriptAndClass, CcPublicApplication,
+    worker_script_delete_worker_request, worker_script_list_workers_request,
+    worker_script_post_subdomain_request, worker_script_upload_worker_module_request,
+    worker_subdomain_get_subdomain_request, worker_versions_upload_version_request,
+    CcCreateApplicationRequest, CcDurableObjectsConfigurationScriptAndClass, CcPublicApplication,
     CcSandboxApplicationConfiguration, CcUpdateApplicationRequest, PublicCreateApplicationArgs,
     PublicListApplicationsArgs, PublicUpdateApplicationArgs, WorkerDeploymentsCreateDeploymentArgs,
     WorkerDeploymentsDeleteDeploymentArgs, WorkerDeploymentsGetDeploymentArgs,
-    WorkerPutScriptSecretArgs, WorkerRoutesCreateRouteArgs, WorkerScriptListWorkersArgs,
-    WorkerScriptPostSubdomainArgs, WorkerScriptPostSubdomainRequest,
+    WorkerPutScriptSecretArgs, WorkerRoutesCreateRouteArgs, WorkerScriptDeleteWorkerArgs,
+    WorkerScriptListWorkersArgs, WorkerScriptPostSubdomainArgs, WorkerScriptPostSubdomainRequest,
     WorkerScriptUploadWorkerModuleArgs, WorkerSubdomainGetSubdomainArgs,
     WorkerVersionsUploadVersionArgs, WorkersDeploymentRequest, WorkersDeploymentVersion,
     WorkersLimits, WorkersRouteRequest,
 };
+
+#[cfg(feature = "cloudflare_access")]
+mod personal_access;
+#[cfg(feature = "cloudflare_access")]
+pub use personal_access::PersonalAccessApplication;
 
 /// The generated calls of the Cloudflare API.
 #[derive(Clone)]
@@ -148,6 +153,27 @@ impl GeneratedCloudflareApi {
             .into_iter()
             .filter_map(|worker| worker.id)
             .find(|id| id == name))
+    }
+
+    /// Remove the script bound when this account client was configured.
+    /// # Errors
+    /// Returns a provider error when the existing script cannot be removed.
+    pub async fn delete_configured_script(&self) -> Result<(), DeployError> {
+        let result = worker_script_delete_worker_request(
+            self.http.clone(),
+            &WorkerScriptDeleteWorkerArgs {
+                account_id: self.account_id.clone(),
+                script_name: self.worker_name.clone(),
+                force: None,
+            },
+            &self.base_url,
+            Some(self.auth()),
+        )
+        .await;
+        match result {
+            Ok(_) | Err(ApiError::HttpStatus { code: 404, .. }) => Ok(()),
+            Err(error) => Err(operation_error("delete a Worker candidate", error)),
+        }
     }
 
     async fn application(&self, name: &str) -> Result<Option<CcPublicApplication>, DeployError> {

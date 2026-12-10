@@ -10,6 +10,7 @@ use std::sync::Arc;
 use foundation_connectrpc::shared::transport::Transport;
 use foundation_context::Ctx;
 
+use crate::shared::BoxFuture;
 use crate::shared::cloudflare::transport::{BindingSource, ContainerPortTransport};
 use crate::shared::cloudflare::{PortError, PortRequest, PortResponse};
 use crate::shared::driver::SlaveEndpoint;
@@ -17,7 +18,6 @@ use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::SlaveConnector;
 use crate::shared::ids::SandboxId;
 use crate::shared::limits::SandboxLimits;
-use crate::shared::BoxFuture;
 
 /// One service binding that answers a request.
 ///
@@ -52,7 +52,7 @@ impl DoSlaveConnector {
 impl SlaveConnector for DoSlaveConnector {
     fn connect(
         &self,
-        _ctx: &Ctx,
+        ctx: &Ctx,
         endpoint: &SlaveEndpoint,
         _limits: &SandboxLimits,
     ) -> SandboxResult<Arc<dyn Transport>> {
@@ -60,7 +60,7 @@ impl SlaveConnector for DoSlaveConnector {
             SlaveEndpoint::CloudflareDo { binding, name } => {
                 let source =
                     BindingSource::new(binding.clone(), name.clone(), Arc::clone(&self.service));
-                Ok(Arc::new(ContainerPortTransport::new(Arc::new(source))))
+                Ok(Arc::new(ContainerPortTransport::new(Arc::new(source), ctx)))
             }
             _ => Err(SandboxError::InvalidSpec {
                 field: "endpoint".to_string(),

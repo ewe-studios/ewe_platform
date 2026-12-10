@@ -5,10 +5,9 @@ use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
 use std::path::Path;
 use std::sync::Arc;
 
-use foundation_sandbox::native::host::NativeFs;
+use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_sandbox::native::images::build::steps::{plan_add, TarPlan};
 use foundation_sandbox::shared::error::SandboxError;
-use foundation_sandbox::shared::host::HostFs;
 use foundation_sandbox::shared::limits::BuildLimits;
 use foundation_sandbox::shared::unpack::UnpackOptions;
 use foundation_sandbox::shared::BoxByteStream;
@@ -27,8 +26,8 @@ fn plan(
 ) -> foundation_sandbox::shared::error::SandboxResult<
     foundation_sandbox::native::images::build::steps::AddPlan,
 > {
-    let fs: Arc<dyn HostFs> = Arc::new(NativeFs);
-    plan_add(&fs, context, source, destination, None, limits)
+    let fs = NativeFs::for_host(".").expect("the native file scope");
+    crate::pool::block_on(plan_add(&fs, context, source, destination, None, limits))
 }
 
 /// One entry of a tar plan.
@@ -52,8 +51,8 @@ struct TarEntry {
 
 /// The bytes of one tar plan.
 fn tar_bytes(plan: TarPlan) -> Vec<u8> {
-    let fs: Arc<dyn HostFs> = Arc::new(NativeFs);
-    let stream: BoxByteStream = plan.tar_stream(fs);
+    let fs = NativeFs::for_host(".").expect("the native file scope");
+    let stream: BoxByteStream = plan.tar_stream(Arc::new(fs));
     crate::pool::block_on(async move {
         let mut stream = stream;
         let mut bytes = Vec::new();
@@ -179,10 +178,17 @@ fn add_tar_entries() {
         .expect("the tool mode is set");
         symlink("main.sh", context.join("app/link")).expect("the link is made");
     }
-    let fs: Arc<dyn HostFs> = Arc::new(NativeFs);
+    let fs = NativeFs::for_host(".").expect("the native file scope");
     let limits = BuildLimits::default();
-    let built = plan_add(&fs, &context, "./app", "/opt/app", Some(0o600), &limits)
-        .expect("the ADD plan is built");
+    let built = crate::pool::block_on(plan_add(
+        &fs,
+        &context,
+        "./app",
+        "/opt/app",
+        Some(0o600),
+        &limits,
+    ))
+    .expect("the ADD plan is built");
     let entries = tar_entries(built.tar);
 
     // Parents come first, and each path is sorted.
@@ -219,8 +225,15 @@ fn add_tar_entries() {
     // Without --mode, a file keeps its host permission bits.
     #[cfg(unix)]
     {
-        let built = plan_add(&fs, &context, "./app/tool", "/opt/bin/", None, &limits)
-            .expect("the file plan is built");
+        let built = crate::pool::block_on(plan_add(
+            &fs,
+            &context,
+            "./app/tool",
+            "/opt/bin/",
+            None,
+            &limits,
+        ))
+        .expect("the file plan is built");
         let entries = tar_entries(built.tar);
         let paths: Vec<&str> = entries.iter().map(|entry| entry.path.as_str()).collect();
         assert_eq!(paths, vec!["opt", "opt/bin", "opt/bin/tool"]);
@@ -230,14 +243,14 @@ fn add_tar_entries() {
 
     // The two limits stop an ADD before a sandbox starts.
     let small = BuildLimits::default().with_max_context_entries(2);
-    let error = plan_add(&fs, &context, "./app", "/opt/app", None, &small)
+    let error = crate::pool::block_on(plan_add(&fs, &context, "./app", "/opt/app", None, &small))
         .expect_err("the entry limit stops the plan");
     assert!(matches!(
         error.current_context(),
         SandboxError::ArtifactTooLarge { .. }
     ));
     let small = BuildLimits::default().with_max_context_bytes(4);
-    let error = plan_add(&fs, &context, "./app", "/opt/app", None, &small)
+    let error = crate::pool::block_on(plan_add(&fs, &context, "./app", "/opt/app", None, &small))
         .expect_err("the byte limit stops the plan");
     assert!(matches!(
         error.current_context(),
@@ -287,15 +300,15 @@ fn add_keeps_an_existing_directory_mode() {
     let directory = TempDir::new("add-keep-mode");
     let context = directory.path().join("context");
     write_file(&context, "tool", b"tool\n");
-    let fs: Arc<dyn HostFs> = Arc::new(NativeFs);
-    let built = plan_add(
+    let fs = NativeFs::for_host(".").expect("the native file scope");
+    let built = crate::pool::block_on(plan_add(
         &fs,
         &context,
         "./tool",
         "/tmp/tool",
         None,
         &BuildLimits::default(),
-    )
+    ))
     .expect("the ADD plan is built");
     let bytes = owned_by_test_user(tar_bytes(built.tar));
 
@@ -342,4 +355,42 @@ fn add_keeps_an_existing_directory_mode() {
         .mode()
         & 0o7777;
     assert_eq!(mode, 0o755, "the entry sets the mode without the option");
+}
+
+#[test]
+fn add_reads_the_injected_root() {
+    let directory = TempDir::new("add-vfs-root");
+    write_file(directory.path(), "context/guest.txt", b"rooted contents");
+    let files = Arc::new(NativeFs::new(directory.path()).expect("the rooted file scope"));
+    let plan = crate::pool::block_on(plan_add(
+        &files,
+        Path::new("/context"),
+        "./guest.txt",
+        "/guest.txt",
+        None,
+        &BuildLimits::default(),
+    ))
+    .expect("the ADD source resolves inside the root");
+    let bytes = crate::pool::block_on(async move {
+        let mut stream = plan.tar.tar_stream(files);
+        let mut bytes = Vec::new();
+        while let Some(chunk) = stream.next().await {
+            bytes.extend_from_slice(&chunk.expect("the tar stream yields"));
+        }
+        bytes
+    });
+    let mut archive = tar::Archive::new(Cursor::new(bytes));
+    let mut entries = archive.entries().expect("the archive opens");
+    let mut member = entries
+        .next()
+        .expect("one member")
+        .expect("the member opens");
+    assert_eq!(
+        member.path().expect("the guest path").as_ref(),
+        Path::new("guest.txt")
+    );
+    let mut payload = Vec::new();
+    std::io::Read::read_to_end(&mut member, &mut payload).expect("the guest file reads");
+    assert_eq!(payload, b"rooted contents");
+    assert!(entries.next().is_none());
 }

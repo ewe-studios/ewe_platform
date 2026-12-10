@@ -49,3 +49,249 @@ The demo at commit `af4e4543c` proves an older Linux guest route with `agent-sla
 The image and upload bundle sizes do not show each executable's cost.
 The lean `agent_sandbox slave` build and the linked host both need separate measurements.
 [Older hosted demo](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113)
+
+## 2026-12-10
+
+The platform workspace includes directories that match `infrastructure/*`.
+A plain Git checkout leaves a directory for the Firecracker submodule.
+Cargo tries to load its missing manifest during package discovery.
+The upstream repository also defines its own workspace.
+Exclude `infrastructure/firecracker` from the platform workspace in both checkout forms.
+[Build failure](https://github.com/ewe-studios/ewe_platform/issues/1786)
+
+The tracked Secure Shell (SSH) source and the Hypertext Transfer Protocol Secure
+(HTTPS) source resolve the stable 1.18.0 tag to the same commit.
+The credential-free checkout can override the Git address for one command.
+The drift check compares the Git index to the release manifest without downloading the submodule.
+
+The interface generator adds an Enclave feature for the stable application programming interface.
+The Linux Firecracker driver also uses the log-tail helper with its native-only feature enabled.
+The control feature previously hid this helper from that build.
+[Firecracker-only build failure](https://github.com/ewe-studios/ewe_platform/issues/1789)
+
+### GNU monitor compatibility
+
+A manual static archive fails to share one Rust dependency graph with the host operator.
+The Linux product workspace generates one lockfile and links the upstream monitor library.
+The existing GNU operator keeps its libkrun adapter.
+
+Firecracker supplies production policy files for the MUSL targets.
+The linked GNU build uses the identical policy bytes for each architecture.
+Some GNU C library wrappers use different Linux operations.
+The monitor uses the permitted event wait and terminal operations.
+It renders monitor logs in Coordinated Universal Time (UTC) without changing the process environment.
+The GNU thread join waits for completion without the blocked futex operation.
+The monitor signals only the captured live vCPU thread identifier using the existing policy.
+
+The AMD64 comparison uses the official 1.18.0 release and the linked operator.
+Both show active seccomp filters and stop two distinct guests cleanly.
+A successful boot alone misses runtime policy failures during shutdown.
+[Linked monitor shutdown defect](https://github.com/ewe-studios/ewe_platform/issues/1791)
+
+The Linux helper still creates private namespaces when host networking is selected.
+Those namespaces and the upstream syscall policy do not provide the upstream jailer configuration.
+The linked monitor still needs a production decision for its filesystem, identity and resource constraints.
+
+| Local patch | Purpose | Upstream status |
+| --- | --- | --- |
+| `01-linked-monitor.patch` | Expose startup. Select the original architecture policy. Use UTC for monitor logs. | Local product adapter. |
+| `02-event-wait.patch` | Use the permitted event wait and terminal operations in the GNU build. | Local compatibility patch. |
+| `03-monitor-join.patch` | Preserve thread completion and the permitted vCPU signal during stop. | Local compatibility patch. |
+
+The native file interface opens regular files. It does not expose a character-device descriptor.
+The linked probe resolves the device with the injected filesystem.
+The Valtron background worker opens the device and makes both KVM control calls.
+The asynchronous caller waits for the result and reports a checked driver error.
+
+## Keep ownership across the boot result
+
+The launch task releases its cleanup guard before it reports Booting.
+A dropped launch at that point keeps the run directory and can leave its monitor active.
+Keep the guard in the ready handle until explicit cleanup finishes.
+Keep the writable root lock until the monitor exit.
+The direct task test drops the launch at each published stage and before it accepts the ready result.
+It also checks that the next launch can start and clean up.
+
+Keep device open and control calls inside the existing operating-system device boundary.
+The asynchronous driver resolves the device through the injected filesystem.
+A background worker checks the interface version and creates an empty test machine.
+
+The linked preview uses an independent manual switch that defaults to off.
+The ordinary package checks continue to use the external monitor.
+[Boot cancellation defect](https://github.com/ewe-studios/ewe_platform/issues/1795)
+
+## Keep the packaged guest immutable
+
+Cargo stores build outputs in a shared directory.
+A build can replace the guest between the package checksum and the operator compile.
+The operator then embeds bytes that do not match its checksum.
+Use a private copy for architecture checks, checksum, compilation and install comparison.
+The regression replaces an isolated output copy after staging and runs the packaged installer.
+[Guest packaging defect](https://github.com/ewe-studios/ewe_platform/issues/1796)
+
+## Keep the reporter graph and device request portable
+
+The address reporter adds a Cloudflare zone dependency to the full operator.
+The linked operator has a separate workspace. Its lock must contain the same dependency edge.
+The nested lock check detects the missing edge.
+
+The end-to-end guest enables Firecracker so it can run a nested control plane.
+Musl uses an integer device request. The GNU library uses an unsigned long.
+Use the `libc` request type so both builds keep the same Kernel-based Virtual Machine (KVM) commands.
+[Musl build issue](https://github.com/ewe-studios/ewe_platform/issues/1800) · [Linked lock issue](https://github.com/ewe-studios/ewe_platform/issues/1801)
+
+## A cross-built guest needs a Linux runtime
+
+The macOS package build produces a static Linux Arm64 executable.
+The format and architecture checks pass on macOS, but the kernel cannot run the guest.
+Use the compiler host target to select runtime checks.
+Keep static checks on each host that embeds a Linux guest.
+[macOS package defect](https://github.com/ewe-studios/ewe_platform/issues/1807)
+
+## Match the running executable through the upstream jailer
+
+The jailer accepts a regular executable and copies it into the new filesystem root.
+It strips inherited descriptors and places its identifier and timing arguments before the child arguments.
+With a private process namespace, it writes the monitor process identifier and exits.
+The monitor's API can answer after the original launcher process has exited.
+Use the running image and the monitor's own process identity in the approved linked plan.
+[Approved linked jailer plan](linked-jailer.md)
+
+Linux libc declares different request argument types for its device control call.
+Musl uses a narrower value than GNU libc. The tunnel code converts its request
+values before it opens the control socket and retains the same Linux operations.
+
+### Use the running static executable under the upstream jailer
+
+The jailer copies the operator into its private filesystem root. Its argument
+prefix contains the sandbox identifier and three timing values.
+The operator processes this private entry before normal command parsing.
+An isolated supervisor stages `/proc/self/exe` under a protected directory.
+This procedure retains the running build after replacement of the original path.
+
+The upstream jailer exits after starting a new process namespace.
+The supervisor takes the actual monitor identifier from that jail.
+It verifies cgroup membership and holds the monitor descriptor.
+The controller connection controls the monitor lifetime across controller exit.
+
+The jail root must allow device creation and use. A `nodev` mount prevents
+Firecracker from opening the KVM device. Guest data staged from a private
+read-only disk remains private inside its own jail.
+An explicitly writable disk must grant the selected identity access to its
+original inode. The supervisor does not change durable image ownership.
+
+Debian Arm64 rejects attachment to the private TAP device after the monitor
+changes identity. Set the device owner and group while the privileged
+supervisor still holds access to the private network namespace.
+The AMD64 kernel permits attachment without that assignment.
+Both patched hosts start their real networked guests and use the same
+upstream syscall filters.
+
+### Hardware probe portability
+
+GNU and musl declare different types for the device control request.
+The linked Firecracker probe uses `libc::Ioctl` for both requests.
+A hosted static build checks the musl declaration.
+The physical GNU installation check exercises both requests against the kernel.
+
+## Use a private libkrun runner with the static linked operator
+
+A statically linked MUSL operator cannot load a GNU libkrun library in its own process.
+A small GNU companion runs libkrun outside the jailed Firecracker process.
+The package places the companion next to the operator.
+A relative loader path locates libraries inside the protected package.
+
+The isolated GNU operator also boots both drivers on AMD64.
+Its Firecracker jail needs a matching loader and three protected libraries.
+Each jail verifies those four file digests.
+The static operator keeps those files outside the jail and produces a smaller archive.
+
+The existing libkrun probe does not carry the private library lookup used by launch.
+Issue [#1828](https://github.com/ewe-studios/ewe_platform/issues/1828) tracks that mismatch.
+The experiment resolves the packaged libraries through a fixed executable loader path.
+The real process maps both libkrun and its firmware from that path.
+
+The ARM test builds libkrun 1.19.4 from its pinned source with block and network support.
+It verifies firmware 5.5.0 against the signed Debian package index.
+The clean Debian host supplies only its dynamic loader, C library, and compiler runtime.
+The first test lacked delegated control group controllers in the guest host's root.
+Enabling those controllers in the disposable Linux host lets the same archive pass.
+
+## A confined build temporarily owns a private snapshot (#1835)
+
+The image builder creates a private disk for each changing step.
+The VMM must write this disk using its assigned identity inside the jail.
+Only the verified inode from the new private build directory may change ownership.
+The supervisor restores ownership after it stops the guest and before the builder publishes the snapshot.
+The public sandbox request does not encode this permission.
+Ordinary writable disks still require access for the assigned identity.
+
+### Sandbox package and crate versions
+
+The operator and the guest handshake read the version from the sandbox crate.
+A release tag alone does not change these reported versions.
+The root and four nested lockfiles each carry the sandbox crate version.
+The two direct sandbox dependencies use the same version requirement.
+
+## The full Linux package has two executable roles
+
+The version directory contains a static linked operator and a GNU libkrun runner.
+The runner uses the two checked libraries under its version directory.
+The Linux loader resolves those libraries through the runner's fixed relative search path.
+The release verifies the executable architecture, shared library dependencies, and GNU C library baseline.
+
+Firmware extraction must use the packaging account inside the container (#1837).
+The root extraction left directories that the packaging account could not remove.
+The corrected command builds the archive and removes the temporary files.
+
+The boot-free Python build maps an ordinary user to user identifier (UID) zero (#1839).
+The mapped user cannot act as root on the host.
+The package checks the kernel's UID map before it enforces host-root ownership.
+The real root invocation still rejects a package under an unsafe parent.
+The rootless build succeeds with the same archived operator bytes.
+
+### Release runner image and Linux kernel headers
+
+The AMD64 runner on Ubuntu 26.04 fetched only the Microsoft package index.
+Package installation then stopped because it could not find `libelf-dev`.
+The Ubuntu 24.04 Arm64 runner installed the recipe tools in the same run.
+[AMD64 job](https://github.com/ewe-studios/ewe_platform/actions/runs/48504990895/job/149010762672)
+
+The Arm64 musl compiler could not find `linux/types.h` in `userfaultfd-sys`.
+A clean Ubuntu 24.04 AMD64 container reproduced the missing header.
+A separate include directory for the Linux kernel headers let musl compile
+without adding the GNU C library headers to its search path.
+[Arm64 job](https://github.com/ewe-studios/ewe_platform/actions/runs/48504990895/job/149010762721)
+
+### Static Rust link on Ubuntu 24.04
+
+The package passes `-fuse-ld=lld` to musl-gcc. GNU binutils alone do not
+satisfy that option. The same Rust 1.98.0 static target reproduced the
+failure on a clean Ubuntu 24.04 AMD64 container. It linked and ran after
+LLD installation. The Arm64 target linked and ran in instruction emulation
+when the compiler could find its target-prefixed linker on the path.
+[Package run](https://github.com/ewe-studios/ewe_platform/actions/runs/48509548108)
+
+### Arm64 musl compiler driver
+
+Ubuntu 24.04 Arm64 musl development package version 1.2.4-2 specifies an ELF interpreter for static links.
+The Arm64 release runner passed the private runtime checks before the operator guard found the interpreter.
+A Rust Arm64 link probe reproduced the interpreter.
+The link option to omit it removed the program header, and the original guard passed.
+
+The package applies this option to the final operator through the musl compiler driver.
+The guest, GNU preview, and other configured linkers keep their existing build commands.
+
+### Runtime installation and example build tools
+
+The packaged Linux operator uses verified guest and kernel archives.
+Its normal install needs the host runtime tools, including the ext4 file system utility.
+The optional source example builds a guest program and requires an Ubuntu AMD64 toolchain.
+The installed-boot workflow needs the normal install.
+
+### Separate runtime checks from build prerequisites
+
+The package build can use Cargo to build release artifacts.
+The installed runtime check uses the packaged binary and the verified catalog.
+An isolated host check masks Cargo and rustup before it installs either runtime.
+Both drivers and a sandbox image build work with staged release artifacts in that environment.

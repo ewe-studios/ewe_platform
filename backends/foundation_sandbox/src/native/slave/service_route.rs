@@ -40,7 +40,7 @@ impl ServiceRoute {
         }
     }
 
-    fn connect_error(&self, error: SandboxError) -> ErrorTrace<ConnectError> {
+    fn connect_error(&self, error: &SandboxError) -> ErrorTrace<ConnectError> {
         ErrorTrace::new(error.to_connect(self.limits.max_error_message))
     }
 }
@@ -68,11 +68,11 @@ impl ServiceRoute {
                 .map(String::as_str),
         );
         if !token.is_some_and(|token| token.ct_eq(self.services.credential())) {
-            return Err(self.connect_error(SandboxError::Unauthorized));
+            return Err(self.connect_error(&SandboxError::Unauthorized));
         }
         let message = request.into_message();
         if message.body.len() > self.limits.max_message_bytes {
-            return Err(self.connect_error(SandboxError::ArtifactTooLarge {
+            return Err(self.connect_error(&SandboxError::ArtifactTooLarge {
                 limit: self.limits.max_message_bytes as u64,
                 message: "the guest request exceeds the message limit".into(),
             }));
@@ -83,13 +83,13 @@ impl ServiceRoute {
             .find(|service| service.rpc_paths().contains(&message.path))
             .and_then(crate::shared::services::GuestService::endpoint);
         let Some(endpoint) = endpoint.filter(|_| message.method == "POST") else {
-            return Err(self.connect_error(SandboxError::NotFound {
+            return Err(self.connect_error(&SandboxError::NotFound {
                 what: "guest service route".into(),
             }));
         };
         let url = format!("http://{endpoint}{}", message.path);
         let mut builder = PreparedRequestBuilder::post(&url)
-            .map_err(|error| self.connect_error(io_error(error)))?;
+            .map_err(|error| self.connect_error(&io_error(error)))?;
         for (name, value) in message.headers {
             if matches!(
                 name.to_ascii_lowercase().as_str(),
@@ -104,18 +104,18 @@ impl ServiceRoute {
         let task = self
             .client
             .open_exchange(builder.body_bytes(message.body).build());
-        let exchange = execute(task, None).map_err(|error| self.connect_error(io_error(error)))?;
+        let exchange = execute(task, None).map_err(|error| self.connect_error(&io_error(error)))?;
         let mut events: Pin<Box<dyn Stream<Item = HttpExchange> + Send + 'static>> =
             Box::pin(exchange.into_next_stream());
         let (status, headers) = match events.next().await {
             Some(HttpExchange::Head { status, headers }) => (status, headers),
-            Some(HttpExchange::Failed(error)) => return Err(self.connect_error(io_error(error))),
-            _ => return Err(self.connect_error(io_error("the local service did not answer"))),
+            Some(HttpExchange::Failed(error)) => return Err(self.connect_error(&io_error(error))),
+            _ => return Err(self.connect_error(&io_error("the local service did not answer"))),
         };
         let status = u16::try_from(status.into_usize()).unwrap_or(502);
         if !(200..300).contains(&status) {
             return Err(
-                self.connect_error(io_error(format!("the local service returned {status}")))
+                self.connect_error(&io_error(format!("the local service returned {status}")))
             );
         }
         let headers = headers

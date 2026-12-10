@@ -96,6 +96,7 @@ struct Service {
     interval: Duration,
     retry_initial: Duration,
     retry_max: Duration,
+    router_timeout: Duration,
 }
 
 #[derive(Deserialize)]
@@ -115,6 +116,8 @@ struct RawService {
     initial_retry: Option<u32>,
     #[serde(rename = "retry_max_seconds")]
     maximum_retry: Option<u32>,
+    #[serde(rename = "router_timeout_milliseconds")]
+    router_timeout: Option<u32>,
 }
 
 /// A manifest error with no input text or credential values.
@@ -127,6 +130,12 @@ pub enum ManifestError {
     /// The poll interval or retry bounds are invalid.
     #[display("address reporter intervals must satisfy 0 < retry initial <= retry maximum <= poll interval")]
     Interval,
+    /// The router address query timeout is zero.
+    #[display("router_timeout_milliseconds must be greater than zero")]
+    RouterTimeout,
+    /// The selected router address family is unsupported.
+    #[display("router-wan requires ipv4; use gateway-https for ipv6")]
+    RouterFamily,
     /// The configured interface name is invalid.
     #[display("invalid network interface name")]
     Interface,
@@ -161,6 +170,12 @@ impl Manifest {
         self.service.interval
     }
 
+    /// Return the bounded router query timeout. The default is two seconds.
+    #[must_use]
+    pub fn router_timeout(&self) -> Duration {
+        self.service.router_timeout
+    }
+
     /// Return the initial and maximum retry waits.
     #[must_use]
     pub fn retry_bounds(&self) -> (Duration, Duration) {
@@ -190,7 +205,16 @@ impl TryFrom<RawManifest> for Manifest {
         if initial == 0 || initial > maximum || maximum > interval {
             return Err(ManifestError::Interval);
         }
+        let router_timeout = raw.service.router_timeout.unwrap_or(2_000);
+        if router_timeout == 0 {
+            return Err(ManifestError::RouterTimeout);
+        }
         let discovery = match raw.discovery {
+            Discovery::RouterWan {
+                family: AddressFamily::Ipv6,
+            } => {
+                return Err(ManifestError::RouterFamily);
+            }
             Discovery::Interface { ref interface, .. }
                 if interface.is_empty()
                     || interface.trim() != interface
@@ -234,6 +258,7 @@ impl TryFrom<RawManifest> for Manifest {
                 interval: Duration::from_secs(interval.into()),
                 retry_initial: Duration::from_secs(initial.into()),
                 retry_max: Duration::from_secs(maximum.into()),
+                router_timeout: Duration::from_millis(router_timeout.into()),
             },
             discovery,
             destination,

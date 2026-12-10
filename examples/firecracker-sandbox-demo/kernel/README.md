@@ -1,5 +1,7 @@
 # Build the Firecracker guest kernel
 
+See the [operator how-to](../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md) for direct commands and expected results.
+
 ## Build a named kernel
 
 Use an x86-64 Linux host. Install the host release that includes `agent_sandbox kernel build`.

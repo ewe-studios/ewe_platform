@@ -67,9 +67,15 @@ pub struct NetworkOverride {
 /// `SnapshotLoadParams` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct SnapshotLoadParams {
+    /// `clock_realtime` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub clock_realtime: Option<bool>,
     /// `enable_diff_snapshots` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub enable_diff_snapshots: Option<bool>,
+    /// `huge_pages` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub huge_pages: Option<SnapshotLoadParamsHugePages>,
     /// `mem_backend` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mem_backend: Option<MemoryBackend>,
@@ -87,6 +93,32 @@ pub struct SnapshotLoadParams {
     /// `track_dirty_pages` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub track_dirty_pages: Option<bool>,
+    /// `vsock_override` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vsock_override: Option<VsockOverride>,
+}
+
+/// `huge_pages` enum.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+#[allow(clippy::enum_variant_names)]
+pub enum SnapshotLoadParamsHugePages {
+    /// `Snapshot`.
+    #[default]
+    Snapshot,
+    /// `None`.
+    None,
+    /// `Transparent`.
+    Transparent,
+    /// `2M`.
+    #[serde(rename = "2M")]
+    Variant2M,
+}
+
+/// `VsockOverride` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct VsockOverride {
+    /// `uds_path` property.
+    pub uds_path: String,
 }
 
 // =============================================================================

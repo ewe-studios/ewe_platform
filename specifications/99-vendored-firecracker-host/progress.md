@@ -10,3 +10,433 @@ The draft requires joint upgrades, regeneration, and continuous integration (CI)
 The existing installer and Firecracker demo remain the available delivery paths.
 The owner must review the open decisions before implementation starts.
 [Scheduled issue](https://github.com/ewe-studios/ewe_platform/issues/1598)
+
+## 2026-12-10
+
+The owner approves implementation.
+The integration branch records the upstream submodule at `90f750c9a2cf77a1857f70b997de928da6e315e3`.
+This commit identifies the source import.
+The worker checks stable release `v1.18.0` before updating the shared revision.
+The linked host still needs build and guest tests on Linux AMD64 and Arm64.
+
+### Shared stable revision
+
+The installer, source submodule and generated interface select Firecracker 1.18.0.
+The stable tag resolves to `eaf83bb718a559d324613d566eaf776b31a62340`.
+The earlier source import stays in Git history.
+The tag, source interface and published release digests agree.
+The linked host acceptance remains in progress.
+
+The exact follow-up build checks the stand-alone Firecracker and operator profiles.
+The 30 Firecracker driver tests pass on Dark Tower.
+The interface conversion produces 48 schemas and 27 paths and matches the tracked file.
+
+### Linked runtime
+
+The Linux product builds one executable in a separate Cargo workspace.
+The private monitor and network helper run as processes of `ewe_sandbox`.
+The embedded guest uses only `cli,slave`. It has no Firecracker dependency.
+The build task verifies the upstream lockfile, interface and syscall policy files.
+It applies three ordered patches before Cargo resolves the product lockfile.
+
+Dark Tower runs the AMD64 hardware virtualization check.
+The stable official monitor and linked monitor pass the same two-guest lifecycle.
+Each Python service returns its own guest identifier on a separate published port.
+The second service stays available after the first clean stop.
+Both monitor processes, published ports and run directories close after stop.
+The disk keeps its original digest.
+The kernel reports seccomp mode 2 and one active filter on every monitor thread.
+
+The linked staged operator installs and checks Firecracker without downloading an external monitor.
+The named kernel reports Linux 6.1.155.
+The private role fails when the process starts without its inherited channel.
+The linked build has no shared Firecracker library.
+
+The Apple M5 starts a separate Arm64 Linux test host.
+Linux 6.12.121 reports Kernel-based Virtual Machine (KVM) application programming interface version 12.
+The test creates and closes an empty KVM virtual machine.
+Tower cross-builds the Arm64 GNU operator with Rust 1.98.0 and the Debian GNU linker.
+The linker preserves the Cortex-A53 mitigation.
+The exact executable SHA-256 is `179956219eb534b863108ef2b9cb0649da018bbc5b98535720c8c6c2947e21a3`.
+The M5 Linux host runs both guests. Each service returns its own identifier.
+Both monitor processes use the expected production filter.
+The second service remains available after the first clean stop.
+Both ports and processes close. The Python image digest remains unchanged.
+
+Public releases continue to use the existing package.
+A manual sandbox-only workflow can build the staged linked package.
+The production review must select an upstream jailer or equivalent process constraints.
+[Linked monitor shutdown defect](https://github.com/ewe-studios/ewe_platform/issues/1791)
+
+### AMD64 package measurements
+
+The comparison uses Rust 1.98.0 and the full GNU operator features.
+Both host builds use release optimization, abort on panic, and remove debug symbols.
+Transfer sizes use `gzip -n` for each file.
+
+| File | Bytes | Compressed bytes |
+| --- | ---: | ---: |
+| External-monitor operator | 53,437,792 | 18,303,522 |
+| Official Firecracker 1.18.0 executable | 3,921,872 | 1,580,645 |
+| Linked operator | 60,154,960 | 20,632,905 |
+| Embedded guest | 4,229,896 | 1,769,308 |
+| Existing separate guest | 5,118,408 | 2,119,950 |
+| Python guest image | 134,217,728 | 17,630,688 |
+
+The sparse Python guest image uses 54,480,896 bytes on disk.
+Both monitor routes use the same unchanged image.
+The linked host adds 748,738 compressed bytes and removes the separate monitor download.
+The Linux release stages a distinct standalone slave under the same operator tag.
+
+A private host test without `/dev/kvm` fails before the monitor starts.
+A malformed kernel fails after monitor startup and leaves no transient run directory.
+A broken-pipe signal leaves the guest running. A hangup ends the monitor and helper.
+A controller killed during a live guest also ends its monitor and helper.
+
+### Arm64 package measurements
+
+The Arm64 builds use the same Rust version and release settings as AMD64.
+The GNU cross-build uses the Debian C library and keeps the Cortex-A53 mitigation.
+The monitor and its Python guest run on the Apple M5 Linux test host.
+
+| File | Bytes | Compressed bytes |
+| --- | ---: | ---: |
+| External-monitor operator | 49,576,832 | 17,794,960 |
+| Official Firecracker 1.18.0 executable | 3,623,592 | 1,463,012 |
+| Linked operator | 53,757,296 | 19,194,217 |
+| Embedded guest | 3,584,608 | 1,663,526 |
+| Existing separate guest | 4,299,976 | 1,989,035 |
+| Python guest image | 134,217,728 | 17,936,601 |
+
+The transferred Arm64 Python disk uses 134,217,728 bytes on disk.
+The linked operator uses 63,755 fewer compressed bytes than the external pair.
+These measurements use the first verified linked binaries before the KVM worker change.
+The Arm64 guest repeats the two-service test with only the operator in its program directory.
+Both guests report `aarch64` and Linux 6.1.155.
+
+### Preview acceptance for the reviewed candidate
+
+The candidate is `6aeccaa7b050c504e0945833c4bd52ef9f682bc3`.
+The packaged AMD64 executable has SHA-256
+`69a7bec7a5e354c1ec4b7ed9fee95d259918c40a92c8312d3d21d0b16229d885`.
+The rebuilt Arm64 executable has SHA-256
+`c467d07152928556afcd3fbeff89158d9d48441d4ba0911570d76412e5616867`.
+
+| Acceptance check | Evidence and scope |
+| --- | --- |
+| Linked host and public commands | The staged package installs its guest and boots without an external monitor. Public help omits the private role. Direct execution of that role fails. |
+| Build targets | The complete GNU operator builds for AMD64 and Arm64 with Rust 1.98.0. The linked workspace is excluded from the platform workspace. |
+| Existing driver | All 14 focused Linux libkrun driver tests pass. The Tower has no system libkrun library for a physical boot. |
+| Shared stable revision | The package, installed external override, submodule and driver use Firecracker 1.18.0 from the same stable commit. |
+| Drift rejection | The check rejects a different submodule revision, a changed API digest and a changed filter. All 41 nested locks pass. Continuous integration (CI) compares regenerated driver files with Git. |
+| Runtime API | Each networked guest uses instance inspection, machine configuration, boot source, disk, network, virtual socket and instance start. The configured guest then accepts execution and stop. |
+| Kernel refusal | The AMD64 package rejects an absent device and a device that refuses the KVM control call. It starts no monitor and creates no transient run. |
+| Network continuity | The AMD64 package and tested Arm64 host return both guest identifiers on separate loopback ports. The second guest remains available after the first stops. |
+| Startup and timeout | An invalid kernel and a paused monitor both fail on AMD64. The timeout occurs during application programming interface (API) startup. Both children and transient files are gone. |
+| Signals and controller exit | A broken-pipe signal leaves the guest active. Hangup and controller loss stop the linked monitor and helper. Restart removes the stale run directory. |
+| Installed override | The same AMD64 package selects the verified upstream executable with `EWE_FIRECRACKER`. Both guests pass the same network and clean-stop checks. |
+| Production filters | Both architecture builds use the recorded upstream policy bytes. The host reports seccomp mode 2 and one filter for each checked monitor thread. |
+| Lean guest | The locked `cli,slave` dependency trees exclude Firecracker and deployment crates. Both static executables run the guest command path. |
+| Packaging decision | The tables give measured binary and disk sizes. The full operator and standalone slave share one release tag. Public tag authorization and linked host confinement remain separate. |
+
+The physical tests use the production syscall filters in preview packages.
+They do not validate a production jailer or equivalent filesystem and identity isolation.
+Per-stage cancellation coverage remains separate from the proven startup, timeout and controller failures.
+No linked public release is enabled.
+
+The exact Arm64 candidate runs on the Apple M5 Debian host with kernel 6.12.121 and nested KVM.
+Both guests report Arm64 and Linux 6.1.155. Each service returns its own identifier.
+The second service stays reachable after the first guest stops. Both ports then close.
+Both monitor processes and transient directories disappear. The source disk keeps its checksum.
+
+## Consolidated preview verification
+
+The integration keeps the external Firecracker monitor as the default for tag builds.
+The linked preview requires the manual sandbox-only and linked-preview switches.
+Root metadata and all 41 nested lock checks pass. The Firecracker-only profile compiles.
+The operator profile passes strict lint. All 31 Firecracker driver tests pass.
+The cancellation test covers four progress stages and the unconsumed ready result.
+It checks the monitor, run directory, and a later successful launch.
+
+The exact packaging source is `b75e49d0b41cf717aaa35601f6052b7166b38f4f`.
+The packaged linked AMD64 executable has SHA-256
+`6cd7e37b76663b6af0a983451e0ef1c17ab7333afab21cb6e410ef8f25e7c1d7`.
+The staged guest installs after the output replacement fixture changes its source copy.
+The static executable has the expected architecture and guest command interface.
+Both physical Tower guests return their own responses and clean up their processes and ports.
+The separate Arm64 proof applies to the reviewed worker binary recorded above.
+
+The physical cancellation check confirms a bound port before the client disconnects during Booting.
+The monitor and helper then exit. The run directory and port are removed.
+The same controller reuses the port to boot and stop a guest with Linux 6.1.155.
+The temporary Arm64 Linux host shut down. Its raw disks and temporary boot files are removed.
+The ordinary AMD64 archive passes its checksum and installs the external Firecracker monitor.
+
+## Reporter lock and musl build
+
+The separate linked product lock includes the operator's Cloudflare zone dependency.
+Locked root and product metadata pass. The plan selects the sandbox package.
+All 41 nested lockfiles pass. GNU operator strict lint and 31 driver tests pass.
+The static end-to-end guest builds for `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`.
+Both guest files pass the static executable and architecture checks.
+[Musl build issue](https://github.com/ewe-studios/ewe_platform/issues/1800) · [Linked lock issue](https://github.com/ewe-studios/ewe_platform/issues/1801)
+
+## Standalone slave release asset
+
+The Linux package stages the full operator archive and the standalone slave as two release assets.
+Both assets use the same tag and have their own checksums.
+The standalone asset runs in containers and guest operating systems.
+The full operator also carries its lean embedded boot guest.
+
+The staged AMD64 standalone executable has SHA-256
+`3d664dc88f69e592a97fe5e48bd062dd497755b7c9bcc37f264b8e107d63fcb7`.
+The staged Arm64 standalone executable has SHA-256
+`e1d9c1554266bf03f4aa764b02660c2cd6b50ef5009ecea4555843c810986ad8`.
+Both static files match their expected architectures. Both accept service manifests and reject operator commands.
+The AMD64 package test also runs commands and manifest services.
+The Arm64 interface check runs inside a Linux Arm64 container on the Apple M5.
+
+## Check the guest on its operating system
+
+The package script checks the guest executable format, architecture, dependency graph, and checksum on Linux and macOS.
+Linux builds also run the guest command checks on the matching architecture.
+The focused shell check covers macOS Arm64 and both Linux host targets.
+The actual Arm64 Linux guest passes the static check on the Apple M5.
+The old invocation fails on macOS. The corrected gate passes with the same file.
+The command checks run with that file in an Arm64 Linux container.
+The hosted package matrix checks the complete archive.
+[macOS package defect](https://github.com/ewe-studios/ewe_platform/issues/1807)
+
+## Approve the linked jailer plan
+
+The owner approves linked jailer implementation and verification.
+The operator will use its own static executable for the jailed monitor.
+The pinned upstream jailer starts the same pilot monitor bytes on AMD64 Linux.
+The jailed pilot API answers with version 1.18.0 and the fixture removes its resources.
+The full operator and real two-guest confined run remain in progress.
+[Approved linked jailer plan](linked-jailer.md)
+
+### Linux tunnel request type
+
+Issue #1815 has a portable request type at the Linux tunnel boundary.
+The GNU build passes strict lint and seven data-plane tests.
+Two existing privileged tests stay ignored.
+Both AMD64 and Arm64 static linked operators compile with this change.
+
+### Linked jailer acceptance
+
+The staged static operator uses Firecracker and the upstream jailer at 1.18.0.
+The ordinary GNU operator keeps its existing drivers.
+The host administrator controls direct launch. The request uses `--unjailed`
+only when that host allows it.
+
+An isolated AMD64 test on Dark Tower installs the verified jailer from the
+official archive with a staged release catalog. Both guests boot and publish
+distinct responses. Stopping one leaves the other ready. The test checks
+separate root inodes, user and group identifiers, cgroups, and monitor filters.
+Stopping both removes their monitors, sockets, ports, cgroups, and jail roots.
+The operator uses the actual running build after the executable path changes.
+
+A damaged or absent jailer fails with no direct launch. A later valid create
+succeeds. Killing the isolated controller also cleans up its guest.
+A host that denies direct launch rejects the flag before deployment upload.
+An allowed direct deploy succeeds. Repeating that deploy without the flag
+starts a jailed replacement, even when the uploaded disk bytes are identical.
+The AMD64 direct create and run commands and the jailed run command also pass.
+
+The exact macOS package check for issue #1807 passes on `629891632`.
+The [release validation](https://github.com/ewe-studios/ewe_platform/actions/runs/48459481180)
+passes all four platforms, catalog verification, and an installed AMD64 boot.
+
+The equivalent Arm64 test passes in a disposable Debian Linux 6.12.121 host
+on Apple M5. The host creates a real kernel virtual machine (KVM) before
+testing its two guests. Both guests report Arm64 and Python 3.12.16.
+The patched host gives the selected identity access to its private tunnel
+device before the jailer starts. Issue #1823 tracks that correction.
+The staged operator checks the matching official Arm64 jailer.
+
+| Check | AMD64 on Dark Tower | Arm64 in Apple Virtualization |
+|---|---|---|
+| Default jailed create and one-shot run | Pass | Pass |
+| Authorized direct create and one-shot run | Pass | Pass |
+| Default and authorized direct deploy | Pass | Pass |
+| Authenticated network request without direct permission | Rejected before preparation | Rejected before preparation |
+| Flag used with Docker | Rejected | Rejected |
+| Missing or damaged jailer | Rejected with no fallback | Rejected with no fallback |
+| Failed launch recovery and controller-exit cleanup | Pass | Pass |
+| Two published services and independent stop | Pass | Pass |
+
+The tested AMD64 operator digest is
+`0d17b13c5b5f4b5105e4e8624412fe3b6991b1effbd3e25c59ce7e001e4bb78c`.
+The tested Arm64 operator digest is
+`1171f72c8027e37a9cb36a05cc60f293d03610bfc72d06a1dc3ad5b3cf5a6251`.
+This records staged static runtime acceptance. The full GNU release still
+needs a verified production packaging choice that retains libkrun.
+
+### Linked hardware probe request type
+
+Issue #1800 verifies the request type correction in `1ea14128be`.
+The hosted [static guest build](https://github.com/ewe-studios/ewe_platform/actions/runs/48468715564/job/148887983854)
+passed at `8c0e8f99b`. A later trace assertion in that job failed separately.
+The [downloaded Firecracker demo](https://github.com/ewe-studios/ewe_platform/actions/runs/48468715564/job/148896517679)
+passed at the same revision.
+The exact GNU operator from `1850c477e` passed
+`install --driver firecracker --check` on a physical Linux host.
+It reported linked Firecracker 1.18.0, an available kernel virtual machine
+(KVM), and successful attachment of a private network device.
+Its SHA-256 is `7f1a5deefa13cfe43a704b7b85ecbaba0ed6194729a74812e1ffbdbb8171e061`.
+
+## Full operator archive experiment
+
+The static linked operator and its private GNU libkrun companion pass on clean Debian 13.
+The hosts use the GNU C library version 2.41 and have no global libkrun installation.
+The AMD64 host uses a hardware-accelerated nested Linux guest on Dark Tower.
+The Arm64 host uses Apple Virtualization on M5.
+Both hosts create a Kernel-based Virtual Machine (KVM) through interface version 12.
+
+The archive contains the full operator, one private host runner, libkrun, and its firmware.
+Both builds use libkrun 1.19.4 at revision `728df8125077d0db44265f6e997c72b81b65c015` with block and network support.
+Both use firmware version 5.5.0 from the signed Debian package index.
+Each extraction verifies all four regular file digests and administrator ownership.
+The private runner loads archived libkrun and firmware.
+The operating system supplies the loader, C library, and compiler runtime.
+
+| Debian 13 host | Archive bytes | Secure Hash Algorithm 256 (SHA-256) digest |
+|---|---:|---|
+| AMD64 | 30,088,763 | `0fa4d3382e8d2c754e791a56f0081daedfd2058f15aa7ebb32b5c95bcff22beb` |
+| Arm64 | 38,683,980 | `2b7008d5f60bf0523138aad2e2b4bf786bfe7d0c27b629584e409dc6ab544df7` |
+
+The installed operator checks both drivers through the ordinary installer.
+Default Firecracker launches the same executable through the verified upstream jailer.
+The test checks the monitor executable identity, jail root, and active syscall filters.
+The libkrun test checks the runner and library mappings.
+Both guests run Python 3.12.16.
+Normal stop removes the guest resources and leaves an empty list.
+
+The Arch Linux experiment verifies both package forms on the same AMD64 host.
+The static archive with a private companion is 30,607,923 bytes.
+The GNU archive with a protected loader and libraries in each jail is 34,360,376 bytes.
+Both run Firecracker and libkrun without library overrides.
+The Debian experiments verify the smaller layout against a common baseline.
+
+The public package and downloader keep their current behavior.
+The installation and update of a protected package prefix still need owner approval.
+The ordinary user install must continue to support clients and authorized direct launch.
+
+## Firecracker image build launch modes (#1834 and #1835)
+
+The installer now tests a real ADD step with the same launch request as the final guest.
+The GNU preview used explicit direct mode. The host also rejected that request when its policy denied it.
+The static operator used its default jail policy.
+Both installed AMD64 operators built the image and ran its added program.
+Both retained the source image's owner, mode, and digest.
+A jailed RUN step returned its deliberate exit code 42 and removed its private snapshot and jail.
+The focused Sandboxfile simulator passes all 12 tests. Linux operator strict lint passes.
+
+### Sandbox 0.0.9 version preparation
+
+The sandbox crate now declares version 0.0.9 for the operator and Linux guest.
+The package tag for the next release is `agent_sandbox-v0.0.9`.
+Locked Cargo metadata passes for the root and all four affected nested workspaces.
+The tag workflow checks that the verified source is part of remote master.
+The package and publication checks are pending.
+
+## Versioned Linux release package
+
+The owner approves the static full Linux operator and its private GNU libkrun runner.
+The downloader checks the archive, verifies every package member, and publishes one version directory.
+The command link selects the complete version. An older version remains available to active processes.
+The public 0.0.8 single-executable archive still installs in the legacy layout.
+The installer fixture verifies fresh installation, reinstall, update, malformed members, and checksum failure.
+
+The AMD64 0.0.9 package command completes on Dark Tower.
+It checks the operator and standalone slave, builds both guests and kernels, and builds the tagged operator.
+Verify the AMD64 archive with SHA-256 `896edb25ecc569e2845989128fe4b88b729652d1426245b709dc5c831e642cd7`.
+Verify the standalone AMD64 slave with SHA-256 `b54094cb951851bc39df92dcbfb157248f583b563c0b7ff7964e8481d96c19d3`.
+The installed AMD64 archive passes default jailed Firecracker, libkrun, and a real ADD step.
+The isolated Debian 13 test guest uses GNU C library 2.41 and has no global libkrun.
+The local catalog uses the newly built AMD64 assets and prior verified Arm64 archives.
+It is a test fixture, separate from the hosted release matrix.
+
+The Arm64 archive combines the cross-built 0.0.9 operator and runner with the verified private runtime libraries.
+The archive uses the earlier pinned Arm64 firmware and libkrun builds.
+The Debian 13 guest on Apple M5 verified default jailed Firecracker, libkrun, a real ADD step, and cleanup.
+The Arm64 archive SHA-256 is `9b87df2e2d663ed91c6fe54b850cd2b89cf5f447a3140107424d11aaff599907`.
+The standalone Arm64 slave SHA-256 is `84d3afa0da43d319383290fe06f9fdfe7e0715bbd3f3dcfc885ad14c0f1a306a`.
+The hosted matrix still checks the native Arm64 package recipe.
+
+The integrated Linux source passes strict lint, five boundary tests, and twelve Sandboxfile tests.
+Three linked-jailer tests also pass.
+
+Run the nonpublishing package matrix on the signed integration candidate before creating the public tag.
+
+### Production release package runner checks
+
+The production-shaped check at `d2b75a939` reached the package matrix.
+The AMD64 job stopped at Linux tool installation. The Arm64 job stopped during
+the static operator build. The catalog and installed boot require both package
+jobs. [Release check 48504990895](https://github.com/ewe-studios/ewe_platform/actions/runs/48504990895)
+
+Both Linux package jobs now use Ubuntu 24.04. The full Linux package build
+gets the Linux user-space application programming interface (UAPI) headers in
+a separate include directory. The installer, catalog, and boot steps remain
+in the workflow. Hosted validation is pending.
+[#1792](https://github.com/ewe-studios/ewe_platform/issues/1792)
+[#1842](https://github.com/ewe-studios/ewe_platform/issues/1842)
+
+### LLVM linker for static release packages
+
+Both Linux package jobs at `c9be94f63` passed tool installation and kernel
+header setup. They reached the static operator link. The runner could not
+find the LLVM linker (LLD). The release recipe now installs LLD and exposes
+the compiler's target-prefixed linker name. Hosted packaging is pending.
+[#1845](https://github.com/ewe-studios/ewe_platform/issues/1845)
+
+### Arm64 release operator link
+
+The Arm64 package linked its operator and verified the private runtime libraries.
+The package guard rejected an ELF interpreter in the operator (issue #1855).
+The production Arm64 build now tells the compiler driver to omit the interpreter.
+The existing guard still checks the packaged executable.
+
+An Arm64 link probe reproduced the guard failure and passed after the fix.
+Five shell checks verified which build commands receive the linker option.
+A hosted package replay remains necessary.
+
+### Verify the packaged runtime without a source toolchain
+
+The production-shaped check at `9bc27b9f` built all four archives and verified the release catalog.
+The installed-boot job called the optional Ubuntu source example setup (issue #1868).
+That command required Cargo before the ordinary runtime install ran.
+
+The workflow now installs the packaged runtime and catalog without the optional setup.
+It retains Firecracker, libkrun, and the Sandboxfile program build and boot checks.
+The operator guide identifies the optional build-tool command separately.
+
+[Production-shaped check](https://github.com/ewe-studios/ewe_platform/actions/runs/48534129013)
+
+A separate Linux host installed the exact staged packages and catalog with Cargo and rustup unavailable.
+It booted libkrun and the Firecracker 6.1.155 guest.
+It built the guide program from its Sandboxfile and booted the resulting image.
+Both guest drivers stopped and left no test jail or child control group.
+
+### Production package and installed boot verification
+
+The nonpublishing workflow passed on commit `43cdf55350e82f01b094c8d841f4b66a0a79e3ea`.
+It built packages for Linux x86-64, Linux Arm64, macOS Arm64, and Windows x86-64.
+It assembled the version 3 catalog with four image archives and four kernel archives.
+The catalog checksum is `1022633964c25c5b0dc758bf701e782770f497333a5b4abea009042d08c5cdc4`.
+[Nonpublishing release workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/48548562287)
+
+The installed Linux x86-64 operator verified both drivers.
+The libkrun guest returned `libkrun-guest`.
+Firecracker returned Linux `6.1.155` and `release-guest` from a jailed guest.
+The installed operator built an image with a Sandboxfile `ADD` step.
+The built guest returned `Hello from your program.`.
+[Installed boot job](https://github.com/ewe-studios/ewe_platform/actions/runs/48548562287/job/149205942564)
+
+A separate local run installed the same archive and catalog with Cargo and rustup unavailable.
+It repeated both driver checks and the Sandboxfile check.
+The local test removed its private jail and control group.
+The staged macOS install passed signature verification and opened `ewe_sandbox` from a new Zsh session.
+This workflow did not publish a release.

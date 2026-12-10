@@ -30,6 +30,10 @@ exclude = [
   "backends/foundation_ai_agentrpc_dst",
   # infrastructure/docker is its own nested workspace root (like platform_android)
   "infrastructure/docker",
+  # Firecracker has its own upstream workspace.
+  "infrastructure/firecracker",
+  # The linked product builds only after its upstream sources are prepared.
+  "infrastructure/sandbox_firecracker_host",
   # infrastructure/sandbox_worker is its own workspace root: it builds for
   # wasm32 only (spec 77 feature 08).
   "infrastructure/sandbox_worker",
@@ -71,6 +75,9 @@ keywords = ["ewe_platform", "ewestudios-platform", "ewestudios_platform"]
 
 
 [workspace.dependencies]
+# deno_fs pins this Windows junction API to the same version.
+junction = "=1.2.0"
+ssh-key = { version = "0.7", default-features = false }
 # BoringTun uses JNI 0.19. Wry and the platform TLS verifier require JNI 0.21.
 jni = { version = "0.22.4", features = ["invocation"] }
 
@@ -137,6 +144,7 @@ tempfile = "3.27"
 windows-sys = "0.61"
 foundation_tasks = { path = "backends/foundation_tasks", version = "0.1.2" }
 foundation_ci = { path = "backends/foundation_ci", version = "0.1.2" }
+foundation_sandbox_release = { path = "backends/foundation_sandbox_release", version = "0.1.0" }
 buffa = "0.9.2"
 buffa-build = "0.9.2"
 buffa-types = "0.9.2"
@@ -247,6 +255,7 @@ rand_chacha = { version = "0.10", default-features = false }
 tracing = { version = "0.1" }
 tracing-core = { version = "0.1" }
 tracing-test = { version = "0.2",  features = ["no-env-filter"] }
+foundation_logging = { version = "0.0.4", path = "backends/foundation_logging", features = ["tracing"] }
 tracing-subscriber = { version = "0.3", features = ["json"] }
 
 # specific for testing serially

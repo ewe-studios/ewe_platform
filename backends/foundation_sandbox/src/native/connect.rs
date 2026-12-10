@@ -11,6 +11,7 @@ use std::path::PathBuf;
 
 use foundation_connectrpc::H1Transport;
 use foundation_context::Ctx;
+use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_netio::HttpClientBuilder;
 
 use crate::shared::control::SandboxRpcClient;
@@ -23,6 +24,9 @@ use crate::shared::limits::SandboxLimits;
 pub enum ConnectAddr {
     /// A Unix domain socket path.
     Unix(PathBuf),
+    /// An account-scoped Windows local pipe.
+    #[cfg(windows)]
+    NamedPipe(super::windows_pipe::WindowsPipeName),
     /// A Transmission Control Protocol (TCP) host and port.
     Tcp {
         /// The host name or address.
@@ -44,6 +48,12 @@ impl SandboxRpcClient {
     /// [`SandboxError::InvalidSpec`] for an address with no scheme.
     pub fn connect(ctx: Ctx, addr: ConnectAddr, limits: SandboxLimits) -> SandboxResult<Self> {
         let timeout = limits.rpc_timeout;
+        let read_timeout = timeout
+            .max(limits.create_silence_timeout)
+            .max(limits.create_idle_timeout);
+        // Upload sends its receipt after verification and activation. Unary
+        // calls retain their shorter ConnectRPC operation deadline.
+        let reply_timeout = read_timeout.max(limits.upload_idle_timeout);
         let (client, authority): (foundation_netio::DynNetClient, String) = match addr {
             ConnectAddr::Unix(path) => {
                 check_socket_path(&path)?;
@@ -52,7 +62,8 @@ impl SandboxRpcClient {
                     let client = HttpClientBuilder::new()
                         .unix_socket(path)
                         .unix_read_timeout(timeout)
-                        .read_timeout(timeout)
+                        .read_timeout(read_timeout)
+                        .ttfb_timeout(reply_timeout)
                         .expect_continue(false)
                         .build();
                     (client, "http://localhost".to_string())
@@ -67,18 +78,35 @@ impl SandboxRpcClient {
                     .into());
                 }
             }
+            #[cfg(windows)]
+            ConnectAddr::NamedPipe(name) => {
+                let connector = super::windows_pipe::PipeConnector {
+                    name,
+                    chunk_bytes: limits.chunk_bytes,
+                    timeout,
+                };
+                let client = HttpClientBuilder::new()
+                    .read_timeout(read_timeout)
+                    .ttfb_timeout(reply_timeout)
+                    .expect_continue(false)
+                    .with_connector(std::sync::Arc::new(connector))
+                    .build();
+                (client, "http://localhost".to_string())
+            }
             ConnectAddr::Tcp { host, port } => {
                 let address = resolve(&host, port)?;
                 let client = HttpClientBuilder::new()
                     .resolve_to(address)
-                    .read_timeout(timeout)
+                    .read_timeout(read_timeout)
+                    .ttfb_timeout(reply_timeout)
                     .expect_continue(false)
                     .build();
                 (client, format!("http://{host}:{port}"))
             }
             ConnectAddr::Url(url) => {
                 let client = HttpClientBuilder::new()
-                    .read_timeout(timeout)
+                    .read_timeout(read_timeout)
+                    .ttfb_timeout(reply_timeout)
                     .expect_continue(false)
                     .build();
                 (client, url)
@@ -152,12 +180,12 @@ impl SlaveRegistration {
                 .into())
             }
         };
-        let fs = crate::shared::host::SandboxHost::from_ctx(&ctx)?.fs;
-        let token = super::rpc_auth::read_slave_token(
-            fs.as_ref(),
-            &self.token_file,
-            limits.max_message_bytes,
-        )?;
+        let files = ctx
+            .get::<NativeFs>()
+            .ok_or(SandboxError::HostNotConfigured)?;
+        let token =
+            super::rpc_auth::read_slave_token(&files, &self.token_file, limits.max_message_bytes)
+                .await?;
         let transport: std::sync::Arc<dyn foundation_connectrpc::shared::transport::Transport> =
             std::sync::Arc::new(H1Transport::new(http));
         let discovery = SlaveClient::authenticated(

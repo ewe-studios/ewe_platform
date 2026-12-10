@@ -16,7 +16,7 @@
 //! both on the thread that hosts it. This file is its own test target, so no
 //! other test can wake that executor in the window that the count covers.
 
-#![cfg(not(target_family = "wasm"))]
+#![cfg(all(feature = "valtron", not(target_family = "wasm")))]
 
 use std::sync::Arc;
 use std::time::Duration;

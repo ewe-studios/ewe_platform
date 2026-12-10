@@ -8,7 +8,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use foundation_context::Ctx;
-use foundation_sandbox::native::host::NativeFs;
 use foundation_sandbox::native::images::build::executor::{
     BuildEvent, BuildProgress, ImageBuilder,
 };
@@ -18,7 +17,7 @@ use foundation_sandbox::native::images::registry::RegistryOptions;
 use foundation_sandbox::native::images::sandboxfile::Sandboxfile;
 use foundation_sandbox::native::images::ImageStore;
 use foundation_sandbox::shared::control::testing::{
-    in_memory_connector, FakeHostFs, FakeProcessSpawner, ScriptedSlave, SimDriver,
+    in_memory_connector, FakeProcessSpawner, ScriptedSlave, SimDriver,
 };
 use foundation_sandbox::shared::control::{
     ManagerConfig, MemoryRecordStore, SandboxManager, SandboxProvider,
@@ -145,6 +144,10 @@ impl Harness {
     /// A harness over `directory`, with or without a guest network.
     fn in_dir(directory: &Path, network_host: bool, owned: Option<TempDir>) -> Self {
         let (ctx, _clock) = crate::control::support::ctx(0x14);
+        ctx.store(
+            foundation_nativeapis::native::vfs::NativeFs::for_host(directory)
+                .expect("the native file scope"),
+        );
         let capabilities = Capabilities {
             rootfs_directory: true,
             rootfs_ext4: true,
@@ -176,6 +179,7 @@ impl Harness {
             firecracker_net_path: None,
             krun_runner_path: None,
             libkrun_path: None,
+            libkrun_probe_timeout: HostConfig::default().libkrun_probe_timeout,
             // The fake spawner answers every program, so the path only has to
             // exist for the store's check. `/bin/sh` exists on every Unix host.
             mkfs_ext4_path: Some(PathBuf::from("/bin/sh")),
@@ -189,10 +193,9 @@ impl Harness {
                 // blank image. The path above is `/bin/sh`, and the fake child
                 // must exit at once.
                 let spawner = Arc::new(FakeProcessSpawner::new());
-                spawner.with_program_output(FakeHostFs::new(), "sh", "");
+                spawner.with_native_probe_output("sh", |_| Ok(()));
                 spawner
             },
-            fs: Arc::new(NativeFs),
             connector: Arc::new(NoConnector),
             config: Arc::new(config),
         };

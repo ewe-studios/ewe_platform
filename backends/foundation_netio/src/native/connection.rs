@@ -458,6 +458,9 @@ pub enum ConnReadiness {
     /// The `WireGuard` overlay: no pollable fd. Probe with
     /// [`ConnReadiness::ready_now`] and register a [`ConnWaker`].
     Overlay(Box<dyn OverlayReadWrite>),
+    /// A TLS session on the `WireGuard` overlay. Use the TLS direction when
+    /// registering the overlay wake callback.
+    TlsOverlay(Box<dyn OverlayReadWrite>, std::sync::Arc<dyn TlsInterest>),
 }
 
 #[cfg(unix)]
@@ -477,7 +480,7 @@ impl ConnReadiness {
                 let corrected = tls.as_ref().map_or(interest, |t| t.corrected(interest));
                 Some((*fd, corrected))
             }
-            Self::Overlay(_) => None,
+            Self::Overlay(_) | Self::TlsOverlay(..) => None,
         }
     }
 
@@ -495,10 +498,8 @@ impl ConnReadiness {
                 let corrected = tls.as_ref().map_or(interest, |t| t.corrected(interest));
                 crate::native::readiness::SocketReadiness::new(*fd, corrected).poll_now()
             }
-            Self::Overlay(o) => Ok(match interest {
-                crate::native::readiness::IoInterest::Readable => o.readable(),
-                crate::native::readiness::IoInterest::Writable => o.writable(),
-            }),
+            Self::Overlay(o) => Ok(overlay_ready(o.as_ref(), interest)),
+            Self::TlsOverlay(o, tls) => Ok(overlay_ready(o.as_ref(), tls.corrected(interest))),
         }
     }
 
@@ -512,14 +513,69 @@ impl ConnReadiness {
     ) -> bool {
         match self {
             Self::Overlay(o) => {
-                match interest {
-                    crate::native::readiness::IoInterest::Readable => o.set_read_waker(waker),
-                    crate::native::readiness::IoInterest::Writable => o.set_write_waker(waker),
-                }
+                register_overlay_waker(o.as_ref(), interest, waker);
+                true
+            }
+            Self::TlsOverlay(o, tls) => {
+                register_overlay_waker(o.as_ref(), tls.corrected(interest), waker);
                 true
             }
             Self::Fd(..) => false,
         }
+    }
+
+    /// Wait for the socket on a synchronous network worker.
+    #[cfg(feature = "ssl-rustls")]
+    pub(crate) fn wait_blocking(
+        &self,
+        interest: crate::native::readiness::IoInterest,
+        deadline: Option<std::time::Instant>,
+        ctx: &foundation_context::Ctx,
+    ) -> std::io::Result<bool> {
+        if let Some((fd, corrected)) = self.poll_fd(interest) {
+            return crate::native::readiness::SocketReadiness::new(fd, corrected)
+                .wait_blocking(deadline, ctx);
+        }
+        let thread = std::thread::current();
+        let wake: ConnWaker = std::sync::Arc::new(move || thread.unpark());
+        loop {
+            self.register_waker(interest, wake.clone());
+            if self.ready_now(interest)? {
+                return Ok(true);
+            }
+            match deadline {
+                Some(deadline) => {
+                    let remaining = deadline.saturating_duration_since(ctx.clock().now());
+                    if remaining.is_zero() {
+                        return Ok(false);
+                    }
+                    std::thread::park_timeout(remaining);
+                }
+                None => std::thread::park(),
+            }
+        }
+    }
+}
+
+#[cfg(unix)]
+fn overlay_ready(o: &dyn OverlayReadWrite, interest: crate::native::readiness::IoInterest) -> bool {
+    use crate::native::readiness::IoInterest;
+    match interest {
+        IoInterest::Readable => o.readable(),
+        IoInterest::Writable => o.writable(),
+    }
+}
+
+#[cfg(unix)]
+fn register_overlay_waker(
+    o: &dyn OverlayReadWrite,
+    interest: crate::native::readiness::IoInterest,
+    wake: ConnWaker,
+) {
+    use crate::native::readiness::IoInterest;
+    match interest {
+        IoInterest::Readable => o.set_read_waker(wake),
+        IoInterest::Writable => o.set_write_waker(wake),
     }
 }
 

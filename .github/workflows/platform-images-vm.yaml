@@ -74,6 +74,10 @@ on:
       disk:
         type: string
         default: "128G"
+      windows-boot-screen:
+        description: Capture the boot screen after an SSH failure on a fresh Windows test guest.
+        type: boolean
+        default: false
       timeout-minutes:
         description: Timeout of the host job (install + provisioning + the work).
         type: number
@@ -225,7 +229,12 @@ jobs:
           OS: ${{ inputs.os }}
           KEY: ${{ steps.vm.outputs.key }}
           PORT: ${{ steps.vm.outputs.port }}
-        run: nu ci/platform-images/scripts/vm.nu logs --os "$OS" --name "$VM_NAME" --key "$KEY" --port "$PORT" --out "$RUNNER_TEMP/vm-logs"
+          BOOT_SCREEN: ${{ inputs.windows-boot-screen && inputs.os == 'windows' && inputs.mode == 'ssh' && inputs.storage == '' && inputs.ssh-key-path == '' && runner.environment == 'github-hosted' && steps.vm.outcome == 'failure' }}
+        run: |
+          set -euo pipefail
+          screen=()
+          if [ "$BOOT_SCREEN" = true ]; then screen+=(--boot-screen); fi
+          nu ci/platform-images/scripts/vm.nu logs --os "$OS" --name "$VM_NAME" --key "$KEY" --port "$PORT" --out "$RUNNER_TEMP/vm-logs" "${screen[@]}"
 
       - name: Upload VM logs
         if: always() && steps.vm.outputs.key != ''

@@ -39,7 +39,6 @@ const WINDOWS_PROFILE: &str = "windows-build";
 const MACOS_PROFILE: &str = "macos-build";
 const LINUX_MOUNT: &str = "/mnt/project";
 const WINDOWS_MOUNT: &str = "C:\\Users\\vagrant\\project";
-const MACOS_MOUNT: &str = "/Volumes/project";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(300); // 5 min
 
 /// Path to the example Tauri app relative to the workspace root.
@@ -68,7 +67,7 @@ const TAURI_APP_GUEST: &str = "examples/testbed/tauri-app";
 
 /// Verifies the complete VM start-run-stop cycle on Linux.
 #[test]
-#[ignore]
+#[ignore = "requires KVM and the corresponding virtual machine image"]
 #[serial(linux_vm)]
 fn test_vm_lifecycle_linux() -> Result<()> {
     let mut vm = TestVm::new(LINUX_PROFILE)?;
@@ -83,7 +82,7 @@ fn test_vm_lifecycle_linux() -> Result<()> {
 
 /// Verifies the complete VM start-run-stop cycle on Windows.
 #[test]
-#[ignore]
+#[ignore = "requires KVM and the corresponding virtual machine image"]
 #[serial(windows_vm)]
 fn test_vm_lifecycle_windows() -> Result<()> {
     let mut vm = TestVm::new(WINDOWS_PROFILE)?;
@@ -100,7 +99,7 @@ fn test_vm_lifecycle_windows() -> Result<()> {
 
 /// Verifies the host directory is accessible inside a Linux VM.
 #[test]
-#[ignore]
+#[ignore = "requires KVM and the corresponding virtual machine image"]
 #[serial(linux_vm)]
 fn test_project_mount_linux() -> Result<()> {
     let mut vm = TestVm::new_with_mount(LINUX_PROFILE, true)?;
@@ -128,7 +127,7 @@ fn test_project_mount_linux() -> Result<()> {
 
 /// Verifies the host directory is accessible inside a Windows VM.
 #[test]
-#[ignore]
+#[ignore = "requires KVM and the corresponding virtual machine image"]
 #[serial(windows_vm)]
 fn test_project_mount_windows() -> Result<()> {
     let mut vm = TestVm::new_with_mount(WINDOWS_PROFILE, true)?;
@@ -193,7 +192,7 @@ fn test_project_mount_windows() -> Result<()> {
 /// Quick SMB mount validation - only tests mounting, no full bootstrap.
 /// This is useful for debugging SMB issues without waiting for full bootstrap.
 #[test]
-#[ignore]
+#[ignore = "requires KVM and the corresponding virtual machine image"]
 #[serial(windows_vm)]
 fn test_smb_mount_only() -> Result<()> {
     println!("[smb-only] === SMB Mount Validation Test ===");
@@ -293,7 +292,7 @@ if (Test-Path "${mountLetter}:") {
 
 /// Full build pipeline for Linux guest.
 #[test]
-#[ignore]
+#[ignore = "requires KVM and the corresponding virtual machine image"]
 #[serial(linux_vm)]
 fn test_tauri_build_linux() -> Result<()> {
     let mut vm = TestVm::new_with_mount(LINUX_PROFILE, true)?;
@@ -334,7 +333,7 @@ fn test_tauri_build_linux() -> Result<()> {
 
 /// Full build pipeline for Windows guest.
 #[test]
-#[ignore]
+#[ignore = "requires KVM and the corresponding virtual machine image"]
 #[serial(windows_vm)]
 fn test_tauri_build_windows() -> Result<()> {
     let mut vm = TestVm::new_with_mount(WINDOWS_PROFILE, true)?;
@@ -377,7 +376,7 @@ fn test_tauri_build_windows() -> Result<()> {
 
 /// Validates the built binary can launch without crashing (Linux).
 #[test]
-#[ignore]
+#[ignore = "requires KVM and the corresponding virtual machine image"]
 #[serial(linux_vm)]
 fn test_headless_app_linux() -> Result<()> {
     let mut vm = TestVm::new_with_mount(LINUX_PROFILE, true)?;
@@ -419,7 +418,7 @@ fn test_headless_app_linux() -> Result<()> {
 
 /// Validates the built binary can launch without crashing (Windows).
 #[test]
-#[ignore]
+#[ignore = "requires KVM and the corresponding virtual machine image"]
 #[serial(windows_vm)]
 fn test_headless_app_windows() -> Result<()> {
     let mut vm = TestVm::new_with_mount(WINDOWS_PROFILE, true)?;
@@ -457,7 +456,7 @@ fn test_headless_app_windows() -> Result<()> {
 
 /// Verifies the complete VM start-run-stop cycle on macOS.
 #[test]
-#[ignore]
+#[ignore = "requires KVM and the corresponding virtual machine image"]
 #[serial(macos_vm)]
 fn test_vm_lifecycle_macos() -> Result<()> {
     let mut vm = TestVm::new(MACOS_PROFILE)?;
@@ -472,7 +471,7 @@ fn test_vm_lifecycle_macos() -> Result<()> {
 
 /// Verifies the host directory is accessible inside a macOS VM.
 #[test]
-#[ignore]
+#[ignore = "requires KVM and the corresponding virtual machine image"]
 #[serial(macos_vm)]
 fn test_project_mount_macos() -> Result<()> {
     let mut vm = TestVm::new(MACOS_PROFILE)?;
@@ -510,7 +509,7 @@ fn test_project_mount_macos() -> Result<()> {
 
 /// Full build pipeline for macOS guest.
 #[test]
-#[ignore]
+#[ignore = "requires KVM and the corresponding virtual machine image"]
 #[serial(macos_vm)]
 fn test_tauri_build_macos() -> Result<()> {
     let mut vm = TestVm::new(MACOS_PROFILE)?;
@@ -574,7 +573,7 @@ fn test_tauri_build_macos() -> Result<()> {
 
 /// Validates the built binary can launch without crashing (macOS).
 #[test]
-#[ignore]
+#[ignore = "requires KVM and the corresponding virtual machine image"]
 #[serial(macos_vm)]
 fn test_headless_app_macos() -> Result<()> {
     let mut vm = TestVm::new(MACOS_PROFILE)?;
@@ -619,7 +618,7 @@ fn test_headless_app_macos() -> Result<()> {
 
 /// End-to-end: Linux — start, mount, build, launch, stop.
 #[test]
-#[ignore]
+#[ignore = "requires KVM and the corresponding virtual machine image"]
 #[serial(linux_vm)]
 fn test_full_e2e_linux() -> Result<()> {
     println!("[e2e/linux] === Full E2E test starting ===");
@@ -668,7 +667,7 @@ fn test_full_e2e_linux() -> Result<()> {
 
 /// End-to-end: Windows — start, mount, build, launch, stop.
 #[test]
-#[ignore]
+#[ignore = "requires KVM and the corresponding virtual machine image"]
 #[serial(windows_vm)]
 fn test_full_e2e_windows() -> Result<()> {
     println!("[e2e/windows] === Full E2E test starting ===");
@@ -722,7 +721,7 @@ fn test_full_e2e_windows() -> Result<()> {
 
 /// End-to-end: macOS — start, transfer, build, launch, stop.
 #[test]
-#[ignore]
+#[ignore = "requires KVM and the corresponding virtual machine image"]
 #[serial(macos_vm)]
 fn test_full_e2e_macos() -> Result<()> {
     println!("[e2e/macos] === Full E2E test starting ===");

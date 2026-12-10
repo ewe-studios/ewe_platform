@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use foundation_sandbox::native::host::NativeFs;
+use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_sandbox::native::images::build::cache::StepCache;
 use foundation_sandbox::native::images::build::executor::{
     BuildEvent, BuildProgress, BuildStepLine,
@@ -14,9 +14,9 @@ use foundation_sandbox::native::images::build::BuildOptions;
 use foundation_sandbox::native::images::sandboxfile::Sandboxfile;
 use foundation_sandbox::shared::control::testing::SlaveCall;
 use foundation_sandbox::shared::error::SandboxError;
-use foundation_sandbox::shared::host::HostFs;
 use foundation_sandbox::shared::limits::BuildLimits;
 use foundation_sandbox::shared::rpc::messages::ExecEventKind;
+use foundation_sandbox::shared::spec::FirecrackerLaunch;
 
 use super::support::key_of;
 use super::support::{base_name, one_step, write_file, Harness, TempDir};
@@ -39,8 +39,8 @@ fn image_count(harness: &Harness) -> usize {
 /// The work directory is empty after a failed step.
 fn work_is_empty(harness: &Harness) {
     let work = harness.host.config.cache_dir.join("images/work");
-    let entries = harness.host.fs.read_dir(&work).unwrap_or_default();
-    assert!(entries.is_empty(), "no work file stays: {entries:?}");
+    let entries = std::fs::read_dir(work).map_or(0, Iterator::count);
+    assert_eq!(entries, 0, "no work file stays");
 }
 
 #[test]
@@ -128,6 +128,36 @@ fn build_sim_cache() {
         .build_options(&text, options)
         .expect("the no-cache build succeeds");
     assert_eq!(harness.driver.launch_calls(), before + 5);
+}
+
+#[test]
+fn add_build_guest_receives_firecracker_launch_choice() {
+    let _serial = crate::control::support::serial();
+    let harness = Harness::new("add-launch-choice");
+    harness.base(&base_name());
+    let context = harness.cache.parent().expect("the context");
+    write_file(context, "program", b"#!/bin/sh\nexit 0\n");
+    let recipe = Harness::file(
+        &base_name(),
+        "ADD --mode 0755 program /usr/local/bin/program\n",
+    );
+
+    for firecracker_launch in [FirecrackerLaunch::HostDefault, FirecrackerLaunch::Unjailed] {
+        let options = BuildOptions {
+            firecracker_launch,
+            no_cache: true,
+            ..BuildOptions::default()
+        };
+        harness
+            .build_options(&recipe, options)
+            .expect("the build simulator starts the ADD guest");
+        let spec = harness
+            .driver
+            .launch_spec()
+            .expect("the driver received a guest");
+        assert_eq!(spec.firecracker_launch, firecracker_launch);
+    }
+    assert_eq!(harness.driver.launch_calls(), 2);
 }
 
 #[test]
@@ -332,13 +362,14 @@ fn build_concurrent_same_key() {
 fn cache_evicts_oldest() {
     let directory = TempDir::new("evict");
     let (ctx, _clock) = crate::control::support::ctx(9);
-    let fs: Arc<dyn HostFs> = Arc::new(NativeFs);
-    let cache = StepCache::new(
+    let fs = Arc::new(NativeFs::for_host(directory.path()).expect("the native file scope"));
+    let cache = crate::pool::block_on(StepCache::new(
         ctx,
         fs,
         &directory.path().join("cache"),
         BuildLimits::default().with_cache_max_bytes(25),
-    );
+    ))
+    .expect("the cache opens");
     for (key, used) in [("a", 1_u64), ("b", 2_u64), ("c", 3_u64)] {
         std::fs::write(cache.snapshot_path(key), vec![0_u8; 10]).expect("the snapshot is written");
         std::fs::write(
@@ -347,7 +378,7 @@ fn cache_evicts_oldest() {
         )
         .expect("the use time is written");
     }
-    cache.evict(&HashSet::new());
+    crate::pool::block_on(cache.evict(&HashSet::new()));
     assert!(
         !cache.snapshot_path("a").exists(),
         "the oldest snapshot goes"
@@ -360,13 +391,14 @@ fn cache_evicts_oldest() {
 fn cache_keeps_running_build() {
     let directory = TempDir::new("evict-protected");
     let (ctx, _clock) = crate::control::support::ctx(10);
-    let fs: Arc<dyn HostFs> = Arc::new(NativeFs);
-    let cache = StepCache::new(
+    let fs = Arc::new(NativeFs::for_host(directory.path()).expect("the native file scope"));
+    let cache = crate::pool::block_on(StepCache::new(
         ctx,
         fs,
         &directory.path().join("cache"),
         BuildLimits::default().with_cache_max_bytes(25),
-    );
+    ))
+    .expect("the cache opens");
     for (key, used) in [("a", 1_u64), ("b", 2_u64), ("c", 3_u64)] {
         std::fs::write(cache.snapshot_path(key), vec![0_u8; 10]).expect("the snapshot is written");
         std::fs::write(
@@ -376,7 +408,7 @@ fn cache_keeps_running_build() {
         .expect("the use time is written");
     }
     let protected: HashSet<String> = ["a".to_string()].into_iter().collect();
-    cache.evict(&protected);
+    crate::pool::block_on(cache.evict(&protected));
     assert!(
         cache.snapshot_path("a").exists(),
         "the running build keeps its snapshot"

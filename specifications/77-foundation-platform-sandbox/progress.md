@@ -1581,3 +1581,149 @@ The sample removes its temporary state.
 The public installer accepts the hosted runner bearer token format.
 The released installer boots a Firecracker guest and prints both guide messages.
 [Public quickstart check](https://github.com/ewe-studios/agent-sandbox/actions/runs/48098353773)
+
+### Strict WebAssembly sandbox checks
+
+The sandbox `control,cloudflare` WebAssembly profile passes strict Clippy with no lint allowances.
+The standalone Worker also passes strict Clippy. The Linux suite passes 91 Cloudflare tests.
+[WebAssembly lint issue](https://github.com/ewe-studios/ewe_platform/issues/1744)
+
+### Hosted isolation and recovery checks
+
+- Two sandboxes on one Cloudflare Worker kept separate work directories.
+  Both stopped, and neither identifier appeared in List.
+- An authenticated fixture call destroyed a container while its Ready record remained.
+  After deployment, Get recovered the same identifier and ran a command in a fresh guest.
+  The original container's temporary marker was absent.
+- The local restart check reused one Worker storage directory.
+  Get, Exec, and Stop completed after a new Worker process started.
+- The stream regression reconstructs a typed missing-file error from a split Connect terminal frame.
+  Strict WebAssembly Clippy passes for the Cloudflare library profile.
+- The old model sandbox moved to the separate agent runtime in specification 83.
+  The retired container scenario does not run in this sandbox suite.
+- After Stop and a second deployment, Get returned NotFound and List omitted the identifier.
+- Both hosted guest versions matched the Worker version. Both guests stopped.
+- The updated hosted Worker returned a typed NotFound error for a missing guest file.
+  The full native Cloudflare test set passed 92 tests.
+
+### Native remote call and connection reuse checks
+
+- The same bearer client receives Unauthorized before and after rejected upload and stage calls.
+- A loopback HTTP/1.0 fixture receives two requests on separate sockets and returns both bodies.
+- The native HTTP exchange tests and the Connect remote procedure call connection-pool test pass.
+- A temporary hosted Worker reproduced the Cloudflare provider's instance availability error.
+  The known provider error remains visible in the investigation record.
+- One broader native test fails on both the unchanged and repaired source.
+  The advancing Create fixture stalls after the last reported byte. [Issue #1776](https://github.com/ewe-studios/ewe_platform/issues/1776)
+
+## Cold libkrun host probe
+
+The signed Apple Silicon operator reproduced a library probe timeout and correctly detected the hypervisor and runner entitlement.
+The direct signed runner returned block support and 64 processors.
+Its first probe took 13.194 seconds. Two warm repeats took 0.010 and 0.009 seconds.
+
+Libkrun now uses a configurable host probe deadline. The default is 30 seconds.
+The driver reports unknown block support if the library probe fails.
+An actual child that answers after six seconds passes the configured probe.
+The focused checks also distinguish a timeout from a successful probe with no block support.
+The check uses no virtual machine. The repaired Apple Silicon image build remains under verification.
+The exact branch check found an unused old deadline declaration. The correction removes it.
+[Cold libkrun probe issue](https://github.com/ewe-studios/ewe_platform/issues/1624)
+
+### Create progress across two downloads
+
+- The native socket test receives root progress before preparation finishes.
+  The same Create receives new kernel bytes and completes.
+- The tests retain checks for duplicate bytes, heartbeat silence, and an explicit deadline.
+- The ordering test checks phase regressions and the names used in serialized events.
+- All 22 native serve tests pass on Linux.
+  Strict native all-target and WebAssembly library lint pass.
+
+### Cloudflare startup failure diagnostics
+
+- The provider refusal test failed with a process-exit error before the fix.
+- The driver reports the provider error and retains its original operation and message.
+- A completed guest exit retains its process-exit diagnostic.
+  A successful wait after a retry clears the old provider error.
+- The driver keeps the existing start retry limits.
+- The 94 Linux Cloudflare tests pass.
+  Strict native test and WebAssembly library lint pass.
+
+## Apply the Cloudflare port error limit
+
+The Worker uses the caller's byte limit for request errors and response stream errors.
+A four-byte limit preserves complete characters and the typed port-owner error.
+The focused Linux run passes 94 Cloudflare tests. Strict WebAssembly lint passes.
+[Issue #889](https://github.com/ewe-studios/ewe_platform/issues/889)
+
+### Signed Apple Silicon image build
+
+The signed macOS operator came from [run 48375498452](https://github.com/ewe-studios/ewe_platform/actions/runs/48375498452).
+The [Arm64 archive](https://github.com/ewe-studios/ewe_platform/actions/runs/48375498452/artifacts/16329235441) used revision `2b5949a49644fa9e449ddedad8eb41ba583e5dec`.
+The operator SHA-256 digest was `88fe68dafb7d357ffe82d50a0025ce14d90c01547f52d8c6af94fcd38c617641`.
+Strict code-signature verification passed.
+
+Doctor reported the hypervisor, signed runner, and block device support in 0.12 seconds total.
+The guest ran `RUN --network host wget` and reached the isolated host endpoint.
+The image catalog contained Arm64 image `e65dcefbca265a23a01e594ea333a9e0` after the build.
+The full image build took 11,322.48 seconds. The record below tracks the slow commit separately.
+
+## Feature 19 direct command guide
+
+The operator guide uses the installed command after the driver check.
+The optional release smoke script remains a separate check.
+The public product release is `agent_sandbox-v0.0.8`.
+The site labels its named Firecracker example as a preview package command.
+[Operator guide](https://ewe-studios.github.io/agent-sandbox/#sample)
+
+### Apple Silicon driver probe timing
+
+The packaged Apple Silicon image build and guest receipt remain recorded above.
+A local native build of the diagnostic change passed the real library probe with the default 30-second budget.
+The hypervisor check took 4.689 seconds. The signature check took 1.327 seconds. The runner took 16.154 seconds.
+The report confirmed block device support.
+
+A signed test wrapper added six seconds before starting the same real runner.
+With the configured 60-second limit the runner completed in 17.941 seconds and the block check passed.
+The 2-second check reported a deadline and unknown block support, and the probe process was reaped.
+A separate loaded 30-second run had the same timeout classification after a slow hypervisor check.
+
+### Managed invitation and startup sweep checks
+
+Dark Tower ran both checks from `81526b540ec60f695fa64c42dd35102204090bc0`.
+The signed-invitation check used one private managed listener and two independent client settings directories.
+A separate process issued each invitation while the same listener kept its trust database open.
+Each client enrolled and successfully ran a named list in a fresh process.
+The listener stopped and removed its discovery record. No guest was needed.
+The operator executable has SHA-256 digest `49d56bb384bc27b0170596fa078e72561b3f8f21db7ea5c80ae3c0850e1fff67`.
+This verifies [#1704](https://github.com/ewe-studios/ewe_platform/issues/1704).
+
+All three Linux Firecracker sweep tests passed in the `operator-cli,testing` profile.
+The sweep removed a dead process directory and an old Firecracker directory without a process identifier.
+A live process, the record and enrollment directories, and a sibling driver directory survived.
+This verifies [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707).
+
+### macOS Create fixture replay
+
+The hosted `cli,testing` profile at `8d2b06e2a` stopped reporting three Create results.
+The later hosted [macOS replay](https://github.com/ewe-studios/ewe_platform/actions/runs/48426042700/job/148742615534) passed all 286 integration tests at `f4a53d643`.
+
+Apple Silicon ran the same profile with default test parallelism four times at `81526b540`.
+All three named Create cases passed in all four runs.
+Each run passed 285 of 286 integration tests. The single failure was the separate command boundary in [#1836](https://github.com/ewe-studios/ewe_platform/issues/1836).
+The four integration runs completed in 49.53 to 69.64 seconds.
+The original cause of [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) remains unproven.
+
+The launch-mode repair passed strict Clippy in the Linux `cli,testing` profile.
+The full profile passed 349 integration tests in 46.15 seconds against `a38fdd8b` plus the three-file repair.
+The boundary scan and the explicit launch selection regression passed.
+The corrected full macOS test is in progress.
+
+The original hosted revision `8d2b06e2a` ran three more times on Apple Silicon with macOS 27.2.1.
+Each run used default test parallelism across ten logical processors and passed all 274 integration tests.
+The integration runs took 39.62 to 44.58 seconds.
+All three named Create cases passed each time, and no process reached the hang sampling threshold.
+
+The macOS source boundary scan also passed on the corrected `288ce397e` files in 8.34 seconds.
+The scan used the existing native test executable to read the corrected source files.
+The full rebuilt macOS profile waits for the shared Cargo target.

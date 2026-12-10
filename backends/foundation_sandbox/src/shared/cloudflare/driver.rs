@@ -1,9 +1,10 @@
 //! The Cloudflare container driver.
 
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+#[cfg(not(target_family = "wasm"))]
 use foundation_compact::SendWrapper;
 use foundation_context::Ctx;
 use foundation_core::valtron::{task, Stream, TaskStatus};
@@ -26,13 +27,11 @@ use crate::shared::limits::SandboxLimits;
 use crate::shared::spec::{RootFs, RootMode, RootSetup, RootSource, SandboxSpec};
 use crate::shared::BoxFuture;
 
-/// An iterator that is `Send` on every target.
-///
-/// On a native target the wrapped iterator is `Send` already. On single-threaded
-/// wasm [`SendWrapper`] supplies the bound; the value never crosses a thread
-/// because the target has one.
+/// Adapts the native launch stream to the driver interface.
+#[cfg(not(target_family = "wasm"))]
 struct SendIterator<I>(SendWrapper<I>);
 
+#[cfg(not(target_family = "wasm"))]
 impl<I: Iterator> Iterator for SendIterator<I> {
     type Item = I::Item;
 
@@ -347,6 +346,49 @@ fn launch_container(
     }
 }
 
+/// Runs one Cloudflare launch on the response's Durable Object request.
+#[cfg(target_family = "wasm")]
+struct RequestLaunch(Option<LaunchRun>);
+
+#[cfg(target_family = "wasm")]
+impl Iterator for RequestLaunch {
+    type Item = Stream<SandboxResult<Substrate>, CreateProgress>;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let run = self.0.take()?;
+        let ctx = run.ctx.clone();
+        let (run, status) = launch_container(&ctx, run)?;
+        self.0 = Some(run);
+        Some(status.into())
+    }
+}
+
+#[cfg(target_family = "wasm")]
+impl Drop for RequestLaunch {
+    fn drop(&mut self) {
+        let Some(run) = self.0.take() else {
+            return;
+        };
+        // The launch still owns the container until it hands off the substrate.
+        if !matches!(
+            run.state,
+            LaunchState::Settle { .. } | LaunchState::Ready { .. }
+        ) {
+            return;
+        }
+        let container = run.host.container;
+        if let Some(spawn) = &run.host.host_spawn {
+            spawn.spawn(Box::pin(async move {
+                if let Err(error) = container.destroy().await {
+                    tracing::warn!(%error, "destroy after canceling a container launch failed");
+                }
+            }));
+        } else if let Err(error) = container.signal(9) {
+            tracing::warn!(%error, "stop after canceling a container launch failed");
+        }
+    }
+}
+
 /// The substrate of one started container.
 fn substrate_of(
     ctx: Ctx,
@@ -375,6 +417,7 @@ fn substrate_of(
             startup,
             start_restarts,
             stopped: Arc::new(AtomicBool::new(false)),
+            exit_wait_error: Mutex::new(None),
         }),
         calls: None,
         slave: None,
@@ -423,6 +466,11 @@ impl SandboxDriver for CloudflareContainerDriver {
                 created_unix_ms: created_unix_ms(&ctx),
             },
         };
+        #[cfg(target_family = "wasm")]
+        {
+            Box::new(RequestLaunch(Some(run)))
+        }
+        #[cfg(not(target_family = "wasm"))]
         match foundation_core::valtron::execute(launch_container::new(run), None) {
             Ok(iterator) => Box::new(SendIterator(SendWrapper::new(iterator))),
             Err(error) => Box::new(std::iter::once(Stream::Next(Err(SandboxError::Io {
@@ -480,6 +528,8 @@ struct CloudflareSubstrateHandle {
     /// A stop can destroy the container and then call `cleanup`. The flag keeps
     /// the second call from asking the host about a container that is gone.
     stopped: Arc<AtomicBool>,
+    /// The provider error from the last exit observation, if the wait failed.
+    exit_wait_error: Mutex<Option<SandboxError>>,
 }
 
 impl CloudflareSubstrateHandle {
@@ -490,11 +540,16 @@ impl CloudflareSubstrateHandle {
 
 impl SubstrateHandle for CloudflareSubstrateHandle {
     fn exited(&self) -> BoxFuture<'_, SubstrateExit> {
-        let container = Arc::clone(&self.host.container);
         Box::pin(async move {
-            if let Err(error) = container.wait_for_exit().await {
+            let result = self.host.container.wait_for_exit().await;
+            if let Err(error) = &result {
                 tracing::warn!(error = %error, "the container exit wait failed");
             }
+            *self
+                .exit_wait_error
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) =
+                result.err().map(|error| error.current_context().clone());
             SubstrateExit {
                 code: None,
                 signal: None,
@@ -562,6 +617,17 @@ impl SubstrateHandle for CloudflareSubstrateHandle {
             container.start(start)?;
             Ok(true)
         })
+    }
+
+    fn exit_error(&self, exit: &SubstrateExit, log_tail: Vec<u8>) -> SandboxError {
+        self.exit_wait_error
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+            .unwrap_or(SandboxError::SubstrateExited {
+                code: exit.code,
+                log_tail,
+            })
     }
 
     fn start_restarts(&self) -> u32 {

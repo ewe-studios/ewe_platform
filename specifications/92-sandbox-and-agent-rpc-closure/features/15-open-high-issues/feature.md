@@ -1,6 +1,6 @@
 ---
 feature: "The open high-severity issues"
-status: "pending"
+status: "merged fixes verified; dependency constraint open"
 priority: "high"
 model: "sonnet"
 phase: "2"
@@ -60,6 +60,75 @@ Authentication issues are out of this feature: #1468 and #1469 belong to another
 |---|---|
 | #1473 | Fixed on PR #1436 with a loom test; closes on merge |
 | #1475 | Fixed on PR #1436 with a park-wake test; closes on merge |
+
+## Landing evidence
+
+The default branch contains the fixes linked below. GitHub records the matching issues as closed.
+
+| Issue | Landed fix |
+|---|---|
+| #1432 | `362bea6d0` |
+| #1433 | `6436b6fbc` |
+| #1439 | `a5b1d389a` |
+| #1443 | `1a0298f51` |
+| #1445 | `6b51b7f10` |
+| #1446 | `5e76edb3b` |
+| #1455 | `f6f230217` |
+| #1457 | `18c083956` |
+| #1279 | `5ffc31983` |
+| #1254 | `438b3f4c6` |
+| #1270, #1304, #622, #708 | [Consolidated landing](https://github.com/ewe-studios/ewe_platform/pull/1510) |
+| #1473, #1475 | [Sandbox end-to-end landing](https://github.com/ewe-studios/ewe_platform/pull/1436) |
+
+### Remaining dependency verification
+
+The workspace and `foundation_testing` resolve with Rust 1.98. A dry run leaves the lock file unchanged.
+The merged dependency update raises OpenSSL, Quinn, Wasmtime, ZIP, and FUSE past the versions named in the original report.
+[Dependency landing](https://github.com/ewe-studios/ewe_platform/pull/1040).
+
+The current default branch lock file still records these constraints:
+
+| Locked dependency | Constraint |
+|---|---|
+| `rustls` 0.23.40 | `deno_tls` 0.238.0 requires exactly 0.23.40. |
+| Hickory 0.25.2 | `deno_fetch` 0.275.0 and `deno_net` 0.243.0 require the 0.25 series. |
+| `rustls` 0.22.4 and `rustls-webpki` 0.102.8 | `libsql` 0.10.0 uses `hyper-rustls` 0.25, which requires Rustls 0.22. |
+| `libsql-sqlite3-parser` 0.13.0 | `libsql` 0.10.0 requires the 0.13 series. |
+| `glib` 0.18.5 | Tauri's Linux GTK 3 dependency uses the 0.18 series. |
+
+The consolidated branch updates `deno_tls` to 0.248.0 and Rustls to 0.23.48.
+It also updates Cookie to 0.18.3 and RSA to 0.10.0.
+The current Deno release still pins Rustls to 0.23.48.
+Deno Fetch and Deno Net still require Hickory 0.25.
+The latest libSQL release still requires `hyper-rustls` 0.25 and the parser 0.13.
+[Cargo registry](https://crates.io/crates/deno_tls) · [libSQL registry](https://crates.io/crates/libsql)
+
+The locked dependency constraints and pending Dependabot verification keep this row open.
+[Default branch lock file](https://github.com/ewe-studios/ewe_platform/blob/00820afb8de25652fccce138390d6bd1df134f5f/Cargo.lock) · [Open dependency issue](https://github.com/ewe-studios/ewe_platform/issues/447).
+
+### Related open issues
+
+The landed entropy guard covers `foundation_core`, `foundation_http`, `foundation_ci`, and `foundation_event_stream`.
+The wider audit remains open under [#453](https://github.com/ewe-studios/ewe_platform/issues/453).
+
+The unrestricted sandbox feature check ended with signal 9.
+The later Linux audit at `691101829` passed eight named strict lint profiles
+and its runtime tests. The same package policy is present at `503082102`.
+The passing receipt covers the consolidated branch. The default branch
+still needs its own audit after merge.
+[Former runner failure](https://github.com/ewe-studios/ewe_platform/actions/runs/47773457649/job/146476306342) · [Passing named profile audit](https://github.com/ewe-studios/ewe_platform/actions/runs/48439464237/job/148797724371) · [Follow-up #1561](https://github.com/ewe-studios/ewe_platform/issues/1561).
+
+### Later sandbox packaging follow-ups
+
+The tests below verify the fixes on the consolidated branch.
+A later macOS package regression has its own case. [Mac package defect](https://github.com/ewe-studios/ewe_platform/issues/1807)
+
+| Issue | Fix | Failing job or run | Passing check |
+|---|---|---|---|
+| [#1716](https://github.com/ewe-studios/ewe_platform/issues/1716) | `7d450fcfa` runs each doctor selector on the extracted operator. It checks the selected drivers and permits an unavailable runtime. | [Four platform package failures](https://github.com/ewe-studios/ewe_platform/actions/runs/48277499313) | The package step passes on [AMD64 Linux](https://github.com/ewe-studios/ewe_platform/actions/runs/48435304479/job/148774535297), [Arm64 Linux](https://github.com/ewe-studios/ewe_platform/actions/runs/48435304479/job/148774535287), [macOS](https://github.com/ewe-studios/ewe_platform/actions/runs/48435304479/job/148774535351), and [Windows](https://github.com/ewe-studios/ewe_platform/actions/runs/48435304479/job/148774535254) at `24ad1f1b7`. |
+| [#1729](https://github.com/ewe-studios/ewe_platform/issues/1729) | `71ecbd786` checks the relative archive member name and reports failures before the archived operator help check. | [Windows package failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48284497297/job/148243960578) | The complete [Windows package job](https://github.com/ewe-studios/ewe_platform/actions/runs/48435304479/job/148774535254) passes at `24ad1f1b7`. |
+| [#1738](https://github.com/ewe-studios/ewe_platform/issues/1738) | `2897a94ee` compares the entries under the record store and allows the store parent to appear. | [Installed boot failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48305847898/job/148336337305) | [Installed boot](https://github.com/ewe-studios/ewe_platform/actions/runs/48435304479/job/148799231497) passes at `24ad1f1b7`. It checks default guest output and cleanup, then the named guest and kernel. The derived image uses `ADD`, runs its program, and leaves the same state. |
+| [#1745](https://github.com/ewe-studios/ewe_platform/issues/1745) | `87579c0f1` declares the `foundation_logging` dependency version. | [Cargo package failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48314037180/job/148352529548) | The [Publish dry-run job](https://github.com/ewe-studios/ewe_platform/actions/runs/48456559027/job/148856433408) passes at `dc7df8fc`. It runs `package-workspace` for each publishable crate. No publication is required. |
 
 ## 3. Work
 

@@ -55,3 +55,5 @@ then the client uses the existing identity and credential.
 Given an explicit path override,
 when the operator installs or runs a sandbox,
 then it uses the configured path for that resource.
+
+[Driver selection and release images](drivers-and-release-images.md)

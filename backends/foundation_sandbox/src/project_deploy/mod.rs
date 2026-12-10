@@ -11,6 +11,12 @@ mod files;
 
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]
 pub use files::{DeploymentFileLocks, FileRegistry};
+#[cfg(all(
+    not(target_family = "wasm"),
+    feature = "deployment-registry-files",
+    feature = "deploy-cloudflare"
+))]
+pub use files::{PersonalWorkerError, PersonalWorkerRequest};
 
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]
 pub(crate) use files::RegistryFiles;
@@ -19,14 +25,14 @@ pub(crate) use files::RegistryFiles;
 mod template;
 
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]
-pub use template::{setup_project, ProjectTemplateReport};
+pub use template::{ProjectTemplateReport, setup_project};
 
 #[cfg(all(not(target_family = "wasm"), feature = "deploy-cloudflare"))]
 mod cloudflare;
 
 #[cfg(all(not(target_family = "wasm"), feature = "deploy-cloudflare"))]
 pub use cloudflare::{
-    connect_cloudflare_host, CloudflareRegistryCredentials, CloudflareRegistryProvider,
+    CloudflareRegistryCredentials, CloudflareRegistryProvider, connect_cloudflare_host,
 };
 
 /// The native task adapter for a project-owned plan.
@@ -620,3 +626,9 @@ impl Drop for LocalWriteGuard {
             .remove(&self.key);
     }
 }
+
+#[cfg(all(not(target_family = "wasm"), feature = "deployment-project-task"))]
+pub mod workload_authority;
+
+#[cfg(all(not(target_family = "wasm"), feature = "deployment-project-task"))]
+pub mod workload_build;

@@ -166,3 +166,1048 @@ Keep release instructions pinned to the installer that provides those options.
 
 A wildcard bind selects interfaces. The advertised endpoint names the server for certificate verification.
 A specific advertised endpoint lets a managed wildcard listener bind while preserving its certificate identity.
+
+## Readiness on a WireGuard route
+
+A user-space WireGuard stream has no operating-system socket descriptor.
+The transport uses the route's readiness notification for TLS reads and writes.
+The focused Linux suite passes the same saved-name operations over both authentication modes.
+
+## Release assets and driver selection
+
+The execution host must resolve a named image before it selects a driver.
+A client can send `linux-build` before it has any local image.
+The server resolves that name in its installed image store.
+It selects a compatible driver or reports why the requested driver cannot run the image.
+
+A release checksum verifies each archive before the installer changes the active tags.
+The image store verifies the guest disk, and the kernel store checks the driver and architecture.
+A staged catalog gives the release pipeline the same verification path before it publishes the assets.
+A server with one configured driver rejects new sandboxes that request another driver.
+The service keeps registered drivers available to restore their existing sandboxes.
+
+### Build and verify the release catalog
+
+An Arm64 hosted runner has no Kernel-based Virtual Machine (KVM) access.
+The pinned Alpine recipe only changes image metadata. It can format the verified base on the host.
+Recipes that change files or run programs still use the existing virtual machine build path.
+The same metadata recipe succeeds with Docker as the only configured driver.
+
+An operator that embeds the release tag can select a public catalog.
+The package build needs that catalog before publication.
+Use an untagged bootstrap operator to produce the artifacts.
+The tagged boot test installs the catalog from staged files before the publisher uploads it.
+
+
+## Unpack completion and kernel preflight
+
+The unpack child can wait for input after every byte has been sent.
+No process shows a write descriptor. The readiness selector can still hold a reference.
+The parent now shuts down the write half of an unnamed Unix stream before it waits for the child.
+The existing read and write readiness paths still park while the peer is busy.
+
+Driver selection now checks an explicit kernel before it creates a sandbox record.
+Docker refuses a custom kernel. Firecracker and libkrun use their existing kernel resolvers.
+The automatic selection loop can try the next compatible driver when a required kernel is unavailable.
+
+## Installer feature boundaries
+
+
+The installer profile can run without the image store feature.
+The release image preparation method must use the same feature limits as its caller.
+The installer test sets the catalog field only when the build includes that field.
+The local installer calls a separate macOS libkrun preparation function.
+
+
+### Simulated stream keepalive
+
+The first response frame can arrive before the guard schedules its first timer.
+If both clocks move in that interval, the guard can first wait after the new time.
+The test now observes the first guard deadline with the injected timer before it advances time.
+
+### Package doctor selectors
+
+- Clap prints descriptive possible values on separate lines.
+  The old package assertion required a comma-separated list and failed after the option checks.
+  Check the selected driver reports to keep release acceptance independent of help layout.
+
+### Shared Rust release catalog
+
+The sandbox transport build requires the Protocol Buffers compiler.
+The shared catalog package keeps it outside the continuous integration task dependencies.
+Logical names describe verified upstream versions. Archive files keep flat, release-specific names.
+
+### Operator lint coverage
+
+The strict operator profile checks deployment, enrollment, image, and private route code together.
+The public deployment error still contains the outcome and the provider error.
+The affected public functions document their large error value.
+Image tests use the test context to make unique work directories.
+
+### Windows archive paths
+
+Shell tools on Windows can print different forms of the same absolute path.
+Compare paths inside the extracted package and report errors from operator help.
+
+### Registration before writing local state
+
+The short command and explicit managed command use the same enrollment function.
+Validate the invitation and its secure origin before the command opens its registry.
+Check explicit bearer endpoints before reading the token file.
+
+### Tagged Windows package verification
+
+The Windows operator connects to a separate execution host.
+The local catalog installer is available on Unix hosts with image support.
+The packaging check must use the install options supported by its target platform.
+[Failed Windows package job](https://github.com/ewe-studios/ewe_platform/actions/runs/48294412094/job/148278921372)
+
+### Local control plane discovery and diagnostics
+
+A network listener and the default Unix socket use separate bind paths.
+A durable record lets the next command authenticate with a different local private key.
+A stopped owner leaves a distinguishable stale record. A malformed record stops local resolution.
+Existing enrollment state keeps its identity, trust, and certificate.
+On Linux the preferred default route excludes unrelated bridges without relying on interface names.
+Error variants give useful pre-guest diagnostics without copying remote error text or guest payloads.
+
+An earlier guest rejects a new command option before it starts.
+The launch uses an optional diagnostic environment field or kernel setting that the earlier guest can ignore.
+The default launch keeps the existing guest settings.
+
+### Cloudflare Create progress
+
+The existing WebAssembly Create path collects stage events before it opens the response stream.
+The Durable Object response already owns its transport work.
+Drive container start in that request so that each progress event reaches the client when it occurs.
+A shared executor can poll another request's input or output and violate Cloudflare's ownership rule.
+[Durable Object request ownership issue](https://github.com/ewe-studios/ewe_platform/issues/1515)
+A local TCP proxy confirmed that the client and upstream sockets close.
+The local Durable Object did not report an abort with the experimental forwarded signal.
+[Cloudflare disconnect cleanup issue](https://github.com/ewe-studios/ewe_platform/issues/1733)
+
+### Native create progress and deadlines
+
+The native control client used the unary reply limit while the host fetched two artifacts before sending headers.
+On a cold cache it disconnected after five seconds, before the host made a guest record.
+A heartbeat shows that the connection is live. It gives no proof that work advances.
+The client tracks silence, advancing work, and the caller deadline separately.
+The artifact driver sends the first bytes immediately. It limits later byte updates to four per second by default.
+A cancelled download removes its own staging directory. A completed cache entry remains available.
+[Cold Firecracker create](https://github.com/ewe-studios/ewe_platform/issues/1730)
+
+## Remote workload transfer
+
+Remote create sends a kernel path that the execution host resolves. Remote workload deploy must transfer client-owned bytes before guest boot.
+
+### Windows registry files
+
+The native file adapter returned Unsupported from offset operations on Windows.
+The sandbox mapped the underlying errors to generic storage and credential errors.
+Windows offset operations also move the operating system handle cursor.
+The adapter keeps the virtual cursor independent of that operating system cursor.
+Mode bits alone do not establish Windows privacy. Inspect the file access rule before using a credential.
+
+### Linux sandbox feature check
+
+The generated Firecracker application programming interface groups contribute to 57 named sandbox features.
+The inherited unrestricted powerset cannot complete in the observed hosted job.
+The declared profiles cover the operator, drivers, registry, installer, and guest.
+The package keeps its existing macOS, Windows, and WebAssembly profiles.
+[Failed Linux sandbox job](https://github.com/ewe-studios/ewe_platform/actions/runs/48294421613/job/148277405529)
+The Windows native application programming interface default excludes native file tests.
+The Windows matrix selects the native file feature explicitly.
+
+### Hosted sandbox nested lock check
+
+A metadata check without dependency resolution did not detect stale nested dependencies.
+Run full locked Cargo metadata for every tracked nested lock.
+The three updates preserve all existing dependency versions.
+[Hosted Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48307088623/job/148329617061)
+
+### Hosted sandbox boot check
+
+The operator creates the persistent record store directory on first use.
+The directory itself cannot identify a running sandbox or a leaked record.
+Check the record entries and runtime directories before and after boot.
+[Hosted boot job](https://github.com/ewe-studios/ewe_platform/actions/runs/48305847898/job/148336337305)
+
+### Native filesystem path policy
+
+User settings can name paths outside the current working directory.
+A trusted entry point can open a filesystem with native path syntax.
+A project, guest, or transfer receives a rooted filesystem instead.
+The same directory handle keeps the path policy of the filesystem that opened it.
+
+### Static Linux release guest
+
+The packaged guest enables the command line and guest services without the control plane.
+Gate the public host-client exports with the module that defines them.
+Verify the release guest feature set separately from the operator feature set.
+
+### Sandbox settings filesystem
+
+Legacy path selection is a filesystem operation even when the returned value is a path.
+The native entry point owns direct access to operating system paths.
+Tests can supply memory storage to verify settings without reading files from the host.
+The added native filesystem feature edges require three nested lock updates.
+
+### Native metadata without following the final link
+
+The scoped filesystem checks containment on the parent.
+It inspects the final pathname without following a link.
+A final pathname must contain one native path component.
+
+### Managed credential directory checks
+
+- Managed credential setup previously used two filesystem adapters for one directory.
+- Opening a scoped VFS from the injected host VFS shares the existing offload pool.
+- Check the credential directory before opening a file. Check the intermediate SSL directory to reject link traversal.
+- Keep the private listener lease and diagnostic rotation in the remaining storage audit.
+
+### Diagnostic append and rotation
+
+- Keep the exclusive lock across the size check and write to prevent conflicting rotations.
+- Rename the link entry at the previous log path. This leaves the link target unchanged.
+- Unix checks ownership and mode on the opened file handle. It rejects links and special files.
+- Windows creates new files with protected owner access. The existing file keeps its access settings.
+- Keep the synchronous tracing writer at its existing input and output boundary.
+
+### Limit the bytes read from a recipe
+
+- A size check before opening the file leaves time for the file to grow.
+- Apply the size cap to the read operation. Reject a regular file that exceeds the cap.
+- Keep the native path representation so the recipe path can contain non-text bytes on Unix.
+
+### Workload delivery staging
+
+The host cannot read the client input path through its own virtual filesystem.
+The host reads staged artifacts through its injected filesystem and checks their hashes before activation.
+A rejected archive never reaches the driver or the running slave.
+The slave needs an existing private directory before it applies an archive.
+The native service keeps its injected filesystem from server startup through the request.
+An unauthorized upload can affect the error of the next call through the same connection.
+[Connection error after an unauthorized upload](https://github.com/ewe-studios/ewe_platform/issues/1741)
+The guest stops a program when the caller drops its execution stream.
+The deployment service retains the stream through readiness and until the sandbox stops.
+The Firecracker driver takes the bound socket from the control plane. This removes a second bind.
+The Python server sends an HTTP version 1.0 reply without a connection-close header.
+The workload relay opens a fresh connection for each request.
+[HTTP version 1.0 connection reuse](https://github.com/ewe-studios/ewe_platform/issues/1743)
+
+### Feature 04 client transfer
+
+An unqualified new name uses the local host when no saved route exists.
+The client checks the actual kernel header before upload. This caught a bad byte literal in the first candidate.
+The staged archive retains the expected size and digest for each guest member.
+A memory filesystem fixture and a physical Firecracker boot test answer different questions.
+The first checks file isolation and byte integrity. The second checks the installed driver and guest runtime.
+A service address for a remote client requires an authenticated relay through the saved control plane.
+The first Python directory upload sent 394 bytes. The client timed out while Firecracker started.
+The workload activation receipt needs the configured activation window after the last request byte.
+[Upload activation timeout](https://github.com/ewe-studios/ewe_platform/issues/1742)
+
+### Record publication through the virtual filesystem
+
+- Create the replacement in the record directory. Keep the previous record until the rename succeeds.
+- Use injected randomness and exclusive creation for temporary record names.
+- Bound record reads and writes. Reject symbolic links during list and remove only the named record entry.
+- The record store owns sandbox lifecycle data. It keeps the existing record names and format.
+
+### Publish a package with a workspace path dependency
+
+- The hosted dry run failed because the inherited logging dependency specified only a local path.
+- Cargo removes local paths from the packaged manifest. The dependency needs a published version.
+- The registry lists version 0.0.4. The local logging crate has the same version.
+
+### Protect the lease file and keep existing lock files
+
+- Open the lock entry without following its final symbolic link.
+- A legacy Unix lease can keep mode 0644. The owner must match, and only the owner can write.
+- A new lease uses owner-only permissions or the Windows owner access list.
+- Map a lock held by another writer to the existing busy result.
+
+### Cloudflare timing fixture
+
+- The hosted audit runs a distinct Cloudflare test feature profile.
+- Check that the settle interval contains the timing tolerance before subtraction.
+
+### Preserve the saved managed enrollment identity
+
+- Open the trust directory under the VFS scope before checking for a legacy identity.
+- Check the identity entry without following a symbolic link.
+- Keep using the legacy record when it exists. This preserves the server certificate that enrolled clients already trust.
+
+### Time the storage fault after reservation
+
+- The Create response starts preparation when the client polls the stream.
+- The old fixture blocked the first write before the initial reservation could complete.
+- Apply the fault only to updates after the first record is present. This tests that Create completes without waiting for a later flush.
+
+### Bound the native API feature matrix
+
+- The hosted runner stopped Cargo Hack after it passed the five named Clippy profiles.
+- The package powerset setting controls build, Clippy, and test expansion.
+- Use explicit profiles to keep the supported paths within the runner limits.
+
+### Preserve archive file boundaries
+
+- Keep the staging tree private and its parent paths trusted.
+- Reject absolute archive paths and traversal through links made by the archive.
+- Open the final output entry without following a link. Check its type before truncation.
+- Keep filesystem writes bounded by the archive chunk limit. Preserve native path bytes.
+
+### Keep credential parsing bounded and preserve input paths
+
+- Run synchronous file parsers on the native VFS input and output pool.
+- Cap the bearer token line with the configured message limit. A pipe remains a valid input.
+- Confine explicit TLS file reads to their selected parent directory.
+- Run listener usage tests in real child processes with separate configuration roots.
+
+### Default kernel during directory deployment
+
+The staged release catalog and the pinned default kernel use separate cache entries.
+The cold directory deployment reaches artifact preparation after the complete upload.
+The same deployment passes after the isolated host receives the verified default kernel entry.
+An explicit prebuilt kernel can boot from its transferred bundle.
+[Cold default-kernel timeout](https://github.com/ewe-studios/ewe_platform/issues/1753)
+### Preserve staged download cleanup
+
+- Close the download file before committing or removing its staging path.
+- The creation result owns cleanup. A queued write holds that ownership until its file closes.
+- Write one network chunk at a time. Keep the existing digest and size checks before publication.
+- Publish a complete entry with one rename. Another complete entry can win the same cache location.
+- The physical image test contexts must hold the filesystem used during settings discovery.
+- Retain the test manager until each guest stops. Its drop policy stops all controlled guests.
+
+### Keep image leases on the existing file
+
+- A guest disk lease must lock the existing regular file. Creating or replacing a path could lock a different file.
+- Try a copy-on-write clone first. Copy sparse ranges when a clone fails. Fall back to a sequential copy.
+
+### Native driver file access
+
+The same file handle holds the writable guest disk lock until the sandbox stops.
+A private lock-file operation cannot replace the lock on the guest disk.
+Docker reads the size and tar bytes from the same open file.
+The launch guard must own the Firecracker run directory before preparation starts to write files.
+The Linux Kernel-based Virtual Machine (KVM) probe opens a character device.
+The driver resolves the device through its injected filesystem before it uses the operating system call.
+[Sandbox filesystem boundary](https://github.com/ewe-studios/ewe_platform/issues/1739)
+
+### Keep archive and diagnostic file operations asynchronous
+
+- Decode one archive operation on the background pool. Wait for its acknowledgement before decoding the next operation.
+- Await each filesystem operation on the caller. Keep the staging directory alive until its file handles close.
+- Hold the diagnostic file lease through each append or rotation. A canceled request does not cancel an append already in progress.
+- Test the route counts and request stream roles together when the control service changes.
+
+### Read native slave configuration after the runtime starts
+
+- The process entry makes the native filesystem after it blocks child signals.
+- Read named credentials and guest service manifests before listeners accept calls.
+- Keep the run directory through startup. The staged directory cleans up after a failed or canceled start.
+
+### Streamed activation with an empty kernel cache
+
+The Firecracker boot timer started before the cold default-kernel download.
+Moving kernel resolution before boot exposed the 60-second wait for the upload reply.
+A diagnostic client with a longer wait finished the transfer with the preflight fix.
+The production path separates verification from activation and reports work through a response stream.
+The transport supports request streaming and response streaming in separate calls.
+A receipt belongs to the authenticated credential, which can open a new connection.
+Progress resets the download inactivity timer only when the byte count increases.
+Heartbeats show that the host can still reply during preparation.
+The explicit total deadline also applies while download bytes advance.
+A slow package build can leave the preflight connection idle until the host closes it.
+Open a new connection before upload. Reject a change in the verified host identity.
+[Connection after slow packaging](https://github.com/ewe-studios/ewe_platform/issues/1757)
+The native macOS baseline at `2d10b99a0` completes the small project.
+The large guest reaches 28,850,034 packed bytes, then its preflight connection closes.
+The signed `44d2e96ee` client sends the same guest with a fresh authenticated connection.
+It confirms the repair with a physical boot, authenticated fetch, and cleanup.
+The first native package run uses a warm cache. The second starts without a cached default kernel.
+Both the native client and the Linux container receive progress across a cold kernel download.
+[Signed Apple Silicon package](https://github.com/ewe-studios/ewe_platform/actions/runs/48351773132/artifacts/16312461958)
+The program switch keeps a host task until it completes cleanup.
+If the caller disconnects before readiness, the task stops the candidate and restores the previous program.
+[Cold kernel timeout](https://github.com/ewe-studios/ewe_platform/issues/1753)
+
+### Selected guest authority
+
+A physical virtual machine and its public sandbox name have different lifetimes.
+The existing Firecracker launch policy does not preserve its process after the host exits.
+Recovery verifies the stored disk and kernel before it starts a new process from the selected generation.
+The host records the current generation and its prior identifiers under a private write lease.
+A digest of each exact name keeps case-distinct names apart on case-insensitive file systems.
+The manager holds a name reservation until it publishes the verified candidate.
+The client can use the prior saved identifier to recover after a lost result.
+A completed retry requires the same approved host identity and the exact saved name.
+[Same-name guest replacement](https://github.com/ewe-studios/ewe_platform/issues/1747)
+
+### Keep the upload filesystem independent of driver paths
+
+The server keeps verified uploads in the supplied asynchronous filesystem until the receipt is used.
+A typed activation operation owns those files without adding a second filesystem interface.
+An incomplete request is removed before any native guest materialization.
+A bounded copy checks each guest member again before the driver receives its native path.
+The copy task retains both stage directories until every submitted write ends.
+Dropping the activation response cancels further copying and leaves cleanup with the copy task.
+[Sandbox filesystem boundary](https://github.com/ewe-studios/ewe_platform/issues/1739)
+
+### Native paths and publication recovery
+
+Directory listing preserves native file names and returns paths in the caller's namespace.
+Metadata inspection can keep the final link while modification time follows it within the filesystem scope.
+A failed publication rollback can retain its guarded stage so the prior file remains available for recovery.
+
+### Native probe fixture writers
+
+The Windows audit found a direct filesystem write in the shared fake process spawner.
+The integration fixture can own the native write and pass its output callback to the spawner.
+The existing source check still covers shared modules.
+
+### Kernel and portable output publication
+
+A publication job keeps the output locks and staging directories alive until commit or rollback completes.
+If rollback fails, the stage retains the prior output for recovery.
+The slave initial file system streams the executable into the archive with a bounded buffer.
+The archive digest checks detect a source change during publication.
+
+### Private installer staging
+
+The installer retains the existing tools lock and stages each operation in a private directory.
+A failed checksum or symbolic link leaves the previous executable in place.
+The verified file keeps owner-only execute permissions when it replaces the old file.
+
+### Native image staging
+
+File enumeration keeps native path bytes.
+Sandboxfile ADD verifies the canonical build boundary and keeps source paths in the injected filesystem namespace.
+The filesystem pool reads one decoder chunk at a time so archive imports can keep backpressure.
+Image cleanup recognizes generated work names and preserves unrelated files.
+[Sandbox filesystem boundary](https://github.com/ewe-studios/ewe_platform/issues/1739)
+
+### Durable Object record compatibility
+
+The Foundation DB blob interface keeps object-safe access to the existing byte records.
+The storage fixture keeps a populated record when an update fails and returns an empty list for a missing record.
+The retired-driver fixture retains its exact record bytes.
+The Worker index still uses its existing ordered storage query.
+The local runtime still skips the internal index test's container section under issue #1526.
+
+### Cloudflare Create expiry
+
+The direct workerd connection receives an abort event.
+The local Wrangler proxy leaves the container active with the signal bridge alone.
+The Durable Object idle alarm previously cleared itself when Create had no durable sandbox record.
+The pending Create record gives that alarm ownership of the temporary container across object restart.
+The alarm checks for a committed sandbox record before it destroys an expired pending container.
+[Cloudflare disconnect cleanup](https://github.com/ewe-studios/ewe_platform/issues/1733)
+
+### Short socket folders and test fixtures
+
+Private short socket folders retain the existing owner and mode checks.
+A configured symbolic link to the host registry still opens the selected registry.
+An invalid invitation still fails before the registry is created.
+The libkrun fixture verifies the short socket, simulated exit, and run directory cleanup.
+
+### Native runner file preparation
+
+The runner reads its input before it calls the native library on the original process thread.
+The library holds one contiguous guest executable buffer until the guest exits.
+The runner still accepts the same positional configuration path.
+The test reports a malformed configuration through the established usage exit code.
+
+### Isolate image acceptance fixtures
+
+The failed oversized import left no image, but the fixture listed other images from the operator cache.
+A private image store lets it prove that the failed import publishes nothing.
+Docker export rewrites the spelling of the mount table link.
+The comparison keeps all file hashes and attributes, and checks the equivalent link target.
+The sparse-image test started a second runtime around the shared integration runtime. The test now uses the shared runtime.
+
+### Use names supported by the test filesystem
+
+The hosted Apple File System (APFS) returned an illegal byte sequence error while creating two test fixtures.
+The Mac uses a non-ASCII Unicode name. Linux still verifies invalid byte preservation.
+
+### Control filesystem helpers need a control build
+
+The Windows build omitted a driver helper needed for slave registration.
+The Unix image store and named slave also use helpers when the build has no guest driver.
+
+### Keep the transport message format
+
+The combined filesystem and inter-process communication profile covers the daemon dispatcher and transport tests.
+Checked timestamp conversion prevents truncation. The message keeps its existing flag fields.
+
+### Group small reads into bounded unpack requests
+
+The previous import sent each Docker read as a separate remote procedure call. The old proof still transferred data at 250 seconds.
+The sender now fills one configured chunk, preserves offsets, and flushes the last partial chunk.
+The proof watchdog stopped the old test. The worker removed the confirmed test container and its private work image.
+
+### Keep diagnostic writes out of the frame loop
+
+The frame loop hands off at most one pending snapshot and continues forwarding frames.
+Exit, forced stop, and failed launch wait for the final diagnostic write before directory removal.
+Tests verified the final snapshot, rejected a link at the log path, and preserved its target.
+
+### Keep fixture dependencies and errors explicit
+
+Image listing, Docker, and nested driver tests need the same injected filesystem as the operator.
+The provider wait can report a typed input/output (I/O) error before the slave becomes ready.
+TLS file and parser failures report a fixed usage message. It omits credential paths and contents.
+
+## WireGuard invitation and device state
+
+The invitation admits a device once. The running host then uses its saved peer keys.
+Replace the authorized peer set without changing any bootstrap seed.
+Check the packet source and destination against the peer addresses in this mode.
+The device can use a new User Datagram Protocol (UDP) port after it restarts.
+
+## Reuse of an overlay connection address
+
+A restarted stack reused its first TCP port while the host kept the previous connection.
+The second seeded client timed out before it could open another overlay stream.
+Derive the first port and sequence state from injected randomness.
+Keep the same test seeds to replay the check.
+
+## Separate WireGuard enrollment and management
+
+The direct listener serves enrollment and authorized peer binding.
+An enrolled device reaches management through the overlay.
+The client certificate must match the peer assigned to the overlay address.
+Process restart keeps the saved host and device keys.
+Invitation expiration prevents enrollment. Device revocation prevents management.
+
+### Child process log boundary
+
+The process launcher needs a native output descriptor to pass to the child.
+The native file system opens that descriptor with append mode.
+The launcher preserves the caller's current directory for relative log paths.
+
+### Guest name server file verification
+
+The default network mode has no guest name server configuration.
+Docker provides its own resolver file in the simple container fixture.
+The Firecracker test selects host networking and reads the guest file.
+The observed address belongs to the host-managed DNS proxy.
+
+### Shared WireGuard device names
+
+Each client selects its own host alias. Two clients can select the same name and have different keys.
+The host uses the public peer key as the unique revocation selector.
+The stored certificate binding and the client's saved routes keep their existing formats.
+
+### Native and container WireGuard verification
+
+The LAN control path succeeded from the native Apple Silicon executable.
+The Linux operator in a Mac container had intermittent bootstrap and initial tunnel probe failures.
+An instrumented attempt verified peer installation, WireGuard authentication, overlay TCP, certificate authentication, and the probe.
+Another instrumented attempt stopped before peer binding. The cause of the container failures remains open.
+The outside-network check requires a reachable UDP listener through the router and a client on a separate network.
+The native post-expiry request timed out on one stock attempt. Its first failing stage remains unproven.
+
+## Local image exports stay out of ordinary program uploads
+
+The old archive includes the generated disk even when it sends only a program.
+A sparse local disk grows during unpack and the second activation can exhaust guest storage.
+The physical Python preview sends 17,660,342 bytes before the repair.
+An upload without the output sends 412 bytes and succeeds twice.
+The repaired physical test keeps the project and its output together and sends 549 bytes.
+The larger fixed archive includes a deliberate application file in the output directory.
+
+An empty exporter lock identifies files from a partial export.
+Without a lock, only the consistent disk, build record, and checksum identify a copied export.
+An isolated file with a generated-looking name can be an authored input.
+Do not remove the whole directory from the archive.
+
+### Router WAN protocol
+
+A bounded NAT-PMP address request on Tower returned a public IPv4 address.
+The gateway received no mapping operations.
+The protocol does not supply IPv6. Use the configured HTTPS source when NAT-PMP is unavailable.
+
+## Build a Python release image without hardware virtualization
+
+The release worker can apply verified Open Container Initiative (OCI) layers without running a guest.
+The pinned recipe applies layer contents and changes command metadata.
+A recipe with a RUN instruction still needs a guest.
+The existing layer reader applies whiteouts, permissions, and links.
+The formatter creates the disk from the staged files.
+The result records the platform manifest identity and the emitted disk checksum.
+
+The AMD64 package proof uses the user namespace build on Tower.
+The Arm64 recipe proof uses a native Linux container with the exact cross-built operator.
+The nested Arm64 host gets a local network lease, but external Transport Layer Security (TLS) requests time out.
+It uses the checked upstream Firecracker executable and staged archives for the physical test.
+The operator checks the executable against the source pin before it installs the guest assets.
+The named test verifies stop and an empty authenticated list.
+
+### Windows access control entry bounds
+
+The Windows access control list (ACL) reports the bytes in use.
+Check the entry and its security identifier (SID) within those bytes before calling the Windows SID function.
+The macOS cross-build lacks Windows system headers for a native dependency. Use the hosted Windows test for runtime evidence.
+
+### Child process handoff
+
+The launch thread must remain alive because Linux ties the parent-death signal to the thread that starts the child.
+Open child output before sending the launch request.
+Keep ownership until the caller claims the child. A canceled delivery then stops and reaps the child.
+
+### Address reporter package boundary
+
+The package checks the operator command list after extraction.
+The installed command and the standalone program use the same reporter startup.
+A completed secure connection only proves the transport. Check the destination acknowledgement and saved state for delivery.
+The client resolves the saved WireGuard hostname on each connection.
+The saved peer and secure control identity remain in effect when the resolver returns another address.
+
+Close the guest command input when the fixture supplies commands to its shell over standard input.
+The regression confirms the changed address, rejection, restoration, and sandbox cleanup.
+
+### Windows private-file reopening
+
+New Windows files applied and verified an owner-only access control list (ACL).
+The existing-file path checked the type and reparse attribute but omitted the ACL check.
+Verify the ACL on the same open handle used for later file operations.
+
+### Guest archive boundaries
+
+The archive receives a streaming reader after the caller selects the guest root.
+Use the rooted native virtual file system (VFS) for ordinary files, links, and whiteout removals.
+The Linux kernel still owns special nodes, file ownership, timestamps, and extended attributes.
+
+### Early guest mount execution
+
+Process identifier 1 (PID 1) mounts the guest file systems before the global executor starts.
+The synchronous mount callbacks drive file work through a scoped executor.
+Opening the mount path preserves existing directory modes and resolver contents.
+
+The host reads the Linux route table and the guest reads its kernel command line.
+The Firecracker and network probes open kernel device nodes.
+The Unix listener checks its socket inode before cleanup. These operations use native kernel interfaces.
+
+| Source at the start of this closeout | File operation and boundary |
+| --- | --- |
+| `cli/slave.rs` | Read the Linux kernel command line during guest startup. This is a kernel pseudo-file. |
+| `native/driver_files.rs` | Resolve device paths through the native VFS. Open KVM and network devices through their kernel descriptors. |
+| `native/images/build/steps.rs` | Read ordinary image source metadata through the injected native VFS. The returned native metadata supplies mode bits. |
+| `native/serve.rs` | Read Linux routes and manage the Unix socket inode. The socket uses mode 0600 and guarded unlink. Compare type, device, and inode before removal. |
+| `native/slave/mod.rs` | Create ordinary mount paths through the native VFS. Call the kernel to mount the file systems. |
+| `native/slave/pid1.rs` | Read the Linux kernel command line before the guest runtime starts. |
+| `native/slave/root.rs` | Create or keep the ordinary resolver file through the native VFS. |
+| `native/slave/serve.rs` | Release the Unix socket path when the guest stops. Track the guest replacement check in [#1798](https://github.com/ewe-studios/ewe_platform/issues/1798). |
+| `native/unpack.rs` | Apply ordinary archive entries through the native VFS. Apply special nodes and Linux metadata through kernel calls. |
+
+### Confirm named routing through the installed command
+
+The two-host output alone cannot prove that an ambiguous command had no effect.
+The fixture checks a guest marker on each host after the ambiguous command.
+Different saved replies also prove which sandbox handled each qualified request.
+
+### Guest Unix socket shutdown
+
+A moved listener still accepts a shutdown request through its new path.
+Use that request to verify that cleanup preserves the entry at the original path.
+The socket type, device, and inode must match before the process removes the entry.
+
+## Cloudflare native program delivery
+
+An ordinary Exec stream owns the guest process group. Dropping it stops the program.
+Workload startup drains bounded execution events in the guest and keeps existing process accounting.
+The execution host stops that process with the guest.
+Cloudflare represents a successful HEAD response with an empty body.
+The adapter returns its status and headers with an empty stream.
+A later fetch reads the Python service response in a separate authenticated request.
+Durable Object batch insertion needs a JavaScript object with enumerable keys.
+A JavaScript Map can yield a successful empty batch. The index now writes both changed entries atomically.
+
+### Separate Mac startup and WireGuard transport time
+
+An independent Mac curl client failed its TLS handshake while the Python TLS check passed.
+Use the signed operator and the verified peer identity for the product verdict.
+The first 45-second harness stopped before enrollment returned. A longer replay completed enrollment.
+A stopped client process cannot establish that the transport failed.
+
+A warm help command only loads the executable and parses arguments.
+It does not measure registry, certificate, or peer setup.
+Compare fresh name probes before and after equal idle intervals to separate the invitation age from launch delay.
+[Issue #1794](https://github.com/ewe-studios/ewe_platform/issues/1794) remains open.
+The stock Create client can miss terminal progress after the server creates a guest.
+Compare the server result and a fresh authenticated List before retrying Create.
+
+### Preserve the installed operator name in the Mac fixture
+
+The packaged `ewe_sandbox` path links to `agent_sandbox`.
+The fixture followed that link before starting the process.
+The compatibility command then required an explicit connection.
+Preserve the installed command name when starting the process.
+The corrected fixture verifies the saved route before name-only Exec and Stop.
+
+A two-peer Linux fixture moved Create onto the overlay before Lookup.
+Both managed mutual Transport Layer Security and explicit bearer credentials returned terminal Create results.
+Issue #1808 still reproduces on the physical Mac and Tower path.
+
+## Verify Cloudflare program compatibility before upload
+
+A program recipe that names Alpine does not declare that it needs Python.
+A prepared runtime declares its base reference and the executable names that its image supplies.
+The client reads the recipe before packaging. The project checks the requirements before staging.
+The receiver checks the claim before reading artifact chunks.
+Activation checks that the uploaded Sandboxfile matches the claim.
+The existing reference parser accepts an image digest without a tag.
+Use that form in both the provisioning manifest and the program recipe.
+
+## Count the guest startup procedure in the contract
+
+StartWorkloadProgram adds one unary method to the guest route table.
+Verify the route table and the separate request streaming list when a method changes.
+A method that starts a durable program receives a bounded unary request.
+
+### Use native path operations in the existing synchronous boundary
+
+Guest process identifier 1 prepares mount entries before the global executor starts.
+The archive worker applies tar entries in order and reads each file in bounded blocks.
+These paths need native path bytes and link checks.
+The Foundation synchronous adapter can call the same checked operations as the asynchronous file system.
+An archive whiteout removes a child whose native name is not valid UTF-8.
+The source guard still rejects future drives.
+
+### Concurrent firmware trace output (#1822)
+
+A shared `strace -f` output file may split one system call across unfinished and resumed lines.
+The path appeared on the unfinished line, and the file descriptor appeared on the resumed line.
+A regular expression that needs both fields on one line missed successful library loads.
+Separate trace files retain both fields on one line.
+The guest architecture, completion marker, exit code and runtime directory checks still run.
+
+### Native WireGuard byte-count trace
+
+The successful replay paired an instrumented Mac with each of two Tower builds.
+The trace logged overlay data, the Hypertext Transfer Protocol (HTTP) body, decoder frame lengths, and Create event polls.
+In the first Create of each run, the final decoded payload was 318 bytes.
+The next-event poll returned ready after that frame.
+The trace kept timestamps and byte counts. It did not record encrypted payloads, keys, or invitations.
+
+The stock List failure occurred before Create, after about two minutes without a client connection.
+The comparison also completed stock List after invitation expiry.
+An expired invitation cannot alone account for the observed delay.
+A separate earlier stock Create stopped after its 30-second idle limit despite the server flushing its terminal frame.
+The successful traces do not locate the loss in that earlier run.
+
+### Custom connector deadline
+
+The standard Hypertext Transfer Protocol (HTTP) path already bounds connection setup.
+The custom connector path sent no timeout, which let the Rustls handshake wait without a deadline.
+The regression records the exact value and uses a silent local peer to exercise the handshake.
+This setup bug cannot explain a Create response that already delivered progress over an authenticated connection.
+
+### Saved connection startup observations
+
+Most of the successful stock List time elapsed before Tower received the handshake initiation.
+The failed stock List lacks a corresponding stage trace.
+These results do not locate its deadline in the overlay, Transport Layer Security (TLS), Probe, or List.
+The terminal Create failure has a different known boundary, after the server flush and before the Mac receives the final event.
+
+### Project Worker address activation
+
+An explicit route in the generated provider API requires an existing DNS zone.
+The account `workers.dev` address uses a different provider operation.
+The publication authority selects that operation and checks the account subdomain before module upload.
+It checks that the resulting address remains inside the registered project scope.
+
+### Exact catalog bytes and native preset disks
+
+The installer hashes the bytes it parses. A separate check and read can observe different file contents.
+The release installer publishes the catalog and applicable image and kernel names together.
+A Firecracker preset points to the same kernel archive and checksum as the installed release kernel.
+The offline Arm64 image build needs an explicit kernel name before its file-copy operation probes a guest.
+A verified artifact boot checks architecture and command execution. It does not check the ordinary preset or service route.
+
+### Offsite WireGuard enrollment prerequisite
+
+The gateway grants and removes short UDP leases for the isolated Tower listener.
+A mapping response confirms the router state. An outside client must still prove packet delivery and an authenticated request.
+
+A fresh client requests its certificate and binds its public key through the signed invitation's Hypertext Transfer Protocol Secure (HTTPS) origin.
+The client opens the WireGuard tunnel before it saves the verified registration.
+A new offsite runner therefore needs a private route to the enrollment listener and a secure one-time invitation channel.
+After enrollment, the runner can discard that route and verify a saved list over the exposed UDP port only.
+This check can use a disposable runner identity. A separate check covers a Mac that changes networks.
+
+### Feature 05 hosted authority and cleanup
+
+The configured Wrangler OAuth profile can read the account's Worker subdomain.
+The authority reuses that credential for the generated provider operations.
+A project principal and policy scope restrict each candidate name.
+The two hosted requests return separate expected bodies.
+A provider read of each removed candidate returns HTTP 404.
+The credential input is private and the test unlinks it before publication.
+
+### Feature 06 native relay and credential checks
+
+The agent ingress in this preset uses clear-text Hypertext Transfer Protocol version 2 (HTTP/2).
+The control plane uses the existing HTTP/2 transport for that private connection.
+The public client uses the authenticated control-plane route.
+Docker publishes the guest port on a host loopback address selected by the engine.
+The return route keeps that address private.
+Firecracker preserves its existing public-only external network policy.
+The test model provider therefore uses a disposable HTTPS Worker for Firecracker.
+The owner-only secret read does not create a missing file.
+The model reference is bound to its declared provider and destination.
+
+The separate delayed shutdown observation is tracked in [issue #1838](https://github.com/ewe-studios/ewe_platform/issues/1838).
+
+### Test the saved route before network travel
+
+The Mac could reach the private issuer but Tower received no packets from the initial public address route.
+The observed timeout establishes a local public-route failure on that fixture.
+It does not show whether a remote client can reach the public port.
+
+The isolated fallback enrolled through the LAN and kept the verified certificate authority and identity.
+Only its UDP destination changed. A normal LAN-only literal address does not follow the client outside.
+For a later test, release the mapping before the final lifetime ends to obtain a deletion acknowledgement.
+
+### Hosted sandbox output and fixture checks
+
+The Vault integration test passed before the workflow error. With
+`pipefail`, a test log larger than the pipe buffer can fail the guard after
+`grep -q` finds the expected text and closes the pipe. Shell patterns
+check the complete output without a pipe. The repaired guard requires
+both the named test and the one-pass summary.
+[Vault job](https://github.com/ewe-studios/ewe_platform/actions/runs/48505918859/job/149011810439)
+
+The Cloudflare stream-limit job compiles the full integration test binary.
+Two ordinary program fixtures lacked the new preset field. They select no
+preset explicitly. The exact stream-limit test now compiles and passes.
+[Cloudflare job](https://github.com/ewe-studios/ewe_platform/actions/runs/48505918859/job/149011810846)
+
+### Publication authority endpoint paths
+
+A URL parser adds a slash to an HTTPS origin. The publication remote
+procedure call (RPC) client adds its own slash before each procedure name.
+The original request reached the native authority with two adjacent slashes.
+It returned HTTP 404 before upload. The client now removes the endpoint's
+trailing slash. The product Worker then reaches the authorized procedure.
+
+A successful cleanup response does not prove removal if the publication
+and cleanup operations overlap. The provider still listed the candidate
+after the caller timed out and the authority returned cleanup success.
+The provider returned HTTP 404 after a separate removal request.
+
+### Inherited writable image locks
+
+A forked child inherits the open file description that owns an exclusive lock.
+A close-on-exec flag closes the file at exec and leaves the pre-exec interval exposed.
+A direct Rust test held the child alive and reproduced contention after closing the parent file.
+An explicit unlock released the same lock before the child exited.
+
+The macOS fork test does not compile the Linux Firecracker plan.
+The Linux sandbox test compiles that plan and needs the lock guard's debug implementation.
+The provider profile compiles two explicit driver matches outside the ordinary release package.
+Checking the profile caught the missing Cloudflare Worker case.
+
+### Separate host suspend from offsite packet delivery
+
+The first phone-hotspot attempt overlapped a Tower suspend. A second attempt kept Tower awake and showed the same request timeout.
+The second trace showed that the operator's WireGuard socket received no packets during that request.
+This measures delivery to the listening socket. It does not identify where packets stopped before that socket.
+A router lease and matching outside IPv4 addresses do not prove inbound packet delivery.
+
+### Separate endpoint inventory from authentication
+
+The previous launcher only published discovery for managed enrollment through `--address`.
+A verified legacy HTTPS endpoint could therefore work through a named registration but fail for bare List.
+The new private record lists management sockets and authorities without copying credentials.
+A local certificate and an already authorized bearer profile keep their own verification paths.
+The server reserves discovery before it restores guests. A second instance cannot overwrite the active record.
+
+### Verify the ordinary service through a fresh process
+
+A valid registered bearer profile proves that the prior TLS service accepts authorized requests.
+The previous bare List failed because the service had no private socket and published no local discovery record.
+The upgrade opens the private socket and keeps the established bearer path.
+Read the successful bare command from the user's normal interactive shell to verify command lookup and discovery together.
+
+### Cloudflare port readiness
+
+The failing container answered its slave Info call on port 1024.
+The Worker did not reach its port fetch.
+The request-owned HTTP transport used the asynchronous send method.
+The sandbox port client only supported the exchange task, so each readiness probe returned an error before sending bytes.
+
+The generic transport now shares the response split for a fixed request body.
+The sandbox adapter supplies the existing port operation on the caller's task.
+Ordinary web fetch keeps the same response handling.
+The four unrelated ConnectRPC WebAssembly lint findings match the baseline and remain tracked in issue #1832.
+
+### Windows named pipe access
+
+Windows Server 2025 build `10.0.26100.0` allowed the owner to exchange bytes through a protected local pipe.
+A second local account received access denied. A competing first-instance bind also received access denied.
+The native probe confirmed the expected server process and removed its temporary account.
+These results apply to the operating system interface.
+The product still needs an authenticated stream adapter and installed-operator acceptance.
+[Native Windows test job](https://github.com/ewe-studios/ewe_platform/actions/runs/48533473920/job/149110755250)
+
+### Sandbox runtime profile verification
+
+The runtime has one field when the operator transport features are absent.
+An explicit initializer under the field's feature condition avoids a redundant default update in these builds.
+
+### Separate packet delivery from peer authentication
+
+The successful local control shows that the interface capture can detect WireGuard handshake datagrams.
+The offsite capture has no inbound packet to correlate with the failed List.
+There was no client-side capture, so the test does not locate the loss between the Mac and Dark Tower's interface.
+The gateway mapping request has no field for a remote source address.
+The production receiver selects the enrolled peer by its static key and updates the endpoint after an authenticated packet.
+The earlier Tower test matched two independent public address observations to the gateway reply.
+This hotspot trial compared the saved route to its gateway reply and used an independent observer to confirm the Mac changed networks.
+A later read-only Tower check matched both observers again. It cannot establish the address at the time of the hotspot test.
+
+### Read the route for the exact destination
+
+The default network interface remained Wi-Fi after the switch to the phone hotspot.
+The route to the Tower public address used a virtual network interface instead.
+A capture on the Wi-Fi interface could miss WireGuard datagrams that enter this interface first.
+The virtual interface capture proves packet submission to the existing tunnel. Physical transmission beyond that interface remains unverified.
+The Tower network interface saw no corresponding packet, so this test does not exercise WireGuard peer roaming at the host.
+The result does not distinguish tunnel egress, upstream transit, and gateway handling.
+
+### Worker publication lifetime after disconnect
+
+A cancelled publication request could drop a provider write that had already begun.
+A cleanup request could then reach the provider before the write completed.
+The provider could create the candidate after cleanup reported success.
+
+The authority now owns the verified modules and the provider write.
+The publication request waits for a result. Cleanup waits for the receipt's operation.
+The Durable Object serializes expiry with activation so the alarm cannot remove a selected candidate.
+The native regression controls the provider response with two signals and does not require account credentials.
+
+### Windows private management endpoint
+
+The private pipe name is scoped to one Windows account and settings directory.
+The client checks that discovery names its locally derived pipe before it opens a connection.
+The pipe transport checks the serving account. The management probe also checks the recorded host identity.
+A stale discovery record cannot authorize another process or select a different transport.
+
+### Compare publication dispatch and provider latency
+
+The authority returned successful preflight responses in seven and five milliseconds.
+The streamed Publish did not reach the authority until ten seconds after the second preflight.
+The fixed-body Cleanup arrived at the same moment. Provider turnaround was under one second.
+The evidence locates the first delay before authority request handling.
+The Workerd streaming transport needs an independent repair and a typed request-stream regression.
+
+### Port source ownership in the native profile
+
+The port constructor cloned the source for its client and stored the original in a WebAssembly-only field.
+Linux dropped the original without consuming it, which failed strict lint.
+The client now consumes the original. Only WebAssembly clones the source.
+The transport tests cover streaming responses, typed errors, unsupported request streaming, and timeouts.
+
+### Verify Windows local management with two accounts
+
+The test grants a client access to a pipe owned by the other account.
+The connected-handle owner check rejects that pipe before request data is sent.
+The native stream also cancels pending operations and releases the name for a new listener.
+The copied operator exercises discovery, a competing start, and restart in a separate settings directory.
+[Native Windows test job](https://github.com/ewe-studios/ewe_platform/actions/runs/48552676618/job/149178674883)
+
+### Controlled provider replies in publication tests
+
+The Windows audit observed a deadline during the scripted publication.
+The paused-write fixture received a delete before its expected provider query.
+The earlier Linux assertion did not distinguish this fixture failure from an out-of-order cleanup.
+
+The fixture now verifies generated request paths and streamed module bytes directly.
+It controls the provider response before the test cancels the authority caller.
+A separate real HTTP connection still verifies caller authentication and successful route activation.
+
+### Run both stream directions in the active Worker request
+
+The old stream scheduled its Fetch and protocol tasks outside the active Worker request.
+The authority received Publish only when the deadline woke those tasks.
+Driving each direction from the call delivers the request before the deadline.
+The request body stays bounded, and the native regression verifies that a deadline drops the input stream.
+
+The native strict lint passes. The WebAssembly build and live Workerd check pass.
+The baseline and candidate report the same four pre-existing diagnostics under strict WebAssembly lint.
+A client transport deadline and a Durable Object selection are separate events.
+A delayed authority response can still change the selected Worker after the caller leaves.
+
+### Check the activation deadline before selecting a replacement
+
+The Worker request can stop waiting while the Durable Object still waits for the publication authority.
+Passing the original abort signal alone did not prevent late selection in the Workerd replay.
+The Durable Object also checks its remote procedure call deadline after publication settles and before it changes selection.
+It cleans only the candidate associated with the interrupted receipt.
+A receipt that already completed selection remains available for retry.
+[#1880](https://github.com/ewe-studios/ewe_platform/issues/1880)
+
+## Check an unsupported command on its native host
+
+A successful image-list test on Windows verifies the explicit unsupported-platform result.
+The test uses the same operator command as on hosts with image support.
+The Windows operator still supports local management through its protected pipe.
+[Native Windows log](https://github.com/ewe-studios/ewe_platform/actions/runs/48562511184/job/149227150132)
+
+### Verify the model separately from preset placement
+
+The first Workers AI model returned code 5028 because it was deprecated.
+The replacement model streams actual text through the hosted binding and the native saved route.
+The test checks the typed terminal frame and nonempty text instead of asserting fixed mock fragments.
+The native test separates the client, control, ingress, and model credential scopes.
+The hosted model receipt proves native preset inference. Cloudflare named preset startup still needs an execution adapter.
+
+The Arm64 package refuses a copy of its binary outside the product package.
+It also rejects a package under a world-writable parent directory.
+Use the complete package under a private mount in the disposable Linux host.
+The installer verifies the pinned Firecracker binary in its managed cache before it attempts an external download.
+The operator's configured executable can pass the driver probe while the installer still needs that managed binary.
+The virtual Linux host times out to GitHub and to the hosted model endpoint over Hypertext Transfer Protocol Secure (HTTPS).
+The arm64 guest route still returns local capabilities. Record its transport timeout at ChatStream separately.
+
+### A short local socket path needs its state directory
+
+A fresh configuration can have a valid socket path and no state directory.
+The default listener binds before the manager creates that directory.
+A long checkout uses a private temporary run directory. That path already exists when binding starts.
+Use a fresh short path in the tampered-record fixture to exercise the ordinary state directory.
+Create the implicit socket parent at server startup. Preserve the client discovery behavior and caller-supplied socket paths.
+
+### Closing a lock descriptor may leave a forked copy open
+
+A child can inherit an open file description until it executes its own program.
+Closing the parent's copy cannot release the lock while that child retains its copy.
+The owned guard unlocks explicitly before it closes its file handle.
+The regression holds the child alive until after the parent tries to acquire the lock again.
+
+### A Managed OAuth grant belongs to one Access resource
+
+The protected endpoint gives clients the resource metadata address.
+Discovery verifies the resource and the Access team before it registers a public client.
+A callback carries a one-use code and state.
+The native adapter keeps the callback on loopback and omits callback URLs from logs.
+The shared client compares the returned resource with the saved resource before it uses renewed credentials.
+
+### Feature 05 personal Access identity
+
+The script listing has a display name and an immutable Worker tag.
+An Access destination needs the tag.
+The provider returns the Access audience after the Worker exists.
+The initial Worker version therefore needs a closed authentication gate before the final version can serve.
+The Worker verifies the assertion independently of the opaque native OAuth access token.
+The initial policy address stays with Access. It is absent from the Worker configuration.
+
+### Keep provider budgets in the shared native setup
+
+The Cloudflare deployment adapters use the same configured boot budget for provider requests.
+Reusing its native setup keeps the command interface and the provider budget separate.
+A standalone demo lock needs the same direct dependency edges as its Worker manifest.

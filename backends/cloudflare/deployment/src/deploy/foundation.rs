@@ -7,15 +7,15 @@ use std::path::Path;
 
 use foundation_context::Ctx;
 
-use crate::deploy::host::{require, CommandSpec, StagedWorker};
+use crate::deploy::host::{CommandSpec, StagedWorker, require};
 use crate::deploy::plan::{
-    validate, Binding, ContainerDeployment, ContainerImage, DeploymentId, DeploymentOutcome,
-    DeploymentPlan, DeploymentStatus, DoMigration, WorkerDeployment,
+    Binding, ContainerDeployment, ContainerImage, DeploymentId, DeploymentOutcome, DeploymentPlan,
+    DeploymentStatus, DoMigration, WorkerDeployment, validate,
 };
 
 use crate::deploy::{
-    deployed_unix_ms, host_from, CloudflareDeployer, DeployError, DeployFuture,
-    PreparedWorkerBundle,
+    CloudflareDeployer, DeployError, DeployFuture, PreparedWorkerBundle, deployed_unix_ms,
+    host_from,
 };
 
 /// The primary deploy adapter.
@@ -31,6 +31,22 @@ impl FoundationCloudflareDeployer {
     #[must_use]
     pub fn new() -> Self {
         Self
+    }
+
+    /// The exact version of the Rust deployment tool.
+    pub const VERSION: &'static str = env!("CARGO_PKG_VERSION");
+
+    /// Build the configured entry without publishing any assets.
+    ///
+    /// # Errors
+    /// Reports the build error or missing entry module.
+    pub async fn prepare_worker(
+        &self,
+        commands: &dyn crate::deploy::CommandRunner,
+        worker: &WorkerDeployment,
+        project: &Path,
+    ) -> Result<(), DeployError> {
+        build_worker(commands, worker, Some(project)).await
     }
 
     /// Publish modules from a completed build with the approved deployment plan.
@@ -70,7 +86,7 @@ impl FoundationCloudflareDeployer {
         // Step 2: build the Worker, or use the wasm module that the plan names.
         if bundle.is_none() {
             if let Some(commands) = &host.commands {
-                build_worker(&**commands, &plan.worker).await?;
+                build_worker(&**commands, &plan.worker, None).await?;
             } else if !plan.worker.main.is_file() {
                 return Err(DeployError::Build {
                     step: "worker module".to_string(),
@@ -214,6 +230,7 @@ pub fn container_tag(worker_name: &str, container: &ContainerDeployment) -> Stri
 async fn build_worker(
     commands: &dyn crate::deploy::CommandRunner,
     worker: &WorkerDeployment,
+    project: Option<&Path>,
 ) -> Result<(), DeployError> {
     if is_wasm_module(&worker.main) {
         if !worker.main.is_file() {
@@ -225,11 +242,15 @@ async fn build_worker(
         }
         return Ok(());
     }
-    let cwd = worker_dir(&worker.main);
+    let cwd = project.map_or_else(|| worker_dir(&worker.main), Path::to_path_buf);
+    let mut args = vec!["--release".to_string()];
+    if project.is_some() {
+        args.extend([".", "--", "--locked"].map(str::to_owned));
+    }
     let output = commands
         .run(CommandSpec {
             program: "worker-build".to_string(),
-            args: vec!["--release".to_string()],
+            args,
             cwd: Some(cwd),
             stdin: None,
         })

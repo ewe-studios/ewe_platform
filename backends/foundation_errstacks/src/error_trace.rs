@@ -21,6 +21,8 @@
 //! is stored as `PhantomData<fn() -> *const C>` — a `fn` pointer
 //! makes the phantom invariant over `C` without affecting `Send`/`Sync`.
 
+#[cfg(feature = "serde")]
+use alloc::string::ToString;
 use alloc::vec;
 use alloc::vec::Vec;
 use core::any::Any;

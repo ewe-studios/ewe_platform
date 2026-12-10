@@ -5,8 +5,8 @@
 
 use std::sync::Arc;
 
+use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_sandbox::native::artifacts::sha256_hex;
-use foundation_sandbox::native::host::NativeFs;
 use foundation_sandbox::native::images::registry::{
     parse_www_authenticate, OciDescriptor, OciReference, RegistryAuth, RegistryClient,
     RegistryOptions,
@@ -35,7 +35,7 @@ fn make_client(registry: &FakeRegistry, options: RegistryOptions) -> (RegistryCl
     };
     let client = RegistryClient::new(
         ctx,
-        Arc::new(NativeFs),
+        Arc::new(NativeFs::for_host(directory.path()).expect("the native file scope")),
         directory.path().join("cache"),
         options,
     );

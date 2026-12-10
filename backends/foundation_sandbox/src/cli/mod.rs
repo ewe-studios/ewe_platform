@@ -7,6 +7,9 @@ use std::net::ToSocketAddrs as _;
 
 use crate::shared::listen::ListenAddress;
 
+#[cfg(feature = "address-reporter-service")]
+pub mod address_reporter;
+
 #[cfg(feature = "deploy-cloudflare-cli")]
 pub mod deploy;
 
@@ -18,6 +21,9 @@ pub mod install;
 
 #[cfg(feature = "control")]
 pub mod sandbox;
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+mod personal_worker;
 
 #[cfg(all(feature = "slave", target_os = "linux"))]
 pub mod slave;
@@ -94,3 +100,6 @@ fn split_host_port(value: &str) -> Result<(String, u16), String> {
         .map_err(|_| format!("the port is not a number: {port}"))?;
     Ok((host.trim_matches(['[', ']']).to_string(), port))
 }
+
+/// Start a sandbox executable with its selected runtime.
+pub mod entry;

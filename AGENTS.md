@@ -93,6 +93,18 @@ This file contains project rules. The shared agent configuration is in `.agents/
     Confirm the commit on the remote branch and notify the owner. Other agents can continue their work.
     If the push fails, report the failure and retry after correcting the cause.
 
+20. **Require a user guide for every sandbox usage proof.**
+    This rule covers every demo, automated check, and manual test that verifies a sandbox user workflow, anywhere in this repository.
+    Add or update a guide at `backends/foundation_sandbox/docs/guides/how-to-<task>.md` in the same change.
+    Link the guide from the demo instructions, check definition, or manual test record.
+    Link the guide from the sandbox guide index. Several proofs of the same workflow can share one guide.
+    State the prerequisites and identify the machine for each step.
+    Show the shortest supported `ewe_sandbox` commands, expected results, and cleanup.
+    Use the configured defaults. Keep test harness setup out of the user steps.
+    Identify any required preview build or staged artifact.
+    Verify the documented steps against the implementation and record the platform and result.
+    Keep the workflow open until its guide and matching verification exist.
+
 ---
 
 ## Migration Notice

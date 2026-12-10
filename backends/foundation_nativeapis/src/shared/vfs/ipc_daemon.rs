@@ -102,40 +102,17 @@ impl<F: AsyncVfsFileSystem + 'static> VfsDaemon<F> {
             VfsRequestBody::FileSize { handle } => self.handle_file_size(handle).await,
             VfsRequestBody::FileMetadata { handle } => self.handle_file_metadata(handle).await,
 
-            VfsRequestBody::Stat { path } => match self.fs.stat_async(path).await {
-                Ok(m) => VfsResponseBody::Metadata(m.into()),
-                Err(e) => err(e),
-            },
-            VfsRequestBody::Exists { path } => match self.fs.exists_async(path).await {
-                Ok(b) => VfsResponseBody::Exists(b),
-                Err(e) => err(e),
-            },
-            VfsRequestBody::Mkdir { path } => ok_or_err(self.fs.mkdir_async(path).await),
-            VfsRequestBody::Remove { path } => ok_or_err(self.fs.remove_async(path).await),
-            VfsRequestBody::Rename { from, to } => ok_or_err(self.fs.rename_async(from, to).await),
-            VfsRequestBody::Chmod { path, mode } => {
-                ok_or_err(self.fs.chmod_async(path, mode).await)
-            }
-            VfsRequestBody::Symlink { target, link } => {
-                ok_or_err(self.fs.symlink_async(target, link).await)
-            }
-            VfsRequestBody::ReadLink { path } => match self.fs.readlink_async(path).await {
-                Ok(s) => VfsResponseBody::Path(s),
-                Err(e) => err(e),
-            },
-
-            VfsRequestBody::Inode { path } => match self.fs.inode_async(path).await {
-                Ok(ino) => VfsResponseBody::Inode(ino),
-                Err(e) => err(e),
-            },
-            VfsRequestBody::PathByInode { ino } => match self.fs.path_by_inode_async(ino).await {
-                Ok(p) => VfsResponseBody::Path(p),
-                Err(e) => err(e),
-            },
-            VfsRequestBody::StatByInode { ino } => match self.fs.stat_by_inode_async(ino).await {
-                Ok(m) => VfsResponseBody::Metadata(m.into()),
-                Err(e) => err(e),
-            },
+            path @ (VfsRequestBody::Stat { .. }
+            | VfsRequestBody::Exists { .. }
+            | VfsRequestBody::Mkdir { .. }
+            | VfsRequestBody::Remove { .. }
+            | VfsRequestBody::Rename { .. }
+            | VfsRequestBody::Chmod { .. }
+            | VfsRequestBody::Symlink { .. }
+            | VfsRequestBody::ReadLink { .. }
+            | VfsRequestBody::Inode { .. }
+            | VfsRequestBody::PathByInode { .. }
+            | VfsRequestBody::StatByInode { .. }) => self.dispatch_path(path).await,
 
             VfsRequestBody::OpenDir { path } => self.handle_open_dir(path).await,
             VfsRequestBody::DirList { handle } => self.handle_dir_list(handle).await,
@@ -165,10 +142,11 @@ impl<F: AsyncVfsFileSystem + 'static> VfsDaemon<F> {
                 Err(resp) => resp,
             },
 
-            VfsRequestBody::ReadFile { path } => match self.fs.read_file_async(path).await {
-                Ok(data) => VfsResponseBody::Data(data),
-                Err(e) => err(e),
-            },
+            VfsRequestBody::ReadFile { path } => self
+                .fs
+                .read_file_async(path)
+                .await
+                .map_or_else(err, VfsResponseBody::Data),
             VfsRequestBody::WriteFile { path, data } => {
                 ok_or_err(self.fs.write_file_async(path, data).await)
             }
@@ -179,6 +157,51 @@ impl<F: AsyncVfsFileSystem + 'static> VfsDaemon<F> {
             close @ (VfsRequestBody::CloseFile { .. } | VfsRequestBody::CloseDir { .. }) => {
                 self.release(close)
             }
+        }
+    }
+
+    async fn dispatch_path(&self, req: VfsRequestBody) -> VfsResponseBody {
+        match req {
+            VfsRequestBody::Stat { path } => self
+                .fs
+                .stat_async(path)
+                .await
+                .map_or_else(err, |m| VfsResponseBody::Metadata(m.into())),
+            VfsRequestBody::Exists { path } => self
+                .fs
+                .exists_async(path)
+                .await
+                .map_or_else(err, VfsResponseBody::Exists),
+            VfsRequestBody::Mkdir { path } => ok_or_err(self.fs.mkdir_async(path).await),
+            VfsRequestBody::Remove { path } => ok_or_err(self.fs.remove_async(path).await),
+            VfsRequestBody::Rename { from, to } => ok_or_err(self.fs.rename_async(from, to).await),
+            VfsRequestBody::Chmod { path, mode } => {
+                ok_or_err(self.fs.chmod_async(path, mode).await)
+            }
+            VfsRequestBody::Symlink { target, link } => {
+                ok_or_err(self.fs.symlink_async(target, link).await)
+            }
+            VfsRequestBody::ReadLink { path } => self
+                .fs
+                .readlink_async(path)
+                .await
+                .map_or_else(err, VfsResponseBody::Path),
+
+            VfsRequestBody::Inode { path } => self
+                .fs
+                .inode_async(path)
+                .await
+                .map_or_else(err, VfsResponseBody::Inode),
+            VfsRequestBody::PathByInode { ino } => match self.fs.path_by_inode_async(ino).await {
+                Ok(p) => VfsResponseBody::Path(p),
+                Err(e) => err(e),
+            },
+            VfsRequestBody::StatByInode { ino } => match self.fs.stat_by_inode_async(ino).await {
+                Ok(m) => VfsResponseBody::Metadata(m.into()),
+                Err(e) => err(e),
+            },
+
+            _ => unreachable!("dispatch_path only receives path requests"),
         }
     }
 
@@ -203,7 +226,10 @@ impl<F: AsyncVfsFileSystem + 'static> VfsDaemon<F> {
                     VfsResponseBody::Error("invalid dir handle".into())
                 }
             }
-            _ => VfsResponseBody::Error("only close requests can be released".into()),
+            other => {
+                drop(other);
+                VfsResponseBody::Error("only close requests can be released".into())
+            }
         }
     }
 
@@ -438,6 +464,6 @@ impl<F: AsyncVfsFileSystem> std::fmt::Debug for VfsDaemon<F> {
             .field("file_handles", &lock(&self.file_handles).len())
             .field("seekable_handles", &lock(&self.seekable_handles).len())
             .field("dir_handles", &lock(&self.dir_handles).len())
-            .finish()
+            .finish_non_exhaustive()
     }
 }

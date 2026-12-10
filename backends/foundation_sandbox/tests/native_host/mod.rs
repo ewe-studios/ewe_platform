@@ -29,6 +29,10 @@ fn native_ctx() -> Ctx {
     ctx
 }
 
+fn host_fs() -> foundation_nativeapis::shared::vfs::dynfs::DynFs {
+    foundation_sandbox::native::host::host_file_system().expect("open the test filesystem")
+}
+
 /// A unique temporary directory.
 ///
 /// The socket tests use `/tmp` when it exists: a Unix socket address is short,
@@ -82,8 +86,7 @@ fn a_process_identifier_1_parent_is_alive() {
 fn spawn_env_is_empty() {
     let dir = temp_dir("env");
     let spawner = NativeProcessSpawner::new();
-    let child = spawner
-        .spawn(spec("/usr/bin/env", &[], &dir))
+    let child = crate::pool::block_on(spawner.spawn(spec("/usr/bin/env", &[], &dir)))
         .expect("the child starts");
     let exit = crate::pool::block_on(child.wait()).expect("the child exits");
     assert_eq!(exit.code, Some(0));
@@ -110,7 +113,7 @@ fn spawn_inherits_a_descriptor_mapped_to_itself() {
     child_spec.extra_fds.push((fd, file.into()));
 
     let spawner = NativeProcessSpawner::new();
-    let child = spawner.spawn(child_spec).expect("start the child");
+    let child = crate::pool::block_on(spawner.spawn(child_spec)).expect("start the child");
     let exit = crate::pool::block_on(child.wait()).expect("wait for the child");
     let stdout = std::fs::read_to_string(dir.join("out.log")).expect("read the output");
     let stderr = std::fs::read_to_string(dir.join("err.log")).expect("read the error log");
@@ -124,15 +127,13 @@ fn spawn_inherits_a_descriptor_mapped_to_itself() {
 fn spawn_wait_and_signal() {
     let dir = temp_dir("signal");
     let spawner = NativeProcessSpawner::new();
-    let child = spawner
-        .spawn(spec("/bin/sh", &["-c", "exit 7"], &dir))
+    let child = crate::pool::block_on(spawner.spawn(spec("/bin/sh", &["-c", "exit 7"], &dir)))
         .expect("the child starts");
     let exit = crate::pool::block_on(child.wait()).expect("the child exits");
     assert_eq!(exit.code, Some(7));
     assert_eq!(exit.signal, None);
 
-    let child = spawner
-        .spawn(spec("/bin/sleep", &["60"], &dir))
+    let child = crate::pool::block_on(spawner.spawn(spec("/bin/sleep", &["60"], &dir)))
         .expect("the child starts");
     child.signal(libc::SIGKILL).expect("the signal");
     let exit = crate::pool::block_on(child.wait()).expect("the child exits");
@@ -188,18 +189,17 @@ fn helper_entry() {
         .expect("the pid file has a directory")
         .to_path_buf();
     let spawner = NativeProcessSpawner::new();
-    let child = spawner
-        .spawn(ProcessSpec {
-            program: PathBuf::from("/bin/sleep"),
-            args: vec!["60".to_string()],
-            env: Vec::new(),
-            cwd: dir.clone(),
-            stdout: dir.join("sleep.out"),
-            stderr: dir.join("sleep.err"),
-            kill_with_parent: true,
-            extra_fds: Vec::new(),
-        })
-        .expect("the sleep starts");
+    let child = crate::pool::block_on(spawner.spawn(ProcessSpec {
+        program: PathBuf::from("/bin/sleep"),
+        args: vec!["60".to_string()],
+        env: Vec::new(),
+        cwd: dir.clone(),
+        stdout: dir.join("sleep.out"),
+        stderr: dir.join("sleep.err"),
+        kill_with_parent: true,
+        extra_fds: Vec::new(),
+    }))
+    .expect("the sleep starts");
     std::fs::write(&pid_file, child.pid().to_string()).expect("the pid file");
     loop {
         std::thread::park();
@@ -214,8 +214,7 @@ fn spawn_survives_pool_thread_exit() {
     let shared = Arc::clone(&spawner);
     let child_dir = dir.clone();
     let pid = std::thread::spawn(move || {
-        let child = shared
-            .spawn(spec("/bin/sleep", &["60"], &child_dir))
+        let child = crate::pool::block_on(shared.spawn(spec("/bin/sleep", &["60"], &child_dir)))
             .expect("the child starts");
         child.pid()
     })
@@ -227,6 +226,37 @@ fn spawn_survives_pool_thread_exit() {
         let _ = unsafe { libc::kill(pid, libc::SIGKILL) };
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn dropping_an_unclaimed_delivery_stops_the_child() {
+    let directory = temp_dir("unclaimed-child");
+    let spawner = NativeProcessSpawner::new();
+    let spec = spec(
+        "/bin/sh",
+        &["-c", r#"printf '%s\n' "$$"; exec sleep 60"#],
+        &directory,
+    );
+    let prepared = crate::pool::block_on(spawner.prepare(spec)).expect("prepare child logs");
+    let delivery = spawner.launch(prepared).expect("queue the prepared child");
+    let pid = wait_for_pid(&directory.join("out.log"));
+    let was_running = spawner.is_running(pid);
+    drop(delivery);
+    let ctx = Ctx::host();
+    let deadline = ctx.clock().now() + Duration::from_secs(5);
+    while spawner.is_running(pid) {
+        assert!(
+            ctx.clock().now() < deadline,
+            "the unclaimed child is still running"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(
+        was_running,
+        "the child started before delivery was canceled"
+    );
+    std::fs::remove_dir_all(directory).expect("remove child fixture");
 }
 
 /// The last process identifier that a helper wrote.
@@ -430,8 +460,30 @@ fn connector_preamble_bad_reply() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+// WHY: Settings discovery must see the filesystem supplied by the caller.
+// WHAT: A legacy cache exists only in a memory filesystem and is selected.
+#[test]
+fn injected_filesystem_selects_legacy_cache() {
+    use foundation_nativeapis::shared::vfs::{dynfs::DynFs, MemoryFs, VfsFileSystem};
+    use foundation_sandbox::native::host::SandboxPaths;
+
+    let fs = MemoryFs::new(native_ctx());
+    fs.mkdir_all("/legacy/ewe-sandbox/tools")
+        .expect("create legacy cache");
+    let env = |key: &str| match key {
+        "HOME" => Some("/client".to_string()),
+        "XDG_CACHE_HOME" => Some("/legacy".to_string()),
+        _ => None,
+    };
+    let paths = SandboxPaths::discover(&DynFs::new(std::sync::Arc::new(fs)), env);
+    assert_eq!(paths.cache, PathBuf::from("/legacy/ewe-sandbox"));
+}
+
 #[test]
 fn discover_order() {
+    use foundation_sandbox::native::host::SandboxPaths;
+    use foundation_sandbox::shared::{host::managed_guest, spec::GuestArch};
+
     let dir = temp_dir("discover");
     let firecracker = dir.join("firecracker");
     std::fs::write(&firecracker, b"binary").expect("the firecracker file");
@@ -447,12 +499,13 @@ fn discover_order() {
             "EWE_FIRECRACKER_NET" => Some("/net/env".to_string()),
             "EWE_SANDBOX_KRUN" => Some("/krun/env".to_string()),
             "EWE_LIBKRUN" => Some("/libkrun/env".to_string()),
+            "EWE_SANDBOX_LIBKRUN_PROBE_TIMEOUT_SECONDS" => Some("45".to_string()),
             "EWE_SANDBOX_DRIVERS" => Some("docker, libkrun".to_string()),
             "UID" => Some("1000".to_string()),
             _ => None,
         }
     };
-    let config = HostConfig::discover(environment, Path::new("/exe"));
+    let config = HostConfig::discover(&host_fs(), environment, Path::new("/exe"));
     assert_eq!(config.state_dir, PathBuf::from("/state/env"));
     assert_eq!(config.cache_dir, PathBuf::from("/cache/env"));
     assert_eq!(config.slave_path, Some(PathBuf::from("/slave/env")));
@@ -460,6 +513,10 @@ fn discover_order() {
     assert_eq!(config.firecracker_net_path, Some(PathBuf::from("/net/env")));
     assert_eq!(config.krun_runner_path, Some(PathBuf::from("/krun/env")));
     assert_eq!(config.libkrun_path, Some(PathBuf::from("/libkrun/env")));
+    assert_eq!(
+        config.libkrun_probe_timeout,
+        std::time::Duration::from_secs(45)
+    );
     assert_eq!(
         config.driver_order,
         vec![
@@ -483,15 +540,13 @@ fn discover_order() {
         Some(path.display().to_string())
     };
 
-    use foundation_sandbox::native::host::SandboxPaths;
-    use foundation_sandbox::shared::{host::managed_guest, spec::GuestArch};
     let root = home.join("config/ewe_sandbox");
-    let paths = SandboxPaths::discover(environment);
+    let paths = SandboxPaths::discover(&host_fs(), environment);
     assert_eq!(paths.root, root);
     assert_eq!(paths.state, root.join("state"));
     assert_eq!(paths.cache, root.join("cache"));
     assert_eq!(paths.registry, root.join("registry"));
-    let config = HostConfig::discover(environment, Path::new("/exe"));
+    let config = HostConfig::discover(&host_fs(), environment, Path::new("/exe"));
     assert_eq!(
         config.slave_path,
         Some(managed_guest(&paths.cache, GuestArch::host()))
@@ -502,12 +557,12 @@ fn discover_order() {
     let guest = managed_guest(&legacy_cache, GuestArch::host());
     std::fs::create_dir_all(guest.parent().expect("the guest parent")).expect("the existing tools");
     std::fs::write(&guest, b"guest").expect("the installed guest");
-    let paths = SandboxPaths::discover(environment);
+    let paths = SandboxPaths::discover(&host_fs(), environment);
     assert_eq!(paths.state, legacy_state);
     assert_eq!(paths.cache, legacy_cache);
     assert_eq!(paths.registry, legacy_registry);
     assert!(!paths.root.exists(), "discovery does not copy data");
-    let config = HostConfig::discover(environment, Path::new("/exe"));
+    let config = HostConfig::discover(&host_fs(), environment, Path::new("/exe"));
     assert_eq!(config.slave_path, Some(guest));
     assert_eq!(config.firecracker_path, None);
     assert_eq!(config.krun_runner_path, None);
@@ -521,8 +576,8 @@ fn discover_order() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-#[test]
-fn long_state_uses_a_private_short_socket_root() {
+#[foundation_macros::valtron_test]
+async fn long_state_uses_a_private_short_socket_root() {
     use std::os::unix::fs::PermissionsExt as _;
 
     use foundation_sandbox::shared::host::SandboxHost;
@@ -533,7 +588,12 @@ fn long_state_uses_a_private_short_socket_root() {
         state_dir: state.clone(),
         ..HostConfig::default()
     });
-    let runtime = host.run_root().expect("open the short run directory");
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(foundation_nativeapis::native::vfs::NativeFs::for_host(&home).unwrap());
+    let runtime = host
+        .run_root(&ctx)
+        .await
+        .expect("open the short run directory");
     assert_ne!(runtime, state);
     assert_eq!(host.config.state_dir, state);
     let socket = runtime.join("000000000000/slave.sock");
@@ -543,7 +603,10 @@ fn long_state_uses_a_private_short_socket_root() {
         .permissions()
         .mode();
     assert_eq!(mode & 0o777, 0o700);
-    assert_eq!(host.run_root().expect("reopen the run directory"), runtime);
+    assert_eq!(
+        host.run_root(&ctx).await.expect("reopen the run directory"),
+        runtime
+    );
     std::fs::remove_dir(&runtime).expect("remove the run directory");
     std::fs::remove_dir_all(home).expect("remove the fixture home");
 }
@@ -558,13 +621,14 @@ fn discover_uses_native_and_static_guest_programs_separately() {
     let guest = dir.join(format!("agent_sandbox-{}", GuestArch::host().as_str()));
     std::fs::write(&native, b"host").expect("the native artifact");
     std::fs::write(&guest, b"guest").expect("the guest artifact");
-    let config = HostConfig::discover(|_| None, &dir);
+    let config = HostConfig::discover(&host_fs(), |_| None, &dir);
     assert_eq!(config.slave_path.as_ref(), Some(&guest));
     #[cfg(all(feature = "firecracker", target_os = "linux"))]
     assert_eq!(config.firecracker_net_path.as_ref(), Some(&native));
     #[cfg(feature = "libkrun-runner")]
     assert_eq!(config.krun_runner_path.as_ref(), Some(&native));
     let config = HostConfig::discover(
+        &host_fs(),
         |name| match name {
             "EWE_SANDBOX_DRIVERS" => Some("krun,firecracker".to_string()),
             "EWE_SANDBOX_SLAVE" => Some("custom-agent".to_string()),
@@ -593,6 +657,7 @@ fn discover_finds_installed_guest_and_firecracker() {
     std::fs::write(&guest, b"guest").expect("the installed guest");
     std::fs::write(&firecracker, b"firecracker").expect("the installed Firecracker");
     let config = HostConfig::discover(
+        &host_fs(),
         |name| (name == "EWE_SANDBOX_CACHE_DIR").then(|| dir.display().to_string()),
         &dir,
     );
@@ -601,6 +666,7 @@ fn discover_finds_installed_guest_and_firecracker() {
     std::fs::remove_dir_all(dir).expect("remove the managed artifact directory");
 }
 
+mod filesystem_boundary;
 mod record;
 
 #[cfg(feature = "control")]
@@ -609,7 +675,7 @@ fn local_manager_requires_the_injected_host() {
     use foundation_sandbox::native::host::local_manager;
     use foundation_sandbox::shared::error::SandboxError;
 
-    let error = local_manager(&Ctx::host(), None)
+    let error = foundation_core::valtron::block_on_future_scoped(local_manager(&Ctx::host(), None))
         .err()
         .expect("a host is required before opening the record store");
     assert!(matches!(

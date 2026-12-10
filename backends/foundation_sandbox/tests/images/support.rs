@@ -5,13 +5,13 @@
 //! the control-plane tests, with a resolver that answers a fixed image.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use foundation_context::Ctx;
-use foundation_sandbox::native::host::NativeFs;
 use foundation_sandbox::native::images::ImageStore;
+use foundation_sandbox::shared::BoxFuture;
 use foundation_sandbox::shared::control::testing::{FakeProcessSpawner, SimDriver};
 use foundation_sandbox::shared::control::{MemoryRecordStore, RecordStore, SandboxManager};
 use foundation_sandbox::shared::driver::{SandboxDriver, SlaveEndpoint};
@@ -21,7 +21,6 @@ use foundation_sandbox::shared::ids::DriverId;
 use foundation_sandbox::shared::images::{ImageManifest, ImageResolver};
 use foundation_sandbox::shared::limits::{ArtifactLimits, ImageLimits, SandboxLimits};
 use foundation_sandbox::shared::spec::{GuestArch, ImageRef};
-use foundation_sandbox::shared::BoxFuture;
 
 /// A temporary directory that removes itself.
 pub struct TempDir {
@@ -80,7 +79,6 @@ impl SlaveConnector for NoConnector {
 pub fn host(dir: &TempDir, limits: ImageLimits) -> SandboxHost {
     SandboxHost {
         processes: Arc::new(FakeProcessSpawner::new()),
-        fs: Arc::new(NativeFs),
         connector: Arc::new(NoConnector),
         config: Arc::new(HostConfig {
             state_dir: dir.path().join("state"),
@@ -90,6 +88,7 @@ pub fn host(dir: &TempDir, limits: ImageLimits) -> SandboxHost {
             firecracker_net_path: None,
             krun_runner_path: None,
             libkrun_path: None,
+            libkrun_probe_timeout: HostConfig::default().libkrun_probe_timeout,
             mkfs_ext4_path: None,
             driver_order: Vec::new(),
             artifact_limits: ArtifactLimits::default(),
@@ -103,8 +102,17 @@ pub fn host(dir: &TempDir, limits: ImageLimits) -> SandboxHost {
 pub fn store(tag: &str) -> (ImageStore, TempDir, Ctx) {
     let dir = TempDir::new(tag);
     let ctx = crate::control::support::ctx(91).0;
+    inject_files(&ctx, &dir);
     let store = ImageStore::new(ctx.clone(), host(&dir, ImageLimits::default()));
+    crate::pool::block_on(store.initialize()).expect("the image cache opens");
     (store, dir, ctx)
+}
+
+/// Injects native file access for a disposable test directory.
+pub fn inject_files(ctx: &Ctx, directory: &TempDir) {
+    use foundation_nativeapis::native::vfs::NativeFs;
+
+    ctx.store(NativeFs::for_host(directory.path()).expect("the native file scope"));
 }
 
 /// A manifest for this host with `arch`.
@@ -121,6 +129,7 @@ pub fn manifest(arch: GuestArch) -> ImageManifest {
         user: None,
         kernel: None,
         ports: Vec::new(),
+        base_rootfs_sha256: None,
         rootfs_sha256: String::new(),
         rootfs_size: 0,
         source: "test".to_string(),

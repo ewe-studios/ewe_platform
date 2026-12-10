@@ -50,7 +50,7 @@ fn record(id: &str, family: &str, address: &str, proxied: bool) -> Value {
     })
 }
 
-fn response(result: Value) -> SimpleResponse<SendSafeBody> {
+fn response(result: &Value) -> SimpleResponse<SendSafeBody> {
     let body = json!({ "success": true, "errors": [], "messages": [], "result": result });
     SimpleResponse::new(
         Status::OK,
@@ -97,7 +97,7 @@ fn updates_one_existing_address_and_confirms_dns_only_mode() {
             match calls {
                 1 => {
                     assert_list(&request, family);
-                    response(json!([record(RECORD_ID, family, old, true)]))
+                    response(&json!([record(RECORD_ID, family, old, true)]))
                 }
                 2 => {
                     assert_eq!(request.method, SimpleMethod::PATCH);
@@ -113,7 +113,7 @@ fn updates_one_existing_address_and_confirms_dns_only_mode() {
                         serde_json::from_str::<Value>(&body).unwrap(),
                         json!({"content": new, "proxied": false})
                     );
-                    response(record(RECORD_ID, family, new, false))
+                    response(&record(RECORD_ID, family, new, false))
                 }
                 _ => panic!("the provider received an extra request"),
             }
@@ -134,7 +134,7 @@ fn updates_one_existing_address_and_confirms_dns_only_mode() {
 fn refuses_ambiguous_record_names_without_sending_a_patch() {
     let client = FixtureHttpClient::new(|request: PreparedRequest| {
         assert_list(&request, "A");
-        response(json!([
+        response(&json!([
             record(RECORD_ID, "A", "8.8.4.4", false),
             record(ZONE_ID, "A", "1.1.1.1", false)
         ]))
@@ -159,10 +159,10 @@ fn rejects_an_acknowledgement_that_keeps_the_record_proxied() {
     let client = FixtureHttpClient::new(|request: PreparedRequest| {
         if request.method == SimpleMethod::GET {
             assert_list(&request, "A");
-            response(json!([record(RECORD_ID, "A", "8.8.4.4", true)]))
+            response(&json!([record(RECORD_ID, "A", "8.8.4.4", true)]))
         } else {
             assert_eq!(request.method, SimpleMethod::PATCH);
-            response(record(RECORD_ID, "A", "1.1.1.1", true))
+            response(&record(RECORD_ID, "A", "1.1.1.1", true))
         }
     });
     let reporting = CloudflareDnsDestination::new(ApiClient::new(Arc::new(client)));
