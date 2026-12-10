@@ -598,6 +598,7 @@ pub(super) async fn register_cloudflare(
     };
     let http = HttpClientBuilder::new()
         .expect_continue(false)
+        .default_header("User-Agent", crate::host_client::CLOUDFLARE_USER_AGENT)
         .max_redirects(0)
         .read_timeout(limits.rpc_timeout)
         .build();
@@ -936,6 +937,7 @@ impl HostTransport for NativeHostTransport {
             HostEndpoint::Cloudflare { url } | HostEndpoint::CloudflareAccess { url } => {
                 let http = HttpClientBuilder::new()
                     .expect_continue(false)
+                    .default_header("User-Agent", crate::host_client::CLOUDFLARE_USER_AGENT)
                     .max_redirects(0)
                     .read_timeout(self.limits.rpc_timeout)
                     .build();

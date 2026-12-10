@@ -1225,3 +1225,12 @@ Firecracker preset rows reference their disk and kernel archives.
 Cloudflare rows reference the Worker module archive and a registry image.
 The archive checks use the same artifact list in catalog generation and attachment.
 The local simulation checked uploaded digests for each file and its checksum file.
+
+### Identify the native Cloudflare client
+
+The Workers edge applies Browser Integrity Check before it sends a Managed OAuth challenge.
+A default client receives HTTP status 403 with error 1010.
+The same application returns status 401 and its resource metadata with a product user agent.
+The operator sends that identity during discovery, grant renewal, and authenticated Worker requests.
+The application and its Access policy do not change.
+[Cloudflare error 1010](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/error-1010/)

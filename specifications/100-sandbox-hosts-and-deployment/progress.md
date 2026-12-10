@@ -1787,3 +1787,18 @@ The files included four previously built operator packages and the prepared pres
 The version 3 operator release uses its existing attachment set.
 The public preset registry references and publication remain pending.
 See [issue #1889](https://github.com/ewe-studios/ewe_platform/issues/1889).
+
+### Personal Worker live provisioning and client discovery
+
+The ordinary command creates a disposable Worker, container, and Access application.
+Provider readback confirms the immutable Worker destination and one exact initial email policy.
+The original client receives HTTP status 403 and Cloudflare error 1010 before Access discovery.
+The operator now identifies its Cloudflare requests with its product name and version.
+The same endpoint returns the Managed OAuth challenge and matching protected-resource metadata.
+The repaired client completes dynamic registration and opens the system browser.
+The first callback window expires before the client can save a credential.
+Two authenticated deployments and the ordinary workload lifecycle still need hosted verification.
+[#1909](https://github.com/ewe-studios/ewe_platform/issues/1909)
+Provider readback confirms that the Worker, Access application, container, and registry image are absent.
+The test removes its local private files. It saves no browser grant.
+The exact source passes strict Linux lint and all three Managed OAuth tests.

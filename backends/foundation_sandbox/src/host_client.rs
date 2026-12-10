@@ -320,3 +320,7 @@ pub fn resolve_sandbox_route<'a>(
 
 #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
 pub mod managed_oauth;
+
+#[cfg(all(not(target_family = "wasm"), any(feature = "cli", feature = "native-lan")))]
+/// Identify native requests to the Cloudflare Worker edge.
+pub(crate) const CLOUDFLARE_USER_AGENT: &str = concat!("ewe_sandbox/", env!("CARGO_PKG_VERSION"));

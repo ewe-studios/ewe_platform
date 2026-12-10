@@ -33,6 +33,7 @@ pub(crate) fn access_client(limits: &SandboxLimits) -> AccessClient {
 
     let http = HttpClientBuilder::new()
         .expect_continue(false)
+        .default_header("User-Agent", super::CLOUDFLARE_USER_AGENT)
         .max_redirects(0)
         .read_timeout(limits.rpc_timeout)
         .build();
