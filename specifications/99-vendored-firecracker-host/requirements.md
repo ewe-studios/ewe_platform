@@ -121,8 +121,8 @@ Report readiness through the existing socket and check the child exit status bef
 
 Retain a verified production seccomp policy on each release target.
 Set limits for logs, open files, memory, and child shutdown time.
-Review the upstream jailer or an equivalent set of constraints before enabling production use.
-User and network namespaces alone do not establish equivalence.
+Use the pinned upstream jailer for default linked launch.
+Keep direct launch subject to administrator policy.
 
 The GNU C library (glibc) build uses the same production filters as the stable MUSL release.
 Each build selects the upstream JavaScript Object Notation (JSON) file for its architecture.
@@ -139,7 +139,9 @@ Both systems check seccomp mode 2 and an active filter for each monitor thread.
 
 The upstream jailer uses filesystem isolation, a dedicated identity and control groups (cgroups).
 The staged linked host uses the existing process boundaries and private network helper.
-The production choice remains open for filesystem, identity, memory and log confinement.
+The administrator provisions the protected launch root, host identities, and delegated resources.
+The staged package verifies filesystem, identity, and resource isolation.
+Routine operation by a delegate without administrator permissions is deferred.
 
 [Upstream production host guidance](https://raw.githubusercontent.com/firecracker-microvm/firecracker/eaf83bb718a559d324613d566eaf776b31a62340/docs/prod-host-setup.md)
 
@@ -219,5 +221,6 @@ Keep the previous supported release available until the upgrade passes.
 
 ## Open decisions
 
-1. Which jailer or equivalent filesystem, identity, and cgroup constraints meet the production requirement?
-2. When does the owner authorize a public release tag?
+1. Which supported Linux library baseline and package inputs apply to each architecture?
+2. How does the release installer verify and update the protected operator prefix?
+3. When does the owner authorize a public release tag?

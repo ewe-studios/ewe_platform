@@ -193,3 +193,26 @@ GNU and musl declare different types for the device control request.
 The linked Firecracker probe uses `libc::Ioctl` for both requests.
 A hosted static build checks the musl declaration.
 The physical GNU installation check exercises both requests against the kernel.
+
+## Use a private libkrun runner with the static linked operator
+
+A statically linked MUSL operator cannot load a GNU libkrun library in its own process.
+A small GNU companion runs libkrun outside the jailed Firecracker process.
+The package places the companion next to the operator.
+A relative loader path locates libraries inside the protected package.
+
+The isolated GNU operator also boots both drivers on AMD64.
+Its Firecracker jail needs a matching loader and three protected libraries.
+Each jail verifies those four file digests.
+The static operator keeps those files outside the jail and produces a smaller archive.
+
+The existing libkrun probe does not carry the private library lookup used by launch.
+Issue [#1828](https://github.com/ewe-studios/ewe_platform/issues/1828) tracks that mismatch.
+The experiment resolves the packaged libraries through a fixed executable loader path.
+The real process maps both libkrun and its firmware from that path.
+
+The ARM test builds libkrun 1.19.4 from its pinned source with block and network support.
+It verifies firmware 5.5.0 against the signed Debian package index.
+The clean Debian host supplies only its dynamic loader, C library, and compiler runtime.
+The first test lacked delegated control group controllers in the guest host's root.
+Enabling those controllers in the disposable Linux host lets the same archive pass.

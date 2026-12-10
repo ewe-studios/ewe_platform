@@ -43,6 +43,50 @@ Direct mode keeps the selected guest image, kernel and syscall filters.
 The ordinary GNU release retains the existing drivers, including libkrun.
 Selection of the staged static operator for public release needs separate verification.
 
+## Verify the full linked package
+
+The package experiment installs a static operator and a private GNU libkrun runner.
+The installed layout keeps `bin/ewe_sandbox`, `bin/agent-sandbox-krun`, and
+`lib/ewe-sandbox/` under the same root-owned prefix.
+Keep these directories and their files writable only by the administrator.
+Verify the archive digest before extraction.
+The libkrun runner uses the libraries in this prefix.
+
+Use a verified staged archive for the host architecture.
+The verified test hosts use Debian 13 on AMD64 and Arm64.
+The public downloader still installs the ordinary release layout.
+Keep the pinned Firecracker jailer and the guest assets in their normal cache.
+Use the host setup from the preceding section.
+
+```sh
+ewe_sandbox install --driver firecracker --release-catalog /path/to/sandbox-release-catalog.json
+ewe_sandbox install --driver firecracker --check
+ewe_sandbox install --driver libkrun --check
+ewe_sandbox serve --driver-order firecracker,libkrun
+```
+
+Run ordinary commands in a second terminal. Use a verified guest disk and the
+matching Firecracker kernel.
+
+```sh
+jailed_id=$(ewe_sandbox create --name jailed-test --driver firecracker \
+  --rootfs /path/to/guest-python.ext4 --kernel /path/to/vmlinux \
+  --memory-mib 256 --workdir /tmp)
+
+krun_id=$(ewe_sandbox create --name krun-test --driver libkrun \
+  --rootfs /path/to/guest-python.ext4 --memory-mib 384 --workdir /tmp)
+
+ewe_sandbox exec "$jailed_id" -- /usr/local/bin/python3 --version
+ewe_sandbox exec "$krun_id" -- /usr/local/bin/python3 --version
+ewe_sandbox stop --require-clean "$jailed_id"
+ewe_sandbox stop --require-clean "$krun_id"
+ewe_sandbox list
+```
+
+The normal operator starts Firecracker under the jailer and starts libkrun through
+the private runner. The fixture supplies no library or runner overrides.
+The current public release uses its existing packaging.
+
 ## Build the linked Linux package
 
 Run these build steps on a supported Linux host with Git, a C linker, curl,

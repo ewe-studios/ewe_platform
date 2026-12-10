@@ -285,3 +285,40 @@ The exact GNU operator from `1850c477e` passed
 It reported linked Firecracker 1.18.0, an available kernel virtual machine
 (KVM), and successful attachment of a private network device.
 Its SHA-256 is `7f1a5deefa13cfe43a704b7b85ecbaba0ed6194729a74812e1ffbdbb8171e061`.
+
+## Full operator archive experiment
+
+The static linked operator and its private GNU libkrun companion pass on clean Debian 13.
+The hosts use the GNU C library version 2.41 and have no global libkrun installation.
+The AMD64 host uses a hardware-accelerated nested Linux guest on Dark Tower.
+The Arm64 host uses Apple Virtualization on M5.
+Both hosts create a Kernel-based Virtual Machine (KVM) through interface version 12.
+
+The archive contains the full operator, one private host runner, libkrun, and its firmware.
+Both builds use libkrun 1.19.4 at revision `728df8125077d0db44265f6e997c72b81b65c015` with block and network support.
+Both use firmware version 5.5.0 from the signed Debian package index.
+Each extraction verifies all four regular file digests and administrator ownership.
+The private runner loads archived libkrun and firmware.
+The operating system supplies the loader, C library, and compiler runtime.
+
+| Debian 13 host | Archive bytes | Secure Hash Algorithm 256 (SHA-256) digest |
+|---|---:|---|
+| AMD64 | 30,088,763 | `0fa4d3382e8d2c754e791a56f0081daedfd2058f15aa7ebb32b5c95bcff22beb` |
+| Arm64 | 38,683,980 | `2b7008d5f60bf0523138aad2e2b4bf786bfe7d0c27b629584e409dc6ab544df7` |
+
+The installed operator checks both drivers through the ordinary installer.
+Default Firecracker launches the same executable through the verified upstream jailer.
+The test checks the monitor executable identity, jail root, and active syscall filters.
+The libkrun test checks the runner and library mappings.
+Both guests run Python 3.12.16.
+Normal stop removes the guest resources and leaves an empty list.
+
+The Arch Linux experiment verifies both package forms on the same AMD64 host.
+The static archive with a private companion is 30,607,923 bytes.
+The GNU archive with a protected loader and libraries in each jail is 34,360,376 bytes.
+Both run Firecracker and libkrun without library overrides.
+The Debian experiments verify the smaller layout against a common baseline.
+
+The public package and downloader keep their current behavior.
+The installation and update of a protected package prefix still need owner approval.
+The ordinary user install must continue to support clients and authorized direct launch.
