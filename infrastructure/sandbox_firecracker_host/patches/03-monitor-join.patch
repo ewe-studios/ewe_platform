@@ -1,0 +1,218 @@
+--- a/src/utils/src/lib.rs
++++ b/src/utils/src/lib.rs
+@@ -4,3 +4,26 @@
+ pub mod arg_parser;
+ pub mod time;
+ pub mod validators;
++
++/// Join a monitor thread with the same seccomp policy on both C libraries.
++pub fn join_monitor_thread(thread: std::thread::JoinHandle<()>) -> std::io::Result<()> {
++    #[cfg(target_env = "gnu")]
++    {
++        use std::os::unix::thread::JoinHandleExt;
++
++        // The caller has already received thread completion or requested
++        // shutdown. A GNU blocking join uses an operation the policy denies.
++        let thread = thread.into_pthread_t();
++        loop {
++            // SAFETY: The consumed handle supplies a joinable pthread. A
++            // successful call releases it once. No return value is needed.
++            match unsafe { libc::pthread_tryjoin_np(thread, std::ptr::null_mut()) } {
++                0 => return Ok(()),
++                libc::EBUSY => std::thread::yield_now(),
++                error => return Err(std::io::Error::from_raw_os_error(error)),
++            }
++        }
++    }
++    #[cfg(not(target_env = "gnu"))]
++    thread.join().map_err(|_| std::io::Error::other("monitor thread panicked"))
++}
+--- a/src/vmm/src/vstate/vcpu.rs
++++ b/src/vmm/src/vstate/vcpu.rs
+@@ -8,7 +8,7 @@
+ use std::os::fd::AsRawFd;
+ use std::sync::atomic::{Ordering, fence};
+ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, TryRecvError, channel};
+-use std::sync::{Arc, Barrier};
++use std::sync::{Arc, Barrier, Mutex};
+ use std::time::Duration;
+ use std::{fmt, io, thread};
+ 
+@@ -25,12 +25,19 @@
+ use crate::gdb::target::{GdbTargetError, get_raw_tid};
+ use crate::logger::{IncMetric, METRICS, error, info, warn};
+ use crate::seccomp::{BpfProgram, BpfProgramRef};
+-use crate::utils::signal::{Killable, register_signal_handler, sigrtmin};
++use crate::utils::signal::{register_signal_handler, sigrtmin};
++#[cfg(test)]
++use crate::utils::signal::Killable;
+ use crate::vstate::bus::Bus;
+ use crate::vstate::vm::KvmVm;
+ 
+ /// Signal number (SIGRTMIN) used to kick Vcpus.
+ pub const VCPU_RTSIG_OFFSET: i32 = 0;
++
++fn kick_signal() -> c_int {
++    // GNU reserves one fewer signal than musl. Use the policy's signal on both.
++    sigrtmin() + VCPU_RTSIG_OFFSET + i32::from(cfg!(target_env = "gnu"))
++}
+ 
+ /// Maximum time to wait for a vCPU thread to exit when dropping its handle.
+ const VCPU_JOIN_TIMEOUT: Duration = Duration::from_secs(1);
+@@ -127,7 +134,7 @@
+             // KVM_RUN sees the up to date value
+             fence(Ordering::Acquire);
+         }
+-        register_signal_handler(sigrtmin() + VCPU_RTSIG_OFFSET, handle_signal)
++        register_signal_handler(kick_signal(), handle_signal)
+             .expect("Failed to register vcpu signal handler");
+     }
+ 
+@@ -190,14 +197,20 @@
+         let vcpu_fd = self
+             .copy_kvm_vcpu_fd(vm)
+             .map_err(StartThreadedError::CopyFd)?;
++        let thread_id = Arc::new(Mutex::new(None));
++        let live_thread_id = Arc::clone(&thread_id);
+         let vcpu_thread = thread::Builder::new()
+             .name(format!("fc_vcpu {}", self.kvm_vcpu.index))
+             .spawn(move || {
++                // SAFETY: Linux returns the calling thread's identifier.
++                *live_thread_id.lock().unwrap() = Some(unsafe { libc::gettid() });
+                 let filter = &*seccomp_filter;
+                 self.register_kick_signal_handler();
+                 // Synchronization to make sure thread local data is initialized.
+                 barrier.wait();
+                 self.run(filter);
++                // Clear the identifier before Linux can reuse it.
++                *live_thread_id.lock().unwrap() = None;
+             })
+             .map_err(StartThreadedError::Spawn)?;
+ 
+@@ -206,6 +219,7 @@
+             response_receiver,
+             vcpu_fd,
+             vcpu_thread,
++            thread_id,
+         ))
+     }
+ 
+@@ -587,6 +601,7 @@
+     // Rust JoinHandles have to be wrapped in Option if you ever plan on 'join()'ing them.
+     // We want to be able to join these threads in tests.
+     vcpu_thread: Option<thread::JoinHandle<()>>,
++    thread_id: Arc<Mutex<Option<libc::pid_t>>>,
+ }
+ 
+ /// Error type for [`VcpuHandle::send_event`].
+@@ -601,25 +616,32 @@
+     /// + `event_sender`: [`Sender`] to communicate [`VcpuEvent`] to control the vcpu.
+     /// + `response_received`: [`Received`] from which the vcpu's responses can be read.
+     /// + `vcpu_thread`: A [`JoinHandle`] for the vcpu thread.
+-    pub fn new(
++    /// + `thread_id`: The live Linux identifier of the vCPU thread.
++    fn new(
+         event_sender: Sender<VcpuEvent>,
+         response_receiver: Receiver<VcpuResponse>,
+         vcpu_fd: VcpuFd,
+         vcpu_thread: thread::JoinHandle<()>,
++        thread_id: Arc<Mutex<Option<libc::pid_t>>>,
+     ) -> Self {
+         Self {
+             event_sender,
+             response_receiver,
+             vcpu_fd,
+             vcpu_thread: Some(vcpu_thread),
++            thread_id,
+         }
+     }
+     /// Sends event to vCPU.
+     ///
+     /// # Errors
+     ///
+-    /// When [`vmm_sys_util::linux::signal::Killable::kill`] errors.
++    /// When Linux cannot signal the live vCPU thread.
+     pub fn send_event(&mut self, event: VcpuEvent) -> Result<(), VcpuSendEventError> {
++        let live_thread = self.thread_id.lock().unwrap();
++        let Some(thread) = *live_thread else {
++            return Ok(());
++        };
+         // Use expect() to crash if the other thread closed this channel.
+         self.event_sender
+             .send(event)
+@@ -628,11 +650,11 @@
+         // Add a fence to ensure the write is visible to the vpu thread
+         self.vcpu_fd.set_kvm_immediate_exit(1);
+         fence(Ordering::Release);
+-        self.vcpu_thread
+-            .as_ref()
+-            // Safe to unwrap since constructor make this 'Some'.
+-            .unwrap()
+-            .kill(sigrtmin() + VCPU_RTSIG_OFFSET)?;
++        // SAFETY: This guard prevents the vCPU from releasing its live thread
++        // identifier while the kernel sends the same kick signal as upstream.
++        if unsafe { libc::syscall(libc::SYS_tkill, thread, kick_signal()) } < 0 {
++            return Err(errno::Error::last().into());
++        }
+         Ok(())
+     }
+ 
+@@ -666,7 +688,7 @@
+                 }
+             }
+         }
+-        thread.join().unwrap();
++        utils::join_monitor_thread(thread).expect("vCPU thread should join");
+     }
+ }
+ 
+@@ -1005,7 +1027,7 @@
+         // Set immediate_exit and kick the Vcpu using the custom signal.
+         kvm_run.as_mut_ref().immediate_exit = 1;
+         handle
+-            .kill(sigrtmin() + VCPU_RTSIG_OFFSET)
++            .kill(kick_signal())
+             .expect("failed to signal thread");
+         handle.join().expect("failed to join thread");
+         // Verify that the Vcpu saw its kvm immediate-exit as set.
+@@ -1154,6 +1176,6 @@
+ 
+     #[test]
+     fn test_vcpu_rtsig_offset() {
+-        validate_signal_num(sigrtmin() + VCPU_RTSIG_OFFSET).unwrap();
+-    }
+-}
++        validate_signal_num(kick_signal()).unwrap();
++    }
++}
+--- a/src/firecracker/src/api_server_adapter.rs
++++ b/src/firecracker/src/api_server_adapter.rs
+@@ -201,6 +201,7 @@
+         .expect("Cannot add HTTP server kill switch");
+ 
+     // Start the separate API thread.
++    let (completed, api_completed) = channel();
+     let api_thread = thread::Builder::new()
+         .name("fc_api".to_owned())
+         .spawn(move || {
+@@ -210,6 +211,7 @@
+                 &api_seccomp_filter,
+                 api_payload_limit,
+             );
++            let _ = completed.send(());
+         })
+         .expect("API thread spawn failed.");
+ 
+@@ -266,9 +268,9 @@
+     });
+ 
+     api_kill_switch.write(1).unwrap();
+-    // This call to thread::join() should block until the API thread has processed the
+-    // shutdown-internal and returns from its function.
+-    api_thread.join().expect("Api thread should join");
++    // Block while the API thread processes the shutdown request.
++    api_completed.recv().expect("API thread should finish");
++    utils::join_monitor_thread(api_thread).expect("API thread should join");
+ 
+     result
+ }

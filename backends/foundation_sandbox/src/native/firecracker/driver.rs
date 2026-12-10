@@ -24,11 +24,12 @@ use foundation_core::valtron::{
 };
 use futures::future::{select, Either};
 
+use super::linked::{self, LinkedRuntime, MONITOR_CHANNEL, MONITOR_ROLE};
 use crate::native::artifacts::{
     firecracker_default_root, firecracker_default_root_with_progress, ArtifactStore,
 };
 use crate::native::driver_files::{
-    file_error, files, kvm_is_openable, path_exists, remove_run_dir_logged, tail,
+    check_linked_kvm, file_error, files, kvm_is_openable, path_exists, remove_run_dir_logged, tail,
     writable_root_lock, write_run_file,
 };
 use crate::native::firecracker::client::FirecrackerClient;
@@ -492,25 +493,22 @@ impl SandboxDriver for FirecrackerDriver {
             };
             let mut checks = Vec::new();
 
-            let kvm = kvm_is_openable(&files).await;
-            checks.push(HostCheck {
-                name: "kvm".to_string(),
-                ok: kvm,
-                message: if kvm {
-                    "/dev/kvm can be opened for reading and writing".to_string()
-                } else {
-                    "cannot open /dev/kvm for reading and writing: join the kvm group, or run \
-                     `setfacl -m u:$USER:rw /dev/kvm`"
-                        .to_string()
-                },
-            });
+            let linked = ctx.get::<LinkedRuntime>();
+            let kvm = probe_kvm(&files, linked.is_some()).await;
+            let kvm_ok = kvm.ok;
+            checks.push(kvm);
 
-            let program = host.config.firecracker_path.clone();
+            let program = linked.as_ref().map_or_else(
+                || host.config.firecracker_path.clone(),
+                |value| Some(value.program.clone()),
+            );
             let present = match &program {
                 Some(path) => path_exists(&files, path).await,
                 None => false,
             };
-            let version = if present {
+            let version = if let Some(linked) = &linked {
+                present.then(|| linked.version.to_string())
+            } else if present {
                 probe_version(&ctx, &host).await
             } else {
                 None
@@ -520,6 +518,9 @@ impl SandboxDriver for FirecrackerDriver {
                 name: "firecracker".to_string(),
                 ok: firecracker_ok,
                 message: match (&program, &version) {
+                    (_, Some(version)) if linked.is_some() => {
+                        format!("linked Firecracker {version}")
+                    }
                     (_, Some(version)) => format!("Firecracker {version}"),
                     (Some(path), None) if present => {
                         format!("{} did not print a version", path.display())
@@ -563,7 +564,7 @@ impl SandboxDriver for FirecrackerDriver {
 
             HostReport {
                 driver: DriverId::Firecracker,
-                usable: kvm && firecracker_ok && version_ok && slave,
+                usable: kvm_ok && firecracker_ok && version_ok && slave,
                 checks,
                 capabilities,
             }
@@ -867,7 +868,7 @@ async fn spawn(
         Ok(files) => files,
         Err(error) => return fail(guard, api_factory, error.current_context().clone(), &ctx).await,
     };
-    let vmm_args = vec![
+    let mut vmm_args = vec![
         "--api-sock".to_string(),
         plan.api_socket().display().to_string(),
         "--id".to_string(),
@@ -877,6 +878,7 @@ async fn spawn(
         "--level".to_string(),
         "Warning".to_string(),
     ];
+    let linked = ctx.get::<LinkedRuntime>().is_some();
     let (vmm, network): (Arc<dyn ChildProcess>, Option<NetworkRuntime>) = if let Some(config) =
         &plan.network
     {
@@ -906,6 +908,9 @@ async fn spawn(
         let mut args = config.helper_args();
         args.insert(0, "fc_net".to_string());
         args.push(plan.firecracker.display().to_string());
+        if linked {
+            args.push(MONITOR_ROLE.to_string());
+        }
         args.extend(vmm_args);
         let spec = ProcessSpec {
             program: helper,
@@ -918,7 +923,7 @@ async fn spawn(
             kill_with_parent: true,
             extra_fds: vec![(FRAME_DESCRIPTOR, child_fd)],
         };
-        match host.processes.spawn(spec) {
+        match host.processes.spawn(spec).await {
             Ok(child) => match NetworkRuntime::start(
                 config,
                 frames,
@@ -937,6 +942,23 @@ async fn spawn(
             }
         }
     } else {
+        let extra_fds = if linked {
+            match linked::channel(&vmm_args) {
+                Ok(channel) => {
+                    vmm_args = vec![MONITOR_ROLE.to_string()];
+                    vec![(MONITOR_CHANNEL, channel)]
+                }
+                Err(error) => {
+                    let error = SandboxError::Io {
+                        op: "make the linked Firecracker launch channel".into(),
+                        message: error.to_string(),
+                    };
+                    return fail(guard, api_factory, error, &ctx).await;
+                }
+            }
+        } else {
+            Vec::new()
+        };
         let spec = ProcessSpec {
             program: plan.firecracker.clone(),
             args: vmm_args,
@@ -945,16 +967,16 @@ async fn spawn(
             stdout: plan.console_log(),
             stderr: plan.console_log(),
             kill_with_parent: true,
-            extra_fds: Vec::new(),
+            extra_fds,
         };
-        match host.processes.spawn(spec) {
+        match host.processes.spawn(spec).await {
             Ok(vmm) => (Arc::from(vmm), None),
             Err(error) => {
                 return fail(guard, api_factory, error.current_context().clone(), &ctx).await;
             }
         }
     };
-    guard.arm_vmm(Arc::clone(&vmm), network.as_ref());
+    guard.arm_vmm(Arc::clone(&vmm), network.as_ref(), plan.lock.clone());
     if let Err(error) =
         write_run_file(&files, &plan.pid_file(), vmm.pid().to_string().into_bytes()).await
     {
@@ -1140,20 +1162,21 @@ async fn configure(
     }
     if step == ConfigStep::Start {
         match api.instance_start().await {
-            Ok(()) => match make_substrate(&ctx, &plan, Arc::clone(&vmm), network) {
-                Ok(substrate) => {
-                    guard.disarm();
-                    (
+            Ok(()) => {
+                match make_substrate(&ctx, &plan, Arc::clone(&vmm), network, Arc::clone(&guard)) {
+                    Ok(substrate) => (
                         FcState {
                             launch: FcLaunch::EmitReady { substrate },
                             guard,
                             api_factory,
                         },
                         TaskStatus::Pending(CreateProgress::Booting),
-                    )
+                    ),
+                    Err(error) => {
+                        fail(guard, api_factory, error.current_context().clone(), &ctx).await
+                    }
                 }
-                Err(error) => fail(guard, api_factory, error.current_context().clone(), &ctx).await,
-            },
+            }
             Err(error) => {
                 let error = configure_error(error.current_context().clone(), &plan, &ctx).await;
                 fail(guard, api_factory, error, &ctx).await
@@ -1278,12 +1301,16 @@ async fn prepare_plan(
     }
     // The Firecracker child starts in its run directory.
     let rootfs = child_path(&files, rootfs).await?;
-    let firecracker = resolve_program(
-        &files,
-        host.config.firecracker_path.as_deref(),
-        "firecracker",
-    )
-    .await?;
+    let firecracker = if let Some(linked) = ctx.get::<LinkedRuntime>() {
+        resolve_program(&files, Some(&linked.program), "linked Firecracker").await?
+    } else {
+        resolve_program(
+            &files,
+            host.config.firecracker_path.as_deref(),
+            "firecracker",
+        )
+        .await?
+    };
     let slave = resolve_program(
         &files,
         host.config.slave_path.as_deref(),
@@ -1456,8 +1483,9 @@ fn make_substrate(
     plan: &FcPlan,
     vmm: Arc<dyn ChildProcess>,
     network: Option<NetworkRuntime>,
+    launch_guard: Arc<LaunchGuard>,
 ) -> SandboxResult<Substrate> {
-    let handle = FcHandle::new(
+    let mut handle = FcHandle::new(
         ctx.clone(),
         vmm,
         files(ctx)?,
@@ -1465,6 +1493,8 @@ fn make_substrate(
         plan.lock.clone(),
         network,
     );
+    // The result can drop before the controller registers the guest.
+    handle.launch_guard = Some(launch_guard);
     Ok(Substrate {
         endpoint: SlaveEndpoint::FirecrackerVsock {
             uds: plan.vsock_socket(),
@@ -1565,7 +1595,34 @@ async fn log_tail(ctx: &Ctx, plan: &FcPlan) -> Vec<u8> {
     }
 }
 
-/// Runs `firecracker --version` and gives the version.
+async fn probe_kvm(files: &NativeFs, linked: bool) -> HostCheck {
+    if linked {
+        let result = check_linked_kvm(files).await;
+        return HostCheck {
+            name: "kvm".into(),
+            ok: result.is_ok(),
+            message: match result {
+                Ok(()) => "/dev/kvm supports kernel virtual machines".into(),
+                Err(error) => format!("cannot open /dev/kvm or create an empty VM: {error}"),
+            },
+        };
+    }
+
+    let ok = kvm_is_openable(files).await;
+    HostCheck {
+        name: "kvm".into(),
+        ok,
+        message: if ok {
+            "/dev/kvm can be opened for reading and writing".into()
+        } else {
+            "cannot open /dev/kvm for reading and writing: join the kvm group, or run \
+             `setfacl -m u:$USER:rw /dev/kvm`"
+                .into()
+        },
+    }
+}
+
+/// Read the version from the external Firecracker executable.
 async fn probe_version(ctx: &Ctx, host: &SandboxHost) -> Option<String> {
     let program = host.config.firecracker_path.clone()?;
     let files = files(ctx).ok()?;
@@ -1575,7 +1632,11 @@ async fn probe_version(ctx: &Ctx, host: &SandboxHost) -> Option<String> {
         let mut rng = rng.lock().ok()?;
         format!("{:016x}", rng.next_u64())
     };
-    let dir = host.run_root(ctx).await.ok()?.join(format!("probe-{suffix}"));
+    let dir = host
+        .run_root(ctx)
+        .await
+        .ok()?
+        .join(format!("probe-{suffix}"));
     files
         .create_directory_tree_async(dir.clone(), 0o700)
         .await
@@ -1592,7 +1653,7 @@ async fn probe_version(ctx: &Ctx, host: &SandboxHost) -> Option<String> {
         kill_with_parent: true,
         extra_fds: Vec::new(),
     };
-    let child = host.processes.spawn(spec).ok()?;
+    let child = host.processes.spawn(spec).await.ok()?;
     let timer = ctx.require_env().ok()?.timer();
     let deadline = ctx.clock().now() + SandboxLimits::default().rpc_timeout;
     let timed_out = match select(child.wait(), timer.sleep_until(ctx.clone(), deadline)).await {
@@ -1667,6 +1728,7 @@ struct GuardParts {
     vmm: Option<Arc<dyn ChildProcess>>,
     run_dir: PathBuf,
     network_diagnostics: Option<NetworkLogShutdown>,
+    writable_root_lock: Option<Arc<NativeFile>>,
 }
 
 impl GuardParts {
@@ -1675,6 +1737,7 @@ impl GuardParts {
             let _ = vmm.signal(libc::SIGKILL);
             let _ = vmm.wait().await;
         }
+        drop(self.writable_root_lock);
         if let Some(done) = self.network_diagnostics {
             if let Err(error) = done.finish().await {
                 tracing::debug!(%error, "the Firecracker diagnostic writer did not finish cleanly");
@@ -1700,15 +1763,22 @@ impl LaunchGuard {
             vmm: None,
             run_dir,
             network_diagnostics: None,
+            writable_root_lock: None,
         });
     }
 
     /// Records the started process.
-    fn arm_vmm(&self, vmm: Arc<dyn ChildProcess>, network: Option<&NetworkRuntime>) {
+    fn arm_vmm(
+        &self,
+        vmm: Arc<dyn ChildProcess>,
+        network: Option<&NetworkRuntime>,
+        writable_root_lock: Option<Arc<NativeFile>>,
+    ) {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(parts) = inner.as_mut() {
             parts.vmm = Some(vmm);
             parts.network_diagnostics = network.and_then(NetworkRuntime::diagnostics);
+            parts.writable_root_lock = writable_root_lock;
         }
     }
 
@@ -1755,6 +1825,7 @@ pub struct FcHandle {
     /// The guest link. It stops when this handle stops it or drops.
     network: Mutex<Option<NetworkRuntime>>,
     network_diagnostics: Option<NetworkLogShutdown>,
+    launch_guard: Option<Arc<LaunchGuard>>,
 }
 
 impl FcHandle {
@@ -1777,6 +1848,7 @@ impl FcHandle {
             lock: std::sync::Mutex::new(lock),
             network_diagnostics: network.as_ref().and_then(NetworkRuntime::diagnostics),
             network: Mutex::new(network),
+            launch_guard: None,
         }
     }
 
@@ -1902,7 +1974,11 @@ impl SubstrateHandle for FcHandle {
             self.fs
                 .remove_directory_tree_async(self.run_dir.clone())
                 .await
-                .map_err(|error| file_error("remove Firecracker run directory", error).into())
+                .map_err(|error| file_error("remove Firecracker run directory", error))?;
+            if let Some(guard) = &self.launch_guard {
+                guard.disarm();
+            }
+            Ok(())
         })
     }
 

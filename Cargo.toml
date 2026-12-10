@@ -32,6 +32,8 @@ exclude = [
   "infrastructure/docker",
   # Firecracker has its own upstream workspace.
   "infrastructure/firecracker",
+  # The linked product builds only after its upstream sources are prepared.
+  "infrastructure/sandbox_firecracker_host",
   # infrastructure/sandbox_worker is its own workspace root: it builds for
   # wasm32 only (spec 77 feature 08).
   "infrastructure/sandbox_worker",

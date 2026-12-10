@@ -167,16 +167,19 @@ async fn probe_in_directory(
     let deadline = ctx.clock().now() + limits.rpc_timeout;
     let stdout = dir.join("stdout");
     let stderr = dir.join("stderr");
-    let child = host.processes.spawn(ProcessSpec {
-        program,
-        args,
-        env: Vec::new(),
-        cwd: dir.to_path_buf(),
-        stdout: stdout.clone(),
-        stderr: stderr.clone(),
-        kill_with_parent: true,
-        extra_fds: Vec::new(),
-    })?;
+    let child = host
+        .processes
+        .spawn(ProcessSpec {
+            program,
+            args,
+            env: Vec::new(),
+            cwd: dir.to_path_buf(),
+            stdout: stdout.clone(),
+            stderr: stderr.clone(),
+            kill_with_parent: true,
+            extra_fds: Vec::new(),
+        })
+        .await?;
     let exit = match select(
         child.wait(),
         timer.sleep_until(ctx.clone(), deadline).boxed(),

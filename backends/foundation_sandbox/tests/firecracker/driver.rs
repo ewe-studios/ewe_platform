@@ -12,10 +12,10 @@ use foundation_compact::Instant;
 use foundation_context::env::{Env, Timer, TimerFuture};
 use foundation_context::{Clock, Ctx};
 use foundation_core::env;
-use foundation_core::valtron::{SimulatedClock, Stream};
+use foundation_core::valtron::{block_on_future, SimulatedClock, Stream, TaskStatus};
 use foundation_sandbox::native::firecracker::driver::{
-    boot_args, machine_config, network_interface, sweep_stale_run_dirs, ConfigStep, FcHandle,
-    FirecrackerDriver,
+    boot_args, fc_launch, machine_config, network_interface, sweep_stale_run_dirs, ConfigStep,
+    FcHandle, FcLaunch, FcState, FirecrackerDriver, LaunchGuard,
 };
 use foundation_sandbox::native::firecracker::testing::{ApiCall, FakeFirecrackerApi};
 use foundation_sandbox::native::firecracker::GuestNetworkConfig;
@@ -216,6 +216,74 @@ fn result_of(
 /// A driver with the fake API.
 fn driver(api: &Arc<FakeFirecrackerApi>) -> FirecrackerDriver {
     FirecrackerDriver::with_api_factory(api.factory())
+}
+
+#[test]
+fn cancel_each_firecracker_launch_stage() {
+    let _guard = serial();
+    for stage in [
+        Some(CreateProgress::Preparing),
+        Some(CreateProgress::SubstrateStarted),
+        Some(CreateProgress::SubstrateConfigured),
+        Some(CreateProgress::Booting),
+        None,
+    ] {
+        let (ctx, _, _) = sim_ctx(42, Duration::from_millis(1));
+        let fs = seeded_fs();
+        let spawner = FakeProcessSpawner::new();
+        install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
+        let mut state = FcState {
+            launch: FcLaunch::Prepare {
+                ctx: ctx.clone(),
+                id: sandbox_id(),
+                spec: sim_spec(),
+                deadline: ctx.clock().now() + Duration::from_secs(10),
+                boot_args: None,
+                network: None,
+            },
+            guard: LaunchGuard::new(),
+            api_factory: FakeFirecrackerApi::new().factory(),
+        };
+        loop {
+            let (next, status) =
+                block_on_future(fc_launch(ctx.clone(), state)).expect("launch has a next step");
+            state = next;
+            match status {
+                TaskStatus::Pending(progress) if Some(progress) == stage => break,
+                TaskStatus::Ready(Ok(_)) if stage.is_none() => break,
+                TaskStatus::Ready(_) => panic!("launch completed before {stage:?}"),
+                _ => {}
+            }
+        }
+        assert!(fs.has_dir(&run_dir()), "run directory exists at {stage:?}");
+        let child = spawner.last_child();
+        assert_eq!(child.is_some(), stage != Some(CreateProgress::Preparing));
+        drop(state);
+        for _ in 0..200 {
+            if !fs.has_dir(&run_dir()) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(!fs.has_dir(&run_dir()), "run directory survives {stage:?}");
+        if let Some(child) = child {
+            assert!(
+                !child.is_live(),
+                "monitor {} survives {stage:?}",
+                child.pid()
+            );
+            assert_eq!(child.signals(), vec![libc::SIGKILL]);
+        }
+        if stage.is_none() {
+            let deadline = ctx.clock().now() + Duration::from_secs(10);
+            let driver = driver(&FakeFirecrackerApi::new());
+            let guest = result_of(run_launch(&driver, &ctx, sim_spec(), deadline))
+                .expect("the next launch succeeds");
+            block_on_future(async move { guest.handle.cleanup().await })
+                .expect("the next guest cleans up");
+            assert!(!fs.has_dir(&run_dir()));
+        }
+    }
 }
 
 #[test]
@@ -762,18 +830,17 @@ fn sweep_keeps_live() {
     fs.insert_dir("/state/000000000002");
     fs.insert_file("/state/000000000002/vmm.log", b"");
     let spawner = FakeProcessSpawner::new();
-    let child = spawner
-        .spawn(ProcessSpec {
-            program: PathBuf::from("/bin/sleep"),
-            args: vec!["60".to_string()],
-            env: Vec::new(),
-            cwd: PathBuf::from("/state"),
-            stdout: PathBuf::from("/state/000000000002/out"),
-            stderr: PathBuf::from("/state/000000000002/err"),
-            kill_with_parent: true,
-            extra_fds: Vec::new(),
-        })
-        .expect("the child starts");
+    let child = crate::pool::block_on(spawner.spawn(ProcessSpec {
+        program: PathBuf::from("/bin/sleep"),
+        args: vec!["60".to_string()],
+        env: Vec::new(),
+        cwd: PathBuf::from("/state"),
+        stdout: PathBuf::from("/state/000000000002/out"),
+        stderr: PathBuf::from("/state/000000000002/err"),
+        kill_with_parent: true,
+        extra_fds: Vec::new(),
+    }))
+    .expect("the child starts");
     fs.insert_file(
         "/state/000000000002/pid",
         child.pid().to_string().as_bytes(),
@@ -831,18 +898,17 @@ fn handle_model() {
     let fs = seeded_fs();
     fs.insert_dir(run_dir());
     let spawner = FakeProcessSpawner::new();
-    let child = spawner
-        .spawn(ProcessSpec {
-            program: PathBuf::from("/bin/firecracker"),
-            args: Vec::new(),
-            env: Vec::new(),
-            cwd: run_dir(),
-            stdout: run_dir().join("console.log"),
-            stderr: run_dir().join("console.log"),
-            kill_with_parent: true,
-            extra_fds: Vec::new(),
-        })
-        .expect("the child starts");
+    let child = crate::pool::block_on(spawner.spawn(ProcessSpec {
+        program: PathBuf::from("/bin/firecracker"),
+        args: Vec::new(),
+        env: Vec::new(),
+        cwd: run_dir(),
+        stdout: run_dir().join("console.log"),
+        stderr: run_dir().join("console.log"),
+        kill_with_parent: true,
+        extra_fds: Vec::new(),
+    }))
+    .expect("the child starts");
     let control = spawner.last_child().expect("the child control");
     let handle = FcHandle::new(
         ctx.clone(),

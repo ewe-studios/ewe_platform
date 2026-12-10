@@ -97,7 +97,11 @@ pub(super) async fn kvm_is_openable(files: &NativeFs) -> bool {
 /// Check access to an operating system device.
 #[cfg(all(
     target_os = "linux",
-    any(feature = "firecracker", feature = "libkrun", feature = "installer-runtime")
+    any(
+        feature = "firecracker",
+        feature = "libkrun",
+        feature = "installer-runtime"
+    )
 ))]
 pub(super) async fn device_is_openable(files: &NativeFs, path: &str) -> bool {
     let Ok(device) = files.canonicalize_path_async(PathBuf::from(path)).await else {
@@ -108,6 +112,57 @@ pub(super) async fn device_is_openable(files: &NativeFs, path: &str) -> bool {
         .write(true)
         .open(device)
         .is_ok()
+}
+
+/// Check the Linux device and discard an empty test virtual machine.
+#[cfg(all(target_os = "linux", feature = "firecracker"))]
+pub(super) async fn check_linked_kvm(files: &NativeFs) -> std::io::Result<()> {
+    use std::io;
+
+    let device = files
+        .canonicalize_path_async(PathBuf::from("/dev/kvm"))
+        .await
+        .map_err(|error| io::Error::other(error.current_context().to_string()))?;
+    let (complete, result) = futures::channel::oneshot::channel();
+    foundation_core::valtron::run_background_job(move || {
+        let _ = complete.send(check_kvm_device(&device));
+    })
+    .map_err(|error| io::Error::other(error.to_string()))?;
+    result.await.map_err(io::Error::other)?
+}
+
+#[cfg(all(target_os = "linux", feature = "firecracker"))]
+fn check_kvm_device(device: &Path) -> std::io::Result<()> {
+    use std::io;
+    use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+
+    const GET_API_VERSION: libc::c_ulong = 0xae00;
+    const CREATE_VM: libc::c_ulong = 0xae01;
+    const API_VERSION: libc::c_int = 12;
+
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(device)?;
+    // SAFETY: The open device owns the descriptor. This command has no pointer argument.
+    let version = unsafe { libc::ioctl(file.as_raw_fd(), GET_API_VERSION, 0) };
+    if version < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    if version != API_VERSION {
+        return Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            format!("KVM API version {version}, expected {API_VERSION}"),
+        ));
+    }
+    // SAFETY: Type zero requests an empty default virtual machine.
+    let vm = unsafe { libc::ioctl(file.as_raw_fd(), CREATE_VM, 0) };
+    if vm < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: A successful CREATE_VM returns a new owned descriptor.
+    drop(unsafe { OwnedFd::from_raw_fd(vm) });
+    Ok(())
 }
 
 pub(super) async fn path_exists(files: &NativeFs, path: &Path) -> bool {

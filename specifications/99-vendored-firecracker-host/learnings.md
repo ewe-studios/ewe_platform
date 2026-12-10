@@ -68,3 +68,63 @@ The interface generator adds an Enclave feature for the stable application progr
 The Linux Firecracker driver also uses the log-tail helper with its native-only feature enabled.
 The control feature previously hid this helper from that build.
 [Firecracker-only build failure](https://github.com/ewe-studios/ewe_platform/issues/1789)
+
+### GNU monitor compatibility
+
+A manual static archive fails to share one Rust dependency graph with the host operator.
+The Linux product workspace generates one lockfile and links the upstream monitor library.
+The existing GNU operator keeps its libkrun adapter.
+
+Firecracker supplies production policy files for the MUSL targets.
+The linked GNU build uses the identical policy bytes for each architecture.
+Some GNU C library wrappers use different Linux operations.
+The monitor uses the permitted event wait and terminal operations.
+It renders monitor logs in Coordinated Universal Time (UTC) without changing the process environment.
+The GNU thread join waits for completion without the blocked futex operation.
+The monitor signals only the captured live vCPU thread identifier using the existing policy.
+
+The AMD64 comparison uses the official 1.18.0 release and the linked operator.
+Both show active seccomp filters and stop two distinct guests cleanly.
+A successful boot alone misses runtime policy failures during shutdown.
+[Linked monitor shutdown defect](https://github.com/ewe-studios/ewe_platform/issues/1791)
+
+The Linux helper still creates private namespaces when host networking is selected.
+Those namespaces and the upstream syscall policy do not provide the upstream jailer configuration.
+The linked monitor still needs a production decision for its filesystem, identity and resource constraints.
+
+| Local patch | Purpose | Upstream status |
+| --- | --- | --- |
+| `01-linked-monitor.patch` | Expose startup. Select the original architecture policy. Use UTC for monitor logs. | Local product adapter. |
+| `02-event-wait.patch` | Use the permitted event wait and terminal operations in the GNU build. | Local compatibility patch. |
+| `03-monitor-join.patch` | Preserve thread completion and the permitted vCPU signal during stop. | Local compatibility patch. |
+
+The native file interface opens regular files. It does not expose a character-device descriptor.
+The linked probe resolves the device with the injected filesystem.
+The Valtron background worker opens the device and makes both KVM control calls.
+The asynchronous caller waits for the result and reports a checked driver error.
+
+## Keep ownership across the boot result
+
+The launch task releases its cleanup guard before it reports Booting.
+A dropped launch at that point keeps the run directory and can leave its monitor active.
+Keep the guard in the ready handle until explicit cleanup finishes.
+Keep the writable root lock until the monitor exit.
+The direct task test drops the launch at each published stage and before it accepts the ready result.
+It also checks that the next launch can start and clean up.
+
+Keep device open and control calls inside the existing operating-system device boundary.
+The asynchronous driver resolves the device through the injected filesystem.
+A background worker checks the interface version and creates an empty test machine.
+
+The linked preview uses an independent manual switch that defaults to off.
+The ordinary package checks continue to use the external monitor.
+[Boot cancellation defect](https://github.com/ewe-studios/ewe_platform/issues/1795)
+
+## Keep the packaged guest immutable
+
+Cargo stores build outputs in a shared directory.
+A build can replace the guest between the package checksum and the operator compile.
+The operator then embeds bytes that do not match its checksum.
+Use a private copy for architecture checks, checksum, compilation and install comparison.
+The regression replaces an isolated output copy after staging and runs the packaged installer.
+[Guest packaging defect](https://github.com/ewe-studios/ewe_platform/issues/1796)

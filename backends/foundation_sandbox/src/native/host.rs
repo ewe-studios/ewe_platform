@@ -260,9 +260,8 @@ impl SandboxHost {
 /// that thread is retired. Every child therefore comes from one thread that
 /// starts at construction and lives as long as the spawner.
 ///
-/// WHAT: [`ProcessSpawner::spawn`] sends the spec to that thread and waits for
-/// its answer on a channel. The spawn is a short call, so a blocking wait here
-/// is a boundary operation, not executor work.
+/// WHAT: [`ProcessSpawner::spawn`] prepares the child descriptors asynchronously.
+/// The dedicated thread receives a prepared process and sends its start result.
 ///
 /// HOW: `Command::env_clear()`, then the spec environment; standard input from
 /// `/dev/null`; standard output and standard error to the two files, in append
@@ -270,12 +269,62 @@ impl SandboxHost {
 #[cfg(unix)]
 pub struct NativeProcessSpawner {
     requests: mpsc::Sender<SpawnRequest>,
+    files: Result<FoundationNativeFs, SandboxError>,
 }
 
 #[cfg(unix)]
 struct SpawnRequest {
+    prepared: PreparedProcess,
+    reply: futures::channel::oneshot::Sender<SandboxResult<UnclaimedChild>>,
+}
+
+/// A process whose output descriptors are ready for its launch thread.
+#[cfg(unix)]
+pub struct PreparedProcess {
     spec: ProcessSpec,
-    reply: mpsc::Sender<SandboxResult<NativeChild>>,
+    stdout: std::process::Stdio,
+    stderr: std::process::Stdio,
+}
+
+/// The pending delivery of a process. Dropping it cancels an unclaimed child.
+#[cfg(unix)]
+pub struct ProcessDelivery {
+    reply: futures::channel::oneshot::Receiver<SandboxResult<UnclaimedChild>>,
+}
+
+#[cfg(unix)]
+impl ProcessDelivery {
+    /// Claim the started process.
+    ///
+    /// # Errors
+    /// Returns an error when the launch thread stops or the process cannot start.
+    pub async fn child(self) -> SandboxResult<Box<dyn ChildProcess>> {
+        let mut delivery = self.reply.await.map_err(|_| spawn_thread_error())??;
+        let child = delivery.0.take().ok_or_else(spawn_thread_error)?;
+        Ok(Box::new(child))
+    }
+}
+
+#[cfg(unix)]
+struct UnclaimedChild(Option<NativeChild>);
+
+#[cfg(unix)]
+impl Drop for UnclaimedChild {
+    fn drop(&mut self) {
+        if let Some(child) = &self.0 {
+            if let Err(error) = child.signal(libc::SIGKILL) {
+                tracing::debug!(%error, "cannot stop an unclaimed child");
+            }
+        }
+    }
+}
+
+#[cfg(unix)]
+fn spawn_thread_error() -> SandboxError {
+    SandboxError::Io {
+        op: "spawn process".to_string(),
+        message: "the spawner thread ended".to_string(),
+    }
 }
 
 #[cfg(unix)]
@@ -287,26 +336,53 @@ impl NativeProcessSpawner {
     #[must_use]
     pub fn new() -> Self {
         let (requests, incoming) = mpsc::channel::<SpawnRequest>();
-        let files = FoundationNativeFs::for_host(Path::new("/"));
+        let files =
+            FoundationNativeFs::for_host(Path::new("/")).map_err(|error| SandboxError::Io {
+                op: "open the child log filesystem".into(),
+                message: error.to_string(),
+            });
         std::thread::Builder::new()
             .name("ewe-sandbox-spawn".to_string())
             .spawn(move || {
                 while let Ok(request) = incoming.recv() {
-                    let result = files
-                        .as_ref()
-                        .map_err(|error| {
-                            SandboxError::Io {
-                                op: "open the child log filesystem".into(),
-                                message: error.to_string(),
-                            }
-                            .into()
-                        })
-                        .and_then(|files| spawn_process(files, request.spec));
+                    if request.reply.is_canceled() {
+                        continue;
+                    }
+                    let result =
+                        spawn_process(request.prepared).map(|child| UnclaimedChild(Some(child)));
+                    // A failed send drops the owned delivery and stops the child.
                     let _ = request.reply.send(result);
                 }
             })
             .expect("the sandbox spawner thread starts");
-        Self { requests }
+        Self { requests, files }
+    }
+
+    /// Open the child output descriptors through the native filesystem.
+    ///
+    /// # Errors
+    /// Returns an error when the filesystem or either log cannot be opened.
+    pub async fn prepare(&self, spec: ProcessSpec) -> SandboxResult<PreparedProcess> {
+        let files = self.files.as_ref().map_err(Clone::clone)?;
+        let stdout = open_append(files, &spec.stdout).await?;
+        let stderr = open_append(files, &spec.stderr).await?;
+        Ok(PreparedProcess {
+            spec,
+            stdout,
+            stderr,
+        })
+    }
+
+    /// Submit a prepared process to the synchronous launch thread.
+    ///
+    /// # Errors
+    /// Returns an error when the launch thread is unavailable.
+    pub fn launch(&self, prepared: PreparedProcess) -> SandboxResult<ProcessDelivery> {
+        let (reply, result) = futures::channel::oneshot::channel();
+        self.requests
+            .send(SpawnRequest { prepared, reply })
+            .map_err(|_| spawn_thread_error())?;
+        Ok(ProcessDelivery { reply: result })
     }
 }
 
@@ -338,19 +414,11 @@ impl std::fmt::Debug for NativeProcessSpawner {
 
 #[cfg(unix)]
 impl ProcessSpawner for NativeProcessSpawner {
-    fn spawn(&self, spec: ProcessSpec) -> SandboxResult<Box<dyn ChildProcess>> {
-        let (reply, answer) = mpsc::channel();
-        self.requests
-            .send(SpawnRequest { spec, reply })
-            .map_err(|_| SandboxError::Io {
-                op: "spawn process".to_string(),
-                message: "the spawner thread ended".to_string(),
-            })?;
-        let child = answer.recv().map_err(|_| SandboxError::Io {
-            op: "spawn process".to_string(),
-            message: "the spawner thread gave no answer".to_string(),
-        })??;
-        Ok(Box::new(child))
+    fn spawn(&self, spec: ProcessSpec) -> BoxFuture<'_, SandboxResult<Box<dyn ChildProcess>>> {
+        Box::pin(async move {
+            let prepared = self.prepare(spec).await?;
+            self.launch(prepared)?.child().await
+        })
     }
 
     fn is_running(&self, pid: u32) -> bool {
@@ -366,9 +434,12 @@ impl ProcessSpawner for NativeProcessSpawner {
 
 /// Starts one process from `spec` on the calling thread.
 #[cfg(unix)]
-fn spawn_process(files: &FoundationNativeFs, mut spec: ProcessSpec) -> SandboxResult<NativeChild> {
-    let stdout = open_append(files, &spec.stdout)?;
-    let stderr = open_append(files, &spec.stderr)?;
+fn spawn_process(prepared: PreparedProcess) -> SandboxResult<NativeChild> {
+    let PreparedProcess {
+        mut spec,
+        stdout,
+        stderr,
+    } = prepared;
     let extra_fds = std::mem::take(&mut spec.extra_fds);
     let mut command = std::process::Command::new(&spec.program);
     command
@@ -435,19 +506,22 @@ fn spawn_process(files: &FoundationNativeFs, mut spec: ProcessSpec) -> SandboxRe
 
 /// Opens a log file in append mode, and creates it when it is absent.
 #[cfg(unix)]
-fn open_append(files: &FoundationNativeFs, path: &Path) -> SandboxResult<std::process::Stdio> {
-    use foundation_nativeapis::shared::vfs::exec_async;
-
+async fn open_append(
+    files: &FoundationNativeFs,
+    path: &Path,
+) -> SandboxResult<std::process::Stdio> {
     let absolute = std::path::absolute(path)
         .map_err(|error| io_error("resolve the process log", path, &error))?;
-    let files = files.clone();
-    exec_async(async move { files.open_append_stdio_async(absolute).await }).map_err(|error| {
-        SandboxError::Io {
-            op: "open process log".into(),
-            message: format!("{}: {error}", path.display()),
-        }
-        .into()
-    })
+    files
+        .open_append_stdio_async(absolute)
+        .await
+        .map_err(|error| {
+            SandboxError::Io {
+                op: "open process log".into(),
+                message: format!("{}: {error}", path.display()),
+            }
+            .into()
+        })
 }
 
 /// One started process with a helper thread that reaps it.

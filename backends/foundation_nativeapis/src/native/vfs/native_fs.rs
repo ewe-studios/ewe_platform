@@ -735,13 +735,18 @@ impl NativeFs {
     /// Returns an error when the path cannot be resolved or opened.
     #[cfg(unix)]
     pub async fn open_append_stdio_async(&self, path: PathBuf) -> VfsResult<std::process::Stdio> {
-        let path = self.root.resolve_native(&path, true)?;
-        std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(path)
-            .map(std::process::Stdio::from)
-            .map_err(io_err)
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let path = root.resolve_native(&path, true)?;
+                std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(path)
+                    .map(std::process::Stdio::from)
+                    .map_err(io_err)
+            })
+            .await
     }
 
     /// Write a regular file using its native path bytes.

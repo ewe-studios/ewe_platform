@@ -586,18 +586,17 @@ fn handle_model() {
     let fs = seeded_fs();
     fs.insert_dir(run_dir());
     let spawner = FakeProcessSpawner::new();
-    let child = spawner
-        .spawn(ProcessSpec {
-            program: PathBuf::from("/bin/agent_sandbox"),
-            args: Vec::new(),
-            env: Vec::new(),
-            cwd: run_dir(),
-            stdout: run_dir().join("console.log"),
-            stderr: run_dir().join("console.log"),
-            kill_with_parent: false,
-            extra_fds: Vec::new(),
-        })
-        .expect("the child starts");
+    let child = crate::pool::block_on(spawner.spawn(ProcessSpec {
+        program: PathBuf::from("/bin/agent_sandbox"),
+        args: Vec::new(),
+        env: Vec::new(),
+        cwd: run_dir(),
+        stdout: run_dir().join("console.log"),
+        stderr: run_dir().join("console.log"),
+        kill_with_parent: false,
+        extra_fds: Vec::new(),
+    }))
+    .expect("the child starts");
     let control = spawner.last_child().expect("the child control");
     #[cfg(target_os = "macos")]
     let handle = KrunHandle::new(

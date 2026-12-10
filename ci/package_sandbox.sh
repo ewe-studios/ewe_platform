@@ -25,8 +25,10 @@ stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage/$name" dist
 ext=
+linked_firecracker=0
 case "$target" in
     x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu)
+        linked_firecracker=${EWE_SANDBOX_LINKED_FIRECRACKER:-0}
         case "$target" in
             x86_64-*) protoc_platform=linux-x64 ;;
             aarch64-*) protoc_platform=linux-arm64 ;;
@@ -91,20 +93,58 @@ if [[ -z "$ext" ]]; then
     rustup target add --toolchain "$toolchain" "$guest_target"
     RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
         "${cargo[@]}" build --locked -p foundation_sandbox --profile agent \
-        --target "$guest_target" --no-default-features --features 'cli guest-services' --bin agent_sandbox
-    guest="$target_dir/$guest_target/agent/agent_sandbox"
+        --target "$guest_target" --no-default-features --features cli,slave --bin agent_sandbox
+    # Other builds can replace the shared Cargo output during the operator build.
+    guest="$stage/embedded-guest-$arch/agent_sandbox"
+    mkdir -p "$(dirname "$guest")"
+    install -m 0755 "$target_dir/$guest_target/agent/agent_sandbox" "$guest"
     "$python" ci/verify_sandbox_guest.py "$arch" "$guest"
+    "$guest" slave --help | grep -F 'Usage: agent_sandbox slave'
+    "$guest" --help > "$stage/embedded-guest-help.log"
+    if grep -q '^Commands:' "$stage/embedded-guest-help.log"; then
+        echo "The embedded guest exposes operator commands." >&2
+        exit 1
+    fi
+    "${cargo[@]}" tree --locked -p foundation_sandbox --target "$guest_target" \
+        --no-default-features --features cli,slave --edges normal --prefix none \
+        > "$stage/embedded-guest-dependencies.log"
+    if grep -Eq '^(firecracker|foundation_deployment(_[a-z0-9_]+)?) v' "$stage/embedded-guest-dependencies.log"; then
+        echo "The embedded guest depends on host runtime crates." >&2
+        exit 1
+    fi
     export FOUNDATION_SANDBOX_EMBED_GUEST="$guest"
     guest_sha256=$(checksum "$guest")
     export FOUNDATION_SANDBOX_GUEST_SHA256="$guest_sha256"
 fi
 
-"${cargo[@]}" build --locked -p foundation_sandbox --profile uat \
-    --no-default-features --features operator-cli --bin agent_sandbox
+build_operator() {
+    if [[ "$linked_firecracker" == 1 ]]; then
+        local product=infrastructure/sandbox_firecracker_host
+        "${cargo[@]}" run --locked --profile uat -p foundation_ci -- sandbox-prepare-firecracker
+        "${cargo[@]}" build --locked --release --target "$target" --manifest-path "$product/Cargo.toml"
+        local link_target_dir
+        link_target_dir=$("${cargo[@]}" metadata --manifest-path "$product/Cargo.toml" \
+            --locked --no-deps --format-version 1 | "$python" -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
+        operator="$link_target_dir/$target/release/ewe_sandbox"
+    else
+        operator="$target_dir/uat/agent_sandbox$ext"
+        "${cargo[@]}" build --locked -p foundation_sandbox --profile uat \
+            --no-default-features --features operator-cli --bin agent_sandbox
+    fi
+}
+build_operator
 archive="$name.tar.gz"
 write_archive() {
     local binary="$stage/$name/agent_sandbox$ext"
-    cp "$target_dir/uat/agent_sandbox$ext" "$binary"
+    cp "$operator" "$binary"
+    if [[ "$linked_firecracker" == 1 ]]; then
+        local monitor_source=infrastructure/sandbox_firecracker_host/source/firecracker
+        cp "$monitor_source/LICENSE" "$stage/$name/LICENSE.firecracker"
+        cp "$monitor_source/NOTICE" "$stage/$name/NOTICE.firecracker"
+        cp "$monitor_source/THIRD-PARTY" "$stage/$name/THIRD-PARTY.firecracker"
+        cp "${monitor_source%/firecracker}/vmm-sys-util-0.15.0/LICENSE-BSD-3-Clause" \
+            "$stage/$name/LICENSE.vmm-sys-util"
+    fi
     if [[ "$target" == aarch64-apple-darwin ]]; then
         codesign --force --sign - --entitlements backends/foundation_sandbox/hvf-entitlements.plist "$binary"
         codesign --verify --strict "$binary"
@@ -121,9 +161,13 @@ printf 'Check archived operator for %s\n' "$target"
 mkdir "$stage/check"
 tar -xzf "dist/$archive" -C "$stage/check"
 binary="$stage/check/$name/agent_sandbox$ext"
-members=$(cd "$stage/check/$name" && find . -type f -print | tr -d '\r')
-if [[ ! -f "$binary" || "$members" != "./agent_sandbox$ext" ]]; then
-    printf 'The archive must contain only agent_sandbox%s.\nExtracted files\n%s\n' "$ext" "$members" >&2
+members=$(cd "$stage/check/$name" && find . -type f -print | tr -d '\r' | LC_ALL=C sort)
+expected_members="./agent_sandbox$ext"
+if [[ "$linked_firecracker" == 1 ]]; then
+    expected_members=$'./LICENSE.firecracker\n./LICENSE.vmm-sys-util\n./NOTICE.firecracker\n./THIRD-PARTY.firecracker\n./agent_sandbox'
+fi
+if [[ ! -f "$binary" || "$members" != "$expected_members" ]]; then
+    printf 'Unexpected files in the sandbox archive.\n%s\n' "$members" >&2
     exit 1
 fi
 if "$binary" --help > "$stage/operator-help.log" 2>&1; then
@@ -138,6 +182,12 @@ expected='create deploy doctor exec help hosts image install invite kernel kill 
 commands=$(awk '/^Commands:/{commands=1;next} /^Options:/{commands=0} commands && NF {print $1}' "$stage/operator-help.log" |
     LC_ALL=C sort | paste -sd ' ' -)
 test "$commands" = "$expected"
+if [[ "$linked_firecracker" == 1 ]]; then
+    status=0
+    "$binary" fc_monitor > "$stage/direct-monitor.log" 2>&1 || status=$?
+    test "$status" -eq 125
+    grep -F 'requires the private parent channel' "$stage/direct-monitor.log"
+fi
 "$binary" install --help
 public_operator="$stage/check/ewe_sandbox$ext"
 cp "$binary" "$public_operator"
@@ -200,7 +250,7 @@ if [[ "$target" == *-linux-gnu ]]; then
     guest_install="$EWE_SANDBOX_CACHE_DIR/tools/guest/$arch/agent_sandbox"
     firecracker="$EWE_SANDBOX_CACHE_DIR/tools/firecracker"
     # Require successful installation and accept a report of missing virtualization
-    # support on a hosted runner. Both artifacts must verify independently.
+    # support on a hosted runner. Verify the embedded guest independently.
     for attempt in 1 2; do
         if "$binary" install > "$stage/install.log" 2>&1; then
             cat "$stage/install.log"
@@ -208,12 +258,19 @@ if [[ "$target" == *-linux-gnu ]]; then
             cat "$stage/install.log" >&2
             grep -E 'cannot open /dev/(kvm|net/tun)|namespace check failed' "$stage/install.log"
         fi
-        test -x "$firecracker"
-        "$firecracker" --version
+        if [[ "$linked_firecracker" == 1 ]]; then
+            test ! -e "$firecracker"
+            grep -F 'ok: linked Firecracker' "$stage/install.log"
+        else
+            test -x "$firecracker"
+            "$firecracker" --version
+            if [[ "$attempt" == 2 ]]; then
+                grep -F 'verified Firecracker' "$stage/install.log"
+            fi
+        fi
         cmp "$guest_install" "$guest"
         "$python" ci/verify_sandbox_guest.py "$arch" "$guest_install"
         if [[ "$attempt" == 2 ]]; then
-            grep -F 'verified Firecracker' "$stage/install.log"
             grep -F 'verified Linux' "$stage/install.log"
         fi
     done
@@ -279,9 +336,7 @@ if [[ "$tag" =~ ^agent_sandbox-v[0-9]+[.][0-9]+[.][0-9]+$ ]]; then
         export FOUNDATION_SANDBOX_EMBED_GUEST="$guest"
         export FOUNDATION_SANDBOX_GUEST_SHA256="$guest_sha256"
     fi
-    FOUNDATION_SANDBOX_RELEASE_TAG="$tag" \
-        "${cargo[@]}" build --locked -p foundation_sandbox --profile uat \
-        --no-default-features --features operator-cli --bin agent_sandbox
+    FOUNDATION_SANDBOX_RELEASE_TAG="$tag" build_operator
     write_archive
     mkdir "$stage/release-check"
     tar -xzf "dist/$archive" -C "$stage/release-check"

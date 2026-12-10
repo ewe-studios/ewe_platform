@@ -302,7 +302,7 @@ impl ImageStore {
             kill_with_parent: true,
             extra_fds: Vec::new(),
         };
-        let child = self.host.processes.spawn(spec)?;
+        let child = self.host.processes.spawn(spec).await?;
         let deadline = self.ctx.clock().now() + self.limits().format_timeout;
         let mut tail = Vec::new();
         let exit = {

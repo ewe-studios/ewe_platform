@@ -26,3 +26,148 @@ The stable tag resolves to `eaf83bb718a559d324613d566eaf776b31a62340`.
 The earlier source import stays in Git history.
 The tag, source interface and published release digests agree.
 The linked host acceptance remains in progress.
+
+The exact follow-up build checks the stand-alone Firecracker and operator profiles.
+The 30 Firecracker driver tests pass on Dark Tower.
+The interface conversion produces 48 schemas and 27 paths and matches the tracked file.
+
+### Linked runtime
+
+The Linux product builds one executable in a separate Cargo workspace.
+The private monitor and network helper run as processes of `ewe_sandbox`.
+The embedded guest uses only `cli,slave`. It has no Firecracker dependency.
+The build task verifies the upstream lockfile, interface and syscall policy files.
+It applies three ordered patches before Cargo resolves the product lockfile.
+
+Dark Tower runs the AMD64 hardware virtualization check.
+The stable official monitor and linked monitor pass the same two-guest lifecycle.
+Each Python service returns its own guest identifier on a separate published port.
+The second service stays available after the first clean stop.
+Both monitor processes, published ports and run directories close after stop.
+The disk keeps its original digest.
+The kernel reports seccomp mode 2 and one active filter on every monitor thread.
+
+The linked staged operator installs and checks Firecracker without downloading an external monitor.
+The named kernel reports Linux 6.1.155.
+The private role fails when the process starts without its inherited channel.
+The linked build has no shared Firecracker library.
+
+The Apple M5 starts a separate Arm64 Linux test host.
+Linux 6.12.121 reports Kernel-based Virtual Machine (KVM) application programming interface version 12.
+The test creates and closes an empty KVM virtual machine.
+Tower cross-builds the Arm64 GNU operator with Rust 1.98.0 and the Debian GNU linker.
+The linker preserves the Cortex-A53 mitigation.
+The exact executable SHA-256 is `179956219eb534b863108ef2b9cb0649da018bbc5b98535720c8c6c2947e21a3`.
+The M5 Linux host runs both guests. Each service returns its own identifier.
+Both monitor processes use the expected production filter.
+The second service remains available after the first clean stop.
+Both ports and processes close. The Python image digest remains unchanged.
+
+Public releases continue to use the existing package.
+A manual sandbox-only workflow can build the staged linked package.
+The production review must select an upstream jailer or equivalent process constraints.
+[Linked monitor shutdown defect](https://github.com/ewe-studios/ewe_platform/issues/1791)
+
+### AMD64 package measurements
+
+The comparison uses Rust 1.98.0 and the full GNU operator features.
+Both host builds use release optimization, abort on panic, and remove debug symbols.
+Transfer sizes use `gzip -n` for each file.
+
+| File | Bytes | Compressed bytes |
+| --- | ---: | ---: |
+| External-monitor operator | 53,437,792 | 18,303,522 |
+| Official Firecracker 1.18.0 executable | 3,921,872 | 1,580,645 |
+| Linked operator | 60,154,960 | 20,632,905 |
+| Embedded guest | 4,229,896 | 1,769,308 |
+| Existing separate guest | 5,118,408 | 2,119,950 |
+| Python guest image | 134,217,728 | 17,630,688 |
+
+The sparse Python guest image uses 54,480,896 bytes on disk.
+Both monitor routes use the same unchanged image.
+The linked host adds 748,738 compressed bytes and removes the separate monitor download.
+Publication of a distinct guest stays a separate decision.
+
+A private host test without `/dev/kvm` fails before the monitor starts.
+A malformed kernel fails after monitor startup and leaves no transient run directory.
+A broken-pipe signal leaves the guest running. A hangup ends the monitor and helper.
+A controller killed during a live guest also ends its monitor and helper.
+
+### Arm64 package measurements
+
+The Arm64 builds use the same Rust version and release settings as AMD64.
+The GNU cross-build uses the Debian C library and keeps the Cortex-A53 mitigation.
+The monitor and its Python guest run on the Apple M5 Linux test host.
+
+| File | Bytes | Compressed bytes |
+| --- | ---: | ---: |
+| External-monitor operator | 49,576,832 | 17,794,960 |
+| Official Firecracker 1.18.0 executable | 3,623,592 | 1,463,012 |
+| Linked operator | 53,757,296 | 19,194,217 |
+| Embedded guest | 3,584,608 | 1,663,526 |
+| Existing separate guest | 4,299,976 | 1,989,035 |
+| Python guest image | 134,217,728 | 17,936,601 |
+
+The transferred Arm64 Python disk uses 134,217,728 bytes on disk.
+The linked operator uses 63,755 fewer compressed bytes than the external pair.
+These measurements use the first verified linked binaries before the KVM worker change.
+The Arm64 guest repeats the two-service test with only the operator in its program directory.
+Both guests report `aarch64` and Linux 6.1.155.
+
+### Preview acceptance for the reviewed candidate
+
+The candidate is `6aeccaa7b050c504e0945833c4bd52ef9f682bc3`.
+The packaged AMD64 executable has SHA-256
+`69a7bec7a5e354c1ec4b7ed9fee95d259918c40a92c8312d3d21d0b16229d885`.
+The rebuilt Arm64 executable has SHA-256
+`c467d07152928556afcd3fbeff89158d9d48441d4ba0911570d76412e5616867`.
+
+| Acceptance check | Evidence and scope |
+| --- | --- |
+| Linked host and public commands | The staged package installs its guest and boots without an external monitor. Public help omits the private role. Direct execution of that role fails. |
+| Build targets | The complete GNU operator builds for AMD64 and Arm64 with Rust 1.98.0. The linked workspace is excluded from the platform workspace. |
+| Existing driver | All 14 focused Linux libkrun driver tests pass. The Tower has no system libkrun library for a physical boot. |
+| Shared stable revision | The package, installed external override, submodule and driver use Firecracker 1.18.0 from the same stable commit. |
+| Drift rejection | The check rejects a different submodule revision, a changed API digest and a changed filter. All 41 nested locks pass. Continuous integration (CI) compares regenerated driver files with Git. |
+| Runtime API | Each networked guest uses instance inspection, machine configuration, boot source, disk, network, virtual socket and instance start. The configured guest then accepts execution and stop. |
+| Kernel refusal | The AMD64 package rejects an absent device and a device that refuses the KVM control call. It starts no monitor and creates no transient run. |
+| Network continuity | The AMD64 package and tested Arm64 host return both guest identifiers on separate loopback ports. The second guest remains available after the first stops. |
+| Startup and timeout | An invalid kernel and a paused monitor both fail on AMD64. The timeout occurs during application programming interface (API) startup. Both children and transient files are gone. |
+| Signals and controller exit | A broken-pipe signal leaves the guest active. Hangup and controller loss stop the linked monitor and helper. Restart removes the stale run directory. |
+| Installed override | The same AMD64 package selects the verified upstream executable with `EWE_FIRECRACKER`. Both guests pass the same network and clean-stop checks. |
+| Production filters | Both architecture builds use the recorded upstream policy bytes. The host reports seccomp mode 2 and one filter for each checked monitor thread. |
+| Lean guest | The locked `cli,slave` dependency trees exclude Firecracker and deployment crates. Both static executables run the guest command path. |
+| Packaging decision | The tables give measured binary and disk sizes. Public package selection and a separate guest release remain owner decisions. |
+
+The physical tests use the production syscall filters in preview packages.
+They do not validate a production jailer or equivalent filesystem and identity isolation.
+Per-stage cancellation coverage remains separate from the proven startup, timeout and controller failures.
+No linked public release is enabled.
+
+The exact Arm64 candidate runs on the Apple M5 Debian host with kernel 6.12.121 and nested KVM.
+Both guests report Arm64 and Linux 6.1.155. Each service returns its own identifier.
+The second service stays reachable after the first guest stops. Both ports then close.
+Both monitor processes and transient directories disappear. The source disk keeps its checksum.
+
+## Consolidated preview verification
+
+The integration keeps the external Firecracker monitor as the default for tag builds.
+The linked preview requires the manual sandbox-only and linked-preview switches.
+Root metadata and all 41 nested lock checks pass. The Firecracker-only profile compiles.
+The operator profile passes strict lint. All 31 Firecracker driver tests pass.
+The cancellation test covers four progress stages and the unconsumed ready result.
+It checks the monitor, run directory, and a later successful launch.
+
+The exact packaging source is `b75e49d0b41cf717aaa35601f6052b7166b38f4f`.
+The packaged linked AMD64 executable has SHA-256
+`6cd7e37b76663b6af0a983451e0ef1c17ab7333afab21cb6e410ef8f25e7c1d7`.
+The staged guest installs after the output replacement fixture changes its source copy.
+The static executable has the expected architecture and guest command interface.
+Both physical Tower guests return their own responses and clean up their processes and ports.
+The separate Arm64 proof applies to the reviewed worker binary recorded above.
+
+The physical cancellation check confirms a bound port before the client disconnects during Booting.
+The monitor and helper then exit. The run directory and port are removed.
+The same controller reuses the port to boot and stop a guest with Linux 6.1.155.
+The temporary Arm64 Linux host shut down. Its raw disks and temporary boot files are removed.
+The ordinary AMD64 archive passes its checksum and installs the external Firecracker monitor.

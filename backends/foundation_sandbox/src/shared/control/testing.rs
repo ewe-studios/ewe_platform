@@ -2451,73 +2451,78 @@ impl crate::shared::host::ProcessSpawner for FakeProcessSpawner {
     fn spawn(
         &self,
         spec: crate::shared::host::ProcessSpec,
-    ) -> SandboxResult<Box<dyn crate::shared::host::ChildProcess>> {
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(message) = state.fail_with.take() {
-            return Err(SandboxError::Io {
-                op: "spawn process".to_string(),
-                message,
+    ) -> crate::shared::BoxFuture<'_, SandboxResult<Box<dyn crate::shared::host::ChildProcess>>>
+    {
+        Box::pin(async move {
+            let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+            if let Some(message) = state.fail_with.take() {
+                return Err(SandboxError::Io {
+                    op: "spawn process".to_string(),
+                    message,
+                }
+                .into());
             }
-            .into());
-        }
-        state.specs.push(ProcessRecord::of(&spec));
-        state.next_pid += 1;
-        let pid = state.next_pid;
-        let child_state = Arc::new(FakeChildState {
-            exit: Mutex::new(None),
-            signals: Mutex::new(Vec::new()),
-            wakers: Mutex::new(Vec::new()),
-        });
-        let live = Arc::new(Mutex::new(true));
-        let control = FakeChildControl {
-            pid,
-            state: Arc::clone(&child_state),
-            live: Arc::clone(&live),
-        };
-        state.children.push(control.clone());
-        if state.write_native_probe_output(&spec)? {
-            drop(state);
-            control.record(crate::shared::host::ProcessExit {
-                code: Some(0),
-                signal: None,
+            state.specs.push(ProcessRecord::of(&spec));
+            state.next_pid += 1;
+            let pid = state.next_pid;
+            let child_state = Arc::new(FakeChildState {
+                exit: Mutex::new(None),
+                signals: Mutex::new(Vec::new()),
+                wakers: Mutex::new(Vec::new()),
             });
-            return Ok(Box::new(FakeChildProcess {
+            let live = Arc::new(Mutex::new(true));
+            let control = FakeChildControl {
+                pid,
+                state: Arc::clone(&child_state),
+                live: Arc::clone(&live),
+            };
+            state.children.push(control.clone());
+            if state.write_native_probe_output(&spec)? {
+                drop(state);
+                control.record(crate::shared::host::ProcessExit {
+                    code: Some(0),
+                    signal: None,
+                });
+                return Ok(Box::new(FakeChildProcess {
+                    pid,
+                    state: child_state,
+                    live,
+                })
+                    as Box<dyn crate::shared::host::ChildProcess>);
+            }
+            // A `--version` probe exits at once with its output.
+            if spec.args == ["--version"] {
+                drop(state);
+                control.record(crate::shared::host::ProcessExit {
+                    code: Some(0),
+                    signal: None,
+                });
+                return Ok(Box::new(FakeChildProcess {
+                    pid,
+                    state: child_state,
+                    live,
+                })
+                    as Box<dyn crate::shared::host::ChildProcess>);
+            }
+            let exit_code = state.exit_next_with.take();
+            drop(state);
+            match exit_code {
+                Some(NextExit::Code(code)) => control.record(crate::shared::host::ProcessExit {
+                    code: Some(code),
+                    signal: None,
+                }),
+                Some(NextExit::Signal) => control.record(crate::shared::host::ProcessExit {
+                    code: None,
+                    signal: Some(libc::SIGKILL),
+                }),
+                None => {}
+            }
+            Ok(Box::new(FakeChildProcess {
                 pid,
                 state: child_state,
                 live,
-            }));
-        }
-        // A `--version` probe exits at once with its output.
-        if spec.args == ["--version"] {
-            drop(state);
-            control.record(crate::shared::host::ProcessExit {
-                code: Some(0),
-                signal: None,
-            });
-            return Ok(Box::new(FakeChildProcess {
-                pid,
-                state: child_state,
-                live,
-            }));
-        }
-        let exit_code = state.exit_next_with.take();
-        drop(state);
-        match exit_code {
-            Some(NextExit::Code(code)) => control.record(crate::shared::host::ProcessExit {
-                code: Some(code),
-                signal: None,
-            }),
-            Some(NextExit::Signal) => control.record(crate::shared::host::ProcessExit {
-                code: None,
-                signal: Some(libc::SIGKILL),
-            }),
-            None => {}
-        }
-        Ok(Box::new(FakeChildProcess {
-            pid,
-            state: child_state,
-            live,
-        }))
+            }) as Box<dyn crate::shared::host::ChildProcess>)
+        })
     }
 
     fn is_running(&self, pid: u32) -> bool {
