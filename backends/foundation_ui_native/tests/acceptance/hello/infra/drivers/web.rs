@@ -2,6 +2,8 @@
 
 use super::shared::{application::IndexView, register_index};
 use super::{HelloObservation, HelloProtocol, RemoteHelloProtocol, RemoteObservation};
+use std::time::Duration;
+
 use foundation_browser::{BrowserDriver, BrowserError, LaunchConfig, Page};
 use foundation_context::Ctx;
 use foundation_ui_native::test_infrastructure::ServerStub;
@@ -45,11 +47,18 @@ impl HelloProtocol for BrowserHelloDriver {
 }
 
 pub(super) async fn register_assets(server: &ServerStub) {
-    for (name, data) in ASSETS {
+    for (name, source) in foundation_wasm_ui::embedded::BROWSER_MODULES {
         server
-            .register_asset(name, "text/javascript", data.to_vec())
-            .expect("register the fixture route");
+            .register_asset(name, "text/javascript", source.as_bytes().to_vec())
+            .expect("register the runtime module");
     }
+    server
+        .register_asset(
+            "hello.js",
+            "text/javascript",
+            include_bytes!("../../app/web/hello.js").to_vec(),
+        )
+        .expect("register the Hello script");
     server
         .register_asset(
             "theme.json",
@@ -91,7 +100,16 @@ fn observe_local(browser: &BrowserDriver<'_>, endpoint: &str) -> HelloObservatio
     wait_for_app(&page);
     let element = page.locator("#shared-hello");
     let text = match element.expect().to_be_visible() {
-        Ok(()) => element.text().expect("read the visible text"),
+        Ok(()) => {
+            page.observe_elements(&["#shared-hello"])
+                .expect("measure the visible greeting")
+                .elements
+                .into_iter()
+                .next()
+                .flatten()
+                .expect("read the visible greeting")
+                .text
+        }
         Err(BrowserError::Assertion { .. }) => String::new(),
         Err(error) => panic!("observe the browser view: {error}"),
     };
@@ -104,32 +122,6 @@ fn observe_local(browser: &BrowserDriver<'_>, endpoint: &str) -> HelloObservatio
         native_window: false,
     }
 }
-
-macro_rules! runtime_asset {
-    ($name:literal) => {
-        (
-            $name,
-            include_bytes!(concat!(
-                "../../../../../../foundation_wasm_ui/runtimes/",
-                $name
-            ))
-            .as_slice(),
-        )
-    };
-}
-
-pub(super) const ASSETS: &[(&str, &[u8])] = &[
-    ("hello.js", include_bytes!("../../app/web/hello.js")),
-    runtime_asset!("foundation-ui-actions.js"),
-    runtime_asset!("foundation-ui-bootstrap.js"),
-    runtime_asset!("foundation-ui-behaviours.js"),
-    runtime_asset!("foundation-ui-frames.js"),
-    runtime_asset!("foundation-ui-live.js"),
-    runtime_asset!("foundation-ui-recovery.js"),
-    runtime_asset!("foundation-ui-vocab.js"),
-    runtime_asset!("foundation-ui-wire.js"),
-    runtime_asset!("foundation-wasm-ui.js"),
-];
 
 #[derive(Default)]
 pub(super) struct RemoteBrowserDriver {
@@ -153,42 +145,20 @@ impl RemoteHelloProtocol for RemoteBrowserDriver {
             page.goto(&format!("{}/", endpoint.trim_end_matches('/')))
                 .expect("open the server page");
             wait_for_app(&page);
-            let initial = observe(&page, "initial");
-            let previous = serde_json::json!(initial.server_text);
-            page.eval("window.helloUpperForObservation = document.querySelector('#local-hello')")
-                .expect("remember the initial upper element");
+            let (initial, local_identity) = observe(&page, "initial");
+            let previous = initial.server_text.clone();
             replies
                 .send_blocking(initial)
                 .expect("return initial browser observation");
 
             if commands.recv_blocking().is_ok() {
-                page.eval(&format!(
-                    r##"(() => {{
-                  const mount = document.querySelector("#application");
-                  const inspect = () => {{
-                    const label = mount.querySelector("#shared-hello");
-                    if (label && label.textContent !== {previous}) {{
-                      mount.dataset.greetingChanged = "yes";
-                      observer.disconnect();
-                    }}
-                  }};
-                  const observer = new MutationObserver(inspect);
-                  observer.observe(mount, {{childList: true, subtree: true, characterData: true}});
-                  inspect();
-                }})()"##,
-                ))
-                .expect("observe the existing view for a text update");
-                page.locator("#application[data-greeting-changed=yes]")
-                    .expect()
-                    .to_be_visible()
+                page.wait_for_text_change(SERVER_GREETING, &previous, Duration::from_secs(5))
                     .expect("observe the streamed browser greeting");
+                let (updated, updated_local_identity) = observe(&page, "updated");
                 assert_eq!(
-                    page.eval("window.helloUpperForObservation === document.querySelector('#local-hello')")
-                        .expect("observe the identity of the upper element")
-                        .as_bool(),
-                    Some(true),
+                    local_identity, updated_local_identity,
+                    "Keep the upper element after the update",
                 );
-                let updated = observe(&page, "updated");
                 replies
                     .send_blocking(updated)
                     .expect("return updated browser observation");
@@ -239,43 +209,40 @@ fn wait_for_app(page: &Page<'_>) {
         .expect("wait for the browser runtime to attach");
 }
 
-fn observe(page: &Page<'_>, phase: &str) -> RemoteObservation {
-    let local = page.locator("#hello-local #local-hello");
-    let label = page.locator("#hello-server #shared-hello");
-    local
-        .expect()
-        .to_be_visible()
-        .expect("observe the upper local greeting");
-    label.expect().to_be_visible().unwrap_or_else(|error| {
-        panic!(
-            "greeting not visible: {error:?}, document: {:?}",
-            page.eval("document.body.innerText")
-        )
-    });
+const LOCAL_GREETING: &str = "#hello-local #local-hello";
+const SERVER_GREETING: &str = "#hello-server #shared-hello";
+
+fn observe(page: &Page<'_>, phase: &str) -> (RemoteObservation, u64) {
+    for selector in [LOCAL_GREETING, SERVER_GREETING] {
+        page.locator(selector)
+            .expect()
+            .to_be_visible()
+            .unwrap_or_else(|error| {
+                panic!(
+                    "greeting not visible: {error:?}, document: {:?}",
+                    page.eval("document.body.innerText")
+                )
+            });
+    }
+    let measured = page
+        .observe_elements(&[LOCAL_GREETING, SERVER_GREETING])
+        .expect("measure the browser greetings");
+    let mut elements = measured.elements.into_iter();
+    let local = elements.next().flatten().expect("read the local greeting");
+    let server = elements.next().flatten().expect("read the server greeting");
+
     if let Some(captures) = std::env::var_os("EWE_HELLO_SERVER_CAPTURES") {
         page.screenshot(std::path::PathBuf::from(captures).join(format!("server-web-{phase}.png")))
             .expect("save the browser server screenshot");
     }
-    RemoteObservation {
-        local_text: local.text().expect("read the local greeting"),
-        server_text: label.text().expect("read the server greeting"),
-        local_top: element_top(page, "#hello-local #local-hello"),
-        server_top: element_top(page, "#hello-server #shared-hello"),
-        session: page
-            .eval("String(performance.timeOrigin)")
-            .expect("read the document identity")
-            .as_str()
-            .expect("identify this browser document")
-            .to_owned(),
-    }
-}
-
-fn element_top(page: &Page<'_>, selector: &str) -> f64 {
-    let selector = serde_json::json!(selector);
-    page.eval(&format!(
-        "document.querySelector({selector}).getBoundingClientRect().top"
-    ))
-    .expect("read the location of the visible greeting")
-    .as_f64()
-    .expect("read the greeting's top coordinate")
+    (
+        RemoteObservation {
+            local_text: local.text,
+            server_text: server.text,
+            local_top: local.bounds.y,
+            server_top: server.bounds.y,
+            session: measured.document,
+        },
+        local.identity,
+    )
 }

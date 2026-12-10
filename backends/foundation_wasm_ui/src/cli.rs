@@ -204,6 +204,7 @@ fn runtime_assets() -> Vec<(&'static str, &'static Path)> {
         "foundation-ui-wire.js",
         "foundation-ui-behaviours.js",
         "foundation-ui-bootstrap.js",
+        "foundation-ui-observation.js",
         "foundation-ui-actions.js",
         "platform-scheme-interceptor.js",
     );

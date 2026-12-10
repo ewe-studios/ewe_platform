@@ -34,7 +34,7 @@ pub mod supervisor;
 #[cfg(unix)]
 pub mod test;
 
-pub use browser::{BrowserDriver, Page};
+pub use browser::{BrowserDriver, DocumentObservation, ElementObservation, Page};
 pub use cdp::launch::{resolve_browser, Browser, LaunchConfig};
 pub use error::{BrowserError, Result};
 pub use geometry::Rect;

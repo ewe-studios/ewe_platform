@@ -281,3 +281,17 @@ The earlier iOS server-backed result uses the public server stub migration in `0
 The aggregate hosted run fails the strict native build script check and the broad macOS Todo build.
 [Native build script issue](https://github.com/ewe-studios/ewe_platform/issues/1833)
 [Todo build issue](https://github.com/ewe-studios/ewe_platform/issues/1718)
+
+### Share browser observations
+
+The browser runtime exports text, viewport bounds, and identity measurements from its JavaScript package.
+The Rust browser driver calls the same functions. Hello supplies the selectors and checks both greetings.
+The generated bundle check passes for both classic scripts.
+A fresh installation of the packed npm archive passes on Chromium through all three package entries.
+The package checks verify a missing element, an early update, a later update, a timeout, and observer cleanup.
+The local evidence is in `.artefacts/hello/web-observation`.
+Both exact Chromium Hello cases pass with zero ignored.
+The server case verifies one index request and one stream request.
+The three browser captures measure 756 by 469 pixels.
+Pixels change within a 202-by-34 rectangle below the upper greeting.
+The browser build tools pass all twelve tests, including the Cargo build hook.

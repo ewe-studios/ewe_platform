@@ -60,3 +60,28 @@ Serve the frame module and its imports together. Use the names and constants in 
 Design history and per-feature verification live in
 [`specifications/39-foundation-wasm-ui/`](../../../specifications/completed/39-foundation-wasm-ui/)
 and [`specifications/42-ui-component/`](../../../specifications/completed/42-ui-component/).
+
+## Read the current browser document
+
+Import `observeElements` and `waitForTextChange` from
+`@ewe-studios/foundation-wasm-ui`. Classic scripts use the same functions on
+`FoundationUiObservation` after they load the runtime bundle.
+
+```javascript
+import { observeElements, waitForTextChange } from "@ewe-studios/foundation-wasm-ui";
+
+const selector = "#result";
+const before = observeElements([selector]);
+const previous = before.elements[0]?.text ?? "";
+const changed = await waitForTextChange(selector, previous, { timeoutMs: 2000 });
+if (changed !== null) {
+  const after = observeElements([selector]);
+  console.log(after.elements[0]?.bounds);
+}
+```
+
+The measurement returns one entry per selector. A missing element returns
+`null`. The bounds use browser viewport pixels. Compare the document and element
+identities to detect a navigation or a replacement. The text wait also checks
+for a change that arrived before it started. It returns `null` at the deadline.
+Neither function writes to the page.

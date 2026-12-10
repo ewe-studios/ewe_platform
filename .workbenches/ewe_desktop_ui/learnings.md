@@ -244,3 +244,19 @@ It finds one color in a flat test image.
 The hosted Windows check then passes both cases and saves all four images.
 [Passing Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/48476010394/job/148918928870)
 [Windows capture issue](https://github.com/ewe-studios/ewe_platform/issues/1819)
+
+## 22. A browser update can arrive before the test waits
+
+The server can update the greeting between publication and the next browser command.
+The observation library compares the current text before it waits for a change.
+It disconnects its observer after a change or a timeout.
+The browser holds element identities with weak references, which allow it to release removed elements.
+The driver compares identities without adding attributes or changing page content.
+Use the same package API in the module entry and both classic bundles.
+
+The shared Cargo target reports an unknown desktop action configuration in two browser builds.
+The source helper emits a check for this role. Compare its output with a fresh build.
+[Shared build diagnostic](https://github.com/ewe-studios/ewe_platform/issues/1831)
+
+The shared test name contains the names of multiple hosts.
+Select the full test names to run only the Chromium cases.

@@ -243,6 +243,7 @@ fn cargo_hook_generates_both_distributions() {
     for name in [
         "runtime-entry.js",
         "foundation-ui-actions.js",
+        "foundation-ui-observation.js",
         "foundation-ui-vocab.js",
     ] {
         assert!(

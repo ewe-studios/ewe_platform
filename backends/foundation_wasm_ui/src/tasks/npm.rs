@@ -39,35 +39,11 @@ fn prepare(root: &Path) -> io::Result<()> {
         foundation_wasm::embedded::FOUNDATION_WASM_JS,
     )?;
     // The installed command carries its module graph outside the source checkout.
-    for (name, contents) in [
-        (
-            "runtime-entry.js",
-            include_str!("../../runtimes/runtime-entry.js"),
-        ),
-        (
-            "foundation-ui-bootstrap.js",
-            include_str!("../../runtimes/foundation-ui-bootstrap.js"),
-        ),
-        ("foundation-wasm-ui.js", js::FOUNDATION_WASM_UI_JS),
-        ("foundation-ui-actions.js", js::FOUNDATION_UI_ACTIONS_JS),
-        ("foundation-ui-wire.js", js::FOUNDATION_UI_WIRE_JS),
-        ("foundation-ui-vocab.js", js::FOUNDATION_UI_VOCAB_JS),
-        ("foundation-ui-frames.js", js::FOUNDATION_UI_FRAMES_JS),
-        (
-            "foundation-ui-connections.js",
-            js::FOUNDATION_UI_CONNECTIONS_JS,
-        ),
-        ("foundation-ui-recovery.js", js::FOUNDATION_UI_RECOVERY_JS),
-        ("foundation-ui-live.js", js::FOUNDATION_UI_LIVE_JS),
-        (
-            "foundation-ui-behaviours.js",
-            js::FOUNDATION_UI_BEHAVIOURS_JS,
-        ),
-        (
-            "platform-scheme-interceptor.js",
-            js::PLATFORM_SCHEME_INTERCEPTOR_JS,
-        ),
-    ] {
+    fs::write(
+        ui.join("runtime-entry.js"),
+        include_str!("../../runtimes/runtime-entry.js"),
+    )?;
+    for (name, contents) in js::BROWSER_MODULES {
         fs::write(ui.join(name), contents)?;
     }
     let entry = ui.join("runtime-entry.js").canonicalize()?;

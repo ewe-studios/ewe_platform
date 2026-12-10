@@ -26,9 +26,47 @@ const runtime = {
   }}
 };
 registerFrameApp(runtime, {document});
-window.addEventListener('load', () => {
-document.querySelector('button').click();
-if (mount.textContent === 'Updated') document.body.dataset.verified = 'yes';
+window.addEventListener('load', async () => {
+  const assert = (condition, message) => { if (!condition) throw Error(message); };
+  const measured = () => observeElements(['output', '#missing']);
+  const initial = measured();
+  const before = initial.elements[0];
+  assert(before.text === 'Initial' && before.bounds.width > 0 && before.bounds.height > 0,
+         'measure visible output');
+  assert(initial.elements[1] === null, 'report a missing element');
+
+  const NativeObserver = window.MutationObserver;
+  let opened = 0;
+  let closed = 0;
+  window.MutationObserver = class extends NativeObserver {
+    observe(...args) { opened++; super.observe(...args); }
+    disconnect() { closed++; super.disconnect(); }
+  };
+  try {
+    document.querySelector('button').click();
+    const markup = document.body.innerHTML;
+    assert(await waitForTextChange('output', 'Initial') === 'Updated', 'observe an early update');
+    assert(opened === 0 && closed === 0, 'an early update needs no observer');
+    assert(await waitForTextChange('output', 'Updated', {timeoutMs: 5}) === null, 'report timeout');
+    assert(opened === 1 && closed === 1, 'disconnect after timeout');
+    assert(document.body.innerHTML === markup, 'do not write to the document');
+
+    const pending = waitForTextChange('output', 'Updated', {timeoutMs: 100});
+    mount.textContent = 'Later';
+    assert(await pending === 'Later', 'observe an update after waiting');
+    assert(opened === 2 && closed === 2, 'disconnect after an update');
+    const after = measured();
+    assert(after.document === initial.document && after.elements[0].identity === before.identity,
+           'keep the original document and output identity');
+
+    const replacement = mount.cloneNode(true);
+    mount.replaceWith(replacement);
+    assert(measured().elements[0].identity !== before.identity, 'detect a replaced element');
+  } finally {
+    window.MutationObserver = NativeObserver;
+  }
+
+  document.body.dataset.verified = 'yes';
 });
 """
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -46,7 +84,7 @@ with tempfile.TemporaryDirectory(prefix="ewe-npm-consumer-") as tmp:
     subprocess.run(["npm", "install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", str(archive)], cwd=root, check=True)
     package = root / "node_modules/@ewe-studios/foundation-wasm-ui"
     assert (package / "bundle.min.js").stat().st_size < (package / "bundle.js").stat().st_size
-    (root / "entry.js").write_text('import {WasmLoader, createApp, registerFrameApp} from "@ewe-studios/foundation-wasm-ui";\n' + exercise)
+    (root / "entry.js").write_text('import {WasmLoader, createApp, registerFrameApp, observeElements, waitForTextChange} from "@ewe-studios/foundation-wasm-ui";\n' + exercise)
     subprocess.run(["npx", "--yes", "esbuild@0.28.2", "entry.js", "--bundle", "--outfile=consumer.js"], cwd=root, check=True)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(Handler, directory=tmp))
     worker = threading.Thread(target=server.serve_forever, daemon=True)
@@ -56,16 +94,16 @@ with tempfile.TemporaryDirectory(prefix="ewe-npm-consumer-") as tmp:
             follow = ""
             if filename != "consumer.js":
                 shutil.copyfile(package / filename, root / filename)
-                follow = "<script>const {createApp, registerFrameApp} = FoundationUiBootstrap; const {WasmLoader} = FoundationWasmRuntime;" + exercise + "</script>"
+                follow = "<script>const {createApp, registerFrameApp} = FoundationUiBootstrap; const {WasmLoader} = FoundationWasmRuntime; const {observeElements, waitForTextChange} = FoundationUiObservation;" + exercise + "</script>"
             (root / "index.html").write_text('<body><button primal:onclick="callback-7">Update</button><output>Initial</output><script src="' + filename + '"></script>' + follow + '</body>')
             server.scripts = []
             with tempfile.TemporaryDirectory(dir=root) as profile:
                 run = subprocess.run([options.chrome, "--headless", "--disable-gpu", "--no-sandbox", "--disable-background-networking",
-                                      "--user-data-dir=" + profile, "--dump-dom", "http://127.0.0.1:" + str(server.server_port)],
+                                      "--user-data-dir=" + profile, "--virtual-time-budget=1000", "--dump-dom", "http://127.0.0.1:" + str(server.server_port)],
                                      capture_output=True, text=True, check=True, timeout=60)
             assert 'data-verified="yes"' in run.stdout, filename
             assert server.scripts == ["/" + filename], server.scripts
-            print(filename, "dispatched callback 7 and rendered Updated")
+            print(filename, "verified callback rendering and browser observations")
     finally:
         server.shutdown()
         server.server_close()
