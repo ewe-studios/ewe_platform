@@ -139,3 +139,11 @@ The end-to-end guest enables Firecracker so it can run a nested control plane.
 Musl uses an integer device request. The GNU library uses an unsigned long.
 Use the `libc` request type so both builds keep the same Kernel-based Virtual Machine (KVM) commands.
 [Musl build issue](https://github.com/ewe-studios/ewe_platform/issues/1800) · [Linked lock issue](https://github.com/ewe-studios/ewe_platform/issues/1801)
+
+## A cross-built guest needs a Linux runtime
+
+The macOS package build produces a static Linux Arm64 executable.
+The format and architecture checks pass on macOS, but the kernel cannot run the guest.
+Use the compiler host target to select runtime checks.
+Keep static checks on each host that embeds a Linux guest.
+[macOS package defect](https://github.com/ewe-studios/ewe_platform/issues/1807)

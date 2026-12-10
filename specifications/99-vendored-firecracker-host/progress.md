@@ -195,3 +195,14 @@ The staged Arm64 standalone executable has SHA-256
 Both static files match their expected architectures. Both accept service manifests and reject operator commands.
 The AMD64 package test also runs commands and manifest services.
 The Arm64 interface check runs inside a Linux Arm64 container on the Apple M5.
+
+## Check the guest on its operating system
+
+The package script checks the guest executable format, architecture, dependency graph, and checksum on Linux and macOS.
+Linux builds also run the guest command checks on the matching architecture.
+The focused shell check covers macOS Arm64 and both Linux host targets.
+The actual Arm64 Linux guest passes the static check on the Apple M5.
+The old invocation fails on macOS. The corrected gate passes with the same file.
+The command checks run with that file in an Arm64 Linux container.
+The hosted package matrix checks the complete archive.
+[macOS package defect](https://github.com/ewe-studios/ewe_platform/issues/1807)

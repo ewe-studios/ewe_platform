@@ -99,11 +99,14 @@ if [[ -z "$ext" ]]; then
     mkdir -p "$(dirname "$guest")"
     install -m 0755 "$target_dir/$guest_target/agent/agent_sandbox" "$guest"
     "$python" ci/verify_sandbox_guest.py "$arch" "$guest"
-    "$guest" slave --help | grep -F 'Usage: agent_sandbox slave'
-    "$guest" --help > "$stage/embedded-guest-help.log"
-    if grep -q '^Commands:' "$stage/embedded-guest-help.log"; then
-        echo "The embedded guest exposes operator commands." >&2
-        exit 1
+    # The guest executable runs on Linux only.
+    if [[ "$target" == *-linux-gnu ]]; then
+        "$guest" slave --help | grep -F 'Usage: agent_sandbox slave'
+        "$guest" --help > "$stage/embedded-guest-help.log"
+        if grep -q '^Commands:' "$stage/embedded-guest-help.log"; then
+            echo "The embedded guest exposes operator commands." >&2
+            exit 1
+        fi
     fi
     "${cargo[@]}" tree --locked -p foundation_sandbox --target "$guest_target" \
         --no-default-features --features cli,slave --edges normal --prefix none \
