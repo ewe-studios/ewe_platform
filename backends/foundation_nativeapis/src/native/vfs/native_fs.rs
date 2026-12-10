@@ -1153,7 +1153,10 @@ fn open_owned_file(path: &Path, _forbidden_mode: u32) -> std::io::Result<std::fs
         Err(error) => return Err(error),
     };
     let metadata = file.metadata()?;
-    if !metadata.is_file() || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0 {
+    if !metadata.is_file()
+        || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+        || !super::windows_private_file::is_private(&file)?
+    {
         return Err(std::io::ErrorKind::PermissionDenied.into());
     }
     Ok(file)

@@ -1014,3 +1014,10 @@ The test removed the fixture data, endpoint, and disposable credential.
 The packaged client also reconnected by name after a private resolver changed the host address.
 It ran a Docker sandbox and rejected an unrelated host at a third address.
 The linked guide gives the Linux check. The outside-network test remains open.
+
+### Reopen private files on Windows
+
+The hosted Windows test reached the new native test and accepted a file with inherited access.
+The existing-file path now verifies access on the opened handle before it returns the file.
+The test also checks that rejection leaves the original file unchanged.
+A new native Windows run remains required before [#1778](https://github.com/ewe-studios/ewe_platform/issues/1778) closes.

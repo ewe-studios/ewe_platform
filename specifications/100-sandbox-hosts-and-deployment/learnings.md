@@ -768,3 +768,9 @@ The saved peer and secure control identity remain in effect when the resolver re
 
 Close the guest command input when the fixture supplies commands to its shell over standard input.
 The regression confirms the changed address, rejection, restoration, and sandbox cleanup.
+
+### Windows private-file reopening
+
+New Windows files applied and verified an owner-only access control list (ACL).
+The existing-file path checked the type and reparse attribute but omitted the ACL check.
+Verify the ACL on the same open handle used for later file operations.

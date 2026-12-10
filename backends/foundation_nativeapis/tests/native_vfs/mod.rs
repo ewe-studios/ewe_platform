@@ -966,6 +966,10 @@ async fn private_windows_file_reopens_and_rejects_inherited_acl() {
             VfsError::Io { source } if source.kind() == std::io::ErrorKind::PermissionDenied
         )),
     }
+    assert_eq!(
+        fs::read(directory.path().join("inherited")).expect("keep the original file"),
+        b"ordinary file"
+    );
     let private = files
         .open_owned_file_async("/private".into())
         .await
