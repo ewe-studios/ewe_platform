@@ -126,10 +126,10 @@ pbkdf2 = { workspace = true }
 # The passphrase prompt of the key encryption key (KEK) source, with no echo.
 rpassword = "7"
 # Certificate authority, trust verifier and TLS configuration (spec 87). The
-# `mtls` feature names them: they link `ring`, which has C code, so a consumer
-# that must stay free of C code, such as the static musl slave, leaves it off.
+# `mtls` feature enables native cryptography, including C code. Consumers
+# that cannot link a C TLS library, such as the static musl slave, leave it off.
 rcgen = { workspace = true, optional = true }
-rustls = { workspace = true, optional = true }
+rustls = { workspace = true, optional = true, features = ["aws_lc_rs"] }
 rustls-pemfile = { workspace = true, optional = true }
 x509-parser = { workspace = true, optional = true }
 # Certificate authority, trust verifier and TLS configuration (spec 87).

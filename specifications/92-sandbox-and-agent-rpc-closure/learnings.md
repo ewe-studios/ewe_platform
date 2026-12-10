@@ -1415,3 +1415,10 @@ Several Linux profiles run the real Firecracker artifact test in fresh processes
 A fast prefix does not guarantee that a complete transfer fits the command budget.
 Reuse the verified bytes across profiles in a private test directory.
 Check the pinned length and digest each time a test reads the reused file.
+
+### A feature dependency can make the Rustls default ambiguous
+
+A downstream application can enable two providers through feature unification.
+A constructor without an explicit provider can panic before it handles certificate data.
+Keep the caller's installed provider, or select the repository's configured provider.
+The linked release uses a separate lock and has its own Rustls feature edges.

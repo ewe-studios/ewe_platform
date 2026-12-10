@@ -2208,3 +2208,23 @@ A second process reused the same file in 1.20 seconds and checked its full diges
 The loopback test also detects a changed cache entry with the same size.
 The required network test still uses a fresh temporary directory.
 [#1897](https://github.com/ewe-studios/ewe_platform/issues/1897)
+
+### Select the native TLS providers explicitly
+
+The updated Rustls library deprecates the ring factory used by the Auth package.
+Auth now supplies the AWS LC provider through its native mutual TLS builder.
+The network HTTPS and QUIC constructors also select their provider explicitly.
+A caller can still supply its process provider before creating a connection.
+The existing ring-only profile stays available.
+
+Both native HTTPS and QUIC tests reproduced Rustls provider ambiguity with two providers.
+The corrected HTTPS connection and both ten-test QUIC profiles pass.
+The 23 mutual TLS cases pass with AWS LC.
+Locked metadata passes for all 15 affected Rustls graphs.
+The trusted build tools link the AMD64 Firecracker operator against musl.
+The static executable reports the operator and doctor command interfaces.
+[#1896](https://github.com/ewe-studios/ewe_platform/issues/1896)
+
+The static Linux operator also accepts a signed invitation through its ordinary host command.
+Two separate invocations reconnect to the saved host and list its sandboxes.
+The control plane stops and removes its private listener record.

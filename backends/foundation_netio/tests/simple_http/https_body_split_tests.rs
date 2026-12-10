@@ -34,7 +34,6 @@ use foundation_netio::shared::client::{PreparedRequest, SystemDnsResolver};
 use foundation_netio::shared::http::{
     Extensions, SendSafeBody, SimpleHeader, SimpleHeaders, SimpleMethod, Status,
 };
-use rustls::pki_types::pem::PemObject;
 use zeroize::Zeroizing;
 
 fn fixture(name: &str) -> Vec<u8> {
@@ -47,15 +46,9 @@ fn fixture(name: &str) -> Vec<u8> {
 
 fn client_with_test_connector() -> NativeHttpClient<SystemDnsResolver> {
     let cert = fixture("cert.pem");
-    let mut roots = rustls::RootCertStore::empty();
-    roots
-        .add(rustls::pki_types::CertificateDer::from_pem_slice(&cert).expect("cert der"))
-        .expect("trust fixture");
-    let client_tls = rustls::ClientConfig::builder()
-        .with_root_certificates(roots)
-        .with_no_client_auth();
+    let connector = RustlsConnector::from_ca_pem(&cert).expect("trust fixture");
     NativeHttpClient::<SystemDnsResolver>::from_system()
-        .with_tls_connector(RustlsConnector::with_config(Arc::new(client_tls)))
+        .with_tls_connector(connector)
 }
 
 fn get_request(url: &str) -> PreparedRequest {
