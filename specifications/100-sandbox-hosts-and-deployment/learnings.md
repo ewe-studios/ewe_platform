@@ -1058,3 +1058,14 @@ The product still needs an authenticated stream adapter and installed-operator a
 
 The runtime has one field when the operator transport features are absent.
 An explicit initializer under the field's feature condition avoids a redundant default update in these builds.
+
+### Separate packet delivery from peer authentication
+
+The successful local control shows that the interface capture can detect WireGuard handshake datagrams.
+The offsite capture has no inbound packet to correlate with the failed List.
+There was no client-side capture, so the test does not locate the loss between the Mac and Dark Tower's interface.
+The gateway mapping request has no field for a remote source address.
+The production receiver selects the enrolled peer by its static key and updates the endpoint after an authenticated packet.
+The earlier Tower test matched two independent public address observations to the gateway reply.
+This hotspot trial compared the saved route to its gateway reply and used an independent observer to confirm the Mac changed networks.
+A later read-only Tower check matched both observers again. It cannot establish the address at the time of the hotspot test.

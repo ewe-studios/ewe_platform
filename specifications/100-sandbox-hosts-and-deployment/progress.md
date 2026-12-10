@@ -1508,3 +1508,14 @@ The product transport adapter, discovery, and the installed command tests remain
 
 Issue #1866 repairs the runtime initializer after hosted Linux job 149110755313 reported a strict lint failure.
 Dark Tower passes strict all-target lint for `slave,cli,testing`, `cli,provider,testing`, `installer`, `libkrun,libkrun-runner,testing`, and `operator-cli,testing`.
+
+### Observe offsite WireGuard packet delivery
+
+A native Mac enrolled on the local network and completed an authenticated List with its disposable device identity.
+The fixture changed only the saved UDP destination to the address and port returned by the gateway.
+A capture of packet headers on Dark Tower confirmed that the local control test reached the selected network interface.
+On the phone hotspot, the Mac's public IPv4 address changed and the private enrollment listener became unreachable.
+A new process started List at 11:59:11 UTC. It reached its deadline and exited with status 125.
+Dark Tower remained awake. During the observation window, its interface and WireGuard socket saw no inbound datagram for the fixture.
+The gateway acknowledged a zero-lifetime request. The test removed its listener, capture, inhibitor, and disposable credentials.
+Offsite authenticated access remains open.
