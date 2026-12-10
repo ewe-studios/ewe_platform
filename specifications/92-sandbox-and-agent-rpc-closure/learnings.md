@@ -1280,3 +1280,10 @@ The installed boot job checks the named release assets and the derived program i
 The publication dry run exercises Cargo packaging with the local dependency graph.
 Use the job that runs the failing operation when closing its issue.
 [Feature 15 packaging evidence](features/15-open-high-issues/feature.md#later-sandbox-packaging-follow-ups)
+
+### Keep the binding parser and formatter type compatible
+
+Cargo accepts the parser versions allowed by bindgen's broad dependency range.
+The formatter's unparse function requires the File type of its own syn dependency.
+The lock must select the same type version for these two dependencies.
+The older formatters retain their own compatible parser versions.

@@ -2014,3 +2014,12 @@ Those 25 runs each perform four readiness checks and wake in 32 to 111 microseco
 Feature 15 records passing hosted jobs for doctor selection, Windows archive layout, Linux boot cleanup, and Cargo packaging.
 The jobs run on the consolidated branch. The older failures have exact fixes and passing checks.
 [Feature 15 packaging evidence](features/15-open-high-issues/feature.md#later-sandbox-packaging-follow-ups)
+
+### Verify the binding formatter dependency on macOS
+
+The [macOS workspace build](https://github.com/ewe-studios/ewe_platform/actions/runs/48464336207/job/148874675408) failed in bindgen.
+[Issue #1821](https://github.com/ewe-studios/ewe_platform/issues/1821) tracks the bad lock edge.
+The workspace resolves bindgen 0.73.2 and prettyplease 0.3.0 to the same syn 3.0.10 package.
+The original lock reproduces the compiler error. The repaired lock compiles the formatter.
+Locked dependency metadata for Apple Silicon also passes.
+The pinned llama package also completes its locked check on Linux.
