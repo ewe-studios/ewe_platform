@@ -309,3 +309,4 @@ Both registered Android Hello cases pass on emulator-5564.
 The embedded launcher shows two `hello` cards without a channel error.
 The server case shows the update in the same window and records `GET /` and `GET /live`.
 The three Android screenshots are in `.artefacts/hello/android-extraction`.
+Commit `4d87c47ed` pushes the Android changes.
