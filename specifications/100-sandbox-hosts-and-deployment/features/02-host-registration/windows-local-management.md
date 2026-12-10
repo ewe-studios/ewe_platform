@@ -87,3 +87,15 @@ Verify bare List, the simultaneously active authenticated network listener, and 
 Verify a competing server cannot replace the existing endpoint.
 Verify stop and restart, including stale discovery and cancellation with an active or pending connection.
 Verify the temporary account and private configuration state are removed.
+
+### Product acceptance result
+
+Windows Server 2025 verified the four local management tests at commit `7c76f4cd4`.
+The test copied the built operator into a private command directory and used fresh settings.
+Bare List worked with a private pipe only and with an authenticated network listener.
+A competing listener failed. A tampered record failed. A fresh start replaced a stale record.
+The access test denied the second account and rejected a foreign-owned pipe before sending request bytes.
+The stream test cancelled pending operations and reclaimed the name.
+A sandbox created through the private pipe appeared through the authenticated network listener.
+The temporary accounts and test directories were removed.
+[Native Windows test job](https://github.com/ewe-studios/ewe_platform/actions/runs/48552676618/job/149178674883)

@@ -117,7 +117,16 @@ fn unified_image_list_runs_with_native_context() {
     if directory.exists() {
         std::fs::remove_dir_all(directory).expect("remove the test directory");
     }
-    assert!(output.status.success(), "{output:?}");
+    if cfg!(unix) {
+        assert!(output.status.success(), "{output:?}");
+    } else {
+        assert_eq!(output.status.code(), Some(125), "{output:?}");
+        let stderr = String::from_utf8(output.stderr).expect("diagnostic is text");
+        assert!(
+            stderr.contains("local image operations require a Linux or macOS host"),
+            "{stderr}"
+        );
+    }
 }
 
 #[cfg(all(target_os = "linux", feature = "slave"))]

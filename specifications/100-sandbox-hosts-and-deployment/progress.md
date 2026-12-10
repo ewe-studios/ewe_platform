@@ -1577,3 +1577,13 @@ The port transport now moves its source into the native client.
 The WebAssembly build retains its separate source for direct requests.
 The original strict Linux profile, minimal strict WebAssembly profile, and four transport tests pass.
 [#1875](https://github.com/ewe-studios/ewe_platform/issues/1875)
+
+### Verified Windows private management
+
+The copied Windows operator passes bare List using the private pipe.
+It passes with a private listener only and with a simultaneous authenticated network listener.
+The test rejects a competing listener and a changed discovery record. It replaces stale discovery on restart.
+The transport rejects a different account and a foreign-owned pipe. It releases pending operations before rebinding.
+A sandbox created through the private pipe appears through the authenticated network listener.
+The other Windows operator tests include three separate failures. The four Windows private management tests pass.
+[Native audit of commit `7c76f4cd4`](https://github.com/ewe-studios/ewe_platform/actions/runs/48552676618/job/149178674883)

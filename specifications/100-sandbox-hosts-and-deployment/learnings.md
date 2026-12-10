@@ -1111,3 +1111,11 @@ The port constructor cloned the source for its client and stored the original in
 Linux dropped the original without consuming it, which failed strict lint.
 The client now consumes the original. Only WebAssembly clones the source.
 The transport tests cover streaming responses, typed errors, unsupported request streaming, and timeouts.
+
+### Verify Windows local management with two accounts
+
+The test grants a client access to a pipe owned by the other account.
+The connected-handle owner check rejects that pipe before request data is sent.
+The native stream also cancels pending operations and releases the name for a new listener.
+The copied operator exercises discovery, a competing start, and restart in a separate settings directory.
+[Native Windows test job](https://github.com/ewe-studios/ewe_platform/actions/runs/48552676618/job/149178674883)
