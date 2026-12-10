@@ -8,7 +8,7 @@ use foundation_ui_http::MediaHtmlRoute;
 use foundation_ui_native::{NativeCore, NativePlatform};
 use foundation_ui_runtime::action::ActionRegistry;
 
-use super::server_stub::{Stub, APP_ASSET_PREFIX};
+use foundation_ui_native::test_infrastructure::{ServerStub, APP_ASSET_PREFIX};
 
 #[path = "app/application.rs"]
 pub(crate) mod application;
@@ -34,7 +34,7 @@ async fn render(platform: NativePlatform, (ctx, actions): (Ctx, ActionRegistry))
         .expect("run the native shared index action")
 }
 
-pub(super) fn register_index(server: &Stub, index: application::IndexView, hold: bool) {
+pub(super) fn register_index(server: &ServerStub, index: application::IndexView, hold: bool) {
     let index = Arc::new(index);
     let route = Arc::new(
         MediaHtmlRoute::new(move |request| {
@@ -43,24 +43,26 @@ pub(super) fn register_index(server: &Stub, index: application::IndexView, hold:
         })
         .with_document(|view| web::document(view, APP_ASSET_PREFIX)),
     );
-    server.register_view(
-        SimpleMethod::GET,
-        "/",
-        move |ctx, request| {
-            let route = Arc::clone(&route);
-            async move {
-                let (status, headers, body) = route.respond(&ctx, request).await?.into_parts();
-                let mut bytes = Vec::new();
-                if let Some(body) = body {
-                    body.write_body(&mut bytes)?;
+    server
+        .register_view(
+            SimpleMethod::GET,
+            "/",
+            move |ctx, request| {
+                let route = Arc::clone(&route);
+                async move {
+                    let (status, headers, body) = route.respond(&ctx, request).await?.into_parts();
+                    let mut bytes = Vec::new();
+                    if let Some(body) = body {
+                        body.write_body(&mut bytes)?;
+                    }
+                    Ok::<_, foundation_ui_http::ViewError>(SimpleResponse::new(
+                        status,
+                        headers,
+                        Arc::from(bytes),
+                    ))
                 }
-                Ok::<_, foundation_ui_http::ViewError>(SimpleResponse::new(
-                    status,
-                    headers,
-                    Arc::from(bytes),
-                ))
-            }
-        },
-        hold,
-    );
+            },
+            hold,
+        )
+        .expect("register the Hello index");
 }

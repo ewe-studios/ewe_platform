@@ -21,6 +21,8 @@ pub mod resources;
 pub mod rpc;
 #[cfg(feature = "storage")]
 pub mod storage;
+#[cfg(all(feature = "test-infrastructure", not(target_family = "wasm")))]
+pub mod test_infrastructure;
 pub mod websocket;
 pub use core::{CoreConfig, NativeCore, NativeCoreBuilder, NativePlatform};
 pub use host::{

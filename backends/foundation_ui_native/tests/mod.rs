@@ -17,10 +17,13 @@ mod resource_build;
 #[cfg(feature = "storage")]
 mod storage;
 
-#[cfg(feature = "hello-server")]
-#[path = "acceptance/hello/infra/stubs/server_stub_tests.rs"]
+#[cfg(all(feature = "test-infrastructure", not(target_family = "wasm")))]
 mod server_stub_tests;
 
-#[cfg(feature = "hello-server")]
+#[cfg(all(
+    feature = "hello-server",
+    feature = "test-infrastructure",
+    not(target_family = "wasm")
+))]
 #[path = "acceptance/hello/media_route_tests.rs"]
 mod hello_media_route_tests;

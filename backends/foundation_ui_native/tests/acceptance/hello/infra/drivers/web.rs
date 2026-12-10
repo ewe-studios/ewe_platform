@@ -1,10 +1,10 @@
 //! Observe the shared view through the production runtime in Chromium.
 
-use super::server_stub::{Stub, APP_ASSET_PREFIX};
 use super::shared::{application::IndexView, register_index};
 use super::{HelloObservation, HelloProtocol, RemoteHelloProtocol, RemoteObservation};
 use foundation_browser::{BrowserDriver, BrowserError, LaunchConfig, Page};
 use foundation_context::Ctx;
+use foundation_ui_native::test_infrastructure::{ServerStub, APP_ASSET_PREFIX};
 
 pub(super) struct BrowserHelloDriver {
     browser: Option<blocking::Task<BrowserDriver<'static>>>,
@@ -23,29 +23,41 @@ impl HelloProtocol for BrowserHelloDriver {
         let browser = self.browser.take().expect("open this fixture once").await;
         let _ = frames;
         let ctx = Ctx::host();
-        let stub_ctx = ctx.clone();
-        let mut server = blocking::unblock(move || Stub::start(stub_ctx, None)).await;
+        foundation_core::env::install(&ctx, foundation_core::env::system)
+            .expect("install the fixture effects");
+        let mut server = blocking::unblock(move || ServerStub::start(ctx, None))
+            .await
+            .expect("start the fixture server");
         register_index(&server, IndexView::new("hello"), false);
         register_assets(&server).await;
         let endpoint = server.endpoint().to_owned();
         let observation = blocking::unblock(move || observe_local(&browser, &endpoint)).await;
-        server.shutdown().await;
+        server.shutdown().await.expect("stop the fixture server");
         observation
     }
 }
 
-pub(super) async fn register_assets(server: &Stub) {
+pub(super) async fn register_assets(server: &ServerStub) {
     for (name, data) in ASSETS {
-        server.register_asset(name, "text/javascript", data.to_vec());
+        server
+            .register_asset(name, "text/javascript", data.to_vec())
+            .expect("register the fixture route");
     }
-    server.register_asset(
-        "theme.json",
-        "application/json",
-        super::hello_theme().native_manifest().into_bytes(),
-    );
     server
+        .register_asset(
+            "theme.json",
+            "application/json",
+            super::hello_theme().native_manifest().into_bytes(),
+        )
+        .expect("register the fixture route");
+    let status = server
         .prepare_asset("theme.css", "text/css", stylesheet().into_bytes())
-        .await;
+        .await
+        .expect("prepare the fixture stylesheet");
+    assert_eq!(
+        status,
+        foundation_ui_native::test_infrastructure::Status::NoContent
+    );
 }
 
 pub(super) fn stylesheet() -> String {

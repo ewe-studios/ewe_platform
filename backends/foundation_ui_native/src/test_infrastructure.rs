@@ -1,15 +1,20 @@
-//! An isolated HTTP fixture with prepared responses and a live stream.
+//! Serve typed fixture responses on a loopback address.
+//!
+//! Enable the `test-infrastructure` feature in a development dependency.
+//! Each stub owns its routes and history. Start it with the test host's
+//! effects and stop it before releasing the test context.
 
 use std::{
-    fmt::Display,
+    fmt::{self, Display},
     future::Future,
+    io,
     net::TcpListener,
     sync::{Arc, Mutex, RwLock},
     thread::JoinHandle,
     time::Duration,
 };
 
-use foundation_context::Ctx;
+pub use foundation_context::Ctx;
 use foundation_core::valtron::{Pipe, PipeReceiver, PipeSender};
 use foundation_http::{
     native::handlers::buffered::BufferedResponse,
@@ -17,35 +22,56 @@ use foundation_http::{
         app::HttpApp,
         router::{MethodHandler, RouteOp, Router},
     },
-    Connection, ConnectionResult, RouterHandle, Serve, ServeOutcome, ShutdownSignal, SimpleHeader,
-    SimpleIncomingRequest, SimpleMethod, WeakRouterHandle,
+    Connection, ConnectionResult, RouterHandle, Serve, ServeOutcome, ShutdownSignal,
+    SimpleIncomingRequest, WeakRouterHandle,
 };
 use foundation_netio::{
-    shared::http::{
-        is_valid_header_value, RequestDescriptor, SimpleHeaders, SimpleResponse, SimpleUrl, Status,
-    },
+    shared::http::{is_valid_header_value, HttpClientError},
     PreparedRequestBuilder,
 };
 use foundation_ui_http::live_stream::StreamHandler;
-use foundation_ui_wire::{writer::WriterConfig, MessageT, WireLimits};
+use foundation_ui_wire::{writer::WriterConfig, WireLimits};
 use foundation_wasm_ui::server::{BacklogConfig, LiveChannel, LiveError};
 use futures_lite::StreamExt;
 use serde::{Deserialize, Serialize};
 
-const PREPARE_PATH: &str = "/__fixture/prepare";
-pub(super) const APP_ASSET_PREFIX: &str = "/app/";
+pub use foundation_netio::shared::http::{
+    RequestDescriptor, SimpleHeader, SimpleHeaders, SimpleMethod, SimpleResponse, SimpleUrl, Status,
+};
+pub use foundation_ui_wire::MessageT;
 
+const PREPARE_PATH: &str = "/__fixture/prepare";
+
+/// Path prefix for prepared fixture assets.
+pub const APP_ASSET_PREFIX: &str = "/app/";
+
+/// One response to register through the fixture control route.
 #[derive(Serialize, Deserialize)]
-pub(super) struct PreparedResponse {
-    pub(super) method: SimpleMethod,
-    pub(super) path: SimpleUrl,
-    pub(super) status: Status,
-    pub(super) headers: SimpleHeaders,
+pub struct PreparedResponse {
+    pub method: SimpleMethod,
+    pub path: SimpleUrl,
+    pub status: Status,
+    pub headers: SimpleHeaders,
     body: Vec<u8>,
 }
 
 impl PreparedResponse {
-    pub(super) fn asset(name: &str, content_type: &str, body: Vec<u8>) -> Self {
+    /// Build a reply for a method and target below `/app/`.
+    #[must_use]
+    pub fn new(method: SimpleMethod, path: SimpleUrl, response: SimpleResponse<Vec<u8>>) -> Self {
+        let (status, headers, body) = response.into_parts();
+        Self {
+            method,
+            path,
+            status,
+            headers,
+            body,
+        }
+    }
+
+    /// Build a successful GET reply for an asset below `/app/`.
+    #[must_use]
+    pub fn asset(name: &str, content_type: &str, body: Vec<u8>) -> Self {
         Self {
             method: SimpleMethod::GET,
             path: SimpleUrl::url_only(format!("{APP_ASSET_PREFIX}{name}")),
@@ -92,11 +118,12 @@ fn add_route(
     method: SimpleMethod,
     path: &str,
     handler: impl Serve,
-) {
+) -> Result<(), StubError> {
     router
         .write()
         .expect("lock the fixture router")
-        .add_route(method, path, Arc::new(handler));
+        .at(path, MethodHandler::new(method, handler))
+        .map_err(|error| StubError::InvalidRoute(error.to_string()))
 }
 
 async fn prepare_route(
@@ -131,24 +158,71 @@ async fn prepare_route(
     await_response(serve_selected(ctx, request, conn, response)).await
 }
 
-pub(super) type TypedResponse = SimpleResponse<Arc<[u8]>>;
+/// A selected response with shared fixture bytes.
+pub type TypedResponse = SimpleResponse<Arc<[u8]>>;
 
+/// A failure while setting up, observing, or stopping a fixture.
+#[derive(Debug)]
+#[non_exhaustive]
+pub enum StubError {
+    Io(io::Error),
+    InvalidResponse(String),
+    InvalidRoute(String),
+    Request(HttpClientError),
+    Live(LiveError),
+    MissingEffects,
+    NoSubscription,
+    GateUnavailable,
+    TimedOut,
+    Closed,
+    WorkerPanicked,
+}
+
+impl fmt::Display for StubError {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io(error) => Display::fmt(error, out),
+            Self::InvalidResponse(error) | Self::InvalidRoute(error) => out.write_str(error),
+            Self::Request(error) => Display::fmt(error, out),
+            Self::Live(error) => Display::fmt(error, out),
+            Self::MissingEffects => {
+                out.write_str("Install the test host effects before starting the stub.")
+            }
+            Self::NoSubscription => out.write_str("The fixture has no live stream."),
+            Self::GateUnavailable => {
+                out.write_str("The response already has a release signal or its gate is closed.")
+            }
+            Self::TimedOut => {
+                out.write_str("The fixture did not establish a subscription before the time limit.")
+            }
+            Self::Closed => out.write_str("The fixture has stopped."),
+            Self::WorkerPanicked => out.write_str("The fixture server worker panicked."),
+        }
+    }
+}
+
+impl std::error::Error for StubError {}
+
+/// The reply selected for an incoming request.
 #[derive(Clone)]
-pub(super) enum Selection {
+pub enum Selection {
     Pending,
     Response(Arc<TypedResponse>),
     Subscription,
 }
 
+/// A fixture request and its current route selection.
 #[derive(Clone)]
-pub(super) struct Exchange {
-    pub(super) request: RequestDescriptor,
-    pub(super) control: bool,
+pub struct Exchange {
+    pub request: RequestDescriptor,
+    pub control: bool,
     selection: Selection,
 }
 
 impl Exchange {
-    pub(super) fn selection(&self) -> &Selection {
+    /// Returns the route selection recorded for the request.
+    #[must_use]
+    pub fn selection(&self) -> &Selection {
         &self.selection
     }
 }
@@ -156,10 +230,11 @@ impl Exchange {
 type SharedExchange = Arc<Mutex<Exchange>>;
 type History = Arc<Mutex<Vec<SharedExchange>>>;
 
+/// Messages submitted to the fixture stream and their assigned position.
 #[derive(Clone)]
-pub(super) struct Publication {
-    pub(super) sequence: u64,
-    pub(super) messages: Vec<MessageT>,
+pub struct PublishedUpdate {
+    pub sequence: u64,
+    pub messages: Vec<MessageT>,
 }
 
 struct ExchangeSelection(SharedExchange);
@@ -371,20 +446,20 @@ impl Serve for LiveRoute {
         let connections = self.channel.conn_count();
         let response = self.handler.serve(ctx, request, conn);
         if self.channel.conn_count() > connections {
-            self.subscribed
-                .try_send(())
-                .expect("signal the open subscription once");
+            // Several clients can attach before the next observation.
+            let _ = self.subscribed.try_send(());
         }
         response
     }
 }
 
-pub(super) struct Stub {
+/// A loopback service for a test that drives an ordinary client.
+pub struct ServerStub {
     endpoint: String,
     ctx: Ctx,
     router: RouterHandle<Arc<dyn Serve>>,
     history: History,
-    publications: Mutex<Vec<Publication>>,
+    publications: Mutex<Vec<PublishedUpdate>>,
     initial_gate: PipeSender<()>,
     initial_release: PipeReceiver<()>,
     subscribed: PipeReceiver<()>,
@@ -393,10 +468,17 @@ pub(super) struct Stub {
     channel: Option<LiveChannel>,
 }
 
-impl Stub {
-    pub(super) fn start(ctx: Ctx, live: Option<(u64, &str)>) -> Self {
-        foundation_core::env::install(&ctx, foundation_core::env::system)
-            .expect("install the fixture effects");
+impl ServerStub {
+    /// Bind the fixture to a free loopback port.
+    ///
+    /// Pass the installed test host context and an optional stream ID and path.
+    ///
+    /// # Errors
+    /// Returns a host effect, bind, route, or worker error.
+    pub fn start(ctx: Ctx, live: Option<(u64, &str)>) -> Result<Self, StubError> {
+        if ctx.get::<foundation_core::env::Env>().is_none() {
+            return Err(StubError::MissingEffects);
+        }
         let mut app: HttpApp<Arc<dyn Serve>> = HttpApp::with_context(ctx.clone());
         let router = Arc::new(RwLock::new(Router::new()));
         let history = Arc::new(Mutex::new(Vec::new()));
@@ -408,7 +490,7 @@ impl Stub {
         app.router.set_fallback(dispatch);
         let (initial_gate, initial_release) = Pipe::with_depth(1);
         let (opened, subscribed) = Pipe::with_depth(1);
-        let channel = live.map(|(stream, path)| {
+        let channel = if let Some((stream, path)) = live {
             let channel =
                 LiveChannel::new(stream, BacklogConfig::default(), WriterConfig::default());
             add_route(
@@ -420,9 +502,11 @@ impl Stub {
                     channel: channel.clone(),
                     subscribed: opened,
                 },
-            );
-            channel
-        });
+            )?;
+            Some(channel)
+        } else {
+            None
+        };
 
         let control_router = Arc::downgrade(&router);
         router
@@ -434,14 +518,17 @@ impl Stub {
                     prepare_route(control_router.clone(), ctx, request, conn)
                 }),
             )
-            .expect("register the fixture preparation route");
-        let listener = TcpListener::bind("127.0.0.1:0").expect("bind the fixture socket");
-        let address = listener.local_addr().expect("read the fixture address");
+            .map_err(|error| StubError::InvalidRoute(error.to_string()))?;
+        let listener = TcpListener::bind("127.0.0.1:0").map_err(StubError::Io)?;
+        let address = listener.local_addr().map_err(StubError::Io)?;
         let server = app.server(&address.to_string());
         let shutdown = Arc::new(ShutdownSignal::new());
         let signal = Arc::clone(&shutdown);
-        let worker = std::thread::spawn(move || server.serve_with_listener(&listener, &signal));
-        Self {
+        let worker = std::thread::Builder::new()
+            .name("foundation-test-server".into())
+            .spawn(move || server.serve_with_listener(&listener, &signal))
+            .map_err(StubError::Io)?;
+        Ok(Self {
             endpoint: format!("http://{address}"),
             ctx,
             router,
@@ -453,32 +540,47 @@ impl Stub {
             shutdown,
             worker: Some(worker),
             channel,
-        }
+        })
     }
 
-    pub(super) fn register_response(
+    /// Register a response before the client sends its request.
+    ///
+    /// A held response remains pending until the release signal.
+    ///
+    /// # Errors
+    /// Returns an error if the route or response is invalid, or the stub stopped.
+    pub fn register_response(
         &self,
         method: SimpleMethod,
         path: &str,
-        response: SimpleResponse<Arc<[u8]>>,
+        response: TypedResponse,
         hold: bool,
-    ) {
+    ) -> Result<(), StubError> {
+        self.ensure_open()?;
         let handler = SelectedRoute::new(response, hold.then(|| self.initial_release.clone()))
-            .expect("encode the prepared response");
-        add_route(&self.router, method, path, handler);
+            .map_err(StubError::InvalidResponse)?;
+        add_route(&self.router, method, path, handler)
     }
 
-    pub(super) fn register_view<F, Fut, E>(
+    /// Register a responder that selects a typed reply from the real request.
+    ///
+    /// The stub uses the selected status, headers, and bytes for its reply.
+    ///
+    /// # Errors
+    /// Returns an error if the path is invalid or the stub stopped.
+    pub fn register_view<F, Fut, E>(
         &self,
         method: SimpleMethod,
         path: &str,
         respond: F,
         hold: bool,
-    ) where
+    ) -> Result<(), StubError>
+    where
         F: Fn(Ctx, SimpleIncomingRequest) -> Fut + Send + Sync + 'static,
         Fut: Future<Output = Result<TypedResponse, E>> + Send + 'static,
         E: Display + Send + 'static,
     {
+        self.ensure_open()?;
         add_route(
             &self.router,
             method,
@@ -487,55 +589,88 @@ impl Stub {
                 respond: Arc::new(respond),
                 release: hold.then(|| self.initial_release.clone()),
             },
-        );
+        )
     }
 
-    pub(super) fn register_asset(&self, name: &str, content_type: &str, body: Vec<u8>) {
+    /// Register a static asset below the fixture asset path.
+    ///
+    /// # Errors
+    /// Returns an error if the asset is invalid or the stub stopped.
+    pub fn register_asset(
+        &self,
+        name: &str,
+        content_type: &str,
+        body: Vec<u8>,
+    ) -> Result<(), StubError> {
+        self.ensure_open()?;
         PreparedResponse::asset(name, content_type, body)
             .register(&self.router)
-            .expect("register the fixture asset");
+            .map_err(StubError::InvalidResponse)
     }
 
-    pub(super) async fn prepare_asset(&self, name: &str, content_type: &str, body: Vec<u8>) {
-        let status = self
-            .prepare(PreparedResponse::asset(name, content_type, body))
-            .await;
-        assert_eq!(status.into_usize(), 204);
+    /// Submit a prepared asset through the control route.
+    ///
+    /// # Errors
+    /// Returns a request or fixture state error.
+    pub async fn prepare_asset(
+        &self,
+        name: &str,
+        content_type: &str,
+        body: Vec<u8>,
+    ) -> Result<Status, StubError> {
+        self.prepare(PreparedResponse::asset(name, content_type, body))
+            .await
     }
 
-    pub(super) async fn prepare(&self, prepared: PreparedResponse) -> Status {
+    /// Submit a reply using the private preparation route.
+    ///
+    /// The status is the reply from the control route. Check it in the test.
+    ///
+    /// # Errors
+    /// Returns a request or fixture state error.
+    pub async fn prepare(&self, prepared: PreparedResponse) -> Result<Status, StubError> {
+        self.ensure_open()?;
         let request = PreparedRequestBuilder::post(&format!("{}{PREPARE_PATH}", self.endpoint))
-            .expect("build the fixture preparation request")
+            .map_err(StubError::Request)?
             .body_json(&prepared)
-            .expect("serialize the prepared response")
+            .map_err(StubError::Request)?
             .build();
         let response = foundation_netio::default_http_client()
             .send_async(request)
             .await
-            .expect("prepare a response over HTTP");
-        response.get_status()
+            .map_err(StubError::Request)?;
+        Ok(response.get_status())
     }
 
-    pub(super) fn endpoint(&self) -> &str {
+    /// Returns the base address that the application uses.
+    #[must_use]
+    pub fn endpoint(&self) -> &str {
         &self.endpoint
     }
 
-    #[cfg(target_os = "macos")]
-    pub(super) fn release_after_splash(&self) -> impl FnOnce() + Send + Sync + 'static {
+    /// Takes a release function that can move to a client observation task.
+    #[must_use]
+    pub fn initial_release_callback(
+        &self,
+    ) -> impl FnOnce() -> Result<(), StubError> + Send + Sync + 'static {
         let gate = self.initial_gate.clone();
-        move || {
-            gate.try_send(())
-                .expect("release the initial response after the splash")
-        }
+        move || gate.try_send(()).map_err(|_| StubError::GateUnavailable)
     }
 
-    pub(super) fn release_initial_response(&self) {
-        self.initial_gate
-            .try_send(())
-            .expect("release the held fixture response");
+    /// Release a response registered with its gate enabled.
+    ///
+    /// # Errors
+    /// Returns an error if the gate already has a signal or the server stopped.
+    pub fn release_initial_response(&self) -> Result<(), StubError> {
+        self.initial_release_callback()()
     }
 
-    pub(super) fn publish(&self, messages: Vec<MessageT>) -> Result<u64, LiveError> {
+    /// Submit messages to the live channel and record their assigned position.
+    ///
+    /// # Errors
+    /// Returns a writer or fixture state error.
+    pub fn publish(&self, messages: Vec<MessageT>) -> Result<u64, StubError> {
+        self.ensure_open()?;
         let mut publications = self
             .publications
             .lock()
@@ -543,36 +678,42 @@ impl Stub {
         let sequence = self
             .channel
             .as_ref()
-            .expect("configure the live route")
+            .ok_or(StubError::NoSubscription)?
             .sender()
-            .push_messages(messages.clone())?;
-        publications.push(Publication { sequence, messages });
+            .push_messages(messages.clone())
+            .map_err(StubError::Live)?;
+        publications.push(PublishedUpdate { sequence, messages });
         Ok(sequence)
     }
 
-    pub(super) fn publications(&self) -> Vec<Publication> {
+    /// Returns updates submitted to the live channel.
+    #[must_use]
+    pub fn publications(&self) -> Vec<PublishedUpdate> {
         self.publications
             .lock()
             .expect("lock the published updates")
             .clone()
     }
 
-    pub(super) async fn wait_for_subscription(&self, timeout: Duration) {
-        foundation_context::timer::with_timeout(self.subscribed.receive(), timeout, &self.ctx)
-            .await
-            .expect("wait for a real subscription")
-            .expect("observe the open subscription");
-        assert_eq!(
-            self.channel
-                .as_ref()
-                .expect("configure the live route")
-                .conn_count(),
-            1,
-            "publish to one open subscription"
-        );
+    /// Wait for the server to select a live subscription.
+    ///
+    /// # Errors
+    /// Returns an error if no subscription opens before the time limit.
+    pub async fn wait_for_subscription(&self, timeout: Duration) -> Result<(), StubError> {
+        self.ensure_open()?;
+        let channel = self.channel.as_ref().ok_or(StubError::NoSubscription)?;
+        if channel.conn_count() == 0 {
+            foundation_context::timer::with_timeout(self.subscribed.receive(), timeout, &self.ctx)
+                .await
+                .map_err(|_| StubError::TimedOut)?
+                .ok_or(StubError::Closed)?;
+        }
+        Ok(())
     }
 
-    pub(super) fn exchanges(&self) -> Vec<Exchange> {
+    /// Returns a snapshot in arrival order, including control requests.
+    #[must_use]
+    pub fn exchanges(&self) -> Vec<Exchange> {
         self.history
             .lock()
             .expect("lock the fixture history")
@@ -581,7 +722,9 @@ impl Stub {
             .collect()
     }
 
-    pub(super) fn drain_selected(&self) -> Vec<Exchange> {
+    /// Removes exchanges that have a route selection. Pending requests stay in the history.
+    #[must_use]
+    pub fn drain_selected(&self) -> Vec<Exchange> {
         self.history
             .lock()
             .expect("lock the fixture history")
@@ -595,7 +738,9 @@ impl Stub {
             .collect()
     }
 
-    pub(super) fn requests(&self) -> Vec<RequestDescriptor> {
+    /// Returns application request descriptors in arrival order.
+    #[must_use]
+    pub fn requests(&self) -> Vec<RequestDescriptor> {
         self.exchanges()
             .into_iter()
             .filter(|entry| !entry.control)
@@ -603,11 +748,20 @@ impl Stub {
             .collect()
     }
 
-    pub(super) async fn shutdown(&mut self) {
+    /// Stop accepting requests and remove the history and routes.
+    ///
+    /// # Errors
+    /// Returns an error if the server worker panicked.
+    pub async fn shutdown(&mut self) -> Result<(), StubError> {
         self.signal_shutdown();
-        if let Some(worker) = self.worker.take() {
-            blocking::unblock(move || worker.join().expect("stop the isolated server")).await;
-        }
+        let result = if let Some(worker) = self.worker.take() {
+            blocking::unblock(move || worker.join())
+                .await
+                .map_err(|_| StubError::WorkerPanicked)
+        } else {
+            Ok(())
+        };
+        self.channel = None;
         self.history
             .lock()
             .expect("lock the fixture history")
@@ -617,6 +771,15 @@ impl Stub {
             .expect("lock the published updates")
             .clear();
         *self.router.write().expect("lock the fixture router") = Router::new();
+        result
+    }
+
+    fn ensure_open(&self) -> Result<(), StubError> {
+        if self.worker.is_some() {
+            Ok(())
+        } else {
+            Err(StubError::Closed)
+        }
     }
 
     fn signal_shutdown(&self) {
@@ -628,11 +791,13 @@ impl Stub {
     }
 }
 
-impl Drop for Stub {
+impl Drop for ServerStub {
     fn drop(&mut self) {
         self.signal_shutdown();
         if let Some(worker) = self.worker.take() {
-            worker.join().expect("stop the isolated server");
+            if worker.join().is_err() {
+                tracing::error!("The fixture server worker panicked during shutdown.");
+            }
         }
     }
 }

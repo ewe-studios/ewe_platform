@@ -6,6 +6,7 @@ Use one Rust view for Android, iOS, desktop, and the browser. On-device hosts ca
 | --- | --- |
 | Choose a host, build a starter, and check its first action | [Getting started](getting-started/index.md) |
 | Define the first view, negotiate a remote response, and send a named update | [Build and connect a view](usage/index.md) |
+| Test remote views against a local service | [Test a remote view](usage/testing.md) |
 | Check package features and the example commands | [Crate readme](../README.md) |
 
 The browser displays the initial Hypertext Transfer Protocol (HTTP) document before the runtime attaches. Native hosts apply the initial frame to the receiving view. All four hosts can apply a server stream update to a named element in the open view.

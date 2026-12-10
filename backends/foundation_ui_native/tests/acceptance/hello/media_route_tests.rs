@@ -2,12 +2,6 @@
 
 #[allow(
     dead_code,
-    reason = "The Hello scenarios exercise the other fixture operations"
-)]
-#[path = "infra/stubs/server_stub.rs"]
-mod server_stub;
-#[allow(
-    dead_code,
     unused_imports,
     reason = "The other Hello hosts use the shared application"
 )]
@@ -18,6 +12,7 @@ use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use foundation_context::Ctx;
 use foundation_core::valtron::valtron_test;
 use foundation_netio::{shared::http::SimpleHeader, PreparedRequestBuilder};
+use foundation_ui_native::test_infrastructure::ServerStub;
 use foundation_ui_runtime::{network::client_hello, view::ViewIds};
 use foundation_ui_wire::{read_frame, writer::ClientCaps, Platform, WireLimits};
 use futures_lite::StreamExt;
@@ -25,8 +20,10 @@ use futures_lite::StreamExt;
 #[valtron_test]
 async fn one_hello_route_negotiates_documents_and_frames() {
     let ctx = Ctx::host();
+    foundation_core::env::install(&ctx, foundation_core::env::system)
+        .expect("install the fixture effects");
     ctx.store(ViewIds::range(1, u32::MAX));
-    let mut stub = server_stub::Stub::start(ctx, None);
+    let mut stub = ServerStub::start(ctx, None).expect("start the fixture server");
     shared::register_index(
         &stub,
         shared::application::IndexView::new("alternate media"),
@@ -94,5 +91,5 @@ async fn one_hello_route_negotiates_documents_and_frames() {
             _ => assert!(bytes.is_empty()),
         }
     }
-    stub.shutdown().await;
+    stub.shutdown().await.expect("stop the fixture server");
 }

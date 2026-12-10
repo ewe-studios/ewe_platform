@@ -1,4 +1,5 @@
 //! Open one Foundation view through each approved rendering host.
+#![cfg(not(target_family = "wasm"))]
 
 #[path = "infra/drivers/android.rs"]
 mod android_driver;
@@ -16,8 +17,7 @@ mod valtron {
 }
 
 mod protocol;
-#[path = "infra/stubs/server_stub.rs"]
-mod server_stub;
+use foundation_ui_native::test_infrastructure::{Selection, ServerStub};
 use protocol::{HelloObservation, HelloProtocol, RemoteHelloProtocol, RemoteObservation};
 use shared::hello_theme;
 
@@ -249,7 +249,7 @@ trait RemoteHost: Default + RemoteHelloProtocol {
     const NATIVE_PLATFORM: Option<Platform>;
     const HOLD_INITIAL: bool = false;
 
-    fn driver(_server: &server_stub::Stub) -> Self {
+    fn driver(_server: &ServerStub) -> Self {
         Self::default()
     }
 }
@@ -270,14 +270,17 @@ impl RemoteHost for desktop_driver::RemoteDesktopDriver {
     const HOLD_INITIAL: bool = true;
 
     #[cfg(target_os = "macos")]
-    fn driver(server: &server_stub::Stub) -> Self {
-        Self::with_release(server.release_after_splash())
+    fn driver(server: &ServerStub) -> Self {
+        let release = server.initial_release_callback();
+        Self::with_release(move || {
+            release().expect("release the initial response after the splash")
+        })
     }
 }
 
 struct ServerFixture<D> {
     driver: D,
-    server: Option<server_stub::Stub>,
+    server: Option<ServerStub>,
 }
 
 impl<D: Default> Fixture for ServerFixture<D> {
@@ -301,18 +304,18 @@ impl<D: Default> Fixture for ServerFixture<D> {
 }
 
 trait RemoteFixture: Fixture {
-    fn parts(&mut self) -> (&mut Self::ProtocolDriver, &mut Option<server_stub::Stub>);
+    fn parts(&mut self) -> (&mut Self::ProtocolDriver, &mut Option<ServerStub>);
 }
 
 impl<D: Default> RemoteFixture for ServerFixture<D> {
-    fn parts(&mut self) -> (&mut D, &mut Option<server_stub::Stub>) {
+    fn parts(&mut self) -> (&mut D, &mut Option<ServerStub>) {
         (&mut self.driver, &mut self.server)
     }
 }
 
 struct RemoteHelloDsl<'a, D> {
     driver: &'a mut D,
-    server: &'a mut Option<server_stub::Stub>,
+    server: &'a mut Option<ServerStub>,
     initial: Option<RemoteObservation>,
     updated: Option<RemoteObservation>,
     requests_before_update: Vec<RequestDescriptor>,
@@ -320,7 +323,7 @@ struct RemoteHelloDsl<'a, D> {
 }
 
 impl<'a, D: RemoteHost> RemoteHelloDsl<'a, D> {
-    fn new(driver: &'a mut D, server: &'a mut Option<server_stub::Stub>) -> Self {
+    fn new(driver: &'a mut D, server: &'a mut Option<ServerStub>) -> Self {
         Self {
             driver,
             server,
@@ -339,14 +342,15 @@ impl<'a, D: RemoteHost> RemoteHelloDsl<'a, D> {
         use shared::application::{greeting_update, IndexView, LIVE_ROUTE, STREAM_ID};
 
         let ctx = foundation_context::Ctx::host();
+        foundation_core::env::install(&ctx, foundation_core::env::system)
+            .expect("install the fixture effects");
         ctx.store(foundation_ui_runtime::view::ViewIds::range(1, u32::MAX));
         let index = IndexView::new(initial);
         let update = greeting_update(&ctx, update).expect("prepare the application update");
-        let stub_ctx = ctx.clone();
-        let server = blocking::unblock(move || {
-            server_stub::Stub::start(stub_ctx, Some((STREAM_ID, LIVE_ROUTE)))
-        })
-        .await;
+        let server =
+            blocking::unblock(move || ServerStub::start(ctx, Some((STREAM_ID, LIVE_ROUTE))))
+                .await
+                .expect("start the fixture server");
         shared::register_index(&server, index, D::HOLD_INITIAL);
         web_driver::register_assets(&server).await;
         self.update = Some(update);
@@ -371,7 +375,8 @@ impl<'a, D: RemoteHost> RemoteHelloDsl<'a, D> {
         let server = self.server.as_ref().expect("start the server");
         server
             .wait_for_subscription(std::time::Duration::from_secs(10))
-            .await;
+            .await
+            .expect("observe the open subscription");
         self.requests_before_update = server.requests();
         let messages = self.update.take().expect("prepare the application update");
         server
@@ -443,7 +448,7 @@ impl<'a, D: RemoteHost> RemoteHelloDsl<'a, D> {
             .iter()
             .find(|entry| !entry.control && entry.request.request_url.path() == "/")
             .expect("record the actual initial exchange");
-        let server_stub::Selection::Response(response) = initial_exchange.selection() else {
+        let Selection::Response(response) = initial_exchange.selection() else {
             panic!("record the negotiated response before sending it");
         };
         assert_eq!(response.get_status().into_usize(), 200);
@@ -490,7 +495,8 @@ impl<'a, D: RemoteHost> RemoteHelloDsl<'a, D> {
             .as_mut()
             .expect("start the server")
             .shutdown()
-            .await;
+            .await
+            .expect("stop the fixture server");
     }
 }
 

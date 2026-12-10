@@ -1,6 +1,6 @@
 # Progress
 
-Updated 2026-12-09.
+Updated 2026-12-10.
 
 ## Active unit
 
@@ -147,3 +147,16 @@ The refresh uses the existing workspace version. It updates the older HTTP versi
 The standalone agent simulation manifest uses the same local authentication dependency as the main workspace.
 Cargo reads its manifest and confirms version 0.0.2 with default features disabled.
 The existing lock already records that package. [Manifest issue](https://github.com/ewe-studios/ewe_platform/issues/1769)
+
+
+### Share the native server stub
+
+The Hello fixture and its route tests use the public `ServerStub` API.
+The `test-infrastructure` feature exposes the stub on native targets.
+The fixture uses the normal route and response writer.
+
+Both stub integration tests pass. They cover live preparation, overlapping responses, and shutdown.
+The negotiated Hello route test passes for a browser document, a native frame, and an unsupported media type.
+A separate Rust crate passes its test with only `test-infrastructure` enabled on the development dependency.
+The test checks asset preparation, the selected response, and shutdown.
+[Remote view testing guide](../../backends/foundation_ui_native/docs/usage/testing.md)

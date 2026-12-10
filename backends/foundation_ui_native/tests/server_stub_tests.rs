@@ -1,12 +1,5 @@
 //! Test the remote fixture's control requests apart from the Hello scenarios.
 
-#[allow(
-    dead_code,
-    reason = "The Hello scenarios use the other fixture operations"
-)]
-#[path = "server_stub.rs"]
-mod server_stub;
-
 use foundation_context::Ctx;
 use foundation_core::valtron::{valtron_test, Stream};
 use foundation_netio::{
@@ -18,9 +11,11 @@ use foundation_netio::{
     },
     PreparedRequestBuilder,
 };
+use foundation_ui_native::test_infrastructure::{
+    Exchange, PreparedResponse, Selection, ServerStub,
+};
 use foundation_ui_wire::{ops, MessageT};
 use futures_lite::StreamExt;
-use server_stub::{PreparedResponse, Stub};
 use std::time::Duration;
 
 #[valtron_test]
@@ -28,7 +23,10 @@ async fn prepares_new_http_responses_while_a_subscription_is_open() {
     const LIVE: &str = "/live";
     let timeout = Duration::from_secs(10);
     let ctx = Ctx::host();
-    let mut stub = Stub::start(ctx.clone(), Some((1, LIVE)));
+    foundation_core::env::install(&ctx, foundation_core::env::system)
+        .expect("install the fixture effects");
+    let mut stub =
+        ServerStub::start(ctx.clone(), Some((1, LIVE))).expect("start the fixture server");
     let address = format!("{}{LIVE}?stream_id=1&resume_from=0", stub.endpoint());
     let mut subscription = default_http_client()
         .send_sse_async(
@@ -39,7 +37,9 @@ async fn prepares_new_http_responses_while_a_subscription_is_open() {
         )
         .await
         .expect("open the live fixture stream");
-    stub.wait_for_subscription(timeout).await;
+    stub.wait_for_subscription(timeout)
+        .await
+        .expect("observe the open subscription");
 
     let path = "/app/probe+ready";
     let method = SimpleMethod::Custom("REPORT2".into());
@@ -70,7 +70,13 @@ async fn prepares_new_http_responses_while_a_subscription_is_open() {
             "b=two".into(),
         ],
     );
-    assert_eq!(stub.prepare(prepared).await.into_usize(), 204);
+    assert_eq!(
+        stub.prepare(prepared)
+            .await
+            .expect("prepare the response")
+            .into_usize(),
+        204
+    );
 
     let wrong_method = client
         .send_async(
@@ -132,14 +138,11 @@ async fn prepares_new_http_responses_while_a_subscription_is_open() {
     assert_eq!(publications[0].messages, [message]);
     let exchanges = stub.exchanges();
     assert_eq!(exchanges[0].request.request_url.path(), LIVE);
-    assert!(matches!(
-        exchanges[0].selection(),
-        server_stub::Selection::Subscription
-    ));
+    assert!(matches!(exchanges[0].selection(), Selection::Subscription));
     let statuses: Vec<_> = exchanges
         .iter()
         .filter_map(|entry| {
-            let server_stub::Selection::Response(response) = entry.selection() else {
+            let Selection::Response(response) = entry.selection() else {
                 return None;
             };
             Some((entry.control, response.get_status().into_usize()))
@@ -165,7 +168,7 @@ async fn prepares_new_http_responses_while_a_subscription_is_open() {
     let response = exchanges
         .iter()
         .filter_map(|entry| match entry.selection() {
-            server_stub::Selection::Response(response) => Some(response),
+            Selection::Response(response) => Some(response),
             _ => None,
         })
         .find(|response| response.get_status().into_usize() == 598)
@@ -176,7 +179,7 @@ async fn prepares_new_http_responses_while_a_subscription_is_open() {
         2
     );
 
-    stub.shutdown().await;
+    stub.shutdown().await.expect("stop the fixture server");
     foundation_context::timer::with_timeout(
         async {
             while let Some(item) = subscription.next().await {
@@ -198,7 +201,7 @@ async fn prepares_new_http_responses_while_a_subscription_is_open() {
     assert!(stub.publications().is_empty());
 }
 
-async fn reject_invalid_preparations(stub: &Stub) {
+async fn reject_invalid_preparations(stub: &ServerStub) {
     for rejected in [
         "/__fixture/prepare?replace=1",
         "/__fixture//prepare?replace=1",
@@ -209,25 +212,49 @@ async fn reject_invalid_preparations(stub: &Stub) {
         let mut prepared = PreparedResponse::asset("", "text/plain", b"rejected".to_vec());
         prepared.method = SimpleMethod::POST;
         prepared.path = SimpleUrl::url_only(rejected);
-        assert_eq!(stub.prepare(prepared).await.into_usize(), 400);
+        assert_eq!(
+            stub.prepare(prepared)
+                .await
+                .expect("prepare the response")
+                .into_usize(),
+            400
+        );
     }
 
     let mut interim = PreparedResponse::asset("__fixture/interim", "text/plain", Vec::new());
     interim.status = Status::Continue;
-    assert_eq!(stub.prepare(interim).await.into_usize(), 400);
+    assert_eq!(
+        stub.prepare(interim)
+            .await
+            .expect("prepare the response")
+            .into_usize(),
+        400
+    );
 
     let mut framed = PreparedResponse::asset("__fixture/framed", "text/plain", Vec::new());
     framed
         .headers
         .insert(SimpleHeader::CONTENT_LENGTH, vec!["0".into()]);
-    assert_eq!(stub.prepare(framed).await.into_usize(), 400);
+    assert_eq!(
+        stub.prepare(framed)
+            .await
+            .expect("prepare the response")
+            .into_usize(),
+        400
+    );
 
     let mut invalid = PreparedResponse::asset("__fixture/invalid", "text/plain", Vec::new());
     invalid.headers.insert(
         SimpleHeader::custom("x-invalid"),
         vec!["invalid\r\nvalue".into()],
     );
-    assert_eq!(stub.prepare(invalid).await.into_usize(), 400);
+    assert_eq!(
+        stub.prepare(invalid)
+            .await
+            .expect("prepare the response")
+            .into_usize(),
+        400
+    );
 }
 
 async fn next_event_data(subscription: &mut BoxedSseFutureStream) -> String {
@@ -250,11 +277,12 @@ async fn next_event_data(subscription: &mut BoxedSseFutureStream) -> String {
 #[valtron_test]
 async fn retains_the_selected_response_for_each_overlapping_request() {
     use foundation_netio::shared::http::{SimpleHeaders, SimpleResponse};
-    use server_stub::Selection;
     use std::sync::Arc;
 
     let ctx = Ctx::host();
-    let mut stub = Stub::start(ctx.clone(), None);
+    foundation_core::env::install(&ctx, foundation_core::env::system)
+        .expect("install the fixture effects");
+    let mut stub = ServerStub::start(ctx.clone(), None).expect("start the fixture server");
     for (path, status, body, hold) in [
         ("/slow", Status::Created, &b"first"[..], true),
         ("/fast", Status::Accepted, &b"second"[..], false),
@@ -264,7 +292,8 @@ async fn retains_the_selected_response_for_each_overlapping_request() {
             path,
             SimpleResponse::new(status, SimpleHeaders::new(), Arc::from(body)),
             hold,
-        );
+        )
+        .expect("register the fixture route");
     }
 
     let (first, second) = futures_lite::future::zip(request_body(&stub, "/slow"), async {
@@ -291,7 +320,8 @@ async fn retains_the_selected_response_for_each_overlapping_request() {
         assert_eq!(pending.len(), 1);
         assert_eq!(pending[0].request.request_url.path(), "/slow");
         assert!(matches!(pending[0].selection(), Selection::Pending));
-        stub.release_initial_response();
+        stub.release_initial_response()
+            .expect("release the held response");
         second
     })
     .await;
@@ -313,7 +343,8 @@ async fn retains_the_selected_response_for_each_overlapping_request() {
             ))
         },
         false,
-    );
+    )
+    .expect("register the fixture route");
     assert_eq!(
         request_body(&stub, "/view").await,
         (200, b"view payload".to_vec())
@@ -328,20 +359,20 @@ async fn retains_the_selected_response_for_each_overlapping_request() {
         response.get_headers_ref()[&SimpleHeader::CONTENT_TYPE],
         ["text/plain"]
     );
-    stub.shutdown().await;
+    stub.shutdown().await.expect("stop the fixture server");
 
-    let mut next = Stub::start(Ctx::host(), None);
+    let mut next = ServerStub::start(ctx, None).expect("start the next fixture");
     assert!(next.exchanges().is_empty());
     assert!(next.publications().is_empty());
     assert_eq!(
         request_body(&next, "/slow").await,
         (404, b"Not Found".to_vec())
     );
-    next.shutdown().await;
+    next.shutdown().await.expect("stop the fixture server");
     assert!(next.exchanges().is_empty());
 }
 
-async fn request_body(stub: &Stub, path: &str) -> (usize, Vec<u8>) {
+async fn request_body(stub: &ServerStub, path: &str) -> (usize, Vec<u8>) {
     let url = format!("{}{path}", stub.endpoint());
     let response = default_http_client()
         .send_async(
@@ -360,9 +391,9 @@ async fn request_body(stub: &Stub, path: &str) -> (usize, Vec<u8>) {
     (status, bytes)
 }
 
-fn assert_response(entry: &server_stub::Exchange, path: &str, status: usize, body: &[u8]) {
+fn assert_response(entry: &Exchange, path: &str, status: usize, body: &[u8]) {
     assert_eq!(entry.request.request_url.path(), path);
-    let server_stub::Selection::Response(response) = entry.selection() else {
+    let Selection::Response(response) = entry.selection() else {
         panic!("the request must have a selected HTTP response");
     };
     assert_eq!(response.get_status().into_usize(), status);

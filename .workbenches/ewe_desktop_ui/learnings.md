@@ -17,6 +17,7 @@
 | 11 | Android dedicated streams need capability headers | Story 01 | 2026-12-09 |
 | 12 | Swift dedicated streams need capability headers | Story 01 | 2026-12-09 |
 | 13 | Full-size Swift views must use their parent size | Story 01 | 2026-12-09 |
+| 14 | A test service can use a public fixture | Story 01 | 2026-12-10 |
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -170,3 +171,12 @@ A gated request stays pending until the test releases it.
 The server keeps published updates in a separate history.
 The client observation proves that the open view changes after a stream update.
 Shutdown releases pending requests and closes streams before clearing the recorded state.
+
+
+## 14. A test service can use a public fixture
+
+The test host installs its effects before it starts the stub.
+The same public stub runs the Hello route and records the selected replies for the tests.
+A pending request stays in the history until its route selects a response.
+The next stub starts with empty history after shutdown.
+The integration tests call the exported crate through the same API as another Rust crate.
