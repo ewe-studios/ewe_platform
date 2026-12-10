@@ -401,3 +401,12 @@ The continuous integration package passes strict Clippy for all targets on macOS
 A focused executable checks package order, report details, and the returned error text.
 The Linux executable replacement regression awaits execution.
 [Linux documentation runner issue](https://github.com/ewe-studios/ewe_platform/issues/1864)
+
+### Check host asset registration
+
+The dedicated desktop target omits the browser driver.
+The shared scenario registers assets through the host interface.
+A focused executable checks the empty desktop registration and the browser override.
+The hosted desktop cases await the corrected revision.
+[Failing desktop job](https://github.com/ewe-studios/ewe_platform/actions/runs/48588997162/job/149309083077)
+[Desktop fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1867)

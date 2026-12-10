@@ -192,6 +192,8 @@ trait RemoteHost: Default + RemoteHelloProtocol {
     const NATIVE_PLATFORM: Option<Platform>;
     const HOLD_INITIAL: bool = false;
 
+    async fn register_assets(_server: &ServerStub) {}
+
     fn driver(_server: &ServerStub) -> Self {
         Self::default()
     }
@@ -283,7 +285,7 @@ impl<'a, D: RemoteHost> RemoteHelloDsl<'a, D> {
                 .await
                 .expect("start the fixture server");
         shared::register_index(&server, index, D::HOLD_INITIAL);
-        web_driver::register_assets(&server).await;
+        D::register_assets(&server).await;
         self.update = Some(update);
         *self.driver = D::driver(&server);
         *self.server = Some(server);

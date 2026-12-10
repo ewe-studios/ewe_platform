@@ -60,6 +60,10 @@ type IosHelloFixture = HostFixture<ios_driver::IosDriver>;
 type AndroidHelloFixture = HostFixture<android_driver::AndroidDriver>;
 impl RemoteHost for web_driver::RemoteBrowserDriver {
     const NATIVE_PLATFORM: Option<Platform> = None;
+
+    async fn register_assets(server: &ServerStub) {
+        web_driver::register_assets(server).await;
+    }
 }
 
 impl RemoteHost for ios_driver::RemoteIosDriver {
