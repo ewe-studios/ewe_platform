@@ -40,7 +40,7 @@ use crate::shared::spec::{
     SandboxSpec,
 };
 use crate::shared::BoxFuture;
-use foundation_nativeapis::native::vfs::{native_fs::NativeFile, NativeFs};
+use foundation_nativeapis::native::vfs::{native_fs::NativeFileLock, NativeFs};
 
 /// The vsock port that the slave listens on.
 pub const SLAVE_VSOCK_PORT: u32 = 1024;
@@ -167,7 +167,7 @@ pub struct KrunPlan {
     /// The started runner, after the first `Spawn` step.
     pub started: Option<KrunStarted>,
     /// The exclusive lock on a writable image. It is held until `cleanup`.
-    pub lock: Option<Arc<NativeFile>>,
+    pub lock: Option<Arc<NativeFileLock>>,
 }
 
 /// One started runner process.
@@ -560,7 +560,7 @@ async fn resolve_root(
     Option<KrunMount>,
     Vec<KrunDisk>,
     RootSetup,
-    Option<Arc<NativeFile>>,
+    Option<Arc<NativeFileLock>>,
 )> {
     match &spec.rootfs {
         RootFs::Directory(path) => {
@@ -967,7 +967,7 @@ pub struct KrunHandle {
     fs: Arc<NativeFs>,
     run_dir: PathBuf,
     forced: AtomicBool,
-    lock: Mutex<Option<Arc<NativeFile>>>,
+    lock: Mutex<Option<Arc<NativeFileLock>>>,
     #[cfg(target_os = "macos")]
     lifeline: Mutex<Option<std::os::fd::OwnedFd>>,
 }
@@ -982,7 +982,7 @@ impl KrunHandle {
         fs: Arc<NativeFs>,
         run_dir: PathBuf,
         lifeline: Lifeline,
-        lock: Option<Arc<NativeFile>>,
+        lock: Option<Arc<NativeFileLock>>,
     ) -> Self {
         Self {
             ctx,
@@ -1004,7 +1004,7 @@ impl KrunHandle {
         child: Arc<dyn ChildProcess>,
         fs: Arc<NativeFs>,
         run_dir: PathBuf,
-        lock: Option<Arc<NativeFile>>,
+        lock: Option<Arc<NativeFileLock>>,
     ) -> Self {
         Self {
             ctx,

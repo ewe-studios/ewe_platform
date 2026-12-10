@@ -1424,3 +1424,13 @@ reported successful cleanup, but the provider still listed one candidate.
 The test removed it and confirmed HTTP 404. Keep the activation acceptance
 open until cleanup and publication coordinate per receipt.
 [#1847](https://github.com/ewe-studios/ewe_platform/issues/1847)
+
+### Release writable guest image locks
+
+The hosted Linux sandbox suite passed 455 tests and failed the writable image lock test (issue #1849).
+The test could not reacquire the image lock directly after its owner dropped it.
+The virtual file system now returns an exclusive lock guard to the Firecracker and libkrun drivers.
+The guard releases the lock explicitly when the last owner drops it.
+The regression keeps a forked child alive while the parent releases and reacquires the lock.
+The exact native file system regression passed on macOS.
+The Linux sandbox suite still needs a hosted replay.

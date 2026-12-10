@@ -751,9 +751,47 @@ async fn native_fs_large_read_does_not_hold_worker() {
     );
 }
 
+#[cfg(unix)]
+struct ForkLockChild {
+    signal: std::os::unix::net::UnixStream,
+    pid: libc::pid_t,
+}
+
+#[cfg(unix)]
+impl Drop for ForkLockChild {
+    fn drop(&mut self) {
+        let _ = self.signal.shutdown(std::net::Shutdown::Write);
+        // SAFETY: This test owns the child and waits without a status buffer.
+        unsafe { libc::waitpid(self.pid, std::ptr::null_mut(), 0) };
+    }
+}
+
+#[cfg(unix)]
+fn hold_inherited_lock() -> ForkLockChild {
+    use std::os::fd::AsRawFd as _;
+    use std::os::unix::net::UnixStream;
+
+    let (signal, reader) = UnixStream::pair().expect("make the child signal");
+    let signal_fd = signal.as_raw_fd();
+    let reader_fd = reader.as_raw_fd();
+    // SAFETY: The child calls only async-signal-safe functions until _exit.
+    let pid = unsafe {
+        let pid = libc::fork();
+        if pid == 0 {
+            let mut marker = 0_u8;
+            libc::close(signal_fd);
+            libc::read(reader_fd, std::ptr::addr_of_mut!(marker).cast(), 1);
+            libc::_exit(0);
+        }
+        pid
+    };
+    assert!(pid > 0, "could not fork the lock holder");
+    ForkLockChild { signal, pid }
+}
+
 // The lock follows an existing image inode. It never creates a replacement.
 #[valtron_test]
-async fn regular_image_lock_releases_on_close() {
+async fn regular_image_lock_releases_after_fork() {
     let dir = TempDir::new("image-lock");
     fs::write(dir.path().join("image"), b"disk").expect("write the image");
     let files = NativeFs::new(dir.path()).expect("open the filesystem");
@@ -768,12 +806,16 @@ async fn regular_image_lock_releases_on_close() {
         .await
         .expect("check the lock")
         .is_none());
+    #[cfg(unix)]
+    let inherited = hold_inherited_lock();
     drop(lease);
     assert!(files
         .try_lock_path_async(image)
         .await
         .expect("lock the image again")
         .is_some());
+    #[cfg(unix)]
+    drop(inherited);
     assert!(files
         .try_lock_path_async(PathBuf::from("absent"))
         .await

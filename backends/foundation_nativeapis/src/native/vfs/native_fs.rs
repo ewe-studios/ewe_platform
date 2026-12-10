@@ -717,13 +717,13 @@ impl NativeFs {
     /// Tries to lock an existing regular file without waiting for another owner.
     /// # Errors
     /// Returns an error if the file cannot be opened or locked.
-    pub async fn try_lock_path_async(&self, path: PathBuf) -> VfsResult<Option<NativeFile>> {
+    pub async fn try_lock_path_async(&self, path: PathBuf) -> VfsResult<Option<NativeFileLock>> {
         let files = self.clone();
         self.pool
             .offload(move || {
                 let file = files.open_path(&path, OpenMode::ReadWrite)?;
                 match file.file.try_lock() {
-                    Ok(()) => Ok(Some(file)),
+                    Ok(()) => Ok(Some(NativeFileLock { file })),
                     Err(std::fs::TryLockError::WouldBlock) => Ok(None),
                     Err(std::fs::TryLockError::Error(error)) => Err(io_err(error)),
                 }
@@ -1334,6 +1334,20 @@ fn fs_metadata_to_vfs(meta: &std::fs::Metadata) -> VfsMetadata {
 }
 
 // ── NativeFile ──
+
+/// Holds an exclusive lock on an existing file for the life of this value.
+pub struct NativeFileLock {
+    file: NativeFile,
+}
+
+impl Drop for NativeFileLock {
+    fn drop(&mut self) {
+        // A child can still have the open file after fork and before exec.
+        if let Err(error) = self.file.file.unlock() {
+            tracing::warn!(%error, "cannot release the native file lock");
+        }
+    }
+}
 
 pub struct NativeFile {
     file: std::fs::File,

@@ -998,3 +998,10 @@ A successful cleanup response does not prove removal if the publication
 and cleanup operations overlap. The provider still listed the candidate
 after the caller timed out and the authority returned cleanup success.
 The provider returned HTTP 404 after a separate removal request.
+
+### Inherited writable image locks
+
+A forked child inherits the open file description that owns an exclusive lock.
+A close-on-exec flag closes the file at exec and leaves the pre-exec interval exposed.
+A direct Rust test held the child alive and reproduced contention after closing the parent file.
+An explicit unlock released the same lock before the child exited.

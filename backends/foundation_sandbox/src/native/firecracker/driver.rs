@@ -55,7 +55,7 @@ use crate::shared::spec::{
     SandboxSpec,
 };
 use crate::shared::BoxFuture;
-use foundation_nativeapis::native::vfs::{native_fs::NativeFile, NativeFs};
+use foundation_nativeapis::native::vfs::{native_fs::NativeFileLock, NativeFs};
 use foundation_nativeapis::shared::vfs::{
     AsyncVfsDirectory as _, AsyncVfsFileSystem as _, VfsFileType,
 };
@@ -136,7 +136,7 @@ pub struct FcPlan {
     /// Every size and time limit of the sandbox.
     pub limits: SandboxLimits,
     /// The exclusive lock on a writable image. It is held until `cleanup`.
-    pub lock: Option<Arc<NativeFile>>,
+    pub lock: Option<Arc<NativeFileLock>>,
 }
 
 impl FcPlan {
@@ -1839,7 +1839,7 @@ struct GuardParts {
     vmm: Option<Arc<dyn ChildProcess>>,
     run_dir: PathBuf,
     network_diagnostics: Option<NetworkLogShutdown>,
-    writable_root_lock: Option<Arc<NativeFile>>,
+    writable_root_lock: Option<Arc<NativeFileLock>>,
 }
 
 impl GuardParts {
@@ -1881,7 +1881,7 @@ impl LaunchGuard {
         &self,
         vmm: Arc<dyn ChildProcess>,
         network: Option<&NetworkRuntime>,
-        writable_root_lock: Option<Arc<NativeFile>>,
+        writable_root_lock: Option<Arc<NativeFileLock>>,
     ) {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(parts) = inner.as_mut() {
@@ -1930,7 +1930,7 @@ pub struct FcHandle {
     fs: Arc<NativeFs>,
     run_dir: PathBuf,
     forced: AtomicBool,
-    lock: std::sync::Mutex<Option<Arc<NativeFile>>>,
+    lock: std::sync::Mutex<Option<Arc<NativeFileLock>>>,
     /// The guest link. It stops when this handle stops it or drops.
     network: Mutex<Option<NetworkRuntime>>,
     network_diagnostics: Option<NetworkLogShutdown>,
@@ -1945,7 +1945,7 @@ impl FcHandle {
         vmm: Arc<dyn ChildProcess>,
         fs: Arc<NativeFs>,
         run_dir: PathBuf,
-        lock: Option<Arc<NativeFile>>,
+        lock: Option<Arc<NativeFileLock>>,
         network: Option<NetworkRuntime>,
     ) -> Self {
         Self {
