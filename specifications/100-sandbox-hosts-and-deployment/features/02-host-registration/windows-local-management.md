@@ -17,7 +17,7 @@ Use a protected discretionary access control list (DACL) with the account's secu
 Reject remote pipe clients, and use specific access rights.
 The client requests identification-only security quality of service.
 Verify the expected server account before sending a request.
-Use the connected handle to check the server process and account.
+Use the connected handle to check the pipe owner account.
 Fail closed if the server identity cannot be checked.
 This protects against another standard account. Administrators retain their normal Windows privileges.
 Claim the first pipe instance exclusively. Fail if another process owns that name.
@@ -51,3 +51,39 @@ The owner exchanged bytes in both directions. The second account received access
 The duplicate first bind also received access denied. The fixture removed the temporary account.
 The installed-operator checks remain open.
 [Native Windows test job](https://github.com/ewe-studios/ewe_platform/actions/runs/48533473920/job/149110755250)
+
+## Approved product implementation
+
+Use one typed local pipe name for each Windows account and canonical configuration root.
+Expose that type from Foundation's native file and process boundary.
+Reject remote paths and separators in any serialized short name.
+Set the pipe security descriptor owner to the exact serving account.
+The client checks that owner on the connected pipe handle before it sends bytes.
+Request read control to inspect the descriptor without changing it.
+Use the connected handle, so process identifier reuse cannot affect this owner check.
+If the account cannot be verified, close the connection and return an error.
+Use narrow client access rights and identification-only security quality of service.
+
+Use overlapped Windows operations for accept, read, and write.
+Connect the owned pipe handles to the existing client connector and server acceptor.
+Reuse the Hypertext Transfer Protocol and ConnectRPC server and do not add a second control protocol.
+Maintain at least one pipe instance until listener shutdown.
+Keep each operation buffer alive until Windows reports completion, including after cancellation.
+Close rejected handles and cancel pending operations during shutdown.
+
+Use the normal local command and discovery on Windows.
+Derive the name from the local configuration root without a new command-line flag.
+Publish a versioned typed pipe endpoint after the primary and local listeners bind.
+The local client checks the expected local root and account before it uses a published pipe name.
+Keep the network listener's authentication and address selection unchanged.
+
+### Acceptance
+
+Use one native Windows audit for both the transport and standalone command tests.
+Use a private configuration directory and an ephemeral loopback network address.
+A disposable hosted runner may create one temporary test account with a distinct security identifier.
+Normal developer tests do not create accounts.
+Verify bare List, the simultaneously active authenticated network listener, and denial before request bytes cross the pipe.
+Verify a competing server cannot replace the existing endpoint.
+Verify stop and restart, including stale discovery and cancellation with an active or pending connection.
+Verify the temporary account and private configuration state are removed.

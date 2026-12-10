@@ -988,3 +988,187 @@ fn deploy_preset_accepts_the_default_project_and_refuses_a_disk_override() {
     .expect_err("do not override the preset's verified root and kernel");
     assert_eq!(error.kind(), clap::error::ErrorKind::ArgumentConflict);
 }
+
+#[cfg(all(windows, feature = "operator-cli"))]
+struct WindowsLocalOperator {
+    directory: std::path::PathBuf,
+    child: Option<std::process::Child>,
+}
+
+#[cfg(all(windows, feature = "operator-cli"))]
+impl WindowsLocalOperator {
+    fn new() -> Self {
+        let directory = std::env::temp_dir().join(format!("ewe-pipe-cli-{}", std::process::id()));
+        std::fs::create_dir(&directory).expect("create isolated operator fixture");
+        std::fs::create_dir(directory.join("bin")).expect("create standalone operator directory");
+        std::fs::copy(
+            env!("CARGO_BIN_EXE_ewe_sandbox"),
+            directory.join("bin/ewe_sandbox.exe"),
+        )
+        .expect("stage the standalone Windows operator");
+        Self {
+            directory,
+            child: None,
+        }
+    }
+
+    fn command(&self) -> Command {
+        let mut command = Command::new(self.directory.join("bin/ewe_sandbox.exe"));
+        command
+            .current_dir(&self.directory)
+            .env("EWE_SANDBOX_CONFIG_DIR", self.directory.join("settings"))
+            .env_remove("EWE_SANDBOX_STATE_DIR")
+            .env_remove("EWE_SANDBOX_REGISTRY_DIR")
+            .env_remove("EWE_SANDBOX_CONNECT");
+        command
+    }
+
+    fn start(&mut self, args: &[&str]) {
+        self.child = Some(
+            self.command()
+                .arg("serve")
+                .args(args)
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .expect("start isolated Windows operator"),
+        );
+    }
+
+    fn rejects_serve(&self, args: &[&str]) {
+        let mut child = self
+            .command()
+            .arg("serve")
+            .args(args)
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .expect("start the rejected Windows operator");
+        for _ in 0..250 {
+            if let Some(status) = child.try_wait().expect("poll the rejected operator") {
+                assert!(!status.success(), "serve {args:?} unexpectedly succeeded");
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        child.kill().expect("stop the unexpected listener");
+        child.wait().expect("reap the unexpected listener");
+        panic!("serve {args:?} unexpectedly stayed active");
+    }
+
+    fn record(&self) -> std::path::PathBuf {
+        self.directory.join("settings/.server.json")
+    }
+
+    fn wait_for_endpoints(&mut self, types: &[&str]) -> serde_json::Value {
+        for _ in 0..250 {
+            if let Ok(bytes) = std::fs::read(self.record()) {
+                let record: serde_json::Value =
+                    serde_json::from_slice(&bytes).expect("discovery JSON");
+                assert_eq!(record["version"], 1);
+                let endpoints = record["endpoints"].as_array().expect("endpoints");
+                if endpoints
+                    .iter()
+                    .map(|entry| entry["type"].as_str().unwrap())
+                    .eq(types.iter().copied())
+                {
+                    return record;
+                }
+            }
+            assert!(
+                self.child.as_mut().unwrap().try_wait().unwrap().is_none(),
+                "Windows operator exited"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        panic!("Windows endpoints did not publish: {types:?}");
+    }
+
+    fn list(&self, options: &[&str]) -> Output {
+        self.command()
+            .arg("list")
+            .args(options)
+            .output()
+            .expect("run independent List")
+    }
+
+    fn terminate(&mut self) {
+        if let Some(mut child) = self.child.take() {
+            let _ = child.kill();
+            child.wait().expect("reap the Windows process");
+        }
+    }
+}
+
+#[cfg(all(windows, feature = "operator-cli"))]
+impl Drop for WindowsLocalOperator {
+    fn drop(&mut self) {
+        self.terminate();
+        if let Err(error) = std::fs::remove_dir_all(&self.directory) {
+            eprintln!("cannot remove the Windows operator fixture: {error}");
+        }
+    }
+}
+
+#[cfg(all(windows, feature = "operator-cli"))]
+#[test]
+fn windows_operator_discovers_its_private_pipe_and_preserves_network_auth() {
+    let mut fixture = WindowsLocalOperator::new();
+    fixture.start(&[]);
+    let mut record = fixture.wait_for_endpoints(&["named-pipe"]);
+    assert_eq!(record["endpoints"][0]["credential"], "same-windows-account");
+    let output = fixture.list(&[]);
+    assert!(output.status.success(), "{output:?}");
+    let hosts = fixture
+        .command()
+        .arg("hosts")
+        .output()
+        .expect("list host endpoints");
+    assert!(hosts.status.success(), "{hosts:?}");
+    assert!(String::from_utf8_lossy(&hosts.stdout).contains("HTTP same-account running"));
+    fixture.rejects_serve(&["--socket", "explicit.sock"]);
+    fixture.rejects_serve(&[]);
+    assert!(fixture
+        .list(&["--local-transport", "socket"])
+        .status
+        .success());
+
+    let original = std::fs::read(fixture.record()).unwrap();
+    record["endpoints"][0]["name"] = serde_json::Value::String("unexpected-pipe".to_owned());
+    std::fs::write(fixture.record(), serde_json::to_vec(&record).unwrap()).unwrap();
+    let denied = fixture.list(&[]);
+    assert!(!denied.status.success(), "{denied:?}");
+    assert!(String::from_utf8_lossy(&denied.stderr).contains("does not match this account"));
+    std::fs::write(fixture.record(), original).unwrap();
+
+    fixture.terminate();
+    assert!(
+        fixture.record().is_file(),
+        "a hard stop leaves the stale record for this check"
+    );
+    let stale = fixture.list(&[]);
+    assert!(!stale.status.success(), "{stale:?}");
+    assert!(String::from_utf8_lossy(&stale.stderr).contains("local listener has stopped"));
+
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+        .to_string();
+    fixture.start(&["--address", "127.0.0.1", "--port", &port]);
+    fixture.wait_for_endpoints(&["named-pipe", "https"]);
+    let local = fixture.list(&[]);
+    let https = fixture.list(&["--local-transport", "https"]);
+    assert!(local.status.success(), "{local:?}");
+    assert!(https.status.success(), "{https:?}");
+    assert_eq!(local.stdout, https.stdout);
+    fixture.terminate();
+
+    fixture.start(&["--address", "127.0.0.1", "--port", &port, "--no-socket"]);
+    fixture.wait_for_endpoints(&["https"]);
+    let network_only = fixture.list(&[]);
+    assert!(network_only.status.success(), "{network_only:?}");
+    assert!(!fixture
+        .list(&["--local-transport", "socket"])
+        .status
+        .success());
+}

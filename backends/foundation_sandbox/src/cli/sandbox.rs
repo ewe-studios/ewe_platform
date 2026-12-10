@@ -398,10 +398,10 @@ pub struct ServeArgs {
     /// The listen address. The operator defaults to its local socket.
     #[arg(long)]
     pub listen: Option<String>,
-    /// Disable the additional private local socket.
+    /// Disable the private local management listener.
     #[arg(long, conflicts_with = "socket")]
     pub no_socket: bool,
-    /// The path of the private local socket.
+    /// The path of the private Unix socket.
     #[arg(long)]
     pub socket: Option<PathBuf>,
     /// The local network address for a TLS listener.
@@ -901,42 +901,12 @@ async fn serve_with_log(
     limits: SandboxLimits,
     log: &crate::native::diagnostics::ServerLog,
 ) -> i32 {
-    let plan = match resolve_serve_listen(&ctx, &args, log).await {
-        Ok(plan) => plan,
-        Err(code) => return code,
-    };
-    let listen = plan.primary;
-    let security = match serve_security(&ctx, &args, &listen, &limits, log).await {
-        Ok(security) => security,
-        Err(code) => return code,
-    };
-    let uses_tls = security.uses_tls;
-    #[cfg(all(target_os = "linux", feature = "slave"))]
-    if let Err(code) = configure_host_slave(&ctx) {
-        return code;
-    }
-    #[cfg(all(unix, feature = "native-wireguard", feature = "deploy-cloudflare-cli"))]
-    let wireguard = args.wireguard;
-    #[cfg(not(all(unix, feature = "native-wireguard", feature = "deploy-cloudflare-cli")))]
-    let wireguard = false;
     let shutdown = Arc::new(ShutdownSignal::new());
-    let listeners = match bind_requested_listeners(
-        &ctx,
-        wireguard,
-        &listen,
-        plan.local_socket,
-        Arc::clone(&shutdown),
-        security,
-    )
-    .await
-    {
-        Ok(listeners) => listeners,
-        Err(error) => {
-            log.event(tracing::Level::ERROR, "bind", "listener bind failed")
-                .await;
-            return report_bind_error(&listen, &error);
-        }
-    };
+    let (listeners, display) =
+        match bind_command_listeners(&ctx, &args, &limits, log, &shutdown).await {
+            Ok(bound) => bound,
+            Err(code) => return code,
+        };
     #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
     let publication = match crate::native::local_tls::LocalPublication::prepare(&ctx).await {
         Ok(publication) => publication,
@@ -952,7 +922,6 @@ async fn serve_with_log(
     if let Err(code) = register_serve_slaves(&ctx, &manager, args.slaves, &limits, log).await {
         return code;
     }
-    let bound = &listeners.bound;
     #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
     if let Some(publication) = &publication {
         if let Err(code) =
@@ -961,22 +930,10 @@ async fn serve_with_log(
             return code;
         }
     }
-    log.event(tracing::Level::INFO, "listener", &listen).await;
-    match bound.local_addr() {
-        Some(addr) if uses_tls => eprintln!("agent_sandbox: listening on https://{addr}"),
-        Some(addr) => eprintln!("agent_sandbox: listening on tcp:{addr}"),
-        None => eprintln!("agent_sandbox: listening on {listen}"),
-    }
-    let served = run_bound_listeners(
-        ctx,
-        &listen,
-        listeners,
-        Arc::clone(&manager),
-        limits,
-        &shutdown,
-        log,
-    )
-    .await;
+    log.event(tracing::Level::INFO, "listener", &display).await;
+    eprintln!("agent_sandbox: listening on {display}");
+    let served =
+        run_bound_listeners(ctx, listeners, Arc::clone(&manager), limits, &shutdown, log).await;
     #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
     if let Some(publication) = publication {
         if let Err(error) = publication.clear().await {
@@ -995,6 +952,117 @@ async fn serve_with_log(
         return EXIT_FAILURE;
     }
     0
+}
+
+async fn bind_command_listeners(
+    ctx: &Ctx,
+    args: &ServeArgs,
+    limits: &SandboxLimits,
+    log: &crate::native::diagnostics::ServerLog,
+    shutdown: &Arc<ShutdownSignal>,
+) -> Result<(ServeListeners, String), i32> {
+    #[cfg(all(windows, feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    if !args.no_socket && args.socket.is_none() && args.listen.is_none() && args.address.is_none() {
+        if args.token_file.is_some() || args.tls_cert.is_some() || args.endpoint.is_some() {
+            return Err(usage(
+                "network credentials and endpoint require a network listener",
+            ));
+        }
+        ctx.store(load_serve_identity(ctx).await?);
+        let bound = bind_windows_pipe(ctx, Arc::clone(shutdown), log).await?;
+        let display = windows_pipe_label(&bound);
+        return Ok((
+            ServeListeners {
+                bound,
+                enrollment: None,
+                socket: None,
+                auth: None,
+            },
+            display,
+        ));
+    }
+
+    let plan = resolve_serve_listen(ctx, args, log).await?;
+    let listen = plan.primary;
+    let security = serve_security(ctx, args, &listen, limits, log).await?;
+    let uses_tls = security.uses_tls;
+    #[cfg(all(target_os = "linux", feature = "slave"))]
+    configure_host_slave(ctx)?;
+    #[cfg(all(unix, feature = "native-wireguard", feature = "deploy-cloudflare-cli"))]
+    let wireguard = args.wireguard;
+    #[cfg(not(all(unix, feature = "native-wireguard", feature = "deploy-cloudflare-cli")))]
+    let wireguard = false;
+    let listeners = match bind_requested_listeners(
+        ctx,
+        wireguard,
+        &listen,
+        plan.local_socket,
+        Arc::clone(shutdown),
+        security,
+    )
+    .await
+    {
+        Ok(listeners) => listeners,
+        Err(error) => {
+            log.event(tracing::Level::ERROR, "bind", "listener bind failed")
+                .await;
+            return Err(report_bind_error(&listen, &error));
+        }
+    };
+    #[cfg(all(windows, feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    let listeners = if args.no_socket {
+        listeners
+    } else {
+        ServeListeners {
+            socket: Some(bind_windows_pipe(ctx, Arc::clone(shutdown), log).await?),
+            ..listeners
+        }
+    };
+    let display = match listeners.bound.local_addr() {
+        Some(addr) if uses_tls => format!("https://{addr}"),
+        Some(addr) => format!("tcp:{addr}"),
+        None => listen.to_string(),
+    };
+    Ok((listeners, display))
+}
+
+#[cfg(all(windows, feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+async fn bind_windows_pipe(
+    ctx: &Ctx,
+    shutdown: Arc<ShutdownSignal>,
+    log: &crate::native::diagnostics::ServerLog,
+) -> Result<crate::native::serve::Bound, i32> {
+    let root = ctx
+        .get::<crate::native::local_tls::LocalTlsRoot>()
+        .ok_or_else(|| usage("missing local management configuration directory"))?;
+    let pipe = crate::native::windows_pipe::for_config_root(ctx, root.root())
+        .await
+        .map_err(|error| failure(&error))?;
+    match crate::native::serve::bind_control_pipe(pipe, shutdown, &ServeConfig::default()) {
+        Ok(bound) => Ok(bound),
+        Err(error) => {
+            log.event(
+                tracing::Level::ERROR,
+                "bind",
+                "local named pipe bind failed",
+            )
+            .await;
+            eprintln!("agent_sandbox: {error}");
+            Err(if matches!(error, ServeError::AddressInUse) {
+                EXIT_UNAVAILABLE
+            } else {
+                EXIT_FAILURE
+            })
+        }
+    }
+}
+
+#[cfg(all(windows, feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+fn windows_pipe_label(bound: &crate::native::serve::Bound) -> String {
+    bound.pipe_name().map_or_else(
+        || "named pipe".to_owned(),
+        |name| format!("named pipe {}", name.as_str()),
+    )
 }
 
 #[cfg(all(target_os = "linux", feature = "slave"))]
@@ -1053,7 +1121,6 @@ async fn bind_requested_listeners(
 
 async fn run_bound_listeners(
     ctx: Ctx,
-    listen: &ListenAddress,
     listeners: ServeListeners,
     manager: Arc<crate::shared::control::SandboxManager>,
     limits: SandboxLimits,
@@ -1084,7 +1151,7 @@ async fn run_bound_listeners(
                     let _ = futures::future::join_all(running).await;
                     log.event(tracing::Level::ERROR, "start", "control server failed")
                         .await;
-                    report_bind_error(listen, &error);
+                    eprintln!("agent_sandbox: {error}");
                     return None;
                 }
             }
@@ -1283,7 +1350,17 @@ async fn publish_local_listener(
 ) -> Result<(), i32> {
     use crate::native::local_tls::{HttpsCredential, LocalEndpoint};
     let bound = &listeners.bound;
-    let socket = listeners.socket.as_ref().unwrap_or(bound).socket_path();
+    let local = listeners.socket.as_ref().unwrap_or(bound);
+    #[cfg(unix)]
+    let socket = local.socket_path();
+    #[cfg(not(unix))]
+    let socket: Option<&std::path::Path> = None;
+    #[cfg(windows)]
+    let pipe = local.pipe_name();
+    #[cfg(not(windows))]
+    let has_pipe = false;
+    #[cfg(windows)]
+    let has_pipe = pipe.is_some();
     let managed = bound.managed_enrollment();
     let bearer = bound.bearer_identity().zip(bound.local_addr());
     let overlay = bound.overlay_origin().zip(bound.local_addr()).zip(
@@ -1294,6 +1371,7 @@ async fn publish_local_listener(
     );
     let plain = bound.local_addr().filter(|_| listeners.auth.is_some());
     if socket.is_none()
+        && !has_pipe
         && managed.is_none()
         && bearer.is_none()
         && overlay.is_none()
@@ -1308,6 +1386,14 @@ async fn publish_local_listener(
         endpoints.push(LocalEndpoint::Unix {
             path,
             identity: load_serve_identity(ctx).await?,
+        });
+    }
+    #[cfg(windows)]
+    if let Some(name) = pipe {
+        endpoints.push(LocalEndpoint::NamedPipe {
+            name: name.as_str().to_owned(),
+            identity: load_serve_identity(ctx).await?,
+            credential: crate::native::local_tls::NamedPipeCredential::SameWindowsAccount,
         });
     }
     if let Some(server) = managed {

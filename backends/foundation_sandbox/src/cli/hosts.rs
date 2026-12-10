@@ -316,12 +316,44 @@ fn local_log_path(ctx: &Ctx) -> PathBuf {
     crate::native::diagnostics::ServerLog::path(&root)
 }
 
+#[cfg(all(windows, feature = "native-lan"))]
+async fn local_named_pipe(
+    ctx: &Ctx,
+    expected: &str,
+) -> Result<crate::native::windows_pipe::WindowsPipeName, NamedHostError> {
+    let root = ctx
+        .get::<crate::native::local_tls::LocalTlsRoot>()
+        .ok_or(NamedHostError::ServicesMissing)?;
+    let pipe = crate::native::windows_pipe::for_config_root(ctx, root.root())
+        .await
+        .map_err(|error| NamedHostError::TransportFailure {
+            reason: format!("cannot resolve the local named pipe: {error}"),
+        })?;
+    if pipe.as_str() != expected {
+        return Err(NamedHostError::TransportFailure {
+            reason: "the named pipe in local discovery does not match this account and configuration directory".to_owned(),
+        });
+    }
+    Ok(pipe)
+}
+
 async fn local_endpoint(ctx: &Ctx) -> Result<String, NamedHostError> {
     #[cfg(feature = "native-lan")]
     if let Some(record) = crate::native::local_tls::discover(ctx).await? {
         use crate::native::local_tls::{HttpsCredential, LocalEndpoint};
         return Ok(match record {
             LocalEndpoint::Unix { path, .. } => format!("unix:{} HTTP", path.display()),
+            #[cfg(windows)]
+            LocalEndpoint::NamedPipe { name, .. } => {
+                let pipe = local_named_pipe(ctx, &name).await?;
+                format!("pipe:{} HTTP same-account", pipe.as_str())
+            }
+            #[cfg(not(windows))]
+            LocalEndpoint::NamedPipe { .. } => {
+                return Err(NamedHostError::TransportFailure {
+                    reason: "local named pipes require Windows".to_owned(),
+                })
+            }
             LocalEndpoint::Tcp { .. } | LocalEndpoint::WireGuardTls { .. } => {
                 return Err(NamedHostError::TransportFailure {
                     reason: "the management endpoint requires explicit authorization".to_owned(),
@@ -724,21 +756,30 @@ impl NativeHostTransport {
         socket: PathBuf,
         expected: Option<crate::host_client::HostIdentity>,
     ) -> Result<HostSession, NamedHostError> {
-        use crate::native::connect::ConnectAddr;
+        let display = format!("unix:{}", socket.display());
+        self.private_endpoint(
+            crate::native::connect::ConnectAddr::Unix(socket),
+            &display,
+            expected,
+        )
+        .await
+    }
+
+    async fn private_endpoint(
+        &self,
+        address: crate::native::connect::ConnectAddr,
+        display: &str,
+        expected: Option<crate::host_client::HostIdentity>,
+    ) -> Result<HostSession, NamedHostError> {
         use crate::shared::control::SandboxRpcClient;
         let error_at_socket = |error: &dyn std::fmt::Display| NamedHostError::TransportFailure {
             reason: format!(
-                "cannot reach the local listener at unix:{}: {error}. See {}",
-                socket.display(),
+                "cannot reach the local listener at {display}: {error}. See {}",
                 local_log_path(&self.ctx).display()
             ),
         };
-        let client = SandboxRpcClient::connect(
-            self.ctx.clone(),
-            ConnectAddr::Unix(socket.clone()),
-            self.limits.clone(),
-        )
-        .map_err(|error| error_at_socket(&error))?;
+        let client = SandboxRpcClient::connect(self.ctx.clone(), address, self.limits.clone())
+            .map_err(|error| error_at_socket(&error))?;
         let probe = client
             .probe_info()
             .await
@@ -774,6 +815,25 @@ impl HostTransport for NativeHostTransport {
                 LocalEndpoint::Unix { path, identity } => {
                     self.private_socket(path, Some(identity)).await
                 }
+                #[cfg(windows)]
+                LocalEndpoint::NamedPipe {
+                    name,
+                    identity,
+                    credential: crate::native::local_tls::NamedPipeCredential::SameWindowsAccount,
+                } => {
+                    use crate::native::connect::ConnectAddr;
+                    let pipe = local_named_pipe(&self.ctx, &name).await?;
+                    self.private_endpoint(
+                        ConnectAddr::NamedPipe(pipe),
+                        "named pipe",
+                        Some(identity),
+                    )
+                    .await
+                }
+                #[cfg(not(windows))]
+                LocalEndpoint::NamedPipe { .. } => Err(NamedHostError::TransportFailure {
+                    reason: "local named pipes require Windows".to_owned(),
+                }),
                 LocalEndpoint::Tcp { .. } | LocalEndpoint::WireGuardTls { .. } => {
                     Err(NamedHostError::TransportFailure {
                         reason: "the management endpoint requires explicit authorization"

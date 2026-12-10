@@ -17,7 +17,9 @@ use foundation_http::native::serve::Serve;
 use foundation_http::native::server::{HttpServer, ServerConfig};
 use foundation_http::shared::app::HttpApp;
 use foundation_http::ShutdownSignal;
-use foundation_netio::native::connection::{Acceptor, Connection};
+use foundation_netio::native::connection::Acceptor;
+#[cfg(unix)]
+use foundation_netio::native::connection::Connection;
 
 use crate::shared::control::service::ControlService;
 use crate::shared::control::SandboxProvider;
@@ -242,6 +244,8 @@ pub struct Bound {
     #[cfg(unix)]
     socket_path: Option<(PathBuf, std::fs::Metadata)>,
     local: Option<SocketAddr>,
+    #[cfg(windows)]
+    pipe_name: Option<super::windows_pipe::WindowsPipeName>,
     #[cfg(feature = "native-lan")]
     tls: Option<TlsControl>,
 }
@@ -253,8 +257,14 @@ impl Bound {
         Arc::clone(&self.shutdown)
     }
 
-    /// The TCP address the kernel gave the listener, or `None` for a Unix
-    /// domain socket.
+    /// The bound Windows pipe name, when this is a private pipe listener.
+    #[cfg(windows)]
+    #[must_use]
+    pub fn pipe_name(&self) -> Option<&super::windows_pipe::WindowsPipeName> {
+        self.pipe_name.as_ref()
+    }
+
+    /// The TCP address the kernel gave the listener, if it has one.
     #[must_use]
     pub fn local_addr(&self) -> Option<SocketAddr> {
         self.local
@@ -354,6 +364,8 @@ pub fn bind_control(
                 #[cfg(unix)]
                 socket_path: None,
                 local,
+                #[cfg(windows)]
+                pipe_name: None,
                 #[cfg(feature = "native-lan")]
                 tls: None,
             })
@@ -463,15 +475,9 @@ impl TlsControl {
 
 #[cfg(feature = "native-lan")]
 impl Bound {
+    #[cfg(unix)]
     pub(crate) fn socket_path(&self) -> Option<&std::path::Path> {
-        #[cfg(unix)]
-        {
-            self.socket_path.as_ref().map(|(path, _)| path.as_path())
-        }
-        #[cfg(not(unix))]
-        {
-            None
-        }
+        self.socket_path.as_ref().map(|(path, _)| path.as_path())
     }
 
     pub(crate) fn overlay_origin(&self) -> Option<&str> {
@@ -533,6 +539,8 @@ pub fn bind_control_tls_with_acceptor(
         #[cfg(unix)]
         socket_path: None,
         local: Some(local),
+        #[cfg(windows)]
+        pipe_name: None,
         tls: Some(tls),
     })
 }
@@ -914,6 +922,31 @@ impl Acceptor for UnixAcceptor {
 }
 
 /// An address for a transport that has none.
+#[cfg(unix)]
 fn placeholder_address() -> SocketAddr {
     SocketAddr::from(([0, 0, 0, 0], 0))
+}
+
+/// Claims and binds the Windows private control endpoint.
+///
+/// # Errors
+/// Returns a Windows error if the pipe name is occupied or cannot be secured.
+#[cfg(windows)]
+pub fn bind_control_pipe(
+    name: super::windows_pipe::WindowsPipeName,
+    shutdown: Arc<ShutdownSignal>,
+    config: &ServeConfig,
+) -> Result<Bound, ServeError> {
+    use foundation_nativeapis::native::windows_pipe::PrivatePipeListener;
+
+    let listener = PrivatePipeListener::bind(name.clone(), config.limits.chunk_bytes)
+        .map_err(ServeError::Bind)?;
+    Ok(Bound {
+        acceptor: Arc::new(super::windows_pipe::PipeAcceptor(listener)),
+        shutdown,
+        local: None,
+        pipe_name: Some(name),
+        #[cfg(feature = "native-lan")]
+        tls: None,
+    })
 }

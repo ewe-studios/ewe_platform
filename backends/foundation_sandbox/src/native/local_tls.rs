@@ -89,6 +89,11 @@ pub(crate) enum LocalEndpoint {
         path: PathBuf,
         identity: HostIdentity,
     },
+    NamedPipe {
+        name: String,
+        identity: HostIdentity,
+        credential: NamedPipeCredential,
+    },
     Tcp {
         address: Option<std::net::SocketAddr>,
         bind: std::net::SocketAddr,
@@ -106,6 +111,12 @@ pub(crate) enum LocalEndpoint {
         identity: HostIdentity,
         credential: HttpsCredential,
     },
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum NamedPipeCredential {
+    SameWindowsAccount,
 }
 
 #[derive(Clone, Copy, Deserialize, Serialize)]
@@ -166,6 +177,10 @@ async fn credential(
     Ok(record)
 }
 
+#[cfg(all(
+    feature = "installer-runtime",
+    any(target_os = "linux", target_os = "macos")
+))]
 pub(crate) async fn provision(ctx: &Ctx) -> Result<(), NamedHostError> {
     if let Some(root) = ctx.get::<LocalTlsRoot>() {
         let files = root
@@ -334,7 +349,14 @@ pub(crate) async fn discover(ctx: &Ctx) -> Result<Option<LocalEndpoint>, NamedHo
     let mut https = None;
     for endpoint in endpoints {
         let slot = match &endpoint {
+            #[cfg(unix)]
             LocalEndpoint::Unix { .. } => &mut socket,
+            #[cfg(windows)]
+            LocalEndpoint::NamedPipe { .. } => &mut socket,
+            #[cfg(not(unix))]
+            LocalEndpoint::Unix { .. } => return Err(invalid(ENDPOINT_FILE)),
+            #[cfg(not(windows))]
+            LocalEndpoint::NamedPipe { .. } => return Err(invalid(ENDPOINT_FILE)),
             LocalEndpoint::Https { .. } => &mut https,
             LocalEndpoint::Tcp { .. } | LocalEndpoint::WireGuardTls { .. } => continue,
         };

@@ -87,7 +87,8 @@ See the [local acceptance record](README.md#local-operations) for verified relea
 
 ## Find the local control plane
 
-Start the default local socket with `ewe_sandbox serve`. Use another terminal for client commands.
+Start the local management listener with `ewe_sandbox serve`. Use another terminal for client commands.
+Unix hosts use a socket. Windows operators with named pipe support use a private pipe for the current account.
 
 ```bash
 ewe_sandbox hosts
@@ -117,13 +118,15 @@ The discovery record contains no secret values. The client also reads the previo
 An invalid record or failed identity check stops the command.
 
 `--listen tcp:127.0.0.1:7072` also adds a network listener and keeps the private socket.
-Use `--socket PATH` with either form to change the socket. Use `--no-socket` for network-only service.
+Use `--socket PATH` on Unix to change the socket. Use `--no-socket` for network-only service on either platform.
+On Windows the pipe name comes from the current account and the configuration directory.
 With an explicit certificate and bearer token, register that endpoint with `hosts add https` first.
 A network-only bare List uses one authorized profile with the same endpoint and identity.
 Use `--host NAME` or `--connect ADDRESS` to select a different control plane.
 
 A second control plane needs a different configuration directory and socket.
-An occupied socket stops startup. Windows currently uses the network listener only.
+An occupied local endpoint stops startup. Use a different configuration directory for a second private listener.
+On Windows, `ewe_sandbox list` selects the private pipe. Use `--local-transport https` to select an authorized network entry.
 
 The [separate-process fixture](../../tests/cli/entry.rs) checks both local discovery transports and orderly removal.
 

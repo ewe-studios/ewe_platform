@@ -1089,3 +1089,10 @@ The authority now owns the verified modules and the provider write.
 The publication request waits for a result. Cleanup waits for the receipt's operation.
 The Durable Object serializes expiry with activation so the alarm cannot remove a selected candidate.
 The native regression controls the provider response with two signals and does not require account credentials.
+
+### Windows private management endpoint
+
+The private pipe name is scoped to one Windows account and settings directory.
+The client checks that discovery names its locally derived pipe before it opens a connection.
+The pipe transport checks the serving account. The management probe also checks the recorded host identity.
+A stale discovery record cannot authorize another process or select a different transport.

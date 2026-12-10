@@ -1,4 +1,5 @@
 # Run only on a disposable native Windows test host with local account rights.
+param([ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$ProductPipe, [switch]$Squat)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 
@@ -89,6 +90,50 @@ public static class PrivatePipeProbe {
         Require(read == 1 && received[0] == value, "Expected the same proof byte");
     }
 
+    public static void CheckOtherAccount(string name, string otherUser, string otherPassword, string otherSid) {
+    if (!LogonUser(otherUser, Environment.MachineName, otherPassword,
+            NetworkLogon, 0, out SafeAccessTokenHandle other))
+        throw new Win32Exception(Marshal.GetLastWin32Error(), "Acquire the second local account token");
+    using (other) {
+        int denied = WindowsIdentity.RunImpersonated(other, () => {
+            using WindowsIdentity actual = WindowsIdentity.GetCurrent();
+            Require(actual.User?.Value == otherSid, "Expected the second local account token");
+            using SafeFileHandle foreign = Open(name);
+            return foreign.IsInvalid ? Marshal.GetLastWin32Error() : 0;
+        });
+        Require(denied == AccessDenied, "Expected the second local account to receive access denied");
+    }
+    }
+
+    public static void HoldForeignPipe(string name, string otherUser, string otherPassword, string otherSid) {
+        using WindowsIdentity owner = WindowsIdentity.GetCurrent();
+        string ownerSid = owner.User?.Value ?? throw new InvalidOperationException("Missing owner SID");
+        if (!LogonUser(otherUser, Environment.MachineName, otherPassword,
+                NetworkLogon, 0, out SafeAccessTokenHandle other))
+            throw new Win32Exception(Marshal.GetLastWin32Error(), "Acquire the foreign server token");
+        using (other) {
+            WindowsIdentity.RunImpersonated(other, () => {
+                // Make the pipe accessible to the client so its independent owner check must run.
+                string sddl = "O:" + otherSid + "D:P(A;;GA;;;" + otherSid + ")(A;;GA;;;" + ownerSid + ")";
+                if (!ConvertDescriptor(sddl, 1, out IntPtr descriptor, IntPtr.Zero))
+                    throw new Win32Exception(Marshal.GetLastWin32Error(), "Create foreign pipe ACL");
+                try {
+                    var attributes = new SecurityAttributes {
+                        Length = (uint)Marshal.SizeOf<SecurityAttributes>(),
+                        SecurityDescriptor = descriptor
+                    };
+                    using SafeFileHandle server = Bind(name, ref attributes);
+                    if (server.IsInvalid)
+                        throw new Win32Exception(Marshal.GetLastWin32Error(), "Bind the foreign pipe");
+                    Console.WriteLine("FOREIGN_PIPE_READY");
+                    Require(Console.ReadLine() == "checked", "Expected the client to check the owner");
+                } finally {
+                    LocalFree(descriptor);
+                }
+            });
+        }
+    }
+
     public static void Run(string name, string otherUser, string otherPassword, string otherSid) {
         using WindowsIdentity owner = WindowsIdentity.GetCurrent();
         string ownerSid = owner.User?.Value ?? throw new InvalidOperationException("Missing owner SID");
@@ -109,18 +154,7 @@ public static class PrivatePipeProbe {
             Require(duplicate.IsInvalid && collision == AccessDenied,
                 "Expected a competing first bind to fail with access denied");
 
-            if (!LogonUser(otherUser, Environment.MachineName, otherPassword,
-                    NetworkLogon, 0, out SafeAccessTokenHandle other))
-                throw new Win32Exception(Marshal.GetLastWin32Error(), "Acquire the second local account token");
-            using (other) {
-                int denied = WindowsIdentity.RunImpersonated(other, () => {
-                    using WindowsIdentity actual = WindowsIdentity.GetCurrent();
-                    Require(actual.User?.Value == otherSid, "Expected the second local account token");
-                    using SafeFileHandle foreign = Open(name);
-                    return foreign.IsInvalid ? Marshal.GetLastWin32Error() : 0;
-                });
-                Require(denied == AccessDenied, "Expected the second local account to receive access denied");
-            }
+            CheckOtherAccount(name, otherUser, otherPassword, otherSid);
 
             using SafeFileHandle client = Open(name);
             if (client.IsInvalid)
@@ -148,7 +182,16 @@ try {
     $user = New-LocalUser -Name $account -Password $secret
     $created = $true
     Add-LocalGroupMember -SID 'S-1-5-32-545' -Member $user
-    [PrivatePipeProbe]::Run("\\.\pipe\ewe-sandbox-proof-$nonce", $account, $plain, $user.SID.Value)
+    if ($ProductPipe) {
+        $productName = "\\.\pipe\$ProductPipe"
+        if ($Squat) {
+            [PrivatePipeProbe]::HoldForeignPipe($productName, $account, $plain, $user.SID.Value)
+        } else {
+            [PrivatePipeProbe]::CheckOtherAccount($productName, $account, $plain, $user.SID.Value)
+        }
+    } else {
+        [PrivatePipeProbe]::Run("\\.\pipe\ewe-sandbox-proof-$nonce", $account, $plain, $user.SID.Value)
+    }
 } finally {
     if ($created) {
         Remove-LocalUser -Name $account
@@ -159,4 +202,10 @@ try {
     $secret.Dispose()
 }
 Write-Output ('Windows named pipe proof passed on ' + [Environment]::OSVersion.Version)
-Write-Output 'Owner duplex I/O, second account denial, first-instance collision, and account cleanup passed.'
+if ($Squat) {
+    Write-Output 'Foreign pipe owner fixture released. Temporary account cleanup passed.'
+} elseif ($ProductPipe) {
+    Write-Output 'The product pipe denied a second account. Temporary account cleanup passed.'
+} else {
+    Write-Output 'Owner duplex I/O, second account denial, first-instance collision, and account cleanup passed.'
+}

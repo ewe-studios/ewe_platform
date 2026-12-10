@@ -1547,3 +1547,14 @@ It drops the publication caller, resumes the provider, and verifies ordered clea
 The same test fails before the fix because the provider receives deletion before publication finishes.
 The seven native authority tests and the strict WebAssembly Cloudflare lint pass.
 Ordinary deployment through two hosted projects remains a separate acceptance check.
+
+### Windows private management endpoint
+
+The Windows operator derives a private pipe from the serving account and the resolved settings directory.
+The local discovery record lists that pipe only after it binds successfully.
+A bare List and an explicit socket selection use the same private endpoint.
+When a network listener is configured, HTTPS and the private pipe share one control plane.
+The `--no-socket` option retains the existing network-only mode.
+The native Windows audit runs the operator profile and the standalone command fixture.
+The combined operator profile passes an all-target Windows GNU compile check.
+The native Windows runtime and copied operator checks remain open until the hosted audit runs.

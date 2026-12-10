@@ -1010,7 +1010,7 @@ clippy-deny-warnings = true
 # the contract, control and CLI runs: the import needs Docker and the image store
 # is Unix only.
 macos-runs = ["", "testing", "cli testing", "installer", "cloudflare testing", "libkrun libkrun-runner testing", "images docker testing slave", "images docker testing slave cli", "deployment-registry-files deployment-registry-db-tests"]
-windows-runs = ["", "testing", "cli testing", "installer", "cloudflare testing", "deployment-registry-files deployment-registry-db-tests"]
+windows-runs = ["", "testing", "cli testing", "operator-cli testing", "installer", "cloudflare testing", "deployment-registry-files deployment-registry-db-tests"]
 
 [packages.foundation_event_stream]
 # The shared subscription core is the Cloudflare Worker surface, so it must
