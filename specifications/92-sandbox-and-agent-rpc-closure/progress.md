@@ -2088,3 +2088,8 @@ Both profiles then failed because Git interpreted the verbatim baked path as a h
 The baked checkout passes a normal local drive path to Git.
 The focused Linux test and the Windows cross checks pass.
 The fixture permits Git's file protocol only.
+
+The [native Windows replay for #1824](https://github.com/ewe-studios/ewe_platform/actions/runs/48498773478/job/148989349927)
+passes both Foundation CI profiles at `4a858d35d`.
+The baked local Git fixture passes in both profiles.
+The suites report 30 and 31 passed tests.
