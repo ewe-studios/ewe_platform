@@ -2127,3 +2127,35 @@ The Linux x86-64 musl slave profile checks successfully. Its normal graph has no
 The Windows GNU target checks the TLS library with the NetIO default feature set.
 The full Windows cross check stops in the Zstandard C build.
 Feature 07 owns the separate hosted Cloud Run proof.
+
+### CI failure inventory for master and pull request 1710
+
+This inventory records the first failed step and the exact tested revision.
+A runner queue and a skipped gate do not provide test results.
+
+| Scope and failed step | First cause and severity | Disposition and verification owner |
+| --- | --- | --- |
+| Master `00820afb8`, audit Plan, Check the nested lockfiles | The standalone Agent RPC simulation workspace cannot inherit `foundation_connectrpc_auth`. [Job](https://github.com/ewe-studios/ewe_platform/actions/runs/48328552234/job/148494248929) · [High #1717](https://github.com/ewe-studios/ewe_platform/issues/1717) | Integration contains `717bdfd41`. The newer Plan succeeds. Closure inventory retains the master merge check. [Plan](https://github.com/ewe-studios/ewe_platform/actions/runs/48575968126/job/149260980083) |
+| Master, macOS Build | `examples/ui_todo/src/server.rs:90` passes `SharedRouter` to a function that expects `Router`. Cargo stops with E0308. [Job](https://github.com/ewe-studios/ewe_platform/actions/runs/48328552234/job/148494249612) · [High #1718](https://github.com/ewe-studios/ewe_platform/issues/1718) | Integration contains `751c8311c`. The issue is closed. The later scoped macOS workspace Build passes. Closure inventory retains the master merge check. [Build](https://github.com/ewe-studios/ewe_platform/actions/runs/48562511184/job/149220038755) |
+| Master, Sandbox E2E, Run the sandbox tests | `boundary::boundaries_have_no_logic` finds `Duration::from_` in `cli/sandbox.rs`. Totals are 431 pass and one fail. [Scheduled job](https://github.com/ewe-studios/ewe_platform/actions/runs/48332126204/job/148403179018) · [Push job](https://github.com/ewe-studios/ewe_platform/actions/runs/48271510525/job/148200285939) · [High #1765](https://github.com/ewe-studios/ewe_platform/issues/1765) | The issue is closed. The current integration sandbox test and complete Sandbox E2E run pass at `adf09b85e`. Closure inventory retains the master merge check. [E2E](https://github.com/ewe-studios/ewe_platform/actions/runs/48575968217) |
+| Master, Platform Docker Tests, Run foundation_macros tests | The offline migration-gap fixture resolves the yanked Serde 1.0.229 before it can compile the intended test case. Totals are 55 pass and one fail. [Job](https://github.com/ewe-studios/ewe_platform/actions/runs/48359204104/job/148500756581) · [Medium #1544](https://github.com/ewe-studios/ewe_platform/issues/1544) | `dc7df8fca` uses the workspace lock. Closure checks delivered the repair and the exact hosted macro row passed. The issue is closed. [Macro job](https://github.com/ewe-studios/ewe_platform/actions/runs/48456559027/job/148857013634) |
+| Master, Windows SSH virtual machine, Boot the VM | The guest stops during provisioning after SSH banner exchange timeouts. The later targeted boot and log collection also fail. [Master boot](https://github.com/ewe-studios/ewe_platform/actions/runs/48361241973/job/148516331361) · [Targeted boot](https://github.com/ewe-studios/ewe_platform/actions/runs/48451072998/job/148833915082) · [Medium #444](https://github.com/ewe-studios/ewe_platform/issues/444) | Open. Closure checks owns the isolated guest run and must verify hosted boot and successful SSH. The native Windows crate audit exercises a different path. |
+| Scoped rerun `cddc2f68f`, Linux `foundation_sandbox`, test | `implicit_network_discovery_rejects_a_tampered_record_without_socket_fallback` panics at `tests/cli/entry.rs:638` because serve exits before discovery. The `operator-cli,testing` profile has 660 pass and one fail. The exact hosted-image replay reproduces a missing Unix socket parent. Bind fails with `ENOENT`. [High #1888](https://github.com/ewe-studios/ewe_platform/issues/1888) · [Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48562511184/job/149229405068) | Release audit owns the repair. The exact red case reproduces on Tower. The repaired named test passes in the same image at `f7e0d06d`. The repair creates the implicit socket parent through the injected file system. The hosted cross-platform scope remains to verify. macOS and Windows passed on this rerun. [macOS](https://github.com/ewe-studios/ewe_platform/actions/runs/48562511184/job/149227150045) · [Windows](https://github.com/ewe-studios/ewe_platform/actions/runs/48562511184/job/149227150132) |
+
+The master `Checks passed` job reports upstream results. The scoped rerun has the same secondary failure.
+The scoped formatter warning is report-only. The Linux build and Clippy steps pass.
+Master's KMS Local, local Google Cloud KMS, Live KMS, platform image publication, and CodeQL runs succeed. Its crate publish audit is skipped.
+The previous release rehearsal is separately green at `43cdf5535`. [Package run](https://github.com/ewe-studios/ewe_platform/actions/runs/48548562287)
+
+At the 15:44 UTC snapshot on December 10, 2026, PR head `adf09b85e` has 28 passes.
+One check is neutral, eight skip, and 142 wait or run.
+The snapshot shows zero failed checks at that head. The broad Linux audit is still active.
+The branch skips native macOS and Windows matrix shards on the normal pull request event.
+The independent scoped rerun supplies those native results.
+Keep the broad audit available for new failures. Use one exact scoped rerun for the discovery repair when it lands.
+Audit run `48581184810` belongs to the unrelated `feature/gpui-renderer` branch.
+[PR checks](https://github.com/ewe-studios/ewe_platform/pull/1710/checks) · [Current broad audit](https://github.com/ewe-studios/ewe_platform/actions/runs/48575968126)
+
+The exact unfiltered Linux operator row passed 661 tests after the discovery fix.
+The full local matrix stopped at its 60-minute limit during a pinned Firecracker download in the installer row.
+The operator receipt and the installer interruption are separate outcomes.

@@ -1366,3 +1366,11 @@ The server sees no remote procedure call (RPC) if trust or name verification fai
 The pump completes protocol negotiation before sending any HTTP/2 bytes.
 A caller can configure one authority without adding TLS to the static guest.
 The local test uses zero shutdown grace to bound cleanup for rejected handshakes.
+
+### Read the complete failed step before classifying a failure
+
+The scoped Linux log arrives in sections. An early read stopped at a test that later passed.
+The complete log shows one named discovery test fails because its server exits before discovery.
+The report-only formatter result and the aggregate job report separate outcomes.
+The PR job rollup also mixes test evidence with runner queues and event-based skips.
+Read the workflow event and exact revision before using a newer run as repair evidence.
