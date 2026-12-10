@@ -1558,3 +1558,14 @@ The `--no-socket` option retains the existing network-only mode.
 The native Windows audit runs the operator profile and the standalone command fixture.
 The combined operator profile passes an all-target Windows GNU compile check.
 The native Windows runtime and copied operator checks remain open until the hosted audit runs.
+
+### Verify delayed Worker publication cleanup
+
+The exact #1847 authority ran through ordinary Workerd and two separate native project policies.
+Both projects registered on the installed command with independent fixture credentials.
+In two live attempts, the first named deployment reached the publication path and returned a deadline before Ready.
+Each authority completed cleanup. The provider returned zero candidate scripts for both scopes before fallback cleanup.
+A second provider query confirmed empty scopes. The authority confirmed empty staging and removed all fixture credentials.
+The timed repeat returned after 11.834 seconds. The authority received Publish and Cleanup together.
+Both authority responses completed 547 milliseconds later.
+The paired winner check stays open under [#1873](https://github.com/ewe-studios/ewe_platform/issues/1873).

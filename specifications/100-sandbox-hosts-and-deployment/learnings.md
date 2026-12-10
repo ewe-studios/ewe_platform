@@ -1096,3 +1096,11 @@ The private pipe name is scoped to one Windows account and settings directory.
 The client checks that discovery names its locally derived pipe before it opens a connection.
 The pipe transport checks the serving account. The management probe also checks the recorded host identity.
 A stale discovery record cannot authorize another process or select a different transport.
+
+### Compare publication dispatch and provider latency
+
+The authority returned successful preflight responses in seven and five milliseconds.
+The streamed Publish did not reach the authority until ten seconds after the second preflight.
+The fixed-body Cleanup arrived at the same moment. Provider turnaround was under one second.
+The evidence locates the first delay before authority request handling.
+The Workerd streaming transport needs an independent repair and a typed request-stream regression.
