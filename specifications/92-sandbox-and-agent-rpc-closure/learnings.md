@@ -1374,3 +1374,8 @@ The complete log shows one named discovery test fails because its server exits b
 The report-only formatter result and the aggregate job report separate outcomes.
 The PR job rollup also mixes test evidence with runner queues and event-based skips.
 Read the workflow event and exact revision before using a newer run as repair evidence.
+
+### AgentRPC Loom check environment
+
+The exact feature combination includes the local model backend.
+A repository archive needs a separate copy of the pinned llama.cpp submodule for that check.

@@ -2159,3 +2159,9 @@ Audit run `48581184810` belongs to the unrelated `feature/gpui-renderer` branch.
 The exact unfiltered Linux operator row passed 661 tests after the discovery fix.
 The full local matrix stopped at its 60-minute limit during a pinned Firecracker download in the installer row.
 The operator receipt and the installer interruption are separate outcomes.
+
+### AgentRPC turn shutdown lint
+
+The Linux AgentRPC powerset rejected the wake counter name in the Loom test.
+The rename preserves the wake assertion. The focused Loom test passed on Dark Tower.
+The exact failing feature combination also passed strict Clippy. [#1893](https://github.com/ewe-studios/ewe_platform/issues/1893)
