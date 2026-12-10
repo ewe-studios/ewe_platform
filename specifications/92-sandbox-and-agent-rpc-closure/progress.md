@@ -2068,3 +2068,15 @@ The native UI app profile passes 13 tests. Four existing documentation examples 
 The nested Todo application builds on Linux with `cookie` 0.18.3.
 This completes one compatible dependency update for [#447](https://github.com/ewe-studios/ewe_platform/issues/447).
 Keep the issue open until the Dependabot updater passes.
+
+### Windows test guest boot diagnostics (#444)
+
+Hosted run 48451072998 reached Windows Boot Manager and exhausted its Secure Shell (SSH) wait.
+The same pinned image reached SSH 92 seconds after the first observed boot-manager entry on Dark Tower.
+The test guest started provisioning and verified PowerShell and Git before an intentional shutdown.
+The ephemeral container, disk, and key were removed after the receipts were saved.
+The hosted failure remains open.
+
+The manual Windows test now offers an optional boot screenshot for a fresh hosted guest.
+The collector preserves SSH exit code 255 and bounds monitor wait time and image size.
+The collector fixture, Linux strict lint, workflow lint, and Nushell syntax check pass.

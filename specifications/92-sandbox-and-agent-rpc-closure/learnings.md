@@ -1323,3 +1323,11 @@ Dawn appears as a dirty submodule in that job's status.
 The current jwt-simple version fixes rand at 0.8.5, so Cargo rejects a direct move to 0.8.6.
 The grouped member job reports a missing manifest even though the checkout tracks it.
 These updater outcomes need independent verification for [#447](https://github.com/ewe-studios/ewe_platform/issues/447).
+
+### Boot screen and Secure Shell (SSH) record different boundaries (#444)
+
+The same Windows Boot Manager messages precede both the hosted stall and a successful local SSH connection.
+A screen from the guest monitor shows whether Windows Setup or local provisioning has started.
+The collector uses the container-local monitor and runs only when explicitly requested for a fresh hosted Windows guest.
+A failed capture preserves the original SSH error.
+The local test stopped deliberately after early provisioning, so its disk does not establish full provisioning success.

@@ -172,10 +172,13 @@ def "main logs" [
     --key: path
     --port: int = $SSH_PORT
     --out: path
+    --boot-screen
 ] {
-    host-task images:vm-logs [
+    mut args = [
         --os $os --name $name --key ($key | into string) --port ($port | into string) --out ($out | into string)
     ]
+    if $boot_screen { $args = ($args | append "--boot-screen") }
+    host-task images:vm-logs $args
 }
 
 # Stop the VM (an orderly shutdown via dockurr, up to 2 minutes) and remove
