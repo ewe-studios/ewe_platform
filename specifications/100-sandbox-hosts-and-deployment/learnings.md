@@ -700,3 +700,12 @@ The observed address belongs to the host-managed DNS proxy.
 Each client selects its own host alias. Two clients can select the same name and have different keys.
 The host uses the public peer key as the unique revocation selector.
 The stored certificate binding and the client's saved routes keep their existing formats.
+
+### Native and container WireGuard verification
+
+The LAN control path succeeded from the native Apple Silicon executable.
+The Linux operator in a Mac container had intermittent bootstrap and initial tunnel probe failures.
+An instrumented attempt verified peer installation, WireGuard authentication, overlay TCP, certificate authentication, and the probe.
+Another instrumented attempt stopped before peer binding. The cause of the container failures remains open.
+The outside-network check requires a reachable UDP listener through the router and a client on a separate network.
+The native post-expiry request timed out on one stock attempt. Its first failing stage remains unproven.

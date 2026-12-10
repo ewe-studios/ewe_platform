@@ -902,3 +902,15 @@ A shared device name leaves all matching registrations active and lists their pu
 An operator can revoke a single public key. A unique active device name remains valid.
 Two isolated client settings verified that only the selected device loses access.
 The other device used its saved sandbox name for a command and stopped the guest.
+
+### Native macOS WireGuard connection
+
+The signed Apple Silicon package from [run 48435304479](https://github.com/ewe-studios/ewe_platform/actions/runs/48435304479) enrolled on Dark Tower.
+The test verified the archive checksum and code signature. Native enrollment passed on two isolated listeners.
+On one continuous listener, fresh processes used the saved registration after the original invitation expired.
+The client rejected a separate expired invitation. Name-only command and stop worked for the host default Docker guest.
+Explicit Docker selection also stopped by name. The final sandbox list was empty.
+A fresh process could not use the revoked enrollment. The fixture removed both machines' test state.
+Direct TCP management returned HTTP status 404 on the Tower. The local network proof did not exercise router forwarding.
+The full replay used bounded stage diagnostics on Tower. A prior stock replay timed out after expiry.
+Track that stock failure in [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794).

@@ -48,11 +48,12 @@ Run the next commands from a fresh client process. The invitation can expire bef
 
 ```sh
 ewe_sandbox list --host darktower
-ewe_sandbox exec --host darktower --name wireguard-demo -- /bin/echo 'wireguard connected'
-ewe_sandbox stop --host darktower --name wireguard-demo
+ewe_sandbox exec --name wireguard-demo -- /bin/echo 'wireguard connected'
+ewe_sandbox stop --name wireguard-demo
 ewe_sandbox list --host darktower
 ```
 
+Commands that use only the sandbox name require one local association.
 Check for the exact reply `wireguard connected`. After stop, the name is absent from the list.
 
 Revoke access from the host using the device name from enrollment.
@@ -79,4 +80,10 @@ Successive client processes reconnected after the invitation expired. A new enro
 The client created a Docker sandbox, received an exact guest reply, stopped the sandbox, and saw an empty list.
 The host refused a revoked device.
 The direct TCP listener returned HTTP status 404 for a management request.
-Native macOS client verification and access from an outside network have separate acceptance checks.
+The signed Apple Silicon package ran directly on macOS and connected to Dark Tower over a local network.
+Fresh processes used the saved registration after its invitation expired.
+A separate expired invitation failed enrollment. The native client used only the sandbox name for command and stop.
+The operator tested both the host default and an explicit Docker selection. Both guests stopped.
+Direct TCP management on the host returned HTTP status 404. The revoked client could not reconnect.
+This verification covers the local network. Outside-network access remains a separate check.
+An intermittent stock reconnect timeout remains open in [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794).

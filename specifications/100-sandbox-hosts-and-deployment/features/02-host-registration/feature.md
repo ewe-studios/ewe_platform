@@ -56,7 +56,10 @@ A revoked device failed to connect. Both test machines removed their temporary c
 
 [Operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-connect-over-wireguard.md)
 
-The native macOS client and outside-network scenarios remain open.
+The signed Apple Silicon package passed enrollment and named operations on the local network.
+It used a Tower build with bounded stage diagnostics for the successful post-expiry replay.
+A separate stock replay returned a deadline after expiry. See [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794).
+The outside-network scenario remains open. It requires a reachable router UDP path and a separate client network.
 Optional invitation source restrictions and binding an invitation to a preselected device key remain open.
 
 ### Scenario: Revoke one device with a shared name
