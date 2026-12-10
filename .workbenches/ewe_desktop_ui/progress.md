@@ -285,6 +285,8 @@ The aggregate hosted run fails the strict native build script check and the broa
 The native build script passes strict Clippy with and without desktop launch.
 The desktop run stages the exact splash image in the launch bundle.
 The next hosted package run must confirm the full native lint check.
+The desktop resource builder passes strict Clippy and stages both the default and override inputs.
+[Desktop resource issue](https://github.com/ewe-studios/ewe_platform/issues/1852)
 
 ### Share browser observations
 

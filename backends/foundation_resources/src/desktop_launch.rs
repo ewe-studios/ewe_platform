@@ -36,8 +36,7 @@ impl DesktopLaunch {
     pub fn from_cargo(default_public: impl AsRef<Path>) -> Self {
         println!("cargo:rerun-if-env-changed=EWE_DESKTOP_LAUNCH_PUBLIC");
         let public = env::var_os("EWE_DESKTOP_LAUNCH_PUBLIC")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| default_public.as_ref().to_owned());
+            .map_or_else(|| default_public.as_ref().to_owned(), PathBuf::from);
         Self::from_public(public)
     }
 
