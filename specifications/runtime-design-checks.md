@@ -22,6 +22,23 @@ Evaluate each rule against one recorded snapshot so the result can be replayed.
 
 ## Ownership and flow
 
+`foundation_inspect` owns the rule engine and its measurement contract.
+`foundation_browser` consumes that contract and drives a browser through the Chrome DevTools Protocol (CDP).
+The rule engine compiles without a browser, a display server, or native desktop dependencies.
+
+| Location | Responsibility | Dependency boundary |
+| --- | --- | --- |
+| `foundation_inspect/src/shared/` | Define versioned facts, rule settings, deterministic evaluation, and findings. | Both native Rust and Wasm use this module. |
+| `foundation_inspect/src/wasm/` | Expose the shared core through the existing Foundation Wasm host conventions. | Use `foundation_wasm` where its host and guest interfaces fit. |
+| `foundation_inspect/src/wasmbindgen/` | Provide JavaScript bindings if a consumer needs the separate `wasm-bindgen` interface. | Gate the adapter and dependency behind their own feature. |
+| `foundation_inspect/src/gpui/` | Collect facts available from a running GPUI application and adapt them to the shared types. | Enable upstream GPUI dependencies only for supported desktop targets with this feature. |
+| `mobile/ios/` and `mobile/android/` | Collect facts available through Swift and Kotlin on the selected device window. | Publish the same versioned facts with platform-specific evidence limits. |
+| `foundation_wasm_ui` tooling | Package the independent JavaScript collector and selected direct checks. | Production application bundles omit this code. |
+
+Use the existing Wasm tooling to build and package the core where practical. Keep user interface packaging outside the shared rule engine.
+Check the default native build, the Wasm build without GPUI, and the desktop build with GPUI enabled.
+If the separate binding adapter becomes necessary, check its build independently.
+
 ```mermaid
 flowchart LR
     Browser[Live browser] --> Snap[Typed observations]
@@ -50,13 +67,38 @@ Each adapter identifies the evidence it can supply. Pure rules inspect those val
 ## Browser collection and direct JavaScript checks
 
 JavaScript owns browser fact extraction. The collector works when the page cannot load Wasm.
+The browser driver can load the collector through CDP and request observations without downloading or instantiating Wasm.
+The driver can stream snapshots to a native Rust process or record them for replay.
+This path also serves live inspection when it costs less than loading the core into each page.
+Verify it with a real browser, zero Wasm requests, and no Wasm instantiation.
 Adapters collect requested facts from the document, rendered layout, paint, hit tests, controlled events, and accessible canvas pixels.
 Record inaccessible inputs and their reasons. Install event collectors before triggering the event.
 The browser driver may supply privileged observations, such as window screenshots. Mark their origin in the snapshot.
 
-Ship selected JavaScript evaluators in the tools bundle. Each evaluator declares its rule identifier and supported snapshot version.
-When no direct evaluator exists, pass the snapshot to the Wasm or native Rust core.
-If neither core can run, return `unknown` and record the missing evaluator.
+### JavaScript classes and their tests
+
+| Proposed class | Public operation | Responsibility |
+| --- | --- | --- |
+| `BrowserFacts` | `capture(request)` | Read requested facts from the supplied live document. Return a versioned snapshot with target identities and missing-input reasons. |
+| `SkippedHeadingCheck` | `evaluate(snapshot, settings)` | Evaluate one rule from captured values. Declare its rule identifier, required facts, and supported snapshot version. |
+| `CheckRunner` | `run(ruleId, snapshot, settings)` | Select a registered evaluator compatible with the snapshot. Use the supplied core adapter when no compatible direct evaluator exists. |
+
+Use one class per direct rule and register instances explicitly. Pass the collector its document and the runner its evaluators and optional core adapter.
+Keep collection independent: a caller can request a snapshot without constructing a runner or loading Wasm.
+The evaluator accepts plain data. It reads no browser globals, clocks, or random values.
+If the caller supplies no compatible evaluator or core adapter, return `unknown` with the rule identifier and reason.
+Return the snapshot to the caller for native evaluation or replay. Keep the reason distinct from missing browser facts.
+
+Use [foundation_browser](../backends/foundation_browser/src/browser.rs) for live contract tests over CDP.
+
+1. Open a fixture page containing a level-two heading followed by a level-four heading.
+2. Load the tools and use `Page::eval` to invoke the public collector and runner.
+3. Assert one skipped-level finding in Rust. Compare its target identity and values with the captured snapshot.
+4. Change the second heading to level three on the open page. Capture again and assert the finding clears.
+5. Replay the first snapshot through the direct evaluator and the Rust core. Check that both reproduce the initial finding.
+6. Omit the direct evaluator and core adapter. Assert `unknown` and confirm the caller still receives the snapshot.
+
+Run the browser-only cases with Wasm disabled. Verify the production bundle separately through the same browser driver.
 
 Start performance trials with skipped heading levels, repeated container text, and overflowing text.
 These candidates use ordered headings, text groups, or measured bounds. Their inclusion depends on the results.
