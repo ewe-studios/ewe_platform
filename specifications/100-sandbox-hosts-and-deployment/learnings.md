@@ -1218,3 +1218,10 @@ The catalog must match the architecture that runs the preset.
 Cloudflare uses Linux x86-64 regardless of the client platform.
 Docker and Firecracker still require an exact architecture match.
 See [Cloudflare image requirements](https://developers.cloudflare.com/containers/get-started/#the-container-image).
+
+### Use one archive list for the catalog and attachment tasks
+
+Firecracker preset rows reference their disk and kernel archives.
+Cloudflare rows reference the Worker module archive and a registry image.
+The archive checks use the same artifact list in catalog generation and attachment.
+The local simulation checked uploaded digests for each file and its checksum file.

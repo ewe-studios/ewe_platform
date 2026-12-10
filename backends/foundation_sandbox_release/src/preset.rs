@@ -93,6 +93,16 @@ impl PresetArtifacts {
         }
     }
 
+    /// Return the release files required by these artifacts.
+    pub fn release_archives(&self) -> impl Iterator<Item = &PresetArtifact> + Clone {
+        let archives = match self {
+            Self::Docker { .. } => [None, None],
+            Self::Firecracker { disk, kernel, .. } => [Some(disk), Some(kernel)],
+            Self::Cloudflare { modules, .. } => [Some(modules), None],
+        };
+        archives.into_iter().flatten()
+    }
+
     fn verified(&self) -> bool {
         match self {
             Self::Docker { image } => image.verified_image(),

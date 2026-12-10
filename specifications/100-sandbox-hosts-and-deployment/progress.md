@@ -1776,3 +1776,14 @@ The eight release tests and two producer task tests pass.
 The version 3 operator release continues to use its guest and kernel catalog.
 The version 4 preset assets remain staged.
 See [issue #1884](https://github.com/ewe-studios/ewe_platform/issues/1884).
+
+### Attach the preset release archives
+
+The attachment task reads the validated version 4 catalog.
+It checks each guest disk, kernel and Worker module archive and its checksum file.
+The release tools tests cover missing checksums, digest mismatches and unlisted files.
+A local publication simulation attached all 38 files for five preset rows.
+The files included four previously built operator packages and the prepared preset archives.
+The version 3 operator release uses its existing attachment set.
+The public preset registry references and publication remain pending.
+See [issue #1889](https://github.com/ewe-studios/ewe_platform/issues/1889).

@@ -5,8 +5,7 @@ use clap::Args;
 use foundation_sandbox_release::{
     CATALOG_FILE, CATALOG_SUMS, CATALOG_VERSION, Catalog, GUEST_ARCHITECTURES, GuestAsset,
     KERNEL_DRIVERS, KernelAsset, PRESET_CATALOG_VERSION, RELEASE_GUESTS, kernel_archive,
-    preset::{PresetArtifacts, PresetEntry},
-    validate_tag,
+    preset::PresetEntry, validate_tag,
 };
 use foundation_tasks::{TaskContext, TaskError, TaskResult, TaskSet};
 use std::{
@@ -184,12 +183,7 @@ fn recipe_checksum(dir: &Path, name: &str) -> Result<String, TaskError> {
 
 fn verify_preset_archives(dir: &Path, presets: &[PresetEntry]) -> TaskResult {
     for entry in presets {
-        let archives = match &entry.artifacts {
-            PresetArtifacts::Docker { .. } => continue,
-            PresetArtifacts::Firecracker { disk, kernel, .. } => &[disk, kernel][..],
-            PresetArtifacts::Cloudflare { modules, .. } => &[modules][..],
-        };
-        for archive in archives {
+        for archive in entry.artifacts.release_archives() {
             let digest = recipe_checksum(dir, &archive.location)?;
             if digest != archive.sha256 {
                 return Err(TaskError::operation(format!(
