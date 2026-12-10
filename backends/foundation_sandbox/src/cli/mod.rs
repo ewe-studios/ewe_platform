@@ -22,6 +22,9 @@ pub mod install;
 #[cfg(feature = "control")]
 pub mod sandbox;
 
+#[cfg(feature = "deploy-cloudflare-cli")]
+mod personal_worker;
+
 #[cfg(all(feature = "slave", target_os = "linux"))]
 pub mod slave;
 

@@ -1196,3 +1196,12 @@ Discovery verifies the resource and the Access team before it registers a public
 A callback carries a one-use code and state.
 The native adapter keeps the callback on loopback and omits callback URLs from logs.
 The shared client compares the returned resource with the saved resource before it uses renewed credentials.
+
+### Feature 05 personal Access identity
+
+The script listing has a display name and an immutable Worker tag.
+An Access destination needs the tag.
+The provider returns the Access audience after the Worker exists.
+The initial Worker version therefore needs a closed authentication gate before the final version can serve.
+The Worker verifies the assertion independently of the opaque native OAuth access token.
+The initial policy address stays with Access. It is absent from the Worker configuration.

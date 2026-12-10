@@ -18,6 +18,11 @@ use crate::shared::ids::SandboxId;
 
 const REGISTRY: &str = "/deploy/cf/sandboxes";
 
+#[cfg(feature = "deploy-cloudflare")]
+mod personal;
+#[cfg(feature = "deploy-cloudflare")]
+pub use personal::{PersonalWorkerError, PersonalWorkerRequest};
+
 /// An exclusive lock for an operation on a deployment file.
 ///
 /// A filesystem adapter can provide the guard that fits its backend.

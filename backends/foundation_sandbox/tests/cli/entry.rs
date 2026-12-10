@@ -327,6 +327,14 @@ fn create_target_help_lists_execution_targets_and_connection_options() {
     assert_eq!(unsupported.status.code(), Some(2), "{unsupported:?}");
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
+#[test]
+fn personal_cloudflare_create_requires_initial_email_before_opening_the_project() {
+    let output = invoke(UNIFIED, &["create", "cloudflare", "--name", "alice"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("both --name and --email"));
+}
+
 #[test]
 fn create_target_and_driver_are_checked_before_connection() {
     let rejected = invoke(

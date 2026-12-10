@@ -15,6 +15,8 @@ use foundation_deployment_cloudflare::{
 use foundation_netio::HttpClientBuilder;
 
 mod http_fixture;
+#[cfg(feature = "cloudflare_access")]
+mod personal_access;
 mod prepared_worker;
 
 use http_fixture::read_request;

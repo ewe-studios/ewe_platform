@@ -1,0 +1,77 @@
+# Provision a personal Cloudflare Worker
+
+Cloudflare Access checks the identity of each client that connects to the Worker.
+One deployment has its own Durable Objects and container application.
+A Durable Object holds the state for a sandbox or its index.
+
+## Prepare the project
+
+Build the project Worker with the personal Access entry point.
+Use the multipart output from a Wrangler dry run and a prepared Linux AMD64 image in Docker Engine.
+Find the Worker's module name in the build output.
+Give the provider token permission to manage Workers, Containers, and Access applications in the selected account.
+Keep the provider token in the environment as `CLOUDFLARE_API_TOKEN`.
+Keep values for project Worker secret references in the environment.
+
+Save the project plan to `deploy/cf/personal.toml` in the project root.
+Use the classes and migrations from your Worker build.
+This example uses the sandbox-only Worker with its index and container class.
+
+```toml
+project = "my-project"
+account_id = "0123456789abcdef0123456789abcdef"
+access_team = "my-team"
+worker_upload = "build/worker-upload.bin"
+
+[plan]
+routes = []
+secrets = []
+
+[plan.worker]
+name = "my-project"
+main = "index.js"
+compatibility_date = "2026-05-12"
+
+[[plan.bindings]]
+durable_object = { name = "SANDBOX", class_name = "SandboxDo" }
+
+[[plan.bindings]]
+durable_object = { name = "SANDBOX_INDEX", class_name = "SandboxIndexDo" }
+
+[[plan.migrations]]
+tag = "v1"
+new_sqlite_classes = ["SandboxDo", "SandboxIndexDo"]
+renamed_classes = []
+
+[[plan.containers]]
+class_name = "SandboxDo"
+name = "my-project"
+image = { local_image = "my-project-guest:prepared" }
+max_instances = 10
+instance_type = "lite"
+```
+
+The provisioner gives the Worker and container unique names.
+It uses the account's `workers.dev` address and turns off preview addresses.
+Use same-Worker Durable Objects for per-deployment storage.
+The personal plan does not attach existing shared routes or storage.
+
+## Create and use the control plane
+
+Run from the project root.
+
+```sh
+ewe_sandbox create cloudflare --name alice --email alice@example.com
+ewe_sandbox create --host alice --name web
+ewe_sandbox list --host alice
+ewe_sandbox stop --name web
+```
+
+Complete the Access sign-in in the browser for the first command.
+The client saves the resulting session under the host name.
+A second client can use the verified endpoint with `ewe_sandbox hosts add cloudflare`.
+
+The email on the provision command seeds the initial exact allow policy.
+Repeat the command from the same project to reuse the recorded deployment.
+Change who can connect in the Cloudflare Access dashboard.
+Redeploy preserves the dashboard policy.

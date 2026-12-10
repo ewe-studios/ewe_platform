@@ -1716,3 +1716,21 @@ The shared code also compiles for WebAssembly.
 A public Cloudflare Access browser sign-in remains a separate acceptance check.
 The staged Linux profile passed 3 OAuth tests, 28 command-line tests, and 5 boundary tests.
 Strict Clippy passed for all targets in that Linux profile.
+
+### Feature 05 personal Cloudflare control plane
+
+The installed operator loads the project's typed plan and its prepared Worker artifact.
+It reserves a unique Worker name in the project registry before it uploads the script.
+The staged script denies requests until the Access application supplies its audience.
+The provider binds the Access application to the immutable Worker identifier.
+The initial exact email allow rule and Managed OAuth registration are part of that application.
+Redeploy reads the existing application and preserves edits to its policy.
+The client registers the provider endpoint through Managed OAuth.
+
+A native provider fixture verifies the initial policy, a read-only check after a policy edit, and rejection of another Worker destination.
+A signed assertion test verifies the intended application and rejects the same assertion at a second application.
+Hosted acceptance requires two disposable personal Workers and two approved identities.
+
+The native operator passes strict all-target lint.
+The existing container command checks and the missing-email check pass on Dark Tower.
+The Worker passes strict WebAssembly lint with the nested lock.

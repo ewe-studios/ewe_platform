@@ -65,6 +65,7 @@ pub use shared::jwt::{
 };
 
 // Feature 02: JWKS Manager
+pub use shared::cloudflare_access::{AccessAssertionConfig, AccessAssertionVerifier};
 pub use shared::jwks::{Jwk, Jwks, JwksError, JwksManager};
 
 // Feature 03: OIDC Discovery

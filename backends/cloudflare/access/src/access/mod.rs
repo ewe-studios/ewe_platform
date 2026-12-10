@@ -918,7 +918,18 @@ pub struct AccessAppReqEmbeddedScimConfig {
 }
 
 /// `AccessAppRequest` type.
-pub type AccessAppRequest = serde_json::Value;
+#[derive(Debug, Clone, Serialize, Deserialize, JsonHash)]
+#[serde(untagged)]
+pub enum AccessAppRequest {
+    AccessPersonalWorkerRequest(AccessPersonalWorkerRequest),
+    AccessOtherAppRequest(serde_json::Value),
+}
+
+impl Default for AccessAppRequest {
+    fn default() -> Self {
+        Self::AccessPersonalWorkerRequest(<AccessPersonalWorkerRequest as Default>::default())
+    }
+}
 
 /// `AccessAppRespEmbeddedPolicies` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
@@ -942,7 +953,18 @@ pub struct AccessAppRespEmbeddedTargetCriteriaSelfHosted {
 }
 
 /// `AccessAppResponse` type.
-pub type AccessAppResponse = serde_json::Value;
+#[derive(Debug, Clone, Serialize, Deserialize, JsonHash)]
+#[serde(untagged)]
+pub enum AccessAppResponse {
+    AccessPersonalWorkerResponse(AccessPersonalWorkerResponse),
+    AccessOtherAppResponse(serde_json::Value),
+}
+
+impl Default for AccessAppResponse {
+    fn default() -> Self {
+        Self::AccessPersonalWorkerResponse(<AccessPersonalWorkerResponse as Default>::default())
+    }
+}
 
 /// `AccessAppSettingsResponse` type.
 ///
@@ -954,9 +976,9 @@ pub type AccessAppUid = String;
 
 /// `AccessApplicationsAddAnApplicationResponse` type.
 ///
-/// Same shape as `super::shared::ApiEnvelope<Option<serde_json::Value>>`.
+/// Same shape as `super::shared::ApiEnvelope<Option<AccessAppResponse>>`.
 pub type AccessApplicationsAddAnApplicationResponse =
-    super::shared::ApiEnvelope<Option<serde_json::Value>>;
+    super::shared::ApiEnvelope<Option<AccessAppResponse>>;
 
 /// `AccessApplicationsPatchUpdateAccessApplicationSettingsResponse` type.
 ///
@@ -972,9 +994,9 @@ pub type AccessApplicationsPutUpdateAccessApplicationSettingsResponse =
 
 /// `AccessApplicationsUpdateAnAccessApplicationResponse` type.
 ///
-/// Same shape as `super::shared::ApiEnvelope<Option<serde_json::Value>>`.
+/// Same shape as `super::shared::ApiEnvelope<Option<AccessAppResponse>>`.
 pub type AccessApplicationsUpdateAnAccessApplicationResponse =
-    super::shared::ApiEnvelope<Option<serde_json::Value>>;
+    super::shared::ApiEnvelope<Option<AccessAppResponse>>;
 
 /// `AccessApprovalGroup` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
@@ -998,15 +1020,15 @@ pub type AccessAppsComponentsSchemasName = String;
 
 /// `AccessAppsComponentsSchemasResponseCollection` type.
 ///
-/// Same shape as `super::shared::ApiEnvelopeErrorsMessagesResultInfoSuccess<Option<Vec<serde_json::Value>>>`.
+/// Same shape as `super::shared::ApiEnvelopeErrorsMessagesResultInfoSuccess<Option<Vec<AccessAppResponse>>>`.
 pub type AccessAppsComponentsSchemasResponseCollection =
-    super::shared::ApiEnvelopeErrorsMessagesResultInfoSuccess<Option<Vec<serde_json::Value>>>;
+    super::shared::ApiEnvelopeErrorsMessagesResultInfoSuccess<Option<Vec<AccessAppResponse>>>;
 
 /// `AccessAppsComponentsSchemasSingleResponse` type.
 ///
-/// Same shape as `super::shared::ApiEnvelope<Option<serde_json::Value>>`.
+/// Same shape as `super::shared::ApiEnvelope<Option<AccessAppResponse>>`.
 pub type AccessAppsComponentsSchemasSingleResponse =
-    super::shared::ApiEnvelope<Option<serde_json::Value>>;
+    super::shared::ApiEnvelope<Option<AccessAppResponse>>;
 
 /// `AccessAssociatedHostnames` type.
 pub type AccessAssociatedHostnames = Vec<String>;
@@ -1311,6 +1333,20 @@ pub type AccessDenyUnmatchedRequests = bool;
 /// `AccessDenyUnmatchedRequestsExemptedZoneNames` type.
 pub type AccessDenyUnmatchedRequestsExemptedZoneNames = Vec<String>;
 
+/// `AccessDestination` type.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonHash)]
+#[serde(untagged)]
+pub enum AccessDestination {
+    AccessWorkerDestination(AccessWorkerDestination),
+    AccessOtherDestination(serde_json::Value),
+}
+
+impl Default for AccessDestination {
+    fn default() -> Self {
+        Self::AccessWorkerDestination(<AccessWorkerDestination as Default>::default())
+    }
+}
+
 /// `AccessDestinations` type.
 pub type AccessDestinations = Vec<serde_json::Value>;
 
@@ -1350,6 +1386,18 @@ pub type AccessEnableBindingCookie = bool;
 ///
 /// Same shape as `super::shared::EveryoneObject`.
 pub type AccessEveryoneRule = super::shared::EveryoneObject;
+
+/// `AccessExactEmail` type.
+///
+/// Same shape as `super::shared::EmailObject`.
+pub type AccessExactEmail = super::shared::EmailObject;
+
+/// `AccessExactEmailSelector` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct AccessExactEmailSelector {
+    /// `email` property.
+    pub email: AccessExactEmail,
+}
 
 /// `AccessExclude` type.
 pub type AccessExclude = Vec<serde_json::Value>;
@@ -1982,6 +2030,18 @@ pub struct AccessOrganizations {
     pub warp_auth_session_duration: Option<String>,
 }
 
+/// `AccessOtherAppRequest` type.
+pub type AccessOtherAppRequest = serde_json::Value;
+
+/// `AccessOtherAppResponse` type.
+pub type AccessOtherAppResponse = serde_json::Value;
+
+/// `AccessOtherDestination` type.
+pub type AccessOtherDestination = serde_json::Value;
+
+/// `AccessOtherPolicySelector` type.
+pub type AccessOtherPolicySelector = serde_json::Value;
+
 /// `AccessPathCookieAttribute` type.
 pub type AccessPathCookieAttribute = bool;
 
@@ -1996,6 +2056,67 @@ pub type AccessPercentErrored = i64;
 
 /// `AccessPercentUsersProcessed` type.
 pub type AccessPercentUsersProcessed = i64;
+
+/// `AccessPersonalOauthConfiguration` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct AccessPersonalOauthConfiguration {
+    /// `dynamic_client_registration` property.
+    pub dynamic_client_registration: AccessPersonalOauthRegistration,
+    /// `enabled` property.
+    pub enabled: bool,
+}
+
+/// `AccessPersonalOauthRegistration` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct AccessPersonalOauthRegistration {
+    /// `allow_any_on_loopback` property.
+    pub allow_any_on_loopback: bool,
+    /// `enabled` property.
+    pub enabled: bool,
+}
+
+/// `AccessPersonalWorkerPolicy` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct AccessPersonalWorkerPolicy {
+    /// `decision` property.
+    pub decision: String,
+    /// `include` property.
+    pub include: Vec<AccessPolicySelector>,
+    /// `name` property.
+    pub name: String,
+}
+
+/// `AccessPersonalWorkerRequest` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct AccessPersonalWorkerRequest {
+    /// `destinations` property.
+    pub destinations: Vec<AccessDestination>,
+    /// `name` property.
+    pub name: String,
+    /// `oauth_configuration` property.
+    pub oauth_configuration: AccessPersonalOauthConfiguration,
+    /// `policies` property.
+    pub policies: Vec<AccessPersonalWorkerPolicy>,
+    /// `type` property.
+    #[serde(rename = "type")]
+    pub r#type: String,
+}
+
+/// `AccessPersonalWorkerResponse` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct AccessPersonalWorkerResponse {
+    /// `aud` property.
+    pub aud: String,
+    /// `destinations` property.
+    pub destinations: Vec<AccessDestination>,
+    /// `id` property.
+    pub id: String,
+    /// `oauth_configuration` property.
+    pub oauth_configuration: Option<AccessOauthConfiguration>,
+    /// `type` property.
+    #[serde(rename = "type")]
+    pub r#type: String,
+}
 
 /// `AccessPingone` type.
 ///
@@ -2031,6 +2152,20 @@ pub type AccessPolicyReq = super::shared::AccessBasePolicyReqShape;
 ///
 /// Same shape as `super::shared::AccessBasePolicyRespShape`.
 pub type AccessPolicyResp = super::shared::AccessBasePolicyRespShape;
+
+/// `AccessPolicySelector` type.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonHash)]
+#[serde(untagged)]
+pub enum AccessPolicySelector {
+    AccessExactEmailSelector(AccessExactEmailSelector),
+    AccessOtherPolicySelector(serde_json::Value),
+}
+
+impl Default for AccessPolicySelector {
+    fn default() -> Self {
+        Self::AccessExactEmailSelector(<AccessExactEmailSelector as Default>::default())
+    }
+}
 
 /// `AccessPolicyTestId` type.
 pub type AccessPolicyTestId = String;
@@ -2901,6 +3036,16 @@ pub type AccessWarpAuthSessionDuration = String;
 ///
 /// Same shape as `super::shared::AccessBisoPropsShape`.
 pub type AccessWarpProps = super::shared::AccessBisoPropsShape;
+
+/// `AccessWorkerDestination` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct AccessWorkerDestination {
+    /// `type` property.
+    #[serde(rename = "type")]
+    pub r#type: String,
+    /// `worker_id` property.
+    pub worker_id: String,
+}
 
 /// `AccessYandex` type.
 ///
@@ -4462,7 +4607,7 @@ pub struct OrganizationsApiCreateSingleMember {
     /// `status` property.
     pub status: Option<String>,
     /// `user` property.
-    pub user: std::collections::HashMap<String, serde_json::Value>,
+    pub user: AccessExactEmail,
 }
 
 /// `OrganizationsApiDeleteOrganizationResponse` type.

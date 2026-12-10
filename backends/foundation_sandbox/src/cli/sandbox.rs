@@ -306,10 +306,20 @@ pub enum CreateTarget {
     /// Start a child of an existing nested host.
     Nested(CreateRequestArgs),
     /// Select a Cloudflare execution target.
+    #[command(args_conflicts_with_subcommands = true)]
     Cloudflare {
+        /// Name of a new personal control plane.
+        #[arg(long)]
+        name: Option<String>,
+        /// Exact initial Access email address.
+        #[arg(long)]
+        email: Option<String>,
+        /// Project root that contains the personal deployment plan.
+        #[arg(long, default_value = ".")]
+        project_root: PathBuf,
         /// The execution target of the Cloudflare control plane.
         #[command(subcommand)]
-        target: CloudflareCreateTarget,
+        target: Option<CloudflareCreateTarget>,
     },
 }
 
@@ -321,16 +331,17 @@ pub enum CloudflareCreateTarget {
 }
 
 impl CreateTarget {
-    fn into_request(self) -> (DriverId, CreateRequestArgs) {
-        match self {
+    fn into_request(self) -> Option<(DriverId, CreateRequestArgs)> {
+        Some(match self {
             Self::Firecracker(args) => (DriverId::Firecracker, args),
             Self::Libkrun(args) => (DriverId::Libkrun, args),
             Self::Docker(args) => (DriverId::Docker, args),
             Self::Nested(args) => (DriverId::Nested, args),
             Self::Cloudflare {
-                target: CloudflareCreateTarget::Container(args),
+                target: Some(CloudflareCreateTarget::Container(args)), ..
             } => (DriverId::CloudflareContainer, args),
-        }
+            Self::Cloudflare { target: None, .. } => return None,
+        })
     }
 }
 
@@ -1890,11 +1901,28 @@ fn serve_error_text(listen: &ListenAddress, raw: &str) -> String {
 
 /// `create`: one sandbox, remote only.
 async fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i32 {
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    {
+        let mut args = args;
+        args.target = match args.target.take().map(|target| *target) {
+            Some(CreateTarget::Cloudflare { target: None, name, email, project_root }) => {
+                return super::personal_worker::create(ctx, name, email, project_root, limits)
+                    .await;
+            }
+            target => target.map(Box::new),
+        };
+        create_sandbox_command(ctx, args, limits).await
+    }
+    #[cfg(not(feature = "deploy-cloudflare-cli"))]
+    create_sandbox_command(ctx, args, limits).await
+}
+
+async fn create_sandbox_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i32 {
     let (target, request) = match args.target {
-        Some(target) => {
-            let (driver, request) = (*target).into_request();
-            (Some(driver), request)
-        }
+        Some(target) => match (*target).into_request() {
+            Some((driver, request)) => (Some(driver), request),
+            None => return usage("personal Cloudflare provisioning requires a native operator build"),
+        },
         None => (
             None,
             CreateRequestArgs {

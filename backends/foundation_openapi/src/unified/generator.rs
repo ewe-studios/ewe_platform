@@ -2549,7 +2549,11 @@ impl UnifiedGenerator {
         recursive_types: &std::collections::HashSet<String>,
         enums: &mut Vec<TypeDef>,
     ) -> Option<TypeDef> {
-        let members = schema.one_of.as_ref().filter(|m| m.len() >= 2)?;
+        let members = schema
+            .one_of
+            .as_ref()
+            .or(schema.any_of.as_ref())
+            .filter(|members| members.len() >= 2)?;
         let mut taken: std::collections::HashSet<String> = std::collections::HashSet::new();
         let mut variants = Vec::with_capacity(members.len());
         for (index, member) in members.iter().enumerate() {
