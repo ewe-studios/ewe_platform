@@ -103,3 +103,11 @@ Six header cases and the overlay case pass without default features in ConnectRP
 The strict lint passes for the release catalog fixture.
 All three release tool tests pass on Linux.
 [Catalog test lint](https://github.com/ewe-studios/ewe_platform/issues/1809)
+
+## Keep the documentation test runner executable
+
+A package test uses a private copy of the running executable for rustdoc.
+The regression replaces the original executable during Cargo metadata.
+The documentation test passes and the private copy is removed.
+Linux passes strict lint, six unit tests and all 60 integration tests with one and four test threads.
+[Runner executable defect](https://github.com/ewe-studios/ewe_platform/issues/1804)
