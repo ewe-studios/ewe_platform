@@ -1702,3 +1702,19 @@ All three Linux Firecracker sweep tests passed in the `operator-cli,testing` pro
 The sweep removed a dead process directory and an old Firecracker directory without a process identifier.
 A live process, the record and enrollment directories, and a sibling driver directory survived.
 This verifies [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707).
+
+### macOS Create fixture replay
+
+The hosted `cli,testing` profile at `8d2b06e2a` stopped reporting three Create results.
+The later hosted [macOS replay](https://github.com/ewe-studios/ewe_platform/actions/runs/48426042700/job/148742615534) passed all 286 integration tests at `f4a53d643`.
+
+Apple Silicon ran the same profile with default test parallelism four times at `81526b540`.
+All three named Create cases passed in all four runs.
+Each run passed 285 of 286 integration tests. The single failure was the separate command boundary in [#1836](https://github.com/ewe-studios/ewe_platform/issues/1836).
+The four integration runs completed in 49.53 to 69.64 seconds.
+The original cause of [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) remains unproven.
+
+The launch-mode repair passed strict Clippy in the Linux `cli,testing` profile.
+The full profile passed 349 integration tests in 46.15 seconds against `a38fdd8b` plus the three-file repair.
+The boundary scan and the explicit launch selection regression passed.
+The corrected full macOS test is in progress.

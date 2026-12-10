@@ -325,6 +325,16 @@ impl SandboxSpec {
         Ok(())
     }
 
+    /// Selects a Firecracker launch mode for the current driver.
+    ///
+    /// # Errors
+    /// Returns an invalid specification error if the driver does not support the mode.
+    pub fn select_firecracker_launch(&mut self, launch: FirecrackerLaunch) -> SandboxResult<()> {
+        launch.validate(self.driver)?;
+        self.firecracker_launch = launch;
+        Ok(())
+    }
+
     fn validate_parent(&self, driver: Option<crate::shared::ids::DriverId>) -> SandboxResult<()> {
         let nested = driver == Some(crate::shared::ids::DriverId::Nested);
         if self.parent.is_some() != nested {

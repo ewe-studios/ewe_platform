@@ -72,16 +72,22 @@ fn firecracker_launch_request_preserves_default_and_explicit_modes() {
     let old: SandboxSpec = serde_json::from_value(old).expect("decode an old request");
     assert_eq!(old.firecracker_launch, FirecrackerLaunch::HostDefault);
 
-    spec.firecracker_launch = FirecrackerLaunch::Unjailed;
+    let mut docker = SandboxSpec::new(RootFs::HostDefault);
+    docker.driver = Some(DriverId::Docker);
+    assert!(docker
+        .select_firecracker_launch(FirecrackerLaunch::Unjailed)
+        .is_err());
+    assert_eq!(docker.firecracker_launch, FirecrackerLaunch::HostDefault);
+
+    spec.select_firecracker_launch(FirecrackerLaunch::Unjailed)
+        .expect("select the direct Firecracker launch");
     let request = serde_json::to_value(&spec).expect("encode a direct request");
     assert_eq!(request["firecracker_launch"], "unjailed");
     let request: SandboxSpec = serde_json::from_value(request).expect("decode a direct request");
     assert_eq!(request.firecracker_launch, FirecrackerLaunch::Unjailed);
     assert!(request.firecracker_launch.validate(request.driver).is_ok());
-    assert!(
-        request
-            .firecracker_launch
-            .validate(Some(DriverId::Docker))
-            .is_err()
-    );
+    assert!(request
+        .firecracker_launch
+        .validate(Some(DriverId::Docker))
+        .is_err());
 }

@@ -2867,9 +2867,7 @@ async fn build_spec(ctx: &Ctx, args: &SpecArgs, root: RootSelection) -> Result<S
     let mut spec = SandboxSpec::new(rootfs);
     spec.driver = driver;
     if args.unjailed {
-        spec.firecracker_launch = crate::shared::spec::FirecrackerLaunch::Unjailed;
-        spec.firecracker_launch
-            .validate(spec.driver)
+        spec.select_firecracker_launch(crate::shared::spec::FirecrackerLaunch::Unjailed)
             .map_err(|error| usage(&error.to_string()))?;
     }
     spec.kernel = args

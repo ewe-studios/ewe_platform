@@ -2793,3 +2793,12 @@ A list from each enrolled client shows that issuance leaves the listener availab
 The Firecracker sweep requires a valid sandbox identifier and a Firecracker log before checking a directory's age.
 An old sibling directory can have a valid sandbox identifier without belonging to Firecracker.
 The sweep fixture keeps that directory as well as the record and enrollment directories.
+
+### Isolate the macOS Create stall
+
+The three named Create fixtures enter the same serial test lock.
+Three overdue test lines can report one stalled lock holder and two waiting cases.
+The current readiness fixture waits on the actual restart count instead of the number of probe calls.
+The restart-count repair verified the separate Linux scheduling failure in [#1550](https://github.com/ewe-studios/ewe_platform/issues/1550).
+The later macOS hosted pass predates that repair, so it cannot establish the original macOS cause.
+The launch-mode field belongs to the shared sandbox specification. The command delegates mode selection to that specification.
