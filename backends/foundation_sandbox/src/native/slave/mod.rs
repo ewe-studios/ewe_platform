@@ -42,7 +42,7 @@ use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_http::ShutdownSignal;
 use foundation_nativeapis::native::vfs::NativeFs;
-use foundation_nativeapis::shared::vfs::{VfsError, VfsResult};
+use foundation_nativeapis::shared::vfs::{SyncFs, VfsError, VfsResult};
 use futures::{Stream, StreamExt};
 
 use crate::shared::error::{SandboxError, SandboxResult, SlaveErrorCode};
@@ -1371,7 +1371,7 @@ impl SlaveHost {
     pub fn native() -> Self {
         Self {
             mounts: Arc::new(NativeMounts {
-                files: NativeFs::for_host(std::path::Path::new("/")),
+                files: NativeFs::for_host(std::path::Path::new("/")).map(SyncFs::new),
             }),
             power: Arc::new(NativePower),
         }
@@ -1380,7 +1380,7 @@ impl SlaveHost {
 
 /// The real mounts.
 struct NativeMounts {
-    files: VfsResult<NativeFs>,
+    files: VfsResult<SyncFs<NativeFs>>,
 }
 
 impl GuestMounts for NativeMounts {
@@ -1398,26 +1398,23 @@ impl GuestMounts for NativeMounts {
     fn mkdir_p(&self, path: &std::path::Path, mode: u32) -> std::io::Result<()> {
         let files = self.files.as_ref().map_err(vfs_io_error)?;
         // PID 1 mounts the kernel filesystems before the global executor starts.
-        foundation_core::valtron::block_on_future_scoped(
-            files.ensure_directory_entry_async(path.to_path_buf(), mode),
-        )
-        .map_err(|error| vfs_io_error(&error))
+        files
+            .ensure_directory_entry(path, mode)
+            .map_err(|error| vfs_io_error(&error))
     }
 
     fn ensure_file(&self, path: &std::path::Path) -> std::io::Result<()> {
         let files = self.files.as_ref().map_err(vfs_io_error)?;
-        foundation_core::valtron::block_on_future_scoped(
-            files.ensure_file_entry_async(path.to_path_buf()),
-        )
-        .map_err(|error| vfs_io_error(&error))
+        files
+            .ensure_file_entry(path)
+            .map_err(|error| vfs_io_error(&error))
     }
 
     fn write_file(&self, path: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
         let files = self.files.as_ref().map_err(vfs_io_error)?;
-        foundation_core::valtron::block_on_future_scoped(
-            files.write_path_async(path.to_path_buf(), data.to_vec()),
-        )
-        .map_err(|error| vfs_io_error(&error))
+        files
+            .write_path(path, data)
+            .map_err(|error| vfs_io_error(&error))
     }
 }
 

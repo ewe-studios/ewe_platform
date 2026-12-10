@@ -1200,3 +1200,12 @@ The guest router has 16 procedures. The host router has 23.
 The test still restricts streamed requests to workload transfer.
 The separate file system boundary failure remains open for the shared VFS repair.
 [Hosted sandbox test job](https://github.com/ewe-studios/ewe_platform/actions/runs/48463940104/job/148871026655)
+
+### Keep guest startup and archive file operations at their native boundaries
+
+The [sandbox job](https://github.com/ewe-studios/ewe_platform/actions/runs/48463940104/job/148871026655) found future drives in two guest file operation paths.
+[Issue #1816](https://github.com/ewe-studios/ewe_platform/issues/1816) tracks the repair.
+Guest startup and archive workers use native paths through the Foundation synchronous file system adapter.
+The asynchronous methods use the same primitives on the existing file system work pool.
+The source guard, mount cases, archive cases and strict Linux checks pass.
+A fresh static Linux guest runs the physical Firecracker Sandboxfile test in 99.93 seconds.

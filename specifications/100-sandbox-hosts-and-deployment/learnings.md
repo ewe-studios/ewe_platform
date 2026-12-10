@@ -867,3 +867,12 @@ Use that form in both the provisioning manifest and the program recipe.
 StartWorkloadProgram adds one unary method to the guest route table.
 Verify the route table and the separate request streaming list when a method changes.
 A method that starts a durable program receives a bounded unary request.
+
+### Use native path operations in the existing synchronous boundary
+
+Guest process identifier 1 prepares mount entries before the global executor starts.
+The archive worker applies tar entries in order and reads each file in bounded blocks.
+These paths need native path bytes and link checks.
+The Foundation synchronous adapter can call the same checked operations as the asynchronous file system.
+An archive whiteout removes a child whose native name is not valid UTF-8.
+The source guard still rejects future drives.
