@@ -810,7 +810,7 @@ jobs:
           export EWE_DESKTOP_HELLO_SCREENSHOT="$capture_dir/hello-desktop.png"
           export EWE_HELLO_SERVER_CAPTURES="$capture_dir"
           cargo test --locked --profile "$CI_PROFILE" -p foundation_ui_native \
-            --features desktop-test,hello-server --test hello_spec -- --test-threads=1 desktop \
+            --features desktop-test,hello-server --test hello_spec -- --nocapture --test-threads=1 desktop \
             2>&1 | tee "$capture_dir/test.log"
           grep -Fxq 'running 2 tests' "$capture_dir/test.log"
           for capture in hello-desktop server-desktop-splash server-desktop-initial server-desktop-updated; do
