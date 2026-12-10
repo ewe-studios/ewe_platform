@@ -876,3 +876,11 @@ These paths need native path bytes and link checks.
 The Foundation synchronous adapter can call the same checked operations as the asynchronous file system.
 An archive whiteout removes a child whose native name is not valid UTF-8.
 The source guard still rejects future drives.
+
+### Concurrent firmware trace output (#1822)
+
+A shared `strace -f` output file may split one system call across unfinished and resumed lines.
+The path appeared on the unfinished line, and the file descriptor appeared on the resumed line.
+A regular expression that needs both fields on one line missed successful library loads.
+Separate trace files retain both fields on one line.
+The guest architecture, completion marker, exit code and runtime directory checks still run.

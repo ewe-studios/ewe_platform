@@ -351,7 +351,7 @@ jobs:
           rpm -qf /usr/lib64/libkrunfw.so.5
           /proof/agent_sandbox krun --probe --libkrun "$EWE_LIBKRUN"
           set +e
-          output=$(timeout 120s strace -f -e trace=openat -o /tmp/krun-files.log \
+          output=$(timeout 120s strace -ff -e trace=openat -o /tmp/krun-files.log \
             /proof/agent_sandbox run --driver krun --rootfs /proof/rootfs -- \
             /bin/sh -c 'uname -sm; uname -r; printf "libkrun guest completed\n"; exit 7' </dev/null)
           status=$?
@@ -361,7 +361,11 @@ jobs:
           test "$status" -eq 7
           grep -Fx 'Linux x86_64' <<<"$output"
           grep -Fx 'libkrun guest completed' <<<"$output"
-          grep -m1 -E 'openat.*libkrunfw[.]so[.]5.* = [0-9]+$' /tmp/krun-files.log
+          # Separate trace files keep a firmware lookup and its result on one line.
+          if ! grep -h -m1 -E 'openat.*libkrunfw[.]so[.]5.* = [0-9]+$' /tmp/krun-files.log.*; then
+            echo "the libkrun runner did not record a successful firmware library open" >&2
+            exit 1
+          fi
           test -z "$(find /tmp/ewe-sbx-0 -mindepth 1 -maxdepth 1 -type d ! -name records -print -quit)"
           SCRIPT
           grep -Fx 'libkrun guest completed' "$proof/krun-proof.log"

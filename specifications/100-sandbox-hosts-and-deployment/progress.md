@@ -1209,3 +1209,15 @@ Guest startup and archive workers use native paths through the Foundation synchr
 The asynchronous methods use the same primitives on the existing file system work pool.
 The source guard, mount cases, archive cases and strict Linux checks pass.
 A fresh static Linux guest runs the physical Firecracker Sandboxfile test in 99.93 seconds.
+The [hosted Linux sandbox tests](https://github.com/ewe-studios/ewe_platform/actions/runs/48468715564/job/148887983854) passed 453 cases at `8c0e8f99b`.
+They include the boundary guard and the native byte whiteout test. Issue #1816 is closed.
+
+### libkrun trace receipt (#1822)
+
+The [Linux sandbox job](https://github.com/ewe-studios/ewe_platform/actions/runs/48468715564/job/148887983854) passed all 453 integration tests at `8c0e8f99b`.
+Its separate libkrun step booted Linux 6.12.109, printed the guest marker and returned exit code 7.
+The firmware trace assertion failed after those checks.
+The workflow now uses one trace file per process and requires a successful firmware library open.
+Six physical Linux replays passed the new trace check.
+The previous check failed in two of those six paired trials.
+The patched hosted workflow still needs its own receipt.
