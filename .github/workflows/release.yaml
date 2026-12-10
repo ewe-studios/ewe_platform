@@ -462,7 +462,7 @@ jobs:
               env HOME="$proof/home" "$operator" "$@"
             fi
           }
-          sandbox install --driver firecracker --build-tools --release-catalog "$catalog"
+          # Use the packaged runtime and the verified catalog assets.
           sandbox install --driver firecracker --release-catalog "$catalog"
 
           sudo chmod 000 /dev/net/tun

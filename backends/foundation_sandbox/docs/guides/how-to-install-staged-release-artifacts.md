@@ -8,6 +8,9 @@ The public v0.0.8 release does not contain this catalog.
 
 ## Linux execution host
 
+The packaged operator installs published guest images and kernels without a Rust toolchain.
+Use `--build-tools` only when you prepare an Ubuntu AMD64 host for the optional source example.
+
 ```sh
 ewe_sandbox install --driver firecracker \
   --release-catalog /srv/sandbox-release/sandbox-release-catalog.json

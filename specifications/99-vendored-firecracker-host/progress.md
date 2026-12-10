@@ -402,3 +402,20 @@ The existing guard still checks the packaged executable.
 An Arm64 link probe reproduced the guard failure and passed after the fix.
 Five shell checks verified which build commands receive the linker option.
 A hosted package replay remains necessary.
+
+### Verify the packaged runtime without a source toolchain
+
+The production-shaped check at `9bc27b9f` built all four archives and verified the release catalog.
+The installed-boot job called the optional Ubuntu source example setup (issue #1868).
+That command required Cargo before the ordinary runtime install ran.
+
+The workflow now installs the packaged runtime and catalog without the optional setup.
+It retains Firecracker, libkrun, and the Sandboxfile program build and boot checks.
+The operator guide identifies the optional build-tool command separately.
+
+[Production-shaped check](https://github.com/ewe-studios/ewe_platform/actions/runs/48534129013)
+
+A separate Linux host installed the exact staged packages and catalog with Cargo and rustup unavailable.
+It booted libkrun and the Firecracker 6.1.155 guest.
+It built the guide program from its Sandboxfile and booted the resulting image.
+Both guest drivers stopped and left no test jail or child control group.

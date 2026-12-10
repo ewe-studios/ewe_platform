@@ -281,3 +281,10 @@ The link option to omit it removed the program header, and the original guard pa
 
 The package applies this option to the final operator through the musl compiler driver.
 The guest, GNU preview, and other configured linkers keep their existing build commands.
+
+### Runtime installation and example build tools
+
+The packaged Linux operator uses verified guest and kernel archives.
+Its normal install needs the host runtime tools, including the ext4 file system utility.
+The optional source example builds a guest program and requires an Ubuntu AMD64 toolchain.
+The installed-boot workflow needs the normal install.
