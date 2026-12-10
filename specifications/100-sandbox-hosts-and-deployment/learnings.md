@@ -905,3 +905,10 @@ The standard Hypertext Transfer Protocol (HTTP) path already bounds connection s
 The custom connector path sent no timeout, which let the Rustls handshake wait without a deadline.
 The regression records the exact value and uses a silent local peer to exercise the handshake.
 This setup bug cannot explain a Create response that already delivered progress over an authenticated connection.
+
+### Saved connection startup observations
+
+Most of the successful stock List time elapsed before Tower received the handshake initiation.
+The failed stock List lacks a corresponding stage trace.
+These results do not locate its deadline in the overlay, Transport Layer Security (TLS), Probe, or List.
+The terminal Create failure has a different known boundary, after the server flush and before the Mac receives the final event.

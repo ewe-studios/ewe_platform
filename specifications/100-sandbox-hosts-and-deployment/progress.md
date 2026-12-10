@@ -1257,3 +1257,18 @@ A local silent peer exercised the handshake wait with a 200-millisecond limit.
 All nine focused network tests and the strict AWS-LC profile passed.
 [Issue #1829](https://github.com/ewe-studios/ewe_platform/issues/1829) tracks this repair.
 The saved-host List delay and the missing terminal Create event still require separate physical verification.
+
+### Stock WireGuard socket trace
+
+A separate test used the signed 24ad1f1b packages on the Mac and Tower.
+After the invitation expired, a new List process completed in 14.335 seconds.
+Tower received a 148-byte handshake initiation 12.808 seconds after the process started.
+It sent the 92-byte response 2 milliseconds later.
+It received the first protected packet 50 milliseconds after the response.
+Clock alignment used the shortest measured round trip, 181 milliseconds.
+
+A separate stock run traced only the Tower WireGuard socket.
+Four ordinary Create calls completed, saved a route, and supported name-only Exec and Stop from new processes.
+Each final List was empty and the test removed the fixture.
+The test retained the 30-second Create silence limit.
+The original intermittent failures remain open in [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794) and [#1808](https://github.com/ewe-studios/ewe_platform/issues/1808).
