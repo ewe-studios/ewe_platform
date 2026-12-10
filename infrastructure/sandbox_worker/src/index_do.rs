@@ -11,7 +11,7 @@ pub struct SandboxIndexDo {
 impl worker::DurableObject for SandboxIndexDo {
     fn new(state: worker::State, _env: worker::Env) -> Self {
         Self {
-            index: SandboxIndexObject::new(state, crate::limits()),
+            index: SandboxIndexObject::new(state, crate::limits(), crate::ctx()),
         }
     }
 

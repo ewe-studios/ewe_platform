@@ -1,0 +1,105 @@
+# Ordinary deployment on a named Cloudflare host
+
+## Scope
+
+Feature 05 adds Cloudflare to the ordinary deployment path.
+[Feature contract](feature.md) · [Issue #1784](https://github.com/ewe-studios/ewe_platform/issues/1784)
+The command is `ewe_sandbox deploy --host edge --name web .`.
+The client and its public library use the same host resolution and deployment operations.
+Register an existing endpoint separately from project provisioning.
+
+## Early checks
+
+Resolve the saved host and refresh its verified identity.
+Read the Sandboxfile with the client file system.
+Classify a Linux program or one of the two Worker recipe selectors.
+Ask the registered endpoint which formats it supports before any upload.
+For a Linux program, check the architecture and container support.
+A Worker-only target denies a Linux program before staging.
+Return an error when the host identity, saved route, or capability changes.
+
+## Program streams
+
+The Worker authenticates the call before it reads the first envelope.
+Use the project index for preflight and name selection.
+A separate deployment receipt uses one existing Sandbox Durable Object (DO).
+That object stores the upload and runs activation.
+Keep unary calls in their existing handlers.
+Use the existing typed remote procedure call (RPC) messages for staging and activation.
+Keep transport, per-frame, total byte, file count, path, and deadline limits in configuration.
+Each stored chunk fits the deployment's configured object storage limit.
+Read and hash one chunk at a time. Check total length and the expected checksum before issuing a receipt.
+
+Bind the receipt to the authorized deployment, caller identity, name, and archive digest.
+Use the existing foundation_db storage contract over the deployment's Durable Object storage.
+The default archive limit is 16 MiB with a maximum of 512 stored parts.
+The default receipt lifetime is 10 minutes. The deployment may set lower values.
+Expire incomplete or canceled uploads. Delete verified chunks after completion or expiry.
+A retry can resume or reuse the verified receipt within its owner and deadline.
+Reject a changed receipt, caller, or sandbox name.
+A repeated identical deployment keeps its active identifier.
+
+Use the existing Cloudflare container driver and the slave's typed unpack stream.
+Prepare the guest and start the requested command before changing its name binding.
+The index updates the selected name under a short storage check.
+A competing or failed activation leaves the current ready guest available.
+Stop and remove the abandoned container. Expire anything a disconnected request leaves behind.
+Use the saved host session to relay the published service response as a stream.
+
+## Worker publication
+
+Use `FROM ewe/Cloudflare:<crate-version>` for a supported native Rust Worker.
+The native client or a configured build service runs the pinned Rust build.
+Use the existing native build and prepared Worker publication operation.
+Use `FROM Cloudflare/wrangler:<wrangler-version>` for a JavaScript Worker.
+The native client or a configured build service stages the declared input files.
+It runs that exact Wrangler version for a dry-run bundle.
+Use the existing prepared bundle parser to retain module names, types, and allowed bindings.
+Keep the pinned WebAssembly module as a separate module.
+Record the Sandboxfile identity, selected tool version, and digests of the prepared modules.
+Verify the bundle and module digests during staging for both selectors.
+The Cloudflare Worker activates prepared modules. It does not run Wrangler or Cargo.
+
+Resolve the saved endpoint to the registered project and deployment plan.
+Authorize the scoped control-plane caller against that project and workload name.
+Inject a publication authority for each project.
+Use the existing native Rust provider and its generated Cloudflare operations.
+The standalone Worker delegates to the registered authority.
+The authority can run in a project-controlled Cloudflare Container or a remote native service.
+The project must configure the authority before a Worker-only endpoint accepts a Worker upload.
+A missing authority or unsupported workload format fails preflight.
+The provider resolves its project credential reference inside its own environment.
+Constrain the provider account, script namespace, bindings, and route to the registered plan.
+Keep provider credentials outside the CLI, request body, and diagnostics.
+Keep the control plane and other named workloads available when publication fails or retries.
+Return the authorized workload endpoint and save the route through the same deployment library.
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant W as Registered Worker
+    participant S as Deployment storage
+    participant A as Authorized runtime or publisher
+    C->>W: Authenticate and check format and name
+    C->>W: Stream bounded typed chunks
+    W->>S: Store verified chunks and issue receipt
+    C->>W: Activate the owned receipt
+    W->>A: Start or publish within the registered project
+    A-->>W: Report readiness
+    W-->>C: Return the workload endpoint
+```
+
+The registered Worker owns authentication and routes verified input to the selected authority.
+
+## Verification
+
+Use the ordinary command and saved host in every acceptance case.
+Deploy a Python service to a container host, fetch its response, repeat, and stop it.
+Keep a second project in the same account independent.
+Reject a Linux program on a Worker-only host without starting upload.
+Exercise a canceled upload, a changed digest, a foreign receipt, and a failed replacement.
+Deploy plain JavaScript and JavaScript with a separate WebAssembly module.
+Deploy a supported Rust Worker through the native selector.
+Verify distinct project authority and receive an expected response from each workload.
+Verify that the existing control plane still serves the old workloads.
+Tie each automated or manual check to its corresponding operator guide.

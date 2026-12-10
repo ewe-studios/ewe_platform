@@ -418,6 +418,15 @@ fn worker_port_response(
 ) -> Result<PortResponse, PortError> {
     let status = response.status_code();
     let headers = response.headers().entries().collect::<Vec<_>>();
+    // A HEAD or 204 response has a valid head and no readable body.
+    if matches!(response.body(), worker::ResponseBody::Empty) {
+        return Ok(PortResponse {
+            status,
+            headers,
+            body: Box::pin(futures::stream::empty()),
+        });
+    }
+
     let stream = response
         .stream()
         .map_err(|error| port_error_from_text(&error.to_string(), limit))?;
@@ -437,6 +446,9 @@ fn worker_port_response(
         body,
     })
 }
+
+/// The Worker secret that authenticates sandbox control calls.
+pub const SANDBOX_TOKEN_SECRET: &str = "SANDBOX_TOKEN";
 
 /// `BlobStore` over the Durable Object's `worker::Storage`.
 pub struct WorkerStorage {
@@ -583,3 +595,5 @@ impl CloudflareHost {
         })
     }
 }
+
+mod workload_program;

@@ -723,6 +723,50 @@ impl SlaveService for Slave {
         }
     }
 
+    async fn start_workload_program(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<ExecRequest>,
+    ) -> ConnectResult<Response<Empty>> {
+        let max = self.max_error_message();
+        let prepared = to_connect(self.prepared(), max)?;
+        let mut request = request.into_message();
+        request.stdin = false;
+        let (_, mut events) = to_connect(
+            exec::start(
+                &self.ctx,
+                &prepared,
+                &self.children,
+                &self.sessions,
+                &request,
+            )
+            .await,
+            max,
+        )?;
+        let reap = async move {
+            while let Some(event) = events.next().await {
+                if let crate::shared::rpc::messages::ExecEventKind::Exit { code, signal } =
+                    event.event
+                {
+                    tracing::debug!(?code, ?signal, "workload program exited");
+                }
+            }
+        };
+        foundation_core::valtron::send(foundation_core::valtron::from_future(reap)).map_err(
+            |error| {
+                connect_of(
+                    &SandboxError::Io {
+                        op: "supervise workload program".into(),
+                        message: error.to_string(),
+                    }
+                    .into(),
+                    max,
+                )
+            },
+        )?;
+        Ok(Response::new(Empty {}))
+    }
+
     async fn exec_input(
         &self,
         _ctx: RpcCtx,

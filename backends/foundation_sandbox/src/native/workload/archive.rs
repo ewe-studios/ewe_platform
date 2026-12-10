@@ -3,18 +3,18 @@
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 
-use flate2::{read::GzDecoder, write::GzEncoder, Compression};
+use flate2::{Compression, read::GzDecoder, write::GzEncoder};
 use foundation_nativeapis::shared::vfs::{
     OpenMode, VfsDirectory, VfsFile, VfsFileSystem, VfsFileType,
 };
 use sha2::{Digest, Sha256};
 
-use super::{vfs::Cursor, DeployInput};
+use super::{DeployInput, vfs::Cursor};
 use crate::shared::guest_deploy::{
     GuestBundleMembers, WorkloadKind, WorkloadManifest, WorkloadMember,
 };
 use crate::shared::limits::{BuildLimits, SandboxLimits};
-use crate::shared::sandboxfile::{Sandboxfile, StepKind};
+use crate::shared::sandboxfile::Sandboxfile;
 use crate::shared::spec::GuestArch;
 
 pub(super) fn invalid(reason: impl Into<String>) -> io::Error {
@@ -63,23 +63,7 @@ fn read_text<F: VfsFileSystem>(fs: &F, path: &str, max: u64) -> io::Result<Vec<u
 }
 
 fn manifest(recipe: &[u8], guest: Option<GuestBundleMembers>) -> io::Result<WorkloadManifest> {
-    let text = std::str::from_utf8(recipe).map_err(io::Error::other)?;
-    let parsed = Sandboxfile::parse(text).map_err(io::Error::other)?;
-    let mut startup = Vec::new();
-    let mut service_port = None;
-    for step in parsed.steps {
-        match step.kind {
-            StepKind::Cmd(command) => startup = command,
-            StepKind::Expose(port) => service_port = Some(port.get()),
-            _ => {}
-        }
-    }
-    Ok(WorkloadManifest {
-        sandboxfile_sha256: format!("{:x}", Sha256::digest(recipe)),
-        startup,
-        service_port,
-        guest,
-    })
+    crate::shared::guest_deploy::recipe_manifest(recipe, guest).map_err(io::Error::other)
 }
 
 pub(super) fn guest_arch<F: VfsFileSystem>(fs: &F, kernel: &Path) -> io::Result<GuestArch> {

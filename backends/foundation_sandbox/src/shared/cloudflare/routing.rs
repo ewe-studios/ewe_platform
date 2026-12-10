@@ -33,6 +33,7 @@ pub const SCOPED_METHODS: &[&str] = &[
     "FileWriteCommit",
     "FileWriteAbort",
     "FileRead",
+    "WorkloadFetch",
 ];
 
 /// The `ContainerService` methods that carry their container identifier in the
@@ -61,6 +62,10 @@ pub enum RouteTarget {
     Probe,
     /// The index Durable Object answers the list.
     List,
+    /// Workload compatibility and name lookup belong to the project index.
+    WorkloadPreflight,
+    /// Claim one verified upload in the object that received it.
+    WorkloadActivate(SandboxId),
     /// `Create` makes a new sandbox identifier, then the call reaches that new
     /// Durable Object.
     NewSandbox,
@@ -75,6 +80,12 @@ pub enum RouteTarget {
 #[must_use]
 pub fn is_create_path(path: &str) -> bool {
     path.strip_prefix(SANDBOX_SERVICE_PREFIX) == Some("Create")
+}
+
+/// Checks whether the request body contains a workload upload stream.
+#[must_use]
+pub fn is_workload_stage_path(path: &str) -> bool {
+    path.strip_prefix(SANDBOX_SERVICE_PREFIX) == Some("WorkloadStage")
 }
 
 /// Finds the target of one request.
@@ -93,6 +104,8 @@ pub fn route(path: &str, body: &[u8]) -> SandboxResult<RouteTarget> {
         return match method {
             "Probe" => Ok(RouteTarget::Probe),
             "List" => Ok(RouteTarget::List),
+            "WorkloadPreflight" => Ok(RouteTarget::WorkloadPreflight),
+            "WorkloadActivate" => Ok(RouteTarget::WorkloadActivate(scoped_id(body, "id")?)),
             "Create" => Ok(RouteTarget::NewSandbox),
             known if SCOPED_METHODS.contains(&known) => {
                 Ok(RouteTarget::Sandbox(scoped_id(body, "sandbox_id")?))

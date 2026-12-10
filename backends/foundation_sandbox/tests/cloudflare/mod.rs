@@ -14,3 +14,4 @@ mod stream_cost;
 mod stream_cost_linux;
 mod support;
 mod transport;
+mod workload;

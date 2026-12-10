@@ -89,12 +89,12 @@ impl GuestBuild {
     /// Supply the build capability for this client context.
     pub fn new(
         run: impl Fn(
-                PathBuf,
-                crate::shared::spec::GuestArch,
-            ) -> crate::shared::BoxFuture<'static, Result<(), NamedHostError>>
-            + Send
-            + Sync
-            + 'static,
+            PathBuf,
+            crate::shared::spec::GuestArch,
+        ) -> crate::shared::BoxFuture<'static, Result<(), NamedHostError>>
+        + Send
+        + Sync
+        + 'static,
     ) -> Self {
         Self { run: Box::new(run) }
     }
@@ -299,6 +299,48 @@ where
     .await
 }
 
+async fn workload_kind<F: AsyncVfsFileSystem + 'static>(
+    source: Arc<F>,
+    input: &DeployInput,
+    builds_guest: bool,
+    target_arch: crate::shared::spec::GuestArch,
+    limits: &SandboxLimits,
+    probe: &crate::shared::rpc::messages::ProbeResponse,
+) -> Result<WorkloadKind, NamedHostError> {
+    let kind = match input {
+        DeployInput::Guest { kernel, .. } => {
+            let arch = if builds_guest {
+                target_arch
+            } else {
+                let kernel = kernel.clone();
+                background(move || archive::guest_arch(&SyncFs::from_arc(source), &kernel)).await?
+            };
+            let target = GuestBundleTarget {
+                driver: DriverId::Firecracker,
+                arch,
+            };
+            target.confirm(probe)?;
+            WorkloadKind::Guest { target }
+        }
+        DeployInput::ProjectOrArchive(path) => {
+            let path = path.clone();
+            let settings = limits.clone();
+            let arch = background(move || {
+                archive::program_arch(&SyncFs::from_arc(source), &path, &settings)
+            })
+            .await?
+            .unwrap_or(target_arch);
+            if arch != target_arch {
+                return Err(io_failure(
+                    "the program archive does not match the target architecture",
+                ));
+            }
+            WorkloadKind::Program { arch }
+        }
+    };
+    Ok(kind)
+}
+
 /// Deploy a workload through a saved, authenticated sandbox host connection.
 ///
 /// Paths are relative to the selected source filesystem. The operation checks the remote
@@ -334,40 +376,16 @@ where
         }
         input @ DeployInput::Guest { .. } => (input, None),
     };
-    let kind = match &input {
-        DeployInput::Guest { kernel, .. } => {
-            let arch = if build.is_some() {
-                target_arch
-            } else {
-                let source = Arc::clone(&files.source);
-                let kernel = kernel.clone();
-                background(move || archive::guest_arch(&SyncFs::from_arc(source), &kernel)).await?
-            };
-            let target = GuestBundleTarget {
-                driver: DriverId::Firecracker,
-                arch,
-            };
-            target.confirm(&route.session.probe)?;
-            WorkloadKind::Guest { target }
-        }
-        DeployInput::ProjectOrArchive(path) => {
-            let source = Arc::clone(&files.source);
-            let path = path.clone();
-            let settings = limits.clone();
-            let arch = background(move || {
-                archive::program_arch(&SyncFs::from_arc(source), &path, &settings)
-            })
-            .await?
-            .unwrap_or(target_arch);
-            if arch != target_arch {
-                return Err(io_failure(
-                    "the program archive does not match the target architecture",
-                ));
-            }
-            WorkloadKind::Program { arch }
-        }
-    };
-    let requirements = WorkloadRequirements {
+    let kind = workload_kind(
+        Arc::clone(&files.source),
+        &input,
+        build.is_some(),
+        target_arch,
+        &limits,
+        &route.session.probe,
+    )
+    .await?;
+    let mut requirements = WorkloadRequirements {
         name: request.name.clone(),
         kind,
         expected_id: route.saved.as_ref().map(|saved| saved.id.clone()),
@@ -385,6 +403,15 @@ where
         return Err(io_failure(
             "the selected workload changed after registration",
         ));
+    }
+    if route
+        .session
+        .probe
+        .reports
+        .iter()
+        .any(|report| report.driver == DriverId::CloudflareContainer)
+    {
+        requirements.expected_id = preflight.existing_id;
     }
     progress(DeployProgress::Accepted);
     if let Some(project) = build {
@@ -469,7 +496,7 @@ async fn finish_activation(
 ) -> Result<WorkloadResult, NamedHostError> {
     use crate::shared::driver::{CreateArtifactStage, CreateProgress};
     use crate::shared::guest_deploy::WorkloadActivationEvent;
-    use futures::future::{select, Either};
+    use futures::future::{Either, select};
 
     let clock = ctx.clock();
     let mut download = None;

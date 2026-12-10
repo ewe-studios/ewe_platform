@@ -128,6 +128,39 @@ pub struct WorkloadManifest {
     pub guest: Option<GuestBundleMembers>,
 }
 
+/// Derive the verified startup, service port, and digest from one recipe.
+#[cfg(any(
+    feature = "workload-client",
+    all(target_family = "wasm", feature = "cloudflare")
+))]
+pub(crate) fn recipe_manifest(
+    recipe: &[u8],
+    guest: Option<GuestBundleMembers>,
+) -> SandboxResult<WorkloadManifest> {
+    use crate::shared::sandboxfile::{Sandboxfile, StepKind};
+    use sha2::{Digest, Sha256};
+    let text = std::str::from_utf8(recipe).map_err(|error| SandboxError::InvalidSpec {
+        field: "Sandboxfile".into(),
+        reason: error.to_string(),
+    })?;
+    let parsed = Sandboxfile::parse(text)?;
+    let mut startup = Vec::new();
+    let mut service_port = None;
+    for step in parsed.steps {
+        match step.kind {
+            StepKind::Cmd(command) => startup = command,
+            StepKind::Expose(port) => service_port = Some(port.get()),
+            _ => {}
+        }
+    }
+    Ok(WorkloadManifest {
+        sandboxfile_sha256: format!("{:x}", Sha256::digest(recipe)),
+        startup,
+        service_port,
+        guest,
+    })
+}
+
 /// The files and kernel recipe of a complete guest.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GuestBundleMembers {
@@ -179,6 +212,74 @@ pub struct WorkloadResult {
 /// Progress and the final result returned by one activation.
 pub type WorkloadActivationStream =
     std::pin::Pin<Box<dyn futures::Stream<Item = SandboxResult<WorkloadActivationEvent>> + Send>>;
+
+#[cfg(any(
+    feature = "cloudflare",
+    all(not(target_family = "wasm"), feature = "workload-delivery")
+))]
+pub(crate) async fn receive_workload_bytes<S, F, W>(
+    ctx: &foundation_context::Ctx,
+    begin: &WorkloadBegin,
+    input: S,
+    limits: &crate::shared::limits::SandboxLimits,
+    mut write: F,
+) -> SandboxResult<()>
+where
+    S: futures::Stream<Item = foundation_connectrpc::ConnectResult<WorkloadUpload>>,
+    F: FnMut(Vec<u8>, u64) -> W,
+    W: std::future::Future<Output = SandboxResult<()>>,
+{
+    use futures::StreamExt as _;
+    use sha2::{Digest, Sha256};
+
+    let invalid = |reason: &str| SandboxError::InvalidSpec {
+        field: "workload".to_string(),
+        reason: reason.to_string(),
+    };
+    let mut input = std::pin::pin!(input);
+    let mut digest = Sha256::new();
+    let mut written = 0u64;
+    let clock = ctx.clock();
+    loop {
+        let receive = input.next();
+        let deadline =
+            crate::shared::control::wait_until(clock.now() + limits.upload_idle_timeout, ctx);
+        let frame = match futures::future::select(receive, Box::pin(deadline)).await {
+            futures::future::Either::Left((frame, _)) => frame,
+            futures::future::Either::Right((elapsed, _)) => {
+                elapsed?;
+                return Err(invalid("the workload upload stopped sending bytes").into());
+            }
+        };
+        let Some(frame) = frame else { break };
+        let frame = frame.map_err(|error| SandboxError::from_connect(error.current_context()))?;
+        let WorkloadUpload::Chunk(bytes) = frame else {
+            return Err(invalid("the upload must have exactly one header").into());
+        };
+        if bytes.is_empty() || bytes.len() > limits.chunk_bytes {
+            return Err(invalid("the workload chunk has an invalid size").into());
+        }
+        let end = written.saturating_add(bytes.len() as u64);
+        if end > begin.length {
+            return Err(invalid("the upload exceeded its declared length").into());
+        }
+        digest.update(&bytes);
+        write(bytes, written).await?;
+        written = end;
+    }
+    if written != begin.length {
+        return Err(invalid("the upload ended before its declared length").into());
+    }
+    let actual = format!("{:x}", digest.finalize());
+    if actual != begin.sha256 {
+        return Err(SandboxError::ArtifactHashMismatch {
+            expected: begin.sha256.clone(),
+            actual,
+        }
+        .into());
+    }
+    Ok(())
+}
 
 pub(crate) fn unsupported_delivery() -> foundation_errstacks::ErrorTrace<SandboxError> {
     SandboxError::UnsupportedCapability {

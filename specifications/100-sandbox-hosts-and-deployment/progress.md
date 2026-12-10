@@ -1053,3 +1053,62 @@ Shutdown uses the host's socket identity check before removing the entry.
 The baseline deleted a regular file that replaced the socket path.
 The repaired guest removes its own socket and preserves the replacement.
 Both guest tests, five host Unix listener tests, and strict operator lint passed on Tower.
+
+## Feature 05 Cloudflare native program delivery
+
+The local Durable Object and Docker fixture verifies the typed delivery and service calls.
+It reads a bodyless readiness response and a later Python response.
+Concurrent verified receipts for one name select one candidate and remove the losing candidate.
+Simulated time verifies expiration of disconnected receipt parts.
+
+The ordinary client also passes against local workerd through a private Transport Layer Security (TLS) relay.
+The client registers the endpoint, deploys the named Python program, and fetches `cloudflare-ordinary-cli-python`.
+The repeat uses the same identifier. The client stops the program and the final list is empty.
+
+The hosted test registers two independent projects in one Cloudflare account.
+The two registration commands use the same syntax and different protected endpoint and token files.
+
+```sh
+ewe_sandbox hosts add cloudflare edge-a --endpoint https://edge-a.example.com --token-file /path/to/private/token-a
+ewe_sandbox hosts add cloudflare edge-b --endpoint https://edge-b.example.com --token-file /path/to/private/token-b
+ewe_sandbox deploy --host edge-a --name verified --timeout 180 ./project-a
+ewe_sandbox deploy fetch --host edge-a --name verified /version
+ewe_sandbox deploy --host edge-b --name verified --timeout 180 ./project-b
+ewe_sandbox deploy fetch --host edge-b --name verified /version
+```
+
+| Registered project | Expected response | Observed response |
+| --- | --- | --- |
+| `edge-a` | `cloudflare-project-a-python` | `cloudflare-project-a-python` |
+| `edge-b` | `cloudflare-project-b-python` | `cloudflare-project-b-python` |
+
+The repeat on project A keeps its original identifier.
+Project B returns its response after the client stops project A.
+The client stops project B and both lists are empty.
+Pinned Wrangler and Rust Worker publication through the project authority remains pending.
+
+[Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#deploy-a-program-to-a-registered-cloudflare-project)
+
+
+### Hosted program fixture cleanup
+
+| Project | Worker script | Worker deployment version | Container application identifier |
+| --- | --- | --- | --- |
+| `edge-a` | `ewe-f05-a-12bidaer` | `f665d643-bdc6-484a-aa03-62200d9251c8` | `a03c1c18-ae0e-433b-a7ad-31bd33443f8a` |
+| `edge-b` | `ewe-f05-b-12bidaer` | `9d550467-b6a5-4146-8465-bf16f37eb8ee` | `a03394c8-530a-49f4-9ffa-f6225d1d456e` |
+
+Both Worker deploy lists return a provider not-found result after removal.
+The account container list omits both application identifiers.
+Each fixture image query returns no entries.
+The two image repositories used digest `sha256:60c3b1ba2be8c7e8b3db1c94d2e33008be810c5d225e150552c5089340196f86`.
+The teardown removes both fixture credentials from the client and deployment scratch.
+
+### Final source verification
+
+The rebased program source passes strict Linux and WebAssembly (Wasm) checks.
+Seven receipt, lifecycle, and preflight tests pass.
+The final Worker bundle and static guest pass three local workerd and Docker fixtures.
+The Python fixture verifies HEAD status 204, GET status 200, and an independent GET status 404.
+The race starts with a named generation. Two replacement receipts compete, and only one succeeds.
+The ordinary TLS client replay returns `cloudflare-ordinary-cli-python` and keeps its identifier.
+The hosted run uses the program candidate before the final source rebase and lint corrections.

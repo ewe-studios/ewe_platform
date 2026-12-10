@@ -480,7 +480,7 @@ fn with_create_heartbeats(
 }
 
 impl ControlService {
-    async fn prepare_create(
+    pub(crate) async fn prepare_create(
         &self,
         spec: crate::shared::spec::SandboxSpec,
         progress: Option<futures::channel::mpsc::Sender<crate::shared::driver::CreateProgress>>,

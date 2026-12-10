@@ -38,6 +38,16 @@ pub trait ExecFileCalls: Send + Sync + 'static {
     /// Opens one execution stream.
     fn exec(&self, request: ExecRequest) -> BoxFuture<'_, SandboxResult<ExecEventStream>>;
 
+    /// Starts a program whose lifetime belongs to the guest.
+    fn start_workload_program(&self, _request: ExecRequest) -> BoxFuture<'_, SandboxResult<()>> {
+        Box::pin(std::future::ready(Err(
+            SandboxError::UnsupportedCapability {
+                capability: "guest-owned workload program".into(),
+            }
+            .into(),
+        )))
+    }
+
     /// Writes one input chunk.
     fn exec_input(
         &self,

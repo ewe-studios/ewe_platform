@@ -4,6 +4,69 @@ Use matching preview builds of `ewe_sandbox` on the client and the Linux host.
 [Enroll the Linux host](how-to-enroll-a-linux-host.md) and save it as `baremetal`.
 The client checks the host architecture before it prepares the upload.
 
+
+## Deploy a program to a registered Cloudflare project
+
+Use an operator build that includes the Cloudflare workload control plane.
+Provision the project separately with a container image that includes the program's interpreter.
+The registered project supplies the container image for this workflow.
+
+On the client, register the existing project with its private control-plane token file.
+
+```sh
+ewe_sandbox hosts add cloudflare edge \
+  --endpoint https://edge.example.com \
+  --token-file /path/to/private/control-token
+```
+
+Make the project directory contain this `Sandboxfile` and its Python program.
+
+```dockerfile
+FROM alpine:3.22
+CMD ["python3", "service.py"]
+EXPOSE 8021
+```
+
+Put this content in `my-app/service.py`.
+
+```python
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+class App(BaseHTTPRequestHandler):
+    def do_HEAD(self):
+        self.send_response(204)
+        self.end_headers()
+
+    def do_GET(self):
+        if self.path == "/version":
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"cloudflare-project-a-python")
+        else:
+            self.send_response(404)
+            self.end_headers()
+            self.wfile.write(b"not found")
+
+HTTPServer(("0.0.0.0", 8021), App).serve_forever()
+```
+
+The program listens on `0.0.0.0:8021` inside the container.
+It returns a Hypertext Transfer Protocol (HTTP) response before deployment selects the name.
+
+```sh
+ewe_sandbox deploy --host edge --name verified --timeout 180 ./my-app
+ewe_sandbox deploy fetch --host edge --name verified /version
+ewe_sandbox deploy --host edge --name verified --timeout 180 ./my-app
+ewe_sandbox stop --host edge --name verified
+ewe_sandbox list --host edge
+```
+
+Both deploy commands return the same sandbox identifier when the project files stay the same.
+The fetch command uses the saved control-plane session and returns `cloudflare-project-a-python`.
+The last list has no row for the stopped sandbox.
+Keep the token file private. Remove local credentials for a disposable endpoint after the test.
+Worker module publication through a configured project authority remains pending.
+
 ## Deploy a project directory
 
 Put a `Sandboxfile` and the files it uses in the same project directory.

@@ -167,6 +167,7 @@ pub fn serve(bound: &Bound, ctx: Ctx, slave: &Arc<Slave>) {
         procedure::INFO,
         procedure::PREPARE,
         procedure::EXEC,
+        procedure::START_WORKLOAD_PROGRAM,
         procedure::EXEC_INPUT,
         procedure::EXEC_SIGNAL,
         procedure::FILE_WRITE_BEGIN,

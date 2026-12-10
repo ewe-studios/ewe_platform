@@ -814,3 +814,14 @@ Different saved replies also prove which sandbox handled each qualified request.
 A moved listener still accepts a shutdown request through its new path.
 Use that request to verify that cleanup preserves the entry at the original path.
 The socket type, device, and inode must match before the process removes the entry.
+
+## Cloudflare native program delivery
+
+An ordinary Exec stream owns the guest process group. Dropping it stops the program.
+Workload startup drains bounded execution events in the guest and keeps existing process accounting.
+The execution host stops that process with the guest.
+Cloudflare represents a successful HEAD response with an empty body.
+The adapter returns its status and headers with an empty stream.
+A later fetch reads the Python service response in a separate authenticated request.
+Durable Object batch insertion needs a JavaScript object with enumerable keys.
+A JavaScript Map can yield a successful empty batch. The index now writes both changed entries atomically.

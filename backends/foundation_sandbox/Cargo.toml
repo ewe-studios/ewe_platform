@@ -37,6 +37,8 @@ bytes = "1"
 derive_more = { workspace = true }
 futures = "0.3"
 tracing = { workspace = true }
+# The SHA-256 hasher for downloads, images and streamed workloads.
+sha2 = { version = "0.10" }
 # The run-time loader of libkrun (feature 09). Only the `agent_sandbox krun` role
 # uses it: the library is not linked at build time. This crate takes the latest
 # stable version; two upstream crates in the workspace still pin 0.7 and 0.8, so
@@ -72,9 +74,6 @@ foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-f
 # The gzip decoder and the tar reader of the artifact store.
 flate2 = { version = "1", optional = true }
 tar = { version = "0.4", optional = true }
-# The SHA-256 hasher of a streamed download (feature 03) and of an image
-# commit (feature 12).
-sha2 = { version = "0.10" }
 # The `JsonHash` derive of the generated Firecracker types calls `base85rs` and
 # `sha2`; a derive expands in this crate, so this crate names them.
 base85rs = { version = "0.1", optional = true }

@@ -23,6 +23,7 @@ use foundation_context::env::{Timer, TimerFuture};
 use foundation_context::Ctx;
 use foundation_core::valtron::{initialize_pool, PoolGuard};
 use foundation_sandbox::cloudflare::read_bounded_body;
+use foundation_sandbox::shared::cloudflare::routing::is_workload_stage_path;
 use foundation_sandbox::shared::cloudflare::{is_create_path, route, RouteTarget};
 use foundation_sandbox::shared::control::authorize;
 use foundation_sandbox::shared::driver::{Capabilities, HostCheck, HostReport};
@@ -46,8 +47,7 @@ pub use sandbox_do::SandboxDo;
 
 /// The binding of the agent instance Durable Object.
 pub const AGENT_BINDING: &str = "AGENT_RUNTIME";
-/// The Worker secret that holds the bearer token.
-pub const SANDBOX_TOKEN_SECRET: &str = "SANDBOX_TOKEN";
+pub use foundation_sandbox::cloudflare::SANDBOX_TOKEN_SECRET;
 
 static CTX: OnceLock<Ctx> = OnceLock::new();
 static POOL: OnceLock<PoolGuard> = OnceLock::new();
@@ -170,6 +170,18 @@ pub async fn handle_authenticated(mut request: Request, env: Env) -> worker::Res
         return stub.fetch_with_request(request).await;
     }
 
+    if is_workload_stage_path(&request.path()) {
+        let id = SandboxId::generate(&ctx());
+        let stub = foundation_sandbox::cloudflare::sandbox_object_stub(
+            &env,
+            SANDBOX_BINDING,
+            id.as_str(),
+        )?;
+        let mut request = request.clone_mut()?;
+        request.headers_mut()?.set(SANDBOX_ID_HEADER, id.as_str())?;
+        return stub.fetch_with_request(request).await;
+    }
+
     let limit = limits().max_message_bytes;
     let body = match read_bounded_body(&mut request, limit).await {
         Ok(body) => body,
@@ -189,7 +201,7 @@ pub async fn handle_authenticated(mut request: Request, env: Env) -> worker::Res
     // Step 4: the target.
     match target {
         RouteTarget::Probe => probe_response(&env),
-        RouteTarget::List => forward(&env, INDEX_BINDING, "index", &request, &body, None).await,
+        RouteTarget::List | RouteTarget::WorkloadPreflight => forward(&env, INDEX_BINDING, "index", &request, &body, None).await,
         RouteTarget::NewSandbox => {
             let id = SandboxId::generate(&ctx());
             forward(
@@ -202,7 +214,7 @@ pub async fn handle_authenticated(mut request: Request, env: Env) -> worker::Res
             )
             .await
         }
-        RouteTarget::Sandbox(id) | RouteTarget::Container(id) => {
+        RouteTarget::WorkloadActivate(id) | RouteTarget::Sandbox(id) | RouteTarget::Container(id) => {
             // Step 5: forward and return the response as it is. A container
             // call reaches the same Durable Object as a scoped sandbox call.
             let response = forward(

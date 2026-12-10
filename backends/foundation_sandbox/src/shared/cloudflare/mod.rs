@@ -39,6 +39,7 @@ pub mod platform;
 pub mod routing;
 pub mod store;
 pub mod transport;
+pub mod workload;
 
 #[cfg(feature = "testing")]
 pub mod testing;
