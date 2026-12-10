@@ -1305,3 +1305,17 @@ Real AMD64 and Arm64 Firecracker guests boot Linux 6.1.155 and execute the packa
 The Arm64 archive SHA-256 is `b774088521e1a8ddb37d384ca9d7c0ed279c86b4d03f9239c046921870d52dd0`.
 The bundled AMD64 operator installs a staged version 4 catalog and runs the exact named guest image.
 That staged catalog covers Firecracker. The complete cross-platform release catalog and ordinary preset delivery remain open.
+
+### Temporary WireGuard gateway lease
+
+Dark Tower ran an isolated WireGuard service built from `81526b540ec60f695fa64c42dd35102204090bc0`.
+After the User Datagram Protocol (UDP) listener bound port 42705, the router granted a 45-second lease on external port 42705.
+The Network Address Translation Port Mapping Protocol (NAT-PMP) reply confirmed the same internal port and a 45-second expiry interval.
+The router acknowledged immediate release with a zero-second lifetime.
+The listener exited and the test removed its private settings directory.
+The check requested only one temporary UDP mapping.
+
+The router returned a globally routable Internet Protocol version 4 (IPv4) address.
+Two external address services saw the same address.
+These observations show no evidence of carrier-grade network address translation on the measured path.
+No independently routed, enrolled client was available. Offsite handshake and authenticated sandbox access remain open.

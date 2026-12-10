@@ -927,3 +927,14 @@ The release installer publishes the catalog and applicable image and kernel name
 A Firecracker preset points to the same kernel archive and checksum as the installed release kernel.
 The offline Arm64 image build needs an explicit kernel name before its file-copy operation probes a guest.
 A verified artifact boot checks architecture and command execution. It does not check the ordinary preset or service route.
+
+### Offsite WireGuard enrollment prerequisite
+
+The gateway grants and removes short UDP leases for the isolated Tower listener.
+A mapping response confirms the router state. An outside client must still prove packet delivery and an authenticated request.
+
+A fresh client requests its certificate and binds its public key through the signed invitation's Hypertext Transfer Protocol Secure (HTTPS) origin.
+The client opens the WireGuard tunnel before it saves the verified registration.
+A new offsite runner therefore needs a private route to the enrollment listener and a secure one-time invitation channel.
+After enrollment, the runner can discard that route and verify a saved list over the exposed UDP port only.
+This check can use a disposable runner identity. A separate check covers a Mac that changes networks.

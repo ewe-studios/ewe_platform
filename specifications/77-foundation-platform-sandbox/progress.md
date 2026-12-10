@@ -1687,3 +1687,18 @@ A signed test wrapper added six seconds before starting the same real runner.
 With the configured 60-second limit the runner completed in 17.941 seconds and the block check passed.
 The 2-second check reported a deadline and unknown block support, and the probe process was reaped.
 A separate loaded 30-second run had the same timeout classification after a slow hypervisor check.
+
+### Managed invitation and startup sweep checks
+
+Dark Tower ran both checks from `81526b540ec60f695fa64c42dd35102204090bc0`.
+The signed-invitation check used one private managed listener and two independent client settings directories.
+A separate process issued each invitation while the same listener kept its trust database open.
+Each client enrolled and successfully ran a named list in a fresh process.
+The listener stopped and removed its discovery record. No guest was needed.
+The operator executable has SHA-256 digest `49d56bb384bc27b0170596fa078e72561b3f8f21db7ea5c80ae3c0850e1fff67`.
+This verifies [#1704](https://github.com/ewe-studios/ewe_platform/issues/1704).
+
+All three Linux Firecracker sweep tests passed in the `operator-cli,testing` profile.
+The sweep removed a dead process directory and an old Firecracker directory without a process identifier.
+A live process, the record and enrollment directories, and a sibling driver directory survived.
+This verifies [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707).

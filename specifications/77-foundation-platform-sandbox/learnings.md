@@ -2783,3 +2783,13 @@ A slow hypervisor check reduces the time available to start the runner.
 The report distinguishes startup failure, expiration, and a completed capability check.
 A failed or timed-out runner leaves block support unknown.
 The existing limit override gives a slow host more time without changing remote procedure call (RPC) limits.
+
+### Native startup state ownership
+
+The invitation process reads the persisted issuer identity and signing key.
+The managed listener owns the trust database while it serves both requests.
+A list from each enrolled client shows that issuance leaves the listener available.
+
+The Firecracker sweep requires a valid sandbox identifier and a Firecracker log before checking a directory's age.
+An old sibling directory can have a valid sandbox identifier without belonging to Firecracker.
+The sweep fixture keeps that directory as well as the record and enrollment directories.
