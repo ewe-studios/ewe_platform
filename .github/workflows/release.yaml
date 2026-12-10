@@ -27,6 +27,10 @@ on:
         description: Build and verify only the sandbox packages
         type: boolean
         default: false
+      linked_firecracker_preview:
+        description: Verify the linked Linux Firecracker preview. Requires sandbox_only.
+        type: boolean
+        default: false
       packages:
         description: Bin packages to build (space separated)
         type: string
@@ -218,6 +222,8 @@ jobs:
 
   sandbox:
     name: Sandbox package on ${{ matrix.runner }}
+    env:
+      EWE_SANDBOX_LINKED_FIRECRACKER: ${{ github.event_name == 'workflow_dispatch' && inputs.sandbox_only && inputs.linked_firecracker_preview && '1' || '0' }}
     needs: sandbox-plan
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
@@ -246,7 +252,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            bc binutils bison cpio e2fsprogs flex gcc libelf-dev libseccomp-dev libssl-dev make uidmap xz-utils
+            bc binutils bison cpio e2fsprogs flex gcc libelf-dev libssl-dev make uidmap xz-utils
+          if [[ "$EWE_SANDBOX_LINKED_FIRECRACKER" == 1 ]]; then
+            sudo apt-get install -y --no-install-recommends libseccomp-dev
+          fi
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           unshare --map-auto --map-root-user true
       - name: Build and check the sandbox package
@@ -254,7 +263,6 @@ jobs:
         shell: bash
         env:
           SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
-          EWE_SANDBOX_LINKED_FIRECRACKER: ${{ github.event_name == 'workflow_dispatch' && inputs.sandbox_only && '1' || '0' }}
         run: bash ci/package_sandbox.sh "$SANDBOX_TAG"
 
       - name: Upload the recipe-built sandbox assets

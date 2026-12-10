@@ -20,16 +20,16 @@ use std::time::Duration;
 use foundation_compact::Instant;
 use foundation_context::Ctx;
 use foundation_core::valtron::{
-    Stream as ValtronStream, TaskStatus, execute, from_future, send, task,
+    execute, from_future, send, task, Stream as ValtronStream, TaskStatus,
 };
-use futures::future::{Either, select};
+use futures::future::{select, Either};
 
 use super::linked::{self, LinkedRuntime, MONITOR_CHANNEL, MONITOR_ROLE};
 use crate::native::artifacts::{
-    ArtifactStore, firecracker_default_root, firecracker_default_root_with_progress,
+    firecracker_default_root, firecracker_default_root_with_progress, ArtifactStore,
 };
 use crate::native::driver_files::{
-    file_error, files, kvm_is_openable, path_exists, remove_run_dir_logged, tail,
+    check_linked_kvm, file_error, files, kvm_is_openable, path_exists, remove_run_dir_logged, tail,
     writable_root_lock, write_run_file,
 };
 use crate::native::firecracker::client::FirecrackerClient;
@@ -40,22 +40,22 @@ use crate::native::firecracker::generated::machine_config::MachineConfiguration;
 use crate::native::firecracker::generated::network_interfaces::NetworkInterface;
 use crate::native::firecracker::generated::vsock::Vsock;
 use crate::native::firecracker_network::{
-    FRAME_DESCRIPTOR, GuestNetworkConfig, NetworkLogShutdown, NetworkRuntime,
+    GuestNetworkConfig, NetworkLogShutdown, NetworkRuntime, FRAME_DESCRIPTOR,
 };
-use crate::shared::BoxFuture;
 use crate::shared::driver::{
     Capabilities, CreateProgress, HostCheck, HostReport, LaunchStream, SandboxDriver,
     SlaveEndpoint, StoredRecord, Substrate, SubstrateExit, SubstrateHandle,
 };
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::{ChildProcess, ProcessSpec, SandboxHost};
-use crate::shared::ids::{DriverId, SandboxId, check_socket_path};
+use crate::shared::ids::{check_socket_path, DriverId, SandboxId};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::spec::{
     FsType, GuestArch, KernelSource, NetworkMode, RootFs, RootMode, RootSetup, RootSource,
     SandboxSpec,
 };
-use foundation_nativeapis::native::vfs::{NativeFs, native_fs::NativeFile};
+use crate::shared::BoxFuture;
+use foundation_nativeapis::native::vfs::{native_fs::NativeFile, NativeFs};
 use foundation_nativeapis::shared::vfs::{
     AsyncVfsDirectory as _, AsyncVfsFileSystem as _, VfsFileType,
 };
@@ -976,7 +976,7 @@ async fn spawn(
             }
         }
     };
-    guard.arm_vmm(Arc::clone(&vmm), network.as_ref());
+    guard.arm_vmm(Arc::clone(&vmm), network.as_ref(), plan.lock.clone());
     if let Err(error) =
         write_run_file(&files, &plan.pid_file(), vmm.pid().to_string().into_bytes()).await
     {
@@ -1162,20 +1162,21 @@ async fn configure(
     }
     if step == ConfigStep::Start {
         match api.instance_start().await {
-            Ok(()) => match make_substrate(&ctx, &plan, Arc::clone(&vmm), network) {
-                Ok(substrate) => {
-                    guard.disarm();
-                    (
+            Ok(()) => {
+                match make_substrate(&ctx, &plan, Arc::clone(&vmm), network, Arc::clone(&guard)) {
+                    Ok(substrate) => (
                         FcState {
                             launch: FcLaunch::EmitReady { substrate },
                             guard,
                             api_factory,
                         },
                         TaskStatus::Pending(CreateProgress::Booting),
-                    )
+                    ),
+                    Err(error) => {
+                        fail(guard, api_factory, error.current_context().clone(), &ctx).await
+                    }
                 }
-                Err(error) => fail(guard, api_factory, error.current_context().clone(), &ctx).await,
-            },
+            }
             Err(error) => {
                 let error = configure_error(error.current_context().clone(), &plan, &ctx).await;
                 fail(guard, api_factory, error, &ctx).await
@@ -1482,8 +1483,9 @@ fn make_substrate(
     plan: &FcPlan,
     vmm: Arc<dyn ChildProcess>,
     network: Option<NetworkRuntime>,
+    launch_guard: Arc<LaunchGuard>,
 ) -> SandboxResult<Substrate> {
-    let handle = FcHandle::new(
+    let mut handle = FcHandle::new(
         ctx.clone(),
         vmm,
         files(ctx)?,
@@ -1491,6 +1493,8 @@ fn make_substrate(
         plan.lock.clone(),
         network,
     );
+    // The result can drop before the controller registers the guest.
+    handle.launch_guard = Some(launch_guard);
     Ok(Substrate {
         endpoint: SlaveEndpoint::FirecrackerVsock {
             uds: plan.vsock_socket(),
@@ -1593,7 +1597,7 @@ async fn log_tail(ctx: &Ctx, plan: &FcPlan) -> Vec<u8> {
 
 async fn probe_kvm(files: &NativeFs, linked: bool) -> HostCheck {
     if linked {
-        let result = linked::check_kvm(files).await;
+        let result = check_linked_kvm(files).await;
         return HostCheck {
             name: "kvm".into(),
             ok: result.is_ok(),
@@ -1724,6 +1728,7 @@ struct GuardParts {
     vmm: Option<Arc<dyn ChildProcess>>,
     run_dir: PathBuf,
     network_diagnostics: Option<NetworkLogShutdown>,
+    writable_root_lock: Option<Arc<NativeFile>>,
 }
 
 impl GuardParts {
@@ -1732,6 +1737,7 @@ impl GuardParts {
             let _ = vmm.signal(libc::SIGKILL);
             let _ = vmm.wait().await;
         }
+        drop(self.writable_root_lock);
         if let Some(done) = self.network_diagnostics {
             if let Err(error) = done.finish().await {
                 tracing::debug!(%error, "the Firecracker diagnostic writer did not finish cleanly");
@@ -1757,15 +1763,22 @@ impl LaunchGuard {
             vmm: None,
             run_dir,
             network_diagnostics: None,
+            writable_root_lock: None,
         });
     }
 
     /// Records the started process.
-    fn arm_vmm(&self, vmm: Arc<dyn ChildProcess>, network: Option<&NetworkRuntime>) {
+    fn arm_vmm(
+        &self,
+        vmm: Arc<dyn ChildProcess>,
+        network: Option<&NetworkRuntime>,
+        writable_root_lock: Option<Arc<NativeFile>>,
+    ) {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(parts) = inner.as_mut() {
             parts.vmm = Some(vmm);
             parts.network_diagnostics = network.and_then(NetworkRuntime::diagnostics);
+            parts.writable_root_lock = writable_root_lock;
         }
     }
 
@@ -1812,6 +1825,7 @@ pub struct FcHandle {
     /// The guest link. It stops when this handle stops it or drops.
     network: Mutex<Option<NetworkRuntime>>,
     network_diagnostics: Option<NetworkLogShutdown>,
+    launch_guard: Option<Arc<LaunchGuard>>,
 }
 
 impl FcHandle {
@@ -1834,6 +1848,7 @@ impl FcHandle {
             lock: std::sync::Mutex::new(lock),
             network_diagnostics: network.as_ref().and_then(NetworkRuntime::diagnostics),
             network: Mutex::new(network),
+            launch_guard: None,
         }
     }
 
@@ -1959,7 +1974,11 @@ impl SubstrateHandle for FcHandle {
             self.fs
                 .remove_directory_tree_async(self.run_dir.clone())
                 .await
-                .map_err(|error| file_error("remove Firecracker run directory", error).into())
+                .map_err(|error| file_error("remove Firecracker run directory", error))?;
+            if let Some(guard) = &self.launch_guard {
+                guard.disarm();
+            }
+            Ok(())
         })
     }
 

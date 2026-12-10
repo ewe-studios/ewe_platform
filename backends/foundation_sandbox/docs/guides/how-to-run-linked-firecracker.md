@@ -11,6 +11,10 @@ Build the linked preview package for a staged test. The public release uses the
 external Firecracker monitor by default. The preview loads the upstream secure
 computing mode (seccomp) syscall filters.
 
+For a hosted preview, select both `sandbox_only` and
+`linked_firecracker_preview` in the Release binaries workflow. The preview
+switch defaults to off. Tag builds keep the public package settings.
+
 Before a production release can select the linked monitor, its package must
 verify the upstream jailer or equivalent confinement. The production check must
 verify filesystem isolation, a dedicated process identity, and control group

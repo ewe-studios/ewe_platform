@@ -3,7 +3,9 @@
 use std::io;
 #[cfg(feature = "cli")]
 use std::mem::size_of;
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::fd::OwnedFd;
+#[cfg(feature = "cli")]
+use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::net::UnixDatagram;
 use std::path::PathBuf;
 
@@ -37,52 +39,6 @@ struct Launch {
     socket: String,
     id: SandboxId,
     log: String,
-}
-
-/// Check the Linux device and discard an empty test virtual machine.
-pub(crate) async fn check_kvm(
-    files: &foundation_nativeapis::native::vfs::NativeFs,
-) -> io::Result<()> {
-    let device = files
-        .canonicalize_path_async(PathBuf::from("/dev/kvm"))
-        .await
-        .map_err(|error| io::Error::other(error.current_context().to_string()))?;
-    let (complete, result) = futures::channel::oneshot::channel();
-    foundation_core::valtron::run_background_job(move || {
-        let _ = complete.send(check_kvm_device(&device));
-    })
-    .map_err(|error| io::Error::other(error.to_string()))?;
-    result.await.map_err(io::Error::other)?
-}
-
-fn check_kvm_device(device: &std::path::Path) -> io::Result<()> {
-    const GET_API_VERSION: libc::c_ulong = 0xae00;
-    const CREATE_VM: libc::c_ulong = 0xae01;
-    const API_VERSION: libc::c_int = 12;
-
-    let file = std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(device)?;
-    // SAFETY: The open device owns the descriptor. This command has no pointer argument.
-    let version = unsafe { libc::ioctl(file.as_raw_fd(), GET_API_VERSION, 0) };
-    if version < 0 {
-        return Err(io::Error::last_os_error());
-    }
-    if version != API_VERSION {
-        return Err(io::Error::new(
-            io::ErrorKind::Unsupported,
-            format!("KVM API version {version}, expected {API_VERSION}"),
-        ));
-    }
-    // SAFETY: Type zero requests an empty default virtual machine.
-    let vm = unsafe { libc::ioctl(file.as_raw_fd(), CREATE_VM, 0) };
-    if vm < 0 {
-        return Err(io::Error::last_os_error());
-    }
-    // SAFETY: A successful CREATE_VM returns a new owned descriptor.
-    drop(unsafe { OwnedFd::from_raw_fd(vm) });
-    Ok(())
 }
 
 fn invalid(reason: &str) -> io::Error {
