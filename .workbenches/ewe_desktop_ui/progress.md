@@ -394,3 +394,10 @@ The Linux feature combination check rejects the legacy expression for the maximu
 The associated constant produces the same native byte sequence and passes a focused Clippy check.
 The hosted package check remains pending.
 [Linux epoll lint issue](https://github.com/ewe-studios/ewe_platform/issues/1886)
+
+### Check the continuous integration failure report
+
+The continuous integration package passes strict Clippy for all targets on macOS.
+A focused executable checks package order, report details, and the returned error text.
+The Linux executable replacement regression awaits execution.
+[Linux documentation runner issue](https://github.com/ewe-studios/ewe_platform/issues/1864)

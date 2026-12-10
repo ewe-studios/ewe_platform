@@ -367,7 +367,7 @@ async fn execute(ctx: TaskContext, names: Vec<String>, options: Options, many: b
             }
         }
         if !reports.is_empty() {
-            failures.push((name, reports));
+            failures.push((name.as_str(), reports));
         }
     }
     if many {
@@ -377,12 +377,16 @@ async fn execute(ctx: TaskContext, names: Vec<String>, options: Options, many: b
             failures.len()
         );
     }
+    report_failures(failures, many)
+}
+
+fn report_failures(failures: Vec<(&str, Vec<Report>)>, many: bool) -> TaskResult {
     if failures.is_empty() {
         return Ok(());
     }
     let mut names = Vec::new();
     for (name, reports) in failures {
-        names.push(name.as_str());
+        names.push(name);
         if many {
             for (note, lines) in reports {
                 eprintln!("{note}");
