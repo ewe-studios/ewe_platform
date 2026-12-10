@@ -4957,6 +4957,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "ewe_apple_observer_sources"
+version = "0.1.0"
+
+[[package]]
 name = "ewe_platform"
 version = "0.0.6"
 dependencies = [

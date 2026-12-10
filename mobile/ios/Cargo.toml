@@ -1,0 +1,22 @@
+[package]
+name = "ewe_apple_observer_sources"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+license.workspace = true
+description = "Canonical Swift sources for Apple test observers."
+include = [
+  "Cargo.toml",
+  "cargo/src/lib.rs",
+  "Sources/EweObservationSupport/ObservationModels.swift",
+  "Sources/EweMacOSObservations/Observations.swift",
+  "Sources/EweDesktopObserver/main.swift",
+]
+
+[lib]
+path = "cargo/src/lib.rs"
+
+[lints]
+workspace = true
