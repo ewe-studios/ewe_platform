@@ -411,6 +411,13 @@ The hosted desktop cases await the corrected revision.
 [Failing desktop job](https://github.com/ewe-studios/ewe_platform/actions/runs/48588997162/job/149309083077)
 [Desktop fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1867)
 
+### Check the browser smoke test lints
+
+The browser package check reports five strict lints in its smoke tests.
+The correction keeps the page fixture bytes and both browser greeting scenarios.
+The source passes the Rust formatting check. The browser package check remains pending.
+[Browser smoke lint issue](https://github.com/ewe-studios/ewe_platform/issues/1887)
+
 ### Check the AgentRPC package failures
 
 The strict Linux audit reports three failures in the native fixture, command usage, and feature free test.
