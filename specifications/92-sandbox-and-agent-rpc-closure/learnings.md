@@ -1386,3 +1386,10 @@ Firefox refused to start as root with another account's home.
 The smoke harness reported a remote debugging port timeout after the process exited.
 The same container opened the port when the Firefox child used its own profile as its home.
 Both trials logged the same user namespace warning.
+
+### Match the AI feature profiles to runner tools
+
+The full feature matrix selects CUDA through both llama.cpp and Candle.
+The default CPU image cannot compile these variants.
+Name the verified CPU profiles in the package plan.
+Use a CUDA image for checks that require its compiler.

@@ -2173,3 +2173,11 @@ The exact runner image reproduced all four failures with a root process and an i
 The same setup passed all 17 smoke tests in 4.16 seconds after the fix.
 Strict Clippy passed for all targets in the browser test profile.
 See [issue #1894](https://github.com/ewe-studios/ewe_platform/issues/1894).
+
+### Run AI checks on CPU runners
+
+The default Linux audit ran all feature combinations for `foundation_ai`.
+The CUDA dependency failed at its build script because the image has no CUDA compiler.
+The Linux CI image now passes lint for the normal and minimal CPU profiles.
+The existing warning policy and CUDA-specific builds stay in effect.
+[#1674](https://github.com/ewe-studios/ewe_platform/issues/1674)
