@@ -158,6 +158,33 @@ fn ctx() -> RpcCtx {
     RpcCtx::background().with_deadline(Duration::from_secs(15))
 }
 
+#[test]
+fn h2c_rejects_encrypted_schemes_before_dial() {
+    use foundation_connectrpc::TransportError;
+    use foundation_core::url::Uri;
+    use foundation_netio::shared::http::{
+        Proto, RequestDescriptor, SimpleHeaders, SimpleMethod, SimpleUrl,
+    };
+
+    for scheme in ["https", "wss"] {
+        // A reserved hostname makes the old path fail at address resolution.
+        // The scheme error must take precedence without trying to resolve it.
+        let url = format!("{scheme}://not-a-server.invalid/fixture.Service/Unary");
+        let request = RequestDescriptor {
+            proto: Proto::HTTP20,
+            request_url: SimpleUrl::url_only(url.clone()),
+            request_uri: Uri::parse(&url).expect("valid test address"),
+            headers: SimpleHeaders::new(),
+            method: SimpleMethod::POST,
+        };
+        assert!(matches!(
+            H2Transport::new().open(request),
+            Err(TransportError::Protocol(message))
+                if message == "the cleartext HTTP/2 transport requires an unencrypted request URI"
+        ));
+    }
+}
+
 #[valtron_test]
 async fn unary_over_h2c() {
     let (addr, shutdown) = start_h2_server();

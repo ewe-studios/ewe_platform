@@ -1350,3 +1350,11 @@ The passing Linux audit uses named all-target checks. It checks the
 default sandbox, guest, command-line tool, installer, Cloudflare, Docker,
 and libkrun profiles without enumerating every feature combination.
 [Linux audit](https://github.com/ewe-studios/ewe_platform/actions/runs/48439464237/job/148797724371)
+
+### Keep encrypted URI requests off the cleartext transport
+
+The Cloud Run example uses two transport legs.
+It uses HTTPS to the ingress and cleartext HTTP/2 from the ingress to its service.
+That receipt does not verify a direct TLS connection by the native HTTP/2 transport.
+The regression now checks that encrypted URI schemes fail before address resolution.
+[Issue #1883](https://github.com/ewe-studios/ewe_platform/issues/1883)

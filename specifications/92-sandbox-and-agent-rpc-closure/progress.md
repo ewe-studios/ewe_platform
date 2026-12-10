@@ -2107,3 +2107,11 @@ updates Deno, Rustls, Cookie, and RSA. The default branch still contains
 the older resolution. The wider direct entropy audit remains open.
 [#447](https://github.com/ewe-studios/ewe_platform/issues/447)
 [#453](https://github.com/ewe-studios/ewe_platform/issues/453)
+
+### Cleartext HTTP/2 URI guard
+
+The HTTP version 2 over cleartext (h2c) transport now rejects encrypted Uniform Resource Identifier (URI) schemes before a dial.
+The new regression failed before the guard. It now passes with the other 15 dial and stream cases on Linux.
+Strict Clippy passes for the ConnectRPC library and the stream test.
+Feature 14 still requires Transport Layer Security (TLS) with a verified certificate and negotiated HTTP/2.
+[Issue #1883](https://github.com/ewe-studios/ewe_platform/issues/1883)

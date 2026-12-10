@@ -479,6 +479,12 @@ impl Transport for H2Transport {
     }
 
     fn open(&self, request: RequestDescriptor) -> Result<TransportStream, TransportError> {
+        let scheme = request.request_uri.scheme();
+        if scheme.is_https() || scheme.is_wss() {
+            return Err(TransportError::Protocol(
+                "the cleartext HTTP/2 transport requires an unencrypted request URI".to_string(),
+            ));
+        }
         let host = request
             .request_uri
             .host_str()
