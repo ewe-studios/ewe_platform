@@ -65,8 +65,12 @@ enum HostsCommand {
     /// Revoke a device previously paired with this `WireGuard` host.
     #[cfg(all(unix, feature = "native-wireguard"))]
     Revoke {
-        /// The device name used at enrollment.
-        device: HostName,
+        /// The device name used at enrollment, when unique.
+        #[arg(required_unless_present = "peer_key", conflicts_with = "peer_key")]
+        device: Option<HostName>,
+        /// The public `WireGuard` key of one enrolled device.
+        #[arg(long)]
+        peer_key: Option<String>,
     },
     /// Add an existing control plane.
     #[command(args_conflicts_with_subcommands = true, arg_required_else_help = true)]
@@ -142,8 +146,8 @@ pub(super) async fn run(ctx: Ctx, args: HostsArgs, limits: SandboxLimits) -> i32
         }
     }
     #[cfg(all(unix, feature = "native-wireguard"))]
-    if let Some(HostsCommand::Revoke { device }) = &args.command {
-        match revoke_wireguard_device(&ctx, device).await {
+    if let Some(HostsCommand::Revoke { device, peer_key }) = &args.command {
+        match revoke_wireguard_device(&ctx, device.as_ref(), peer_key.as_deref()).await {
             Ok(()) => return 0,
             Err(error) => {
                 eprintln!("sandbox hosts: {error}");
@@ -201,11 +205,22 @@ async fn wireguard_invitation_origin(ctx: &Ctx) -> Result<String, NamedHostError
 }
 
 #[cfg(all(unix, feature = "native-wireguard"))]
-async fn revoke_wireguard_device(ctx: &Ctx, device: &HostName) -> Result<(), NamedHostError> {
+async fn revoke_wireguard_device(
+    ctx: &Ctx,
+    device: Option<&HostName>,
+    peer_key: Option<&str>,
+) -> Result<(), NamedHostError> {
+    use crate::native::wireguard::WireGuardHost;
+
     let state = wireguard_state_files(ctx).await?;
-    crate::native::wireguard::WireGuardHost::revoke_device(ctx, state, &device.to_string())
-        .await
-        .map_err(|_| NamedHostError::RegistryFailure)
+    let result = match (device, peer_key) {
+        (Some(name), None) => WireGuardHost::revoke_device(ctx, state, &name.to_string()).await,
+        (None, Some(key)) => WireGuardHost::revoke_peer(ctx, state, key).await,
+        _ => return Err(NamedHostError::RegistryFailure),
+    };
+    result.map_err(|error| NamedHostError::TransportFailure {
+        reason: error.to_string(),
+    })
 }
 
 async fn list_hosts(
@@ -358,7 +373,7 @@ pub async fn register(
             }
             let invitation = read_enrollment_stdin(limits.max_error_message).await?;
             let files = host_files(&ctx).await?;
-            crate::host_client::enroll_native_wireguard_host(
+            let (host, peer_key) = crate::host_client::enroll_native_wireguard_device(
                 ctx,
                 files,
                 name,
@@ -367,7 +382,9 @@ pub async fn register(
                 invitation.expose(),
                 limits,
             )
-            .await
+            .await?;
+            eprintln!("WireGuard device public key: {peer_key}");
+            Ok(host)
         }
         AddHost::Cloudflare {
             name,

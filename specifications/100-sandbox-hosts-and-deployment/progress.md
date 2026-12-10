@@ -895,3 +895,10 @@ The file system preserves non-Unicode path bytes and the operating system error.
 A physical Firecracker guest read its configured DNS proxy from `/etc/resolv.conf`.
 The guest stopped, the list was empty, and the private fixture was removed.
 The guest archive materialization audit remains open in [#1739](https://github.com/ewe-studios/ewe_platform/issues/1739).
+
+### Selective WireGuard device revocation
+
+A shared device name leaves all matching registrations active and lists their public keys.
+An operator can revoke a single public key. A unique active device name remains valid.
+Two isolated client settings verified that only the selected device loses access.
+The other device used its saved sandbox name for a command and stopped the guest.

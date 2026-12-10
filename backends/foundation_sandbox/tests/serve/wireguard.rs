@@ -373,3 +373,73 @@ fn saved_sandbox_credentials_work_over_wireguard_in_both_modes() {
     drop(route);
     std::fs::remove_dir_all(directory).expect("remove the test state");
 }
+
+#[cfg(feature = "native-wireguard")]
+#[test]
+fn shared_device_name_must_select_one_public_key() {
+    use foundation_sandbox::native::wireguard::WireGuardHost;
+    use std::io::Write as _;
+    use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
+
+    let ctx = super::ctx(94);
+    let directory =
+        std::env::temp_dir().join(format!("ewe-sandbox-revoke-{}", SandboxId::generate(&ctx)));
+    let storage = directory.join("wireguard");
+    std::fs::DirBuilder::new()
+        .recursive(true)
+        .mode(0o700)
+        .create(&storage)
+        .expect("create private fixture");
+    let file = storage.join("host.toml");
+    let keys = [[11; 32], [22; 32]];
+    let peers = keys.map(foundation_wireguard::PeerId);
+    let mut value = serde_json::json!({
+        "keys": {"identity": vec![3; 32], "mesh_seed": vec![4; 32]},
+        "bindings": [],
+        "endpoint": "https://127.0.0.1:7070"
+    });
+    for (index, peer) in peers.iter().enumerate() {
+        let addr = foundation_wireguard::native::node::derive_tunnel_ip(peer);
+        let record = foundation_wireguard::PeerRecord::new(
+            *peer,
+            addr,
+            Vec::new(),
+            foundation_wireguard::Capabilities::default(),
+        );
+        value["bindings"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({
+                "fingerprint": index.to_string(),
+                "client_name": "shared-alias",
+                "revoked": false,
+                "peer": record,
+            }));
+    }
+    std::fs::OpenOptions::new()
+        .mode(0o600)
+        .create_new(true)
+        .write(true)
+        .open(&file)
+        .unwrap()
+        .write_all(toml::to_string(&value).unwrap().as_bytes())
+        .unwrap();
+    let files = NativeFs::new(&directory).expect("open isolated filesystem");
+    let before = std::fs::read(&file).unwrap();
+    crate::pool::block_on(async {
+        let error = WireGuardHost::revoke_device(&ctx, files.clone(), "shared-alias")
+            .await
+            .expect_err("a shared alias is ambiguous");
+        for peer in &peers {
+            assert!(error.to_string().contains(&peer.to_base64()));
+        }
+        assert_eq!(std::fs::read(&file).unwrap(), before);
+        WireGuardHost::revoke_peer(&ctx, files, &peers[0].to_base64())
+            .await
+            .expect("select one public key");
+    });
+    let after: toml::Value = toml::from_str(&std::fs::read_to_string(file).unwrap()).unwrap();
+    assert_eq!(after["bindings"][0]["revoked"].as_bool(), Some(true));
+    assert_eq!(after["bindings"][1]["revoked"].as_bool(), Some(false));
+    std::fs::remove_dir_all(directory).expect("remove private test state");
+}

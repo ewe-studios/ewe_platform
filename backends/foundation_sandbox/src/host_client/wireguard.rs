@@ -55,6 +55,23 @@ pub async fn enroll_native_wireguard_host<F>(
 where
     F: AsyncVfsFileSystem + DeploymentFileLocks + Clone,
 {
+    enroll_native_wireguard_device(ctx, files, name, address, port, invitation, limits)
+        .await
+        .map(|(host, _)| host)
+}
+
+pub(crate) async fn enroll_native_wireguard_device<F>(
+    ctx: Ctx,
+    files: F,
+    name: HostName,
+    address: String,
+    port: u16,
+    invitation: &str,
+    limits: SandboxLimits,
+) -> Result<(RegisteredHost, PeerId), NamedHostError>
+where
+    F: AsyncVfsFileSystem + DeploymentFileLocks + Clone,
+{
     if invitation.len() > limits.max_error_message || address.is_empty() || port == 0 {
         return Err(NamedHostError::InvalidEnrollmentInvitation);
     }
@@ -89,7 +106,7 @@ where
     if session.identity != invite.identity {
         return Err(NamedHostError::HostIdentityChanged { name });
     }
-    save_host(
+    let host = save_host(
         &ctx,
         registry,
         FileHostCredentials::new(files, &limits),
@@ -98,7 +115,8 @@ where
         session,
         &saved,
     )
-    .await
+    .await?;
+    Ok((host, PeerId(*device.public().as_bytes())))
 }
 
 async fn bind_peer(

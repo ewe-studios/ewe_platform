@@ -69,6 +69,8 @@ pub use enrollment::{connect_native_mtls_host, enroll_native_https_host};
 #[cfg(all(unix, feature = "native-wireguard"))]
 pub(crate) mod wireguard;
 
+#[cfg(all(unix, feature = "native-wireguard", feature = "cli"))]
+pub(crate) use wireguard::enroll_native_wireguard_device;
 #[cfg(all(unix, feature = "native-wireguard"))]
 pub use wireguard::enroll_native_wireguard_host;
 

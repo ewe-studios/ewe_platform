@@ -58,3 +58,19 @@ A revoked device failed to connect. Both test machines removed their temporary c
 
 The native macOS client and outside-network scenarios remain open.
 Optional invitation source restrictions and binding an invitation to a preselected device key remain open.
+
+### Scenario: Revoke one device with a shared name
+
+```gherkin
+Given two devices enroll with the same host alias
+When the operator asks the host to revoke that name
+Then the host lists both public device keys and preserves both enrollments
+When the operator revokes one public key
+Then only that device loses access
+And the other device can use its saved sandbox name in a new process
+```
+
+The Tower command-line test verified the ambiguous result and access from both clients.
+It revoked one key, denied that client, and ran a command from the other client's saved name.
+The command returned `selective-revocation-retained-device`. The sandbox stopped and the final list was empty.
+Tracked in [#1790](https://github.com/ewe-studios/ewe_platform/issues/1790).

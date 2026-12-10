@@ -694,3 +694,9 @@ The default network mode has no guest name server configuration.
 Docker provides its own resolver file in the simple container fixture.
 The Firecracker test selects host networking and reads the guest file.
 The observed address belongs to the host-managed DNS proxy.
+
+### Shared WireGuard device names
+
+Each client selects its own host alias. Two clients can select the same name and have different keys.
+The host uses the public peer key as the unique revocation selector.
+The stored certificate binding and the client's saved routes keep their existing formats.

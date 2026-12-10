@@ -134,26 +134,54 @@ impl WireGuardHost {
         Ok(record.endpoint)
     }
 
-    /// Revoke the peer registrations issued for a device name.
+    /// Revoke one active peer registered under a device name.
     ///
     /// # Errors
-    /// Returns an error for an unknown device or a private storage failure.
+    /// Returns an error for an unknown or ambiguous name, or a storage failure.
     pub async fn revoke_device(ctx: &Ctx, fs: NativeFs, name: &str) -> ConnectResult<()> {
+        Self::revoke_matching(ctx, fs, |binding| binding.client_name == name).await
+    }
+
+    /// Revoke one active device identified by its base64 public key.
+    ///
+    /// # Errors
+    /// Returns an error when no active device has this key or private storage fails.
+    pub async fn revoke_peer(ctx: &Ctx, fs: NativeFs, public_key: &str) -> ConnectResult<()> {
+        Self::revoke_matching(ctx, fs, |binding| binding.peer.id.to_base64() == public_key).await
+    }
+
+    async fn revoke_matching(
+        ctx: &Ctx,
+        fs: NativeFs,
+        matches: impl Fn(&Binding) -> bool + Send,
+    ) -> ConnectResult<()> {
         let files = RegistryFiles::new(ctx, fs);
         let _guard = files.lock(DIRECTORY, "host.lock").await.map_err(internal)?;
         let mut record = load_record(&files).await?;
-        let mut found = false;
-        for binding in &mut record.bindings {
-            if binding.client_name == name {
-                binding.revoked = true;
-                found = true;
-            }
-        }
-        if !found {
+        let mut matching = record
+            .bindings
+            .iter_mut()
+            .filter(|binding| !binding.revoked && matches(binding));
+        let Some(binding) = matching.next() else {
             return Err(
-                ConnectError::new(Code::NotFound, "no enrolled device has this name").into(),
+                ConnectError::new(Code::NotFound, "no active enrolled device matches").into(),
             );
+        };
+        let mut choices = matching.map(|entry| entry.peer.id).collect::<Vec<_>>();
+        if !choices.is_empty() {
+            choices.push(binding.peer.id);
+            choices.sort();
+            let choices = choices.iter().map(PeerId::to_base64).collect::<Vec<_>>();
+            return Err(ConnectError::new(
+                Code::FailedPrecondition,
+                format!(
+                    "more than one active device has this name. Use --peer-key with one of: {}",
+                    choices.join(", ")
+                ),
+            )
+            .into());
         }
+        binding.revoked = true;
         files
             .write_private_file(DIRECTORY, RECORD, &record)
             .await

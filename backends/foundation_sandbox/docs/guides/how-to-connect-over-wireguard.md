@@ -34,6 +34,7 @@ ewe_sandbox hosts add wireguard darktower --addr 192.168.128.24 --port 51820 \
 
 Delete the copy of the invitation on each machine after the registration succeeds.
 The client saves its own private key and its verified host identity. Keep the client settings between runs.
+Record the displayed WireGuard device public key for the host operator.
 
 ## Reconnect by name
 
@@ -61,6 +62,15 @@ ewe_sandbox hosts revoke darktower
 ```
 
 Run `ewe_sandbox list --host darktower` again on the client. The saved device must fail to connect.
+
+When two active devices share the enrollment name, the command lists their public WireGuard keys.
+It leaves both devices active. Copy the key of the device that you want to revoke.
+
+```sh
+ewe_sandbox hosts revoke --peer-key '<public WireGuard key>'
+```
+
+Run the named command from both clients. Only the selected client loses access.
 
 ## What the verification covers
 
