@@ -1210,3 +1210,10 @@ The native build alone uses `foundation_compact` directly. The manifest now decl
 An HTTP status and an anchor match verify that the guide destination exists.
 The release recipe and actual guest result need their own checks.
 [Feature 17 evidence](features/17-release-and-pages/feature.md#published-guide-link-verification)
+
+## Check downloaded Firecracker artifacts with a real boot
+
+The artifact job completes before the separate runtime job can start.
+The runtime job verifies both guest certificates and both host service responses.
+A skipped dedicated variant gives no test result for that variant.
+[Hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/48431071697)

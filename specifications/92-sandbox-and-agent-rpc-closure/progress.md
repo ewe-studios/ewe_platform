@@ -1921,3 +1921,13 @@ The default and minimal Cloudflare WebAssembly checks pass.
 The Feature 17 crawl passes 37 local page or anchor destinations and 15 external links or assets.
 The release remains `agent_sandbox-v0.0.8`.
 [Feature 17 evidence](features/17-release-and-pages/feature.md#published-guide-link-verification)
+
+## Verify the hosted sandbox and downloaded Firecracker demo
+
+The hosted run passes four jobs at `0bdc7d3d8e0dfef76994b9b087b9302b38fe6c6d`.
+The jobs cover Cloudflare, native Linux with explicit libkrun, artifact creation, and the downloaded demo.
+The demo starts two Firecracker guests. Both guests validate the public certificate of the test site.
+The host receives `firecracker-first` and `firecracker-second` from their Python services.
+The second service remains available after the first guest stops.
+The separate two-agent AMD64 variant is skipped in this run.
+[Hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/48431071697) · [Downloaded demo job](https://github.com/ewe-studios/ewe_platform/actions/runs/48431071697/job/148766890590)
