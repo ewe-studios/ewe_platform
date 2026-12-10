@@ -400,3 +400,38 @@ earlier T7 fixture variants. The test removes its caller credential.
 
 The tracked local Miniflare test passes on Linux. It also rejects a prompt
 above the request limit before a second model call.
+
+### Feature 06 typed request on a registrar-managed container
+
+The native agent and registrar binaries come from integration source `8fbeb683b`.
+The test starts the registrar as process 1 in a fresh AMD64 container with network isolation.
+A loopback model fixture supplies the expected model text.
+The client sends Connect `GetCapabilities`, `CreateInstance`, and `ChatStream` to the declared TCP port.
+It checks the typed text, one Done event, and a successful terminal frame.
+Destroy and list prove that no instance remains. The registrar exits with code zero and the test removes the container.
+
+This verifies the native TCP entry with the registrar.
+The owner-only Unix socket, hosted container handle, and four-image publication chain remain separate acceptance items.
+
+### Feature 06 local model image chain
+
+A local Linux AMD64 build extends the pinned `ewe-platform-ci` image with three images.
+The model image adds llama.cpp and the pinned SmolLM2 model.
+The agent image adds the verified model-enabled `ai_agentrpc` executable.
+The demonstration image adds the registrar and its service manifests.
+Each image preserves the preceding root filesystem layers and adds exactly one layer.
+The four image descriptors have 19, 20, 21, and 22 root filesystem layers.
+
+| Image | Local descriptor digest |
+| --- | --- |
+| Continuous integration base | `sha256:bd8be317652fdca5df0deb7b6d4e1c7768b75a2a220dfd9cf2fbce1c0f27e7f7` |
+| Model base | `sha256:1ccc7876a30a6410f63497a78e03fefa9ea730287116a7f4b32f97e1b59457d8` |
+| Agent server | `sha256:b53e2e2bf4efc1de0e4df288ff864f68108659395ca50e9b1be87d69f106d198` |
+| Demonstration | `sha256:e9e8d27b33ab0a81ea15f40db540609055956c5038f327e56c04fcda0e1391b5` |
+
+The registrar starts the real model service as a child and reports it ready.
+The typed Connect stream returns model text, one Done event, and a successful terminal frame.
+The client destroys the instance and verifies the empty list.
+The registrar exits with code zero, and the test removes its container.
+Task T6 still needs a hosted deployment and a typed call through the Spec 77 container handle.
+The image publication also remains open.

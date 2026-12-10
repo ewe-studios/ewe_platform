@@ -61,3 +61,20 @@ The temporary fixture sends only the configured model request through that
 binding. The provider response still runs through the example's client and
 parser.
 [Cloudflare HTTP service bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/http/)
+
+### Verify typed model frames in the container
+
+The model reply in the test must include the required provider fields before the agent can decode its text.
+The fixture uses the complete server-sent event response and validates the agent's typed terminal frame.
+The test runs the registrar as container process 1, so an extra init supervisor does not mask shutdown behavior.
+
+### Feature 06 model image build environment
+
+The pinned llama.cpp source is `5b1ba66b59ef0e53d614ef525e6c1541855d3ca2`.
+The Dark Tower build used newer runtime libraries than the pinned continuous integration image.
+The executable failed on missing GNU C and OpenSSL versions.
+Building from the same source inside the pinned image resolved the mismatch.
+The final executable digest is `815c23db6349e1ce08d8ca40c2789a06533f8dbd7699467825411f6e084bc1a9`.
+The model file digest is `ed5fa30c487b282ec156c29062f1222e5c20875a944ac98289dbd242e947f747`.
+The model-enabled agent digest is `5954b0cebf911ee0caa383158d0f12d496d27460f33955be0237fc4463f40f0d`.
+The agent artifact comes from the verified AMD64 job in workflow run 47992915759.
