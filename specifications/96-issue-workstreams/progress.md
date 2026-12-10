@@ -97,3 +97,9 @@ The manifest contract command validates the schema and consumer copies.
 Both conditional examples pass with all features and without default features.
 Six header cases and the overlay case pass without default features in ConnectRPC.
 [Issue 1780](https://github.com/ewe-studios/ewe_platform/issues/1780) tracks these failures.
+
+## Check release catalog archives in one pass
+
+The strict lint passes for the release catalog fixture.
+All three release tool tests pass on Linux.
+[Catalog test lint](https://github.com/ewe-studios/ewe_platform/issues/1809)

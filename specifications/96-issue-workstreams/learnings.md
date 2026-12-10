@@ -296,3 +296,10 @@ Keep the runtime-neutral durable protocol tests active in both modes.
 Task registration alone does not expose a public command.
 The ConnectRPC fixtures need a native client in every host test configuration.
 The fixture dependency enables that client without changing production features.
+
+## Keep equivalent catalog assertions together
+
+The catalog test exceeded its strict size check after it gained Python assets.
+Check both archive arrays in their catalog order.
+Keep explicit totals and all name and checksum assertions.
+[Catalog test lint](https://github.com/ewe-studios/ewe_platform/issues/1809)

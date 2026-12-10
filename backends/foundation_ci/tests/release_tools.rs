@@ -362,9 +362,9 @@ fn sandbox_catalog_task_writes_verified_recipe_assets() {
         include_str!("../../../ci/sandbox-release/firecracker/Kernelfile"),
         include_str!("../../../ci/sandbox-release/libkrun/Kernelfile"),
     ];
-    for (kernel, recipe) in document["kernels"]
-        .as_array()
-        .unwrap()
+    let kernels = document["kernels"].as_array().unwrap();
+    assert_eq!(kernels.len(), 4);
+    for (kernel, recipe) in kernels
         .iter()
         .zip([recipes[0], recipes[0], recipes[1], recipes[1]])
     {
@@ -376,12 +376,7 @@ fn sandbox_catalog_task_writes_verified_recipe_assets() {
             .unwrap();
         assert_eq!(kernel["name"], format!("ewe/linux-kernel:{version}"));
     }
-    for (index, name) in files.iter().enumerate() {
-        let entry = if index < 4 {
-            &document["guests"][index]
-        } else {
-            &document["kernels"][index - 4]
-        };
+    for (entry, name) in guests.iter().chain(kernels).zip(&files) {
         assert_eq!(entry["file"], *name);
         assert_eq!(
             entry["sha256"],
