@@ -282,6 +282,10 @@ The aggregate hosted run fails the strict native build script check and the broa
 [Native build script issue](https://github.com/ewe-studios/ewe_platform/issues/1833)
 [Todo build issue](https://github.com/ewe-studios/ewe_platform/issues/1718)
 
+The native build script passes strict Clippy with and without desktop launch.
+The desktop run stages the exact splash image in the launch bundle.
+The next hosted package run must confirm the full native lint check.
+
 ### Share browser observations
 
 The browser runtime exports text, viewport bounds, and identity measurements from its JavaScript package.

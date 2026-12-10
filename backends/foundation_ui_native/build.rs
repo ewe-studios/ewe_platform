@@ -1,6 +1,6 @@
 //! Bundle the Hello desktop application's launch assets.
 
-fn main() -> std::io::Result<()> {
+fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     #[cfg(feature = "desktop-hello")]
     if matches!(
@@ -8,7 +8,7 @@ fn main() -> std::io::Result<()> {
         Ok("macos" | "windows" | "linux")
     ) {
         foundation_resources::build::DesktopLaunch::from_cargo("tests/acceptance/hello/app/public")
-            .build()?;
+            .build()
+            .expect("stage the Hello desktop launch assets");
     }
-    Ok(())
 }

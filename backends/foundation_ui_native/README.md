@@ -24,7 +24,7 @@ Enable `desktop` for the native desktop host. GPUI is the Zed user interface fra
 
 ## Generate and check bindings
 
-Unified Foreign Function Interface (UniFFI) generates Swift and Kotlin code that calls the Rust library. Run these commands from the workspace root.
+Unified Foreign Function Interface (`UniFFI`) generates Swift and Kotlin code that calls the Rust library. Run these commands from the workspace root.
 
 ```sh
 native-task task run native:bindings:generate --out target/native-ui/bindings
