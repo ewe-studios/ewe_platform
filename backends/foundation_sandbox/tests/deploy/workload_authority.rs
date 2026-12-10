@@ -57,8 +57,15 @@ fn authority() -> WorkerPublicationAuthority {
 }
 
 fn project_authority(secrets: Arc<dyn SecretStore>) -> WorkerPublicationAuthority {
+    authority_with_client(secrets, foundation_netio::HttpClientBuilder::new().build())
+}
+
+fn authority_with_client(
+    secrets: Arc<dyn SecretStore>,
+    client: foundation_netio::DynNetClient,
+) -> WorkerPublicationAuthority {
     WorkerPublicationAuthority::new(
-        foundation_netio::HttpClientBuilder::new().build(),
+        client,
         WorkerPublicationPolicy {
             project: identity('a'),
             tools: vec![
@@ -375,10 +382,20 @@ fn project_publisher_streams_through_authenticated_http() {
 #[cfg(feature = "native-lan")]
 mod provider {
     use super::*;
-    use foundation_http::{
-        ConnectionResult, RawStream, Serve, SharedByteBufferStream, SimpleIncomingRequest,
+    use foundation_netio::shared::client::{
+        body_reader::collect_bytes_async,
+        http_client::{BoxedSseFutureStream, BoxedSseIterator, HttpClient},
+        request::PreparedRequest,
+        request_task::HttpExchangeClientTask,
     };
-    use foundation_netio::shared::client::body_reader::collect_bytes_async;
+    use foundation_netio::shared::http::{
+        HttpClientError, SendSafeBody, SimpleHeaders, SimpleResponse, Status,
+    };
+    use foundation_netio::websocket::shared::{
+        client::{MessageDelivery, WebSocketClient, WebSocketConnectConfig},
+        connector::{WebSocketConnector, WsExchangeTask},
+        error::WebSocketError,
+    };
     use std::collections::VecDeque;
     use std::sync::Mutex;
 
@@ -405,49 +422,78 @@ mod provider {
         pub(super) put: Mutex<Option<PutGate>>,
     }
 
-    impl Serve for Provider {
-        fn serve(
+    #[async_trait::async_trait]
+    impl HttpClient for Provider {
+        async fn send_async(
             &self,
-            ctx: Ctx,
-            mut req: SimpleIncomingRequest,
-            conn: SharedByteBufferStream<RawStream>,
-        ) -> ConnectionResult {
+            request: PreparedRequest,
+        ) -> Result<SimpleResponse<SendSafeBody>, HttpClientError> {
             let (expected, body) = self.exchanges.lock().unwrap().pop_front().unwrap();
-            let path = format!("{} {}", req.method, req.request_url.path());
+            let path = format!("{} {}", request.method, request.url.path());
             assert_eq!(path, expected);
+            if path.starts_with("PUT ") {
+                let mut request = request.into_simple_incoming_request()?;
+                let bytes = collect_bytes_async(request.take_async_body().unwrap())
+                    .await
+                    .unwrap();
+                assert!(bytes.windows(18).any(|part| part == b"export default {};"));
+                let gate = self.put.lock().unwrap().take();
+                if let Some(gate) = gate {
+                    gate.entered.send(()).unwrap();
+                    gate.resume.await.unwrap();
+                }
+            }
             let response =
                 format!(r#"{{"success":true,"errors":[],"messages":[],"result":{body}}}"#);
-            if path.starts_with("PUT ") {
-                let bytes = req.take_async_body().unwrap();
-                let gate = self.put.lock().unwrap().take();
-                return ConnectionResult::Async(Box::pin(async move {
-                    let bytes = collect_bytes_async(bytes).await.unwrap();
-                    assert!(bytes.windows(18).any(|part| part == b"export default {};"));
-                    if let Some(gate) = gate {
-                        gate.entered.send(()).unwrap();
-                        gate.resume.await.unwrap();
-                    }
-                    match foundation_http::native::writer::send_bytes(
-                        conn,
-                        200,
-                        "application/json",
-                        response,
-                        &ctx,
-                    )
-                    .split()
-                    {
-                        Ok(write) => write.await,
-                        Err(result) => result,
-                    }
-                }));
-            }
-            foundation_http::native::writer::send_bytes(
-                conn,
-                200,
-                "application/json",
-                response,
-                &ctx,
-            )
+            Ok(SimpleResponse::new(
+                Status::OK,
+                SimpleHeaders::new(),
+                SendSafeBody::Bytes(response.into_bytes()),
+            ))
+        }
+
+        async fn send_sse_async(
+            &self,
+            _request: PreparedRequest,
+        ) -> Result<BoxedSseFutureStream, HttpClientError> {
+            Err(HttpClientError::NotSupported)
+        }
+
+        fn send(
+            &self,
+            _request: PreparedRequest,
+        ) -> Result<SimpleResponse<SendSafeBody>, HttpClientError> {
+            Err(HttpClientError::NotSupported)
+        }
+
+        fn send_sse(&self, _request: PreparedRequest) -> Result<BoxedSseIterator, HttpClientError> {
+            Err(HttpClientError::NotSupported)
+        }
+
+        fn open_exchange(&self, _request: PreparedRequest) -> HttpExchangeClientTask {
+            panic!("the provider should use asynchronous HTTP")
+        }
+    }
+
+    impl WebSocketConnector for Provider {
+        fn open_websocket(
+            &self,
+            _url: &str,
+            _config: WebSocketConnectConfig,
+        ) -> Result<WebSocketClient, WebSocketError> {
+            Err(WebSocketError::ProtocolError(
+                "the provider has no WebSocket".into(),
+            ))
+        }
+
+        fn open_websocket_task(
+            &self,
+            _url: &str,
+            _config: WebSocketConnectConfig,
+        ) -> Result<(WsExchangeTask, MessageDelivery), WebSocketError> {
+            Err(WebSocketError::ProtocolError(
+                "the provider has no WebSocket".into(),
+            ))
         }
     }
 }
@@ -476,9 +522,6 @@ fn project_publisher_enables_the_scoped_workers_dev_route() {
     ctx.store(NativeFs::for_host(&root).unwrap());
     let provider = provider_fixture();
     let mut app = HttpApp::with_ctx(ctx.clone());
-    let route: Arc<dyn Serve> = provider.clone();
-    app.router.add_route_any("/*", &route);
-
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
     let endpoint = format!("http://{address}");
@@ -487,8 +530,7 @@ fn project_publisher_enables_the_scoped_workers_dev_route() {
         StaticToken::new(secret.clone()).named("publisher"),
     )));
     let mut router = Router::new().with_global_interceptors(vec![auth]);
-    let authority = project_authority(Arc::new(provider::FixtureCredential))
-        .with_provider_url(endpoint.clone());
+    let authority = authority_with_client(Arc::new(provider::FixtureCredential), provider.clone());
     register_worker_publication_service(
         &mut router,
         Arc::new(WorkerPublicationRpc::new(
@@ -529,9 +571,9 @@ fn project_publisher_enables_the_scoped_workers_dev_route() {
 
 #[cfg(feature = "native-lan")]
 fn provider_fixture() -> Arc<provider::Provider> {
-    let script = "/accounts/test-account/workers/scripts/test-project-candidate-0123456789ab";
+    let script = "/client/v4/accounts/test-account/workers/scripts/test-project-candidate-0123456789ab";
     let subdomain = (
-        "GET /accounts/test-account/workers/subdomain".into(),
+        "GET /client/v4/accounts/test-account/workers/subdomain".into(),
         r#"{"subdomain":"test-account"}"#,
     );
     Arc::new(provider::Provider {
@@ -539,7 +581,7 @@ fn provider_fixture() -> Arc<provider::Provider> {
         exchanges: std::sync::Mutex::new(
             [
                 subdomain.clone(),
-                ("GET /accounts/test-account/workers/scripts".into(), "[]"),
+                ("GET /client/v4/accounts/test-account/workers/scripts".into(), "[]"),
                 (
                     format!("PUT {script}"),
                     r#"{"id":"candidate","deployment_id":"first","startup_time_ms":1}"#,
@@ -613,9 +655,6 @@ async fn publish_then_clean(
 #[test]
 fn cleanup_waits_for_the_receipt_owned_put() {
     use foundation_connectrpc::Code;
-    use foundation_http::native::server::{HttpServer, ServerConfig};
-    use foundation_http::shared::app::HttpApp;
-    use foundation_http::{Serve, ShutdownSignal};
     use foundation_sandbox::project_deploy::workload_authority::WorkerPublicationRpc;
 
     let _pool = foundation_core::valtron::initialize_pool(154, Some(4));
@@ -631,31 +670,19 @@ fn cleanup_waits_for_the_receipt_owned_put() {
     let (entered, put_started) = futures::channel::oneshot::channel();
     let (release_put, resume) = futures::channel::oneshot::channel();
     *provider.put.lock().unwrap() = Some(provider::PutGate { entered, resume });
-    let mut app = HttpApp::with_ctx(ctx.clone());
-    let route: Arc<dyn Serve> = provider.clone();
-    app.router.add_route_any("/*", &route);
-    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let address = listener.local_addr().unwrap();
-    let authority = project_authority(Arc::new(provider::FixtureCredential))
-        .with_provider_url(format!("http://{address}"));
+    let authority = authority_with_client(Arc::new(provider::FixtureCredential), provider.clone());
     let rpc = WorkerPublicationRpc::new(
         ctx.clone(),
         Arc::new(authority),
         "publisher".into(),
         root.clone(),
     );
-    let shutdown = Arc::new(ShutdownSignal::new());
-    let server = HttpServer::with_config(app, &address.to_string(), ServerConfig::defaults());
-    let stop = Arc::clone(&shutdown);
-    let thread = std::thread::spawn(move || server.serve_with_listener(&listener, &stop));
     let replay = block_on_future(cancel_publish_and_cleanup(
         rpc,
         ctx,
         put_started,
         release_put,
     ));
-    shutdown.turn_on();
-    thread.join().unwrap();
     assert_eq!(replay, Code::FailedPrecondition);
     assert!(provider.exchanges.lock().unwrap().is_empty());
     assert_eq!(std::fs::read_dir(&root).unwrap().count(), 0);

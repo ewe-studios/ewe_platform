@@ -1587,3 +1587,12 @@ The transport rejects a different account and a foreign-owned pipe. It releases 
 A sandbox created through the private pipe appears through the authenticated network listener.
 The other Windows operator tests include three separate failures. The four Windows private management tests pass.
 [Native audit of commit `7c76f4cd4`](https://github.com/ewe-studios/ewe_platform/actions/runs/48552676618/job/149178674883)
+
+### Windows project publication fixtures
+
+The native Windows operator profile ran the authority tests.
+Two fixtures failed while they used the same local network runtime for the provider and the authority.
+The scoped provider fixture now controls the provider replies through the network client interface.
+The authenticated caller still uses a real local Hypertext Transfer Protocol (HTTP) connection.
+The seven Linux authority tests and strict lint pass. A native Windows rerun remains pending.
+[#1876](https://github.com/ewe-studios/ewe_platform/issues/1876)

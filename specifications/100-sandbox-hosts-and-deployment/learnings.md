@@ -1119,3 +1119,13 @@ The connected-handle owner check rejects that pipe before request data is sent.
 The native stream also cancels pending operations and releases the name for a new listener.
 The copied operator exercises discovery, a competing start, and restart in a separate settings directory.
 [Native Windows test job](https://github.com/ewe-studios/ewe_platform/actions/runs/48552676618/job/149178674883)
+
+### Controlled provider replies in publication tests
+
+The Windows audit observed a deadline during the scripted publication.
+The paused-write fixture received a delete before its expected provider query.
+The earlier Linux assertion did not distinguish this fixture failure from an out-of-order cleanup.
+
+The fixture now verifies generated request paths and streamed module bytes directly.
+It controls the provider response before the test cancels the authority caller.
+A separate real HTTP connection still verifies caller authentication and successful route activation.
