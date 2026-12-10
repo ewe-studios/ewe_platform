@@ -10,11 +10,14 @@ struct FrameHost: App {
   init() {
     let address = ProcessInfo.processInfo.environment["EWE_HELLO_SERVER"]
     let endpoint = address.flatMap(URL.init(string:))
-    guard address == nil || endpoint != nil,
-          let themeURL = Bundle.main.url(forResource: "theme", withExtension: "json"),
-          let data = try? Data(contentsOf: themeURL),
-          let theme = try? EweTheme(manifest: data) else {
-      fatalError("The Hello host needs a valid optional server address and theme.")
+    guard address == nil || endpoint != nil else {
+      fatalError("The Hello host needs a valid optional server address.")
+    }
+    let theme: EweTheme
+    do {
+      theme = try EweTheme(resource: "theme")
+    } catch {
+      fatalError("The Hello host needs a valid theme resource: \(error)")
     }
     self.endpoint = endpoint
     self.theme = theme

@@ -81,6 +81,93 @@ fn plan_writes_counts_and_respects_platform_settings() {
     assert_eq!(mac["include"][0]["weight"], 2);
 }
 
+#[test]
+fn desktop_phase_runs_explicit_cargo_target_only() {
+    let fixture = fixture();
+    let root = fixture.path();
+    write(
+        root,
+        "core/Cargo.toml",
+        "[package]\nname='tiny-core'\nversion='0.1.0'\nedition='2021'\n\
+         [features]\ndisplay=[]\n\
+         [[test]]\nname='screen'\npath='tests/screen.rs'\ntest=false\n",
+    );
+    write(
+        root,
+        "core/tests/screen.rs",
+        "#[test]\nfn required_display_feature() { assert!(cfg!(feature = \"display\")); }",
+    );
+    write(
+        root,
+        "core/tests/ordinary.rs",
+        "#[test]\nfn ordinary_case() { panic!(\"ordinary test ran in desktop phase\"); }",
+    );
+    write(
+        root,
+        "ci/packages.toml",
+        "[packages.tiny-core]\ndesktop-tests=[{target='screen',features=['display']}]\n",
+    );
+    let binary = env!("CARGO_BIN_EXE_foundation-ci");
+    let plan = command(root, binary, &["plan", "--packages", "tiny-core,tiny-app"]);
+    assert!(plan.status.success(), "{plan:?}");
+    let outputs = fs::read_to_string(root.join("output")).unwrap();
+    assert!(outputs
+        .lines()
+        .any(|line| line == "desktop-packages=tiny-core"));
+
+    let run = command(
+        root,
+        binary,
+        &[
+            "run",
+            "tiny-core",
+            "--profile",
+            "dev",
+            "--step",
+            "desktop-test",
+        ],
+    );
+    assert!(run.status.success(), "{run:?}");
+    assert!(String::from_utf8_lossy(&run.stdout).contains("required_display_feature ... ok"));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cargo_can_start_rustdoc_after_the_runner_file_is_removed() {
+    let fixture = fixture();
+    let root = fixture.path();
+    let runner = root.join("foundation-ci");
+    fs::copy(env!("CARGO_BIN_EXE_foundation-ci"), &runner).unwrap();
+    write(
+        root,
+        "ci/packages.toml",
+        "[packages.tiny-core]\nruns=['']\n",
+    );
+    write(
+        root,
+        "core/build.rs",
+        &format!("fn main() {{ std::fs::remove_file({runner:?}).unwrap(); }}"),
+    );
+    write(
+        root,
+        "core/src/lib.rs",
+        "/// ```\n/// assert_eq!(tiny_core::answer(), 42);\n/// ```\n\
+         pub fn answer() -> u32 { 42 }\n",
+    );
+    let run = command(
+        root,
+        runner.to_str().unwrap(),
+        &["run", "tiny-core", "--profile", "dev", "--step", "test"],
+    );
+    assert!(!runner.exists(), "the build removed the running executable");
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert!(String::from_utf8_lossy(&run.stdout).contains("1 passed"));
+}
+
 /// A wasm group package sets `test = "off"` because its checks are the recipe
 /// build and clippy steps. The shard must still select it, so the macOS job
 /// runs those steps (issue #1461). A plain `test = "off"` package stays out.

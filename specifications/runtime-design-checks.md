@@ -1,6 +1,6 @@
 # Deterministic interface observations and design checks
 
-Status: proposed architecture. The catalog comes from the [Lets Design check index](https://github.com/ewe-studios/ewe-skills/blob/518c51818fadccf7f29ab5c88b8d6dc85a0cc104/ewe-skills/skills/letsdesign/checks/index.md), adapted from [Impeccable](https://github.com/pbakaus/impeccable), Apache-2.0, copyright Paul Bakaus.
+Status: approved architecture. The catalog comes from the [Lets Design check index](https://github.com/ewe-studios/ewe-skills/blob/518c51818fadccf7f29ab5c88b8d6dc85a0cc104/ewe-skills/skills/letsdesign/checks/index.md), adapted from [Impeccable](https://github.com/pbakaus/impeccable), Apache-2.0, copyright Paul Bakaus.
 
 ## Decision and terms
 
@@ -116,6 +116,18 @@ Use [foundation_browser](../backends/foundation_browser/src/browser.rs) for live
 6. Omit the direct evaluator and core adapter. Assert `unknown` and confirm the caller still receives the snapshot.
 
 Run the browser-only cases with Wasm disabled. Verify the production bundle separately through the same browser driver.
+
+Use `foundation_testbed` to build the Wasm test module and run it in Chromium through `foundation_browser`.
+Use `wasm-testbed browser` for Foundation Wasm tests. Use `wasm-testbed bindgen` for tests of the optional binding adapter.
+Run native Rust rules with Cargo. Use identical snapshots and settings for the native, Wasm, and direct JavaScript tests.
+
+Give each check and each observation capability its own acceptance suite. Cover all agreed examples for that behavior in its suite.
+Write each acceptance scenario once with `ewe_specs`. Follow the Lets Begin story format used by the Hello acceptance tests.
+Each suite defines its protocol. Register a driver for each surface that supports that protocol.
+Each scenario owns its steps, examples, and expected findings. A protocol driver connects those steps to one execution surface.
+Run the same rule scenario with native Rust, compiled Wasm, and each supported direct JavaScript evaluator.
+Give each driver the same snapshot. Assert the expected evidence in the shared scenario, including target identity and finding order.
+Keep live capture and page edits in browser scenarios. Their driver uses `foundation_browser` to change and observe the open page.
 
 Start performance trials with skipped heading levels, repeated container text, and overflowing text.
 These candidates use ordered headings, text groups, or measured bounds. Their inclusion depends on the results.

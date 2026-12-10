@@ -1,5 +1,6 @@
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
@@ -11,7 +12,7 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
 
-public static class HelloWindowApi
+public static class DesktopWindowApi
 {
     public delegate bool EnumWindowsCallback(IntPtr window, IntPtr state);
 
@@ -183,80 +184,68 @@ function Get-UiTreeSummary([IntPtr] $Handle) {
     }
 }
 
-function Get-Observation(
-    [IntPtr] $Handle,
-    [string] $Mode,
-    [string] $Previous
-) {
+function Get-SelectedElement($Root, $Selector) {
+    $role = switch ($Selector.role) {
+        'text' { [System.Windows.Automation.ControlType]::Text }
+        'image' { [System.Windows.Automation.ControlType]::Image }
+        default { throw "Unsupported accessibility role '$($Selector.role)'." }
+    }
+    return Get-Element $Root $Selector.id $role
+}
+
+function Get-Observation([IntPtr] $Handle, $Request) {
     $root = [System.Windows.Automation.AutomationElement]::FromHandle($Handle)
     if ($null -eq $root) {
         $script:lastObservationIssue = 'UI Automation returned no root element for the window.'
         return $null
     }
-
-    $identity = [HelloWindowApi]::Identity($Handle)
-    if ($Mode -eq '--splash') {
-        $splash = Get-Element $root 'foundation-splash' ([System.Windows.Automation.ControlType]::Image)
-        $text = Get-ElementText $splash
+    foreach ($selector in $Request.absent) {
+        if ($null -ne (Get-SelectedElement $root $selector)) {
+            $script:lastObservationIssue = "Unexpected accessibility element '$($selector.id)'."
+            return $null
+        }
+    }
+    $elements = [ordered]@{}
+    foreach ($selector in $Request.required) {
+        $element = Get-SelectedElement $root $selector
+        $text = Get-ElementText $element
         if ([string]::IsNullOrEmpty($text)) {
-            $script:lastObservationIssue = 'Missing visible foundation-splash image text.'
+            $script:lastObservationIssue = "No visible text or name for '$($selector.id)'."
             return $null
         }
-        if ($null -ne (Get-Element $root 'shared-hello' ([System.Windows.Automation.ControlType]::Text))) {
-            $script:lastObservationIssue = 'Hello content appeared before the splash observation.'
+        $rect = $element.Current.BoundingRectangle
+        $bounds = $null
+        if (-not $rect.IsEmpty) {
+            $bounds = [pscustomobject] @{
+                x = [double] $rect.X
+                y = [double] $rect.Y
+                width = [double] $rect.Width
+                height = [double] $rect.Height
+            }
+        }
+        if ($selector.require_bounds -and $null -eq $bounds) {
+            $script:lastObservationIssue = "No bounding rectangle for '$($selector.id)'."
             return $null
         }
-        if ($null -ne (Get-Element $root 'local-hello' ([System.Windows.Automation.ControlType]::Text))) {
-            $script:lastObservationIssue = 'Local Hello content appeared before the splash observation.'
-            return $null
-        }
-        return [pscustomobject]@{ text = $text; window = [UInt64] $identity }
+        $elements[$selector.id] = [pscustomobject] @{ text = $text; bounds = $bounds }
     }
-
-    $remote = Get-Element $root 'shared-hello' ([System.Windows.Automation.ControlType]::Text)
-    $text = Get-ElementText $remote
-    if ($null -eq $remote) {
-        $script:lastObservationIssue = 'Missing shared-hello UI Automation element with ControlType.Text.'
-        return $null
-    }
-    if ([string]::IsNullOrEmpty($text)) {
-        $script:lastObservationIssue = 'shared-hello is present but has no visible Name or Value.'
-        return $null
-    }
-    if ($text -eq $Previous) {
-        $script:lastObservationIssue = "shared-hello still has the previous value '$Previous'."
-        return $null
-    }
-
-    $result = [ordered]@{ text = $text; window = [UInt64] $identity }
-    if ($Mode -eq '--combined' -or $Mode -eq '--update') {
-        $local = Get-Element $root 'local-hello' ([System.Windows.Automation.ControlType]::Text)
-        $localText = Get-ElementText $local
-        if ($null -eq $local) {
-            $script:lastObservationIssue = 'Missing local-hello UI Automation element with ControlType.Text.'
+    if ($null -ne $Request.text_change) {
+        $change = $Request.text_change
+        if (-not $elements.Contains($change.id) -or $elements[$change.id].text -ceq $change.previous) {
+            $script:lastObservationIssue = "The displayed text for '$($change.id)' has not changed."
             return $null
         }
-        if ([string]::IsNullOrEmpty($localText)) {
-            $script:lastObservationIssue = 'local-hello is present but has no visible Name or Value.'
-            return $null
-        }
-        $localRect = $local.Current.BoundingRectangle
-        $remoteRect = $remote.Current.BoundingRectangle
-        if ($localRect.IsEmpty -or $remoteRect.IsEmpty) {
-            $script:lastObservationIssue = 'A Hello label has no UI Automation bounding rectangle.'
-            return $null
-        }
-        $result.local_text = $localText
-        $result.local_top = [double] $localRect.Y
-        $result.server_top = [double] $remoteRect.Y
     }
-    return [pscustomobject] $result
+    return [pscustomobject] @{
+        window = [UInt64] [DesktopWindowApi]::Identity($Handle)
+        elements = [pscustomobject] $elements
+    }
 }
 
-function Test-Color([System.Drawing.Color] $Actual, [int[]] $Expected) {
-    return [Math]::Abs([int] $Actual.R - $Expected[0]) -le 24 -and
-        [Math]::Abs([int] $Actual.G - $Expected[1]) -le 24 -and
-        [Math]::Abs([int] $Actual.B - $Expected[2]) -le 24
+function Test-Color([System.Drawing.Color] $Actual, [int[]] $Expected, [int] $Tolerance) {
+    return [Math]::Abs([int] $Actual.R - $Expected[0]) -le $Tolerance -and
+        [Math]::Abs([int] $Actual.G - $Expected[1]) -le $Tolerance -and
+        [Math]::Abs([int] $Actual.B - $Expected[2]) -le $Tolerance
 }
 
 function Get-ImageSummary([System.Drawing.Bitmap] $Image) {
@@ -308,8 +297,8 @@ function Save-DiagnosticImage(
 }
 
 function Capture-Window([IntPtr] $Handle, [string] $DiagnosticPrefix) {
-    $rectangle = [HelloWindowApi+Rectangle]::new()
-    if (-not [HelloWindowApi]::GetWindowRect($Handle, [ref] $rectangle)) {
+    $rectangle = [DesktopWindowApi+Rectangle]::new()
+    if (-not [DesktopWindowApi]::GetWindowRect($Handle, [ref] $rectangle)) {
         throw 'Cannot read the selected window bounds.'
     }
     $width = $rectangle.Right - $rectangle.Left
@@ -327,7 +316,7 @@ function Capture-Window([IntPtr] $Handle, [string] $DiagnosticPrefix) {
         $graphics.Clear([System.Drawing.Color]::Black)
         $deviceContext = $graphics.GetHdc()
         try {
-            $printed = [HelloWindowApi]::PrintWindow($Handle, $deviceContext, 2)
+            $printed = [DesktopWindowApi]::PrintWindow($Handle, $deviceContext, 2)
         }
         finally {
             $graphics.ReleaseHdc($deviceContext)
@@ -375,7 +364,7 @@ function Capture-Window([IntPtr] $Handle, [string] $DiagnosticPrefix) {
 
 function Test-WindowExposed(
     [IntPtr] $Handle,
-    [HelloWindowApi+Rectangle] $Rectangle,
+    [DesktopWindowApi+Rectangle] $Rectangle,
     [int] $Width,
     [int] $Height
 ) {
@@ -383,7 +372,7 @@ function Test-WindowExposed(
         $x = $Rectangle.Left + [int] (($Width - 1) * $column / 6)
         foreach ($row in 1..5) {
             $y = $Rectangle.Top + [int] (($Height - 1) * $row / 6)
-            if (-not [HelloWindowApi]::OwnsScreenPoint($Handle, $x, $y)) {
+            if (-not [DesktopWindowApi]::OwnsScreenPoint($Handle, $x, $y)) {
                 return $false
             }
         }
@@ -391,62 +380,40 @@ function Test-WindowExposed(
     return $true
 }
 
-function Test-SplashImage([System.Drawing.Bitmap] $Image) {
-    $artwork = $Image.GetPixel([int] ($Image.Width / 2), [int] ($Image.Height / 2))
-    $background = $Image.GetPixel([int] ($Image.Width / 10), [int] ($Image.Height / 2))
-    $green = Test-Color $background @(33, 198, 149)
-    $blue = Test-Color $background @(35, 62, 124)
-    return (Test-Color $artwork @(241, 97, 43)) -and ($green -or $blue)
+function Test-Pixels([System.Drawing.Bitmap] $Image, $Samples) {
+    foreach ($sample in $Samples) {
+        $x = [int] [Math]::Floor($Image.Width * $sample.x_percent / 100)
+        $y = [int] [Math]::Floor($Image.Height * $sample.y_percent / 100)
+        $actual = $Image.GetPixel($x, $y)
+        $matched = $false
+        foreach ($color in $sample.colors) {
+            if (Test-Color $actual $color $sample.tolerance) {
+                $matched = $true
+                break
+            }
+        }
+        if (-not $matched) { return $false }
+    }
+    return $true
 }
 
 try {
-    [HelloWindowApi]::EnablePerMonitorDpi()
+    [DesktopWindowApi]::EnablePerMonitorDpi()
     $scriptArguments = @($args)
-    if ($scriptArguments.Count -eq 0) { throw 'Expected a desktop process identifier.' }
-    $ProcessId = $scriptArguments[0]
-    $ObservationArguments = @($scriptArguments | Select-Object -Skip 1)
-
+    if ($scriptArguments.Count -ne 2) {
+        throw 'Expected a desktop process identifier and a request file.'
+    }
     $pidValue = 0
-    if (-not [int]::TryParse($ProcessId, [ref] $pidValue) -or $pidValue -le 0) {
+    if (-not [int]::TryParse($scriptArguments[0], [ref] $pidValue) -or $pidValue -le 0) {
         throw 'Expected a positive desktop process identifier.'
     }
-
-    $arguments = @($ObservationArguments)
-    $selectedWindow = $null
-    if ($arguments.Count -gt 0 -and $arguments[0] -eq '--window-id') {
-        if ($arguments.Count -lt 2) { throw 'Expected a window identifier.' }
-        $windowValue = [UInt64] 0
-        if (-not [UInt64]::TryParse($arguments[1], [ref] $windowValue)) {
-            throw 'Expected an unsigned window identifier.'
-        }
-        $selectedWindow = $windowValue
-        $arguments = @($arguments | Select-Object -Skip 2)
-    }
-
-    $mode = ''
-    $previous = $null
-    $destination = $null
-    if ($arguments.Count -gt 0 -and $arguments[0] -in @('--splash', '--combined', '--update')) {
-        $mode = $arguments[0]
-        if ($mode -eq '--update') {
-            if ($arguments.Count -lt 2) { throw 'Expected the prior greeting for an update.' }
-            $previous = $arguments[1]
-            if ($arguments.Count -gt 2) { $destination = $arguments[2] }
-            if ($arguments.Count -gt 3) { throw 'Unexpected arguments after the update capture path.' }
-        }
-        else {
-            if ($arguments.Count -gt 1) { $destination = $arguments[1] }
-            if ($arguments.Count -gt 2) { throw 'Unexpected arguments after the capture path.' }
-        }
-    }
-    elseif ($arguments.Count -gt 0) {
-        if ($arguments.Count -ne 1) { throw 'Unexpected observation arguments.' }
-        $destination = $arguments[0]
-    }
+    $request = Get-Content -LiteralPath $scriptArguments[1] -Encoding UTF8 -Raw | ConvertFrom-Json
+    $selectedWindow = $request.window
+    $destination = $request.capture
 
     $desktopProcess = Get-Process -Id $pidValue -ErrorAction Stop
     $processSessionId = $desktopProcess.SessionId
-    $deadline = [DateTime]::UtcNow.AddSeconds(8)
+    $clock = [System.Diagnostics.Stopwatch]::StartNew()
     $observation = $null
     $lastError = $null
     $visibleWindowCount = 0
@@ -455,17 +422,17 @@ try {
     $selectedWindowSeen = $false
     $windowSummaries = [System.Collections.Generic.List[string]]::new()
     $script:lastObservationIssue = 'No visible, non-minimized top-level window belongs to the process.'
-    while ([DateTime]::UtcNow -lt $deadline) {
+    while ($clock.ElapsedMilliseconds -lt $request.timeout_millis) {
         try { $null = Get-Process -Id $pidValue -ErrorAction Stop }
         catch { throw "Desktop process $pidValue exited before observation." }
 
         $matches = [System.Collections.Generic.List[object]]::new()
         try {
-            $windows = [HelloWindowApi]::WindowsForProcess([uint32] $pidValue)
+            $windows = [DesktopWindowApi]::WindowsForProcess([uint32] $pidValue)
             $visibleWindowCount = $windows.Count
             foreach ($handle in $windows) {
-                $identity = [HelloWindowApi]::Identity($handle)
-                $title = [HelloWindowApi]::Title($handle)
+                $identity = [DesktopWindowApi]::Identity($handle)
+                $title = [DesktopWindowApi]::Title($handle)
                 if ($windowSummaries.Count -lt 10) {
                     $windowSummaries.Add("window=$identity title='$title'")
                 }
@@ -475,7 +442,7 @@ try {
                 if ($null -ne $selectedWindow -and $identity -ne $selectedWindow) { continue }
                 $lastWindowHandle = $handle
                 $lastWindowDetails = "window=$identity title='$title'"
-                $candidate = Get-Observation $handle $mode $previous
+                $candidate = Get-Observation $handle $request
                 if ($null -eq $candidate) {
                     $lastWindowDetails += "; $script:lastObservationIssue"
                 }
@@ -495,15 +462,15 @@ try {
         if ($matches.Count -eq 1) {
             $handle = $matches[0].handle
             $candidate = $matches[0].observation
-            if ($mode -eq '--splash' -or $destination) {
+            if (@($request.pixels).Count -gt 0 -or $destination) {
                 $image = $null
                 try {
                     $image = Capture-Window $handle $destination
                     if (-not (Test-RenderedImage $image)) {
                         $lastError = 'The selected window capture is blank.'
                     }
-                    elseif ($mode -eq '--splash' -and -not (Test-SplashImage $image)) {
-                        $lastError = 'The selected window has not painted the Hello startup artwork.'
+                    elseif (-not (Test-Pixels $image $request.pixels)) {
+                        $lastError = 'The selected window does not match the requested pixels.'
                     }
                     else {
                         if ($destination) {
@@ -556,5 +523,5 @@ try {
     [Console]::Out.WriteLine(($observation | ConvertTo-Json -Compress -Depth 4))
 }
 catch {
-    Fail "Cannot observe the Hello window: $($_.Exception.Message)"
+    Fail "Cannot observe the desktop window: $($_.Exception.Message)"
 }

@@ -62,6 +62,16 @@ pub const DEFAULT_WATCH_POLL_MILLIS: u64 = 200;
 /// The exit code when the locks cannot be taken in time.
 const LOCK_TIMEOUT_EXIT: u8 = 97;
 
+/// Keep the executable available when Cargo replaces its build output.
+pub(crate) fn pin_wrapper(binary: &Path) -> std::io::Result<(tempfile::TempDir, PathBuf)> {
+    let directory = tempfile::Builder::new().prefix("ewe-rustdoc-").tempdir()?;
+    let wrapper = directory
+        .path()
+        .join(format!("foundation-ci{}", std::env::consts::EXE_SUFFIX));
+    std::fs::hard_link(binary, &wrapper).or_else(|_| std::fs::copy(binary, &wrapper).map(drop))?;
+    Ok((directory, wrapper))
+}
+
 /// Return true when Cargo starts this binary as the rustdoc wrapper.
 ///
 /// The arguments decide, not the environment: a test child inherits the

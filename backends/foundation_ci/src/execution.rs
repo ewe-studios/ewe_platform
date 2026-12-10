@@ -29,7 +29,7 @@ mod vm_host;
 
 #[derive(Args)]
 struct Options {
-    #[arg(long,value_parser=["fmt","build","clippy","test","wasm"])]
+    #[arg(long,value_parser=["fmt","build","clippy","test","desktop-test","wasm"])]
     step: Vec<String>,
     #[arg(long)]
     profile: Option<String>,
@@ -295,10 +295,16 @@ fn selected_steps(steps: Vec<String>) -> Vec<String> {
 }
 
 async fn execute(ctx: TaskContext, names: Vec<String>, options: Options, many: bool) -> TaskResult {
-    let ws = Workspace::load(&ctx).await?;
-    let names = selected_packages(&ws, names, many);
     let env = ctx.require::<CiEnvironment>()?;
     let steps = selected_steps(options.step);
+    let rustdoc = steps
+        .iter()
+        .any(|step| step == "test")
+        .then(|| crate::rustdoc_lock::pin_wrapper(&env.binary))
+        .transpose()
+        .map_err(TaskError::operation)?;
+    let ws = Workspace::load(&ctx).await?;
+    let names = selected_packages(&ws, names, many);
     let profile = options
         .profile
         .or_else(|| env.text("CI_PROFILE"))
@@ -351,6 +357,7 @@ async fn execute(ctx: TaskContext, names: Vec<String>, options: Options, many: b
             github,
             profile: &profile,
             group: options.group.as_deref(),
+            rustdoc: rustdoc.as_ref().map(|(_, path)| path.as_path()),
         };
         let reports = package.run(&steps).await?;
         for (msg, lines) in &reports {
@@ -403,6 +410,7 @@ struct PackageRun<'a> {
     github: bool,
     profile: &'a str,
     group: Option<&'a str>,
+    rustdoc: Option<&'a std::path::Path>,
 }
 
 impl PackageRun<'_> {
@@ -450,7 +458,7 @@ impl PackageRun<'_> {
             )?;
             if prepare_browser
                 && !commands.is_empty()
-                && matches!(step.as_str(), "build" | "clippy" | "test")
+                && matches!(step.as_str(), "build" | "clippy" | "test" | "desktop-test")
             {
                 let pkg = &self.ws.packages[self.name];
                 let entry = recipes::prepare_browser(
@@ -517,10 +525,12 @@ impl PackageRun<'_> {
     /// [`crate::rustdoc_lock`].
     fn wrap_doctest_rustdoc(&self, cmd: ProcessCommand) -> Result<ProcessCommand, TaskError> {
         use crate::rustdoc_lock::{LOCK_TIMEOUT, REAL_RUSTDOC};
-        let wrapper = std::env::current_exe().map_err(TaskError::operation)?;
+        let wrapper = self
+            .rustdoc
+            .ok_or_else(|| TaskError::operation("The test step needs a Rustdoc wrapper"))?;
         Ok(cmd
             .env("RUSTDOC", wrapper)
-            .env(REAL_RUSTDOC, self.real_rustdoc()?)
+            .env(REAL_RUSTDOC, self.real_rustdoc())
             .env(
                 LOCK_TIMEOUT,
                 self.settings.rustdoc_lock_timeout_seconds.to_string(),
@@ -531,15 +541,14 @@ impl PackageRun<'_> {
     /// the real rustdoc wins, so a nested run does not wrap the wrapper. Then
     /// the caller's `RUSTDOC`, unless it points at this binary. Otherwise ask
     /// the pinned toolchain.
-    fn real_rustdoc(&self) -> Result<std::ffi::OsString, TaskError> {
+    fn real_rustdoc(&self) -> std::ffi::OsString {
         use crate::rustdoc_lock::{resolve_real_rustdoc, REAL_RUSTDOC};
-        let wrapper = std::env::current_exe().map_err(TaskError::operation)?;
         if let Some(value) = resolve_real_rustdoc(
             self.env.get(REAL_RUSTDOC),
             self.env.get("RUSTDOC"),
-            &wrapper,
+            &self.env.binary,
         ) {
-            return Ok(value);
+            return value;
         }
         let output = std::process::Command::new("rustup")
             .args(["which", "rustdoc"])
@@ -550,12 +559,12 @@ impl PackageRun<'_> {
                 if let Ok(text) = String::from_utf8(output.stdout) {
                     let text = text.trim();
                     if !text.is_empty() {
-                        return Ok(text.into());
+                        return text.into();
                     }
                 }
             }
         }
-        Ok("rustdoc".into())
+        "rustdoc".into()
     }
 
     async fn run_command(

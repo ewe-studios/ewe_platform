@@ -1,9 +1,10 @@
 //! Observe the shared frame in an iOS simulator through `XCTest`.
 
 use std::{
-    fs::{self, File},
+    fs,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
+    pin::Pin,
+    process::Command,
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc,
@@ -11,34 +12,65 @@ use std::{
 };
 
 use super::{HelloObservation, HelloProtocol, RemoteHelloProtocol, RemoteObservation};
+use foundation_context::Ctx;
+use foundation_core::env as host_env;
+use foundation_tasks::{TaskContext, TaskEnv, TaskError, TaskResult};
 use foundation_testing::http::{HttpResponse, TestHttpServer};
+use foundation_ui_native::tasks::{
+    device::ios::{destination_id, Simulator},
+    NativeBuildEnv,
+};
 
 pub(super) struct IosDriver {
     destination: String,
+    ctx: TaskContext,
+    _fixture: Option<SimulatorFixture>,
 }
 
 impl IosDriver {
     pub(super) fn new() -> Self {
         let destination = std::env::var("EWE_IOS_DESTINATION")
             .unwrap_or_else(|_| "platform=iOS Simulator,name=iPhone 17e".to_owned());
-        Self { destination }
+        Self {
+            destination,
+            ctx: task_context(),
+            _fixture: None,
+        }
     }
 }
 
 impl HelloProtocol for IosDriver {
     async fn open_and_observe(&mut self, _frames: &[u8]) -> HelloObservation {
         let destination = self.destination.clone();
-        blocking::unblock(move || {
-            let fixture = prepare_fixture("", "http://127.0.0.1:0/");
-            let observation = observe_simulator(fixture.path(), &destination);
-            fixture.close().expect("remove the local iOS fixture");
-            observation
-        })
-        .await
+        let fixture = blocking::unblock(|| prepare_fixture("", "http://127.0.0.1:0/")).await;
+        let observation = observe_simulator(&self.ctx, &fixture, &destination)
+            .await
+            .unwrap_or_else(|error| panic!("{error}"));
+        self._fixture = Some(fixture);
+        observation
     }
 }
 
-fn prepare_fixture(endpoint: &str, mailbox: &str) -> tempfile::TempDir {
+struct SimulatorFixture(Option<tempfile::TempDir>);
+
+impl SimulatorFixture {
+    fn path(&self) -> &Path {
+        self.0.as_ref().expect("fixture remains open").path()
+    }
+}
+
+impl Drop for SimulatorFixture {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            if let Some(fixture) = self.0.take() {
+                let preserved = fixture.keep();
+                eprintln!("Preserved iOS simulator fixture at {}", preserved.display());
+            }
+        }
+    }
+}
+
+fn prepare_fixture(endpoint: &str, mailbox: &str) -> SimulatorFixture {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let artefacts = workspace.join(".artefacts/hello");
     fs::create_dir_all(&artefacts).expect("create the Hello artefact directory");
@@ -53,21 +85,24 @@ fn prepare_fixture(endpoint: &str, mailbox: &str) -> tempfile::TempDir {
     fs::create_dir_all(&schemes).expect("create the project schemes directory");
     fs::write(
         schemes.join("FrameHost.xcscheme"),
-        include_bytes!("ios/FrameHost.xcscheme"),
+        include_bytes!("../../ios/FrameHost.xcscheme"),
     )
     .expect("write the fixture scheme");
     fs::write(
         project.join("project.pbxproj"),
-        include_bytes!("ios/project.pbxproj"),
+        include_bytes!("../../ios/project.pbxproj"),
     )
     .expect("write the fixture project");
-    fs::write(root.join("App.swift"), include_bytes!("app/ios/App.swift"))
-        .expect("write the fixture app");
-    let test = include_str!("ios/RenderTests.swift")
+    fs::write(
+        root.join("App.swift"),
+        include_bytes!("../../app/ios/App.swift"),
+    )
+    .expect("write the fixture app");
+    let test = include_str!("../../ios/RenderTests.swift")
         .replace("__HELLO_ENDPOINT__", endpoint)
         .replace("__HELLO_MAILBOX__", mailbox);
     fs::write(root.join("RenderTests.swift"), test).expect("write the fixture UI test");
-    fixture
+    SimulatorFixture(Some(fixture))
 }
 
 fn prepare_application(workspace: &Path, root: &Path) {
@@ -122,33 +157,25 @@ fn prepare_application(workspace: &Path, root: &Path) {
     .expect("write the shared native theme");
 }
 
-fn simulator_test(root: &Path, destination: &str, test: &str) -> Command {
-    let mut command = Command::new("xcodebuild");
-    command
-        .args(["-quiet", "-project"])
-        .arg(root.join("FrameHost.xcodeproj"))
-        .args(["-scheme", "FrameHost", "-destination"])
-        .arg(destination)
-        .arg(format!("-only-testing:RenderTests/RenderTests/{test}"))
-        .args(["-parallel-testing-enabled", "NO", "-derivedDataPath"])
-        .arg(root.join("build"));
-    command
-}
-
-fn observe_simulator(root: &Path, destination: &str) -> HelloObservation {
+async fn observe_simulator(
+    ctx: &TaskContext,
+    fixture: &SimulatorFixture,
+    destination: &str,
+) -> Result<HelloObservation, String> {
+    let root = fixture.path();
     let result = root.join("Render.xcresult");
-    let status = simulator_test(root, destination, "testObserveRenderedText")
-        .arg("-resultBundlePath")
-        .arg(&result)
-        .args(["CODE_SIGN_IDENTITY=-", "test"])
-        .stdout(Stdio::inherit())
-        .stderr(Stdio::inherit())
-        .status()
-        .expect("start Xcode and the simulator test");
-    assert!(
-        status.success(),
-        "the simulator observation failed: {status}"
+    let simulator = Simulator::new(ctx.clone(), destination);
+    let command = simulator.test_command(
+        &root.join("FrameHost.xcodeproj"),
+        "FrameHost",
+        "RenderTests/RenderTests/testObserveRenderedText",
+        &root.join("build"),
+        &result,
     );
+    simulator
+        .run(command)
+        .await
+        .map_err(|error| format!("the simulator observation failed: {error}"))?;
 
     let observation = export_attachment(&root.join("text"), &result, "EweRenderedText*");
     if let Some(output) = std::env::var_os("EWE_HELLO_CAPTURES") {
@@ -172,10 +199,10 @@ fn observe_simulator(root: &Path, destination: &str) -> HelloObservation {
         assert!(status.success(), "Xcode's demonstration app copy failed");
     }
 
-    HelloObservation {
+    Ok(HelloObservation {
         text: fs::read_to_string(observation).expect("read the visible text"),
         native_window: false,
-    }
+    })
 }
 
 fn export_attachment(directory: &Path, result: &Path, filter: &str) -> PathBuf {
@@ -211,24 +238,37 @@ struct Greetings {
     window_bounds: [f64; 4],
 }
 
-const BUNDLE: &str = "io.ewe.test.FrameHost";
-
-#[derive(Default)]
 pub(super) struct RemoteIosDriver {
+    ctx: TaskContext,
     session: Option<SimulatorSession>,
+    _finished_fixture: Option<SimulatorFixture>,
+}
+
+impl Default for RemoteIosDriver {
+    fn default() -> Self {
+        Self {
+            ctx: task_context(),
+            session: None,
+            _finished_fixture: None,
+        }
+    }
 }
 
 struct SimulatorSession {
     _mailbox: TestHttpServer,
     observations: async_channel::Receiver<Greetings>,
     finished: Arc<AtomicBool>,
-    runner: Option<blocking::Task<()>>,
-    destination: String,
+    runner: Pin<Box<dyn std::future::Future<Output = TaskResult> + Send>>,
+    done: Option<async_channel::Sender<()>>,
+    fixture: Option<SimulatorFixture>,
 }
 
 impl Drop for SimulatorSession {
     fn drop(&mut self) {
         self.finished.store(true, Ordering::Release);
+        if let Some(done) = self.done.take() {
+            let _ = done.try_send(());
+        }
     }
 }
 
@@ -236,6 +276,7 @@ impl RemoteHelloProtocol for RemoteIosDriver {
     async fn open(&mut self, endpoint: &str) -> RemoteObservation {
         let destination = std::env::var("EWE_IOS_DESTINATION")
             .expect("set EWE_IOS_DESTINATION to a simulator destination with an id");
+        destination_id(&destination).expect("include the selected simulator id");
         let finished = Arc::new(AtomicBool::new(false));
         let state = Arc::clone(&finished);
         let (reports, observations) = async_channel::bounded(2);
@@ -268,91 +309,92 @@ impl RemoteHelloProtocol for RemoteIosDriver {
         });
         let address = mailbox.url("");
         let endpoint = endpoint.to_owned();
-        let test_destination = destination.clone();
-        let runner =
-            blocking::unblock(move || run_simulator(&test_destination, &endpoint, &address));
+        let fixture = blocking::unblock(move || prepare_fixture(&endpoint, &address)).await;
+        let root = fixture.path();
+        let result = root.join("Render.xcresult");
+        let simulator = Simulator::new(self.ctx.clone(), destination.clone());
+        let command = simulator.test_command(
+            &root.join("FrameHost.xcodeproj"),
+            "FrameHost",
+            "RenderTests/RenderTests/testReceiveServerUpdate",
+            &root.join("build"),
+            &result,
+        );
+        let (done, finished_work) = async_channel::bounded::<()>(1);
+        let runner = Box::pin(simulator.supervise(command, async move {
+            finished_work.recv().await.map_err(TaskError::operation)?;
+            Ok(())
+        }));
         let session = self.session.insert(SimulatorSession {
             _mailbox: mailbox,
             observations,
             finished,
-            runner: Some(runner),
-            destination,
+            runner,
+            done: Some(done),
+            fixture: Some(fixture),
         });
-        session.observe("initial").await
+        session.observe().await
     }
 
     async fn observe_update(&mut self) -> RemoteObservation {
         self.session
             .as_mut()
             .expect("open iOS before observing the update")
-            .observe("updated")
+            .observe()
             .await
     }
 
     async fn finish(&mut self) {
         let mut session = self.session.take().expect("open iOS before finishing");
         session.finished.store(true, Ordering::Release);
-        session.runner.take().expect("run the iOS test once").await;
+        if let Some(done) = session.done.take() {
+            let _ = done.try_send(());
+        }
+        session
+            .runner
+            .as_mut()
+            .await
+            .expect("complete the iOS simulator test");
+        if let Some(output) = std::env::var_os("EWE_HELLO_SERVER_CAPTURES") {
+            let output = PathBuf::from(output);
+            fs::create_dir_all(&output).expect("create the selected-window capture directory");
+            let root = session
+                .fixture
+                .as_ref()
+                .expect("the simulator fixture remains open")
+                .path();
+            let result = root.join("Render.xcresult");
+            for (name, filter) in [
+                ("server-ios-initial.png", "EweServerInitialScreen"),
+                ("server-ios-updated.png", "EweServerUpdatedScreen"),
+            ] {
+                let directory = root.join(format!("export-{name}"));
+                let attachment = export_attachment(&directory, &result, filter);
+                fs::copy(attachment, output.join(name)).expect("save selected-window screenshot");
+            }
+        }
+        self._finished_fixture = session.fixture.take();
     }
 }
 
 impl SimulatorSession {
-    async fn observe(&mut self, phase: &str) -> RemoteObservation {
-        let runner = self.runner.as_mut().expect("start the iOS runner");
+    async fn observe(&mut self) -> RemoteObservation {
+        let runner = &mut self.runner;
+        let observations = &self.observations;
         let observed = futures_lite::future::race(
+            async { observations.recv().await.expect("receive the iOS greeting") },
             async {
-                self.observations
-                    .recv()
+                runner
+                    .as_mut()
                     .await
-                    .expect("receive the iOS greeting")
-            },
-            async {
-                runner.await;
+                    .expect("complete the iOS simulator test");
                 panic!("the iOS runner exited before observing the greeting");
             },
         )
         .await;
-        let id = self
-            .destination
-            .split(',')
-            .find_map(|part| part.trim().strip_prefix("id="))
-            .expect("include the simulator id")
-            .to_owned();
-        let capture = std::env::var_os("EWE_HELLO_SERVER_CAPTURES")
-            .map(|base| std::path::PathBuf::from(base).join(format!("server-ios-{phase}.png")));
-        let process = blocking::unblock(move || {
-            let output = Command::new("xcrun")
-                .args(["simctl", "spawn", &id, "launchctl", "list"])
-                .output()
-                .expect("query the iOS processes");
-            assert!(
-                output.status.success(),
-                "query simulator launch services: {output:?}"
-            );
-            let report = String::from_utf8(output.stdout).expect("read the simulator process list");
-            let service = format!("UIKitApplication:{BUNDLE}[");
-            let entry = report
-                .lines()
-                .find(|line| line.contains(&service))
-                .unwrap_or_else(|| panic!("find the visible Hello application in {report}"));
-            if let Some(path) = capture {
-                let status = Command::new("xcrun")
-                    .args(["simctl", "io", &id, "screenshot"])
-                    .arg(path)
-                    .status()
-                    .expect("capture the iOS simulator");
-                assert!(status.success(), "capture the iOS server screenshot");
-            }
-            entry
-                .split_whitespace()
-                .next()
-                .expect("read the Hello process identifier")
-                .to_owned()
-        })
-        .await;
         // XCTest keeps a concrete window element. Its identifier can be absent.
         let session = format!(
-            "{process}:{:?}:{:?}",
+            "{:?}:{:?}",
             observed.window_identifier, observed.window_bounds
         );
         RemoteObservation {
@@ -365,20 +407,11 @@ impl SimulatorSession {
     }
 }
 
-fn run_simulator(destination: &str, endpoint: &str, mailbox: &str) {
-    let fixture = prepare_fixture(endpoint, mailbox);
-    let root = fixture.path();
-    let log_path = root.join("xcodebuild.log");
-    let log = File::create(&log_path).expect("create the iOS UI test log");
-    let status = simulator_test(root, destination, "testReceiveServerUpdate")
-        .args(["CODE_SIGN_IDENTITY=-", "test"])
-        .stdout(Stdio::from(log.try_clone().expect("copy the log handle")))
-        .stderr(Stdio::from(log))
-        .status()
-        .expect("run the iOS simulator UI test");
-    assert!(
-        status.success(),
-        "iOS simulator UI test failed: {status}\n{}",
-        fs::read_to_string(log_path).unwrap_or_default()
-    );
+fn task_context() -> TaskContext {
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let root = Ctx::host();
+    host_env::install(&root, host_env::system).expect("install native task effects");
+    root.store(TaskEnv::native(&root));
+    root.store(NativeBuildEnv::new(workspace));
+    TaskContext::new(root)
 }

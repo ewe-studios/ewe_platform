@@ -20,6 +20,20 @@ Both paths use the same selected device and generic screen support.
 `EweTheme.fromAsset` reads a theme from an Android asset path.
 It delegates to `fromManifest` and reports missing files or invalid JSON to its caller.
 
+## Observe an iOS application
+
+Use `foundation_ui_native::tasks::device::ios::Simulator` with an injected task context and an Xcode destination.
+Build a command with `test_command`, including the project, scheme, test name, derived data path, and result bundle path.
+Use `run` for a complete test or `supervise` while the test reports observations.
+The task runner stops the simulator test when its observation work fails or is cancelled.
+Keep the result bundle path inside the test fixture so failure cleanup preserves the complete result.
+
+Use `EweTheme(resource:bundle:subdirectory:)` to load a named JavaScript Object Notation (JSON) theme from an application bundle.
+It throws when the resource is missing and returns JSON decoding errors to the caller.
+Use `ApplicationWindow.waitForText` to bind named text and bounds to one application window.
+Use `ApplicationWindow.attach` to save those values with a screenshot of that same window.
+Use a simulator display screenshot only when the test needs the full display, and label it as a display capture.
+
 Use `foundation_ui_native::test_infrastructure::ServerStub` as the remote service for an acceptance test.
 Enable the `test-infrastructure` feature on your development dependency. Set the path to your local platform checkout.
 
@@ -51,3 +65,32 @@ cargo test --locked -p foundation_ui_native --features test-infrastructure --tes
 ```
 
 [Hello acceptance tests](../../tests/acceptance/hello/hello_tests.rs) · [Stub integration tests](../../tests/server_stub_tests.rs)
+
+
+## Observe a desktop application
+
+Use `foundation_ui_native::test_infrastructure::desktop::DesktopApplication` with the same development feature.
+Pass a process command to `launch`. The library prepares its packaged observer before it opens the process.
+Await `observe` with a window request. Select elements by their accessibility identifiers and roles.
+The result returns the native window identifier, measured text, and bounds when the host supplies them.
+
+Pass the returned window identifier to the next request. Supply the previous text to wait for a change.
+A request can require named elements to be absent and compare stated colors with pixels in the window.
+Supply a capture path to save a Portable Network Graphics (PNG) image of the selected window.
+Keep the expected colors and text in the scenario.
+Await `shutdown` to stop and reap the process.
+
+The macOS observer needs the Swift compiler and Accessibility access.
+Grant Screen Recording access for captures.
+Linux needs the accessibility bus and the capture tools for its display session.
+Windows uses PowerShell and User Interface (UI) Automation.
+
+Run the desktop Hello examples in a visible session:
+
+```sh
+cargo test -p foundation_ui_native --features desktop-test,hello-server \
+  --test desktop_hello_spec -- --test-threads=1
+```
+
+Each case checks its captures. Set `EWE_DESKTOP_HELLO_SCREENSHOT` to keep the embedded capture
+at a new file path. Set `EWE_HELLO_SERVER_CAPTURES` to keep the server captures in an existing directory.

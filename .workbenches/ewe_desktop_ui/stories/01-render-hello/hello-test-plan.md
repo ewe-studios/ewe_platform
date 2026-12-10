@@ -176,6 +176,23 @@ Test native process cleanup and failed observations with controlled inputs. Veri
 Run the two original Hello cases on Chromium, Android, iOS, and desktop. Retain the real application captures.
 Run both desktop cases on macOS, Windows, X11, and Wayland. Verify the same request counts and visible updates.
 
+### Run desktop acceptance through package configuration
+
+The owner approves this change to desktop continuous integration (CI).
+Register the desktop Cargo test target and its features in `ci/packages.toml`.
+The package planner selects each registered desktop suite with its package.
+The Windows and macOS shards run those suites on the native host.
+The Linux host runs the same package command in separate X11 and Wayland sessions.
+The session launcher accepts a command and reports its exit status.
+
+The Rust tests require a real window and check the expected observations and captures.
+The workflow checks the test exit status.
+Use the desktop screen and splash assets from the coverage section.
+
+Verify the plan for an affected package and a package with no desktop suite.
+Run the registered test target on macOS, Windows, Linux X11, and Linux Wayland.
+Check both render scenarios and preserve their evidence in the test results.
+
 ### Android application startup
 
 Use the standard Android launcher registration and public Compose hosts.

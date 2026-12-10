@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Observe a running Hello application through Linux accessibility."""
+"""Observe a desktop window through Linux accessibility."""
 
 import argparse
 from dataclasses import dataclass
@@ -52,12 +52,9 @@ def accessible_window(pid):
     return windows[0] if windows else None
 
 
-def named_elements(window):
-    roles = {
-        "local-hello": Atspi.Role.LABEL,
-        "shared-hello": Atspi.Role.LABEL,
-        "foundation-splash": Atspi.Role.IMAGE,
-    }
+def named_elements(window, selectors):
+    role_names = {"text": Atspi.Role.LABEL, "image": Atspi.Role.IMAGE}
+    roles = {selector["id"]: role_names[selector["role"]] for selector in selectors}
     matches = {}
     pending = list(children(window))
     while pending:
@@ -111,18 +108,19 @@ def screenshot(window):
     return command("grim", "-g", window.region, "-")
 
 
-def splash_pixels(png):
+def matches_pixels(png, samples):
     with Image.open(BytesIO(png)) as image:
         color = image.convert("RGB")
-        center = color.getpixel((color.width // 2, color.height // 2))
-        background = color.getpixel((color.width // 10, color.height // 2))
-    return near(center, (241, 97, 43)) and any(
-        near(background, expected) for expected in ((33, 198, 149), (35, 62, 124))
-    )
-
-
-def near(actual, expected):
-    return all(abs(channel - target) <= 24 for channel, target in zip(actual, expected))
+        for sample in samples:
+            x = color.width * sample["x_percent"] // 100
+            y = color.height * sample["y_percent"] // 100
+            actual = color.getpixel((x, y))
+            if not any(
+                all(abs(channel - target) <= sample["tolerance"] for channel, target in zip(actual, expected))
+                for expected in sample["colors"]
+            ):
+                return False
+    return True
 
 
 def bounds(node):
@@ -155,35 +153,31 @@ def describe_elements(elements):
     return ", ".join(details) or "no named elements"
 
 
-def observation(args, window, elements):
-    remote = elements.get("shared-hello")
-    local = elements.get("local-hello")
-    if args.splash:
-        splash = elements.get("foundation-splash")
-        if splash is None or remote is not None or local is not None:
-            return None
-        text = splash.get_name()
-        return {"text": text, "window": window.id} if text else None
-    if remote is None:
+def observation(request, window, elements):
+    if any(selector["id"] in elements for selector in request["absent"]):
         return None
-    remote_bounds = bounds(remote)
-    text = element_text(remote)
-    if remote_bounds is None or not text or text == args.update:
+    observed = {}
+    for selector in request["required"]:
+        identifier = selector["id"]
+        node = elements.get(identifier)
+        if node is None:
+            return None
+        text = element_text(node)
+        rect = bounds(node)
+        if not text or (selector["require_bounds"] and rect is None):
+            return None
+        observed[identifier] = {
+            "text": text,
+            "bounds": None if rect is None else {
+                "x": rect.x, "y": rect.y, "width": rect.width, "height": rect.height
+            },
+        }
+    change = request["text_change"]
+    if change is not None and observed.get(change["id"], {}).get("text") in (
+        None, change["previous"]
+    ):
         return None
-    result = {"text": text, "window": window.id}
-    if args.combined or args.update is not None:
-        if local is None:
-            return None
-        local_bounds = bounds(local)
-        local_text = element_text(local)
-        if not local_text or local_bounds is None:
-            return None
-        result.update(
-            local_text=local_text,
-            local_top=local_bounds.y,
-            server_top=remote_bounds.y,
-        )
-    return result
+    return {"window": window.id, "elements": observed}
 
 
 def display_windows():
@@ -194,7 +188,7 @@ def display_windows():
         return sway_windows
     if os.environ.get("DISPLAY"):
         return x11_windows
-    raise ValueError("Set up an X11 or Wayland display before running Hello")
+    raise ValueError("Set up an X11 or Wayland display before observing a window")
 
 
 def select_native_window(windows, pid, window_id):
@@ -207,45 +201,45 @@ def select_native_window(windows, pid, window_id):
     return candidates[0] if candidates else None
 
 
-def observe_window(args, window):
-    accessible = accessible_window(args.pid)
+def observe_window(pid, request, window):
+    accessible = accessible_window(pid)
     if accessible is None:
         return None, f"Window {window.id} has no accessibility window"
     accessible_title = accessible.get_name()
     if accessible_title != window.title:
         return None, f"Window title {window.title!r} differs from {accessible_title!r}"
-    elements = named_elements(accessible)
-    found = observation(args, window, elements)
+    elements = named_elements(accessible, request["required"] + request["absent"])
+    found = observation(request, window, elements)
     if found is None:
         return None, f"Window {window.id} exposes {describe_elements(elements)}"
-    if not (args.splash or args.destination):
+    if not (request["pixels"] or request["capture"]):
         return found, ""
     if not window.focused:
         return None, f"Window {window.id} is not in the foreground for capture"
     png = screenshot(window)
-    if args.splash and not splash_pixels(png):
-        return None, f"The splash is not painted in window {window.id}"
-    if args.destination:
+    if not matches_pixels(png, request["pixels"]):
+        return None, f"Window {window.id} does not match the requested pixels"
+    if request["capture"]:
         with Image.open(BytesIO(png)) as image:
             if image.format != "PNG":
                 raise ValueError("Window capture did not produce a PNG")
             image.verify()
-        args.destination.write_bytes(png)
+        Path(request["capture"]).write_bytes(png)
     return found, ""
 
 
-def observe(args):
+def observe(pid, request):
     windows = display_windows()
     Atspi.set_timeout(1000, 1000)
     if Atspi.init() not in (0, 1):
         raise RuntimeError("Cannot connect to the Linux accessibility bus")
-    deadline = time.monotonic() + args.timeout
+    deadline = time.monotonic() + request["timeout_millis"] / 1000
     latest = "The process has no visible window"
     while time.monotonic() < deadline:
         try:
-            native = select_native_window(windows, args.pid, args.window_id)
+            native = select_native_window(windows, pid, request["window"])
             if native is not None:
-                found, latest = observe_window(args, native)
+                found, latest = observe_window(pid, request, native)
                 if found is not None:
                     return found
         except subprocess.CalledProcessError as error:
@@ -259,18 +253,13 @@ def observe(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pid", type=int)
-    parser.add_argument("--window-id", type=int)
-    modes = parser.add_mutually_exclusive_group()
-    modes.add_argument("--splash", action="store_true")
-    modes.add_argument("--combined", action="store_true")
-    modes.add_argument("--update")
-    parser.add_argument("--timeout", type=float, default=8)
-    parser.add_argument("destination", type=Path, nargs="?")
-    args = parser.parse_intermixed_args()
+    parser.add_argument("request", type=Path)
+    args = parser.parse_args()
     try:
-        print(json.dumps(observe(args)))
+        request = json.loads(args.request.read_text(encoding="utf-8"))
+        print(json.dumps(observe(args.pid, request)))
     except (OSError, RuntimeError, ValueError) as error:
-        print(f"Cannot observe the Linux Hello window: {error}", file=sys.stderr)
+        print(f"Cannot observe the Linux window: {error}", file=sys.stderr)
         return 1
     return 0
 

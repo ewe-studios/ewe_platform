@@ -47,6 +47,10 @@
 #                             Linux. macOS and Windows test every package with
 #                             the entries of `runs`, minus each entry that
 #                             turns on one of these features.
+#   desktop-tests   = [{ target = "integration", features = ["desktop"] }]
+#                             Additional Cargo test targets that need a desktop
+#                             session. Set test = false on the Cargo targets
+#                             to keep them out of the ordinary test runs.
 #   macos-runs      = [...]   one `cargo test` per entry on the macOS runner (job
 #                             `macos-test` in check.yaml), same feature-flag
 #                             syntax as `runs`. Optional: it replaces the
@@ -325,6 +329,7 @@ clippy-runs = ["", "install,scripts"]
 
 [packages.foundation_ui_native]
 runs = ["", "app", "tasks", "android-device-host,tasks"]
+desktop-tests = [{ target = "desktop_hello_spec", features = ["desktop-test", "hello-server"] }]
 wasm = "off"
 reason = "Swift and Kotlin use this crate on native devices."
 

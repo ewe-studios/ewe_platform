@@ -4,6 +4,9 @@
 //! Each stub owns its routes and history. Start it with the test host's
 //! effects and stop it before releasing the test context.
 
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+pub mod desktop;
+
 use std::{
     fmt::{self, Display},
     future::Future,

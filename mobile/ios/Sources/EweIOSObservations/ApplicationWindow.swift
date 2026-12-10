@@ -68,6 +68,29 @@ public enum ObservationError: Error {
     return selectedWindow.screenshot()
   }
 
+  /// Attach named text and a screenshot of the selected application window.
+  public func attach(_ observation: WindowObservation, named name: String,
+    to testCase: XCTestCase) throws {
+    let keys = observation.elements.keys.sorted()
+    let values: String
+    if keys.count == 1, let element = observation.elements[keys[0]] {
+      values = element.text
+    } else {
+      values = keys.compactMap { key in
+        observation.elements[key].map { "\(key): \($0.text)" }
+      }.joined(separator: "\n")
+    }
+    let attachment = XCTAttachment(string: values)
+    attachment.name = name
+    attachment.lifetime = .keepAlways
+    testCase.add(attachment)
+    let image = try XCTUnwrap(screenshot(), "The selected window screenshot is unavailable")
+    let screen = XCTAttachment(screenshot: image)
+    screen.name = name == "EweRenderedText" ? "EweRenderedScreen" : "\(name)Screen"
+    screen.lifetime = .keepAlways
+    testCase.add(screen)
+  }
+
   private func observe(_ requested: Set<String>) -> WindowObservation? {
     guard application.state == .runningForeground else { return nil }
     let windows = selectedWindow.map { [$0] } ?? application.windows.allElementsBoundByAccessibilityElement

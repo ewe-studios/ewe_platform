@@ -1,6 +1,6 @@
 //! Register views as typed actions and select the receiving platform.
 
-use std::sync::Arc;
+use std::{future::ready, sync::Arc};
 
 use foundation_context::Ctx;
 use foundation_core::valtron::valtron_test;
@@ -10,7 +10,7 @@ use foundation_ui_runtime::{
     dispatch::{Connection, Dispatcher, DispatcherBuilder, RenderTarget},
     html,
     state::{install_state_signer, sign_state, HmacStateSigner, StateConfig},
-    view::{full_view, RenderPlatform},
+    view::{full_view, RenderFuture, RenderPlatform},
 };
 use foundation_ui_wire::{
     read_frame, writer::ClientCaps, ActionInputT, ActionRequestT, ErrorCode, FrameRequestT,
@@ -27,7 +27,7 @@ struct ViewInput {
 
 type ViewEvent = Interaction<u32, ViewInput>;
 
-fn show(ctx: &Context, event: ViewEvent, instance: &str, presentation: &str) -> ActionResult {
+fn show(ctx: &Context, event: &ViewEvent, instance: &str, presentation: &str) -> ActionResult {
     if event.input_value.label.is_empty() {
         return Err(ErrorTrace::new(ActionError::new(
             ErrorCode::ActionFailed,
@@ -62,12 +62,12 @@ impl RenderPlatform for MobileView {
         Scope::All
     }
 
-    async fn web(&self, ctx: &Context, event: ViewEvent) -> ActionResult {
-        show(ctx, event, self.0, "shared")
+    fn web(&self, ctx: &Context, event: ViewEvent) -> impl RenderFuture {
+        ready(show(ctx, &event, self.0, "shared"))
     }
 
-    async fn mobile(&self, ctx: &Context, event: ViewEvent) -> ActionResult {
-        show(ctx, event, self.0, "mobile")
+    fn mobile(&self, ctx: &Context, event: ViewEvent) -> impl RenderFuture {
+        ready(show(ctx, &event, self.0, "mobile"))
     }
 }
 
@@ -86,12 +86,12 @@ impl RenderPlatform for DesktopView {
         Scope::All
     }
 
-    async fn web(&self, ctx: &Context, event: ViewEvent) -> ActionResult {
-        show(ctx, event, self.0, "shared")
+    fn web(&self, ctx: &Context, event: ViewEvent) -> impl RenderFuture {
+        ready(show(ctx, &event, self.0, "shared"))
     }
 
-    async fn desktop(&self, ctx: &Context, event: ViewEvent) -> ActionResult {
-        show(ctx, event, self.0, "desktop")
+    fn desktop(&self, ctx: &Context, event: ViewEvent) -> impl RenderFuture {
+        ready(show(ctx, &event, self.0, "desktop"))
     }
 }
 
@@ -296,8 +296,8 @@ impl IndexView {
             state: (),
         } = event;
         assert_eq!(node_id, 0);
-        assert!(event_name.is_empty());
-        assert!(input_value.is_empty());
+        assert_eq!(event_name, "");
+        assert_eq!(input_value, "");
         assert!(ctx.state_root().is_none());
         ctx.get::<AtomicUsize>()
             .unwrap()

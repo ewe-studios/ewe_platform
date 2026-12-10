@@ -1,6 +1,7 @@
 //! Read device settings and supervise platform tool queries.
 #[doc(hidden)]
 pub mod android;
+pub mod ios;
 use super::{output::query, NativeBuildEnv};
 use foundation_tasks::{
     Cancellation, OutputStream, ProcessCommand, TaskContext, TaskEnv, TaskError, TaskOutput,

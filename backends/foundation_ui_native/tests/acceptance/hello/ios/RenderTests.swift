@@ -21,17 +21,7 @@ final class RenderTests: XCTestCase {
     app.launch()
     let window = ApplicationWindow(application: app)
     let observation = try await window.waitForText(named: ["shared-hello"], timeout: .seconds(10))
-    let text = try XCTUnwrap(observation.elements["shared-hello"]).text
-
-    let renderedText = XCTAttachment(string: text)
-    renderedText.name = "EweRenderedText"
-    renderedText.lifetime = .keepAlways
-    add(renderedText)
-
-    let image = XCTAttachment(screenshot: try XCTUnwrap(window.screenshot()))
-    image.name = "EweRenderedScreen"
-    image.lifetime = .keepAlways
-    add(image)
+    try window.attach(observation, named: "EweRenderedText", to: self)
   }
 
   @MainActor
@@ -43,9 +33,11 @@ final class RenderTests: XCTestCase {
     let names = ["local-hello", "shared-hello"]
     let initial = try await window.waitForText(named: names, timeout: .seconds(20))
     let greetings = try readGreetings(initial)
+    try window.attach(initial, named: "EweServerInitial", to: self)
     try await publish(greetings, phase: "observed-initial")
     let updated = try await window.waitForText(
       named: names, changing: ("shared-hello", greetings.serverText), timeout: .seconds(20))
+    try window.attach(updated, named: "EweServerUpdated", to: self)
     try await publish(readGreetings(updated), phase: "observed-update")
     try await waitForFinish()
   }

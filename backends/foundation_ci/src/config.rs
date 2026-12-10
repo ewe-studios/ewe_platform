@@ -10,6 +10,15 @@ pub struct ExpectedError {
     pub contains: String,
 }
 
+/// A Cargo integration test that needs a desktop display.
+#[derive(Debug, Deserialize, Clone)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct DesktopTest {
+    pub target: String,
+    #[serde(default)]
+    pub features: Vec<String>,
+}
+
 /// A configuration record. Each flag is independent and maps to one TOML key.
 #[allow(clippy::struct_excessive_bools)]
 #[derive(Debug, Deserialize, Clone)]
@@ -26,6 +35,7 @@ pub struct Settings {
     pub clippy_runs: Vec<String>,
     pub wasm_runs: Vec<String>,
     pub test_args: Vec<String>,
+    pub(crate) desktop_tests: Vec<DesktopTest>,
     pub browser_preparation: bool,
     pub clippy_deny_warnings: bool,
     /// Run `cargo hack --feature-powerset` in the clippy and test steps.
@@ -64,6 +74,7 @@ impl Default for Settings {
             clippy_runs: Vec::new(),
             wasm_runs: vec![String::new()],
             test_args: Vec::new(),
+            desktop_tests: Vec::new(),
             browser_preparation: false,
             clippy_deny_warnings: false,
             powerset: false,
@@ -98,6 +109,31 @@ impl Settings {
                 return Err(TaskError::operation(format!(
                     "{name}: invalid {key} mode: {mode}"
                 )));
+            }
+        }
+        Ok(())
+    }
+
+    fn validate_desktop_tests(
+        &self,
+        name: &str,
+        available: Option<&BTreeSet<String>>,
+    ) -> Result<(), TaskError> {
+        if self.skip.is_some() {
+            return Ok(());
+        }
+        for suite in &self.desktop_tests {
+            if suite.target.trim().is_empty() {
+                return Err(TaskError::operation(format!(
+                    "{name}: desktop-tests needs a Cargo test target"
+                )));
+            }
+            for feature in &suite.features {
+                if feature.is_empty() || available.is_some_and(|names| !names.contains(feature)) {
+                    return Err(TaskError::operation(format!(
+                        "{name}: desktop-tests names undefined feature {feature:?}"
+                    )));
+                }
             }
         }
         Ok(())
@@ -222,6 +258,7 @@ impl Policy {
             .try_into()
             .map_err(TaskError::operation)?;
         s.validate_modes(name)?;
+        s.validate_desktop_tests(name, available)?;
         if s.runs.is_empty() {
             s.runs.push(String::new());
         }

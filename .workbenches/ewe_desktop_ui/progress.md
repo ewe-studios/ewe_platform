@@ -348,4 +348,36 @@ The workspace check fails before the change and passes after it.
 The Todo registration helper accepts the shared router provided by the application.
 The Android resource configuration compiles the Todo library with its default server feature.
 The locked Cargo check exits successfully.
+The hosted Android examples pass at `2a360e1ad`.
+[Android examples job](https://github.com/ewe-studios/ewe_platform/actions/runs/48527216406/job/149085010845)
 [Todo route issue](https://github.com/ewe-studios/ewe_platform/issues/1718)
+
+### Extract iOS theme and simulator support
+
+The iOS theme loader reads a named JavaScript Object Notation (JSON) resource from a bundle.
+The XCTest observer attaches named text and screenshots from its selected application window.
+The reusable simulator task runs and supervises Xcode tests with a result bundle path.
+The Hello driver keeps each fixture until its scenario assertions finish.
+Two Swift resource tests and two Rust lifecycle tests pass.
+The source-current iPhone 17e cases await verification.
+
+### Select desktop acceptance by package
+
+The package runner selects a Cargo test target from its package settings.
+The display launcher runs that command in X11 and Wayland sessions.
+The Windows and macOS tests use their existing package shards.
+The Rust fixtures check the visible window, application state, and captures.
+The package runner integration test passes one case.
+Live Linux display probes pass in both sessions. A failed child command returns its exit code.
+The workflow and shell syntax checks pass.
+The hosted desktop suites await verification through this route.
+
+### Checkpoint the current branch
+
+The checkpoint includes the shared native host helpers and their Hello tests.
+The desktop process lifecycle test passes. The Swift observer type and Python probe syntax checks pass.
+The source-current desktop cases and the external desktop consumer await verification.
+The HTTP response lint repair and the Todo route fix have separate commits with verification.
+The application generator test and the shared Rust documentation runner checks await verification.
+[Hosted registry issue](https://github.com/ewe-studios/ewe_platform/issues/1863)
+[Rust documentation runner issue](https://github.com/ewe-studios/ewe_platform/issues/1864)

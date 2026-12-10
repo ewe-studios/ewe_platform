@@ -18,6 +18,24 @@ public struct EweTheme {
     utilities = try JSONDecoder().decode([String: [String: [String]]].self, from: manifest)
   }
 
+  /// Load a named JavaScript Object Notation (JSON) manifest from a bundle.
+  public init(
+    resource name: String,
+    bundle: Bundle = .main,
+    subdirectory: String? = nil,
+    colors: [UInt32: Color] = [:],
+    fonts: [UInt32: Font] = [:]
+  ) throws {
+    guard let url = bundle.url(
+      forResource: name,
+      withExtension: "json",
+      subdirectory: subdirectory
+    ) else {
+      throw ThemeResourceError.missing(name)
+    }
+    try self.init(manifest: Data(contentsOf: url), colors: colors, fonts: fonts)
+  }
+
   func values(_ classes: String, dark: Bool) -> [String: String] {
     var values: [String: String] = [:]
     let words = classes.split(whereSeparator: { $0.isWhitespace })
@@ -59,6 +77,11 @@ public struct EweTheme {
     func channel(_ shift: Int) -> Double { Double((rgba >> shift) & 255) / 255 }
     return Color(.sRGB, red: channel(24), green: channel(16), blue: channel(8), opacity: channel(0))
   }
+}
+
+public enum ThemeResourceError: Error {
+  /// The bundle does not contain the named theme file.
+  case missing(String)
 }
 
 private struct PulseStyle: ViewModifier {

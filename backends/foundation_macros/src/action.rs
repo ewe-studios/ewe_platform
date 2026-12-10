@@ -26,7 +26,7 @@ fn index_view_checked(attr: TokenStream, item: TokenStream) -> syn::Result<Token
         .trait_
         .as_ref()
         .and_then(|(_, path, _)| path.segments.last());
-    if !platform.is_some_and(|segment| segment.ident == "RenderPlatform") {
+    if platform.is_none_or(|segment| segment.ident != "RenderPlatform") {
         return Err(Error::new_spanned(
             &implementation,
             "#[index_view] requires an implementation of RenderPlatform",

@@ -297,3 +297,19 @@ Remove the unused declaration from its manifest and verify the workspace check d
 The application provides a shared router after the router change.
 The Todo registration helper must accept this type.
 The Android resource configuration checks the server code used by the native examples workflow.
+
+## 27. Swift package resources keep copied folder names
+
+Swift Package Manager copies the test fixture directory as a folder inside its resource bundle.
+The first bundle test failed because the loader searched only the bundle root.
+An optional resource subdirectory lets the same loader read root resources and nested test fixtures.
+The selected XCTest window remains bound between observations, even when its identifier is empty.
+Keep the simulator fixture until the Rust scenario assertions finish so later failures retain the XCTest result bundle.
+
+## 28. Desktop suites use explicit Cargo targets
+
+A name filter can let Cargo exit successfully when no test runs.
+An explicit integration test target puts the suite registration in Cargo.
+The desktop command uses the same target on each host.
+The Linux launcher forwards its arguments without a shell rewrite.
+The application fixtures own the screenshot names and assertions.

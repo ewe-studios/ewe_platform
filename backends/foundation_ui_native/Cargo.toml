@@ -20,9 +20,9 @@ tasks = ["dep:foundation_ui_project", "dep:foundation_tasks", "dep:clap", "dep:t
 bindgen = ["uniffi/cli", "uniffi/cargo-metadata"]
 app = ["dep:foundation_wasm_ui", "dep:foundation_wasm"]
 desktop = ["dep:gpui", "dep:gpui_platform", "dep:foundation_theme", "dep:base64", "dep:foundation_core", "dep:url", "foundation_netio/multi"]
-desktop-hello = ["desktop", "foundation_resources/desktop-launch"]
+desktop-hello = ["desktop", "dep:foundation_resources", "foundation_resources/desktop-launch"]
 desktop-test = ["desktop-hello", "tasks", "test-infrastructure", "foundation_wasm_ui/embedded-js"]
-test-infrastructure = ["dep:foundation_core", "dep:foundation_http", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json"]
+test-infrastructure = ["dep:foundation_core", "dep:foundation_http", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json", "dep:tempfile"]
 hello-server = ["dep:base64", "dep:foundation_core", "dep:foundation_http", "dep:foundation_theme", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json"]
 
 [dependencies]
@@ -82,7 +82,7 @@ objc2.workspace = true
 objc2-metal = { workspace = true, features = ["MTLCommandQueue", "MTLDevice", "MTLTexture"] }
 
 [build-dependencies]
-foundation_resources.workspace = true
+foundation_resources = { workspace = true, optional = true }
 
 [dev-dependencies]
 ewe_specs = "0.4.0"
@@ -116,7 +116,14 @@ required-features = ["desktop-hello"]
 
 [[test]]
 name = "hello_spec"
-path = "tests/acceptance/hello/hello_tests.rs"
+path = "tests/acceptance/hello/hello_spec.rs"
+test = false
+required-features = ["desktop-test", "hello-server"]
+
+[[test]]
+name = "desktop_hello_spec"
+path = "tests/acceptance/hello/desktop_hello_spec.rs"
+test = false
 required-features = ["desktop-test", "hello-server"]
 
 [[test]]
