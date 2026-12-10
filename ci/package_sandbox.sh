@@ -26,9 +26,12 @@ trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage/$name" dist
 ext=
 linked_firecracker=0
+full_linux_package=0
 case "$target" in
     x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu)
         linked_firecracker=${EWE_SANDBOX_LINKED_FIRECRACKER:-0}
+        full_linux_package=${EWE_SANDBOX_FULL_LINUX_PACKAGE:-0}
+        if [[ "$full_linux_package" == 1 ]]; then linked_firecracker=1; fi
         case "$target" in
             x86_64-*) protoc_platform=linux-x64 ;;
             aarch64-*) protoc_platform=linux-arm64 ;;
@@ -124,11 +127,20 @@ build_operator() {
     if [[ "$linked_firecracker" == 1 ]]; then
         local product=infrastructure/sandbox_firecracker_host
         "${cargo[@]}" run --locked --profile uat -p foundation_ci -- sandbox-prepare-firecracker
-        "${cargo[@]}" build --locked --release --target "$target" --manifest-path "$product/Cargo.toml"
+        local operator_target=$target
+        if [[ "$full_linux_package" == 1 ]]; then
+            operator_target=$guest_target
+            local compiler_var="CC_${operator_target//-/_}"
+            local linker_var="CARGO_TARGET_${operator_target^^}"
+            linker_var=${linker_var//-/_}_LINKER
+            if [[ -z ${!compiler_var:-} ]]; then export "$compiler_var=musl-gcc"; fi
+            if [[ -z ${!linker_var:-} ]]; then export "$linker_var=musl-gcc"; fi
+        fi
+        "${cargo[@]}" build --locked --release --target "$operator_target" --manifest-path "$product/Cargo.toml"
         local link_target_dir
         link_target_dir=$("${cargo[@]}" metadata --manifest-path "$product/Cargo.toml" \
             --locked --no-deps --format-version 1 | "$python" -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
-        operator="$link_target_dir/$target/release/ewe_sandbox"
+        operator="$link_target_dir/$operator_target/release/ewe_sandbox"
     else
         operator="$target_dir/uat/agent_sandbox$ext"
         "${cargo[@]}" build --locked -p foundation_sandbox --profile uat \
@@ -136,10 +148,54 @@ build_operator() {
     fi
 }
 build_operator
+if [[ "$full_linux_package" == 1 ]]; then
+    install -m 0755 "$operator" "$stage/staged-operator"
+    operator="$stage/staged-operator"
+    bash ci/build_sandbox_libkrun.sh "$stage/libkrun" "$target" "$toolchain" "$target_dir"
+    rpath='-Wl,--disable-new-dtags,-rpath,$ORIGIN/../lib/ewe-sandbox'
+    "${cargo[@]}" rustc --locked --profile agent --target "$target" \
+        -p foundation_sandbox --no-default-features --features cli,libkrun-runner --bin agent_sandbox \
+        -- -C "link-arg=$rpath"
+    install -m 0755 "$target_dir/$target/agent/agent_sandbox" "$stage/agent-sandbox-krun"
+    readelf -d "$stage/agent-sandbox-krun" | grep -F '$ORIGIN/../lib/ewe-sandbox'
+    if "$stage/agent-sandbox-krun" serve --help > "$stage/runner-host-command.log" 2>&1; then
+        echo "The private libkrun runner exposes operator commands." >&2
+        exit 1
+    fi
+    "$python" - "$arch" "$stage/agent-sandbox-krun" "$stage/libkrun/"{libkrun.so.1,libkrunfw.so.5} <<'ELF'
+import re
+import subprocess
+import sys
+
+arch, *files = sys.argv[1:]
+machine = {"x86_64": "Advanced Micro Devices X86-64", "aarch64": "AArch64"}[arch]
+loader = {"x86_64": "ld-linux-x86-64.so.2", "aarch64": "ld-linux-aarch64.so.1"}[arch]
+allowed = {"libc.so.6", "libgcc_s.so.1", "libdl.so.2", "libm.so.6", "libpthread.so.0", loader}
+for file in files:
+    elf = subprocess.check_output(["readelf", "-WhdV", file], text=True)
+    if not re.search(rf"Machine:\s+{machine}\s*$", elf, re.MULTILINE):
+        raise SystemExit(f"Wrong architecture for {file}")
+    needed = set(re.findall(r"NEEDED.*\[([^]]+)\]", elf))
+    if needed - allowed:
+        raise SystemExit(f"Unbundled libraries for {file}: {needed - allowed}")
+    for version in re.findall(r"Name: GLIBC_([0-9]+(?:[.][0-9]+)+)", elf):
+        if tuple(map(int, version.split("."))) > (2, 41):
+            raise SystemExit(f"{file} needs GNU C library {version}, above the Debian 13 baseline")
+    print(f"Verified private Linux runtime dependencies for {file}: {', '.join(sorted(needed))}")
+ELF
+    "$python" ci/verify_sandbox_guest.py "$arch" "$operator"
+fi
 archive="$name.tar.gz"
 write_archive() {
     local binary="$stage/$name/agent_sandbox$ext"
-    cp "$operator" "$binary"
+    if [[ "$full_linux_package" == 1 ]]; then
+        install -d "$stage/$name/bin" "$stage/$name/lib/ewe-sandbox"
+        binary="$stage/$name/bin/ewe_sandbox"
+        install -m 0755 "$stage/agent-sandbox-krun" "$stage/$name/bin/agent-sandbox-krun"
+        install -m 0644 "$stage/libkrun/"{libkrun.so.1,libkrunfw.so.5} "$stage/$name/lib/ewe-sandbox/"
+        install -m 0644 "$stage/libkrun/"{LICENSE.libkrun,COPYRIGHT.libkrunfw} "$stage/$name/"
+    fi
+    install -m 0755 "$operator" "$binary"
     if [[ "$linked_firecracker" == 1 ]]; then
         local monitor_source=infrastructure/sandbox_firecracker_host/source/firecracker
         cp "$monitor_source/LICENSE" "$stage/$name/LICENSE.firecracker"
@@ -151,6 +207,14 @@ write_archive() {
     if [[ "$target" == aarch64-apple-darwin ]]; then
         codesign --force --sign - --entitlements backends/foundation_sandbox/hvf-entitlements.plist "$binary"
         codesign --verify --strict "$binary"
+    fi
+    if [[ "$full_linux_package" == 1 ]]; then
+        (
+            cd "$stage/$name"
+            sha256sum bin/{ewe_sandbox,agent-sandbox-krun} lib/ewe-sandbox/{libkrun.so.1,libkrunfw.so.5} \
+                LICENSE.firecracker LICENSE.vmm-sys-util NOTICE.firecracker THIRD-PARTY.firecracker \
+                LICENSE.libkrun COPYRIGHT.libkrunfw > SHA256SUMS
+        )
     fi
     tar -czf "dist/$archive" -C "$stage" "$name"
     (
@@ -168,6 +232,12 @@ members=$(cd "$stage/check/$name" && find . -type f -print | tr -d '\r' | LC_ALL
 expected_members="./agent_sandbox$ext"
 if [[ "$linked_firecracker" == 1 ]]; then
     expected_members=$'./LICENSE.firecracker\n./LICENSE.vmm-sys-util\n./NOTICE.firecracker\n./THIRD-PARTY.firecracker\n./agent_sandbox'
+fi
+if [[ "$full_linux_package" == 1 ]]; then
+    binary="$stage/check/$name/bin/ewe_sandbox"
+    expected_members=$'./COPYRIGHT.libkrunfw\n./LICENSE.firecracker\n./LICENSE.libkrun\n./LICENSE.vmm-sys-util\n./NOTICE.firecracker\n./SHA256SUMS\n./THIRD-PARTY.firecracker\n./bin/agent-sandbox-krun\n./bin/ewe_sandbox\n./lib/ewe-sandbox/libkrun.so.1\n./lib/ewe-sandbox/libkrunfw.so.5'
+    (cd "$stage/check/$name" && sha256sum -c SHA256SUMS)
+    env -u LD_LIBRARY_PATH -u LD_PRELOAD "$stage/check/$name/bin/agent-sandbox-krun" krun --probe
 fi
 if [[ ! -f "$binary" || "$members" != "$expected_members" ]]; then
     printf 'Unexpected files in the sandbox archive.\n%s\n' "$members" >&2
@@ -266,6 +336,7 @@ if [[ "$target" == *-linux-gnu ]]; then
         fi
         if [[ "$linked_firecracker" == 1 ]]; then
             test ! -e "$firecracker"
+            test -x "$EWE_SANDBOX_CACHE_DIR/tools/jailer"
             grep -F 'ok: linked Firecracker' "$stage/install.log"
         else
             test -x "$firecracker"
@@ -347,6 +418,9 @@ if [[ "$tag" =~ ^agent_sandbox-v[0-9]+[.][0-9]+[.][0-9]+$ ]]; then
     mkdir "$stage/release-check"
     tar -xzf "dist/$archive" -C "$stage/release-check"
     tagged="$stage/release-check/$name/agent_sandbox$ext"
+    if [[ "$full_linux_package" == 1 ]]; then
+        tagged="$stage/release-check/$name/bin/ewe_sandbox"
+    fi
     tagged_help="$stage/tagged-install-help.log"
     printf 'Check tagged operator for %s\n' "$target"
     if ! "$tagged" install --help > "$tagged_help" 2>&1; then

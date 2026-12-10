@@ -39,8 +39,9 @@ The guest uses `agent_sandbox slave` from a lean build. [Scheduled issue](https:
 The installer runtime, vendored source, and generated driver API must come from one stable Firecracker revision.
 
 The owner approves implementation on 2026-12-10.
-The existing public package uses the external runtime.
-The separate linked package remains available for nonpublishing verification.
+The public 0.0.8 package uses the external runtime.
+The owner approves the linked Linux package for the next release after its acceptance checks.
+The separate GNU linked preview remains available for nonpublishing verification.
 
 ## Evidence and design limits
 
@@ -180,6 +181,9 @@ For each supported architecture, build these artifacts from the same commit, too
 Record the build flags, target, checksums, and compression settings beside the measurements.
 Measure package and image changes separately.
 The Linux release has the full operator archive and a lightweight standalone `agent-sandbox-slave` asset.
+The full archive includes one static linked operator, a private GNU libkrun runner, and its verified libraries.
+Install each version into a separate directory and verify all its files before replacing the command link.
+The [package plan](full-operator-package.md) defines the archive and runtime checks.
 The standalone slave serves commands inside containers and guest operating systems.
 It uses the `slave-cli` feature and excludes the host operator.
 Use the operator release tag for both assets. Supply a checksum for each asset.

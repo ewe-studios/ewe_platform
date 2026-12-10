@@ -340,3 +340,32 @@ The package tag for the next release is `agent_sandbox-v0.0.9`.
 Locked Cargo metadata passes for the root and all four affected nested workspaces.
 The tag workflow checks that the verified source is part of remote master.
 The package and publication checks are pending.
+
+## Versioned Linux release package
+
+The owner approves the static full Linux operator and its private GNU libkrun runner.
+The downloader checks the archive, verifies every package member, and publishes one version directory.
+The command link selects the complete version. An older version remains available to active processes.
+The public 0.0.8 single-executable archive still installs in the legacy layout.
+The installer fixture verifies fresh installation, reinstall, update, malformed members, and checksum failure.
+
+The AMD64 0.0.9 package command completes on Dark Tower.
+It checks the operator and standalone slave, builds both guests and kernels, and builds the tagged operator.
+Verify the AMD64 archive with SHA-256 `896edb25ecc569e2845989128fe4b88b729652d1426245b709dc5c831e642cd7`.
+Verify the standalone AMD64 slave with SHA-256 `b54094cb951851bc39df92dcbfb157248f583b563c0b7ff7964e8481d96c19d3`.
+The installed AMD64 archive passes default jailed Firecracker, libkrun, and a real ADD step.
+The isolated Debian 13 test guest uses GNU C library 2.41 and has no global libkrun.
+The local catalog uses the newly built AMD64 assets and prior verified Arm64 archives.
+It is a test fixture, separate from the hosted release matrix.
+
+The Arm64 archive combines the cross-built 0.0.9 operator and runner with the verified private runtime libraries.
+The archive uses the earlier pinned Arm64 firmware and libkrun builds.
+The Debian 13 guest on Apple M5 verified default jailed Firecracker, libkrun, a real ADD step, and cleanup.
+The Arm64 archive SHA-256 is `9b87df2e2d663ed91c6fe54b850cd2b89cf5f447a3140107424d11aaff599907`.
+The standalone Arm64 slave SHA-256 is `84d3afa0da43d319383290fe06f9fdfe7e0715bbd3f3dcfc885ad14c0f1a306a`.
+The hosted matrix still checks the native Arm64 package recipe.
+
+The integrated Linux source passes strict lint, five boundary tests, and twelve Sandboxfile tests.
+Three linked-jailer tests also pass.
+
+Run the nonpublishing package matrix on the signed integration candidate before creating the public tag.

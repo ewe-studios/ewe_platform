@@ -232,3 +232,20 @@ The operator and the guest handshake read the version from the sandbox crate.
 A release tag alone does not change these reported versions.
 The root and four nested lockfiles each carry the sandbox crate version.
 The two direct sandbox dependencies use the same version requirement.
+
+## The full Linux package has two executable roles
+
+The version directory contains a static linked operator and a GNU libkrun runner.
+The runner uses the two checked libraries under its version directory.
+The Linux loader resolves those libraries through the runner's fixed relative search path.
+The release verifies the executable architecture, shared library dependencies, and GNU C library baseline.
+
+Firmware extraction must use the packaging account inside the container (#1837).
+The root extraction left directories that the packaging account could not remove.
+The corrected command builds the archive and removes the temporary files.
+
+The boot-free Python build maps an ordinary user to user identifier (UID) zero (#1839).
+The mapped user cannot act as root on the host.
+The package checks the kernel's UID map before it enforces host-root ownership.
+The real root invocation still rejects a package under an unsafe parent.
+The rootless build succeeds with the same archived operator bytes.

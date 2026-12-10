@@ -223,6 +223,7 @@ jobs:
   sandbox:
     name: Sandbox package on ${{ matrix.runner }}
     env:
+      EWE_SANDBOX_FULL_LINUX_PACKAGE: ${{ (startsWith(github.ref, 'refs/tags/agent_sandbox-v') || (inputs.sandbox_only && !inputs.linked_firecracker_preview)) && '1' || '0' }}
       EWE_SANDBOX_LINKED_FIRECRACKER: ${{ github.event_name == 'workflow_dispatch' && inputs.sandbox_only && inputs.linked_firecracker_preview && '1' || '0' }}
     needs: sandbox-plan
     runs-on: ${{ matrix.runner }}
@@ -253,8 +254,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             bc binutils bison cpio e2fsprogs flex gcc libelf-dev libssl-dev make uidmap xz-utils
-          if [[ "$EWE_SANDBOX_LINKED_FIRECRACKER" == 1 ]]; then
-            sudo apt-get install -y --no-install-recommends libseccomp-dev
+          if [[ "$EWE_SANDBOX_LINKED_FIRECRACKER" == 1 || "$EWE_SANDBOX_FULL_LINUX_PACKAGE" == 1 ]]; then
+            sudo apt-get install -y --no-install-recommends libseccomp-dev musl-tools
           fi
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           unshare --map-auto --map-root-user true
@@ -299,7 +300,7 @@ jobs:
           set -euo pipefail
           installer=scripts/sandbox/install-release.sh
           bash -n "$installer"
-          expected='Usage: install-release.sh [--tag RELEASE_TAG] [--bin-dir DIRECTORY] [--download-only]'
+          expected='Usage: install-release.sh [--tag RELEASE_TAG] [--bin-dir DIRECTORY] [--package-dir DIRECTORY] [--archive FILE] [--download-only]'
           test "$(bash "$installer" --help)" = "$expected"
           if bash "$installer" --run-firecracker-sample > "$RUNNER_TEMP/installer-unsupported.log" 2>&1; then
             echo 'The installer accepted the unavailable sample option.' >&2
@@ -307,6 +308,7 @@ jobs:
           else
             test "$?" -eq 2
           fi
+          python3 ci/test_sandbox_package_install.py
           cp scripts/sandbox/install-release.sh dist/
           cd dist
           sha256sum install-release.sh > install-release.sh.sha256
@@ -391,31 +393,63 @@ jobs:
           unshare -Urn true
 
           proof=$(mktemp -d /tmp/sandbox-package.XXXXXX)
-          trap 'rm -rf -- "$proof"' EXIT
-          mkdir "$proof/home" "$proof/project"
-          package="agent_sandbox-$SANDBOX_TAG-x86_64-unknown-linux-gnu"
-          (
-            cd dist
-            sha256sum -c "$package.tar.gz.sha256"
-            tar -xzf "$package.tar.gz" -C "$proof"
-          )
-          operator="$proof/$package/ewe_sandbox"
-          cp "$proof/$package/agent_sandbox" "$operator"
-          catalog="$PWD/dist/sandbox-release-catalog.json"
-          sandbox() {
-            env HOME="$proof/home" "$operator" "$@"
+          jail_proof=
+          jail_group=
+          cleanup() {
+            sudo chmod a+rw /dev/net/tun
+            if [[ -n "$jail_group" ]]; then sudo rmdir "/sys/fs/cgroup/$jail_group"; fi
+            if [[ -n "$jail_proof" ]]; then sudo rm -rf -- "$jail_proof"; fi
+            sudo rm -rf -- "$proof"
           }
+          trap cleanup EXIT
+          mkdir "$proof/home" "$proof/project" "$proof/doctor-home"
+          package="agent_sandbox-$SANDBOX_TAG-x86_64-unknown-linux-gnu"
+          archive="$PWD/dist/$package.tar.gz"
+          catalog="$PWD/dist/sandbox-release-catalog.json"
           launch=()
           if [[ "$SANDBOX_LINKED_PREVIEW" == true ]]; then
+            (cd dist && sha256sum -c "$package.tar.gz.sha256")
+            tar -xzf "$archive" -C "$proof"
+            operator="$proof/$package/ewe_sandbox"
+            cp "$proof/$package/agent_sandbox" "$operator"
             export EWE_SANDBOX_ALLOW_UNJAILED=1
             launch=(--unjailed)
+          else
+            (cd dist && sha256sum -c install-release.sh.sha256)
+            if sudo env HOME="$proof/home" SHELL=/bin/bash bash dist/install-release.sh \
+                --tag "$SANDBOX_TAG" --archive "$archive" --package-dir "$proof/unsafe-versions" \
+                --bin-dir "$proof/unsafe-bin" --download-only >"$proof/unsafe-install.log" 2>&1; then
+              echo "Expected rejection of a package path below the shared temporary directory." >&2
+              exit 1
+            fi
+            grep -F 'Unsafe privileged package directory /tmp' "$proof/unsafe-install.log"
+            test ! -e "$proof/unsafe-bin/ewe_sandbox"
+            jail_proof=$(sudo mktemp -d /var/lib/ewe-ci.XXXXXX)
+            sudo chmod 0755 "$jail_proof"
+            sudo install -d -m 0700 "$jail_proof/jail"
+            jail_group="ewe-ci.${jail_proof##*.}"
+            sudo mkdir "/sys/fs/cgroup/$jail_group"
+            printf '+cpu +memory +pids\n' | sudo tee "/sys/fs/cgroup/$jail_group/cgroup.subtree_control"
+            sudo env HOME="$proof/home" SHELL=/bin/bash bash dist/install-release.sh \
+              --tag "$SANDBOX_TAG" --archive "$archive" \
+              --package-dir "$jail_proof/versions" --bin-dir "$jail_proof/bin" --download-only
+            operator="$jail_proof/bin/ewe_sandbox"
           fi
+          sandbox() {
+            if [[ -n "$jail_proof" ]]; then
+              sudo env HOME="$proof/home" EWE_SANDBOX_JAIL_ROOT="$jail_proof/jail" \
+                EWE_SANDBOX_JAIL_CGROUP="$jail_group" EWE_SANDBOX_JAIL_FIRST_ID=65240 \
+                EWE_SANDBOX_JAIL_ID_COUNT=4 EWE_SANDBOX_JAIL_MEMORY_OVERHEAD_MIB=96 \
+                EWE_SANDBOX_JAIL_TASKS_MAX=32 "$operator" "$@"
+            else
+              env HOME="$proof/home" "$operator" "$@"
+            fi
+          }
           sandbox install --driver firecracker --build-tools --release-catalog "$catalog"
           sandbox install --driver firecracker --release-catalog "$catalog"
 
           sudo chmod 000 /dev/net/tun
-          trap 'sudo chmod a+rw /dev/net/tun; rm -rf -- "$proof"' EXIT
-          if sandbox doctor --driver=firecracker > "$proof/denied.log" 2>&1; then
+          if env HOME="$proof/doctor-home" "$operator" doctor --driver=firecracker > "$proof/denied.log" 2>&1; then
             echo "Expected doctor to report denied tunnel access." >&2
             exit 1
           fi
@@ -424,23 +458,30 @@ jobs:
           grep -F '  namespace: ok ' "$proof/denied.log"
           grep -F '  tap: failed ' "$proof/denied.log"
           sudo chmod a+rw /dev/net/tun
-          trap 'rm -rf -- "$proof"' EXIT
           sandbox doctor --driver=firecracker | tee "$proof/firecracker.log"
           for check in kvm tun unshare namespace tap; do
             grep -F "  $check: ok " "$proof/firecracker.log"
           done
           sandbox doctor --driver=all | tee "$proof/all.log"
           grep -Fx 'firecracker: ok' "$proof/all.log"
-          grep -E '^libkrun: (ok|not usable)$' "$proof/all.log"
+          if [[ -n "$jail_proof" ]]; then
+            grep -Fx 'libkrun: ok' "$proof/all.log"
+            reply=$(sandbox run --driver libkrun --image ewe/alpine:3.22.8 -- /bin/echo libkrun-guest)
+            test "$reply" = libkrun-guest
+          else
+            grep -E '^libkrun: (ok|not usable)$' "$proof/all.log"
+          fi
           state="$proof/home/config/ewe_sandbox/state"
-          leftovers=$(find "$state" -maxdepth 1 -name 'doctor-*' -print -quit)
+          scan=()
+          if [[ -n "$jail_proof" ]]; then scan=(sudo); fi
+          leftovers=$("${scan[@]}" find "$state" -maxdepth 1 -name 'doctor-*' -print -quit)
           test -z "$leftovers"
 
           state_entries() {
-            find "$state" -mindepth 1 -maxdepth 1 -type d ! -name records
+            "${scan[@]}" find "$state" -mindepth 1 -maxdepth 1 -type d ! -name records
             # The store can create its parent directory on the first run.
             if [[ -d "$state/records" ]]; then
-              find "$state/records" -mindepth 1
+              "${scan[@]}" find "$state/records" -mindepth 1
             fi
           }
           state_entries | sort > "$proof/state-before"
@@ -476,6 +517,10 @@ jobs:
           test "$reply" = 'Hello from your program.'
           state_entries | sort > "$proof/state-after"
           diff -u "$proof/state-before" "$proof/state-after"
+          if [[ -n "$jail_proof" ]]; then
+            test -z "$(sudo find "/sys/fs/cgroup/$jail_group" -mindepth 1 -type d -print -quit)"
+            test -z "$(sudo find "$jail_proof/jail/ewe_sandbox" -mindepth 1 -print -quit)"
+          fi
 
   publish:
     name: Attach to the GitHub release
