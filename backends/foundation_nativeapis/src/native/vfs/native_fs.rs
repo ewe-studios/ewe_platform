@@ -744,6 +744,24 @@ impl NativeFs {
             .map_err(io_err)
     }
 
+    /// Write a regular file using its native path bytes.
+    ///
+    /// # Errors
+    /// Returns an error when the path cannot be resolved or the write fails.
+    pub async fn write_path_async(&self, path: PathBuf, data: Vec<u8>) -> VfsResult<()> {
+        let path = self.root.resolve_native(&path, true)?;
+        self.write_resolved_file(path, data).await
+    }
+
+    async fn write_resolved_file(&self, path: PathBuf, data: Vec<u8>) -> VfsResult<()> {
+        if !self.pool.should_offload(data.len()) {
+            return std::fs::write(path, data).map_err(io_err);
+        }
+        self.pool
+            .offload(move || std::fs::write(path, data).map_err(io_err))
+            .await
+    }
+
     /// Copies a regular file, retaining sparse ranges when the filesystem allows it.
     /// # Errors
     /// Returns an error if the source or destination is invalid, or if the copy fails.
@@ -2013,12 +2031,7 @@ impl AsyncVfsFileSystem for NativeFs {
 
     async fn write_file_async(&self, path: String, data: Vec<u8>) -> VfsResult<()> {
         let fs_path = self.resolve_path(&path)?;
-        if !self.pool.should_offload(data.len()) {
-            return std::fs::write(&fs_path, data).map_err(io_err);
-        }
-        self.pool
-            .offload(move || std::fs::write(&fs_path, data).map_err(io_err))
-            .await
+        self.write_resolved_file(fs_path, data).await
     }
 }
 

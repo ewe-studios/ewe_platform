@@ -41,6 +41,8 @@ use foundation_connectrpc::{ConnectError, ConnectResult, Request, Response, RpcC
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_http::ShutdownSignal;
+use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_nativeapis::shared::vfs::{exec_async, VfsError, VfsResult};
 use futures::{Stream, StreamExt};
 
 use crate::shared::error::{SandboxError, SandboxResult, SlaveErrorCode};
@@ -131,7 +133,8 @@ impl SlaveIdentity {
         token_file: &std::path::Path,
         limits: &SandboxLimits,
     ) -> SandboxResult<Self> {
-        let token = super::rpc_auth::read_slave_token(files, token_file, limits.max_message_bytes).await?;
+        let token =
+            super::rpc_auth::read_slave_token(files, token_file, limits.max_message_bytes).await?;
         Ok(Self { name, token })
     }
 }
@@ -170,14 +173,21 @@ async fn load_slave_inputs(ctx: &Ctx) -> SandboxResult<()> {
         use foundation_nativeapis::shared::vfs::OpenMode;
         use std::io::Read as _;
 
-        let file = files.open_path_async(path.clone(), OpenMode::Read).await
+        let file = files
+            .open_path_async(path.clone(), OpenMode::Read)
+            .await
             .map_err(|error| guest_config_error(path, error))?;
         let maximum = limits.max_message_bytes as u64;
-        let bytes = file.read_with_async(move |reader| {
-            let mut bytes = Vec::new();
-            reader.take(maximum.saturating_add(1)).read_to_end(&mut bytes)?;
-            Ok(bytes)
-        }).await.map_err(|error| guest_config_error(path, error))?;
+        let bytes = file
+            .read_with_async(move |reader| {
+                let mut bytes = Vec::new();
+                reader
+                    .take(maximum.saturating_add(1))
+                    .read_to_end(&mut bytes)?;
+                Ok(bytes)
+            })
+            .await
+            .map_err(|error| guest_config_error(path, error))?;
         if bytes.len() as u64 > maximum {
             return Err(SandboxError::ArtifactTooLarge {
                 limit: maximum,
@@ -185,7 +195,11 @@ async fn load_slave_inputs(ctx: &Ctx) -> SandboxResult<()> {
             }
             .into());
         }
-        ctx.store(services::GuestServices::from_manifest(&bytes, credential.clone(), limits)?);
+        ctx.store(services::GuestServices::from_manifest(
+            &bytes,
+            credential.clone(),
+            limits,
+        )?);
     }
     Ok(())
 }
@@ -1097,8 +1111,12 @@ pub fn run(ctx: Ctx, args: SlaveArgs) -> i32 {
         };
         rng.next_u64()
     };
-    if ctx.get::<SlaveInputFiles>().is_some_and(|inputs| inputs.requires_files())
-        && ctx.get::<foundation_nativeapis::native::vfs::NativeFs>().is_none()
+    if ctx
+        .get::<SlaveInputFiles>()
+        .is_some_and(|inputs| inputs.requires_files())
+        && ctx
+            .get::<foundation_nativeapis::native::vfs::NativeFs>()
+            .is_none()
     {
         match super::host::native_host_file_system() {
             Ok(files) => ctx.store(files),
@@ -1308,14 +1326,18 @@ impl SlaveHost {
     #[must_use]
     pub fn native() -> Self {
         Self {
-            mounts: Arc::new(NativeMounts),
+            mounts: Arc::new(NativeMounts {
+                files: NativeFs::for_host(std::path::Path::new("/")),
+            }),
             power: Arc::new(NativePower),
         }
     }
 }
 
 /// The real mounts.
-struct NativeMounts;
+struct NativeMounts {
+    files: VfsResult<NativeFs>,
+}
 
 impl GuestMounts for NativeMounts {
     fn mount(
@@ -1352,7 +1374,21 @@ impl GuestMounts for NativeMounts {
     }
 
     fn write_file(&self, path: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
-        std::fs::write(path, data)
+        let files = self.files.as_ref().map_err(vfs_io_error)?.clone();
+        let path = path.to_path_buf();
+        let data = data.to_vec();
+        exec_async(async move { files.write_path_async(path, data).await })
+            .map_err(|error| vfs_io_error(&error))
+    }
+}
+
+fn vfs_io_error(error: &ErrorTrace<VfsError>) -> std::io::Error {
+    match error.current_context() {
+        VfsError::Io { source } => source.raw_os_error().map_or_else(
+            || std::io::Error::new(source.kind(), source.to_string()),
+            std::io::Error::from_raw_os_error,
+        ),
+        _ => std::io::Error::other(error.to_string()),
     }
 }
 

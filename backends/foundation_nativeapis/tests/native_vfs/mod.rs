@@ -927,3 +927,26 @@ async fn native_stream_reads_keep_the_decoder_position() {
         .expect("end of input");
     assert_eq!(end, b"");
 }
+
+#[cfg(target_os = "linux")]
+#[valtron_test]
+async fn trusted_native_write_uses_the_original_path_bytes() {
+    use std::os::unix::ffi::OsStringExt as _;
+
+    let dir = TempDir::new("native-path-write");
+    let files = NativeFs::for_host(dir.path()).expect("open trusted native storage");
+    let name = std::ffi::OsString::from_vec(b"dns-\xff.conf".to_vec());
+    let path = dir.path().join(name);
+    files
+        .write_path_async(path.clone(), b"old content".to_vec())
+        .await
+        .expect("create the file at its byte path");
+    files
+        .write_path_async(path.clone(), b"new".to_vec())
+        .await
+        .expect("replace the existing file");
+    assert_eq!(
+        fs::read(path).expect("read the file by its byte path"),
+        b"new"
+    );
+}

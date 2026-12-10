@@ -687,3 +687,10 @@ Invitation expiration prevents enrollment. Device revocation prevents management
 The process launcher needs a native output descriptor to pass to the child.
 The native file system opens that descriptor with append mode.
 The launcher preserves the caller's current directory for relative log paths.
+
+### Guest name server file verification
+
+The default network mode has no guest name server configuration.
+Docker provides its own resolver file in the simple container fixture.
+The Firecracker test selects host networking and reads the guest file.
+The observed address belongs to the host-managed DNS proxy.

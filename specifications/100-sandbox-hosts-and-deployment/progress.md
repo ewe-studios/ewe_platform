@@ -887,3 +887,11 @@ The native Mac and outside-network checks remain open.
 Native process launch uses the injected native file system to open append-only child output.
 Linux passed 21 native host tests and strict all-target operator lint.
 Archive extraction and the guest name server file remain in the storage audit in [#1739](https://github.com/ewe-studios/ewe_platform/issues/1739).
+
+### Guest name server file storage
+
+The native guest uses the injected native file system for the name server file.
+The file system preserves non-Unicode path bytes and the operating system error.
+A physical Firecracker guest read its configured DNS proxy from `/etc/resolv.conf`.
+The guest stopped, the list was empty, and the private fixture was removed.
+The guest archive materialization audit remains open in [#1739](https://github.com/ewe-studios/ewe_platform/issues/1739).
