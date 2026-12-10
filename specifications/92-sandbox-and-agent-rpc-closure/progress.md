@@ -1997,3 +1997,14 @@ The minimum authentication and sandbox WebAssembly builds pass.
 The same host entropy works for the Worker graph.
 All 42 locked metadata checks pass without lock changes.
 [WebAssembly entropy defect](https://github.com/ewe-studios/ewe_platform/issues/1810)
+
+### Verify wakeup after stop on Linux
+
+The [Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48456559027/job/148857013691) failed the stop-signal test at 199 milliseconds.
+[Issue #1811](https://github.com/ewe-studios/ewe_platform/issues/1811) tracks the fixture.
+The corrected test waits for the executor to register its wake callback.
+It then signals stop and verifies the task wakes after the signal.
+All three file descriptor tests pass in the original Linux feature profile.
+The stop test also passes 25 consecutive runs of the same test executable.
+Strict lint passes for the configured native virtual file system feature profile.
+Those 25 runs each perform four readiness checks and wake in 32 to 111 microseconds.

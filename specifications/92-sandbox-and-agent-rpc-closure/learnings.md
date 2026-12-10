@@ -1263,3 +1263,12 @@ Declare that backend for WebAssembly (Wasm) in authentication, where the token g
 The Worker already enabled the backend. Standalone minimum builds therefore exposed the missing dependency edge.
 Native builds keep their existing entropy path.
 [WebAssembly entropy defect](https://github.com/ewe-studios/ewe_platform/issues/1810)
+
+### Measure wakeup from the stop signal
+
+The old test started the clock after it started the sleeper.
+The two start times can differ by one millisecond.
+The corrected test waits for readiness registration before signaling stop.
+It measures the wake delay from the signal and preserves the readiness check bound.
+The Linux fixture failure is separate from the passing native Windows access control tests.
+[Issue #1812](https://github.com/ewe-studios/ewe_platform/issues/1812) tracks strict lint in the optional ptrace profile.
