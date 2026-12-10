@@ -1,5 +1,6 @@
 package ewe.ui.compose
 
+import android.content.res.AssetManager
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import org.json.JSONObject
@@ -26,6 +27,10 @@ class EweTheme(
                 }
             })
         }
+
+        /** Read and parse a theme manifest from an application asset. */
+        fun fromAsset(assets: AssetManager, path: String): EweTheme =
+            assets.open(path).bufferedReader().use { fromManifest(it.readText()) }
 
         internal fun length(text: String): Float? =
             text.removeSuffix("px").removeSuffix("pt").toFloatOrNull()?.takeIf { it.isFinite() && it >= 0 }

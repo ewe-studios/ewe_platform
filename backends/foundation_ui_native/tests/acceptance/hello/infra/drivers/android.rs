@@ -23,21 +23,6 @@ const CORE: &str = "hello_android_app";
 const LOCAL_GREETING: &str = "local-hello";
 const SHARED_GREETING: &str = "shared-hello";
 
-async fn capture(
-    screen: &Screen<'_>,
-    output: PathBuf,
-    filename: impl AsRef<Path>,
-) -> Result<(), foundation_tasks::TaskError> {
-    let image = screen.screenshot().await?;
-    let file = output.join(filename);
-    blocking::unblock(move || {
-        fs::create_dir_all(output)?;
-        fs::write(file, image)
-    })
-    .await
-    .map_err(foundation_tasks::TaskError::operation)
-}
-
 pub(super) struct AndroidDriver {
     fixture: tempfile::TempDir,
     workspace: PathBuf,
@@ -223,50 +208,6 @@ impl AndroidDriver {
             .expect("install the test-owned application");
         apk
     }
-
-    async fn launch(
-        &self,
-        package: &str,
-        endpoint: Option<&str>,
-    ) -> Result<(), foundation_tasks::TaskError> {
-        let component = format!("{package}/{ACTIVITY}");
-        let command = self
-            .adb
-            .clone()
-            .args(["shell", "am", "start", "-W", "-n", &component]);
-        let command = if let Some(endpoint) = endpoint {
-            command.args(["--es", "server", endpoint])
-        } else {
-            let launcher = self
-                .screen(package)
-                .shell(&[
-                    "cmd",
-                    "package",
-                    "resolve-activity",
-                    "--brief",
-                    "-a",
-                    "android.intent.action.MAIN",
-                    "-c",
-                    "android.intent.category.LAUNCHER",
-                    "-p",
-                    package,
-                ])
-                .await?;
-            if launcher.lines().last() != Some(component.as_str()) {
-                return Err(foundation_tasks::TaskError::operation(
-                    "The Android launcher could not resolve the Hello activity.",
-                ));
-            }
-            command.args([
-                "-a",
-                "android.intent.action.MAIN",
-                "-c",
-                "android.intent.category.LAUNCHER",
-            ])
-        };
-        self.ctx.exec(command).await?;
-        Ok(())
-    }
 }
 
 impl HelloProtocol for AndroidDriver {
@@ -276,21 +217,22 @@ impl HelloProtocol for AndroidDriver {
         let report = self.report();
         let screen = self.screen(&package);
         let observation = async {
-            self.launch(&package, None).await?;
+            screen.launch_launcher(&[]).await?;
             let mut observed = screen
                 .observe_named(&report, &[SHARED_GREETING], None)
                 .await?;
-            let visible_text = screen
-                .visible_text("/sdcard/ewe-hello-visible-text.xml")
-                .await?;
             assert!(
-                visible_text
+                observed
+                    .visible_text
                     .iter()
                     .all(|text| !text.contains("ChannelFailed")),
-                "the embedded Hello launcher has no remote channel error: {visible_text:?}"
+                "the embedded Hello launcher has no remote channel error: {:?}",
+                observed.visible_text
             );
             if let Some(output) = env::var_os("EWE_HELLO_CAPTURES") {
-                capture(&screen, output.into(), "hello-android.png").await?;
+                screen
+                    .screenshot_to(PathBuf::from(output).join("hello-android.png"))
+                    .await?;
             }
             Ok::<_, foundation_tasks::TaskError>(
                 observed
@@ -351,7 +293,8 @@ impl RemoteHelloProtocol for RemoteAndroidDriver {
             .await
             .expect("forward the isolated server endpoint to Android");
         driver
-            .launch(&package, Some(endpoint))
+            .screen(&package)
+            .launch_component(&format!("{package}/{ACTIVITY}"), &[("server", endpoint)])
             .await
             .expect("open the Android remote client");
         let session = self.session.insert(AndroidSession {
@@ -429,13 +372,10 @@ impl AndroidSession {
             .remove(SHARED_GREETING)
             .expect("read the lower greeting");
         if let Some(output) = env::var_os("EWE_HELLO_SERVER_CAPTURES") {
-            capture(
-                &screen,
-                output.into(),
-                format!("server-android-{phase}.png"),
-            )
-            .await
-            .expect("save the Android server screenshot");
+            screen
+                .screenshot_to(PathBuf::from(output).join(format!("server-android-{phase}.png")))
+                .await
+                .expect("save the Android server screenshot");
         }
         RemoteObservation {
             local_text: local.text,

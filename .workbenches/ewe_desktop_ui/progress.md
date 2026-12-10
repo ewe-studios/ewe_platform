@@ -295,3 +295,17 @@ The server case verifies one index request and one stream request.
 The three browser captures measure 756 by 469 pixels.
 Pixels change within a 202-by-34 rectangle below the upper greeting.
 The browser build tools pass all twelve tests, including the Cargo build hook.
+
+### Extract Android screen support
+
+The Android screen helper resolves and launches the package's normal activity.
+It also launches explicit activities with string intent extras.
+Named observations return element text, bounds, and visible text from one accessibility report.
+The helper removes that report after successful and failed observations.
+Screenshot capture writes a validated PNG file to the host.
+The Kotlin theme loader reads an Android asset and uses the existing manifest parser.
+The Rust screen tests pass three cases. The Android theme tests pass two cases.
+Both registered Android Hello cases pass on emulator-5564.
+The embedded launcher shows two `hello` cards without a channel error.
+The server case shows the update in the same window and records `GET /` and `GET /live`.
+The three Android screenshots are in `.artefacts/hello/android-extraction`.

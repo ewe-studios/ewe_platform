@@ -36,6 +36,8 @@ pub struct NamedObservation {
     pub window: String,
     /// Elements indexed by their application names.
     pub elements: BTreeMap<String, NamedElement>,
+    /// Visible text from the same report as the named elements.
+    pub visible_text: Vec<String>,
 }
 #[cfg(all(
     feature = "android-device-host",
@@ -415,7 +417,7 @@ impl<'a, Device: ScreenDevice> Screen<'a, Device> {
         changed: Option<(&str, &str)>,
     ) -> Result<NamedObservation, TaskError> {
         let description = format!("named elements {names:?} in {}", self.package);
-        let observed = self
+        let (elements, visible_text) = self
             .observe(report_path, &description, |mut report| {
                 if changed.is_some_and(|(name, prior)| {
                     report
@@ -425,7 +427,7 @@ impl<'a, Device: ScreenDevice> Screen<'a, Device> {
                 }) {
                     return None;
                 }
-                names
+                let elements = names
                     .iter()
                     .map(|&name| {
                         report
@@ -433,20 +435,10 @@ impl<'a, Device: ScreenDevice> Screen<'a, Device> {
                             .remove(name)
                             .map(|element| (name.to_owned(), element))
                     })
-                    .collect::<Option<BTreeMap<_, _>>>()
+                    .collect::<Option<BTreeMap<_, _>>>()?;
+                Some((elements, report.visible_text))
             })
-            .await;
-        let removed = self.restore(&["rm", "-f", report_path]).await;
-        let elements = match (observed, removed) {
-            (Ok(elements), Ok(())) => elements,
-            (Err(source), Err(cleanup)) => {
-                return Err(TaskError::Cleanup {
-                    source: Box::new(source),
-                    cleanup: Box::new(cleanup),
-                });
-            }
-            (Err(error), _) | (_, Err(error)) => return Err(error),
-        };
+            .await?;
         let pattern = format!(
             r"mCurrentFocus=Window\{{([[:xdigit:]]+) u\d+ {}/",
             regex::escape(self.package)
@@ -457,7 +449,90 @@ impl<'a, Device: ScreenDevice> Screen<'a, Device> {
             .ok_or_else(|| {
                 TaskError::operation("The selected Android application is not focused")
             })?;
-        Ok(NamedObservation { window, elements })
+        Ok(NamedObservation {
+            window,
+            elements,
+            visible_text,
+        })
+    }
+
+    /// Resolve and launch the selected package's standard application entry point.
+    ///
+    /// String extras pass values to the activity. The returned component must belong to the package.
+    ///
+    /// # Errors
+    /// Returns device command, resolution or launch errors.
+    pub async fn launch_launcher(&self, extras: &[(&str, &str)]) -> Result<(), TaskError> {
+        let component = self
+            .shell(&[
+                "cmd",
+                "package",
+                "resolve-activity",
+                "--brief",
+                "-a",
+                "android.intent.action.MAIN",
+                "-c",
+                "android.intent.category.LAUNCHER",
+                "-p",
+                self.package,
+            ])
+            .await?
+            .lines()
+            .last()
+            .unwrap_or_default()
+            .to_owned();
+        if !component.starts_with(&format!("{}/", self.package)) {
+            return Err(TaskError::operation(format!(
+                "The launcher resolved outside package {}: {component:?}",
+                self.package
+            )));
+        }
+        self.launch_activity(&component, extras, true).await
+    }
+
+    /// Launch an activity in the selected package with string intent extras.
+    ///
+    /// # Errors
+    /// Returns device command, package validation or launch errors.
+    pub async fn launch_component(
+        &self,
+        component: &str,
+        extras: &[(&str, &str)],
+    ) -> Result<(), TaskError> {
+        self.launch_activity(component, extras, false).await
+    }
+
+    async fn launch_activity(
+        &self,
+        component: &str,
+        extras: &[(&str, &str)],
+        launcher: bool,
+    ) -> Result<(), TaskError> {
+        if !component.starts_with(&format!("{}/", self.package)) {
+            return Err(TaskError::operation(format!(
+                "Activity {component:?} does not belong to package {}",
+                self.package
+            )));
+        }
+        let mut args = vec!["am", "start", "-W", "-n", component];
+        if launcher {
+            args.extend([
+                "-a",
+                "android.intent.action.MAIN",
+                "-c",
+                "android.intent.category.LAUNCHER",
+            ]);
+        }
+        for (name, value) in extras {
+            args.extend(["--es", name, value]);
+        }
+        let output = self.shell(&args).await?;
+        if output.lines().any(|line| line.starts_with("Error:")) {
+            return Err(TaskError::operation(format!(
+                "Android did not launch {component}: {output}"
+            )));
+        }
+        Ok(())
     }
 
     /// Capture the selected device's display as Portable Network Graphics (PNG) bytes.
@@ -470,6 +545,26 @@ impl<'a, Device: ScreenDevice> Screen<'a, Device> {
             return Err(TaskError::operation("The Android capture is not PNG"));
         }
         Ok(image)
+    }
+
+    /// Save a selected-device screenshot as a Portable Network Graphics (PNG) file.
+    ///
+    /// # Errors
+    /// Returns capture, directory or file errors.
+    pub async fn screenshot_to(&self, path: impl Into<PathBuf>) -> Result<(), TaskError> {
+        let image = self.screenshot().await?;
+        let path = path.into();
+        blocking::unblock(move || {
+            if let Some(parent) = path
+                .parent()
+                .filter(|parent| !parent.as_os_str().is_empty())
+            {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(path, image)
+        })
+        .await
+        .map_err(TaskError::operation)
     }
 
     async fn observe<T>(
@@ -509,7 +604,16 @@ impl<'a, Device: ScreenDevice> Screen<'a, Device> {
                 "Timed out waiting for {description}"
             )))
         };
-        futures_lite::future::race(poll, deadline).await
+        let observed = futures_lite::future::race(poll, deadline).await;
+        let removed = self.restore(&["rm", "-f", file]).await;
+        match (observed, removed) {
+            (Ok(value), Ok(())) => Ok(value),
+            (Err(source), Err(cleanup)) => Err(TaskError::Cleanup {
+                source: Box::new(source),
+                cleanup: Box::new(cleanup),
+            }),
+            (Err(error), _) | (_, Err(error)) => Err(error),
+        }
     }
     /// Tap the center of a visible control.
     ///

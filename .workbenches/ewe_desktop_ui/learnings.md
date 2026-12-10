@@ -260,3 +260,17 @@ The source helper emits a check for this role. Compare its output with a fresh b
 
 The shared test name contains the names of multiple hosts.
 Select the full test names to run only the Chromium cases.
+
+## 23. Reuse Android device observation support
+
+The Hello driver previously resolved and launched the package directly.
+The generic screen helper now resolves the standard launcher and sends its main action and launcher category.
+It also starts an explicit activity with string intent extras.
+One accessibility report supplies named element text, bounds, and visible text.
+The screen helper removes its device report after success and failure.
+The screenshot helper validates PNG data and writes the capture to a host path.
+The Kotlin theme loader reads an asset and delegates parsing to `fromManifest`.
+Instrumentation tests confirm valid, missing, and invalid asset behavior.
+The first launch test found missing launcher intent flags before device verification.
+Issue #1850 records this defect. The same change fixes the flags and will close the issue.
+The focused Rust tests, Android theme tests, and both Android Hello cases pass.

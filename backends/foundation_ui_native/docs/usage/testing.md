@@ -1,5 +1,25 @@
 # Test a remote view
 
+## Observe an Android application
+
+Use `foundation_ui_native::tasks::device::android::Screen` for device launch, accessibility observation, and screenshots.
+Pass the selected device command and application package when you create the screen.
+Use `launch_launcher` for the normal entry point or `launch_component` for an explicit activity.
+Both launch methods accept string intent extras.
+
+Call `observe_named` with the accessibility report path and application element names.
+The result contains the focused window identifier, named text and bounds, and visible text.
+The screen removes the temporary report after success and failure.
+Call `screenshot_to` with a host path to save a display capture as a PNG file.
+Keep package building, installation, and cleanup in the test driver.
+
+The Android Hello acceptance driver uses the normal launcher for embedded content.
+It uses the explicit activity and a `server` extra for server-backed content.
+Both paths use the same selected device and generic screen support.
+
+`EweTheme.fromAsset` reads a theme from an Android asset path.
+It delegates to `fromManifest` and reports missing files or invalid JSON to its caller.
+
 Use `foundation_ui_native::test_infrastructure::ServerStub` as the remote service for an acceptance test.
 Enable the `test-infrastructure` feature on your development dependency. Set the path to your local platform checkout.
 

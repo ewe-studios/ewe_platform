@@ -21,7 +21,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val endpoint = intent.getStringExtra("server")?.toHttpUrl()
-        val theme = EweTheme.fromManifest(assets.open("theme.json").bufferedReader().use { it.readText() })
+        val theme = EweTheme.fromAsset(assets, "theme.json")
         if (endpoint == null) {
             System.setProperty("uniffi.component.foundation_ui_native.libraryOverride", "hello_android_app")
         }
