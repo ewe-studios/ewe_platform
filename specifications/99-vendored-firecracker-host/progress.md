@@ -391,3 +391,14 @@ header setup. They reached the static operator link. The runner could not
 find the LLVM linker (LLD). The release recipe now installs LLD and exposes
 the compiler's target-prefixed linker name. Hosted packaging is pending.
 [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845)
+
+### Arm64 release operator link
+
+The Arm64 package linked its operator and verified the private runtime libraries.
+The package guard rejected an ELF interpreter in the operator (issue #1855).
+The production Arm64 build now tells the compiler driver to omit the interpreter.
+The existing guard still checks the packaged executable.
+
+An Arm64 link probe reproduced the guard failure and passed after the fix.
+Five shell checks verified which build commands receive the linker option.
+A hosted package replay remains necessary.

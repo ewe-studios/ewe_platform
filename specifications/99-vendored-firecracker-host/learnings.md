@@ -271,3 +271,13 @@ failure on a clean Ubuntu 24.04 AMD64 container. It linked and ran after
 LLD installation. The Arm64 target linked and ran in instruction emulation
 when the compiler could find its target-prefixed linker on the path.
 [Package run](https://github.com/ewe-studios/ewe_platform/actions/runs/48509548108)
+
+### Arm64 musl compiler driver
+
+Ubuntu 24.04 Arm64 musl development package version 1.2.4-2 specifies an ELF interpreter for static links.
+The Arm64 release runner passed the private runtime checks before the operator guard found the interpreter.
+A Rust Arm64 link probe reproduced the interpreter.
+The link option to omit it removed the program header, and the original guard passed.
+
+The package applies this option to the final operator through the musl compiler driver.
+The guest, GNU preview, and other configured linkers keep their existing build commands.

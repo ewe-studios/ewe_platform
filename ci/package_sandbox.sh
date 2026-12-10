@@ -128,6 +128,8 @@ build_operator() {
         local product=infrastructure/sandbox_firecracker_host
         "${cargo[@]}" run --locked --profile uat -p foundation_ci -- sandbox-prepare-firecracker
         local operator_target=$target
+        local build_command=build
+        local link_args=()
         if [[ "$full_linux_package" == 1 ]]; then
             operator_target=$guest_target
             local compiler_var="CC_${operator_target//-/_}"
@@ -135,8 +137,15 @@ build_operator() {
             linker_var=${linker_var//-/_}_LINKER
             if [[ -z ${!compiler_var:-} ]]; then export "$compiler_var=musl-gcc"; fi
             if [[ -z ${!linker_var:-} ]]; then export "$linker_var=musl-gcc"; fi
+            local operator_linker=${!linker_var}
+            if [[ "$arch" == aarch64 && "${operator_linker##*/}" == musl-gcc ]]; then
+                # The Ubuntu Arm64 musl-gcc specs set an interpreter for static links.
+                build_command=rustc
+                link_args=(--bin ewe_sandbox -- -C link-arg=-Wl,--no-dynamic-linker)
+            fi
         fi
-        "${cargo[@]}" build --locked --release --target "$operator_target" --manifest-path "$product/Cargo.toml"
+        "${cargo[@]}" "$build_command" --locked --release --target "$operator_target" \
+            --manifest-path "$product/Cargo.toml" "${link_args[@]}"
         local link_target_dir
         link_target_dir=$("${cargo[@]}" metadata --manifest-path "$product/Cargo.toml" \
             --locked --no-deps --format-version 1 | "$python" -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
