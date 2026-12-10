@@ -262,3 +262,12 @@ A clean Ubuntu 24.04 AMD64 container reproduced the missing header.
 A separate include directory for the Linux kernel headers let musl compile
 without adding the GNU C library headers to its search path.
 [Arm64 job](https://github.com/ewe-studios/ewe_platform/actions/runs/48504990895/job/149010762721)
+
+### Static Rust link on Ubuntu 24.04
+
+The package passes `-fuse-ld=lld` to musl-gcc. GNU binutils alone do not
+satisfy that option. The same Rust 1.98.0 static target reproduced the
+failure on a clean Ubuntu 24.04 AMD64 container. It linked and ran after
+LLD installation. The Arm64 target linked and ran in instruction emulation
+when the compiler could find its target-prefixed linker on the path.
+[Package run](https://github.com/ewe-studios/ewe_platform/actions/runs/48509548108)

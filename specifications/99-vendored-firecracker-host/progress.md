@@ -383,3 +383,11 @@ a separate include directory. The installer, catalog, and boot steps remain
 in the workflow. Hosted validation is pending.
 [#1792](https://github.com/ewe-studios/ewe_platform/issues/1792)
 [#1842](https://github.com/ewe-studios/ewe_platform/issues/1842)
+
+### LLVM linker for static release packages
+
+Both Linux package jobs at `c9be94f63` passed tool installation and kernel
+header setup. They reached the static operator link. The runner could not
+find the LLVM linker (LLD). The release recipe now installs LLD and exposes
+the compiler's target-prefixed linker name. Hosted packaging is pending.
+[#1845](https://github.com/ewe-studios/ewe_platform/issues/1845)

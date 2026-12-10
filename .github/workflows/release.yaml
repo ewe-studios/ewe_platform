@@ -256,7 +256,12 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             bc binutils bison cpio e2fsprogs flex gcc libelf-dev libssl-dev make uidmap xz-utils
           if [[ "$EWE_SANDBOX_LINKED_FIRECRACKER" == 1 || "$EWE_SANDBOX_FULL_LINUX_PACKAGE" == 1 ]]; then
-            sudo apt-get install -y --no-install-recommends libseccomp-dev musl-tools
+            sudo apt-get install -y --no-install-recommends libseccomp-dev lld musl-tools
+            # GCC can require a linker name with its target prefix.
+            linkers=$(mktemp -d "$RUNNER_TEMP/sandbox-linkers.XXXXXXXX")
+            target_linker="$(gcc -dumpmachine)-ld.lld"
+            ln -s "$(command -v ld.lld)" "$linkers/$target_linker"
+            printf '%s\n' "$linkers" >> "$GITHUB_PATH"
           fi
           if [[ "$EWE_SANDBOX_FULL_LINUX_PACKAGE" == 1 ]]; then
             sudo apt-get install -y --no-install-recommends linux-libc-dev
