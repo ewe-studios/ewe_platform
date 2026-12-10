@@ -63,3 +63,8 @@ The tracked Secure Shell (SSH) source and the Hypertext Transfer Protocol Secure
 (HTTPS) source resolve the stable 1.18.0 tag to the same commit.
 The credential-free checkout can override the Git address for one command.
 The drift check compares the Git index to the release manifest without downloading the submodule.
+
+The interface generator adds an Enclave feature for the stable application programming interface.
+The Linux Firecracker driver also uses the log-tail helper with its native-only feature enabled.
+The control feature previously hid this helper from that build.
+[Firecracker-only build failure](https://github.com/ewe-studios/ewe_platform/issues/1789)

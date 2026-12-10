@@ -221,6 +221,7 @@ firecracker = [
     "firecracker_create",
     "firecracker_default",
     "firecracker_drives",
+    "firecracker_enclave",
     "firecracker_entropy",
     "firecracker_load",
     "firecracker_logger",
@@ -249,6 +250,7 @@ firecracker_all = [
     "firecracker_create",
     "firecracker_default",
     "firecracker_drives",
+    "firecracker_enclave",
     "firecracker_entropy",
     "firecracker_load",
     "firecracker_logger",
@@ -274,6 +276,7 @@ firecracker_cpu_config = []
 firecracker_create = []
 firecracker_default = []
 firecracker_drives = []
+firecracker_enclave = []
 firecracker_entropy = []
 firecracker_load = []
 firecracker_logger = []

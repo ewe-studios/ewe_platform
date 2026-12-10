@@ -899,7 +899,7 @@ fn machine_config_body() {
 
 /// The network interface request leaves `mtu` unset.
 ///
-/// Firecracker 1.15.0, the pinned and minimum release, rejects the unknown
+/// Firecracker 1.15.0, the minimum external release, rejects the unknown
 /// `mtu` field with status 400 (issue #1446). The guest-network helper sets
 /// the TAP MTU, and the guest interface keeps its default.
 #[test]
