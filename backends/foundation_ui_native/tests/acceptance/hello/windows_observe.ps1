@@ -259,7 +259,55 @@ function Test-Color([System.Drawing.Color] $Actual, [int[]] $Expected) {
         [Math]::Abs([int] $Actual.B - $Expected[2]) -le 24
 }
 
-function Capture-Window([IntPtr] $Handle) {
+function Get-ImageSummary([System.Drawing.Bitmap] $Image) {
+    $opaqueColors = [System.Collections.Generic.HashSet[int]]::new()
+    $sample = [System.Collections.Generic.List[string]]::new()
+    $minimumAlpha = 255
+    $maximumAlpha = 0
+    foreach ($column in 1..19) {
+        $x = [int] (($Image.Width - 1) * $column / 20)
+        foreach ($row in 1..19) {
+            $y = [int] (($Image.Height - 1) * $row / 20)
+            $color = $Image.GetPixel($x, $y)
+            $minimumAlpha = [Math]::Min($minimumAlpha, [int] $color.A)
+            $maximumAlpha = [Math]::Max($maximumAlpha, [int] $color.A)
+            if ($color.A -ge 128) {
+                $rgb = ([int] $color.R -shl 16) -bor ([int] $color.G -shl 8) -bor [int] $color.B
+                $null = $opaqueColors.Add($rgb)
+                if ($sample.Count -lt 12) {
+                    $sample.Add("($x,$y)=#$($color.R.ToString('X2'))$($color.G.ToString('X2'))$($color.B.ToString('X2'))/$($color.A)")
+                }
+            }
+        }
+    }
+    return [pscustomobject]@{
+        width = $Image.Width
+        height = $Image.Height
+        opaque_colors = $opaqueColors.Count
+        minimum_alpha = $minimumAlpha
+        maximum_alpha = $maximumAlpha
+        samples = $sample -join ', '
+    }
+}
+
+function Test-RenderedImage([System.Drawing.Bitmap] $Image) {
+    # A 19-by-19 interior grid distinguishes flat captures from two-card views.
+    return (Get-ImageSummary $Image).opaque_colors -ge 2
+}
+
+function Save-DiagnosticImage(
+    [System.Drawing.Bitmap] $Image,
+    [string] $Destination,
+    [string] $Suffix
+) {
+    if (-not $Destination) { return }
+    $path = "$Destination.diagnostic-$Suffix.png"
+    if (-not (Test-Path $path)) {
+        $Image.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+    }
+}
+
+function Capture-Window([IntPtr] $Handle, [string] $DiagnosticPrefix) {
     $rectangle = [HelloWindowApi+Rectangle]::new()
     if (-not [HelloWindowApi]::GetWindowRect($Handle, [ref] $rectangle)) {
         throw 'Cannot read the selected window bounds.'
@@ -268,7 +316,12 @@ function Capture-Window([IntPtr] $Handle) {
     $height = $rectangle.Bottom - $rectangle.Top
     if ($width -le 0 -or $height -le 0) { throw 'The selected window has empty bounds.' }
 
-    $bitmap = [System.Drawing.Bitmap]::new($width, $height)
+    # Win32 capture APIs return opaque desktop pixels and may leave ARGB alpha undefined.
+    $bitmap = [System.Drawing.Bitmap]::new(
+        $width,
+        $height,
+        [System.Drawing.Imaging.PixelFormat]::Format24bppRgb
+    )
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
     try {
         $graphics.Clear([System.Drawing.Color]::Black)
@@ -279,10 +332,14 @@ function Capture-Window([IntPtr] $Handle) {
         finally {
             $graphics.ReleaseHdc($deviceContext)
         }
-        if (-not $printed -or -not (Test-RenderedImage $bitmap)) {
+        $printWindowRendered = Test-RenderedImage $bitmap
+        if (-not $printed -or -not $printWindowRendered) {
             if (-not (Test-WindowExposed $Handle $rectangle $width $height)) {
-                throw 'The selected window is covered by another window.'
+                Save-DiagnosticImage $bitmap $DiagnosticPrefix 'printwindow'
+                $summary = Get-ImageSummary $bitmap
+                throw "PrintWindow did not produce visible content and the HWND is occluded; ${width}x${height}, grid colors=$($summary.opaque_colors), alpha=$($summary.minimum_alpha)..$($summary.maximum_alpha), samples=$($summary.samples)."
             }
+            $printWindowImage = [System.Drawing.Bitmap]::new($bitmap)
             $graphics.Clear([System.Drawing.Color]::Black)
             $graphics.CopyFromScreen(
                 $rectangle.Left,
@@ -291,6 +348,15 @@ function Capture-Window([IntPtr] $Handle) {
                 0,
                 [System.Drawing.Size]::new($width, $height)
             )
+            if (-not (Test-RenderedImage $bitmap)) {
+                Save-DiagnosticImage $printWindowImage $DiagnosticPrefix 'printwindow'
+                Save-DiagnosticImage $bitmap $DiagnosticPrefix 'screen'
+                $printSummary = Get-ImageSummary $printWindowImage
+                $screenSummary = Get-ImageSummary $bitmap
+                $printWindowImage.Dispose()
+                throw "Both captures lack visible content. PrintWindow: ${width}x${height}, grid colors=$($printSummary.opaque_colors), alpha=$($printSummary.minimum_alpha)..$($printSummary.maximum_alpha), samples=$($printSummary.samples). CopyFromScreen: ${width}x${height}, grid colors=$($screenSummary.opaque_colors), alpha=$($screenSummary.minimum_alpha)..$($screenSummary.maximum_alpha), samples=$($screenSummary.samples)."
+            }
+            $printWindowImage.Dispose()
         }
 
         return $bitmap
@@ -320,21 +386,6 @@ function Test-WindowExposed(
         }
     }
     return $true
-}
-
-function Test-RenderedImage([System.Drawing.Bitmap] $Image) {
-    $colors = [System.Collections.Generic.HashSet[int]]::new()
-    foreach ($step in 0..4) {
-        $x = [int] (($Image.Width - 1) * ($step + 1) / 6)
-        $y = [int] (($Image.Height - 1) * ($step + 1) / 6)
-        $xs = @($x, ($Image.Width - 1 - $x), $x)
-        $ys = @($y, $y, ($Image.Height - 1 - $y))
-        for ($index = 0; $index -lt 3; $index++) {
-            $color = $Image.GetPixel($xs[$index], $ys[$index])
-            $null = $colors.Add($color.ToArgb())
-        }
-    }
-    return $colors.Count -ge 4
 }
 
 function Test-SplashImage([System.Drawing.Bitmap] $Image) {
@@ -444,7 +495,7 @@ try {
             if ($mode -eq '--splash' -or $destination) {
                 $image = $null
                 try {
-                    $image = Capture-Window $handle
+                    $image = Capture-Window $handle $destination
                     if (-not (Test-RenderedImage $image)) {
                         $lastError = 'The selected window capture is blank.'
                     }
