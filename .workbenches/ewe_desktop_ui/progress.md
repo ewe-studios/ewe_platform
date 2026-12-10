@@ -343,6 +343,12 @@ The native manifest and lockfile remove this dependency.
 The workspace check fails before the change and passes after it.
 [Native dependency issue](https://github.com/ewe-studios/ewe_platform/issues/1853)
 
+### Verify Android starter report cleanup
+
+The native tasks integration binary passes both Android starter tests.
+The fixture checks the dump, read, and removal order for all three screen observations.
+[Android starter fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1869)
+
 ### Repair Todo server registration
 
 The Todo registration helper accepts the shared router provided by the application.

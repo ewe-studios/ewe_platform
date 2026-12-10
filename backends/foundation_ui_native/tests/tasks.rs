@@ -1100,14 +1100,24 @@ impl TaskProcess for StarterProcess {
                         "adb",
                         ["-s", "test-device", "shell", "am", "start", "-n", "ewe.starter/.MainActivity", "--es", "server", "http://127.0.0.1:48123"],
                     ) => operations.push("launch"),
-                    ("adb", ["-s", "test-device", "shell", "uiautomator", "dump", file]) => {
-                        reply = (*file).into();
+                    (
+                        "adb",
+                        ["-s", "test-device", "shell", "uiautomator", "dump", "/sdcard/ewe-screen.xml"],
+                    ) => {
+                        operations.push("report-dump");
+                        reply = "/sdcard/ewe-screen.xml".into();
+                    }
+                    (
+                        "adb",
+                        ["-s", "test-device", "shell", "rm", "-f", "/sdcard/ewe-screen.xml"],
+                    ) => {
+                        operations.push("report-remove");
                     }
                     ("adb", ["-s", "test-device", "shell", "input", "tap", "5", "5"]) => {
                         assert!(operations.contains(&"seed"));
                         operations.push("refresh");
                     }
-                    ("adb", ["-s", "test-device", "shell", "cat", _]) => {
+                    ("adb", ["-s", "test-device", "shell", "cat", "/sdcard/ewe-screen.xml"]) => {
                         let refreshed = operations.contains(&"refresh");
                         let count = if refreshed { "1" } else { "0" };
                         operations.push(if refreshed { "one" } else { "zero" });
@@ -1210,11 +1220,17 @@ fn run_android_starter(candidate: bool) {
             "reverse",
             "install",
             "launch",
+            "report-dump",
             "zero",
+            "report-remove",
             "seed",
+            "report-dump",
             "zero",
+            "report-remove",
             "refresh",
+            "report-dump",
             "one",
+            "report-remove",
             "reverse-remove",
             "server-stop",
         ]
