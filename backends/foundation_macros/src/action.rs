@@ -4,7 +4,8 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{
     ext::IdentExt, parse::Parser, punctuated::Punctuated, Error, FnArg, GenericArgument, Ident,
-    Item, ItemFn, Pat, PatType, PathArguments, ReturnType, Signature, Token, Type, TypeReference,
+    ImplItem, Item, ItemFn, ItemImpl, LitStr, Pat, PatType, PathArguments, ReturnType, Signature,
+    Token, Type, TypeReference,
 };
 
 use crate::crate_paths::foundation_ui_runtime_path;
@@ -13,15 +14,25 @@ pub fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
     expand_checked(attr, item).unwrap_or_else(Error::into_compile_error)
 }
 
-pub fn index_view(attr: TokenStream, item: TokenStream) -> TokenStream {
-    index_view_checked(attr, item).unwrap_or_else(Error::into_compile_error)
+pub fn view_defaults(attr: TokenStream, item: TokenStream) -> TokenStream {
+    view_defaults_checked(attr, item).unwrap_or_else(Error::into_compile_error)
 }
 
-fn index_view_checked(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
-    if !attr.is_empty() {
-        return Err(Error::new_spanned(attr, "#[index_view] takes no arguments"));
-    }
-    let mut implementation: syn::ItemImpl = syn::parse2(item)?;
+fn view_defaults_checked(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
+    let mut name = None::<LitStr>;
+    syn::meta::parser(|meta| {
+        if !meta.path.is_ident("name") {
+            return Err(meta.error("expected name = \"...\""));
+        }
+        if name.is_some() {
+            return Err(meta.error("the view name is specified more than once"));
+        }
+        name = Some(meta.value()?.parse()?);
+        Ok(())
+    })
+    .parse2(attr)?;
+
+    let mut implementation: ItemImpl = syn::parse2(item)?;
     let platform = implementation
         .trait_
         .as_ref()
@@ -29,13 +40,49 @@ fn index_view_checked(attr: TokenStream, item: TokenStream) -> syn::Result<Token
     if platform.is_none_or(|segment| segment.ident != "RenderPlatform") {
         return Err(Error::new_spanned(
             &implementation,
-            "#[index_view] requires an implementation of RenderPlatform",
+            "#[view_defaults] requires an implementation of RenderPlatform",
         ));
     }
-    let has_type = |name: &str, items: &[syn::ImplItem]| {
+
+    let explicit_name = implementation
+        .items
+        .iter()
+        .any(|item| matches!(item, ImplItem::Const(item) if item.ident == "NAME"));
+    if let (true, Some(name)) = (explicit_name, &name) {
+        return Err(Error::new_spanned(
+            name,
+            "specify the view name with either name or const NAME",
+        ));
+    }
+    if !explicit_name {
+        let name = match name {
+            Some(name) => name,
+            None => {
+                let Type::Path(path) = implementation.self_ty.as_ref() else {
+                    return Err(Error::new_spanned(
+                        &implementation.self_ty,
+                        "specify name for a view without a named type",
+                    ));
+                };
+                let ident = &path
+                    .path
+                    .segments
+                    .last()
+                    .expect("type path has a segment")
+                    .ident;
+                let value = crate::connectrpc_service::to_snake_case(&ident.unraw().to_string());
+                LitStr::new(&value.to_lowercase(), ident.span())
+            }
+        };
+        implementation.items.push(syn::parse_quote!(
+            const NAME: &'static str = #name;
+        ));
+    }
+
+    let has_type = |name: &str, items: &[ImplItem]| {
         items
             .iter()
-            .any(|item| matches!(item, syn::ImplItem::Type(associated) if associated.ident == name))
+            .any(|item| matches!(item, ImplItem::Type(item) if item.ident == name))
     };
     if !has_type("State", &implementation.items) {
         implementation.items.push(syn::parse_quote!(

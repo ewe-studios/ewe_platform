@@ -91,10 +91,8 @@ pub(crate) fn greeting_update(ctx: &Ctx, greeting: &str) -> Result<Vec<MessageT>
     Ok(prepare_messages(ctx, render.into_receiver().drain())?)
 }
 
-#[foundation_ui_runtime::index_view]
+#[foundation_ui_runtime::view_defaults(name = "show_hello")]
 impl RenderPlatform for IndexView {
-    const NAME: &'static str = "show_hello";
-
     async fn web(&self, ctx: &Context, _event: Interaction<()>) -> ActionResult {
         index_content(ctx, self.view()).await
     }

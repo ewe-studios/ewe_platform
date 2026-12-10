@@ -48,11 +48,10 @@ fn show(ctx: &Context, event: &ViewEvent, instance: &str, presentation: &str) ->
 
 struct MobileView(&'static str);
 
-#[foundation_ui_runtime::index_view]
+#[foundation_ui_runtime::view_defaults(name = "mobile_override")]
 impl RenderPlatform for MobileView {
     type State = u32;
     type Input = ViewInput;
-    const NAME: &'static str = "mobile_override";
 
     fn origin() -> Option<Origin> {
         Some(Origin::Server)
@@ -73,6 +72,7 @@ impl RenderPlatform for MobileView {
 
 struct DesktopView(&'static str);
 
+#[foundation_ui_runtime::view_defaults]
 impl RenderPlatform for DesktopView {
     type State = u32;
     type Input = ViewInput;
@@ -270,12 +270,10 @@ fn existing_context_constructors_keep_their_surface() {
     assert_eq!(native.platform(), Platform::Unknown);
 }
 
-struct IndexView;
+struct HTTPIndexView;
 
-#[foundation_ui_runtime::index_view]
-impl RenderPlatform for IndexView {
-    const NAME: &'static str = "index";
-
+#[foundation_ui_runtime::view_defaults]
+impl RenderPlatform for HTTPIndexView {
     async fn web(&self, ctx: &Context, event: Interaction<()>) -> ActionResult {
         self.present(ctx, event, "Shared index").await
     }
@@ -285,7 +283,7 @@ impl RenderPlatform for IndexView {
     }
 }
 
-impl IndexView {
+impl HTTPIndexView {
     async fn present(&self, ctx: &Context, event: Interaction<()>, title: &str) -> ActionResult {
         use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -319,15 +317,15 @@ async fn index_action_runs_once_per_remote_or_embedded_opening() {
     ctx.store(AtomicUsize::new(0));
     let desktop = ClientCaps::native_current(Platform::Desktop);
     let web = Context::for_render(ctx.clone());
-    let web_view = render_index(&IndexView, &web).await.unwrap();
+    let web_view = render_index(&HTTPIndexView, &web).await.unwrap();
     assert!(web_view.to_markup().contains("Shared index"));
     let native = Context::for_render_on_platform(ctx.clone(), desktop.mount, desktop.platform);
-    let native_view = render_index(&IndexView, &native).await.unwrap();
+    let native_view = render_index(&HTTPIndexView, &native).await.unwrap();
     assert!(native_view.to_markup().contains("Desktop index"));
     assert_eq!(ctx.get::<AtomicUsize>().unwrap().load(Ordering::Relaxed), 2);
 
     let mut registry = ActionRegistry::new();
-    registry.register(IndexView).unwrap();
+    registry.register(HTTPIndexView).unwrap();
     let manager = client_manager(
         ctx.clone(),
         Arc::new(registry),
@@ -336,7 +334,7 @@ async fn index_action_runs_once_per_remote_or_embedded_opening() {
     );
     let bytes = manager
         .trigger(
-            "host:index",
+            "host:http_index_view",
             TriggerEvent {
                 node_id: 0,
                 input: ActionInputT::default(),

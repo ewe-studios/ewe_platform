@@ -50,11 +50,12 @@ pub fn action(attr: TokenStream, item: TokenStream) -> TokenStream {
     action::expand(attr.into(), item.into()).into()
 }
 
-/// Add the default state and input types to a `RenderPlatform` implementation.
-/// An explicit associated type or action name stays in effect.
+/// Supplies missing state, input, and action name items for a `RenderPlatform` implementation.
+/// The defaults are `()`, `String`, and the type name in snake case.
+/// Use `name = "..."` or an explicit `const NAME` to select a different action name.
 #[proc_macro_attribute]
-pub fn index_view(attr: TokenStream, item: TokenStream) -> TokenStream {
-    action::index_view(attr.into(), item.into()).into()
+pub fn view_defaults(attr: TokenStream, item: TokenStream) -> TokenStream {
+    action::view_defaults(attr.into(), item.into()).into()
 }
 
 // ── Migration macros ──

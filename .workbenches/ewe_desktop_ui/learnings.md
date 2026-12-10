@@ -23,6 +23,7 @@
 | 19 | Cancelled tests can leave Xcode on the simulator | Story 01 | 2026-12-10 |
 | 20 | A visible greeting needs its native accessibility value | Story 01 | 2026-12-10 |
 | 21 | A sparse color sample can reject a painted window | Story 01 | 2026-12-10 |
+| 33 | Generated view names affect existing action references | Story 01 | 2026-12-11 |
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -313,3 +314,10 @@ An explicit integration test target puts the suite registration in Cargo.
 The desktop command uses the same target on each host.
 The Linux launcher forwards its arguments without a shell rewrite.
 The application fixtures own the screenshot names and assertions.
+
+## 33. Generated view names affect existing action references
+
+The `view_defaults` attribute uses the implementing type name in snake case.
+Existing action references can depend on a different name.
+The Hello and mobile starter declarations use an explicit name to preserve those references.
+The attribute rejects a name argument when the implementation also declares `NAME`.

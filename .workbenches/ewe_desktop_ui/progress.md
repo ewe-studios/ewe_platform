@@ -410,3 +410,11 @@ A focused executable checks the empty desktop registration and the browser overr
 The hosted desktop cases await the corrected revision.
 [Failing desktop job](https://github.com/ewe-studios/ewe_platform/actions/runs/48588997162/job/149309083077)
 [Desktop fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1867)
+
+### Supply defaults for view implementations
+
+Hello keeps the registered action name `show_hello`. The mobile starter keeps `show`.
+All 89 runtime integration tests pass. They include five platform dispatch tests.
+A separate test compiles the Hello application module and checks the registered name and both greetings.
+The Hello server binary passes the Cargo check with the `hello-server` feature.
+The standard Trybuild suite passes all 16 action diagnostic cases.

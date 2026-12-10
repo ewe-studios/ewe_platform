@@ -22,10 +22,8 @@ fn screen(count: u64) -> Html {
 
 struct IndexView;
 
-#[foundation_ui_runtime::index_view]
+#[foundation_ui_runtime::view_defaults(name = "show")]
 impl RenderPlatform for IndexView {
-    const NAME: &'static str = "show";
-
     async fn web(&self, ctx: &Context, _event: Interaction<()>) -> ActionResult {
         index_content(ctx, screen(counter(ctx)?.load(Ordering::Relaxed))).await
     }

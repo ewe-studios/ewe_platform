@@ -232,3 +232,10 @@ The script builds the shared Rust binding for the simulator and generates its Sw
 It stores the simulator framework and Swift binding in `.artefacts/hello/ios-application/`.
 Set `EWE_HELLO_IOS_ARTIFACTS` to use a different prepared directory.
 Launch both cases on the visible simulator and inspect the greetings through accessibility.
+
+## Supply defaults for view implementations
+
+Rename `index_view` to `view_defaults`. Apply it to implementations of `RenderPlatform`.
+Use the struct name in snake case for the default action name. Use `name = "..."` for an explicit override.
+Supply `State = ()` and `Input = String` when omitted. Preserve explicit associated items and existing action registration.
+Check the default registered name and the override through the registry. Preserve names that callers already use.
