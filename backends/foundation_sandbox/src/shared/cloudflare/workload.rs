@@ -132,6 +132,8 @@ pub struct WorkloadSlot {
     alarm: Arc<dyn DoAlarm>,
     limits: CloudflareWorkloadLimits,
     access: Mutex<()>,
+    #[cfg(target_family = "wasm")]
+    activation: Mutex<()>,
 }
 
 struct WorkerModuleVerifier<'a> {
@@ -169,6 +171,11 @@ impl WorkerModuleVerifier<'_> {
 }
 
 impl WorkloadSlot {
+    #[cfg(target_family = "wasm")]
+    pub(crate) async fn lock_activation(&self) -> futures::lock::MutexGuard<'_, ()> {
+        self.activation.lock().await
+    }
+
     /// Open the slot with the existing object storage and alarm.
     #[must_use]
     pub fn new(
@@ -181,6 +188,8 @@ impl WorkloadSlot {
             alarm,
             limits,
             access: Mutex::new(()),
+            #[cfg(target_family = "wasm")]
+            activation: Mutex::new(()),
         }
     }
 

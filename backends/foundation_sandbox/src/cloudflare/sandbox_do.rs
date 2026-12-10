@@ -205,6 +205,7 @@ impl SandboxObject {
     /// Returns an error when the object cannot open the control plane.
     pub async fn alarm(&self) -> worker::Result<worker::Response> {
         let slot = self.workload_slot().await?;
+        let _activation = slot.lock_activation().await;
         let worker = slot
             .uses_worker()
             .await
@@ -847,6 +848,7 @@ impl WorkloadActivationService {
     }
 
     async fn activate(self, cancel: CancelSignal) -> SandboxResult<WorkloadResult> {
+        let _activation = self.slot.lock_activation().await;
         let (begin, bytes) = match self.slot.claim(&self.ctx, &self.owner).await? {
             ClaimedWorkload::Activate { begin, bytes } => (begin, bytes),
             ClaimedWorkload::Complete(result) => return Ok(result),

@@ -1534,3 +1534,16 @@ Tower's network interface and the WireGuard socket saw no matching datagram.
 The sleep inhibitor remained in use and the journal had no suspend event in the observation window.
 The gateway acknowledged release. Both captures, the listener, the inhibitor, and the disposable credentials were removed.
 Authenticated offsite access remains open.
+
+### Worker publication cleanup after disconnect
+
+The project authority owns verified module files until the provider write completes.
+Cleanup waits for the same receipt and rejects a later replay of the removed receipt.
+The Durable Object also serializes activation and the expiry alarm for that receipt.
+The name index still selects one candidate for a project.
+
+The local native test pauses a provider write after it receives the module bytes.
+It drops the publication caller, resumes the provider, and verifies ordered cleanup.
+The same test fails before the fix because the provider receives deletion before publication finishes.
+The seven native authority tests and the strict WebAssembly Cloudflare lint pass.
+Ordinary deployment through two hosted projects remains a separate acceptance check.

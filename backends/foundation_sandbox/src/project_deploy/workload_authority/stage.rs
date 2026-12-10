@@ -16,8 +16,14 @@ use crate::shared::rpc::worker_publication::{WorkerPublicationBegin, WorkerPubli
 use crate::shared::worker_workload::WorkerWorkloadModule;
 
 pub(super) struct VerifiedModules {
-    pub(super) bundle: PreparedWorkerBundle,
-    _directory: NativeStagingDirectory,
+    bundle: PreparedWorkerBundle,
+    directory: NativeStagingDirectory,
+}
+
+impl VerifiedModules {
+    pub(super) fn into_parts(self) -> (PreparedWorkerBundle, NativeStagingDirectory) {
+        (self.bundle, self.directory)
+    }
 }
 
 pub(super) async fn receive(
@@ -72,7 +78,7 @@ pub(super) async fn receive(
     reader.complete(&begin.archive.sha256).await?;
     Ok(VerifiedModules {
         bundle: output,
-        _directory: directory,
+        directory,
     })
 }
 

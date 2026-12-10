@@ -1078,3 +1078,14 @@ A capture on the Wi-Fi interface could miss WireGuard datagrams that enter this 
 The virtual interface capture proves packet submission to the existing tunnel. Physical transmission beyond that interface remains unverified.
 The Tower network interface saw no corresponding packet, so this test does not exercise WireGuard peer roaming at the host.
 The result does not distinguish tunnel egress, upstream transit, and gateway handling.
+
+### Worker publication lifetime after disconnect
+
+A cancelled publication request could drop a provider write that had already begun.
+A cleanup request could then reach the provider before the write completed.
+The provider could create the candidate after cleanup reported success.
+
+The authority now owns the verified modules and the provider write.
+The publication request waits for a result. Cleanup waits for the receipt's operation.
+The Durable Object serializes expiry with activation so the alarm cannot remove a selected candidate.
+The native regression controls the provider response with two signals and does not require account credentials.

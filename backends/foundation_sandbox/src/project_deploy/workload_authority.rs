@@ -1,12 +1,14 @@
 //! Publish prepared Worker modules through an authority for one project.
 
+use std::collections::BTreeMap;
 use std::future::Future;
 use std::io::Read as _;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 use foundation_connectrpc::{Code, ConnectError, ConnectResult, Request, Response, RpcCtx};
-use foundation_context::Ctx;
+use foundation_context::{Ctx, Instant};
+use foundation_core::valtron::{from_future, send};
 use foundation_deployment_cloudflare::deploy::wrangler::WranglerOutputLimits;
 use foundation_deployment_cloudflare::deploy::{
     Binding, CloudflareDeployHost, DeployError, DeploymentOutcome, DeploymentPlan,
@@ -23,7 +25,8 @@ use crate::shared::ids::SandboxId;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::rpc::messages::Empty;
 use crate::shared::rpc::worker_publication::{
-    WorkerPublicationCleanup, WorkerPublicationInput, WorkerPublicationService,
+    WorkerPublicationBegin, WorkerPublicationCleanup, WorkerPublicationInput,
+    WorkerPublicationService,
 };
 use crate::shared::sandboxfile::WorkerBase;
 use crate::shared::worker_workload::{WorkerPublication, WorkerPublicationTarget, WorkerWorkload};
@@ -229,6 +232,19 @@ pub struct WorkerPublicationRpc {
     authority: Arc<WorkerPublicationAuthority>,
     principal: String,
     stage_root: PathBuf,
+    receipts: std::sync::Mutex<BTreeMap<SandboxId, ReceiptEntry>>,
+}
+
+struct ReceiptEntry {
+    retain_until: Instant,
+    operation: Arc<futures::lock::Mutex<ReceiptOperation>>,
+}
+
+#[derive(Default)]
+struct ReceiptOperation {
+    claim: Option<Box<WorkerPublicationBegin>>,
+    publication: Option<WorkerPublication>,
+    revoked: bool,
 }
 
 impl WorkerPublicationRpc {
@@ -245,7 +261,40 @@ impl WorkerPublicationRpc {
             authority,
             principal,
             stage_root,
+            receipts: std::sync::Mutex::new(BTreeMap::new()),
         }
+    }
+
+    fn receipt(
+        &self,
+        receipt: &SandboxId,
+    ) -> ConnectResult<Arc<futures::lock::Mutex<ReceiptOperation>>> {
+        let now = self.context.clock().now();
+        let limits = &self.authority.limits;
+        let mut receipts = self
+            .receipts
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        receipts
+            .retain(|_, entry| entry.retain_until > now || Arc::strong_count(&entry.operation) > 1);
+        if receipts.len() >= limits.max_workload_receipts && !receipts.contains_key(receipt) {
+            return Err(ConnectError::new(
+                Code::ResourceExhausted,
+                "the publication authority has too many receipts",
+            )
+            .into());
+        }
+
+        let retain_until =
+            now + limits.upload_idle_timeout + limits.rpc_timeout + limits.create_deadline();
+        let entry = receipts
+            .entry(receipt.clone())
+            .or_insert_with(|| ReceiptEntry {
+                retain_until,
+                operation: Arc::new(futures::lock::Mutex::new(ReceiptOperation::default())),
+            });
+        entry.retain_until = retain_until;
+        Ok(Arc::clone(&entry.operation))
     }
 
     fn authorize(&self, ctx: &RpcCtx) -> ConnectResult<()> {
@@ -301,6 +350,7 @@ impl WorkerPublicationService for WorkerPublicationRpc {
         self.authority
             .check_target(&begin.workload.project, &begin.workload.tool)
             .map_err(|_| stage::invalid("the selected project or build tool is unavailable"))?;
+        let operation = self.receipt(&begin.receipt)?;
         let files = ctx.ctx.get::<NativeFs>().ok_or_else(|| {
             ConnectError::new(
                 Code::FailedPrecondition,
@@ -317,24 +367,21 @@ impl WorkerPublicationService for WorkerPublicationRpc {
             self.authority.bundle_limits,
         )
         .await?;
-        let outcome = self
-            .authority
-            .publish(&ctx.ctx, &begin.workload, &begin.receipt, staged.bundle)
-            .await
-            .map_err(|error| match error {
-                DeployError::InvalidPlan { .. } => {
-                    stage::invalid("the staged Worker modules failed verification")
-                }
-                _ => ConnectError::new(
-                    Code::Unavailable,
-                    "the project publisher could not activate the Worker",
-                ),
-            })?;
-        Ok(Response::new(WorkerPublication {
-            deployment: outcome.id.to_string(),
-            address: outcome.worker_url,
+        let authority = Arc::clone(&self.authority);
+        let (reply, result) = futures::channel::oneshot::channel();
+        // The authority owns the verified directory and the provider request.
+        // A disconnected RPC drops only its response receiver.
+        send(from_future(async move {
+            let published = publish_owned(&authority, &ctx.ctx, begin, staged, operation).await;
+            drop(reply.send(published));
         }))
+        .map_err(|_| ConnectError::new(Code::Unavailable, "cannot start the publisher"))?;
+        let publication = result
+            .await
+            .map_err(|_| ConnectError::new(Code::Unavailable, "the publisher stopped"))??;
+        Ok(Response::new(publication))
     }
+
     async fn cleanup(
         &self,
         ctx: RpcCtx,
@@ -342,6 +389,19 @@ impl WorkerPublicationService for WorkerPublicationRpc {
     ) -> ConnectResult<Response<Empty>> {
         self.authorize(&ctx)?;
         let target = request.into_message();
+        if target.project != self.authority.policy.project {
+            return Err(ConnectError::new(
+                Code::PermissionDenied,
+                "the candidate does not belong to this publication authority",
+            )
+            .into());
+        }
+        let operation = self.receipt(&target.receipt)?;
+        let mut state = operation.lock().await;
+        *state = ReceiptOperation {
+            revoked: true,
+            ..ReceiptOperation::default()
+        };
         self.authority
             .cleanup_candidate(&target.project, &target.receipt)
             .await
@@ -357,6 +417,46 @@ impl WorkerPublicationService for WorkerPublicationRpc {
             })?;
         Ok(Response::new(Empty {}))
     }
+}
+
+async fn publish_owned(
+    authority: &WorkerPublicationAuthority,
+    ctx: &Ctx,
+    begin: Box<WorkerPublicationBegin>,
+    staged: stage::VerifiedModules,
+    operation: Arc<futures::lock::Mutex<ReceiptOperation>>,
+) -> ConnectResult<WorkerPublication> {
+    let mut state = operation.lock().await;
+    if state.revoked {
+        return Err(ConnectError::new(Code::FailedPrecondition, "the receipt was removed").into());
+    }
+    if state.claim.as_ref().is_some_and(|claim| claim != &begin) {
+        return Err(stage::invalid("the receipt names a different module declaration").into());
+    }
+    if let Some(publication) = &state.publication {
+        return Ok(publication.clone());
+    }
+    state.claim = Some(begin.clone());
+    let (bundle, directory) = staged.into_parts();
+    let result = authority
+        .publish(ctx, &begin.workload, &begin.receipt, bundle)
+        .await;
+    drop(directory);
+    let outcome = result.map_err(|error| match error {
+        DeployError::InvalidPlan { .. } => {
+            stage::invalid("the staged Worker modules failed verification")
+        }
+        _ => ConnectError::new(
+            Code::Unavailable,
+            "the project publisher could not activate the Worker",
+        ),
+    })?;
+    let publication = WorkerPublication {
+        deployment: outcome.id.to_string(),
+        address: outcome.worker_url,
+    };
+    state.publication = Some(publication.clone());
+    Ok(publication)
 }
 
 fn dns_label(value: &str) -> bool {

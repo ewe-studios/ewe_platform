@@ -395,8 +395,14 @@ mod provider {
         }
     }
 
+    pub(super) struct PutGate {
+        pub(super) entered: futures::channel::oneshot::Sender<()>,
+        pub(super) resume: futures::channel::oneshot::Receiver<()>,
+    }
+
     pub(super) struct Provider {
         pub(super) exchanges: Mutex<VecDeque<(String, &'static str)>>,
+        pub(super) put: Mutex<Option<PutGate>>,
     }
 
     impl Serve for Provider {
@@ -413,9 +419,14 @@ mod provider {
                 format!(r#"{{"success":true,"errors":[],"messages":[],"result":{body}}}"#);
             if path.starts_with("PUT ") {
                 let bytes = req.take_async_body().unwrap();
+                let gate = self.put.lock().unwrap().take();
                 return ConnectionResult::Async(Box::pin(async move {
                     let bytes = collect_bytes_async(bytes).await.unwrap();
                     assert!(bytes.windows(18).any(|part| part == b"export default {};"));
+                    if let Some(gate) = gate {
+                        gate.entered.send(()).unwrap();
+                        gate.resume.await.unwrap();
+                    }
                     match foundation_http::native::writer::send_bytes(
                         conn,
                         200,
@@ -524,6 +535,7 @@ fn provider_fixture() -> Arc<provider::Provider> {
         r#"{"subdomain":"test-account"}"#,
     );
     Arc::new(provider::Provider {
+        put: std::sync::Mutex::new(None),
         exchanges: std::sync::Mutex::new(
             [
                 subdomain.clone(),
@@ -595,4 +607,112 @@ async fn publish_then_clean(
         })
         .await
         .unwrap();
+}
+
+#[cfg(feature = "native-lan")]
+#[test]
+fn cleanup_waits_for_the_receipt_owned_put() {
+    use foundation_connectrpc::Code;
+    use foundation_http::native::server::{HttpServer, ServerConfig};
+    use foundation_http::shared::app::HttpApp;
+    use foundation_http::{Serve, ShutdownSignal};
+    use foundation_sandbox::project_deploy::workload_authority::WorkerPublicationRpc;
+
+    let _pool = foundation_core::valtron::initialize_pool(154, Some(4));
+    let ctx = Ctx::host();
+    ctx.store(foundation_core::env::system(&ctx).unwrap());
+    let root = std::env::temp_dir().join(format!(
+        "ewe-publication-race-{}",
+        SandboxId::generate(&ctx)
+    ));
+    std::fs::create_dir(&root).unwrap();
+    ctx.store(NativeFs::for_host(&root).unwrap());
+    let provider = provider_fixture();
+    let (entered, put_started) = futures::channel::oneshot::channel();
+    let (release_put, resume) = futures::channel::oneshot::channel();
+    *provider.put.lock().unwrap() = Some(provider::PutGate { entered, resume });
+    let mut app = HttpApp::with_ctx(ctx.clone());
+    let route: Arc<dyn Serve> = provider.clone();
+    app.router.add_route_any("/*", &route);
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let address = listener.local_addr().unwrap();
+    let authority = project_authority(Arc::new(provider::FixtureCredential))
+        .with_provider_url(format!("http://{address}"));
+    let rpc = WorkerPublicationRpc::new(
+        ctx.clone(),
+        Arc::new(authority),
+        "publisher".into(),
+        root.clone(),
+    );
+    let shutdown = Arc::new(ShutdownSignal::new());
+    let server = HttpServer::with_config(app, &address.to_string(), ServerConfig::defaults());
+    let stop = Arc::clone(&shutdown);
+    let thread = std::thread::spawn(move || server.serve_with_listener(&listener, &stop));
+    let replay = block_on_future(cancel_publish_and_cleanup(
+        rpc,
+        ctx,
+        put_started,
+        release_put,
+    ));
+    shutdown.turn_on();
+    thread.join().unwrap();
+    assert_eq!(replay, Code::FailedPrecondition);
+    assert!(provider.exchanges.lock().unwrap().is_empty());
+    assert_eq!(std::fs::read_dir(&root).unwrap().count(), 0);
+    std::fs::remove_dir(&root).unwrap();
+}
+
+#[cfg(feature = "native-lan")]
+async fn cancel_publish_and_cleanup(
+    rpc: foundation_sandbox::project_deploy::workload_authority::WorkerPublicationRpc,
+    ctx: Ctx,
+    put_started: futures::channel::oneshot::Receiver<()>,
+    release_put: futures::channel::oneshot::Sender<()>,
+) -> foundation_connectrpc::Code {
+    use foundation_connectrpc::Request;
+    use foundation_sandbox::shared::rpc::worker_publication::{
+        WorkerPublicationBegin, WorkerPublicationCleanup, WorkerPublicationInput,
+        WorkerPublicationService,
+    };
+    use futures::future::{Either, select};
+
+    let bytes = b"export default {};";
+    let workload = workload(bytes, WorkerBase::Wrangler("4.168.0".into()));
+    let begin = WorkerPublicationBegin {
+        receipt: receipt(),
+        workload,
+        archive: WorkloadMember {
+            length: bytes.len() as u64,
+            sha256: format!("{:x}", Sha256::digest(bytes)),
+        },
+    };
+    let frames = || {
+        futures::stream::iter([
+            Ok(WorkerPublicationInput::Begin(Box::new(begin.clone()))),
+            Ok(WorkerPublicationInput::Chunk(bytes.to_vec())),
+        ])
+    };
+    let request_context = || rpc_context(&ctx, "publisher");
+    let publish = Box::pin(rpc.publish(request_context(), frames()));
+    let Either::Right((Ok(()), pending_publish)) = select(publish, Box::pin(put_started)).await
+    else {
+        panic!("the paused provider must receive PUT before publication completes");
+    };
+    drop(pending_publish);
+
+    let mut cleanup = Box::pin(rpc.cleanup(
+        request_context(),
+        Request::new(WorkerPublicationCleanup {
+            project: identity('a'),
+            receipt: receipt(),
+        }),
+    ));
+    assert!(futures::poll!(&mut cleanup).is_pending());
+    release_put.send(()).unwrap();
+    cleanup.await.unwrap();
+    rpc.publish(request_context(), frames())
+        .await
+        .unwrap_err()
+        .current_context()
+        .code()
 }
