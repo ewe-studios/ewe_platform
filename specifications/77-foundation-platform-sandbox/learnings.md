@@ -2775,3 +2775,11 @@ The signed package reports total doctor time. It does not report elapsed time fo
 
 Verify an example with the package named in the guide.
 The direct release smoke and the named preview sequence have separate receipts.
+
+### Apple Silicon probe deadline
+
+The hypervisor, entitlement, and library stages consume a shared startup budget.
+A slow hypervisor check reduces the time available to start the runner.
+The report distinguishes startup failure, expiration, and a completed capability check.
+A failed or timed-out runner leaves block support unknown.
+The existing limit override gives a slow host more time without changing remote procedure call (RPC) limits.

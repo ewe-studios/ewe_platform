@@ -1675,3 +1675,15 @@ The optional release smoke script remains a separate check.
 The public product release is `agent_sandbox-v0.0.8`.
 The site labels its named Firecracker example as a preview package command.
 [Operator guide](https://ewe-studios.github.io/agent-sandbox/#sample)
+
+### Apple Silicon driver probe timing
+
+The packaged Apple Silicon image build and guest receipt remain recorded above.
+A local native build of the diagnostic change passed the real library probe with the default 30-second budget.
+The hypervisor check took 4.689 seconds. The signature check took 1.327 seconds. The runner took 16.154 seconds.
+The report confirmed block device support.
+
+A signed test wrapper added six seconds before starting the same real runner.
+With the configured 60-second limit the runner completed in 17.941 seconds and the block check passed.
+The 2-second check reported a deadline and unknown block support, and the probe process was reaped.
+A separate loaded 30-second run had the same timeout classification after a slow hypervisor check.
