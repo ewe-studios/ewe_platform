@@ -25,8 +25,12 @@ flowchart LR
     Browser[Live browser] --> Snap[Typed observations]
     Source[Parsed HTML] --> Snap
     Native[Native window or authored view] --> Snap
-    Snap --> Rules[Rules with explicit settings]
-    Rules --> Findings[Findings with evidence and limits]
+    Snap --> Wasm[Reference Rust rules in Wasm]
+    Snap --> NativeRust[Same Rust rules in a native build]
+    Snap --> JS[Selected direct JavaScript checks]
+    Wasm --> Findings[Common findings]
+    NativeRust --> Findings
+    JS --> Findings
 ```
 
 Each adapter identifies the evidence it can supply. Pure rules inspect those values without opening a browser or launching an application.
@@ -35,9 +39,32 @@ Each adapter identifies the evidence it can supply. Pure rules inspect those val
 - Register observation and rule modules through the tooling entry. Development and tests load `bundle.tools.js`. Production loads `bundle.js`.
 - Keep browser session control, viewport selection, screenshots, and error-event collection in [foundation_browser](../backends/foundation_browser).
 - Use `HTMLParser::parse` in [foundation_html](../backends/foundation_html/src/parsers.rs). Its tree retains attributes, children, and source offsets. Report parse failures and unresolved dynamic content.
-- Put reusable rule calculations in Rust when source or captured observations supply all inputs. Compare decisions from native and WebAssembly builds with shared fixtures. Browser JavaScript supplies measurements.
-- Reuse [foundation_wasm](../backends/foundation_wasm/src) for Wasm host integration when an existing consumer needs it. Keep one Rust implementation for native and Wasm callers.
+- Implement every reference rule in Rust and compile the core to Wasm. Compile the same source natively for offline checks.
+- Use [foundation_wasm](../backends/foundation_wasm/src) for the Wasm boundary. Pass versioned snapshots and settings into the core. Return findings through the same contract.
 - Keep the catalog separate from collection. Add a rule by declaring its required observations, settings, evaluation function, and evidence fixtures.
+
+## Browser collection and direct JavaScript checks
+
+JavaScript owns browser fact extraction. The collector works when the page cannot load Wasm.
+Adapters collect requested facts from the document, rendered layout, paint, hit tests, controlled events, and accessible canvas pixels.
+Record inaccessible inputs and their reasons. Install event collectors before triggering the event.
+The browser driver may supply privileged observations, such as window screenshots. Mark their origin in the snapshot.
+
+Ship selected JavaScript evaluators in the tools bundle. Each evaluator declares its rule identifier and supported snapshot version.
+When no direct evaluator exists, pass the snapshot to the Wasm or native Rust core.
+If neither core can run, return `unknown` and record the missing evaluator.
+
+Start performance trials with skipped heading levels, repeated container text, and overflowing text.
+These candidates use ordered headings, text groups, or measured bounds. Their inclusion depends on the results.
+Try `skipped-heading` first. Its ordered records include target identity, heading level, text, and nearest footer identity.
+Keep the browser adapter's painted and mockup filters. Apply the source footer transition rule in both evaluators.
+Compare collection time separately from evaluation time. Give both evaluators identical captured inputs and settings.
+Measure cold startup, warm median and 95th percentile, snapshot transfer cost, and additional compressed bundle bytes.
+Record the browser version, device, fixture size, and sample count. Include small and large pages.
+Prefer direct execution when it serves a documented browser use case and its measured cost supports that choice.
+Require matching statuses, target identifiers, raw evidence, and finding order across JavaScript, Wasm, and native Rust.
+Include missing inputs, exact threshold values, and multiple findings. Define rounding in the rule contract.
+Confirm each browser-only path works with Wasm disabled. Keep tooling outside the production bundle.
 
 ## Catalog and required observations
 
