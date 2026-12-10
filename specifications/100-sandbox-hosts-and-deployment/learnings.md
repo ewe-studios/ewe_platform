@@ -839,3 +839,15 @@ Compare fresh name probes before and after equal idle intervals to separate the 
 [Issue #1794](https://github.com/ewe-studios/ewe_platform/issues/1794) remains open.
 The stock Create client can miss terminal progress after the server creates a guest.
 Compare the server result and a fresh authenticated List before retrying Create.
+
+### Preserve the installed operator name in the Mac fixture
+
+The packaged `ewe_sandbox` path links to `agent_sandbox`.
+The fixture followed that link before starting the process.
+The compatibility command then required an explicit connection.
+Preserve the installed command name when starting the process.
+The corrected fixture verifies the saved route before name-only Exec and Stop.
+
+A two-peer Linux fixture moved Create onto the overlay before Lookup.
+Both managed mutual Transport Layer Security and explicit bearer credentials returned terminal Create results.
+Issue #1808 still reproduces on the physical Mac and Tower path.

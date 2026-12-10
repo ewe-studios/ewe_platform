@@ -1156,3 +1156,21 @@ Listener shutdown removed the guest. The Docker inventory confirmed that its ide
 The earlier 5.702-second result remains unclassified.
 The matching package completed Create through a separate Tower Unix listener.
 The local command returned success, List showed the guest ready, and Stop left an empty list.
+
+### Verify the stock installed operator name
+
+The native Mac used the packaged `ewe_sandbox` command for three Create attempts.
+Two attempts saved exactly one matching host and sandbox route each.
+Separate name-only Exec processes returned the expected text.
+Separate name-only Stop processes left both lists empty.
+
+The third attempt missed the terminal update and saved no route.
+An authenticated List found the ready guest.
+Stop with the verified guest identifier left an empty list.
+Both private roots and the disposable listener were removed.
+
+### Verify private files on native Windows
+
+The [native Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/48456559027/job/148857013858) tested `dc7df8fca03e31fa3ada41a97063f72ef95aec6f`.
+The `private_windows_file_reopens_and_rejects_inherited_acl` and positional cursor tests passed.
+[Issue #1778](https://github.com/ewe-studios/ewe_platform/issues/1778) is closed.
