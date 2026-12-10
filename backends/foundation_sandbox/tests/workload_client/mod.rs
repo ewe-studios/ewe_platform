@@ -315,3 +315,120 @@ fn project_upload_uses_paths_relative_to_the_selected_root() {
         plan.close().await.unwrap();
     });
 }
+
+#[test]
+fn program_project_keeps_sources_and_skips_guest_exports() {
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        ctx.store(foundation_core::env::system(&ctx).expect("create host effects"));
+        let source = Arc::new(MemoryFs::new(ctx.clone()));
+        let staging = Arc::new(MemoryFs::new(ctx.clone()));
+        for name in ["complete", "marked-partial", "authored"] {
+            source.mkdir_async(format!("/{name}")).await.unwrap();
+            source.mkdir_async(format!("/{name}/builds")).await.unwrap();
+            source
+                .write_file_async(
+                    format!("/{name}/Sandboxfile"),
+                    b"FROM alpine:3.22.8\nCMD [\"/bin/echo\",\"ready\"]\n".to_vec(),
+                )
+                .await
+                .unwrap();
+            source
+                .write_file_async(
+                    format!("/{name}/builds/main.py"),
+                    b"print('ready')\n".to_vec(),
+                )
+                .await
+                .unwrap();
+            source
+                .write_file_async(
+                    format!("/{name}/builds/guest.ext4"),
+                    b"example disk".to_vec(),
+                )
+                .await
+                .unwrap();
+        }
+
+        let hash = format!("{:x}", Sha256::digest(b"example disk"));
+        let record = foundation_sandbox::shared::images::ImageManifest::new(
+            "a".repeat(32),
+            GuestArch::X86_64,
+            hash.clone(),
+            12,
+        );
+        source
+            .write_file_async(
+                "/complete/builds/guest.json".into(),
+                serde_json::to_vec(&record).unwrap(),
+            )
+            .await
+            .unwrap();
+        source
+            .write_file_async(
+                "/complete/builds/guest.sha256".into(),
+                format!("{hash}  guest.ext4\n").into_bytes(),
+            )
+            .await
+            .unwrap();
+        source
+            .write_file_async("/marked-partial/builds/.guest-export.guard".into(), vec![])
+            .await
+            .unwrap();
+
+        for (name, authored_disk) in [
+            ("complete", false),
+            ("marked-partial", false),
+            ("authored", true),
+        ] {
+            let paths = program_archive_paths(&ctx, &source, &staging, name).await;
+            let mut expected = vec!["Sandboxfile", "builds", "builds/main.py"];
+            if authored_disk {
+                expected.insert(2, "builds/guest.ext4");
+            }
+            assert_eq!(paths, expected, "archive for {name}");
+        }
+    });
+}
+
+async fn program_archive_paths(
+    ctx: &Ctx,
+    source: &Arc<MemoryFs>,
+    staging: &Arc<MemoryFs>,
+    name: &str,
+) -> Vec<String> {
+    let plan = prepare_upload(
+        ctx,
+        DeployFiles {
+            source: Arc::clone(source),
+            staging: Arc::clone(staging),
+        },
+        DeployInput::ProjectOrArchive(name.into()),
+        WorkloadRequirements {
+            expected_id: None,
+            name: "web".parse().unwrap(),
+            kind: WorkloadKind::Program {
+                arch: GuestArch::X86_64,
+            },
+        },
+        SandboxLimits::default(),
+    )
+    .await
+    .expect("package the project");
+    let mut frames = Box::pin(plan.frames(Arc::new(|_| {})).await.unwrap().skip(1));
+    let mut compressed = Vec::new();
+    while let Some(frame) = frames.next().await {
+        let WorkloadUpload::Chunk(bytes) = frame.expect("get the archive chunk") else {
+            panic!("expected only archive chunks after the header");
+        };
+        compressed.extend_from_slice(&bytes);
+    }
+    drop(frames);
+    plan.close().await.expect("remove the staging archive");
+
+    let reader = flate2::read::GzDecoder::new(compressed.as_slice());
+    tar::Archive::new(reader)
+        .entries()
+        .unwrap()
+        .map(|entry| entry.unwrap().path().unwrap().to_str().unwrap().to_owned())
+        .collect()
+}

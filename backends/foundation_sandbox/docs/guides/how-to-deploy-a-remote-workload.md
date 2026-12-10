@@ -35,6 +35,12 @@ For a project with a `Kernelfile`, provide compatible guest build outputs or
 run the command from a Linux client with the configured image and kernel
 builders. You can also build on another machine and transfer the prebuilt files.
 
+### Deploy after a local image build
+
+You can deploy the same project directory after `ewe_sandbox image build` writes its output.
+For a program deployment, the client skips the portable export in the root `builds/` directory.
+It includes your other files in that directory. Use the explicit disk and kernel options to send a guest.
+
 ## Read the published service
 
 Set `EXPOSE` to the port that the program uses inside the guest.
@@ -125,6 +131,13 @@ A Python project directory passed the managed TLS check on Dark Tower.
 The project sent its `Sandboxfile` and `server.py` from a separate client directory.
 Two `deploy fetch` calls returned the text from the uploaded program.
 The sandbox stopped and the host list was empty.
+
+A separate physical preview used Firecracker 1.18.0 and the staged Python 3.12.16 base.
+The client builds a local image and deploys that same directory twice to one name.
+It deploys once more to a second name. Each upload contains 549 bytes.
+Every service response includes text from an authored file under `builds/`.
+The exported disk remains local. Both named guests stop, and the host list is empty.
+The virtual filesystem test also checks complete and partial exports.
 
 ### Two-machine preview
 

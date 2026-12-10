@@ -914,3 +914,32 @@ A fresh process could not use the revoked enrollment. The fixture removed both m
 Direct TCP management returned HTTP status 404 on the Tower. The local network proof did not exercise router forwarding.
 The full replay used bounded stage diagnostics on Tower. A prior stock replay timed out after expiry.
 Track that stock failure in [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794).
+
+## Deploy a project after a local image build
+
+Ordinary program deployment skips the portable image export in the project root.
+A complete copied export needs a valid record, matching checksum file, and the recorded disk length.
+The export lock identifies an interrupted export in its original directory.
+Other files in `builds/` remain in the uploaded program.
+The explicit disk and kernel command still transfers both selected files.
+
+The standalone source passes the three workload client tests and strict lint on Linux.
+The archive test covers a complete export, a marked partial export, and an unmarked authored disk.
+Its original archive still contains the generated members and fails the comparison.
+
+A separate physical check combines this fix with the staged Feature 04 Python base.
+Firecracker 1.18.0 starts the installed image and reports Python 3.12.16.
+The client builds its image and deploys that same project directory three times.
+Each archive is 549 bytes. The service reads the authored file in `builds/`.
+The repeat keeps the first sandbox. The third deployment creates a second named sandbox.
+Both names stop, and the isolated host list is empty.
+[Issue #1793](https://github.com/ewe-studios/ewe_platform/issues/1793)
+
+## Package verification for the WireGuard preview
+
+The nonpublishing release run uses source revision `24ad1f1b7d6a3bd9439a3978364ca71596e49b68`.
+It passes the Linux AMD64, Linux Arm64, macOS Arm64, and Windows AMD64 package jobs.
+The staged release catalog assembles and the installed Linux AMD64 image boots.
+The guest reports Linux 6.1.155 and returns `Hello from your program.` from the Sandboxfile copy.
+The signed macOS package is available to the native WireGuard test.
+[Release package run](https://github.com/ewe-studios/ewe_platform/actions/runs/48435304479) · [Installed boot check](https://github.com/ewe-studios/ewe_platform/actions/runs/48435304479/job/148799231497)

@@ -709,3 +709,17 @@ An instrumented attempt verified peer installation, WireGuard authentication, ov
 Another instrumented attempt stopped before peer binding. The cause of the container failures remains open.
 The outside-network check requires a reachable UDP listener through the router and a client on a separate network.
 The native post-expiry request timed out on one stock attempt. Its first failing stage remains unproven.
+
+## Local image exports stay out of ordinary program uploads
+
+The old archive includes the generated disk even when it sends only a program.
+A sparse local disk grows during unpack and the second activation can exhaust guest storage.
+The physical Python preview sends 17,660,342 bytes before the repair.
+An upload without the output sends 412 bytes and succeeds twice.
+The repaired physical test keeps the project and its output together and sends 549 bytes.
+The larger fixed archive includes a deliberate application file in the output directory.
+
+An empty exporter lock identifies files from a partial export.
+Without a lock, only the consistent disk, build record, and checksum identify a copied export.
+An isolated file with a generated-looking name can be an authored input.
+Do not remove the whole directory from the archive.

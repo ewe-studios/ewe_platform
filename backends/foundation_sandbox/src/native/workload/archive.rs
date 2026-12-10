@@ -148,6 +148,34 @@ fn add_file<W: Write, F: VfsFileSystem>(
     append(tar, name, length, Cursor::new(regular(fs, path)?))
 }
 
+fn has_guest_export<F: VfsFileSystem>(fs: &F, root: &str) -> bool {
+    let builds = format!("{}/builds", root.trim_end_matches('/'));
+    let guard = format!("{builds}/.guest-export.guard");
+    // The exporter leaves its empty lock file even if publication stops early.
+    if fs
+        .stat(&guard)
+        .is_ok_and(|entry| entry.file_type == VfsFileType::Regular && entry.size == 0)
+    {
+        return true;
+    }
+
+    // Also recognize a complete export that the caller copies without its lock.
+    let disk = format!("{builds}/guest.ext4");
+    let Ok(Some(record)) =
+        image_record(fs, Path::new(&disk), BuildLimits::default().max_file_bytes)
+    else {
+        return false;
+    };
+    if !crate::shared::release_catalog::valid_digest(&record.rootfs_sha256) {
+        return false;
+    }
+    let expected = format!("{}  guest.ext4\n", record.rootfs_sha256);
+    fs.stat(&disk).is_ok_and(|entry| {
+        entry.file_type == VfsFileType::Regular && entry.size == record.rootfs_size
+    }) && read_text(fs, &format!("{builds}/guest.sha256"), expected.len() as u64)
+        .is_ok_and(|sums| sums == expected.as_bytes())
+}
+
 struct Budget {
     bytes: u64,
     entries: usize,
@@ -160,6 +188,7 @@ fn walk<W: Write, F: VfsFileSystem>(
     root: &str,
     directory: &str,
     budget: &mut Budget,
+    omit_guest_export: bool,
 ) -> io::Result<()> {
     let mut entries = fs
         .open_directory(directory)
@@ -171,15 +200,27 @@ fn walk<W: Write, F: VfsFileSystem>(
         if entry.name == ".git" {
             continue;
         }
-        budget.entries = budget
-            .entries
-            .checked_sub(1)
-            .ok_or_else(|| invalid("too many project files"))?;
         let path = format!("{}/{}", directory.trim_end_matches('/'), entry.name);
         let name = path
             .strip_prefix(root.trim_end_matches('/'))
             .and_then(|tail| tail.strip_prefix('/'))
             .ok_or_else(|| invalid("a project entry leaves the project directory"))?;
+        if omit_guest_export
+            && entry.file_type == VfsFileType::Regular
+            && matches!(
+                name,
+                "builds/.guest-export.guard"
+                    | "builds/guest.ext4"
+                    | "builds/guest.json"
+                    | "builds/guest.sha256"
+            )
+        {
+            continue;
+        }
+        budget.entries = budget
+            .entries
+            .checked_sub(1)
+            .ok_or_else(|| invalid("too many project files"))?;
         if name.len() > budget.path_bytes {
             return Err(invalid("a project path exceeds the upload limit"));
         }
@@ -187,7 +228,7 @@ fn walk<W: Write, F: VfsFileSystem>(
             VfsFileType::Directory => {
                 let header = tar_header(name, 0, 0o755, tar::EntryType::Directory)?;
                 tar.append(&header, io::empty())?;
-                walk(tar, fs, root, &path, budget)?;
+                walk(tar, fs, root, &path, budget, omit_guest_export)?;
             }
             VfsFileType::Regular => {
                 let file = regular(fs, &path)?;
@@ -395,7 +436,14 @@ pub(super) fn package<F: VfsFileSystem, T: VfsFileSystem>(
                 entries: limits.max_unpack_entries,
                 path_bytes: limits.max_unpack_path_bytes,
             };
-            walk(&mut tar, fs, &root, &root, &mut budget)?;
+            walk(
+                &mut tar,
+                fs,
+                &root,
+                &root,
+                &mut budget,
+                has_guest_export(fs, &root),
+            )?;
             statement
         }
     };
