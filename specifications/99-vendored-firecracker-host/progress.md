@@ -86,7 +86,7 @@ Transfer sizes use `gzip -n` for each file.
 The sparse Python guest image uses 54,480,896 bytes on disk.
 Both monitor routes use the same unchanged image.
 The linked host adds 748,738 compressed bytes and removes the separate monitor download.
-Publication of a distinct guest stays a separate decision.
+The Linux release stages a distinct standalone slave under the same operator tag.
 
 A private host test without `/dev/kvm` fails before the monitor starts.
 A malformed kernel fails after monitor startup and leaves no transient run directory.
@@ -137,7 +137,7 @@ The rebuilt Arm64 executable has SHA-256
 | Installed override | The same AMD64 package selects the verified upstream executable with `EWE_FIRECRACKER`. Both guests pass the same network and clean-stop checks. |
 | Production filters | Both architecture builds use the recorded upstream policy bytes. The host reports seccomp mode 2 and one filter for each checked monitor thread. |
 | Lean guest | The locked `cli,slave` dependency trees exclude Firecracker and deployment crates. Both static executables run the guest command path. |
-| Packaging decision | The tables give measured binary and disk sizes. Public package selection and a separate guest release remain owner decisions. |
+| Packaging decision | The tables give measured binary and disk sizes. The full operator and standalone slave share one release tag. Public tag authorization and linked host confinement remain separate. |
 
 The physical tests use the production syscall filters in preview packages.
 They do not validate a production jailer or equivalent filesystem and identity isolation.
@@ -180,3 +180,18 @@ All 41 nested lockfiles pass. GNU operator strict lint and 31 driver tests pass.
 The static end-to-end guest builds for `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`.
 Both guest files pass the static executable and architecture checks.
 [Musl build issue](https://github.com/ewe-studios/ewe_platform/issues/1800) · [Linked lock issue](https://github.com/ewe-studios/ewe_platform/issues/1801)
+
+## Standalone slave release asset
+
+The Linux package stages the full operator archive and the standalone slave as two release assets.
+Both assets use the same tag and have their own checksums.
+The standalone asset runs in containers and guest operating systems.
+The full operator also carries its lean embedded boot guest.
+
+The staged AMD64 standalone executable has SHA-256
+`3d664dc88f69e592a97fe5e48bd062dd497755b7c9bcc37f264b8e107d63fcb7`.
+The staged Arm64 standalone executable has SHA-256
+`e1d9c1554266bf03f4aa764b02660c2cd6b50ef5009ecea4555843c810986ad8`.
+Both static files match their expected architectures. Both accept service manifests and reject operator commands.
+The AMD64 package test also runs commands and manifest services.
+The Arm64 interface check runs inside a Linux Arm64 container on the Apple M5.

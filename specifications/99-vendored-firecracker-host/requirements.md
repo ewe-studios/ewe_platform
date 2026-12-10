@@ -172,12 +172,16 @@ For each supported architecture, build these artifacts from the same commit, too
 |---|---|
 | Existing host and existing external Firecracker package | Stripped bytes per executable and compressed bytes for the install. |
 | Linked host and any required network helper | Stripped bytes per executable, shared libraries, and total compressed bytes. |
-| Lean guest and optional slave-only executable | Stripped bytes and compressed initramfs bytes. |
+| Lean embedded guest and standalone slave | Stripped bytes and compressed initramfs bytes. |
 | Guest image with the same workload | Logical byte count, allocated byte count, and compressed transfer bytes. |
 
 Record the build flags, target, checksums, and compression settings beside the measurements.
 Measure package and image changes separately.
-Publish a second guest executable only after the owner reviews its measured benefit and maintenance cost.
+The Linux release has the full operator archive and a lightweight standalone `agent-sandbox-slave` asset.
+The standalone slave serves commands inside containers and guest operating systems.
+It uses the `slave-cli` feature and excludes the host operator.
+Use the operator release tag for both assets. Supply a checksum for each asset.
+The operator also embeds its lean boot guest. The standalone slave is a separate download.
 
 The older demo at commit `af4e4543c` used `agent-slave` and the external Firecracker path.
 Its hosted build reports a 536,870,912-byte image and a 259,322,742-byte upload bundle.
@@ -211,9 +215,9 @@ Keep the previous supported release available until the upgrade passes.
 | Process lifecycle | Successful starts, startup errors, signal exits, timeout, and controller exit account for each child and clean its resources. |
 | Security policy | Release builds load the expected seccomp filter. The release records the selected jailer or equivalent process constraints. |
 | Lean guest | The guest boots, enters `agent_sandbox slave`, and runs a command through the normal sandbox connection. |
-| Packaging decision | The report includes individual executable sizes, guest image sizes, and the decision on separate guest publication. |
+| Packaging | Each Linux release stages its operator archive and standalone slave assets under one tag. The report records individual executable and image sizes. |
 
 ## Open decisions
 
 1. Which jailer or equivalent filesystem, identity, and cgroup constraints meet the production requirement?
-2. What measured savings justify a separately published guest artifact?
+2. When does the owner authorize a public release tag?
