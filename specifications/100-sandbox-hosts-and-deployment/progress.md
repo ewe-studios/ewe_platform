@@ -1027,3 +1027,11 @@ A new native Windows run remains required before [#1778](https://github.com/ewe-
 The archive loader uses the native virtual file system (VFS) for ordinary file changes and directory scans.
 Whiteout processing reads one directory entry at a time. Archive writes use bounded chunks.
 Tower passed the archive cases and a physical Firecracker Sandboxfile build with guest execution.
+
+### Prepare guest mount paths through the native file system
+
+The virtual file system (VFS) creates ordinary mount paths and checks the guest resolver entry.
+Linux still mounts the kernel file systems through its mount operation.
+Tower passed all four guest mount tests and ran a Firecracker guest with the current static guest program.
+The reporter integration also ran three separate-file-system transfer checks.
+These include a live control listener with memory staging and native driver materialization.

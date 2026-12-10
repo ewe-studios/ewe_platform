@@ -978,6 +978,58 @@ impl NativeFs {
             .await
     }
 
+    /// Create a directory and its parents. Apply the mode only to the new leaf.
+    ///
+    /// # Errors
+    /// Returns an error when a path or permissions cannot be created.
+    #[cfg(unix)]
+    pub async fn ensure_directory_entry_async(&self, path: PathBuf, mode: u32) -> VfsResult<()> {
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let entry = root.resolve_native(&path, false)?;
+                match std::fs::create_dir(&entry) {
+                    Ok(()) => {}
+                    Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                        return if root.resolve_native(&path, true)?.is_dir() {
+                            Ok(())
+                        } else {
+                            Err(io_err(error))
+                        };
+                    }
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                        std::fs::create_dir_all(&entry).map_err(io_err)?;
+                    }
+                    Err(error) => return Err(io_err(error)),
+                }
+                std::fs::set_permissions(entry, std::fs::Permissions::from_mode(mode))
+                    .map_err(io_err)
+            })
+            .await
+    }
+
+    /// Create an empty regular file only if no entry already uses its path.
+    ///
+    /// # Errors
+    /// Returns an error when the path cannot be resolved or created.
+    pub async fn ensure_file_entry_async(&self, path: PathBuf) -> VfsResult<()> {
+        let root = self.root.clone();
+        self.pool
+            .offload(move || {
+                let entry = root.resolve_native(&path, false)?;
+                match std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(entry)
+                {
+                    Ok(_) => Ok(()),
+                    Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => Ok(()),
+                    Err(error) => Err(io_err(error)),
+                }
+            })
+            .await
+    }
+
     /// Opens a new or truncated regular file for writing without following its final link.
     ///
     /// # Errors

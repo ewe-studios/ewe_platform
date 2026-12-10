@@ -992,3 +992,46 @@ async fn private_windows_file_reopens_and_rejects_inherited_acl() {
         .expect("reopen private file");
     assert_eq!(restored.read_at_async(5, 0).await.unwrap(), b"owned");
 }
+
+#[cfg(unix)]
+#[valtron_test]
+async fn preparing_mount_entries_keeps_existing_mode_contents_and_links() {
+    use std::os::unix::fs::{symlink, PermissionsExt as _};
+
+    let root = TempDir::new("mount-points");
+    let files = NativeFs::for_host(root.path()).expect("trust the test root");
+    files
+        .ensure_directory_entry_async("parent/mount".into(), 0o700)
+        .await
+        .unwrap();
+    let mount = root.path().join("parent/mount");
+    assert_eq!(
+        fs::metadata(&mount).unwrap().permissions().mode() & 0o7777,
+        0o700
+    );
+    fs::set_permissions(&mount, fs::Permissions::from_mode(0o1777)).unwrap();
+    files
+        .ensure_directory_entry_async("parent/mount".into(), 0o700)
+        .await
+        .unwrap();
+    assert_eq!(
+        fs::metadata(&mount).unwrap().permissions().mode() & 0o7777,
+        0o1777
+    );
+
+    let resolver = mount.join("resolv.conf");
+    files
+        .ensure_file_entry_async(resolver.clone())
+        .await
+        .unwrap();
+    fs::write(&resolver, b"existing").unwrap();
+    files
+        .ensure_file_entry_async(resolver.clone())
+        .await
+        .unwrap();
+    let link = mount.join("alias");
+    symlink(&resolver, &link).unwrap();
+    files.ensure_file_entry_async(link.clone()).await.unwrap();
+    assert_eq!(fs::read_link(link).unwrap(), resolver);
+    assert_eq!(fs::read(resolver).unwrap(), b"existing");
+}

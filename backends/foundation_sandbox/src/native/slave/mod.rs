@@ -42,7 +42,7 @@ use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_http::ShutdownSignal;
 use foundation_nativeapis::native::vfs::NativeFs;
-use foundation_nativeapis::shared::vfs::{exec_async, VfsError, VfsResult};
+use foundation_nativeapis::shared::vfs::{VfsError, VfsResult};
 use futures::{Stream, StreamExt};
 
 use crate::shared::error::{SandboxError, SandboxResult, SlaveErrorCode};
@@ -1352,33 +1352,28 @@ impl GuestMounts for NativeMounts {
     }
 
     fn mkdir_p(&self, path: &std::path::Path, mode: u32) -> std::io::Result<()> {
-        // Set the mode only on the directory that this call makes. A caller
-        // that prepares a plain root may name a directory that it does not own,
-        // such as `/tmp`; a `chmod` there fails with `EPERM` and it would also
-        // remove a mode that the directory needs (the sticky bit of `/tmp`).
-        match std::fs::create_dir(path) {
-            Ok(()) => sys::set_mode(path, mode),
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                if path.is_dir() {
-                    Ok(())
-                } else {
-                    Err(error)
-                }
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                std::fs::create_dir_all(path)?;
-                sys::set_mode(path, mode)
-            }
-            Err(error) => Err(error),
-        }
+        let files = self.files.as_ref().map_err(vfs_io_error)?;
+        // PID 1 mounts the kernel filesystems before the global executor starts.
+        foundation_core::valtron::block_on_future_scoped(
+            files.ensure_directory_entry_async(path.to_path_buf(), mode),
+        )
+        .map_err(|error| vfs_io_error(&error))
+    }
+
+    fn ensure_file(&self, path: &std::path::Path) -> std::io::Result<()> {
+        let files = self.files.as_ref().map_err(vfs_io_error)?;
+        foundation_core::valtron::block_on_future_scoped(
+            files.ensure_file_entry_async(path.to_path_buf()),
+        )
+        .map_err(|error| vfs_io_error(&error))
     }
 
     fn write_file(&self, path: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
-        let files = self.files.as_ref().map_err(vfs_io_error)?.clone();
-        let path = path.to_path_buf();
-        let data = data.to_vec();
-        exec_async(async move { files.write_path_async(path, data).await })
-            .map_err(|error| vfs_io_error(&error))
+        let files = self.files.as_ref().map_err(vfs_io_error)?;
+        foundation_core::valtron::block_on_future_scoped(
+            files.write_path_async(path.to_path_buf(), data.to_vec()),
+        )
+        .map_err(|error| vfs_io_error(&error))
     }
 }
 

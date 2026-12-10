@@ -780,3 +780,25 @@ Verify the ACL on the same open handle used for later file operations.
 The archive receives a streaming reader after the caller selects the guest root.
 Use the rooted native virtual file system (VFS) for ordinary files, links, and whiteout removals.
 The Linux kernel still owns special nodes, file ownership, timestamps, and extended attributes.
+
+### Early guest mount execution
+
+Process identifier 1 (PID 1) mounts the guest file systems before the global executor starts.
+The synchronous mount callbacks drive file work through a scoped executor.
+Opening the mount path preserves existing directory modes and resolver contents.
+
+The host reads the Linux route table and the guest reads its kernel command line.
+The Firecracker and network probes open kernel device nodes.
+The Unix listener checks its socket inode before cleanup. These operations use native kernel interfaces.
+
+| Source at the start of this closeout | File operation and boundary |
+| --- | --- |
+| `cli/slave.rs` | Read the Linux kernel command line during guest startup. This is a kernel pseudo-file. |
+| `native/driver_files.rs` | Resolve device paths through the native VFS. Open KVM and network devices through their kernel descriptors. |
+| `native/images/build/steps.rs` | Read ordinary image source metadata through the injected native VFS. The returned native metadata supplies mode bits. |
+| `native/serve.rs` | Read Linux routes and manage the Unix socket inode. The socket uses mode 0600 and guarded unlink. Compare type, device, and inode before removal. |
+| `native/slave/mod.rs` | Create ordinary mount paths through the native VFS. Call the kernel to mount the file systems. |
+| `native/slave/pid1.rs` | Read the Linux kernel command line before the guest runtime starts. |
+| `native/slave/root.rs` | Create or keep the ordinary resolver file through the native VFS. |
+| `native/slave/serve.rs` | Release the Unix socket path when the guest stops. Track the guest replacement check in [#1798](https://github.com/ewe-studios/ewe_platform/issues/1798). |
+| `native/unpack.rs` | Apply ordinary archive entries through the native VFS. Apply special nodes and Linux metadata through kernel calls. |
