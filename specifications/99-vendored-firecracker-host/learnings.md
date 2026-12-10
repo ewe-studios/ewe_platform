@@ -225,3 +225,10 @@ Only the verified inode from the new private build directory may change ownershi
 The supervisor restores ownership after it stops the guest and before the builder publishes the snapshot.
 The public sandbox request does not encode this permission.
 Ordinary writable disks still require access for the assigned identity.
+
+### Sandbox package and crate versions
+
+The operator and the guest handshake read the version from the sandbox crate.
+A release tag alone does not change these reported versions.
+The root and four nested lockfiles each carry the sandbox crate version.
+The two direct sandbox dependencies use the same version requirement.

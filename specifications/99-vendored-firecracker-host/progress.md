@@ -332,3 +332,11 @@ Both installed AMD64 operators built the image and ran its added program.
 Both retained the source image's owner, mode, and digest.
 A jailed RUN step returned its deliberate exit code 42 and removed its private snapshot and jail.
 The focused Sandboxfile simulator passes all 12 tests. Linux operator strict lint passes.
+
+### Sandbox 0.0.9 version preparation
+
+The sandbox crate now declares version 0.0.9 for the operator and Linux guest.
+The package tag for the next release is `agent_sandbox-v0.0.9`.
+Locked Cargo metadata passes for the root and all four affected nested workspaces.
+The tag workflow checks that the verified source is part of remote master.
+The package and publication checks are pending.
