@@ -751,3 +751,9 @@ The named test verifies stop and an empty authenticated list.
 The Windows access control list (ACL) reports the bytes in use.
 Check the entry and its security identifier (SID) within those bytes before calling the Windows SID function.
 The macOS cross-build lacks Windows system headers for a native dependency. Use the hosted Windows test for runtime evidence.
+
+### Child process handoff
+
+The launch thread must remain alive because Linux ties the parent-death signal to the thread that starts the child.
+Open child output before sending the launch request.
+Keep ownership until the caller claims the child. A canceled delivery then stops and reaps the child.

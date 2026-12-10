@@ -992,3 +992,12 @@ The named guest stops, and the authenticated list is empty.
 The native adapter validates the size and alignment of access control entries before it reads them.
 The Windows test reopens a private file and rejects one with inherited permissions.
 The Windows target compiler accepted the updated adapter. The native Windows runtime check remains pending for #1778.
+
+### Prepare child output before launch
+
+Open child output through the native virtual file system (VFS) before the process launch thread starts the program.
+The launch thread takes prepared descriptors and returns an owned child delivery.
+Tower ran 22 native host tests, 14 libkrun driver tests, four mount tests, and 12 unpack tests.
+The process handoff test drops a delivery after its child starts and checks that the child exits.
+The combined source `a0bb324b` passed all 31 Firecracker driver tests, including cancellation in each launch stage.
+The package source `b75e49d0` passed both native package forms and the physical cancellation recovery on Dark Tower.
