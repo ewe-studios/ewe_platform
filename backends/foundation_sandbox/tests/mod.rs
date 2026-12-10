@@ -172,3 +172,6 @@ mod named_slaves;
     not(target_family = "wasm")
 ))]
 mod workload_client;
+
+#[cfg(all(target_os = "windows", feature = "cli", feature = "testing"))]
+mod windows_local_pipe;
