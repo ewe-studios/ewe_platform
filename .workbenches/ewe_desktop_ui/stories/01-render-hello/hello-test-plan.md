@@ -127,6 +127,48 @@ Use the [desktop reference image](design/hello-desktop.png) and [design preview]
 Compare the application content within the native window borders.
 Record each platform result separately. A build result alone cannot verify a visible window.
 
+### Approved library extraction for all four hosts
+
+The owner approves the full extraction plan on 2026-12-10. Start with web.
+Use the existing [desktop](design/hello-desktop.png) and [mobile](design/hello-mobile.png) images for visual checks.
+
+Hello supplies the application views, named targets, example inputs, expected greetings, request counts, and same-window assertions.
+Libraries return values from the running application. Keep operating system tools and test commands outside application dependencies.
+
+| Host | Library change | Acceptance driver responsibility |
+| --- | --- | --- |
+| Web | Add a JavaScript module to the browser runtime bundle. Read text and element bounds from the Document Object Model (DOM). Wait for text changes and preserve element identity across observations. | Pass the selectors and previous text. Compare both greetings, positions, and document identity. Capture the actual browser window. |
+| Android | Extend the existing Rust device test support for package launch, selected-window observation, captured text, and screenshot files. Reuse the Kotlin screen hosts and their resource support. | Supply the application package, action, named elements, and expected text. Check the normal launcher and the absence of the channel error. |
+| iOS | Extend Swift XCTest support in `EweIOSObservations` to attach named observations and selected-window screenshots. Move simulator launch, result export, and supervised process cleanup into Rust device test support. | Supply the scheme, test name, greeting identifiers, and mailbox messages. Check the update in the original window. |
+| Desktop | Move child-process control and native window observation into Rust test support. Accept the executable, arguments, window identity, element names, roles, and capture path. Package the platform observers with the library. | Select the startup artwork and named greetings. Verify their content, order, and window identity. Release the response after observing the artwork. |
+
+#### Runtime and test ownership
+
+1. Export the web module through the package entry and both runtime bundles. Include it in packaged runtime assets.
+2. Return browser measurements without changing the application DOM. Observe an update that arrives before the caller starts waiting.
+3. Reuse `foundation_browser` for browser lifetime, page access, screenshots, and errors. Keep the production response path through `ServerStub`.
+4. Keep Android device commands in Rust. Reuse `LocalEweScreen` and `RemoteEweScreen` for embedded and server-backed presentation.
+5. Read Android observations from the selected application. Release temporary device reports on success and failure.
+6. Keep iOS presentation in `EweUI.LocalScreen` and `EweUI.ServerScreen`. Keep the app-specific core factory and initial action in Hello.
+7. Retain the selected XCTest window for later observations. Label a full simulator screenshot as a display capture.
+8. Supervise the simulator test process until it exits. Preserve its result bundle on failure and release the simulator before another test starts.
+9. Reuse the macOS Swift observer and the Windows and Linux native observers. Keep Hello names and expected artwork outside their generic operations.
+
+Hello also reads a theme resource before handing it to the existing parser on both mobile platforms.
+Add resource loading beside the existing Kotlin and Swift theme parsers.
+Accept an Android asset manager and asset path, or an iOS bundle and resource name.
+Let Hello choose its resource. Report missing resources and invalid theme data to the caller.
+Verify valid, missing, and invalid resources on each platform.
+
+#### Verification and delivery
+
+Deliver one host at a time. Update its library usage guide and migrate its Hello consumer in the same change.
+Test the web module through package imports and the readable and minified bundles. Check generated bundle consistency.
+Exercise a missing element, an early update, and a timeout. Verify observer cleanup and unchanged application content.
+Test native process cleanup and failed observations with controlled inputs. Verify that an external consumer can locate the desktop observer resources.
+Run the two original Hello cases on Chromium, Android, iOS, and desktop. Retain the real application captures.
+Run both desktop cases on macOS, Windows, X11, and Wayland. Verify the same request counts and visible updates.
+
 ### Android application startup
 
 Use the standard Android launcher registration and public Compose hosts.
