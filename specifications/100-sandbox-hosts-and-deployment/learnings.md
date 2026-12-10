@@ -1104,3 +1104,10 @@ The streamed Publish did not reach the authority until ten seconds after the sec
 The fixed-body Cleanup arrived at the same moment. Provider turnaround was under one second.
 The evidence locates the first delay before authority request handling.
 The Workerd streaming transport needs an independent repair and a typed request-stream regression.
+
+### Port source ownership in the native profile
+
+The port constructor cloned the source for its client and stored the original in a WebAssembly-only field.
+Linux dropped the original without consuming it, which failed strict lint.
+The client now consumes the original. Only WebAssembly clones the source.
+The transport tests cover streaming responses, typed errors, unsupported request streaming, and timeouts.

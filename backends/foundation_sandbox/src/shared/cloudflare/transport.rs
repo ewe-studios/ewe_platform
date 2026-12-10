@@ -99,13 +99,13 @@ impl ContainerPortTransport {
     pub fn new(source: Arc<dyn PortSource>, context: &Ctx) -> Self {
         #[cfg(not(target_family = "wasm"))]
         let _ = context;
-        let client: DynNetClient = Arc::new(ContainerPortClient {
-            source: Arc::clone(&source),
-        });
+        #[cfg(target_family = "wasm")]
+        let request_source = Arc::clone(&source);
+        let client: DynNetClient = Arc::new(ContainerPortClient { source });
         Self {
             inner: H1Transport::new(client),
             #[cfg(target_family = "wasm")]
-            source,
+            source: request_source,
             #[cfg(target_family = "wasm")]
             context: context.clone(),
         }

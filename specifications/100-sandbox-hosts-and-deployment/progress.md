@@ -1569,3 +1569,11 @@ A second provider query confirmed empty scopes. The authority confirmed empty st
 The timed repeat returned after 11.834 seconds. The authority received Publish and Cleanup together.
 Both authority responses completed 547 milliseconds later.
 The paired winner check stays open under [#1873](https://github.com/ewe-studios/ewe_platform/issues/1873).
+
+### Native Cloudflare transport lint
+
+The Linux audit builds the package but fails strict lint in the `cloudflare,testing` profile.
+The port transport now moves its source into the native client.
+The WebAssembly build retains its separate source for direct requests.
+The original strict Linux profile, minimal strict WebAssembly profile, and four transport tests pass.
+[#1875](https://github.com/ewe-studios/ewe_platform/issues/1875)
