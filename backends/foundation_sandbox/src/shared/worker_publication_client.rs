@@ -37,7 +37,7 @@ impl WorkerPublisher {
         let credential = foundation_auth::server_credential::bearer_header(project_credential);
         let client = WorkerPublicationServiceClient::new(
             transport,
-            address,
+            address.trim_end_matches('/'),
             ClientOptions::new()
                 .with_codec("json")
                 .with_header("AUTHORIZATION".to_string(), credential),

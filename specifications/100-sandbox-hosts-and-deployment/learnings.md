@@ -985,3 +985,16 @@ The Cloudflare stream-limit job compiles the full integration test binary.
 Two ordinary program fixtures lacked the new preset field. They select no
 preset explicitly. The exact stream-limit test now compiles and passes.
 [Cloudflare job](https://github.com/ewe-studios/ewe_platform/actions/runs/48505918859/job/149011810846)
+
+### Publication authority endpoint paths
+
+A URL parser adds a slash to an HTTPS origin. The publication remote
+procedure call (RPC) client adds its own slash before each procedure name.
+The original request reached the native authority with two adjacent slashes.
+It returned HTTP 404 before upload. The client now removes the endpoint's
+trailing slash. The product Worker then reaches the authorized procedure.
+
+A successful cleanup response does not prove removal if the publication
+and cleanup operations overlap. The provider still listed the candidate
+after the caller timed out and the authority returned cleanup success.
+The provider returned HTTP 404 after a separate removal request.

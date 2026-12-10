@@ -1405,3 +1405,22 @@ reported a failure in its output check after the test. This branch now uses
 the check from `9189a05da`. The check accepts a long passing log and rejects
 a skipped, missing, or failed test. Exact hosted verification is pending.
 [#1773](https://github.com/ewe-studios/ewe_platform/issues/1773)
+
+### Cloudflare publication authority address
+
+The native authority test accepts an endpoint with a trailing slash.
+The product Worker accepts preflight and stages the ordinary named workload
+from the macOS operator. The same route previously returned HTTP 404
+before upload. Full Worker activation remains open.
+[#1846](https://github.com/ewe-studios/ewe_platform/issues/1846)
+
+The hosted Vault Transit step passed at `24fcf6f37`.
+The named test ran and Cargo reported one pass. A later push superseded
+the other end-to-end jobs.
+[Vault job](https://github.com/ewe-studios/ewe_platform/actions/runs/48511183172/job/149029572266)
+
+The activation test timed out after it staged the module. The authority
+reported successful cleanup, but the provider still listed one candidate.
+The test removed it and confirmed HTTP 404. Keep the activation acceptance
+open until cleanup and publication coordinate per receipt.
+[#1847](https://github.com/ewe-studios/ewe_platform/issues/1847)

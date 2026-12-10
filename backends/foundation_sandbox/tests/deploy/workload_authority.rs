@@ -321,7 +321,7 @@ fn project_publisher_streams_through_authenticated_http() {
     let stop = Arc::clone(&shutdown);
     let thread = std::thread::spawn(move || server.serve_with_listener(&listener, &stop));
     block_on_future(async move {
-        let endpoint = format!("http://{address}");
+        let endpoint = format!("http://{address}/");
         let transport = || {
             Arc::new(H1Transport::new(
                 foundation_netio::HttpClientBuilder::new().build(),
