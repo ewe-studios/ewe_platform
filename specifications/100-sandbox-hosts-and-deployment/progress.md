@@ -1223,3 +1223,28 @@ The previous check failed in two of those six paired trials.
 The [hosted libkrun job](https://github.com/ewe-studios/ewe_platform/actions/runs/48474947250/job/148908124594) passed at `1850c477e`.
 It confirms the guest marker, Linux 6.12.109, exit code 7, the firmware open and runtime directory cleanup.
 [Issue #1822](https://github.com/ewe-studios/ewe_platform/issues/1822) is closed.
+
+### Native WireGuard terminal response checks
+
+The exact 24ad1f1b package pair still shows an intermittent stock reconnect delay on the local area network (LAN).
+One run enrolled in 12.783 seconds and completed three new-process List calls before expiry.
+Its first List after the invitation expired exited 125 with a deadline indication at 58.524 seconds.
+The harness did not keep the full error for that List call. It did not send Create.
+
+A second stock run enrolled in 47.103 seconds.
+Its first List after invitation expiry completed in 28.408 seconds.
+All ten ordinary named Create calls then saved one route each.
+New processes used only the name to run the guest command and stop it.
+Each final List was empty. The fixture removed the client state and host instance.
+
+An instrumented Mac client completed ten lifecycles against the diagnostic Tower server.
+It completed ten more against the stock Tower package.
+The former run used the original short wait and does not count as an expiry test.
+The latter verified a fresh saved-host List after the 120-second invitation expired.
+It took 33.952 seconds.
+Both used the same native LAN topology, an enrollment-only listener, and the original 30-second Create idle limit.
+
+The trace recorded timestamped byte counts through the decoder and the Create event poll.
+Neither instrumented run reproduced the missing terminal event from [issue #1808](https://github.com/ewe-studios/ewe_platform/issues/1808).
+The routes and guest state were removed after each run.
+[Issue #1794](https://github.com/ewe-studios/ewe_platform/issues/1794) also stays open.

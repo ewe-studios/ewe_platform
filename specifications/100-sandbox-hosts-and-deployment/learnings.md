@@ -884,3 +884,17 @@ The path appeared on the unfinished line, and the file descriptor appeared on th
 A regular expression that needs both fields on one line missed successful library loads.
 Separate trace files retain both fields on one line.
 The guest architecture, completion marker, exit code and runtime directory checks still run.
+
+### Native WireGuard byte-count trace
+
+The successful replay paired an instrumented Mac with each of two Tower builds.
+The trace logged overlay data, the Hypertext Transfer Protocol (HTTP) body, decoder frame lengths, and Create event polls.
+In the first Create of each run, the final decoded payload was 318 bytes.
+The next-event poll returned ready after that frame.
+The trace kept timestamps and byte counts. It did not record encrypted payloads, keys, or invitations.
+
+The stock List failure occurred before Create, after about two minutes without a client connection.
+The comparison also completed stock List after invitation expiry.
+An expired invitation cannot alone account for the observed delay.
+A separate earlier stock Create stopped after its 30-second idle limit despite the server flushing its terminal frame.
+The successful traces do not locate the loss in that earlier run.
