@@ -164,6 +164,14 @@ pub struct SandboxSpec {
     /// A Firecracker launch request, subject to the host policy.
     #[serde(default, skip_serializing_if = "FirecrackerLaunch::is_default")]
     pub firecracker_launch: FirecrackerLaunch,
+    #[cfg(all(
+        target_os = "linux",
+        feature = "firecracker",
+        feature = "cli",
+        feature = "images"
+    ))]
+    #[serde(skip)]
+    pub(crate) build_snapshot: Option<crate::native::firecracker::jailer::BuildSnapshot>,
     /// The parent sandbox of a nested child (feature 11).
     ///
     /// It is `Some` exactly when `driver` is `Some(Nested)`. Each path of the
@@ -334,6 +342,13 @@ impl SandboxSpec {
         Self {
             driver: None,
             firecracker_launch: FirecrackerLaunch::HostDefault,
+            #[cfg(all(
+                target_os = "linux",
+                feature = "firecracker",
+                feature = "cli",
+                feature = "images"
+            ))]
+            build_snapshot: None,
             parent: None,
             nested_host: false,
             rootfs,

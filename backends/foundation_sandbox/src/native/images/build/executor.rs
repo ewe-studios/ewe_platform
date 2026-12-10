@@ -21,31 +21,32 @@ use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use futures::{SinkExt as _, Stream, StreamExt};
 
-use crate::native::artifacts::{ArtifactStore, manifest};
+use crate::native::artifacts::{manifest, ArtifactStore};
 use crate::native::driver_files::{files, path_exists};
-use crate::native::images::ImageStore;
 use crate::native::images::build::cache::{SnapshotName, StepCache, StepRecord};
 use crate::native::images::build::keys::{self, image_key};
 use crate::native::images::build::steps::{
-    self, AddPlan, DownloadContext, plan_add_excluding, plan_fetch,
+    self, plan_add_excluding, plan_fetch, AddPlan, DownloadContext,
 };
 use crate::native::images::build::{BuildMetadata, BuildOptions};
 use crate::native::images::import::{
     ImageImporter, ImageSource, ImportEvent, ImportOptions, ImportReport,
 };
 use crate::native::images::sandboxfile::{BaseRef, Sandboxfile, StepKind};
+use crate::native::images::ImageStore;
 use crate::native::publication::file_error;
-use crate::shared::BoxByteStream;
 use crate::shared::command::{Command, ExecEvent, StdinMode};
 use crate::shared::control::{SandboxHandle, SandboxProvider};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::SandboxHost;
 use crate::shared::ids::DriverId;
-use crate::shared::images::{IMAGE_SCHEMA, ImageManifest};
+use crate::shared::images::{ImageManifest, IMAGE_SCHEMA};
 use crate::shared::spec::{
-    GuestArch, ImageRef, KernelSource, NetworkMode, RootFs, RootMode, SandboxSpec,
+    FirecrackerLaunch, GuestArch, ImageRef, KernelSource, NetworkMode, RootFs, RootMode,
+    SandboxSpec,
 };
 use crate::shared::unpack::UnpackOptions;
+use crate::shared::BoxByteStream;
 
 /// The line of a step, as an attachment on an error that has no line field.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -317,7 +318,9 @@ impl ImageBuilder {
                 .await;
         }
 
-        let driver = self.choose_driver(&file).await?;
+        let driver = self
+            .choose_driver(&file, options.firecracker_launch)
+            .await?;
         let native_files = files(&self.ctx)?;
         let cache = StepCache::new(
             self.ctx.clone(),
@@ -687,7 +690,11 @@ impl ImageBuilder {
     }
 
     /// The driver that can run every step of `file`.
-    async fn choose_driver(&self, file: &Sandboxfile) -> SandboxResult<DriverId> {
+    async fn choose_driver(
+        &self,
+        file: &Sandboxfile,
+        launch: FirecrackerLaunch,
+    ) -> SandboxResult<DriverId> {
         let reports = self.control.probe().await?;
         let network_line = file.steps.iter().find_map(|step| match &step.kind {
             StepKind::Run {
@@ -698,6 +705,9 @@ impl ImageBuilder {
         });
         let mut writable = false;
         for report in &reports {
+            if launch == FirecrackerLaunch::Unjailed && report.driver != DriverId::Firecracker {
+                continue;
+            }
             if !report.usable || !has_writable(&report.capabilities) {
                 continue;
             }
@@ -812,6 +822,11 @@ impl ImageBuilder {
         progress: &ProgressSink,
     ) -> SandboxResult<SnapshotName> {
         let previous = self.snapshot_path(snapshot).await?;
+        #[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
+        let (_stage, work, build_snapshot) = self
+            .build_snapshot(&previous, *driver, options.firecracker_launch)
+            .await?;
+        #[cfg(not(all(target_os = "linux", feature = "firecracker", feature = "cli")))]
         let work = self.store.snapshot(&previous).await?;
         let network = match kind {
             StepKind::Run { network, .. } => *network,
@@ -819,6 +834,11 @@ impl ImageBuilder {
         };
         let mut spec = SandboxSpec::new(RootFs::Ext4Image(work.clone()));
         spec.driver = Some(*driver);
+        spec.firecracker_launch = options.firecracker_launch;
+        #[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
+        {
+            spec.build_snapshot = build_snapshot;
+        }
         spec.root_mode = RootMode::Writable;
         spec.vcpus = options.vcpus;
         spec.memory_mib = options.memory_mib;
@@ -865,6 +885,54 @@ impl ImageBuilder {
         }
         cache.store_snapshot(key, &work).await?;
         Ok(SnapshotName::Step(key.to_string()))
+    }
+
+    #[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
+    async fn build_snapshot(
+        &self,
+        source: &Path,
+        driver: DriverId,
+        launch: crate::shared::spec::FirecrackerLaunch,
+    ) -> SandboxResult<(
+        Option<foundation_nativeapis::native::vfs::native_fs::NativeStagingDirectory>,
+        PathBuf,
+        Option<crate::native::firecracker::jailer::BuildSnapshot>,
+    )> {
+        use crate::native::firecracker::jailer;
+
+        if driver != DriverId::Firecracker
+            || !launch.is_default()
+            || jailer::policy(&self.ctx, launch)?.is_none()
+        {
+            return Ok((None, self.store.snapshot(source).await?, None));
+        }
+        let files = files(&self.ctx)?;
+        let path = self
+            .store
+            .work_dir()
+            .join(format!("{}.run", self.store.random_name()?));
+        let stage = files
+            .create_staging_directory_async(path.clone(), 0o700)
+            .await
+            .map_err(|error| file_error("allocate a private build directory", &path, error))?;
+        let disk = path.join("rootfs.ext4");
+        files
+            .clone_path_async(source.to_owned(), disk.clone())
+            .await
+            .map_err(|error| file_error("copy the build image", &disk, error))?;
+        files
+            .set_path_mode_async(disk.clone(), 0o600)
+            .await
+            .map_err(|error| file_error("protect the build image", &disk, error))?;
+        let metadata = files
+            .inspect_path_async(disk.clone())
+            .await
+            .map_err(|error| file_error("inspect the build image", &disk, error))?;
+        let snapshot = jailer::BuildSnapshot::new(&metadata).map_err(|error| SandboxError::Io {
+            op: "verify the private build image".into(),
+            message: error.to_string(),
+        })?;
+        Ok((Some(stage), disk, Some(snapshot)))
     }
 
     /// Applies the action of one changing step in its sandbox.

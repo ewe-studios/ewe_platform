@@ -216,3 +216,12 @@ It verifies firmware 5.5.0 against the signed Debian package index.
 The clean Debian host supplies only its dynamic loader, C library, and compiler runtime.
 The first test lacked delegated control group controllers in the guest host's root.
 Enabling those controllers in the disposable Linux host lets the same archive pass.
+
+## A confined build temporarily owns a private snapshot (#1835)
+
+The image builder creates a private disk for each changing step.
+The VMM must write this disk using its assigned identity inside the jail.
+Only the verified inode from the new private build directory may change ownership.
+The supervisor restores ownership after it stops the guest and before the builder publishes the snapshot.
+The public sandbox request does not encode this permission.
+Ordinary writable disks still require access for the assigned identity.

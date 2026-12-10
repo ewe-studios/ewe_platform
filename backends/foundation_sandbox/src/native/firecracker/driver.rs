@@ -20,13 +20,13 @@ use std::time::Duration;
 use foundation_compact::Instant;
 use foundation_context::Ctx;
 use foundation_core::valtron::{
-    Stream as ValtronStream, TaskStatus, execute, from_future, send, task,
+    execute, from_future, send, task, Stream as ValtronStream, TaskStatus,
 };
-use futures::future::{Either, select};
+use futures::future::{select, Either};
 
 use super::linked::{self, LinkedRuntime, MONITOR_CHANNEL, MONITOR_ROLE};
 use crate::native::artifacts::{
-    ArtifactStore, firecracker_default_root, firecracker_default_root_with_progress,
+    firecracker_default_root, firecracker_default_root_with_progress, ArtifactStore,
 };
 use crate::native::driver_files::{
     check_linked_kvm, file_error, files, kvm_is_openable, path_exists, remove_run_dir_logged, tail,
@@ -40,22 +40,22 @@ use crate::native::firecracker::generated::machine_config::MachineConfiguration;
 use crate::native::firecracker::generated::network_interfaces::NetworkInterface;
 use crate::native::firecracker::generated::vsock::Vsock;
 use crate::native::firecracker_network::{
-    FRAME_DESCRIPTOR, GuestNetworkConfig, NetworkLogShutdown, NetworkRuntime,
+    GuestNetworkConfig, NetworkLogShutdown, NetworkRuntime, FRAME_DESCRIPTOR,
 };
-use crate::shared::BoxFuture;
 use crate::shared::driver::{
     Capabilities, CreateProgress, HostCheck, HostReport, LaunchStream, SandboxDriver,
     SlaveEndpoint, StoredRecord, Substrate, SubstrateExit, SubstrateHandle,
 };
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::{ChildProcess, ProcessSpec, SandboxHost};
-use crate::shared::ids::{DriverId, SandboxId, check_socket_path};
+use crate::shared::ids::{check_socket_path, DriverId, SandboxId};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::spec::{
     FsType, GuestArch, KernelSource, NetworkMode, RootFs, RootMode, RootSetup, RootSource,
     SandboxSpec,
 };
-use foundation_nativeapis::native::vfs::{NativeFs, native_fs::NativeFile};
+use crate::shared::BoxFuture;
+use foundation_nativeapis::native::vfs::{native_fs::NativeFile, NativeFs};
 use foundation_nativeapis::shared::vfs::{
     AsyncVfsDirectory as _, AsyncVfsFileSystem as _, VfsFileType,
 };
@@ -586,6 +586,11 @@ impl SandboxDriver for FirecrackerDriver {
         spec: SandboxSpec,
         deadline: Instant,
     ) -> LaunchStream {
+        let guard = Arc::new(LaunchGuard {
+            #[cfg(all(feature = "images", feature = "cli"))]
+            build_snapshot: spec.build_snapshot,
+            inner: Mutex::new(None),
+        });
         let state = FcState {
             launch: FcLaunch::Prepare {
                 ctx,
@@ -595,7 +600,7 @@ impl SandboxDriver for FirecrackerDriver {
                 boot_args: self.boot_args.clone(),
                 network: self.network.clone(),
             },
-            guard: LaunchGuard::new(),
+            guard,
             api_factory: Arc::clone(&self.api_factory),
         };
         match execute(fc_launch::new(state), None) {
@@ -1036,6 +1041,8 @@ async fn spawn(
             initramfs: plan.initramfs.clone(),
             disk: plan.rootfs.clone(),
             writable: plan.root_mode == RootMode::Writable,
+            #[cfg(feature = "images")]
+            build_snapshot: guard.build_snapshot,
             console: plan.console_log(),
             tap: plan.network.as_ref().map(|network| network.tap.clone()),
             memory_mib: plan.memory_mib,
@@ -1820,8 +1827,11 @@ pub fn parse_version(output: &[u8]) -> Option<String> {
 
 /// The guard that kills the VMM and removes the run directory when a launch
 /// ends before its result.
+#[derive(Default)]
 pub struct LaunchGuard {
     inner: Mutex<Option<GuardParts>>,
+    #[cfg(all(feature = "images", feature = "cli"))]
+    build_snapshot: Option<super::jailer::BuildSnapshot>,
 }
 
 struct GuardParts {
@@ -1852,9 +1862,7 @@ impl LaunchGuard {
     /// An unarmed guard.
     #[must_use]
     pub fn new() -> Arc<Self> {
-        Arc::new(Self {
-            inner: Mutex::new(None),
-        })
+        Arc::new(Self::default())
     }
 
     /// Records the run directory, before any process exists.

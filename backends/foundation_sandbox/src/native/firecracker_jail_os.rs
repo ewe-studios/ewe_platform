@@ -23,10 +23,10 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 
 use crate::shared::{
-    BoxFuture,
     error::{SandboxError, SandboxResult},
     host::{ChildProcess, ProcessExit},
     ids::SandboxId,
+    BoxFuture,
 };
 
 pub(crate) const SUPERVISOR_ROLE: &str = "fc_jail";
@@ -105,6 +105,46 @@ impl Policy {
     }
 }
 
+/// The inode of a newly allocated private build disk.
+#[cfg(feature = "images")]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+pub(crate) struct BuildSnapshot {
+    device: u64,
+    inode: u64,
+}
+
+#[cfg(feature = "images")]
+impl BuildSnapshot {
+    pub(crate) fn new(metadata: &fs::Metadata) -> io::Result<Self> {
+        if !metadata.is_file()
+            || metadata.uid() != 0
+            || metadata.mode() & 0o7777 != 0o600
+            || metadata.nlink() != 1
+        {
+            return Err(invalid(
+                "a jail build disk must be a private host-owned file",
+            ));
+        }
+        Ok(Self {
+            device: metadata.dev(),
+            inode: metadata.ino(),
+        })
+    }
+
+    fn lease(self, source: &Path, identity: u32) -> io::Result<File> {
+        let disk = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+            .open(source)?;
+        if Self::new(&disk.metadata()?)? != self {
+            return Err(invalid("the jail build disk changed before launch"));
+        }
+        std::os::unix::fs::fchown(&disk, Some(identity), None)?;
+        Ok(disk)
+    }
+}
+
 #[derive(Deserialize, Serialize)]
 pub(super) struct Launch {
     pub id: SandboxId,
@@ -115,6 +155,8 @@ pub(super) struct Launch {
     pub initramfs: PathBuf,
     pub disk: PathBuf,
     pub writable: bool,
+    #[cfg(feature = "images")]
+    pub build_snapshot: Option<BuildSnapshot>,
     pub console: PathBuf,
     pub tap: Option<String>,
     pub memory_mib: u32,
@@ -225,8 +267,7 @@ fn stage_executable(source: &Path, destination: &Path, digest: Option<&str>) -> 
     Ok(())
 }
 
-fn stage_disk(source: &Path, target: &Path, writable: bool, identity: u32) -> io::Result<()> {
-    let owner = OpenOptions::new().read(true).write(writable).open(source)?;
+fn stage_disk(owner: &File, target: &Path, writable: bool, identity: u32) -> io::Result<()> {
     let metadata = owner.metadata()?;
     if !metadata.is_file() {
         return Err(invalid("jailed Firecracker disk must be a regular file"));
@@ -382,26 +423,22 @@ fn supervise(
     launch: &Launch,
     control: &mut UnixStream,
     root: &Path,
-    staging: &Path,
     cgroup: &Path,
     identity: u32,
+    disk: &File,
     ready: &mut bool,
 ) -> io::Result<i32> {
     if let Some(tap) = &launch.tap {
         crate::native::firecracker_network::jail_tap_owner(tap, identity)?;
     }
+    let staging = root.with_file_name("stage");
     let stage_binary = staging.join(JAIL_BINARY);
     let stage_jailer = staging.join("jailer");
     stage_executable(Path::new("/proc/self/exe"), &stage_binary, None)?;
     stage_executable(&launch.jailer, &stage_jailer, Some(&launch.jailer_sha256))?;
     copy_input(&launch.kernel, &root.join("vmlinux"))?;
     copy_input(&launch.initramfs, &root.join("initramfs"))?;
-    stage_disk(
-        &launch.disk,
-        &root.join("rootfs"),
-        launch.writable,
-        identity,
-    )?;
+    stage_disk(disk, &root.join("rootfs"), launch.writable, identity)?;
     let memory = (u64::from(launch.memory_mib) + launch.policy.memory_overhead_mib)
         .checked_mul(1_048_576)
         .ok_or_else(|| invalid("linked jail memory limit is too large"))?;
@@ -455,6 +492,22 @@ fn supervise(
         fs::write(cgroup.join("cgroup.kill"), b"1")?;
     }
     reap(pid)
+}
+
+fn open_disk(launch: &Launch, identity: u32) -> io::Result<File> {
+    #[cfg(not(feature = "images"))]
+    let _ = identity;
+    #[cfg(feature = "images")]
+    if let Some(snapshot) = launch.build_snapshot {
+        if !launch.writable {
+            return Err(invalid("a jail build disk must be writable"));
+        }
+        return snapshot.lease(&launch.disk, identity);
+    }
+    OpenOptions::new()
+        .read(true)
+        .write(launch.writable)
+        .open(&launch.disk)
 }
 
 fn stop_group(cgroup: &Path) -> io::Result<()> {
@@ -526,16 +579,26 @@ pub(crate) fn run_supervisor() -> i32 {
                             fs::create_dir(&root)?;
                             fs::create_dir(&staging)?;
                             fs::create_dir(&cgroup)?;
-                            let result = supervise(
-                                &launch,
-                                &mut control,
-                                &root,
-                                &staging,
-                                &cgroup,
-                                identity,
-                                &mut ready,
-                            );
+                            let disk = open_disk(&launch, identity);
+                            let result = match &disk {
+                                Ok(disk) => supervise(
+                                    &launch,
+                                    &mut control,
+                                    &root,
+                                    &cgroup,
+                                    identity,
+                                    disk,
+                                    &mut ready,
+                                ),
+                                Err(error) => Err(io::Error::new(error.kind(), error.to_string())),
+                            };
                             let stopped = stop_group(&cgroup);
+                            #[cfg(feature = "images")]
+                            if let (Ok(()), Some(_), Ok(disk)) =
+                                (&stopped, launch.build_snapshot, disk)
+                            {
+                                std::os::unix::fs::fchown(&disk, Some(0), None)?;
+                            }
                             result.and_then(|status| stopped.map(|()| status))
                         })();
                         let remove_lease = fs::remove_dir(&lease);

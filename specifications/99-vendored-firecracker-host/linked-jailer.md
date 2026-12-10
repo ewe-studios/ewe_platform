@@ -141,3 +141,20 @@ Use unpublished release fixtures to test a fresh install, upgrade, rollback, and
 Verify the same running executable when the operator is invoked through a link.
 Test one guest on each driver and architecture from the installed package.
 Keep the public archive, package defaults, and release tag pending owner approval.
+
+## Select the launch mode for Sandboxfile build guests
+
+Issue [#1834](https://github.com/ewe-studios/ewe_platform/issues/1834) records the approved build guest correction.
+Build instructions such as `ADD` start a normal sandbox.
+Keep the host launch default for that sandbox.
+Let the operator request direct Firecracker with `image build --unjailed`.
+Pass the request through the public image builder into the sandbox specification.
+Only select Firecracker for an explicit direct request.
+Apply the existing host authorization to every real build guest.
+The built image does not record a launch mode.
+
+Use the ordinary image build command in the release proof.
+The linked GNU preview passes its explicit direct flag into the build command.
+No other package changes its default.
+Build a real ADD instruction and run the copied program with both modes.
+Check a denied direct request and keep the default jailer refusal for a dynamic-only preview.

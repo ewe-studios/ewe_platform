@@ -21,7 +21,7 @@ use foundation_context::Ctx;
 use foundation_http::ShutdownSignal;
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::shared::vfs::OpenMode;
-use foundation_nativeapis::signal::{SignalEvent, SignalKind, signal_task};
+use foundation_nativeapis::signal::{signal_task, SignalEvent, SignalKind};
 use futures::{FutureExt as _, StreamExt as _};
 
 use crate::cli::{parse_connect, parse_listen};
@@ -31,11 +31,9 @@ use crate::host_client::{HostName, NamedHostError};
 use crate::native::docker::api::DockerApi;
 use crate::native::host::local_manager;
 #[cfg(all(unix, feature = "images"))]
-use crate::native::images::ImageStore;
+use crate::native::images::build::executor::{BuildEvent, BuildProgress, ImageBuilder};
 #[cfg(all(unix, feature = "images"))]
 use crate::native::images::build::BuildOptions;
-#[cfg(all(unix, feature = "images"))]
-use crate::native::images::build::executor::{BuildEvent, BuildProgress, ImageBuilder};
 #[cfg(all(unix, feature = "images"))]
 use crate::native::images::import::{
     ImageImporter, ImageSource, ImportEvent, ImportOptions, ImportProgress, ImportReport,
@@ -43,10 +41,11 @@ use crate::native::images::import::{
 };
 #[cfg(all(unix, feature = "images"))]
 use crate::native::images::registry::{OciReference, RegistryAuth, RegistryOptions};
-use crate::native::serve::{ServeConfig, ServeError, bind_control, start_bound};
+#[cfg(all(unix, feature = "images"))]
+use crate::native::images::ImageStore;
+use crate::native::serve::{bind_control, start_bound, ServeConfig, ServeError};
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
-use crate::native::serve::{TlsControl, bind_control_tls};
-use crate::shared::Secret;
+use crate::native::serve::{bind_control_tls, TlsControl};
 use crate::shared::command::{Command, ExecEvent, ExitStatus, StdinMode};
 use crate::shared::control::run::{RunEnd, SandboxRun};
 use crate::shared::control::{ExitReport, SandboxHandle, SandboxProvider, SandboxRpcClient};
@@ -66,6 +65,7 @@ use crate::shared::listen::ListenAddress;
 use crate::shared::spec::{
     ImageRef, KernelSource, NetworkMode, PublishedTcpPort, RootFs, RootMode, SandboxSpec,
 };
+use crate::shared::Secret;
 
 /// A usage error (sysexits.h `EX_USAGE`).
 const EXIT_USAGE: i32 = 64;
@@ -567,6 +567,9 @@ pub struct ImageBuildArgs {
     /// Run every step after FROM, ignoring the cache.
     #[arg(long = "no-cache")]
     pub no_cache: bool,
+    /// Request direct Firecracker for build guests. The host must permit it.
+    #[arg(long)]
+    pub unjailed: bool,
     /// Build the pinned release recipe in the package builder.
     #[arg(long, hide = true)]
     release_recipe: bool,
@@ -612,8 +615,8 @@ enum KernelCommand {
 #[cfg(feature = "artifacts-remote")]
 async fn kernel_command(ctx: Ctx, args: KernelArgs) -> i32 {
     use crate::native::artifacts::{
-        ArtifactStore,
         kernelfile::{KernelBuildOptions, KernelTargets, PortableKernelBuildOptions},
+        ArtifactStore,
     };
     use crate::shared::spec::GuestArch;
 
@@ -1088,7 +1091,7 @@ async fn bind_wireguard_listeners(
     shutdown: Arc<ShutdownSignal>,
     tls: TlsControl,
 ) -> Result<ServeListeners, ServeError> {
-    use crate::native::serve::{TlsSurface, bind_control_tls_with_acceptor};
+    use crate::native::serve::{bind_control_tls_with_acceptor, TlsSurface};
     use crate::native::wireguard::WireGuardHost;
     use foundation_wireguard::native::overlay_acceptor::OverlayAcceptor;
 
@@ -1704,7 +1707,7 @@ async fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i3
                 }
                 Err(error) => {
                     if local {
-                        use foundation_nativeapis::shared::vfs::{VfsFileType, dynfs::DynFs};
+                        use foundation_nativeapis::shared::vfs::{dynfs::DynFs, VfsFileType};
                         let root = crate::native::host::SandboxPaths::root_from_env(|key| {
                             std::env::var(key).ok()
                         });
@@ -1893,7 +1896,7 @@ fn finish_report(report: &ExitReport, require_clean: bool) -> i32 {
 
 /// `doctor`: report what each driver can do on this host.
 async fn doctor_command(ctx: Ctx, args: DoctorArgs, limits: SandboxLimits) -> i32 {
-    use crate::native::doctor::{DoctorSelection, diagnose};
+    use crate::native::doctor::{diagnose, DoctorSelection};
 
     if let Some(driver) = args.driver {
         let selection = match driver {
@@ -2248,7 +2251,7 @@ pub fn docker_auth_from_config(text: &str, host: &str) -> (Option<RegistryAuth>,
 
 #[cfg(all(unix, feature = "images"))]
 fn docker_auth_values(config: &DockerConfigFile, host: &str) -> (Option<RegistryAuth>, bool) {
-    use base64::prelude::{BASE64_STANDARD, Engine as _};
+    use base64::prelude::{Engine as _, BASE64_STANDARD};
 
     let helper_present = config.creds_store.is_some() || !config.cred_helpers.is_empty();
     let entry = docker_host_keys(host)
@@ -2304,6 +2307,11 @@ async fn image_build(ctx: &Ctx, args: ImageBuildArgs) -> i32 {
             .unwrap_or_else(|| BuildOptions::default().size_mib),
         no_cache: args.no_cache,
         release_recipe: args.release_recipe,
+        firecracker_launch: if args.unjailed {
+            crate::shared::spec::FirecrackerLaunch::Unjailed
+        } else {
+            crate::shared::spec::FirecrackerLaunch::HostDefault
+        },
         ..BuildOptions::default()
     };
     let Some(files) = ctx.get::<NativeFs>() else {

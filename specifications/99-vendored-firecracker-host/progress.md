@@ -322,3 +322,13 @@ The Debian experiments verify the smaller layout against a common baseline.
 The public package and downloader keep their current behavior.
 The installation and update of a protected package prefix still need owner approval.
 The ordinary user install must continue to support clients and authorized direct launch.
+
+## Firecracker image build launch modes (#1834 and #1835)
+
+The installer now tests a real ADD step with the same launch request as the final guest.
+The GNU preview used explicit direct mode. The host also rejected that request when its policy denied it.
+The static operator used its default jail policy.
+Both installed AMD64 operators built the image and ran its added program.
+Both retained the source image's owner, mode, and digest.
+A jailed RUN step returned its deliberate exit code 42 and removed its private snapshot and jail.
+The focused Sandboxfile simulator passes all 12 tests. Linux operator strict lint passes.

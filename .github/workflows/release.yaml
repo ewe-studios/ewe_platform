@@ -469,7 +469,7 @@ jobs:
           ADD --mode 0755 hello /usr/local/bin/hello
           CMD ["/usr/local/bin/hello"]
           SANDBOXFILE
-          sandbox image build --tag guide-program .
+          sandbox image build "${launch[@]}" --no-cache --tag guide-program .
           reply=$(sandbox run --driver firecracker "${launch[@]}" --kernel-name ewe/linux-kernel:6.1.155 \
             --image guide-program -- /usr/local/bin/hello </dev/null)
           printf '%s\n' "$reply"
