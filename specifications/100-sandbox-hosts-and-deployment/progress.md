@@ -1001,3 +1001,16 @@ Tower ran 22 native host tests, 14 libkrun driver tests, four mount tests, and 1
 The process handoff test drops a delivery after its child starts and checks that the child exits.
 The combined source `a0bb324b` passed all 31 Firecracker driver tests, including cancellation in each launch stage.
 The package source `b75e49d0` passed both native package forms and the physical cancellation recovery on Dark Tower.
+
+### Report an address from the installed operator
+
+The native package exposes `ewe_sandbox address-reporter --manifest PATH`.
+The package check validates the installed name and both file options.
+Dark Tower used the archive to run at least two checks against a disposable authenticated endpoint.
+The endpoint confirmed one update. The saved state matched the confirmation.
+The unauthenticated check failed. The test changed no production records.
+The verified operator SHA-256 digest is `c273da29ad16d5f93021166678cf2413bcf2ae1f44ce7449579b850a4e728cd7`.
+The test removed the fixture data, endpoint, and disposable credential.
+The packaged client also reconnected by name after a private resolver changed the host address.
+It ran a Docker sandbox and rejected an unrelated host at a third address.
+The linked guide gives the Linux check. The outside-network test remains open.

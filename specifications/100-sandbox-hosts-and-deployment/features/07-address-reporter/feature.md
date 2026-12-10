@@ -30,6 +30,13 @@ url = "https://registry.example.net/hosts/darktower/address"
 token_env = "REGISTRY_TOKEN"
 ```
 
+## Installed operator command
+
+Run `ewe_sandbox address-reporter --manifest PATH` from the native operator package.
+The command calls the same service library as the standalone reporter.
+It reads the last confirmed address beside the manifest unless the operator supplies `--state`.
+Verify command help and a controlled destination with the binary from the staged package.
+
 ## Implementation sequence
 
 1. Validate the manifest and destination settings before starting the service.

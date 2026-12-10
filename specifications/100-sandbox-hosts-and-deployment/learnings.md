@@ -757,3 +757,11 @@ The macOS cross-build lacks Windows system headers for a native dependency. Use 
 The launch thread must remain alive because Linux ties the parent-death signal to the thread that starts the child.
 Open child output before sending the launch request.
 Keep ownership until the caller claims the child. A canceled delivery then stops and reaps the child.
+
+### Address reporter package boundary
+
+The package checks the operator command list after extraction.
+The installed command and the standalone program use the same reporter startup.
+A completed secure connection only proves the transport. Check the destination acknowledgement and saved state for delivery.
+The client resolves the saved WireGuard hostname on each connection.
+The saved peer and secure control identity remain in effect when the resolver returns another address.

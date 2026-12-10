@@ -178,7 +178,7 @@ else
     printf 'The archived operator --help command exited with status %s.\n' "$status" >&2
     exit "$status"
 fi
-expected='create deploy doctor exec help hosts image install invite kernel kill list run serve stop'
+expected='address-reporter create deploy doctor exec help hosts image install invite kernel kill list run serve stop'
 commands=$(awk '/^Commands:/{commands=1;next} /^Options:/{commands=0} commands && NF {print $1}' "$stage/operator-help.log" |
     LC_ALL=C sort | paste -sd ' ' -)
 test "$commands" = "$expected"
@@ -192,6 +192,9 @@ fi
 public_operator="$stage/check/ewe_sandbox$ext"
 cp "$binary" "$public_operator"
 "$public_operator" install --help | grep -E '^Usage: ewe_sandbox([.]exe)? install([[:space:]]|$)'
+reporter_help=$("$public_operator" address-reporter --help)
+grep -F -- '--manifest <MANIFEST>' <<< "$reporter_help"
+grep -F -- '--state <STATE>' <<< "$reporter_help"
 doctor_help=$("$binary" doctor --help)
 grep -F -- '--driver <DRIVER>' <<< "$doctor_help"
 grep -F -- '--driver-order' <<< "$doctor_help"

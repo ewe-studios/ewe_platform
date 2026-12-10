@@ -27,6 +27,9 @@ enum Role {
     #[cfg(feature = "control")]
     #[command(flatten)]
     Host(Box<SandboxCommand>),
+    /// Report a changing public address.
+    #[cfg(feature = "address-reporter-service")]
+    AddressReporter(crate::cli::address_reporter::ReporterArgs),
     /// Serve commands and files inside a sandbox.
     #[cfg(all(feature = "slave", target_os = "linux"))]
     #[command(hide = true)]
@@ -111,6 +114,10 @@ fn run_with(runtime: Runtime) -> i32 {
         .unwrap_or_else(|error| error.exit())
         .command
     {
+        #[cfg(feature = "address-reporter-service")]
+        Role::AddressReporter(args) => i32::from(
+            crate::cli::address_reporter::run(args) != std::process::ExitCode::SUCCESS,
+        ),
         #[cfg(feature = "control")]
         Role::Host(command) => host_command(HostCommand::Sandbox(command), runtime),
         #[cfg(all(feature = "slave", target_os = "linux"))]
