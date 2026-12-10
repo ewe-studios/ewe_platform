@@ -7987,7 +7987,6 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_db",
- "foundation_errstacks",
  "foundation_http",
  "foundation_netio",
  "foundation_resources",

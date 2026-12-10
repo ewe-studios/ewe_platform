@@ -23,11 +23,10 @@ desktop = ["dep:gpui", "dep:gpui_platform", "dep:foundation_theme", "dep:base64"
 desktop-hello = ["desktop", "foundation_resources/desktop-launch"]
 desktop-test = ["desktop-hello", "tasks", "test-infrastructure", "foundation_wasm_ui/embedded-js"]
 test-infrastructure = ["dep:foundation_core", "dep:foundation_http", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json"]
-hello-server = ["dep:base64", "dep:foundation_core", "dep:foundation_errstacks", "dep:foundation_http", "dep:foundation_theme", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json"]
+hello-server = ["dep:base64", "dep:foundation_core", "dep:foundation_http", "dep:foundation_theme", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json"]
 
 [dependencies]
 foundation_core = { workspace = true, optional = true }
-foundation_errstacks = { workspace = true, optional = true }
 foundation_http = { path = "../foundation_http", version = "0.0.19", optional = true }
 foundation_ui_http = { workspace = true, optional = true, features = ["live-stream"] }
 foundation_db = { workspace = true, features = ["libsql-local"], optional = true }

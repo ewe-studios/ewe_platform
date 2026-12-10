@@ -285,3 +285,9 @@ Without a frame binding, the mount sends a POST request and receives status 405.
 Hello imports its selected bundle from the app boot module.
 The module runs app boot before the registration microtask connects the mount.
 [Classic runtime mount issue](https://github.com/ewe-studios/ewe_platform/issues/1851)
+
+## 25. A package test can check the entire workspace
+
+The core package test scans workspace manifests for unused error dependencies.
+The failure names the native user interface crate.
+Remove the unused declaration from its manifest and verify the workspace check directly.

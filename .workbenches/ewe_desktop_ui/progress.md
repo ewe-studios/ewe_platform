@@ -325,3 +325,10 @@ The embedded launcher shows two `hello` cards without a channel error.
 The server case shows the update in the same window and records `GET /` and `GET /live`.
 The three Android screenshots are in `.artefacts/hello/android-extraction`.
 Commit `4d87c47ed` pushes the Android changes.
+
+### Repair the native dependency check
+
+The workspace error dependency check fails when the native crate declares an unused dependency.
+The native manifest and lockfile remove this dependency.
+The workspace check fails before the change and passes after it.
+[Native dependency issue](https://github.com/ewe-studios/ewe_platform/issues/1853)
