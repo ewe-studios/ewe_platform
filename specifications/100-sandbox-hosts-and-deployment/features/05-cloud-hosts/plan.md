@@ -152,3 +152,56 @@ Clean the canceled receipt and keep the previous selected workload.
 If selection already succeeded, keep the selected receipt available for retry.
 Exercise a late publication response after the caller deadline.
 Verify that cleanup applies to the canceled receipt and the old service still responds.
+
+## Approved personal Worker provisioning
+
+The project deploys one control plane Worker for one person.
+The project plan declares Durable Object classes, bindings, migrations, and any container image.
+The control plane selects a bound class for each supported deployment type.
+Cloudflare starts the named Durable Object instance when the control plane first uses it.
+An instance can manage a container that runs a slave.
+
+```mermaid
+flowchart LR
+    Client[Native client] --> Access[Cloudflare Access]
+    Access --> Worker[Personal control plane Worker]
+    Worker --> Object[Durable Object for the selected type]
+    Object --> Container[Container with a slave]
+```
+
+The diagram shows the path for a container sandbox.
+
+1. Accept `ewe_sandbox create cloudflare --name alice --email alice@example.com` for personal provisioning.
+2. Require the email for this operation. Keep existing project provisioning and sandbox creation available.
+3. Use the public deployment library and the project plan. Keep application topology in the project.
+4. Create an isolated deployment, registry, and bindings. Attach an exact-email allow policy covering production and preview traffic.
+5. Enable Managed OAuth for the Access application. Configure an allowed local callback for the native client.
+6. Fail closed during provisioning. Confirm Access coverage before reporting success or registering the host as ready.
+7. On retry, reuse the recorded deployment. Preserve the current Access policy on redeploy.
+8. Register the verified endpoint in the calling client's host registry. Another client can register the same endpoint separately.
+
+For a container inside an existing deployment, retain `create cloudflare container`.
+After registration, `ewe_sandbox create --host alice --name web` addresses Alice's control plane.
+Neither operation provisions another personal Worker. The deployment email applies to the Worker.
+
+The Rust client discovers the Managed OAuth authorization endpoints and requests a token for the registered resource.
+It opens the system browser and receives the authorization code through a local callback.
+Use the existing credential store for tokens. Refresh the session under the provider's policy.
+The Worker accepts only identity verified by Access for its application. Ignore caller-supplied identity headers.
+Keep any upstream service credential private to its deployment. Public clients need no account management credential.
+
+```gherkin
+Scenario: Operate a personal control plane from a native client
+  Given Alice and Bob have distinct personal deployments in one account
+  When Alice signs in from her Mac and creates web and build
+  Then her control plane routes both sandboxes through its configured bindings
+  And both sandboxes share the same personal Worker
+  And Alice can list and stop them with her saved session
+  And Bob cannot access Alice's production or preview endpoints
+  And anonymous requests cannot access either deployment
+  And each deployment can use the name web independently
+```
+
+Verify session renewal, expired grants, wrong application tokens, and interrupted provisioning.
+Verify that the native client needs no cloudflared executable or separate caller token.
+[Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/)

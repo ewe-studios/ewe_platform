@@ -571,3 +571,13 @@ So `depends_on` of this feature is 00, 01, 05, 07 and 77.
 ---
 
 _Created: 2026-10-19_
+
+## Approved personal deployment acceptance for T5
+
+For the personal deployment, use one project control plane Worker per person.
+Apply the [personal provisioning plan](../../../100-sandbox-hosts-and-deployment/features/05-cloud-hosts/plan.md#approved-personal-worker-provisioning).
+The existing shared Worker ownership test continues to cover its original authentication mode.
+For personal deployments, test two separate Workers and exact-email Access policies.
+Use the same agent name in both deployments. Verify distinct replies through each deployment's remote agent route.
+Check cross-deployment denial and cleanup. Isolate upstream instance state whenever the projects use remote services.
+This acceptance uses the existing control plane and deployment types. No additional public routing Worker is required.
