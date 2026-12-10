@@ -340,23 +340,26 @@ function Capture-Window([IntPtr] $Handle, [string] $DiagnosticPrefix) {
                 throw "PrintWindow did not produce visible content and the HWND is occluded; ${width}x${height}, grid colors=$($summary.opaque_colors), alpha=$($summary.minimum_alpha)..$($summary.maximum_alpha), samples=$($summary.samples)."
             }
             $printWindowImage = [System.Drawing.Bitmap]::new($bitmap)
-            $graphics.Clear([System.Drawing.Color]::Black)
-            $graphics.CopyFromScreen(
-                $rectangle.Left,
-                $rectangle.Top,
-                0,
-                0,
-                [System.Drawing.Size]::new($width, $height)
-            )
-            if (-not (Test-RenderedImage $bitmap)) {
-                Save-DiagnosticImage $printWindowImage $DiagnosticPrefix 'printwindow'
-                Save-DiagnosticImage $bitmap $DiagnosticPrefix 'screen'
-                $printSummary = Get-ImageSummary $printWindowImage
-                $screenSummary = Get-ImageSummary $bitmap
-                $printWindowImage.Dispose()
-                throw "Both captures lack visible content. PrintWindow: ${width}x${height}, grid colors=$($printSummary.opaque_colors), alpha=$($printSummary.minimum_alpha)..$($printSummary.maximum_alpha), samples=$($printSummary.samples). CopyFromScreen: ${width}x${height}, grid colors=$($screenSummary.opaque_colors), alpha=$($screenSummary.minimum_alpha)..$($screenSummary.maximum_alpha), samples=$($screenSummary.samples)."
+            try {
+                $graphics.Clear([System.Drawing.Color]::Black)
+                $graphics.CopyFromScreen(
+                    $rectangle.Left,
+                    $rectangle.Top,
+                    0,
+                    0,
+                    [System.Drawing.Size]::new($width, $height)
+                )
+                if (-not (Test-RenderedImage $bitmap)) {
+                    Save-DiagnosticImage $printWindowImage $DiagnosticPrefix 'printwindow'
+                    Save-DiagnosticImage $bitmap $DiagnosticPrefix 'screen'
+                    $printSummary = Get-ImageSummary $printWindowImage
+                    $screenSummary = Get-ImageSummary $bitmap
+                    throw "Both captures lack visible content. PrintWindow: ${width}x${height}, grid colors=$($printSummary.opaque_colors), alpha=$($printSummary.minimum_alpha)..$($printSummary.maximum_alpha), samples=$($printSummary.samples). CopyFromScreen: ${width}x${height}, grid colors=$($screenSummary.opaque_colors), alpha=$($screenSummary.minimum_alpha)..$($screenSummary.maximum_alpha), samples=$($screenSummary.samples)."
+                }
             }
-            $printWindowImage.Dispose()
+            finally {
+                $printWindowImage.Dispose()
+            }
         }
 
         return $bitmap
