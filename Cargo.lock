@@ -5606,6 +5606,7 @@ dependencies = [
  "foundation_tasks",
  "futures-util",
  "hex",
+ "junction",
  "quick-xml 0.42.0",
  "regex",
  "serde",

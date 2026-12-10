@@ -45,6 +45,9 @@ flate2.workspace = true
 # The live KMS task keeps the GCP access token in memory and zeroes it on drop.
 zeroize.workspace = true
 
+[target.'cfg(windows)'.dependencies]
+junction.workspace = true
+
 [dev-dependencies]
 foundation_core.workspace = true
 

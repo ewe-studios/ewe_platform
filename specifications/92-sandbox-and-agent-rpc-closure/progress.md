@@ -2044,3 +2044,15 @@ identifier. The fixed guard passes all 13 focused Linux tests.
 The full Linux Foundation CI integration suite passes 61 tests with default
 features and 62 tests with Cloudflare object support. The hosted Linux,
 macOS, and Windows replay still needs to complete.
+
+## Verify the Windows junction repair
+
+The earlier [CI run](https://github.com/ewe-studios/ewe_platform/actions/runs/48476394058) completes the native macOS and Linux package jobs.
+The [Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/48476394058/job/148917361009) fails the baked submodule fixture in both profiles.
+The shard fixture does not fail in this replay.
+The junction task now uses the native Windows library and reports operating system errors with both paths.
+
+Locked package metadata passes.
+Both Windows GNU cross-target profiles compile all targets.
+The expanded preservation fixture passes on Linux.
+Native Windows execution remains the acceptance gate for [#1824](https://github.com/ewe-studios/ewe_platform/issues/1824).

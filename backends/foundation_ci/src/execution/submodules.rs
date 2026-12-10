@@ -97,24 +97,21 @@ fn junction_path(path: &Path) -> io::Result<PathBuf> {
 }
 
 #[cfg(windows)]
-async fn link(ctx: &TaskContext, src: &Path, dst: &Path) -> TaskResult {
-    ctx.exec(
-        ProcessCommand::new("cmd")
-            .args([
-                "/D",
-                "/V:OFF",
-                "/C",
-                r#"mklink /J "%EWE_SUBMODULE_TARGET%" "%EWE_SUBMODULE_SOURCE%""#,
-            ])
-            .env(
-                "EWE_SUBMODULE_SOURCE",
-                junction_path(src).map_err(TaskError::operation)?,
-            )
-            .env(
-                "EWE_SUBMODULE_TARGET",
-                junction_path(dst).map_err(TaskError::operation)?,
-            ),
-    )
+async fn link(_ctx: &TaskContext, src: &Path, dst: &Path) -> TaskResult {
+    let source = junction_path(src).map_err(TaskError::operation)?;
+    let destination = junction_path(dst).map_err(TaskError::operation)?;
+    blocking::unblock(move || {
+        junction::create(&source, &destination).map_err(|error| {
+            TaskError::operation(io::Error::new(
+                error.kind(),
+                format!(
+                    "Cannot create the junction at {} for {} ({error})",
+                    destination.display(),
+                    source.display()
+                ),
+            ))
+        })
+    })
     .await
 }
 #[cfg(not(windows))]

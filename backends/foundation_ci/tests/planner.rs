@@ -862,8 +862,8 @@ fn fixture_commit(dir: &Path) {
 #[test]
 fn pinned_submodule_installs_a_baked_copy_and_preserves_existing_files() {
     let fixture = tempfile::tempdir().unwrap();
-    let root = fixture.path().join("checkout");
-    let baked = fixture.path().join("baked");
+    let root = fixture.path().join("checkout space & literal");
+    let baked = fixture.path().join("baked space %PATH% !");
     let name = "tools/source";
     let repo = baked.join(name);
     for dir in [&root, &repo] {

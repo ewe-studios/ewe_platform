@@ -75,6 +75,8 @@ keywords = ["ewe_platform", "ewestudios-platform", "ewestudios_platform"]
 
 
 [workspace.dependencies]
+# deno_fs pins this Windows junction API to the same version.
+junction = "=1.2.0"
 ssh-key = { version = "0.7", default-features = false }
 # BoringTun uses JNI 0.19. Wry and the platform TLS verifier require JNI 0.21.
 jni = { version = "0.22.4", features = ["invocation"] }

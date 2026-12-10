@@ -1297,3 +1297,16 @@ A nested Cargo process can exit after the process table reports it.
 If the guard cannot read a live argument list, it must not classify that
 process as a build. The deterministic fixture shows that the former decision
 stopped an otherwise valid rustdoc process.
+
+## Create Windows submodule junctions through the native application programming interface
+
+The local-drive path repair in [#1824](https://github.com/ewe-studios/ewe_platform/issues/1824) reaches the command interpreter.
+The interpreter rejects the quoted command line in the native Windows job.
+Standard argument escaping applies to Windows executables.
+The command interpreter uses different rules for its command tail.
+
+Use the native junction library that the workspace already resolves for Deno.
+Deno fixes that dependency at version 1.2.0.
+The Windows-only dependency edge keeps one version.
+The same fixture exercises paths with spaces, ampersand, percent, and exclamation characters.
+The existing destination preservation checks still apply.
