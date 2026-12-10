@@ -1496,3 +1496,10 @@ A separate traced run reported preparation 13.04 seconds before the started even
 The local probes left no containers or listeners.
 The strict minimal WebAssembly sandbox check and four native transport tests passed.
 The hosted Cloudflare suite still needs a replay.
+
+### Windows local management feasibility
+
+The native Windows Server 2025 probe passed in the `foundation_sandbox` audit for commit `4749fcc0c`.
+It verified owner duplex input and output, cross-account denial, first-instance collision, and removal of the temporary account.
+The product transport adapter, discovery, and the installed command tests remain open under [#1861](https://github.com/ewe-studios/ewe_platform/issues/1861).
+[Native Windows test job](https://github.com/ewe-studios/ewe_platform/actions/runs/48533473920/job/149110755250)

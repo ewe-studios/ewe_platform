@@ -1044,3 +1044,12 @@ The generic transport now shares the response split for a fixed request body.
 The sandbox adapter supplies the existing port operation on the caller's task.
 Ordinary web fetch keeps the same response handling.
 The four unrelated ConnectRPC WebAssembly lint findings match the baseline and remain tracked in issue #1832.
+
+### Windows named pipe access
+
+Windows Server 2025 build `10.0.26100.0` allowed the owner to exchange bytes through a protected local pipe.
+A second local account received access denied. A competing first-instance bind also received access denied.
+The native probe confirmed the expected server process and removed its temporary account.
+These results apply to the operating system interface.
+The product still needs an authenticated stream adapter and installed-operator acceptance.
+[Native Windows test job](https://github.com/ewe-studios/ewe_platform/actions/runs/48533473920/job/149110755250)

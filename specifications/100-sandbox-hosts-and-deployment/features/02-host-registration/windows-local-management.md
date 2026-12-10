@@ -43,3 +43,11 @@ Before changing the public default, test the installed operator with the full ma
 Verify bare List, another-account denial, a competing start, restart after stale discovery, and stop.
 Verify that the authenticated network listener continues to serve while the local listener runs.
 Record the native Windows version and the actual response for each case.
+
+## Native result
+
+The test passed on Windows Server 2025 build `10.0.26100.0` for commit `4749fcc0c`.
+The owner exchanged bytes in both directions. The second account received access denied.
+The duplicate first bind also received access denied. The fixture removed the temporary account.
+The installed-operator checks remain open.
+[Native Windows test job](https://github.com/ewe-studios/ewe_platform/actions/runs/48533473920/job/149110755250)
