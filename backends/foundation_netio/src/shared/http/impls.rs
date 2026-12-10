@@ -25,6 +25,7 @@ use foundation_core::valtron::{
 };
 use regex::{self, Regex};
 use std::collections::HashSet;
+use std::fmt::Write as _;
 use std::io::Cursor;
 use std::ops::{Deref, DerefMut};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -2832,21 +2833,20 @@ fn render_status_line(status: &Status) -> Vec<u8> {
 /// Render a header block followed by the terminating CRLF. Multi-value headers
 /// join with `, ` (RFC 9110 field-combining).
 fn render_header_block(headers: &SimpleHeaders) -> Vec<u8> {
-    let mut encoded_headers: Vec<String> = headers
-        .iter()
-        .map(|(key, values)| {
-            if *key == SimpleHeader::SET_COOKIE {
-                return values
-                    .iter()
-                    .map(|value| format!("{key}: {value}\r\n"))
-                    .collect();
+    let mut encoded_headers = String::new();
+    for (key, values) in headers {
+        if *key == SimpleHeader::SET_COOKIE {
+            for value in values {
+                write!(encoded_headers, "{key}: {value}\r\n")
+                    .expect("format the header into a string");
             }
-            format!("{key}: {}\r\n", values.join(", "))
-        })
-        .collect();
-    // Terminating CRLF that ends the header block.
-    encoded_headers.push("\r\n".into());
-    encoded_headers.join("").into_bytes()
+        } else {
+            write!(encoded_headers, "{key}: {}\r\n", values.join(", "))
+                .expect("format the header into a string");
+        }
+    }
+    encoded_headers.push_str("\r\n");
+    encoded_headers.into_bytes()
 }
 
 /// Render the last-chunk marker + trailer block + final CRLF for a chunked stream.

@@ -288,6 +288,10 @@ The next hosted package run must confirm the full native lint check.
 The desktop resource builder passes strict Clippy and stages both the default and override inputs.
 [Desktop resource issue](https://github.com/ewe-studios/ewe_platform/issues/1852)
 
+The response header formatter passes strict Clippy.
+Response tests confirm separate cookie lines and comma-separated values in other repeated fields.
+[Response header issue](https://github.com/ewe-studios/ewe_platform/issues/1857)
+
 ### Share browser observations
 
 The browser runtime exports text, viewport bounds, and identity measurements from its JavaScript package.
