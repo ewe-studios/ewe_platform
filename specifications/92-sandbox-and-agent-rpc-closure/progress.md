@@ -1931,3 +1931,21 @@ The host receives `firecracker-first` and `firecracker-second` from their Python
 The second service remains available after the first guest stops.
 The separate two-agent AMD64 variant is skipped in this run.
 [Hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/48431071697) · [Downloaded demo job](https://github.com/ewe-studios/ewe_platform/actions/runs/48431071697/job/148766890590)
+
+## Linux sandbox create test stall
+
+The Linux package audit reached its 60-minute deadline in the `cli,provider,testing` row.
+All nine reported strict lint groups pass. The previous two feature rows also finish.
+The corresponding macOS job passes the create cases at the same source revision.
+
+On Tower Linux, the unchanged test executable stalls with one processor and four test threads.
+The retry-success test also stalls when it runs alone, so the other three cases wait for its shared lock.
+The fixture now makes the slave ready after two substrate restarts.
+The test still checks two restarts and backoff periods of 250 and 500 milliseconds.
+
+[Linux audit](https://github.com/ewe-studios/ewe_platform/actions/runs/48426042700/job/148742616105) · [macOS audit](https://github.com/ewe-studios/ewe_platform/actions/runs/48426042700/job/148742615534) · [Linux issue #1550](https://github.com/ewe-studios/ewe_platform/issues/1550) · [Intermittent macOS issue #1736](https://github.com/ewe-studios/ewe_platform/issues/1736)
+
+The repaired fixture passes all 80 parallel repetitions on one processor.
+It also passes 60 repetitions of the isolated retry-success case on one processor.
+The Linux integration row passes 344 tests. The separate boundary test also passes.
+The hosted package audit repeats this check after the change reaches the branch.

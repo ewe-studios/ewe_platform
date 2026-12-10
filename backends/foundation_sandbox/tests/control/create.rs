@@ -295,10 +295,9 @@ fn substrate_early_exit_retries_then_succeeds() {
     let _serial = support::serial();
     let (ctx, _clock, timer) = support::recording_ctx(11);
     let slave = Arc::new(ScriptedSlave::new());
-    // The early exit wins the readiness race on the first two attempts.
-    slave.with_info_pending_calls(2);
     let sim = driver(support::driver_id());
     let substrate = sim.substrate();
+    slave.with_info_pending_until_restarts(Arc::clone(&substrate), 2);
     // The cold container reports two exits with no code, then stays up.
     substrate.with_early_exits(2);
     let (manager, _store) = support::simple_manager(ctx, sim, slave);
@@ -328,7 +327,7 @@ fn substrate_early_exit_never_succeeds_reports_the_exit() {
     let _serial = support::serial();
     let (ctx, _clock, _timer) = support::recording_ctx(12);
     let slave = Arc::new(ScriptedSlave::new());
-    slave.with_info_pending_calls(10);
+    slave.with_info_pending();
     let sim = driver(support::driver_id());
     let substrate = sim.substrate();
     substrate.with_early_exits(10);

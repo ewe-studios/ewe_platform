@@ -1217,3 +1217,16 @@ The artifact job completes before the separate runtime job can start.
 The runtime job verifies both guest certificates and both host service responses.
 A skipped dedicated variant gives no test result for that variant.
 [Hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/48431071697)
+
+## Simulated readiness after an early exit
+
+Create races the slave readiness reply, substrate exit, cancellation, and the boot deadline.
+When the substrate exits first, Create drops the losing readiness future and retries.
+The simulated slave used to suppress a fixed number of requests.
+Cancellation can prevent an old request from reaching the slave.
+The fixture then suppresses the valid request on the last start, and its simulated long timer stays pending.
+
+Make readiness depend on completed restarts instead of requests received.
+The single-processor run makes this test stall repeatable.
+The other three cases share the executor lock and cannot start while the first case waits.
+Keep the separate intermittent macOS issue open until repeated evidence covers it.
