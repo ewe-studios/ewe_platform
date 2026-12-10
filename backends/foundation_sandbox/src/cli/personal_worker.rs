@@ -13,7 +13,6 @@ use foundation_deployment_cloudflare::deploy::{
 };
 use foundation_deployment_docker::client::DockerClient;
 use foundation_nativeapis::native::vfs::NativeFs;
-use foundation_netio::HttpClientBuilder;
 use serde::{Deserialize, Serialize};
 
 use crate::host_client::{HostEndpoint, HostName};
@@ -123,9 +122,7 @@ async fn provision(
                 bundle,
                 secrets,
                 engine: DockerClient::connect_with_defaults()?,
-                http: HttpClientBuilder::new()
-                    .read_timeout(limits.boot_timeout)
-                    .build(),
+                http: crate::native::deploy::deployment_http_client(&limits),
                 limits: &limits,
             },
         )

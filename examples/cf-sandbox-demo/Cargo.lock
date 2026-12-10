@@ -5557,6 +5557,7 @@ version = "0.1.0"
 dependencies = [
  "console_error_panic_hook",
  "foundation_ai_agentrpc",
+ "foundation_auth",
  "foundation_compact",
  "foundation_connectrpc",
  "foundation_context",

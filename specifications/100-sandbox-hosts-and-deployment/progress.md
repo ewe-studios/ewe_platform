@@ -1734,3 +1734,12 @@ Hosted acceptance requires two disposable personal Workers and two approved iden
 The native operator passes strict all-target lint.
 The existing container command checks and the missing-email check pass on Dark Tower.
 The Worker passes strict WebAssembly lint with the nested lock.
+
+### Verify the personal Worker integration checks
+
+The Linux sandbox installer suite found provider timeout setup inside the personal Worker command.
+The command now shares the native Cloudflare deployment client setup.
+Strict Auth lint accepts the assertion type binding.
+The Cloudflare demo lock records the Worker's direct Auth dependency.
+The Linux installer profile passes its boundary scan and all 172 profile tests.
+[#1903](https://github.com/ewe-studios/ewe_platform/issues/1903)

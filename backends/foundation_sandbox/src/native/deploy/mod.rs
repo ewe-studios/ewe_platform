@@ -23,7 +23,14 @@ use crate::shared::control::{SandboxProvider, SandboxRpcClient};
 use crate::shared::error::SandboxError;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::Secret;
-use foundation_netio::DynNetClient;
+use foundation_netio::{DynNetClient, HttpClientBuilder};
+
+/// Apply the Cloudflare deployment budget to its native HTTP client.
+pub(crate) fn deployment_http_client(limits: &SandboxLimits) -> DynNetClient {
+    HttpClientBuilder::new()
+        .read_timeout(limits.boot_timeout)
+        .build()
+}
 
 /// Source files and credentials for one Cloudflare sandbox service.
 #[derive(Debug, Clone)]

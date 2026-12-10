@@ -1205,3 +1205,9 @@ The provider returns the Access audience after the Worker exists.
 The initial Worker version therefore needs a closed authentication gate before the final version can serve.
 The Worker verifies the assertion independently of the opaque native OAuth access token.
 The initial policy address stays with Access. It is absent from the Worker configuration.
+
+### Keep provider budgets in the shared native setup
+
+The Cloudflare deployment adapters use the same configured boot budget for provider requests.
+Reusing its native setup keeps the command interface and the provider budget separate.
+A standalone demo lock needs the same direct dependency edges as its Worker manifest.

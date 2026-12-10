@@ -15,7 +15,7 @@ use foundation_deployment_cloudflare::generated::workers::{
 };
 use foundation_deployment_docker::client::DockerClient;
 use foundation_deployment_docker::generated::auth::AuthConfig;
-use foundation_netio::{DynNetClient, HttpClientBuilder, PreparedRequestBuilder};
+use foundation_netio::{DynNetClient, PreparedRequestBuilder};
 
 use super::{
     cloudflare, valid_token, worker_host_identity, CloudflareDeployment, CloudflareDeploymentError,
@@ -49,9 +49,7 @@ pub async fn cloudflare_on_native_host(
     request: CloudflareDeployment,
 ) -> Result<DeploymentOutcome, CloudflareDeploymentError> {
     let limits = SandboxLimits::default().for_cloudflare();
-    let http = HttpClientBuilder::new()
-        .read_timeout(limits.boot_timeout)
-        .build();
+    let http = crate::native::deploy::deployment_http_client(&limits);
     let engine = DockerClient::connect_with_defaults()
         .map_err(|_| CloudflareDeploymentError::Input("cannot connect to Docker Engine"))?;
     cloudflare_with_docker(ctx, engine, http, account, request, limits).await

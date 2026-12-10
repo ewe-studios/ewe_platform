@@ -136,11 +136,11 @@ impl AccessAssertionVerifier {
             .verify_at(token, seconds)
             .map_err(|_| invalid_assertion())?;
         let email = claims.custom.get("email").and_then(serde_json::Value::as_str);
-        let kind = claims.custom.get("type").and_then(serde_json::Value::as_str);
+        let assertion_type = claims.custom.get("type").and_then(serde_json::Value::as_str);
         if claims.sub.trim().is_empty()
             || claims.exp.timestamp() <= i64::try_from(seconds).unwrap_or(i64::MAX)
             || email.is_none_or(|email| email.trim().is_empty())
-            || kind != Some("app")
+            || assertion_type != Some("app")
         {
             return Err(invalid_assertion());
         }
