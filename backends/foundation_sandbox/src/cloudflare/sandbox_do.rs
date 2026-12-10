@@ -749,7 +749,7 @@ impl WorkloadActivationService {
         &self,
         begin: WorkloadBegin,
         bytes: BoxByteStream,
-        cancel: CancelSignal,
+        call: &RpcCtx,
     ) -> SandboxResult<WorkloadResult> {
         let manifest = begin
             .manifest
@@ -791,9 +791,7 @@ impl WorkloadActivationService {
             let publication = attempted?;
             candidate.publication = Some(publication.clone());
             self.slot.write_worker_candidate(Some(&candidate)).await?;
-            if cancel.is_canceled() {
-                return Err(SandboxError::StreamLost.into());
-            }
+            ensure_activation_current(call)?;
             let record = worker_record(
                 &self.ctx,
                 &candidate,
@@ -847,7 +845,8 @@ impl WorkloadActivationService {
         Ok(result)
     }
 
-    async fn activate(self, cancel: CancelSignal) -> SandboxResult<WorkloadResult> {
+    async fn activate(self, call: RpcCtx) -> SandboxResult<WorkloadResult> {
+        let cancel = call.cancel_signal();
         let _activation = self.slot.lock_activation().await;
         let (begin, bytes) = match self.slot.claim(&self.ctx, &self.owner).await? {
             ClaimedWorkload::Activate { begin, bytes } => (begin, bytes),
@@ -882,7 +881,7 @@ impl WorkloadActivationService {
             }
         }
         if matches!(begin.requirements.kind, WorkloadKind::Worker { .. }) {
-            return self.publish_worker(*begin, bytes, cancel).await;
+            return self.publish_worker(*begin, bytes, &call).await;
         }
         let previous = begin.requirements.expected_id.clone();
         let outcome = async {
@@ -892,12 +891,10 @@ impl WorkloadActivationService {
                 .await?;
             install_program(&self.ctx, &sandbox, &begin, bytes).await?;
             if let Some(port) = begin.manifest.service_port {
-                self.wait_for_service(port, &cancel).await?;
+                self.wait_for_service(port, cancel).await?;
             }
 
-            if cancel.is_canceled() {
-                return Err(SandboxError::StreamLost.into());
-            }
+            ensure_activation_current(&call)?;
             let mut record = sandbox.info();
             record
                 .labels
@@ -1137,14 +1134,13 @@ impl SandboxService for WorkloadActivationService {
             return std::future::ready(Err(SandboxError::Unauthorized.into()));
         }
         let service = self.clone();
-        let cancel = ctx.cancel_signal().clone();
         let max_error = self.limits.max_error_message;
         let accepted = futures::stream::iter([Ok(WorkloadActivationEvent::Progress(
             crate::shared::driver::CreateProgress::Accepted,
         ))]);
         let run = futures::stream::once(foundation_compact::SendWrapper::new(async move {
             service
-                .activate(cancel)
+                .activate(ctx)
                 .await
                 .map(WorkloadActivationEvent::Ready)
                 .map_err(|error| error.current_context().to_connect(max_error).into())
@@ -1152,4 +1148,19 @@ impl SandboxService for WorkloadActivationService {
         let events: WorkloadActivationReply = Box::pin(accepted.chain(run));
         std::future::ready(Ok(events))
     }
+}
+
+fn ensure_activation_current(call: &RpcCtx) -> SandboxResult<()> {
+    if call.remaining_timeout().is_some_and(|time| time.is_zero()) {
+        return Err(SandboxError::from_connect(
+            &foundation_connectrpc::ConnectError::deadline_exceeded(
+                "workload activation deadline elapsed",
+            ),
+        )
+        .into());
+    }
+    if call.is_canceled() {
+        return Err(SandboxError::StreamLost.into());
+    }
+    Ok(())
 }

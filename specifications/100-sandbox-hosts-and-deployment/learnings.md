@@ -1141,3 +1141,12 @@ The native strict lint passes. The WebAssembly build and live Workerd check pass
 The baseline and candidate report the same four pre-existing diagnostics under strict WebAssembly lint.
 A client transport deadline and a Durable Object selection are separate events.
 A delayed authority response can still change the selected Worker after the caller leaves.
+
+### Check the activation deadline before selecting a replacement
+
+The Worker request can stop waiting while the Durable Object still waits for the publication authority.
+Passing the original abort signal alone did not prevent late selection in the Workerd replay.
+The Durable Object also checks its remote procedure call deadline after publication settles and before it changes selection.
+It cleans only the candidate associated with the interrupted receipt.
+A receipt that already completed selection remains available for retry.
+[#1880](https://github.com/ewe-studios/ewe_platform/issues/1880)

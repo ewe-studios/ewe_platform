@@ -82,6 +82,15 @@ pub fn is_create_path(path: &str) -> bool {
     path.strip_prefix(SANDBOX_SERVICE_PREFIX) == Some("Create")
 }
 
+/// Checks whether the entry must forward the caller's abort signal.
+#[must_use]
+pub fn forwards_request_abort(path: &str) -> bool {
+    matches!(
+        path.strip_prefix(SANDBOX_SERVICE_PREFIX),
+        Some("Create" | "WorkloadActivate")
+    )
+}
+
 /// Checks whether the request body contains a workload upload stream.
 #[must_use]
 pub fn is_workload_stage_path(path: &str) -> bool {

@@ -1618,3 +1618,19 @@ The check retries transient provider status 404 during registration of the publi
 [Issue #1881](https://github.com/ewe-studios/ewe_platform/issues/1881) tracks that provider readiness gap.
 A separate controlled replacement crosses the caller deadline before publication returns.
 The canceled call still replaces the old winner in Workerd. [Issue #1880](https://github.com/ewe-studios/ewe_platform/issues/1880) tracks that lifecycle gap.
+
+### Keep the selected Worker after an interrupted replacement
+
+A real Workerd test runs two registered projects and delays the second publication in project A.
+It confirms that the expired request cleans publication 2 and the saved route still serves publication 1.
+Both projects stop normally and return an empty list.
+The 13 native Cloudflare routing tests pass.
+
+The paired hosted test uses the ordinary operator and Cloudflare publication authority.
+The tested WebAssembly module has SHA-256 `388cb9804ba9f6975e7644df81e0841d4477762366cd9783e0a931940b41946b`.
+Both projects deploy and return distinct expected replies.
+The operator rejects an unapproved replacement and reports a deadline for the deliberately delayed approved replacement.
+The saved project A route still serves the first workload after the deadline.
+Both Stop commands succeed. Both saved lists are empty. Independent provider readback shows zero live candidates in both scopes.
+The fixture removes its temporary credential files and stops its local processes.
+[#1880](https://github.com/ewe-studios/ewe_platform/issues/1880)

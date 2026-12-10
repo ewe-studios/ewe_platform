@@ -142,3 +142,13 @@ Run two requests independently. Cancel one while sending and verify its authorit
 Run the existing fixed-body stream and native client-stream checks.
 Run the ordinary paired CLI against the approved disposable hosted provider.
 Verify distinct replies, rejection of an unapproved replacement, and provider removal of both test scopes.
+
+## Preserve the selected Worker when replacement is interrupted
+
+Pass the incoming cancellation signal to the workload Durable Object.
+Use the received remote procedure call deadline when the runtime does not relay the disconnect.
+After publication settles, check cancellation and that deadline before selection.
+Clean the canceled receipt and keep the previous selected workload.
+If selection already succeeded, keep the selected receipt available for retry.
+Exercise a late publication response after the caller deadline.
+Verify that cleanup applies to the canceled receipt and the old service still responds.
