@@ -14,7 +14,7 @@ async fn a_vault_http_error_does_not_expose_response_values() {
     let response_body = r#"{"errors":["test-only private key marker"]}"#;
     let listener = TcpListener::bind("127.0.0.1:0").expect("listen for the request");
     let addr = listener.local_addr().expect("listener address");
-    let server = std::thread::spawn(move || respond_with_error(listener, response_body));
+    let server = std::thread::spawn(move || respond_with_error(&listener, response_body));
     let backend = VaultTransitBackend::new(
         format!("http://{addr}"),
         "ewe-test".to_string(),
@@ -32,7 +32,7 @@ async fn a_vault_http_error_does_not_expose_response_values() {
     assert!(!format!("{error:?}").contains("private key marker"));
 }
 
-fn respond_with_error(listener: TcpListener, body: &str) {
+fn respond_with_error(listener: &TcpListener, body: &str) {
     let (mut stream, _) = listener.accept().expect("accept the request");
     stream
         .set_read_timeout(Some(Duration::from_secs(5)))

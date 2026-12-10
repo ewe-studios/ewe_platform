@@ -1393,3 +1393,10 @@ The full feature matrix selects CUDA through both llama.cpp and Candle.
 The default CPU image cannot compile these variants.
 Name the verified CPU profiles in the package plan.
 Use a CUDA image for checks that require its compiler.
+
+### A browser feature still needs a target boundary
+
+Cargo can enable a browser feature on a native build.
+That feature does not make the browser's storage bindings available on the native target.
+Make the module target boundary explicit.
+Name the key-value trait so alternate credential adapters cannot select another method.

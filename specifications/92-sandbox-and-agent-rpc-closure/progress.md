@@ -2181,3 +2181,12 @@ The CUDA dependency failed at its build script because the image has no CUDA com
 The Linux CI image now passes lint for the normal and minimal CPU profiles.
 The existing warning policy and CUDA-specific builds stay in effect.
 [#1674](https://github.com/ewe-studios/ewe_platform/issues/1674)
+
+### Keep browser credential storage on its supported target
+
+The Linux feature audit enabled browser session storage and compiled its D1 imports on Linux.
+The repair gates browser modules to WebAssembly and calls the key-value storage trait explicitly.
+Two optional test fixtures also compile with the current hashing and lint interfaces.
+The focused native combination passes strict lint. The browser OAuth and session combination compiles for WebAssembly.
+The explicit Transport Layer Security (TLS) provider update has a separate issue.
+[#1895](https://github.com/ewe-studios/ewe_platform/issues/1895) · [#1896](https://github.com/ewe-studios/ewe_platform/issues/1896)

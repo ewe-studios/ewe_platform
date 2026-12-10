@@ -36,7 +36,10 @@ pub mod native;
 #[cfg(feature = "server")]
 pub mod server;
 
-#[cfg(any(feature = "wasm-bindgen-oauth", feature = "wasm-bindgen-session"))]
+#[cfg(all(
+    target_family = "wasm",
+    any(feature = "wasm-bindgen-oauth", feature = "wasm-bindgen-session")
+))]
 pub mod wasm_bindgen;
 
 // Re-export shared items at crate root for backward compatibility.
