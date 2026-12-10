@@ -387,3 +387,10 @@ The HTTP response lint repair and the Todo route fix have separate commits with 
 The application generator test and the shared Rust documentation runner checks await verification.
 [Hosted registry issue](https://github.com/ewe-studios/ewe_platform/issues/1863)
 [Rust documentation runner issue](https://github.com/ewe-studios/ewe_platform/issues/1864)
+
+### Check the Linux epoll wake value
+
+The Linux feature combination check rejects the legacy expression for the maximum unsigned 64-bit integer.
+The associated constant produces the same native byte sequence and passes a focused Clippy check.
+The hosted package check remains pending.
+[Linux epoll lint issue](https://github.com/ewe-studios/ewe_platform/issues/1886)
