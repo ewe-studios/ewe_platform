@@ -329,8 +329,10 @@ fn cargo_hook_generates_both_distributions() {
         "foundation-ui-actions.js",
         "foundation-ui-vocab.js",
         "tools-entry.js",
+        "tooling-entry.js",
         "foundation-ui-stats.js",
         "primal-test.js",
+        "inspection/browser-facts.js",
     ] {
         assert!(
             tracked
@@ -347,15 +349,39 @@ fn cargo_hook_generates_both_distributions() {
         let script = String::from_utf8(bundle).unwrap();
         assert!(!script.contains("FoundationUiObservation"));
         assert!(!script.contains("__primalTest"));
+        assert!(!script.contains("FoundationUiInspection"));
     }
     let tools = std::fs::read_to_string(output.path().join("bundle.tools.js")).unwrap();
     assert!(tools.contains("FoundationUiObservation"));
     assert!(tools.contains("__primalTest"));
     assert!(tools.contains("FoundationUiBootstrap"));
+    assert!(tools.contains("FoundationUiInspection"));
     let stats = std::fs::read_to_string(output.path().join("foundation-ui-stats.js")).unwrap();
     assert!(stats.contains("export function observeElements"));
     assert_eq!(
         std::fs::read(output.path().join("bundle.js")).unwrap(),
         std::fs::read(output.path().join("foundation-ui-runtime.js")).unwrap()
     );
+}
+
+#[cfg(feature = "build-hook")]
+#[test]
+fn cargo_hook_adds_tools_to_the_application_entry() {
+    let directory = tempfile::tempdir().unwrap();
+    let root = directory.path();
+    let app = root.join("app.js");
+    std::fs::write(&app, "globalThis.profileFixture = 'running';").unwrap();
+    let entry = foundation_wasm_ui::build_hook::application_tools(&app, root).unwrap();
+
+    let production = foundation_codegen::javascript::application(&app, root, false).unwrap();
+    let tools = foundation_codegen::javascript::application(&entry, root, false).unwrap();
+    let production = String::from_utf8(production.bytes).unwrap();
+    let tools = String::from_utf8(tools.bytes).unwrap();
+    assert_eq!(production.matches("profileFixture").count(), 1);
+    assert_eq!(tools.matches("profileFixture").count(), 1);
+    assert!(!production.contains("FoundationUiInspection"));
+    assert!(tools.contains("FoundationUiInspection"));
+    assert!(tools.contains("FoundationUiObservation"));
+    assert!(tools.contains("__primalTest"));
+    assert!(!tools.contains("FoundationUiBootstrap"));
 }

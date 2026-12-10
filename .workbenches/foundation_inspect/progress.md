@@ -34,6 +34,7 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 
 ## Related work
 
+- The Cargo build hook copies nested inspection modules. Both Cargo build-hook tests pass. [Issue 1899](https://github.com/ewe-studios/ewe_platform/issues/1899)
 - The independent application packager needs both runtime profiles and a clean starter test. [Issue 1879](https://github.com/ewe-studios/ewe_platform/issues/1879)
 - Body copy capture needs to report partial separator evidence when an observation limit applies. [Issue 1885](https://github.com/ewe-studios/ewe_platform/issues/1885)
 - The desktop worktree owns host collection and the GPUI dependency migration. [Issue 1878](https://github.com/ewe-studios/ewe_platform/issues/1878)

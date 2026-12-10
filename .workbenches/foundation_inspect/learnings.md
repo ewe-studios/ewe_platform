@@ -32,6 +32,9 @@ These details come from the [heading evaluator](https://github.com/pbakaus/impec
 - Node waited on compile-cache writes after it installed the runtime archive.
 - A test-scoped `NODE_DISABLE_COMPILE_CACHE=1` bypasses those writes.
 
+- The Cargo build hook needs the nested inspection modules in its private staging tree.
+- Adding those files restores both canonical script outputs byte for byte. [Issue 1899](https://github.com/ewe-studios/ewe_platform/issues/1899)
+
 ## Heading benchmark
 
 Chromium 157.0.8103.51 runs on an Apple M5 with 10 logical processors in this check.

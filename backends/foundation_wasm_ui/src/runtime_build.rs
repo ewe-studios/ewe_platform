@@ -10,7 +10,29 @@ pub const MINIFIED: &str = "foundation-ui-runtime.min.js";
 pub const PRODUCTION: &str = "bundle.js";
 pub const TOOLS: &str = "bundle.tools.js";
 pub const TOOLS_ENTRY: &str = "tools-entry.js";
+pub const TOOLING_ENTRY: &str = "tooling-entry.js";
 pub const STATS_MODULE: &str = "foundation-ui-stats.js";
+
+/// The source files that an application adds to its development bundle.
+pub fn tooling_sources() -> impl Iterator<Item = (&'static str, &'static str)> {
+    use crate::embedded;
+
+    [
+        (TOOLING_ENTRY, include_str!("../runtimes/tooling-entry.js")),
+        (STATS_MODULE, embedded::FOUNDATION_UI_OBSERVATION_JS),
+        ("primal-test.js", embedded::PRIMAL_TEST_JS),
+    ]
+    .into_iter()
+    .chain(embedded::INSPECTION_TOOL_MODULES.iter().copied())
+}
+
+pub fn stage_tooling(destination: &Path) -> io::Result<()> {
+    fs::create_dir_all(destination.join("inspection"))?;
+    for (name, contents) in tooling_sources() {
+        fs::write(destination.join(name), contents)?;
+    }
+    Ok(())
+}
 
 pub fn bundle_tools(
     runtime: &Path,
