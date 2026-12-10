@@ -156,6 +156,9 @@ jobs:
       # check a lockfile without dependency resolution, so this reads full
       # metadata, not `--no-deps`. The root `Cargo.lock` is covered by the
       # package jobs and is skipped here.
+      - name: Prepare the linked Firecracker workspace
+        run: cargo run --locked --profile uat -p foundation_ci -- sandbox-prepare-firecracker
+
       - name: Check the nested lockfiles
         run: cargo run --locked --profile uat -p foundation_ci -- check-lockfiles
 

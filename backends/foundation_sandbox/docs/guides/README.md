@@ -25,6 +25,7 @@ downloads, driver requirements, and supported platforms are in the
 
 | Guide | Verification |
 | --- | --- |
+| [Run the linked Firecracker host](how-to-run-linked-firecracker.md) | Build a staged Linux package and check the linked monitor and production filters. |
 | [Install staged release artifacts](how-to-install-staged-release-artifacts.md) | The AMD64 guest and Firecracker kernel installed into a clean Linux home. A named guest using both versioned references reported Linux 6.1.155 and Alpine 3.22.8. [Install tests](../../tests/install/) cover catalog acceptance and verification failures. |
 
 ## Cloudflare

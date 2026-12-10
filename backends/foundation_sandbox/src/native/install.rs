@@ -163,11 +163,19 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
         let mut errors = Vec::new();
         #[cfg(target_os = "linux")]
         if selected == InstallDriver::Firecracker {
-            if !args.check {
+            #[cfg(feature = "firecracker")]
+            let linked = scoped.get::<crate::native::firecracker::linked::LinkedRuntime>();
+            #[cfg(not(feature = "firecracker"))]
+            let linked: Option<()> = None;
+            if !args.check && linked.is_none() {
                 match install_firecracker(task, &scoped, &host, &stage, arch).await {
                     Ok(path) => config.firecracker_path = Some(path),
                     Err(error) => errors.push(error.to_string()),
                 }
+            }
+            #[cfg(feature = "firecracker")]
+            if let Some(linked) = linked {
+                message(task, format!("ok: linked Firecracker {}", linked.version)).await?;
             }
             if let Err(error) = system::linux_dependencies(
                 task,

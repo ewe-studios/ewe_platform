@@ -252,6 +252,7 @@ jobs:
         shell: bash
         env:
           SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
+          EWE_SANDBOX_LINKED_FIRECRACKER: ${{ github.event_name == 'workflow_dispatch' && inputs.sandbox_only && '1' || '0' }}
         run: bash ci/package_sandbox.sh "$SANDBOX_TAG"
 
       - name: Upload the recipe-built sandbox assets

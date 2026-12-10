@@ -1827,8 +1827,21 @@ fn open_packet_socket(name: &str) -> std::io::Result<(libc::c_int, i32)> {
 /// Start the program after `--`, with a parent-death signal.
 #[cfg(feature = "cli")]
 fn spawn_program(program: &str, arguments: &[String]) -> std::io::Result<std::process::Child> {
+    use crate::native::firecracker::linked::{self, MONITOR_CHANNEL, MONITOR_ROLE};
     let mut command = std::process::Command::new(program);
-    command.args(arguments).env_clear();
+    let linked = arguments.first().is_some_and(|role| role == MONITOR_ROLE);
+    let monitor_channel = if linked {
+        // The network helper launches the same product executable inside its namespace.
+        if std::env::current_exe()? != std::path::Path::new(program) {
+            return Err(invalid("linked Firecracker must use the same executable"));
+        }
+        command.arg(MONITOR_ROLE);
+        Some(linked::channel(&arguments[1..])?)
+    } else {
+        command.args(arguments);
+        None
+    };
+    command.env_clear();
     // A child that has a different parent when `pre_exec` runs lost its parent
     // before the parent-death signal was set. A parent at process identifier 1
     // is normal in a micro virtual machine (VM) or a container, so the child
@@ -1838,6 +1851,17 @@ fn spawn_program(program: &str, arguments: &[String]) -> std::io::Result<std::pr
     // `prctl`, `getppid` and `_exit`.
     unsafe {
         command.pre_exec(move || {
+            if let Some(channel) = &monitor_channel {
+                let source = channel.as_raw_fd();
+                let result = if source == MONITOR_CHANNEL {
+                    libc::fcntl(source, libc::F_SETFD, 0)
+                } else {
+                    libc::dup2(source, MONITOR_CHANNEL)
+                };
+                if result < 0 {
+                    return Err(std::io::Error::last_os_error());
+                }
+            }
             if libc::prctl(libc::PR_SET_PDEATHSIG, libc::SIGKILL, 0, 0, 0) != 0 {
                 return Err(std::io::Error::last_os_error());
             }

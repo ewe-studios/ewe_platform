@@ -1,10 +1,19 @@
 //! Select a process role before starting its runtime.
 
-use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 #[cfg(feature = "control")]
-use foundation_sandbox::cli::sandbox::{SandboxCli, SandboxCommand};
+use crate::cli::sandbox::{SandboxCli, SandboxCommand};
 #[cfg(all(feature = "slave", target_os = "linux"))]
-use foundation_sandbox::cli::slave::{run_process, unpack_child, SlaveCli};
+use crate::cli::slave::{SlaveCli, run_process, unpack_child};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
+
+#[cfg(all(feature = "firecracker", target_os = "linux"))]
+use crate::native::firecracker::linked::{LinkedRuntime, MonitorEntry};
+
+#[derive(Clone, Copy, Default)]
+struct Runtime {
+    #[cfg(all(feature = "firecracker", target_os = "linux"))]
+    monitor: Option<MonitorEntry>,
+}
 
 #[derive(Parser)]
 #[command(name = "agent_sandbox", about = "Create sandboxes and run commands")]
@@ -32,7 +41,10 @@ enum Role {
     /// Run or check a Firecracker network helper.
     #[cfg(all(feature = "firecracker", target_os = "linux"))]
     #[command(name = "fc_net", hide = true)]
-    FcNet(foundation_sandbox::native::firecracker_network::HelperCli),
+    FcNet(crate::native::firecracker_network::HelperCli),
+    #[cfg(all(feature = "firecracker", target_os = "linux"))]
+    #[command(name = "fc_monitor", hide = true)]
+    FcMonitor,
 }
 
 #[cfg(all(
@@ -53,13 +65,29 @@ struct KrunArgs {
 }
 
 /// Select the command before starting its runtime. Return its process exit code.
+#[must_use]
 pub fn run() -> i32 {
+    run_with(Runtime::default())
+}
+
+/// Run the Linux operator with the directly linked Firecracker monitor.
+#[cfg(all(feature = "firecracker", target_os = "linux"))]
+#[must_use]
+pub fn run_linked(monitor: MonitorEntry) -> i32 {
+    run_with(Runtime {
+        monitor: Some(monitor),
+    })
+}
+
+fn run_with(runtime: Runtime) -> i32 {
+    #[cfg(not(feature = "control"))]
+    let _ = runtime;
     #[cfg(all(feature = "slave", target_os = "linux"))]
     {
         let args: Vec<_> = std::env::args_os().take(4).collect();
-        if foundation_sandbox::cli::slave::is_kernel_init(
+        if crate::cli::slave::is_kernel_init(
             args.first().and_then(|arg| arg.to_str()),
-            foundation_sandbox::native::slave::sys::getpid(),
+            crate::native::slave::sys::getpid(),
         ) {
             // Linux can pass extra kernel arguments to its first process.
             // That process always serves the guest.
@@ -73,18 +101,18 @@ pub fn run() -> i32 {
     let matches = Cli::command().get_matches();
     #[cfg(feature = "installer")]
     if let Some(args) = matches.subcommand_matches("install") {
-        return host_command(HostCommand::Install(args.clone()));
+        return host_command(HostCommand::Install(args.clone()), runtime);
     }
     #[cfg(feature = "deploy-cloudflare-cli")]
     if let Some(args) = matches.subcommand_matches("deploy") {
-        return host_command(HostCommand::Deploy(args.clone()));
+        return host_command(HostCommand::Deploy(args.clone()), runtime);
     }
     match Cli::from_arg_matches(&matches)
         .unwrap_or_else(|error| error.exit())
         .command
     {
         #[cfg(feature = "control")]
-        Role::Host(command) => host_command(HostCommand::Sandbox(command)),
+        Role::Host(command) => host_command(HostCommand::Sandbox(command), runtime),
         #[cfg(all(feature = "slave", target_os = "linux"))]
         Role::Slave(args) => run_process(args),
         #[cfg(all(
@@ -93,7 +121,9 @@ pub fn run() -> i32 {
         ))]
         Role::Krun(args) => run_krun(args.config, args.libkrun.as_deref()),
         #[cfg(all(feature = "firecracker", target_os = "linux"))]
-        Role::FcNet(args) => foundation_sandbox::native::firecracker_network::run_cli(args),
+        Role::FcNet(args) => crate::native::firecracker_network::run_cli(args),
+        #[cfg(all(feature = "firecracker", target_os = "linux"))]
+        Role::FcMonitor => crate::native::firecracker::linked::run(runtime.monitor),
     }
 }
 
@@ -102,7 +132,7 @@ pub fn run() -> i32 {
     any(target_os = "linux", target_os = "macos")
 ))]
 fn run_krun(config: Option<std::path::PathBuf>, library: Option<&std::path::Path>) -> i32 {
-    use foundation_sandbox::native::{host::native_host_file_system, libkrun::runner};
+    use crate::native::{host::native_host_file_system, libkrun::runner};
 
     let Some(config) = config else {
         return runner::probe_library(library);
@@ -141,11 +171,11 @@ async fn prepare_krun(
     ctx: foundation_context::Ctx,
     env: foundation_core::env::Env,
     config: std::path::PathBuf,
-) -> Result<foundation_sandbox::native::libkrun::runner::PreparedGuest, (i32, String)> {
+) -> Result<crate::native::libkrun::runner::PreparedGuest, (i32, String)> {
     let files = ctx
         .get::<foundation_nativeapis::native::vfs::NativeFs>()
         .ok_or_else(|| (70, "the host file system is unavailable".into()))?;
-    foundation_sandbox::native::libkrun::runner::prepare(&files, &config).await
+    crate::native::libkrun::runner::prepare(&files, &config).await
 }
 
 #[cfg(feature = "control")]
@@ -158,9 +188,12 @@ enum HostCommand {
 }
 
 #[cfg(feature = "control")]
-fn host_command(command: HostCommand) -> i32 {
+fn host_command(command: HostCommand, runtime: Runtime) -> i32 {
+    #[cfg(not(all(feature = "firecracker", target_os = "linux")))]
+    let _ = runtime;
+
+    use crate::shared::host::{HostConfig, SandboxHost};
     use foundation_context::Ctx;
-    use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
 
     let ctx = Ctx::host();
     let env = match foundation_core::env::system(&ctx) {
@@ -178,7 +211,7 @@ fn host_command(command: HostCommand) -> i32 {
         eprintln!("agent_sandbox: the program directory is not known");
         return 125;
     };
-    let native_fs = match foundation_sandbox::native::host::native_host_file_system() {
+    let native_fs = match crate::native::host::native_host_file_system() {
         Ok(fs) => fs,
         Err(error) => {
             eprintln!("agent_sandbox: {error}");
@@ -188,24 +221,39 @@ fn host_command(command: HostCommand) -> i32 {
     let fs = foundation_nativeapis::shared::vfs::dynfs::DynFs::from_async(native_fs.clone());
     ctx.store(native_fs);
     let config = HostConfig::discover(&fs, |name| std::env::var(name).ok(), directory);
+    #[cfg(all(feature = "firecracker", target_os = "linux"))]
+    let config = if let Some(entry) = runtime.monitor {
+        let mut config = config;
+        #[cfg(feature = "libkrun-runner")]
+        if std::env::var_os("EWE_SANDBOX_KRUN").is_none() {
+            config.krun_runner_path = Some(executable.clone());
+        }
+        if std::env::var_os("EWE_FIRECRACKER").is_none() {
+            config.firecracker_net_path = Some(executable.clone());
+            ctx.store(LinkedRuntime {
+                program: executable,
+                version: entry.version,
+            });
+        }
+        config
+    } else {
+        config
+    };
     ctx.store(SandboxHost::native(config));
     ctx.store(fs.clone());
     #[cfg(feature = "native-lan")]
-    ctx.store(
-        foundation_sandbox::native::local_tls::LocalTlsRoot::discover(|name| {
-            std::env::var(name).ok()
-        }),
-    );
+    ctx.store(crate::native::local_tls::LocalTlsRoot::discover(|name| {
+        std::env::var(name).ok()
+    }));
     #[cfg(feature = "deploy-cloudflare-cli")]
-    ctx.store(foundation_sandbox::cli::hosts::HostRegistryRoot::discover(
-        &fs,
-        |name| std::env::var(name).ok(),
-    ));
+    ctx.store(crate::cli::hosts::HostRegistryRoot::discover(&fs, |name| {
+        std::env::var(name).ok()
+    }));
     #[cfg(feature = "deploy-cloudflare-cli")]
     if std::env::args_os().next().is_some_and(|invocation| {
         std::path::Path::new(&invocation).file_stem() == Some(std::ffi::OsStr::new("ewe_sandbox"))
     }) {
-        ctx.store(foundation_sandbox::cli::sandbox::NamedRoutes);
+        ctx.store(crate::cli::sandbox::NamedRoutes);
     }
     #[cfg(feature = "installer")]
     if matches!(&command, HostCommand::Install(_)) {
@@ -227,14 +275,14 @@ async fn run_host(
 ) -> i32 {
     match command {
         HostCommand::Sandbox(command) => {
-            foundation_sandbox::cli::sandbox::run(ctx, SandboxCli { command: *command }).await
+            crate::cli::sandbox::run(ctx, SandboxCli { command: *command }).await
         }
         #[cfg(feature = "installer")]
         HostCommand::Install(args) => run_install(ctx, args).await,
         #[cfg(feature = "deploy-cloudflare-cli")]
         HostCommand::Deploy(args) => {
             if args.subcommand().is_none() {
-                match foundation_sandbox::cli::deploy::workload_storage(&ctx).await {
+                match crate::cli::deploy::workload_storage(&ctx).await {
                     Ok(filesystem) => ctx.store(filesystem),
                     Err(error) => {
                         eprintln!("ewe_sandbox: {error}");
@@ -242,26 +290,14 @@ async fn run_host(
                     }
                 }
             }
-            run_task(
-                ctx,
-                "deploy",
-                foundation_sandbox::cli::deploy::task_set,
-                args,
-            )
-            .await
+            run_task(ctx, "deploy", crate::cli::deploy::task_set, args).await
         }
     }
 }
 
 #[cfg(feature = "installer")]
 async fn run_install(ctx: foundation_context::Ctx, args: clap::ArgMatches) -> i32 {
-    run_task(
-        ctx,
-        "install",
-        foundation_sandbox::cli::install::task_set,
-        args,
-    )
-    .await
+    run_task(ctx, "install", crate::cli::install::task_set, args).await
 }
 
 #[cfg(any(feature = "installer", feature = "deploy-cloudflare-cli"))]
