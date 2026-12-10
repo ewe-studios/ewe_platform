@@ -30,6 +30,9 @@ use super::shared::ApiResponse;
 // TYPE DECLARATIONS
 // =============================================================================
 
+/// `DmbSizeMib` type.
+pub type DmbSizeMib = i64;
+
 /// `Error` type.
 ///
 /// Same shape as `super::shared::FaultMessageObject`.
@@ -38,6 +41,9 @@ pub type Error = super::shared::FaultMessageObject;
 /// `NetworkInterface` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct NetworkInterface {
+    /// `dmb_size_mib` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dmb_size_mib: Option<i64>,
     /// `guest_mac` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub guest_mac: Option<String>,
@@ -45,6 +51,9 @@ pub struct NetworkInterface {
     pub host_dev_name: String,
     /// `iface_id` property.
     pub iface_id: String,
+    /// `mtu` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mtu: Option<i64>,
     /// `rx_rate_limiter` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rx_rate_limiter: Option<RateLimiter>,

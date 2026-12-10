@@ -58,3 +58,8 @@ Cargo tries to load its missing manifest during package discovery.
 The upstream repository also defines its own workspace.
 Exclude `infrastructure/firecracker` from the platform workspace in both checkout forms.
 [Build failure](https://github.com/ewe-studios/ewe_platform/issues/1786)
+
+The tracked Secure Shell (SSH) source and the Hypertext Transfer Protocol Secure
+(HTTPS) source resolve the stable 1.18.0 tag to the same commit.
+The credential-free checkout can override the Git address for one command.
+The drift check compares the Git index to the release manifest without downloading the submodule.

@@ -66,6 +66,8 @@ pub enum MachineConfigurationHugePages {
     /// `None`.
     #[default]
     None,
+    /// `Transparent`.
+    Transparent,
     /// `2M`.
     #[serde(rename = "2M")]
     Variant2M,

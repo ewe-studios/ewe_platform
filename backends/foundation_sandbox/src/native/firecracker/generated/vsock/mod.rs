@@ -30,6 +30,9 @@ use super::shared::ApiResponse;
 // TYPE DECLARATIONS
 // =============================================================================
 
+/// `DmbSizeMib` type.
+pub type DmbSizeMib = i64;
+
 /// `Error` type.
 ///
 /// Same shape as `super::shared::FaultMessageObject`.
@@ -37,8 +40,8 @@ pub type Error = super::shared::FaultMessageObject;
 
 /// `Vsock` type.
 ///
-/// Same shape as `super::shared::GuestCidUdsPathVsockIdObject`.
-pub type Vsock = super::shared::GuestCidUdsPathVsockIdObject;
+/// Same shape as `super::shared::VsockShape`.
+pub type Vsock = super::shared::VsockShape;
 
 // =============================================================================
 // ARGS TYPES (per-endpoint)
