@@ -18,6 +18,11 @@
 | 12 | Swift dedicated streams need capability headers | Story 01 | 2026-12-09 |
 | 13 | Full-size Swift views must use their parent size | Story 01 | 2026-12-09 |
 | 14 | A test service can use a public fixture | Story 01 | 2026-12-10 |
+| 17 | Embedded Hello mounts no remote stream | Story 01 | 2026-12-10 |
+| 18 | Windows acceptance needs stage-specific diagnostics | Story 01 | 2026-12-10 |
+| 19 | Cancelled tests can leave Xcode on the simulator | Story 01 | 2026-12-10 |
+| 20 | A visible greeting needs its native accessibility value | Story 01 | 2026-12-10 |
+| 21 | A sparse color sample can reject a painted window | Story 01 | 2026-12-10 |
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -201,3 +206,39 @@ The observer now records the process session, visible window handles and titles,
 It also reports missing label values, missing bounds, and capture errors.
 The current evidence does not prove which stage needs a functional change.
 Issue #1819 tracks the next hosted diagnosis and repair.
+
+## 19. Cancelled tests can leave Xcode on the simulator
+
+An interrupted acceptance wrapper leaves an Xcode process on its simulator.
+The next Xcode process can install the same test application while the first is active.
+During the overlap, the simulator kills one test runner before its test connection.
+An isolated retry reuses the signed test application and runner without a Swift rebuild.
+It forwards the saved loopback ports to the active fixture.
+The retry sees both greetings and checks that the update needs no extra request.
+[Simulator reservation issue](https://github.com/ewe-studios/ewe_platform/issues/1814)
+
+## 20. A visible greeting needs its native accessibility value
+
+The X11 and Wayland runs find both greeting identifiers, but their accessibility names contain no greeting text.
+The Linux adapter reads the value of a label for its name.
+The desktop renderer now sets that value from the text it draws.
+The Windows adapter also uses the label value.
+Both Linux sessions capture the remote startup artwork before the greeting check fails.
+[Desktop label issue](https://github.com/ewe-studios/ewe_platform/issues/1817)
+
+The corrected hosted job passes both cases on X11 and both cases on Wayland.
+The capture comparison shows the greeting update below the unchanged upper card.
+[Corrected Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48469470422/job/148892144250)
+
+## 21. A sparse color sample can reject a painted window
+
+The second Windows observer finds the two visible greeting labels.
+The capture check samples fifteen fixed pixels and requires four colors.
+The same sample finds only one or two colors in twelve valid hosted captures.
+These include macOS, X11, and Wayland startup and greeting images.
+The color test can reject an image even when the application paints it.
+The replacement grid finds two or more colors in all twelve valid images.
+It finds one color in a flat test image.
+The hosted Windows check then passes both cases and saves all four images.
+[Passing Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/48476010394/job/148918928870)
+[Windows capture issue](https://github.com/ewe-studios/ewe_platform/issues/1819)

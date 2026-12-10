@@ -48,7 +48,7 @@ Updated 2026-12-10.
 
 ## Blockers
 
-The Hello delivery waits for the corrected Android application entry point.
+Hello delivery waits for the corrected embedded iOS run.
 Stories 02 and 03 still need Rust acceptance results and consumer demonstrations.
 The specification lock remains pending until the executable scenarios are ready.
 
@@ -110,7 +110,9 @@ The iPhone stream case records one index request and one stream request. The sam
 The ordinary Hello service returns both representations and status 406 on the same index path.
 The ordinary service delivers a new greeting to the open stream.
 The desktop run cannot observe its windows while the macOS session is locked.
-The Android rerun is in progress. [Prior duplicate request issue](https://github.com/ewe-studios/ewe_platform/issues/1755)
+Later Android reruns record one index request and one stream request.
+The earlier duplicate request cause remains open.
+[Prior duplicate request issue](https://github.com/ewe-studios/ewe_platform/issues/1755)
 
 ### Generate a mobile index starter
 
@@ -168,11 +170,106 @@ The shared view now selects its subscription from the entry mode.
 Embedded Android and desktop views omit the remote mount. Server-backed views keep it.
 The acceptance test checks the embedded frame has no live mount.
 The Android driver also checks that the visible launcher has no `ChannelFailed` message.
-Static formatting and whitespace checks pass. Device verification waits for the shared Cargo locks.
+Static formatting, whitespace, and device checks pass. The device results follow below.
 
 ### Windows Hello observer
 
 Issue #1819 tracks the Windows desktop observer failure from run 48461142909.
 The observer now reports window enumeration, process session, UI Automation elements, and capture errors separately.
 The hosted run exposed the failure but did not identify its cause.
-The next coordinated Windows run must confirm a repair and preserve both desktop scenarios.
+The capture repair passes both Windows desktop cases. The hosted evidence follows below.
+
+### Run Hello with the public server stub
+
+The local acceptance build uses the migration in `0f954f5ed`.
+The build predates the unused import removal in `298e79da9` and the cross-platform desktop driver.
+Both registered scenarios pass on macOS, Chromium, the iPhone 17e simulator, and the Pixel emulator.
+Each remote case records one `GET /` and one `GET /live`.
+Each remote case observes the changed lower greeting in the same window.
+
+The ordinary macOS example shows the embedded greeting and the remote update.
+The remote desktop test captures the startup artwork before the two greetings.
+The first cold local observation times out. The exact local case passes on retry.
+[Cold observation issue](https://github.com/ewe-studios/ewe_platform/issues/1806)
+
+The first remote iOS attempt stops after the initial greeting.
+A retry starts while an earlier Xcode child still uses the simulator.
+An isolated retry reuses the signed test build and forwards its saved ports to the active local fixture.
+Both XCTest and the Rust acceptance test pass on that retry.
+[Simulator reservation issue](https://github.com/ewe-studios/ewe_platform/issues/1814)
+
+Android launcher discovery starts the application with its package and launcher category.
+The application displays both embedded greetings and a channel error.
+The remote Android test shows both server greetings and passes the exact request count.
+Commit `2fc74e604` removes the embedded stream mount. The corrected device results follow below.
+[Android embedded stream issue](https://github.com/ewe-studios/ewe_platform/issues/1818)
+
+Local logs and captures are in `.artefacts/hello/resume-PMhjXG`.
+The iOS retry keeps its result bundle and captures in `ios-compiled-retry` under that directory.
+
+### Run the desktop cases on hosted runners
+
+On `8e341687f`, macOS passes both registered cases and uploads four images.
+Both Linux sessions run both cases and fail both. X11 and Wayland each capture the startup artwork.
+The Linux observer finds the label identifiers. The Linux accessibility adapter supplies empty label text.
+Windows runs both cases and fails both. The observer reports no matching window on the local case.
+[First hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/48461142909)
+
+Commit `7b8781886` exposes the displayed text through the native accessibility value.
+Commit `f7ec3f4c2` adds Windows diagnostics for the window, accessibility, and capture stages.
+The next check uses both changes.
+[Corrected hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/48469553663)
+
+The pull request check on `f7ec3f4c2` passes two X11 cases and two Wayland cases.
+The job saves eight Portable Network Graphics (PNG) images.
+The update changes pixels in the lower part of each window.
+[Corrected Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48469470422/job/148892144250)
+[Linux captures](https://github.com/ewe-studios/ewe_platform/actions/runs/48469470422/artifacts/16366027088)
+
+The corrected full Linux job also passes two cases per display session with zero ignored.
+[Full Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48469553663/job/148900913215)
+[Full Linux captures](https://github.com/ewe-studios/ewe_platform/actions/runs/48469553663/artifacts/16365239904)
+
+The corrected full macOS job passes two cases with zero ignored.
+The local macOS run also passes both cases and records one `GET /` and one `GET /live`.
+The corrected Chromium run passes both cases and records the same request count.
+[Full macOS job](https://github.com/ewe-studios/ewe_platform/actions/runs/48469553663/job/148900913269)
+[Full macOS captures](https://github.com/ewe-studios/ewe_platform/actions/runs/48469553663/artifacts/16366877256)
+
+The corrected Windows shard runs both desktop cases. Both fail and neither is ignored.
+The local observer finds both visible greetings in one window.
+The capture check rejects the image. The remote failure produces no image.
+[Second Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/48469553663/job/148900913209)
+[Second Windows log artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/48469553663/artifacts/16367213622)
+
+The capture fix samples a 19-by-19 grid in a 24-bit red, green, and blue (RGB) bitmap.
+The new grid accepts all twelve valid captures and rejects a flat test image.
+The combined hosted run also logs the remote observer output.
+[Windows capture validation](https://github.com/ewe-studios/ewe_platform/actions/runs/48476010394)
+
+The hosted Windows job on `82fe7bc3` passes both cases with zero ignored in 8.50 seconds.
+It records one `GET /` and one `GET /live` and saves four window images.
+The two greeting images measure 586 by 639 pixels. The update changes 2,923 pixels below the upper card.
+The same run also passes both macOS cases and both cases in each Linux display session.
+[Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/48476010394/job/148918928870)
+[Windows captures](https://github.com/ewe-studios/ewe_platform/actions/runs/48476010394/artifacts/16370553486)
+
+
+
+### Verify the corrected embedded Android launcher
+
+The registered embedded Android case passes with commit `2fc74e604`.
+Android also starts the app from the package and launcher category with no server address.
+The screen shows two `hello` cards and no channel error.
+The capture is `android-corrected/captures/ordinary-android-launcher.png` under the local evidence directory.
+
+The registered server-backed Android case also passes on the corrected build.
+The same window shows the lower greeting update and keeps the upper greeting.
+The fixture records one `GET /` and one `GET /live`.
+The corrected Android run saves four images in the same capture directory.
+The remote images are 1080 by 2400 pixels. The update changes 19,037 pixels in the lower half.
+
+### Verify the corrected embedded iOS launcher
+
+The corrected embedded iOS run waits for its simulator bridge build.
+The earlier iOS server-backed result uses the public server stub migration in `0f954f5ed`.

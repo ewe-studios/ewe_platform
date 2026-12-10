@@ -47,5 +47,6 @@ It follows the update in the original window and rejects a different window iden
 The first hosted GPUI run finds the named labels and captures the remote startup artwork.
 The labels expose no text because the renderer sets their label and omits their displayed value.
 The renderer now supplies both fields. The local case checks the text and bounds of the named label.
-The full Hello acceptance rerun remains pending on both displays.
-[Desktop label issue](https://github.com/ewe-studios/ewe_platform/issues/1817)
+Both Hello cases pass on X11 and Wayland at `f7ec3f4c2`.
+Each display session saves four captures. The initial and updated captures differ only in the lower greeting area.
+[Desktop label issue](https://github.com/ewe-studios/ewe_platform/issues/1817) · [Hosted Linux check](https://github.com/ewe-studios/ewe_platform/actions/runs/48469470422/job/148892144250) · [Window captures](https://github.com/ewe-studios/ewe_platform/actions/runs/48469470422/artifacts/16366027088)
