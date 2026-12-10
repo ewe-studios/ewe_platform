@@ -1596,3 +1596,25 @@ The scoped provider fixture now controls the provider replies through the networ
 The authenticated caller still uses a real local Hypertext Transfer Protocol (HTTP) connection.
 The seven Linux authority tests and strict lint pass. A native Windows rerun remains pending.
 [#1876](https://github.com/ewe-studios/ewe_platform/issues/1876)
+
+### Stream Worker publication in its request
+
+The WebAssembly Hypertext Transfer Protocol (HTTP) transport starts streamed Fetch in the active request.
+The generated client drives the request sender and response receiver with the protocol tasks.
+The request body still uses a bounded pipe. The caller still owns its deadline.
+The native socket suite passes 16 tests. The native request suite passes 10 tests.
+The new tests send across multiple pipe windows and confirm the deadline drops a pending input.
+Local Workerd receives the typed archive stream and validates its digest for both ordinary client deployments.
+
+The live provider test deploys two independent projects in 5.520 and 4.217 seconds.
+Each named workload returns its own expected reply.
+An unapproved replacement fails. Both previous deployments continue to serve their expected replies.
+Both ordinary Stop calls succeed, and both later List calls return empty.
+Provider readback finds no scoped candidates before fallback cleanup.
+The authority leaves no staged archive. The fixture removes its credentials and configuration.
+The Worker module digest is `4d23bba8d451e13ebc6dd3395dc4e2721c8b31bbc8c913b99579c205462404eb`.
+
+The check retries transient provider status 404 during registration of the public route.
+[Issue #1881](https://github.com/ewe-studios/ewe_platform/issues/1881) tracks that provider readiness gap.
+A separate controlled replacement crosses the caller deadline before publication returns.
+The canceled call still replaces the old winner in Workerd. [Issue #1880](https://github.com/ewe-studios/ewe_platform/issues/1880) tracks that lifecycle gap.

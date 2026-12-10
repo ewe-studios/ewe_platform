@@ -741,13 +741,31 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
 
         let exchange =
             self.build_streaming_exchange(&spec, headers, transport_stream, &call_ctx)?;
-        spawn_reader_writer(
-            exchange.reader_task,
-            exchange.writer_task,
-            call_ctx.cancel_signal(),
-        )?;
+        let (sender, receiver) = exchange.conn.split();
+        let result = self.finish_client_stream(reqs, sender, receiver);
+        let cancel = call_ctx.cancel_signal();
+        if self.transport.streams_in_request() {
+            let io = futures::future::join(
+                until_cancelled(exchange.reader_task, cancel.clone()),
+                until_cancelled(exchange.writer_task, cancel.clone()),
+            );
+            futures::pin_mut!(result, io);
+            return match futures::future::select(result, io).await {
+                futures::future::Either::Left((response, _)) => response,
+                // The protocol tasks publish terminal status before closing their pipes.
+                futures::future::Either::Right((_, response)) => response.await,
+            };
+        }
+        spawn_reader_writer(exchange.reader_task, exchange.writer_task, cancel)?;
+        result.await
+    }
 
-        let (mut sender, mut receiver) = exchange.conn.split();
+    async fn finish_client_stream(
+        &self,
+        reqs: impl Stream<Item = Req>,
+        mut sender: Box<dyn ClientSender>,
+        mut receiver: Box<dyn ClientReceiver>,
+    ) -> ConnectResult<Response<Res>> {
         let request_codec = self.codecs.for_request(&self.config.codec_name)?;
         let response_codec = self.codecs.for_response(&self.config.codec_name)?;
 
@@ -2062,7 +2080,10 @@ fn start_server_exchange(
         return Ok((
             sender,
             Box::new(RequestReceiver {
-                reader: Some(Box::pin(until_cancelled(exchange.reader_task, cancel.clone()))),
+                reader: Some(Box::pin(until_cancelled(
+                    exchange.reader_task,
+                    cancel.clone(),
+                ))),
                 receiver,
             }),
         ));
@@ -2103,11 +2124,17 @@ impl ClientReceiver for RequestReceiver {
     }
 
     fn response_headers(&mut self) -> BoxFuture<'_, ConnectResult<&SimpleHeaders>> {
-        Box::pin(read_in_request(&mut self.reader, self.receiver.response_headers()))
+        Box::pin(read_in_request(
+            &mut self.reader,
+            self.receiver.response_headers(),
+        ))
     }
 
     fn response_trailers(&mut self) -> BoxFuture<'_, ConnectResult<&SimpleHeaders>> {
-        Box::pin(read_in_request(&mut self.reader, self.receiver.response_trailers()))
+        Box::pin(read_in_request(
+            &mut self.reader,
+            self.receiver.response_trailers(),
+        ))
     }
 }
 

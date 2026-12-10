@@ -1129,3 +1129,15 @@ The earlier Linux assertion did not distinguish this fixture failure from an out
 The fixture now verifies generated request paths and streamed module bytes directly.
 It controls the provider response before the test cancels the authority caller.
 A separate real HTTP connection still verifies caller authentication and successful route activation.
+
+### Run both stream directions in the active Worker request
+
+The old stream scheduled its Fetch and protocol tasks outside the active Worker request.
+The authority received Publish only when the deadline woke those tasks.
+Driving each direction from the call delivers the request before the deadline.
+The request body stays bounded, and the native regression verifies that a deadline drops the input stream.
+
+The native strict lint passes. The WebAssembly build and live Workerd check pass.
+The baseline and candidate report the same four pre-existing diagnostics under strict WebAssembly lint.
+A client transport deadline and a Durable Object selection are separate events.
+A delayed authority response can still change the selected Worker after the caller leaves.

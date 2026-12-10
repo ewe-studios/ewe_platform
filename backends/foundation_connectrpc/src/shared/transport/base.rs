@@ -162,15 +162,22 @@ pub trait Transport: Send + Sync + 'static {
     /// What this transport can do (for capability matching before sending).
     fn capabilities(&self) -> TransportCapabilities;
 
-    /// Open a streaming exchange. Spawns the byte pump on the valtron pool and
-    /// returns the caller-facing pipe halves synchronously. Unary is the
-    /// degenerate case (send one, close, receive one).
+    /// Open a streaming exchange and return the caller-facing pipe halves.
+    /// The transport can spawn its byte pump or let the caller drive it.
+    /// Unary sends one message, closes its request, and receives one response.
     ///
     /// # Errors
     ///
     /// Returns `TransportError` if the pump task cannot be spawned (e.g. pool not
     /// initialised) or if building the request fails synchronously.
     fn open(&self, request: RequestDescriptor) -> Result<TransportStream, TransportError>;
+
+    /// Whether a client-streaming call must drive exchange I/O on its own task.
+    ///
+    /// Fetch on a Worker belongs to the active request that starts it.
+    fn streams_in_request(&self) -> bool {
+        false
+    }
 
     /// Whether this transport must receive a complete request body instead of a
     /// stream on this host.
@@ -264,11 +271,11 @@ impl TransportStream {
     /// It runs on the caller's task and owns the request until it completes.
     pub fn from_fixed_response(
         response: impl Future<Output = Result<(Status, SimpleHeaders, BodyStream), TransportError>>
-        + Send
-        + 'static,
+            + Send
+            + 'static,
     ) -> Self {
         use foundation_core::valtron::Pipe;
-        use futures::{FutureExt, TryStreamExt, channel::oneshot, stream};
+        use futures::{channel::oneshot, stream, FutureExt, TryStreamExt};
 
         let (publish_body, receive_body) = oneshot::channel();
         let head = async move {

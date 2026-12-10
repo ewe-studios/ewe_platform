@@ -117,3 +117,28 @@ Deploy a supported Rust Worker through the native selector.
 Verify distinct project authority and receive an expected response from each workload.
 Verify that the existing control plane still serves the old workloads.
 Tie each automated or manual check to its corresponding operator guide.
+
+# Run a client-streaming publication in the active Worker request
+
+The ordinary CLI receives a deadline while the Worker publishes a prepared bundle.
+The measured authority received Publish and Cleanup together after ten seconds.
+The authority responded within 547 milliseconds. Both provider prefixes were empty after cleanup.
+The response budget does not account for time spent before the streamed request reaches the authority.
+
+## Proposed implementation
+
+- Keep the generated publication client and its existing request and response formats.
+- In the Worker H1 transport, start Fetch through the currently active request.
+- Keep the existing bounded request sink and asynchronous ReadableStream.
+- Drive the client-stream protocol reader and writer while its operation sends and receives messages.
+- Reuse the existing cancellation signal. Drop owned operations on deadline or caller exit.
+- Keep fixed-body requests and native transport behavior.
+
+## Verification
+
+Use real Workerd and a native typed ConnectRPC protocol fixture.
+Send enough messages to exceed the bounded request queue, then verify the unary typed response and terminal status.
+Run two requests independently. Cancel one while sending and verify its authority receives no successful commit.
+Run the existing fixed-body stream and native client-stream checks.
+Run the ordinary paired CLI against the approved disposable hosted provider.
+Verify distinct replies, rejection of an unapproved replacement, and provider removal of both test scopes.

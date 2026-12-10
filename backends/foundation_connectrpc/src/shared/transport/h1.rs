@@ -30,8 +30,8 @@ use foundation_netio::shared::client::request_task::HttpExchange;
 #[cfg(target_family = "wasm")]
 use foundation_netio::shared::http::SendSafeBody;
 use foundation_netio::shared::http::{
-    DEFAULT_PUSHABLE_DEPTH, HttpClientError, Proto, RequestDescriptor, SimpleHeader, SimpleHeaders,
-    SimpleMethod, pushable_request_body_with_readiness,
+    pushable_request_body_with_readiness, HttpClientError, Proto, RequestDescriptor, SimpleHeader,
+    SimpleHeaders, SimpleMethod, DEFAULT_PUSHABLE_DEPTH,
 };
 use foundation_netio::{DynNetClient, HttpClientBuilder, PreparedRequest, PreparedRequestBuilder};
 
@@ -262,7 +262,17 @@ impl Transport for H1Transport {
             .with_body_readiness(readiness)
             .build();
 
+        #[cfg(all(target_family = "wasm", feature = "wasm-fetch"))]
+        if self.streams_in_request() {
+            let mut stream = self.fetch_in_request(prepared);
+            stream.send_body = Arc::new(send_body);
+            return Ok(stream);
+        }
         self.start(prepared, Arc::new(send_body))
+    }
+
+    fn streams_in_request(&self) -> bool {
+        cfg!(all(target_family = "wasm", feature = "wasm-fetch"))
     }
 
     /// A browser cannot stream a request body to an HTTP/1.1 origin (#753), so
