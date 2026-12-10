@@ -638,7 +638,8 @@ jobs:
           fi
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
 
-      - name: Install the pinned protoc
+      - &install-desktop-protoc
+        name: Install the pinned protoc
         # The build script of foundation_ai_agentrpc runs protoc. The Linux CI
         # image pins 36.2 (ci/platform-images/mise/mise.toml). The hosted
         # macOS and Windows runners have no protoc, so the build failed there
@@ -647,6 +648,7 @@ jobs:
         run: |
           version=36.2
           case "$(uname -s)-$(uname -m)" in
+            Linux-x86_64) asset="linux-x86_64"; sha="121f6c7afe1d4d0e3ea6aab9432038599250134cbf4474cb1167d2c7decd4278" ;;
             Darwin-arm64)  asset="osx-aarch_64"; sha="9cd98a532c5c5e0c4161314de0225de27e4c8a323917b6ea7b1b714d3ae23466" ;;
             Darwin-x86_64) asset="osx-x86_64"; sha="228cc7add4616cc14ca5e80dee83209d44449a7aee95a914ae748fa374efb078" ;;
             MINGW*-x86_64) asset="win64"; sha="f0c128dc0d8492eceece83bb459a4c0e316764b929ffbf1aa416357fd644edd3" ;;
@@ -781,6 +783,50 @@ jobs:
         # steps here. The plan lists them in `wasm-packages` (issue #1461).
         if: matrix['wasm-packages'] != ''
         run: cargo run --locked --profile uat -p foundation_ci -- run-many ${{ matrix['wasm-packages'] }}
+
+      - &select-native-desktop-hello
+        name: Select desktop Hello acceptance
+        id: desktop-hello-change
+        if: contains(format(' {0} ', matrix.packages), ' foundation_ui_native ')
+        shell: bash
+        run: &select-desktop-hello |
+          selected=true
+          if [[ -n "$CI_BASE_SHA" ]]; then
+            affected=$(cargo run --locked --profile uat -p foundation_ci -- affected --base "$CI_BASE_SHA" --json)
+            selected=$(jq -r '.affected | has("foundation_ui_native")' <<< "$affected")
+          fi
+          echo "selected=$selected" >> "$GITHUB_OUTPUT"
+
+      - &run-native-desktop-hello
+        name: Observe both desktop Hello cases
+        if: steps.desktop-hello-change.outputs.selected == 'true'
+        shell: bash
+        run: |
+          capture_dir="$(pwd -P)/.artefacts/hello/ci/native"
+          mkdir -p "$capture_dir"
+          if command -v cygpath >/dev/null 2>&1; then
+            capture_dir=$(cygpath -m "$capture_dir")
+          fi
+          export EWE_DESKTOP_HELLO_SCREENSHOT="$capture_dir/hello-desktop.png"
+          export EWE_HELLO_SERVER_CAPTURES="$capture_dir"
+          cargo test --locked --profile "$CI_PROFILE" -p foundation_ui_native \
+            --features desktop-test,hello-server --test hello_spec -- --test-threads=1 desktop \
+            2>&1 | tee "$capture_dir/test.log"
+          grep -Fxq 'running 2 tests' "$capture_dir/test.log"
+          for capture in hello-desktop server-desktop-splash server-desktop-initial server-desktop-updated; do
+            test -s "$capture_dir/$capture.png"
+          done
+
+      - &upload-native-desktop-hello
+        name: Upload desktop Hello captures
+        if: always() && steps.desktop-hello-change.outputs.selected == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hello-desktop-${{ runner.os }}
+          path: |
+            .artefacts/hello/ci/native/*.png
+            .artefacts/hello/ci/native/test.log
+          include-hidden-files: true
 
   windows-test:
     name: Windows ${{ matrix.shard }}
@@ -918,6 +964,85 @@ jobs:
       - name: test
         # On a Windows host, ci.py runs only the test step, with the Windows runs.
         run: cargo run --locked --profile uat -p foundation_ci -- run-many --step test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }} ${{ matrix.packages }}
+
+      - *select-native-desktop-hello
+
+      - *run-native-desktop-hello
+
+      - *upload-native-desktop-hello
+
+  desktop-hello-linux:
+    name: Desktop Hello (Linux X11 and Wayland)
+    needs: plan
+    if: contains(needs.plan.outputs.matrix, '"foundation_ui_native"')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.4.0
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      - name: Fetch the pull request base
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags --depth=1 origin "$CI_BASE_SHA"
+
+      - name: Install the pinned toolchain
+        run: |
+          toolchain=$(python3 -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])")
+          if ! rustup toolchain list | grep -q "^${toolchain}"; then
+            rustup toolchain install "$toolchain" --profile minimal --no-self-update
+          fi
+          echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
+
+      - name: Select desktop Hello acceptance
+        id: desktop-hello-change
+        shell: bash
+        run: *select-desktop-hello
+
+      - *install-desktop-protoc
+
+      - name: Install the display and observation tools
+        if: steps.desktop-hello-change.outputs.selected == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            at-spi2-core clang cmake dbus-x11 fonts-dejavu-core gir1.2-atspi-2.0 grim imagemagick \
+            libasound2-dev libclang-dev libfontconfig-dev libglib2.0-bin libglib2.0-dev libssl-dev libudev-dev \
+            libva-dev libvulkan-dev libwayland-dev libx11-xcb-dev libxcb1-dev libxcb-cursor-dev \
+            libxcb-randr0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-x11-dev \
+            lld mesa-vulkan-drivers openbox pkg-config python3-gi python3-pil sway x11-utils xauth xvfb
+
+      - name: Cache cargo registry and target dir
+        if: steps.desktop-hello-change.outputs.selected == 'true'
+        uses: Swatinem/rust-cache@v2.9.2
+        with:
+          key: desktop-hello-linux
+          cache-bin: "false"
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+
+      - name: Observe both cases in both display sessions
+        if: steps.desktop-hello-change.outputs.selected == 'true'
+        run: |
+          x11_result=0
+          wayland_result=0
+          bash ci/run-hello-desktop-linux.sh x11 || x11_result=$?
+          bash ci/run-hello-desktop-linux.sh wayland || wayland_result=$?
+          echo "X11: $x11_result, Wayland: $wayland_result"
+          test "$x11_result" = 0 && test "$wayland_result" = 0
+
+      - name: Upload Linux desktop Hello evidence
+        if: always() && steps.desktop-hello-change.outputs.selected == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hello-desktop-Linux
+          path: |
+            .artefacts/hello/ci/x11/*.png
+            .artefacts/hello/ci/x11/*.log
+            .artefacts/hello/ci/wayland/*.png
+            .artefacts/hello/ci/wayland/*.log
+          include-hidden-files: true
 
   durable-conformance:
     name: Durable conformance
@@ -1122,7 +1247,7 @@ jobs:
   # every selected package passed, or when no package needed testing.
   checks-passed:
     name: Checks passed
-    needs: [image, plan, package, package-artifact, windows, macos-test, windows-test, durable-conformance, durable-valtron]
+    needs: [image, plan, package, package-artifact, windows, macos-test, windows-test, desktop-hello-linux, durable-conformance, durable-valtron]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -1135,12 +1260,13 @@ jobs:
           WINDOWS: ${{ needs.windows.result }}
           MACOS_TESTS: ${{ needs.macos-test.result }}
           WINDOWS_TESTS: ${{ needs.windows-test.result }}
+          DESKTOP_HELLO_LINUX: ${{ needs.desktop-hello-linux.result }}
           DURABLE: ${{ needs.durable-conformance.result }}
           DURABLE_VALTRON: ${{ needs.durable-valtron.result }}
         run: |
-          echo "image: $IMAGE, plan: $PLAN, packages: $PACKAGES, packages (image artifact): $PACKAGES_ARTIFACT, windows: $WINDOWS, macOS tests: $MACOS_TESTS, Windows tests: $WINDOWS_TESTS, durable conformance: $DURABLE, durable valtron: $DURABLE_VALTRON"
+          echo "image: $IMAGE, plan: $PLAN, packages: $PACKAGES, packages (image artifact): $PACKAGES_ARTIFACT, windows: $WINDOWS, macOS tests: $MACOS_TESTS, Windows tests: $WINDOWS_TESTS, Linux desktop Hello: $DESKTOP_HELLO_LINUX, durable conformance: $DURABLE, durable valtron: $DURABLE_VALTRON"
           if [ "$IMAGE" != "success" ] || [ "$PLAN" != "success" ]; then exit 1; fi
-          for result in "$PACKAGES" "$PACKAGES_ARTIFACT" "$WINDOWS" "$MACOS_TESTS" "$WINDOWS_TESTS" "$DURABLE" "$DURABLE_VALTRON"; do
+          for result in "$PACKAGES" "$PACKAGES_ARTIFACT" "$WINDOWS" "$MACOS_TESTS" "$WINDOWS_TESTS" "$DESKTOP_HELLO_LINUX" "$DURABLE" "$DURABLE_VALTRON"; do
             case "$result" in
               success|skipped) ;;
               *) exit 1 ;;

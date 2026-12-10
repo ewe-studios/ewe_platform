@@ -1,5 +1,5 @@
 //! Open one Foundation view through each approved rendering host.
-#![cfg(not(target_family = "wasm"))]
+#![cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
 
 #[path = "infra/drivers/android.rs"]
 mod android_driver;
@@ -269,7 +269,6 @@ impl RemoteHost for desktop_driver::RemoteDesktopDriver {
     const NATIVE_PLATFORM: Option<Platform> = Some(Platform::Desktop);
     const HOLD_INITIAL: bool = true;
 
-    #[cfg(target_os = "macos")]
     fn driver(server: &ServerStub) -> Self {
         let release = server.initial_release_callback();
         Self::with_release(move || {

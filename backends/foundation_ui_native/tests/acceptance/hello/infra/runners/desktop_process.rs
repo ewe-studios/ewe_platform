@@ -8,9 +8,11 @@ use std::{
 
 pub(super) struct Application {
     child: Child,
+    #[cfg(target_os = "macos")]
     probe: tempfile::TempDir,
 }
 
+#[cfg(target_os = "macos")]
 fn compile_probe() -> tempfile::TempDir {
     let native = Path::new(env!("CARGO_MANIFEST_DIR"));
     let artefacts = native.join("../../.artefacts/hello");
@@ -50,6 +52,7 @@ fn compile_probe() -> tempfile::TempDir {
     build
 }
 
+#[cfg(target_os = "macos")]
 fn run_swift_compiler(command: &mut Command) {
     let result = command.output().expect("Run the Swift compiler");
     assert!(
@@ -61,28 +64,61 @@ fn run_swift_compiler(command: &mut Command) {
 
 impl Application {
     pub(super) fn launch<const N: usize>(args: [&OsStr; N]) -> Self {
+        #[cfg(target_os = "macos")]
         let probe = compile_probe();
         let child = Command::new(env!("CARGO_BIN_EXE_foundation-desktop-hello"))
             .args(args)
             .stdin(Stdio::null())
             .spawn()
             .expect("Launch the Foundation desktop process");
-        Self { child, probe }
+        Self {
+            child,
+            #[cfg(target_os = "macos")]
+            probe,
+        }
     }
 
     pub(super) fn observe<T: serde::de::DeserializeOwned>(&self, args: &[&OsStr]) -> T {
-        let observation = Command::new(self.probe.path().join("observe"))
-            .arg(self.child.id().to_string())
+        let observation = self
+            .probe_command()
             .args(args)
             .output()
-            .expect("Query the desktop window through macOS Accessibility");
+            .expect("Observe the native desktop window");
         assert!(
             observation.status.success(),
-            "macOS accessibility failed: {}",
+            "The native desktop observer failed: {}",
             String::from_utf8_lossy(&observation.stderr)
         );
         serde_json::from_slice(&observation.stdout).expect("Read native window observation")
     }
+
+    fn probe_command(&self) -> Command {
+        #[cfg(target_os = "macos")]
+        let mut command = Command::new(self.probe.path().join("observe"));
+        #[cfg(target_os = "linux")]
+        let mut command = {
+            let mut command = Command::new("/usr/bin/python3");
+            command.arg(probe_script("linux_observe.py"));
+            command
+        };
+        #[cfg(target_os = "windows")]
+        let mut command = {
+            let mut command = Command::new("powershell.exe");
+            command
+                .args(["-NoProfile", "-STA", "-File"])
+                .arg(probe_script("windows_observe.ps1"));
+            command
+        };
+        command.arg(self.child.id().to_string());
+        command
+    }
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+fn probe_script(name: &str) -> std::path::PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/acceptance/hello")
+        .join(name)
 }
 
 impl Drop for Application {
