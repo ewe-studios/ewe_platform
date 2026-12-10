@@ -1157,3 +1157,19 @@ A successful image-list test on Windows verifies the explicit unsupported-platfo
 The test uses the same operator command as on hosts with image support.
 The Windows operator still supports local management through its protected pipe.
 [Native Windows log](https://github.com/ewe-studios/ewe_platform/actions/runs/48562511184/job/149227150132)
+
+### Verify the model separately from preset placement
+
+The first Workers AI model returned code 5028 because it was deprecated.
+The replacement model streams actual text through the hosted binding and the native saved route.
+The test checks the typed terminal frame and nonempty text instead of asserting fixed mock fragments.
+The native test separates the client, control, ingress, and model credential scopes.
+The hosted model receipt proves native preset inference. Cloudflare named preset startup still needs an execution adapter.
+
+The Arm64 package refuses a copy of its binary outside the product package.
+It also rejects a package under a world-writable parent directory.
+Use the complete package under a private mount in the disposable Linux host.
+The installer verifies the pinned Firecracker binary in its managed cache before it attempts an external download.
+The operator's configured executable can pass the driver probe while the installer still needs that managed binary.
+The virtual Linux host times out to GitHub and to the hosted model endpoint over Hypertext Transfer Protocol Secure (HTTPS).
+The arm64 guest route still returns local capabilities. Record its transport timeout at ChatStream separately.

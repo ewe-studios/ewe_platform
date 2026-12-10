@@ -1653,3 +1653,34 @@ It verifies the image-list success path in a 397-test operator profile.
 The same native Windows operator run verifies cleanup of resources owned by the receipt.
 It also verifies activation of the scoped workers.dev route.
 [Authority fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1876)
+
+### Feature 06 native preset with a hosted model
+
+Dark Tower runs the ordinary named `agent_rpc` preset on an AMD64 Firecracker host.
+The operator has SHA-256 `ee778b7b5b8ea4aabb826d3a0a67b5dd6e116259941b8e7fdb75cadcd4bc4943`.
+It uses the installed version 4 catalog and selects `ewe/agent-rpc:0.0.5`.
+The saved authenticated route returns capabilities, ten model text events, and successful terminal frames.
+A disposable, bearer-protected Worker calls real Workers AI with `@cf/meta/llama-3.3-70b-instruct-fp8-fast`.
+The exact `FROM` recipe keeps the sandbox identifier.
+The operator refuses a different model endpoint and a missing credential before upload.
+The first workload remains available after both refusals.
+Stop succeeds, the saved list is empty, and the scoped process and credential checks pass.
+Cloudflare reports that the disposable Worker is absent after deletion.
+
+### Feature 06 ordinary Arm64 activation on Apple M5
+
+An Apple M5 starts an isolated Debian 13 Arm64 host with nested virtualization.
+The host verifies Kernel-based Virtual Machine (KVM) application programming interface (API) version 12 and creates a virtual machine.
+Package run `48548562287` builds source `43cdf5535`.
+The complete Arm64 Linux package checksum list passes. Its operator SHA-256 is `29505f93229cf209877cfa2753f3e52920aa81fabeedcf5eefe9c2703814b693`.
+The installer verifies the staged Arm64 guest and kernel, and the prepositioned Firecracker 1.18.0 monitor.
+The ordinary named preset deploys and its authenticated route returns capabilities and creates an agent instance.
+The exact `FROM` recipe keeps the identifier. The same grant denial checks leave the service reachable.
+Stop succeeds, the named list is empty, and the Linux host reports no Firecracker process before power-off.
+The test removes the temporary disk, the duplicate package, and its credential files.
+
+The Arm64 `ChatStream` call returns a typed transport timeout from the workload relay.
+The outer Debian host also times out before receiving an HTTP response from the hosted model endpoint.
+Arm64 hosted model streaming remains open. The successful Tower model receipt does not close it.
+The named Cloudflare preset also remains open. The current client explicitly rejects its missing startup path.
+The second-preset scenario remains open because the catalog currently accepts only the agent service base.
