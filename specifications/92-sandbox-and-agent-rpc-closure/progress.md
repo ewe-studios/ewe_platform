@@ -2056,3 +2056,15 @@ Locked package metadata passes.
 Both Windows GNU cross-target profiles compile all targets.
 The expanded preservation fixture passes on Linux.
 Native Windows execution remains the acceptance gate for [#1824](https://github.com/ewe-studios/ewe_platform/issues/1824).
+
+## Update the compatible cookie dependency for F15
+
+The workspace and the iOS and Todo Tauri examples now lock `cookie` 0.18.3.
+The Android Tauri example already uses this version.
+Each changed lock differs in one package's version and digest.
+Locked metadata passes for the workspace and all three examples.
+
+The native UI app profile passes 13 tests. Four existing documentation examples stay ignored.
+The nested Todo application builds on Linux with `cookie` 0.18.3.
+This completes one compatible dependency update for [#447](https://github.com/ewe-studios/ewe_platform/issues/447).
+Keep the issue open until the Dependabot updater passes.

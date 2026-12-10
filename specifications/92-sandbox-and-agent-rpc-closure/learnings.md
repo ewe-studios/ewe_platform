@@ -1310,3 +1310,16 @@ Deno fixes that dependency at version 1.2.0.
 The Windows-only dependency edge keeps one version.
 The same fixture exercises paths with spaces, ampersand, percent, and exclamation characters.
 The existing destination preservation checks still apply.
+
+## Separate a compatible dependency update from the updater failure
+
+The exact `cookie` version 0.18.3 fits the existing UI dependency constraints.
+Android already selects that version.
+The workspace, iOS example, and Todo example need only their lock entry updates.
+A general lock refresh also changes a bindgen edge. This repair keeps that edge unchanged.
+
+The root Dependabot job tries to commit a rand update with no staged files.
+Dawn appears as a dirty submodule in that job's status.
+The current jwt-simple version fixes rand at 0.8.5, so Cargo rejects a direct move to 0.8.6.
+The grouped member job reports a missing manifest even though the checkout tracks it.
+These updater outcomes need independent verification for [#447](https://github.com/ewe-studios/ewe_platform/issues/447).
