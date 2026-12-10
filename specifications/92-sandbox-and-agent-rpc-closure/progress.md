@@ -2165,3 +2165,11 @@ The operator receipt and the installer interruption are separate outcomes.
 The Linux AgentRPC powerset rejected the wake counter name in the Loom test.
 The rename preserves the wake assertion. The focused Loom test passed on Dark Tower.
 The exact failing feature combination also passed strict Clippy. [#1893](https://github.com/ewe-studios/ewe_platform/issues/1893)
+
+### Firefox starts in the Linux CI container
+
+The Linux browser smoke harness gives Firefox the temporary profile directory as its home.
+The exact runner image reproduced all four failures with a root process and an inherited home owned by another account.
+The same setup passed all 17 smoke tests in 4.16 seconds after the fix.
+Strict Clippy passed for all targets in the browser test profile.
+See [issue #1894](https://github.com/ewe-studios/ewe_platform/issues/1894).

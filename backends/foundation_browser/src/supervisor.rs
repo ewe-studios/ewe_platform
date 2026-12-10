@@ -64,7 +64,7 @@ impl BrowserProcess {
         args.push("about:blank".to_string());
 
         tracing::debug!(?binary, ?args, "launching chromium");
-        let child = spawn(binary, &args)?;
+        let child = spawn(binary, &args, None)?;
 
         let ws_url = match discover_ws_url(&profile_dir, Duration::from_secs(20), &config.wait, ctx)
         {
@@ -102,7 +102,10 @@ impl BrowserProcess {
         args.push("about:blank".to_string());
 
         tracing::debug!(?binary, ?args, "launching firefox");
-        let child = spawn(binary, &args)?;
+        // Firefox requires its home to belong to the launch user. Use the
+        // private profile on Linux, including in a hosted container.
+        let home = cfg!(target_os = "linux").then_some(profile_dir.as_path());
+        let child = spawn(binary, &args, home)?;
         // The Remote Agent takes a beat to bind the port. Wait until it accepts a
         // TCP connection BEFORE handing back the URL — the engine's connect is
         // lazy and would otherwise fail permanently against a not-yet-listening
@@ -140,8 +143,12 @@ impl Drop for BrowserProcess {
 }
 
 /// Spawn the browser with stdio silenced.
-fn spawn(binary: &Path, args: &[String]) -> Result<Child> {
-    Command::new(binary)
+fn spawn(binary: &Path, args: &[String], home: Option<&Path>) -> Result<Child> {
+    let mut command = Command::new(binary);
+    if let Some(home) = home {
+        command.env("HOME", home);
+    }
+    command
         .args(args)
         .stdout(Stdio::null())
         .stderr(Stdio::null())

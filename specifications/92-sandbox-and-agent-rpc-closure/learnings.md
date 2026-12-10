@@ -1379,3 +1379,10 @@ Read the workflow event and exact revision before using a newer run as repair ev
 
 The exact feature combination includes the local model backend.
 A repository archive needs a separate copy of the pinned llama.cpp submodule for that check.
+
+### Firefox checks the owner of its home
+
+Firefox refused to start as root with another account's home.
+The smoke harness reported a remote debugging port timeout after the process exited.
+The same container opened the port when the Firefox child used its own profile as its home.
+Both trials logged the same user namespace warning.
