@@ -22,7 +22,10 @@ Evaluate each rule against one recorded snapshot so the result can be replayed.
 
 ## Ownership and flow
 
-`foundation_inspect` owns the rule engine and its measurement contract.
+`foundation_inspect` owns every rule identifier, definition, threshold, exemption, evaluator, and parity fixture.
+It also owns the versioned measurement and finding contracts.
+`foundation_ui_native` consumes the platform crates through optional dependencies for the selected host.
+Each platform crate separates its application support from its optional inspection tools.
 `foundation_browser` consumes that contract and drives a browser through the Chrome DevTools Protocol (CDP).
 The rule engine compiles without a browser, a display server, or native desktop dependencies.
 
@@ -31,12 +34,15 @@ The rule engine compiles without a browser, a display server, or native desktop 
 | `foundation_inspect/src/shared/` | Define versioned facts, rule settings, deterministic evaluation, and findings. | Both native Rust and Wasm use this module. |
 | `foundation_inspect/src/wasm/` | Expose the shared core through the existing Foundation Wasm host conventions. | Use `foundation_wasm` where its host and guest interfaces fit. |
 | `foundation_inspect/src/wasmbindgen/` | Provide JavaScript bindings if a consumer needs the separate `wasm-bindgen` interface. | Gate the adapter and dependency behind their own feature. |
-| `foundation_inspect/src/gpui/` | Collect facts available from a running GPUI application and adapt them to the shared types. | Enable upstream GPUI dependencies only for supported desktop targets with this feature. |
-| `mobile/ios/` and `mobile/android/` | Collect facts available through Swift and Kotlin on the selected device window. | Publish the same versioned facts with platform-specific evidence limits. |
-| `foundation_wasm_ui` tooling | Package the independent JavaScript collector and selected direct checks. | Production application bundles omit this code. |
+| `foundation_inspect` JavaScript evaluators | Implement selected rules as classes for direct browser execution. Use the same rule definitions and parity fixtures as Rust. | The tooling entry imports these classes. They run without loading Wasm. |
+| `foundation_gpui` | Own GPUI host support and desktop tooling in Rust. Its inspection adapter reads live window facts. | The optional inspection feature consumes the shared fact contract. |
+| `foundation_mobile` | Own mobile platform support in Rust. Share common code and isolate Android and iOS device operations. | Gate platform tooling separately from application support. Inspection consumes the shared fact contract. |
+| `mobile/ios/` and `mobile/android/` | Own the Swift and Kotlin operations that require native device interfaces. | Return measured values and identify unavailable facts. |
+| `foundation_wasm_ui` tooling | Own the browser fact collector and bundle it with evaluators supplied by `foundation_inspect`. | Production application bundles omit this code. |
 
 Use the existing Wasm tooling to build and package the core where practical. Keep user interface packaging outside the shared rule engine.
-Check the default native build, the Wasm build without GPUI, and the desktop build with GPUI enabled.
+Check that the native and Wasm rule builds have no dependency on the platform crates.
+Check each application build with inspection disabled. Enable inspection separately and verify the platform adapter against the shared contract.
 If the separate binding adapter becomes necessary, check its build independently.
 
 ```mermaid
