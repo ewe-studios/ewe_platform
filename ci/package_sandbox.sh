@@ -94,8 +94,24 @@ if [[ -z "$ext" ]]; then
     RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
         "${cargo[@]}" build --locked -p foundation_sandbox --profile agent \
         --target "$guest_target" --no-default-features --features cli,slave --bin agent_sandbox
-    guest="$target_dir/$guest_target/agent/agent_sandbox"
+    # Other builds can replace the shared Cargo output during the operator build.
+    guest="$stage/embedded-guest-$arch/agent_sandbox"
+    mkdir -p "$(dirname "$guest")"
+    install -m 0755 "$target_dir/$guest_target/agent/agent_sandbox" "$guest"
     "$python" ci/verify_sandbox_guest.py "$arch" "$guest"
+    "$guest" slave --help | grep -F 'Usage: agent_sandbox slave'
+    "$guest" --help > "$stage/embedded-guest-help.log"
+    if grep -q '^Commands:' "$stage/embedded-guest-help.log"; then
+        echo "The embedded guest exposes operator commands." >&2
+        exit 1
+    fi
+    "${cargo[@]}" tree --locked -p foundation_sandbox --target "$guest_target" \
+        --no-default-features --features cli,slave --edges normal --prefix none \
+        > "$stage/embedded-guest-dependencies.log"
+    if grep -Eq '^(firecracker|foundation_deployment(_[a-z0-9_]+)?) v' "$stage/embedded-guest-dependencies.log"; then
+        echo "The embedded guest depends on host runtime crates." >&2
+        exit 1
+    fi
     export FOUNDATION_SANDBOX_EMBED_GUEST="$guest"
     guest_sha256=$(checksum "$guest")
     export FOUNDATION_SANDBOX_GUEST_SHA256="$guest_sha256"
