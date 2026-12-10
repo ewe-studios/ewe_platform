@@ -211,17 +211,13 @@ impl ControlService {
         request: Request<Scoped<crate::shared::container::PortRequest>>,
     ) -> BoxFuture<'_, ConnectResult<WorkloadFetchResponse>> {
         send_box(async move {
-            let (storage, _) = self
+            let (storage, host_context) = self
                 .workloads
                 .as_ref()
                 .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
             let sandbox = self.ready_sandbox(&request.msg.sandbox_id).await?;
             let reply = storage
-                .fetch(
-                    sandbox.id(),
-                    request.msg.inner,
-                    self.limits.max_message_bytes,
-                )
+                .fetch(host_context, sandbox.id(), request.msg.inner, &self.limits)
                 .await
                 .map_err(|error| self.connect_error(&error))?;
             let head = futures::stream::iter([Ok(ContainerFetchEvent::Head {

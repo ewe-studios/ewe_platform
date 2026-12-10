@@ -31,6 +31,7 @@ fn begin(bytes: &[u8]) -> WorkloadBegin {
             name: "web".parse().unwrap(),
             expected_id: None,
             runtime: Some(ProgramRuntimeRequirements::from_recipe(PYTHON_RECIPE).unwrap()),
+            preset: None,
             kind: WorkloadKind::Program {
                 arch: GuestArch::X86_64,
             },

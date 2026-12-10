@@ -938,3 +938,26 @@ The client opens the WireGuard tunnel before it saves the verified registration.
 A new offsite runner therefore needs a private route to the enrollment listener and a secure one-time invitation channel.
 After enrollment, the runner can discard that route and verify a saved list over the exposed UDP port only.
 This check can use a disposable runner identity. A separate check covers a Mac that changes networks.
+
+### Feature 05 hosted authority and cleanup
+
+The configured Wrangler OAuth profile can read the account's Worker subdomain.
+The authority reuses that credential for the generated provider operations.
+A project principal and policy scope restrict each candidate name.
+The two hosted requests return separate expected bodies.
+A provider read of each removed candidate returns HTTP 404.
+The credential input is private and the test unlinks it before publication.
+
+### Feature 06 native relay and credential checks
+
+The agent ingress in this preset uses clear-text Hypertext Transfer Protocol version 2 (HTTP/2).
+The control plane uses the existing HTTP/2 transport for that private connection.
+The public client uses the authenticated control-plane route.
+Docker publishes the guest port on a host loopback address selected by the engine.
+The return route keeps that address private.
+Firecracker preserves its existing public-only external network policy.
+The test model provider therefore uses a disposable HTTPS Worker for Firecracker.
+The owner-only secret read does not create a missing file.
+The model reference is bound to its declared provider and destination.
+
+The separate delayed shutdown observation is tracked in [issue #1838](https://github.com/ewe-studios/ewe_platform/issues/1838).

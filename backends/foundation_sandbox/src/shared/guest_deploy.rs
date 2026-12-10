@@ -62,6 +62,19 @@ pub struct WorkloadRequirements {
     /// The runtime base and entry program required on a registered cloud host.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runtime: Option<ProgramRuntimeRequirements>,
+    /// The exact installed preset and its declared startup references.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preset: Option<WorkloadPreset>,
+}
+
+/// A versioned release entry bound to a preset deployment.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WorkloadPreset {
+    /// Exact platform artifacts from the verified release catalog.
+    pub entry: foundation_sandbox_release::preset::PresetEntry,
+    /// Startup requirements derived from the exact authored manifest.
+    pub startup: crate::shared::preset_startup::PresetStartup,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

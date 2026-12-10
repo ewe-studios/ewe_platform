@@ -1,0 +1,140 @@
+//! Bind an agent service manifest to the selected release and its credential policy.
+
+use serde::{Deserialize, Serialize};
+#[cfg(feature = "artifacts")]
+use std::net::SocketAddr;
+
+use crate::shared::{
+    error::{SandboxError, SandboxResult},
+    guest_deploy::WorkloadPreset,
+};
+use foundation_sandbox_release::preset::PresetArtifacts;
+
+/// Relative member name of the service manifest supplied by a client.
+pub const MANIFEST_NAME: &str = "agent-serve.json";
+/// Executable present in the preset's verified release assets.
+pub const EXECUTABLE: &str = "/usr/local/bin/ai_agentrpc";
+
+/// Verified metadata for the manifest and its declared credential destinations.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PresetStartup {
+    /// The exact authored manifest's SHA-256.
+    pub sha256: String,
+    /// Service port declared inside the guest.
+    pub port: u16,
+    /// A declared API provider and optional exact endpoint override.
+    pub model: Option<ModelSecretScope>,
+    /// A reference for the bearer required by the guest service.
+    pub ingress_secret: Option<String>,
+}
+
+/// Destination of a model credential, as declared by the application manifest.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct ModelSecretScope {
+    /// The model provider that receives the credential.
+    pub provider: String,
+    /// The requested provider destination, when specified.
+    pub base_url: Option<String>,
+    /// Name authorized by the execution project.
+    pub reference: String,
+}
+
+#[cfg(feature = "artifacts")]
+#[derive(Deserialize)]
+struct ManifestDeclaration {
+    bind: SocketAddr,
+    token_policy: String,
+    ingress_token_secret: Option<String>,
+    model: ModelDeclaration,
+}
+
+#[cfg(feature = "artifacts")]
+#[derive(Deserialize)]
+struct ModelDeclaration {
+    kind: String,
+    provider: Option<String>,
+    base_url: Option<String>,
+    api_key_secret: Option<String>,
+}
+
+impl PresetStartup {
+    /// Read only the fields that determine preset admission and separate secret scope.
+    /// # Errors
+    /// Returns an error for invalid or incomplete service declarations.
+    #[cfg(feature = "artifacts")]
+    pub fn read(bytes: &[u8]) -> SandboxResult<Self> {
+        use sha2::{Digest, Sha256};
+        let parsed: ManifestDeclaration = serde_json::from_slice(bytes)
+            .map_err(|_| invalid("the service manifest has invalid startup settings"))?;
+        if parsed.bind.port() == 0
+            || !matches!(
+                parsed.token_policy.as_str(),
+                "ingress_bearer" | "loopback_plaintext"
+            )
+            || (parsed.token_policy == "ingress_bearer") != parsed.ingress_token_secret.is_some()
+        {
+            return Err(invalid(
+                "the service manifest needs an explicit port and valid ingress policy",
+            ));
+        }
+        let model = match parsed.model.kind.as_str() {
+            "api" => Some(ModelSecretScope {
+                provider: parsed
+                    .model
+                    .provider
+                    .ok_or_else(|| invalid("declare the model API provider"))?,
+                base_url: parsed.model.base_url,
+                reference: parsed
+                    .model
+                    .api_key_secret
+                    .ok_or_else(|| invalid("declare the model secret reference"))?,
+            }),
+            "gguf" if parsed.model.api_key_secret.is_none() => None,
+            _ => {
+                return Err(invalid(
+                    "the service manifest has an unsupported model declaration",
+                ));
+            }
+        };
+        if model
+            .as_ref()
+            .is_some_and(|item| parsed.ingress_token_secret.as_ref() == Some(&item.reference))
+        {
+            return Err(invalid("use separate model and service access references"));
+        }
+        Ok(Self {
+            sha256: format!("{:x}", Sha256::digest(bytes)),
+            port: parsed.bind.port(),
+            model,
+            ingress_secret: parsed.ingress_token_secret,
+        })
+    }
+}
+
+impl WorkloadPreset {
+    /// Render the same standard program recipe for both native preset selectors.
+    /// # Errors
+    /// Returns an error for a target without a native program image.
+    pub fn native_recipe(&self) -> SandboxResult<String> {
+        let base = match &self.entry.artifacts {
+            PresetArtifacts::Docker { image } => format!("oci:{}", image.location),
+            PresetArtifacts::Firecracker { .. } => format!("image:{}", self.entry.base),
+            PresetArtifacts::Cloudflare { .. } => {
+                return Err(invalid("select the project Worker recipe"));
+            }
+        };
+        Ok(format!(
+            "FROM {base}\nEXPOSE {}\nCMD [\"{EXECUTABLE}\",\"serve\",\"--manifest\",\"{MANIFEST_NAME}\"]\n",
+            self.startup.port,
+        ))
+    }
+}
+
+fn invalid(reason: &str) -> foundation_errstacks::ErrorTrace<SandboxError> {
+    SandboxError::InvalidSpec {
+        field: "preset startup".into(),
+        reason: reason.into(),
+    }
+    .into()
+}

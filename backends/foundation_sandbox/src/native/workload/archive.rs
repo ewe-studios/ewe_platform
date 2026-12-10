@@ -3,13 +3,13 @@
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 
-use flate2::{Compression, read::GzDecoder, write::GzEncoder};
+use flate2::{read::GzDecoder, write::GzEncoder, Compression};
 use foundation_nativeapis::shared::vfs::{
     OpenMode, VfsDirectory, VfsFile, VfsFileSystem, VfsFileType,
 };
 use sha2::{Digest, Sha256};
 
-use super::{DeployInput, vfs::Cursor};
+use super::{vfs::Cursor, DeployInput};
 use crate::shared::guest_deploy::{
     GuestBundleMembers, WorkloadKind, WorkloadManifest, WorkloadMember,
 };
@@ -406,14 +406,14 @@ pub(super) fn package<F: VfsFileSystem, T: VfsFileSystem>(
     stage: &T,
     input: &DeployInput,
     target: &str,
-    kind: &WorkloadKind,
+    requirements: &crate::shared::guest_deploy::WorkloadRequirements,
     limits: &SandboxLimits,
 ) -> io::Result<(WorkloadManifest, WorkloadMember)> {
     let writer = Cursor::new(stage.create(target, 0o600).map_err(io::Error::other)?);
     if let DeployInput::ProjectOrArchive(path) = input {
         let path = source_path(path)?;
         if fs.stat(&path).map_err(io::Error::other)?.file_type == VfsFileType::Regular {
-            let WorkloadKind::Program { arch } = kind else {
+            let WorkloadKind::Program { arch } = &requirements.kind else {
                 return Err(invalid("a program archive must select a program target"));
             };
             let result = forward_archive(fs, stage, &path, target, writer, limits)?;
@@ -425,6 +425,33 @@ pub(super) fn package<F: VfsFileSystem, T: VfsFileSystem>(
     }
     let mut tar = tar::Builder::new(GzEncoder::new(writer, Compression::default()));
     let result = match input {
+        DeployInput::Preset { project, .. } => {
+            let preset = requirements
+                .preset
+                .as_ref()
+                .ok_or_else(|| invalid("a preset archive requires a verified catalog selection"))?;
+            let configuration = preset_manifest(fs, project)?;
+            if crate::shared::preset_startup::PresetStartup::read(&configuration)
+                .map_err(io::Error::other)?
+                != preset.startup
+            {
+                return Err(invalid("the preset configuration changed after preflight"));
+            }
+            let recipe = preset.native_recipe().map_err(io::Error::other)?;
+            append(
+                &mut tar,
+                "Sandboxfile",
+                recipe.len() as u64,
+                recipe.as_bytes(),
+            )?;
+            append(
+                &mut tar,
+                crate::shared::preset_startup::MANIFEST_NAME,
+                configuration.len() as u64,
+                configuration.as_slice(),
+            )?;
+            manifest(recipe.as_bytes(), None)?
+        }
         DeployInput::Guest {
             disk,
             kernel,
@@ -615,4 +642,40 @@ pub(super) fn program_arch<F: VfsFileSystem>(
     Err(invalid(
         "the prebuilt program archive needs a manifest.json with its guest architecture",
     ))
+}
+
+pub(super) fn preset_manifest<F: VfsFileSystem>(fs: &F, project: &Path) -> io::Result<Vec<u8>> {
+    let file = source_path(&project.join(crate::shared::preset_startup::MANIFEST_NAME))?;
+    read_text(fs, &file, BuildLimits::default().max_file_bytes)
+}
+
+pub(super) fn preset_base<F: VfsFileSystem>(fs: &F, project: &Path) -> io::Result<Option<String>> {
+    use crate::shared::sandboxfile::{BaseRef, Sandboxfile, StepKind};
+    use crate::shared::spec::ImageRef;
+    let root = source_path(project)?;
+    let metadata = fs.stat(&root).map_err(io::Error::other)?;
+    if metadata.file_type != VfsFileType::Directory {
+        return Ok(None);
+    }
+    let file = source_path(&project.join("Sandboxfile"))?;
+    if !fs.exists(&file).map_err(io::Error::other)? {
+        return Ok(None);
+    }
+    let bytes = read_text(fs, &file, BuildLimits::default().max_file_bytes)?;
+    let content = std::str::from_utf8(&bytes).map_err(io::Error::other)?;
+    let recipe = Sandboxfile::parse(content).map_err(io::Error::other)?;
+    let Some(StepKind::From(BaseRef::Image(ImageRef::Tag(base)))) =
+        recipe.steps.first().map(|step| &step.kind)
+    else {
+        return Ok(None);
+    };
+    if foundation_sandbox_release::preset::PresetReference::versioned_base(base).is_none() {
+        return Ok(None);
+    }
+    if recipe.steps.len() != 1 {
+        return Err(invalid(
+            "a preset service recipe uses its catalog startup and authored manifest",
+        ));
+    }
+    Ok(Some(base.clone()))
 }

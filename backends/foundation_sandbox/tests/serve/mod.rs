@@ -287,6 +287,7 @@ fn tcp_needs_token() {
                     foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault,
                 expected_id: None,
                 runtime: None,
+                preset: None,
                 name: "auth-proof".parse().expect("sandbox name"),
                 kind: WorkloadKind::Program {
                     arch: foundation_sandbox::shared::spec::GuestArch::host(),

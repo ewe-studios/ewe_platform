@@ -1,6 +1,7 @@
 //! Package client files and deploy them through the authenticated control plane.
 
 mod archive;
+mod preset;
 mod vfs;
 
 #[cfg(feature = "deploy-cloudflare-cli")]
@@ -13,6 +14,13 @@ use std::path::PathBuf;
 pub enum DeployInput {
     /// A project directory or a gzip-compressed program archive.
     ProjectOrArchive(PathBuf),
+    /// A service manifest and an exact preset or release base.
+    Preset {
+        /// Directory containing the preset service manifest.
+        project: PathBuf,
+        /// The CLI alias or exact versioned recipe base.
+        selector: String,
+    },
     /// An ext4 disk, a Linux kernel, and an optional explicit recipe path.
     Guest {
         /// The client path of the ext4 disk.
@@ -53,8 +61,10 @@ use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::limits::SandboxLimits;
 
 /// Delivery status on the calling client.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DeployProgress {
+    /// The host accepted this exact preset release.
+    PresetSelected { base: String },
     /// The target has accepted the requirements.
     Accepted,
     /// The archive is ready to send.
@@ -91,12 +101,12 @@ impl GuestBuild {
     /// Supply the build capability for this client context.
     pub fn new(
         run: impl Fn(
-            PathBuf,
-            crate::shared::spec::GuestArch,
-        ) -> crate::shared::BoxFuture<'static, Result<(), NamedHostError>>
-        + Send
-        + Sync
-        + 'static,
+                PathBuf,
+                crate::shared::spec::GuestArch,
+            ) -> crate::shared::BoxFuture<'static, Result<(), NamedHostError>>
+            + Send
+            + Sync
+            + 'static,
     ) -> Self {
         Self { run: Box::new(run) }
     }
@@ -129,14 +139,14 @@ impl WorkerBuild {
     /// Supply a locked Worker builder to the native deployment client.
     pub fn new(
         run: impl Fn(
-            Ctx,
-            PathBuf,
-            crate::shared::worker_workload::WorkerPublicationTarget,
-        )
-            -> crate::shared::BoxFuture<'static, Result<PreparedWorkerUpload, NamedHostError>>
-        + Send
-        + Sync
-        + 'static,
+                Ctx,
+                PathBuf,
+                crate::shared::worker_workload::WorkerPublicationTarget,
+            )
+                -> crate::shared::BoxFuture<'static, Result<PreparedWorkerUpload, NamedHostError>>
+            + Send
+            + Sync
+            + 'static,
     ) -> Self {
         Self { run: Box::new(run) }
     }
@@ -318,14 +328,8 @@ where
                 ));
             }
         }
-        let (manifest, descriptor) = archive::package(
-            &source,
-            &storage,
-            &input,
-            &target,
-            &requirements.kind,
-            &limits,
-        )?;
+        let (manifest, descriptor) =
+            archive::package(&source, &storage, &input, &target, &requirements, &limits)?;
         let begin = WorkloadBegin {
             requirements,
             length: descriptor.length,
@@ -350,6 +354,7 @@ async fn workload_kind<F: AsyncVfsFileSystem + 'static>(
     probe: &crate::shared::rpc::messages::ProbeResponse,
 ) -> Result<WorkloadKind, NamedHostError> {
     let kind = match input {
+        DeployInput::Preset { .. } => WorkloadKind::Program { arch: target_arch },
         DeployInput::Guest { kernel, .. } => {
             let arch = if builds_guest {
                 target_arch
@@ -415,7 +420,7 @@ pub async fn deploy<S, T>(
     ctx: &Ctx,
     client: &NamedHostClient,
     files: DeployFiles<S, T>,
-    request: DeployRequest,
+    mut request: DeployRequest,
     limits: SandboxLimits,
     progress: Arc<dyn Fn(DeployProgress) + Send + Sync>,
 ) -> Result<WorkloadResult, NamedHostError>
@@ -426,6 +431,18 @@ where
     let route = client
         .workload_route(request.host.as_ref(), &request.name)
         .await?;
+    if let DeployInput::ProjectOrArchive(path) = &request.input {
+        let source = Arc::clone(&files.source);
+        let project = path.clone();
+        if let Some(selector) =
+            background(move || archive::preset_base(&SyncFs::from_arc(source), &project)).await?
+        {
+            request.input = DeployInput::Preset {
+                project: path.clone(),
+                selector,
+            };
+        }
+    }
     if let DeployInput::ProjectOrArchive(path) = &request.input {
         let source = Arc::clone(&files.source);
         let path = path.clone();
@@ -458,13 +475,18 @@ where
         .probe
         .guest_arch
         .ok_or_else(|| io_failure("the target did not report a guest architecture"))?;
+    let preset = if let DeployInput::Preset { project, selector } = &request.input {
+        Some(preset::resolve(ctx, &files.source, project, selector, &route.session.probe).await?)
+    } else {
+        None
+    };
     let (input, build) = match request.input {
         DeployInput::ProjectOrArchive(path) => {
             let source = Arc::clone(&files.source);
             background(move || archive::project_guest(&SyncFs::from_arc(source), path, target_arch))
                 .await?
         }
-        input @ DeployInput::Guest { .. } => (input, None),
+        input @ (DeployInput::Guest { .. } | DeployInput::Preset { .. }) => (input, None),
     };
     let kind = workload_kind(
         Arc::clone(&files.source),
@@ -488,6 +510,7 @@ where
         firecracker_launch: request.firecracker_launch,
         expected_id: route.saved.as_ref().map(|saved| saved.id.clone()),
         runtime,
+        preset,
     };
     let preflight = route
         .session
@@ -505,6 +528,11 @@ where
     }
     if cloudflare {
         requirements.expected_id = preflight.existing_id;
+    }
+    if let Some(preset) = &requirements.preset {
+        progress(DeployProgress::PresetSelected {
+            base: preset.entry.base.clone(),
+        });
     }
     progress(DeployProgress::Accepted);
     if let Some(project) = build {
@@ -560,6 +588,7 @@ async fn deploy_worker(
         kind: WorkloadKind::Worker { tool: tool.clone() },
         firecracker_launch: request.firecracker_launch,
         runtime: None,
+        preset: None,
     };
     let preflight = route
         .session
@@ -670,7 +699,7 @@ async fn finish_activation(
 ) -> Result<WorkloadResult, NamedHostError> {
     use crate::shared::driver::{CreateArtifactStage, CreateProgress};
     use crate::shared::guest_deploy::WorkloadActivationEvent;
-    use futures::future::{Either, select};
+    use futures::future::{select, Either};
 
     let clock = ctx.clock();
     let mut download = None;

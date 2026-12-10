@@ -1035,3 +1035,46 @@ async fn preparing_mount_entries_keeps_existing_mode_contents_and_links() {
     assert_eq!(fs::read_link(link).unwrap(), resolver);
     assert_eq!(fs::read(resolver).unwrap(), b"existing");
 }
+
+#[valtron_test]
+async fn read_only_private_open_never_creates_a_missing_file() {
+    let directory = TempDir::new("owned-read");
+    let files = NativeFs::new(directory.path()).expect("open fixture filesystem");
+    assert!(files
+        .open_owned_read_async("/missing".into())
+        .await
+        .is_err());
+    assert!(!directory.path().join("missing").exists());
+    let owned = files.open_owned_file_async("/owned".into()).await.unwrap();
+    owned
+        .write_all_at_async(b"value".to_vec(), 0)
+        .await
+        .unwrap();
+    drop(owned);
+    let read = files.open_owned_read_async("/owned".into()).await.unwrap();
+    assert_eq!(read.read_at_async(5, 0).await.unwrap(), b"value");
+    assert!(read.write_all_at_async(b"other".to_vec(), 0).await.is_err());
+    assert_eq!(fs::read(directory.path().join("owned")).unwrap(), b"value");
+}
+
+#[cfg(unix)]
+#[valtron_test]
+async fn read_only_private_open_rejects_links_and_public_files() {
+    use std::os::unix::fs::{symlink, PermissionsExt as _};
+
+    let directory = TempDir::new("owned-read-mode");
+    let files = NativeFs::new(directory.path()).expect("open fixture filesystem");
+    let private = files
+        .open_owned_file_async("/private".into())
+        .await
+        .unwrap();
+    drop(private);
+    symlink("private", directory.path().join("alias")).unwrap();
+    assert!(files.open_owned_read_async("/alias".into()).await.is_err());
+    let path = directory.path().join("private");
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(files
+        .open_owned_read_async("/private".into())
+        .await
+        .is_err());
+}

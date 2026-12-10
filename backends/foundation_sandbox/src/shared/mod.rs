@@ -26,6 +26,8 @@ pub mod listen;
 pub mod platform;
 pub use foundation_sandbox_release as release_catalog;
 pub use foundation_sandbox_release::release_name;
+/// Verify an authored preset service manifest before starting its executable.
+pub mod preset_startup;
 pub mod rpc;
 /// The portable sandbox build recipe grammar.
 pub mod sandboxfile;
@@ -77,4 +79,4 @@ impl<T> ByteStream for T where T: Stream<Item = SandboxResult<Vec<u8>>> + Send +
 ///
 /// This crate never defines a second secret type. Later features read the
 /// re-export here.
-pub use foundation_auth::server_credential::{Secret, extract_bearer_token};
+pub use foundation_auth::server_credential::{extract_bearer_token, Secret};

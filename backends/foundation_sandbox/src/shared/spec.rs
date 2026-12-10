@@ -147,7 +147,7 @@ pub enum ImageRef {
 /// One host TCP listener that relays to a guest service.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PublishedTcpPort {
-    /// The host loopback address and port.
+    /// The host loopback address and port. Docker allocates a port when this is zero.
     pub host: SocketAddrV4,
     /// The guest service port on its network interface.
     pub guest_port: u16,
@@ -193,7 +193,7 @@ pub struct SandboxSpec {
     pub memory_mib: u32,
     /// The network mode. Default [`NetworkMode::None`].
     pub network: NetworkMode,
-    /// The host loopback ports to open for this Firecracker guest.
+    /// The host loopback ports to open for this Firecracker or Docker guest.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub published_tcp: Vec<PublishedTcpPort>,
     /// The DNS servers, used only with [`NetworkMode::Host`].
@@ -491,25 +491,33 @@ impl SandboxSpec {
 
     /// Checks which addresses this sandbox can publish on the host.
     fn validate_published_ports(&self) -> SandboxResult<()> {
-        if !self.published_tcp.is_empty()
-            && (self.network != NetworkMode::Host
-                || self.driver != Some(crate::shared::ids::DriverId::Firecracker))
+        use crate::shared::ids::DriverId;
+        if self.published_tcp.is_empty() {
+            return Ok(());
+        }
+        let docker = self.driver == Some(DriverId::Docker);
+        if self.network != NetworkMode::Host
+            || !(docker || self.driver == Some(DriverId::Firecracker))
         {
             return Err(invalid(
                 "published_tcp",
-                "publishing a port requires Firecracker and host networking",
+                "publishing a port requires Firecracker or Docker with host networking",
             ));
         }
         let mut addresses = BTreeSet::new();
+        let mut ports = BTreeSet::new();
         for port in &self.published_tcp {
-            if !port.host.ip().is_loopback()
-                || port.host.port() == 0
-                || port.guest_port == 0
-                || !addresses.insert(port.host)
-            {
+            let valid = if docker {
+                port.host.ip() == &std::net::Ipv4Addr::LOCALHOST
+                    && port.host.port() == 0
+                    && ports.insert(port.guest_port)
+            } else {
+                port.host.ip().is_loopback() && port.host.port() != 0 && addresses.insert(port.host)
+            };
+            if !valid || port.guest_port == 0 {
                 return Err(invalid(
                     "published_tcp",
-                    "each published port needs a distinct loopback address and two nonzero ports",
+                    "use distinct nonzero guest ports with Docker-assigned loopback ports or fixed Firecracker loopback ports",
                 ));
             }
         }

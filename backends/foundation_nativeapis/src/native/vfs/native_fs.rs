@@ -511,6 +511,27 @@ impl NativeFs {
             .await
     }
 
+    /// Open an existing owner-only regular file without following its final link.
+    /// # Errors
+    /// Returns an error for absent files, unsafe access, links, or I/O failure.
+    pub async fn open_owned_read_async(&self, path: String) -> VfsResult<NativeFile> {
+        let root = self.root.clone();
+        let pool = self.pool.clone();
+        self.pool
+            .offload(move || {
+                let path = root.resolve_entry(&path)?;
+                let file = open_owned_read(&path).map_err(io_err)?;
+                Ok(NativeFile {
+                    file,
+                    path,
+                    mode: OpenMode::Read,
+                    pool,
+                    stage: root.stage.clone(),
+                })
+            })
+            .await
+    }
+
     /// Renames a filesystem entry without following the final source or target links.
     ///
     /// # Errors
@@ -1029,6 +1050,45 @@ fn owned_mode(metadata: &std::fs::Metadata, forbidden_mode: u32) -> bool {
 #[cfg(not(unix))]
 fn owned_mode(_metadata: &std::fs::Metadata, _forbidden_mode: u32) -> bool {
     true
+}
+
+#[cfg(unix)]
+fn open_owned_read(path: &Path) -> std::io::Result<std::fs::File> {
+    use std::os::unix::fs::OpenOptionsExt as _;
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+        .open(path)?;
+    let metadata = file.metadata()?;
+    if !metadata.is_file() || !owned_mode(&metadata, 0o077) {
+        return Err(std::io::ErrorKind::PermissionDenied.into());
+    }
+    Ok(file)
+}
+
+#[cfg(windows)]
+fn open_owned_read(path: &Path) -> std::io::Result<std::fs::File> {
+    use std::os::windows::fs::{MetadataExt as _, OpenOptionsExt as _};
+    use windows_sys::Win32::Storage::FileSystem::{
+        FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_OPEN_REPARSE_POINT,
+    };
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)?;
+    let metadata = file.metadata()?;
+    if !metadata.is_file()
+        || metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+        || !super::windows_private_file::is_private(&file)?
+    {
+        return Err(std::io::ErrorKind::PermissionDenied.into());
+    }
+    Ok(file)
+}
+
+#[cfg(not(any(unix, windows)))]
+fn open_owned_read(_path: &Path) -> std::io::Result<std::fs::File> {
+    Err(std::io::ErrorKind::Unsupported.into())
 }
 
 #[cfg(unix)]

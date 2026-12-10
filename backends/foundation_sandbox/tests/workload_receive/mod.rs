@@ -87,6 +87,7 @@ fn make_bundle(disk: &[u8], kernel: &[u8], expected: WorkloadMember) -> (Workloa
             firecracker_launch: foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault,
             expected_id: None,
             runtime: None,
+            preset: None,
             name: "transfer-test".parse().expect("sandbox name"),
             kind: WorkloadKind::Guest {
                 target: GuestBundleTarget {

@@ -17,13 +17,13 @@ use std::path::PathBuf;
 use foundation_tasks::{OutputStream, TaskContext, TaskEnv};
 
 use crate::native::connect::ConnectAddr;
-use crate::shared::Secret;
 use crate::shared::control::{SandboxProvider, SandboxRpcClient};
 use crate::shared::driver::HostReport;
 #[cfg(unix)]
 use crate::shared::host::SandboxHost;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 use crate::shared::spec::GuestArch;
+use crate::shared::Secret;
 
 type InstallResult<T = ()> = Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
@@ -211,7 +211,7 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
             probe_firecracker_network(task, &files, &host, &stage, &tools, &mut errors).await?;
         }
         #[cfg(feature = "images")]
-        if !args.check && selected != InstallDriver::Docker {
+        if !args.check && (selected != InstallDriver::Docker || args.release_catalog.is_some()) {
             if let Err(error) = install_release_artifacts(task, &host, args, selected).await {
                 errors.push(error.to_string());
             }
@@ -326,7 +326,7 @@ async fn install_release_artifacts(
     selected: InstallDriver,
 ) -> InstallResult {
     use crate::native::artifacts::{
-        ArtifactStore, kernelfile::KernelDriver, release::ReleaseSource,
+        kernelfile::KernelDriver, release::ReleaseSource, ArtifactStore,
     };
 
     let release_tag = option_env!("FOUNDATION_SANDBOX_RELEASE_TAG");
@@ -338,15 +338,18 @@ async fn install_release_artifacts(
     else {
         return Ok(());
     };
+    let store = ArtifactStore::new(task.context().clone(), host.config.cache_dir.clone());
     let drivers = match (selected, args.driver) {
         (InstallDriver::Firecracker, None) if cfg!(feature = "libkrun") => {
             &[KernelDriver::Firecracker, KernelDriver::Libkrun][..]
         }
         (InstallDriver::Firecracker, _) => &[KernelDriver::Firecracker][..],
         (InstallDriver::Krun, _) => &[KernelDriver::Libkrun][..],
-        (InstallDriver::Docker, _) => return Ok(()),
+        (InstallDriver::Docker, _) => {
+            store.cache_release_catalog(&source, release_tag).await?;
+            return message(task, "ok: verified and cached the sandbox release catalog").await;
+        }
     };
-    let store = ArtifactStore::new(task.context().clone(), host.config.cache_dir.clone());
     store.install_release(&source, release_tag, drivers).await?;
     message(
         task,

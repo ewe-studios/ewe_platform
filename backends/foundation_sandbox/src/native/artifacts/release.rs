@@ -8,15 +8,15 @@ use foundation_nativeapis::shared::vfs::OpenMode;
 
 use sha2::{Digest as _, Sha256};
 
-use super::{ArtifactKind, ArtifactSpec, ArtifactStore, fetch, invalid, tarball};
+use super::{fetch, invalid, tarball, ArtifactKind, ArtifactSpec, ArtifactStore};
 use crate::native::images::ImageStore;
-use crate::native::publication::{FilePublication, file_error, publication_lease, write_output};
+use crate::native::publication::{file_error, publication_lease, write_output, FilePublication};
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::SandboxHost;
 use crate::shared::images::ImageManifest;
 use crate::shared::release_catalog::{
-    CATALOG_FILE, CATALOG_SUMS, CATALOG_VERSION, Catalog, KernelDriver, RELEASE_GUESTS,
-    valid_digest, validate_tag,
+    valid_digest, validate_tag, Catalog, KernelDriver, CATALOG_FILE, CATALOG_SUMS, CATALOG_VERSION,
+    RELEASE_GUESTS,
 };
 use crate::shared::spec::GuestArch;
 use foundation_sandbox_release::preset::PresetArtifacts;
@@ -49,6 +49,34 @@ impl ArtifactStore {
         drivers: &[KernelDriver],
     ) -> SandboxResult<()> {
         let host = SandboxHost::from_ctx(&self.ctx)?;
+        let (stage, files) = self.stage_release().await?;
+        self.activate_release(source, expected_tag, drivers, &host, &stage, &files)
+            .await
+    }
+
+    /// Cache the verified release catalog without installing guest disk or kernel archives.
+    /// # Errors
+    /// Returns an error when the release catalog is unavailable, invalid, or cannot be stored.
+    pub async fn cache_release_catalog(
+        &self,
+        source: &ReleaseSource,
+        expected_tag: Option<&str>,
+    ) -> SandboxResult<()> {
+        let (stage, files) = self.stage_release().await?;
+        let (_, bytes) = self
+            .load_release_catalog(source, expected_tag, &stage, &files)
+            .await?;
+        let guard = publication_lease(&files, &self.root.join("release.publish.guard")).await?;
+        let mut publication =
+            FilePublication::new(std::sync::Arc::new(files.clone()), vec![guard], |path| {
+                self.temp_beside(path)
+            });
+        self.prepare_catalog(&mut publication, &files, bytes)
+            .await?;
+        publication.commit().await
+    }
+
+    async fn stage_release(&self) -> SandboxResult<(PathBuf, NativeFs)> {
         let stage = self.temp_beside(&self.root.join("release"))?;
         let files = self.native_files()?;
         files
@@ -63,9 +91,7 @@ impl ArtifactStore {
             .map_err(|error| {
                 super::artifact_file_error("stage a sandbox release", &stage, error)
             })?;
-        let files = files.with_staging_lifetime(&staging);
-        self.activate_release(source, expected_tag, drivers, &host, &stage, &files)
-            .await
+        Ok((stage, files.with_staging_lifetime(&staging)))
     }
 
     async fn activate_release(

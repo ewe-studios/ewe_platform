@@ -3,6 +3,7 @@
 mod activate;
 mod input;
 mod pending;
+mod preset;
 mod relay;
 mod selection;
 mod verify;
@@ -10,6 +11,7 @@ mod verify;
 pub use activate::NativeWorkloads;
 pub(crate) use activate::remember_selected_stop;
 pub(crate) use pending::{PendingWorkloads, WorkloadCaller, activation_events};
+pub use preset::WorkloadStartupSecrets;
 
 #[cfg(all(target_os = "linux", feature = "firecracker"))]
 pub(crate) use relay::PortReservations;

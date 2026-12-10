@@ -1297,6 +1297,18 @@ async fn restore_workload_selection(
             op: "scope workload artifact storage".to_string(),
             message: error.to_string(),
         })?;
+    if ctx
+        .get::<crate::native::workload_receive::WorkloadStartupSecrets>()
+        .is_none()
+    {
+        ctx.store(
+            crate::native::workload_receive::WorkloadStartupSecrets::project_files(
+                (*files).clone(),
+                host.config.state_dir.clone(),
+                host.config.artifact_limits.max_error_message,
+            ),
+        );
+    }
     let workloads = Arc::new(NativeWorkloads::new(
         storage,
         host.config.artifact_limits.clone(),

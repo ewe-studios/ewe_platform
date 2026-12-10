@@ -52,7 +52,11 @@ pub struct NativeWorkloads {
 struct ServiceRoute {
     guest_port: u16,
     address: SocketAddrV4,
-    listener: Arc<TcpListener>,
+    listener: Option<Arc<TcpListener>>,
+    startup: Option<(
+        crate::shared::ids::SlaveName,
+        crate::shared::preset_startup::PresetStartup,
+    )>,
 }
 
 impl NativeWorkloads {
@@ -216,6 +220,7 @@ impl NativeWorkloads {
         requirements: &WorkloadRequirements,
     ) -> SandboxResult<WorkloadPreflight> {
         workload_firecracker_launch(ctx, requirements)?;
+        super::preset::check(ctx, requirements).await?;
         let selection = if matches!(requirements.kind, WorkloadKind::Guest { .. }) {
             selections(ctx).await?.read(&requirements.name).await?
         } else {
@@ -226,6 +231,9 @@ impl NativeWorkloads {
             Err(error) if matches!(error.current_context(), SandboxError::NotFound { .. }) => None,
             Err(error) => return Err(error),
         };
+        if let Some(sandbox) = &existing {
+            super::preset::allow_existing(requirements, &sandbox.info())?;
+        }
         match requirements.kind {
             WorkloadKind::Worker { .. } => return Err(super::worker_publication_unsupported()),
             WorkloadKind::Guest { target } => {
@@ -386,20 +394,33 @@ impl NativeWorkloads {
     /// Returns an error if no service is published for this sandbox.
     pub async fn fetch(
         &self,
+        ctx: &Ctx,
         id: &SandboxId,
         request: PortRequest,
-        message_limit: usize,
+        limits: &SandboxLimits,
     ) -> SandboxResult<PortResponse> {
-        let (address, listener) = self
+        let (address, listener, startup) = self
             .services
             .lock()
             .map_err(|error| io("read workload routes", &error))?
             .get(id)
-            .map(|route| (route.address, Arc::clone(&route.listener)))
+            .map(|route| (route.address, route.listener.clone(), route.startup.clone()))
             .ok_or_else(|| SandboxError::NotFound {
                 what: "published workload service".to_string(),
             })?;
-        let response = relay::fetch(address, request, message_limit).await;
+        let ingress = if let Some((name, startup)) = startup {
+            super::preset::ingress_secret(ctx, &name, &startup).await?
+        } else {
+            None
+        };
+        let response = relay::fetch(
+            address,
+            request,
+            limits.max_message_bytes,
+            ingress.as_ref(),
+            ingress.as_ref().map(|_| limits.rpc_timeout),
+        )
+        .await;
         drop(listener);
         response
     }
@@ -408,6 +429,7 @@ impl NativeWorkloads {
         ctx: &Ctx,
         address: SocketAddrV4,
         limits: &SandboxLimits,
+        h2: bool,
     ) -> SandboxResult<()> {
         use crate::shared::control::wait_until;
         use futures::future::{Either, select};
@@ -421,7 +443,13 @@ impl NativeWorkloads {
                 headers: Vec::new(),
                 body: Vec::new(),
             };
-            let fetch = relay::fetch(address, request, limits.max_message_bytes);
+            let fetch = relay::fetch(
+                address,
+                request,
+                limits.max_message_bytes,
+                None,
+                h2.then_some(limits.rpc_timeout),
+            );
             match select(Box::pin(fetch), Box::pin(wait_until(deadline, ctx))).await {
                 Either::Left((Ok(_), _)) => return Ok(()),
                 Either::Left((Err(_), _)) => {
@@ -445,6 +473,10 @@ impl NativeWorkloads {
         sandbox: &SandboxHandle,
         port: Option<u16>,
         published: Option<relay::PublishedListener>,
+        startup: Option<(
+            crate::shared::ids::SlaveName,
+            crate::shared::preset_startup::PresetStartup,
+        )>,
     ) -> SandboxResult<WorkloadResult> {
         let id = sandbox.id().clone();
         let mut services = self
@@ -457,11 +489,14 @@ impl NativeWorkloads {
                 ServiceRoute {
                     guest_port,
                     address: published.address,
-                    listener: Arc::clone(&published.listener),
+                    listener: published.listener.clone(),
+                    startup,
                 },
             );
         } else if port.is_none() {
             services.remove(&id);
+        } else if let Some(route) = services.get_mut(&id) {
+            route.startup = startup;
         }
         let service_address = services.contains_key(&id).then(|| {
             format!(
@@ -672,7 +707,7 @@ async fn activate_guest(
             .map(String::as_str);
         if sha == Some(&begin.sha256) && mode == active_mode {
             workloads.check_existing_service(old.id(), begin.manifest.service_port)?;
-            return workloads.receipt(old, begin.manifest.service_port, None);
+            return workloads.receipt(old, begin.manifest.service_port, None, None);
         }
     }
 
@@ -809,7 +844,7 @@ async fn verify_candidate(
         );
     }
     if let Some(listener) = &candidate.published {
-        NativeWorkloads::wait_for_service(ctx, listener.address, limits).await?;
+        NativeWorkloads::wait_for_service(ctx, listener.address, limits, false).await?;
     }
     Ok(())
 }
@@ -824,7 +859,7 @@ async fn finish_replacement(
     use foundation_core::valtron::{from_future, send};
     use futures::channel::oneshot;
 
-    let receipt = workloads.receipt(&candidate.sandbox, port, candidate.published.take())?;
+    let receipt = workloads.receipt(&candidate.sandbox, port, candidate.published.take(), None)?;
     let services = Arc::clone(&workloads.services);
     let programs = Arc::clone(&workloads.guest_programs);
     let (reply, result) = oneshot::channel();
@@ -863,6 +898,8 @@ async fn finish_replacement(
 
 struct ActiveProgram {
     command: Command,
+    startup: Option<crate::shared::preset_startup::PresetStartup>,
+    name: crate::shared::ids::SlaveName,
     handle: ExecHandle,
 }
 
@@ -880,49 +917,70 @@ async fn activate_program(
     limits: &SandboxLimits,
     progress: Option<Progress>,
 ) -> SandboxResult<WorkloadResult> {
+    super::preset::verify_base(&begin.requirements, stage.base.as_ref())?;
+    let startup = begin
+        .requirements
+        .preset
+        .as_ref()
+        .map(|preset| preset.startup.clone());
+    let name = begin.requirements.name.clone();
     let mut programs = Arc::clone(&workloads.programs).lock_owned().await;
     let live = control.list().await?;
     programs.retain(|id, _| live.iter().any(|info| info.id == id.as_str()));
     let port = begin.manifest.service_port;
-    let mut published = None;
-    let service_address;
-    let new = target.existing_id.is_none();
-    let sandbox = if let Some(id) = target.existing_id {
-        service_address = workloads.check_existing_service(&id, port)?;
-        control.get(id).await?
+    let (target, published, service_address) = if let Some(id) = target.existing_id {
+        let address = workloads.check_existing_service(&id, port)?;
+        let sandbox = control.get(id).await?;
+        (
+            ProgramTarget {
+                sandbox,
+                discard: false,
+            },
+            None,
+            address,
+        )
     } else {
-        let mut spec = match stage.base.as_ref() {
-            Some(BaseRef::Image(image)) => {
-                let mut spec = SandboxSpec::new(RootFs::Image(image.clone()));
-                if port.is_some() {
-                    spec.driver = Some(crate::shared::ids::DriverId::Firecracker);
-                }
-                spec
+        let mut spec = program_spec(stage.base.as_ref(), port)?;
+        super::preset::label(&mut spec, &begin.requirements);
+        if let Some(kernel) = super::preset::kernel_name(ctx, &begin.requirements).await? {
+            spec.kernel = Some(KernelSource::Named(kernel));
+        }
+        let docker = spec.driver == Some(crate::shared::ids::DriverId::Docker);
+        let mut published = None;
+        if let Some(port) = port {
+            if docker {
+                spec.network = crate::shared::spec::NetworkMode::Host;
+                spec.published_tcp
+                    .push(crate::shared::spec::PublishedTcpPort {
+                        host: SocketAddrV4::new(std::net::Ipv4Addr::LOCALHOST, 0),
+                        guest_port: port,
+                    });
+            } else {
+                published = Some(relay::publish(&workloads.reservations, &mut spec, port)?);
             }
-            Some(BaseRef::Docker(image) | BaseRef::Oci(image)) => {
-                let mut spec = SandboxSpec::new(RootFs::ContainerImage(image.clone()));
-                spec.driver = Some(crate::shared::ids::DriverId::Docker);
-                spec
-            }
-            _ => {
-                return Err(invalid(
-                    "a new program sandbox needs an installed or container base image",
-                )
-                .into());
-            }
-        };
-        published = port
-            .map(|port| relay::publish(&workloads.reservations, &mut spec, port))
-            .transpose()?;
-        service_address = published.as_ref().map(|listener| listener.address);
+        }
         spec.labels
             .insert(WORKLOAD_SHA.to_string(), begin.sha256.clone());
-        create_workload(
+        let sandbox = create_workload(
             control,
             spec.with_name(begin.requirements.name.clone()),
             progress,
         )
-        .await?
+        .await?;
+        let target = ProgramTarget {
+            sandbox,
+            discard: true,
+        };
+        if let Some(port) = port.filter(|_| docker) {
+            let container = target
+                .sandbox
+                .container()
+                .ok_or_else(|| invalid("the Docker driver did not return its container handle"))?;
+            let address = container.published_tcp(port).await?;
+            published = Some(relay::PublishedListener::docker(address));
+        }
+        let address = published.as_ref().map(|listener| listener.address);
+        (target, published, address)
     };
     let directory = format!("/tmp/ewe-{}", stage.directory.trim_start_matches('/'));
     let command = Command {
@@ -932,12 +990,11 @@ async fn activate_program(
     ProgramActivation {
         workloads: workloads.clone(),
         ctx: ctx.clone(),
-        target: ProgramTarget {
-            sandbox,
-            discard: new,
-        },
+        target,
         stage,
         command,
+        name,
+        startup,
         directory,
         port,
         published,
@@ -947,6 +1004,29 @@ async fn activate_program(
     }
     .run()
     .await
+}
+
+fn program_spec(base: Option<&BaseRef>, port: Option<u16>) -> SandboxResult<SandboxSpec> {
+    let spec = match base {
+        Some(BaseRef::Image(image)) => {
+            let mut spec = SandboxSpec::new(RootFs::Image(image.clone()));
+            if port.is_some() {
+                spec.driver = Some(crate::shared::ids::DriverId::Firecracker);
+            }
+            spec
+        }
+        Some(BaseRef::Docker(image) | BaseRef::Oci(image)) => {
+            let mut spec = SandboxSpec::new(RootFs::ContainerImage(image.clone()));
+            spec.driver = Some(crate::shared::ids::DriverId::Docker);
+            spec
+        }
+        _ => {
+            return Err(
+                invalid("a new program sandbox needs an installed or container base image").into(),
+            );
+        }
+    };
+    Ok(spec)
 }
 
 struct ProgramTarget {
@@ -973,6 +1053,8 @@ struct ProgramActivation {
     target: ProgramTarget,
     stage: ProgramInput,
     command: Command,
+    name: crate::shared::ids::SlaveName,
+    startup: Option<crate::shared::preset_startup::PresetStartup>,
     directory: String,
     port: Option<u16>,
     published: Option<relay::PublishedListener>,
@@ -1045,13 +1127,34 @@ impl ProgramActivation {
         if reply.is_canceled() {
             return Err(SandboxError::StreamLost.into());
         }
+        let env =
+            super::preset::environment(&self.ctx, self.name.clone(), self.startup.as_ref()).await?;
         if let Some(previous) = self.programs.get(sandbox.id()) {
             stop_program(&self.ctx, &previous.handle, &self.limits).await?;
         }
-        let outcome = self.switch_program(reply).await;
+        let start = Command {
+            env,
+            ..self.command.clone()
+        };
+        let outcome = self.switch_program(reply, &start).await;
         if outcome.is_err() {
             if let Some(previous) = self.programs.get_mut(sandbox.id()) {
-                match sandbox.exec(previous.command.clone()).await {
+                let restarted = async {
+                    let env = super::preset::environment(
+                        &self.ctx,
+                        previous.name.clone(),
+                        previous.startup.as_ref(),
+                    )
+                    .await?;
+                    sandbox
+                        .exec(Command {
+                            env,
+                            ..previous.command.clone()
+                        })
+                        .await
+                }
+                .await;
+                match restarted {
                     Ok(handle) => previous.handle = handle,
                     Err(error) => {
                         tracing::warn!(%error, "cannot restore the previous verified program");
@@ -1065,6 +1168,7 @@ impl ProgramActivation {
     async fn switch_program(
         &mut self,
         reply: &mut futures::channel::oneshot::Sender<SandboxResult<WorkloadResult>>,
+        command: &Command,
     ) -> SandboxResult<WorkloadResult> {
         use futures::future::{Either, select};
 
@@ -1072,9 +1176,12 @@ impl ProgramActivation {
         let start = start_program(
             &self.ctx,
             sandbox,
-            &self.command,
+            command,
             self.service_address,
             &self.limits,
+            self.startup
+                .as_ref()
+                .is_some_and(|startup| startup.ingress_secret.is_some()),
         );
         let handle = match select(Box::pin(reply.cancellation()), Box::pin(start)).await {
             Either::Left(_) => return Err(SandboxError::StreamLost.into()),
@@ -1083,13 +1190,20 @@ impl ProgramActivation {
         if reply.is_canceled() {
             return Err(SandboxError::StreamLost.into());
         }
-        let receipt = self
-            .workloads
-            .receipt(sandbox, self.port, self.published.take())?;
+        let receipt = self.workloads.receipt(
+            sandbox,
+            self.port,
+            self.published.take(),
+            self.startup
+                .clone()
+                .map(|startup| (self.name.clone(), startup)),
+        )?;
         self.programs.insert(
             sandbox.id().clone(),
             ActiveProgram {
                 command: self.command.clone(),
+                startup: self.startup.clone(),
+                name: self.name.clone(),
                 handle,
             },
         );
@@ -1113,10 +1227,11 @@ async fn start_program(
     command: &Command,
     service_address: Option<SocketAddrV4>,
     limits: &SandboxLimits,
+    h2: bool,
 ) -> SandboxResult<ExecHandle> {
     let handle = sandbox.exec(command.clone()).await?;
     if let Some(address) = service_address {
-        if let Err(error) = NativeWorkloads::wait_for_service(ctx, address, limits).await {
+        if let Err(error) = NativeWorkloads::wait_for_service(ctx, address, limits, h2).await {
             if handle.signal(15).await.is_err() {
                 tracing::warn!("could not stop an unready workload program");
             }

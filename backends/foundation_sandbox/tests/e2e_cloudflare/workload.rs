@@ -232,6 +232,7 @@ fn e2e_cloudflare_python_workload_relay() {
             },
             expected_id: None,
             runtime: Some(ProgramRuntimeRequirements::from_recipe(recipe).unwrap()),
+            preset: None,
         };
         client
             .workload_preflight(requirements.clone())

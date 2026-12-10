@@ -166,7 +166,7 @@ pub trait ContainerControl: Send + Sync + 'static {
     ///
     /// The handle owns the container until `destroy`.
     fn start(&self, ctx: Ctx, spec: ContainerSpec)
-        -> BoxFuture<'_, SandboxResult<ContainerHandle>>;
+    -> BoxFuture<'_, SandboxResult<ContainerHandle>>;
 
     /// Finds a container that this control started, after a restart.
     ///
@@ -215,6 +215,13 @@ impl ContainerHandle {
 
     /// Sends one HTTP request to a port in the container. The body streams.
     ///
+    /// Resolve a published TCP port on the execution host.
+    /// # Errors
+    /// Returns an error when the driver cannot verify a loopback mapping.
+    pub async fn published_tcp(&self, port: u16) -> SandboxResult<std::net::SocketAddrV4> {
+        self.ops.published_tcp(port).await
+    }
+
     /// # Errors
     /// [`SandboxError::UnsupportedCapability`] when the runtime cannot fetch a
     /// port, or [`SandboxError::Rpc`] when the port does not answer.
@@ -283,6 +290,16 @@ pub trait ContainerOps: Send + Sync + 'static {
 
     /// What the runtime can do.
     fn capabilities(&self) -> ContainerCapabilities;
+
+    /// Resolve the host-local mapping of one requested guest port.
+    fn published_tcp(&self, _port: u16) -> BoxFuture<'_, SandboxResult<std::net::SocketAddrV4>> {
+        Box::pin(async {
+            Err(SandboxError::UnsupportedCapability {
+                capability: "published TCP port".into(),
+            }
+            .into())
+        })
+    }
 
     /// Sends one HTTP request to a port in the container.
     fn fetch(&self, port: u16, request: PortRequest) -> BoxFuture<'_, SandboxResult<PortResponse>>;

@@ -93,6 +93,7 @@ fn guest_transfer_does_not_need_a_shared_filesystem() {
                     foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault,
                 expected_id: None,
                 runtime: None,
+                preset: None,
                 name: "web".parse().unwrap(),
                 kind: WorkloadKind::Guest {
                     target: GuestBundleTarget {
@@ -301,6 +302,7 @@ fn project_upload_uses_paths_relative_to_the_selected_root() {
                     foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault,
                 expected_id: None,
                 runtime: None,
+                preset: None,
                 name: "project".parse().unwrap(),
                 kind: WorkloadKind::Program {
                     arch: GuestArch::X86_64,
@@ -419,6 +421,7 @@ async fn program_archive_paths(
             firecracker_launch: foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault,
             expected_id: None,
             runtime: None,
+            preset: None,
             name: "web".parse().unwrap(),
             kind: WorkloadKind::Program {
                 arch: GuestArch::X86_64,

@@ -944,3 +944,32 @@ fn krun_rejects_a_malformed_configuration() {
     assert_eq!(output.status.code(), Some(64), "{output:?}");
     assert!(String::from_utf8_lossy(&output.stderr).contains("bad JSON"));
 }
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+#[test]
+fn deploy_preset_accepts_the_default_project_and_refuses_a_disk_override() {
+    use clap::Parser as _;
+    use foundation_sandbox::cli::sandbox::SandboxCli;
+
+    let command = [
+        "ewe_sandbox",
+        "deploy",
+        "--host",
+        "native",
+        "--name",
+        "assistant",
+        "--preset",
+        "agent_rpc",
+    ];
+    SandboxCli::try_parse_from(command).expect("load the preset from the current directory");
+    SandboxCli::try_parse_from(command.into_iter().chain(["./agent"]))
+        .expect("select an explicit project directory");
+    let error = SandboxCli::try_parse_from(command.into_iter().chain([
+        "--rootfs",
+        "disk.ext4",
+        "--kernel",
+        "vmlinux",
+    ]))
+    .expect_err("do not override the preset's verified root and kernel");
+    assert_eq!(error.kind(), clap::error::ErrorKind::ArgumentConflict);
+}

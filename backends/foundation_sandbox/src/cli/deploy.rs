@@ -16,10 +16,10 @@ use foundation_tasks::{OutputStream, TaskContext, TaskEnv, TaskError, TaskResult
 use futures::StreamExt as _;
 
 use crate::host_client::HostName;
-use crate::native::deploy::{CloudflareAccount, CloudflareDeployment, cloudflare_on_native_host};
+use crate::native::deploy::{cloudflare_on_native_host, CloudflareAccount, CloudflareDeployment};
 use crate::native::workload::{DeployFiles, DeployInput, DeployProgress, DeployRequest};
 use crate::shared::ids::SlaveName;
-use crate::shared::{CLOUDFLARE_SANDBOX_IMAGE, Secret, host::SandboxHost};
+use crate::shared::{host::SandboxHost, Secret, CLOUDFLARE_SANDBOX_IMAGE};
 
 /// Deploy a local workload or select a control plane deployment operation.
 #[derive(Debug, Args)]
@@ -32,8 +32,11 @@ pub struct DeployArgs {
     #[arg(long, required = true)]
     name: Option<SlaveName>,
     /// The directory or compressed program archive on this client.
-    #[arg(required_unless_present = "rootfs", conflicts_with = "rootfs")]
+    #[arg(required_unless_present_any = ["rootfs", "preset"], conflicts_with = "rootfs")]
     input: Option<PathBuf>,
+    /// Start a named service from the installed release catalog.
+    #[arg(long, conflicts_with = "rootfs")]
+    preset: Option<String>,
     /// The local ext4 disk of a prebuilt guest.
     #[arg(long, requires = "kernel")]
     rootfs: Option<PathBuf>,
@@ -281,9 +284,13 @@ pub async fn workload_storage(
 }
 
 async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
-    let workload = match (args.input, args.rootfs, args.kernel) {
-        (Some(path), None, None) => DeployInput::ProjectOrArchive(path),
-        (None, Some(disk), Some(kernel)) => DeployInput::Guest {
+    let workload = match (args.input, args.rootfs, args.kernel, args.preset) {
+        (project, None, None, Some(selector)) => DeployInput::Preset {
+            project: project.unwrap_or_else(|| PathBuf::from(".")),
+            selector,
+        },
+        (Some(path), None, None, None) => DeployInput::ProjectOrArchive(path),
+        (None, Some(disk), Some(kernel), None) => DeployInput::Guest {
             disk,
             kernel,
             recipe: args.file,
@@ -328,6 +335,7 @@ async fn deploy_workload(task: TaskContext, args: DeployArgs) -> TaskResult {
         staging: Arc::new(staging),
     };
     let progress = Arc::new(|progress| match progress {
+        DeployProgress::PresetSelected { base } => eprintln!("ewe_sandbox: selected {base}"),
         DeployProgress::Accepted => eprintln!("ewe_sandbox: target accepted the workload"),
         DeployProgress::Packaged { bytes } => eprintln!("ewe_sandbox: prepared {bytes} bytes"),
         DeployProgress::Sending { bytes, total } if bytes == total => {
@@ -443,7 +451,7 @@ impl foundation_deployment_cloudflare::deploy::CommandRunner for WorkerCommands 
 
 #[cfg(all(target_os = "linux", feature = "images", feature = "artifacts-remote"))]
 fn guest_builder(source_root: PathBuf) -> std::io::Result<crate::native::workload::GuestBuild> {
-    use crate::native::workload::{GuestBuild, background};
+    use crate::native::workload::{background, GuestBuild};
     use crate::shared::spec::GuestArch;
     use std::process::{Command, Stdio};
 
@@ -520,7 +528,9 @@ async fn client_source(
     input: DeployInput,
 ) -> Result<(DeployInput, NativeFs), TaskError> {
     let first = match &input {
-        DeployInput::ProjectOrArchive(path) | DeployInput::Guest { disk: path, .. } => path,
+        DeployInput::ProjectOrArchive(path)
+        | DeployInput::Preset { project: path, .. }
+        | DeployInput::Guest { disk: path, .. } => path,
     };
     let paths = ClientPaths::open(first)?;
     let filesystem = files
@@ -528,6 +538,20 @@ async fn client_source(
         .await
         .map_err(TaskError::operation)?;
     let input = match input {
+        DeployInput::Preset { project, selector } => {
+            let relative = paths.translate(&project)?;
+            let source = files
+                .scope_directory_async(paths.root.join(relative))
+                .await
+                .map_err(TaskError::operation)?;
+            return Ok((
+                DeployInput::Preset {
+                    project: PathBuf::new(),
+                    selector,
+                },
+                source,
+            ));
+        }
         DeployInput::ProjectOrArchive(path) => {
             let path = paths.translate(&path)?;
             let source =

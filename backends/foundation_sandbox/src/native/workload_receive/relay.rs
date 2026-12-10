@@ -4,12 +4,18 @@ use std::collections::BTreeMap;
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4, TcpListener};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use foundation_core::valtron::{execute, StreamIteratorExt};
+use foundation_connectrpc::{H2Transport, Transport};
+use foundation_core::url::Uri;
+
+use foundation_core::valtron::{StreamIteratorExt, execute};
 use foundation_netio::shared::client::request_task::HttpExchange;
-use foundation_netio::shared::http::{SimpleHeader, SimpleMethod};
+use foundation_netio::shared::http::{
+    Proto, RequestDescriptor, SimpleHeader, SimpleHeaders, SimpleMethod, SimpleUrl, Status,
+};
 use foundation_netio::{HttpClientBuilder, PreparedRequestBuilder};
-use futures::{stream, Stream, StreamExt};
+use futures::{Stream, StreamExt, stream};
 
 use crate::shared::container::{PortRequest, PortResponse};
 use crate::shared::error::{SandboxError, SandboxResult};
@@ -37,13 +43,25 @@ impl PortReservations {
 
 pub(super) struct PublishedListener {
     pub(super) address: SocketAddrV4,
-    pub(super) listener: Arc<TcpListener>,
-    reservations: Arc<PortReservations>,
+    pub(super) listener: Option<Arc<TcpListener>>,
+    reservations: Option<Arc<PortReservations>>,
+}
+impl PublishedListener {
+    pub(super) fn docker(address: SocketAddrV4) -> Self {
+        Self {
+            address,
+            listener: None,
+            reservations: None,
+        }
+    }
 }
 
 impl Drop for PublishedListener {
     fn drop(&mut self) {
-        if let Ok(mut pending) = self.reservations.0.lock() {
+        let Some(reservations) = &self.reservations else {
+            return;
+        };
+        if let Ok(mut pending) = reservations.0.lock() {
             pending.remove(&self.address);
         }
     }
@@ -79,8 +97,8 @@ pub(super) fn publish(
     });
     Ok(PublishedListener {
         address,
-        listener,
-        reservations: Arc::clone(reservations),
+        listener: Some(listener),
+        reservations: Some(Arc::clone(reservations)),
     })
 }
 
@@ -88,6 +106,8 @@ pub(super) async fn fetch(
     address: SocketAddrV4,
     request: PortRequest,
     message_limit: usize,
+    ingress: Option<&crate::shared::Secret>,
+    h2_timeout: Option<Duration>,
 ) -> SandboxResult<PortResponse> {
     if !request.path.starts_with('/')
         || request.path.starts_with("//")
@@ -109,17 +129,42 @@ pub(super) async fn fetch(
         "PATCH" => SimpleMethod::PATCH,
         _ => return Err(invalid("the workload service HTTP method is unsupported").into()),
     };
-    let mut builder = PreparedRequestBuilder::new(method, &url)
-        .map_err(|error| io("build a workload service request", &error))?;
+    let mut headers = SimpleHeaders::new();
     for (name, value) in request.headers {
+        let name = name.to_ascii_lowercase();
         if matches!(
-            name.to_ascii_lowercase().as_str(),
-            "accept" | "content-type"
+            name.as_str(),
+            "accept" | "content-type" | "connect-protocol-version"
         ) && value
             .bytes()
             .all(|byte| byte == b' ' || byte.is_ascii_graphic())
         {
-            builder = builder.header(name, value);
+            headers
+                .entry(SimpleHeader::from(name))
+                .or_default()
+                .push(value);
+        }
+    }
+    if let Some(token) = ingress {
+        headers.insert(
+            SimpleHeader::AUTHORIZATION,
+            vec![format!("Bearer {}", token.expose())],
+        );
+    }
+    if let Some(timeout) = h2_timeout {
+        if !request.body.is_empty() {
+            headers.insert(
+                SimpleHeader::CONTENT_LENGTH,
+                vec![request.body.len().to_string()],
+            );
+        }
+        return fetch_h2(&url, method, headers, request.body, timeout).await;
+    }
+    let mut builder = PreparedRequestBuilder::new(method, &url)
+        .map_err(|error| io("build a workload service request", &error))?;
+    for (name, values) in headers {
+        for value in values {
+            builder = builder.header(name.clone(), value);
         }
     }
     // Do not reuse a socket from an earlier request to this loopback port.
@@ -138,10 +183,56 @@ pub(super) async fn fetch(
     let (status, headers) = match events.next().await {
         Some(HttpExchange::Head { status, headers }) => (status, headers),
         Some(HttpExchange::Failed(error)) => {
-            return Err(io("connect to the workload service", &error))
+            return Err(io("connect to the workload service", &error));
         }
         _ => return Err(SandboxError::StreamLost.into()),
     };
+    let body = Box::pin(events.map(|event| match event {
+        HttpExchange::BodyChunk(bytes) => Ok(bytes.to_vec()),
+        HttpExchange::Failed(error) => Err(io("read a workload service response", &error)),
+        HttpExchange::Head { .. } => Err(SandboxError::StreamLost.into()),
+    }));
+    Ok(response(status, headers, body))
+}
+
+async fn fetch_h2(
+    url: &str,
+    method: SimpleMethod,
+    headers: SimpleHeaders,
+    body: Vec<u8>,
+    timeout: Duration,
+) -> SandboxResult<PortResponse> {
+    let request = RequestDescriptor {
+        proto: Proto::HTTP20,
+        request_url: SimpleUrl::url_only(url),
+        request_uri: Uri::parse(url)
+            .map_err(|error| io("parse the workload service route", &error))?,
+        headers,
+        method,
+    };
+    let mut exchange = H2Transport::new()
+        .with_read_timeout(timeout)
+        .open_with_body(request, body.into())
+        .map_err(|error| io("start a workload service request", &error))?;
+    let (status, headers) = exchange
+        .head
+        .next()
+        .await
+        .ok_or(SandboxError::StreamLost)?
+        .map_err(|error| io("connect to the workload service", &error))?;
+    let body = Box::pin(exchange.recv_body.map(|chunk| {
+        chunk
+            .map(|chunk| chunk.to_vec())
+            .map_err(|error| io("read a workload service response", &error))
+    }));
+    Ok(response(status, headers, body))
+}
+
+fn response(
+    status: Status,
+    headers: SimpleHeaders,
+    body: crate::shared::BoxByteStream,
+) -> PortResponse {
     let status = u16::try_from(status.into_usize()).unwrap_or(502);
     let headers = headers
         .into_iter()
@@ -152,18 +243,14 @@ pub(super) async fn fetch(
                 .map(move |value| (name.to_string(), value))
         })
         .collect();
-    let body: crate::shared::BoxByteStream = if (200..300).contains(&status) {
-        Box::pin(events.map(|event| match event {
-            HttpExchange::BodyChunk(bytes) => Ok(bytes.to_vec()),
-            HttpExchange::Failed(error) => Err(io("read a workload service response", &error)),
-            HttpExchange::Head { .. } => Err(SandboxError::StreamLost.into()),
-        }))
+    let body = if (200..300).contains(&status) {
+        body
     } else {
         Box::pin(stream::empty())
     };
-    Ok(PortResponse {
+    PortResponse {
         status,
         headers,
         body,
-    })
+    }
 }

@@ -1319,3 +1319,60 @@ The router returned a globally routable Internet Protocol version 4 (IPv4) addre
 Two external address services saw the same address.
 These observations show no evidence of carrier-grade network address translation on the measured path.
 No independently routed, enrolled client was available. Offsite handshake and authenticated sandbox access remain open.
+
+### Feature 05 hosted publication through the native project authority
+
+The test uses the signed Worker publication source and the configured account.
+The caller uses an authenticated local Remote Procedure Call (RPC) to the native authority.
+The authority uses an existing Wrangler OAuth profile for the provider call.
+Each policy accepts the same workload name and rejects the other project before upload.
+
+| Project | Provider candidate | Response | Provider read after cleanup |
+| --- | --- | --- | --- |
+| A | `ewe-f05-a-71137b3cb3db-candidate-da903ca8c551` | `proof-a` | HTTP 404 |
+| B | `ewe-f05-b-71137b3cb3db-candidate-287163a28479` | `proof-b` | HTTP 404 |
+
+Both candidates serve the expected body through the hosted Worker route.
+Both project staging roots are empty after the authority removes the candidate.
+The test uses sequential Wrangler-selector invocations.
+The test creates no container application or registry image.
+The full command-line path through Workerd and concurrent activation remain open.
+
+A second test keeps both candidates live during publication.
+It streams the Wrangler JavaScript module and the Rust Worker build modules to the two authorities.
+The Rust modules include JavaScript and WebAssembly (Wasm).
+
+| Project | Provider candidate | Response | Provider read after cleanup |
+| --- | --- | --- | --- |
+| Wrangler | `ewe-f05-a-c9f45ac28f80-candidate-cb0835104e37` | `proof-a` | HTTP 404 |
+| Rust | `ewe-f05-b-c9f45ac28f80-candidate-e627ee89e214` | `f05-prepared-rust` | HTTP 404 |
+
+Both foreign project calls fail before publication.
+No Worker remains after the two authority cleanup calls.
+
+### Feature 06 native preset lifecycle
+
+The preview accepts `ewe_sandbox deploy --host fixture --name assistant --preset agent_rpc`.
+The client and execution host use the same staged release catalog.
+The client selects `ewe/agent-rpc:0.0.5` for the reported driver and architecture.
+An authored `FROM ewe/agent-rpc:0.0.5` selects the same version.
+
+| Execution driver | Artifact and actual service result |
+| --- | --- |
+| Docker AMD64 | The private registry serves the selected Open Container Initiative (OCI) digest. Both commands keep the same sandbox identifier. |
+| Firecracker AMD64 | The staged disk boots with Linux 6.1.155. Both commands keep the same sandbox identifier. |
+
+An independent authenticated request receives capabilities through the returned workload route.
+Each successful deployment also returns the expected model fragments and terminal completion.
+The Firecracker test denies a different provider address and a missing reference before upload.
+The Docker test denies a missing reference before upload.
+The existing named service stays reachable after each denial.
+The test stops each sandbox and gets an empty final list.
+The disposable model Worker returns HTTP 404 after cleanup.
+The native presets have no public asset claim at this checkpoint.
+Cloudflare preset activation and ordinary Arm64 service activation remain open.
+
+A separate Mac connects directly to the Linux control plane with its trusted certificate and caller credential.
+It reads the Docker agent through the exact returned route.
+It receives the three model fragments and terminal completion before teardown.
+The integration snapshot passes strict Linux checks, 20 workload tests, one preset parser test, and two file tests.

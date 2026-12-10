@@ -14,6 +14,7 @@ downloads, driver requirements, and supported platforms are in the
 | [Register a Linux host with a bearer token](how-to-register-a-host-with-a-bearer-token.md) | A fresh Mac registration used an explicit certificate and token to run and stop a named Docker sandbox on Linux. [Server tests](../../tests/serve/mod.rs) check certificate trust and token rejection. |
 | [Forward a private control socket](how-to-forward-a-private-control-socket.md) | A Mac client used a private Secure Shell (SSH) forward to run and stop a Docker sandbox on Linux. |
 | [Deploy a workload to a named host](how-to-deploy-a-remote-workload.md) | Separate virtual filesystem roots check staged file digests. A physical Firecracker check used independent client and host directories on Linux. |
+| [Deploy the versioned agent preset](how-to-deploy-agent-rpc-preset.md) | Staged Docker and Firecracker images stream three model events through the authenticated service route. Both selectors and failed startup credential checks preserve the named service. |
 | [Report a changing router address](how-to-report-a-router-address.md) | The native Linux adapter queried Dark Tower’s gateway and validated the result against a controlled destination. |
 
 ## Local operations
