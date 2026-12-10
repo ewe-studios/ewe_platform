@@ -1337,3 +1337,16 @@ The local test stopped deliberately after early provisioning, so its disk does n
 Canonical Windows paths use a verbatim prefix that the Git URL parser does not accept for a local checkout.
 The checkout reuses the local drive path conversion that the junction uses.
 Canonical paths still control filesystem containment.
+
+### Feature 15 dependency and audit evidence
+
+The registry confirms that Deno TLS 0.248.0 requires Rustls 0.23.48.
+Deno Fetch and Deno Net continue to require Hickory 0.25.2 or a compatible
+0.25 patch. libSQL 0.10.0 still requires `hyper-rustls` 0.25 and its
+SQLite parser 0.13. The lock file changes in the pull request do not
+change the default branch's dependency updater result.
+
+The passing Linux audit uses named all-target checks. It checks the
+default sandbox, guest, command-line tool, installer, Cloudflare, Docker,
+and libkrun profiles without enumerating every feature combination.
+[Linux audit](https://github.com/ewe-studios/ewe_platform/actions/runs/48439464237/job/148797724371)

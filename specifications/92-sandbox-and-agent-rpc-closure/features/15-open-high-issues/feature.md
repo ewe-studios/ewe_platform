@@ -96,7 +96,14 @@ The current default branch lock file still records these constraints:
 | `libsql-sqlite3-parser` 0.13.0 | `libsql` 0.10.0 requires the 0.13 series. |
 | `glib` 0.18.5 | Tauri's Linux GTK 3 dependency uses the 0.18 series. |
 
-The locked dependency constraints keep the Dependabot acceptance row open.
+The consolidated branch updates `deno_tls` to 0.248.0 and Rustls to 0.23.48.
+It also updates Cookie to 0.18.3 and RSA to 0.10.0.
+The current Deno release still pins Rustls to 0.23.48.
+Deno Fetch and Deno Net still require Hickory 0.25.
+The latest libSQL release still requires `hyper-rustls` 0.25 and the parser 0.13.
+[Cargo registry](https://crates.io/crates/deno_tls) · [libSQL registry](https://crates.io/crates/libsql)
+
+The locked dependency constraints and pending Dependabot verification keep this row open.
 [Default branch lock file](https://github.com/ewe-studios/ewe_platform/blob/00820afb8de25652fccce138390d6bd1df134f5f/Cargo.lock) · [Open dependency issue](https://github.com/ewe-studios/ewe_platform/issues/447).
 
 ### Related open issues
@@ -104,10 +111,12 @@ The locked dependency constraints keep the Dependabot acceptance row open.
 The landed entropy guard covers `foundation_core`, `foundation_http`, `foundation_ci`, and `foundation_event_stream`.
 The wider audit remains open under [#453](https://github.com/ewe-studios/ewe_platform/issues/453).
 
-The Linux sandbox audit ran its named feature profiles at `2b5949a49`.
-It reported ordinary lint errors. The earlier unrestricted feature combination check ended with signal 9.
-The profiles remain on the pending pull request.
-[Former runner failure](https://github.com/ewe-studios/ewe_platform/actions/runs/47773457649/job/146476306342) · [Named profile audit](https://github.com/ewe-studios/ewe_platform/actions/runs/48375440020/job/148565518457) · [Follow-up #1561](https://github.com/ewe-studios/ewe_platform/issues/1561).
+The unrestricted sandbox feature check ended with signal 9.
+The later Linux audit at `691101829` passed eight named strict lint profiles
+and its runtime tests. The same package policy is present at `503082102`.
+The passing receipt covers the consolidated branch. The default branch
+still needs its own audit after merge.
+[Former runner failure](https://github.com/ewe-studios/ewe_platform/actions/runs/47773457649/job/146476306342) · [Passing named profile audit](https://github.com/ewe-studios/ewe_platform/actions/runs/48439464237/job/148797724371) · [Follow-up #1561](https://github.com/ewe-studios/ewe_platform/issues/1561).
 
 ### Later sandbox packaging follow-ups
 

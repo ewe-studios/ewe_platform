@@ -2093,3 +2093,17 @@ The [native Windows replay for #1824](https://github.com/ewe-studios/ewe_platfor
 passes both Foundation CI profiles at `4a858d35d`.
 The baked local Git fixture passes in both profiles.
 The suites report 30 and 31 passed tests.
+
+### Feature 15 scope check
+
+The exact Linux sandbox audit passed all eight strict lint profiles and
+the runtime rows at `691101829`. The sandbox package policy equals the
+policy at `503082102`. This checks the original runner failure scope.
+Default branch verification follows merge.
+[#1561](https://github.com/ewe-studios/ewe_platform/issues/1561)
+
+The dependency updater acceptance remains open. The consolidated branch
+updates Deno, Rustls, Cookie, and RSA. The default branch still contains
+the older resolution. The wider direct entropy audit remains open.
+[#447](https://github.com/ewe-studios/ewe_platform/issues/447)
+[#453](https://github.com/ewe-studios/ewe_platform/issues/453)
