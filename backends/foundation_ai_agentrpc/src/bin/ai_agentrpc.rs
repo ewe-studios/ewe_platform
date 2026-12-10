@@ -9,10 +9,10 @@ fn main() {
     let mut args = std::env::args().skip(1).peekable();
     let result = if args.peek().is_some_and(|arg| arg == "serve") {
         let _ = args.next();
-        let config = cli::serve::parse(args).unwrap_or_else(usage);
+        let config = cli::serve::parse(args).unwrap_or_else(|error| usage(&error));
         host_context().and_then(|ctx| serve(config, ctx))
     } else {
-        let command = cli::parse(args).unwrap_or_else(usage);
+        let command = cli::parse(args).unwrap_or_else(|error| usage(&error));
         host_context().and_then(|ctx| {
             let report = block_on_future(async move { cli::run(&command, &ctx).await })?;
             print!("{report}");
@@ -25,7 +25,7 @@ fn main() {
     }
 }
 
-fn usage<T>(error: cli::CliError) -> T {
+fn usage(error: &cli::CliError) -> ! {
     eprintln!("{error}");
     std::process::exit(2);
 }

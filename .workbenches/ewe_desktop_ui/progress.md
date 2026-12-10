@@ -411,6 +411,15 @@ The hosted desktop cases await the corrected revision.
 [Failing desktop job](https://github.com/ewe-studios/ewe_platform/actions/runs/48588997162/job/149309083077)
 [Desktop fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1867)
 
+### Check the AgentRPC package failures
+
+The strict Linux audit reports three failures in the native fixture, command usage, and feature free test.
+The migration fixture keeps its assertions and uses separate setup and wrong-key steps.
+The command usage check confirms the diagnostic and exit code 2.
+The Cloudflare test uses the existing HTTP transport default.
+The hosted package check remains pending.
+[AgentRPC package issue](https://github.com/ewe-studios/ewe_platform/issues/1906)
+
 ### Verify browser bundle task inputs
 
 The platform fixture supplies the application, tooling, and inspection module inputs.
