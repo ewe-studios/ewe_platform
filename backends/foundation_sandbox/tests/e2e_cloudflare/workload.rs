@@ -2,12 +2,12 @@
 
 use std::io::Cursor;
 
-use flate2::{Compression, write::GzEncoder};
+use flate2::{write::GzEncoder, Compression};
 use foundation_sandbox::shared::command::Command;
 use foundation_sandbox::shared::control::{SandboxProvider, SandboxRpcClient};
 use foundation_sandbox::shared::guest_deploy::{
-    WorkloadActivationEvent, WorkloadBegin, WorkloadKind, WorkloadManifest, WorkloadReceipt,
-    WorkloadRequirements, WorkloadResult, WorkloadUpload,
+    ProgramRuntimeRequirements, WorkloadActivationEvent, WorkloadBegin, WorkloadKind,
+    WorkloadManifest, WorkloadReceipt, WorkloadRequirements, WorkloadResult, WorkloadUpload,
 };
 use foundation_sandbox::shared::spec::GuestArch;
 use futures::{StreamExt as _, TryStreamExt as _};
@@ -100,15 +100,19 @@ fn e2e_cloudflare_streamed_workload() {
                 arch: GuestArch::X86_64,
             },
             expected_id: None,
+            runtime: Some(
+                ProgramRuntimeRequirements::from_recipe(
+                    b"FROM alpine:3.22\nCMD [\"sh\",\"start.sh\"]\n",
+                )
+                .unwrap(),
+            ),
         };
-        assert!(
-            client
-                .workload_preflight(requirements.clone())
-                .await
-                .unwrap()
-                .existing_id
-                .is_none()
-        );
+        assert!(client
+            .workload_preflight(requirements.clone())
+            .await
+            .unwrap()
+            .existing_id
+            .is_none());
         let receipt = stage(&client, requirements, "streamed-workload").await;
         let result = activate(&client, receipt.clone())
             .await
@@ -145,6 +149,12 @@ fn e2e_cloudflare_competing_workloads_keep_one_name() {
                 arch: GuestArch::X86_64,
             },
             expected_id: None,
+            runtime: Some(
+                ProgramRuntimeRequirements::from_recipe(
+                    b"FROM alpine:3.22\nCMD [\"sh\",\"start.sh\"]\n",
+                )
+                .unwrap(),
+            ),
         };
         let initial = stage(&client, requirements.clone(), "original").await;
         let original = activate(&client, initial).await.unwrap();
@@ -208,18 +218,19 @@ fn e2e_cloudflare_python_workload_relay() {
     }
     super::run(async {
         let client = super::client(Some(&super::token()));
+        let recipe = b"FROM oci:docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419\nCMD [\"python3\", \"service.py\"]\nEXPOSE 8021\n";
         let requirements = WorkloadRequirements {
             name: "python-proof".parse().unwrap(),
             kind: WorkloadKind::Program {
                 arch: GuestArch::X86_64,
             },
             expected_id: None,
+            runtime: Some(ProgramRuntimeRequirements::from_recipe(recipe).unwrap()),
         };
         client
             .workload_preflight(requirements.clone())
             .await
             .unwrap();
-        let recipe = b"FROM alpine:3.22\nCMD [\"python3\", \"service.py\"]\nEXPOSE 8021\n";
         let program = br#"from http.server import BaseHTTPRequestHandler, HTTPServer
 
 class Service(BaseHTTPRequestHandler):

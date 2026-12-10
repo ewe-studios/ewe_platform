@@ -18,8 +18,8 @@ use worker::js_sys::futures::JsFuture;
 use worker::wasm_bindgen::{JsCast, JsValue};
 
 use crate::shared::cloudflare::{
-    CloudflareConfig, CloudflareHost, ContainerApi, ContainerStart, DoAlarm, DoRecordStore,
-    SandboxIndex, bounded_port_error_message, port_error_from_text,
+    bounded_port_error_message, port_error_from_text, CloudflareConfig, CloudflareHost,
+    ContainerApi, ContainerStart, DoAlarm, DoRecordStore, SandboxIndex,
 };
 use crate::shared::cloudflare::{PortError, PortRequest, PortResponse};
 use crate::shared::control::{RecordStore, RecordWriter, StoreRecordWriter};
@@ -52,7 +52,7 @@ pub fn sandbox_object_stub(
     binding: &str,
     name: &str,
 ) -> worker::Result<worker::Stub> {
-    use crate::project_deploy::{DURABLE_OBJECT_LOCATION_HINT_BINDING, DurableObjectLocationHint};
+    use crate::project_deploy::{DurableObjectLocationHint, DURABLE_OBJECT_LOCATION_HINT_BINDING};
 
     let namespace = env.durable_object(binding)?;
     let key = JsValue::from(DURABLE_OBJECT_LOCATION_HINT_BINDING);
@@ -449,6 +449,21 @@ fn worker_port_response(
 
 /// The Worker secret that authenticates sandbox control calls.
 pub const SANDBOX_TOKEN_SECRET: &str = "SANDBOX_TOKEN";
+
+/// Reads the runtime capability for this registered project.
+/// # Errors
+/// Returns a configuration error when the declared runtime cannot be decoded.
+pub fn program_runtime(
+    env: &worker::Env,
+) -> worker::Result<Option<crate::shared::guest_deploy::CloudflareProgramRuntime>> {
+    let value = match env.var(crate::shared::guest_deploy::PROGRAM_RUNTIME_BINDING) {
+        Ok(value) => value.to_string(),
+        Err(_) => return Ok(None),
+    };
+    serde_json::from_str(&value).map(Some).map_err(|error| {
+        worker::Error::RustError(format!("invalid program runtime binding: {error}"))
+    })
+}
 
 /// `BlobStore` over the Durable Object's `worker::Storage`.
 pub struct WorkerStorage {

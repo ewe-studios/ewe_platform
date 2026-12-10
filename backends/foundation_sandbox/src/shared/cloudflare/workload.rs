@@ -6,21 +6,21 @@ use std::time::Duration;
 use foundation_connectrpc::ConnectResult;
 use foundation_context::Ctx;
 use foundation_db::core::storage_provider::BlobStore;
-use futures::{Stream, lock::Mutex};
+use futures::{lock::Mutex, Stream};
 use serde::{Deserialize, Serialize};
 
 use crate::host_client::HostIdentity;
 use crate::shared::control::record::created_unix_ms;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::guest_deploy::{
-    WorkloadBegin, WorkloadKind, WorkloadResult, WorkloadUpload, receive_workload_bytes,
+    receive_workload_bytes, WorkloadBegin, WorkloadKind, WorkloadResult, WorkloadUpload,
 };
 use crate::shared::limits::SandboxLimits;
 use crate::shared::release_catalog::valid_digest;
 use crate::shared::{BoxByteStream, Secret};
 use sha2::{Digest, Sha256};
 
-use super::{DoAlarm, blob_error};
+use super::{blob_error, DoAlarm};
 
 #[cfg(target_family = "wasm")]
 pub(crate) const WORKLOAD_CANDIDATE_LABEL: &str = "ewe.workload-candidate";
@@ -428,6 +428,7 @@ fn invalid(reason: &str) -> SandboxError {
 pub fn preflight(
     requested: &crate::shared::guest_deploy::WorkloadRequirements,
     records: &[crate::shared::control::SandboxInfo],
+    runtime: Option<&crate::shared::guest_deploy::CloudflareProgramRuntime>,
 ) -> SandboxResult<crate::shared::guest_deploy::WorkloadPreflight> {
     use crate::shared::guest_deploy::WorkloadPreflight;
     use crate::shared::spec::GuestArch;
@@ -438,6 +439,9 @@ pub fn preflight(
             invalid("the registered Cloudflare project does not support this workload").into(),
         );
     }
+    runtime
+        .ok_or(SandboxError::HostNotConfigured)?
+        .confirm(requested.runtime.as_ref())?;
     let mut existing_id = None;
     for record in records {
         if record.name()?.as_ref() == Some(&requested.name) {

@@ -5,23 +5,22 @@ use std::str::FromStr;
 use std::sync::Arc;
 
 use foundation_connectrpc::{CancelSignal, ConnectResult, Request, Response, RpcCtx};
-use foundation_context::Ctx;
 use foundation_context::env::EntropySourceExt;
-use futures::StreamExt as _;
+use foundation_context::Ctx;
 use futures::lock::Mutex;
-use worker::wasm_bindgen::{JsCast as _, closure::Closure};
+use futures::StreamExt as _;
+use worker::wasm_bindgen::{closure::Closure, JsCast as _};
 use worker::web_sys::AbortSignal;
 
-use crate::host_client::{HOST_IDENTITY_BINDING, HostIdentity};
-use crate::shared::Secret;
+use crate::host_client::{HostIdentity, HOST_IDENTITY_BINDING};
 use crate::shared::cloudflare::control::{dispatch_streaming, dispatch_with_body};
 use crate::shared::cloudflare::routing::is_workload_stage_path;
 use crate::shared::cloudflare::workload::{
     ClaimedWorkload, CloudflareWorkloadLimits, WorkloadOwner, WorkloadSlot,
 };
 use crate::shared::cloudflare::{
-    CloudflareConfig, CloudflareHost, DoControlPlane, GuestServiceLaunch, SandboxIndex, SendStream,
-    is_create_path,
+    is_create_path, CloudflareConfig, CloudflareHost, DoControlPlane, GuestServiceLaunch,
+    SandboxIndex, SendStream,
 };
 use crate::shared::container::PortRequest;
 use crate::shared::control::authorize;
@@ -32,15 +31,16 @@ use crate::shared::guest_deploy::{
 use crate::shared::ids::SandboxId;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::rpc::messages::{ContainerFetchEvent, Scoped};
-use crate::shared::rpc::{SandboxService, register_sandbox_service};
+use crate::shared::rpc::{register_sandbox_service, SandboxService};
 use crate::shared::spec::SANDBOX_NAME_LABEL;
+use crate::shared::Secret;
 
 use super::http::{simple_request, worker_response};
 use super::index_do::WorkerSandboxIndex;
 use super::workload_program::install_program;
 use super::{
-    SANDBOX_ID_HEADER, SANDBOX_TOKEN_SECRET, WorkerAlarm, WorkerStorage, connect_error_response,
-    read_bounded_body, worker_error_from_sandbox,
+    connect_error_response, read_bounded_body, worker_error_from_sandbox, WorkerAlarm,
+    WorkerStorage, SANDBOX_ID_HEADER, SANDBOX_TOKEN_SECRET,
 };
 
 /// Keeps the request listener alive while the response stream can run.
@@ -315,6 +315,7 @@ impl SandboxObject {
             Arc::new(WorkloadStageService {
                 ctx: self.ctx.clone(),
                 owner,
+                runtime: super::program_runtime(&self.env)?,
                 slot: self.workload_slot().await?,
                 id,
                 limits: self.limits.clone(),
@@ -482,6 +483,7 @@ fn idle_timeout(env: &worker::Env) -> std::time::Duration {
 struct WorkloadStageService {
     ctx: Ctx,
     owner: WorkloadOwner,
+    runtime: Option<crate::shared::guest_deploy::CloudflareProgramRuntime>,
     slot: Arc<WorkloadSlot>,
     id: SandboxId,
     limits: SandboxLimits,
@@ -501,6 +503,15 @@ impl SandboxService for WorkloadStageService {
             )
             .into());
         };
+        self.runtime
+            .as_ref()
+            .ok_or(SandboxError::HostNotConfigured)?
+            .confirm(begin.requirements.runtime.as_ref())
+            .map_err(|error| {
+                error
+                    .current_context()
+                    .to_connect(self.limits.max_error_message)
+            })?;
         self.slot
             .stage(&self.ctx, self.owner.clone(), begin, requests, &self.limits)
             .await
@@ -566,7 +577,7 @@ impl WorkloadActivationService {
 
     async fn wait_for_service(&self, port: u16, cancel: &CancelSignal) -> SandboxResult<()> {
         use crate::shared::control::wait_until;
-        use futures::future::{Either, select};
+        use futures::future::{select, Either};
         let clock = self.ctx.clock();
         let deadline = clock.now() + self.limits.create_deadline();
         loop {

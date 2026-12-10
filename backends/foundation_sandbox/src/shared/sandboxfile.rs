@@ -39,7 +39,7 @@ pub struct Step {
 }
 
 /// The base image of a `FROM` step.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum BaseRef {
     /// A version of feature 03's Alpine manifest, for example `3.22`.
     Alpine(String),
@@ -56,7 +56,7 @@ pub enum BaseRef {
 }
 
 /// The build tool selected by a Worker recipe.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum WorkerBase {
     /// A version of the Ewe Cloudflare deployment crate.
     Ewe(String),

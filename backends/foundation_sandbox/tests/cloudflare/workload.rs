@@ -12,21 +12,24 @@ use foundation_sandbox::shared::cloudflare::workload::{
     ClaimedWorkload, CloudflareWorkloadLimits, WorkloadOwner, WorkloadSlot,
 };
 use foundation_sandbox::shared::guest_deploy::{
-    WorkloadBegin, WorkloadKind, WorkloadManifest, WorkloadRequirements, WorkloadResult,
-    WorkloadUpload,
+    ProgramRuntimeRequirements, WorkloadBegin, WorkloadKind, WorkloadManifest,
+    WorkloadRequirements, WorkloadResult, WorkloadUpload,
 };
 use foundation_sandbox::shared::limits::SandboxLimits;
-use foundation_sandbox::shared::{Secret, spec::GuestArch};
+use foundation_sandbox::shared::{spec::GuestArch, Secret};
 use futures::{StreamExt as _, TryStreamExt as _};
 use sha2::{Digest as _, Sha256};
 
 use super::support::{block_on, simulated_ctx};
+
+const PYTHON_RECIPE: &[u8] = b"FROM oci:docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419\nCMD [\"python3\",\"server.py\"]\n";
 
 fn begin(bytes: &[u8]) -> WorkloadBegin {
     WorkloadBegin {
         requirements: WorkloadRequirements {
             name: "web".parse().unwrap(),
             expected_id: None,
+            runtime: Some(ProgramRuntimeRequirements::from_recipe(PYTHON_RECIPE).unwrap()),
             kind: WorkloadKind::Program {
                 arch: GuestArch::X86_64,
             },
@@ -137,17 +140,33 @@ fn disconnect_expires_the_receipt_and_its_written_parts() {
 fn preflight_rejects_incompatible_program_and_does_not_claim_a_name() {
     use foundation_sandbox::shared::cloudflare::workload::preflight;
 
+    let runtime = foundation_sandbox::shared::guest_deploy::CloudflareProgramRuntime {
+        base: ProgramRuntimeRequirements::from_recipe(PYTHON_RECIPE)
+            .unwrap()
+            .base,
+        entries: vec!["python3".into()],
+    };
     let mut requirements = begin(b"unused").requirements;
-    let target = preflight(&requirements, &[]).unwrap();
+    let target = preflight(&requirements, &[], Some(&runtime)).unwrap();
     assert_eq!(target.guest_arch, GuestArch::X86_64);
     assert_eq!(target.existing_id, None);
     requirements.expected_id = Some("1a2b3c4d5e6f".parse().unwrap());
-    assert!(preflight(&requirements, &[]).is_err());
+    assert!(preflight(&requirements, &[], Some(&runtime)).is_err());
     requirements.expected_id = None;
+    requirements.runtime.as_mut().unwrap().entry = "node".into();
+    assert!(preflight(&requirements, &[], Some(&runtime)).is_err());
+    requirements.runtime.as_mut().unwrap().entry = "python3".into();
+    requirements.runtime.as_mut().unwrap().base =
+        foundation_sandbox::shared::sandboxfile::BaseRef::Oci(format!(
+            "docker.io/library/python@sha256:{}",
+            "0".repeat(64)
+        ));
+    assert!(preflight(&requirements, &[], Some(&runtime)).is_err());
+    requirements.runtime.as_mut().unwrap().base = runtime.base.clone();
     requirements.kind = WorkloadKind::Program {
         arch: GuestArch::Aarch64,
     };
-    assert!(preflight(&requirements, &[]).is_err());
+    assert!(preflight(&requirements, &[], Some(&runtime)).is_err());
 }
 
 #[test]

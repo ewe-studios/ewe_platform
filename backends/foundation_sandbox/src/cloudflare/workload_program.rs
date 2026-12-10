@@ -1,12 +1,12 @@
 //! Install a verified program archive in a candidate Cloudflare container.
 
 use futures::{StreamExt as _, TryStreamExt as _};
-use worker::wasm_bindgen::{self, JsCast as _, prelude::*};
+use worker::wasm_bindgen::{self, prelude::*};
 use worker::web_sys::ReadableStream;
 
-use crate::shared::BoxByteStream;
 use crate::shared::cloudflare::SendStream;
 use crate::shared::error::{SandboxError, SandboxResult};
+use crate::shared::BoxByteStream;
 
 #[wasm_bindgen]
 extern "C" {
@@ -38,7 +38,7 @@ pub(super) fn gunzip(bytes: BoxByteStream) -> SandboxResult<BoxByteStream> {
     };
     let gzip =
         DecompressionStream::new("gzip").map_err(|error| archive_error(format!("{error:?}")))?;
-    let input: &RuntimeReadableStream = input.unchecked_ref();
+    let input: &RuntimeReadableStream = wasm_bindgen::JsCast::unchecked_ref(input);
     let output = input
         .pipe_decompression(&gzip)
         .map_err(|error| archive_error(format!("{error:?}")))?;
@@ -82,6 +82,13 @@ pub(super) async fn install_program(
     }
     if crate::shared::guest_deploy::recipe_manifest(&input, None)? != begin.manifest {
         return Err(archive_error("the staged recipe differs from the upload manifest").into());
+    }
+    let runtime = crate::shared::guest_deploy::ProgramRuntimeRequirements::from_recipe(&input)?;
+    if begin.requirements.runtime.as_ref() != Some(&runtime) {
+        return Err(archive_error(
+            "the staged recipe runtime differs from the upload requirements",
+        )
+        .into());
     }
     sandbox
         .calls()

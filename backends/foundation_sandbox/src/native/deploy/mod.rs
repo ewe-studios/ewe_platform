@@ -36,6 +36,8 @@ pub struct CloudflareDeployment {
     pub image: ContainerImage,
     /// Token for sandbox calls.
     pub sandbox_token: Secret,
+    /// Optional runtime capability in the prepared project image.
+    pub program_runtime: Option<crate::shared::guest_deploy::CloudflareProgramRuntime>,
 }
 
 /// Failure stages for a Cloudflare deployment.
@@ -114,6 +116,15 @@ pub async fn cloudflare(
         plan.bindings.push(Binding::PlainText {
             name: HOST_IDENTITY_BINDING.to_string(),
             value: identity.to_string(),
+        });
+    }
+    if let Some(runtime) = request.program_runtime {
+        let value = serde_json::to_string(&runtime).map_err(|_| {
+            CloudflareDeploymentError::Input("cannot encode the program runtime capability")
+        })?;
+        plan.bindings.push(Binding::PlainText {
+            name: crate::shared::guest_deploy::PROGRAM_RUNTIME_BINDING.into(),
+            value,
         });
     }
     let container = plan

@@ -84,6 +84,7 @@ fn make_bundle(disk: &[u8], kernel: &[u8], expected: WorkloadMember) -> (Workloa
     let begin = WorkloadBegin {
         requirements: WorkloadRequirements {
             expected_id: None,
+            runtime: None,
             name: "transfer-test".parse().expect("sandbox name"),
             kind: WorkloadKind::Guest {
                 target: GuestBundleTarget {
@@ -107,9 +108,15 @@ pub(super) fn guest_upload() -> foundation_sandbox::shared::guest_deploy::Worklo
     }
     let (mut begin, bytes) = make_bundle(&disk, &kernel, member(&kernel));
     begin.requirements.kind = WorkloadKind::Guest {
-        target: GuestBundleTarget { driver: DriverId::Firecracker, arch },
+        target: GuestBundleTarget {
+            driver: DriverId::Firecracker,
+            arch,
+        },
     };
-    Box::pin(futures::stream::iter([WorkloadUpload::Begin(begin), WorkloadUpload::Chunk(bytes)]))
+    Box::pin(futures::stream::iter([
+        WorkloadUpload::Begin(begin),
+        WorkloadUpload::Chunk(bytes),
+    ]))
 }
 
 fn decoded(bytes: &[u8]) -> DecodedUpload<'static> {

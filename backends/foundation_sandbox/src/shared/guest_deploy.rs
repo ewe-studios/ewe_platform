@@ -56,6 +56,61 @@ pub struct WorkloadRequirements {
     /// The client’s saved instance, when it already has a route.
     #[serde(default)]
     pub expected_id: Option<crate::shared::ids::SandboxId>,
+    /// The runtime base and entry program required on a registered cloud host.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime: Option<ProgramRuntimeRequirements>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// Compatibility claims derived from the program's Sandboxfile.
+pub struct ProgramRuntimeRequirements {
+    /// The same runtime base reference that the program's recipe declares.
+    pub base: crate::shared::sandboxfile::BaseRef,
+    /// The executable named by CMD.
+    pub entry: String,
+}
+
+impl ProgramRuntimeRequirements {
+    /// Derive the runtime requirement for a program that runs in a prepared container.
+    /// # Errors
+    /// Rejects unsupported construction steps, unsafe bases, or a missing entry executable.
+    pub fn from_recipe(recipe: &[u8]) -> SandboxResult<Self> {
+        use crate::shared::sandboxfile::{BaseRef, Sandboxfile, StepKind};
+
+        let invalid = |reason: &str| SandboxError::InvalidSpec {
+            field: "Sandboxfile".into(),
+            reason: reason.into(),
+        };
+        let text =
+            std::str::from_utf8(recipe).map_err(|_| invalid("the program recipe is not UTF-8"))?;
+        let recipe = Sandboxfile::parse(text)?;
+        let mut base = None;
+        let mut entry = None;
+        for step in recipe.steps {
+            match step.kind {
+                StepKind::From(
+                    value @ (BaseRef::Alpine(_)
+                    | BaseRef::Image(_)
+                    | BaseRef::Docker(_)
+                    | BaseRef::Oci(_)),
+                ) => {
+                    base = Some(value);
+                }
+                StepKind::Cmd(command) => entry = command.into_iter().next(),
+                StepKind::Expose(_) => {}
+                _ => {
+                    return Err(invalid(
+                        "the Cloudflare program recipe uses an unsupported instruction",
+                    )
+                    .into())
+                }
+            }
+        }
+        Ok(Self {
+            base: base.ok_or_else(|| invalid("the program must declare a compatible base"))?,
+            entry: entry.ok_or_else(|| invalid("the program must declare an entry command"))?,
+        })
+    }
 }
 
 /// The execution format the host must accept before upload.
@@ -71,6 +126,45 @@ pub enum WorkloadKind {
         /// The target architecture and driver.
         target: GuestBundleTarget,
     },
+}
+
+/// Project binding with the verified container base and its entry executables.
+pub const PROGRAM_RUNTIME_BINDING: &str = "SANDBOX_PROGRAM_RUNTIME";
+
+/// The pinned base and executable list of this project's preprovisioned container.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct CloudflareProgramRuntime {
+    /// The image identity declared by the project's deployment.
+    pub base: crate::shared::sandboxfile::BaseRef,
+    /// The executable names verified when preparing the project image.
+    pub entries: Vec<String>,
+}
+
+impl CloudflareProgramRuntime {
+    /// Validate the caller's program requirements before receiving artifact bytes.
+    /// # Errors
+    /// Fails if this project cannot supply the requested base or executable.
+    pub fn confirm(
+        &self,
+        required: Option<&crate::shared::guest_deploy::ProgramRuntimeRequirements>,
+    ) -> SandboxResult<()> {
+        let Some(required) = required else {
+            return Err(SandboxError::InvalidSpec {
+                field: "runtime".into(),
+                reason: "the Cloudflare program must declare its runtime requirements".into(),
+            }
+            .into());
+        };
+        if required.base != self.base || !self.entries.contains(&required.entry) {
+            return Err(SandboxError::UnsupportedCapability {
+                capability:
+                    "the project image does not supply the declared program base and executable"
+                        .into(),
+            }
+            .into());
+        }
+        Ok(())
+    }
 }
 
 /// Host information confirmed before the client sends artifact bytes.

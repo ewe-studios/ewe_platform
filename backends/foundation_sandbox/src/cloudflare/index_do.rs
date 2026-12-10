@@ -16,17 +16,17 @@ use super::http::{simple_request, worker_response};
 use crate::shared::cloudflare::control::dispatch_streaming;
 use crate::shared::cloudflare::workload::preflight;
 use crate::shared::guest_deploy::{WorkloadPreflight, WorkloadRequirements};
-use crate::shared::rpc::{SandboxService, register_sandbox_service};
+use crate::shared::rpc::{register_sandbox_service, SandboxService};
 
-use crate::shared::BoxFuture;
 use crate::shared::cloudflare::SandboxIndex;
 use crate::shared::control::SandboxInfo;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::ids::{SandboxId, SlaveName};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::rpc::messages::ListResponse;
+use crate::shared::BoxFuture;
 
-use super::{INDEX_BINDING, INDEX_PREFIX, LIST_PATH, connect_error_response, read_bounded_body};
+use super::{connect_error_response, read_bounded_body, INDEX_BINDING, INDEX_PREFIX, LIST_PATH};
 
 const RECORD_PREFIX: &str = "sbx:";
 const WORKLOAD_PREFLIGHT_PATH: &str = "/ewe.sandbox.control.v1.SandboxService/WorkloadPreflight";
@@ -40,6 +40,7 @@ struct PromoteWorkload {
 
 struct WorkloadPreflightService {
     records: ListResponse,
+    runtime: Option<crate::shared::guest_deploy::CloudflareProgramRuntime>,
     limits: SandboxLimits,
 }
 
@@ -49,7 +50,7 @@ impl SandboxService for WorkloadPreflightService {
         _ctx: RpcCtx,
         request: Request<WorkloadRequirements>,
     ) -> impl std::future::Future<Output = ConnectResult<Response<WorkloadPreflight>>> {
-        let answer = preflight(&request.msg, &self.records.sandboxes)
+        let answer = preflight(&request.msg, &self.records.sandboxes, self.runtime.as_ref())
             .map(Response::new)
             .map_err(|error| {
                 error
@@ -76,16 +77,18 @@ pub struct SandboxIndexObject {
     limits: SandboxLimits,
     ctx: Ctx,
     writes: futures::lock::Mutex<()>,
+    env: worker::Env,
 }
 
 impl SandboxIndexObject {
     /// Use the Durable Object state and the exporting Worker's limits.
     #[must_use]
-    pub fn new(state: worker::State, limits: SandboxLimits, ctx: Ctx) -> Self {
+    pub fn new(state: worker::State, limits: SandboxLimits, ctx: Ctx, env: worker::Env) -> Self {
         Self {
             state,
             limits,
             ctx,
+            env,
             writes: futures::lock::Mutex::new(()),
         }
     }
@@ -241,6 +244,7 @@ impl SandboxIndexObject {
             &mut router,
             Arc::new(WorkloadPreflightService {
                 records: self.list().await?,
+                runtime: super::program_runtime(&self.env)?,
                 limits: self.limits.clone(),
             }),
         );

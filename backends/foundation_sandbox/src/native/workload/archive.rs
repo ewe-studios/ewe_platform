@@ -3,13 +3,13 @@
 use std::io::{self, Read, Write};
 use std::path::{Component, Path, PathBuf};
 
-use flate2::{Compression, read::GzDecoder, write::GzEncoder};
+use flate2::{read::GzDecoder, write::GzEncoder, Compression};
 use foundation_nativeapis::shared::vfs::{
     OpenMode, VfsDirectory, VfsFile, VfsFileSystem, VfsFileType,
 };
 use sha2::{Digest, Sha256};
 
-use super::{DeployInput, vfs::Cursor};
+use super::{vfs::Cursor, DeployInput};
 use crate::shared::guest_deploy::{
     GuestBundleMembers, WorkloadKind, WorkloadManifest, WorkloadMember,
 };
@@ -452,7 +452,12 @@ fn forward_archive<F: VfsFileSystem, T: VfsFileSystem>(
     writer.flush()?;
     drop(writer);
     let descriptor = digest(regular(stage, target)?, limits.max_unpack_bytes)?;
-    let mut tar = tar::Archive::new(GzDecoder::new(Cursor::new(regular(stage, target)?)));
+    let recipe = program_archive_recipe(Cursor::new(regular(stage, target)?), limits)?;
+    Ok((manifest(&recipe, None)?, descriptor))
+}
+
+fn program_archive_recipe(reader: impl Read, limits: &SandboxLimits) -> io::Result<Vec<u8>> {
+    let mut tar = tar::Archive::new(GzDecoder::new(reader));
     let mut recipe = None;
     let mut budget = Budget {
         bytes: limits.max_unpack_bytes,
@@ -480,8 +485,24 @@ fn forward_archive<F: VfsFileSystem, T: VfsFileSystem>(
             recipe = Some(bounded_text(entry, BuildLimits::default().max_file_bytes)?);
         }
     }
-    let recipe = recipe.ok_or_else(|| invalid("the archive has no Sandboxfile"))?;
-    Ok((manifest(&recipe, None)?, descriptor))
+    recipe.ok_or_else(|| invalid("the archive has no Sandboxfile"))
+}
+
+pub(super) fn program_runtime<F: VfsFileSystem>(
+    fs: &F,
+    source: &Path,
+    limits: &SandboxLimits,
+) -> io::Result<crate::shared::guest_deploy::ProgramRuntimeRequirements> {
+    let root = source_path(source)?;
+    let recipe = if fs.stat(&root).map_err(io::Error::other)?.file_type == VfsFileType::Directory {
+        let path = format!("{}/Sandboxfile", root.trim_end_matches('/'));
+        read_text(fs, &path, BuildLimits::default().max_file_bytes)?
+    } else {
+        let file = Cursor::new(regular(fs, &root)?).take(limits.max_unpack_bytes);
+        program_archive_recipe(file, limits)?
+    };
+    crate::shared::guest_deploy::ProgramRuntimeRequirements::from_recipe(&recipe)
+        .map_err(io::Error::other)
 }
 
 #[derive(serde::Deserialize)]

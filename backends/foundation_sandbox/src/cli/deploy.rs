@@ -86,7 +86,32 @@ enum DeployTarget {
         /// File that holds the sandbox bearer token.
         #[arg(long)]
         token_file: PathBuf,
+        /// Project manifest that declares the prepared container base and executable names.
+        #[arg(long)]
+        program_runtime: Option<PathBuf>,
     },
+}
+
+async fn read_program_runtime(
+    files: &NativeFs,
+    path: Option<PathBuf>,
+) -> Result<Option<crate::shared::guest_deploy::CloudflareProgramRuntime>, TaskError> {
+    let Some(path) = path else {
+        return Ok(None);
+    };
+    let limit = crate::shared::limits::SandboxLimits::default().max_message_bytes;
+    let bytes = files
+        .read_file_prefix_async(path, (limit as u64).saturating_add(1))
+        .await
+        .map_err(|_| input("cannot read the program runtime manifest"))?;
+    if bytes.len() > limit {
+        return Err(input(
+            "the program runtime manifest exceeds the message limit",
+        ));
+    }
+    serde_json::from_slice(&bytes)
+        .map(Some)
+        .map_err(|_| input("cannot decode the program runtime manifest"))
 }
 
 /// Register the deployment task for command hosts.
@@ -108,7 +133,7 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
     if task.cancellation().is_cancelled() {
         return Err(TaskError::Cancelled);
     }
-    let (name, worker_main, guest_image, token_file) = match args.target {
+    let (name, worker_main, guest_image, token_file, program_runtime) = match args.target {
         None => return deploy_workload(task, args).await,
         Some(DeployTarget::Fetch { host, name, path }) => {
             return fetch_workload(task, host.as_ref(), &name, path).await;
@@ -118,7 +143,8 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
             worker_main,
             guest_image,
             token_file,
-        }) => (name, worker_main, guest_image, token_file),
+            program_runtime,
+        }) => (name, worker_main, guest_image, token_file, program_runtime),
         #[cfg(feature = "deployment-project-task")]
         Some(DeployTarget::Project { command }) => return project::run(task, command).await,
     };
@@ -160,6 +186,7 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
         .canonicalize_path_async(worker_main)
         .await
         .map_err(|_| input("cannot open the Worker entry module"))?;
+    let program_runtime = read_program_runtime(&files, program_runtime).await?;
     let env = task.require::<TaskEnv>()?;
     let result = cloudflare_on_native_host(
         task.context(),
@@ -169,6 +196,7 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
             worker_main,
             image: ContainerImage::LocalImage(guest_image),
             sandbox_token: Secret::new(sandbox_token),
+            program_runtime,
         },
     )
     .await

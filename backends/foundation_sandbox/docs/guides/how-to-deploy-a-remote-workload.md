@@ -7,9 +7,54 @@ The client checks the host architecture before it prepares the upload.
 
 ## Deploy a program to a registered Cloudflare project
 
-Use an operator build that includes the Cloudflare workload control plane.
-Provision the project separately with a container image that includes the program's interpreter.
-The registered project supplies the container image for this workflow.
+Use matching preview builds of the client, Worker, and Linux guest command.
+Public release v0.0.8 does not include the named program deploy or runtime manifest options.
+The project administrator builds and publishes the container image once.
+The client uploads program files to that prepared runtime.
+A program deployment does not build or select a new container image.
+
+### Prepare the project runtime
+
+Follow the [control plane provisioning guide](../../../../docs/sandbox.md#deploy-a-cloudflare-control-plane).
+Build the [sandbox Worker and Linux guest command](../../../../infrastructure/sandbox_worker/README.md)
+from the same preview revision as the client. In a provisioning directory, put
+the Linux AMD64 guest command at `agent_sandbox` and write this `Dockerfile`.
+
+```dockerfile
+FROM docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419
+RUN command -v python3 && python3 --version
+COPY agent_sandbox /usr/local/bin/agent_sandbox
+RUN chmod 0755 /usr/local/bin/agent_sandbox && mkdir -p /workspace
+EXPOSE 1024
+CMD ["/usr/local/bin/agent_sandbox", "slave", "--listen", "tcp:0.0.0.0:1024"]
+```
+
+Write `program-runtime.json` in the same provisioning directory.
+
+```json
+{
+  "base": {
+    "Oci": "docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419"
+  },
+  "entries": ["python3"]
+}
+```
+
+Use the deployment credentials described in the provisioning guide.
+Build the image and give the runtime manifest to the project provisioning command.
+
+```sh
+docker build --platform linux/amd64 -t ewe-python-project:local .
+ewe_sandbox deploy cloudflare --name ewe-python-project \
+  --worker-main /path/to/sandbox_worker/build/index.js \
+  --guest-image ewe-python-project:local \
+  --token-file /path/to/private/control-token \
+  --program-runtime ./program-runtime.json
+```
+
+The deployment command publishes the prepared container and records its base and approved commands.
+
+### Deploy from the client
 
 On the client, register the existing project with its private control-plane token file.
 
@@ -19,10 +64,10 @@ ewe_sandbox hosts add cloudflare edge \
   --token-file /path/to/private/control-token
 ```
 
-Make the project directory contain this `Sandboxfile` and its Python program.
+Create `my-app/` separately from the provisioning directory. Put this `Sandboxfile` in it.
 
 ```dockerfile
-FROM alpine:3.22
+FROM oci:docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419
 CMD ["python3", "service.py"]
 EXPOSE 8021
 ```
@@ -65,6 +110,8 @@ Both deploy commands return the same sandbox identifier when the project files s
 The fetch command uses the saved control-plane session and returns `cloudflare-project-a-python`.
 The last list has no row for the stopped sandbox.
 Keep the token file private. Remove local credentials for a disposable endpoint after the test.
+The preflight rejects a different base digest or an unapproved startup command before upload.
+The active name continues to serve its previous program after a rejection.
 Worker module publication through a configured project authority remains pending.
 
 ## Deploy a project directory

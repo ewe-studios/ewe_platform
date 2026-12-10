@@ -851,3 +851,13 @@ The corrected fixture verifies the saved route before name-only Exec and Stop.
 A two-peer Linux fixture moved Create onto the overlay before Lookup.
 Both managed mutual Transport Layer Security and explicit bearer credentials returned terminal Create results.
 Issue #1808 still reproduces on the physical Mac and Tower path.
+
+## Verify Cloudflare program compatibility before upload
+
+A program recipe that names Alpine does not declare that it needs Python.
+A prepared runtime declares its base reference and the executable names that its image supplies.
+The client reads the recipe before packaging. The project checks the requirements before staging.
+The receiver checks the claim before reading artifact chunks.
+Activation checks that the uploaded Sandboxfile matches the claim.
+The existing reference parser accepts an image digest without a tag.
+Use that form in both the provisioning manifest and the program recipe.

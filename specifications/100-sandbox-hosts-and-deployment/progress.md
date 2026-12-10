@@ -1106,7 +1106,7 @@ The teardown removes both fixture credentials from the client and deployment scr
 ### Final source verification
 
 The rebased program source passes strict Linux and WebAssembly (Wasm) checks.
-Seven receipt, lifecycle, and preflight tests pass.
+Four local receipt, lifecycle, and preflight tests pass.
 The final Worker bundle and static guest pass three local workerd and Docker fixtures.
 The Python fixture verifies HEAD status 204, GET status 200, and an independent GET status 404.
 The race starts with a named generation. Two replacement receipts compete, and only one succeeds.
@@ -1174,3 +1174,20 @@ Both private roots and the disposable listener were removed.
 The [native Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/48456559027/job/148857013858) tested `dc7df8fca03e31fa3ada41a97063f72ef95aec6f`.
 The `private_windows_file_reopens_and_rejects_inherited_acl` and positional cursor tests passed.
 [Issue #1778](https://github.com/ewe-studios/ewe_platform/issues/1778) is closed.
+
+## Check a prepared Cloudflare program runtime
+
+The earlier two-project run used a preprovisioned container that supplied Python.
+Its program declared Alpine. That result proves scoped upload and name isolation.
+
+The new guide separates image preparation and program upload.
+The provisioning command records the container base and approved executable names.
+The program recipe names the same pinned Python image and starts `python3`.
+The project's Dockerfile checks Python 3.12.16 before it builds the runtime image.
+
+A local workerd and Docker run used separate provisioning and program directories.
+The ordinary client returned `cloudflare-ordinary-cli-python` and kept the identifier on repeat.
+A different base, a different digest, and an unapproved executable each failed preflight.
+The Worker log shows no additional stage requests during the three rejections.
+An independent fetch returned the original response. Stop left an empty list.
+This run verifies the runtime contract locally. Publication of Worker modules stays open.

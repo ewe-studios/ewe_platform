@@ -89,12 +89,12 @@ impl GuestBuild {
     /// Supply the build capability for this client context.
     pub fn new(
         run: impl Fn(
-            PathBuf,
-            crate::shared::spec::GuestArch,
-        ) -> crate::shared::BoxFuture<'static, Result<(), NamedHostError>>
-        + Send
-        + Sync
-        + 'static,
+                PathBuf,
+                crate::shared::spec::GuestArch,
+            ) -> crate::shared::BoxFuture<'static, Result<(), NamedHostError>>
+            + Send
+            + Sync
+            + 'static,
     ) -> Self {
         Self { run: Box::new(run) }
     }
@@ -385,10 +385,31 @@ where
         &route.session.probe,
     )
     .await?;
+    let cloudflare = route
+        .session
+        .probe
+        .reports
+        .iter()
+        .any(|report| report.driver == DriverId::CloudflareContainer);
+    let runtime = match &input {
+        DeployInput::ProjectOrArchive(path) if cloudflare => {
+            let source = Arc::clone(&files.source);
+            let path = path.clone();
+            let settings = limits.clone();
+            Some(
+                background(move || {
+                    archive::program_runtime(&SyncFs::from_arc(source), &path, &settings)
+                })
+                .await?,
+            )
+        }
+        _ => None,
+    };
     let mut requirements = WorkloadRequirements {
         name: request.name.clone(),
         kind,
         expected_id: route.saved.as_ref().map(|saved| saved.id.clone()),
+        runtime,
     };
     let preflight = route
         .session
@@ -404,13 +425,7 @@ where
             "the selected workload changed after registration",
         ));
     }
-    if route
-        .session
-        .probe
-        .reports
-        .iter()
-        .any(|report| report.driver == DriverId::CloudflareContainer)
-    {
+    if cloudflare {
         requirements.expected_id = preflight.existing_id;
     }
     progress(DeployProgress::Accepted);
@@ -496,7 +511,7 @@ async fn finish_activation(
 ) -> Result<WorkloadResult, NamedHostError> {
     use crate::shared::driver::{CreateArtifactStage, CreateProgress};
     use crate::shared::guest_deploy::WorkloadActivationEvent;
-    use futures::future::{Either, select};
+    use futures::future::{select, Either};
 
     let clock = ctx.clock();
     let mut download = None;

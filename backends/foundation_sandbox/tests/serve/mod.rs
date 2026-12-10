@@ -284,6 +284,7 @@ fn tcp_needs_token() {
             use foundation_sandbox::shared::guest_deploy::{WorkloadKind, WorkloadRequirements};
             let requirements = WorkloadRequirements {
                 expected_id: None,
+                runtime: None,
                 name: "auth-proof".parse().expect("sandbox name"),
                 kind: WorkloadKind::Program {
                     arch: foundation_sandbox::shared::spec::GuestArch::host(),
@@ -605,7 +606,10 @@ fn https_authenticates_and_returns_identity() {
 
 mod create_progress;
 
-#[cfg(all(feature = "workload-delivery", any(target_os = "linux", target_os = "macos")))]
+#[cfg(all(
+    feature = "workload-delivery",
+    any(target_os = "linux", target_os = "macos")
+))]
 mod workload_staging;
 
 #[cfg(feature = "native-lan")]
@@ -681,8 +685,10 @@ fn private_log_rotates_or_truncates_at_its_configured_limit() {
         ))
         .expect("open log");
         block_on_future_scoped(async {
-            log.event(tracing::Level::INFO, "test", "before-rotation").await;
-            log.event(tracing::Level::INFO, "test", "after-rotation").await;
+            log.event(tracing::Level::INFO, "test", "before-rotation")
+                .await;
+            log.event(tracing::Level::INFO, "test", "after-rotation")
+                .await;
         });
         let path = ServerLog::path(&root.0);
         let contents = std::fs::read_to_string(&path).expect("current log");

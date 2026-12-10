@@ -18,6 +18,20 @@ For a Linux program, check the architecture and container support.
 A Worker-only target denies a Linux program before staging.
 Return an error when the host identity, saved route, or capability changes.
 
+## Project image and program compatibility
+
+The project provisions its container image in its own deployment plan.
+The project Dockerfile selects a pinned base and checks that its runtime interpreter is available.
+The project records the base and available interpreter names for its registered control plane.
+The program has a separate directory and Sandboxfile.
+Its Sandboxfile declares the required base and the interpreter that starts the program.
+Use the existing base reference representation, including the image digest when the recipe pins it.
+The client reads these requirements before it packages or sends program bytes.
+The registered project rejects an incompatible base or interpreter before upload.
+The stage receiver checks the same claims before consuming artifact bytes.
+Activation compares the staged Sandboxfile with its declared runtime requirements.
+The negative proof observes zero uploads and an unchanged running workload.
+
 ## Program streams
 
 The Worker authenticates the call before it reads the first envelope.
