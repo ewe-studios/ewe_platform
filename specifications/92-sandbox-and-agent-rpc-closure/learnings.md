@@ -1358,3 +1358,11 @@ It uses HTTPS to the ingress and cleartext HTTP/2 from the ingress to its servic
 That receipt does not verify a direct TLS connection by the native HTTP/2 transport.
 The regression now checks that encrypted URI schemes fail before address resolution.
 [Issue #1883](https://github.com/ewe-studios/ewe_platform/issues/1883)
+
+## Feature 14 transport verification
+
+The injected TLS endpoint binds a resolved address to an expected authority.
+The server sees no remote procedure call (RPC) if trust or name verification fails.
+The pump completes protocol negotiation before sending any HTTP/2 bytes.
+A caller can configure one authority without adding TLS to the static guest.
+The local test uses zero shutdown grace to bound cleanup for rejected handshakes.

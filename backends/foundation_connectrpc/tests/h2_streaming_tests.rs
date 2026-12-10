@@ -546,3 +546,7 @@ async fn handshake_timeout_fails_a_call_to_a_silent_peer() {
         "the call must fail near the 200 ms handshake timeout, took {took:?}"
     );
 }
+
+#[cfg(feature = "netio-defaults")]
+#[path = "h2_streaming_tests/tls.rs"]
+mod tls;

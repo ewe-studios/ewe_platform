@@ -2115,3 +2115,15 @@ The new regression failed before the guard. It now passes with the other 15 dial
 Strict Clippy passes for the ConnectRPC library and the stream test.
 Feature 14 still requires Transport Layer Security (TLS) with a verified certificate and negotiated HTTP/2.
 [Issue #1883](https://github.com/ewe-studios/ewe_platform/issues/1883)
+
+## Feature 14 direct secure client
+
+The native HTTP/2 client completes an encrypted call against a local server.
+Five Transport Layer Security (TLS) cases check trust, identity, negotiation, and authority.
+The full Linux ConnectRPC fixture suite passes. The cleartext dial tests pass (4).
+The streaming suite passes (17), including all five new cases.
+Targeted strict Clippy and the native no-default transport profile pass.
+The Linux x86-64 musl slave profile checks successfully. Its normal graph has no Rustls.
+The Windows GNU target checks the TLS library with the NetIO default feature set.
+The full Windows cross check stops in the Zstandard C build.
+Feature 07 owns the separate hosted Cloud Run proof.
