@@ -48,7 +48,7 @@ Updated 2026-12-10.
 
 ## Blockers
 
-Hello delivery waits for the corrected embedded iOS run.
+The Hello host cases pass. The aggregate check still has two build failures.
 Stories 02 and 03 still need Rust acceptance results and consumer demonstrations.
 The specification lock remains pending until the executable scenarios are ready.
 
@@ -271,5 +271,13 @@ The remote images are 1080 by 2400 pixels. The update changes 19,037 pixels in t
 
 ### Verify the corrected embedded iOS launcher
 
-The corrected embedded iOS run waits for its simulator bridge build.
+The corrected embedded iOS case passes on the iPhone 17e simulator.
+The Rust acceptance test and XCTest each report one passed case and zero failures.
+The run checks the `f7ec3f4c2` harness and its freshly linked simulator bridge.
+The selected window shows two full `hello` cards.
+The result bundle and capture are in `cross-ios` under the local evidence directory.
 The earlier iOS server-backed result uses the public server stub migration in `0f954f5ed`.
+
+The aggregate hosted run fails the strict native build script check and the broad macOS Todo build.
+[Native build script issue](https://github.com/ewe-studios/ewe_platform/issues/1833)
+[Todo build issue](https://github.com/ewe-studios/ewe_platform/issues/1718)

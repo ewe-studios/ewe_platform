@@ -215,6 +215,8 @@ During the overlap, the simulator kills one test runner before its test connecti
 An isolated retry reuses the signed test application and runner without a Swift rebuild.
 It forwards the saved loopback ports to the active fixture.
 The retry sees both greetings and checks that the update needs no extra request.
+The corrected embedded run reuses the Swift build directory after it compares the Swift sources.
+It links the new simulator bridge. XCTest and the Rust acceptance test both pass.
 [Simulator reservation issue](https://github.com/ewe-studios/ewe_platform/issues/1814)
 
 ## 20. A visible greeting needs its native accessibility value
