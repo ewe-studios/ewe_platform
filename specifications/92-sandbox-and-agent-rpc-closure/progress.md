@@ -2198,3 +2198,13 @@ The guest built the exact `adf09b85ea0446bcce6ae5f9b4f6d18c9309dc78` operator wi
 Four representative tests from the hosted Windows profile passed inside the guest.
 The full Windows provisioning gate remains open in [issue #444](https://github.com/ewe-studios/ewe_platform/issues/444).
 The [trial guide](../../ci/platform-images/tower-windows-native.md) records the image digest, flags, cases, and cleanup.
+
+### Reuse verified Firecracker fixture bytes across Linux profiles
+
+The first Dark Tower Linux trial completed the operator profile.
+A later installer profile reached the package runner time limit during a repeated guest download.
+The optional private test cache keeps one verified copy of the 108 MB root file system.
+A second process reused the same file in 1.20 seconds and checked its full digest.
+The loopback test also detects a changed cache entry with the same size.
+The required network test still uses a fresh temporary directory.
+[#1897](https://github.com/ewe-studios/ewe_platform/issues/1897)

@@ -1408,3 +1408,10 @@ The wider provisioning step reported GitHub download errors for other tools.
 The test archive also had two file paths that differed only in letter case.
 The scoped extraction excluded the unused uppercase record and retained the lowercase one.
 See [issue #1891](https://github.com/ewe-studios/ewe_platform/issues/1891).
+
+### A short prefix cannot predict a large download
+
+Several Linux profiles run the real Firecracker artifact test in fresh processes.
+A fast prefix does not guarantee that a complete transfer fits the command budget.
+Reuse the verified bytes across profiles in a private test directory.
+Check the pinned length and digest each time a test reads the reused file.

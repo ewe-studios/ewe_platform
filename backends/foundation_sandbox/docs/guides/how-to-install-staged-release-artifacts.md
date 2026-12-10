@@ -35,3 +35,20 @@ For the recorded named-host workflow, use the create, execute, and stop commands
 
 Use these same artifact names in the [Mac-to-Linux named two-driver guide](how-to-run-two-drivers-from-macos.md).
 The staged boot check covers AMD64 Firecracker. See the [acceptance record](README.md#release-and-builds) for other platforms.
+
+## Repeat the Linux artifact tests
+
+Start with a private directory that all test profiles in the same run can access.
+The Firecracker test stores the pinned root file system there after its first download.
+Every later profile checks the cached size and Secure Hash Algorithm 256 (SHA-256) digest.
+A damaged cache entry fails the test. Use a new private directory to fetch the file again.
+
+```sh
+mkdir -m 700 /path/to/private-cache
+EWE_SANDBOX_TEST_ROOTFS_CACHE=/path/to/private-cache \
+  cargo run --locked --profile uat -p foundation_ci -- run foundation_sandbox --step test
+```
+
+Replace the example path with your test directory.
+A run with `EWE_SANDBOX_E2E_REQUIRED=1` downloads the pinned artifact into a fresh temporary directory.
+This cache only supplies the test fixture. It is separate from the installer and its release catalog.
