@@ -45,3 +45,19 @@ A local Workers AI fixture can hold the second server-sent event until the clien
 The test checks that both protocol clients receive text before the provider sends the remainder.
 The hosted proof uses the real Workers AI binding.
 It verifies public streaming and terminal handling through each protocol. Provider event timing comes from the local REST check.
+
+### Feature 00 hosted Worker fixture
+
+The initial 404 comes before the deployment route is ready.
+The authorized route later returns the test gate's marked HTTP 401.
+The generated WebAssembly (Wasm) default export is a Worker entry-point class.
+The test subclasses that class and calls its instance method with the platform context.
+The trusted curl client verifies the transport certificate.
+The local Python client used an incomplete trust store and failed before the application request.
+
+The deployed mock returned HTTP 404 when the example used the mock
+`workers.dev` route. The test uses a named HTTP service binding instead.
+The temporary fixture sends only the configured model request through that
+binding. The provider response still runs through the example's client and
+parser.
+[Cloudflare HTTP service bindings](https://developers.cloudflare.com/workers/runtime-apis/bindings/service-bindings/http/)

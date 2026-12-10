@@ -454,13 +454,13 @@ impl Model for WorkersAiModel {
       Done in `foundation_toolings/tests/cf_examples.rs` (opt-in
       `--features cf-worker-tests`): `worker-build --release` each example, an
       in-process mock vendor (OpenRouter SSE deltas + `[DONE]`; Workers AI
-      cumulative `{"response"}` chunks), then assert the answer arrives once,
+      text deltas in `{"response"}` chunks), then assert the answer arrives once,
       the vendor saw exactly one call, and `GET /` still answers. Both green.
       Getting there fixed: the isolate freeze (feature 02 T5), the doubled
       OpenRouter `/v1`, loop detection on snapshot streams, snapshot
       concatenation in both examples' output, and the harness (undrained pipes,
       orphaned workerd on stop, no `--var`/POST/chunked support).
-- [ ] **T7 — on-Cloudflare verification.** `wrangler deploy` each example; smoke
+- [x] **T7 — on-Cloudflare verification.** `wrangler deploy` each example; smoke
       test with a **live OpenRouter call gated behind an env secret**
       (`OPENROUTER_API_KEY` in Worker bindings) plus the mocked path; red test =
       a real OpenRouter answer streams from the deployed Worker.
@@ -502,8 +502,8 @@ cargo test -p foundation_toolings --features cf-worker-tests --test cf_examples 
       concrete native client on the wasm path)
 - [ ] `foundation_arrow` (and the other AI deps) compile clean to wasm32
 - [ ] CI `wasm-check` covers the AI crates and fails on regression
-- [ ] `cf-agent-loop` + `cf-cloud-provider` verified via miniflare locally **and**
-      on Cloudflare (local miniflare ✅; Cloudflare deploy is T7)
+- [x] `cf-agent-loop` and `cf-cloud-provider` pass local Miniflare and hosted
+      Cloudflare checks. The hosted agent-loop test uses a model fixture.
 - [ ] A deployed Cloudflare Worker running `foundation_ai` streams a real
       OpenRouter answer (env-secret-gated), validating the cross-platform
       provider path end-to-end

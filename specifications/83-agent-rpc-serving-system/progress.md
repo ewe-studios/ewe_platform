@@ -376,3 +376,27 @@ The provider lookup confirms all disposable Workers are absent.
   The current native manifest supports one TCP listener. The earlier dual-listener requirement remains open.
 
 [Spec92 deployed and manifest receipts](../92-sandbox-and-agent-rpc-closure/progress.md) · [Workerd transport issue #1830](https://github.com/ewe-studios/ewe_platform/issues/1830)
+
+### Feature 00 deployed provider stream
+
+The `cf-cloud-provider` example streams a real OpenRouter reply on the approved Cloudflare account.
+The test uses the generated WebAssembly (Wasm) entry point and an authenticated disposable Worker.
+It waits for the Workers route and checks the fixture's expected HTTP 401 before it installs any provider secret.
+The authenticated stream returns HTTP 200, 16 text frames, 182 characters, and terminal completion.
+The first text arrives at 1.880 seconds. Completion arrives at 2.298 seconds.
+The test removes the Worker `ewe-t7-router-entry-79005ebb8839`.
+
+The `cf-agent-loop` example returns HTTP 200 and the exact text
+`Deployed mock provider ready.` for a nonempty prompt on Cloudflare.
+An HTTP service binding connects the example to a disposable mock Worker.
+The mock checks the method, account path, and synthetic model credential.
+It returns answer fragments followed by the end marker.
+The test uses the same patched Wasm module as the local workerd check.
+
+The provider reports HTTP 404 for the deleted Workers
+`ewe-t7-router-entry-79005ebb8839`, `ewe-t7-loop-bf07a849b50f`,
+and `ewe-t7-mock-bf07a849b50f`. Readback also confirms removal of the
+earlier T7 fixture variants. The test removes its caller credential.
+
+The tracked local Miniflare test passes on Linux. It also rejects a prompt
+above the request limit before a second model call.
