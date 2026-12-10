@@ -92,3 +92,59 @@ A private host test without `/dev/kvm` fails before the monitor starts.
 A malformed kernel fails after monitor startup and leaves no transient run directory.
 A broken-pipe signal leaves the guest running. A hangup ends the monitor and helper.
 A controller killed during a live guest also ends its monitor and helper.
+
+### Arm64 package measurements
+
+The Arm64 builds use the same Rust version and release settings as AMD64.
+The GNU cross-build uses the Debian C library and keeps the Cortex-A53 mitigation.
+The monitor and its Python guest run on the Apple M5 Linux test host.
+
+| File | Bytes | Compressed bytes |
+| --- | ---: | ---: |
+| External-monitor operator | 49,576,832 | 17,794,960 |
+| Official Firecracker 1.18.0 executable | 3,623,592 | 1,463,012 |
+| Linked operator | 53,757,296 | 19,194,217 |
+| Embedded guest | 3,584,608 | 1,663,526 |
+| Existing separate guest | 4,299,976 | 1,989,035 |
+| Python guest image | 134,217,728 | 17,936,601 |
+
+The transferred Arm64 Python disk uses 134,217,728 bytes on disk.
+The linked operator uses 63,755 fewer compressed bytes than the external pair.
+These measurements use the first verified linked binaries before the KVM worker change.
+The Arm64 guest repeats the two-service test with only the operator in its program directory.
+Both guests report `aarch64` and Linux 6.1.155.
+
+### Preview acceptance for the reviewed candidate
+
+The candidate is `6aeccaa7b050c504e0945833c4bd52ef9f682bc3`.
+The packaged AMD64 executable has SHA-256
+`69a7bec7a5e354c1ec4b7ed9fee95d259918c40a92c8312d3d21d0b16229d885`.
+The rebuilt Arm64 executable has SHA-256
+`c467d07152928556afcd3fbeff89158d9d48441d4ba0911570d76412e5616867`.
+
+| Acceptance check | Evidence and scope |
+| --- | --- |
+| Linked host and public commands | The staged package installs its guest and boots without an external monitor. Public help omits the private role. Direct execution of that role fails. |
+| Build targets | The complete GNU operator builds for AMD64 and Arm64 with Rust 1.98.0. The linked workspace is excluded from the platform workspace. |
+| Existing driver | All 14 focused Linux libkrun driver tests pass. The Tower has no system libkrun library for a physical boot. |
+| Shared stable revision | The package, installed external override, submodule and driver use Firecracker 1.18.0 from the same stable commit. |
+| Drift rejection | The check rejects a different submodule revision, a changed API digest and a changed filter. All 41 nested locks pass. Continuous integration (CI) compares regenerated driver files with Git. |
+| Runtime API | Each networked guest uses instance inspection, machine configuration, boot source, disk, network, virtual socket and instance start. The configured guest then accepts execution and stop. |
+| Kernel refusal | The AMD64 package rejects an absent device and a device that refuses the KVM control call. It starts no monitor and creates no transient run. |
+| Network continuity | The AMD64 package and tested Arm64 host return both guest identifiers on separate loopback ports. The second guest remains available after the first stops. |
+| Startup and timeout | An invalid kernel and a paused monitor both fail on AMD64. The timeout occurs during application programming interface (API) startup. Both children and transient files are gone. |
+| Signals and controller exit | A broken-pipe signal leaves the guest active. Hangup and controller loss stop the linked monitor and helper. Restart removes the stale run directory. |
+| Installed override | The same AMD64 package selects the verified upstream executable with `EWE_FIRECRACKER`. Both guests pass the same network and clean-stop checks. |
+| Production filters | Both architecture builds use the recorded upstream policy bytes. The host reports seccomp mode 2 and one filter for each checked monitor thread. |
+| Lean guest | The locked `cli,slave` dependency trees exclude Firecracker and deployment crates. Both static executables run the guest command path. |
+| Packaging decision | The tables give measured binary and disk sizes. Public package selection and a separate guest release remain owner decisions. |
+
+The physical tests use the production syscall filters in preview packages.
+They do not validate a production jailer or equivalent filesystem and identity isolation.
+Per-stage cancellation coverage remains separate from the proven startup, timeout and controller failures.
+No linked public release is enabled.
+
+The exact Arm64 candidate runs on the Apple M5 Debian host with kernel 6.12.121 and nested KVM.
+Both guests report Arm64 and Linux 6.1.155. Each service returns its own identifier.
+The second service stays reachable after the first guest stops. Both ports then close.
+Both monitor processes and transient directories disappear. The source disk keeps its checksum.
