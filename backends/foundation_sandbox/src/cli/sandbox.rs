@@ -1558,11 +1558,28 @@ async fn resolve_serve_listen(
     {
         None
     } else {
-        Some(
-            crate::cli::hosts::local_socket(ctx)
-                .await
-                .map_err(|error| named_failure(&error))?,
-        )
+        let socket = crate::cli::hosts::local_socket(ctx)
+            .await
+            .map_err(|error| named_failure(&error))?;
+        let parent = socket
+            .parent()
+            .ok_or_else(|| usage("the local listener socket needs a parent directory"))?;
+        let files = ctx
+            .get::<foundation_nativeapis::native::vfs::NativeFs>()
+            .ok_or_else(|| failure(&SandboxError::HostNotConfigured.into()))?;
+        files
+            .create_directory_tree_async(parent.to_path_buf(), 0o700)
+            .await
+            .map_err(|error| {
+                failure(
+                    &SandboxError::Io {
+                        op: "open the local listener directory".into(),
+                        message: error.to_string(),
+                    }
+                    .into(),
+                )
+            })?;
+        Some(socket)
     };
     #[cfg(not(all(unix, feature = "deploy-cloudflare-cli")))]
     let default_socket = None;

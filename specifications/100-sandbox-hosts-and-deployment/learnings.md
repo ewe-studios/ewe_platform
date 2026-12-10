@@ -1173,3 +1173,11 @@ The installer verifies the pinned Firecracker binary in its managed cache before
 The operator's configured executable can pass the driver probe while the installer still needs that managed binary.
 The virtual Linux host times out to GitHub and to the hosted model endpoint over Hypertext Transfer Protocol Secure (HTTPS).
 The arm64 guest route still returns local capabilities. Record its transport timeout at ChatStream separately.
+
+### A short local socket path needs its state directory
+
+A fresh configuration can have a valid socket path and no state directory.
+The default listener binds before the manager creates that directory.
+A long checkout uses a private temporary run directory. That path already exists when binding starts.
+Use a fresh short path in the tampered-record fixture to exercise the ordinary state directory.
+Create the implicit socket parent at server startup. Preserve the client discovery behavior and caller-supplied socket paths.

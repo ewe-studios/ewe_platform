@@ -613,9 +613,9 @@ fn stop_operator_fixture(child: &mut std::process::Child) -> bool {
 fn implicit_network_discovery_rejects_a_tampered_record_without_socket_fallback() {
     use std::process::Stdio;
 
-    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join(format!(".local-test-{}", std::process::id()));
-    std::fs::create_dir_all(&directory).expect("create a private external process fixture");
+    let directory =
+        std::path::Path::new("/tmp").join(format!("ewe-cli-local-test-{}", std::process::id()));
+    std::fs::create_dir(&directory).expect("create a clean external process fixture");
     let command = || {
         let mut child = Command::new(env!("CARGO_BIN_EXE_ewe_sandbox"));
         child
@@ -635,10 +635,8 @@ fn implicit_network_discovery_rejects_a_tampered_record_without_socket_fallback(
         let mut ready = false;
         for _ in 0..50 {
             if !directory.join(".server.json").exists() {
-                assert!(
-                    unix_server.try_wait().unwrap().is_none(),
-                    "serve exited before discovery"
-                );
+                let exited = unix_server.try_wait().expect("poll the local listener");
+                assert!(exited.is_none(), "serve exited before discovery: {exited:?}");
                 std::thread::sleep(std::time::Duration::from_millis(100));
                 continue;
             }

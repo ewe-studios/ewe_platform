@@ -1684,3 +1684,12 @@ The outer Debian host also times out before receiving an HTTP response from the 
 Arm64 hosted model streaming remains open. The successful Tower model receipt does not close it.
 The named Cloudflare preset also remains open. The current client explicitly rejects its missing startup path.
 The second-preset scenario remains open because the catalog currently accepts only the agent service base.
+
+### Create the implicit Unix listener directory
+
+The Linux operator test exited before the control plane could publish a listener record.
+The exact hosted image reproduced the startup error on Dark Tower.
+The child exited with code 125. The kernel reported that the socket parent did not exist.
+The server now prepares the implicit socket directory through its injected filesystem before binding.
+The test still rejects a tampered record while the socket is available.
+[#1888](https://github.com/ewe-studios/ewe_platform/issues/1888)
