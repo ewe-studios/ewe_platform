@@ -2007,6 +2007,10 @@ It then signals stop and verifies the task wakes after the signal.
 All three file descriptor tests pass in the original Linux feature profile.
 The stop test also passes 25 consecutive runs of the same test executable.
 Strict lint passes for the configured native virtual file system feature profile.
+
+The [hosted Linux native API job](https://github.com/ewe-studios/ewe_platform/actions/runs/48464336207/job/148882957869) passed at `c3122e7dc`.
+The stop-signal test passed in the original feature profile and in all 12 configured Linux profiles.
+Issue #1811 is closed.
 Those 25 runs each perform four readiness checks and wake in 32 to 111 microseconds.
 
 ## Verify the sandbox packaging follow-ups
