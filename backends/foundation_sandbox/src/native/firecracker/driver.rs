@@ -20,12 +20,13 @@ use std::time::Duration;
 use foundation_compact::Instant;
 use foundation_context::Ctx;
 use foundation_core::valtron::{
-    execute, from_future, send, task, Stream as ValtronStream, TaskStatus,
+    Stream as ValtronStream, TaskStatus, execute, from_future, send, task,
 };
-use futures::future::{select, Either};
+use futures::future::{Either, select};
 
+use super::linked::{self, LinkedRuntime, MONITOR_CHANNEL, MONITOR_ROLE};
 use crate::native::artifacts::{
-    firecracker_default_root, firecracker_default_root_with_progress, ArtifactStore,
+    ArtifactStore, firecracker_default_root, firecracker_default_root_with_progress,
 };
 use crate::native::driver_files::{
     file_error, files, kvm_is_openable, path_exists, remove_run_dir_logged, tail,
@@ -39,22 +40,22 @@ use crate::native::firecracker::generated::machine_config::MachineConfiguration;
 use crate::native::firecracker::generated::network_interfaces::NetworkInterface;
 use crate::native::firecracker::generated::vsock::Vsock;
 use crate::native::firecracker_network::{
-    GuestNetworkConfig, NetworkLogShutdown, NetworkRuntime, FRAME_DESCRIPTOR,
+    FRAME_DESCRIPTOR, GuestNetworkConfig, NetworkLogShutdown, NetworkRuntime,
 };
+use crate::shared::BoxFuture;
 use crate::shared::driver::{
     Capabilities, CreateProgress, HostCheck, HostReport, LaunchStream, SandboxDriver,
     SlaveEndpoint, StoredRecord, Substrate, SubstrateExit, SubstrateHandle,
 };
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::{ChildProcess, ProcessSpec, SandboxHost};
-use crate::shared::ids::{check_socket_path, DriverId, SandboxId};
+use crate::shared::ids::{DriverId, SandboxId, check_socket_path};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::spec::{
     FsType, GuestArch, KernelSource, NetworkMode, RootFs, RootMode, RootSetup, RootSource,
     SandboxSpec,
 };
-use crate::shared::BoxFuture;
-use foundation_nativeapis::native::vfs::{native_fs::NativeFile, NativeFs};
+use foundation_nativeapis::native::vfs::{NativeFs, native_fs::NativeFile};
 use foundation_nativeapis::shared::vfs::{
     AsyncVfsDirectory as _, AsyncVfsFileSystem as _, VfsFileType,
 };
@@ -492,25 +493,22 @@ impl SandboxDriver for FirecrackerDriver {
             };
             let mut checks = Vec::new();
 
-            let kvm = kvm_is_openable(&files).await;
-            checks.push(HostCheck {
-                name: "kvm".to_string(),
-                ok: kvm,
-                message: if kvm {
-                    "/dev/kvm can be opened for reading and writing".to_string()
-                } else {
-                    "cannot open /dev/kvm for reading and writing: join the kvm group, or run \
-                     `setfacl -m u:$USER:rw /dev/kvm`"
-                        .to_string()
-                },
-            });
+            let linked = ctx.get::<LinkedRuntime>();
+            let kvm = probe_kvm(&files, linked.is_some()).await;
+            let kvm_ok = kvm.ok;
+            checks.push(kvm);
 
-            let program = host.config.firecracker_path.clone();
+            let program = linked.as_ref().map_or_else(
+                || host.config.firecracker_path.clone(),
+                |value| Some(value.program.clone()),
+            );
             let present = match &program {
                 Some(path) => path_exists(&files, path).await,
                 None => false,
             };
-            let version = if present {
+            let version = if let Some(linked) = &linked {
+                present.then(|| linked.version.to_string())
+            } else if present {
                 probe_version(&ctx, &host).await
             } else {
                 None
@@ -520,6 +518,9 @@ impl SandboxDriver for FirecrackerDriver {
                 name: "firecracker".to_string(),
                 ok: firecracker_ok,
                 message: match (&program, &version) {
+                    (_, Some(version)) if linked.is_some() => {
+                        format!("linked Firecracker {version}")
+                    }
                     (_, Some(version)) => format!("Firecracker {version}"),
                     (Some(path), None) if present => {
                         format!("{} did not print a version", path.display())
@@ -563,7 +564,7 @@ impl SandboxDriver for FirecrackerDriver {
 
             HostReport {
                 driver: DriverId::Firecracker,
-                usable: kvm && firecracker_ok && version_ok && slave,
+                usable: kvm_ok && firecracker_ok && version_ok && slave,
                 checks,
                 capabilities,
             }
@@ -867,7 +868,7 @@ async fn spawn(
         Ok(files) => files,
         Err(error) => return fail(guard, api_factory, error.current_context().clone(), &ctx).await,
     };
-    let vmm_args = vec![
+    let mut vmm_args = vec![
         "--api-sock".to_string(),
         plan.api_socket().display().to_string(),
         "--id".to_string(),
@@ -877,6 +878,7 @@ async fn spawn(
         "--level".to_string(),
         "Warning".to_string(),
     ];
+    let linked = ctx.get::<LinkedRuntime>().is_some();
     let (vmm, network): (Arc<dyn ChildProcess>, Option<NetworkRuntime>) = if let Some(config) =
         &plan.network
     {
@@ -906,6 +908,9 @@ async fn spawn(
         let mut args = config.helper_args();
         args.insert(0, "fc_net".to_string());
         args.push(plan.firecracker.display().to_string());
+        if linked {
+            args.push(MONITOR_ROLE.to_string());
+        }
         args.extend(vmm_args);
         let spec = ProcessSpec {
             program: helper,
@@ -937,6 +942,23 @@ async fn spawn(
             }
         }
     } else {
+        let extra_fds = if linked {
+            match linked::channel(&vmm_args) {
+                Ok(channel) => {
+                    vmm_args = vec![MONITOR_ROLE.to_string()];
+                    vec![(MONITOR_CHANNEL, channel)]
+                }
+                Err(error) => {
+                    let error = SandboxError::Io {
+                        op: "make the linked Firecracker launch channel".into(),
+                        message: error.to_string(),
+                    };
+                    return fail(guard, api_factory, error, &ctx).await;
+                }
+            }
+        } else {
+            Vec::new()
+        };
         let spec = ProcessSpec {
             program: plan.firecracker.clone(),
             args: vmm_args,
@@ -945,7 +967,7 @@ async fn spawn(
             stdout: plan.console_log(),
             stderr: plan.console_log(),
             kill_with_parent: true,
-            extra_fds: Vec::new(),
+            extra_fds,
         };
         match host.processes.spawn(spec) {
             Ok(vmm) => (Arc::from(vmm), None),
@@ -1278,12 +1300,16 @@ async fn prepare_plan(
     }
     // The Firecracker child starts in its run directory.
     let rootfs = child_path(&files, rootfs).await?;
-    let firecracker = resolve_program(
-        &files,
-        host.config.firecracker_path.as_deref(),
-        "firecracker",
-    )
-    .await?;
+    let firecracker = if let Some(linked) = ctx.get::<LinkedRuntime>() {
+        resolve_program(&files, Some(&linked.program), "linked Firecracker").await?
+    } else {
+        resolve_program(
+            &files,
+            host.config.firecracker_path.as_deref(),
+            "firecracker",
+        )
+        .await?
+    };
     let slave = resolve_program(
         &files,
         host.config.slave_path.as_deref(),
@@ -1565,7 +1591,34 @@ async fn log_tail(ctx: &Ctx, plan: &FcPlan) -> Vec<u8> {
     }
 }
 
-/// Runs `firecracker --version` and gives the version.
+async fn probe_kvm(files: &NativeFs, linked: bool) -> HostCheck {
+    if linked {
+        let result = linked::check_kvm(files).await;
+        return HostCheck {
+            name: "kvm".into(),
+            ok: result.is_ok(),
+            message: match result {
+                Ok(()) => "/dev/kvm supports kernel virtual machines".into(),
+                Err(error) => format!("cannot open /dev/kvm or create an empty VM: {error}"),
+            },
+        };
+    }
+
+    let ok = kvm_is_openable(files).await;
+    HostCheck {
+        name: "kvm".into(),
+        ok,
+        message: if ok {
+            "/dev/kvm can be opened for reading and writing".into()
+        } else {
+            "cannot open /dev/kvm for reading and writing: join the kvm group, or run \
+             `setfacl -m u:$USER:rw /dev/kvm`"
+                .into()
+        },
+    }
+}
+
+/// Read the version from the external Firecracker executable.
 async fn probe_version(ctx: &Ctx, host: &SandboxHost) -> Option<String> {
     let program = host.config.firecracker_path.clone()?;
     let files = files(ctx).ok()?;
@@ -1575,7 +1628,11 @@ async fn probe_version(ctx: &Ctx, host: &SandboxHost) -> Option<String> {
         let mut rng = rng.lock().ok()?;
         format!("{:016x}", rng.next_u64())
     };
-    let dir = host.run_root(ctx).await.ok()?.join(format!("probe-{suffix}"));
+    let dir = host
+        .run_root(ctx)
+        .await
+        .ok()?
+        .join(format!("probe-{suffix}"));
     files
         .create_directory_tree_async(dir.clone(), 0o700)
         .await
