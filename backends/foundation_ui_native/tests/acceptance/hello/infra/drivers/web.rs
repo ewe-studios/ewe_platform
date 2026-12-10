@@ -4,7 +4,7 @@ use super::shared::{application::IndexView, register_index};
 use super::{HelloObservation, HelloProtocol, RemoteHelloProtocol, RemoteObservation};
 use foundation_browser::{BrowserDriver, BrowserError, LaunchConfig, Page};
 use foundation_context::Ctx;
-use foundation_ui_native::test_infrastructure::{ServerStub, APP_ASSET_PREFIX};
+use foundation_ui_native::test_infrastructure::ServerStub;
 
 pub(super) struct BrowserHelloDriver {
     browser: Option<blocking::Task<BrowserDriver<'static>>>,
