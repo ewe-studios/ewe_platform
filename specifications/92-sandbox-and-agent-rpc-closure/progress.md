@@ -1949,3 +1949,20 @@ The repaired fixture passes all 80 parallel repetitions on one processor.
 It also passes 60 repetitions of the isolated retry-success case on one processor.
 The Linux integration row passes 344 tests. The separate boundary test also passes.
 The hosted package audit repeats this check after the change reaches the branch.
+
+### Hosted verification of the corrected readiness fixture
+
+The scoped audit passes on Linux, macOS, and Windows at `691101829f3dca347ff2cf901d1abf2a32df09c5`.
+The Linux `cli,provider,testing` row passes 344 integration tests in 29.84 seconds.
+The four cases that previously blocked the shared test executor all pass.
+
+```text
+test control::create::substrate_early_exit_retries_then_succeeds ... ok
+test control::create::substrate_exit_during_start ... ok
+test control::create::validate_before_launch ... ok
+test control::drop::drop_create_future_cancels ... ok
+```
+
+Linux strict lint and the WebAssembly check also pass.
+The intermittent macOS report remains open for independent repeat evidence.
+[Hosted Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48439464237/job/148797724371) · [Issue #1550](https://github.com/ewe-studios/ewe_platform/issues/1550) · [Issue #1736](https://github.com/ewe-studios/ewe_platform/issues/1736)
