@@ -332,3 +332,10 @@ The workspace error dependency check fails when the native crate declares an unu
 The native manifest and lockfile remove this dependency.
 The workspace check fails before the change and passes after it.
 [Native dependency issue](https://github.com/ewe-studios/ewe_platform/issues/1853)
+
+### Repair Todo server registration
+
+The Todo registration helper accepts the shared router provided by the application.
+The Android resource configuration compiles the Todo library with its default server feature.
+The locked Cargo check exits successfully.
+[Todo route issue](https://github.com/ewe-studios/ewe_platform/issues/1718)

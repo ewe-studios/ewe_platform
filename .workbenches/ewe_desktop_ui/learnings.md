@@ -291,3 +291,9 @@ The module runs app boot before the registration microtask connects the mount.
 The core package test scans workspace manifests for unused error dependencies.
 The failure names the native user interface crate.
 Remove the unused declaration from its manifest and verify the workspace check directly.
+
+## 26. Todo registers routes with the shared router
+
+The application provides a shared router after the router change.
+The Todo registration helper must accept this type.
+The Android resource configuration checks the server code used by the native examples workflow.

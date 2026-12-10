@@ -8,7 +8,7 @@ use foundation_http::{
     shared::{
         app::HttpApp,
         middleware::{LoggerConfig, LoggerMiddleware},
-        router::Router,
+        router::SharedRouter,
     },
     Serve,
 };
@@ -98,7 +98,7 @@ pub fn app_with_context(
 }
 
 fn register(
-    router: &mut Router<Arc<dyn Serve>>,
+    router: &mut SharedRouter<Arc<dyn Serve>>,
     ctx: &Ctx,
     channels: TodoFeed,
 ) -> Result<(), Error> {
