@@ -29,7 +29,7 @@ foundation_nativeapis = { workspace = true, optional = true, default-features = 
 # reads OpenSSH private key files, and `p256` reads the P-256 PKCS#8 and SEC1
 # forms. All three are pure Rust, so the key module builds on every target.
 ed25519-compact = { workspace = true, features = ["std", "pem"], optional = true }
-ssh-key = { version = "0.6", default-features = false, features = ["alloc", "ed25519", "p256", "encryption"], optional = true }
+ssh-key = { workspace = true, features = ["alloc", "ed25519", "p256", "encryption"], optional = true }
 p256 = { version = "0.13", default-features = false, features = ["ecdsa", "pkcs8", "pem", "std"], optional = true }
 # Encrypted PKCS#8 (`-----BEGIN ENCRYPTED PRIVATE KEY-----`). The `encryption`
 # feature adds PBES2 and PBKDF2, so a passphrase-protected key file loads.
@@ -117,10 +117,10 @@ foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-f
 # RSA-PSS signed-secret keys (feature `secret-rsa`). The `ring` crate seals
 # its random source to the operating system, so it cannot take the entropy of
 # `Ctx`. `rsa` takes a caller-supplied random source instead, and
-# `rand_chacha` 0.3 expands the 32 bytes that the `Ctx` entropy source gives.
+# `rand_chacha` expands the 32 bytes that the `Ctx` entropy source gives.
 # Both build only for a native target.
-rsa = { version = "0.9", optional = true }
-rand_chacha = { version = "0.3", optional = true }
+rsa = { version = "0.10", optional = true }
+rand_chacha = { workspace = true, optional = true }
 # Password hashing (native only — the wasm build uses Web Crypto instead).
 argon2 = "0.5"
 pbkdf2 = { workspace = true }

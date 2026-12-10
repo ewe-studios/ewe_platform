@@ -1230,3 +1230,12 @@ Make readiness depend on completed restarts instead of requests received.
 The single-processor run makes this test stall repeatable.
 The other three cases share the executor lock and cannot start while the first case waits.
 Keep the separate intermittent macOS issue open until repeated evidence covers it.
+
+## Resolve the authentication key graph together
+
+Older Rivest-Shamir-Adleman (RSA) code uses a digest trait that differs from the workspace Secure Hash Algorithm 256 trait.
+Update RSA and both OpenSSH key consumers together.
+Keep the injected signing entropy and the existing key encoding.
+The linked operator has its own lock. Its older message authentication dependencies also constrain resolution.
+The final graph uses RSA 0.10.0 in each lock that contains RSA.
+[RSA build defect](https://github.com/ewe-studios/ewe_platform/issues/1805)

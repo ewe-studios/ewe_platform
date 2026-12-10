@@ -1966,3 +1966,15 @@ test control::drop::drop_create_future_cancels ... ok
 Linux strict lint and the WebAssembly check also pass.
 The intermittent macOS report remains open for independent repeat evidence.
 [Hosted Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48439464237/job/148797724371) · [Issue #1550](https://github.com/ewe-studios/ewe_platform/issues/1550) · [Issue #1736](https://github.com/ewe-studios/ewe_platform/issues/1736)
+
+## Update the Rivest-Shamir-Adleman (RSA) dependency in Feature 15
+
+The authentication crate uses RSA 0.10.0 with Secure Hash Algorithm 256 (SHA-256).
+The stored Private Key Cryptography Standards number 8 (PKCS#8) fixtures remain readable.
+The keychain creates the same Ed25519 and 4096-bit RSA key types.
+All 42 locked metadata checks pass, including the 41 nested workspaces.
+The three affected Cloudflare examples build for WebAssembly (Wasm).
+The authentication and keychain suites pass 414 and 79 runtime tests.
+Strict lint and the authentication documentation step also pass.
+Issue 447 remains open until the dependency updater succeeds.
+[RSA build defect](https://github.com/ewe-studios/ewe_platform/issues/1805) · [Dependency updates](https://github.com/ewe-studios/ewe_platform/issues/447)
