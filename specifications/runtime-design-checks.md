@@ -24,6 +24,8 @@ Evaluate each rule against one recorded snapshot so the result can be replayed.
 
 `foundation_inspect` owns every rule identifier, definition, threshold, exemption, evaluator, and parity fixture.
 It also owns the versioned measurement and finding contracts.
+The same component delivers a Rust crate and a JavaScript package.
+Rust consumers call the crate directly. JavaScript consumers import the package and can explicitly load the compiled Rust rules through Wasm.
 `foundation_ui_native` consumes the platform crates through optional dependencies for the selected host.
 Each platform crate separates its application support from its optional inspection tools.
 `foundation_browser` consumes that contract and drives a browser through the Chrome DevTools Protocol (CDP).
@@ -34,11 +36,20 @@ The rule engine compiles without a browser, a display server, or native desktop 
 | `foundation_inspect/src/shared/` | Define versioned facts, rule settings, deterministic evaluation, and findings. | Both native Rust and Wasm use this module. |
 | `foundation_inspect/src/wasm/` | Expose the shared core through the existing Foundation Wasm host conventions. | Use `foundation_wasm` where its host and guest interfaces fit. |
 | `foundation_inspect/src/wasmbindgen/` | Provide JavaScript bindings if a consumer needs the separate `wasm-bindgen` interface. | Gate the adapter and dependency behind their own feature. |
-| `foundation_inspect` JavaScript evaluators | Implement selected rules as classes for direct browser execution. Use the same rule definitions and parity fixtures as Rust. | The tooling entry imports these classes. They run without loading Wasm. |
+| `foundation_inspect/js/` | Own the browser fact collector, runner, and selected JavaScript rule classes. Use the same rule definitions and parity fixtures as Rust. | Publish this code as an independent npm package. Its JavaScript entry points work without Wasm. |
 | `foundation_gpui` | Own GPUI host support and desktop tooling in Rust. Its inspection adapter reads live window facts. | The optional inspection feature consumes the shared fact contract. |
 | `foundation_mobile` | Own mobile platform support in Rust. Share common code and isolate Android and iOS device operations. | Gate platform tooling separately from application support. Inspection consumes the shared fact contract. |
 | `mobile/ios/` and `mobile/android/` | Own the Swift and Kotlin operations that require native device interfaces. | Return measured values and identify unavailable facts. |
-| `foundation_wasm_ui` tooling | Own the browser fact collector and bundle it with evaluators supplied by `foundation_inspect`. | Production application bundles omit this code. |
+| Runtime consumers | The tooling for `foundation_ui_runtime`, `foundation_wasm_ui`, and other consumers can select inspection package exports. | Each consumer decides which exports to bundle. Production application bundles omit tooling by default. |
+
+### JavaScript package and delivery
+
+Place `package.json` in `backends/foundation_inspect/js/`. Use the existing package scope and the name `@ewe-studios/foundation-inspect`.
+Export the collector, direct checks, and runner as JavaScript modules. Keep the Wasm adapter behind an explicit import.
+Importing the collector must work independently of any Ewe application runtime. It must leave the page untouched until called.
+Use the package as the single source for browser inspection code. Keep the existing `foundation-ui-stats.js` consumer path compatible during migration.
+Build the package archive and install it in an empty consumer project. Test the public imports in a live browser through CDP.
+Check the published files and package version using the existing npm release conventions.
 
 Use the existing Wasm tooling to build and package the core where practical. Keep user interface packaging outside the shared rule engine.
 Check that the native and Wasm rule builds have no dependency on the platform crates.
@@ -60,7 +71,7 @@ flowchart LR
 
 Each adapter identifies the evidence it can supply. Pure rules inspect those values without opening a browser or launching an application.
 
-- Extend [foundation-ui-stats.js](../backends/foundation_wasm_ui/runtimes/foundation-ui-stats.js) with side-effect-free reads of named targets, ranges, computed styles, and geometry.
+- Move the collector behind the existing [foundation-ui-stats.js](../backends/foundation_wasm_ui/runtimes/foundation-ui-stats.js) entry into the inspection package. Consumers import its public modules.
 - Register observation and rule modules through the tooling entry. Development and tests load `bundle.tools.js`. Production loads `bundle.js`.
 - Keep browser session control, viewport selection, screenshots, and error-event collection in [foundation_browser](../backends/foundation_browser).
 - Use `HTMLParser::parse` for file processing or when a caller needs a structured tree from a supplied HTML fragment.
