@@ -206,3 +206,12 @@ The old invocation fails on macOS. The corrected gate passes with the same file.
 The command checks run with that file in an Arm64 Linux container.
 The hosted package matrix checks the complete archive.
 [macOS package defect](https://github.com/ewe-studios/ewe_platform/issues/1807)
+
+## Approve the linked jailer plan
+
+The owner approves linked jailer implementation and verification.
+The operator will use its own static executable for the jailed monitor.
+The pinned upstream jailer starts the same pilot monitor bytes on AMD64 Linux.
+The jailed pilot API answers with version 1.18.0 and the fixture removes its resources.
+The full operator and real two-guest confined run remain in progress.
+[Approved linked jailer plan](linked-jailer.md)

@@ -147,3 +147,12 @@ The format and architecture checks pass on macOS, but the kernel cannot run the 
 Use the compiler host target to select runtime checks.
 Keep static checks on each host that embeds a Linux guest.
 [macOS package defect](https://github.com/ewe-studios/ewe_platform/issues/1807)
+
+## Match the running executable through the upstream jailer
+
+The jailer accepts a regular executable and copies it into the new filesystem root.
+It strips inherited descriptors and places its identifier and timing arguments before the child arguments.
+With a private process namespace, it writes the monitor process identifier and exits.
+The monitor's API can answer after the original launcher process has exited.
+Use the running image and the monitor's own process identity in the approved linked plan.
+[Approved linked jailer plan](linked-jailer.md)
