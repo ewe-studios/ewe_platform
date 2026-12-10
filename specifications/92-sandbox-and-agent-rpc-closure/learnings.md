@@ -1422,3 +1422,11 @@ A downstream application can enable two providers through feature unification.
 A constructor without an explicit provider can panic before it handles certificate data.
 Keep the caller's installed provider, or select the repository's configured provider.
 The linked release uses a separate lock and has its own Rustls feature edges.
+
+### Windows Worker cleanup timeout
+
+The complete operator profile passed the publication and cleanup test.
+The same unchanged test timed out when it ran alone.
+The wrong-project request can time out, so a general error assertion does not prove the intended permission check.
+The instrumented authorized request reached the provider and issued the expected delete operation.
+The client still timed out before it received the response.

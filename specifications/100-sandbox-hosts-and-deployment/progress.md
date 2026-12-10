@@ -1743,3 +1743,26 @@ Strict Auth lint accepts the assertion type binding.
 The Cloudflare demo lock records the Worker's direct Auth dependency.
 The Linux installer profile passes its boundary scan and all 172 profile tests.
 [#1903](https://github.com/ewe-studios/ewe_platform/issues/1903)
+
+### Native Windows Managed OAuth and sandbox checks
+
+Dark Tower booted a disposable Windows Server 2022 guest with the published platform launcher.
+Rust reported the native `x86_64-pc-windows-msvc` host at revision `dc2425b8b3769b9cada00c7d293f8a0e5200fca9`.
+All seven Windows sandbox test profiles passed.
+
+| Features | Passed tests in the main integration target |
+|---|---:|
+| Defaults | 70 |
+| `testing` | 182 |
+| `cli,testing` | 205 |
+| `operator-cli,testing` | 288 |
+| `installer` | 100 |
+| `cloudflare,testing` | 314 |
+| `deployment-registry-files,deployment-registry-db-tests` | 78 |
+
+The separate native Managed Open Authorization (OAuth) run passed all three contract tests.
+The loopback case rejected the wrong host and state before it accepted the expected callback.
+The test used an injected browser and provider.
+An actual Cloudflare Access browser sign-in remains open.
+The guest did not use the hosted account-provisioning precondition.
+The [published launcher tag](https://hub.docker.com/r/ewestudios/ewe-platform-ci-windows/tags?name=hash-ead932daaece8b88c323) matches the exact Tower manifest.

@@ -2228,3 +2228,9 @@ The static executable reports the operator and doctor command interfaces.
 The static Linux operator also accepts a signed invitation through its ordinary host command.
 Two separate invocations reconnect to the saved host and list its sandboxes.
 The control plane stops and removes its private listener record.
+
+### Windows Worker cleanup replay
+
+All seven sandbox profiles passed on the native Windows Server 2022 guest at `dc2425b8b`.
+A later run of only the Worker publication route test reproduced the hosted cleanup timeout.
+See [issue #1902](https://github.com/ewe-studios/ewe_platform/issues/1902).
