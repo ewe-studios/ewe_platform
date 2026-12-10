@@ -1634,3 +1634,22 @@ The saved project A route still serves the first workload after the deadline.
 Both Stop commands succeed. Both saved lists are empty. Independent provider readback shows zero live candidates in both scopes.
 The fixture removes its temporary credential files and stops its local processes.
 [#1880](https://github.com/ewe-studios/ewe_platform/issues/1880)
+
+## Windows image list result
+
+The exact hosted Windows check passes for commit cddc2f68.
+The image-list fixture verifies exit 125 and the unsupported-platform message.
+The operator profile passes all 285 tests.
+The installed operator discovers its private pipe and preserves network authentication.
+The pipe and the HTTPS listener use the same manager.
+The account isolation and pending-operation cleanup tests pass.
+[Windows test job](https://github.com/ewe-studios/ewe_platform/actions/runs/48562511184/job/149227150132)
+[Image-list fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1877)
+
+The macOS job also passes for the same commit.
+It verifies the image-list success path in a 397-test operator profile.
+[macOS test job](https://github.com/ewe-studios/ewe_platform/actions/runs/48562511184/job/149227150045)
+
+The same native Windows operator run verifies cleanup of resources owned by the receipt.
+It also verifies activation of the scoped workers.dev route.
+[Authority fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1876)

@@ -1150,3 +1150,10 @@ The Durable Object also checks its remote procedure call deadline after publicat
 It cleans only the candidate associated with the interrupted receipt.
 A receipt that already completed selection remains available for retry.
 [#1880](https://github.com/ewe-studios/ewe_platform/issues/1880)
+
+## Check an unsupported command on its native host
+
+A successful image-list test on Windows verifies the explicit unsupported-platform result.
+The test uses the same operator command as on hosts with image support.
+The Windows operator still supports local management through its protected pipe.
+[Native Windows log](https://github.com/ewe-studios/ewe_platform/actions/runs/48562511184/job/149227150132)
