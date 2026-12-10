@@ -1292,3 +1292,8 @@ The native Windows runner skips a package when its fixture opts out.
 The shard continuation test must enable both packages.
 Windows junction creation needs a local drive path. Containment checks still
 use the canonical path. The Clippy powerset scenario belongs to Linux tests.
+
+A nested Cargo process can exit after the process table reports it.
+If the guard cannot read a live argument list, it must not classify that
+process as a build. The deterministic fixture shows that the former decision
+stopped an otherwise valid rustdoc process.

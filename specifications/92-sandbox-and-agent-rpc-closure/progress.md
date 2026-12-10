@@ -2036,3 +2036,11 @@ The macOS suite omits the fixture for the Linux-only Clippy recipe.
 Issues #1824, #1825, and #1826 record the separate hosted failures.
 The scoped Linux and Windows compile checks pass.
 The native Windows and macOS replays remain scheduled.
+
+### Rustdoc process snapshot
+
+Issue #1827 reproduces a false nested-build error with an expired process
+identifier. The fixed guard passes all 13 focused Linux tests.
+The full Linux Foundation CI integration suite passes 61 tests with default
+features and 62 tests with Cloudflare object support. The hosted Linux,
+macOS, and Windows replay still needs to complete.
