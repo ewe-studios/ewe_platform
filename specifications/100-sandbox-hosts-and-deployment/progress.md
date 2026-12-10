@@ -1483,3 +1483,16 @@ A reversible user-service override preserved the existing state, port 7070, cert
 The configuration directory published a mode-0600 `.server.json` with Unix and HTTPS management entries.
 A fresh interactive shell passed bare List. Explicit HTTPS and the existing named profile also passed.
 The old executable and service settings remain in a private backup.
+
+### Keep Cloudflare slave requests in the Worker request
+
+The hosted Cloudflare acceptance failed while the Linux container slave was listening (issue #1859).
+The same failure reproduced with the pinned tools on a local Worker.
+The WebAssembly container adapter now performs its own request-scoped port fetch.
+It returns the response as a stream and preserves typed port errors.
+
+A clean local Worker passed the ordinary create, command and stop case.
+A separate traced run reported preparation 13.04 seconds before the started event and reached Ready.
+The local probes left no containers or listeners.
+The strict minimal WebAssembly sandbox check and four native transport tests passed.
+The hosted Cloudflare suite still needs a replay.

@@ -1032,3 +1032,15 @@ A valid registered bearer profile proves that the prior TLS service accepts auth
 The previous bare List failed because the service had no private socket and published no local discovery record.
 The upgrade opens the private socket and keeps the established bearer path.
 Read the successful bare command from the user's normal interactive shell to verify command lookup and discovery together.
+
+### Cloudflare port readiness
+
+The failing container answered its slave Info call on port 1024.
+The Worker did not reach its port fetch.
+The request-owned HTTP transport used the asynchronous send method.
+The sandbox port client only supported the exchange task, so each readiness probe returned an error before sending bytes.
+
+The generic transport now shares the response split for a fixed request body.
+The sandbox adapter supplies the existing port operation on the caller's task.
+Ordinary web fetch keeps the same response handling.
+The four unrelated ConnectRPC WebAssembly lint findings match the baseline and remain tracked in issue #1832.

@@ -30,13 +30,13 @@ use foundation_netio::shared::client::request_task::HttpExchange;
 #[cfg(target_family = "wasm")]
 use foundation_netio::shared::http::SendSafeBody;
 use foundation_netio::shared::http::{
-    pushable_request_body_with_readiness, HttpClientError, Proto, RequestDescriptor, SimpleHeader,
-    SimpleHeaders, SimpleMethod, DEFAULT_PUSHABLE_DEPTH,
+    DEFAULT_PUSHABLE_DEPTH, HttpClientError, Proto, RequestDescriptor, SimpleHeader, SimpleHeaders,
+    SimpleMethod, pushable_request_body_with_readiness,
 };
 use foundation_netio::{DynNetClient, HttpClientBuilder, PreparedRequest, PreparedRequestBuilder};
 
-#[cfg(target_family = "wasm")]
-use super::SendBodyFuture;
+#[cfg(all(target_family = "wasm", not(feature = "wasm-fetch")))]
+use super::base::ClosedSendBody;
 use super::{
     BodyStream, ByteSink, HeadStream, SendBody, Transport, TransportCapabilities, TransportError,
     TransportStream,
@@ -206,61 +206,21 @@ impl H1Transport {
     /// Let the response consumers drive Fetch in the current Worker request.
     #[cfg(all(target_family = "wasm", feature = "wasm-fetch"))]
     fn fetch_in_request(&self, request: PreparedRequest) -> TransportStream {
-        use futures::{channel::oneshot, stream, FutureExt, TryStreamExt};
+        use futures::TryStreamExt;
 
         let client = Arc::clone(&self.client);
-        let (publish_body, receive_body) = oneshot::channel();
-        let head = async move {
+        TransportStream::from_fixed_response(async move {
             let response = client
                 .send_async(request)
                 .await
                 .map_err(http_to_transport_error)?;
             let (status, headers, body) = response.into_async_parts();
-            drop(publish_body.send(body));
-            Ok((status, headers))
-        }
-        .shared();
-        let body_head = head.clone();
-        let body = stream::once(async move {
-            body_head.await?;
-            let body = receive_body.await.map_err(|_| TransportError::Canceled)?;
-            Ok(body
-                .map_ok(Bytes::from)
-                .map_err(|error| TransportError::Connect(Arc::from(error))))
+            let body: BodyStream = Box::pin(
+                body.map_ok(Bytes::from)
+                    .map_err(|error| TransportError::Connect(Arc::from(error))),
+            );
+            Ok((status, headers, body))
         })
-        .try_flatten();
-        let (trailer_tx, trailers) = Pipe::with_depth(1);
-        let _ = trailer_tx.close();
-        TransportStream {
-            send_body: Arc::new(ClosedSendBody),
-            head: Box::pin(stream::once(head)),
-            recv_body: Box::pin(body),
-            trailers,
-        }
-    }
-}
-
-/// A request-body sink for an exchange whose body was sent at open time.
-///
-/// It is closed from the start, so a later push fails instead of sending a
-/// second body (issue #753).
-#[cfg(target_family = "wasm")]
-struct ClosedSendBody;
-
-#[cfg(target_family = "wasm")]
-impl SendBody for ClosedSendBody {
-    fn try_send(&self, _item: Bytes) -> Result<(), ()> {
-        Err(())
-    }
-
-    fn send_async(&self, _item: Bytes) -> SendBodyFuture<'_> {
-        Box::pin(async { Err(()) })
-    }
-
-    fn close(&self) {}
-
-    fn is_closed(&self) -> bool {
-        true
     }
 }
 
