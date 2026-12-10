@@ -1191,3 +1191,12 @@ A different base, a different digest, and an unapproved executable each failed p
 The Worker log shows no additional stage requests during the three rejections.
 An independent fetch returned the original response. Stop left an empty list.
 This run verifies the runtime contract locally. Publication of Worker modules stays open.
+
+## Check the guest startup procedure in the hosted suite
+
+The independent Linux gate on `85a5cbcf` passes 451 tests and reports two failures.
+This change updates the contract for the new unary StartWorkloadProgram procedure.
+The guest router has 16 procedures. The host router has 23.
+The test still restricts streamed requests to workload transfer.
+The separate file system boundary failure remains open for the shared VFS repair.
+[Hosted sandbox test job](https://github.com/ewe-studios/ewe_platform/actions/runs/48463940104/job/148871026655)

@@ -861,3 +861,9 @@ The receiver checks the claim before reading artifact chunks.
 Activation checks that the uploaded Sandboxfile matches the claim.
 The existing reference parser accepts an image digest without a tag.
 Use that form in both the provisioning manifest and the program recipe.
+
+## Count the guest startup procedure in the contract
+
+StartWorkloadProgram adds one unary method to the guest route table.
+Verify the route table and the separate request streaming list when a method changes.
+A method that starts a durable program receives a bounded unary request.
