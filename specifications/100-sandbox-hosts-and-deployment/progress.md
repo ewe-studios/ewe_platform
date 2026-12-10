@@ -1434,3 +1434,10 @@ The guard releases the lock explicitly when the last owner drops it.
 The regression keeps a forked child alive while the parent releases and reacquires the lock.
 The exact native file system regression passed on macOS.
 The Linux sandbox suite still needs a hosted replay.
+
+The Linux Firecracker plan also needs a debug representation for the lock guard.
+The Linux fork regression passes with this correction.
+The writable image regression passes in the provider profile and the hosted Linux feature set.
+
+The provider profile now handles published Cloudflare Worker records (issue #1860).
+It reports the existing Cloudflare provider and the canonical Worker driver name.

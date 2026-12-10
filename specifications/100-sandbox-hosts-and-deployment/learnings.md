@@ -1005,3 +1005,8 @@ A forked child inherits the open file description that owns an exclusive lock.
 A close-on-exec flag closes the file at exec and leaves the pre-exec interval exposed.
 A direct Rust test held the child alive and reproduced contention after closing the parent file.
 An explicit unlock released the same lock before the child exited.
+
+The macOS fork test does not compile the Linux Firecracker plan.
+The Linux sandbox test compiles that plan and needs the lock guard's debug implementation.
+The provider profile compiles two explicit driver matches outside the ordinary release package.
+Checking the profile caught the missing Cloudflare Worker case.

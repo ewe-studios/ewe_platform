@@ -1336,6 +1336,7 @@ fn fs_metadata_to_vfs(meta: &std::fs::Metadata) -> VfsMetadata {
 // ── NativeFile ──
 
 /// Holds an exclusive lock on an existing file for the life of this value.
+#[derive(Debug)]
 pub struct NativeFileLock {
     file: NativeFile,
 }
