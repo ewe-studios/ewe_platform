@@ -1112,3 +1112,47 @@ The Python fixture verifies HEAD status 204, GET status 200, and an independent 
 The race starts with a named generation. Two replacement receipts compete, and only one succeeds.
 The ordinary TLS client replay returns `cloudflare-ordinary-cli-python` and keeps its identifier.
 The hosted run uses the program candidate before the final source rebase and lint corrections.
+
+### Repeat the native WireGuard connection with matching packages
+
+The Mac and Tower used the macOS Arm64 and Linux AMD64 packages for `24ad1f1b`.
+The [package run](https://github.com/ewe-studios/ewe_platform/actions/runs/48435304479) supplies both archives.
+The Mac used its existing local network. Tower used one disposable listener and its own configuration directory.
+The Mac received a TLS 1.3 response before the signed client asked to enroll.
+
+The first help command after an idle period took 14.786 seconds.
+The next three help commands took 0.007, 0.006, and 0.006 seconds.
+The system caches were not reset. All commands used the same signed file on the same external volume.
+
+One instrumented replay recorded the following times after the Mac client process started.
+The Tower clock events were compared with Mac process times.
+
+| Time | Observed event |
+| --- | --- |
+| About 5.4 seconds | The invitation returned to the Mac. |
+| About 41.3 seconds | Tower first accepted the client's bootstrap TCP connection. |
+| About 47.8 seconds | Tower wrote the bound peer record. |
+| About 60.9 seconds | Tower received the first WireGuard initiation and replied. |
+| 75.7 seconds | The Mac received the enrollment result. |
+
+All three pre-expiry probes in that replay passed.
+The first post-expiry process did not return before its 40-second harness limit.
+The Tower trace showed no new incoming WireGuard initiation during that interval.
+
+Three uninstrumented enrollments then completed in 66.17, 4.85, and 17.42 seconds after invitation receipt.
+All nine probes before expiry and all twelve probes after expiry succeeded.
+The first probe after expiry took 27.85 seconds. The other eleven took 0.75 to 1.39 seconds.
+The subsequent Create command returned an error after 5.702 seconds. The harness kept only a connection error category.
+The fixture removed both private roots. The isolated listener no longer bound its port.
+
+A separate replay used the same packages and a fresh listener on the same port.
+The Create client received Accepted, SelectingDriver, and Preparing.
+It exited with code 125 after 32.586 seconds.
+It reported a silent stream and no progress for 30.010 seconds.
+Tower recorded acceptance and reported the Docker guest ready 211 milliseconds later.
+A fresh authenticated List showed the guest ready.
+Listener shutdown removed the guest. The Docker inventory confirmed that its identifier was absent.
+[Issue #1808](https://github.com/ewe-studios/ewe_platform/issues/1808) tracks this separate Create failure.
+The earlier 5.702-second result remains unclassified.
+The matching package completed Create through a separate Tower Unix listener.
+The local command returned success, List showed the guest ready, and Stop left an empty list.

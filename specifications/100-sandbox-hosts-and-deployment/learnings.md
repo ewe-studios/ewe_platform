@@ -825,3 +825,17 @@ The adapter returns its status and headers with an empty stream.
 A later fetch reads the Python service response in a separate authenticated request.
 Durable Object batch insertion needs a JavaScript object with enumerable keys.
 A JavaScript Map can yield a successful empty batch. The index now writes both changed entries atomically.
+
+### Separate Mac startup and WireGuard transport time
+
+An independent Mac curl client failed its TLS handshake while the Python TLS check passed.
+Use the signed operator and the verified peer identity for the product verdict.
+The first 45-second harness stopped before enrollment returned. A longer replay completed enrollment.
+A stopped client process cannot establish that the transport failed.
+
+A warm help command only loads the executable and parses arguments.
+It does not measure registry, certificate, or peer setup.
+Compare fresh name probes before and after equal idle intervals to separate the invitation age from launch delay.
+[Issue #1794](https://github.com/ewe-studios/ewe_platform/issues/1794) remains open.
+The stock Create client can miss terminal progress after the server creates a guest.
+Compare the server result and a fresh authenticated List before retrying Create.
