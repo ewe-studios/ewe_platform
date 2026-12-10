@@ -88,6 +88,9 @@ pub mod platform;
 #[cfg(feature = "control")]
 pub mod connect;
 
+#[cfg(all(unix, any(feature = "control", all(target_os = "linux", feature = "slave"))))]
+mod unix_socket;
+
 /// The `SandboxService` server on a Unix domain socket or TCP (feature 06).
 #[cfg(feature = "control")]
 pub mod serve;

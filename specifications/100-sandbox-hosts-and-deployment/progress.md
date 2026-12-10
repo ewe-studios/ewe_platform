@@ -1045,3 +1045,11 @@ Qualified commands returned `reply-from-darktower` and `reply-from-lab` from the
 Duplicate creation on `darktower` failed and the original reply remained available.
 Both sandboxes stopped and both final lists were empty.
 See [Enroll a Linux host](../../backends/foundation_sandbox/docs/guides/how-to-enroll-a-linux-host.md).
+
+### Keep the guest listener socket ownership
+
+The guest records the socket device and inode when it binds the path.
+Shutdown uses the host's socket identity check before removing the entry.
+The baseline deleted a regular file that replaced the socket path.
+The repaired guest removes its own socket and preserves the replacement.
+Both guest tests, five host Unix listener tests, and strict operator lint passed on Tower.

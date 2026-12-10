@@ -463,6 +463,9 @@ pub fn start_bound(
     Ok(done)
 }
 
+#[cfg(unix)]
+use super::unix_socket::remove_original_socket;
+
 /// Binds a Unix domain socket, removes a stale file and sets mode `0600`.
 #[cfg(unix)]
 fn bind_unix(
@@ -509,28 +512,6 @@ fn bind_unix(
         #[cfg(feature = "native-lan")]
         tls: None,
     })
-}
-
-#[cfg(unix)]
-fn remove_original_socket(
-    path: &std::path::Path,
-    original: &std::fs::Metadata,
-) -> io::Result<bool> {
-    use std::os::unix::fs::{FileTypeExt as _, MetadataExt as _};
-
-    match std::fs::symlink_metadata(path) {
-        Ok(current)
-            if current.file_type().is_socket()
-                && current.dev() == original.dev()
-                && current.ino() == original.ino() =>
-        {
-            std::fs::remove_file(path)?;
-            Ok(true)
-        }
-        Ok(_) => Ok(false),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(true),
-        Err(error) => Err(error),
-    }
 }
 
 /// A Unix domain socket has no listener on a non-Unix host.

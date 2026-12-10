@@ -3,6 +3,7 @@
 use std::io;
 use std::net::SocketAddr;
 use std::os::fd::{AsRawFd, OwnedFd};
+use std::os::unix::fs::FileTypeExt as _;
 use std::os::unix::net::UnixListener;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -24,6 +25,7 @@ use crate::shared::rpc::sandbox::{procedure as control_procedure, register_sandb
 use crate::shared::rpc::slave::{procedure, register_slave_service};
 
 use super::Slave;
+use crate::native::unix_socket::remove_original_socket;
 
 /// The address of the slave listener.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -50,7 +52,7 @@ pub struct Bound {
     acceptor: Arc<dyn Acceptor>,
     shutdown: Arc<ShutdownSignal>,
     /// The socket file of a Unix listener, removed after the server stops.
-    socket_path: Option<PathBuf>,
+    socket_path: Option<(PathBuf, std::fs::Metadata)>,
 }
 
 impl Bound {
@@ -86,12 +88,26 @@ pub fn bind_with_mode(
     // The server parks its accept loop on the shared reactor; the signal wakes
     // it at once instead of after the poll time.
     let _ = shutdown.register_wake();
-    let (acceptor, socket_path): (Arc<dyn Acceptor>, Option<PathBuf>) = match address {
+    let (acceptor, socket_path): (Arc<dyn Acceptor>, _) = match address {
         ListenAddr::Unix { path } => {
             let listener = UnixListener::bind(path)?;
-            // The socket file carries the right that the caller asks for.
-            super::sys::set_mode(path, socket_mode)?;
-            (Arc::new(UnixAcceptor { listener }), Some(path.clone()))
+            let original = std::fs::symlink_metadata(path)?;
+            if !original.file_type().is_socket() {
+                return Err(io::Error::new(
+                    io::ErrorKind::AddrInUse,
+                    "the guest socket path changed",
+                ));
+            }
+            if let Err(error) = super::sys::set_mode(path, socket_mode) {
+                if let Err(cleanup) = remove_original_socket(path, &original) {
+                    tracing::warn!(%cleanup, "cannot remove the guest Unix socket after a bind error");
+                }
+                return Err(error);
+            }
+            (
+                Arc::new(UnixAcceptor { listener }),
+                Some((path.clone(), original)),
+            )
         }
         ListenAddr::Tcp { addr } => (
             Arc::new(TcpAcceptor {
@@ -203,8 +219,10 @@ pub fn serve(bound: &Bound, ctx: Ctx, slave: &Arc<Slave>) {
     let server = HttpServer::with_config(app, "ewe-slave", config);
     server.serve_with_acceptor(&*bound.acceptor, &bound.shutdown);
 
-    if let Some(path) = &bound.socket_path {
-        let _ = std::fs::remove_file(path);
+    if let Some((path, original)) = &bound.socket_path {
+        if let Err(error) = remove_original_socket(path, original) {
+            tracing::warn!(%error, "cannot remove the guest Unix socket");
+        }
     }
 }
 

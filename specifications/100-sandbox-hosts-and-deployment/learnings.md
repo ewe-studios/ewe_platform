@@ -808,3 +808,9 @@ The Unix listener checks its socket inode before cleanup. These operations use n
 The two-host output alone cannot prove that an ambiguous command had no effect.
 The fixture checks a guest marker on each host after the ambiguous command.
 Different saved replies also prove which sandbox handled each qualified request.
+
+### Guest Unix socket shutdown
+
+A moved listener still accepts a shutdown request through its new path.
+Use that request to verify that cleanup preserves the entry at the original path.
+The socket type, device, and inode must match before the process removes the entry.
