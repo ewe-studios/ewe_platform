@@ -86,5 +86,10 @@ Fresh processes used the saved registration after its invitation expired.
 A separate expired invitation failed enrollment. The native client used only the sandbox name for command and stop.
 The operator tested both the host default and an explicit Docker selection. Both guests stopped.
 Direct TCP management on the host returned HTTP status 404. The revoked client could not reconnect.
+The [matching stock packages](https://github.com/ewe-studios/ewe_platform/actions/runs/48435304479) completed two more local network runs.
+In both runs, a fresh Mac process used the sandbox name to execute the command and stop the guest.
+One other Create command timed out after Tower reported the guest ready.
+[Issue #1808](https://github.com/ewe-studios/ewe_platform/issues/1808) tracks that missing final response.
+
 This verification covers the local network. Outside-network access remains a separate check.
 An intermittent stock reconnect timeout remains open in [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794).
