@@ -1,6 +1,6 @@
 use foundation_sandbox_release::{
-    Catalog, CatalogError, GuestArch, GuestAsset, KernelAsset, KernelDriver,
-    RELEASE_FIRECRACKER_KERNEL_NAME, RELEASE_GUEST_NAME, guest_archive, kernel_archive,
+    guest_archive, kernel_archive, Catalog, CatalogError, GuestArch, GuestAsset, KernelAsset,
+    KernelDriver, RELEASE_FIRECRACKER_KERNEL_NAME, RELEASE_GUEST_NAME,
 };
 
 const TAG: &str = "agent_sandbox-v9.9.9";
@@ -9,6 +9,7 @@ fn staged_catalog(version: u32) -> Catalog {
     let arch = GuestArch::X86_64;
     let driver = KernelDriver::Firecracker;
     Catalog {
+        presets: Vec::new(),
         version,
         release_tag: TAG.to_owned(),
         guests: vec![GuestAsset {
@@ -68,12 +69,9 @@ fn requires_safe_versioned_names() {
     assert_eq!(catalog.validate(Some(TAG)), Ok(()));
 }
 
-// WHY: Every release includes one verified base per guest name and architecture.
-// WHAT: Version 3 accepts both guest names and rejects missing or aliased archives.
-#[test]
-fn multiple_guest_names_keep_distinct_archive_and_architecture_bindings() {
+fn full_v3_catalog() -> Catalog {
     use foundation_sandbox_release::{
-        GUEST_ARCHITECTURES, KERNEL_DRIVERS, RELEASE_GUESTS, ReleaseGuest,
+        GUEST_ARCHITECTURES, KERNEL_DRIVERS, RELEASE_GUESTS,
     };
 
     let mut catalog = staged_catalog(3);
@@ -98,6 +96,15 @@ fn multiple_guest_names_keep_distinct_archive_and_architecture_bindings() {
             });
         }
     }
+    catalog
+}
+
+// WHY: Every release includes one verified base per guest name and architecture.
+// WHAT: Version 3 accepts both guest names and rejects missing or aliased archives.
+#[test]
+fn multiple_guest_names_keep_distinct_archive_and_architecture_bindings() {
+    use foundation_sandbox_release::ReleaseGuest;
+    let mut catalog = full_v3_catalog();
     assert_eq!(catalog.validate_complete(TAG), Ok(()));
     let index = catalog
         .guests
@@ -116,3 +123,5 @@ fn multiple_guest_names_keep_distinct_archive_and_architecture_bindings() {
         Err(CatalogError::InvalidArchive)
     );
 }
+
+mod preset;

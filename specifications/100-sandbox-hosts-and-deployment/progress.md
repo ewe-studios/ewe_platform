@@ -1287,3 +1287,21 @@ The test denies deletion through a different project identity and verifies empty
 The native build fixture builds both exact recipe selectors and checks distinct JavaScript and WebAssembly modules.
 The test does not publish a Worker in the provider account.
 The hosted two-project publication, service response, disconnect expiry, and simultaneous activation receipts remain open.
+
+### Feature 06 versioned service catalog
+
+The catalog resolves `agent_rpc` and `ewe/agent-rpc:0.0.5` against the same platform entry.
+The producer checks each referenced release archive and its checksum before it replaces the catalog.
+Earlier operator catalogs remain readable.
+The installer keeps the original verified catalog bytes and its checksum beside the activated assets.
+A failed reinstall leaves the previous verified catalog and tags in place.
+
+The staged Open Container Initiative (OCI) index contains both Linux architectures.
+The test matches each image's executable to the binary used in its independent native service test.
+Both native targets return three ordered model-fixture events and the terminal event.
+The OCI archive remains private and has no published registry tag.
+
+Real AMD64 and Arm64 Firecracker guests boot Linux 6.1.155 and execute the packaged agent binary.
+The Arm64 archive SHA-256 is `b774088521e1a8ddb37d384ca9d7c0ed279c86b4d03f9239c046921870d52dd0`.
+The bundled AMD64 operator installs a staged version 4 catalog and runs the exact named guest image.
+That staged catalog covers Firecracker. The complete cross-platform release catalog and ordinary preset delivery remain open.

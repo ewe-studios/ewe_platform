@@ -919,3 +919,11 @@ An explicit route in the generated provider API requires an existing DNS zone.
 The account `workers.dev` address uses a different provider operation.
 The publication authority selects that operation and checks the account subdomain before module upload.
 It checks that the resulting address remains inside the registered project scope.
+
+### Exact catalog bytes and native preset disks
+
+The installer hashes the bytes it parses. A separate check and read can observe different file contents.
+The release installer publishes the catalog and applicable image and kernel names together.
+A Firecracker preset points to the same kernel archive and checksum as the installed release kernel.
+The offline Arm64 image build needs an explicit kernel name before its file-copy operation probes a guest.
+A verified artifact boot checks architecture and command execution. It does not check the ordinary preset or service route.

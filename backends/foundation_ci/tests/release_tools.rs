@@ -397,3 +397,115 @@ fn sandbox_catalog_task_writes_verified_recipe_assets() {
     assert_eq!(fs::read(&catalog).unwrap(), body);
     assert_eq!(fs::read_to_string(sidecar).unwrap(), expected_checksum);
 }
+
+#[test]
+fn sandbox_catalog_task_verifies_preset_archives_before_replacement() {
+    use foundation_sandbox_release::{
+        CATALOG_FILE, GUEST_ARCHITECTURES, KERNEL_DRIVERS, RELEASE_GUESTS, kernel_archive,
+    };
+    use std::{fs, process::Command};
+
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    let tag = "agent_sandbox-v9.9.9";
+    for arch in GUEST_ARCHITECTURES {
+        for guest in RELEASE_GUESTS {
+            write_preset_fixture(dir, &guest.archive(tag, arch));
+        }
+        for driver in KERNEL_DRIVERS {
+            write_preset_fixture(dir, &kernel_archive(tag, driver, arch));
+        }
+    }
+    let manifest = dir.join("presets.json");
+    let records = preset_fixture_records(dir, tag);
+    fs::write(&manifest, serde_json::to_vec(&records).unwrap()).unwrap();
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+            .args(["sandbox-release-catalog", "--tag", tag, "--dir"])
+            .arg(dir)
+            .arg("--preset-manifest")
+            .arg(&manifest)
+            .output()
+            .unwrap()
+    };
+    let first = run();
+    assert!(
+        first.status.success(),
+        "{}",
+        String::from_utf8_lossy(&first.stderr)
+    );
+    let catalog = fs::read(dir.join(CATALOG_FILE)).unwrap();
+    let decoded: foundation_sandbox_release::Catalog = serde_json::from_slice(&catalog).unwrap();
+    assert_eq!(decoded.presets, records);
+
+    let mut changed = records.clone();
+    let foundation_sandbox_release::preset::PresetArtifacts::Firecracker { disk, .. } =
+        &mut changed[1].artifacts
+    else {
+        panic!("the second preset fixture must be a guest disk");
+    };
+    disk.sha256 = "0".repeat(64);
+    fs::write(&manifest, serde_json::to_vec(&changed).unwrap()).unwrap();
+    assert!(!run().status.success());
+    assert_eq!(fs::read(dir.join(CATALOG_FILE)).unwrap(), catalog);
+}
+
+fn write_preset_fixture(
+    dir: &std::path::Path,
+    name: &str,
+) -> foundation_sandbox_release::preset::PresetArtifact {
+    use sha2::{Digest, Sha256};
+    use std::fs;
+
+    fs::write(dir.join(name), name.as_bytes()).unwrap();
+    let sha256 = hex::encode(Sha256::digest(name.as_bytes()));
+    fs::write(
+        dir.join(format!("{name}.sha256")),
+        format!("{sha256}  {name}\n"),
+    )
+    .unwrap();
+    foundation_sandbox_release::preset::PresetArtifact {
+        location: name.to_owned(),
+        sha256,
+    }
+}
+
+fn preset_fixture_records(
+    dir: &std::path::Path,
+    tag: &str,
+) -> Vec<foundation_sandbox_release::preset::PresetEntry> {
+    use foundation_sandbox_release::preset::{
+        AGENT_RPC_BASE, PresetArtifact, PresetArtifacts, PresetEntry,
+    };
+    use foundation_sandbox_release::{GUEST_ARCHITECTURES, KernelDriver, kernel_archive};
+
+    GUEST_ARCHITECTURES
+        .into_iter()
+        .flat_map(|arch| {
+            let kernel_file = kernel_archive(tag, KernelDriver::Firecracker, arch);
+            let image = PresetArtifact {
+                location: format!("docker.io/ewe/agent-rpc@sha256:{}", "a".repeat(64)),
+                sha256: "a".repeat(64),
+            };
+            let artifacts = [
+                PresetArtifacts::Docker {
+                    image: image.clone(),
+                },
+                PresetArtifacts::Firecracker {
+                    disk: write_preset_fixture(dir, &format!("disk-{}.tar.gz", arch.as_str())),
+                    kernel: write_preset_fixture(dir, &kernel_file),
+                    driver: KernelDriver::Firecracker,
+                },
+                PresetArtifacts::Cloudflare {
+                    modules: write_preset_fixture(dir, &format!("worker-{}.tar.gz", arch.as_str())),
+                    image,
+                },
+            ];
+            artifacts.into_iter().map(move |artifacts| PresetEntry {
+                base: AGENT_RPC_BASE.into(),
+                arch,
+                artifacts,
+            })
+        })
+        .collect()
+}

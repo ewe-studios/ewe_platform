@@ -19,6 +19,9 @@ use crate::shared::release_catalog::{
     valid_digest, validate_tag,
 };
 use crate::shared::spec::GuestArch;
+use foundation_sandbox_release::preset::PresetArtifacts;
+
+const VERIFIED_CATALOG: &str = "verified-release";
 
 const DOWNLOAD_ROOT: &str = "https://github.com/ewe-studios/ewe_platform/releases/download";
 
@@ -74,7 +77,7 @@ impl ArtifactStore {
         stage: &Path,
         files: &NativeFs,
     ) -> SandboxResult<()> {
-        let catalog = self
+        let (catalog, catalog_bytes) = self
             .load_release_catalog(source, expected_tag, stage, files)
             .await?;
         let arch = GuestArch::host();
@@ -135,6 +138,12 @@ impl ArtifactStore {
                 .await?,
             );
         }
+        if drivers.contains(&KernelDriver::Firecracker) {
+            tags.extend(
+                self.prepare_preset_images(source, stage, files, &catalog, &images, arch)
+                    .await?,
+            );
+        }
         let guard = publication_lease(files, &self.root.join("release.publish.guard")).await?;
         let mut publication =
             FilePublication::new(std::sync::Arc::new(files.clone()), vec![guard], |path| {
@@ -156,7 +165,105 @@ impl ArtifactStore {
                 })
                 .await?;
         }
+        self.prepare_catalog(&mut publication, files, catalog_bytes)
+            .await?;
         publication.commit().await
+    }
+
+    /// Read the catalog recorded only after a successful release installation.
+    /// # Errors
+    /// Returns an error when there is no matching verified installed catalog.
+    pub async fn installed_release_catalog(
+        &self,
+        expected_tag: Option<&str>,
+    ) -> SandboxResult<Catalog> {
+        let files = self.native_files()?;
+        let _guard = publication_lease(&files, &self.root.join("release.publish.guard")).await?;
+        let directory = self.root.join(VERIFIED_CATALOG);
+        let path = directory.join(CATALOG_FILE);
+        let sums = self
+            .read_release_metadata(&files, &directory.join(CATALOG_SUMS))
+            .await?;
+        let digest = checksum(&sums, CATALOG_FILE)?;
+        let (catalog, _) = self
+            .verified_catalog(&files, &path, &digest, expected_tag)
+            .await?;
+        Ok(catalog)
+    }
+
+    async fn prepare_catalog<G>(
+        &self,
+        publication: &mut FilePublication<G>,
+        files: &NativeFs,
+        bytes: Vec<u8>,
+    ) -> SandboxResult<()>
+    where
+        G: Fn(&Path) -> SandboxResult<PathBuf>,
+    {
+        let directory = self.root.join(VERIFIED_CATALOG);
+        files
+            .create_directory_tree_async(directory.clone(), 0o700)
+            .await
+            .map_err(|error| {
+                file_error("create the verified catalog directory", &directory, error)
+            })?;
+        let digest = format!("{:x}", Sha256::digest(&bytes));
+        let sidecar = format!("{digest}  {CATALOG_FILE}\n").into_bytes();
+        for (name, data) in [(CATALOG_FILE, bytes), (CATALOG_SUMS, sidecar)] {
+            publication
+                .prepare(directory.join(name), |files, output| async move {
+                    write_output(&files, &output, data).await
+                })
+                .await?;
+        }
+        Ok(())
+    }
+
+    async fn prepare_preset_images(
+        &self,
+        source: &ReleaseSource,
+        stage: &Path,
+        files: &NativeFs,
+        catalog: &Catalog,
+        images: &ImageStore,
+        arch: GuestArch,
+    ) -> SandboxResult<Vec<(PathBuf, String)>> {
+        let mut tags = Vec::new();
+        for entry in catalog.presets.iter().filter(|entry| entry.arch == arch) {
+            let PresetArtifacts::Firecracker {
+                disk,
+                kernel,
+                driver,
+            } = &entry.artifacts
+            else {
+                continue;
+            };
+            if !catalog.kernels.iter().any(|entry| {
+                entry.arch == arch
+                    && entry.driver == *driver
+                    && entry.file == kernel.location
+                    && entry.sha256 == kernel.sha256
+            }) {
+                return Err(invalid(
+                    "release preset",
+                    "the preset kernel must match the installed release kernel",
+                ));
+            }
+            let name =
+                foundation_sandbox_release::release_name::ReleaseGuestName::parse(&entry.base)
+                    .ok_or_else(|| invalid("release preset", "the preset image name is invalid"))?;
+            let asset = crate::shared::release_catalog::GuestAsset {
+                name: Some(entry.base.clone()),
+                arch,
+                file: disk.location.clone(),
+                sha256: disk.sha256.clone(),
+            };
+            let (file, manifest) = self
+                .verified_release_guest(source, &asset, stage, files)
+                .await?;
+            tags.push(images.prepare_release_image(&file, manifest, name).await?);
+        }
+        Ok(tags)
     }
 
     async fn verified_release_guest(
@@ -189,8 +296,8 @@ impl ArtifactStore {
         expected_tag: Option<&str>,
         stage: &Path,
         files: &NativeFs,
-    ) -> SandboxResult<Catalog> {
-        let (path, tag) = match source {
+    ) -> SandboxResult<(Catalog, Vec<u8>)> {
+        let (path, digest, tag) = match source {
             ReleaseSource::Published(tag) => {
                 validate_tag(tag, expected_tag)
                     .map_err(|error| invalid("release tag", &error.to_string()))?;
@@ -201,14 +308,7 @@ impl ArtifactStore {
                     CATALOG_FILE,
                 )?;
                 let catalog = self.release_download(tag, CATALOG_FILE, &digest).await?;
-                Self::verify_release_file(
-                    files,
-                    &catalog,
-                    &digest,
-                    self.limits.max_error_message as u64,
-                )
-                .await?;
-                (catalog, Some(tag.as_str()))
+                (catalog, digest, Some(tag.as_str()))
             }
             ReleaseSource::Staged(path) => {
                 if path.file_name().and_then(std::ffi::OsStr::to_str) != Some(CATALOG_FILE) {
@@ -223,23 +323,32 @@ impl ArtifactStore {
                         .await?,
                     CATALOG_FILE,
                 )?;
-                Self::verify_release_file(
-                    files,
-                    path,
-                    &digest,
-                    self.limits.max_error_message as u64,
-                )
-                .await?;
-                (path.clone(), expected_tag)
+                (path.clone(), digest, expected_tag)
             }
         };
-        let catalog: Catalog =
-            serde_json::from_slice(&self.read_release_metadata(files, &path).await?)
-                .map_err(|error| invalid("release catalog", &error.to_string()))?;
-        catalog
-            .validate(tag)
+        self.verified_catalog(files, &path, &digest, tag).await
+    }
+
+    async fn verified_catalog(
+        &self,
+        files: &NativeFs,
+        path: &Path,
+        digest: &str,
+        expected_tag: Option<&str>,
+    ) -> SandboxResult<(Catalog, Vec<u8>)> {
+        let bytes = self.read_release_metadata(files, path).await?;
+        if format!("{:x}", Sha256::digest(&bytes)) != digest {
+            return Err(invalid(
+                "release catalog",
+                "the checksum differs from the catalog",
+            ));
+        }
+        let catalog: Catalog = serde_json::from_slice(&bytes)
             .map_err(|error| invalid("release catalog", &error.to_string()))?;
-        Ok(catalog)
+        catalog
+            .validate(expected_tag)
+            .map_err(|error| invalid("release catalog", &error.to_string()))?;
+        Ok((catalog, bytes))
     }
 
     async fn download_release_checksum(

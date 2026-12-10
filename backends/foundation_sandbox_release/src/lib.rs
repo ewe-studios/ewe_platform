@@ -5,6 +5,8 @@ use std::collections::HashSet;
 use serde::{Deserialize, Serialize};
 
 mod arch;
+/// Resolve versioned preset artifacts for the selected host.
+pub mod preset;
 /// Parse versioned guest and kernel names.
 pub mod release_name;
 
@@ -39,6 +41,8 @@ pub const RELEASE_FIRECRACKER_KERNEL_NAME: &str = "ewe/linux-kernel:6.1.155";
 pub const RELEASE_LIBKRUN_KERNEL_NAME: &str = "ewe/linux-kernel:6.12.62";
 /// Current version of the catalog format.
 pub const CATALOG_VERSION: u32 = 3;
+/// The version that carries named service presets.
+pub const PRESET_CATALOG_VERSION: u32 = 4;
 /// Guest architectures included in a complete release.
 pub const GUEST_ARCHITECTURES: [GuestArch; 2] = [GuestArch::X86_64, GuestArch::Aarch64];
 /// Kernel variants included for each architecture.
@@ -118,6 +122,9 @@ pub struct Catalog {
     pub guests: Vec<GuestAsset>,
     /// Kernel archives.
     pub kernels: Vec<KernelAsset>,
+    /// The exact platform artifacts for each named service preset.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub presets: Vec<preset::PresetEntry>,
 }
 
 /// A guest filesystem archive for one processor architecture.
@@ -201,9 +208,16 @@ impl Catalog {
     /// Returns an error for invalid metadata and duplicate archives.
     pub fn validate(&self, expected_tag: Option<&str>) -> Result<(), CatalogError> {
         validate_tag(&self.release_tag, expected_tag)?;
-        if !matches!(self.version, 1 | 2 | CATALOG_VERSION) {
+        if !matches!(
+            self.version,
+            1 | 2 | CATALOG_VERSION | PRESET_CATALOG_VERSION
+        ) {
             return Err(CatalogError::UnsupportedVersion);
         }
+        if self.version < PRESET_CATALOG_VERSION && !self.presets.is_empty() {
+            return Err(CatalogError::InvalidPreset);
+        }
+        preset::validate_entries(&self.presets).map_err(|_| CatalogError::InvalidPreset)?;
         let mut files = HashSet::new();
         for entry in &self.guests {
             entry.logical_name(self.version)?;
@@ -255,6 +269,23 @@ impl Catalog {
         {
             return Err(CatalogError::MissingArchive);
         }
+        if self.version >= PRESET_CATALOG_VERSION {
+            for arch in GUEST_ARCHITECTURES {
+                for platform in [
+                    preset::PresetPlatform::Docker,
+                    preset::PresetPlatform::Firecracker,
+                    preset::PresetPlatform::Cloudflare,
+                ] {
+                    preset::resolve_preset(
+                        &self.presets,
+                        preset::PresetReference::Preset(preset::AGENT_RPC_PRESET),
+                        platform,
+                        arch,
+                    )
+                    .map_err(|_| CatalogError::InvalidPreset)?;
+                }
+            }
+        }
         Ok(())
     }
 }
@@ -304,6 +335,8 @@ pub enum CatalogError {
     InvalidGuestName,
     /// A versioned kernel name is missing or invalid.
     InvalidKernelName,
+    /// A preset row is unsupported, incomplete, or conflicts with another row.
+    InvalidPreset,
 }
 
 impl std::fmt::Display for CatalogError {
@@ -315,6 +348,7 @@ impl std::fmt::Display for CatalogError {
             Self::MissingArchive => "missing guest or kernel archive",
             Self::InvalidGuestName => "invalid or missing first-party guest name",
             Self::InvalidKernelName => "invalid or missing first-party kernel name",
+            Self::InvalidPreset => "invalid, conflicting, or missing preset artifact",
         })
     }
 }

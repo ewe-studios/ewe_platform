@@ -1,11 +1,12 @@
 use std::path::{Path, PathBuf};
 
-use flate2::{write::GzEncoder, Compression};
+use flate2::{Compression, write::GzEncoder};
 use foundation_context::Ctx;
 use foundation_sandbox::native::artifacts::{
+    ArtifactStore,
     kernelfile::{KernelDriver, KernelProfile},
     release::ReleaseSource,
-    sha256_hex, ArtifactStore,
+    sha256_hex,
 };
 use foundation_sandbox::native::images::ImageStore;
 use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
@@ -146,12 +147,17 @@ fn release_install_registers_runtime_names_and_keeps_the_last_verified_assets() 
             KernelDriver::Firecracker,
             GuestArch::host(),
         ))
-            .expect("read the named kernel")
-            .expect("the kernel name is present")
-            .0
+        .expect("read the named kernel")
+        .expect("the kernel name is present")
+        .0
     };
 
     crate::pool::block_on(install()).expect("install the staged release");
+    let installed_catalog = || {
+        crate::pool::block_on(store.installed_release_catalog(Some("agent_sandbox-v99.0.0")))
+            .expect("read the verified installed catalog")
+    };
+    let catalog = installed_catalog();
     let disk = crate::pool::block_on(images.resolve(&image))
         .expect("resolve the named guest")
         .0;
@@ -168,16 +174,20 @@ fn release_install_registers_runtime_names_and_keeps_the_last_verified_assets() 
         (RELEASE_LIBKRUN_KERNEL_NAME, KernelDriver::Firecracker),
         (RELEASE_FIRECRACKER_KERNEL_NAME, KernelDriver::Libkrun),
     ] {
-        assert!(crate::pool::block_on(store.named_kernel(name, driver, GuestArch::host()))
-            .expect("look up an incompatible kernel")
-            .is_none());
+        assert!(
+            crate::pool::block_on(store.named_kernel(name, driver, GuestArch::host()))
+                .expect("look up an incompatible kernel")
+                .is_none()
+        );
     }
-    assert!(crate::pool::block_on(store.named_kernel(
-        "ewe/linux-kernel:../6.1.155",
-        KernelDriver::Firecracker,
-        GuestArch::host()
-    ))
-    .is_err());
+    assert!(
+        crate::pool::block_on(store.named_kernel(
+            "ewe/linux-kernel:../6.1.155",
+            KernelDriver::Firecracker,
+            GuestArch::host()
+        ))
+        .is_err()
+    );
 
     crate::pool::block_on(install()).expect("reuse the verified release");
     assert_eq!(resolve_kernel(), kernel);
@@ -191,6 +201,11 @@ fn release_install_registers_runtime_names_and_keeps_the_last_verified_assets() 
     release_fixture(&directory.0, b"new kernel", "6.1.155");
     std::fs::write(kernel_archive, b"corrupted download").expect("corrupt the upgrade archive");
     crate::pool::block_on(install()).expect_err("refuse the corrupted upgrade");
+    assert_eq!(installed_catalog().release_tag, catalog.release_tag);
+    assert_eq!(
+        installed_catalog().kernels[0].sha256,
+        catalog.kernels[0].sha256
+    );
     assert_eq!(resolve_kernel(), kernel);
     assert_eq!(
         crate::pool::block_on(images.resolve(&image))
@@ -203,7 +218,7 @@ fn release_install_registers_runtime_names_and_keeps_the_last_verified_assets() 
 #[cfg(feature = "testing")]
 fn verify_named_create(images: &ImageStore, disk: &Path) {
     use foundation_sandbox::shared::control::testing::{
-        full_capabilities, ScriptedSlave, SimDriver,
+        ScriptedSlave, SimDriver, full_capabilities,
     };
     use foundation_sandbox::shared::control::{ManagerConfig, MemoryRecordStore, SandboxProvider};
     use foundation_sandbox::shared::driver::HostReport;
