@@ -1272,3 +1272,11 @@ The corrected test waits for readiness registration before signaling stop.
 It measures the wake delay from the signal and preserves the readiness check bound.
 The Linux fixture failure is separate from the passing native Windows access control tests.
 [Issue #1812](https://github.com/ewe-studios/ewe_platform/issues/1812) tracks strict lint in the optional ptrace profile.
+
+## Check each package operation independently
+
+The platform package job checks the archive and runs the extracted operator.
+The installed boot job checks the named release assets and the derived program image.
+The publication dry run exercises Cargo packaging with the local dependency graph.
+Use the job that runs the failing operation when closing its issue.
+[Feature 15 packaging evidence](features/15-open-high-issues/feature.md#later-sandbox-packaging-follow-ups)

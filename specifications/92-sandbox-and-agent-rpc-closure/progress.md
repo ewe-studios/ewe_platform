@@ -2008,3 +2008,9 @@ All three file descriptor tests pass in the original Linux feature profile.
 The stop test also passes 25 consecutive runs of the same test executable.
 Strict lint passes for the configured native virtual file system feature profile.
 Those 25 runs each perform four readiness checks and wake in 32 to 111 microseconds.
+
+## Verify the sandbox packaging follow-ups
+
+Feature 15 records passing hosted jobs for doctor selection, Windows archive layout, Linux boot cleanup, and Cargo packaging.
+The jobs run on the consolidated branch. The older failures have exact fixes and passing checks.
+[Feature 15 packaging evidence](features/15-open-high-issues/feature.md#later-sandbox-packaging-follow-ups)
