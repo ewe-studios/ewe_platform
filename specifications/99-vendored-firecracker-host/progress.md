@@ -215,3 +215,10 @@ The pinned upstream jailer starts the same pilot monitor bytes on AMD64 Linux.
 The jailed pilot API answers with version 1.18.0 and the fixture removes its resources.
 The full operator and real two-guest confined run remain in progress.
 [Approved linked jailer plan](linked-jailer.md)
+
+### Linux tunnel request type
+
+Issue #1815 has a portable request type at the Linux tunnel boundary.
+The GNU build passes strict lint and seven data-plane tests.
+Two existing privileged tests stay ignored.
+Both AMD64 and Arm64 static linked operators compile with this change.

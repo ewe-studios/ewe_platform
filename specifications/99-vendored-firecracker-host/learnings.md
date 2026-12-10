@@ -156,3 +156,7 @@ With a private process namespace, it writes the monitor process identifier and e
 The monitor's API can answer after the original launcher process has exited.
 Use the running image and the monitor's own process identity in the approved linked plan.
 [Approved linked jailer plan](linked-jailer.md)
+
+Linux libc declares different request argument types for its device control call.
+Musl uses a narrower value than GNU libc. The tunnel code converts its request
+values before it opens the control socket and retains the same Linux operations.
