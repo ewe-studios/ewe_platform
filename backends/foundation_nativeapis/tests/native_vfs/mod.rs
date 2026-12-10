@@ -875,6 +875,13 @@ async fn native_path_listing_preserves_bytes_and_inspection_keeps_links() {
     entries.sort();
     let data = PathBuf::from("/sub/data");
     assert_eq!(entries, [data.clone(), path, link.clone()]);
+    let mut walk = files.stream_paths_async("/sub".into()).await.unwrap();
+    let mut walked = Vec::new();
+    while let Some(child) = walk.next_path_async().await.unwrap() {
+        walked.push(child);
+    }
+    walked.sort();
+    assert_eq!(walked, entries);
     assert!(files
         .inspect_path_async(link.clone())
         .await

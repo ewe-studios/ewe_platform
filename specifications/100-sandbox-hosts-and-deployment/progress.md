@@ -1021,3 +1021,9 @@ The hosted Windows test reached the new native test and accepted a file with inh
 The existing-file path now verifies access on the opened handle before it returns the file.
 The test also checks that rejection leaves the original file unchanged.
 A new native Windows run remains required before [#1778](https://github.com/ewe-studios/ewe_platform/issues/1778) closes.
+
+### Apply a guest archive through the native file system
+
+The archive loader uses the native virtual file system (VFS) for ordinary file changes and directory scans.
+Whiteout processing reads one directory entry at a time. Archive writes use bounded chunks.
+Tower passed the archive cases and a physical Firecracker Sandboxfile build with guest execution.

@@ -785,6 +785,29 @@ impl NativeFs {
             .await
     }
 
+    /// Open a streaming directory walk that keeps native path bytes.
+    ///
+    /// # Errors
+    /// Returns an error if the directory is outside the scope or cannot be opened.
+    pub async fn stream_paths_async(&self, path: PathBuf) -> VfsResult<NativePathEntries> {
+        let root = self.root.clone();
+        let pool = self.pool.clone();
+        self.pool
+            .offload(move || {
+                let directory = root.resolve_native(&path, true)?;
+                let entries = std::fs::read_dir(directory).map_err(io_err)?;
+                Ok(NativePathEntries {
+                    entries: Arc::new(std::sync::Mutex::new(NativePathIterator {
+                        directory: entries,
+                        _root: root,
+                    })),
+                    base: path,
+                    pool,
+                })
+            })
+            .await
+    }
+
     /// Lists immediate children as paths in the caller's namespace.
     /// Child names keep their native bytes.
     /// # Errors
@@ -1695,6 +1718,42 @@ impl AsyncSeekableVfsFile for SeekableNativeFile {
 
     fn position_async(&self) -> u64 {
         self.position.load(Ordering::SeqCst)
+    }
+}
+
+/// A bounded walker over native child paths.
+pub struct NativePathEntries {
+    entries: Arc<std::sync::Mutex<NativePathIterator>>,
+    base: PathBuf,
+    pool: OffloadPool,
+}
+
+struct NativePathIterator {
+    directory: std::fs::ReadDir,
+    _root: Arc<NativeRoot>,
+}
+
+impl NativePathEntries {
+    /// Read one child, or return `None` at the end.
+    ///
+    /// # Errors
+    /// Returns an error if the directory entry cannot be read.
+    pub async fn next_path_async(&mut self) -> VfsResult<Option<PathBuf>> {
+        let entries = self.entries.clone();
+        let base = self.base.clone();
+        self.pool
+            .offload(move || {
+                let mut entries = entries.lock().map_err(|_| VfsError::Backend {
+                    message: "native directory walker failed".to_string(),
+                })?;
+                entries
+                    .directory
+                    .next()
+                    .transpose()
+                    .map(|entry| entry.map(|entry| base.join(entry.file_name())))
+                    .map_err(io_err)
+            })
+            .await
     }
 }
 

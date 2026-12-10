@@ -15,11 +15,14 @@
 
 use std::collections::{HashSet, VecDeque};
 use std::ffi::CString;
-use std::fs;
-use std::io::{self, Read, Write};
+use std::io::{self, Read};
 use std::os::unix::ffi::OsStrExt as _;
-use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
+
+use foundation_core::valtron::block_on_future_scoped;
+use foundation_errstacks::ErrorTrace;
+use foundation_nativeapis::native::vfs::{native_fs::NativeFile, NativeFs};
+use foundation_nativeapis::shared::vfs::VfsError;
 
 use crate::shared::unpack::{UnpackOptions, UNPACK_LIMIT_MESSAGE};
 
@@ -137,6 +140,8 @@ pub fn unpack<R: Read>(
     options: &UnpackOptions,
     limits: &UnpackLimits,
 ) -> Result<UnpackStats, UnpackError> {
+    let files = NativeFs::for_host(Path::new("."))
+        .map_err(|error| UnpackError::entry(&root.display().to_string(), &native_io(&error)))?;
     let mut reader = TarReader::new(reader);
     let skip: HashSet<String> = options
         .skip
@@ -224,7 +229,7 @@ pub fn unpack<R: Read>(
         }
         // A whiteout creates no file. It removes what it names.
         if options.oci_whiteouts {
-            if let Some(removed) = apply_whiteout(root, &relative, &created)? {
+            if let Some(removed) = apply_whiteout(&files, root, &relative, &created)? {
                 if removed {
                     reader.skip_data(header.size)?;
                     pending.clear();
@@ -249,13 +254,13 @@ pub fn unpack<R: Read>(
             }
             stats.bytes = total;
         }
-        let destination = resolve_in_root(root, &relative)?;
+        let destination = resolve_in_root(&files, root, &relative)?;
         apply_entry(
             &mut reader,
+            (&files, root),
             &header,
             &pending,
             options.keep_existing_dirs,
-            root,
             &destination,
             &path,
         )
@@ -528,18 +533,14 @@ impl<R: Read> TarReader<R> {
         Ok(data)
     }
 
-    fn read_into<W: Write>(&mut self, size: u64, sink: &mut W) -> Result<(), UnpackError> {
+    fn read_into(&mut self, size: u64, sink: &NativeFile) -> Result<(), UnpackError> {
         let mut left = size;
         let mut buffer = vec![0_u8; COPY_BUFFER];
         while left > 0 {
             let step = usize::try_from(left.min(COPY_BUFFER as u64)).unwrap_or(COPY_BUFFER);
             self.read_exact(&mut buffer[..step])?;
-            sink.write_all(&buffer[..step])
-                .map_err(|error| UnpackError::Entry {
-                    path: String::new(),
-                    errno: error.raw_os_error(),
-                    message: error.to_string(),
-                })?;
+            block_on_future_scoped(sink.write_all_at_async(buffer[..step].to_vec(), size - left))
+                .map_err(|error| UnpackError::entry("", &native_io(&error)))?;
             left -= step as u64;
         }
         self.skip_padding(size)
@@ -592,10 +593,10 @@ impl<R: Read> TarReader<R> {
 /// Applies one entry.
 fn apply_entry<R: Read>(
     reader: &mut TarReader<R>,
+    (files, root): (&NativeFs, &Path),
     header: &Header,
     pending: &Pending,
     keep_existing_dirs: bool,
-    root: &Path,
     destination: &Path,
     path: &str,
 ) -> Result<(), UnpackError> {
@@ -606,19 +607,14 @@ fn apply_entry<R: Read>(
     let mode = header.mode & 0o7777;
     match header.kind {
         HeaderKind::Regular => {
-            remove_other(destination, false)?;
-            ensure_parent(destination)?;
-            let mut file = fs::OpenOptions::new()
-                .write(true)
-                .create(true)
-                .truncate(true)
-                .open(destination)
-                .map_err(|error| UnpackError::entry(path, &error))?;
-            reader.read_into(size, &mut file)?;
-            file.flush()
-                .map_err(|error| UnpackError::entry(path, &error))?;
+            remove_other(files, destination, false)?;
+            ensure_parent(files, destination)?;
+            let file =
+                block_on_future_scoped(files.replace_path_async(destination.to_path_buf(), 0o666))
+                    .map_err(|error| UnpackError::entry(path, &native_io(&error)))?;
+            reader.read_into(size, &file)?;
             set_owner(destination, uid, gid, path)?;
-            set_mode(destination, mode, path)?;
+            set_mode(files, destination, mode, path)?;
             set_capability(destination, pending.pax_capability.as_deref(), path)?;
         }
         HeaderKind::Directory => {
@@ -627,53 +623,55 @@ fn apply_entry<R: Read>(
             // reader to keep the mode of an existing directory, so the mode of
             // a guest `/tmp` of 1777 does not become the mode of the entry.
             let mut existed = false;
-            match fs::symlink_metadata(destination) {
+            match inspect(files, destination) {
                 Ok(metadata) if metadata.is_dir() => existed = true,
                 Ok(_) => {
-                    remove_other(destination, true)?;
-                    create_dir(destination, path)?;
+                    remove_other(files, destination, true)?;
+                    create_dir(files, destination, path)?;
                 }
                 Err(error) if error.kind() == io::ErrorKind::NotFound => {
-                    create_dir(destination, path)?;
+                    create_dir(files, destination, path)?;
                 }
                 Err(error) => return Err(UnpackError::entry(path, &error)),
             }
             set_owner(destination, uid, gid, path)?;
             if !(keep_existing_dirs && existed) {
-                set_mode(destination, mode, path)?;
+                set_mode(files, destination, mode, path)?;
             }
         }
         HeaderKind::Symlink => {
-            remove_other(destination, true)?;
-            ensure_parent(destination)?;
+            remove_other(files, destination, true)?;
+            ensure_parent(files, destination)?;
             let target = pending.link(header);
             let target = String::from_utf8_lossy(&target).into_owned();
-            std::os::unix::fs::symlink(&target, destination)
-                .map_err(|error| UnpackError::entry(path, &error))?;
+            block_on_future_scoped(
+                files.symlink_path_async(target.into(), destination.to_path_buf()),
+            )
+            .map_err(|error| UnpackError::entry(path, &native_io(&error)))?;
             set_owner(destination, uid, gid, path)?;
         }
         HeaderKind::HardLink => {
-            remove_other(destination, true)?;
-            ensure_parent(destination)?;
+            remove_other(files, destination, true)?;
+            ensure_parent(files, destination)?;
             let target = pending.link(header);
             let target = String::from_utf8_lossy(&target).into_owned();
             let relative = normalize_rel(&target).ok_or_else(|| UnpackError::BadRequest {
                 path: path.to_string(),
                 message: format!("the hard link target {target} is not a safe relative path"),
             })?;
-            let source = resolve_in_root(root, &relative)?;
-            if !source.exists() {
+            let source = resolve_in_root(files, root, &relative)?;
+            if block_on_future_scoped(files.stat_path_async(source.clone())).is_err() {
                 return Err(UnpackError::BadRequest {
                     path: path.to_string(),
                     message: format!("the hard link target {target} is not an earlier entry"),
                 });
             }
-            fs::hard_link(&source, destination)
-                .map_err(|error| UnpackError::entry(path, &error))?;
+            block_on_future_scoped(files.link_path_async(source, destination.to_path_buf()))
+                .map_err(|error| UnpackError::entry(path, &native_io(&error)))?;
         }
         HeaderKind::Char | HeaderKind::Block | HeaderKind::Fifo => {
-            remove_other(destination, true)?;
-            ensure_parent(destination)?;
+            remove_other(files, destination, true)?;
+            ensure_parent(files, destination)?;
             let kind: libc::mode_t = match header.kind {
                 HeaderKind::Char => libc::S_IFCHR,
                 HeaderKind::Block => libc::S_IFBLK,
@@ -693,7 +691,7 @@ fn apply_entry<R: Read>(
                 return Err(UnpackError::entry(path, &io::Error::last_os_error()));
             }
             set_owner(destination, uid, gid, path)?;
-            set_mode(destination, mode, path)?;
+            set_mode(files, destination, mode, path)?;
         }
         HeaderKind::Pax
         | HeaderKind::PaxGlobal
@@ -712,6 +710,7 @@ fn apply_entry<R: Read>(
 /// Applies one OCI whiteout. It answers `Some(true)` when the entry was a
 /// whiteout and created no file.
 fn apply_whiteout(
+    files: &NativeFs,
     root: &Path,
     relative: &str,
     created: &HashSet<String>,
@@ -724,27 +723,23 @@ fn apply_whiteout(
         let directory = if parent.is_empty() {
             root.to_path_buf()
         } else {
-            resolve_in_root(root, parent)?
+            resolve_in_root(files, root, parent)?
         };
-        let entries = fs::read_dir(&directory).map_err(|error| UnpackError::Entry {
-            path: relative.to_string(),
-            errno: error.raw_os_error(),
-            message: error.to_string(),
-        })?;
-        for entry in entries {
-            let entry = entry.map_err(|error| UnpackError::Entry {
-                path: relative.to_string(),
-                errno: error.raw_os_error(),
-                message: error.to_string(),
-            })?;
-            let child_name = entry.file_name();
+        let mut entries = block_on_future_scoped(files.stream_paths_async(directory))
+            .map_err(|error| UnpackError::entry(relative, &native_io(&error)))?;
+        while let Some(entry) = block_on_future_scoped(entries.next_path_async())
+            .map_err(|error| UnpackError::entry(relative, &native_io(&error)))?
+        {
+            let Some(child_name) = entry.file_name() else {
+                continue;
+            };
             let child = if parent.is_empty() {
                 child_name.to_string_lossy().into_owned()
             } else {
                 format!("{parent}/{}", child_name.to_string_lossy())
             };
             if !created.contains(&child) {
-                remove_path(&entry.path())?;
+                remove_path(files, &entry)?;
             }
         }
         return Ok(Some(true));
@@ -760,8 +755,8 @@ fn apply_whiteout(
     } else {
         format!("{parent}/{stripped}")
     };
-    let destination = resolve_in_root(root, &target)?;
-    remove_path(&destination)?;
+    let destination = resolve_in_root(files, root, &target)?;
+    remove_path(files, &destination)?;
     Ok(Some(true))
 }
 
@@ -780,7 +775,7 @@ fn mark_created(created: &mut HashSet<String>, relative: &str) {
 
 /// Resolves a relative path inside `root`, following symbolic links as a
 /// `chroot` child does. An absolute link target is inside the root.
-fn resolve_in_root(root: &Path, relative: &str) -> Result<PathBuf, UnpackError> {
+fn resolve_in_root(files: &NativeFs, root: &Path, relative: &str) -> Result<PathBuf, UnpackError> {
     let mut resolved = root.to_path_buf();
     let mut pending: VecDeque<String> = relative
         .split('/')
@@ -800,7 +795,7 @@ fn resolve_in_root(root: &Path, relative: &str) -> Result<PathBuf, UnpackError> 
             resolved = candidate;
             break;
         }
-        match fs::symlink_metadata(&candidate) {
+        match inspect(files, &candidate) {
             Ok(metadata) if metadata.file_type().is_symlink() => {
                 links += 1;
                 if links > MAX_LINK_DEPTH {
@@ -809,11 +804,8 @@ fn resolve_in_root(root: &Path, relative: &str) -> Result<PathBuf, UnpackError> 
                         message: "a symbolic link loop".to_string(),
                     });
                 }
-                let target = fs::read_link(&candidate).map_err(|error| UnpackError::Entry {
-                    path: relative.to_string(),
-                    errno: error.raw_os_error(),
-                    message: error.to_string(),
-                })?;
+                let target = block_on_future_scoped(files.read_link_path_async(candidate))
+                    .map_err(|error| UnpackError::entry(relative, &native_io(&error)))?;
                 let target = target.to_string_lossy();
                 if target.starts_with('/') {
                     resolved = root.to_path_buf();
@@ -851,45 +843,62 @@ fn normalize_rel(path: &str) -> Option<String> {
 }
 
 /// Removes what is at `path`, when its type differs from the new entry.
-fn remove_other(path: &Path, keep_directory: bool) -> Result<(), UnpackError> {
-    match fs::symlink_metadata(path) {
+fn remove_other(files: &NativeFs, path: &Path, keep_directory: bool) -> Result<(), UnpackError> {
+    match inspect(files, path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(UnpackError::entry(&path.display().to_string(), &error)),
         Ok(metadata) => {
             if keep_directory && metadata.is_dir() {
                 return Ok(());
             }
-            remove_path(path)
+            remove_path(files, path)
         }
     }
 }
 
 /// Removes one path and everything below it.
-fn remove_path(path: &Path) -> Result<(), UnpackError> {
-    match fs::symlink_metadata(path) {
+fn remove_path(files: &NativeFs, path: &Path) -> Result<(), UnpackError> {
+    match inspect(files, path) {
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(UnpackError::entry(&path.display().to_string(), &error)),
         Ok(metadata) => {
             let result = if metadata.is_dir() {
-                fs::remove_dir_all(path)
+                block_on_future_scoped(files.remove_directory_tree_async(path.to_path_buf()))
             } else {
-                fs::remove_file(path)
+                block_on_future_scoped(files.remove_file_entry_async(path.to_path_buf()))
             };
-            result.map_err(|error| UnpackError::entry(&path.display().to_string(), &error))
+            result.map_err(|error| {
+                UnpackError::entry(&path.display().to_string(), &native_io(&error))
+            })
         }
     }
 }
 
-fn ensure_parent(path: &Path) -> Result<(), UnpackError> {
+fn ensure_parent(files: &NativeFs, path: &Path) -> Result<(), UnpackError> {
     if let Some(parent) = path.parent() {
-        fs::create_dir_all(parent)
-            .map_err(|error| UnpackError::entry(&parent.display().to_string(), &error))?;
+        create_dir(files, parent, &parent.display().to_string())?;
     }
     Ok(())
 }
 
-fn create_dir(path: &Path, label: &str) -> Result<(), UnpackError> {
-    fs::create_dir_all(path).map_err(|error| UnpackError::entry(label, &error))
+fn create_dir(files: &NativeFs, path: &Path, label: &str) -> Result<(), UnpackError> {
+    block_on_future_scoped(files.create_directory_tree_async(path.to_path_buf(), 0o777))
+        .map_err(|error| UnpackError::entry(label, &native_io(&error)))
+}
+
+fn inspect(files: &NativeFs, path: &Path) -> io::Result<std::fs::Metadata> {
+    block_on_future_scoped(files.inspect_path_async(path.to_path_buf()))
+        .map_err(|error| native_io(&error))
+}
+
+fn native_io(error: &ErrorTrace<VfsError>) -> io::Error {
+    match error.current_context() {
+        VfsError::Io { source } => source.raw_os_error().map_or_else(
+            || io::Error::new(source.kind(), source.to_string()),
+            io::Error::from_raw_os_error,
+        ),
+        _ => io::Error::other(error.to_string()),
+    }
 }
 
 fn set_owner(path: &Path, uid: u32, gid: u32, label: &str) -> Result<(), UnpackError> {
@@ -902,9 +911,9 @@ fn set_owner(path: &Path, uid: u32, gid: u32, label: &str) -> Result<(), UnpackE
     Ok(())
 }
 
-fn set_mode(path: &Path, mode: u32, label: &str) -> Result<(), UnpackError> {
-    fs::set_permissions(path, fs::Permissions::from_mode(mode))
-        .map_err(|error| UnpackError::entry(label, &error))
+fn set_mode(files: &NativeFs, path: &Path, mode: u32, label: &str) -> Result<(), UnpackError> {
+    block_on_future_scoped(files.set_path_mode_async(path.to_path_buf(), mode))
+        .map_err(|error| UnpackError::entry(label, &native_io(&error)))
 }
 
 /// The device number of one character or block device.

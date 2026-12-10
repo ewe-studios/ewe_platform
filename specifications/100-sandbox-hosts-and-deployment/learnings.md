@@ -774,3 +774,9 @@ The regression confirms the changed address, rejection, restoration, and sandbox
 New Windows files applied and verified an owner-only access control list (ACL).
 The existing-file path checked the type and reparse attribute but omitted the ACL check.
 Verify the ACL on the same open handle used for later file operations.
+
+### Guest archive boundaries
+
+The archive receives a streaming reader after the caller selects the guest root.
+Use the rooted native virtual file system (VFS) for ordinary files, links, and whiteout removals.
+The Linux kernel still owns special nodes, file ownership, timestamps, and extended attributes.
