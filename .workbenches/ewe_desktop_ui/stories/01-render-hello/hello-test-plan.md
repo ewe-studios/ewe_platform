@@ -108,6 +108,25 @@ Use the same observed window for both greetings before and after a server update
 Keep expected names, colors, messages, and relationships in Hello.
 Verify the migrated drivers with running applications and preserve the approved presentation.
 
+### Desktop acceptance coverage
+
+The owner approves these desktop acceptance checks on 2026-12-10.
+
+Run both desktop cases on macOS, Windows, and Linux. On Linux, exercise both X11 and Wayland display sessions.
+Use the same Hello executable, server fixture, and scenario assertions on each system.
+Select the window observer for the operating system. Keep launch, cleanup, and response release common.
+
+1. Launch the local example. Find its window and read the named greeting.
+2. Launch the remote example. Observe the startup artwork before releasing the first response.
+3. Record the window identity and both greetings. Publish one update.
+4. Verify that only the lower greeting changes in the original window.
+5. Check for one index request and one stream request.
+6. Save the window captures and record the operating system and display session.
+
+Use the [desktop reference image](design/hello-desktop.png) and [design preview](design/hello-desktop.html) for each system.
+Compare the application content within the native window borders.
+Record each platform result separately. A build result alone cannot verify a visible window.
+
 ### Android application startup
 
 Use the standard Android launcher registration and public Compose hosts.
