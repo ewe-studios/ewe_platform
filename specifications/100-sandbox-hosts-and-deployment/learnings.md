@@ -1069,3 +1069,12 @@ The production receiver selects the enrolled peer by its static key and updates 
 The earlier Tower test matched two independent public address observations to the gateway reply.
 This hotspot trial compared the saved route to its gateway reply and used an independent observer to confirm the Mac changed networks.
 A later read-only Tower check matched both observers again. It cannot establish the address at the time of the hotspot test.
+
+### Read the route for the exact destination
+
+The default network interface remained Wi-Fi after the switch to the phone hotspot.
+The route to the Tower public address used a virtual network interface instead.
+A capture on the Wi-Fi interface could miss WireGuard datagrams that enter this interface first.
+The virtual interface capture proves packet submission to the existing tunnel. Physical transmission beyond that interface remains unverified.
+The Tower network interface saw no corresponding packet, so this test does not exercise WireGuard peer roaming at the host.
+The result does not distinguish tunnel egress, upstream transit, and gateway handling.

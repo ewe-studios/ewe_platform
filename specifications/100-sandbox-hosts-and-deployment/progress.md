@@ -1519,3 +1519,18 @@ A new process started List at 11:59:11 UTC. It reached its deadline and exited w
 Dark Tower remained awake. During the observation window, its interface and WireGuard socket saw no inbound datagram for the fixture.
 The gateway acknowledged a zero-lifetime request. The test removed its listener, capture, inhibitor, and disposable credentials.
 Offsite authenticated access remains open.
+
+### Compare both WireGuard packet observation points
+
+A fresh local List passed from the signed native Mac client with a disposable enrolled identity.
+Mac and Tower captures saw the corresponding 148-byte handshake datagrams on the local network.
+The gateway and two independent public address services agreed on the Tower address.
+The gateway held the same internal and external UDP port through lease renewals.
+The saved client route used this address and port with the original enrolled identity and certificate.
+The phone hotspot made private enrollment unreachable. The Mac route to Tower used an existing virtual network interface.
+The signed client started a fresh List at 12:27:34 UTC. It reached its deadline after 19.884 seconds with exit 125.
+The Mac capture saw two 148-byte outbound datagrams, at 12:27:45 and 12:27:50 UTC.
+Tower's network interface and the WireGuard socket saw no matching datagram.
+The sleep inhibitor remained in use and the journal had no suspend event in the observation window.
+The gateway acknowledged release. Both captures, the listener, the inhibitor, and the disposable credentials were removed.
+Authenticated offsite access remains open.
