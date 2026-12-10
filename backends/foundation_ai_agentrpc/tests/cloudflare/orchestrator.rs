@@ -430,3 +430,107 @@ fn cf_agent_rpc_streams_a_workers_ai_answer() {
         assert!(events > 0, "tokens arrive as streamed events");
     });
 }
+
+/// Verify both public protocols against a Worker that serves a Workers AI model.
+#[cfg(any(
+    feature = "model",
+    feature = "multi",
+    feature = "worker",
+    feature = "web-client"
+))]
+#[test]
+#[ignore = "requires an isolated Worker with a Workers AI model and test identity"]
+fn workers_ai_streams_over_connect_and_grpc_web() {
+    use std::time::Duration;
+
+    let _pool = foundation_core::valtron::initialize_pool(4, None);
+    let url = std::env::var(URL_VAR).expect("set the fixture Worker URL");
+    let token = std::env::var(TOKEN_VAR).expect("set the fixture owner credential");
+    let model = std::env::var(MODEL_VAR).expect("set the fixture Workers AI model name");
+    let expected = std::env::var("CF_AGENT_RPC_EXPECTED_TEXT").ok();
+    futures_lite::future::block_on(async {
+        for (name, options) in [
+            ("t4-connect", ClientOptions::new().with_connect()),
+            ("t4-grpc-web", ClientOptions::new().with_grpc_web()),
+        ] {
+            let ctx = Ctx::host();
+            let rpc = || RpcCtx::client(ctx.clone()).with_deadline(Duration::from_secs(30));
+            let transport = Arc::new(H1Transport::new(HttpClientBuilder::new().build()));
+            let client = AgentServiceClient::new(
+                transport,
+                &url,
+                options.with_header("Authorization".to_string(), format!("Bearer {token}")),
+            )
+            .expect("build the protocol client");
+
+            let create = pb::CreateInstanceRequest {
+                name: name.to_string(),
+                model: model.clone(),
+                ..Default::default()
+            };
+            client
+                .create_instance(rpc(), Request::new(create))
+                .await
+                .expect("create the fixture instance");
+
+            let turn = smoke_workers_ai_turn(&client, rpc(), name).await;
+            client
+                .destroy_instance(
+                    rpc(),
+                    Request::new(pb::DestroyInstanceRequest {
+                        name: name.to_string(),
+                        ..Default::default()
+                    }),
+                )
+                .await
+                .expect("destroy the fixture instance");
+
+            let (text, terminal) = turn.expect("read the full stream and its terminal status");
+            assert_eq!(terminal, 1, "{name} sends one Done event");
+            assert!(!text.trim().is_empty(), "{name} sends nonempty text");
+            if let Some(expected) = &expected {
+                assert_eq!(&text, expected, "{name} sends the fixture text");
+            }
+        }
+    });
+}
+
+#[cfg(any(
+    feature = "model",
+    feature = "multi",
+    feature = "worker",
+    feature = "web-client"
+))]
+async fn smoke_workers_ai_turn(
+    client: &AgentServiceClient,
+    ctx: RpcCtx,
+    name: &str,
+) -> foundation_connectrpc::ConnectResult<(String, usize)> {
+    use foundation_connectrpc::ConnectError;
+
+    let request = pb::ChatRequest {
+        instance: name.to_string(),
+        prompt: format!("Say one word. {name}"),
+        ..Default::default()
+    };
+    let mut stream = client.chat_stream(ctx, Request::new(request)).await?;
+    let mut text = String::new();
+    let mut terminal = 0;
+    while let Some(event) = stream.receive().await? {
+        match event.event {
+            Some(pb::turn_event::Event::Text(delta)) => {
+                if text.is_empty() && !delta.is_empty() {
+                    println!("model-first-text:{name}");
+                }
+                text.push_str(&delta);
+            }
+            Some(pb::turn_event::Event::Done(_)) => terminal += 1,
+            Some(pb::turn_event::Event::Failed(_)) => {
+                return Err(ConnectError::internal("the fixture model turn failed").into());
+            }
+            _ => {}
+        }
+    }
+    stream.response_trailers().await?;
+    Ok((text, terminal))
+}

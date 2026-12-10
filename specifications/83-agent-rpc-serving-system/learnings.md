@@ -38,3 +38,10 @@ The next Fetch succeeds on the same host.
 All 28 ConnectRPC WebAssembly integration cases pass in both Workerd and Chromium.
 The optional strict WebAssembly profile has a separate lint repair.
 [ConnectRPC WebAssembly lint issue #1832](https://github.com/ewe-studios/ewe_platform/issues/1832)
+
+## Feature 06 Workers AI protocols
+
+A local Workers AI fixture can hold the second server-sent event until the client receives the first text event.
+The test checks that both protocol clients receive text before the provider sends the remainder.
+The hosted proof uses the real Workers AI binding.
+It verifies public streaming and terminal handling through each protocol. Provider event timing comes from the local REST check.

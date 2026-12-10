@@ -17,7 +17,7 @@ first, then `LEARNINGS.md` (the handoff guide at the top) before touching code._
 | 03 — agent RPC core | ✅ 4/4 | branch `spec83/f03-agent-rpc-core` |
 | 04 — native host and DST | 🔎 T17 and T18 done; pull request #909 open. The DST harness uses a scripted registry until #908 part (b) lands | `c9e6f1c85` |
 | 05 — Worker host and web client | 🔎 T20, T21, T22 and T26 done; pull request #990 | `973562c5d` |
-| 06 — Cloudflare host | 🔎 Local native transport and registrar TCP receipt verified. Hosted protocol and public routing evidence remains open. | [Acceptance receipts](#feature-06-acceptance-receipts) |
+| 06 — Cloudflare host | 🔎 Local native transport and registrar TCP receipt verified. Workers AI passed over both protocols. Public remote routing and the second listener remain open. | [Acceptance receipts](#feature-06-acceptance-receipts) |
 | 07 — pluggable agent RPC landing | ✅ landed (#126 on master); T0 complete | — |
 | 08 — key protection at rest | 🔎 K1 to K6 done, the `keys` commands wired; pull request #993 | `b5cddb07b` |
 
@@ -353,9 +353,16 @@ The provider lookup confirms all disposable Workers are absent.
 
 ## Feature 06 acceptance receipts
 
-- T4. The deployed Spec92 sandbox demo streamed Workers AI answers on the Worker and Durable Object paths.
-  The local Spec83 two-owner test streamed a mock provider reply through Connect.
-  Neither receipt proves both Connect and gRPC-Web on the deployed Spec83 thin Worker.
+- T4. Both Connect and gRPC-Web passed on the exact `cf-agent-rpc` Worker from `cf08c672`.
+  Local Workerd used the Workers AI REST adapter and an isolated model fixture.
+  The fixture released its second server-sent event only after the client received the first text event.
+  Both calls returned the expected text, one Done event, and a clean terminal status.
+  The deployed Worker used the real Workers AI binding and model `@cf/meta/llama-3.3-70b-instruct-fp8-fast`.
+  Both authenticated protocols returned nonempty text, one Done event, and a clean terminal status.
+  The Worker version was `0a45ad66-6735-4d43-8b7a-b6ad669b9cff`.
+  Its module SHA-256 was `d491338648b02a2a70e6a753ef4e4e855836101a8c7994972bbd4e8365443575`.
+  Each run destroyed both instances. The deployed Worker, database, and fixture credentials were removed.
+  [Run the opt-in check](../../examples/cf-agent-rpc/README.md#verify-workers-ai-over-connect-and-grpc-web).
 - T5. The deployed Spec92 demo used the guest service relay to reach a native model container.
   The exact local Spec83 Workerd test uses the generated agent client and the native model server.
   A direct JavaScript Fetch reads the real server's capabilities.

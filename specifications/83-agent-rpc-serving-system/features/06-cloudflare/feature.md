@@ -450,7 +450,7 @@ This feature adds no file to `foundation_deployment_cloudflare`. Spec 77 owns th
 
 ## Tasks
 
-- [ ] **T4: end to end, thin orchestrator on Workers.** Stream a Workers AI answer over
+- [x] **T4: end to end, thin orchestrator on Workers.** Stream a Workers AI answer over
       Connect and gRPC-Web (miniflare locally, then Cloudflare). This task is built on feature
       05 T21. The red test is the whole chain.
 - [ ] **T5: end to end, remote `ai_agentrpc` over F24.** The thin orchestrator calls a remote
