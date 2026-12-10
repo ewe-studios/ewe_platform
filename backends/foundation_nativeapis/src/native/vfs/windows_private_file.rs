@@ -5,7 +5,7 @@ use std::io;
 use std::os::windows::ffi::OsStrExt as _;
 use std::os::windows::io::{AsRawHandle as _, FromRawHandle as _};
 use std::path::Path;
-use std::ptr::{addr_of, null_mut};
+use std::ptr::{null_mut, NonNull};
 
 use windows_sys::Win32::Foundation::{
     LocalFree, GENERIC_READ, GENERIC_WRITE, INVALID_HANDLE_VALUE,
@@ -15,9 +15,9 @@ use windows_sys::Win32::Security::Authorization::{
     SE_FILE_OBJECT,
 };
 use windows_sys::Win32::Security::{
-    GetAce, GetSecurityDescriptorControl, IsWellKnownSid, WinCreatorOwnerRightsSid,
-    ACCESS_ALLOWED_ACE, ACL, DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES,
-    SE_DACL_PROTECTED,
+    AclSizeInformation, GetAce, GetAclInformation, GetSecurityDescriptorControl, IsWellKnownSid,
+    WinCreatorOwnerRightsSid, ACCESS_ALLOWED_ACE, ACE_HEADER, ACL, ACL_SIZE_INFORMATION,
+    DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES, SE_DACL_PROTECTED, SID,
 };
 use windows_sys::Win32::Storage::FileSystem::{
     CreateFileW, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, FILE_SHARE_DELETE, FILE_SHARE_READ,
@@ -119,8 +119,29 @@ pub(super) fn is_private(file: &File) -> io::Result<bool> {
             i32::try_from(status).unwrap_or(i32::MAX),
         ));
     }
-    // SAFETY: The ACL is valid until the descriptor is freed.
-    if dacl.is_null() || unsafe { (*dacl).AceCount } != 1 {
+    let Some(dacl) = NonNull::new(dacl) else {
+        return Ok(false);
+    };
+    let mut info = ACL_SIZE_INFORMATION {
+        AceCount: 0,
+        AclBytesInUse: 0,
+        AclBytesFree: 0,
+    };
+    let info_size = u32::try_from(std::mem::size_of::<ACL_SIZE_INFORMATION>())
+        .expect("Windows structure fits in a DWORD");
+    // SAFETY: The descriptor keeps the ACL alive and the output buffer has the specified size.
+    if unsafe {
+        GetAclInformation(
+            dacl.as_ptr(),
+            std::ptr::from_mut(&mut info).cast(),
+            info_size,
+            AclSizeInformation,
+        )
+    } == 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    if info.AceCount != 1 {
         return Ok(false);
     }
     let mut control = 0;
@@ -134,18 +155,36 @@ pub(super) fn is_private(file: &File) -> io::Result<bool> {
     }
     let mut ace = null_mut();
     // SAFETY: The ACL contains one entry and the pointer receives that entry.
-    if unsafe { GetAce(dacl, 0, &mut ace) } == 0 {
+    if unsafe { GetAce(dacl.as_ptr(), 0, &mut ace) } == 0 {
         return Err(io::Error::last_os_error());
     }
-    let entry = ace.cast::<ACCESS_ALLOWED_ACE>();
-    // SAFETY: The Windows ACL contains a validated entry. Inspect its type
-    // before reading the owner-rights identifier from an allow entry.
-    let private = unsafe {
-        u32::from((*entry).Header.AceType) == ACCESS_ALLOWED_ACE_TYPE
-            && IsWellKnownSid(
-                addr_of!((*entry).SidStart).cast_mut().cast(),
-                WinCreatorOwnerRightsSid,
-            ) != 0
+    let Some(entry) = NonNull::new(ace.cast::<ACE_HEADER>()) else {
+        return Ok(false);
     };
-    Ok(private)
+    let sid_offset = std::mem::offset_of!(ACCESS_ALLOWED_ACE, SidStart);
+    let entry_size = sid_offset + std::mem::size_of::<SID>();
+    let offset = entry.as_ptr().addr().checked_sub(dacl.as_ptr().addr());
+    if !offset.is_some_and(|offset| {
+        offset >= std::mem::size_of::<ACL>()
+            && offset.saturating_add(entry_size) <= info.AclBytesInUse as usize
+            && entry.as_ptr().cast::<ACCESS_ALLOWED_ACE>().is_aligned()
+    }) {
+        return Ok(false);
+    }
+    // SAFETY: The entry is non-null, aligned, and within the owned ACL.
+    let header = unsafe { entry.as_ref() };
+    // The Owner Rights identifier has exactly one 32-bit subauthority.
+    if u32::from(header.AceType) != ACCESS_ALLOWED_ACE_TYPE
+        || usize::from(header.AceSize) != entry_size
+    {
+        return Ok(false);
+    }
+    // SAFETY: The type and size checks establish that the entry contains the SID bytes.
+    let sid = unsafe { entry.as_ptr().cast::<u8>().add(sid_offset).cast::<SID>() };
+    // SAFETY: The checked ACE layout aligns the SID and includes its count field.
+    if unsafe { std::ptr::addr_of!((*sid).SubAuthorityCount).read() } != 1 {
+        return Ok(false);
+    }
+    // SAFETY: The entry contains the complete SID with one subauthority.
+    Ok(unsafe { IsWellKnownSid(sid.cast(), WinCreatorOwnerRightsSid) } != 0)
 }

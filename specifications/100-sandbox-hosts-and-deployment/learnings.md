@@ -745,3 +745,9 @@ The nested Arm64 host gets a local network lease, but external Transport Layer S
 It uses the checked upstream Firecracker executable and staged archives for the physical test.
 The operator checks the executable against the source pin before it installs the guest assets.
 The named test verifies stop and an empty authenticated list.
+
+### Windows access control entry bounds
+
+The Windows access control list (ACL) reports the bytes in use.
+Check the entry and its security identifier (SID) within those bytes before calling the Windows SID function.
+The macOS cross-build lacks Windows system headers for a native dependency. Use the hosted Windows test for runtime evidence.

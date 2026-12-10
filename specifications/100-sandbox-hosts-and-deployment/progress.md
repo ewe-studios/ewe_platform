@@ -986,3 +986,9 @@ A fresh install selects its Arm64 archives from the same complete catalog checks
 The saved managed TLS host boots the Arm64 disk with Firecracker 1.18.0.
 It reports `aarch64`, Linux 6.1.155, and Python 3.12.16.
 The named guest stops, and the authenticated list is empty.
+
+### Windows private-file access control
+
+The native adapter validates the size and alignment of access control entries before it reads them.
+The Windows test reopens a private file and rejects one with inherited permissions.
+The Windows target compiler accepted the updated adapter. The native Windows runtime check remains pending for #1778.

@@ -950,3 +950,34 @@ async fn trusted_native_write_uses_the_original_path_bytes() {
         b"new"
     );
 }
+
+#[cfg(windows)]
+#[valtron_test]
+async fn private_windows_file_reopens_and_rejects_inherited_acl() {
+    use foundation_nativeapis::shared::vfs::VfsError;
+
+    let directory = TempDir::new("private-windows-file");
+    let files = NativeFs::new(directory.path()).expect("open fixture filesystem");
+    fs::write(directory.path().join("inherited"), b"ordinary file").expect("create inherited ACL");
+    match files.open_owned_file_async("/inherited".into()).await {
+        Ok(_) => panic!("an inherited ACL is not private"),
+        Err(error) => assert!(matches!(
+            error.current_context(),
+            VfsError::Io { source } if source.kind() == std::io::ErrorKind::PermissionDenied
+        )),
+    }
+    let private = files
+        .open_owned_file_async("/private".into())
+        .await
+        .expect("create private file");
+    private
+        .write_all_at_async(b"owned".to_vec(), 0)
+        .await
+        .expect("write private file");
+    drop(private);
+    let restored = files
+        .open_owned_file_async("/private".into())
+        .await
+        .expect("reopen private file");
+    assert_eq!(restored.read_at_async(5, 0).await.unwrap(), b"owned");
+}
