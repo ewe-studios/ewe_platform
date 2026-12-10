@@ -41,3 +41,17 @@ For a complete named Docker run, follow [Run Docker and Firecracker from one Mac
 Stop any sandboxes you start. Press Ctrl-C in the Linux terminal to stop the control plane.
 
 See the [acceptance record](README.md#named-linux-hosts) for registration and rejection checks.
+
+## Verify two hosts that use the same sandbox name
+
+Use a Linux test host with Docker, Python, and an installed sandbox operator.
+Install the guest program with `ewe_sandbox install --driver docker`.
+Run this check from the repository.
+
+```sh
+bash backends/foundation_sandbox/tests/serve/check-named-host-routing.sh "$(command -v ewe_sandbox)"
+```
+
+Two independent listeners run on different loopback ports.
+Both guests use the same name. Only qualified commands reach the selected guest.
+The check reads one different reply from each guest and stops both sandboxes.

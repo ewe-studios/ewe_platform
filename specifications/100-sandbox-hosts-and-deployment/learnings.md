@@ -802,3 +802,9 @@ The Unix listener checks its socket inode before cleanup. These operations use n
 | `native/slave/root.rs` | Create or keep the ordinary resolver file through the native VFS. |
 | `native/slave/serve.rs` | Release the Unix socket path when the guest stops. Track the guest replacement check in [#1798](https://github.com/ewe-studios/ewe_platform/issues/1798). |
 | `native/unpack.rs` | Apply ordinary archive entries through the native VFS. Apply special nodes and Linux metadata through kernel calls. |
+
+### Confirm named routing through the installed command
+
+The two-host output alone cannot prove that an ambiguous command had no effect.
+The fixture checks a guest marker on each host after the ambiguous command.
+Different saved replies also prove which sandbox handled each qualified request.

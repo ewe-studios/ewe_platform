@@ -1035,3 +1035,13 @@ Linux still mounts the kernel file systems through its mount operation.
 Tower passed all four guest mount tests and ran a Firecracker guest with the current static guest program.
 The reporter integration also ran three separate-file-system transfer checks.
 These include a live control listener with memory staging and native driver materialization.
+
+### Route an ambiguous name from the installed operator
+
+Two independent Hypertext Transfer Protocol Secure (HTTPS) control planes ran on separate loopback ports on Dark Tower.
+The archived operator enrolled them as `darktower` and `lab`. Each started a Docker sandbox named `build`.
+The unqualified execution failed and listed both hosts. Neither sandbox recorded its command.
+Qualified commands returned `reply-from-darktower` and `reply-from-lab` from the respective guest files.
+Duplicate creation on `darktower` failed and the original reply remained available.
+Both sandboxes stopped and both final lists were empty.
+See [Enroll a Linux host](../../backends/foundation_sandbox/docs/guides/how-to-enroll-a-linux-host.md).
