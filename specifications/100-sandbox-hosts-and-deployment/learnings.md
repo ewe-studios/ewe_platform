@@ -681,3 +681,9 @@ An enrolled device reaches management through the overlay.
 The client certificate must match the peer assigned to the overlay address.
 Process restart keeps the saved host and device keys.
 Invitation expiration prevents enrollment. Device revocation prevents management.
+
+### Child process log boundary
+
+The process launcher needs a native output descriptor to pass to the child.
+The native file system opens that descriptor with append mode.
+The launcher preserves the caller's current directory for relative log paths.

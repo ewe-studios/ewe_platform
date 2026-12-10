@@ -881,3 +881,9 @@ Stop succeeded and the final list was empty. The server refused a revoked device
 Direct TCP management returned status 404. The fixture listeners and temporary credentials were removed.
 The native Mac and outside-network checks remain open.
 [Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-connect-over-wireguard.md)
+
+### Child process log files
+
+Native process launch uses the injected native file system to open append-only child output.
+Linux passed 21 native host tests and strict all-target operator lint.
+Archive extraction and the guest name server file remain in the storage audit in [#1739](https://github.com/ewe-studios/ewe_platform/issues/1739).

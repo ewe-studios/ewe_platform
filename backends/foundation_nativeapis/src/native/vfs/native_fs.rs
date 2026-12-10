@@ -729,6 +729,21 @@ impl NativeFs {
             .await
     }
 
+    /// Open an appendable file for a child process.
+    ///
+    /// # Errors
+    /// Returns an error when the path cannot be resolved or opened.
+    #[cfg(unix)]
+    pub async fn open_append_stdio_async(&self, path: PathBuf) -> VfsResult<std::process::Stdio> {
+        let path = self.root.resolve_native(&path, true)?;
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(path)
+            .map(std::process::Stdio::from)
+            .map_err(io_err)
+    }
+
     /// Copies a regular file, retaining sparse ranges when the filesystem allows it.
     /// # Errors
     /// Returns an error if the source or destination is invalid, or if the copy fails.

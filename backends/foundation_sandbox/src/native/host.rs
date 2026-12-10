@@ -11,7 +11,6 @@
 //!
 //! The module is native only. A Worker has no host file system.
 
-use std::fs::{File, OpenOptions};
 #[cfg(unix)]
 use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
@@ -186,7 +185,8 @@ impl SandboxHost {
     /// # Errors
     /// Returns an error if the private run directory cannot be opened.
     pub async fn run_root(&self, ctx: &Ctx) -> SandboxResult<PathBuf> {
-        self.run_root_for(ctx, Path::new("000000000000/slave.sock")).await
+        self.run_root_for(ctx, Path::new("000000000000/slave.sock"))
+            .await
     }
 
     /// Select a run root where the given relative socket path fits.
@@ -198,14 +198,21 @@ impl SandboxHost {
         if crate::shared::ids::check_socket_path(&state.join(socket)).is_err() {
             use sha2::{Digest, Sha256};
 
-            let files = ctx.get::<FoundationNativeFs>().ok_or(SandboxError::HostNotConfigured)?;
+            let files = ctx
+                .get::<FoundationNativeFs>()
+                .ok_or(SandboxError::HostNotConfigured)?;
             let absolute = std::path::absolute(state)
                 .map_err(|error| io_error("resolve state path", state, &error))?;
-            let digest = format!("{:x}", Sha256::digest(absolute.as_os_str().as_encoded_bytes()));
+            let digest = format!(
+                "{:x}",
+                Sha256::digest(absolute.as_os_str().as_encoded_bytes())
+            );
             // SAFETY: geteuid reads this process's effective user identifier.
             let owner = unsafe { libc::geteuid() };
             let path = PathBuf::from(format!("/tmp/ewe-sbx-{owner}-{}", &digest[..16]));
-            files.open_owned_directory_async(path.clone(), true, 0o077).await
+            files
+                .open_owned_directory_async(path.clone(), true, 0o077)
+                .await
                 .map_err(|error| SandboxError::Io {
                     op: "open the private run directory".into(),
                     message: format!("{}: {error}", path.display()),
@@ -280,11 +287,21 @@ impl NativeProcessSpawner {
     #[must_use]
     pub fn new() -> Self {
         let (requests, incoming) = mpsc::channel::<SpawnRequest>();
+        let files = FoundationNativeFs::for_host(Path::new("/"));
         std::thread::Builder::new()
             .name("ewe-sandbox-spawn".to_string())
             .spawn(move || {
                 while let Ok(request) = incoming.recv() {
-                    let result = spawn_process(request.spec);
+                    let result = files
+                        .as_ref()
+                        .map_err(|error| {
+                            SandboxError::Io {
+                                op: "open the child log filesystem".into(),
+                                message: error.to_string(),
+                            }
+                            .into()
+                        })
+                        .and_then(|files| spawn_process(files, request.spec));
                     let _ = request.reply.send(result);
                 }
             })
@@ -349,9 +366,9 @@ impl ProcessSpawner for NativeProcessSpawner {
 
 /// Starts one process from `spec` on the calling thread.
 #[cfg(unix)]
-fn spawn_process(mut spec: ProcessSpec) -> SandboxResult<NativeChild> {
-    let stdout = open_append(&spec.stdout)?;
-    let stderr = open_append(&spec.stderr)?;
+fn spawn_process(files: &FoundationNativeFs, mut spec: ProcessSpec) -> SandboxResult<NativeChild> {
+    let stdout = open_append(files, &spec.stdout)?;
+    let stderr = open_append(files, &spec.stderr)?;
     let extra_fds = std::mem::take(&mut spec.extra_fds);
     let mut command = std::process::Command::new(&spec.program);
     command
@@ -360,8 +377,8 @@ fn spawn_process(mut spec: ProcessSpec) -> SandboxResult<NativeChild> {
         .envs(spec.env.iter().map(|(key, value)| (key, value)))
         .current_dir(&spec.cwd)
         .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::from(stdout))
-        .stderr(std::process::Stdio::from(stderr));
+        .stdout(stdout)
+        .stderr(stderr);
 
     #[cfg(unix)]
     if !extra_fds.is_empty() || (cfg!(target_os = "linux") && spec.kill_with_parent) {
@@ -418,12 +435,19 @@ fn spawn_process(mut spec: ProcessSpec) -> SandboxResult<NativeChild> {
 
 /// Opens a log file in append mode, and creates it when it is absent.
 #[cfg(unix)]
-fn open_append(path: &Path) -> SandboxResult<File> {
-    OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-        .map_err(|error| io_error("open process log", path, &error).into())
+fn open_append(files: &FoundationNativeFs, path: &Path) -> SandboxResult<std::process::Stdio> {
+    use foundation_nativeapis::shared::vfs::exec_async;
+
+    let absolute = std::path::absolute(path)
+        .map_err(|error| io_error("resolve the process log", path, &error))?;
+    let files = files.clone();
+    exec_async(async move { files.open_append_stdio_async(absolute).await }).map_err(|error| {
+        SandboxError::Io {
+            op: "open process log".into(),
+            message: format!("{}: {error}", path.display()),
+        }
+        .into()
+    })
 }
 
 /// One started process with a helper thread that reaps it.
