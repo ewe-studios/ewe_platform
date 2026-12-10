@@ -1053,3 +1053,8 @@ The native probe confirmed the expected server process and removed its temporary
 These results apply to the operating system interface.
 The product still needs an authenticated stream adapter and installed-operator acceptance.
 [Native Windows test job](https://github.com/ewe-studios/ewe_platform/actions/runs/48533473920/job/149110755250)
+
+### Sandbox runtime profile verification
+
+The runtime has one field when the operator transport features are absent.
+An explicit initializer under the field's feature condition avoids a redundant default update in these builds.

@@ -1503,3 +1503,8 @@ The native Windows Server 2025 probe passed in the `foundation_sandbox` audit fo
 It verified owner duplex input and output, cross-account denial, first-instance collision, and removal of the temporary account.
 The product transport adapter, discovery, and the installed command tests remain open under [#1861](https://github.com/ewe-studios/ewe_platform/issues/1861).
 [Native Windows test job](https://github.com/ewe-studios/ewe_platform/actions/runs/48533473920/job/149110755250)
+
+### Sandbox runtime profile verification
+
+Issue #1866 repairs the runtime initializer after hosted Linux job 149110755313 reported a strict lint failure.
+Dark Tower passes strict all-target lint for `slave,cli,testing`, `cli,provider,testing`, `installer`, `libkrun,libkrun-runner,testing`, and `operator-cli,testing`.

@@ -93,7 +93,8 @@ pub fn run_linked(monitor: MonitorEntry) -> i32 {
     }
     run_with(Runtime {
         monitor: Some(monitor),
-        ..Runtime::default()
+        #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+        local_transport: None,
     })
 }
 
