@@ -334,3 +334,19 @@ The fixture checks distinct object identifiers and separate prompt histories.
 Both deletes succeed and leave no instance index rows.
 The required test rejects either missing identity. The credential-free suite stays usable.
 [Repeat the fixture](../../examples/cf-agent-rpc/README.md#verify-two-owners-with-the-same-instance-name) · [Issue #987](https://github.com/ewe-studios/ewe_platform/issues/987)
+
+## Feature 00 T7 hosted examples
+
+The Cloudflare provider example and adjacent agent loop example build for WebAssembly.
+The deployed mock and OpenRouter stream checks returned Hypertext Transfer Protocol (HTTP) status 403.
+Neither produced a live streamed reply. T7 remains open.
+
+A separate disposable Worker used the exact provider example and a private test gate.
+Public and authenticated GET and empty POST calls returned HTTP 403 before the gate response.
+The test installed no OpenRouter credential.
+Both known working Cloudflare program projects use the same workers.dev namespace.
+The disposable Worker declares workers.dev enabled and the provider reports a published version.
+The observed response does not identify which ingress or account rule refused the request.
+The provider lookup confirms all disposable Workers are absent.
+
+[Open ingress issue #1813](https://github.com/ewe-studios/ewe_platform/issues/1813)
