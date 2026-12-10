@@ -171,3 +171,12 @@ The monitor and helper then exit. The run directory and port are removed.
 The same controller reuses the port to boot and stop a guest with Linux 6.1.155.
 The temporary Arm64 Linux host shut down. Its raw disks and temporary boot files are removed.
 The ordinary AMD64 archive passes its checksum and installs the external Firecracker monitor.
+
+## Reporter lock and musl build
+
+The separate linked product lock includes the operator's Cloudflare zone dependency.
+Locked root and product metadata pass. The plan selects the sandbox package.
+All 41 nested lockfiles pass. GNU operator strict lint and 31 driver tests pass.
+The static end-to-end guest builds for `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`.
+Both guest files pass the static executable and architecture checks.
+[Musl build issue](https://github.com/ewe-studios/ewe_platform/issues/1800) · [Linked lock issue](https://github.com/ewe-studios/ewe_platform/issues/1801)

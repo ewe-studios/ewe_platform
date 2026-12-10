@@ -2851,6 +2851,7 @@ dependencies = [
  "flate2",
  "foundation_api_common",
  "foundation_auth",
+ "foundation_cloudflare_zones",
  "foundation_codegentools",
  "foundation_compact",
  "foundation_connectrpc",

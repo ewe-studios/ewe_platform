@@ -136,8 +136,8 @@ fn check_kvm_device(device: &Path) -> std::io::Result<()> {
     use std::io;
     use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 
-    const GET_API_VERSION: libc::c_ulong = 0xae00;
-    const CREATE_VM: libc::c_ulong = 0xae01;
+    const GET_API_VERSION: libc::Ioctl = 0xae00;
+    const CREATE_VM: libc::Ioctl = 0xae01;
     const API_VERSION: libc::c_int = 12;
 
     let file = std::fs::OpenOptions::new()

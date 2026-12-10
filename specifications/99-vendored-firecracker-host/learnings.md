@@ -128,3 +128,14 @@ The operator then embeds bytes that do not match its checksum.
 Use a private copy for architecture checks, checksum, compilation and install comparison.
 The regression replaces an isolated output copy after staging and runs the packaged installer.
 [Guest packaging defect](https://github.com/ewe-studios/ewe_platform/issues/1796)
+
+## Keep the reporter graph and device request portable
+
+The address reporter adds a Cloudflare zone dependency to the full operator.
+The linked operator has a separate workspace. Its lock must contain the same dependency edge.
+The nested lock check detects the missing edge.
+
+The end-to-end guest enables Firecracker so it can run a nested control plane.
+Musl uses an integer device request. The GNU library uses an unsigned long.
+Use the `libc` request type so both builds keep the same Kernel-based Virtual Machine (KVM) commands.
+[Musl build issue](https://github.com/ewe-studios/ewe_platform/issues/1800) · [Linked lock issue](https://github.com/ewe-studios/ewe_platform/issues/1801)
