@@ -23,7 +23,11 @@ pub(super) enum HelloSurface {
 }
 
 pub(super) async fn define(platform: NativePlatform) -> Vec<u8> {
-    render(platform, application::action_registry("hello")).await
+    render(
+        platform,
+        application::action_registry("hello", application::IndexSource::Embedded),
+    )
+    .await
 }
 
 async fn render(platform: NativePlatform, (ctx, actions): (Ctx, ActionRegistry)) -> Vec<u8> {

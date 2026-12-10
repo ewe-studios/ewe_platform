@@ -61,7 +61,10 @@ fn main() -> Result<(), Error> {
     let ctx = Ctx::try_host()?;
     foundation_core::env::install(&ctx, foundation_core::env::system)?;
     ctx.store(ViewIds::range(1, u32::MAX));
-    let index = Arc::new(IndexView::new("hello from the server"));
+    let index = Arc::new(IndexView::new(
+        "hello from the server",
+        application::IndexSource::ServerBacked,
+    ));
     let route = MediaHtmlRoute::new(move |request| {
         let index = Arc::clone(&index);
         async move { web::render(&index, request).await }

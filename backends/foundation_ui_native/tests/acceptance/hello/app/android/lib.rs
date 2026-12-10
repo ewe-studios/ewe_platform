@@ -18,7 +18,8 @@ uniffi::setup_scaffolding!();
 #[must_use]
 #[uniffi::export]
 pub fn create_hello_core(platform: NativePlatform) -> Arc<NativeCore> {
-    let (context, actions) = application::action_registry("hello");
+    let (context, actions) =
+        application::action_registry("hello", application::IndexSource::Embedded);
     NativeCore::builder(platform, context, actions).build()
 }
 

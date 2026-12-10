@@ -81,6 +81,16 @@ impl<'a, D: HelloProtocol + RendererHost> HelloDsl<'a, D> {
     async fn prepare_shared_view(&mut self) {
         if let HelloSurface::Native(platform) = D::SURFACE {
             self.frames = shared::define(platform).await;
+            let frame = read_frame(&self.frames, &WireLimits::default())
+                .expect("the embedded shared view produces a valid frame");
+            let mounts = frame
+                .kind_as_frame_message()
+                .and_then(|message| message.messages())
+                .expect("the embedded shared view produces frame operations")
+                .iter()
+                .filter_map(|message| message.operation()?.ui_as_live_mount())
+                .count();
+            assert_eq!(mounts, 0, "embedded views do not mount remote channels");
         }
     }
 
@@ -344,7 +354,7 @@ impl<'a, D: RemoteHost> RemoteHelloDsl<'a, D> {
         foundation_core::env::install(&ctx, foundation_core::env::system)
             .expect("install the fixture effects");
         ctx.store(foundation_ui_runtime::view::ViewIds::range(1, u32::MAX));
-        let index = IndexView::new(initial);
+        let index = IndexView::new(initial, shared::application::IndexSource::ServerBacked);
         let update = greeting_update(&ctx, update).expect("prepare the application update");
         let server =
             blocking::unblock(move || ServerStub::start(ctx, Some((STREAM_ID, LIVE_ROUTE))))

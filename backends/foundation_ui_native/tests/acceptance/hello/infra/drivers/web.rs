@@ -28,7 +28,14 @@ impl HelloProtocol for BrowserHelloDriver {
         let mut server = blocking::unblock(move || ServerStub::start(ctx, None))
             .await
             .expect("start the fixture server");
-        register_index(&server, IndexView::new("hello"), false);
+        register_index(
+            &server,
+            IndexView::new(
+                "hello",
+                super::shared::application::IndexSource::ServerBacked,
+            ),
+            false,
+        );
         register_assets(&server).await;
         let endpoint = server.endpoint().to_owned();
         let observation = blocking::unblock(move || observe_local(&browser, &endpoint)).await;

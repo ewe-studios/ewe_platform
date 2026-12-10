@@ -16,27 +16,43 @@ pub(crate) const STREAM_ID: u64 = 1;
 pub(crate) const LIVE_ROUTE: &str = "/live";
 pub(crate) type Error = Box<dyn std::error::Error + Send + Sync>;
 
+#[derive(Clone, Copy)]
+pub(crate) enum IndexSource {
+    Embedded,
+    ServerBacked,
+}
+
 pub(crate) struct IndexView {
     greeting: String,
+    source: IndexSource,
 }
 
 impl IndexView {
-    pub(crate) fn new(greeting: impl Into<String>) -> Self {
+    pub(crate) fn new(greeting: impl Into<String>, source: IndexSource) -> Self {
         Self {
             greeting: greeting.into(),
+            source,
         }
     }
 
     fn view(&self) -> Html {
         let local = greeting_card("hello", "local-hello", "hello-local-content");
         let greeting = greeting_card(&self.greeting, "shared-hello", "hello-server-content");
-        html! {
-            <Stack width="100%" height="100%" align="center">
-                <Stack id="hello-local" width="100%" height="50%">{local}</Stack>
+        let server = match self.source {
+            IndexSource::Embedded => html! {
+                <Stack id="hello-server" width="100%" height="50%">{greeting}</Stack>
+            },
+            IndexSource::ServerBacked => html! {
                 <Stack id="hello-server" width="100%" height="50%">
                     {greeting}
                     <MountStream endpoint={LIVE_ROUTE} channel={STREAM_ID} shared="false"/>
                 </Stack>
+            },
+        };
+        html! {
+            <Stack width="100%" height="100%" align="center">
+                <Stack id="hello-local" width="100%" height="50%">{local}</Stack>
+                {server}
             </Stack>
         }
     }
@@ -84,12 +100,12 @@ impl RenderPlatform for IndexView {
     }
 }
 
-pub(crate) fn action_registry(greeting: &str) -> (Ctx, ActionRegistry) {
+pub(crate) fn action_registry(greeting: &str, source: IndexSource) -> (Ctx, ActionRegistry) {
     let ctx = Ctx::host();
     ctx.store(ViewIds::range(1, u32::MAX));
     let mut actions = ActionRegistry::new();
     actions
-        .register(IndexView::new(greeting))
+        .register(IndexView::new(greeting, source))
         .expect("register the shared view action");
     (ctx, actions)
 }

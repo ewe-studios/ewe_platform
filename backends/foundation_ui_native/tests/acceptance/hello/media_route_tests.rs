@@ -26,7 +26,10 @@ async fn one_hello_route_negotiates_documents_and_frames() {
     let mut stub = ServerStub::start(ctx, None).expect("start the fixture server");
     shared::register_index(
         &stub,
-        shared::application::IndexView::new("alternate media"),
+        shared::application::IndexView::new(
+            "alternate media",
+            shared::application::IndexSource::ServerBacked,
+        ),
         false,
     );
     let endpoint = format!("{}/", stub.endpoint());

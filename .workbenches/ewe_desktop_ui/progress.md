@@ -160,3 +160,12 @@ The negotiated Hello route test passes for a browser document, a native frame, a
 A separate Rust crate passes its test with only `test-infrastructure` enabled on the development dependency.
 The test checks asset preparation, the selected response, and shutdown.
 [Remote view testing guide](../../backends/foundation_ui_native/docs/usage/testing.md)
+
+### Embedded Android Hello
+
+Issue #1818 tracks the embedded Hello screen mounting a server-only live stream.
+The shared view now selects its subscription from the entry mode.
+Embedded Android and desktop views omit the remote mount. Server-backed views keep it.
+The acceptance test checks the embedded frame has no live mount.
+The Android driver also checks that the visible launcher has no `ChannelFailed` message.
+Static formatting and whitespace checks pass. Device verification waits for the shared Cargo locks.

@@ -280,6 +280,15 @@ impl HelloProtocol for AndroidDriver {
             let mut observed = screen
                 .observe_named(&report, &[SHARED_GREETING], None)
                 .await?;
+            let visible_text = screen
+                .visible_text("/sdcard/ewe-hello-visible-text.xml")
+                .await?;
+            assert!(
+                visible_text
+                    .iter()
+                    .all(|text| !text.contains("ChannelFailed")),
+                "the embedded Hello launcher has no remote channel error: {visible_text:?}"
+            );
             if let Some(output) = env::var_os("EWE_HELLO_CAPTURES") {
                 capture(&screen, output.into(), "hello-android.png").await?;
             }

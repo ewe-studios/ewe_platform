@@ -49,7 +49,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         )?;
         run_remote_view("/", streams, options, theme, launch)?;
     } else {
-        let (ctx, actions) = application::action_registry("hello");
+        let (ctx, actions) =
+            application::action_registry("hello", application::IndexSource::Embedded);
         let core = NativeCore::builder(NativePlatform::Desktop, ctx, actions).build();
         run_index::<application::IndexView>(core, options, theme, launch)?;
     }

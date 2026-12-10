@@ -180,3 +180,14 @@ The same public stub runs the Hello route and records the selected replies for t
 A pending request stays in the history until its route selects a response.
 The next stub starts with empty history after shutdown.
 The integration tests call the exported crate through the same API as another Rust crate.
+
+## 17. Embedded Hello must not mount a remote stream
+
+The Android launcher opens the shared Hello view inside a local screen.
+The shared view always mounted `/live`, so the local channel factory returned `ChannelFailed`.
+The view now receives an explicit entry mode. Embedded views omit the subscription.
+Server-backed views retain the live greeting subscription and its assertions.
+The regression checks both the embedded frame and Android visible text.
+The hosted Windows desktop run separately failed to find an observable window or greeting.
+Its observer reports only a generic timeout when UI Automation finds no matching element.
+The next Windows change must expose whether a window, named element, value, or capture failed.
