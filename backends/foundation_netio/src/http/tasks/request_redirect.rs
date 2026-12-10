@@ -623,10 +623,14 @@ impl<R: DnsResolver + Send + 'static> GetHttpRequestRedirectTask<R> {
         // Blocking fallback (proxy, custom connector, non-unix, or no TLS
         // backend).
         let ctx = self.engine_ctx();
+        let timeout = pool
+            .connector
+            .as_ref()
+            .map(|_| config.timeout_config().connect_timeout);
         let connection = match pool.create_connection_with_proxy(
             &descriptor.request_uri,
             proxy_config,
-            None,
+            timeout,
             &ctx,
         ) {
             Ok(connection) => connection,

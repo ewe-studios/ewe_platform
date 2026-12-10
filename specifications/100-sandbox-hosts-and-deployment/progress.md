@@ -1248,3 +1248,12 @@ The trace recorded timestamped byte counts through the decoder and the Create ev
 Neither instrumented run reproduced the missing terminal event from [issue #1808](https://github.com/ewe-studios/ewe_platform/issues/1808).
 The routes and guest state were removed after each run.
 [Issue #1794](https://github.com/ewe-studios/ewe_platform/issues/1794) also stays open.
+
+### Custom connector connection limit
+
+The Linux regression showed that the HTTP task passed no connect limit to a custom connector.
+The task now supplies the configured limit to the connector and the subsequent Transport Layer Security (TLS) handshake.
+A local silent peer exercised the handshake wait with a 200-millisecond limit.
+All nine focused network tests and the strict AWS-LC profile passed.
+[Issue #1829](https://github.com/ewe-studios/ewe_platform/issues/1829) tracks this repair.
+The saved-host List delay and the missing terminal Create event still require separate physical verification.
