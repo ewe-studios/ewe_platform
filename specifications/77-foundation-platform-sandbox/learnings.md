@@ -2762,3 +2762,11 @@ Request construction and errors after the response stream opened could still for
 The same UTF-8 boundary rule now applies to each path.
 Keep error classification before truncation to preserve the type.
 [Issue #889](https://github.com/ewe-studios/ewe_platform/issues/889)
+
+### Mac image commit on an external volume
+
+The host capability probe passed before image building began.
+The kernel copied a 4 GiB image when the file clone fell back to copying on an external HFS Plus volume.
+The copy finished and the image registered successfully.
+Track the image commit time separately in [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799).
+The signed package reports total doctor time. It does not report elapsed time for each individual check.

@@ -1655,3 +1655,15 @@ The Worker uses the caller's byte limit for request errors and response stream e
 A four-byte limit preserves complete characters and the typed port-owner error.
 The focused Linux run passes 94 Cloudflare tests. Strict WebAssembly lint passes.
 [Issue #889](https://github.com/ewe-studios/ewe_platform/issues/889)
+
+### Signed Apple Silicon image build
+
+The signed macOS operator came from [run 48375498452](https://github.com/ewe-studios/ewe_platform/actions/runs/48375498452).
+The [Arm64 archive](https://github.com/ewe-studios/ewe_platform/actions/runs/48375498452/artifacts/16329235441) used revision `2b5949a49644fa9e449ddedad8eb41ba583e5dec`.
+The operator SHA-256 digest was `88fe68dafb7d357ffe82d50a0025ce14d90c01547f52d8c6af94fcd38c617641`.
+Strict code-signature verification passed.
+
+Doctor reported the hypervisor, signed runner, and block device support in 0.12 seconds total.
+The guest ran `RUN --network host wget` and reached the isolated host endpoint.
+The image catalog contained Arm64 image `e65dcefbca265a23a01e594ea333a9e0` after the build.
+The full image build took 11,322.48 seconds. The record below tracks the slow commit separately.
