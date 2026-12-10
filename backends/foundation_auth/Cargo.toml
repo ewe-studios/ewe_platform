@@ -44,7 +44,6 @@ chacha20poly1305 = "0.10" # Encrypted session data
 sha1 = { workspace = true }             # SHA-1 for TOTP (RFC 6238 default)
 sha2 = { workspace = true }             # SHA256 for PKCE, PBKDF2 HMAC
 hmac = { workspace = true }             # TOTP, HMAC, PBKDF2
-getrandom = { version = "0.2", optional = true }
 
 # Token formats. The pure-Rust backend: the default `boring` backend links
 # BoringSSL, which cannot share a binary with the OpenSSL that `ssh2` links
@@ -141,6 +140,8 @@ time = { workspace = true }
 # re-enable foundation_netio's `default` feature (→ `ssl` + `multi` + `wire-native`,
 # all native-only) on wasm and break the build. Only `wasm-fetch` belongs on wasm.
 [target.'cfg(target_family = "wasm")'.dependencies]
+# The JWT library also needs host Web Crypto when the optional time feature is off.
+getrandom = { version = "0.2", features = ["js"] }
 foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false, features = ["wasm-fetch"] }
 
 [dev-dependencies]
@@ -196,8 +197,8 @@ server-test = ["server", "foundation_core/multi", "foundation_netio/multi", "fou
 # Social login end-to-end tests against a local provider simulator (spec 57,
 # F011). The tests live in the `server-test` target and need no Docker.
 social-integration-tests = ["server-test"]
-# Wasm compatibility — browser crypto and JS time APIs
-wasm = ["chrono/wasmbind", "dep:getrandom", "getrandom/js"]
+# Use the host's time APIs for WebAssembly.
+wasm = ["chrono/wasmbind"]
 # Wasm-bindgen OAuth client using browser fetch API
 wasm-bindgen-oauth = [
   "wasm",

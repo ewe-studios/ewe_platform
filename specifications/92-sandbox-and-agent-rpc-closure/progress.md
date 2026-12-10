@@ -1989,3 +1989,11 @@ The same 16 virtual machine cases stay ignored. They require images and Kernel-b
 Three generated Deno extension documentation samples remain ignored. All embedded runtime cases execute.
 Issue 447 stays open for the dependency updater and remaining constraints.
 [Dependency updates](https://github.com/ewe-studios/ewe_platform/issues/447)
+
+## Select host entropy for the minimum WebAssembly graph
+
+Authentication declares the host Web Crypto backend on WebAssembly (Wasm).
+The minimum authentication and sandbox WebAssembly builds pass.
+The same host entropy works for the Worker graph.
+All 42 locked metadata checks pass without lock changes.
+[WebAssembly entropy defect](https://github.com/ewe-studios/ewe_platform/issues/1810)

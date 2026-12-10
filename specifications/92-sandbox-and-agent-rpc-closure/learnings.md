@@ -1254,3 +1254,12 @@ The default updater run encounters a dirty `tools/dawn` submodule and fails with
 The grouped updater reports a missing manifest while it handles a package inside the root workspace.
 Neither result proves that resolving the Rust packages repairs the updater.
 [Root updater job](https://github.com/ewe-studios/ewe_platform/actions/runs/48268620433/job/148180367263) · [Grouped updater job](https://github.com/ewe-studios/ewe_platform/actions/runs/48268620535/job/148180367108)
+
+## Declare the host entropy required by authentication
+
+The previous token dependency selected the JavaScript entropy backend through an indirect dependency.
+The updated key graph no longer selects it.
+Declare that backend for WebAssembly (Wasm) in authentication, where the token graph needs it.
+The Worker already enabled the backend. Standalone minimum builds therefore exposed the missing dependency edge.
+Native builds keep their existing entropy path.
+[WebAssembly entropy defect](https://github.com/ewe-studios/ewe_platform/issues/1810)
