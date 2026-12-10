@@ -25,6 +25,7 @@
 | 21 | A sparse color sample can reject a painted window | Story 01 | 2026-12-10 |
 | 33 | Generated view names affect existing action references | Story 01 | 2026-12-11 |
 | 34 | CUDA combinations need the CUDA image | Linux package check | 2026-12-11 |
+| 35 | Swift build scripts need a running Valtron pool | Story 01 | 2026-12-11 |
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -332,3 +333,10 @@ An exclusion for these four names retains the CPU combinations in the same job.
 Cargo Hack lists 8,989 commands before the exclusion and 910 after it.
 The hosted CUDA 12.9 image checks `testing,cuda,candle-cuda` and `testing,cuda_static`.
 The job links the combined CUDA test binaries. Device execution needs a graphics processing unit (GPU).
+
+## 35. Swift build scripts need a running Valtron pool
+
+Swift compilation uses the native process service from the task context.
+A Cargo build script initializes the Valtron pool with its host context before it runs the task.
+The build script watches the Swift sources. Cargo reruns the task when a watched source changes.
+A build script can package prebuilt Rust libraries without starting a nested Cargo build.

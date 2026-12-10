@@ -15,6 +15,14 @@ It checks all targets with `testing,cuda_static`.
 Workflow syntax and the job command paths pass local checks. The hosted CUDA build awaits the pull request run.
 [CUDA compiler issue](https://github.com/ewe-studios/ewe_platform/issues/1670)
 
+## Reusable Swift build tasks
+
+A Cargo build script compiles standalone Swift sources with `SwiftBuild`.
+The external consumer runs the executable from a different working directory.
+An unchanged build keeps the executable. A Swift source change rebuilds it and changes its output.
+Xcode packages two Swift bindings with an existing Rust archive. The Swift compiler accepts the combined module.
+The clean Hello simulator test remains queued.
+
 ## Done
 
 - Set up the workbench and its check templates.

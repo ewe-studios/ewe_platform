@@ -20,6 +20,22 @@ Both paths use the same selected device and generic screen support.
 `EweTheme.fromAsset` reads a theme from an Android asset path.
 It delegates to `fromManifest` and reports missing files or invalid JSON to its caller.
 
+## Build Swift sources from Cargo
+
+Enable the `tasks` feature on a Cargo build dependency on `foundation_ui_native`.
+In `build.rs`, supply your project directory, Swift source paths, module name, and output path to `tasks::swift::SwiftBuild`.
+Set the target triple and Apple software development kit (SDK) when you cross-compile for an Apple target.
+Initialize the Valtron pool with the host context.
+Run the task with a host `TaskContext` that contains `TaskEnv` and `NativeBuildEnv`.
+Add a Cargo change directive for each source and configuration file that the compiler uses.
+
+Use `tasks::swift::RustSwiftFramework` when the Swift project also needs a Rust library.
+Pass the static archive, dynamic library, UniFFI generator, and configuration from your build.
+Use a generator built with `bindgen-cli` so it uses the explicit component roots without calling Cargo.
+If the project uses nightly Cargo, it can declare the libraries as artifact dependencies.
+The build script can then generate bindings and package the library after Cargo finishes those dependencies.
+Use a dedicated output directory. The task replaces it with the generated Swift sources and XCFramework.
+
 ## Observe an iOS application
 
 Use `foundation_ui_native::tasks::device::ios::Simulator` with an injected task context and an Xcode destination.

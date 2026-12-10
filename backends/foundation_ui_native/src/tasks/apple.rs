@@ -3,7 +3,7 @@ use super::{
     NativeBuildEnv,
 };
 use clap::Args;
-use foundation_tasks::{TaskContext, TaskError, TaskResult};
+use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult};
 use std::path::{Path, PathBuf};
 
 #[derive(Args)]
@@ -78,19 +78,13 @@ pub(super) async fn build_at(ctx: &TaskContext, root: &Path, out: &Path) -> Task
         )
         .await?;
     }
-    let mut framework = cmd("xcodebuild").arg("-create-xcframework");
-    for archive in [device, simulator, mac] {
-        framework = framework
-            .arg("-library")
-            .arg(archive)
-            .arg("-headers")
-            .arg(layout.join("headers"));
-    }
-    ctx.exec(
-        framework
-            .arg("-output")
-            .arg(layout.join("EweCoreFFI.xcframework")),
-    )
+    ctx.exec(framework_command(
+        &env,
+        root,
+        [device.as_path(), simulator.as_path(), mac.as_path()],
+        &layout.join("headers"),
+        &layout.join("EweCoreFFI.xcframework"),
+    ))
     .await?;
     let archive_layout = layout.clone();
     blocking::unblock(move || super::archive::apple(&archive_layout)).await?;
@@ -109,6 +103,26 @@ pub(super) async fn build_at(ctx: &TaskContext, root: &Path, out: &Path) -> Task
         stage.close().map_err(TaskError::operation)
     })
     .await
+}
+
+pub(super) fn framework_command<'a>(
+    env: &NativeBuildEnv,
+    root: &Path,
+    archives: impl IntoIterator<Item = &'a Path>,
+    headers: &Path,
+    output: &Path,
+) -> ProcessCommand {
+    let mut command = env
+        .apple_command(root, "xcodebuild")
+        .arg("-create-xcframework");
+    for archive in archives {
+        command = command
+            .arg("-library")
+            .arg(archive)
+            .arg("-headers")
+            .arg(headers);
+    }
+    command.arg("-output").arg(output)
 }
 
 async fn build_slices(

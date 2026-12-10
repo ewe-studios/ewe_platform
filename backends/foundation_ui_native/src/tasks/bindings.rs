@@ -63,16 +63,13 @@ pub(super) async fn generate(
             .await
             .map_err(TaskError::operation)?;
         for language in ["swift", "kotlin"] {
-            ctx.exec(
-                ProcessCommand::new(&exe)
-                    .current_dir(root)
-                    .arg("generate")
-                    .arg("--library")
-                    .arg(&shared)
-                    .args(["--language", language, "--out-dir"])
-                    .arg(directory.join(language))
-                    .arg("--no-format"),
-            )
+            ctx.exec(generate_command(
+                root,
+                &exe,
+                &shared,
+                language,
+                &directory.join(language),
+            ))
             .await?;
         }
     }
@@ -95,6 +92,22 @@ pub(super) async fn generate(
     blocking::unblock(move || stage.close())
         .await
         .map_err(TaskError::operation)
+}
+
+pub(super) fn generate_command(
+    root: &Path,
+    generator: &Path,
+    library: &Path,
+    language: &str,
+    output: &Path,
+) -> ProcessCommand {
+    ProcessCommand::new(generator)
+        .current_dir(root)
+        .args(["generate", "--library"])
+        .arg(library)
+        .args(["--language", language, "--out-dir"])
+        .arg(output)
+        .arg("--no-format")
 }
 
 fn copy_directory(source: &Path, dest: &Path) -> std::io::Result<()> {
