@@ -1010,3 +1010,18 @@ The macOS fork test does not compile the Linux Firecracker plan.
 The Linux sandbox test compiles that plan and needs the lock guard's debug implementation.
 The provider profile compiles two explicit driver matches outside the ordinary release package.
 Checking the profile caught the missing Cloudflare Worker case.
+
+### Separate host suspend from offsite packet delivery
+
+The first phone-hotspot attempt overlapped a Tower suspend. A second attempt kept Tower awake and showed the same request timeout.
+The second trace showed that the operator's WireGuard socket received no packets during that request.
+This measures delivery to the listening socket. It does not identify where packets stopped before that socket.
+A router lease and matching outside IPv4 addresses do not prove inbound packet delivery.
+
+### Separate endpoint inventory from authentication
+
+The previous launcher only published discovery for managed enrollment through `--address`.
+A verified legacy HTTPS endpoint could therefore work through a named registration but fail for bare List.
+The new private record lists management sockets and authorities without copying credentials.
+A local certificate and an already authorized bearer profile keep their own verification paths.
+The server reserves discovery before it restores guests. A second instance cannot overwrite the active record.

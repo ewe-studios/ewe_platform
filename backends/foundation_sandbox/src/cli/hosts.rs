@@ -318,8 +318,27 @@ fn local_log_path(ctx: &Ctx) -> PathBuf {
 
 async fn local_endpoint(ctx: &Ctx) -> Result<String, NamedHostError> {
     #[cfg(feature = "native-lan")]
-    if let Some((record, _)) = crate::native::local_tls::discover(ctx).await? {
-        return Ok(format!("{} HTTPS mTLS", record.endpoint));
+    if let Some(record) = crate::native::local_tls::discover(ctx).await? {
+        use crate::native::local_tls::{HttpsCredential, LocalEndpoint};
+        return Ok(match record {
+            LocalEndpoint::Unix { path, .. } => format!("unix:{} HTTP", path.display()),
+            LocalEndpoint::Tcp { .. } | LocalEndpoint::WireGuardTls { .. } => {
+                return Err(NamedHostError::TransportFailure {
+                    reason: "the management endpoint requires explicit authorization".to_owned(),
+                });
+            }
+            LocalEndpoint::Https {
+                address,
+                credential,
+                ..
+            } => {
+                let label = match credential {
+                    HttpsCredential::LocalCertificate => "mTLS",
+                    HttpsCredential::AuthorizedSavedProfile => "bearer",
+                };
+                format!("{address} HTTPS {label}")
+            }
+        });
     }
     Ok(format!("unix:{} HTTP", local_socket(ctx).await?.display()))
 }
@@ -626,60 +645,87 @@ struct NativeHostTransport {
 
 #[cfg(feature = "native-lan")]
 impl NativeHostTransport {
-    async fn managed_local(
+    async fn authenticated_https(
         &self,
-        endpoint: crate::native::local_tls::LocalEndpoint,
-        credentials: crate::native::local_tls::LocalCredential,
+        address: &str,
+        identity: &crate::host_client::HostIdentity,
+        mode: crate::native::local_tls::HttpsCredential,
     ) -> Result<HostSession, NamedHostError> {
-        let certificate = credentials
-            .certificate
-            .ok_or(NamedHostError::CredentialFailure)?;
-        let mut session = connect_native_mtls_host(
-            self.ctx.clone(),
-            &endpoint.endpoint,
-            &certificate.ca_pem,
-            &certificate.client_pem,
-            credentials.key.expose(),
-            self.limits.clone(),
-        )
-        .await
+        use crate::native::local_tls::{read_credentials, HttpsCredential};
+        let files = host_files(&self.ctx).await?;
+        let registry = FileHostRegistry::new(&self.ctx, files.clone());
+        let mut session = match mode {
+            HttpsCredential::LocalCertificate => {
+                let credentials = read_credentials(&self.ctx).await?;
+                let cert = credentials
+                    .certificate
+                    .ok_or(NamedHostError::CredentialFailure)?;
+                connect_native_mtls_host(
+                    self.ctx.clone(),
+                    address,
+                    &cert.ca_pem,
+                    &cert.client_pem,
+                    credentials.key.expose(),
+                    self.limits.clone(),
+                )
+                .await
+            }
+            HttpsCredential::AuthorizedSavedProfile => {
+                self.authorized_https(address, identity, &registry, files)
+                    .await
+            }
+        }
         .map_err(|error| NamedHostError::TransportFailure {
             reason: format!(
-                "cannot authenticate the local listener at {}: {error}. See {}",
-                endpoint.endpoint,
+                "cannot authenticate the local listener at {address}: {error}. See {}",
                 local_log_path(&self.ctx).display()
             ),
         })?;
-        if session.identity != endpoint.identity {
-            return Err(NamedHostError::TransportFailure {
-                reason: format!(
-                    "the local listener at {} has a different host identity. See {}",
-                    endpoint.endpoint,
-                    local_log_path(&self.ctx).display()
-                ),
+        if &session.identity != identity {
+            return Err(NamedHostError::HostIdentityChanged {
+                name: HostName::local(),
             });
         }
-        // Saved local routes use the account identity from the Unix listener.
-        let files = host_files(&self.ctx).await?;
-        session.identity = FileHostRegistry::new(&self.ctx, files)
-            .local_identity(&self.ctx)
-            .await?;
+        session.identity = registry.local_identity(&self.ctx).await?;
         Ok(session)
+    }
+
+    async fn authorized_https(
+        &self,
+        address: &str,
+        identity: &crate::host_client::HostIdentity,
+        registry: &FileHostRegistry<NativeFs>,
+        files: NativeFs,
+    ) -> Result<HostSession, NamedHostError> {
+        use crate::host_client::HostCredentials as _;
+        let hosts = registry.hosts().await?;
+        let mut matching = hosts.iter().filter(|host| {
+            &host.identity == identity
+                && matches!(&host.registration.endpoint,
+                HostEndpoint::Https { url, .. } if url == address)
+        });
+        let host = matching
+            .next()
+            .filter(|_| matching.next().is_none())
+            .ok_or_else(|| NamedHostError::TransportFailure {
+                reason: "register exactly one authorized HTTPS profile for the local listener"
+                    .to_owned(),
+            })?;
+        let credential = FileHostCredentials::new(files, &self.limits)
+            .read(&host.registration.credential)
+            .await?;
+        self.connect(&host.registration.endpoint, credential).await
     }
 }
 
-#[async_trait]
-impl HostTransport for NativeHostTransport {
-    async fn local(&self) -> Result<HostSession, NamedHostError> {
+impl NativeHostTransport {
+    async fn private_socket(
+        &self,
+        socket: PathBuf,
+        expected: Option<crate::host_client::HostIdentity>,
+    ) -> Result<HostSession, NamedHostError> {
         use crate::native::connect::ConnectAddr;
         use crate::shared::control::SandboxRpcClient;
-
-        #[cfg(feature = "native-lan")]
-        if let Some((endpoint, credentials)) = crate::native::local_tls::discover(&self.ctx).await?
-        {
-            return self.managed_local(endpoint, credentials).await;
-        }
-        let socket = local_socket(&self.ctx).await?;
         let error_at_socket = |error: &dyn std::fmt::Display| NamedHostError::TransportFailure {
             reason: format!(
                 "cannot reach the local listener at unix:{}: {error}. See {}",
@@ -702,19 +748,61 @@ impl HostTransport for NativeHostTransport {
             .clone()
             .ok_or(NamedHostError::HostIdentityMissing)?;
         let files = host_files(&self.ctx).await?;
-        let expected = FileHostRegistry::new(&self.ctx, files)
+        let local_identity = FileHostRegistry::new(&self.ctx, files)
             .local_identity(&self.ctx)
             .await?;
-        if identity != expected {
+        if &identity != expected.as_ref().unwrap_or(&local_identity) {
             return Err(NamedHostError::HostIdentityChanged {
                 name: HostName::local(),
             });
         }
         Ok(HostSession {
-            identity,
+            identity: local_identity,
             probe,
             provider: Arc::new(client),
         })
+    }
+}
+
+#[async_trait]
+impl HostTransport for NativeHostTransport {
+    async fn local(&self) -> Result<HostSession, NamedHostError> {
+        #[cfg(feature = "native-lan")]
+        if let Some(endpoint) = crate::native::local_tls::discover(&self.ctx).await? {
+            use crate::native::local_tls::LocalEndpoint;
+            return match endpoint {
+                LocalEndpoint::Unix { path, identity } => {
+                    self.private_socket(path, Some(identity)).await
+                }
+                LocalEndpoint::Tcp { .. } | LocalEndpoint::WireGuardTls { .. } => {
+                    Err(NamedHostError::TransportFailure {
+                        reason: "the management endpoint requires explicit authorization"
+                            .to_owned(),
+                    })
+                }
+                LocalEndpoint::Https {
+                    address,
+                    identity,
+                    credential,
+                    ..
+                } => {
+                    self.authenticated_https(&address, &identity, credential)
+                        .await
+                }
+            };
+        }
+        #[cfg(feature = "native-lan")]
+        if self
+            .ctx
+            .get::<crate::native::local_tls::LocalTransport>()
+            .is_some()
+        {
+            return Err(NamedHostError::TransportFailure {
+                reason: "no local management endpoint is published".to_owned(),
+            });
+        }
+        self.private_socket(local_socket(&self.ctx).await?, None)
+            .await
     }
 
     async fn connect(

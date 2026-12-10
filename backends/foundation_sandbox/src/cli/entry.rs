@@ -11,6 +11,8 @@ use crate::native::firecracker::linked::{LinkedRuntime, MonitorEntry};
 
 #[derive(Clone, Copy, Default)]
 struct Runtime {
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    local_transport: Option<crate::native::local_tls::LocalTransport>,
     #[cfg(all(feature = "firecracker", target_os = "linux"))]
     monitor: Option<MonitorEntry>,
 }
@@ -18,6 +20,10 @@ struct Runtime {
 #[derive(Parser)]
 #[command(name = "agent_sandbox", about = "Create sandboxes and run commands")]
 struct Cli {
+    /// Select one management transport from the local discovery record.
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    #[arg(long, global = true, value_enum)]
+    local_transport: Option<crate::native::local_tls::LocalTransport>,
     #[command(subcommand)]
     command: Role,
 }
@@ -87,6 +93,7 @@ pub fn run_linked(monitor: MonitorEntry) -> i32 {
     }
     run_with(Runtime {
         monitor: Some(monitor),
+        ..Runtime::default()
     })
 }
 
@@ -118,10 +125,13 @@ fn run_with(runtime: Runtime) -> i32 {
     if let Some(args) = matches.subcommand_matches("deploy") {
         return host_command(HostCommand::Deploy(args.clone()), runtime);
     }
-    match Cli::from_arg_matches(&matches)
-        .unwrap_or_else(|error| error.exit())
-        .command
-    {
+    let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    let runtime = Runtime {
+        local_transport: cli.local_transport,
+        ..runtime
+    };
+    match cli.command {
         #[cfg(feature = "address-reporter-service")]
         Role::AddressReporter(args) => {
             i32::from(crate::cli::address_reporter::run(args) != std::process::ExitCode::SUCCESS)
@@ -265,6 +275,10 @@ fn host_command(command: HostCommand, runtime: Runtime) -> i32 {
     } else {
         config
     };
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    if let Some(transport) = runtime.local_transport {
+        ctx.store(transport);
+    }
     ctx.store(SandboxHost::native(config));
     ctx.store(fs.clone());
     #[cfg(feature = "native-lan")]

@@ -1441,3 +1441,35 @@ The writable image regression passes in the provider profile and the hosted Linu
 
 The provider profile now handles published Cloudflare Worker records (issue #1860).
 It reports the existing Cloudflare provider and the canonical Worker driver name.
+
+### Phone hotspot WireGuard trials
+
+The native Mac used the same disposable identity after it moved from the local network to a phone hotspot.
+The private listener became unreachable, and an outside observer reported a different public IPv4 address.
+The authenticated List started at 10:26:15 UTC and timed out. Tower suspended during that request.
+The socket trace contained a 32-byte send and no successful receive in the bounded request window.
+
+A second fixture used a temporary systemd inhibitor for sleep and idle. The sandbox service still ran as the normal user.
+The Mac enrolled over the local UDP path and passed a fresh authenticated List in 1.32 seconds.
+The fixture changed only the saved UDP destination. It checked the registered identities, certificate trust and credential bytes.
+On the hotspot, a fresh process tried List at 10:41:49 UTC and returned a deadline error with exit 125.
+Tower showed no suspend entry and received no datagrams on the test socket in the measured request window.
+The positive local control had successful receives on the same socket.
+
+The gateway acknowledged release of both UDP mappings. Both listeners and private states were removed.
+The inhibitor released when its fixture ended. The tests changed no persistent power settings.
+The outside-network handshake and authenticated request remain open.
+
+### Local socket and authenticated network discovery
+
+The native server publishes the versioned `.server.json` inventory after every bind succeeds.
+It keeps the private socket when the operator requests a network listener. `--no-socket` disables it.
+The client reads legacy `.server` records and uses the socket first when available.
+It can also select an authorized HTTPS entry by transport.
+Legacy TCP and WireGuard management appear in the inventory and retain explicit authorization.
+
+A Dark Tower fixture used a private custom socket beside explicit certificate and bearer authentication.
+It created a Docker guest through the socket, listed and executed it through HTTPS, and stopped it through the socket.
+The contender with the same socket failed and released its network port. The first server remained available.
+A network-only restart used the saved profile for bare List without a new enrollment.
+Windows uses the supported network transport while [#1861](https://github.com/ewe-studios/ewe_platform/issues/1861) tracks a private local transport.

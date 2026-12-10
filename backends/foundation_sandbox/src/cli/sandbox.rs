@@ -398,6 +398,12 @@ pub struct ServeArgs {
     /// The listen address. The operator defaults to its local socket.
     #[arg(long)]
     pub listen: Option<String>,
+    /// Disable the additional private local socket.
+    #[arg(long, conflicts_with = "socket")]
+    pub no_socket: bool,
+    /// The path of the private local socket.
+    #[arg(long)]
+    pub socket: Option<PathBuf>,
     /// The local network address for a TLS listener.
     #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
     #[arg(long, requires = "port", conflicts_with = "listen")]
@@ -417,9 +423,9 @@ pub struct ServeArgs {
     #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
     #[arg(long, requires = "tls_cert")]
     pub tls_key: Option<PathBuf>,
-    /// The HTTPS origin to advertise for the managed listener.
+    /// The HTTPS origin advertised by a network listener.
     #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
-    #[arg(long, conflicts_with_all = ["tls_cert", "tls_key", "token_file"])]
+    #[arg(long)]
     pub endpoint: Option<String>,
     /// The driver order, as a comma list.
     #[arg(long = "driver-order")]
@@ -895,10 +901,11 @@ async fn serve_with_log(
     limits: SandboxLimits,
     log: &crate::native::diagnostics::ServerLog,
 ) -> i32 {
-    let listen = match resolve_serve_listen(&ctx, &args, log).await {
-        Ok(listen) => listen,
+    let plan = match resolve_serve_listen(&ctx, &args, log).await {
+        Ok(plan) => plan,
         Err(code) => return code,
     };
+    let listen = plan.primary;
     let security = match serve_security(&ctx, &args, &listen, &limits, log).await {
         Ok(security) => security,
         Err(code) => return code,
@@ -908,6 +915,33 @@ async fn serve_with_log(
     if let Err(code) = configure_host_slave(&ctx) {
         return code;
     }
+    #[cfg(all(unix, feature = "native-wireguard", feature = "deploy-cloudflare-cli"))]
+    let wireguard = args.wireguard;
+    #[cfg(not(all(unix, feature = "native-wireguard", feature = "deploy-cloudflare-cli")))]
+    let wireguard = false;
+    let shutdown = Arc::new(ShutdownSignal::new());
+    let listeners = match bind_requested_listeners(
+        &ctx,
+        wireguard,
+        &listen,
+        plan.local_socket,
+        Arc::clone(&shutdown),
+        security,
+    )
+    .await
+    {
+        Ok(listeners) => listeners,
+        Err(error) => {
+            log.event(tracing::Level::ERROR, "bind", "listener bind failed")
+                .await;
+            return report_bind_error(&listen, &error);
+        }
+    };
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    let publication = match crate::native::local_tls::LocalPublication::prepare(&ctx).await {
+        Ok(publication) => publication,
+        Err(error) => return named_failure(&error),
+    };
     let manager = match serve_manager(&ctx, &args).await {
         Ok(manager) => manager,
         Err(code) => return code,
@@ -915,41 +949,18 @@ async fn serve_with_log(
     if let Err(code) = restore_serve_manager(&ctx, &manager, &limits, log).await {
         return code;
     }
-    #[cfg(all(unix, feature = "native-wireguard", feature = "deploy-cloudflare-cli"))]
-    let wireguard = args.wireguard;
-    #[cfg(not(all(unix, feature = "native-wireguard", feature = "deploy-cloudflare-cli")))]
-    let wireguard = false;
-    for registration in args.slaves {
-        if let Err(error) = registration
-            .register(ctx.clone(), &manager, limits.clone())
-            .await
-        {
-            log.event(
-                tracing::Level::ERROR,
-                "slave_registration",
-                "registration failed",
-            )
-            .await;
-            return failure(&error);
-        }
+    if let Err(code) = register_serve_slaves(&ctx, &manager, args.slaves, &limits, log).await {
+        return code;
     }
-    let shutdown = Arc::new(ShutdownSignal::new());
-    let listeners =
-        match bind_serve_listeners(&ctx, wireguard, &listen, Arc::clone(&shutdown), security).await
-        {
-            Ok(listeners) => listeners,
-            Err(error) => {
-                log.event(tracing::Level::ERROR, "bind", "listener bind failed")
-                    .await;
-                return report_bind_error(&listen, &error);
-            }
-        };
     let bound = &listeners.bound;
     #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
-    let publication = match publish_local_listener(&ctx, bound, args.address.is_some()).await {
-        Ok(publication) => publication,
-        Err(code) => return code,
-    };
+    if let Some(publication) = &publication {
+        if let Err(code) =
+            publish_local_listener(&ctx, &listeners, args.endpoint.as_deref(), publication).await
+        {
+            return code;
+        }
+    }
     log.event(tracing::Level::INFO, "listener", &listen).await;
     match bound.local_addr() {
         Some(addr) if uses_tls => eprintln!("agent_sandbox: listening on https://{addr}"),
@@ -996,6 +1007,50 @@ fn configure_host_slave(ctx: &Ctx) -> Result<(), i32> {
     Ok(())
 }
 
+async fn register_serve_slaves(
+    ctx: &Ctx,
+    manager: &crate::shared::control::SandboxManager,
+    registrations: Vec<crate::native::connect::SlaveRegistration>,
+    limits: &SandboxLimits,
+    log: &crate::native::diagnostics::ServerLog,
+) -> Result<(), i32> {
+    for registration in registrations {
+        if let Err(error) = registration
+            .register(ctx.clone(), manager, limits.clone())
+            .await
+        {
+            log.event(
+                tracing::Level::ERROR,
+                "slave_registration",
+                "registration failed",
+            )
+            .await;
+            return Err(failure(&error));
+        }
+    }
+    Ok(())
+}
+
+async fn bind_requested_listeners(
+    ctx: &Ctx,
+    wireguard: bool,
+    listen: &ListenAddress,
+    socket: Option<PathBuf>,
+    shutdown: Arc<ShutdownSignal>,
+    security: ServeSecurity,
+) -> Result<ServeListeners, ServeError> {
+    let mut listeners =
+        bind_serve_listeners(ctx, wireguard, listen, Arc::clone(&shutdown), security).await?;
+    if let Some(path) = socket {
+        listeners.socket = Some(bind_control(
+            &ListenAddress::Unix { path },
+            shutdown,
+            &ServeConfig::default(),
+        )?);
+    }
+    Ok(listeners)
+}
+
 async fn run_bound_listeners(
     ctx: Ctx,
     listen: &ListenAddress,
@@ -1008,45 +1063,41 @@ async fn run_bound_listeners(
     let ServeListeners {
         bound,
         enrollment,
+        socket,
         auth,
     } = listeners;
     let signals = start_signal_task(&ctx);
     let control: Arc<dyn SandboxProvider> = manager;
-    let auxiliary = match enrollment {
-        Some(bound) => match start_bound(
-            ctx.clone(),
-            Arc::clone(&control),
-            bound,
-            None,
-            limits.clone(),
-        ) {
-            Ok(done) => Some(done),
-            Err(error) => {
-                report_bind_error(listen, &error);
-                return None;
+    let mut running = Vec::new();
+    for (listener, credential) in [(Some(bound), auth), (socket, None), (enrollment, None)] {
+        if let Some(listener) = listener {
+            match start_bound(
+                ctx.clone(),
+                Arc::clone(&control),
+                listener,
+                credential,
+                limits.clone(),
+            ) {
+                Ok(done) => running.push(done),
+                Err(error) => {
+                    shutdown.turn_on();
+                    let _ = futures::future::join_all(running).await;
+                    log.event(tracing::Level::ERROR, "start", "control server failed")
+                        .await;
+                    report_bind_error(listen, &error);
+                    return None;
+                }
             }
-        },
-        None => None,
-    };
-    let served = match start_bound(ctx, control, bound, auth, limits) {
-        Ok(done) => Some(wait_for_server(done, signals, shutdown).await),
-        Err(error) => {
-            log.event(tracing::Level::ERROR, "start", "control server failed")
-                .await;
-            eprintln!("agent_sandbox: {error}");
-            None
         }
-    };
-    if let Some(done) = auxiliary {
-        shutdown.turn_on();
-        let _ = done.await;
     }
+    let served = wait_for_servers(running, signals, shutdown).await;
     served
 }
 
 struct ServeListeners {
     bound: crate::native::serve::Bound,
     enrollment: Option<crate::native::serve::Bound>,
+    socket: Option<crate::native::serve::Bound>,
     auth: Option<Secret>,
 }
 
@@ -1074,12 +1125,14 @@ async fn bind_serve_listeners(
         return Ok(ServeListeners {
             bound: bind_control_tls(addr, shutdown, tls)?,
             enrollment: None,
+            socket: None,
             auth: security.auth,
         });
     }
     Ok(ServeListeners {
         bound: bind_control(listen, shutdown, &ServeConfig::default())?,
         enrollment: None,
+        socket: None,
         auth: security.auth,
     })
 }
@@ -1136,6 +1189,7 @@ async fn bind_wireguard_listeners(
     Ok(ServeListeners {
         bound: control,
         enrollment: Some(enrollment),
+        socket: None,
         auth: None,
     })
 }
@@ -1206,7 +1260,7 @@ async fn serve_security(
         }
     };
     #[cfg(feature = "deploy-cloudflare-cli")]
-    if publish_identity && !uses_tls {
+    if publish_identity || cfg!(feature = "native-lan") {
         match load_serve_identity(ctx).await {
             Ok(identity) => ctx.store(identity),
             Err(code) => return Err(code),
@@ -1223,22 +1277,75 @@ async fn serve_security(
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
 async fn publish_local_listener(
     ctx: &Ctx,
-    bound: &crate::native::serve::Bound,
-    enabled: bool,
-) -> Result<Option<crate::native::local_tls::LocalPublication>, i32> {
-    let Some(server) = bound.managed_enrollment().filter(|_| enabled) else {
-        return Ok(None);
-    };
-    let publication = crate::native::local_tls::LocalPublication::prepare(ctx)
+    listeners: &ServeListeners,
+    advertised: Option<&str>,
+    publication: &crate::native::local_tls::LocalPublication,
+) -> Result<(), i32> {
+    use crate::native::local_tls::{HttpsCredential, LocalEndpoint};
+    let bound = &listeners.bound;
+    let socket = listeners.socket.as_ref().unwrap_or(bound).socket_path();
+    let managed = bound.managed_enrollment();
+    let bearer = bound.bearer_identity().zip(bound.local_addr());
+    let overlay = bound.overlay_origin().zip(bound.local_addr()).zip(
+        listeners
+            .enrollment
+            .as_ref()
+            .and_then(crate::native::serve::Bound::local_addr),
+    );
+    let plain = bound.local_addr().filter(|_| listeners.auth.is_some());
+    if socket.is_none()
+        && managed.is_none()
+        && bearer.is_none()
+        && overlay.is_none()
+        && plain.is_none()
+    {
+        return Ok(());
+    }
+    let mut endpoints = Vec::new();
+    if let Some(path) = socket {
+        let path = std::path::absolute(path)
+            .map_err(|_| usage("cannot resolve the local Unix socket path"))?;
+        endpoints.push(LocalEndpoint::Unix {
+            path,
+            identity: load_serve_identity(ctx).await?,
+        });
+    }
+    if let Some(server) = managed {
+        endpoints.push(
+            publication
+                .managed_endpoint(ctx, server, bound.local_addr())
+                .await
+                .map_err(|error| named_failure(&error))?,
+        );
+    }
+    if let Some((identity, bind)) = bearer {
+        endpoints.push(LocalEndpoint::Https {
+            address: serve_https_origin(bind, advertised)?,
+            bind: Some(bind),
+            identity: identity.clone(),
+            credential: HttpsCredential::AuthorizedSavedProfile,
+        });
+    }
+    if let Some(((address, overlay_bind), udp_bind)) = overlay {
+        endpoints.push(LocalEndpoint::WireGuardTls {
+            address: address.to_owned(),
+            overlay_bind,
+            udp_bind,
+            credential: "enrolled-wireguard-device".to_owned(),
+        });
+    }
+    if let Some(bind) = plain {
+        endpoints.push(LocalEndpoint::Tcp {
+            address: (!bind.ip().is_unspecified()).then_some(bind),
+            bind,
+            credential: "explicit-bearer".to_owned(),
+        });
+    }
+    publication
+        .publish(endpoints)
         .await
         .map_err(|error| named_failure(&error))?;
-    if let Some(publisher) = &publication {
-        publisher
-            .publish(ctx, server)
-            .await
-            .map_err(|error| named_failure(&error))?;
-    }
-    Ok(publication)
+    Ok(())
 }
 
 async fn restore_serve_manager(
@@ -1355,20 +1462,31 @@ async fn resolve_serve_listen(
     ctx: &Ctx,
     args: &ServeArgs,
     log: &crate::native::diagnostics::ServerLog,
-) -> Result<ListenAddress, i32> {
-    #[cfg(not(all(unix, feature = "deploy-cloudflare-cli")))]
+) -> Result<crate::native::serve::NativeListenPlan, i32> {
+    let requested = explicit_serve_listen(args)?;
     let _ = ctx;
-    let result = match explicit_serve_listen(args) {
-        Ok(Some(listen)) => Ok(listen),
-        #[cfg(all(unix, feature = "deploy-cloudflare-cli"))]
-        Ok(None) => crate::cli::hosts::local_socket(ctx)
-            .await
-            .map(|path| ListenAddress::Unix { path })
-            .map_err(|error| named_failure(&error)),
-        #[cfg(not(all(unix, feature = "deploy-cloudflare-cli")))]
-        Ok(None) => Err(usage("serve needs --listen")),
-        Err(code) => Err(code),
+    #[cfg(all(unix, feature = "deploy-cloudflare-cli"))]
+    let default_socket = if args.no_socket
+        || args.socket.is_some()
+        || matches!(requested, Some(ListenAddress::Unix { .. }))
+    {
+        None
+    } else {
+        Some(
+            crate::cli::hosts::local_socket(ctx)
+                .await
+                .map_err(|error| named_failure(&error))?,
+        )
     };
+    #[cfg(not(all(unix, feature = "deploy-cloudflare-cli")))]
+    let default_socket = None;
+    let result = crate::native::serve::NativeListenPlan::resolve(
+        requested,
+        args.socket.clone(),
+        args.no_socket,
+        default_socket,
+    )
+    .map_err(usage);
     if result.is_err() {
         log.event(
             tracing::Level::ERROR,
@@ -1483,6 +1601,15 @@ async fn prepare_managed_tls(
     endpoint: Option<&str>,
     limits: &SandboxLimits,
 ) -> Result<(std::net::SocketAddr, TlsControl), i32> {
+    let endpoint = serve_https_origin(addr, endpoint)?;
+    let server = enrollment_server(ctx, &endpoint, limits).await?;
+    eprintln!("ewe_sandbox: enrollment endpoint {endpoint}");
+    let tls = TlsControl::managed(Arc::new(server)).map_err(|error| usage(&error.to_string()))?;
+    Ok((addr, tls))
+}
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+fn serve_https_origin(addr: std::net::SocketAddr, endpoint: Option<&str>) -> Result<String, i32> {
     use crate::native::enrollment::advertised_https_origin;
 
     let addresses: Vec<std::net::IpAddr> = if endpoint.is_none() && addr.ip().is_unspecified() {
@@ -1501,17 +1628,13 @@ async fn prepare_managed_tls(
     } else {
         Vec::new()
     };
-    let endpoint = advertised_https_origin(addr, endpoint, addresses).map_err(|error| {
+    advertised_https_origin(addr, endpoint, addresses).map_err(|error| {
         if addr.ip().is_unspecified() && endpoint.is_none() && addr.port() != 0 {
             usage("cannot select one address for enrollment. Supply --endpoint https://HOST:PORT")
         } else {
             usage(&error.to_string())
         }
-    })?;
-    let server = enrollment_server(ctx, &endpoint, limits).await?;
-    eprintln!("ewe_sandbox: enrollment endpoint {endpoint}");
-    let tls = TlsControl::managed(Arc::new(server)).map_err(|error| usage(&error.to_string()))?;
-    Ok((addr, tls))
+    })
 }
 
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
@@ -1616,32 +1739,42 @@ async fn read_pem_file(
     file.read_at_async(size, 0).await.map_err(|_| invalid())
 }
 
-async fn wait_for_server(
-    mut done: futures::channel::oneshot::Receiver<()>,
+async fn wait_for_servers(
+    running: Vec<futures::channel::oneshot::Receiver<()>>,
     signals: Option<foundation_core::valtron::EventQueue<SignalEvent>>,
     shutdown: &ShutdownSignal,
-) -> Result<(), futures::channel::oneshot::Canceled> {
-    let Some(queue) = signals else {
-        return done.await;
-    };
-    let terminate = async move {
-        loop {
-            if matches!(
-                next_signal(queue.clone()).await.kind,
-                SignalKind::Interrupt | SignalKind::Terminate | SignalKind::Quit
-            ) {
-                break;
+) -> Option<Result<(), futures::channel::oneshot::Canceled>> {
+    let first = futures::future::select_all(running);
+    futures::pin_mut!(first);
+    let (result, _, remaining) = if let Some(queue) = signals {
+        let terminate = async move {
+            loop {
+                if matches!(
+                    next_signal(queue.clone()).await.kind,
+                    SignalKind::Interrupt | SignalKind::Terminate | SignalKind::Quit
+                ) {
+                    break;
+                }
+            }
+        };
+        futures::pin_mut!(terminate);
+        match futures::future::select(&mut first, terminate).await {
+            futures::future::Either::Left((done, _)) => done,
+            futures::future::Either::Right(((), _)) => {
+                shutdown.turn_on();
+                first.await
             }
         }
+    } else {
+        first.await
     };
-    futures::pin_mut!(terminate);
-    match futures::future::select(&mut done, terminate).await {
-        futures::future::Either::Left((result, _)) => result,
-        futures::future::Either::Right(((), _)) => {
-            shutdown.turn_on();
-            done.await
+    shutdown.turn_on();
+    for done in futures::future::join_all(remaining).await {
+        if done.is_err() {
+            return Some(done);
         }
     }
+    Some(result)
 }
 
 /// The text of a bind failure that is a usage error.

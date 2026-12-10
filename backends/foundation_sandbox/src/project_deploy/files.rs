@@ -169,6 +169,31 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
         path: String,
         private: bool,
     ) -> Result<Option<T>, RegistryError> {
+        self.read_record_bytes(path, private)
+            .await?
+            .map(|bytes| {
+                let text = std::str::from_utf8(&bytes).map_err(|_| RegistryError::Storage)?;
+                toml::from_str(text).map_err(|_| RegistryError::Storage)
+            })
+            .transpose()
+    }
+
+    #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
+    pub(crate) async fn read_private_json<T: DeserializeOwned>(
+        &self,
+        path: String,
+    ) -> Result<Option<T>, RegistryError> {
+        self.read_record_bytes(path, true)
+            .await?
+            .map(|bytes| serde_json::from_slice(&bytes).map_err(|_| RegistryError::Storage))
+            .transpose()
+    }
+
+    async fn read_record_bytes(
+        &self,
+        path: String,
+        private: bool,
+    ) -> Result<Option<Vec<u8>>, RegistryError> {
         let file = match self.files.open_async(path, OpenMode::Read).await {
             Ok(file) => file,
             Err(error) if missing(error.current_context()) => return Ok(None),
@@ -200,10 +225,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
         if bytes.len() != size {
             return Err(RegistryError::Storage);
         }
-        let text = std::str::from_utf8(&bytes).map_err(|_| RegistryError::Storage)?;
-        toml::from_str(text)
-            .map(Some)
-            .map_err(|_| RegistryError::Storage)
+        Ok(Some(bytes))
     }
 
     pub(crate) async fn write_file<T: Serialize + Sync>(
@@ -238,6 +260,28 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
         let bytes = toml::to_string_pretty(record)
             .map_err(|_| RegistryError::Storage)?
             .into_bytes();
+        self.write_record_bytes(directory, name, &bytes, mode).await
+    }
+
+    #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
+    pub(crate) async fn write_private_json<T: Serialize + Sync>(
+        &self,
+        directory: &str,
+        name: &str,
+        record: &T,
+    ) -> Result<(), RegistryError> {
+        let bytes = serde_json::to_vec_pretty(record).map_err(|_| RegistryError::Storage)?;
+        self.write_record_bytes(directory, name, &bytes, 0o600)
+            .await
+    }
+
+    async fn write_record_bytes(
+        &self,
+        directory: &str,
+        name: &str,
+        bytes: &[u8],
+        mode: u32,
+    ) -> Result<(), RegistryError> {
         if bytes.len() as u64 > self.max_record_bytes {
             return Err(RegistryError::Storage);
         }
@@ -248,7 +292,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
             .await
             .map_err(|_| RegistryError::Storage)?;
         let written = self
-            .write_temp(file, &bytes, &temp, format!("{directory}/{name}"))
+            .write_temp(file, bytes, &temp, format!("{directory}/{name}"))
             .await;
         if written.is_err() {
             self.files

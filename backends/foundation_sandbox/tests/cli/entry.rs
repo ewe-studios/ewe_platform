@@ -602,8 +602,6 @@ fn stop_operator_fixture(child: &mut std::process::Child) -> bool {
 #[cfg(all(unix, feature = "operator-cli"))]
 #[test]
 fn implicit_network_discovery_rejects_a_tampered_record_without_socket_fallback() {
-    use std::io::Write as _;
-    use std::os::unix::fs::OpenOptionsExt as _;
     use std::process::Stdio;
 
     let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -620,13 +618,21 @@ fn implicit_network_discovery_rejects_a_tampered_record_without_socket_fallback(
     let mut unix_server = command()
         .args(["serve", "--driver", "docker"])
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(Stdio::inherit())
         .spawn()
         .expect("start the default socket listener");
     let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let socket = directory.join("state/control.sock");
         let mut ready = false;
         for _ in 0..50 {
+            if !directory.join(".server.json").exists() {
+                assert!(
+                    unix_server.try_wait().unwrap().is_none(),
+                    "serve exited before discovery"
+                );
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                continue;
+            }
             let hosts = command()
                 .args(["hosts", "--probe-timeout-seconds", "1"])
                 .output()
@@ -647,23 +653,18 @@ fn implicit_network_discovery_rejects_a_tampered_record_without_socket_fallback(
             ready,
             "the local socket must appear without saved remote hosts: {socket:?}"
         );
-        let mut record = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(directory.join(".server"))
-            .expect("write a tampered record");
-        record
-            .write_all(b"not a correct record")
-            .expect("write the hand-edited data");
+        let record = directory.join(".server.json");
+        let original = std::fs::read(&record).expect("read the published record");
+        std::fs::write(&record, b"not a correct record").expect("tamper with the record");
         let list = command()
             .arg("list")
             .output()
             .expect("connect an independent command");
+        std::fs::write(&record, original).expect("restore the record for orderly shutdown");
         assert!(!list.status.success(), "{list:?}");
         let stderr = String::from_utf8_lossy(&list.stderr);
         assert!(
-            stderr.contains("the local .server record is invalid"),
+            stderr.contains("the local listener record is invalid"),
             "{stderr}"
         );
     }));
@@ -714,7 +715,7 @@ fn managed_listener_publishes_and_removes_local_discovery_for_separate_processes
         .expect("start a private managed listener");
     let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         for _ in 0..50 {
-            if directory.join(".server").is_file() {
+            if directory.join(".server.json").is_file() {
                 break;
             }
             assert!(
@@ -724,12 +725,28 @@ fn managed_listener_publishes_and_removes_local_discovery_for_separate_processes
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
         let record =
-            std::fs::read_to_string(directory.join(".server")).expect("read local discovery");
+            std::fs::read_to_string(directory.join(".server.json")).expect("read local discovery");
         assert!(
             record.contains(&format!("https://127.0.0.1:{port}")),
             "{record}"
         );
         assert!(!record.contains("PRIVATE KEY"));
+        let discovery: serde_json::Value = serde_json::from_str(&record).unwrap();
+        assert_eq!(discovery["version"], 1);
+        let endpoints = discovery["endpoints"].as_array().unwrap();
+        assert_eq!(endpoints.len(), 2);
+        assert_eq!(endpoints[0]["type"], "unix");
+        assert_eq!(endpoints[1]["type"], "https");
+        assert_eq!(endpoints[1]["credential"], "local-certificate");
+        let https = command()
+            .args(["list", "--local-transport", "https"])
+            .output()
+            .expect("select published HTTPS");
+        assert!(
+            https.status.success(),
+            "{}",
+            String::from_utf8_lossy(&https.stderr)
+        );
         let listed = command()
             .arg("list")
             .output()
@@ -746,14 +763,12 @@ fn managed_listener_publishes_and_removes_local_discovery_for_separate_processes
         assert!(hosts.status.success(), "{hosts:?}");
         let output = String::from_utf8_lossy(&hosts.stdout);
         assert!(
-            output.contains(&format!(
-                "local https://127.0.0.1:{port} HTTPS mTLS running"
-            )),
+            output.contains("local unix:") && output.contains(" HTTP running"),
             "{output}"
         );
     }));
     let stopped = stop_operator_fixture(&mut server);
-    let clean = !directory.join(".server").exists();
+    let clean = !directory.join(".server.json").exists();
     std::fs::remove_dir_all(&directory).expect("remove the fixture directory");
     if let Err(panic) = checked {
         std::panic::resume_unwind(panic);

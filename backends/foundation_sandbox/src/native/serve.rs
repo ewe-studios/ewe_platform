@@ -8,7 +8,6 @@
 
 use std::io;
 use std::net::SocketAddr;
-#[cfg(unix)]
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -262,6 +261,75 @@ impl Bound {
     }
 }
 
+/// The primary listener and any private local socket for one control plane.
+#[derive(Debug)]
+pub struct NativeListenPlan {
+    /// The requested network listener or the sole local socket.
+    pub primary: ListenAddress,
+    /// The additional private socket for a network listener.
+    pub local_socket: Option<PathBuf>,
+}
+
+impl NativeListenPlan {
+    /// Select the supported local and network listeners.
+    ///
+    /// # Errors
+    /// Returns a configuration error when the options conflict or select no listener.
+    pub fn resolve(
+        requested: Option<ListenAddress>,
+        socket: Option<PathBuf>,
+        no_socket: bool,
+        default_socket: Option<PathBuf>,
+    ) -> Result<Self, &'static str> {
+        if socket.is_some() && (no_socket || !cfg!(unix)) {
+            return Err("--socket requires an enabled Unix socket on this platform");
+        }
+        match requested {
+            Some(ListenAddress::Unix { path }) if cfg!(unix) && !no_socket && socket.is_none() => {
+                Ok(Self {
+                    primary: ListenAddress::Unix { path },
+                    local_socket: None,
+                })
+            }
+            Some(ListenAddress::Unix { .. }) => Err(
+                "the explicit Unix listener conflicts with the socket options or is unsupported",
+            ),
+            Some(primary @ ListenAddress::Tcp { .. }) => Ok(Self {
+                primary,
+                local_socket: if no_socket {
+                    None
+                } else {
+                    socket.or(default_socket)
+                },
+            }),
+            Some(ListenAddress::Vsock { .. }) => {
+                Err("serve accepts a Unix socket or a TCP listener")
+            }
+            None => {
+                let path = socket
+                    .or(default_socket)
+                    .filter(|_| !no_socket)
+                    .ok_or("serve needs a supported local socket or network listener")?;
+                Ok(Self {
+                    primary: ListenAddress::Unix { path },
+                    local_socket: None,
+                })
+            }
+        }
+    }
+}
+
+#[cfg(unix)]
+impl Drop for Bound {
+    fn drop(&mut self) {
+        if let Some((path, original)) = &self.socket_path {
+            if let Err(error) = remove_original_socket(path, original) {
+                tracing::warn!(%error, path = %path.display(), "cannot remove the control socket");
+            }
+        }
+    }
+}
+
 /// Binds a listener. `shutdown` stops the server.
 ///
 /// # Errors
@@ -395,6 +463,32 @@ impl TlsControl {
 
 #[cfg(feature = "native-lan")]
 impl Bound {
+    pub(crate) fn socket_path(&self) -> Option<&std::path::Path> {
+        #[cfg(unix)]
+        {
+            self.socket_path.as_ref().map(|(path, _)| path.as_path())
+        }
+        #[cfg(not(unix))]
+        {
+            None
+        }
+    }
+
+    pub(crate) fn overlay_origin(&self) -> Option<&str> {
+        let tls = self.tls.as_ref()?;
+        match &tls.access {
+            TlsAccess::Managed(server) if tls.surface == TlsSurface::Control => {
+                Some(server.endpoint())
+            }
+            _ => None,
+        }
+    }
+
+    pub(crate) fn bearer_identity(&self) -> Option<&crate::host_client::HostIdentity> {
+        let tls = self.tls.as_ref()?;
+        matches!(tls.access, TlsAccess::Bearer(_)).then_some(&tls.identity)
+    }
+
     pub(crate) fn managed_enrollment(&self) -> Option<&super::enrollment::EnrollmentServer> {
         match &self.tls.as_ref()?.access {
             TlsAccess::Managed(server) if self.tls.as_ref()?.surface == TlsSurface::Combined => {
