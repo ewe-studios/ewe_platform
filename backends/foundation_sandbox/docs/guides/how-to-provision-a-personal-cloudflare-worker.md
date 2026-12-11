@@ -61,17 +61,27 @@ The personal plan does not attach existing shared routes or storage.
 Run from the project root.
 
 ```sh
-ewe_sandbox create cloudflare --name alice --email alice@example.com
+ewe_sandbox create cloudflare --name alice
 ewe_sandbox create --host alice --name web
 ewe_sandbox list --host alice
 ewe_sandbox stop --name web
 ```
 
-Complete the Access sign-in in the browser for the first command.
-The client saves the resulting session under the host name.
-A second client can use the verified endpoint with `ewe_sandbox hosts add cloudflare`.
+The default command uses the control-plane token `SANDBOX_TOKEN`.
+It makes no Cloudflare Access request.
+Set `CLOUDFLARE_API_TOKEN` and `SANDBOX_TOKEN` before you run it.
+The client saves the verified endpoint under the host name.
+A second client can use the endpoint with `ewe_sandbox hosts add cloudflare --token-file PATH`.
 
-The email on the provision command seeds the initial exact allow policy.
+Add `--with-cf-access` to protect the deployment with Cloudflare Access.
+
+```sh
+ewe_sandbox create cloudflare --name alice --with-cf-access --email alice@example.com
+```
+
+Complete the Access sign-in in the browser for that command.
+The email seeds the initial exact allow policy.
+The identity key is `(control plane, email)`.
 Repeat the command from the same project to reuse the recorded deployment.
 Change who can connect in the Cloudflare Access dashboard.
 Redeploy preserves the dashboard policy.
@@ -95,7 +105,7 @@ The object records each pending grant, updates Cloudflare, and verifies the resu
 The invited user signs in from their device using the same Worker endpoint.
 
 ```sh
-ewe_sandbox hosts add cloudflare personal-test --endpoint https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev
+ewe_sandbox hosts add cloudflare personal-test --endpoint https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev --with-cf-access
 ewe_sandbox list --host personal-test
 ```
 
@@ -103,10 +113,18 @@ Select the invited email in the browser.
 
 ## Register the Worker from another device
 
-Use the registered name and the Worker's HTTPS address. The command opens Cloudflare Access in your browser.
+Use the registered name and the Worker's HTTPS address.
+Without `--with-cf-access`, pass the control-plane token in a private file.
 
 ```sh
-ewe_sandbox cloudflare add personal-test --endpoint https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev
+ewe_sandbox cloudflare add personal-test --endpoint https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev --token-file ./control-token
+ewe_sandbox list --host personal-test
+```
+
+With `--with-cf-access`, the command opens Cloudflare Access in your browser.
+
+```sh
+ewe_sandbox cloudflare add personal-test --endpoint https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev --with-cf-access
 ewe_sandbox cloudflare refresh --host personal-test
 ewe_sandbox list --host personal-test
 ```

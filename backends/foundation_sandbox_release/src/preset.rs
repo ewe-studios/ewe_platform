@@ -1,5 +1,7 @@
 //! Resolve the same versioned service base for each supported execution driver.
 
+use std::collections::{BTreeMap, HashSet};
+
 use serde::{Deserialize, Serialize};
 
 use crate::{release_name::ReleaseGuestName, valid_digest, GuestArch, KernelDriver};
@@ -9,21 +11,55 @@ pub const AGENT_RPC_PRESET: &str = "agent_rpc";
 /// First candidate version of the packaged agent service.
 pub const AGENT_RPC_BASE: &str = "ewe/agent-rpc:0.0.5";
 
-/// One platform for a service release.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
+/// One target namespace in the release catalog.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
-pub enum PresetPlatform {
+pub enum PresetTarget {
     /// A registry image that Docker can start.
     Docker,
-    /// A Linux guest disk with its matching kernel.
+    /// A Linux guest disk with its matching Firecracker kernel.
     Firecracker,
-    /// An agent-enabled Worker with its compatible image.
-    Cloudflare,
+    /// A Linux guest disk with its matching libkrun kernel.
+    Libkrun,
+    /// An agent-enabled Worker with its Worker modules and compatible image.
+    CloudflareWorker,
+    /// A Cloudflare container image that carries the program.
+    CloudflareContainer,
 }
 
-impl PresetPlatform {
-    pub(crate) fn supports_arch(self, arch: GuestArch) -> bool {
-        !matches!((self, arch), (Self::Cloudflare, GuestArch::Aarch64))
+impl PresetTarget {
+    /// The target accepts the guest architecture.
+    #[must_use]
+    pub fn supports_arch(self, arch: GuestArch) -> bool {
+        !matches!(
+            (self, arch),
+            (
+                Self::CloudflareWorker | Self::CloudflareContainer,
+                GuestArch::Aarch64
+            )
+        )
+    }
+
+    /// The target runs the native workload path.
+    #[must_use]
+    pub fn is_native(self) -> bool {
+        matches!(self, Self::Docker | Self::Firecracker | Self::Libkrun)
+    }
+
+    /// The target runs through the Cloudflare project deployer.
+    #[must_use]
+    pub fn is_cloudflare(self) -> bool {
+        matches!(self, Self::CloudflareWorker | Self::CloudflareContainer)
+    }
+
+    /// The kernel driver that a guest target loads.
+    #[must_use]
+    pub fn kernel_driver(self) -> Option<KernelDriver> {
+        match self {
+            Self::Firecracker => Some(KernelDriver::Firecracker),
+            Self::Libkrun => Some(KernelDriver::Libkrun),
+            Self::Docker | Self::CloudflareWorker | Self::CloudflareContainer => None,
+        }
     }
 }
 
@@ -69,43 +105,56 @@ impl PresetArtifact {
 pub enum PresetArtifacts {
     /// A verified image manifest for the selected Docker platform.
     Docker { image: PresetArtifact },
-    /// A guest filesystem and kernel with verified release asset digests.
+    /// A guest filesystem and Firecracker kernel with verified release digests.
     Firecracker {
         disk: PresetArtifact,
         kernel: PresetArtifact,
         driver: KernelDriver,
     },
+    /// A guest filesystem and libkrun kernel with verified release digests.
+    Libkrun {
+        disk: PresetArtifact,
+        kernel: PresetArtifact,
+    },
     /// Modules and a container image for an agent-enabled Worker.
-    Cloudflare {
+    #[serde(rename = "cloudflareworker")]
+    CloudflareWorker {
         modules: PresetArtifact,
         image: PresetArtifact,
     },
+    /// A container image for Cloudflare Containers.
+    #[serde(rename = "cloudflarecontainer")]
+    CloudflareContainer { image: PresetArtifact },
 }
 
 impl PresetArtifacts {
-    /// The platform that consumes these artifacts.
+    /// The target that consumes these artifacts.
     #[must_use]
-    pub fn platform(&self) -> PresetPlatform {
+    pub fn platform(&self) -> PresetTarget {
         match self {
-            Self::Docker { .. } => PresetPlatform::Docker,
-            Self::Firecracker { .. } => PresetPlatform::Firecracker,
-            Self::Cloudflare { .. } => PresetPlatform::Cloudflare,
+            Self::Docker { .. } => PresetTarget::Docker,
+            Self::Firecracker { .. } => PresetTarget::Firecracker,
+            Self::Libkrun { .. } => PresetTarget::Libkrun,
+            Self::CloudflareWorker { .. } => PresetTarget::CloudflareWorker,
+            Self::CloudflareContainer { .. } => PresetTarget::CloudflareContainer,
         }
     }
 
     /// Return the release files required by these artifacts.
     pub fn release_archives(&self) -> impl Iterator<Item = &PresetArtifact> + Clone {
         let archives = match self {
-            Self::Docker { .. } => [None, None],
-            Self::Firecracker { disk, kernel, .. } => [Some(disk), Some(kernel)],
-            Self::Cloudflare { modules, .. } => [Some(modules), None],
+            Self::Docker { .. } | Self::CloudflareContainer { .. } => [None, None],
+            Self::Firecracker { disk, kernel, .. } | Self::Libkrun { disk, kernel } => {
+                [Some(disk), Some(kernel)]
+            }
+            Self::CloudflareWorker { modules, .. } => [Some(modules), None],
         };
         archives.into_iter().flatten()
     }
 
     fn verified(&self) -> bool {
         match self {
-            Self::Docker { image } => image.verified_image(),
+            Self::Docker { image } | Self::CloudflareContainer { image } => image.verified_image(),
             Self::Firecracker {
                 disk,
                 kernel,
@@ -115,7 +164,8 @@ impl PresetArtifacts {
                     && disk.verified_archive()
                     && kernel.verified_archive()
             }
-            Self::Cloudflare { modules, image } => {
+            Self::Libkrun { disk, kernel } => disk.verified_archive() && kernel.verified_archive(),
+            Self::CloudflareWorker { modules, image } => {
                 modules.verified_archive() && image.verified_image()
             }
         }
@@ -238,56 +288,64 @@ pub enum PresetResolutionError {
     InvalidArtifact,
 }
 
-/// Select the exact requested deployment artifacts.
+/// Select the exact requested deployment artifacts from one target list.
 /// # Errors
 /// Returns an error for invalid, missing, or ambiguous catalog entries.
 pub fn resolve_preset<'a>(
     entries: &'a [PresetEntry],
     reference: PresetReference<'_>,
-    platform: PresetPlatform,
+    target: PresetTarget,
     arch: GuestArch,
 ) -> Result<&'a PresetEntry, PresetResolutionError> {
+    if !target.supports_arch(arch) {
+        return Err(PresetResolutionError::InvalidArtifact);
+    }
     let selection = reference.selection()?;
     let mut selected = entries.iter().filter(|entry| {
-        selection.matches(&entry.base)
-            && entry.arch == arch
-            && entry.artifacts.platform() == platform
+        selection.matches(&entry.base) && entry.arch == arch && entry.artifacts.platform() == target
     });
     let entry = selected.next().ok_or(PresetResolutionError::Missing)?;
     if selected.next().is_some() {
         return Err(PresetResolutionError::Ambiguous);
     }
-    if !entry.valid() {
+    if !entry.valid(target) {
         return Err(PresetResolutionError::InvalidArtifact);
     }
     Ok(entry)
 }
 
-pub(crate) fn validate_entries(entries: &[PresetEntry]) -> Result<(), PresetResolutionError> {
-    let mut keys = std::collections::HashSet::new();
-    for entry in entries {
-        if PresetReference::versioned_base(&entry.base).is_none() {
-            return Err(PresetResolutionError::InvalidName);
-        }
-        if !entry.valid() {
-            return Err(PresetResolutionError::InvalidArtifact);
-        }
-        if !keys.insert((&entry.base, entry.arch.as_str(), entry.artifacts.platform())) {
-            return Err(PresetResolutionError::Ambiguous);
+pub(crate) fn validate_entries(
+    entries: &BTreeMap<PresetTarget, Vec<PresetEntry>>,
+) -> Result<(), PresetResolutionError> {
+    for (target, list) in entries {
+        let mut keys = HashSet::new();
+        for entry in list {
+            if PresetReference::versioned_base(&entry.base).is_none() {
+                return Err(PresetResolutionError::InvalidName);
+            }
+            if !entry.valid(*target) {
+                return Err(PresetResolutionError::InvalidArtifact);
+            }
+            if !keys.insert((&entry.base, entry.arch.as_str())) {
+                return Err(PresetResolutionError::Ambiguous);
+            }
         }
     }
     Ok(())
 }
 
 impl PresetEntry {
-    fn valid(&self) -> bool {
+    fn valid(&self, target: PresetTarget) -> bool {
         let agent = ReleaseGuestName::parse(&self.base)
             .is_some_and(|name| name.distribution() == "agent-rpc");
-        self.artifacts.platform().supports_arch(self.arch)
+        self.artifacts.platform() == target
+            && target.supports_arch(self.arch)
             && self.artifacts.verified()
             && match &self.program {
                 Some(program) => !agent && program.valid(),
-                None => agent,
+                // A container image carries its program. Every other target
+                // needs the trusted agent service when it names no program.
+                None => agent || target == PresetTarget::CloudflareContainer,
             }
     }
 }
