@@ -544,5 +544,12 @@ Remaining work:
    not resolve or reach the Dark Tower host.
 2. The release job does not attach `release-key.pub` to the release. The
    installer and the key come from the repository checkout or tag.
-3. The owner must approve the first public tag that uses the verified install
+   [Public installer key gap](https://github.com/ewe-studios/ewe_platform/issues/2002)
+3. The installer trust set accepts one key. A rollback after a key rotation
+   needs the previous key.
+   [Single-key trust set](https://github.com/ewe-studios/ewe_platform/issues/2003)
+4. The installer cannot repeat a version directory that the old installer made,
+   because that directory has no `install.json`.
+   [Legacy version directory](https://github.com/ewe-studios/ewe_platform/issues/2004)
+5. The owner must approve the first public tag that uses the verified install
    path.

@@ -380,3 +380,14 @@ Two concurrent installs serialize. A held lock reports a timeout after
 The CI image has OpenSSL 3.0.13. It cannot check ML-DSA-65.
 The installer therefore stops before it reads a manifest in that image.
 The release proof job installs OpenSSL 3.5.9 to exercise the signed path.
+
+The old installer made version directories without `install.json`.
+The new installer stops on such a directory when the operator repeats the tag.
+A new tag installs normally. A later fix should verify the old directory
+against the new signed stage and add `install.json`.
+[Legacy version directory](https://github.com/ewe-studios/ewe_platform/issues/2004)
+
+The public installer artifact does not hold `release-key.pub`.
+A user who downloads only the installer cannot verify a manifest.
+The repository checkout or tag supplies the key.
+[Public installer key gap](https://github.com/ewe-studios/ewe_platform/issues/2002)
