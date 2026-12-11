@@ -13,7 +13,7 @@ use foundation_deployment_cloudflare::deploy::{
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_sandbox::host_client::HostIdentity;
 use foundation_sandbox::project_deploy::workload_build::{
-    PreparedWorkloadModules, prepare_ewe_project, prepare_wrangler_project,
+    prepare_ewe_project, prepare_wrangler_project, PreparedWorkloadModules,
 };
 use foundation_sandbox::shared::guest_deploy::WorkloadMember;
 use foundation_sandbox::shared::ids::SlaveName;
@@ -245,12 +245,10 @@ fn real_ewe_worker_preparation_uses_locked_rust_build() {
             .unwrap()
             .manifest;
         assert_eq!(manifest.main_module, "worker/shim.mjs");
-        assert!(
-            manifest
-                .modules
-                .iter()
-                .any(|module| module.content_type == "application/wasm")
-        );
+        assert!(manifest
+            .modules
+            .iter()
+            .any(|module| module.content_type == "application/wasm"));
         assert_eq!(
             manifest.sandboxfile_sha256,
             format!("{:x}", Sha256::digest(recipe))
@@ -259,6 +257,7 @@ fn real_ewe_worker_preparation_uses_locked_rust_build() {
 }
 
 #[test]
+#[cfg(feature = "workload-client")]
 fn real_project_snapshot_builds_both_worker_selectors() {
     use foundation_sandbox::project_deploy::workload_build::build_project_worker;
     use foundation_sandbox::shared::limits::SandboxLimits;

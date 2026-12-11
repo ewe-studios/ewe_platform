@@ -2819,3 +2819,7 @@ The first deployment of the large image returned a placement timeout.
 The provider later reported one healthy placement on the same application.
 The repeat deployment uses its own rollout deadline.
 A provider read confirmed the new image and two healthy placements when the repeat command returned.
+
+### Wait for the requested Cloudflare image with a placement deadline
+
+A starting placement can spend several minutes downloading a large image. Its deadline must be independent of the running guest boot time.
