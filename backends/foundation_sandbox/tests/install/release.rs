@@ -357,6 +357,10 @@ mod embedded_catalog {
 
     fn fixture() -> (Directory, Vec<u8>, SandboxHost, Ctx) {
         let ctx = Ctx::host();
+        // WHY: The release download waits on the timer and reads entropy.
+        // WHAT: install the host effect bundle that the download path needs.
+        foundation_core::env::install(&ctx, foundation_core::env::system)
+            .expect("install the fixture effects");
         let directory = Directory(
             std::env::temp_dir().join(format!("ewe-embedded-{}", SandboxId::generate(&ctx))),
         );

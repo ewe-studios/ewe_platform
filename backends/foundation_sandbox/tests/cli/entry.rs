@@ -195,12 +195,23 @@ fn guest_help_accepts_a_non_unicode_root_path() {
 
 // WHY: A remote registration cannot replace this machine's alias.
 // WHAT: The command rejects local before it reads the token or connects.
-#[cfg(feature = "deploy-cloudflare-cli")]
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
 #[test]
 fn registration_rejects_the_reserved_local_alias() {
-    let output = invoke(
-        UNIFIED,
-        &[
+    for args in [
+        vec![
+            "hosts",
+            "add",
+            "https",
+            "local",
+            "--endpoint",
+            "https://example.invalid",
+            "--token-file",
+            "absent-token",
+            "--ca-file",
+            "absent-ca",
+        ],
+        vec![
             "hosts",
             "add",
             "cloudflare",
@@ -210,12 +221,14 @@ fn registration_rejects_the_reserved_local_alias() {
             "--token-file",
             "absent-token",
         ],
-    );
-    assert_eq!(output.status.code(), Some(125), "{output:?}");
-    assert_eq!(
-        String::from_utf8_lossy(&output.stderr).trim(),
-        "sandbox hosts: the local host name is reserved"
-    );
+    ] {
+        let output = invoke(UNIFIED, &args);
+        assert_eq!(output.status.code(), Some(125), "{output:?}");
+        assert_eq!(
+            String::from_utf8_lossy(&output.stderr).trim(),
+            "sandbox hosts: the local host name is reserved"
+        );
+    }
 }
 
 // WHY: The host and the driver select different parts of a create request.
@@ -537,7 +550,10 @@ fn hosts_add_rejects_invalid_input_before_creating_the_registry() {
     use std::io::Write as _;
     use std::process::Stdio;
 
-    let registry = std::env::temp_dir().join(format!("ewe-host-invalid-{}", std::process::id()));
+    // WHY: A registry path shared with another run hides a created directory.
+    // WHAT: use a private directory, and remove it when the test ends.
+    let directory = tempfile::tempdir().expect("create the test directory");
+    let registry = directory.path().join("registry");
     assert!(!registry.exists());
     for args in [
         vec!["hosts", "add", "native-host"],
@@ -571,8 +587,11 @@ fn hosts_add_rejects_invalid_input_before_creating_the_registry() {
             "--endpoint",
             "http://127.0.0.1:65535",
         ];
+        // WHY: The Cloudflare command needs a token file unless Access signs in.
+        // WHAT: use a missing token file; the endpoint check runs before the read.
+        args.extend(["--token-file", "missing-token"]);
         if mode == "https" {
-            args.extend(["--token-file", "missing-token", "--ca-file", "missing-ca"]);
+            args.extend(["--ca-file", "missing-ca"]);
         }
         let output = Command::new(UNIFIED)
             .args(args)

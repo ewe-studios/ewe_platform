@@ -37,6 +37,16 @@ fn test_dir() -> PathBuf {
     directory
 }
 
+/// A context with the host filesystem that the preset task reads.
+fn test_ctx() -> Ctx {
+    let ctx = Ctx::host();
+    ctx.store(
+        foundation_sandbox::native::host::native_host_file_system()
+            .expect("open the test filesystem"),
+    );
+    ctx
+}
+
 fn artifact(location: &str, sha256: String) -> PresetArtifact {
     PresetArtifact {
         location: location.to_owned(),
@@ -193,8 +203,9 @@ fn worker_preset_applies_verified_modules_and_the_pinned_image() {
 
         let plan = DeploymentPlan::sandbox_worker().with_open_router_key();
         let authority = SeenAuthority::default();
+        let ctx = test_ctx();
         let record = deploy_preset(
-            &Ctx::host(),
+            &ctx,
             "project",
             &definition("project"),
             1,
@@ -260,8 +271,9 @@ fn a_digest_mismatch_is_rejected_before_the_authority_runs() {
         let entry = worker_entry("b".repeat(64));
         let preset = CloudflarePresetDeployment::for_entry(&entry).expect("the Worker preset");
         let authority = SeenAuthority::default();
+        let ctx = test_ctx();
         let error = deploy_preset(
-            &Ctx::host(),
+            &ctx,
             "project",
             &definition("project"),
             1,
