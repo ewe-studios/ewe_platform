@@ -218,6 +218,8 @@ fn registration_rejects_the_reserved_local_alias() {
             "local",
             "--endpoint",
             "https://example.invalid",
+            "--token-file",
+            "absent-token",
         ],
     ] {
         let output = invoke(UNIFIED, &args);
@@ -585,8 +587,11 @@ fn hosts_add_rejects_invalid_input_before_creating_the_registry() {
             "--endpoint",
             "http://127.0.0.1:65535",
         ];
+        // WHY: The Cloudflare command needs a token file unless Access signs in.
+        // WHAT: use a missing token file; the endpoint check runs before the read.
+        args.extend(["--token-file", "missing-token"]);
         if mode == "https" {
-            args.extend(["--token-file", "missing-token", "--ca-file", "missing-ca"]);
+            args.extend(["--ca-file", "missing-ca"]);
         }
         let output = Command::new(UNIFIED)
             .args(args)
