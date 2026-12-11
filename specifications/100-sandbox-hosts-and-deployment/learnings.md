@@ -1389,6 +1389,23 @@ New emails only grow the set, so the repeat always finishes.
 A failed provider call recovers on the next grant because the email is already in the durable set.
 Do not expose a separate client-side policy writer; it bypasses the one serialization point.
 
+### Verify an invitation before the registry opens
+
+The file-backed enrollment helper took a future for the host files.
+It awaited that future before it verified the signed invitation.
+That future creates the registry directory.
+An invalid invitation left an empty registry directory behind.
+The fix verifies the invitation and its endpoint first, then awaits the files.
+
+A control-plane test must set `EWE_SANDBOX_CONFIG_DIR` to its own directory.
+Otherwise the control plane uses the user registry, which the running operator service also locks.
+A try-lock conflict then reports "the host registry is busy".
+The registry and its `.server.lock` are process-wide shared state.
+
+An artifact download test needs the host effect bundle.
+Install `foundation_core::env::system` in the test context before the store downloads an archive.
+Without it, the timer lookup returns "the sandbox host is not configured".
+
 ## Cloudflare preset project deployment
 
 The registered project task applies the preset artifacts. These facts shaped it.
@@ -1414,3 +1431,9 @@ The registered project task applies the preset artifacts. These facts shaped it.
 The new tests use a stub authority. They check the pinned image, the verified modules, the
 secret reference, the digest rejection before the authority runs, the wrong project and the
 missing credential.
+
+### Split a long fixture test for strict Clippy (#2023)
+
+A fixture test can exceed the `too_many_lines` limit before the strict profile runs it.
+Move each archive, catalog, and install step into a named helper. Keep the test short.
+The install helper returns the image store, so the test keeps its two assertions.

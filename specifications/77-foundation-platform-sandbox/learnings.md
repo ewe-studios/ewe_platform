@@ -2873,6 +2873,7 @@ Test both conditions together. The guest can still need time to start its model 
 ### Stage preset uploads through the injected file system
 
 The managed-storage boundary forbids direct `std::fs` calls under `project_deploy/`.
-`NativeFs` sits in `Ctx`. `SyncFs` gives a synchronous `VfsFileSystem` over it.
-A small `Read`/`Write` adapter keeps the archive extraction streaming.
+Master fixed the same boundary in #2012 (#2019). `NativeFs` sits in `Ctx`.
+`scope_directory_async` keeps the archive and the staging paths inside their directories.
 The preset task tests store a host `NativeFs` in the context.
+The #2025 split removes the long libkrun install test, so no lint allow is needed.

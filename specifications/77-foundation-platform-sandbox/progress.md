@@ -1819,14 +1819,13 @@ Checks on Dark Tower (Linux x86-64):
 | `cargo test --features "slave cli testing"` | 412 passed, 0 failed |
 | `cargo test` (default features) | 134 passed, 0 failed |
 | `cargo test --features "docker testing"` | 340 passed, 0 failed |
-| `cargo clippy --all-targets -- -D warnings` for `""`, `slave cli testing` and `docker testing` | pass |
+| `cargo clippy --all-targets -- -D warnings` for `""`, `slave cli testing`, `operator-cli testing` and `docker testing` | pass |
 
 The pull request runs the macOS and Windows jobs for the crate.
 
 ### Fix the preset upload boundary
 
 Issue #2022: `boundary::managed_storage_uses_native_vfs` failed on master after #2008.
-`stage_preset_upload` used direct `std::fs` calls under `project_deploy/`.
-It now opens the archive and the upload through the injected `NativeFs`.
-A small synchronous reader and writer over the virtual file system bridge keeps
-the archive extraction streaming. The preset task tests store a host `NativeFs`.
+Master fixed the same boundary in #2012 (#2019): `stage_preset_upload` scopes the
+archive and the staging directory through `NativeFs`. The merge keeps that fix.
+The preset task tests store a host `NativeFs`.

@@ -15,6 +15,15 @@ use foundation_sandbox::shared::release_catalog::{
     RELEASE_FIRECRACKER_KERNEL_NAME, RELEASE_GUEST_NAME, RELEASE_LIBKRUN_KERNEL_NAME,
 };
 use foundation_sandbox::shared::spec::{GuestArch, ImageRef};
+use foundation_sandbox_release::preset::{
+    PresetArtifact, PresetArtifacts, PresetEntry, PresetTarget, AGENT_RPC_BASE,
+};
+use foundation_sandbox_release::{
+    kernel_archive, Catalog, GuestArch as ReleaseArch, GuestAsset, KernelAsset,
+    KernelDriver as ReleaseDriver, GUEST_ARCHITECTURES, KERNEL_DRIVERS, NAMESPACED_CATALOG_VERSION,
+    RELEASE_GUESTS,
+};
+use std::collections::BTreeMap;
 
 struct Directory(PathBuf);
 
@@ -357,6 +366,10 @@ mod embedded_catalog {
 
     fn fixture() -> (Directory, Vec<u8>, SandboxHost, Ctx) {
         let ctx = Ctx::host();
+        // WHY: The release download waits on the timer and reads entropy.
+        // WHAT: install the host effect bundle that the download path needs.
+        foundation_core::env::install(&ctx, foundation_core::env::system)
+            .expect("install the fixture effects");
         let directory = Directory(
             std::env::temp_dir().join(format!("ewe-embedded-{}", SandboxId::generate(&ctx))),
         );
@@ -520,108 +533,180 @@ mod embedded_catalog {
     }
 }
 
-// WHY: The libkrun driver installs its own preset images.
-// WHAT: A libkrun-only install stages the libkrun preset disk, not the Firecracker one.
-#[test]
-fn libkrun_only_install_stages_libkrun_preset_images() {
-    use foundation_sandbox_release::preset::{
-        PresetArtifact, PresetArtifacts, PresetEntry, PresetTarget, AGENT_RPC_BASE,
-    };
-    use foundation_sandbox_release::{
-        kernel_archive, Catalog, GuestArch as ReleaseArch, GuestAsset, KernelAsset,
-        KernelDriver as ReleaseDriver, GUEST_ARCHITECTURES, KERNEL_DRIVERS,
-        NAMESPACED_CATALOG_VERSION, RELEASE_GUESTS,
-    };
+const PRESET_TAG: &str = "agent_sandbox-v99.0.0";
 
-    let tag = "agent_sandbox-v99.0.0";
-    let ctx = Ctx::host();
-    let directory =
-        Directory(std::env::temp_dir().join(format!("ewe-preset-{}", SandboxId::generate(&ctx))));
-    std::fs::create_dir(&directory.0).expect("create the release fixture directory");
+fn preset_disk(driver: ReleaseDriver) -> Vec<u8> {
+    let mut disk = vec![0u8; 2048];
+    disk.fill(match driver {
+        ReleaseDriver::Firecracker => 0x11,
+        ReleaseDriver::Libkrun => 0x22,
+    });
+    disk[1080..1082].copy_from_slice(&[0x53, 0xef]);
+    disk
+}
 
-    let disk_bytes = |driver: ReleaseDriver| {
-        let mut disk = vec![0u8; 2048];
-        disk.fill(match driver {
-            ReleaseDriver::Firecracker => 0x11,
-            ReleaseDriver::Libkrun => 0x22,
-        });
-        disk[1080..1082].copy_from_slice(&[0x53, 0xef]);
-        disk
-    };
-    let guest_archive_for = |arch: ReleaseArch, disk: &[u8], file: &str| -> (String, String) {
-        let file = file.to_owned();
-        let hash = sha256_hex(disk);
-        let manifest = ImageManifest::new(String::new(), arch, hash.clone(), disk.len() as u64);
-        let manifest = serde_json::to_vec(&manifest).expect("encode the guest record");
-        let sums = format!("{hash}  guest.ext4\n");
-        let digest = archive(
-            &directory.0.join(&file),
-            &[
-                ("guest.ext4", disk),
-                ("guest.json", &manifest),
-                ("guest.sha256", sums.as_bytes()),
-            ],
-        );
-        (file, digest)
-    };
-    let kernel_archive_for = |arch: ReleaseArch, driver: ReleaseDriver| -> (String, String) {
-        let file = kernel_archive(tag, driver, arch);
-        let kernel = match driver {
-            ReleaseDriver::Firecracker => b"firecracker kernel".as_slice(),
-            ReleaseDriver::Libkrun => b"libkrun kernel".as_slice(),
-        };
-        let config = b"fixture config";
-        let profile = match (driver, arch) {
-            (ReleaseDriver::Firecracker, ReleaseArch::X86_64) => KernelProfile::FirecrackerX86_64,
-            (ReleaseDriver::Firecracker, ReleaseArch::Aarch64) => KernelProfile::FirecrackerAarch64,
-            (ReleaseDriver::Libkrun, ReleaseArch::X86_64) => KernelProfile::LibkrunX86_64,
-            (ReleaseDriver::Libkrun, ReleaseArch::Aarch64) => KernelProfile::LibkrunAarch64,
-        };
-        let binary = match arch {
-            ReleaseArch::X86_64 => "vmlinux",
-            ReleaseArch::Aarch64 => "Image",
-        };
-        let record = serde_json::to_vec(&serde_json::json!({
-            "inputs": {
-                "source_url": "https://example.invalid/linux.tar.xz",
-                "source_version": driver.release_name().split(':').nth(1).unwrap_or("fixture"),
-                "source_sha256": "0".repeat(64),
-                "profile_revision": "fixture",
-                "profile_sha256": "0".repeat(64),
-                "fragments": [],
-            },
-            "arch": arch,
-            "profile": profile,
-            "config_sha256": sha256_hex(config),
-            "kernel_sha256": sha256_hex(kernel),
-            "release": "fixture",
-            "compiler": "fixture",
-        }))
-        .expect("encode the kernel record");
-        let digest = archive(
-            &directory.0.join(&file),
-            &[
-                (binary, kernel),
-                ("build.json", &record),
-                ("resolved.config", config),
-            ],
-        );
-        (file, digest)
-    };
+fn write_guest_archive(
+    directory: &Path,
+    arch: ReleaseArch,
+    disk: &[u8],
+    file: &str,
+) -> (String, String) {
+    let hash = sha256_hex(disk);
+    let manifest = ImageManifest::new(String::new(), arch, hash.clone(), disk.len() as u64);
+    let manifest = serde_json::to_vec(&manifest).expect("encode the guest record");
+    let sums = format!("{hash}  guest.ext4\n");
+    let digest = archive(
+        &directory.join(file),
+        &[
+            ("guest.ext4", disk),
+            ("guest.json", &manifest),
+            ("guest.sha256", sums.as_bytes()),
+        ],
+    );
+    (file.to_owned(), digest)
+}
 
-    let mut guests = Vec::new();
-    let mut kernels = Vec::new();
-    let mut presets: std::collections::BTreeMap<PresetTarget, Vec<PresetEntry>> =
-        std::collections::BTreeMap::new();
-    let image = |name: &str| PresetArtifact {
+fn write_kernel_archive(
+    directory: &Path,
+    tag: &str,
+    arch: ReleaseArch,
+    driver: ReleaseDriver,
+) -> (String, String) {
+    let file = kernel_archive(tag, driver, arch);
+    let kernel = match driver {
+        ReleaseDriver::Firecracker => b"firecracker kernel".as_slice(),
+        ReleaseDriver::Libkrun => b"libkrun kernel".as_slice(),
+    };
+    let config = b"fixture config";
+    let profile = match (driver, arch) {
+        (ReleaseDriver::Firecracker, ReleaseArch::X86_64) => KernelProfile::FirecrackerX86_64,
+        (ReleaseDriver::Firecracker, ReleaseArch::Aarch64) => KernelProfile::FirecrackerAarch64,
+        (ReleaseDriver::Libkrun, ReleaseArch::X86_64) => KernelProfile::LibkrunX86_64,
+        (ReleaseDriver::Libkrun, ReleaseArch::Aarch64) => KernelProfile::LibkrunAarch64,
+    };
+    let binary = match arch {
+        ReleaseArch::X86_64 => "vmlinux",
+        ReleaseArch::Aarch64 => "Image",
+    };
+    let record = serde_json::to_vec(&serde_json::json!({
+        "inputs": {
+            "source_url": "https://example.invalid/linux.tar.xz",
+            "source_version": driver.release_name().split(':').nth(1).unwrap_or("fixture"),
+            "source_sha256": "0".repeat(64),
+            "profile_revision": "fixture",
+            "profile_sha256": "0".repeat(64),
+            "fragments": [],
+        },
+        "arch": arch,
+        "profile": profile,
+        "config_sha256": sha256_hex(config),
+        "kernel_sha256": sha256_hex(kernel),
+        "release": "fixture",
+        "compiler": "fixture",
+    }))
+    .expect("encode the kernel record");
+    let digest = archive(
+        &directory.join(&file),
+        &[
+            (binary, kernel),
+            ("build.json", &record),
+            ("resolved.config", config),
+        ],
+    );
+    (file, digest)
+}
+
+fn preset_image(name: &str) -> PresetArtifact {
+    PresetArtifact {
         location: format!("docker.io/ewe/{name}@sha256:{}", "a".repeat(64)),
         sha256: "a".repeat(64),
+    }
+}
+
+fn guest_preset_entry(
+    directory: &Path,
+    tag: &str,
+    arch: ReleaseArch,
+    driver: ReleaseDriver,
+) -> PresetEntry {
+    let label = match driver {
+        ReleaseDriver::Firecracker => "firecracker",
+        ReleaseDriver::Libkrun => "libkrun",
     };
+    let (disk_file, disk_sha) = write_guest_archive(
+        directory,
+        arch,
+        &preset_disk(driver),
+        &format!("{label}-preset-{}.tar.gz", arch.as_str()),
+    );
+    let (kernel_file, kernel_sha) = write_kernel_archive(directory, tag, arch, driver);
+    let artifacts = match driver {
+        ReleaseDriver::Firecracker => PresetArtifacts::Firecracker {
+            disk: PresetArtifact {
+                location: disk_file,
+                sha256: disk_sha,
+            },
+            kernel: PresetArtifact {
+                location: kernel_file,
+                sha256: kernel_sha,
+            },
+            driver: KernelDriver::Firecracker,
+        },
+        ReleaseDriver::Libkrun => PresetArtifacts::Libkrun {
+            disk: PresetArtifact {
+                location: disk_file,
+                sha256: disk_sha,
+            },
+            kernel: PresetArtifact {
+                location: kernel_file,
+                sha256: kernel_sha,
+            },
+        },
+    };
+    PresetEntry {
+        base: AGENT_RPC_BASE.into(),
+        arch,
+        artifacts,
+        program: None,
+    }
+}
+
+fn docker_preset_entry(arch: ReleaseArch) -> PresetEntry {
+    PresetEntry {
+        base: AGENT_RPC_BASE.into(),
+        arch,
+        artifacts: PresetArtifacts::Docker {
+            image: preset_image("agent-rpc"),
+        },
+        program: None,
+    }
+}
+
+fn cloudflare_worker_preset_entry(arch: ReleaseArch) -> PresetEntry {
+    PresetEntry {
+        base: AGENT_RPC_BASE.into(),
+        arch,
+        artifacts: PresetArtifacts::CloudflareWorker {
+            modules: PresetArtifact {
+                location: "worker-x86_64.tar.gz".into(),
+                sha256: "b".repeat(64),
+            },
+            image: preset_image("agent-rpc-worker"),
+        },
+        program: None,
+    }
+}
+
+fn write_preset_catalog(directory: &Path, tag: &str) {
+    let mut guests = Vec::new();
+    let mut kernels = Vec::new();
+    let mut presets: BTreeMap<PresetTarget, Vec<PresetEntry>> = BTreeMap::new();
     for arch in GUEST_ARCHITECTURES {
         for guest in RELEASE_GUESTS {
             let mut disk = vec![0u8; 2048];
             disk[1080..1082].copy_from_slice(&[0x53, 0xef]);
-            let (file, sha256) = guest_archive_for(arch, &disk, &guest.archive(tag, arch));
+            let (file, sha256) =
+                write_guest_archive(directory, arch, &disk, &guest.archive(tag, arch));
             guests.push(GuestAsset {
                 name: Some(guest.name().to_owned()),
                 arch,
@@ -630,7 +715,7 @@ fn libkrun_only_install_stages_libkrun_preset_images() {
             });
         }
         for driver in KERNEL_DRIVERS {
-            let (file, sha256) = kernel_archive_for(arch, driver);
+            let (file, sha256) = write_kernel_archive(directory, tag, arch, driver);
             kernels.push(KernelAsset {
                 name: Some(driver.release_name().to_owned()),
                 driver,
@@ -640,76 +725,23 @@ fn libkrun_only_install_stages_libkrun_preset_images() {
             });
         }
         for driver in [ReleaseDriver::Firecracker, ReleaseDriver::Libkrun] {
-            let label = match driver {
-                ReleaseDriver::Firecracker => "firecracker",
-                ReleaseDriver::Libkrun => "libkrun",
-            };
-            let (disk_file, disk_sha) = guest_archive_for(
-                arch,
-                &disk_bytes(driver),
-                &format!("{label}-preset-{}.tar.gz", arch.as_str()),
-            );
-            let (kernel_file, kernel_sha) = kernel_archive_for(arch, driver);
-            let artifacts = match driver {
-                ReleaseDriver::Firecracker => PresetArtifacts::Firecracker {
-                    disk: PresetArtifact {
-                        location: disk_file,
-                        sha256: disk_sha,
-                    },
-                    kernel: PresetArtifact {
-                        location: kernel_file,
-                        sha256: kernel_sha,
-                    },
-                    driver: KernelDriver::Firecracker,
-                },
-                ReleaseDriver::Libkrun => PresetArtifacts::Libkrun {
-                    disk: PresetArtifact {
-                        location: disk_file,
-                        sha256: disk_sha,
-                    },
-                    kernel: PresetArtifact {
-                        location: kernel_file,
-                        sha256: kernel_sha,
-                    },
-                },
-            };
+            let entry = guest_preset_entry(directory, tag, arch, driver);
             presets
-                .entry(artifacts.platform())
+                .entry(entry.artifacts.platform())
                 .or_default()
-                .push(PresetEntry {
-                    base: AGENT_RPC_BASE.into(),
-                    arch,
-                    artifacts,
-                    program: None,
-                });
+                .push(entry);
         }
+        let entry = docker_preset_entry(arch);
         presets
-            .entry(PresetTarget::Docker)
+            .entry(entry.artifacts.platform())
             .or_default()
-            .push(PresetEntry {
-                base: AGENT_RPC_BASE.into(),
-                arch,
-                artifacts: PresetArtifacts::Docker {
-                    image: image("agent-rpc"),
-                },
-                program: None,
-            });
+            .push(entry);
         if arch == ReleaseArch::X86_64 {
+            let entry = cloudflare_worker_preset_entry(arch);
             presets
-                .entry(PresetTarget::CloudflareWorker)
+                .entry(entry.artifacts.platform())
                 .or_default()
-                .push(PresetEntry {
-                    base: AGENT_RPC_BASE.into(),
-                    arch,
-                    artifacts: PresetArtifacts::CloudflareWorker {
-                        modules: PresetArtifact {
-                            location: "worker-x86_64.tar.gz".into(),
-                            sha256: "b".repeat(64),
-                        },
-                        image: image("agent-rpc-worker"),
-                    },
-                    program: None,
-                });
+                .push(entry);
         }
     }
     let catalog = Catalog {
@@ -723,16 +755,18 @@ fn libkrun_only_install_stages_libkrun_preset_images() {
         .validate_complete(tag)
         .expect("the fixture catalog is complete");
     let bytes = serde_json::to_vec(&catalog).expect("encode the preset catalog");
-    let catalog_path = directory.0.join("sandbox-release-catalog.json");
-    std::fs::write(&catalog_path, &bytes).expect("write the preset catalog");
+    std::fs::write(directory.join("sandbox-release-catalog.json"), &bytes)
+        .expect("write the preset catalog");
     std::fs::write(
-        directory.0.join("sandbox-release-catalog.json.sha256"),
+        directory.join("sandbox-release-catalog.json.sha256"),
         format!("{}  sandbox-release-catalog.json\n", sha256_hex(&bytes)),
     )
     .expect("write the catalog checksum");
+}
 
+fn install_libkrun_fixture(ctx: &Ctx, directory: &Path, tag: &str) -> ImageStore {
     let host = SandboxHost::native(HostConfig {
-        cache_dir: directory.0.join("cache"),
+        cache_dir: directory.join("cache"),
         ..HostConfig::default()
     });
     ctx.store(host.clone());
@@ -742,19 +776,30 @@ fn libkrun_only_install_stages_libkrun_preset_images() {
     );
     let images = ImageStore::new(ctx.clone(), host.clone());
     crate::pool::block_on(images.initialize()).expect("the image store opens");
-    let store = ArtifactStore::new(ctx, host.config.cache_dir.clone());
+    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
     crate::pool::block_on(store.install_release(
-        &ReleaseSource::Staged(catalog_path),
+        &ReleaseSource::Staged(directory.join("sandbox-release-catalog.json")),
         Some(tag),
         &[KernelDriver::Libkrun],
     ))
     .expect("install the libkrun release");
+    images
+}
 
-    let preset = crate::pool::block_on(images.resolve(&ImageRef::Tag(
-        foundation_sandbox_release::preset::AGENT_RPC_BASE.into(),
-    )))
-    .expect("the libkrun preset image is staged")
-    .0;
+// WHY: The libkrun driver installs its own preset images.
+// WHAT: A libkrun-only install stages the libkrun preset disk, not the Firecracker one.
+#[test]
+fn libkrun_only_install_stages_libkrun_preset_images() {
+    let ctx = Ctx::host();
+    let directory =
+        Directory(std::env::temp_dir().join(format!("ewe-preset-{}", SandboxId::generate(&ctx))));
+    std::fs::create_dir(&directory.0).expect("create the release fixture directory");
+    write_preset_catalog(&directory.0, PRESET_TAG);
+    let images = install_libkrun_fixture(&ctx, &directory.0, PRESET_TAG);
+
+    let preset = crate::pool::block_on(images.resolve(&ImageRef::Tag(AGENT_RPC_BASE.into())))
+        .expect("the libkrun preset image is staged")
+        .0;
     let installed = std::fs::read(preset).expect("read the staged preset disk");
     assert_eq!(installed[0], 0x22, "only the libkrun preset is staged");
     assert_eq!(&installed[1080..1082], &[0x53, 0xef]);

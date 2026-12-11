@@ -37,12 +37,12 @@ fn test_dir() -> PathBuf {
     directory
 }
 
-/// A host context with the native file system that the preset staging uses.
-fn host_ctx() -> Ctx {
+/// A context with the host filesystem that the preset task reads.
+fn test_ctx() -> Ctx {
     let ctx = Ctx::host();
     ctx.store(
-        foundation_nativeapis::native::vfs::NativeFs::for_host("/")
-            .expect("the host file system"),
+        foundation_sandbox::native::host::native_host_file_system()
+            .expect("open the test filesystem"),
     );
     ctx
 }
@@ -203,8 +203,9 @@ fn worker_preset_applies_verified_modules_and_the_pinned_image() {
 
         let plan = DeploymentPlan::sandbox_worker().with_open_router_key();
         let authority = SeenAuthority::default();
+        let ctx = test_ctx();
         let record = deploy_preset(
-            &host_ctx(),
+            &ctx,
             "project",
             &definition("project"),
             1,
@@ -270,8 +271,9 @@ fn a_digest_mismatch_is_rejected_before_the_authority_runs() {
         let entry = worker_entry("b".repeat(64));
         let preset = CloudflarePresetDeployment::for_entry(&entry).expect("the Worker preset");
         let authority = SeenAuthority::default();
+        let ctx = test_ctx();
         let error = deploy_preset(
-            &host_ctx(),
+            &ctx,
             "project",
             &definition("project"),
             1,
@@ -303,7 +305,7 @@ fn a_worker_preset_without_modules_is_rejected() {
         let preset = CloudflarePresetDeployment::for_entry(&entry).expect("the Worker preset");
         let authority = SeenAuthority::default();
         let error = deploy_preset(
-            &host_ctx(),
+            &Ctx::host(),
             "project",
             &definition("project"),
             1,
@@ -331,7 +333,7 @@ fn another_project_is_rejected_before_the_authority_runs() {
         let preset = CloudflarePresetDeployment::for_entry(&entry).expect("the container preset");
         let authority = SeenAuthority::default();
         let error = deploy_preset(
-            &host_ctx(),
+            &Ctx::host(),
             "project",
             &definition("other-project"),
             1,
@@ -359,7 +361,7 @@ fn a_missing_deployment_authority_is_reported() {
         let preset = CloudflarePresetDeployment::for_entry(&entry).expect("the container preset");
         let authority = SeenAuthority::with_failure(ProjectDeploymentError::Credentials);
         let error = deploy_preset(
-            &host_ctx(),
+            &Ctx::host(),
             "project",
             &definition("project"),
             1,
@@ -395,7 +397,7 @@ fn container_preset_pins_the_image_without_worker_modules() {
         );
         let authority = SeenAuthority::default();
         deploy_preset(
-            &host_ctx(),
+            &Ctx::host(),
             "project",
             &definition("project"),
             1,

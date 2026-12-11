@@ -1993,6 +1993,19 @@ A test runs two independent coordinators over one store with two new emails.
 It reads back both emails and every original restriction.
 Checks: the grant tests and the deployment personal-access tests pass on Dark Tower. The pre-fix algorithm loses one email in the same test.
 
+### Operator profile test isolation (#1992)
+
+The Linux `operator-cli,testing` profile failed four tests on Dark Tower.
+Signed enrollment awaited the host files future, which creates the registry directory, before it verified the invitation.
+The file registry was shared with the running operator service, so the named slave test saw "the host registry is busy".
+The installer test lacked the host effect bundle that the archive download needs.
+The reserved alias test used a `--token-file` argument that the Cloudflare command no longer accepts.
+
+Enrollment now verifies the invitation before it opens the registry.
+Each test uses a private configuration directory and removes it.
+The reserved alias test covers both the `https` and `cloudflare` commands.
+The four tests pass on Dark Tower. See issue #1992.
+
 ### Master merge for pull request #1994 (2026-12-12)
 
 The branch merged `origin/master` at `059c7e0fa` (pull requests #1989, #1995, #1997 and #2001).
@@ -2054,3 +2067,12 @@ Remaining gaps:
 - #2007 (low): the project task opens a Docker client for a registry-only preset.
 - The Windows guest check did not run. Another session held the Windows platform guest on Dark
   Tower.
+
+### Split the libkrun preset install test (#2023) (2026-12-12)
+
+Strict Clippy rejected the 229-line `libkrun_only_install_stages_libkrun_preset_images` test.
+The test now uses focused helpers: `preset_disk`, `write_guest_archive`, `write_kernel_archive`,
+`guest_preset_entry`, `docker_preset_entry`, `cloudflare_worker_preset_entry`,
+`write_preset_catalog`, and `install_libkrun_fixture`.
+The test keeps both assertions and the libkrun-only staging behavior.
+The strict `operator-cli,testing --all-targets --no-deps -- -D warnings` run passes on Dark Tower.
