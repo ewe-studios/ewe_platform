@@ -286,7 +286,7 @@ pub(super) async fn kernel_name(
         .iter()
         .find(|entry| {
             entry.arch == preset.entry.arch
-                && entry.driver == *driver
+                && entry.driver == driver
                 && entry.file == kernel.location
                 && entry.sha256 == kernel.sha256
         })
