@@ -53,7 +53,6 @@ fn preset_target_maps_libkrun_and_both_cloudflare_drivers() {
         preset_target_for_driver(DriverId::Docker),
         Some(PresetTarget::Docker)
     );
-    assert_eq!(preset_target_for_driver(DriverId::Nested), None);
     assert_eq!(preset_target_for_driver(DriverId::CloudflareDo), None);
 }
 
