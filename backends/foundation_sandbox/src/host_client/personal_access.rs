@@ -295,16 +295,15 @@ impl ManagedAccessCredentials {
         let old = self.private.read(reference).await?;
         let new: SavedGrant =
             serde_json::from_str(saved.expose()).map_err(|_| NamedHostError::CredentialFailure)?;
-        let previous = match serde_json::from_str::<SavedGrant>(old.expose()) {
-            Ok(scoped) => scoped.session,
-            Err(_) => {
-                let old_grant: AccessGrant = serde_json::from_str(old.expose())
-                    .map_err(|_| NamedHostError::PersonalSignInRequired)?;
-                self.oauth
-                    .personal_session(url, &old_grant)
-                    .await
-                    .map_err(named_oauth_error)?
-            }
+        let previous = if let Ok(scoped) = serde_json::from_str::<SavedGrant>(old.expose()) {
+            scoped.session
+        } else {
+            let old_grant: AccessGrant = serde_json::from_str(old.expose())
+                .map_err(|_| NamedHostError::PersonalSignInRequired)?;
+            self.oauth
+                .personal_session(url, &old_grant)
+                .await
+                .map_err(named_oauth_error)?
         };
         if previous != new.session {
             return Err(NamedHostError::PersonalSignInRequired);

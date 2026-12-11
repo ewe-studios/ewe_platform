@@ -155,46 +155,14 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
                 .await?;
         }
 
-        let access = if let Some(selected) = &record.access {
-            selected.clone()
-        } else {
-            let selected = match host
-                .api
-                .recover_personal_access(&record.worker_name, &tag)
-                .await?
-            {
-                Some(selected) => selected,
-                None => {
-                    host.api
-                        .create_personal_access(&record.worker_name, &tag, email)
-                        .await?
-                }
-            };
-            record.access = Some(selected.clone());
-            self.storage
-                .write_file(&directory, RECEIPT_FILE, &record)
-                .await?;
-            selected
-        };
+        let (access, policy) = self
+            .access_for_worker(&host.api, &directory, &mut record, &tag, email)
+            .await?;
         set_plain_binding(
             &mut plan,
             "EWE_SANDBOX_ACCESS_APPLICATION",
             access.app_id.clone(),
         );
-        let policy = host.api.personal_policy_id(&access).await?;
-        if record
-            .managed_policy_id
-            .as_ref()
-            .is_some_and(|saved| saved != &policy)
-        {
-            return Err(invalid("the managed policy identity changed"));
-        }
-        if record.managed_policy_id.is_none() {
-            record.managed_policy_id = Some(policy.clone());
-            self.storage
-                .write_file(&directory, RECEIPT_FILE, &record)
-                .await?;
-        }
         for (name, value) in [
             ("EWE_SANDBOX_GRANT_ACCOUNT", record.account.clone()),
             ("EWE_SANDBOX_GRANT_WORKER_TAG", tag.clone()),
@@ -220,6 +188,51 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
             .await?;
         Ok(outcome.worker_url)
     }
+    async fn access_for_worker(
+        &self,
+        api: &foundation_deployment_cloudflare::GeneratedCloudflareApi,
+        directory: &str,
+        record: &mut PersonalRecord,
+        tag: &str,
+        email: &str,
+    ) -> Result<(PersonalAccessApplication, String), PersonalWorkerError> {
+        let access = if let Some(selected) = &record.access {
+            selected.clone()
+        } else {
+            let selected = match api
+                .recover_personal_access(&record.worker_name, tag)
+                .await?
+            {
+                Some(selected) => selected,
+                None => {
+                    api
+                        .create_personal_access(&record.worker_name, tag, email)
+                        .await?
+                }
+            };
+            record.access = Some(selected.clone());
+            self.storage
+                .write_file(directory, RECEIPT_FILE, record)
+                .await?;
+            selected
+        };
+        let policy = api.personal_policy_id(&access).await?;
+        if record
+            .managed_policy_id
+            .as_ref()
+            .is_some_and(|saved| saved != &policy)
+        {
+            return Err(invalid("the managed policy identity changed"));
+        }
+        if record.managed_policy_id.is_none() {
+            record.managed_policy_id = Some(policy.clone());
+            self.storage
+                .write_file(directory, RECEIPT_FILE, record)
+                .await?;
+        }
+        Ok((access, policy))
+    }
+
     async fn reserve_personal_worker(
         &self,
         key: &DeploymentKey,
