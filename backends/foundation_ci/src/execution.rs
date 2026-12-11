@@ -384,7 +384,6 @@ async fn execute(ctx: TaskContext, names: Vec<String>, options: Options, many: b
             github,
             profile: &profile,
             group: options.group.as_deref(),
-            rustdoc: rustdoc.as_ref().map(|(_, path)| path.as_path()),
         };
         let reports = package.run(&steps).await?;
         for (msg, lines) in &reports {
@@ -442,7 +441,6 @@ struct PackageRun<'a> {
     github: bool,
     profile: &'a str,
     group: Option<&'a str>,
-    rustdoc: Option<&'a std::path::Path>,
 }
 
 impl PackageRun<'_> {
