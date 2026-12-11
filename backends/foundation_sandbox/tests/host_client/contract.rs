@@ -2,8 +2,8 @@
 
 use foundation_context::Ctx;
 use foundation_sandbox::host_client::{
-    HostCredentialStore, HostCredentials, HostEndpoint, HostIdentity, HostName, HostRegistration,
-    HostRegistry, NamedHostError, RegisteredHost, SandboxRoute,
+    HostCredentialStore, HostEndpoint, HostIdentity, HostName, HostRegistration, HostRegistry,
+    NamedHostError, RegisteredHost, SandboxRoute,
 };
 use foundation_sandbox::shared::personal_host::{PersonalHostKey, PersonalHostSession};
 use foundation_sandbox::shared::Secret;
