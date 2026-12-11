@@ -1850,11 +1850,17 @@ Evidence:
 - The new test passed 20 repeated runs.
 - The `slave::` module passed 6 parallel runs.
 - `foundation_http` with `multi` passed; `async_result_shutdown_drops_future` still passes.
-- The serial `operator-cli,testing` profile reached 671 passed and 4 failed in 607.72 s.
-  The 4 failures are the operator-profile tests of issues #1992 and #2022, whose fixes are
-  not on `origin/master`. `slave::lifecycle::shutdown_grace` and the new test pass.
-- The default parallel `operator-cli,testing` profile reached 671 passed and 4 failed in
-  614.32 s. The failures are the same 4 tests. Both shutdown tests pass.
-- An earlier default parallel attempt hit the pre-existing shared-pool hang in issue #867
-  after 196 tests. The control group holds the process-wide `SERIAL` mutex. A repeat run
-  completed, and the slave group passes in parallel, so the hang is outside this change.
+- Before the rebase, the older base reached 671 passed and 4 failed in each profile. The 4
+  failures were the operator tests of issues #1992 and #2022.
+- The branch rebased onto master `35c9acc95`, which contains the operator test fixes
+  (#2012), the Clippy split (#2025) and the slave control role removal (#2018).
+- The four named operator tests pass.
+- The default parallel `operator-cli,testing` profile reached 673 passed and 0 failed in
+  588.24 s.
+- The serial `operator-cli,testing` profile reached 673 passed and 0 failed in 607.20 s.
+- Both shutdown tests pass in both profiles.
+- `cargo clippy --all-targets -- -D warnings` passes for `foundation_http`
+  (`multi quic ssl`) and `foundation_sandbox` (`operator-cli testing`).
+- An earlier default parallel attempt on the older base hit the shared-pool hang in issue
+  #867 after 196 tests. The rebased profiles did not reproduce it, and the slave group
+  passes in parallel, so the hang is outside this change.
