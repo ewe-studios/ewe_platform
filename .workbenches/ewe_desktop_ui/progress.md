@@ -640,3 +640,12 @@ The renderer branch includes the current master integration and the inspection b
 The Hello cases retain their desktop adapter. The inspection cases keep their separate entry point.
 Cargo resolves both sets of dependencies with upstream GPUI 0.3.0.
 The combined source still needs the hosted acceptance run.
+
+## Stage the iOS Hello fixture from the Swift package sources
+
+The old source copy fails in an export that contains only tracked files.
+The corrected fixture stages the Swift package and the prepared simulator framework.
+Swift Package Manager finds all nine source and test target directories in the staged package.
+It reports the expected source files for the four observation targets.
+The simulator run with the current source still needs to finish.
+[Clean fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1958)

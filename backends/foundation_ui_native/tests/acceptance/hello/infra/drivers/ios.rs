@@ -195,20 +195,15 @@ fn prepare_application(workspace: &Path, artifacts: &Path, root: &Path) {
         root.join("EweHelloCore.swift"),
     )
     .expect("read EweHelloCore.swift from the selected iOS artifact directory");
-    for (source, target) in [
-        (workspace.join("mobile/ios"), package.join("mobile/ios")),
-        (
-            workspace.join("desktop/macos/Sources"),
-            package.join("desktop/macos/Sources"),
-        ),
-    ] {
-        let status = Command::new("/usr/bin/ditto")
-            .arg(source)
-            .arg(target)
-            .status()
-            .expect("stage the iOS package contents");
-        assert!(status.success(), "stage the iOS package contents: {status}");
-    }
+    let status = Command::new("/usr/bin/ditto")
+        .arg(workspace.join("mobile/ios"))
+        .arg(package.join("mobile/ios"))
+        .status()
+        .expect("stage the Swift package sources and fixtures");
+    assert!(
+        status.success(),
+        "stage the Swift package sources and fixtures: {status}"
+    );
     let framework = artifacts
         .join("EweCoreFFI.xcframework")
         .canonicalize()

@@ -441,3 +441,11 @@ The test fixture must create that parent directory before it calls the task.
 The inspection branch moves the earlier observer into the GPUI crate.
 The Hello fixture uses its own process adapter, the Rust Linux observer, and the shared Apple sources.
 The merge keeps those paths and the inspection process adapter.
+
+## Resolve Swift package sources from the canonical tree
+
+The Swift package declares its observation targets under `mobile/ios/Sources`.
+The Hello fixture used a second source copy from the retired desktop path.
+An empty directory in an older checkout can hide the copy failure.
+A tracked source export reproduces the failure and verifies the corrected staging path.
+[Clean fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1958)
