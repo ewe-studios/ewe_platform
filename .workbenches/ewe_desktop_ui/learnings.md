@@ -431,3 +431,9 @@ The Android build task creates a temporary child directory inside the path suppl
 The test fixture must create that parent directory before it calls the task.
 [Android build fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1949)
 [Task integration issue](https://github.com/ewe-studios/ewe_platform/issues/1945)
+
+## Keep both desktop observation entry points
+
+The inspection branch moves the earlier observer into the GPUI crate.
+The Hello fixture uses its own process adapter, the Rust Linux observer, and the shared Apple sources.
+The merge keeps those paths and the inspection process adapter.

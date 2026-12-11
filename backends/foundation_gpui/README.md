@@ -2,6 +2,11 @@
 
 The optional `inspection` feature defines requests and measurements for native desktop window inspection.
 
+Use `inspection::DesktopApplication::launch` to start a desktop application under inspection.
+Pass the named elements and optional capture path to `DesktopApplication::inspect`.
+The method returns the shared Foundation Inspect window facts.
+Keep the window identifier to select the same window in a later request.
+
 On Linux, call `inspection::linux::observe` with the process identifier of a running window.
 Run the application and the observer in the same accessibility and display session.
 The inspector uses the Assistive Technology Service Provider Interface (AT-SPI) over D-Bus.

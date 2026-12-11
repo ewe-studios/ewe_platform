@@ -60,6 +60,7 @@ exclude = [
   "backends/foundation_wasm/integration/module",
   "backends/foundation_wasm_ui/integration/module",
   "backends/foundation_testbed/integration/module",
+  "backends/foundation_inspect/tests/wasm_guest",
   "backends/foundation_core/integration/wasm_tests",
   # folded into foundation_compact::ids — pending deletion
   "backends/foundation_rng",
@@ -82,6 +83,8 @@ foundation_gpui = { path = "backends/foundation_gpui", version = "0.0.1", defaul
 gpui = "=0.3.0"
 gpui_platform = "=0.3.0"
 gpui_platform_apple = "=0.3.0"
+foundation_inspect = { path = "backends/foundation_inspect", version = "0.1.0", default-features = false }
+foundation_mobile = { path = "backends/foundation_mobile", version = "0.0.1", default-features = false }
 foundation_theme = { path = "backends/foundation_theme", version = "0.0.6" }
 # deno_fs pins this Windows junction API to the same version.
 junction = "=1.2.0"

@@ -79,6 +79,34 @@ pub const FOUNDATION_UI_CONNECTIONS_JS: &str =
 /// The browser measurements for text, bounds, and element identity.
 pub const FOUNDATION_UI_OBSERVATION_JS: &str = include_str!("../runtimes/foundation-ui-stats.js");
 
+/// The optional inspection modules used by the browser tooling bundle.
+pub const INSPECTION_TOOL_MODULES: &[(&str, &str)] = &[
+    (
+        "inspection/body-copy.js",
+        include_str!("../runtimes/inspection/body-copy.js"),
+    ),
+    (
+        "foundation-inspect-tools.js",
+        include_str!("../runtimes/foundation-inspect-tools.js"),
+    ),
+    (
+        "inspection/browser-facts.js",
+        include_str!("../runtimes/inspection/browser-facts.js"),
+    ),
+    (
+        "inspection/mockup.js",
+        include_str!("../runtimes/inspection/mockup.js"),
+    ),
+    (
+        "inspection/runner.js",
+        include_str!("../runtimes/inspection/runner.js"),
+    ),
+    (
+        "inspection/skipped-heading.js",
+        include_str!("../runtimes/inspection/skipped-heading.js"),
+    ),
+];
+
 /// The bootstrap module that loads and installs the user interface runtime.
 pub const FOUNDATION_UI_BOOTSTRAP_JS: &str = include_str!("../runtimes/foundation-ui-bootstrap.js");
 

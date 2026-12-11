@@ -1,0 +1,27 @@
+{
+  "snapshot": {
+    "version": 1,
+    "surface": "browser",
+    "target": "body-copy",
+    "document": "copy-document",
+    "headings": null,
+    "notes": []
+  },
+  "expected": {
+    "check": "em-dash-overuse",
+    "surface": "browser",
+    "target": "body-copy",
+    "status": "unknown",
+    "severity": "advisory",
+    "findings": [],
+    "inputs": {
+      "separator_count": null
+    },
+    "evidence": {
+      "document": "copy-document"
+    },
+    "notes": [
+      "The body copy is unavailable."
+    ]
+  }
+}

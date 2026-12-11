@@ -24,10 +24,13 @@ desktop = ["dep:gpui", "dep:gpui_platform", "dep:gpui_platform_apple", "dep:foun
 desktop-hello = ["desktop", "dep:foundation_resources", "foundation_resources/desktop-launch"]
 desktop-test = ["dep:image", "desktop-hello", "tasks", "test-infrastructure", "foundation_wasm_ui/embedded-js"]
 test-infrastructure = ["dep:ewe_apple_observer_sources", "dep:foundation_core", "dep:foundation_gpui", "dep:foundation_http", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json", "dep:tempfile"]
+window-inspection-tests = ["dep:foundation_gpui", "dep:foundation_inspect", "dep:foundation_mobile"]
 hello-server = ["dep:base64", "dep:foundation_core", "dep:foundation_http", "dep:foundation_theme", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json"]
 
 [dependencies]
 foundation_core = { workspace = true, optional = true }
+foundation_inspect = { workspace = true, optional = true }
+foundation_mobile = { workspace = true, features = ["inspection"], optional = true }
 foundation_http = { path = "../foundation_http", version = "0.0.19", optional = true }
 foundation_ui_http = { workspace = true, optional = true, features = ["live-stream"] }
 foundation_db = { workspace = true, features = ["libsql-local"], optional = true }
@@ -128,6 +131,12 @@ name = "hello_spec"
 path = "tests/acceptance/hello/hello_spec.rs"
 test = false
 required-features = ["desktop-test", "hello-server"]
+
+[[test]]
+name = "inspection_spec"
+path = "tests/inspection_spec/mod.rs"
+test = false
+required-features = ["window-inspection-tests"]
 
 [[test]]
 name = "desktop_hello_spec"

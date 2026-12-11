@@ -1,0 +1,98 @@
+# Foundation Inspect learnings
+
+## Android device evidence
+
+- The Android accessibility report supplies named control text and bounds in screen pixels.
+- Read the focused window identity before and after capture to detect a window change.
+- A full-width text control keeps its measured bounds when the greeting text changes.
+- The display capture includes system content outside the selected application window.
+- The accessibility dump can temporarily return no root node after a tap. A new dump can recover.
+- The standalone device host checks the primary-display window before and after capture.
+- It transfers the Android accessibility report to a temporary file and reads the file as a stream.
+- It replaces the requested screenshot file only after the focus check and remote cleanup succeed.
+
+## iOS window evidence
+
+- The observer keeps the same XCTest window element for all observations after the first selection.
+- The report uses the application identifier and the window index at selection time.
+- XCTest can expose an empty application identifier. In that case, the report uses the application label.
+- The observer checks the retained window reference before it attaches the report and its image.
+- The test result exporter adds a suffix to each attachment name. Match the name prefix in the export manifest.
+- The first test bundle build spent time writing compiler index records. The test-scoped retry disables indexing.
+
+## Skipped heading
+
+- The source rule uses an ordered heading list and each heading's nearest footer identity.
+- The rule remembers a footer entrance for one transition if that entrance did not skip a heading level.
+- The browser source drops headings that do not render or have no area.
+- The browser source keeps a heading clipped by a scroller and text intended for a screen reader.
+- The source replaces half of a truncated Unicode surrogate pair with the replacement character.
+
+These details come from the [heading evaluator](https://github.com/pbakaus/impeccable/blob/main/crates/core/src/browser/quality.rs) and [text helper](https://github.com/pbakaus/impeccable/blob/main/crates/foundation/src/js_ext_b.rs).
+
+## Em-dash overuse
+
+- The reference rule counts the Chinese double dash as one mark.
+- The rule counts two hyphens before a non-space character and three between letters or numbers.
+- The browser adapter separates prose from table dash marks and qualifying list separators.
+- The pure evaluator uses the recorded UTF-16 length and subtracts the recorded separators.
+
+## Builds
+
+- The local developer code generator does not support WebAssembly.
+- The testbed clears that override before it invokes Cargo for its guest.
+- A fresh JavaScript consumer can import the inspection modules with WebAssembly disabled.
+- The specification macro resolves registered drivers from its generated test module.
+- Use the crate path for the Chromium driver when the suite and driver have different modules.
+- Full Chrome reached its teardown watchdog during a local diagnostic.
+- The pinned Chromium shell completed both bundle diagnostics and exited normally.
+- A browser fixture with non-ASCII copy needs the declared UTF-8 encoding.
+- The Foundation Browser test server supplies the UTF-8 response header.
+- A static mount routes requests. The file server resolves the full request path below its root.
+- Node waited on compile-cache writes after it installed the runtime archive.
+- A test-scoped `NODE_DISABLE_COMPILE_CACHE=1` bypasses those writes.
+- The Cargo build hook needs the nested inspection modules in its private staging tree.
+- Adding those files restores both canonical script outputs byte for byte. [Issue 1899](https://github.com/ewe-studios/ewe_platform/issues/1899)
+- The clean starter test must lock the local archive version and its exact integrity when it tests an unreleased checkout.
+- The clean starter needs registry access on its first build to cache the resolved Rust dependencies for the offline rebuilds.
+- Browser protocols exchange authored content, application profiles, and observed results. Drivers own document markup, selectors, script paths, and package setup.
+- The runtime delivery suite compares rendered text and measured headings in its Then steps. Drivers return both observations.
+
+## Heading benchmark
+
+Chromium 157.0.8103.51 runs on an Apple M5 with 10 logical processors in this check.
+The check gives both evaluators the same captured snapshot and uses the optimized WebAssembly core.
+Each sample set contains 30 warm evaluations.
+
+| Headings | Direct median and 95th percentile | WebAssembly median and 95th percentile | Browser transfer |
+| --- | --- | --- | --- |
+| 30 | Below timer resolution, 0.10 ms | Below timer resolution, 0.10 ms | 2.48 ms |
+| 3,000 | 0.20 ms, 0.30 ms | 1.40 ms, 1.60 ms | 15.24 ms |
+
+The result matches across both evaluators. The direct rule adds 1,149 compressed bytes as an independent module.
+The direct startup takes 18.1 milliseconds. The WebAssembly startup takes 16.3 milliseconds.
+The direct rule serves tools that cannot load WebAssembly and improves warm response on the larger fixture.
+
+## Native rule inputs
+
+- Visible text and bounds do not supply semantic heading levels.
+- Native window reports preserve the window identity in rule evidence.
+- A native window without prose structure cannot supply separator counts for the em-dash rule.
+
+## Mobile report boundaries
+
+- Android measures named elements in the selected window and captures the full display.
+- XCTest supplies a capture of the retained iOS window and reports bounds in points.
+- The Rust decoder reads capture dimensions from the Portable Network Graphics (PNG) header.
+
+## Desktop observer transfer
+
+- The inspection branch takes seven source files from renderer revision `90a9a1453`.
+- The copy preserves the Linux observer sources. The GPUI crate also receives the native observer launcher.
+- A cold launch can exceed the general observer deadline. The desktop fixture uses the existing Hello deadline.
+
+## Chromium capture
+
+- The named element collector retains the element identity through a text edit.
+- The Chrome DevTools Protocol (CDP) image shows the browser viewport.
+- Use the viewport scope for this image. Native window and display captures use their own scope.

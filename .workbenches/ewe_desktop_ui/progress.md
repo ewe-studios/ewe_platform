@@ -630,3 +630,10 @@ The `android-device-host,tasks` run passes all 53 cases with both fixes.
 The `tasks` rerun waits for the shared Cargo build directory.
 [Android build fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1949)
 [Task integration issue](https://github.com/ewe-studios/ewe_platform/issues/1945)
+
+## Consolidate native window inspection
+
+The renderer branch includes the current master integration and the inspection branch.
+The Hello cases retain their desktop adapter. The inspection cases keep their separate entry point.
+Cargo resolves both sets of dependencies with upstream GPUI 0.3.0.
+The combined source still needs the hosted acceptance run.

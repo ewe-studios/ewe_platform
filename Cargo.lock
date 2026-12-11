@@ -7342,10 +7342,13 @@ dependencies = [
  "async-process",
  "atspi",
  "blocking",
+ "foundation_inspect",
  "futures-lite",
  "image",
  "serde",
  "serde_json",
+ "tempfile",
+ "tracing",
 ]
 
 [[package]]
@@ -7419,6 +7422,18 @@ dependencies = [
  "sha2 0.11.1",
  "toml 0.9.6",
  "url",
+]
+
+[[package]]
+name = "foundation_inspect"
+version = "0.1.0"
+dependencies = [
+ "ewe_specs",
+ "foundation_browser",
+ "foundation_wasm",
+ "serde",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -7554,6 +7569,14 @@ dependencies = [
  "tempfile",
  "trybuild",
  "uuid",
+]
+
+[[package]]
+name = "foundation_mobile"
+version = "0.0.1"
+dependencies = [
+ "foundation_inspect",
+ "serde_json",
 ]
 
 [[package]]
@@ -8238,6 +8261,8 @@ dependencies = [
  "foundation_db",
  "foundation_gpui",
  "foundation_http",
+ "foundation_inspect",
+ "foundation_mobile",
  "foundation_netio",
  "foundation_resources",
  "foundation_tasks",

@@ -31,6 +31,13 @@ window.addEventListener('load', async () => {
   const tools = globalThis.toolsBundle === true;
   assert(('FoundationUiObservation' in globalThis) === tools, 'select the observation global by bundle');
   assert(('__primalTest' in globalThis) === tools, 'select the test global by bundle');
+  assert(('FoundationUiInspection' in globalThis) === tools, 'select design inspection by bundle');
+  if (tools) {
+    const { BrowserFacts, CheckRunner, SkippedHeadingCheck } = FoundationUiInspection;
+    const snapshot = new BrowserFacts(document).capture({facts: ['headings']});
+    const result = new CheckRunner([new SkippedHeadingCheck()]).run('skipped-heading', snapshot);
+    assert(result.findings[0]?.values.missingLevel === 3, 'inspect the live outline from the installed package');
+  }
   if (!tools && !globalThis.statsModule) {
     document.querySelector('button').click();
     assert(mount.textContent === 'Updated', 'render the callback without statistics');
@@ -118,12 +125,17 @@ with tempfile.TemporaryDirectory(prefix="ewe-npm-consumer-") as tmp:
                 source = (root / filename).read_text()
                 assert ("FoundationUiObservation" in source) == tools
                 assert ("__primalTest" in source) == tools
+                assert ("FoundationUiInspection" in source) == tools
             for enable_stats in ((False,) if tools else (False, True)):
                 stats_path = "/stats-consumer.js" if filename == "consumer.js" else "/foundation-ui-stats.js"
                 opt_in = f"<script>globalThis.statsModule = {json.dumps(stats_path)}</script>" if enable_stats else ""
                 if tools:
                     opt_in = "<script>globalThis.toolsBundle = true</script>"
-                (root / "index.html").write_text('<body><button primal:onclick="callback-7">Update</button><output>Initial</output>' + opt_in + '<script src="' + filename + '"></script>' + follow + '</body>')
+                (root / "index.html").write_text(
+                    '<body><h2>Accounts</h2><h4>Preferences</h4>'
+                    '<button primal:onclick="callback-7">Update</button><output>Initial</output>'
+                    f'{opt_in}<script src="{filename}"></script>{follow}</body>'
+                )
                 server.scripts = []
                 with tempfile.TemporaryDirectory(dir=root) as profile:
                     run = subprocess.run([options.chrome, "--headless", "--disable-gpu", "--no-sandbox", "--disable-background-networking",

@@ -60,11 +60,7 @@ fn prepare(root: &Path) -> io::Result<()> {
         ui.join(crate::runtime_build::TOOLS_ENTRY),
         include_str!("../../runtimes/tools-entry.js"),
     )?;
-    fs::write(ui.join("primal-test.js"), js::PRIMAL_TEST_JS)?;
-    fs::write(
-        ui.join(crate::runtime_build::STATS_MODULE),
-        js::FOUNDATION_UI_OBSERVATION_JS,
-    )?;
+    crate::runtime_build::stage_tooling(&ui)?;
     let tools = crate::runtime_build::bundle_tools(&ui)?;
     fs::write(root.join(crate::runtime_build::TOOLS), tools.readable)?;
     fs::write(root.join("bundle.js"), bundle.readable)?;

@@ -1,3 +1,6 @@
+// Adapted from Impeccable, Apache-2.0, copyright Paul Bakaus.
+// Heading observation adapted from Impeccable, Apache-2.0, copyright Paul Bakaus.
+// SPDX-License-Identifier: Apache-2.0
 (function() {
     const B1 = 1, B8 = 8;
     class RefPointer {
@@ -15714,5 +15717,551 @@
         return api;
     }
     if (typeof window !== "undefined") installPrimalTest(window);
+    const structure = new Set([
+        "html",
+        "body",
+        "main",
+        "header",
+        "footer",
+        "nav",
+        "aside",
+        "section",
+        "article",
+        "form",
+        "dialog",
+        "li",
+        "tr",
+        "td",
+        "th",
+        "tbody",
+        "thead",
+        "table",
+        "details",
+        "summary"
+    ]);
+    const roles = new Set([
+        "presentation",
+        "none",
+        "img",
+        "figure",
+        "group"
+    ]);
+    const textHosts = new Set([
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "p",
+        "a",
+        "button",
+        "label",
+        "summary",
+        "legend",
+        "caption",
+        "figcaption",
+        "blockquote",
+        "q"
+    ]);
+    const copies = new Set([
+        "clone",
+        "clones",
+        "cloned",
+        "copy",
+        "duplicate",
+        "dup",
+        "carousel",
+        "embla",
+        "flicking",
+        "glide",
+        "keen",
+        "slick",
+        "slide",
+        "slider",
+        "slides",
+        "splide",
+        "swiper",
+        "marquee",
+        "ticker",
+        "menu",
+        "submenu",
+        "dropdown",
+        "popup",
+        "popover",
+        "modal",
+        "drawer",
+        "dialog",
+        "tooltip",
+        "toast",
+        "offcanvas",
+        "overlay",
+        "nav",
+        "navbar",
+        "navigation",
+        "panel",
+        "tab",
+        "tabpanel",
+        "accordion",
+        "collapse",
+        "collapsible",
+        "intro",
+        "splash",
+        "loader",
+        "preloader",
+        "loading",
+        "banner",
+        "cookie",
+        "cookies",
+        "consent",
+        "sidebar",
+        "sidenav",
+        "toc"
+    ]);
+    const codeTags = new Set([
+        "script",
+        "style",
+        "template",
+        "noscript"
+    ]);
+    const hiddenSelector = "[inert], [aria-hidden]";
+    const dialogs = 'dialog[open], [aria-modal="true"], [role~="dialog"], [role~="alertdialog"]';
+    function hidden(element) {
+        return element.hasAttribute("inert") || element.getAttribute("aria-hidden")?.trim().toLowerCase() === "true";
+    }
+    function shown(element, view) {
+        const { width, height } = element.getBoundingClientRect();
+        const { display, visibility } = view.getComputedStyle(element);
+        return width > 0 && height > 0 && display !== "none" && visibility !== "hidden";
+    }
+    function ancestor(element) {
+        return element.parentElement ?? element.getRootNode().host ?? null;
+    }
+    function keepsContent(element, view, text) {
+        let parent = ancestor(element);
+        while(parent){
+            if (textHosts.has(parent.localName)) return true;
+            const label = parent.getAttribute("aria-label")?.replace(/\s/gu, "");
+            if (text && label?.includes(text)) return true;
+            parent = ancestor(parent);
+        }
+        for (const sibling of element.parentNode?.children ?? []){
+            if (sibling === element || codeTags.has(sibling.localName)) continue;
+            const words = sibling.textContent.replace(/\s/gu, "");
+            if (text && words === text) return true;
+            const sameShape = sibling.localName === element.localName && Boolean(sibling.classList.length) === Boolean(element.classList.length) && [
+                ...element.classList
+            ].every((name)=>sibling.classList.contains(name));
+            if (sameShape && !hidden(sibling) && shown(sibling, view)) return true;
+            const style = view.getComputedStyle(sibling);
+            const screenReaderCopy = /^(sr-only|visually-hidden)$/u.test(sibling.className) || style.clip !== "auto" && style.position === "absolute";
+            const describesPicture = /\b(?:demo|demonstration|illustrat\w*|interface|screen ?shots?|mock-?ups?|graphic|animation|animated|preview|image|video|visual|diagram|depict\w*|shows|showing|displayed)\b/iu;
+            if (!hidden(sibling) && style.visibility !== "hidden" && words && screenReaderCopy && !describesPicture.test(sibling.textContent)) return true;
+        }
+        return false;
+    }
+    function subtree(element, view) {
+        const pending = [
+            {
+                element,
+                rendered: true,
+                link: false
+            }
+        ];
+        let count = 0;
+        let runs = 0;
+        let characters = 0;
+        let fields = 0;
+        let label = false;
+        let linkRuns = 0;
+        while(pending.length){
+            if (++count > 3000) return null;
+            const entry = pending.pop();
+            const node = entry.element;
+            const tag = node.localName;
+            if (codeTags.has(tag)) continue;
+            if (tag === "h1") return null;
+            if (tag === "select" || tag === "textarea" || tag === "input" && node.type !== "hidden") fields++;
+            if (tag === "label") label = true;
+            const link = entry.link || tag === "a" && Boolean(node.getAttribute("href")?.trim());
+            const style = view.getComputedStyle(node);
+            const rendered = entry.rendered && style.display !== "none";
+            if (rendered && style.visibility !== "hidden") {
+                const words = [
+                    ...node.childNodes
+                ].filter((child)=>child.nodeType === 3).map((child)=>child.data).join(" ").replace(/\s/gu, "");
+                if (words) {
+                    runs++;
+                    characters += [
+                        ...words
+                    ].length;
+                    if (link) linkRuns++;
+                }
+            }
+            for (const child of node.children)pending.push({
+                element: child,
+                rendered,
+                link
+            });
+        }
+        return runs >= 3 && fields < 2 && !(fields && label) && linkRuns * 2 < runs ? characters : null;
+    }
+    function candidate(element, document1) {
+        const view = document1.defaultView;
+        const { width, height } = element.getBoundingClientRect();
+        const { position } = view.getComputedStyle(element);
+        const names = [
+            element.id,
+            ...element.classList
+        ].flatMap((name)=>name.replace(/([a-z])([A-Z])/gu, "$1-$2").toLowerCase().split(/[^a-z0-9]+/u));
+        const role = element.getAttribute("role")?.trim().toLowerCase();
+        if (width < 120 || height < 80 || structure.has(element.localName) || [
+            "fixed",
+            "sticky"
+        ].includes(position) || names.some((name)=>copies.has(name)) || element.hasAttribute("aria-modal") || element.hasAttribute("data-aria-hidden") || role && !role.split(/\s+/u).every((value)=>roles.has(value))) return false;
+        const characters = subtree(element, view);
+        if (characters === null || keepsContent(element, view, element.textContent.replace(/\s/gu, ""))) {
+            return false;
+        }
+        const modal = [
+            ...document1.querySelectorAll(dialogs)
+        ].some((box)=>!hidden(box) && shown(box, view) && !box.contains(element) && !element.contains(box));
+        const pageText = document1.body?.textContent ?? "";
+        return !modal && characters * 2 < [
+            ...pageText.replace(/\s/gu, "")
+        ].length;
+    }
+    function declaredMockup(element, document1, cached) {
+        let root = element.closest(hiddenSelector);
+        while(root){
+            if (hidden(root)) {
+                if (!cached.has(root)) cached.set(root, candidate(root, document1));
+                if (cached.get(root)) return true;
+            }
+            root = ancestor(root)?.closest(hiddenSelector);
+        }
+        return false;
+    }
+    function collapse(text) {
+        return text.replace(/\s+/gu, " ").trim();
+    }
+    function painted(element, view) {
+        const box = element.getBoundingClientRect();
+        if (box.width < 1 || box.height < 1) return false;
+        for(let current = element; current; current = current.parentElement){
+            const style = view.getComputedStyle(current);
+            if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+    function withoutSeparators(text, document1) {
+        if (!text) return text;
+        const choices = new Map();
+        for (const option of document1.querySelectorAll("select option")){
+            if (!painted(option.closest("select"), document1.defaultView)) continue;
+            const label = collapse(option.textContent);
+            if (label) choices.set(label, (choices.get(label) ?? 0) + 1);
+        }
+        const cells = text.split(/([\n\t])/u).map((segment)=>/^[—–-]+$/u.test(segment.trim()) ? "" : segment).join("");
+        return cells.split("\n").filter((line)=>{
+            const key = collapse(line);
+            const count = choices.get(key) ?? 0;
+            if (!count) return true;
+            choices.set(key, count - 1);
+            return false;
+        }).join("\n");
+    }
+    function ownTerm(item, term) {
+        const pending = [
+            ...item.children
+        ].map((element)=>[
+                element,
+                1
+            ]);
+        for(let visited = 0; pending.length && visited < 32; visited++){
+            const [element, depth] = pending.pop();
+            if (collapse(element.textContent) === term) return true;
+            if (depth < 3) {
+                for (const child of element.children)pending.push([
+                    child,
+                    depth + 1
+                ]);
+            }
+        }
+        return false;
+    }
+    function listSeparators(document1, rendered, limits) {
+        const groups = new Map();
+        const marked = collapse(rendered).toLowerCase();
+        for (const item of [
+            ...document1.querySelectorAll("li")
+        ].slice(0, limits.listItems)){
+            if (item.querySelector("li") || !painted(item, document1.defaultView)) continue;
+            const text = collapse(item.textContent).replace(/^[^\p{Alphabetic}\p{Number}]*/u, "");
+            const separator = text.indexOf("—");
+            if (separator < 0) continue;
+            const term = text.slice(0, separator).trim();
+            const rest = text.slice(separator + 1).trim();
+            if (!term || !rest || [
+                ...term
+            ].length > limits.termCharacters || term.split(/\s+/u).length > limits.termWords || /[.!?。！？]/u.test(term)) continue;
+            const start = [
+                ...rest
+            ][0];
+            const description = /\p{Alphabetic}/u.test(start) && !/\p{Lowercase}/u.test(start);
+            if (!description && !ownTerm(item, term)) continue;
+            const label = term.toLowerCase();
+            if (!marked.includes(`${label} —`) && !marked.includes(`${label}—`)) continue;
+            const group = item.parentElement?.parentElement ?? null;
+            groups.set(group, (groups.get(group) ?? 0) + 1);
+        }
+        return [
+            ...groups.values()
+        ].filter((count)=>count >= limits.minimumGroup).reduce((total, count)=>total + count, 0);
+    }
+    function measureBodyCopy(document1, limits) {
+        const body = document1.body;
+        if (!body) return null;
+        const text = body.innerText ? withoutSeparators(body.innerText, document1) : body.textContent ?? "";
+        return {
+            text: text.replace(/[\ud800-\udfff]/gu, "\ufffd"),
+            separator_count: listSeparators(document1, text, limits)
+        };
+    }
+    const headings = "h1, h2, h3, h4, h5, h6";
+    const footers = 'footer, [role="contentinfo"], #footer';
+    const codeTags1 = new Set([
+        "script",
+        "style",
+        "template",
+        "noscript"
+    ]);
+    function headingText(element) {
+        const pending = [
+            ...element.childNodes
+        ].reverse();
+        const text = [];
+        while(pending.length){
+            const node = pending.pop();
+            if (node.nodeType === 3) {
+                text.push(node.data);
+            } else if (node.nodeType === 1 && !codeTags1.has(node.localName)) {
+                pending.push(...[
+                    ...node.childNodes
+                ].reverse());
+            }
+        }
+        return text.join("").replace(/[\ud800-\udfff]/gu, "\ufffd");
+    }
+    function includesHeading(element, view) {
+        const style = view.getComputedStyle(element);
+        const hidden = style.display === "none" || style.visibility === "hidden" || element.closest("dialog:not([open])") !== null;
+        if (hidden) return false;
+        const { width, height } = element.getBoundingClientRect();
+        return width > 0 && height > 0;
+    }
+    class BrowserFacts {
+        #document;
+        #bodyLimits;
+        #identities = new WeakMap();
+        #nextIdentity = 1;
+        constructor(document1, { body = {} } = {}){
+            this.#document = document1;
+            this.#bodyLimits = {
+                listItems: 2000,
+                minimumGroup: 3,
+                termCharacters: 60,
+                termWords: 6,
+                ...body
+            };
+        }
+        #identity(element) {
+            let id = this.#identities.get(element);
+            if (id === undefined) {
+                id = String(this.#nextIdentity++);
+                this.#identities.set(element, id);
+            }
+            return id;
+        }
+        capture({ target = this.#document.URL, facts = [] } = {}) {
+            const view = this.#document.defaultView;
+            const notes = [];
+            const snapshot = {
+                version: 1,
+                surface: "browser",
+                target,
+                document: view ? String(view.performance.timeOrigin) : null,
+                headings: null,
+                notes
+            };
+            for (const fact of facts){
+                if (![
+                    "headings",
+                    "body-copy"
+                ].includes(fact)) notes.push(`The browser collector does not supply ${fact}.`);
+            }
+            if (!view && facts.length) {
+                notes.push("The document has no live browser window.");
+                return snapshot;
+            }
+            if (facts.includes("body-copy")) {
+                snapshot.body_copy = measureBodyCopy(this.#document, this.#bodyLimits);
+                if (!snapshot.body_copy) notes.push("The document has no body.");
+            }
+            if (!facts.includes("headings")) return snapshot;
+            snapshot.headings = [];
+            const mockups = new Map();
+            for (const element of this.#document.querySelectorAll(headings)){
+                if (!includesHeading(element, view) || declaredMockup(element, this.#document, mockups)) {
+                    continue;
+                }
+                const footer = element.closest(footers);
+                snapshot.headings.push({
+                    identity: this.#identity(element),
+                    level: Number(element.localName[1]),
+                    text: headingText(element),
+                    footer: footer ? this.#identity(footer) : null
+                });
+            }
+            return snapshot;
+        }
+    }
+    class CheckRunner {
+        #evaluators;
+        #core;
+        constructor(evaluators, core = null){
+            this.#evaluators = new Map();
+            for (const evaluator of evaluators){
+                if (this.#evaluators.has(evaluator.id)) {
+                    throw new TypeError(`Duplicate evaluator: ${evaluator.id}`);
+                }
+                this.#evaluators.set(evaluator.id, evaluator);
+            }
+            this.#core = core;
+        }
+        run(ruleId, snapshot, settings = {}) {
+            const evaluator = this.#evaluators.get(ruleId);
+            if (evaluator?.snapshotVersion === snapshot.version) {
+                return evaluator.evaluate(snapshot, settings);
+            }
+            if (this.#core) {
+                return this.#core.evaluate(ruleId, snapshot, settings);
+            }
+            return checkResult(ruleId, snapshot, "unknown", "warning", [], {}, [
+                "No evaluator supports this rule and snapshot version."
+            ]);
+        }
+    }
+    function checkResult(id, snapshot, status, severity, findings, inputs, reasons = []) {
+        return {
+            check: id,
+            surface: snapshot.surface,
+            target: snapshot.target,
+            status,
+            severity,
+            findings,
+            inputs,
+            evidence: {
+                document: snapshot.document ?? null
+            },
+            notes: [
+                ...snapshot.notes ?? [],
+                ...reasons
+            ]
+        };
+    }
+    function isHeading(heading) {
+        return heading && typeof heading.identity === "string" && heading.identity.length > 0 && Number.isInteger(heading.level) && heading.level >= 1 && heading.level <= 6 && typeof heading.text === "string" && (heading.footer === null || typeof heading.footer === "string");
+    }
+    function headingText1(text, limit) {
+        return text.trim().replace(/\s+/gu, " ").slice(0, limit).replace(/[\ud800-\udfff]/gu, "\ufffd");
+    }
+    class SkippedHeadingCheck {
+        get id() {
+            return "skipped-heading";
+        }
+        get snapshotVersion() {
+            return 1;
+        }
+        evaluate(snapshot, settings = {}) {
+            const severity = "warning";
+            const inputs = {
+                heading_count: Array.isArray(snapshot.headings) ? snapshot.headings.length : null
+            };
+            if (snapshot.version !== this.snapshotVersion) {
+                return checkResult(this.id, snapshot, "unknown", severity, [], inputs, [
+                    "Unsupported snapshot version."
+                ]);
+            }
+            if ([
+                "gpui",
+                "android",
+                "ios"
+            ].includes(snapshot.surface)) {
+                return checkResult(this.id, snapshot, "unknown", severity, [], inputs, [
+                    "The ordered heading list is unavailable."
+                ]);
+            }
+            if (![
+                "browser",
+                "server",
+                "html"
+            ].includes(snapshot.surface)) {
+                return checkResult(this.id, snapshot, "not-applicable", severity, [], inputs, [
+                    "This surface has no numbered document outline."
+                ]);
+            }
+            if (!Array.isArray(snapshot.headings) || !snapshot.headings.every(isHeading)) {
+                return checkResult(this.id, snapshot, "unknown", severity, [], inputs, [
+                    "The ordered heading list is unavailable."
+                ]);
+            }
+            const limit = settings.heading_text_limit_utf16 ?? 60;
+            if (!Number.isInteger(limit) || limit < 0 || limit > 0xffffffff) {
+                return checkResult(this.id, snapshot, "unknown", severity, [], inputs, [
+                    "The heading text limit is invalid."
+                ]);
+            }
+            const findings = [];
+            let previous = null;
+            let previousOpensFooter = false;
+            for (const heading of snapshot.headings){
+                const opensFooter = heading.footer !== null && heading.footer !== previous?.footer;
+                const intoFooter = heading.footer !== null && (opensFooter || previousOpensFooter);
+                const skips = previous !== null && heading.level > previous.level + 1;
+                if (skips && !intoFooter) {
+                    const missingLevel = previous.level + 1;
+                    const text = headingText1(heading.text, limit);
+                    const previousText = headingText1(previous.text, limit);
+                    findings.push({
+                        check: this.id,
+                        severity,
+                        message: `<h${previous.level}> "${previousText}" followed by <h${heading.level}> "${text}" (missing h${missingLevel})`,
+                        selector: `h${heading.level}`,
+                        target_identity: heading.identity,
+                        file: snapshot.surface === "html" ? snapshot.target : null,
+                        line: 0,
+                        snippet: text,
+                        values: {
+                            prevLevel: previous.level,
+                            level: heading.level,
+                            missingLevel
+                        },
+                        advisory: false
+                    });
+                }
+                previousOpensFooter = opensFooter && previous !== null && !skips;
+                previous = heading;
+            }
+            return checkResult(this.id, snapshot, findings.length ? "fail" : "pass", severity, findings, inputs);
+        }
+    }
+    globalThis.FoundationUiInspection = Object.freeze({
+        BrowserFacts,
+        CheckRunner,
+        SkippedHeadingCheck
+    });
     return {};
 })();
