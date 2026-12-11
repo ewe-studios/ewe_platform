@@ -168,3 +168,8 @@ Files: `backends/foundation_openapi/src/unified/generator.rs`,
 Versions: `foundation_openapi` 0.0.10 to 0.0.11, and `foundation_codegentools`
 0.1.9 to 0.1.10.
 
+The full `package-workspace` command with the minimal toolchain packaged all 134
+crates. Its isolated `infrastructure_llama_bindings` build then stopped because
+`tools/llama.cpp` is not initialized on Dark Tower. The CI image bakes that
+submodule. The rustfmt failure that stopped the build before packaging is gone.
+
