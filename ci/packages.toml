@@ -989,11 +989,11 @@ runs = [""]
 # they run on Linux with the `slave` feature. The `cli` run parses the two
 # programs and serves the control plane; the `provider` run proves the
 # `Provider` facade (spec 77 feature 06).
-# The generated Firecracker API groups make the unrestricted powerset too
-# large for a hosted runner (#1735). Check the supported feature profiles.
+# The operator, guest, and Worker use distinct build profiles.
+# Test the supported combinations on their execution targets.
 powerset = false
 wasm = "enforce"
-wasm-runs = ["", "--no-default-features", "--no-default-features --features control,cloudflare", "--no-default-features --features deployment-registry-do-sql"]
+wasm-runs = ["", "--no-default-features", "--no-default-features --features control,cloudflare", "--no-default-features --features deployment-registry-do-sql", "--no-default-features --features control,host-registry-do-sql"]
 runs = [
     "",
     "slave",
@@ -1002,7 +1002,7 @@ runs = [
     "cli provider testing",
     "operator-cli testing",
     "installer",
-    "deployment-registry-files deployment-registry-db-tests",
+    "control managed-oauth deployment-registry-files deployment-registry-db-tests host-registry-db-tests",
     "cloudflare testing",
     "libkrun libkrun-runner testing",
     # The Docker driver and the nested driver tests (features 10 and 11): the

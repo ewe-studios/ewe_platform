@@ -8,7 +8,7 @@ mod body;
 #[cfg(all(target_os = "linux", feature = "testing"))]
 mod driver;
 /// The real microVM tests. They need Linux with KVM and the programs.
-#[cfg(all(target_os = "linux", feature = "control", feature = "artifacts"))]
+#[cfg(all(target_os = "linux", feature = "control"))]
 mod e2e;
 mod errors;
 #[cfg(target_os = "linux")]

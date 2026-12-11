@@ -93,3 +93,7 @@ Testing inside the container over HTTP/2 alone could not reveal this mismatch.
 For a scheduler-backed application, submit a rollout with the target image and instance size.
 Wait for completion and match the application's reported image to the requested digest.
 The test verified this process with two distinct binaries and the same application identifier.
+
+### Allow authenticated HTTP/1.1 container ingress
+
+Cloudflare ContainerHandle::fetch uses HTTP/1.1 to call the native process. Both protocol routes share the same authentication interceptor.

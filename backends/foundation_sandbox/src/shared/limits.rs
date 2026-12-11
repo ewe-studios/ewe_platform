@@ -22,6 +22,13 @@ pub struct SandboxLimits {
     /// Cloudflare container takes seconds. 10 s covers both and a slow CI host.
     #[serde(with = "duration_millis")]
     pub boot_timeout: Duration,
+    /// Time for Cloudflare to distribute a container image and report a healthy placement.
+    /// The default follows the ten-minute Kubernetes Deployment progress deadline.
+    #[serde(with = "duration_millis", default = "default_placement_timeout")]
+    pub cloudflare_placement_timeout: Duration,
+    /// Interval between Cloudflare placement requests. The default matches container rollout polling.
+    #[serde(with = "duration_millis", default = "default_placement_poll_interval")]
+    pub cloudflare_placement_poll_interval: Duration,
     /// How many times a create starts a substrate again after an early exit or
     /// a start error.
     ///
@@ -167,10 +174,20 @@ fn default_start_settle() -> Duration {
     Duration::from_millis(200)
 }
 
+fn default_placement_timeout() -> Duration {
+    Duration::from_secs(600)
+}
+
+fn default_placement_poll_interval() -> Duration {
+    Duration::from_secs(2)
+}
+
 impl Default for SandboxLimits {
     fn default() -> Self {
         Self {
             boot_timeout: Duration::from_secs(10),
+            cloudflare_placement_timeout: default_placement_timeout(),
+            cloudflare_placement_poll_interval: default_placement_poll_interval(),
             start_retry_attempts: default_start_retry_attempts(),
             start_retry_backoff: default_start_retry_backoff(),
             start_settle: default_start_settle(),
@@ -617,6 +634,14 @@ impl ArtifactLimits {
 }
 
 impl SandboxLimits {
+    /// Set the deadline and polling interval for Cloudflare container placement.
+    #[must_use]
+    pub fn with_cloudflare_placement(mut self, timeout: Duration, poll_interval: Duration) -> Self {
+        self.cloudflare_placement_timeout = timeout;
+        self.cloudflare_placement_poll_interval = poll_interval;
+        self
+    }
+
     /// A set of limits with every default.
     #[must_use]
     pub fn new() -> Self {
@@ -842,6 +867,8 @@ impl SandboxLimits {
     #[must_use]
     pub fn all_positive(&self) -> bool {
         !self.boot_timeout.is_zero()
+            && !self.cloudflare_placement_timeout.is_zero()
+            && !self.cloudflare_placement_poll_interval.is_zero()
             && !self.shutdown_grace.is_zero()
             && !self.rpc_timeout.is_zero()
             && self.max_message_bytes > 0

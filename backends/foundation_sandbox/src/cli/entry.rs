@@ -134,11 +134,10 @@ fn run_with(runtime: Runtime) -> i32 {
     let runtime = {
         let owner = matches.get_one::<String>("host_owner").cloned();
         let signed_in = matches.get_one::<String>("host_user").cloned();
-        Runtime {
-            personal_selection: (owner.is_some() || signed_in.is_some())
-                .then_some(crate::host_client::PersonalHostSelection { owner, signed_in }),
-            ..runtime
-        }
+        let mut runtime = runtime;
+        runtime.personal_selection = (owner.is_some() || signed_in.is_some())
+            .then_some(crate::host_client::PersonalHostSelection { owner, signed_in });
+        runtime
     };
     #[cfg(feature = "installer")]
     if let Some(args) = matches.subcommand_matches("install") {

@@ -62,3 +62,9 @@ The provider starts a rolling update on the existing container application.
 It waits for Cloudflare to report the requested image, instance size, and a healthy instance.
 If the command stops, run it again with the same image.
 It resumes a matching update. A conflicting update returns an error and keeps its current owner.
+
+The Cloudflare scheduler must first distribute a newly published image.
+The default placement deadline is ten minutes. The default polling interval is two seconds.
+A project can configure both values with `SandboxLimits::with_cloudflare_placement`.
+Placement logs report scheduling, starting, healthy, and failed instance counts.
+The guest boot timeout applies after placement.

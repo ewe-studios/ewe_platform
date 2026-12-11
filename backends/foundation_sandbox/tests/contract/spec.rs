@@ -281,6 +281,39 @@ fn limits_defaults() {
     assert_eq!(changed.max_unpack_bytes, 1);
 }
 
+/// Older configurations use the placement defaults independently of the guest boot time.
+#[test]
+fn cloudflare_placement_keeps_its_own_deadline() {
+    use std::time::Duration;
+    let mut legacy = serde_json::to_value(SandboxLimits::default()).expect("serialize limits");
+    let object = legacy.as_object_mut().expect("limits object");
+    object.remove("cloudflare_placement_timeout");
+    object.remove("cloudflare_placement_poll_interval");
+    let restored: SandboxLimits = serde_json::from_value(legacy).expect("read old limits");
+    assert_eq!(
+        restored.cloudflare_placement_timeout,
+        Duration::from_secs(600)
+    );
+    assert_eq!(
+        restored.cloudflare_placement_poll_interval,
+        Duration::from_secs(2)
+    );
+    let configured =
+        restored.with_cloudflare_placement(Duration::from_secs(90), Duration::from_secs(3));
+    assert_eq!(
+        configured.cloudflare_placement_timeout,
+        Duration::from_secs(90)
+    );
+    assert_eq!(
+        configured.cloudflare_placement_poll_interval,
+        Duration::from_secs(3)
+    );
+    assert_eq!(configured.boot_timeout, Duration::from_secs(10));
+    assert!(!configured
+        .with_cloudflare_placement(Duration::ZERO, Duration::from_secs(1))
+        .all_positive());
+}
+
 /// A new spec has the documented default values.
 #[test]
 fn spec_new_defaults() {
@@ -387,7 +420,9 @@ fn custom_guest_preflight_checks_architecture_driver_and_disk() {
     target.confirm(&probe).expect("the compatible guest passes");
 
     let require_failure = |target: GuestBundleTarget, probe: &ProbeResponse, capability| {
-        let error = target.confirm(probe).expect_err("reject the guest requirement");
+        let error = target
+            .confirm(probe)
+            .expect_err("reject the guest requirement");
         assert_eq!(
             error.current_context(),
             &SandboxError::UnsupportedCapability { capability },
@@ -397,9 +432,20 @@ fn custom_guest_preflight_checks_architecture_driver_and_disk() {
     require_failure(target, &probe, "guest architecture x86_64".to_string());
 
     probe.guest_arch = Some(GuestArch::X86_64);
-    let docker = GuestBundleTarget { driver: DriverId::Docker, ..target };
-    require_failure(docker, &probe, "load a custom kernel with docker".to_string());
+    let docker = GuestBundleTarget {
+        driver: DriverId::Docker,
+        ..target
+    };
+    require_failure(
+        docker,
+        &probe,
+        "load a custom kernel with docker".to_string(),
+    );
 
     probe.reports[0].capabilities.rootfs_ext4 = false;
-    require_failure(target, &probe, "boot an ext4 guest with firecracker".to_string());
+    require_failure(
+        target,
+        &probe,
+        "boot an ext4 guest with firecracker".to_string(),
+    );
 }

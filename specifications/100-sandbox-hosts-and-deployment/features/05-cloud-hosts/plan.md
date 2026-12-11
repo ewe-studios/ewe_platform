@@ -235,63 +235,10 @@ Run the portable contract test on each supported build profile.
 Check the native adapters on all three operating systems.
 Record live sign-in evidence for each platform that completes the provider flow.
 
-## Proposed Cloudflare Access options
-
-Cloudflare Access remains the default for personal Worker deployments.
-Add `--no-cloudflare-access` to Cloudflare provisioning and registration.
-Direct mode uses the existing control-plane bearer token over a secure connection.
-Provisioning installs the secret before it exposes management operations.
-Registration accepts the matching private token file.
-Keep the account deployment token separate from the control-plane token.
-Direct mode needs neither an Access team nor an email address.
-Repeat deployment preserves the selected mode. Reject a mode change that could remove an existing policy.
-An Access error must never select direct mode automatically.
-
-The public library returns typed errors. The command prints the failed operation and a recovery step.
-Distinguish missing credentials, rejected credentials, account mismatch, and missing Access permissions when the provider identifies the cause.
-For an ambiguous denial, name the rejected operation and account selection check.
-Registration distinguishes an unreachable Worker, a sign-in timeout, an Access policy denial, and a rejected control-plane token.
-Keep credentials, callback addresses with query parameters, and authorization headers out of messages.
-
-### Acceptance examples
-
-- Given insufficient Access permissions, provisioning identifies the rejected Access operation and explains how to update the account token.
-- Given a restricted account token, direct deployment makes zero Access management requests.
-- Given a direct deployment, the registered client can list sandboxes with the correct control-plane token.
-- Given a missing or incorrect control-plane token, the Worker rejects the request.
-- Given an existing protected deployment, a failed update preserves its policy and its working route.
-- Given an existing host, registration uses only its endpoint and client credential.
-
-### Renew a Cloudflare Access credential
-
-Use `ewe_sandbox cloudflare refresh --host NAME` to renew the saved sign-in for one registered host.
-The public library loads the host registration and exchanges its saved refresh token with the registered issuer.
-Store the new credentials together after a successful exchange. Keep the existing registration on failure.
-If the issuer requires a new sign-in, explain how to sign in again.
-For a host with a private bearer token, explain how to replace that token.
-The command must never print a credential or change an account deployment token.
-
-Verify that renewal allows the next sandbox list request.
-Verify that a failed renewal preserves the saved host and leaves other hosts unchanged.
-
-### Grant access to one registered Worker
-
-Use `ewe_sandbox cloudflare grant --host NAME --email EMAIL`.
-Resolve the registered host to its account, Access application, and managed allow policy.
-Require an administrator credential for that account. A sandbox user's session alone cannot grant access.
-Fail before mutation if the host uses direct authentication or the application ownership is unclear.
-Add the exact email to the managed allow policy. Preserve existing users, restrictions, and other policies.
-Repeat grants succeed without duplicate entries. Prevent concurrent grants from discarding existing entries.
-Read back the policy after mutation. Report success only when the selected policy includes the email.
-The command calls the public library operation. It never requests or prints the invited user's sign-in token.
-
-Verify that the new user can sign in to the selected Worker through an independent client profile.
-Verify that the original user retains access and another Worker's policy remains unchanged.
-
 ## Approved Cloudflare Access and grant coordination
 
 Require Cloudflare Access for personal Worker provisioning and registration.
-Remove the proposed direct mode. Existing direct registrations must enroll through Access before use.
+Existing bearer-token registrations must enroll through Access before use.
 Keep account deployment credentials separate from client sign-in credentials.
 
 The public library returns typed errors. The command prints the failed operation and a recovery step.
@@ -302,6 +249,8 @@ Keep credentials, callback addresses with query parameters, and authorization he
 
 ### Acceptance examples
 
+- Given a personal Worker without a valid Access session, its client cannot manage sandboxes.
+- Given a signed-in invited user, a grant request is denied and the policy remains unchanged.
 - Given insufficient Access permissions, provisioning identifies the rejected Access operation and explains how to update the account token.
 - Given an existing protected deployment, a failed update preserves its policy and its working route.
 - Given an existing host, registration uses only its endpoint and client credential.
@@ -331,8 +280,8 @@ Verify that a failed renewal preserves the saved host and leaves other hosts unc
 
 Use `ewe_sandbox cloudflare grant --host NAME --email EMAIL`.
 Resolve the registered host to its account, Access application, and managed allow policy.
-Require an administrator credential for that account. A sandbox user's session alone cannot grant access.
-Fail before mutation if the host uses direct authentication or the application ownership is unclear.
+The Worker verifies the signed-in owner. Its credential can read this application and administer only its managed policy.
+Reject the request before changing the policy if the owner's sign-in or the application identity fails verification.
 Add the exact email to the managed allow policy. Preserve existing users, restrictions, and other policies.
 Repeat grants succeed without duplicate entries. Prevent concurrent grants from discarding existing entries.
 Read back the policy after mutation. Report success only when the selected policy includes the email.

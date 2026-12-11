@@ -130,20 +130,66 @@ impl CloudflareProjectHost {
         outcome: DeploymentOutcome,
         limits: &SandboxLimits,
     ) -> Result<DeploymentOutcome, CloudflareDeploymentError> {
-        let deadline = ctx.clock().now() + limits.boot_timeout;
+        if limits.cloudflare_placement_timeout.is_zero()
+            || limits.cloudflare_placement_poll_interval.is_zero()
+        {
+            return Err(CloudflareDeploymentError::Input(
+                "set positive Cloudflare placement times",
+            ));
+        }
+        let deadline = ctx.clock().now() + limits.cloudflare_placement_timeout;
+        let mut previous = None;
         loop {
-            match self.api.container_ready(name).await {
-                Ok(true) => return Ok(outcome),
-                Ok(false) if ctx.clock().now() < deadline => {
-                    foundation_context::timer::sleep_for(limits.start_retry_backoff, ctx).await;
+            let application = self.api.application(name).await.map_err(|source| {
+                CloudflareDeploymentError::ContainerNotReady {
+                    outcome: outcome.clone(),
+                    source: Some(source),
                 }
-                result => {
-                    return Err(CloudflareDeploymentError::ContainerNotReady {
-                        outcome,
-                        source: result.err(),
-                    });
-                }
+            })?;
+            let expected_image = application
+                .as_ref()
+                .and_then(|app| app.configuration.as_ref())
+                .is_some_and(|config| outcome.container_tags.contains(&config.image));
+            let counts = application
+                .and_then(|app| app.health)
+                .and_then(|health| health.instances);
+            let status = counts.map(|c| {
+                (
+                    c.scheduling.unwrap_or(0),
+                    c.starting.unwrap_or(0),
+                    c.healthy.unwrap_or(0),
+                    c.failed.unwrap_or(0),
+                )
+            });
+            if previous != Some((expected_image, status)) {
+                tracing::info!(
+                    application = name,
+                    expected_image,
+                    scheduling = status.map(|s| s.0),
+                    starting = status.map(|s| s.1),
+                    healthy = status.map(|s| s.2),
+                    failed = status.map(|s| s.3),
+                    "Cloudflare container placement"
+                );
+                previous = Some((expected_image, status));
             }
+            if expected_image && status.is_some_and(|s| s.2 > 0) {
+                return Ok(outcome);
+            }
+            let now = ctx.clock().now();
+            if now >= deadline {
+                return Err(CloudflareDeploymentError::ContainerNotReady {
+                    outcome,
+                    source: None,
+                });
+            }
+            foundation_context::timer::sleep_for(
+                limits
+                    .cloudflare_placement_poll_interval
+                    .min(deadline - now),
+                ctx,
+            )
+            .await;
         }
     }
 }

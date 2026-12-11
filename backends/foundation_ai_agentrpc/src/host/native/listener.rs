@@ -509,10 +509,11 @@ fn plain_server(
         register_agent_service(&mut router, Arc::clone(service));
         router
     };
-    let app = if matches!(
-        config.security,
-        crate::host::native::config::NativeSecurity::IngressBearer { .. }
-    ) {
+    let app = if !config.ingress_http1
+        && matches!(
+            config.security,
+            crate::host::native::config::NativeSecurity::IngressBearer { .. }
+        ) {
         ServerApp::http2(routed_h2(&AGENT_PROCEDURES, router))
     } else {
         routed_app(&AGENT_PROCEDURES, router)

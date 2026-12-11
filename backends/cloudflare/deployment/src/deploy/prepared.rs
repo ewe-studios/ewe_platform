@@ -61,6 +61,10 @@ impl PreparedWorkerBundle {
         if worker.main != Path::new(&self.main_module) {
             return Err(invalid("the entry module differs from the plan"));
         }
+        self.validate_files()
+    }
+
+    pub(super) fn validate_files(&self) -> Result<(), DeployError> {
         if !self.modules.iter().any(|module| {
             module.name == self.main_module && module.kind == WorkerModuleKind::EsModule
         }) {

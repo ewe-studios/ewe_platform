@@ -6,7 +6,6 @@
 
 #![cfg(all(
     any(target_os = "linux", target_os = "macos"),
-    feature = "control",
     feature = "artifacts"
 ))]
 #![allow(

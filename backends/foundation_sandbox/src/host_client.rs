@@ -43,6 +43,12 @@ mod credentials;
 ))]
 pub use credentials::FileHostCredentials;
 
+#[cfg(all(feature = "control", feature = "host-registry-db"))]
+mod database;
+
+#[cfg(all(feature = "control", feature = "host-registry-db"))]
+pub use database::{DatabaseHostCredentials, DatabaseHostRegistry};
+
 #[cfg(feature = "control")]
 #[cfg(feature = "deploy-cloudflare-cli")]
 pub(crate) use operations::probe_timeout;
@@ -61,13 +67,16 @@ pub use operations::{
 pub(crate) mod https;
 
 #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
-pub use https::{connect_native_https_host, register_native_https_host, NativeHttpsRegistration};
+pub use https::{
+    connect_native_https_host, register_native_https_host, register_native_https_host_with_stores,
+    NativeHttpsRegistration,
+};
 
 #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
 pub(crate) mod enrollment;
 
 #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
-pub use enrollment::{connect_native_mtls_host, enroll_native_https_host};
+pub use enrollment::{connect_native_mtls_host, enroll_native_https_host, enroll_with_stores};
 
 #[cfg(all(unix, feature = "native-wireguard"))]
 pub(crate) mod wireguard;
@@ -75,7 +84,7 @@ pub(crate) mod wireguard;
 #[cfg(all(unix, feature = "native-wireguard", feature = "cli"))]
 pub(crate) use wireguard::enroll_native_wireguard_device;
 #[cfg(all(unix, feature = "native-wireguard"))]
-pub use wireguard::enroll_native_wireguard_host;
+pub use wireguard::{enroll_native_wireguard_device_with_stores, enroll_native_wireguard_host};
 
 /// A name for one host registration.
 #[derive(Clone, Debug, Display, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
@@ -96,6 +105,12 @@ impl HostName {
     #[must_use]
     pub fn is_local(&self) -> bool {
         self.0.as_str() == "local"
+    }
+
+    /// Return the registered name as text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        self.0.as_str()
     }
 }
 

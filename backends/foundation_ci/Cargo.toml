@@ -27,7 +27,8 @@ blocking.workspace = true
 clap.workspace = true
 chrono.workspace = true
 foundation_tasks.workspace = true
-foundation_sandbox_release.workspace = true
+foundation_deployment_cloudflare = { workspace = true, features = ["zones"] }
+foundation_sandbox_release = { workspace = true, features = ["worker-archives"] }
 futures-util.workspace = true
 regex.workspace = true
 shlex.workspace = true

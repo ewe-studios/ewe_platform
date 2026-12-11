@@ -50,12 +50,12 @@ pub use manifest::{
     alpine_minirootfs, alpine_minirootfs_archive, firecracker_ci_rootfs, firecracker_kernel,
 };
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", any(feature = "firecracker", all(feature = "cli", feature = "control"))))]
 pub(crate) async fn firecracker_default_root(ctx: &Ctx) -> SandboxResult<PathBuf> {
     firecracker_default_root_with_progress(ctx, None).await
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", any(feature = "firecracker", all(feature = "cli", feature = "control"))))]
 pub(crate) async fn firecracker_default_root_with_progress(
     ctx: &Ctx,
     progress: Option<&mut futures::channel::mpsc::Sender<crate::shared::driver::CreateProgress>>,
@@ -89,7 +89,7 @@ pub(crate) async fn firecracker_default_root_with_progress(
     .await
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(all(target_os = "linux", any(feature = "firecracker", all(feature = "cli", feature = "control"))))]
 pub(super) async fn prepare_firecracker_artifact(
     store: &ArtifactStore,
     spec: ArtifactSpec,
@@ -535,7 +535,12 @@ pub struct ArtifactStore {
     root: PathBuf,
     limits: ArtifactLimits,
     client: DynNetClient,
+    release_root: String,
 }
+
+/// The default base address for published release assets.
+pub(crate) const RELEASE_DOWNLOAD_ROOT: &str =
+    "https://github.com/ewe-studios/ewe_platform/releases/download";
 
 impl std::fmt::Debug for ArtifactStore {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -567,6 +572,7 @@ impl ArtifactStore {
             root: cache_dir,
             limits,
             client,
+            release_root: RELEASE_DOWNLOAD_ROOT.to_owned(),
         }
     }
 
@@ -577,6 +583,14 @@ impl ArtifactStore {
             .connect_timeout(limits.connect_timeout)
             .build();
         self.limits = limits;
+        self
+    }
+
+    /// Serve release assets from a test address.
+    #[cfg(feature = "testing")]
+    #[must_use]
+    pub fn with_release_root(mut self, root: String) -> Self {
+        self.release_root = root;
         self
     }
 

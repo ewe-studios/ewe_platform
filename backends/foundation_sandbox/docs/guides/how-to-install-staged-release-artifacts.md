@@ -52,3 +52,23 @@ EWE_SANDBOX_TEST_ROOTFS_CACHE=/path/to/private-cache \
 Replace the example path with your test directory.
 A run with `EWE_SANDBOX_E2E_REQUIRED=1` downloads the pinned artifact into a fresh temporary directory.
 This cache only supplies the test fixture. It is separate from the installer and its release catalog.
+
+## Rehearse a preset release
+
+The preset producer supplies one artifact named `sandbox-preset-inputs`.
+Put its platform records in `presets.json`.
+Put additional guest disk and Worker archives and their checksum files in `archives/`.
+Use the same kernel digest as the release build. Omit kernel archives that the release build already supplies.
+Each registry image reference includes its manifest digest.
+
+Start the **Release binaries** workflow manually. Select `sandbox_only`.
+Enter the producer run identifier in `sandbox_preset_run`.
+The workflow reads the artifact from this repository and checks the complete inventory before installation.
+A manual run stores its outputs as workflow artifacts.
+
+To check an assembled candidate directory locally, run the offline release task:
+
+```sh
+cargo run --locked --profile uat -p foundation_ci -- attach-binaries \
+  --verify-sandbox --tag agent_sandbox-v0.0.0 --dir dist
+```

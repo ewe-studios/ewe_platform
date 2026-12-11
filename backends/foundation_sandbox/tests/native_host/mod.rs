@@ -669,7 +669,6 @@ fn discover_finds_installed_guest_and_firecracker() {
 mod filesystem_boundary;
 mod record;
 
-#[cfg(feature = "control")]
 #[test]
 fn local_manager_requires_the_injected_host() {
     use foundation_sandbox::native::host::local_manager;

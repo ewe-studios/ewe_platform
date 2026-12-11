@@ -132,3 +132,19 @@ fn shared_types_have_an_independent_gate() {
         );
     }
 }
+
+#[test]
+fn a_group_feature_keeps_its_optional_transport_adapter() {
+    let input = OLD_MANIFEST.replace(
+        "[features]",
+        "[features]\nexample_dns = [\"dep:foundation_netio\"]",
+    );
+    let doc = rewrite(&input);
+    let dns = doc["features"]["example_dns"].as_array().unwrap();
+    assert!(dns
+        .iter()
+        .any(|entry| entry.as_str() == Some("dep:foundation_netio")));
+    assert!(dns
+        .iter()
+        .any(|entry| entry.as_str() == Some("dep:foundation_example_dns")));
+}

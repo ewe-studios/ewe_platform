@@ -20,19 +20,9 @@ use std::sync::{mpsc, Mutex, PoisonError};
 #[cfg(unix)]
 use std::task::Poll;
 
-#[cfg(any(
-    feature = "artifacts",
-    feature = "firecracker",
-    feature = "slave",
-    feature = "testing"
-))]
+#[cfg(any(feature = "artifacts", feature = "slave", feature = "testing"))]
 use foundation_connectrpc::shared::transport::Transport;
-#[cfg(any(
-    feature = "artifacts",
-    feature = "firecracker",
-    feature = "slave",
-    feature = "testing"
-))]
+#[cfg(any(feature = "artifacts", feature = "slave", feature = "testing"))]
 use foundation_connectrpc::H1Transport;
 use foundation_context::Ctx;
 #[cfg(unix)]
@@ -40,12 +30,7 @@ use foundation_core::valtron::{EventReadiness, ReadinessWaker, ResumeSignal};
 use foundation_nativeapis::native::vfs::NativeFs as FoundationNativeFs;
 use foundation_nativeapis::shared::vfs::dynfs::DynFs;
 use foundation_nativeapis::shared::vfs::VfsFileType;
-#[cfg(any(
-    feature = "artifacts",
-    feature = "firecracker",
-    feature = "slave",
-    feature = "testing"
-))]
+#[cfg(any(feature = "artifacts", feature = "slave", feature = "testing"))]
 use foundation_netio::HttpClientBuilder;
 
 use crate::shared::driver::SlaveEndpoint;
@@ -654,12 +639,7 @@ impl ChildProcess for NativeChild {
 #[derive(Clone, Copy, Debug, Default)]
 pub struct NativeConnector;
 
-#[cfg(any(
-    feature = "artifacts",
-    feature = "firecracker",
-    feature = "slave",
-    feature = "testing"
-))]
+#[cfg(any(feature = "artifacts", feature = "slave", feature = "testing"))]
 impl SlaveConnector for NativeConnector {
     fn connect(
         &self,
@@ -754,12 +734,7 @@ impl SlaveConnector for NativeConnector {
 /// The host file system and the process spawner are useful without the network
 /// stack. A build with no artifact, Firecracker, slave or testing feature has no
 /// client to dial with, so the connector gives a typed error.
-#[cfg(not(any(
-    feature = "artifacts",
-    feature = "firecracker",
-    feature = "slave",
-    feature = "testing"
-)))]
+#[cfg(not(any(feature = "artifacts", feature = "slave", feature = "testing")))]
 impl SlaveConnector for NativeConnector {
     fn connect(
         &self,
@@ -776,12 +751,7 @@ impl SlaveConnector for NativeConnector {
 }
 
 /// Resolves `host:port` to one socket address.
-#[cfg(any(
-    feature = "artifacts",
-    feature = "firecracker",
-    feature = "slave",
-    feature = "testing"
-))]
+#[cfg(any(feature = "artifacts", feature = "slave", feature = "testing"))]
 fn resolve_address(host: &str, port: u16) -> SandboxResult<std::net::SocketAddr> {
     use std::net::ToSocketAddrs as _;
     let mut addresses = (host, port)

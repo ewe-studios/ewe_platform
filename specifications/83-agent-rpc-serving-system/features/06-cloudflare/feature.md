@@ -581,3 +581,13 @@ For personal deployments, test two separate Workers and exact-email Access polic
 Use the same agent name in both deployments. Verify distinct replies through each deployment's remote agent route.
 Check cross-deployment denial and cleanup. Isolate upstream instance state whenever the projects use remote services.
 This acceptance uses the existing control plane and deployment types. No additional public routing Worker is required.
+
+### Approved authenticated container ingress
+
+The native agent accepts an explicit service manifest option for HTTP/1.1 on authenticated container ingress.
+Existing manifests retain their current protocol selection.
+Both protocol handlers verify the same bearer credential before dispatch.
+The Cloudflare container example selects the option.
+Test valid, missing, and incorrect credentials on both protocols.
+Verify a real model stream through the deployed Worker using the product build.
+Verify one completion, agent removal, and container shutdown.
