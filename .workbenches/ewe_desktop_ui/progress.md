@@ -664,13 +664,14 @@ The nested command waited for the same lock, so the build stopped and other loca
 Crates.io has no newer stable release that removes the call.
 
 Landed:
-- `patches/gpui_platform_apple` vendors version 0.3.0. Its build script reads the `gpui` source path from Cargo's environment and the registry layout. It starts no Cargo command.
-- The root `Cargo.toml` has the `[patch.crates-io]` entry.
-- `Cargo.lock` records the path package in place of the registry package. `serde_json` leaves the build dependencies.
+- The `ewe-studios/gpui_platform_apple` repository at revision `cac0bd4c02e8dc63d4eb6e603de6c25938a167f5` holds the published 0.3.0 crate with the changed build script. It reads the `gpui` source path from Cargo's environment and the registry layout. It starts no Cargo command.
+- The root `Cargo.toml` has the `[patch.crates-io]` entry for that revision.
+- `Cargo.lock` records the git package in place of the registry package. `serde_json` leaves the build dependencies.
 - `cargo check -p foundation_ui_native --features desktop` passes on macOS in 4 minutes 21 seconds.
-- The build log names the local patch path for `gpui_platform_apple`.
+- The build log names the patched crate for `gpui_platform_apple`.
 - A process sample during the build shows no `cargo metadata` child.
 - The patched build script starts no process on the `runtime_shaders` path. Only the non-shader branch starts `xcrun`.
+- Upstream pull request [zed-industries/gpui#402](https://github.com/zed-industries/gpui/pull/402) proposes the change.
 
 Pending:
 - The macOS non-GUI test run is pending. The shared `/Volumes/Outside` target volume returned I/O errors, then unmounted during the build. The device `/dev/disk4s1` no longer exists.

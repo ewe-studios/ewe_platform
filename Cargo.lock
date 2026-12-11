@@ -9393,6 +9393,7 @@ dependencies = [
 [[package]]
 name = "gpui_platform_apple"
 version = "0.3.0"
+source = "git+https://github.com/ewe-studios/gpui_platform_apple?rev=cac0bd4c02e8dc63d4eb6e603de6c25938a167f5#cac0bd4c02e8dc63d4eb6e603de6c25938a167f5"
 dependencies = [
  "anyhow",
  "async-task",

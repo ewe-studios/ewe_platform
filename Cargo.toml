@@ -326,17 +326,17 @@ fuser = { version = "0.16", default-features = false }
 # the link use the dynamic runtime (`/MD`); a Windows binary that uses it fails
 # to link (issue #772). The patch lets `cc` follow the target. The upstream note
 # is in patches/esaxx-rs/UPSTREAM.md.
-# Vendored patch of gpui_platform_apple 0.3.0. Its build script ran
-# `cargo metadata` as a nested process. The parent Cargo process holds the
-# package-cache lock, so the nested process waited for the same lock and the
-# build deadlocked (issue #1968). The patch reads the gpui source path from the
-# Cargo environment and the registry layout. The upstream note is in
-# patches/gpui_platform_apple/UPSTREAM.md.
+# Published gpui_platform_apple 0.3.0 with the build script fix, in
+# ewe-studios/gpui_platform_apple. The original build script ran `cargo metadata`
+# as a nested process. The parent Cargo process holds the package-cache lock, so
+# the nested process waited for the same lock and the build deadlocked
+# (issue #1968). The repository reads the gpui source path from the Cargo
+# environment and the registry layout. Upstream: zed-industries/gpui#402.
 [patch.crates-io]
 esaxx-rs = { path = "patches/esaxx-rs" }
 gemm-common = { path = "patches/gemm-common" }
 gemm-f16 = { path = "patches/gemm-f16" }
-gpui_platform_apple = { path = "patches/gpui_platform_apple" }
+gpui_platform_apple = { git = "https://github.com/ewe-studios/gpui_platform_apple", rev = "cac0bd4c02e8dc63d4eb6e603de6c25938a167f5" }
 
 [workspace.lints.rust]
 missing_docs = { level = "allow" }
