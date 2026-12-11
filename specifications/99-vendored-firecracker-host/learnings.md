@@ -103,6 +103,40 @@ The linked probe resolves the device with the injected filesystem.
 The Valtron background worker opens the device and makes both KVM control calls.
 The asynchronous caller waits for the result and reports a checked driver error.
 
+## 2026-12-12
+
+The branch was 339 commits behind `origin/master` and held one work-in-progress commit.
+That commit repeated linked driver, test and package changes that master already had.
+Five files conflicted. The merge kept the master version in each file.
+Sync a long-running branch before more work. An early merge removes duplicate work.
+
+A macOS checkout cannot hold both `LEARNINGS.md` and `learnings.md` in one directory.
+Git tracks both names, but the file system uses one physical file.
+A merge that deletes the duplicate stops on the shared file.
+Pull request #1975 removes the duplicate and folds its text into one file.
+Before that fix lands, build the merge commit with Git plumbing, then reset the worktree.
+
+The linked product needs the master-red repair.
+The lockfile fix refreshes the product lock after the dependency change.
+The bindgen fix removes a second incompatible `syn` version.
+
+The Firecracker-only feature tree compiled with two warnings at the verification commit.
+Pull request #1989 removed the dead-code warning.
+The unused dependency warning remains.
+CI does not test that exact tree.
+A remaining warning can hide a future regression.
+[Warning issue](https://github.com/ewe-studios/ewe_platform/issues/2009)
+
+The real-program test prints a reason and returns when `firecracker` is not on the
+command path.
+A pass result from that test does not prove a real monitor test.
+Read the test output to record a skip as a skip.
+
+Dark Tower ran 51 Firecracker tests with the `testing` feature.
+The driver and linked jailer tests pass.
+The source preparation applies three ordered patches and verifies the pinned digests.
+The linked product lock and all nested lockfiles pass.
+
 ## Keep ownership across the boot result
 
 The launch task releases its cleanup guard before it reports Booting.
@@ -303,3 +337,91 @@ Its matching jailer started the monitor from an administrator-owned install dire
 The public catalog checksum was `fd9f6e749db32ff93c2fc848a50f5abd6c6a4b842c15cb9f9ec6bccc0287eb89`.
 The catalog contained four guest images and four kernel entries. It contained no workload presets.
 [Release assets](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.9)
+
+## 2026-12-12
+
+### Release manifest signing
+
+OpenSSL 3.5 adds ML-DSA. The command `openssl pkeyutl -sign -rawin` signs the exact manifest bytes.
+The `-rawin` option is required for ML-DSA. The verify command uses the same option.
+The private key is an ML-DSA-65 key. The public key is in the repository.
+
+The key ID is the SHA-256 of the public key in DER form.
+The computed key ID matched the owner key ID
+`58299b457800e7e0a3a6b696b5c5f2fa09f1fbef28d334ffc1058c16108f14cc`.
+
+A Mac can select LibreSSL as the default `openssl`.
+LibreSSL has no ML-DSA support. The script rejects LibreSSL and requires OpenSSL
+3.5 or later.
+This Mac uses OpenSSL 4.1.1. The tests use its ML-DSA-65 support.
+
+Ubuntu 24.04 supplies OpenSSL 3.0. The release job builds OpenSSL 3.5.9 from the
+official source archive and puts it first on the path.
+The source build uses `no-shared` and `no-tests`. The installed `openssl`
+binary is then self-contained.
+
+The 1Password document item uses
+`op document get <item> --vault <vault> --out-file <file> --file-mode 0600`.
+An `op://vault/item/field` reference uses `op read`.
+The service account token stays in the `OP_SERVICE_ACCOUNT_TOKEN` environment
+variable. The script never prints the token or the private key.
+
+Verification rebuilds the manifest and compares it byte for byte with the signed
+file. This detects a changed asset without a JSON parser.
+Signing to a temporary file and moving it into place after verification prevents
+an unverified signature file.
+
+The release job signs every regular file in `dist`.
+The `attach-binaries` task rejects an unexpected file in `dist`, so the manifest
+lists the same files that the release contains.
+
+The nearest script-test convention is `ci/test_sandbox_package_install.py`.
+The new `ci/test_sign_release.py` follows it: Python `unittest`, a temporary
+directory, and a subprocess call to the shell script.
+The test uses a fake `gh` and never contacts GitHub or 1Password.
+
+## 2026-12-12
+
+The installer must check the protected prefix before the manifest download.
+A protected install under `/tmp` must fail before the network work starts.
+The check walks every existing parent with `lstat`. A symbolic link, a
+non-directory, a non-root owner, or a mode other than `0755` stops the install.
+
+A signed manifest changes the local archive contract.
+An unpublished package now needs `--manifest` and `--signature`.
+The adjacent `.sha256` file is no longer the trust source.
+The signed manifest is the only source for the archive digest.
+
+The archive kind comes from its contents, not the target name.
+A `<directory>/SHA256SUMS` member marks a versioned Linux package.
+Without that member, the installer uses the single-executable path.
+The macOS archive keeps that path and its code-signature check.
+
+A gzip archive is not byte-identical across runs because the header holds a
+time stamp.
+An installed version is therefore immutable by the signed archive digest.
+A second install of the same tag with a different archive stops.
+Use the same archive and manifest for a deliberate repeat install.
+
+The runner libraries load from the version directory.
+The installer rejects an unexpected file or directory in that version.
+An unexpected library could change a later execution.
+
+The install lock is an advisory `flock` on `<package-dir>/.install.lock`.
+Two concurrent installs serialize. A held lock reports a timeout after
+`--lock-seconds`.
+
+The CI image has OpenSSL 3.0.13. It cannot check ML-DSA-65.
+The installer therefore stops before it reads a manifest in that image.
+The release proof job installs OpenSSL 3.5.9 to exercise the signed path.
+
+The old installer made version directories without `install.json`.
+The new installer stops on such a directory when the operator repeats the tag.
+A new tag installs normally. A later fix should verify the old directory
+against the new signed stage and add `install.json`.
+[Legacy version directory](https://github.com/ewe-studios/ewe_platform/issues/2004)
+
+The public installer artifact does not hold `release-key.pub`.
+A user who downloads only the installer cannot verify a manifest.
+The repository checkout or tag supplies the key.
+[Public installer key gap](https://github.com/ewe-studios/ewe_platform/issues/2002)

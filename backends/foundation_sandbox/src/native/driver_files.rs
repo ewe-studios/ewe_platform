@@ -158,6 +158,9 @@ fn check_kvm_device(device: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+// The Docker, image and slave drivers use this helper. A Docker-only build
+// does not compile the callers that use it.
+#[allow(dead_code)]
 pub(super) async fn path_exists(files: &NativeFs, path: &Path) -> bool {
     files.stat_path_async(path.to_owned()).await.is_ok()
 }

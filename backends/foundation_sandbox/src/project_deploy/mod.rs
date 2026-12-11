@@ -19,6 +19,9 @@ pub use files::{DeploymentFileLocks, FileRegistry};
 pub use files::{PersonalWorkerError, PersonalWorkerRequest};
 
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]
+// The control plane and the address reporter use this re-export. A profile
+// with only the file registry does not compile them.
+#[allow(unused_imports)]
 pub(crate) use files::RegistryFiles;
 
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]

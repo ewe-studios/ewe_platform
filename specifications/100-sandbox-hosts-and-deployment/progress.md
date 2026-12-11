@@ -1981,10 +1981,43 @@ Remaining gaps:
 - The external preset producer must add libkrun presets for both architectures before the next rehearsal.
 - The Windows guest check did not run. Another session held the Windows platform guest on Dark Tower.
 
+### Concurrent grants from independent client registries
+
+The grant operation stores the complete email set in the policy's one Durable Object.
+Each grant writes its exact email to that durable set with a conditional write before it changes Cloudflare.
+A bounded reconcile loop applies the complete set and repeats when another grant changes the set.
+The policy update keeps every existing selector and every original restriction.
+An interrupted provider call leaves its email in the durable set. The next grant applies it.
+The direct client-side policy writer is removed, so administration has one route.
+A test runs two independent coordinators over one store with two new emails.
+It reads back both emails and every original restriction.
+Checks: the grant tests and the deployment personal-access tests pass on Dark Tower. The pre-fix algorithm loses one email in the same test.
+
+### Master merge for pull request #1994 (2026-12-12)
+
+The branch merged `origin/master` at `059c7e0fa` (pull requests #1989, #1995, #1997 and #2001).
+The lowercase `specifications/83-agent-rpc-serving-system/learnings.md` index entry was removed first.
+That entry is a case duplicate of the tracked `LEARNINGS.md` file.
+
+Conflicts and their resolution:
+
+- `backends/foundation_sandbox/src/cli/hosts.rs`: kept master's shared unused-import and unused-async allowances. The token registration and `--with-cf-access` behavior are unchanged.
+- `specifications/100-sandbox-hosts-and-deployment/learnings.md`: kept both appended sections.
+- `specifications/100-sandbox-hosts-and-deployment/progress.md`: kept both appended sections.
+
+Checks on Dark Tower at merge commit `290619a17`:
+
+- `foundation_sandbox_release` `integration` preset tests: 13 passed.
+- `foundation_ci` `integration` release-tool tests: 4 passed.
+- `foundation_sandbox` `mod` preset tests, `operator-cli,testing`: 8 passed.
+- The libkrun staging test, the Access flag tests, and the token-default test pass.
+- Strict Clippy passes for the three crates in the preset feature profiles.
+- The changed files pass `rustfmt --check`.
+
 ## Cloudflare preset project deployment
 
 Landed on the `feat/preset-project-task` branch. This branch starts from `feat/preset-catalog-access`
-(pull request #1994).
+(pull request #1994, now merged).
 
 - `tasks deploy <name> --preset <selector> --preset-modules <archive>` resolves the Cloudflare
   preset from the installed release catalog.
@@ -1996,6 +2029,8 @@ Landed on the `feat/preset-project-task` branch. This branch starts from `feat/p
 - `cloudflare_project_host_for_image` accepts a digest-pinned registry image.
 - The client workload path names the project task command for a Cloudflare preset. The native
   workload archive is not part of the path.
+- The branch merged `origin/master` after pull request #1994 merged. The merge removed the
+  duplicate lowercase spec 83 learnings entry.
 
 Checks on Dark Tower, feature branch head:
 

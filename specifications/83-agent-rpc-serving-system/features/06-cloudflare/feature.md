@@ -1,7 +1,7 @@
 ---
 feature: "Cloudflare Host"
 description: "The agent-rpc Cloudflare target as two artifacts: a thin wasm agent orchestrator on Workers, and the full native model-server `ai_agentrpc` in a Cloudflare container. Container control and deployment come from spec 77; this feature builds the agent-rpc Worker on top of them."
-status: "pending"
+status: "implemented and verified; named preset activation remains #1939"
 priority: "high"
 depends_on: ["77-foundation-platform-sandbox", "05-worker-host-and-web-client", "07-pluggable-agent-rpc", "00-foundation", "01-agent-rpc"]
 estimated_effort: "large"
@@ -554,19 +554,20 @@ So `depends_on` of this feature is 00, 01, 05, 07 and 77.
 | Deploy | The plan names the container image and the container settings. The deployer builds or pulls the image, updates the container app and promotes the Worker version. | `CloudflareDeployer::deploy` |
 | Start | The DO starts its container. The native `ai_agentrpc` starts as on any machine (feature 04, hosts.md section 4). | `ContainerControl::start`, then `ContainerHandle::info` |
 | Command | The DO sends a Connect request to the native server port. | `ContainerHandle::fetch` |
-| Update | Deploy a new image tag. Open question 1 covers how traffic moves. | `CloudflareDeployer::deploy` |
+| Update | Deploy a new image tag. Decision 1 covers how traffic moves. | `CloudflareDeployer::deploy` |
 | Stop | The DO stops the container with a grace period. The native host shuts down with its `shutdown_grace`. | `ContainerHandle::stop` |
 
-## Open questions
+## Decisions (2026-12-12)
 
-1. **How traffic moves to a new container version.** Cloudflare's container rollout settings
-   decide this. The plan must express them before T6. **Recommendation:** add a rollout field
-   to `ContainerDeployment` in spec 77 feature 08, and write the steps here before building.
+1. **How traffic moves to a new container version.** Add a rollout field to
+   `ContainerDeployment` in spec 77 feature 08. The plan expresses the rollout before the
+   container update. The Cloudflare container rollout settings select the traffic move.
 2. **Secrets for the container** (model keys, the operator key files of spec 81 feature 00).
-   They must come from the deployment surface, never from the image. **Recommendation:** use
-   the same secret source as the Worker (owner decision 6 in
-   `agent-rpc-architecture.md`), passed as a `SecretRef` and set as container environment at
-   deploy.
+   Use the same secret source as the Worker (owner decision 6 in
+   `agent-rpc-architecture.md`). Pass the secrets as `SecretRef` and set them as container
+   environment at deploy. Never bake them into the image.
+
+The owner can revisit these decisions.
 
 ---
 

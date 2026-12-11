@@ -1379,6 +1379,16 @@ The implementation confirmed these points.
   digest. The native workload archive is never used for this path.
 - The registered project task now applies those inputs. The next section records the details.
 
+### One authoritative grant set for each Access policy
+
+A provider read-modify-write from independent client registries loses a concurrent grant.
+A client-local lock does not exclude another process, and the provider can accept the stale write.
+Store the complete requested email set in the policy's Durable Object before the provider call.
+Apply the complete set, then re-read the set and repeat when another grant changed it.
+New emails only grow the set, so the repeat always finishes.
+A failed provider call recovers on the next grant because the email is already in the durable set.
+Do not expose a separate client-side policy writer; it bypasses the one serialization point.
+
 ## Cloudflare preset project deployment
 
 The registered project task applies the preset artifacts. These facts shaped it.

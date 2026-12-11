@@ -58,7 +58,7 @@ use crate::shared::handles::{ExecEvents, ExecHandle};
     all(feature = "native-lan", feature = "deploy-cloudflare-cli")
 ))]
 use crate::shared::host::SandboxHost;
-use crate::shared::ids::{DriverId, SandboxId};
+use crate::shared::ids::DriverId;
 use crate::shared::images::is_image_key;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::listen::ListenAddress;
@@ -264,9 +264,6 @@ pub struct CreateArgs {
     /// The control plane address and credentials.
     #[command(flatten)]
     pub connect: HostConnectArgs,
-    /// The identifier of the existing nested host.
-    #[arg(long, value_name = "SANDBOX_ID")]
-    pub parent: Option<SandboxId>,
     /// Seconds without advancing create work before reporting a stall.
     #[arg(long, global = true, value_name = "SECONDS")]
     pub create_idle_timeout: Option<u64>,
@@ -293,9 +290,6 @@ pub struct CreateRequestArgs {
     /// The control plane address and credentials.
     #[command(flatten)]
     pub connect: HostConnectArgs,
-    /// The identifier of the existing nested host. Required for `nested`.
-    #[arg(long, value_name = "SANDBOX_ID")]
-    pub parent: Option<SandboxId>,
 }
 
 /// The execution driver requested from a control plane.
@@ -307,8 +301,6 @@ pub enum CreateTarget {
     Libkrun(CreateRequestArgs),
     /// Start a Linux Docker container.
     Docker(CreateRequestArgs),
-    /// Start a child of an existing nested host.
-    Nested(CreateRequestArgs),
     /// Select a Cloudflare execution target.
     #[command(args_conflicts_with_subcommands = true)]
     Cloudflare {
@@ -343,7 +335,6 @@ impl CreateTarget {
             Self::Firecracker(args) => (DriverId::Firecracker, args),
             Self::Libkrun(args) => (DriverId::Libkrun, args),
             Self::Docker(args) => (DriverId::Docker, args),
-            Self::Nested(args) => (DriverId::Nested, args),
             Self::Cloudflare {
                 target: Some(CloudflareCreateTarget::Container(args)),
                 ..
@@ -1956,7 +1947,6 @@ async fn create_sandbox_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimit
                 name: args.name,
                 spec: args.spec,
                 connect: args.connect,
-                parent: args.parent,
             },
         ),
     };
@@ -1980,7 +1970,6 @@ async fn create_sandbox_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimit
             Err(code) => return code,
         },
     };
-    spec.parent = request.parent;
     if let Err(error) = spec.select_creation_target(target) {
         return usage(&error.to_string());
     }

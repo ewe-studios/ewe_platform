@@ -14,8 +14,6 @@ use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, OpenM
 use foundation_netio::HttpClientBuilder;
 
 #[cfg(feature = "native-lan")]
-use crate::host_client::HostRegistry;
-#[cfg(feature = "native-lan")]
 use crate::host_client::{
     connect_native_https_host, connect_native_mtls_host, register_native_https_host,
     NativeHttpsRegistration,
@@ -24,6 +22,10 @@ use crate::host_client::{
     FileHostCredentials, FileHostRegistry, HostEndpoint, HostName, HostSession, HostTransport,
     NamedHostClient, NamedHostError, NamedHostServices, RegisteredHost,
 };
+// The control and operator profiles call the registry trait methods. The
+// Cloudflare-only profile does not compile those call sites.
+#[allow(unused_imports)]
+use crate::host_client::HostRegistry;
 use crate::project_deploy::connect_cloudflare_host;
 #[cfg(feature = "native-lan")]
 use crate::project_deploy::tasks::read_private_token;
@@ -549,10 +551,9 @@ async fn read_enrollment_stdin(
         .map_err(|_| NamedHostError::InvalidEnrollmentInvitation)?
 }
 
-#[allow(
-    clippy::unused_async,
-    reason = "the Access branch awaits the sign-in and provider calls"
-)]
+// The native-LAN profile awaits inside this function. The Cloudflare-only
+// profile has no await, but it keeps the same async call shape.
+#[allow(clippy::unused_async)]
 pub(super) async fn register_cloudflare(
     ctx: Ctx,
     name: HostName,

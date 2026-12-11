@@ -144,3 +144,85 @@ fn unchanged_publication_keeps_existing_file_times_and_restores_missing_files() 
     stage(&manifest, root, Target::Android, &dest).unwrap();
     assert_eq!(fs::read(dest.join("icon")).unwrap(), b"app");
 }
+
+#[test]
+fn interrupted_publication_restores_an_unmanaged_destination_before_a_failed_retry() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let manifest = root.join("resources.toml");
+    let dest = root.join("output");
+    let backup = root.join(".output.ewe-resources.previous");
+    let previous = backup.join("previous");
+    fs::create_dir_all(&previous).unwrap();
+    fs::write(backup.join(".ewe-resource-backup"), []).unwrap();
+    fs::write(previous.join("user.txt"), "keep").unwrap();
+    fs::write(root.join("source.txt"), "managed").unwrap();
+    fs::write(
+        &manifest,
+        "[[resource]]\nname='user.txt'\npath='source.txt'",
+    )
+    .unwrap();
+
+    assert!(stage(&manifest, root, Target::Web, &dest).is_err());
+    assert_eq!(fs::read(dest.join("user.txt")).unwrap(), b"keep");
+    assert_eq!(fs::read_dir(&dest).unwrap().count(), 1);
+    assert!(!backup.exists());
+
+    fs::write(
+        &manifest,
+        "[[resource]]\nname='managed.txt'\npath='source.txt'",
+    )
+    .unwrap();
+    stage(&manifest, root, Target::Web, &dest).unwrap();
+    assert_eq!(fs::read(dest.join("user.txt")).unwrap(), b"keep");
+    assert_eq!(fs::read(dest.join("managed.txt")).unwrap(), b"managed");
+    assert!(!backup.exists());
+}
+
+#[test]
+fn publication_preserves_an_unrelated_backup_path() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let manifest = root.join("resources.toml");
+    let dest = root.join("output");
+    let backup = root.join(".output.ewe-resources.previous");
+    fs::create_dir(&dest).unwrap();
+    fs::create_dir(&backup).unwrap();
+    fs::write(dest.join("user.txt"), "keep output").unwrap();
+    fs::write(backup.join("user.txt"), "keep backup").unwrap();
+    fs::write(root.join("source.txt"), "managed").unwrap();
+    fs::write(
+        &manifest,
+        "[[resource]]\nname='managed.txt'\npath='source.txt'",
+    )
+    .unwrap();
+
+    assert!(stage(&manifest, root, Target::Web, &dest).is_err());
+    assert_eq!(fs::read(dest.join("user.txt")).unwrap(), b"keep output");
+    assert_eq!(fs::read(backup.join("user.txt")).unwrap(), b"keep backup");
+    assert!(!dest.join("managed.txt").exists());
+}
+
+#[test]
+fn retry_clears_a_prepared_backup_before_moving_the_destination() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let manifest = root.join("resources.toml");
+    let dest = root.join("output");
+    let backup = root.join(".output.ewe-resources.previous");
+    fs::create_dir(&dest).unwrap();
+    fs::create_dir(&backup).unwrap();
+    fs::write(backup.join(".ewe-resource-backup"), []).unwrap();
+    fs::write(dest.join("user.txt"), "keep").unwrap();
+    fs::write(root.join("source.txt"), "managed").unwrap();
+    fs::write(
+        &manifest,
+        "[[resource]]\nname='managed.txt'\npath='source.txt'",
+    )
+    .unwrap();
+
+    stage(&manifest, root, Target::Web, &dest).unwrap();
+    assert_eq!(fs::read(dest.join("user.txt")).unwrap(), b"keep");
+    assert_eq!(fs::read(dest.join("managed.txt")).unwrap(), b"managed");
+    assert!(!backup.exists());
+}

@@ -419,8 +419,6 @@ fn substrate_of(
             stopped: Arc::new(AtomicBool::new(false)),
             exit_wait_error: Mutex::new(None),
         }),
-        calls: None,
-        slave: None,
     }
 }
 

@@ -61,8 +61,6 @@ A hosted check for the same progress sequence remains open.
   release catalog download remain pending.
 - The saved WireGuard credentials have [integration coverage](../../tests/serve/wireguard.rs).
   A manual network switch with the same enrolled host remains pending.
-- The [nested tests](../../tests/nested/) cover nested driver behavior.
-  A standalone operator walkthrough with a matching run remains pending.
 - Windows remote operation and Intel Mac runtime packaging have no matching
   operator proof in this index. The deployment guide records its tested clients.
 - The [Cloud Run agent example](../../../../examples/cloud-run-agent/README.md)

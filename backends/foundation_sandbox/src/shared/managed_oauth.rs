@@ -460,6 +460,7 @@ impl AccessClient {
         Ok(session)
     }
 
+    #[cfg(all(feature = "control", feature = "managed-oauth"))]
     pub(crate) async fn grant_email(
         &self,
         endpoint: &str,

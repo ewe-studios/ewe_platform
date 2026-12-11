@@ -62,8 +62,9 @@ pub async fn build(ctx: &Ctx) -> SandboxResult<ControlRole> {
     ctx.store(native_fs);
     let mut config = HostConfig::discover(&fs, |name| std::env::var(name).ok(), directory);
     ctx.store(fs);
-    // A nested host runs micro virtual machines: the inner order is Firecracker
-    // only, so a missing KVM device is a clear probe result and not a fallback.
+    // The control role runs micro virtual machines: the inner order is
+    // Firecracker only, so a missing KVM device is a clear probe result and not
+    // a fallback.
     config.driver_order = vec![DriverId::Firecracker];
     ctx.store(SandboxHost::native(config));
 
