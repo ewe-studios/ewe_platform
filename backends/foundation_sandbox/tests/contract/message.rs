@@ -238,7 +238,6 @@ fn check_all_messages(text: &str, number: u64, data: &[u8]) {
         kernel: text.to_string(),
         is_pid1: true,
         prepared: false,
-        can_control: true,
     });
     roundtrip(&SlaveLimits {
         chunk_bytes: 65_536,
@@ -373,7 +372,6 @@ fn check_all_messages(text: &str, number: u64, data: &[u8]) {
             kernel: text.to_string(),
             is_pid1: true,
             prepared: true,
-            can_control: false,
         }),
         labels: std::collections::BTreeMap::new(),
         manifest: None,

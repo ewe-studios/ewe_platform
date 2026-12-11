@@ -171,8 +171,6 @@ pub struct SlaveInfo {
     pub is_pid1: bool,
     /// Whether the slave received `Prepare`.
     pub prepared: bool,
-    /// Whether the slave also serves `SandboxService` (feature 11).
-    pub can_control: bool,
 }
 
 /// The request of `Prepare`.
