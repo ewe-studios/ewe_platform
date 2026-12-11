@@ -22,6 +22,10 @@ use crate::host_client::{
     FileHostCredentials, FileHostRegistry, HostEndpoint, HostName, HostSession, HostTransport,
     NamedHostClient, NamedHostError, NamedHostServices, RegisteredHost,
 };
+// The control and operator profiles call the registry trait methods. The
+// Cloudflare-only profile does not compile those call sites.
+#[allow(unused_imports)]
+use crate::host_client::HostRegistry;
 use crate::project_deploy::connect_cloudflare_host;
 #[cfg(feature = "native-lan")]
 use crate::project_deploy::tasks::read_private_token;

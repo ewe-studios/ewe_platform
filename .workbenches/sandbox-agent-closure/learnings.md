@@ -65,7 +65,9 @@ A bound also excludes the all-features run, because that run enables more featur
 [Issue 1561](https://github.com/ewe-studios/ewe_platform/issues/1561)
 
 Master also failed the sandbox Clippy step before the powerset ran.
-Four lints blocked profiles that CI runs: `needless_pass_by_value` in the runtime helpers (#1972),
-`dead_code` for the release root (#1973), `dead_code` in the shared test pool (#1974),
-and `too_many_arguments` in the WireGuard enrollment (#1971).
-The fixes annotate the intended by-value runtime and the helpers that a narrow feature set does not use.
+Ten narrow profiles failed on unused imports, dead helpers, a long test function, and lint style rules.
+Issues #1971, #1972, #1973, #1974, #1978 and #1979 record the lints.
+The fixes gate helpers on the profiles that use them and annotate the rest.
+The `cli`, `native-lan` and `native-wireguard` features are not standalone builds.
+They omit the CLI roles that use their transport helpers (#1980).
+The powerset excludes them; the `operator-cli` profile checks them with the roles.
