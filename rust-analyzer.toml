@@ -68,7 +68,6 @@ watcher = "server"
 # Exclude large unnecessary directories from indexing
 excludeDirs = [
     "tools/emsdk",
-    "tools/dawn",
     "target/release",
     ".git"
 ]

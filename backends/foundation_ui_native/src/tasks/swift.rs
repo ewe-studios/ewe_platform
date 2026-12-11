@@ -79,7 +79,6 @@ pub(super) async fn configure_xcode(
     // This release uses a binary framework. Its checkout needs only Swift package sources.
     let mut command = command.args(["-scmProvider", "system"]);
     for submodule in [
-        "tools/dawn",
         "tools/emsdk",
         "tools/llama.cpp",
         "tools/whisper.cpp",
