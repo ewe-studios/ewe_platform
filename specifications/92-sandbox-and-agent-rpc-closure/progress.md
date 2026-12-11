@@ -2263,3 +2263,23 @@ A separate test of delayed module uploads remains open in [issue 1926](https://g
 The Windows base image uses the disk check from its pinned QEMU image.
 The published repair has digest `sha256:083fb8867a78bed2663940d6f9f69b7975326a6be3a734b1e6157a645119f9e0`.
 Dark Tower kept its provisioned guest and Secure Shell identity across two restarts with the repaired launcher.
+
+### Entropy source audit for issue 453
+
+Dark Tower passed the existing entropy source check against four crates.
+The check scans `foundation_core`, `foundation_http`, `foundation_ci`, and `foundation_event_stream`.
+Only the first is among the eight crates in issue 453.
+Its retry code still creates a random generator directly through `fastrand`.
+
+| Crate | Current operation outside the guard |
+|---|---|
+| `foundation_netio` | WebSocket masks read four bytes from `fastrand`. |
+| `foundation_auth` | Services generate version 4 identifiers and password salts from global sources. |
+| `foundation_wireguard` | Key generation calls `getrandom` directly. |
+| `foundation_proxy` | Certificate account key generation uses the operating system random generator directly. |
+| `foundation_keychain` | Secure Shell key generation uses `ssh_key::getrandom::SysRng` directly. |
+| `foundation_nativeapis` | Two interprocess communication paths generate version 4 identifiers directly. |
+| `foundation_compact` | Nonce generation still panics when platform entropy fails. |
+
+The production paths for security keys, password salts, and reset codes require cryptographically secure entropy.
+Issue 453 remains open. The existing guard does not cover all these operations.

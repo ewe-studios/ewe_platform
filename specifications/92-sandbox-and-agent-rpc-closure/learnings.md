@@ -1459,3 +1459,8 @@ The server uses elapsed time when it waits for the first body byte.
 The Windows launcher called an undefined disk check when it found existing storage.
 The launcher moved the original guest disk to backup and started a fresh installation.
 The QEMU image provides `hasDisk`. All three checks now use this function.
+
+The entropy guard matches four dependency names and their import paths.
+It misses identifiers that allocate entropy internally, such as `Uuid::new_v4`.
+It also misses `fastrand` in a crate that it scans.
+The compact byte-fill helper returns errors, but the nonce helper still assumes success.
