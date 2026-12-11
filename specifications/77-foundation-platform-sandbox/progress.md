@@ -1850,3 +1850,11 @@ Evidence:
 - The new test passed 20 repeated runs.
 - The `slave::` module passed 6 parallel runs.
 - `foundation_http` with `multi` passed; `async_result_shutdown_drops_future` still passes.
+- The serial `operator-cli,testing` profile reached 671 passed and 4 failed in 607.72 s.
+  The 4 failures are the operator-profile tests of issues #1992 and #2022, whose fixes are
+  not on `origin/master`. `slave::lifecycle::shutdown_grace` and the new test pass.
+- The default parallel `operator-cli,testing` profile reached 671 passed and 4 failed in
+  614.32 s. The failures are the same 4 tests. Both shutdown tests pass.
+- An earlier default parallel attempt hit the pre-existing shared-pool hang in issue #867
+  after 196 tests. The control group holds the process-wide `SERIAL` mutex. A repeat run
+  completed, and the slave group passes in parallel, so the hang is outside this change.
