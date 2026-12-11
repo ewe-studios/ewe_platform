@@ -10,8 +10,8 @@ use std::{
 
 use ewe_specs::Fixture;
 use foundation_browser::{
-    test::{Harness, TestConfig},
     Page,
+    test::{Harness, TestConfig},
 };
 use foundation_inspect::shared::{CheckResult, Snapshot};
 
@@ -95,6 +95,7 @@ impl RuntimeDeliveryProtocol for Browser {
             let loaded_scripts = loaded
                 .requests
                 .into_iter()
+                .filter(|request| request.ends_with(".js"))
                 .map(|request| match request.as_str() {
                     path if path == application.as_str() => BrowserScript::Application,
                     path if path == with_tools.as_str() => BrowserScript::ApplicationWithTools,
@@ -256,15 +257,21 @@ impl FallbackProtocol for Browser {
 impl OutlineCaptureProtocol for Browser {
     fn capture_outline(&mut self, example: AuthoredOutline) -> Snapshot {
         let html = match example {
-            AuthoredOutline::HeadingsAndFooter => "<!doctype html><h2>Accounts</h2><h3 hidden>Hidden</h3>\
-                <h4>Site search</h4><footer><h5>Contact</h5><h6>Address</h6></footer>",
-            AuthoredOutline::DeclaredMockup => "<!doctype html><h2>Accounts</h2>\
+            AuthoredOutline::HeadingsAndFooter => {
+                "<!doctype html><h2>Accounts</h2><h3 hidden>Hidden</h3>\
+                <h4>Site search</h4><footer><h5>Contact</h5><h6>Address</h6></footer>"
+            }
+            AuthoredOutline::DeclaredMockup => {
+                "<!doctype html><h2>Accounts</h2>\
                 <p>The account record shows the customer name, service plan, start date, invoice, and payment term.</p>\
                 <div aria-hidden='true' style='width:200px;height:120px'><h4>Preview</h4><p>First tile</p><p>Second tile</p></div>\
-                <h3>Settings</h3>",
-            AuthoredOutline::ClippedAndTransparentHeadings => "<!doctype html><h2>Accounts</h2>\
+                <h3>Settings</h3>"
+            }
+            AuthoredOutline::ClippedAndTransparentHeadings => {
+                "<!doctype html><h2>Accounts</h2>\
                 <h3 style='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)'>Navigation</h3>\
-                <h4 style='opacity:0'>Settings</h4>",
+                <h4 style='opacity:0'>Settings</h4>"
+            }
         };
         with_page(html, |page| {
             let value =
@@ -281,7 +288,9 @@ impl LiveOutlineProtocol for Browser {
         corrected_level: u8,
     ) -> OutlineRevision {
         let OutlineLevels { first, following } = outline;
-        let html = format!("<!doctype html><h{first}>Accounts</h{first}><h{following} id='current'>Site search</h{following}>");
+        let html = format!(
+            "<!doctype html><h{first}>Accounts</h{first}><h{following} id='current'>Site search</h{following}>"
+        );
         with_page(&html, |page| {
             let result = page.eval(&format!(
                 "(() => {{

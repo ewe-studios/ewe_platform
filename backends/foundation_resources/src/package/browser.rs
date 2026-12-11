@@ -200,6 +200,35 @@ pub(super) fn build(
     Ok(staged)
 }
 
+fn produce_bundles(
+    options: &BrowserPackage<'_>,
+    tools: &Tools<'_>,
+    packages: &[Package],
+    app: &Package,
+    private: &Path,
+    tree: &Path,
+    entry: &Path,
+    compact: bool,
+) -> io::Result<Vec<(String, PathBuf)>> {
+    let mut artifacts = produce_modules(options, tools, packages, app, private, tree)?;
+    artifacts.push(write_bundle(
+        entry,
+        tree,
+        private,
+        PRODUCTION_BUNDLE,
+        compact,
+    )?);
+    let tools_entry = foundation_wasm_ui::build_hook::application_tools(entry, tree)?;
+    artifacts.push(write_bundle(
+        &tools_entry,
+        tree,
+        private,
+        TOOLS_BUNDLE,
+        false,
+    )?);
+    Ok(artifacts)
+}
+
 fn receipt_path(package: &Path, compact: bool) -> PathBuf {
     package.join(".ewe-browser").join(if compact {
         "release.json"
@@ -283,30 +312,17 @@ pub(super) fn prepare(
         &inputs,
         offline,
     )?;
-    artifacts.extend(produce_modules(
+    artifacts.extend(produce_bundles(
         options,
         &tools,
         &packages,
         app,
         private.path(),
         &tree,
-    )?);
-    let host_bindings = &tools.private_bindings;
-    artifacts.push(write_bundle(
         &entry,
-        &tree,
-        private.path(),
-        PRODUCTION_BUNDLE,
         compact,
     )?);
-    let tools_entry = foundation_wasm_ui::build_hook::application_tools(&entry, &tree)?;
-    artifacts.push(write_bundle(
-        &tools_entry,
-        &tree,
-        private.path(),
-        TOOLS_BUNDLE,
-        false,
-    )?);
+    let host_bindings = &tools.private_bindings;
     let generated = tempfile::Builder::new()
         .prefix("bundle-")
         .tempdir_in(output)?;
