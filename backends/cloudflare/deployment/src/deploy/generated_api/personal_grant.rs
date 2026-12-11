@@ -2,10 +2,10 @@
 
 use crate::deploy::{DeployError, GeneratedCloudflareApi};
 use crate::generated::access::{
-    AccessPoliciesListAccessAppPoliciesArgs, access_policies_list_access_app_policies_request,
+    access_policies_list_access_app_policies_request, AccessPoliciesListAccessAppPoliciesArgs,
 };
 
-use super::personal_access::{PersonalAccessApplication, identity_error};
+use super::personal_access::{identity_error, PersonalAccessApplication};
 
 impl GeneratedCloudflareApi {
     /// Check the email format for a personal Worker.
