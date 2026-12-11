@@ -472,3 +472,11 @@ The rollout completed on the same application. The application reported the expe
 A new container request returned the original HTTP 505. Container stop returned 200.
 The test removed the temporary Worker, container application, and both registry image tags.
 Provider readback confirmed all four removals.
+
+### Stream the model after an image update
+
+The Rust project deployment command updates the existing four-image container application in place.
+A provider request confirms the new image and two healthy placements.
+The typed container request receives 19 model text events and one completion.
+The test destroys the agent, verifies an empty agent list, and stops the container.
+This run uses the private authenticated HTTP/1.1 prototype from issue #1938.

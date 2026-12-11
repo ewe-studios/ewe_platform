@@ -2812,3 +2812,10 @@ The local results support current test availability. They do not establish a cau
 Cloudflare can report instance resources in place of the requested instance name.
 Compare the image, processor allocation, memory, and disk before accepting a repeated request.
 Check the rollout identifier and the application identifier when reusing an active rollout.
+
+### Read the image after the first placement
+
+The first deployment of the large image returned a placement timeout.
+The provider later reported one healthy placement on the same application.
+The repeat deployment uses its own rollout deadline.
+A provider read confirmed the new image and two healthy placements when the repeat command returned.
