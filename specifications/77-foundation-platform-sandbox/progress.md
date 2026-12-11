@@ -1727,3 +1727,10 @@ All three named Create cases passed each time, and no process reached the hang s
 The macOS source boundary scan also passed on the corrected `288ce397e` files in 8.34 seconds.
 The scan used the existing native test executable to read the corrected source files.
 The full rebuilt macOS profile waits for the shared Cargo target.
+
+### Verify container image updates
+
+Issue #1940 tracks image updates on existing Cloudflare container applications.
+The provider uses application rollouts and checks the active image and instance size.
+The tests cover a conflicting update, a matching retry, and an old healthy image.
+They also cover repeated requests when Cloudflare reports resource dimensions.
