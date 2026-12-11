@@ -1011,11 +1011,13 @@ runs = [""]
 # feature interactions. The bound excludes the all-features run.
 #
 # `cli` only adds clap. A profile with `cli` and no command role has no
-# subcommands, so it does not compile. The named profiles check `cli` with
-# `control`, `provider`, `slave` and `installer`.
+# subcommands, so it does not compile. `native-lan` and `native-wireguard` add
+# the native transport for the operator CLI; their helpers stay unused until a
+# CLI role is enabled. The named profiles check all three features with the
+# roles that use them.
 powerset = true
 powerset-depth = 1
-powerset-exclude = ["cli"]
+powerset-exclude = ["cli", "native-lan", "native-wireguard"]
 wasm = "enforce"
 wasm-runs = ["", "--no-default-features", "--no-default-features --features control,cloudflare", "--no-default-features --features deployment-registry-do-sql", "--no-default-features --features control,host-registry-do-sql"]
 runs = [
