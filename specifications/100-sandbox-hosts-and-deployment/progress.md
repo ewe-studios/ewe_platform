@@ -2031,6 +2031,7 @@ Landed on the `feat/preset-project-task` branch. This branch starts from `feat/p
   workload archive is not part of the path.
 - The branch merged `origin/master` after pull request #1994 merged. The merge removed the
   duplicate lowercase spec 83 learnings entry.
+- The merge removed the assertion for the deleted `DriverId::Nested` variant from the preset test.
 
 Checks on Dark Tower, feature branch head:
 
