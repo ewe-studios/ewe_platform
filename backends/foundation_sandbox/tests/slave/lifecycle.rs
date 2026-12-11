@@ -75,6 +75,39 @@ fn shutdown_grace() {
     assert_eq!(slave.wait(), 0, "the slave exits with code 0");
 }
 
+/// `Shutdown` does not cut an `Exec` stream that the caller reads late.
+///
+/// The program writes more bytes than the pipes, the event queue and the socket
+/// buffers hold, so the response writer parks between two chunks. The caller
+/// sends `Shutdown` before it reads, then drains the stream. The stream must
+/// carry its terminal chunk, not a transport error (issue #2005).
+#[test]
+fn shutdown_does_not_cut_a_stream_the_caller_reads_later() {
+    let slave = SlaveProcess::start("shutdown-late-reader", None, 4);
+    slave.prepare(&plain_prepare_work());
+    let stream = slave
+        .caller
+        .exec(exec_request(
+            &hex(505),
+            &[
+                "sh",
+                "-c",
+                "trap '' TERM; head -c 4194304 /dev/zero; exit 0",
+            ],
+        ))
+        .expect("the program starts");
+    // Fill the pipe, the event queue and both socket buffers. The response
+    // writer parks between two chunks, and no caller reads it yet.
+    std::thread::sleep(Duration::from_millis(500));
+    slave.caller.shutdown(500).expect("Shutdown answers");
+    // `drain` panics on a transport error. The final `Exit` event proves that
+    // the stream ended with its terminal chunk.
+    let events = drain(stream);
+    let _ = exit_of(&events);
+    let mut slave = slave;
+    assert_eq!(slave.wait(), 0, "the slave exits with code 0");
+}
+
 /// `Shutdown` kills a program that ignores `SIGTERM` after the grace time.
 #[test]
 fn shutdown_kill() {

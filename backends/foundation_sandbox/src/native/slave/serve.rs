@@ -173,7 +173,13 @@ pub fn serve(bound: &Bound, ctx: Ctx, slave: &Arc<Slave>) {
             .add_route_any(crate::shared::rpc::guest_services::procedure::FETCH, &serve);
     }
 
-    let mut config = ServerConfig::defaults();
+    let mut config = ServerConfig::defaults()
+        // `Shutdown` ends the sessions and turns on the server signal. An
+        // `Exec` response is a chunked stream: dropping it at the drain
+        // checkpoint cuts the last chunk and the client reports a transport
+        // error. Let an in-flight stream finish within the drain grace
+        // (issue #2005).
+        .with_drain_async_on_shutdown(true);
     // The HTTP/1.1 server is bound before `Prepare`, so it uses the default
     // message limit. The service rejects a body above the limit of `Prepare`.
     config.max_body_bytes = SandboxLimits::default().max_message_bytes;

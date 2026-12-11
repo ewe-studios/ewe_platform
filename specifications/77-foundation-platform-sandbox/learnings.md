@@ -2877,3 +2877,22 @@ Master fixed the same boundary in #2012 (#2019). `NativeFs` sits in `Ctx`.
 `scope_directory_async` keeps the archive and the staging paths inside their directories.
 The preset task tests store a host `NativeFs` in the context.
 The #2025 split removes the long libkrun install test, so no lint allow is needed.
+
+## 2026-12-12. A shutdown must not cut an `Exec` stream
+
+An `Exec` response is a chunked stream (issue #2005).
+`Shutdown` ended the sessions, then turned on the server shutdown signal at once.
+The HTTP connection task dropped a parked async response at its drain checkpoint.
+A parked response is normal: the response pipeline needs more than one poll.
+The client then read the end of the socket between two chunks.
+The client reported `ChunkSizeNotFound`, or "connection closed with N bytes of the chunk unread".
+The parallel test run made the race more likely, because the slave pool was busy.
+The fix adds `ServerConfig::drain_async_on_shutdown`.
+The slave sets it to `true`.
+An in-flight async response may finish within `shutdown_grace`.
+A response that does not finish in time is still dropped.
+The default is `false`, so the feature-08 prompt-stop rule does not change.
+The test `slave::lifecycle::shutdown_does_not_cut_a_stream_the_caller_reads_later` blocks
+the response writer.
+The program writes 4 MiB while the caller does not read.
+The test failed in 0.9 s before the fix and passes after it.

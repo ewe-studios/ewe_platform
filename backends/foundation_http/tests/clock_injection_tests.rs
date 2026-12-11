@@ -48,6 +48,8 @@ fn the_protocol_detection_timeout_fires_on_the_injected_clock() {
         waits.guard(),
         KeepAliveConfig::default(),
         None,
+        false,
+        Duration::from_secs(30),
         Ctx::fixed(clock.clone()),
     );
 

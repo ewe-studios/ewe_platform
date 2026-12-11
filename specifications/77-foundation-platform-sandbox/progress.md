@@ -1829,3 +1829,24 @@ Issue #2022: `boundary::managed_storage_uses_native_vfs` failed on master after 
 Master fixed the same boundary in #2012 (#2019): `stage_preset_upload` scopes the
 archive and the staging directory through `NativeFs`. The merge keeps that fix.
 The preset task tests store a host `NativeFs`.
+
+### Issue #2005: a shutdown cut a chunked `Exec` stream
+
+The parallel `operator-cli,testing` run on Dark Tower failed
+`slave::lifecycle::shutdown_grace` with a transport error.
+The client read the end of the socket between two chunks.
+The cause was the shutdown drain checkpoint: the server dropped a parked async response.
+The response pipeline is parked between polls on purpose, so the drop cut the stream.
+
+`ServerConfig` now has `drain_async_on_shutdown`.
+The slave server sets it.
+An in-flight async response may finish within `shutdown_grace`.
+The default is `false`; the existing prompt-stop rule and its test do not change.
+
+Evidence:
+- New test `slave::lifecycle::shutdown_does_not_cut_a_stream_the_caller_reads_later`: red
+  in 0.9 s before the fix ("connection closed with 21894 bytes of the chunk unread"), green
+  in 1.0 s after it.
+- The new test passed 20 repeated runs.
+- The `slave::` module passed 6 parallel runs.
+- `foundation_http` with `multi` passed; `async_result_shutdown_drops_future` still passes.
