@@ -293,6 +293,10 @@ impl ArtifactStore {
         Ok(())
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the release source, stage, catalog, drivers and architecture stay explicit"
+    )]
     async fn prepare_preset_images(
         &self,
         source: &ReleaseSource,

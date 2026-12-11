@@ -360,12 +360,13 @@ pub(super) fn label(spec: &mut crate::shared::spec::SandboxSpec, request: &Workl
 
 fn selected_digest(preset: &crate::shared::guest_deploy::WorkloadPreset) -> &str {
     match &preset.entry.artifacts {
-        PresetArtifacts::Docker { image } => &image.sha256,
+        PresetArtifacts::Docker { image } | PresetArtifacts::CloudflareContainer { image } => {
+            &image.sha256
+        }
         PresetArtifacts::Firecracker { disk, .. } | PresetArtifacts::Libkrun { disk, .. } => {
             &disk.sha256
         }
         PresetArtifacts::CloudflareWorker { modules, .. } => &modules.sha256,
-        PresetArtifacts::CloudflareContainer { image } => &image.sha256,
     }
 }
 

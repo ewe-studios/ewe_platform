@@ -26,6 +26,9 @@ pub struct CloudflarePresetDeployment {
 
 impl CloudflarePresetDeployment {
     /// Read the deployer inputs from a resolved catalog entry.
+    ///
+    /// # Errors
+    /// Returns an error when the entry belongs to a native target.
     pub fn for_entry(entry: &PresetEntry) -> Result<Self, NamedHostError> {
         match &entry.artifacts {
             PresetArtifacts::CloudflareWorker { modules, image } => Ok(Self {
@@ -47,6 +50,9 @@ impl CloudflarePresetDeployment {
     /// Return the registry image that the deployer receives.
     ///
     /// The catalog stores the repository and the exact digest.
+    ///
+    /// # Errors
+    /// Returns an error when the target changed or the image has no repository.
     pub fn container_image(&self, target: PresetTarget) -> Result<ContainerImage, NamedHostError> {
         if self.target != target {
             return Err(io_failure("the preset target changed during deployment"));

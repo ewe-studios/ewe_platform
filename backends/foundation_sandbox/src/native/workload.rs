@@ -467,7 +467,7 @@ where
 fn deploy_cloudflare_preset(
     _ctx: &Ctx,
     request: &DeployRequest,
-    selected: preset::CloudflarePresetSelection,
+    selected: &preset::CloudflarePresetSelection,
     _limits: &SandboxLimits,
     _progress: Arc<dyn Fn(DeployProgress) + Send + Sync>,
 ) -> Result<WorkloadResult, NamedHostError> {
@@ -489,7 +489,7 @@ fn deploy_cloudflare_preset(
 fn deploy_cloudflare_preset(
     _ctx: &Ctx,
     _request: &DeployRequest,
-    _selected: preset::CloudflarePresetSelection,
+    _selected: &preset::CloudflarePresetSelection,
     _limits: &SandboxLimits,
     _progress: Arc<dyn Fn(DeployProgress) + Send + Sync>,
 ) -> Result<WorkloadResult, NamedHostError> {
@@ -498,6 +498,10 @@ fn deploy_cloudflare_preset(
     ))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "the unit keeps selection, preflight and activation in one audited flow"
+)]
 async fn deploy_program_or_guest<S, T>(
     ctx: &Ctx,
     client: &NamedHostClient,
@@ -520,7 +524,7 @@ where
         match preset::resolve(ctx, &files.source, project, selector, &route.session.probe).await? {
             preset::PresetSelection::Native(preset) => Some(preset),
             preset::PresetSelection::Cloudflare(selected) => {
-                return deploy_cloudflare_preset(ctx, &request, selected, &limits, progress);
+                return deploy_cloudflare_preset(ctx, &request, &selected, &limits, progress);
             }
         }
     } else {

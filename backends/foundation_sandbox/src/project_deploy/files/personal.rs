@@ -111,6 +111,10 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
     ///
     /// # Errors
     /// Returns an error if the plan, provider resources, or Access identity cannot be verified.
+    #[expect(
+        clippy::too_many_lines,
+        reason = "the provisioning steps must stay ordered for the saved receipt"
+    )]
     pub async fn provision_personal_worker(
         &self,
         ctx: &Ctx,
