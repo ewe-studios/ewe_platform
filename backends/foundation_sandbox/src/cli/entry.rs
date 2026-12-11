@@ -110,6 +110,9 @@ pub fn run_linked(monitor: MonitorEntry) -> i32 {
     })
 }
 
+// Some feature profiles never read the runtime; the profiles that read it
+// move it into the context. Clippy asks for a reference in the others.
+#[allow(clippy::needless_pass_by_value)]
 fn run_with(runtime: Runtime) -> i32 {
     #[cfg(not(feature = "control"))]
     let _ = runtime;

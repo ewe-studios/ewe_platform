@@ -1009,8 +1009,13 @@ runs = [""]
 # kills Cargo with signal 9 (#1561). Bound the depth to one: the powerset
 # checks each feature alone, and the named profiles below check the supported
 # feature interactions. The bound excludes the all-features run.
+#
+# `cli` only adds clap. A profile with `cli` and no command role has no
+# subcommands, so it does not compile. The named profiles check `cli` with
+# `control`, `provider`, `slave` and `installer`.
 powerset = true
 powerset-depth = 1
+powerset-exclude = ["cli"]
 wasm = "enforce"
 wasm-runs = ["", "--no-default-features", "--no-default-features --features control,cloudflare", "--no-default-features --features deployment-registry-do-sql", "--no-default-features --features control,host-registry-do-sql"]
 runs = [

@@ -162,3 +162,10 @@ The Git attribute preserves the original protocol bytes on each host.
 The consolidated candidate passes four local checks for Google Cloud Key Management Service (KMS).
 These checks cover name collisions, partial creation, cleanup retries, and the emulator deployment.
 Live Google Cloud verification of this candidate remains pending.
+
+## Sandbox package feature powerset
+
+The `powerset-depth` setting bounds the Cargo Hack combination list.
+`foundation_sandbox` uses `powerset = true` with depth one and keeps its named profiles.
+The sandbox Clippy step runs in the CI image with a 16 GB memory cap on Dark Tower.
+The hosted Linux package job remains the final proof.

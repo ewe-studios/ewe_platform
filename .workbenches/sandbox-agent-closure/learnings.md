@@ -53,3 +53,19 @@ A scheduled version cannot encrypt or decrypt.
 The provider verifies the destruction state of each owned version.
 The test ring and key metadata remain in the project.
 [Key version states](https://docs.cloud.google.com/kms/docs/key-states)
+
+## Sandbox package feature powerset
+
+Cargo Hack builds the complete feature combination list in memory before it runs the first check.
+The sandbox package has 38 features at master, so the unrestricted powerset needs about 2^38 combinations.
+A run in the CI image with a 16 GB memory cap ends with an out-of-memory kill.
+Docker records `OOMKilled=true` and exit code 137. The hosted runner reports signal 9.
+The `powerset-depth` setting bounds the list. Depth one checks each feature alone.
+A bound also excludes the all-features run, because that run enables more features than the bound.
+[Issue 1561](https://github.com/ewe-studios/ewe_platform/issues/1561)
+
+Master also failed the sandbox Clippy step before the powerset ran.
+Four lints blocked profiles that CI runs: `needless_pass_by_value` in the runtime helpers (#1972),
+`dead_code` for the release root (#1973), `dead_code` in the shared test pool (#1974),
+and `too_many_arguments` in the WireGuard enrollment (#1971).
+The fixes annotate the intended by-value runtime and the helpers that a narrow feature set does not use.
