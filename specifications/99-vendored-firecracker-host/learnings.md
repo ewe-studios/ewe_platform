@@ -303,3 +303,45 @@ Its matching jailer started the monitor from an administrator-owned install dire
 The public catalog checksum was `fd9f6e749db32ff93c2fc848a50f5abd6c6a4b842c15cb9f9ec6bccc0287eb89`.
 The catalog contained four guest images and four kernel entries. It contained no workload presets.
 [Release assets](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.9)
+
+## 2026-12-12
+
+### Release manifest signing
+
+OpenSSL 3.5 adds ML-DSA. The command `openssl pkeyutl -sign -rawin` signs the exact manifest bytes.
+The `-rawin` option is required for ML-DSA. The verify command uses the same option.
+The private key is an ML-DSA-65 key. The public key is in the repository.
+
+The key ID is the SHA-256 of the public key in DER form.
+The computed key ID matched the owner key ID
+`58299b457800e7e0a3a6b696b5c5f2fa09f1fbef28d334ffc1058c16108f14cc`.
+
+A Mac can select LibreSSL as the default `openssl`.
+LibreSSL has no ML-DSA support. The script rejects LibreSSL and requires OpenSSL
+3.5 or later.
+This Mac uses OpenSSL 4.1.1. The tests use its ML-DSA-65 support.
+
+Ubuntu 24.04 supplies OpenSSL 3.0. The release job builds OpenSSL 3.5.9 from the
+official source archive and puts it first on the path.
+The source build uses `no-shared` and `no-tests`. The installed `openssl`
+binary is then self-contained.
+
+The 1Password document item uses
+`op document get <item> --vault <vault> --out-file <file> --file-mode 0600`.
+An `op://vault/item/field` reference uses `op read`.
+The service account token stays in the `OP_SERVICE_ACCOUNT_TOKEN` environment
+variable. The script never prints the token or the private key.
+
+Verification rebuilds the manifest and compares it byte for byte with the signed
+file. This detects a changed asset without a JSON parser.
+Signing to a temporary file and moving it into place after verification prevents
+an unverified signature file.
+
+The release job signs every regular file in `dist`.
+The `attach-binaries` task rejects an unexpected file in `dist`, so the manifest
+lists the same files that the release contains.
+
+The nearest script-test convention is `ci/test_sandbox_package_install.py`.
+The new `ci/test_sign_release.py` follows it: Python `unittest`, a temporary
+directory, and a subprocess call to the shell script.
+The test uses a fake `gh` and never contacts GitHub or 1Password.

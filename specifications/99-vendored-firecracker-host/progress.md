@@ -454,3 +454,43 @@ Dark Tower installed the public catalog and fetched the runtime assets.
 The jailed Firecracker guest returned Linux `6.1.155` and Alpine `3.22.8`.
 The libkrun guest returned `libkrun-release`.
 The test confirmed cleanup of the private jail and control group.
+
+## 2026-12-12
+
+### Release manifest signing
+
+The `scripts/sandbox/sign-release.sh` script builds `operator-release.json`.
+It hashes each release asset as a stream and sorts the entries by name.
+It signs the manifest with ML-DSA-65.
+It verifies the signature with the public key in the same run.
+It uploads only the manifest and the signature with `gh release upload`.
+The script fails closed. It publishes nothing when a check fails.
+The limits are options. `--max-asset-bytes` defaults to 268435456 bytes.
+`--max-manifest-bytes` defaults to 1048576 bytes.
+
+The public key is `scripts/sandbox/release-key.pub`.
+The key ID is `58299b457800e7e0a3a6b696b5c5f2fa09f1fbef28d334ffc1058c16108f14cc`.
+The private key is the document item `ewe-platform-release-signing-key`
+in the `ewe-platform-release` vault.
+The read-only service account `ewe-platform-release-signer` has `read_items`
+access to that vault.
+The release workflow uses the `OP_SERVICE_ACCOUNT_TOKEN` secret and the
+`RELEASE_SIGNING_KEY_OP_REF` repository variable.
+
+The `ci/test_sign_release.py` test generates a throwaway ML-DSA-65 key.
+It checks the manifest, the signature, and these failures: an absent key, a bad
+public key, a changed asset, an asset above the limit, and an upload without a
+verified signature.
+All seven tests pass.
+
+The `release.yaml` publish job installs OpenSSL 3.5, runs the script test, and
+signs the tagged release. It fails with a clear error when the secret or the
+variable is absent. It does not publish an unsigned release silently.
+The `docs/release-signing.md` guide records both signing tracks.
+The `docs/releasing.md` file names the secret, the variable, and the guide.
+
+Remaining work:
+
+1. The owner must add the GitHub secret and the repository variable.
+2. The install-time trust set and the signature check are a separate change.
+   [Installer signature gap](https://github.com/ewe-studios/ewe_platform/issues/1991)
