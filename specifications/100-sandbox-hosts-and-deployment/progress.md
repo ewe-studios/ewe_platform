@@ -2067,3 +2067,12 @@ Remaining gaps:
 - #2007 (low): the project task opens a Docker client for a registry-only preset.
 - The Windows guest check did not run. Another session held the Windows platform guest on Dark
   Tower.
+
+### Split the libkrun preset install test (#2023) (2026-12-12)
+
+Strict Clippy rejected the 229-line `libkrun_only_install_stages_libkrun_preset_images` test.
+The test now uses focused helpers: `preset_disk`, `write_guest_archive`, `write_kernel_archive`,
+`guest_preset_entry`, `docker_preset_entry`, `cloudflare_worker_preset_entry`,
+`write_preset_catalog`, and `install_libkrun_fixture`.
+The test keeps both assertions and the libkrun-only staging behavior.
+The strict `operator-cli,testing --all-targets --no-deps -- -D warnings` run passes on Dark Tower.
