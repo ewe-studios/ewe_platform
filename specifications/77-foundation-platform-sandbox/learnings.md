@@ -2869,3 +2869,10 @@ Test both conditions together. The guest can still need time to start its model 
 - Do not run `cargo fmt -p` for a narrow change. It reformatted unrelated files, and the
   change was reverted. CI reports formatting but does not enforce it for this crate.
   Keep the diff small.
+
+### Stage preset uploads through the injected file system
+
+The managed-storage boundary forbids direct `std::fs` calls under `project_deploy/`.
+`NativeFs` sits in `Ctx`. `SyncFs` gives a synchronous `VfsFileSystem` over it.
+A small `Read`/`Write` adapter keeps the archive extraction streaming.
+The preset task tests store a host `NativeFs` in the context.
