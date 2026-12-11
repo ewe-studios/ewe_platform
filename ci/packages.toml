@@ -37,6 +37,20 @@
 #   powerset        = true    run `cargo hack --feature-powerset` in the clippy
 #                             and test steps. Every feature combination runs.
 #                             Needs `cargo-hack` in the CI image. Default false.
+#   powerset-depth  = 1       the deepest feature combination the powerset
+#                             checks. Unset (the default) checks every
+#                             combination, the cargo-hack default. Cargo Hack
+#                             builds the complete combination list in memory
+#                             before the first check. A package with many
+#                             features must bound this, or the runner kills
+#                             Cargo with signal 9 (issue #1561). `1` checks each
+#                             feature alone. A bound also excludes the
+#                             all-features run, because that run enables more
+#                             features than the bound.
+#   powerset-steps  = ["clippy"]  the steps that run the powerset. The default
+#                             is ["build","clippy","test"], which is every step
+#                             that supports a powerset. Use it to keep an
+#                             expensive test suite on its named `runs`.
 #   powerset-exclude = ["a","b"]    omit these features from the powerset.
 #                             Plan checks each name against the package features.
 #   powerset-exclusive = ["a,b"]  feature groups that must not be enabled
@@ -163,8 +177,10 @@ test = "enforce"
 # compile for Cloudflare Workers opt in below.
 wasm = "off"
 runs = [""]
-# Run every feature combination in the clippy and test steps.
+# Run the feature powerset in the clippy and test steps.
 # A package with mutually exclusive features sets this to false and states why.
+# A package with many features sets `powerset-depth` so Cargo Hack does not
+# build an unbounded combination list in memory (#1561).
 powerset = true
 timeout-minutes = 60
 # A doc-test holds the Cargo build-unit locks while it reads its inputs, so a
@@ -991,7 +1007,24 @@ runs = [""]
 # `Provider` facade (spec 77 feature 06).
 # The operator, guest, and Worker use distinct build profiles.
 # Test the supported combinations on their execution targets.
-powerset = false
+# The generated Firecracker API groups give this package 38 features. An
+# unrestricted powerset needs about 2^38 combinations, and Cargo Hack builds
+# that complete list in memory before the first check. The 16 GB runner then
+# kills Cargo with signal 9 (#1561). Bound the depth to one: the powerset
+# checks each feature alone, and the named profiles below check the supported
+# feature interactions. The bound excludes the all-features run.
+#
+# `cli` only adds clap. A profile with `cli` and no command role has no
+# subcommands, so it does not compile. `native-lan` and `native-wireguard` add
+# the native transport for the operator CLI; their helpers stay unused until a
+# CLI role is enabled. The named profiles check all three features with the
+# roles that use them.
+powerset = true
+powerset-depth = 1
+powerset-exclude = ["cli", "native-lan", "native-wireguard"]
+# The test step keeps its named runs. A depth-one test powerset would run the
+# suite for every feature and exceed the 60-minute package timeout.
+powerset-steps = ["clippy"]
 wasm = "enforce"
 wasm-runs = ["", "--no-default-features", "--no-default-features --features control,cloudflare", "--no-default-features --features deployment-registry-do-sql", "--no-default-features --features control,host-registry-do-sql"]
 runs = [

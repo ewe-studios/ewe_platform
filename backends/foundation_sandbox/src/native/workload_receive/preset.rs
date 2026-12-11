@@ -106,6 +106,8 @@ async fn installed_catalog(ctx: &Ctx) -> SandboxResult<foundation_sandbox_releas
 }
 
 #[cfg(not(all(unix, feature = "installer-runtime", feature = "images")))]
+// The stub keeps the async shape of the installed-catalog definition above.
+#[allow(clippy::unused_async)]
 async fn installed_catalog(_ctx: &Ctx) -> SandboxResult<foundation_sandbox_release::Catalog> {
     Err(SandboxError::UnsupportedCapability {
         capability: "installed workload preset catalog".into(),
