@@ -11,6 +11,7 @@ mod apple;
 mod archive;
 mod bindings;
 pub mod device;
+pub mod fixture;
 pub mod output;
 pub mod project;
 mod publish;
@@ -43,8 +44,9 @@ pub struct NativeBuildEnv {
     home: Option<OsString>,
     temporary_dir: PathBuf,
     android_build_type_staging: bool,
+    android_sdk: Option<(OsString, OsString, OsString)>,
     resource_cargo_profile: Option<String>,
-    cargo_target_environment: Vec<(OsString, OsString)>,
+    cargo_environment: Vec<(OsString, OsString)>,
     resource_destination: Option<PathBuf>,
     resource_payload: Option<OsString>,
 }
@@ -69,8 +71,9 @@ impl NativeBuildEnv {
             home: None,
             temporary_dir: PathBuf::from("/tmp"),
             android_build_type_staging: false,
+            android_sdk: None,
             resource_cargo_profile: None,
-            cargo_target_environment: Vec::new(),
+            cargo_environment: Vec::new(),
             resource_destination: None,
             resource_payload: None,
         }
@@ -89,9 +92,18 @@ impl NativeBuildEnv {
             .filter(|key| !key.is_empty());
         env.home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"));
         env.temporary_dir = std::env::temp_dir();
+        let sdk = std::env::var_os("ANDROID_HOME").or_else(|| std::env::var_os("ANDROID_SDK_ROOT"));
+        let ndk =
+            std::env::var_os("ANDROID_NDK_HOME").or_else(|| std::env::var_os("ANDROID_NDK_ROOT"));
+        env.android_sdk = sdk
+            .zip(ndk)
+            .zip(std::env::var_os("PATH"))
+            .map(|((sdk, ndk), path)| (sdk, ndk, path));
         env.android_build_type_staging =
             std::env::var_os("EWE_ANDROID_BUILD_TYPE_STAGING").is_some_and(|value| value == "1");
-        env.cargo_target_environment = [
+        env.cargo_environment = [
+            "CARGO_HOME",
+            "RUSTUP_HOME",
             "CARGO_TARGET_DIR",
             "CARGO_BUILD_TARGET_DIR",
             "CARGO_BUILD_BUILD_DIR",
@@ -187,6 +199,10 @@ impl NativeBuildEnv {
         cmd
     }
 
+    pub(super) fn absolute_path(&self, path: &Path) -> PathBuf {
+        self.start.join(path)
+    }
+
     /// Find the enclosing source workspace.
     ///
     /// # Errors
@@ -240,6 +256,11 @@ pub fn add_apple_build(set: &mut TaskSet) -> TaskResult {
 /// Returns task registration errors.
 pub fn release_set() -> Result<TaskSet, TaskError> {
     let mut set = TaskSet::new("foundation_ui_native").with_namespace("native");
+    set.add(
+        "fixture:prepare",
+        "Prepare iOS or Android fixture artifacts",
+        fixture::command,
+    )?;
     starter::register(
         &mut set,
         "release:test-ios-starter",

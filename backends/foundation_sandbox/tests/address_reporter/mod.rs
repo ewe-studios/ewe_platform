@@ -6,6 +6,7 @@ mod gateway_https;
 mod http_fixture;
 #[cfg(all(not(target_family = "wasm"), feature = "address-reporter-service"))]
 mod native_service;
+mod router_wan;
 #[cfg(all(not(target_family = "wasm"), feature = "address-reporter-cloudflare"))]
 mod zone_types;
 

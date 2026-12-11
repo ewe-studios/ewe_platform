@@ -41,14 +41,34 @@ pack() {
     )
 }
 
-cp "$recipe_dir/guest/Sandboxfile" "$working/"
-(
-    cd "$working"
-    "$operator" image build --size-mib 128 .
-    cd builds
-    sha256sum -c guest.sha256
-)
-pack "linux-build-$tag-$arch.tar.gz" "$working/builds" guest.ext4 guest.json guest.sha256
+build_guest() {
+    local recipe_name=$1 archive_prefix=$2
+    local guest="$working/$recipe_name"
+    mkdir "$guest"
+    cp "$recipe_dir/$recipe_name/Sandboxfile" "$guest/"
+    (
+        cd "$guest"
+        if [[ "$recipe_name" == python ]]; then
+            unshare --map-auto --map-root-user "$operator" image build --release-recipe --size-mib 128 .
+        else
+            "$operator" image build --size-mib 128 .
+        fi
+        cd builds
+        sha256sum -c guest.sha256
+        if [[ "$recipe_name" == python ]]; then
+            debugfs -R 'dump /usr/local/bin/python3.12 interpreter' guest.ext4
+            test -s interpreter
+            case "$arch" in
+                x86_64) LC_ALL=C readelf -h interpreter | grep -F 'Advanced Micro Devices X86-64' ;;
+                aarch64) LC_ALL=C readelf -h interpreter | grep -F 'AArch64' ;;
+            esac
+        fi
+    )
+    pack "$archive_prefix-$tag-$arch.tar.gz" "$guest/builds" guest.ext4 guest.json guest.sha256
+}
+
+build_guest guest linux-build
+build_guest python python-build
 
 for driver in firecracker libkrun; do
     recipe="$working/$driver"

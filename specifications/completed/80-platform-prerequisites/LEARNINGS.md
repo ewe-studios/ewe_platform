@@ -110,3 +110,12 @@ files for optional reverse edges. Cargo checks the package graph, not the enable
   runs, so they rotted. A feature that CI never builds is not supported.
   Issue #630 records both.
 
+
+## Keep the workspace versions in offline fixtures
+
+An empty fixture lockfile makes Cargo select versions from the cached registry.
+The hosted cache had only the locked, yanked Serde 1.0.229 release.
+The resolver stopped before the migration macro could report its error.
+Seed the temporary lockfile from the workspace. Resolve the reduced graph offline.
+The locked compiler call then reaches the migration macro.
+[Issue #1544](https://github.com/ewe-studios/ewe_platform/issues/1544)

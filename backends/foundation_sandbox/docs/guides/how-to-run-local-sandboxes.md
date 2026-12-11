@@ -87,7 +87,8 @@ See the [local acceptance record](README.md#local-operations) for verified relea
 
 ## Find the local control plane
 
-Start the default local socket with `ewe_sandbox serve`. Use another terminal for client commands.
+Start the local management listener with `ewe_sandbox serve`. Use another terminal for client commands.
+Unix hosts use a socket. Windows operators with named pipe support use a private pipe for the current account.
 
 ```bash
 ewe_sandbox hosts
@@ -98,17 +99,36 @@ The `local` row shows the endpoint that replied to the authenticated probe.
 Saved remote hosts also appear. A failed probe appears as `registered (ping failed)`.
 Use `hosts --probe-timeout-seconds 10` to change the total probe time.
 
-Start an encrypted local network listener by supplying its address and port.
+Add an encrypted loopback listener while keeping the private Unix socket.
 
 ```bash
 ewe_sandbox serve --address 127.0.0.1 --port 7072
 ```
 
-Another command from the same account uses this listener without an invitation.
-The server publishes `.server` in the sandbox configuration directory after it binds.
-The client reads this record first. If the record is absent, it tries the default local socket.
+In another terminal, run both commands from the same account.
+
+```bash
+ewe_sandbox list
+ewe_sandbox list --local-transport https
+```
+
+The first command uses the private socket. The second uses the managed client certificate.
+Both commands show the same guests. The server publishes their management endpoints in `.server.json`.
+The discovery record contains no secret values. The client also reads the previous `.server` format.
 An invalid record or failed identity check stops the command.
-Use `--host NAME` or `--connect ADDRESS` to select another endpoint.
+
+`--listen tcp:127.0.0.1:7072` also adds a network listener and keeps the private socket.
+Use `--socket PATH` on Unix to change the socket. Use `--no-socket` for network-only service on either platform.
+On Windows the pipe name comes from the current account and the configuration directory.
+With an explicit certificate and bearer token, register that endpoint with `hosts add https` first.
+A network-only bare List uses one authorized profile with the same endpoint and identity.
+Use `--host NAME` or `--connect ADDRESS` to select a different control plane.
+
+A second control plane needs a different configuration directory and socket.
+An occupied local endpoint stops startup. Use a different configuration directory for a second private listener.
+On Windows, `ewe_sandbox list` selects the private pipe. Use `--local-transport https` to select an authorized network entry.
+
+The [separate-process fixture](../../tests/cli/entry.rs) checks both local discovery transports and orderly removal.
 
 The default configuration directory is `$HOME/config/ewe_sandbox`.
 Set `EWE_SANDBOX_CONFIG_DIR` in both processes to use another directory.

@@ -7,7 +7,7 @@ use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use ed25519_compact::{KeyPair, Seed};
-use foundation_ai_agentrpc::host::native::OperatorKeyConfig;
+use foundation_ai_agentrpc::host::native::{OperatorKeyConfig, RunningServer};
 use foundation_ai_agentrpc::keys::KekConfig;
 use foundation_ai_agentrpc::proto::v1::__buffa::oneof::enroll_request::Credential;
 use foundation_ai_agentrpc::proto::v1::EnrollResponse;
@@ -194,6 +194,65 @@ async fn use_access_secret(url: &str, fingerprint: &str, token: &str) -> Connect
         .map(|reply| reply.msg.status)
 }
 
+async fn verify_restarted_credentials(
+    restarted: &RunningServer,
+    previous_token: &SignedSecret,
+    previous_access_secret: &str,
+    expected_kid: Option<&str>,
+) {
+    let bootstrap = restarted
+        .bootstrap_url()
+        .expect("restart enrollment address");
+    let fingerprint = restarted.tls_fingerprint().expect("restart fingerprint");
+    let base_url = format!("https://{}", restarted.local_addr());
+    let previous_result = enroll(bootstrap, fingerprint, previous_token, 8).await;
+    let previous_access = use_access_secret(&base_url, fingerprint, previous_access_secret).await;
+
+    if expected_kid.is_none() {
+        assert_eq!(
+            previous_result
+                .expect_err("override excludes archived signer")
+                .current_context()
+                .code(),
+            Code::Unauthenticated
+        );
+        assert_eq!(
+            previous_access
+                .expect_err("override excludes archived bearer")
+                .current_context()
+                .code(),
+            Code::Unauthenticated
+        );
+    } else {
+        previous_result.expect("previous indexed enrollment token survives rotation");
+        assert_eq!(
+            previous_access.expect("previous bearer survives rotation"),
+            "serving"
+        );
+    }
+
+    let next = restarted
+        .issue_enroll_secret(Duration::from_secs(600))
+        .expect("current token");
+    assert_eq!(next.kid(), expected_kid);
+    if expected_kid.is_none() {
+        assert_ne!(next.public_key(), previous_token.public_key());
+    }
+    let next_enrollment = enroll(bootstrap, fingerprint, &next, 9)
+        .await
+        .expect("current enrollment");
+    let next_access =
+        SignedSecret::decode(&next_enrollment.access_secret, &DecodeLimits::default())
+            .expect("current access token");
+    assert_eq!(next_access.kid(), next.kid());
+    assert_eq!(
+        use_access_secret(&base_url, fingerprint, &next_enrollment.access_secret)
+            .await
+            .expect("current bearer"),
+        "serving"
+    );
+}
+
 async fn enroll_before_rotation(
     state: &std::path::Path,
     ctx: &Ctx,
@@ -329,61 +388,14 @@ async fn verify_rotation(use_override: bool) {
     assert_ne!(previous_kid, current.kid());
 
     let restarted = restart_after_rotation(state, &kek, use_override, ctx).await;
-    let bootstrap = restarted
-        .bootstrap_url()
-        .expect("restart enrollment address");
-    let fingerprint = restarted.tls_fingerprint().expect("restart fingerprint");
-    let base_url = format!("https://{}", restarted.local_addr());
-    let previous_result = enroll(bootstrap, fingerprint, &previous_token, 8).await;
-    let previous_access =
-        use_access_secret(&base_url, fingerprint, &enrollment.access_secret).await;
-
-    if use_override {
-        assert_eq!(
-            previous_result
-                .expect_err("override excludes archived signer")
-                .current_context()
-                .code(),
-            Code::Unauthenticated
-        );
-        assert_eq!(
-            previous_access
-                .expect_err("override excludes archived bearer")
-                .current_context()
-                .code(),
-            Code::Unauthenticated
-        );
-    } else {
-        previous_result.expect("previous indexed enrollment token survives rotation");
-        assert_eq!(
-            previous_access.expect("previous bearer survives rotation"),
-            "serving"
-        );
-    }
-
-    let next = restarted
-        .issue_enroll_secret(Duration::from_secs(600))
-        .expect("current token");
-    let expected_kid = current.kid();
-    if use_override {
-        assert_eq!(next.kid(), None);
-        assert_ne!(next.public_key(), previous_token.public_key());
-    } else {
-        assert_eq!(next.kid(), Some(expected_kid.as_str()));
-    }
-    let next_enrollment = enroll(bootstrap, fingerprint, &next, 9)
-        .await
-        .expect("current enrollment");
-    let next_access =
-        SignedSecret::decode(&next_enrollment.access_secret, &DecodeLimits::default())
-            .expect("current access token");
-    assert_eq!(next_access.kid(), next.kid());
-    assert_eq!(
-        use_access_secret(&base_url, fingerprint, &next_enrollment.access_secret)
-            .await
-            .expect("current bearer"),
-        "serving"
-    );
+    let current_kid = current.kid();
+    verify_restarted_credentials(
+        &restarted,
+        &previous_token,
+        &enrollment.access_secret,
+        (!use_override).then_some(current_kid.as_str()),
+    )
+    .await;
 
     if !use_override {
         verify_expiration(

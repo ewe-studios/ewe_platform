@@ -1429,3 +1429,11 @@ The main workspace excludes the simulation crate so its tests use a single-threa
 Cargo inherits dependencies from the current workspace only.
 The simulation manifest declares the local authentication crate at the same version as the main workspace.
 The locked metadata check detects invalid inheritance before the crate matrix runs.
+
+### Share agent state between local listeners
+
+Registrar endpoint declarations describe where a service listens. The child service must bind those endpoints itself.
+The agent manifest now supplies the optional Unix socket path to the native host.
+Both listeners route requests to one agent service. The socket restricts access through its owner permissions.
+The network listener retains its existing loopback restriction.
+The host tracks the socket inode and removes only its own socket during shutdown.

@@ -1,12 +1,19 @@
 //! Generate browser runtime scripts for a Cargo consumer.
 pub use crate::binding_build::bindings;
-use crate::runtime_build::{generate, MINIFIED, READABLE};
-use std::{fs, io, path::Path, prelude::rust_2021::*};
+use crate::runtime_build::{generate, stage_tooling, MINIFIED, READABLE, TOOLING_ENTRY, TOOLS};
+use std::{
+    fs,
+    io::{self, Write},
+    path::{Path, PathBuf},
+    prelude::rust_2021::*,
+};
+
+pub use crate::runtime_build::tooling_sources as application_tool_sources;
 
 /// Version shared by Cargo and the public JavaScript package.
 pub const RUNTIME_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Build the classic browser runtime in the calling package's Cargo output directory.
+/// Build the classic browser runtime and its optional tooling script in the calling package's Cargo output directory.
 ///
 /// # Errors
 /// Returns a missing output directory, source, or bundling error.
@@ -43,11 +50,19 @@ fn copy_runtime(runtime: &Path, destination: &Path) -> io::Result<()> {
         let entry = entry?;
         let name = entry.file_name();
         if entry.path().extension().is_some_and(|ext| ext == "js")
-            && [READABLE, MINIFIED, "bundle.js"]
+            && [READABLE, MINIFIED, TOOLS, "bundle.js"]
                 .iter()
                 .all(|skip| name != *skip)
         {
             fs::copy(entry.path(), destination.join(&name))?;
+        }
+    }
+    let output = destination.join("inspection");
+    fs::create_dir_all(&output)?;
+    for entry in fs::read_dir(runtime.join("inspection"))? {
+        let entry = entry?;
+        if entry.path().extension().is_some_and(|ext| ext == "js") {
+            fs::copy(entry.path(), output.join(entry.file_name()))?;
         }
     }
     Ok(())
@@ -67,4 +82,28 @@ pub fn application_sources(destination: &Path) -> io::Result<()> {
     )?;
     std::println!("cargo:rerun-if-changed={}", runtime.display());
     Ok(())
+}
+
+/// Stage a browser entry that loads the application's entry and the shared tools.
+/// The application entry must be a file in `destination`.
+///
+/// # Errors
+/// Returns an error for an invalid entry path or a failed staging write.
+pub fn application_tools(entry: &Path, destination: &Path) -> io::Result<PathBuf> {
+    let name = entry
+        .file_name()
+        .and_then(std::ffi::OsStr::to_str)
+        .filter(|_| entry.parent() == Some(destination))
+        .ok_or_else(|| {
+            io::Error::other("Expected an application script in the staging directory")
+        })?;
+    let application = serde_json::to_string(&format!("./{name}"))?;
+    let tooling = destination.join("ewe-tooling");
+    fs::create_dir(&tooling)?;
+    stage_tooling(&tooling)?;
+    let output = destination.join("ewe-tools-entry.js");
+    let mut wrapper = fs::File::create_new(&output)?;
+    writeln!(wrapper, "import {application};")?;
+    writeln!(wrapper, "import \"./ewe-tooling/{TOOLING_ENTRY}\";")?;
+    Ok(output)
 }

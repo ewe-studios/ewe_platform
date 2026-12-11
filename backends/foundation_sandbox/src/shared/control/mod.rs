@@ -88,7 +88,6 @@ pub use stop::{kill_record, reap_exited, spawn_detached, start_watcher, stop_rec
 /// # Errors
 /// [`crate::shared::error::SandboxError::HostNotConfigured`] when the context
 /// holds no environment with a timer.
-#[cfg(feature = "control")]
 pub(crate) async fn wait_until(
     deadline: foundation_compact::Instant,
     ctx: &foundation_context::Ctx,

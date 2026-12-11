@@ -27,6 +27,8 @@ class MainActivity : ComponentActivity() {
 {% if COMPOSED %}        installSplashScreen()
 {% endif %}        super.onCreate(savedInstanceState)
         val defaultServer = "http://10.0.2.2:8180/"
+        val indexPath = intent.getStringExtra("index_path") ?: "/"
+        val actions = intent.getStringExtra("server_actions").orEmpty().split(",").filter(String::isNotBlank)
         setContent {
             MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
                 var address by rememberSaveable { mutableStateOf(intent.getStringExtra("server") ?: defaultServer) }
@@ -39,9 +41,15 @@ class MainActivity : ComponentActivity() {
                         onAction = { address = defaultServer },
                     )
 {% else %}                    Text("Invalid server address. Use an http or https address.")
-{% endif %}                } else RemoteEweScreen(endpoint, "open-count", {
-                    NativeCore.remote(NativePlatform.ANDROID, listOf("refresh_count"), it).also { core -> core.installResources(AndroidResourceSource(assets)) }
-                }, modifier = Modifier.safeDrawingPadding())
+{% endif %}                } else if (actions.isEmpty()) {
+                    RemoteEweScreen(endpoint, indexPath, modifier = Modifier.safeDrawingPadding())
+                } else {
+                    RemoteEweScreen(endpoint, indexPath, { transport ->
+                        NativeCore.remote(NativePlatform.ANDROID, actions, transport).also { core ->
+                            core.installResources(AndroidResourceSource(assets))
+                        }
+                    }, modifier = Modifier.safeDrawingPadding())
+                }
             }
         }
     }

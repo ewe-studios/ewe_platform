@@ -75,18 +75,43 @@ fn clear(path: &Path) -> io::Result<()> {
 }
 
 #[cfg(windows)]
-async fn link(ctx: &TaskContext, src: &Path, dst: &Path) -> TaskResult {
-    ctx.exec(
-        ProcessCommand::new("cmd")
-            .args([
-                "/D",
-                "/V:OFF",
-                "/C",
-                r#"mklink /J "%EWE_SUBMODULE_TARGET%" "%EWE_SUBMODULE_SOURCE%""#,
-            ])
-            .env("EWE_SUBMODULE_SOURCE", src)
-            .env("EWE_SUBMODULE_TARGET", dst),
-    )
+fn local_drive_path(path: &Path) -> io::Result<PathBuf> {
+    use std::path::Prefix;
+
+    let mut components = path.components();
+    if let Some(Component::Prefix(prefix)) = components.next() {
+        match prefix.kind() {
+            Prefix::Disk(_) => return Ok(path.to_path_buf()),
+            Prefix::VerbatimDisk(drive) => {
+                let mut local = PathBuf::from(format!("{}:", char::from(drive)));
+                local.push(components.as_path());
+                return Ok(local);
+            }
+            _ => {}
+        }
+    }
+    Err(io::Error::new(
+        io::ErrorKind::InvalidInput,
+        "a baked submodule requires a local drive path",
+    ))
+}
+
+#[cfg(windows)]
+async fn link(_ctx: &TaskContext, src: &Path, dst: &Path) -> TaskResult {
+    let source = local_drive_path(src).map_err(TaskError::operation)?;
+    let destination = local_drive_path(dst).map_err(TaskError::operation)?;
+    blocking::unblock(move || {
+        junction::create(&source, &destination).map_err(|error| {
+            TaskError::operation(io::Error::new(
+                error.kind(),
+                format!(
+                    "Cannot create the junction at {} for {} ({error})",
+                    destination.display(),
+                    source.display()
+                ),
+            ))
+        })
+    })
     .await
 }
 #[cfg(not(windows))]
@@ -125,6 +150,9 @@ async fn checkout(ctx: &TaskContext, root: &Path, path: &str, source: &Path) -> 
         .find(|(_, name)| *name == path)
         .and_then(|(key, _)| key.strip_suffix(".path"))
         .ok_or_else(|| TaskError::operation(format!("No submodule name for {path}")))?;
+    // Git interprets a verbatim Windows path as a remote URL.
+    #[cfg(windows)]
+    let source = &local_drive_path(source).map_err(TaskError::operation)?;
     ctx.exec(
         git(root)
             .arg("config")

@@ -11,6 +11,14 @@ catalog=$(realpath -- "$2")
 source_disk=$(realpath -- "$3")
 expected_digest=$4
 expected_exe=$(realpath -- "${EWE_FIRECRACKER:-$operator}")
+jailed=0
+launch=()
+if [[ ${EWE_SANDBOX_TEST_UNJAILED:-0} == 1 ]]; then
+    export EWE_SANDBOX_ALLOW_UNJAILED=1
+    launch=(--unjailed)
+elif [[ -n ${EWE_SANDBOX_JAIL_ROOT:-} && -z ${EWE_FIRECRACKER:-} ]]; then
+    jailed=1
+fi
 test -x "$operator"
 test -r "$catalog"
 test "$(sha256sum "$source_disk" | cut -d' ' -f1)" = "$expected_digest"
@@ -76,7 +84,7 @@ with socket.socket() as first, socket.socket() as second:
 PYTHON
 )
 create() {
-    "$operator" create --connect "$address" --driver firecracker --rootfs "$work/guest.ext4" \
+    "$operator" create --connect "$address" --driver firecracker "${launch[@]}" --rootfs "$work/guest.ext4" \
         --kernel-name ewe/linux-kernel:6.1.155 --network host --publish "127.0.0.1:$1:8080"
 }
 
@@ -114,9 +122,22 @@ run_guest() {
     "$operator" exec --connect "$address" "$id" -- /usr/local/bin/python3 -c "$guest_service" "$id" </dev/null
     exec {fd}<"$runtime/vmm.log"
     logs+=("$fd")
-    helper=$(cat "$runtime/pid")
-    monitor=$(pgrep -P "$helper" -f 'firecracker|fc_monitor')
-    test "$(readlink "/proc/$monitor/exe")" = "$expected_exe"
+    if (( jailed )); then
+        local jail="$EWE_SANDBOX_JAIL_ROOT/ewe_sandbox/$id/root"
+        local group="/sys/fs/cgroup/$EWE_SANDBOX_JAIL_CGROUP/$id"
+        monitor=$(cat "$runtime/pid")
+        test "$(cat "$jail/ewe_sandbox.pid")" = "$monitor"
+        test "$(stat -Lc '%d:%i' "/proc/$monitor/root")" = "$(stat -Lc '%d:%i' "$jail")"
+        cmp "$operator" "/proc/$monitor/exe"
+        grep -Fx "$monitor" "$group/cgroup.procs"
+        grep -Eq '^NSpid:.*[[:space:]]1$' "/proc/$monitor/status"
+        awk '/^Uid:|^Gid:/' "/proc/$monitor/status"
+        cat "$group/memory.max" "$group/cpu.max" "$group/pids.max"
+    else
+        helper=$(cat "$runtime/pid")
+        monitor=$(pgrep -P "$helper" -f 'firecracker|fc_monitor')
+        test "$(readlink "/proc/$monitor/exe")" = "$expected_exe"
+    fi
     for status in /proc/"$monitor"/task/*/status; do
         grep -E '^Name:|^Seccomp:|^Seccomp_filters:' "$status"
         grep -qE '^Seccomp:[[:space:]]+2$' "$status"
@@ -139,6 +160,10 @@ check_stopped() {
     local id=$1 port=$2 pid
     pid=$(tail -n 1 "$3")
     test ! -e "$work/state/$id"
+    if (( jailed )); then
+        test ! -e "$EWE_SANDBOX_JAIL_ROOT/ewe_sandbox/$id"
+        test ! -e "/sys/fs/cgroup/$EWE_SANDBOX_JAIL_CGROUP/$id"
+    fi
     if kill -0 "$pid" 2>/dev/null; then return 1; fi
     if curl -fsS --max-time 2 "http://127.0.0.1:$port/" >/dev/null 2>&1; then return 1; fi
 }

@@ -12,6 +12,39 @@ use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::serde_helpers::duration_millis_option;
 
+/// How a Firecracker host starts its monitor.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FirecrackerLaunch {
+    /// Use the host launch policy. The linked product requires jailer confinement.
+    #[default]
+    HostDefault,
+    /// Request the direct monitor. The host must allow this mode.
+    Unjailed,
+}
+
+impl FirecrackerLaunch {
+    /// Return whether the request leaves the launch choice to the host.
+    #[must_use]
+    pub fn is_default(&self) -> bool {
+        *self == Self::HostDefault
+    }
+
+    /// Check the requested launch mode against the selected driver.
+    ///
+    /// # Errors
+    /// Returns an invalid spec error if an explicit launch mode names another driver.
+    pub fn validate(self, driver: Option<crate::shared::ids::DriverId>) -> SandboxResult<()> {
+        if self == Self::Unjailed && driver != Some(crate::shared::ids::DriverId::Firecracker) {
+            return Err(invalid(
+                "firecracker_launch",
+                "--unjailed requires the Firecracker driver",
+            ));
+        }
+        Ok(())
+    }
+}
+
 /// What runs a sandbox.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SubstrateKind {
@@ -114,7 +147,7 @@ pub enum ImageRef {
 /// One host TCP listener that relays to a guest service.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PublishedTcpPort {
-    /// The host loopback address and port.
+    /// The host loopback address and port. Docker allocates a port when this is zero.
     pub host: SocketAddrV4,
     /// The guest service port on its network interface.
     pub guest_port: u16,
@@ -128,6 +161,17 @@ pub struct SandboxSpec {
     /// The driver to use, or `None` for the first usable driver in the
     /// configured order.
     pub driver: Option<crate::shared::ids::DriverId>,
+    /// A Firecracker launch request, subject to the host policy.
+    #[serde(default, skip_serializing_if = "FirecrackerLaunch::is_default")]
+    pub firecracker_launch: FirecrackerLaunch,
+    #[cfg(all(
+        target_os = "linux",
+        feature = "firecracker",
+        feature = "cli",
+        feature = "images"
+    ))]
+    #[serde(skip)]
+    pub(crate) build_snapshot: Option<crate::native::firecracker::jailer::BuildSnapshot>,
     /// The parent sandbox of a nested child (feature 11).
     ///
     /// It is `Some` exactly when `driver` is `Some(Nested)`. Each path of the
@@ -149,7 +193,7 @@ pub struct SandboxSpec {
     pub memory_mib: u32,
     /// The network mode. Default [`NetworkMode::None`].
     pub network: NetworkMode,
-    /// The host loopback ports to open for this Firecracker guest.
+    /// The host loopback ports to open for this Firecracker or Docker guest.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub published_tcp: Vec<PublishedTcpPort>,
     /// The DNS servers, used only with [`NetworkMode::Host`].
@@ -276,7 +320,18 @@ impl SandboxSpec {
         }
         let driver = target.or(self.driver);
         self.validate_parent(driver)?;
+        self.firecracker_launch.validate(driver)?;
         self.driver = driver;
+        Ok(())
+    }
+
+    /// Selects a Firecracker launch mode for the current driver.
+    ///
+    /// # Errors
+    /// Returns an invalid specification error if the driver does not support the mode.
+    pub fn select_firecracker_launch(&mut self, launch: FirecrackerLaunch) -> SandboxResult<()> {
+        launch.validate(self.driver)?;
+        self.firecracker_launch = launch;
         Ok(())
     }
 
@@ -296,6 +351,14 @@ impl SandboxSpec {
     pub fn new(rootfs: RootFs) -> Self {
         Self {
             driver: None,
+            firecracker_launch: FirecrackerLaunch::HostDefault,
+            #[cfg(all(
+                target_os = "linux",
+                feature = "firecracker",
+                feature = "cli",
+                feature = "images"
+            ))]
+            build_snapshot: None,
             parent: None,
             nested_host: false,
             rootfs,
@@ -349,6 +412,7 @@ impl SandboxSpec {
         }
 
         self.validate_parent(self.driver)?;
+        self.firecracker_launch.validate(self.driver)?;
 
         // An empty workdir means the default (issue #1031); a value that the
         // caller gives must be absolute and must not leave the root.
@@ -437,25 +501,33 @@ impl SandboxSpec {
 
     /// Checks which addresses this sandbox can publish on the host.
     fn validate_published_ports(&self) -> SandboxResult<()> {
-        if !self.published_tcp.is_empty()
-            && (self.network != NetworkMode::Host
-                || self.driver != Some(crate::shared::ids::DriverId::Firecracker))
+        use crate::shared::ids::DriverId;
+        if self.published_tcp.is_empty() {
+            return Ok(());
+        }
+        let docker = self.driver == Some(DriverId::Docker);
+        if self.network != NetworkMode::Host
+            || !(docker || self.driver == Some(DriverId::Firecracker))
         {
             return Err(invalid(
                 "published_tcp",
-                "publishing a port requires Firecracker and host networking",
+                "publishing a port requires Firecracker or Docker with host networking",
             ));
         }
         let mut addresses = BTreeSet::new();
+        let mut ports = BTreeSet::new();
         for port in &self.published_tcp {
-            if !port.host.ip().is_loopback()
-                || port.host.port() == 0
-                || port.guest_port == 0
-                || !addresses.insert(port.host)
-            {
+            let valid = if docker {
+                port.host.ip() == &std::net::Ipv4Addr::LOCALHOST
+                    && port.host.port() == 0
+                    && ports.insert(port.guest_port)
+            } else {
+                port.host.ip().is_loopback() && port.host.port() != 0 && addresses.insert(port.host)
+            };
+            if !valid || port.guest_port == 0 {
                 return Err(invalid(
                     "published_tcp",
-                    "each published port needs a distinct loopback address and two nonzero ports",
+                    "use distinct nonzero guest ports with Docker-assigned loopback ports or fixed Firecracker loopback ports",
                 ));
             }
         }

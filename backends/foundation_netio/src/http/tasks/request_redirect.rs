@@ -623,10 +623,14 @@ impl<R: DnsResolver + Send + 'static> GetHttpRequestRedirectTask<R> {
         // Blocking fallback (proxy, custom connector, non-unix, or no TLS
         // backend).
         let ctx = self.engine_ctx();
+        let timeout = pool
+            .connector
+            .as_ref()
+            .map(|_| config.timeout_config().connect_timeout);
         let connection = match pool.create_connection_with_proxy(
             &descriptor.request_uri,
             proxy_config,
-            None,
+            timeout,
             &ctx,
         ) {
             Ok(connection) => connection,
@@ -1075,18 +1079,7 @@ impl<R: DnsResolver + Send + 'static> GetHttpRequestRedirectTask<R> {
         }
 
         match next {
-            AfterHead::WriteBody => {
-                let Exchange {
-                    data,
-                    pool,
-                    connection,
-                    reader,
-                    ..
-                } = exchange;
-                self.pending(HttpRequestRedirectState::WriteBody(Some(Box::new((
-                    None, data, pool, connection, reader,
-                )))))
-            }
+            AfterHead::WriteBody => self.write_body_blocking(exchange, None),
             AfterHead::ReadHead => {
                 let idle = IdleDeadline::new(exchange.config.response_head_timeout());
                 self.pending(HttpRequestRedirectState::ReadingHead(Some(Box::new(
@@ -1158,6 +1151,9 @@ impl<R: DnsResolver + Send + 'static> GetHttpRequestRedirectTask<R> {
         exchange: Exchange<R>,
         starters: Option<[IncomingResponseParts; 2]>,
     ) -> Step {
+        if exchange.data.body_readiness.is_some() {
+            return self.start_writing_body(exchange, starters);
+        }
         let Exchange {
             data,
             pool,

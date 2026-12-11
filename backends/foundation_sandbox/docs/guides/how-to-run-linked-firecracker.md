@@ -7,7 +7,7 @@ The linked Linux package runs Firecracker in a separate process of the installed
 
 ## Run the operator
 
-The staged static operator uses the pinned upstream jailer by default.
+The static Linux package uses the pinned upstream jailer by default.
 The administrator provisions Kernel-based Virtual Machine (KVM) access and a Linux control group (cgroup) version 2 subtree.
 The subtree must supply the memory, processor and process-count controllers.
 
@@ -36,12 +36,64 @@ The installer verifies the matching jailer at `cache/tools/jailer` under the con
 The default launch fails if the jailer or its configuration is unavailable.
 The server logs failures to `logs/server.log`. A running guest has console and network logs in its runtime directory.
 
-Use `--unjailed` with `create`, `run` or a prebuilt Firecracker guest deployment to request direct launch.
+Use `--unjailed` with `create`, `run`, `image build`, or a Firecracker guest deployment to request direct launch.
 The host grants direct launch only when its administrator enables it.
 Direct mode keeps the selected guest image, kernel and syscall filters.
 
-The ordinary GNU release retains the existing drivers, including libkrun.
-Selection of the staged static operator for public release needs separate verification.
+A user installation supports clients and host-authorized direct launch.
+Privileged jailed launch uses an administrator-installed package and the configured jail policy.
+
+## Verify the full linked package
+
+The versioned package puts the static operator beside its private GNU libkrun runner.
+The installed layout keeps `bin/ewe_sandbox`, `bin/agent-sandbox-krun`, and
+`lib/ewe-sandbox/` under one version directory.
+Install each version before moving the command link to it.
+Keep older versions while their operators or guests are active.
+The libkrun runner uses the libraries from its own version directory.
+Debian 13 with GNU C library version 2.41 is the verified baseline for libkrun.
+
+The downloader verifies the archive and then checks every member against its manifest.
+An ordinary user can install into the default command and package directories.
+The administrator can install a protected version:
+
+```sh
+sudo bash ./install-release.sh --tag RELEASE_TAG \
+  --package-dir /opt/ewe-sandbox/versions --bin-dir /usr/local/bin --download-only
+```
+
+Supply `--archive /path/to/archive.tar.gz` and its adjacent `.sha256` file for an unpublished package.
+Use the host setup from the preceding section.
+Keep the verified Firecracker jailer and the guest assets in their normal cache.
+
+```sh
+ewe_sandbox install --driver firecracker --release-catalog /path/to/sandbox-release-catalog.json
+ewe_sandbox install --driver firecracker --check
+ewe_sandbox install --driver libkrun --check
+ewe_sandbox serve --driver-order firecracker,libkrun
+```
+
+Run ordinary commands in a second terminal. Use a verified guest disk and the
+matching Firecracker kernel.
+
+```sh
+jailed_id=$(ewe_sandbox create --name jailed-test --driver firecracker \
+  --rootfs /path/to/guest-python.ext4 --kernel /path/to/vmlinux \
+  --memory-mib 256 --workdir /tmp)
+
+krun_id=$(ewe_sandbox create --name krun-test --driver libkrun \
+  --rootfs /path/to/guest-python.ext4 --memory-mib 384 --workdir /tmp)
+
+ewe_sandbox exec "$jailed_id" -- /usr/local/bin/python3 --version
+ewe_sandbox exec "$krun_id" -- /usr/local/bin/python3 --version
+ewe_sandbox stop --require-clean "$jailed_id"
+ewe_sandbox stop --require-clean "$krun_id"
+ewe_sandbox list
+```
+
+The normal operator starts Firecracker under the jailer and starts libkrun through
+the private runner. The fixture supplies no library or runner overrides.
+The standalone `agent-sandbox-slave` is a separate Linux release asset.
 
 ## Build the linked Linux package
 
@@ -55,10 +107,11 @@ the submodule.
 ```sh
 cargo run --locked --profile uat -p foundation_ci -- sandbox-prepare-firecracker
 cargo run --locked --profile uat -p foundation_ci -- check-lockfiles
-EWE_SANDBOX_LINKED_FIRECRACKER=1 bash ci/package_sandbox.sh local-linked-test
+EWE_SANDBOX_FULL_LINUX_PACKAGE=1 bash ci/package_sandbox.sh local-linked-test
 ```
 
-The packaging command builds the GNU linked preview and verifies the embedded Linux guest. It creates
+Install a musl C toolchain and Docker for the full Linux package.
+The command builds the static operator and GNU runner. It verifies the embedded Linux guest and creates
 the archive in `dist/`. The guest has its own static executable and excludes the
 monitor. The linked product has a separate workspace lockfile. If Cargo reports that
 `source/firecracker/src/firecracker/Cargo.toml` or

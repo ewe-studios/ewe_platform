@@ -1,6 +1,7 @@
 //! Swift and Kotlin supply the network session for generated Connect clients.
 use std::{num::NonZeroUsize, sync::Arc};
 
+use foundation_connectrpc::shared::transport::Transport;
 use foundation_connectrpc::{ClientOptions, TransportError};
 use foundation_netio::shared::http::{RequestDescriptor, SimpleHeaders, Status};
 use foundation_ui_connectrpc::{
@@ -171,18 +172,12 @@ impl ConnectSender {
             chunk_bytes,
         };
         let network = PlatformHttpTransport::new(client).with_config(cfg);
-        let opts = ClientOptions::new()
-            .with_read_max_bytes(size)
-            .with_send_max_bytes(size);
-        let actions =
-            ActionsClient::new(Arc::new(network), &base_url, opts).map_err(CoreError::write)?;
-        let sender = ConnectActionTransport::new(
-            actions,
-            foundation_context::Ctx::host(),
-            ClientCaps::native_current(platform.into()),
+        Self::from_transport(
+            Arc::new(network),
+            &base_url,
+            platform,
             WireLimits::default().max_frame_bytes(max),
-        );
-        Ok(Arc::new(Self { sender }))
+        )
     }
 
     /// Sends one action or negotiation request.
@@ -207,6 +202,36 @@ impl HostTransport for ConnectSender {
 }
 
 impl ConnectSender {
+    /// Create a sender over an injected Connect transport.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the endpoint or frame limit is invalid.
+    pub fn from_transport(
+        transport: Arc<dyn Transport>,
+        base_url: &str,
+        platform: NativePlatform,
+        limits: WireLimits,
+    ) -> Result<Arc<Self>, CoreError> {
+        let size = limits
+            .frame_bytes()
+            .checked_mul(2)
+            .and_then(|length| length.checked_add(12))
+            .filter(|_| limits.frame_bytes() > 0)
+            .ok_or_else(|| CoreError::write("Invalid frame limit"))?;
+        let opts = ClientOptions::new()
+            .with_read_max_bytes(size)
+            .with_send_max_bytes(size);
+        let actions = ActionsClient::new(transport, base_url, opts).map_err(CoreError::write)?;
+        let sender = ConnectActionTransport::new(
+            actions,
+            foundation_context::Ctx::host(),
+            ClientCaps::native_current(platform.into()),
+            limits,
+        );
+        Ok(Arc::new(Self { sender }))
+    }
+
     /// Looks up a named service once and returns its action sender.
     ///
     /// # Errors

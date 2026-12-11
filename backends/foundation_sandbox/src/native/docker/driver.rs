@@ -18,25 +18,26 @@ use std::time::Duration;
 use foundation_compact::Instant;
 use foundation_context::Ctx;
 use foundation_core::valtron::{
-    execute, from_future, send, task, Stream as ValtronStream, TaskStatus,
+    Stream as ValtronStream, TaskStatus, execute, from_future, send, task,
 };
-use foundation_deployment_docker::client::body::ProgressStream;
 use foundation_deployment_docker::client::ContainerCreateBody;
+use foundation_deployment_docker::client::body::ProgressStream;
 use foundation_deployment_docker::error::DockerError;
 use foundation_deployment_docker::generated::create::{ContainerCreateResponse, CreateImageInfo};
 use foundation_deployment_docker::generated::json::{
     ContainerConfig, ContainerInspectResponse, HostConfig,
 };
 use foundation_errstacks::ErrorTrace;
-use futures::future::{select, Either};
-use serde_json::{json, Map, Value};
+use futures::future::{Either, select};
+use serde_json::{Map, Value, json};
 
 use crate::native::docker::api::{
-    create_body, is_not_found, map_error, slave_tar, DockerApi, LABEL_SANDBOX_DRIVER,
-    LABEL_SANDBOX_ID,
+    DockerApi, LABEL_SANDBOX_DRIVER, LABEL_SANDBOX_ID, create_body, is_not_found, map_error,
+    slave_tar,
 };
-use crate::native::docker::control::{self, exit_of, read_log_tail, DockerContainerControl};
+use crate::native::docker::control::{self, DockerContainerControl, exit_of, read_log_tail};
 use crate::native::driver_files::{file_error, files, remove_run_dir_logged};
+use crate::shared::BoxFuture;
 use crate::shared::container::{
     ContainerControl, ContainerHandle, ContainerId, ContainerInfo, ContainerResources,
     ContainerStatus,
@@ -52,7 +53,6 @@ use crate::shared::limits::SandboxLimits;
 use crate::shared::spec::{
     GuestArch, NetworkMode, RootFs, RootMode, RootSetup, RootSource, SandboxSpec,
 };
-use crate::shared::BoxFuture;
 use foundation_nativeapis::native::vfs::NativeFs;
 
 /// The port that the slave listens on with the Transmission Control Protocol
@@ -505,7 +505,8 @@ impl SandboxDriver for DockerDriver {
                 remove_run_dir(&ctx, &id).await?;
                 return Ok(None);
             }
-            let substrate = build_substrate(&ctx, &api, &config, &id, &inspected, removal_timeout).await?;
+            let substrate =
+                build_substrate(&ctx, &api, &config, &id, &inspected, removal_timeout).await?;
             Ok(Some(substrate))
         })
     }
@@ -736,6 +737,21 @@ async fn prepare(
     }
     if state.config.link == DockerLink::Tcp && spec.network == NetworkMode::None {
         return fail(state, SandboxError::UnsupportedNetwork).await;
+    }
+    if state.config.link == DockerLink::Tcp
+        && spec
+            .published_tcp
+            .iter()
+            .any(|port| port.guest_port == SLAVE_PORT)
+    {
+        return fail(
+            state,
+            SandboxError::InvalidSpec {
+                field: "published_tcp".into(),
+                reason: "the workload port is reserved for the Docker slave".into(),
+            },
+        )
+        .await;
     }
     let image = match &spec.rootfs {
         RootFs::ContainerImage(image) => image.clone(),
@@ -1064,7 +1080,9 @@ async fn start(
         &plan.id,
         &inspected,
         plan.spec.limits.rpc_timeout,
-    ).await {
+    )
+    .await
+    {
         Ok(substrate) => substrate,
         Err(error) => return fail(state, error).await,
     };
@@ -1318,11 +1336,10 @@ pub fn sandbox_body(plan: &DockerPlan) -> ContainerCreateBody {
         // Sidecar: the image keeps its own entry point and command.
         SlaveMode::Sidecar => (None, None),
     };
-    let exposed_ports = (plan.config.link == DockerLink::Tcp).then(|| {
-        let mut ports = Map::new();
-        ports.insert(format!("{SLAVE_PORT}/tcp"), json!({}));
-        Value::Object(ports)
-    });
+    let port_bindings = sandbox_port_bindings(plan);
+    let exposed_ports = port_bindings
+        .as_ref()
+        .map(|ports| Value::Object(ports.keys().map(|name| (name.clone(), json!({}))).collect()));
     // A nested host gets the paths of its artifacts and its run directory
     // (feature 11, section 6.3). A normal container gets no environment
     // variable (invariant I2).
@@ -1354,17 +1371,6 @@ pub fn sandbox_body(plan: &DockerPlan) -> ContainerCreateBody {
         }
         binds.push(bind);
     }
-    let port_bindings = (plan.config.link == DockerLink::Tcp).then(|| {
-        let mut ports = Map::new();
-        ports.insert(
-            format!("{SLAVE_PORT}/tcp"),
-            json!([{
-                "HostIp": plan.config.publish_address,
-                "HostPort": "0",
-            }]),
-        );
-        Value::Object(ports)
-    });
     // A nested host gets `/dev/kvm` when the daemon's host has it, and still no
     // privilege (invariant I6).
     let devices = plan.kvm_device.then(|| {
@@ -1390,12 +1396,29 @@ pub fn sandbox_body(plan: &DockerPlan) -> ContainerCreateBody {
             .to_string(),
         ),
         pids_limit: Some(plan.config.pids_limit),
-        port_bindings,
+        port_bindings: port_bindings.map(Value::Object),
         privileged: Some(false),
         security_opt: Some(vec!["no-new-privileges".to_string()]),
         ..HostConfig::default()
     };
     create_body(config, host)
+}
+
+fn sandbox_port_bindings(plan: &DockerPlan) -> Option<Map<String, Value>> {
+    let mut ports = Map::new();
+    for port in &plan.spec.published_tcp {
+        ports.insert(
+            format!("{}/tcp", port.guest_port),
+            json!([{"HostIp": "127.0.0.1", "HostPort": "0"}]),
+        );
+    }
+    if plan.config.link == DockerLink::Tcp {
+        ports.insert(
+            format!("{SLAVE_PORT}/tcp"),
+            json!([{"HostIp": plan.config.publish_address, "HostPort": "0"}]),
+        );
+    }
+    (!ports.is_empty()).then_some(ports)
 }
 
 /// Why one Engine call did not give a result.
@@ -1416,7 +1439,7 @@ where
         Err(_) => {
             return Err(CallFailure::Docker(DockerError::Unavailable(
                 "the sandbox host is not configured".to_string(),
-            )))
+            )));
         }
     };
     let deadline = ctx.clock().now() + timeout;

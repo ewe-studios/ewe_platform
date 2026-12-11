@@ -964,8 +964,7 @@ struct ScriptedInner {
     shutdown_exit_always: Mutex<Option<Arc<SimSubstrate>>>,
     shutdown_count: Mutex<usize>,
     info_pending: AtomicBool,
-    /// How many `Info` calls stay pending before the default answer.
-    info_pending_calls: AtomicUsize,
+    info_pending_until_restarts: Mutex<Option<(Arc<SimSubstrate>, usize)>>,
     shutdown_error: Mutex<Option<SandboxError>>,
     unpack_error: Mutex<Option<SandboxError>>,
 }
@@ -1007,7 +1006,7 @@ impl ScriptedSlave {
                 shutdown_exit_always: Mutex::new(None),
                 shutdown_count: Mutex::new(0),
                 info_pending: AtomicBool::new(false),
-                info_pending_calls: AtomicUsize::new(0),
+                info_pending_until_restarts: Mutex::new(None),
                 shutdown_error: Mutex::new(None),
                 unpack_error: Mutex::new(None),
             }),
@@ -1037,13 +1036,15 @@ impl ScriptedSlave {
         self.inner.info_pending.store(true, Ordering::SeqCst);
     }
 
-    /// Makes the next `count` `Info` calls wait forever, then answers.
+    /// Makes `Info` wait until the substrate starts again the specified number of times.
     ///
-    /// A test for the start retry of issue #1361 uses this so the early exit
-    /// wins the readiness race on the first attempts and the slave then
-    /// answers.
-    pub fn with_info_pending_calls(&self, count: usize) {
-        self.inner.info_pending_calls.store(count, Ordering::SeqCst);
+    /// An early exit can cancel a readiness call before the slave receives it.
+    pub fn with_info_pending_until_restarts(&self, substrate: Arc<SimSubstrate>, count: usize) {
+        *self
+            .inner
+            .info_pending_until_restarts
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some((substrate, count));
     }
 
     /// Refuses the next `count` `Info` calls with an input or output error.
@@ -1326,17 +1327,14 @@ impl SlaveService for ScriptedSlave {
         _request: Request<InfoRequest>,
     ) -> ConnectResult<Response<SlaveInfo>> {
         self.record(SlaveCall::Info);
-        if self.inner.info_pending.load(Ordering::SeqCst) {
-            std::future::pending::<()>().await;
-        }
-        if self
+        let waiting_for_restart = self
             .inner
-            .info_pending_calls
-            .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
-                left.checked_sub(1)
-            })
-            .is_ok()
-        {
+            .info_pending_until_restarts
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .is_some_and(|(substrate, count)| substrate.restarts() < *count);
+        if self.inner.info_pending.load(Ordering::SeqCst) || waiting_for_restart {
             std::future::pending::<()>().await;
         }
         let next = self
@@ -2453,73 +2451,78 @@ impl crate::shared::host::ProcessSpawner for FakeProcessSpawner {
     fn spawn(
         &self,
         spec: crate::shared::host::ProcessSpec,
-    ) -> SandboxResult<Box<dyn crate::shared::host::ChildProcess>> {
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(message) = state.fail_with.take() {
-            return Err(SandboxError::Io {
-                op: "spawn process".to_string(),
-                message,
+    ) -> crate::shared::BoxFuture<'_, SandboxResult<Box<dyn crate::shared::host::ChildProcess>>>
+    {
+        Box::pin(async move {
+            let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+            if let Some(message) = state.fail_with.take() {
+                return Err(SandboxError::Io {
+                    op: "spawn process".to_string(),
+                    message,
+                }
+                .into());
             }
-            .into());
-        }
-        state.specs.push(ProcessRecord::of(&spec));
-        state.next_pid += 1;
-        let pid = state.next_pid;
-        let child_state = Arc::new(FakeChildState {
-            exit: Mutex::new(None),
-            signals: Mutex::new(Vec::new()),
-            wakers: Mutex::new(Vec::new()),
-        });
-        let live = Arc::new(Mutex::new(true));
-        let control = FakeChildControl {
-            pid,
-            state: Arc::clone(&child_state),
-            live: Arc::clone(&live),
-        };
-        state.children.push(control.clone());
-        if state.write_native_probe_output(&spec)? {
-            drop(state);
-            control.record(crate::shared::host::ProcessExit {
-                code: Some(0),
-                signal: None,
+            state.specs.push(ProcessRecord::of(&spec));
+            state.next_pid += 1;
+            let pid = state.next_pid;
+            let child_state = Arc::new(FakeChildState {
+                exit: Mutex::new(None),
+                signals: Mutex::new(Vec::new()),
+                wakers: Mutex::new(Vec::new()),
             });
-            return Ok(Box::new(FakeChildProcess {
+            let live = Arc::new(Mutex::new(true));
+            let control = FakeChildControl {
+                pid,
+                state: Arc::clone(&child_state),
+                live: Arc::clone(&live),
+            };
+            state.children.push(control.clone());
+            if state.write_native_probe_output(&spec)? {
+                drop(state);
+                control.record(crate::shared::host::ProcessExit {
+                    code: Some(0),
+                    signal: None,
+                });
+                return Ok(Box::new(FakeChildProcess {
+                    pid,
+                    state: child_state,
+                    live,
+                })
+                    as Box<dyn crate::shared::host::ChildProcess>);
+            }
+            // A `--version` probe exits at once with its output.
+            if spec.args == ["--version"] {
+                drop(state);
+                control.record(crate::shared::host::ProcessExit {
+                    code: Some(0),
+                    signal: None,
+                });
+                return Ok(Box::new(FakeChildProcess {
+                    pid,
+                    state: child_state,
+                    live,
+                })
+                    as Box<dyn crate::shared::host::ChildProcess>);
+            }
+            let exit_code = state.exit_next_with.take();
+            drop(state);
+            match exit_code {
+                Some(NextExit::Code(code)) => control.record(crate::shared::host::ProcessExit {
+                    code: Some(code),
+                    signal: None,
+                }),
+                Some(NextExit::Signal) => control.record(crate::shared::host::ProcessExit {
+                    code: None,
+                    signal: Some(libc::SIGKILL),
+                }),
+                None => {}
+            }
+            Ok(Box::new(FakeChildProcess {
                 pid,
                 state: child_state,
                 live,
-            }));
-        }
-        // A `--version` probe exits at once with its output.
-        if spec.args == ["--version"] {
-            drop(state);
-            control.record(crate::shared::host::ProcessExit {
-                code: Some(0),
-                signal: None,
-            });
-            return Ok(Box::new(FakeChildProcess {
-                pid,
-                state: child_state,
-                live,
-            }));
-        }
-        let exit_code = state.exit_next_with.take();
-        drop(state);
-        match exit_code {
-            Some(NextExit::Code(code)) => control.record(crate::shared::host::ProcessExit {
-                code: Some(code),
-                signal: None,
-            }),
-            Some(NextExit::Signal) => control.record(crate::shared::host::ProcessExit {
-                code: None,
-                signal: Some(libc::SIGKILL),
-            }),
-            None => {}
-        }
-        Ok(Box::new(FakeChildProcess {
-            pid,
-            state: child_state,
-            live,
-        }))
+            }) as Box<dyn crate::shared::host::ChildProcess>)
+        })
     }
 
     fn is_running(&self, pid: u32) -> bool {

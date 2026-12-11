@@ -55,7 +55,7 @@ use crate::shared::spec::{
     SandboxSpec,
 };
 use crate::shared::BoxFuture;
-use foundation_nativeapis::native::vfs::{native_fs::NativeFile, NativeFs};
+use foundation_nativeapis::native::vfs::{native_fs::NativeFileLock, NativeFs};
 use foundation_nativeapis::shared::vfs::{
     AsyncVfsDirectory as _, AsyncVfsFileSystem as _, VfsFileType,
 };
@@ -109,6 +109,8 @@ pub struct FcPlan {
     pub id: SandboxId,
     /// The directory of this VM: sockets and logs.
     pub run_dir: PathBuf,
+    /// The protected jail root that contains the host-facing sockets.
+    pub jail_root: Option<PathBuf>,
     /// The `firecracker` program.
     pub firecracker: PathBuf,
     /// The guest kernel.
@@ -134,20 +136,26 @@ pub struct FcPlan {
     /// Every size and time limit of the sandbox.
     pub limits: SandboxLimits,
     /// The exclusive lock on a writable image. It is held until `cleanup`.
-    pub lock: Option<Arc<NativeFile>>,
+    pub lock: Option<Arc<NativeFileLock>>,
 }
 
 impl FcPlan {
     /// The API socket path.
     #[must_use]
     pub fn api_socket(&self) -> PathBuf {
-        self.run_dir.join("fc.sock")
+        self.jail_root
+            .as_ref()
+            .unwrap_or(&self.run_dir)
+            .join("fc.sock")
     }
 
     /// The vsock socket path.
     #[must_use]
     pub fn vsock_socket(&self) -> PathBuf {
-        self.run_dir.join("v.sock")
+        self.jail_root
+            .as_ref()
+            .unwrap_or(&self.run_dir)
+            .join("v.sock")
     }
 
     /// The serial console path.
@@ -578,6 +586,11 @@ impl SandboxDriver for FirecrackerDriver {
         spec: SandboxSpec,
         deadline: Instant,
     ) -> LaunchStream {
+        let guard = Arc::new(LaunchGuard {
+            #[cfg(all(feature = "images", feature = "cli"))]
+            build_snapshot: spec.build_snapshot,
+            inner: Mutex::new(None),
+        });
         let state = FcState {
             launch: FcLaunch::Prepare {
                 ctx,
@@ -587,7 +600,7 @@ impl SandboxDriver for FirecrackerDriver {
                 boot_args: self.boot_args.clone(),
                 network: self.network.clone(),
             },
-            guard: LaunchGuard::new(),
+            guard,
             api_factory: Arc::clone(&self.api_factory),
         };
         match execute(fc_launch::new(state), None) {
@@ -879,10 +892,31 @@ async fn spawn(
         "Warning".to_string(),
     ];
     let linked = ctx.get::<LinkedRuntime>().is_some();
+    let jailed = plan.jail_root.is_some();
+    #[cfg(feature = "cli")]
+    let (jail_control, mut jail_fd) = if jailed {
+        match super::jailer::Control::pair() {
+            Ok((control, fd)) => (Some(control), Some((super::jailer::CONTROL_DESCRIPTOR, fd))),
+            Err(error) => {
+                let error = SandboxError::Io {
+                    op: "make the Firecracker jail control channel".to_string(),
+                    message: error.to_string(),
+                };
+                return fail(guard, api_factory, error, &ctx).await;
+            }
+        }
+    } else {
+        (None, None)
+    };
     let (vmm, network): (Arc<dyn ChildProcess>, Option<NetworkRuntime>) = if let Some(config) =
         &plan.network
     {
-        let Some(helper) = host.config.firecracker_net_path.clone() else {
+        let helper = if jailed {
+            Some(plan.firecracker.clone())
+        } else {
+            host.config.firecracker_net_path.clone()
+        };
+        let Some(helper) = helper else {
             let error = SandboxError::BinaryNotFound {
                 name: "agent_sandbox fc_net".to_string(),
             };
@@ -908,10 +942,18 @@ async fn spawn(
         let mut args = config.helper_args();
         args.insert(0, "fc_net".to_string());
         args.push(plan.firecracker.display().to_string());
-        if linked {
-            args.push(MONITOR_ROLE.to_string());
+        if jailed {
+            #[cfg(feature = "cli")]
+            args.push(super::jailer::SUPERVISOR_ROLE.to_string());
+        } else {
+            if linked {
+                args.push(MONITOR_ROLE.to_string());
+            }
+            args.extend(vmm_args);
         }
-        args.extend(vmm_args);
+        let extra_fds = vec![(FRAME_DESCRIPTOR, child_fd)];
+        #[cfg(feature = "cli")]
+        let extra_fds = extra_fds.into_iter().chain(jail_fd.take()).collect();
         let spec = ProcessSpec {
             program: helper,
             args,
@@ -921,9 +963,9 @@ async fn spawn(
             // The helper names the step that the runner refused on this stream.
             stderr: plan.helper_log(),
             kill_with_parent: true,
-            extra_fds: vec![(FRAME_DESCRIPTOR, child_fd)],
+            extra_fds,
         };
-        match host.processes.spawn(spec) {
+        match host.processes.spawn(spec).await {
             Ok(child) => match NetworkRuntime::start(
                 config,
                 frames,
@@ -942,7 +984,15 @@ async fn spawn(
             }
         }
     } else {
-        let extra_fds = if linked {
+        let extra_fds = if jailed {
+            #[cfg(feature = "cli")]
+            {
+                vmm_args = vec![super::jailer::SUPERVISOR_ROLE.to_string()];
+                jail_fd.take().into_iter().collect()
+            }
+            #[cfg(not(feature = "cli"))]
+            Vec::new()
+        } else if linked {
             match linked::channel(&vmm_args) {
                 Ok(channel) => {
                     vmm_args = vec![MONITOR_ROLE.to_string()];
@@ -966,15 +1016,48 @@ async fn spawn(
             cwd: plan.run_dir.clone(),
             stdout: plan.console_log(),
             stderr: plan.console_log(),
-            kill_with_parent: true,
+            kill_with_parent: !jailed,
             extra_fds,
         };
-        match host.processes.spawn(spec) {
+        match host.processes.spawn(spec).await {
             Ok(vmm) => (Arc::from(vmm), None),
             Err(error) => {
                 return fail(guard, api_factory, error.current_context().clone(), &ctx).await;
             }
         }
+    };
+    #[cfg(feature = "cli")]
+    let vmm = if let Some(control) = jail_control {
+        let policy = ctx
+            .get::<LinkedRuntime>()
+            .and_then(|runtime| runtime.jailer.as_ref().ok().cloned())
+            .expect("jail policy selected during preparation");
+        let launch = super::jailer::Launch {
+            id: plan.id.clone(),
+            policy,
+            jailer: host.config.cache_dir.join("tools/jailer"),
+            jailer_sha256: super::jailer::digest().to_string(),
+            kernel: plan.kernel.clone(),
+            initramfs: plan.initramfs.clone(),
+            disk: plan.rootfs.clone(),
+            writable: plan.root_mode == RootMode::Writable,
+            #[cfg(feature = "images")]
+            build_snapshot: guard.build_snapshot,
+            console: plan.console_log(),
+            tap: plan.network.as_ref().map(|network| network.tap.clone()),
+            memory_mib: plan.memory_mib,
+            vcpus: plan.vcpus,
+        };
+        let patience = deadline.saturating_duration_since(ctx.clock().now());
+        match control.start(Arc::clone(&vmm), launch, patience).await {
+            Ok(child) => child,
+            Err(error) => {
+                let _ = vmm.wait().await;
+                return fail(guard, api_factory, error.current_context().clone(), &ctx).await;
+            }
+        }
+    } else {
+        vmm
     };
     guard.arm_vmm(Arc::clone(&vmm), network.as_ref(), plan.lock.clone());
     if let Err(error) =
@@ -1301,7 +1384,22 @@ async fn prepare_plan(
     }
     // The Firecracker child starts in its run directory.
     let rootfs = child_path(&files, rootfs).await?;
-    let firecracker = if let Some(linked) = ctx.get::<LinkedRuntime>() {
+    #[cfg(feature = "cli")]
+    let jail_root =
+        super::jailer::policy(ctx, spec.firecracker_launch)?.map(|policy| policy.root_for(id));
+    #[cfg(not(feature = "cli"))]
+    let jail_root: Option<PathBuf> = {
+        if !spec.firecracker_launch.is_default() {
+            return Err(SandboxError::UnsupportedCapability {
+                capability: "unjailed linked Firecracker".to_string(),
+            }
+            .into());
+        }
+        None
+    };
+    let firecracker = if jail_root.is_some() {
+        PathBuf::from("/proc/self/exe")
+    } else if let Some(linked) = ctx.get::<LinkedRuntime>() {
         resolve_program(&files, Some(&linked.program), "linked Firecracker").await?
     } else {
         resolve_program(
@@ -1357,8 +1455,9 @@ async fn prepare_plan(
         _ => None,
     };
     let run_dir = host.run_root(ctx).await?.join(id.as_str());
-    check_socket_path(&run_dir.join("v.sock"))?;
-    check_socket_path(&run_dir.join("fc.sock"))?;
+    let sockets = jail_root.as_ref().unwrap_or(&run_dir);
+    check_socket_path(&sockets.join("v.sock"))?;
+    check_socket_path(&sockets.join("fc.sock"))?;
     guard.arm_path(Arc::clone(&files), run_dir.clone());
     files
         .create_directory_tree_async(run_dir.clone(), 0o700)
@@ -1383,6 +1482,7 @@ async fn prepare_plan(
     Ok(FcPlan {
         id: id.clone(),
         run_dir,
+        jail_root,
         firecracker,
         kernel,
         initramfs,
@@ -1529,8 +1629,8 @@ pub fn machine_config(plan: &FcPlan) -> MachineConfiguration {
 #[must_use]
 pub fn boot_source(plan: &FcPlan) -> BootSource {
     BootSource {
-        kernel_image_path: plan.kernel.display().to_string(),
-        initrd_path: Some(plan.initramfs.display().to_string()),
+        kernel_image_path: guest_path(plan, &plan.kernel, "/vmlinux"),
+        initrd_path: Some(guest_path(plan, &plan.initramfs, "/initramfs")),
         boot_args: Some(plan.boot_args.clone()),
     }
 }
@@ -1540,7 +1640,7 @@ pub fn boot_source(plan: &FcPlan) -> BootSource {
 pub fn drive(plan: &FcPlan) -> Drive {
     Drive {
         drive_id: "rootfs".to_string(),
-        path_on_host: Some(plan.rootfs.display().to_string()),
+        path_on_host: Some(guest_path(plan, &plan.rootfs, "/rootfs")),
         is_root_device: false,
         is_read_only: Some(plan.root_mode != RootMode::Writable),
         ..Drive::default()
@@ -1552,8 +1652,16 @@ pub fn drive(plan: &FcPlan) -> Drive {
 pub fn vsock(plan: &FcPlan) -> Vsock {
     Vsock {
         guest_cid: i64::from(plan.guest_cid),
-        uds_path: plan.vsock_socket().display().to_string(),
+        uds_path: guest_path(plan, &plan.vsock_socket(), "/v.sock"),
         ..Vsock::default()
+    }
+}
+
+fn guest_path(plan: &FcPlan, host: &Path, jailed: &str) -> String {
+    if plan.jail_root.is_some() {
+        jailed.to_string()
+    } else {
+        host.display().to_string()
     }
 }
 
@@ -1653,7 +1761,7 @@ async fn probe_version(ctx: &Ctx, host: &SandboxHost) -> Option<String> {
         kill_with_parent: true,
         extra_fds: Vec::new(),
     };
-    let child = host.processes.spawn(spec).ok()?;
+    let child = host.processes.spawn(spec).await.ok()?;
     let timer = ctx.require_env().ok()?.timer();
     let deadline = ctx.clock().now() + SandboxLimits::default().rpc_timeout;
     let timed_out = match select(child.wait(), timer.sleep_until(ctx.clone(), deadline)).await {
@@ -1719,8 +1827,11 @@ pub fn parse_version(output: &[u8]) -> Option<String> {
 
 /// The guard that kills the VMM and removes the run directory when a launch
 /// ends before its result.
+#[derive(Default)]
 pub struct LaunchGuard {
     inner: Mutex<Option<GuardParts>>,
+    #[cfg(all(feature = "images", feature = "cli"))]
+    build_snapshot: Option<super::jailer::BuildSnapshot>,
 }
 
 struct GuardParts {
@@ -1728,7 +1839,7 @@ struct GuardParts {
     vmm: Option<Arc<dyn ChildProcess>>,
     run_dir: PathBuf,
     network_diagnostics: Option<NetworkLogShutdown>,
-    writable_root_lock: Option<Arc<NativeFile>>,
+    writable_root_lock: Option<Arc<NativeFileLock>>,
 }
 
 impl GuardParts {
@@ -1751,9 +1862,7 @@ impl LaunchGuard {
     /// An unarmed guard.
     #[must_use]
     pub fn new() -> Arc<Self> {
-        Arc::new(Self {
-            inner: Mutex::new(None),
-        })
+        Arc::new(Self::default())
     }
 
     /// Records the run directory, before any process exists.
@@ -1772,7 +1881,7 @@ impl LaunchGuard {
         &self,
         vmm: Arc<dyn ChildProcess>,
         network: Option<&NetworkRuntime>,
-        writable_root_lock: Option<Arc<NativeFile>>,
+        writable_root_lock: Option<Arc<NativeFileLock>>,
     ) {
         let mut inner = self.inner.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(parts) = inner.as_mut() {
@@ -1821,7 +1930,7 @@ pub struct FcHandle {
     fs: Arc<NativeFs>,
     run_dir: PathBuf,
     forced: AtomicBool,
-    lock: std::sync::Mutex<Option<Arc<NativeFile>>>,
+    lock: std::sync::Mutex<Option<Arc<NativeFileLock>>>,
     /// The guest link. It stops when this handle stops it or drops.
     network: Mutex<Option<NetworkRuntime>>,
     network_diagnostics: Option<NetworkLogShutdown>,
@@ -1836,7 +1945,7 @@ impl FcHandle {
         vmm: Arc<dyn ChildProcess>,
         fs: Arc<NativeFs>,
         run_dir: PathBuf,
-        lock: Option<Arc<NativeFile>>,
+        lock: Option<Arc<NativeFileLock>>,
         network: Option<NetworkRuntime>,
     ) -> Self {
         Self {

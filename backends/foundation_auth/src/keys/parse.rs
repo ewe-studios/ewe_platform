@@ -145,7 +145,7 @@ fn parse_pkcs8_der(der: &[u8]) -> Result<ParsedKey, KeyLoadError> {
         use rsa::pkcs8::DecodePrivateKey as _;
         use rsa::traits::PublicKeyParts as _;
 
-        if let Ok(private) = rsa::RsaPrivateKey::from_pkcs8_der(&der) {
+        if let Ok(private) = rsa::PrivateKey::from_pkcs8_der(der) {
             if (256..=1024).contains(&private.size()) {
                 let public = private.to_public_key().to_pkcs1_der().map_err(|error| {
                     KeyLoadError::UnsupportedFormat(format!("RSA public key: {error}"))

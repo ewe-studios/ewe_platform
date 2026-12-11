@@ -78,7 +78,7 @@ ewe_ui new --name FieldNotesLocal --target android --target ios \
 ```
 
 The two projects each have an `android` and an `ios` directory. The local project also has `native-core`.
-Follow the [native starter](../../../../backends/foundation_ui_native/doc/getting-started/index.md) for the endpoint, build, and expected results.
+Follow the [native starter](../../../../backends/foundation_ui_native/docs/getting-started/index.md) for the endpoint, build, and expected results.
 Use the [project guide](../../../../backends/foundation_ui_project/doc/getting-started/index.md) to read the generated manifest.
 
 ## Apply a named update

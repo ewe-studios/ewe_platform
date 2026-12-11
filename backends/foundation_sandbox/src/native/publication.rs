@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use foundation_core::valtron::{from_future, send};
 use foundation_nativeapis::native::vfs::{
-    native_fs::{NativeFile, NativeStagingDirectory},
+    native_fs::{NativeFileLock, NativeStagingDirectory},
     NativeFs,
 };
 use foundation_nativeapis::shared::vfs::VfsError;
@@ -22,13 +22,17 @@ struct Replacement {
 
 pub(super) struct FilePublication<F> {
     files: Arc<NativeFs>,
-    leases: Vec<NativeFile>,
+    leases: Vec<NativeFileLock>,
     temporary_path: F,
     outputs: Vec<Replacement>,
 }
 
 impl<F: Fn(&Path) -> SandboxResult<PathBuf>> FilePublication<F> {
-    pub(super) fn new(files: Arc<NativeFs>, leases: Vec<NativeFile>, temporary_path: F) -> Self {
+    pub(super) fn new(
+        files: Arc<NativeFs>,
+        leases: Vec<NativeFileLock>,
+        temporary_path: F,
+    ) -> Self {
         Self {
             files,
             leases,
@@ -149,7 +153,7 @@ pub(super) async fn write_output(files: &NativeFs, path: &Path, bytes: Vec<u8>) 
         .map_err(|error| file_error("write build output", path, error).into())
 }
 
-pub(super) async fn publication_lease(files: &NativeFs, path: &Path) -> SandboxResult<NativeFile> {
+pub(super) async fn publication_lease(files: &NativeFs, path: &Path) -> SandboxResult<NativeFileLock> {
     files.try_owned_lock_path_async(path.to_path_buf()).await
         .map_err(|error| file_error("lock build output", path, error))?
         .ok_or_else(|| file_error("lock build output", path, "another writer holds the lock").into())

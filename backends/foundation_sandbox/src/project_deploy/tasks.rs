@@ -16,7 +16,6 @@ use foundation_deployment_cloudflare::deploy::{
 use foundation_deployment_docker::client::DockerClient;
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, OpenMode, VfsFileType};
-use foundation_netio::HttpClientBuilder;
 use foundation_tasks::{OutputStream, TaskContext, TaskEnv, TaskResult};
 
 pub use foundation_deployment_cloudflare::deploy::{
@@ -243,9 +242,7 @@ where
     };
     let limits = SandboxLimits::default().for_cloudflare();
     let maximum_token_bytes = limits.max_error_message;
-    let http = HttpClientBuilder::new()
-        .read_timeout(limits.boot_timeout)
-        .build();
+    let http = crate::native::deploy::deployment_http_client(&limits);
     let engine = DockerClient::connect_with_defaults().map_err(TaskError::operation)?;
     let mut provider = CloudflareRegistryProvider::new(engine, http, limits);
     if let Some(bundle) = prepared {

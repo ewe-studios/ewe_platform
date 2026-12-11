@@ -25,7 +25,7 @@ use foundation_errstacks::ErrorTrace;
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFile as _, OpenMode};
 use futures::channel::mpsc::UnboundedSender;
-use futures::future::{select, Either};
+use futures::future::{Either, select};
 use futures::{Stream, StreamExt};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -33,22 +33,22 @@ use sha2::{Digest as _, Sha256};
 
 use crate::native::driver_files::files;
 use crate::native::publication::{file_error, hash_output};
+use crate::shared::BoxByteStream;
 use crate::shared::control::{SandboxHandle, SandboxProvider};
 use crate::shared::error::{SandboxError, SandboxResult, SlaveErrorCode};
 use crate::shared::host::SandboxHost;
 use crate::shared::ids::DriverId;
-use crate::shared::images::{ImageManifest, IMAGE_SCHEMA};
+use crate::shared::images::{IMAGE_SCHEMA, ImageManifest};
 use crate::shared::limits::ImageLimits;
 use crate::shared::spec::{GuestArch, ImageRef, NetworkMode, RootFs, RootMode, SandboxSpec};
 use crate::shared::unpack::UnpackOptions;
-use crate::shared::BoxByteStream;
 
 use crate::native::artifacts::ArtifactStore;
-use crate::native::docker::api::{create_body, is_not_found, map_error, DockerApi, LABEL_IMPORT};
-use crate::native::images::registry::{
-    digest_hex, layer_kind, LayerKind, OciDescriptor, OciReference, RegistryClient, RegistryOptions,
-};
+use crate::native::docker::api::{DockerApi, LABEL_IMPORT, create_body, is_not_found, map_error};
 use crate::native::images::ImageStore;
+use crate::native::images::registry::{
+    LayerKind, OciDescriptor, OciReference, RegistryClient, RegistryOptions, digest_hex, layer_kind,
+};
 
 /// The prefix of the text that a source identity is hashed with.
 const KEY_PREFIX: &str = "ewe-image-v1";
@@ -639,6 +639,64 @@ impl ImageImporter {
         }
     }
 
+    /// Realize the verified Python layers in a private release build directory.
+    #[cfg(target_os = "linux")]
+    pub(super) async fn stage_release_python(
+        &self,
+        root: &Path,
+        stage: &foundation_nativeapis::native::vfs::native_fs::NativeStagingDirectory,
+        size_mib: u32,
+    ) -> SandboxResult<ImageManifest> {
+        use crate::shared::release_catalog::{
+            RELEASE_PYTHON_OCI, ReleaseGuest, release_python_platform_digest,
+        };
+
+        let options = ImportOptions {
+            size_mib,
+            ..ImportOptions::default()
+        };
+        let identified = self.identify_oci(RELEASE_PYTHON_OCI, &options).await?;
+        let expected_version = ReleaseGuest::Python.name().strip_prefix("ewe/python:");
+        if !identified
+            .identity
+            .ends_with(release_python_platform_digest(identified.arch))
+            || !identified.manifest.env.iter().any(|(key, version)| {
+                key == "PYTHON_VERSION" && expected_version == Some(version.as_str())
+            })
+        {
+            return Err(SandboxError::InvalidSpec {
+                field: "release Python manifest".to_owned(),
+                reason: "the platform digest or interpreter version does not match the release pin"
+                    .to_owned(),
+            }
+            .into());
+        }
+        let SourcePlan::Oci(plan) = identified.plan else {
+            return Err(SandboxError::InvalidSpec {
+                field: "release Python manifest".to_owned(),
+                reason: "the release base needs a registry manifest".to_owned(),
+            }
+            .into());
+        };
+        let artifact_limits = &self.host.config.artifact_limits;
+        let limits = crate::native::unpack::UnpackLimits {
+            max_entries: artifact_limits.max_entries,
+            max_bytes: artifact_limits
+                .max_unpacked_bytes
+                .min(u64::from(size_mib) * 1024 * 1024),
+            ..crate::native::unpack::UnpackLimits::default()
+        };
+        for (descriptor, kind) in &plan.layers {
+            let path = plan
+                .client
+                .fetch_blob(&plan.reference, descriptor, &mut |_| {})
+                .await?;
+            let reader = self.layer_reader(&path, *kind).await?;
+            unpack_release_layer(reader, root.to_owned(), stage.clone(), limits).await?;
+        }
+        Ok(identified.manifest)
+    }
+
     /// The source identity, architecture and manifest of one registry image
     /// (feature 15, section 6.4).
     async fn identify_oci(&self, text: &str, options: &ImportOptions) -> SandboxResult<Identified> {
@@ -806,6 +864,32 @@ impl ImageImporter {
         })?;
         Ok(format!("{:016x}", rng.next_u64()))
     }
+}
+
+/// Keep the private root alive while the archive decoder runs.
+#[cfg(target_os = "linux")]
+async fn unpack_release_layer(
+    reader: Box<dyn std::io::Read + Send>,
+    root: PathBuf,
+    stage: foundation_nativeapis::native::vfs::native_fs::NativeStagingDirectory,
+    limits: crate::native::unpack::UnpackLimits,
+) -> SandboxResult<()> {
+    let io = |message: String| SandboxError::Io {
+        op: "unpack a pinned release layer".to_owned(),
+        message,
+    };
+    let (done, result) = futures::channel::oneshot::channel();
+    foundation_core::valtron::run_background_job(move || {
+        let _stage = stage;
+        let outcome = crate::native::unpack::unpack(reader, &root, &oci_unpack_options(), &limits);
+        let _ = done.send(outcome);
+    })
+    .map_err(|error| io(error.to_string()))?;
+    result
+        .await
+        .map_err(|error| io(error.to_string()))?
+        .map_err(|error| io(error.to_string()))?;
+    Ok(())
 }
 
 /// One identified source: its identity, architecture, plan and manifest.
@@ -1009,6 +1093,7 @@ pub fn config_to_manifest(
         user,
         kernel: None,
         ports: Vec::new(),
+        base_rootfs_sha256: None,
         rootfs_sha256: String::new(),
         rootfs_size: 0,
         source: source.to_string(),
@@ -1031,6 +1116,7 @@ pub fn options_manifest(options: &ImportOptions, arch: GuestArch, source: &str) 
         user: None,
         kernel: None,
         ports: Vec::new(),
+        base_rootfs_sha256: None,
         rootfs_sha256: String::new(),
         rootfs_size: 0,
         source: source.to_string(),

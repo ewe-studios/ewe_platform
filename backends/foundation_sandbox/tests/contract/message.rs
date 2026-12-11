@@ -1,5 +1,5 @@
-//! I1, I2 and I3: every message survives JSON, bytes are base64, and no call
-//! streams its request.
+//! I1, I2 and I3: messages survive JSON and bytes use base64.
+//! Only workload transfer procedures stream requests.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -440,7 +440,7 @@ proptest! {
 fn only_workload_transfer_streams_requests() {
     let mut router = Router::new();
     register_slave_service(&mut router, Arc::new(UnimplementedSlaveServiceHandler));
-    assert_eq!(router.len(), 15);
+    assert_eq!(router.len(), 16);
 
     let mut router = Router::new();
     register_sandbox_service(&mut router, Arc::new(UnimplementedSandboxServiceHandler));

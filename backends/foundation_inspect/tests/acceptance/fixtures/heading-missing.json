@@ -1,0 +1,27 @@
+{
+  "snapshot": {
+    "version": 1,
+    "surface": "browser",
+    "target": "heading-missing.html",
+    "document": "fixture-document",
+    "headings": null,
+    "notes": []
+  },
+  "expected": {
+    "check": "skipped-heading",
+    "surface": "browser",
+    "target": "heading-missing.html",
+    "status": "unknown",
+    "severity": "warning",
+    "findings": [],
+    "inputs": {
+      "heading_count": null
+    },
+    "evidence": {
+      "document": "fixture-document"
+    },
+    "notes": [
+      "The ordered heading list is unavailable."
+    ]
+  }
+}

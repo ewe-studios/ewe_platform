@@ -4,8 +4,7 @@
 //! system. The manager tests use the simulated driver and the scripted slave of
 //! the control-plane tests, with a resolver that answers a fixed image.
 
-use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -22,39 +21,7 @@ use foundation_sandbox::shared::limits::{ArtifactLimits, ImageLimits, SandboxLim
 use foundation_sandbox::shared::spec::{GuestArch, ImageRef};
 use foundation_sandbox::shared::BoxFuture;
 
-/// A temporary directory that removes itself.
-pub struct TempDir {
-    path: PathBuf,
-}
-
-impl TempDir {
-    /// A new empty directory with `tag` in its name.
-    ///
-    /// # Panics
-    /// When the directory cannot be made.
-    #[must_use]
-    pub fn new(tag: &str) -> Self {
-        static COUNTER: AtomicUsize = AtomicUsize::new(0);
-        let count = COUNTER.fetch_add(1, Ordering::SeqCst);
-        let path =
-            std::env::temp_dir().join(format!("ewe-image-{tag}-{}-{count}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).expect("the test directory is made");
-        Self { path }
-    }
-
-    /// The path of the directory.
-    #[must_use]
-    pub fn path(&self) -> &Path {
-        &self.path
-    }
-}
-
-impl Drop for TempDir {
-    fn drop(&mut self) {
-        let _ = std::fs::remove_dir_all(&self.path);
-    }
-}
+pub use crate::image_directory::TempDir;
 
 /// A connector that fails every call: the store tests never start a sandbox.
 pub struct NoConnector;
@@ -129,6 +96,7 @@ pub fn manifest(arch: GuestArch) -> ImageManifest {
         user: None,
         kernel: None,
         ports: Vec::new(),
+        base_rootfs_sha256: None,
         rootfs_sha256: String::new(),
         rootfs_size: 0,
         source: "test".to_string(),

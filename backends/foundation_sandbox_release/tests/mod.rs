@@ -9,6 +9,7 @@ fn staged_catalog(version: u32) -> Catalog {
     let arch = GuestArch::X86_64;
     let driver = KernelDriver::Firecracker;
     Catalog {
+        presets: Vec::new(),
         version,
         release_tag: TAG.to_owned(),
         guests: vec![GuestAsset {
@@ -67,3 +68,60 @@ fn requires_safe_versioned_names() {
     catalog.kernels[0].name = Some(RELEASE_FIRECRACKER_KERNEL_NAME.to_owned());
     assert_eq!(catalog.validate(Some(TAG)), Ok(()));
 }
+
+fn full_v3_catalog() -> Catalog {
+    use foundation_sandbox_release::{
+        GUEST_ARCHITECTURES, KERNEL_DRIVERS, RELEASE_GUESTS,
+    };
+
+    let mut catalog = staged_catalog(3);
+    catalog.guests.clear();
+    catalog.kernels.clear();
+    for arch in GUEST_ARCHITECTURES {
+        for guest in RELEASE_GUESTS {
+            catalog.guests.push(GuestAsset {
+                name: Some(guest.name().to_owned()),
+                arch,
+                file: guest.archive(TAG, arch),
+                sha256: "a".repeat(64),
+            });
+        }
+        for driver in KERNEL_DRIVERS {
+            catalog.kernels.push(KernelAsset {
+                name: Some(driver.release_name().to_owned()),
+                arch,
+                driver,
+                file: kernel_archive(TAG, driver, arch),
+                sha256: "b".repeat(64),
+            });
+        }
+    }
+    catalog
+}
+
+// WHY: Every release includes one verified base per guest name and architecture.
+// WHAT: Version 3 accepts both guest names and rejects missing or aliased archives.
+#[test]
+fn multiple_guest_names_keep_distinct_archive_and_architecture_bindings() {
+    use foundation_sandbox_release::ReleaseGuest;
+    let mut catalog = full_v3_catalog();
+    assert_eq!(catalog.validate_complete(TAG), Ok(()));
+    let index = catalog
+        .guests
+        .iter()
+        .position(|guest| guest.name.as_deref() == Some(ReleaseGuest::Python.name()))
+        .expect("Python guest");
+    let python = catalog.guests.remove(index);
+    assert_eq!(
+        catalog.validate_complete(TAG),
+        Err(CatalogError::MissingArchive)
+    );
+    catalog.guests.push(python);
+    catalog.guests[index].file = catalog.guests.last().expect("Python guest").file.clone();
+    assert_eq!(
+        catalog.validate(Some(TAG)),
+        Err(CatalogError::InvalidArchive)
+    );
+}
+
+mod preset;

@@ -39,8 +39,9 @@ The guest uses `agent_sandbox slave` from a lean build. [Scheduled issue](https:
 The installer runtime, vendored source, and generated driver API must come from one stable Firecracker revision.
 
 The owner approves implementation on 2026-12-10.
-The existing public package uses the external runtime.
-The separate linked package remains available for nonpublishing verification.
+The public 0.0.8 package uses the external runtime.
+The owner approves the linked Linux package for the next release after its acceptance checks.
+The separate GNU linked preview remains available for nonpublishing verification.
 
 ## Evidence and design limits
 
@@ -121,8 +122,8 @@ Report readiness through the existing socket and check the child exit status bef
 
 Retain a verified production seccomp policy on each release target.
 Set limits for logs, open files, memory, and child shutdown time.
-Review the upstream jailer or an equivalent set of constraints before enabling production use.
-User and network namespaces alone do not establish equivalence.
+Use the pinned upstream jailer for default linked launch.
+Keep direct launch subject to administrator policy.
 
 The GNU C library (glibc) build uses the same production filters as the stable MUSL release.
 Each build selects the upstream JavaScript Object Notation (JSON) file for its architecture.
@@ -139,7 +140,9 @@ Both systems check seccomp mode 2 and an active filter for each monitor thread.
 
 The upstream jailer uses filesystem isolation, a dedicated identity and control groups (cgroups).
 The staged linked host uses the existing process boundaries and private network helper.
-The production choice remains open for filesystem, identity, memory and log confinement.
+The administrator provisions the protected launch root, host identities, and delegated resources.
+The staged package verifies filesystem, identity, and resource isolation.
+Routine operation by a delegate without administrator permissions is deferred.
 
 [Upstream production host guidance](https://raw.githubusercontent.com/firecracker-microvm/firecracker/eaf83bb718a559d324613d566eaf776b31a62340/docs/prod-host-setup.md)
 
@@ -172,12 +175,19 @@ For each supported architecture, build these artifacts from the same commit, too
 |---|---|
 | Existing host and existing external Firecracker package | Stripped bytes per executable and compressed bytes for the install. |
 | Linked host and any required network helper | Stripped bytes per executable, shared libraries, and total compressed bytes. |
-| Lean guest and optional slave-only executable | Stripped bytes and compressed initramfs bytes. |
+| Lean embedded guest and standalone slave | Stripped bytes and compressed initramfs bytes. |
 | Guest image with the same workload | Logical byte count, allocated byte count, and compressed transfer bytes. |
 
 Record the build flags, target, checksums, and compression settings beside the measurements.
 Measure package and image changes separately.
-Publish a second guest executable only after the owner reviews its measured benefit and maintenance cost.
+The Linux release has the full operator archive and a lightweight standalone `agent-sandbox-slave` asset.
+The full archive includes one static linked operator, a private GNU libkrun runner, and its verified libraries.
+Install each version into a separate directory and verify all its files before replacing the command link.
+The [package plan](full-operator-package.md) defines the archive and runtime checks.
+The standalone slave serves commands inside containers and guest operating systems.
+It uses the `slave-cli` feature and excludes the host operator.
+Use the operator release tag for both assets. Supply a checksum for each asset.
+The operator also embeds its lean boot guest. The standalone slave is a separate download.
 
 The older demo at commit `af4e4543c` used `agent-slave` and the external Firecracker path.
 Its hosted build reports a 536,870,912-byte image and a 259,322,742-byte upload bundle.
@@ -211,9 +221,10 @@ Keep the previous supported release available until the upgrade passes.
 | Process lifecycle | Successful starts, startup errors, signal exits, timeout, and controller exit account for each child and clean its resources. |
 | Security policy | Release builds load the expected seccomp filter. The release records the selected jailer or equivalent process constraints. |
 | Lean guest | The guest boots, enters `agent_sandbox slave`, and runs a command through the normal sandbox connection. |
-| Packaging decision | The report includes individual executable sizes, guest image sizes, and the decision on separate guest publication. |
+| Packaging | Each Linux release stages its operator archive and standalone slave assets under one tag. The report records individual executable and image sizes. |
 
 ## Open decisions
 
-1. Which jailer or equivalent filesystem, identity, and cgroup constraints meet the production requirement?
-2. What measured savings justify a separately published guest artifact?
+1. Which supported Linux library baseline and package inputs apply to each architecture?
+2. How does the release installer verify and update the protected operator prefix?
+3. When does the owner authorize a public release tag?

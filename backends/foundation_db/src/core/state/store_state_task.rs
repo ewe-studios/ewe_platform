@@ -33,7 +33,7 @@ use serde::Serialize;
 #[cfg(not(target_family = "wasm"))]
 type WriteFuture = Pin<Box<dyn Future<Output = StorageResult<()>> + Send>>;
 #[cfg(target_family = "wasm")]
-type WriteFuture = Pin<Box<dyn Future<Output = StorageResult<()>>>>;
+type WriteFuture = foundation_compact::SendWrapper<Pin<Box<dyn Future<Output = StorageResult<()>>>>>;
 
 /// The valtron task form of a [`WriteFuture`].
 type StoreWrite = FutureTask<WriteFuture>;
@@ -43,7 +43,10 @@ type SpreadItems<T, E, P> = Vec<TaskSpread<Result<T, ProviderError<E>>, StoreSta
 
 /// Start writing `state` to `store`, as a task the caller polls.
 fn start_write<St: StateStore + 'static>(store: Arc<St>, state: ResourceState) -> StoreWrite {
-    FutureTask::new(Box::pin(async move { store.set(&state.id, &state).await }))
+    let write = Box::pin(async move { store.set(&state.id, &state).await });
+    #[cfg(target_family = "wasm")]
+    let write = foundation_compact::SendWrapper::new(write as Pin<Box<dyn Future<Output = StorageResult<()>>>>);
+    FutureTask::new(write)
 }
 
 /// What one poll of a [`StoreWrite`] produced.

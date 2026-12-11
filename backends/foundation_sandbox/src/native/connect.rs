@@ -24,6 +24,9 @@ use crate::shared::limits::SandboxLimits;
 pub enum ConnectAddr {
     /// A Unix domain socket path.
     Unix(PathBuf),
+    /// An account-scoped Windows local pipe.
+    #[cfg(windows)]
+    NamedPipe(super::windows_pipe::WindowsPipeName),
     /// A Transmission Control Protocol (TCP) host and port.
     Tcp {
         /// The host name or address.
@@ -74,6 +77,21 @@ impl SandboxRpcClient {
                     }
                     .into());
                 }
+            }
+            #[cfg(windows)]
+            ConnectAddr::NamedPipe(name) => {
+                let connector = super::windows_pipe::PipeConnector {
+                    name,
+                    chunk_bytes: limits.chunk_bytes,
+                    timeout,
+                };
+                let client = HttpClientBuilder::new()
+                    .read_timeout(read_timeout)
+                    .ttfb_timeout(reply_timeout)
+                    .expect_continue(false)
+                    .with_connector(std::sync::Arc::new(connector))
+                    .build();
+                (client, "http://localhost".to_string())
             }
             ConnectAddr::Tcp { host, port } => {
                 let address = resolve(&host, port)?;
@@ -165,12 +183,9 @@ impl SlaveRegistration {
         let files = ctx
             .get::<NativeFs>()
             .ok_or(SandboxError::HostNotConfigured)?;
-        let token = super::rpc_auth::read_slave_token(
-            &files,
-            &self.token_file,
-            limits.max_message_bytes,
-        )
-        .await?;
+        let token =
+            super::rpc_auth::read_slave_token(&files, &self.token_file, limits.max_message_bytes)
+                .await?;
         let transport: std::sync::Arc<dyn foundation_connectrpc::shared::transport::Transport> =
             std::sync::Arc::new(H1Transport::new(http));
         let discovery = SlaveClient::authenticated(

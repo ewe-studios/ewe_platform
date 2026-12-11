@@ -10,11 +10,11 @@ mod replacement;
 use std::sync::Arc;
 use std::time::Duration;
 
-use flate2::{write::GzEncoder, Compression};
+use flate2::{Compression, write::GzEncoder};
 use foundation_context::Ctx;
 use foundation_nativeapis::shared::vfs::{AsyncVfsDirectory, AsyncVfsFileSystem, MemoryFs};
 use foundation_sandbox::native::artifacts::sha256_hex;
-use foundation_sandbox::native::workload_receive::{stage_workload, DecodedUpload};
+use foundation_sandbox::native::workload_receive::{DecodedUpload, stage_workload};
 use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::guest_deploy::{
     GuestBundleMembers, GuestBundleTarget, WorkloadBegin, WorkloadKind, WorkloadManifest,
@@ -54,6 +54,7 @@ fn make_bundle(disk: &[u8], kernel: &[u8], expected: WorkloadMember) -> (Workloa
         sandboxfile_sha256: sha256_hex(recipe),
         startup: vec![],
         service_port: None,
+        worker: None,
         guest: Some(GuestBundleMembers {
             disk: member(disk),
             kernel: expected,
@@ -83,7 +84,10 @@ fn make_bundle(disk: &[u8], kernel: &[u8], expected: WorkloadMember) -> (Workloa
         .expect("finish gzip");
     let begin = WorkloadBegin {
         requirements: WorkloadRequirements {
+            firecracker_launch: foundation_sandbox::shared::spec::FirecrackerLaunch::HostDefault,
             expected_id: None,
+            runtime: None,
+            preset: None,
             name: "transfer-test".parse().expect("sandbox name"),
             kind: WorkloadKind::Guest {
                 target: GuestBundleTarget {
@@ -107,9 +111,15 @@ pub(super) fn guest_upload() -> foundation_sandbox::shared::guest_deploy::Worklo
     }
     let (mut begin, bytes) = make_bundle(&disk, &kernel, member(&kernel));
     begin.requirements.kind = WorkloadKind::Guest {
-        target: GuestBundleTarget { driver: DriverId::Firecracker, arch },
+        target: GuestBundleTarget {
+            driver: DriverId::Firecracker,
+            arch,
+        },
     };
-    Box::pin(futures::stream::iter([WorkloadUpload::Begin(begin), WorkloadUpload::Chunk(bytes)]))
+    Box::pin(futures::stream::iter([
+        WorkloadUpload::Begin(begin),
+        WorkloadUpload::Chunk(bytes),
+    ]))
 }
 
 fn decoded(bytes: &[u8]) -> DecodedUpload<'static> {
@@ -152,10 +162,11 @@ fn workload_receive_verifies_separate_virtual_filesystems() {
         host.write_file_async("/retained".to_string(), b"old deployment".to_vec())
             .await
             .expect("existing host file");
-        assert!(host
-            .read_file_async("/only-client.tar.gz".to_string())
-            .await
-            .is_err());
+        assert!(
+            host.read_file_async("/only-client.tar.gz".to_string())
+                .await
+                .is_err()
+        );
         let source = client
             .read_file_async("/only-client.tar.gz".to_string())
             .await

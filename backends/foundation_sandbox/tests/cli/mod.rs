@@ -602,7 +602,7 @@ fn cli_image_import_oci_parse() {
 
 /// The Docker configuration gives the registry credentials (feature 15,
 /// section 6.5).
-#[cfg(feature = "images")]
+#[cfg(all(unix, feature = "images"))]
 #[test]
 fn docker_config_auth() {
     use foundation_sandbox::cli::sandbox::docker_auth_from_config;

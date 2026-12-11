@@ -77,7 +77,8 @@ pub(crate) struct ConnIo {
 
 #[cfg(not(unix))]
 pub(crate) struct ConnIo {
-    _priv: (),
+    /// The configured interval between socket probes on systems without a Unix reactor.
+    poll_fallback_interval: Duration,
 }
 
 impl ConnIo {
@@ -116,9 +117,11 @@ impl ConnIo {
     #[cfg(not(unix))]
     pub(crate) fn new(
         _conn: &SharedByteBufferStream<RawStream>,
-        _poll_fallback_interval: Duration,
+        poll_fallback_interval: Duration,
     ) -> io::Result<Self> {
-        Ok(Self { _priv: () })
+        Ok(Self {
+            poll_fallback_interval,
+        })
     }
 
     /// Wait for the connection to become ready in `interest`'s direction (or
@@ -293,15 +296,15 @@ impl ConnIo {
     }
 
     fn uses_poll_fallback(&self) -> bool {
-        false
+        true
     }
 
     fn poll_fallback_interval(&self) -> Duration {
-        Duration::ZERO
+        self.poll_fallback_interval
     }
 
     fn ready_now(&self, _interest: IoInterest) -> io::Result<bool> {
-        Err(Self::unsupported())
+        Ok(false)
     }
 
     fn gone_now(&self) -> io::Result<bool> {

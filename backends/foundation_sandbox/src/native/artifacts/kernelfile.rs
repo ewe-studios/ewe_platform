@@ -854,7 +854,7 @@ impl ArtifactStore {
             stderr: stderr.clone(),
             kill_with_parent: true,
             extra_fds: Vec::new(),
-        })?;
+        }).await?;
         let exit = child.wait().await?;
         if exit.code != Some(0) {
             let tail = files.read_file_tail_async(stderr.clone(), self.limits.max_error_message).await
@@ -947,7 +947,7 @@ impl ArtifactStore {
         cache: &Path,
         lock: Option<(&Path, &RecipeLock)>,
         entries: Vec<(PathBuf, KernelRecord)>,
-        recipe_guard: foundation_nativeapis::native::vfs::native_fs::NativeFile,
+        recipe_guard: foundation_nativeapis::native::vfs::native_fs::NativeFileLock,
     ) -> SandboxResult<Vec<(PathBuf, KernelRecord)>> {
         let files = self.native_files()?;
         let mut leases = vec![recipe_guard, publication_lease(&files, &cache.join("publish.guard")).await?];

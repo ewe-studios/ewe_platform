@@ -3,13 +3,15 @@
 mod activate;
 mod input;
 mod pending;
+mod preset;
 mod relay;
 mod selection;
 mod verify;
 
-pub(crate) use activate::remember_selected_stop;
 pub use activate::NativeWorkloads;
-pub(crate) use pending::{activation_events, PendingWorkloads, WorkloadCaller};
+pub(crate) use activate::remember_selected_stop;
+pub(crate) use pending::{PendingWorkloads, WorkloadCaller, activation_events};
+pub use preset::WorkloadStartupSecrets;
 
 #[cfg(all(target_os = "linux", feature = "firecracker"))]
 pub(crate) use relay::PortReservations;
@@ -20,11 +22,10 @@ use std::sync::Arc;
 use foundation_connectrpc::ConnectResult;
 use foundation_context::Ctx;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, SyncFs, VfsFileSystem};
-use futures::{channel::oneshot, Stream, StreamExt};
-use sha2::{Digest, Sha256};
+use futures::{Stream, channel::oneshot};
 
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::guest_deploy::{WorkloadBegin, WorkloadUpload};
+use crate::shared::guest_deploy::{WorkloadBegin, WorkloadUpload, receive_workload_bytes};
 use crate::shared::ids::SandboxId;
 use crate::shared::limits::{ArtifactLimits, SandboxLimits};
 
@@ -151,7 +152,7 @@ async fn receive_archive<F: AsyncVfsFileSystem + 'static>(
     ctx: &Ctx,
     stage: &StagedWorkload<F>,
     begin: &WorkloadBegin,
-    mut input: DecodedUpload<'_>,
+    input: DecodedUpload<'_>,
     limits: &SandboxLimits,
 ) -> SandboxResult<()> {
     let file = stage
@@ -159,51 +160,32 @@ async fn receive_archive<F: AsyncVfsFileSystem + 'static>(
         .create_async(stage.archive(), 0o600)
         .await
         .map_err(|error| io("create workload archive", &error))?;
-    let mut digest = Sha256::new();
-    let mut written = 0u64;
-    let clock = ctx.clock();
-    loop {
-        let received = input.next();
-        let deadline =
-            crate::shared::control::wait_until(clock.now() + limits.upload_idle_timeout, ctx);
-        let frame = match futures::future::select(received, Box::pin(deadline)).await {
-            futures::future::Either::Left((frame, _)) => frame,
-            futures::future::Either::Right((elapsed, _)) => {
-                elapsed?;
-                return Err(invalid("the workload upload stopped sending bytes").into());
+    receive_workload_bytes(ctx, begin, input, limits, |bytes, offset| {
+        let file = &file;
+        async move {
+            let length = bytes.len();
+            let count = file
+                .write_at_async(bytes, offset)
+                .await
+                .map_err(|error| io("write workload archive", &error))?;
+            if count != length {
+                return Err(invalid("the workload staging write was incomplete").into());
             }
-        };
-        let Some(frame) = frame else { break };
-        let frame = frame.map_err(|error| SandboxError::from_connect(error.current_context()))?;
-        let WorkloadUpload::Chunk(bytes) = frame else {
-            return Err(invalid("the upload must have exactly one header").into());
-        };
-        let length = bytes.len();
-        if length == 0 || length > limits.chunk_bytes {
-            return Err(invalid("the workload chunk has an invalid size").into());
+            Ok(())
         }
-        let end = written.saturating_add(length as u64);
-        if end > begin.length {
-            return Err(invalid("the upload exceeded its declared length").into());
-        }
-        digest.update(&bytes);
-        let count = file
-            .write_at_async(bytes, written)
-            .await
-            .map_err(|error| io("write workload archive", &error))?;
-        if count != length {
-            return Err(invalid("the workload staging write was incomplete").into());
-        }
-        written = end;
-    }
-    if written != begin.length {
-        return Err(invalid("the upload ended before its declared length").into());
-    }
-    verify::checksum(&begin.sha256, &format!("{:x}", digest.finalize()))?;
+    })
+    .await?;
     file.sync_data_async()
         .await
         .map_err(|error| io("close verified workload archive", &error))?;
     Ok(())
+}
+
+fn worker_publication_unsupported() -> foundation_errstacks::ErrorTrace<SandboxError> {
+    SandboxError::UnsupportedCapability {
+        capability: "this host cannot publish Workers".to_owned(),
+    }
+    .into()
 }
 
 fn invalid(reason: &str) -> SandboxError {

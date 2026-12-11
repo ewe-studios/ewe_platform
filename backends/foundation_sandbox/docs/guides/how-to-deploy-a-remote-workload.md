@@ -4,6 +4,116 @@ Use matching preview builds of `ewe_sandbox` on the client and the Linux host.
 [Enroll the Linux host](how-to-enroll-a-linux-host.md) and save it as `baremetal`.
 The client checks the host architecture before it prepares the upload.
 
+
+## Deploy a program to a registered Cloudflare project
+
+Use matching preview builds of the client, Worker, and Linux guest command.
+Public release v0.0.8 does not include the named program deploy or runtime manifest options.
+The project administrator builds and publishes the container image once.
+The client uploads program files to that prepared runtime.
+A program deployment does not build or select a new container image.
+
+### Prepare the project runtime
+
+Follow the [control plane provisioning guide](../../../../docs/sandbox.md#deploy-a-cloudflare-control-plane).
+Build the [sandbox Worker and Linux guest command](../../../../infrastructure/sandbox_worker/README.md)
+from the same preview revision as the client. In a provisioning directory, put
+the Linux AMD64 guest command at `agent_sandbox` and write this `Dockerfile`.
+
+```dockerfile
+FROM docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419
+RUN command -v python3 && python3 --version
+COPY agent_sandbox /usr/local/bin/agent_sandbox
+RUN chmod 0755 /usr/local/bin/agent_sandbox && mkdir -p /workspace
+EXPOSE 1024
+CMD ["/usr/local/bin/agent_sandbox", "slave", "--listen", "tcp:0.0.0.0:1024"]
+```
+
+Write `program-runtime.json` in the same provisioning directory.
+
+```json
+{
+  "base": {
+    "Oci": "docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419"
+  },
+  "entries": ["python3"]
+}
+```
+
+Use the deployment credentials described in the provisioning guide.
+Build the image and give the runtime manifest to the project provisioning command.
+
+```sh
+docker build --platform linux/amd64 -t ewe-python-project:local .
+ewe_sandbox deploy cloudflare --name ewe-python-project \
+  --worker-main /path/to/sandbox_worker/build/index.js \
+  --guest-image ewe-python-project:local \
+  --token-file /path/to/private/control-token \
+  --program-runtime ./program-runtime.json
+```
+
+The deployment command publishes the prepared container and records its base and approved commands.
+
+### Deploy from the client
+
+On the client, register the existing project with its private control-plane token file.
+
+```sh
+ewe_sandbox hosts add cloudflare edge \
+  --endpoint https://edge.example.com \
+  --token-file /path/to/private/control-token
+```
+
+Create `my-app/` separately from the provisioning directory. Put this `Sandboxfile` in it.
+
+```dockerfile
+FROM oci:docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419
+CMD ["python3", "service.py"]
+EXPOSE 8021
+```
+
+Put this content in `my-app/service.py`.
+
+```python
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+class App(BaseHTTPRequestHandler):
+    def do_HEAD(self):
+        self.send_response(204)
+        self.end_headers()
+
+    def do_GET(self):
+        if self.path == "/version":
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"cloudflare-project-a-python")
+        else:
+            self.send_response(404)
+            self.end_headers()
+            self.wfile.write(b"not found")
+
+HTTPServer(("0.0.0.0", 8021), App).serve_forever()
+```
+
+The program listens on `0.0.0.0:8021` inside the container.
+It returns a Hypertext Transfer Protocol (HTTP) response before deployment selects the name.
+
+```sh
+ewe_sandbox deploy --host edge --name verified --timeout 180 ./my-app
+ewe_sandbox deploy fetch --host edge --name verified /version
+ewe_sandbox deploy --host edge --name verified --timeout 180 ./my-app
+ewe_sandbox stop --host edge --name verified
+ewe_sandbox list --host edge
+```
+
+Both deploy commands return the same sandbox identifier when the project files stay the same.
+The fetch command uses the saved control-plane session and returns `cloudflare-project-a-python`.
+The last list has no row for the stopped sandbox.
+Keep the token file private. Remove local credentials for a disposable endpoint after the test.
+The preflight rejects a different base digest or an unapproved startup command before upload.
+The active name continues to serve its previous program after a rejection.
+Worker module publication through a configured project authority remains pending.
+
 ## Deploy a project directory
 
 Put a `Sandboxfile` and the files it uses in the same project directory.
@@ -34,6 +144,26 @@ A download that stops making progress ends with an error.
 For a project with a `Kernelfile`, provide compatible guest build outputs or
 run the command from a Linux client with the configured image and kernel
 builders. You can also build on another machine and transfer the prebuilt files.
+
+### Deploy after a local image build
+
+You can deploy the same project directory after `ewe_sandbox image build` writes its output.
+For a program deployment, the client skips the portable export in the root `builds/` directory.
+It includes your other files in that directory. Use the explicit disk and kernel options to send a guest.
+
+### Use the staged Python base
+
+For the release preview, install the staged catalog on a Linux Firecracker builder.
+[Install the staged release artifacts](how-to-install-staged-release-artifacts.md)
+Use this line in the project's `Sandboxfile`.
+
+```Dockerfile
+FROM image:ewe/python:3.12.16
+```
+
+The image supplies Python 3.12.16 on AMD64 and Arm64.
+An image build records the selected base disk checksum in `builds/guest.json`.
+Use the program deployment command with the same project directory and a compatible named host.
 
 ## Read the published service
 
@@ -125,6 +255,13 @@ A Python project directory passed the managed TLS check on Dark Tower.
 The project sent its `Sandboxfile` and `server.py` from a separate client directory.
 Two `deploy fetch` calls returned the text from the uploaded program.
 The sandbox stopped and the host list was empty.
+
+A separate physical preview used Firecracker 1.18.0 and the staged Python 3.12.16 base.
+The client builds a local image and deploys that same directory twice to one name.
+It deploys once more to a second name. Each upload contains 549 bytes.
+Every service response includes text from an authored file under `builds/`.
+The exported disk remains local. Both named guests stop, and the host list is empty.
+The virtual filesystem test also checks complete and partial exports.
 
 ### Two-machine preview
 

@@ -40,6 +40,16 @@ pub(super) fn client(
     limits: &SandboxLimits,
     arch: GuestArch,
 ) -> (NamedHostClient, Arc<Receiver>, Arc<dyn HostRegistry>) {
+    client_with_arch(ctx, storage, filesystem, limits, Some(arch))
+}
+
+pub(super) fn client_with_arch(
+    ctx: &Ctx,
+    storage: MemoryFs,
+    filesystem: Arc<MemoryFs>,
+    limits: &SandboxLimits,
+    arch: Option<GuestArch>,
+) -> (NamedHostClient, Arc<Receiver>, Arc<dyn HostRegistry>) {
     let registry = Arc::new(Registry::default());
     let receiver = Arc::new(Receiver {
         ctx: ctx.clone(),
@@ -104,7 +114,7 @@ impl HostRegistry for Registry {
 
 struct Transport {
     receiver: Arc<Receiver>,
-    arch: GuestArch,
+    arch: Option<GuestArch>,
 }
 
 #[async_trait::async_trait]
@@ -116,7 +126,7 @@ impl HostTransport for Transport {
             probe: ProbeResponse {
                 reports: vec![Receiver::report()],
                 host_identity: Some(identity),
-                guest_arch: Some(self.arch),
+                guest_arch: self.arch,
             },
             provider: self.receiver.clone(),
         })
@@ -148,10 +158,13 @@ impl SandboxProvider for Receiver {
 
     fn workload_preflight(
         &self,
-        _: WorkloadRequirements,
+        requirements: WorkloadRequirements,
     ) -> BoxFuture<'_, SandboxResult<WorkloadPreflight>> {
         Box::pin(std::future::ready(Ok(WorkloadPreflight {
-            guest_arch: GuestArch::X86_64,
+            guest_arch: match requirements.kind {
+                foundation_sandbox::shared::guest_deploy::WorkloadKind::Worker { .. } => None,
+                _ => Some(GuestArch::X86_64),
+            },
             existing_id: None,
             replaces_expected: false,
         })))
@@ -178,7 +191,11 @@ impl SandboxProvider for Receiver {
         Box::pin(async move {
             let result = self.receipt.lock().unwrap().take().unwrap();
             assert_eq!(receipt.id, result.id.to_string());
-            Ok(Box::pin(futures::stream::iter([Ok(WorkloadActivationEvent::Ready(result))])) as WorkloadActivationStream)
+            Ok(
+                Box::pin(futures::stream::iter([Ok(WorkloadActivationEvent::Ready(
+                    result,
+                ))])) as WorkloadActivationStream,
+            )
         })
     }
 
@@ -195,6 +212,22 @@ impl SandboxProvider for Receiver {
                 }
                 .into());
             };
+            if let Some(worker) = begin.manifest.worker {
+                assert_eq!(worker.project, HostIdentity::new([47; 32]));
+                let mut bytes = Vec::new();
+                while let Some(chunk) = input.next().await {
+                    let WorkloadUpload::Chunk(chunk) = chunk else {
+                        panic!("the module stream has one header");
+                    };
+                    bytes.extend(chunk);
+                }
+                assert_eq!(bytes.len() as u64, begin.length);
+                assert_eq!(format!("{:x}", Sha256::digest(bytes)), begin.sha256);
+                return Ok(WorkloadResult {
+                    id: SandboxId::generate(&self.ctx),
+                    service_address: Some("https://worker.example.invalid".into()),
+                });
+            }
             let stage = stage_workload(
                 &self.ctx,
                 Arc::clone(&self.filesystem),

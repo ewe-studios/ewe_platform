@@ -635,7 +635,10 @@ pub fn client_config_trusting(cert_der: &[u8]) -> io::Result<ClientConfig> {
         .add(rustls::pki_types::CertificateDer::from(cert_der.to_vec()))
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e.to_string()))?;
 
-    let rustls_cfg = rustls::ClientConfig::builder()
+    let provider = crate::native::ssl::rustls_connection_provider();
+    let rustls_cfg = rustls::ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e.to_string()))?
         .with_root_certificates(roots)
         .with_no_client_auth();
 

@@ -2754,3 +2754,75 @@ A completed wait indicates that the guest exited.
 The driver preserves the last wait error when Create reports a failure.
 A completed wait after a retry clears the previous provider error.
 The existing start retry budget applies in both cases. [Issue #1774](https://github.com/ewe-studios/ewe_platform/issues/1774)
+
+## Bound Cloudflare errors before forwarding them
+
+Container port conversion already used the configured limit.
+Request construction and errors after the response stream opened could still forward raw text.
+The same UTF-8 boundary rule now applies to each path.
+Keep error classification before truncation to preserve the type.
+[Issue #889](https://github.com/ewe-studios/ewe_platform/issues/889)
+
+### Mac image commit on an external volume
+
+The host capability probe passed before image building began.
+The kernel copied a 4 GiB image when the file clone fell back to copying on an external HFS Plus volume.
+The copy finished and the image registered successfully.
+Track the image commit time separately in [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799).
+The signed package reports total doctor time. It does not report elapsed time for each individual check.
+
+## Feature 19 package scope
+
+Verify an example with the package named in the guide.
+The direct release smoke and the named preview sequence have separate receipts.
+
+### Apple Silicon probe deadline
+
+The hypervisor, entitlement, and library stages consume a shared startup budget.
+A slow hypervisor check reduces the time available to start the runner.
+The report distinguishes startup failure, expiration, and a completed capability check.
+A failed or timed-out runner leaves block support unknown.
+The existing limit override gives a slow host more time without changing remote procedure call (RPC) limits.
+
+### Native startup state ownership
+
+The invitation process reads the persisted issuer identity and signing key.
+The managed listener owns the trust database while it serves both requests.
+A list from each enrolled client shows that issuance leaves the listener available.
+
+The Firecracker sweep requires a valid sandbox identifier and a Firecracker log before checking a directory's age.
+An old sibling directory can have a valid sandbox identifier without belonging to Firecracker.
+The sweep fixture keeps that directory as well as the record and enrollment directories.
+
+### Isolate the macOS Create stall
+
+The three named Create fixtures enter the same serial test lock.
+Three overdue test lines can report one stalled lock holder and two waiting cases.
+The current readiness fixture waits on the actual restart count instead of the number of probe calls.
+The restart-count repair verified the separate Linux scheduling failure in [#1550](https://github.com/ewe-studios/ewe_platform/issues/1550).
+The later macOS hosted pass predates that repair, so it cannot establish the original macOS cause.
+The launch-mode field belongs to the shared sandbox specification. The command delegates mode selection to that specification.
+
+The original hosted source also passes repeated runs on the local Mac.
+The original runner timeout remains a historical observation with no captured first stalled operation.
+The local results support current test availability. They do not establish a cause for the intermittent timeout.
+
+### Read the deployed image after a Cloudflare update
+
+Cloudflare can report instance resources in place of the requested instance name.
+Compare the image, processor allocation, memory, and disk before accepting a repeated request.
+Check the rollout identifier and the application identifier when reusing an active rollout.
+
+### Read the image after the first placement
+
+The first deployment of the large image returned a placement timeout.
+The provider later reported one healthy placement on the same application.
+The repeat deployment uses its own rollout deadline.
+A provider read confirmed the new image and two healthy placements when the repeat command returned.
+
+### Wait for the requested Cloudflare image with a placement deadline
+
+A starting placement can spend several minutes downloading a large image. Its deadline must be independent of the running guest boot time.
+
+Cloudflare can report the correct image before a placement becomes healthy.
+Test both conditions together. The guest can still need time to start its model process after placement.

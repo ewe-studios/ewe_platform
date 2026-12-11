@@ -254,6 +254,18 @@ fn cf_agent_loop_answers_one_generation_and_stays_responsive() {
     assert_eq!(body, ANSWER, "the reply must be the answer once");
     assert_eq!(vendor.requests(), 1, "one prompt must be one model call");
 
+    let oversized = "a".repeat(16 * 1024 + 1);
+    let (status, body) = worker
+        .post("/", &oversized, PROMPT_TIMEOUT)
+        .expect("POST / with an oversized prompt");
+    assert_eq!(status, 400);
+    assert_eq!(body, "Cannot read the prompt body.");
+    assert_eq!(
+        vendor.requests(),
+        1,
+        "the rejected prompt must not reach the model"
+    );
+
     let (status, _) = worker.get("/").expect("GET / after a prompt");
     assert_eq!(status, 200, "the isolate must keep serving after a prompt");
 }

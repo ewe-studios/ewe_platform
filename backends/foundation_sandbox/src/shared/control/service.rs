@@ -126,7 +126,7 @@ pub struct ControlService {
     limits: crate::shared::limits::SandboxLimits,
     host_identity: Option<crate::host_client::HostIdentity>,
     guest_arch: Option<crate::shared::spec::GuestArch>,
-    #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+    #[cfg(not(target_family = "wasm"))]
     log: Option<(
         crate::native::diagnostics::ServerLog,
         Arc<dyn foundation_context::Clock>,
@@ -151,7 +151,7 @@ impl ControlService {
             limits,
             host_identity: None,
             guest_arch: None,
-            #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+            #[cfg(not(target_family = "wasm"))]
             log: None,
         }
     }
@@ -173,7 +173,7 @@ impl ControlService {
         self
     }
 
-    #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+    #[cfg(not(target_family = "wasm"))]
     pub(crate) fn with_log(mut self, ctx: &Ctx) -> Self {
         self.log = ctx
             .get::<crate::native::diagnostics::ServerLog>()
@@ -211,17 +211,13 @@ impl ControlService {
         request: Request<Scoped<crate::shared::container::PortRequest>>,
     ) -> BoxFuture<'_, ConnectResult<WorkloadFetchResponse>> {
         send_box(async move {
-            let (storage, _) = self
+            let (storage, host_context) = self
                 .workloads
                 .as_ref()
                 .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
             let sandbox = self.ready_sandbox(&request.msg.sandbox_id).await?;
             let reply = storage
-                .fetch(
-                    sandbox.id(),
-                    request.msg.inner,
-                    self.limits.max_message_bytes,
-                )
+                .fetch(host_context, sandbox.id(), request.msg.inner, &self.limits)
                 .await
                 .map_err(|error| self.connect_error(&error))?;
             let head = futures::stream::iter([Ok(ContainerFetchEvent::Head {
@@ -298,7 +294,7 @@ impl CreateSteps {
     }
 }
 
-#[cfg(all(not(target_family = "wasm"), feature = "control"))]
+#[cfg(not(target_family = "wasm"))]
 #[derive(Clone)]
 struct CreateLog {
     sink: crate::native::diagnostics::ServerLog,
@@ -307,7 +303,7 @@ struct CreateLog {
     name: Option<crate::shared::ids::SlaveName>,
 }
 
-#[cfg(all(not(target_family = "wasm"), feature = "control"))]
+#[cfg(not(target_family = "wasm"))]
 impl CreateLog {
     async fn event(
         &self,
@@ -430,7 +426,6 @@ type WorkloadFetchResponse =
 
 type CreateResponse = Pin<Box<dyn FuturesStream<Item = ConnectResult<CreateEvent>> + Send>>;
 
-#[cfg(feature = "control")]
 fn with_create_heartbeats(
     ctx: RpcCtx,
     limits: &crate::shared::limits::SandboxLimits,
@@ -480,19 +475,19 @@ fn with_create_heartbeats(
 }
 
 impl ControlService {
-    async fn prepare_create(
+    pub(crate) async fn prepare_create(
         &self,
         spec: crate::shared::spec::SandboxSpec,
         progress: Option<futures::channel::mpsc::Sender<crate::shared::driver::CreateProgress>>,
     ) -> ConnectResult<CreateResponse> {
-        #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+        #[cfg(not(target_family = "wasm"))]
         let log = self.log.as_ref().map(|(sink, clock)| CreateLog {
             sink: sink.clone(),
             clock: Arc::clone(clock),
             start: clock.now(),
             name: spec.sandbox_name().ok().flatten(),
         });
-        #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+        #[cfg(not(target_family = "wasm"))]
         if let Some(log) = &log {
             log.event(tracing::Level::DEBUG, "create", "accepted").await;
             let boot_ms = spec.limits.create_deadline().as_millis();
@@ -505,7 +500,6 @@ impl ControlService {
         }
         // The response owns the preparation future. On a Durable Object that
         // future drives container and storage I/O on the request coroutine.
-        #[cfg(feature = "control")]
         let created = match progress {
             Some(progress) => {
                 self.control
@@ -514,15 +508,10 @@ impl ControlService {
             }
             None => self.control.create_on_host(spec).await,
         };
-        #[cfg(not(feature = "control"))]
-        let created = {
-            drop(progress);
-            self.control.create_on_host(spec).await
-        };
         let created = match created {
             Ok(created) => created,
             Err(error) => {
-                #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+                #[cfg(not(target_family = "wasm"))]
                 if let Some(log) = &log {
                     log.event(
                         tracing::Level::ERROR,
@@ -541,7 +530,7 @@ impl ControlService {
         let parked = foundation_core::valtron::StreamParkingFutureStream::new(steps);
         let probe = created.probe;
         let stream = futures::stream::unfold((parked, probe), move |(mut parked, probe)| {
-            #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+            #[cfg(not(target_family = "wasm"))]
             let log = log.clone();
             async move {
                 loop {
@@ -555,7 +544,7 @@ impl ControlService {
                     };
                     match item {
                         Some(Stream::Next(event)) => {
-                            #[cfg(all(not(target_family = "wasm"), feature = "control"))]
+                            #[cfg(not(target_family = "wasm"))]
                             if let Some(log) = &log {
                                 log.record_step(&event).await;
                             }
@@ -598,28 +587,20 @@ impl SandboxService for ControlService {
         ctx: RpcCtx,
         request: Request<CreateRequest>,
     ) -> ConnectResult<Pin<Box<dyn FuturesStream<Item = ConnectResult<CreateEvent>> + Send>>> {
-        #[cfg(feature = "control")]
-        {
-            use futures::TryStreamExt;
-            let service = self.clone();
-            let (progress, events) = futures::channel::mpsc::channel(0);
-            let prepare = futures::stream::once(async move {
-                service
-                    .prepare_create(request.msg.spec, Some(progress))
-                    .await
-            });
-            let events = events.map(|progress| {
-                let event = Ok(CreateEvent::Progress(progress));
-                Ok(Box::pin(futures::stream::iter([event])) as CreateResponse)
-            });
-            let stream = futures::stream::select(events, prepare).try_flatten();
-            Ok(with_create_heartbeats(ctx, &self.limits, Box::pin(stream)))
-        }
-        #[cfg(not(feature = "control"))]
-        {
-            drop(ctx);
-            self.prepare_create(request.msg.spec, None).await
-        }
+        use futures::TryStreamExt;
+        let service = self.clone();
+        let (progress, events) = futures::channel::mpsc::channel(0);
+        let prepare = futures::stream::once(async move {
+            service
+                .prepare_create(request.msg.spec, Some(progress))
+                .await
+        });
+        let events = events.map(|progress| {
+            let event = Ok(CreateEvent::Progress(progress));
+            Ok(Box::pin(futures::stream::iter([event])) as CreateResponse)
+        });
+        let stream = futures::stream::select(events, prepare).try_flatten();
+        Ok(with_create_heartbeats(ctx, &self.limits, Box::pin(stream)))
     }
 
     #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]

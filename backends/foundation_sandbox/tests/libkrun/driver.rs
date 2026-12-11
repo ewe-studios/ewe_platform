@@ -365,7 +365,6 @@ fn exit_code_mapping() {
     ));
 }
 
-#[cfg(feature = "control")]
 #[test]
 fn create_runner_exit_71() {
     use foundation_sandbox::shared::control::testing::{in_memory_connector, ScriptedSlave};
@@ -403,7 +402,6 @@ fn create_runner_exit_71() {
     assert!(!fs.has_dir(&run_dir()), "no run directory is left");
 }
 
-#[cfg(feature = "control")]
 #[test]
 fn create_slave_timeout() {
     use foundation_sandbox::shared::control::testing::{in_memory_connector, ScriptedSlave};
@@ -526,7 +524,12 @@ fn probe_timeout_leaves_block_capability_unknown() {
     assert!(!report.usable);
     assert!(!report.capabilities.rootfs_ext4);
     assert!(report.checks.iter().any(|check| {
-        check.name == "libkrun" && !check.ok && check.message.contains("probe deadline")
+        check.name == "libkrun"
+            && !check.ok
+            && check
+                .message
+                .contains("libkrun did not finish before the probe deadline after")
+            && check.message.ends_with(" ms")
     }));
     assert!(report
         .checks
@@ -535,6 +538,35 @@ fn probe_timeout_leaves_block_capability_unknown() {
     let child = spawner.last_child().expect("the probe child");
     assert_eq!(child.signals(), [libc::SIGKILL]);
     assert!(!child.is_live());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn probe_reports_process_start_failure_separately_from_timeout() {
+    let _guard = serial();
+    let (ctx, _clock) = sim_ctx(17, Duration::from_secs(60));
+    let fs = seeded_fs();
+    let spawner = FakeProcessSpawner::new();
+    script_probe(&spawner, &fs);
+    spawner.fail_next("the executable cannot start");
+    install_host_with(
+        &ctx,
+        &fs,
+        &spawner,
+        Arc::new(FailingConnector),
+        host_config(),
+    );
+
+    let report = crate::pool::block_on(LibkrunDriver::new().probe(ctx));
+    assert!(report.checks.iter().any(|check| {
+        check.name == "libkrun"
+            && !check.ok
+            && check
+                .message
+                .contains("could not start the probe process after")
+            && check.message.ends_with(" ms")
+    }));
+    assert!(!report.capabilities.rootfs_ext4);
 }
 
 #[test]
@@ -586,18 +618,17 @@ fn handle_model() {
     let fs = seeded_fs();
     fs.insert_dir(run_dir());
     let spawner = FakeProcessSpawner::new();
-    let child = spawner
-        .spawn(ProcessSpec {
-            program: PathBuf::from("/bin/agent_sandbox"),
-            args: Vec::new(),
-            env: Vec::new(),
-            cwd: run_dir(),
-            stdout: run_dir().join("console.log"),
-            stderr: run_dir().join("console.log"),
-            kill_with_parent: false,
-            extra_fds: Vec::new(),
-        })
-        .expect("the child starts");
+    let child = crate::pool::block_on(spawner.spawn(ProcessSpec {
+        program: PathBuf::from("/bin/agent_sandbox"),
+        args: Vec::new(),
+        env: Vec::new(),
+        cwd: run_dir(),
+        stdout: run_dir().join("console.log"),
+        stderr: run_dir().join("console.log"),
+        kill_with_parent: false,
+        extra_fds: Vec::new(),
+    }))
+    .expect("the child starts");
     let control = spawner.last_child().expect("the child control");
     #[cfg(target_os = "macos")]
     let handle = KrunHandle::new(

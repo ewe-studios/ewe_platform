@@ -88,6 +88,12 @@ pub mod platform;
 #[cfg(feature = "control")]
 pub mod connect;
 
+#[cfg(all(
+    unix,
+    any(feature = "control", all(target_os = "linux", feature = "slave"))
+))]
+mod unix_socket;
+
 /// The `SandboxService` server on a Unix domain socket or TCP (feature 06).
 #[cfg(feature = "control")]
 pub mod serve;
@@ -141,3 +147,11 @@ impl SlaveLogLevel {
         ctx.get::<Self>().map_or_else(Self::default, |level| *level)
     }
 }
+
+/// The native `WireGuard` host adapter.
+#[cfg(all(unix, feature = "native-wireguard"))]
+pub mod wireguard;
+
+/// The account-scoped control endpoint on Windows.
+#[cfg(all(windows, feature = "control"))]
+pub mod windows_pipe;

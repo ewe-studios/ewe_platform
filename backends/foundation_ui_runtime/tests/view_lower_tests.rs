@@ -90,6 +90,62 @@ fn rejects_invalid_properties_tokens_ids_and_state() {
 }
 
 #[test]
+fn prepared_named_swap_and_initial_view_allocate_disjoint_native_nodes() {
+    use foundation_ui_runtime::html;
+    use foundation_ui_runtime::view::{full_view, place, Target, ViewIds};
+    use std::collections::BTreeSet;
+
+    let (base, _) = test_ctx(WALL);
+    base.store(ViewIds::default());
+    let update = Context::for_render_on(base.clone(), MountSurface::Native);
+    place(
+        &update,
+        update.receiver(),
+        PlacementKind::Swap,
+        Target::from("#status"),
+        None,
+        Some(html! { <Text id="status">Updated</Text> }),
+        None::<&()>,
+    )
+    .unwrap();
+    let initial = Context::for_render_on(base.clone(), MountSurface::Native);
+    full_view(
+        &initial,
+        initial.receiver(),
+        &html! { <Stack><Text id="status">Ready</Text></Stack> },
+        None::<&()>,
+    )
+    .unwrap();
+
+    let created_nodes = |context: Context, kind: PlacementKind| {
+        let messages = prepare_messages(&base, context.into_receiver().drain()).unwrap();
+        let UiOperationT::Place(placement) = &messages[0].operation.as_ref().unwrap().ui else {
+            panic!("expected placement");
+        };
+        assert_eq!(placement.kind, kind);
+        let nodes: BTreeSet<_> = placement
+            .operations
+            .as_ref()
+            .unwrap()
+            .iter()
+            .filter_map(|operation| match &operation.ui {
+                UiOperationT::CreateNode(operation) => Some(operation.node_id),
+                _ => None,
+            })
+            .collect();
+        assert!(nodes.contains(&placement.root_node));
+        nodes
+    };
+    let update_nodes = created_nodes(update, PlacementKind::Swap);
+    let initial_nodes = created_nodes(initial, PlacementKind::FullView);
+    assert!(
+        update_nodes.iter().all(|node| *node >= 3),
+        "the host reserves the receiving view identifiers"
+    );
+    assert!(update_nodes.is_disjoint(&initial_nodes));
+}
+
+#[test]
 fn atomic_swap_keeps_root_and_signs_only_explicit_targets() {
     let (base, _) = test_ctx(WALL);
     install_state_signer(
@@ -344,4 +400,27 @@ fn frame_mount_markup_has_a_native_subscription_and_preserves_the_web_target() {
     let ops = lower(&view, &options).unwrap();
     assert!(ops.iter().any(|op|matches!(&op.ui,foundation_ui_wire::UiOperationT::LiveMount(m) if m.endpoint.as_deref()==Some("/live") && m.channel_id==2 && m.resume_from==7)));
     assert!(ops.iter().any(|op|matches!(&op.web,foundation_ui_wire::WebOperationT::WebSetAttribute(a) if a.value.as_deref()==Some("#sink"))));
+}
+
+#[test]
+fn typed_stream_mount_lowers_like_the_existing_frame_element() {
+    use foundation_ui_runtime::{
+        html,
+        view::{lower, LowerOptions, TokenTable},
+    };
+
+    let options = LowerOptions {
+        id_base: 100,
+        tokens: &TokenTable::default(),
+    };
+    let typed = html! {
+        <MountStream endpoint="/live" channel="2" cursor="7" shared="false"/>
+    };
+    let existing = html! {
+        <mount-stream protocol="frame" api="/live" data-channel-id="2"
+                      data-resume-from="7" data-connection-shared="false"/>
+    };
+    let typed = lower(&typed, &options).unwrap();
+    let existing = lower(&existing, &options).unwrap();
+    assert_eq!(typed, existing);
 }

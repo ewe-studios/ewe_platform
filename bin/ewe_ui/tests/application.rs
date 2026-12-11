@@ -126,7 +126,14 @@ fn compose_every_selection_and_share_native_inputs() {
                 .unwrap();
             assert!(native_source.starts_with(r#"{ version = "="#));
             assert!(native_source.ends_with('"'));
-            assert!(core.contains(r#"foundation_context = { version = "=0.0.4" }"#));
+            let context_version = foundation_ui_project::RUST_CRATE_VERSIONS
+                .lines()
+                .find_map(|line| line.strip_prefix("foundation_context = \""))
+                .and_then(|version| version.strip_suffix('"'))
+                .unwrap();
+            assert!(core.contains(&format!(
+                "foundation_context = {{ version = \"={context_version}\" }}"
+            )));
             assert!(!core.contains("git ="));
             assert!(!core.contains("foundation_resources"));
         }

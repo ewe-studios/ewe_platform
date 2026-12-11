@@ -26,7 +26,8 @@ use foundation_http::wasm::bridge::cf::CfHttpApp;
 use foundation_http::wasm::cf_conn::{CfConn, CfConnectionResult};
 use foundation_http::wasm::serve_cf::{CfServe, CfServeFactory};
 use foundation_http::wasm::CfHttpAppSingleton;
-use foundation_http::{SendSafeBody, SimpleIncomingRequest};
+use foundation_http::SimpleIncomingRequest;
+use foundation_netio::shared::client::body_reader::collect_string_async;
 use foundation_netio::HttpClientBuilder;
 
 /// Default Workers AI model.
@@ -95,12 +96,10 @@ async fn get_or_build_session() -> Result<AgentSession, String> {
         config = config.with_base_url(base_url);
     }
     let ctx = foundation_context::Ctx::try_host().map_err(|e| e.to_string())?;
-    let provider = WorkersAiProvider::with_http_client(
-        HttpClientBuilder::new().build(),
-        ctx.clone(),
-    )
-    .create(Some(config))
-    .map_err(|e| e.to_string())?;
+    let provider =
+        WorkersAiProvider::with_http_client(HttpClientBuilder::new().build(), ctx.clone())
+            .create(Some(config))
+            .map_err(|e| e.to_string())?;
     let session = AgentSession::builder(provider, ctx)
         .with_model(ModelId::from(creds.model.as_str()))
         .with_system_prompt(SYSTEM_PROMPT)
@@ -161,13 +160,21 @@ impl CfServe for AgentHandler {
     async fn serve_cf(
         &self,
         _ctx: Ctx,
-        req: SimpleIncomingRequest,
+        mut req: SimpleIncomingRequest,
         conn: &mut CfConn,
     ) -> CfConnectionResult {
-        let prompt = match req.body {
-            Some(SendSafeBody::Text(t)) => t,
-            Some(SendSafeBody::Bytes(b)) => String::from_utf8_lossy(&b).into_owned(),
-            _ => String::new(),
+        let prompt = if let Some(body) = req.take_async_body() {
+            match collect_string_async(body).await {
+                Ok(prompt) => prompt,
+                Err(_) => {
+                    conn.set_status(400);
+                    conn.set_header("Content-Type", "text/plain; charset=utf-8");
+                    conn.set_body(b"Cannot read the prompt body.".to_vec());
+                    return CfConnectionResult::Ok;
+                }
+            }
+        } else {
+            String::new()
         };
 
         match run_prompt(&prompt).await {
@@ -197,7 +204,8 @@ impl CfServe for AgentHandler {
 }
 
 fn build_app() -> CfHttpApp {
-    let mut app = HttpApp::<Arc<dyn CfServe>>::new_cf();
+    // The chat example accepts a small UTF-8 prompt.
+    let mut app = HttpApp::<Arc<dyn CfServe>>::new_cf().with_max_request_bytes(16 * 1024);
     app.route_any_cf::<AgentHandler>("/");
     CfHttpApp::from_app(app)
 }

@@ -20,12 +20,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 pub enum NativePlatform {
     Ios,
     Android,
+    Desktop,
 }
 impl From<NativePlatform> for Platform {
     fn from(platform: NativePlatform) -> Self {
         match platform {
             NativePlatform::Ios => Self::Ios,
             NativePlatform::Android => Self::Android,
+            NativePlatform::Desktop => Self::Desktop,
         }
     }
 }
@@ -200,6 +202,14 @@ impl NativeCore {
         Ok(self.publish(push))
     }
 
+    #[cfg(all(
+        feature = "desktop",
+        any(target_os = "macos", target_os = "windows", target_os = "linux")
+    ))]
+    pub(crate) fn platform(&self) -> Platform {
+        self.caps.platform
+    }
+
     pub(crate) fn limits(&self) -> &foundation_ui_wire::WireLimits {
         self.writer.wire_limits()
     }
@@ -292,6 +302,29 @@ impl NativeCore {
 }
 
 impl NativeCore {
+    /// Open the application's registered index in the receiving view.
+    ///
+    /// # Errors
+    /// Returns an action, transport, or missing view error.
+    pub async fn open_index<V>(&self) -> Result<Vec<u8>, CoreError>
+    where
+        V: foundation_ui_runtime::view::RenderPlatform<State = (), Input = String>,
+    {
+        let origin = if V::origin() == Some(Origin::Server) {
+            "server"
+        } else {
+            "host"
+        };
+        self.trigger(
+            format!("{origin}:{}", V::NAME),
+            EventInput::receiving_view(),
+        )
+        .await?
+        .ok_or_else(|| CoreError::Write {
+            detail: "The index action returned no view.".into(),
+        })
+    }
+
     /// Access services that this host installs at startup.
     pub fn host_context(&self) -> &Ctx {
         &self.graphics_ctx

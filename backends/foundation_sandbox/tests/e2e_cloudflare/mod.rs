@@ -20,12 +20,13 @@ use std::time::Duration;
 
 use foundation_connectrpc::{ClientOptions, H1Transport, Request, RpcCtx};
 use foundation_context::Ctx;
-use foundation_core::valtron::{execute, StreamIteratorExt};
+use foundation_core::valtron::{StreamIteratorExt, execute};
 use foundation_errstacks::ErrorTrace;
 use foundation_netio::shared::client::request_task::HttpExchange;
 use foundation_netio::shared::http::{SimpleHeader, SimpleMethod};
 use foundation_netio::{HttpClientBuilder, PreparedRequestBuilder};
 use foundation_sandbox::native::connect::ConnectAddr;
+use foundation_sandbox::shared::Secret;
 use foundation_sandbox::shared::cloudflare::CloudflareConfig;
 use foundation_sandbox::shared::command::{Command as SandboxCommand, ExecEvent};
 use foundation_sandbox::shared::control::{
@@ -37,7 +38,6 @@ use foundation_sandbox::shared::limits::SandboxLimits;
 use foundation_sandbox::shared::rpc::messages::{ContainerGetRequest, ContainerGetResponse};
 use foundation_sandbox::shared::rpc::{ContainerServiceClient, SandboxServiceClient};
 use foundation_sandbox::shared::spec::{NetworkMode, RootFs, SandboxSpec};
-use foundation_sandbox::shared::Secret;
 use futures::StreamExt;
 
 use crate::cloudflare_limit::skip_cross_durable_object;
@@ -942,9 +942,11 @@ fn e2e_cloudflare_two_sandboxes() {
             "the second guest must have its own workdir"
         );
         let remaining = list(&control).await;
-        assert!(!remaining
-            .iter()
-            .any(|info| info.id == first.id().as_str() || info.id == second.id().as_str()));
+        assert!(
+            !remaining
+                .iter()
+                .any(|info| info.id == first.id().as_str() || info.id == second.id().as_str())
+        );
         println!("Two sandboxes on the same Worker kept separate files and stopped.");
     });
 }
@@ -1212,9 +1214,11 @@ fn e2e_cloudflare_restart_destroy_fixture() {
         let sandboxes = SandboxProvider::list(&sandbox_client)
             .await
             .expect("read the index");
-        assert!(sandboxes
-            .iter()
-            .any(|info| info.id == id.as_str() && info.state == SandboxState::Ready));
+        assert!(
+            sandboxes
+                .iter()
+                .any(|info| info.id == id.as_str() && info.state == SandboxState::Ready)
+        );
         println!("The fixture container stopped while its Ready sandbox record remained.");
     });
 }
@@ -1312,3 +1316,6 @@ fn provider_e2e_cloudflare() {
     provider.stop(&handle).expect("the stop");
     assert!(!provider.is_running(&handle));
 }
+
+#[cfg(feature = "artifacts")]
+mod workload;

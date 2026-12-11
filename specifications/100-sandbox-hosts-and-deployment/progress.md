@@ -237,6 +237,19 @@ The Linux WireGuard test closes the direct connection and reopens the saved sand
 Both authentication modes run the expected guest command and stop that sandbox.
 [WireGuard named lookup issue](https://github.com/ewe-studios/ewe_platform/issues/1708)
 
+## Enrollment command boundary
+
+Issue [#1765](https://github.com/ewe-studios/ewe_platform/issues/1765) tracks the failed command boundary check.
+Native enrollment now converts the invitation lifetime from seconds.
+The operator feature set passes all three boundary checks on macOS.
+The managed enrollment test passes. The operator issues one-use invitations for 600 default seconds and 73 configured seconds.
+
+## Vault Transit workflow check
+
+Issue [#1773](https://github.com/ewe-studios/ewe_platform/issues/1773) tracks a false failure after the Vault Transit test passes.
+The workflow accepts the successful test and rejects a failure, a skip, or a missing case.
+The shell regression passes. The hosted Sandbox E2E job passes Vault Transit and the full sandbox run.
+[Hosted result](https://github.com/ewe-studios/ewe_platform/actions/jobs/148544900150)
 ## Driver selection and staged release images
 
 A Linux preview installs the recipe-built guest and Firecracker kernel into a clean home.
@@ -856,3 +869,1071 @@ A real guest reached a local service through the Firecracker network on Tower.
 All four release archives, the release catalog, and installed Firecracker boot passed at 2b5949a49.
 Six strict Linux profiles and the image list test passed after the audit repair. Seven Docker and four nested driver tests passed on Tower.
 The new hosted audit and sandbox end-to-end jobs must verify the updated source.
+
+## Saved WireGuard peers
+
+Four native peer tests pass on Linux.
+Existing peer keys reconnect after the host and client restart.
+A removed device cannot establish a new tunnel connection.
+The sandbox command and physical Mac acceptance are separate.
+
+## WireGuard process restart
+
+The overlay stack selects its first Transmission Control Protocol (TCP) port and sequence state from an injected seed.
+Seven network stack tests and five WireGuard tests pass on Linux with strict lint.
+A fresh client process reconnects to the same running host.
+[Issue 1788](https://github.com/ewe-studios/ewe_platform/issues/1788) records the timeout.
+
+## WireGuard local network lifecycle
+
+A Linux command in a Mac container used the native Dark Tower service.
+The command enrolled once and reconnected after invitation expiry.
+The same expired invitation was refused when a new client tried to enroll.
+A fresh process returned the expected guest reply `mac-tower-wireguard-restart`.
+Stop succeeded and the final list was empty. The server refused a revoked device.
+Direct TCP management returned status 404. The fixture listeners and temporary credentials were removed.
+The native Mac and outside-network checks remain open.
+[Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-connect-over-wireguard.md)
+
+### Child process log files
+
+Native process launch uses the injected native file system to open append-only child output.
+Linux passed 21 native host tests and strict all-target operator lint.
+Archive extraction and the guest name server file remain in the storage audit in [#1739](https://github.com/ewe-studios/ewe_platform/issues/1739).
+
+### Guest name server file storage
+
+The native guest uses the injected native file system for the name server file.
+The file system preserves non-Unicode path bytes and the operating system error.
+A physical Firecracker guest read its configured DNS proxy from `/etc/resolv.conf`.
+The guest stopped, the list was empty, and the private fixture was removed.
+The guest archive materialization audit remains open in [#1739](https://github.com/ewe-studios/ewe_platform/issues/1739).
+
+### Selective WireGuard device revocation
+
+A shared device name leaves all matching registrations active and lists their public keys.
+An operator can revoke a single public key. A unique active device name remains valid.
+Two isolated client settings verified that only the selected device loses access.
+The other device used its saved sandbox name for a command and stopped the guest.
+
+### Native macOS WireGuard connection
+
+The signed Apple Silicon package from [run 48435304479](https://github.com/ewe-studios/ewe_platform/actions/runs/48435304479) enrolled on Dark Tower.
+The test verified the archive checksum and code signature. Native enrollment passed on two isolated listeners.
+On one continuous listener, fresh processes used the saved registration after the original invitation expired.
+The client rejected a separate expired invitation. Name-only command and stop worked for the host default Docker guest.
+Explicit Docker selection also stopped by name. The final sandbox list was empty.
+A fresh process could not use the revoked enrollment. The fixture removed both machines' test state.
+Direct TCP management returned HTTP status 404 on the Tower. The local network proof did not exercise router forwarding.
+The full replay used bounded stage diagnostics on Tower. A prior stock replay timed out after expiry.
+Track that stock failure in [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794).
+
+## Deploy a project after a local image build
+
+Ordinary program deployment skips the portable image export in the project root.
+A complete copied export needs a valid record, matching checksum file, and the recorded disk length.
+The export lock identifies an interrupted export in its original directory.
+Other files in `builds/` remain in the uploaded program.
+The explicit disk and kernel command still transfers both selected files.
+
+The standalone source passes the three workload client tests and strict lint on Linux.
+The archive test covers a complete export, a marked partial export, and an unmarked authored disk.
+Its original archive still contains the generated members and fails the comparison.
+
+A separate physical check combines this fix with the staged Feature 04 Python base.
+Firecracker 1.18.0 starts the installed image and reports Python 3.12.16.
+The client builds its image and deploys that same project directory three times.
+Each archive is 549 bytes. The service reads the authored file in `builds/`.
+The repeat keeps the first sandbox. The third deployment creates a second named sandbox.
+Both names stop, and the isolated host list is empty.
+[Issue #1793](https://github.com/ewe-studios/ewe_platform/issues/1793)
+
+## Package verification for the WireGuard preview
+
+The nonpublishing release run uses source revision `24ad1f1b7d6a3bd9439a3978364ca71596e49b68`.
+It passes the Linux AMD64, Linux Arm64, macOS Arm64, and Windows AMD64 package jobs.
+The staged release catalog assembles and the installed Linux AMD64 image boots.
+The guest reports Linux 6.1.155 and returns `Hello from your program.` from the Sandboxfile copy.
+The signed macOS package is available to the native WireGuard test.
+[Release package run](https://github.com/ewe-studios/ewe_platform/actions/runs/48435304479) · [Installed boot check](https://github.com/ewe-studios/ewe_platform/actions/runs/48435304479/job/148799231497)
+
+### Linux router address discovery
+
+The reporter now accepts `router-wan` with `ipv4` and reads the default gateway through injected effects.
+On Tower, all 26 reporter cases passed, including a real address-only gateway exchange and a controlled destination.
+Strict all-target lint passed for the reporter service profile.
+The public DNS and independent client-network acceptance remain separate.
+
+### Stock native WireGuard probe sweep
+
+One continuously running stock Tower listener accepted three fresh native macOS probes before invitation expiry.
+It accepted eight fresh probes after expiry and removed its fixture.
+The prior intermittent timeout remains open in [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794).
+
+## Versioned Python release base
+
+The preview catalog adds `ewe/python:3.12.16` for Linux AMD64 and Arm64.
+The release job builds both disks from the pinned official Python Alpine image.
+It checks each interpreter's architecture before packaging.
+A project build records the exact installed base disk checksum in its output.
+
+The catalog producer checks eight real archives and their checksum files.
+The complete staged catalog has SHA-256 `383b247c965f4de746004878bdde327d63b51efdb9221b82809f1e355669d5fb`.
+The consumer still reads version 1 and version 2 catalogs.
+The schema tests, release tooling tests, and strict operator lint pass on Linux.
+
+| Python artifact | AMD64 SHA-256 | Arm64 SHA-256 |
+| --- | --- | --- |
+| Archive | `807828a3582f8dd56b5cd91538a5937ce1a4a20393fe7d28efe780a6040658f0` | `67583ee5f6dbe6bb2067d33471d0e3766e02450a21a67b2454598ad53c833b9a` |
+| Guest disk | `07d3d334982bef0966f327227270f9a9cd6553de226983400c8c7cfef2502bb5` | `377def04f0af38e5f62dcd3ca494bc90258fa5a07e8da93c57221557f4c0d66c` |
+
+Dark Tower installs the complete catalog and boots the AMD64 image with Firecracker 1.18.0.
+The interpreter reports Python 3.12.16.
+A project builds from the installed digest, deploys through a saved managed TLS host, and returns the expected response.
+Both named guests stop, and the authenticated list is empty.
+
+A native Arm64 Linux container builds the pinned recipe without a guest.
+An Apple M5 runs a Debian host with nested Kernel-based Virtual Machine (KVM) support.
+The package verifies the staged upstream Firecracker executable.
+A fresh install selects its Arm64 archives from the same complete catalog checksum.
+The saved managed TLS host boots the Arm64 disk with Firecracker 1.18.0.
+It reports `aarch64`, Linux 6.1.155, and Python 3.12.16.
+The named guest stops, and the authenticated list is empty.
+
+### Windows private-file access control
+
+The native adapter validates the size and alignment of access control entries before it reads them.
+The Windows test reopens a private file and rejects one with inherited permissions.
+The Windows target compiler accepted the updated adapter. The native Windows runtime check remains pending for #1778.
+
+### Prepare child output before launch
+
+Open child output through the native virtual file system (VFS) before the process launch thread starts the program.
+The launch thread takes prepared descriptors and returns an owned child delivery.
+Tower ran 22 native host tests, 14 libkrun driver tests, four mount tests, and 12 unpack tests.
+The process handoff test drops a delivery after its child starts and checks that the child exits.
+The combined source `a0bb324b` passed all 31 Firecracker driver tests, including cancellation in each launch stage.
+The package source `b75e49d0` passed both native package forms and the physical cancellation recovery on Dark Tower.
+
+### Report an address from the installed operator
+
+The native package exposes `ewe_sandbox address-reporter --manifest PATH`.
+The package check validates the installed name and both file options.
+Dark Tower used the archive to run at least two checks against a disposable authenticated endpoint.
+The endpoint confirmed one update. The saved state matched the confirmation.
+The unauthenticated check failed. The test changed no production records.
+The verified operator SHA-256 digest is `c273da29ad16d5f93021166678cf2413bcf2ae1f44ce7449579b850a4e728cd7`.
+The test removed the fixture data, endpoint, and disposable credential.
+The packaged client also reconnected by name after a private resolver changed the host address.
+It ran a Docker sandbox and rejected an unrelated host at a third address.
+The linked guide gives the Linux check. The outside-network test remains open.
+
+### Reopen private files on Windows
+
+The hosted Windows test reached the new native test and accepted a file with inherited access.
+The existing-file path now verifies access on the opened handle before it returns the file.
+The test also checks that rejection leaves the original file unchanged.
+A new native Windows run remains required before [#1778](https://github.com/ewe-studios/ewe_platform/issues/1778) closes.
+
+### Apply a guest archive through the native file system
+
+The archive loader uses the native virtual file system (VFS) for ordinary file changes and directory scans.
+Whiteout processing reads one directory entry at a time. Archive writes use bounded chunks.
+Tower passed the archive cases and a physical Firecracker Sandboxfile build with guest execution.
+
+### Prepare guest mount paths through the native file system
+
+The virtual file system (VFS) creates ordinary mount paths and checks the guest resolver entry.
+Linux still mounts the kernel file systems through its mount operation.
+Tower passed all four guest mount tests and ran a Firecracker guest with the current static guest program.
+The reporter integration also ran three separate-file-system transfer checks.
+These include a live control listener with memory staging and native driver materialization.
+
+### Route an ambiguous name from the installed operator
+
+Two independent Hypertext Transfer Protocol Secure (HTTPS) control planes ran on separate loopback ports on Dark Tower.
+The archived operator enrolled them as `darktower` and `lab`. Each started a Docker sandbox named `build`.
+The unqualified execution failed and listed both hosts. Neither sandbox recorded its command.
+Qualified commands returned `reply-from-darktower` and `reply-from-lab` from the respective guest files.
+Duplicate creation on `darktower` failed and the original reply remained available.
+Both sandboxes stopped and both final lists were empty.
+See [Enroll a Linux host](../../backends/foundation_sandbox/docs/guides/how-to-enroll-a-linux-host.md).
+
+### Keep the guest listener socket ownership
+
+The guest records the socket device and inode when it binds the path.
+Shutdown uses the host's socket identity check before removing the entry.
+The baseline deleted a regular file that replaced the socket path.
+The repaired guest removes its own socket and preserves the replacement.
+Both guest tests, five host Unix listener tests, and strict operator lint passed on Tower.
+
+## Feature 05 Cloudflare native program delivery
+
+The local Durable Object and Docker fixture verifies the typed delivery and service calls.
+It reads a bodyless readiness response and a later Python response.
+Concurrent verified receipts for one name select one candidate and remove the losing candidate.
+Simulated time verifies expiration of disconnected receipt parts.
+
+The ordinary client also passes against local workerd through a private Transport Layer Security (TLS) relay.
+The client registers the endpoint, deploys the named Python program, and fetches `cloudflare-ordinary-cli-python`.
+The repeat uses the same identifier. The client stops the program and the final list is empty.
+
+The hosted test registers two independent projects in one Cloudflare account.
+The two registration commands use the same syntax and different protected endpoint and token files.
+
+```sh
+ewe_sandbox hosts add cloudflare edge-a --endpoint https://edge-a.example.com --token-file /path/to/private/token-a
+ewe_sandbox hosts add cloudflare edge-b --endpoint https://edge-b.example.com --token-file /path/to/private/token-b
+ewe_sandbox deploy --host edge-a --name verified --timeout 180 ./project-a
+ewe_sandbox deploy fetch --host edge-a --name verified /version
+ewe_sandbox deploy --host edge-b --name verified --timeout 180 ./project-b
+ewe_sandbox deploy fetch --host edge-b --name verified /version
+```
+
+| Registered project | Expected response | Observed response |
+| --- | --- | --- |
+| `edge-a` | `cloudflare-project-a-python` | `cloudflare-project-a-python` |
+| `edge-b` | `cloudflare-project-b-python` | `cloudflare-project-b-python` |
+
+The repeat on project A keeps its original identifier.
+Project B returns its response after the client stops project A.
+The client stops project B and both lists are empty.
+Pinned Wrangler and Rust Worker publication through the project authority remains pending.
+
+[Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#deploy-a-program-to-a-registered-cloudflare-project)
+
+
+### Hosted program fixture cleanup
+
+| Project | Worker script | Worker deployment version | Container application identifier |
+| --- | --- | --- | --- |
+| `edge-a` | `ewe-f05-a-12bidaer` | `f665d643-bdc6-484a-aa03-62200d9251c8` | `a03c1c18-ae0e-433b-a7ad-31bd33443f8a` |
+| `edge-b` | `ewe-f05-b-12bidaer` | `9d550467-b6a5-4146-8465-bf16f37eb8ee` | `a03394c8-530a-49f4-9ffa-f6225d1d456e` |
+
+Both Worker deploy lists return a provider not-found result after removal.
+The account container list omits both application identifiers.
+Each fixture image query returns no entries.
+The two image repositories used digest `sha256:60c3b1ba2be8c7e8b3db1c94d2e33008be810c5d225e150552c5089340196f86`.
+The teardown removes both fixture credentials from the client and deployment scratch.
+
+### Final source verification
+
+The rebased program source passes strict Linux and WebAssembly (Wasm) checks.
+Four local receipt, lifecycle, and preflight tests pass.
+The final Worker bundle and static guest pass three local workerd and Docker fixtures.
+The Python fixture verifies HEAD status 204, GET status 200, and an independent GET status 404.
+The race starts with a named generation. Two replacement receipts compete, and only one succeeds.
+The ordinary TLS client replay returns `cloudflare-ordinary-cli-python` and keeps its identifier.
+The hosted run uses the program candidate before the final source rebase and lint corrections.
+
+### Repeat the native WireGuard connection with matching packages
+
+The Mac and Tower used the macOS Arm64 and Linux AMD64 packages for `24ad1f1b`.
+The [package run](https://github.com/ewe-studios/ewe_platform/actions/runs/48435304479) supplies both archives.
+The Mac used its existing local network. Tower used one disposable listener and its own configuration directory.
+The Mac received a TLS 1.3 response before the signed client asked to enroll.
+
+The first help command after an idle period took 14.786 seconds.
+The next three help commands took 0.007, 0.006, and 0.006 seconds.
+The system caches were not reset. All commands used the same signed file on the same external volume.
+
+One instrumented replay recorded the following times after the Mac client process started.
+The Tower clock events were compared with Mac process times.
+
+| Time | Observed event |
+| --- | --- |
+| About 5.4 seconds | The invitation returned to the Mac. |
+| About 41.3 seconds | Tower first accepted the client's bootstrap TCP connection. |
+| About 47.8 seconds | Tower wrote the bound peer record. |
+| About 60.9 seconds | Tower received the first WireGuard initiation and replied. |
+| 75.7 seconds | The Mac received the enrollment result. |
+
+All three pre-expiry probes in that replay passed.
+The first post-expiry process did not return before its 40-second harness limit.
+The Tower trace showed no new incoming WireGuard initiation during that interval.
+
+Three uninstrumented enrollments then completed in 66.17, 4.85, and 17.42 seconds after invitation receipt.
+All nine probes before expiry and all twelve probes after expiry succeeded.
+The first probe after expiry took 27.85 seconds. The other eleven took 0.75 to 1.39 seconds.
+The subsequent Create command returned an error after 5.702 seconds. The harness kept only a connection error category.
+The fixture removed both private roots. The isolated listener no longer bound its port.
+
+A separate replay used the same packages and a fresh listener on the same port.
+The Create client received Accepted, SelectingDriver, and Preparing.
+It exited with code 125 after 32.586 seconds.
+It reported a silent stream and no progress for 30.010 seconds.
+Tower recorded acceptance and reported the Docker guest ready 211 milliseconds later.
+A fresh authenticated List showed the guest ready.
+Listener shutdown removed the guest. The Docker inventory confirmed that its identifier was absent.
+[Issue #1808](https://github.com/ewe-studios/ewe_platform/issues/1808) tracks this separate Create failure.
+The earlier 5.702-second result remains unclassified.
+The matching package completed Create through a separate Tower Unix listener.
+The local command returned success, List showed the guest ready, and Stop left an empty list.
+
+### Verify the stock installed operator name
+
+The native Mac used the packaged `ewe_sandbox` command for three Create attempts.
+Two attempts saved exactly one matching host and sandbox route each.
+Separate name-only Exec processes returned the expected text.
+Separate name-only Stop processes left both lists empty.
+
+The third attempt missed the terminal update and saved no route.
+An authenticated List found the ready guest.
+Stop with the verified guest identifier left an empty list.
+Both private roots and the disposable listener were removed.
+
+### Verify private files on native Windows
+
+The [native Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/48456559027/job/148857013858) tested `dc7df8fca03e31fa3ada41a97063f72ef95aec6f`.
+The `private_windows_file_reopens_and_rejects_inherited_acl` and positional cursor tests passed.
+[Issue #1778](https://github.com/ewe-studios/ewe_platform/issues/1778) is closed.
+
+## Check a prepared Cloudflare program runtime
+
+The earlier two-project run used a preprovisioned container that supplied Python.
+Its program declared Alpine. That result proves scoped upload and name isolation.
+
+The new guide separates image preparation and program upload.
+The provisioning command records the container base and approved executable names.
+The program recipe names the same pinned Python image and starts `python3`.
+The project's Dockerfile checks Python 3.12.16 before it builds the runtime image.
+
+A local workerd and Docker run used separate provisioning and program directories.
+The ordinary client returned `cloudflare-ordinary-cli-python` and kept the identifier on repeat.
+A different base, a different digest, and an unapproved executable each failed preflight.
+The Worker log shows no additional stage requests during the three rejections.
+An independent fetch returned the original response. Stop left an empty list.
+This run verifies the runtime contract locally. Publication of Worker modules stays open.
+
+## Check the guest startup procedure in the hosted suite
+
+The independent Linux gate on `85a5cbcf` passes 451 tests and reports two failures.
+This change updates the contract for the new unary StartWorkloadProgram procedure.
+The guest router has 16 procedures. The host router has 23.
+The test still restricts streamed requests to workload transfer.
+The separate file system boundary failure remains open for the shared VFS repair.
+[Hosted sandbox test job](https://github.com/ewe-studios/ewe_platform/actions/runs/48463940104/job/148871026655)
+
+### Keep guest startup and archive file operations at their native boundaries
+
+The [sandbox job](https://github.com/ewe-studios/ewe_platform/actions/runs/48463940104/job/148871026655) found future drives in two guest file operation paths.
+[Issue #1816](https://github.com/ewe-studios/ewe_platform/issues/1816) tracks the repair.
+Guest startup and archive workers use native paths through the Foundation synchronous file system adapter.
+The asynchronous methods use the same primitives on the existing file system work pool.
+The source guard, mount cases, archive cases and strict Linux checks pass.
+A fresh static Linux guest runs the physical Firecracker Sandboxfile test in 99.93 seconds.
+The [hosted Linux sandbox tests](https://github.com/ewe-studios/ewe_platform/actions/runs/48468715564/job/148887983854) passed 453 cases at `8c0e8f99b`.
+They include the boundary guard and the native byte whiteout test. Issue #1816 is closed.
+
+### libkrun trace receipt (#1822)
+
+The [Linux sandbox job](https://github.com/ewe-studios/ewe_platform/actions/runs/48468715564/job/148887983854) passed all 453 integration tests at `8c0e8f99b`.
+Its separate libkrun step booted Linux 6.12.109, printed the guest marker and returned exit code 7.
+The firmware trace assertion failed after those checks.
+The workflow now uses one trace file per process and requires a successful firmware library open.
+Six physical Linux replays passed the new trace check.
+The previous check failed in two of those six paired trials.
+The [hosted libkrun job](https://github.com/ewe-studios/ewe_platform/actions/runs/48474947250/job/148908124594) passed at `1850c477e`.
+It confirms the guest marker, Linux 6.12.109, exit code 7, the firmware open and runtime directory cleanup.
+[Issue #1822](https://github.com/ewe-studios/ewe_platform/issues/1822) is closed.
+
+### Native WireGuard terminal response checks
+
+The exact 24ad1f1b package pair still shows an intermittent stock reconnect delay on the local area network (LAN).
+One run enrolled in 12.783 seconds and completed three new-process List calls before expiry.
+Its first List after the invitation expired exited 125 with a deadline indication at 58.524 seconds.
+The harness did not keep the full error for that List call. It did not send Create.
+
+A second stock run enrolled in 47.103 seconds.
+Its first List after invitation expiry completed in 28.408 seconds.
+All ten ordinary named Create calls then saved one route each.
+New processes used only the name to run the guest command and stop it.
+Each final List was empty. The fixture removed the client state and host instance.
+
+An instrumented Mac client completed ten lifecycles against the diagnostic Tower server.
+It completed ten more against the stock Tower package.
+The former run used the original short wait and does not count as an expiry test.
+The latter verified a fresh saved-host List after the 120-second invitation expired.
+It took 33.952 seconds.
+Both used the same native LAN topology, an enrollment-only listener, and the original 30-second Create idle limit.
+
+The trace recorded timestamped byte counts through the decoder and the Create event poll.
+Neither instrumented run reproduced the missing terminal event from [issue #1808](https://github.com/ewe-studios/ewe_platform/issues/1808).
+The routes and guest state were removed after each run.
+[Issue #1794](https://github.com/ewe-studios/ewe_platform/issues/1794) also stays open.
+
+### Custom connector connection limit
+
+The Linux regression showed that the HTTP task passed no connect limit to a custom connector.
+The task now supplies the configured limit to the connector and the subsequent Transport Layer Security (TLS) handshake.
+A local silent peer exercised the handshake wait with a 200-millisecond limit.
+All nine focused network tests and the strict AWS-LC profile passed.
+[Issue #1829](https://github.com/ewe-studios/ewe_platform/issues/1829) tracks this repair.
+The saved-host List delay and the missing terminal Create event still require separate physical verification.
+
+### Stock WireGuard socket trace
+
+A separate test used the signed 24ad1f1b packages on the Mac and Tower.
+After the invitation expired, a new List process completed in 14.335 seconds.
+Tower received a 148-byte handshake initiation 12.808 seconds after the process started.
+It sent the 92-byte response 2 milliseconds later.
+It received the first protected packet 50 milliseconds after the response.
+Clock alignment used the shortest measured round trip, 181 milliseconds.
+
+A separate stock run traced only the Tower WireGuard socket.
+Four ordinary Create calls completed, saved a route, and supported name-only Exec and Stop from new processes.
+Each final List was empty and the test removed the fixture.
+The test retained the 30-second Create silence limit.
+The original intermittent failures remain open in [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794) and [#1808](https://github.com/ewe-studios/ewe_platform/issues/1808).
+
+### Feature 05 prepared Worker publication
+
+The native client builds a private copy of the project before it transfers the modules.
+It preserves the selected tool version, source hash, module names, and each module hash.
+The registered project checks the publication authority before the build or upload.
+The authority owns the provider credential and the account scope.
+Each receipt fixes a candidate script name. The project selects one ready candidate per workload name.
+
+The local authenticated remote procedure call (RPC) test streams three-byte module chunks.
+The provider fixture confirms script upload, scoped address activation, and exact script deletion.
+The test denies deletion through a different project identity and verifies empty staging.
+The native build fixture builds both exact recipe selectors and checks distinct JavaScript and WebAssembly modules.
+The test does not publish a Worker in the provider account.
+The hosted two-project publication, service response, disconnect expiry, and simultaneous activation receipts remain open.
+
+### Feature 06 versioned service catalog
+
+The catalog resolves `agent_rpc` and `ewe/agent-rpc:0.0.5` against the same platform entry.
+The producer checks each referenced release archive and its checksum before it replaces the catalog.
+Earlier operator catalogs remain readable.
+The installer keeps the original verified catalog bytes and its checksum beside the activated assets.
+A failed reinstall leaves the previous verified catalog and tags in place.
+
+The staged Open Container Initiative (OCI) index contains both Linux architectures.
+The test matches each image's executable to the binary used in its independent native service test.
+Both native targets return three ordered model-fixture events and the terminal event.
+The OCI archive remains private and has no published registry tag.
+
+Real AMD64 and Arm64 Firecracker guests boot Linux 6.1.155 and execute the packaged agent binary.
+The Arm64 archive SHA-256 is `b774088521e1a8ddb37d384ca9d7c0ed279c86b4d03f9239c046921870d52dd0`.
+The bundled AMD64 operator installs a staged version 4 catalog and runs the exact named guest image.
+That staged catalog covers Firecracker. The complete cross-platform release catalog and ordinary preset delivery remain open.
+
+### Temporary WireGuard gateway lease
+
+Dark Tower ran an isolated WireGuard service built from `81526b540ec60f695fa64c42dd35102204090bc0`.
+After the User Datagram Protocol (UDP) listener bound port 42705, the router granted a 45-second lease on external port 42705.
+The Network Address Translation Port Mapping Protocol (NAT-PMP) reply confirmed the same internal port and a 45-second expiry interval.
+The router acknowledged immediate release with a zero-second lifetime.
+The listener exited and the test removed its private settings directory.
+The check requested only one temporary UDP mapping.
+
+The router returned a globally routable Internet Protocol version 4 (IPv4) address.
+Two external address services saw the same address.
+These observations show no evidence of carrier-grade network address translation on the measured path.
+No independently routed, enrolled client was available. Offsite handshake and authenticated sandbox access remain open.
+
+### Feature 05 hosted publication through the native project authority
+
+The test uses the signed Worker publication source and the configured account.
+The caller uses an authenticated local Remote Procedure Call (RPC) to the native authority.
+The authority uses an existing Wrangler OAuth profile for the provider call.
+Each policy accepts the same workload name and rejects the other project before upload.
+
+| Project | Provider candidate | Response | Provider read after cleanup |
+| --- | --- | --- | --- |
+| A | `ewe-f05-a-71137b3cb3db-candidate-da903ca8c551` | `proof-a` | HTTP 404 |
+| B | `ewe-f05-b-71137b3cb3db-candidate-287163a28479` | `proof-b` | HTTP 404 |
+
+Both candidates serve the expected body through the hosted Worker route.
+Both project staging roots are empty after the authority removes the candidate.
+The test uses sequential Wrangler-selector invocations.
+The test creates no container application or registry image.
+The full command-line path through Workerd and concurrent activation remain open.
+
+A second test keeps both candidates live during publication.
+It streams the Wrangler JavaScript module and the Rust Worker build modules to the two authorities.
+The Rust modules include JavaScript and WebAssembly (Wasm).
+
+| Project | Provider candidate | Response | Provider read after cleanup |
+| --- | --- | --- | --- |
+| Wrangler | `ewe-f05-a-c9f45ac28f80-candidate-cb0835104e37` | `proof-a` | HTTP 404 |
+| Rust | `ewe-f05-b-c9f45ac28f80-candidate-e627ee89e214` | `f05-prepared-rust` | HTTP 404 |
+
+Both foreign project calls fail before publication.
+No Worker remains after the two authority cleanup calls.
+
+### Feature 06 native preset lifecycle
+
+The preview accepts `ewe_sandbox deploy --host fixture --name assistant --preset agent_rpc`.
+The client and execution host use the same staged release catalog.
+The client selects `ewe/agent-rpc:0.0.5` for the reported driver and architecture.
+An authored `FROM ewe/agent-rpc:0.0.5` selects the same version.
+
+| Execution driver | Artifact and actual service result |
+| --- | --- |
+| Docker AMD64 | The private registry serves the selected Open Container Initiative (OCI) digest. Both commands keep the same sandbox identifier. |
+| Firecracker AMD64 | The staged disk boots with Linux 6.1.155. Both commands keep the same sandbox identifier. |
+
+An independent authenticated request receives capabilities through the returned workload route.
+Each successful deployment also returns the expected model fragments and terminal completion.
+The Firecracker test denies a different provider address and a missing reference before upload.
+The Docker test denies a missing reference before upload.
+The existing named service stays reachable after each denial.
+The test stops each sandbox and gets an empty final list.
+The disposable model Worker returns HTTP 404 after cleanup.
+The native presets have no public asset claim at this checkpoint.
+Cloudflare preset activation and ordinary Arm64 service activation remain open.
+
+A separate Mac connects directly to the Linux control plane with its trusted certificate and caller credential.
+It reads the Docker agent through the exact returned route.
+It receives the three model fragments and terminal completion before teardown.
+The integration snapshot passes strict Linux checks, 20 workload tests, one preset parser test, and two file tests.
+
+### Native Mac offsite preparation
+
+The first LAN check used the public route on a disposable native Mac profile.
+The router granted external and internal UDP port 60514 for 120 seconds.
+The private issuer completed in 0.30 seconds. The public-route enrollment probe reached its deadline after 12.06 seconds.
+Tower observed no successful input or output on the test WireGuard socket.
+The router acknowledged deletion. The isolated listener stopped and its state was removed.
+
+A second listener used port 34137. Native Mac LAN enrollment passed in 19.50 seconds.
+A fresh named list passed in 1.29 seconds through the LAN route.
+In that disposable registry, the test replaced only the UDP destination with the granted public endpoint.
+It verified all other parsed fields and credential bytes, including the enrolled identity, were unchanged.
+The Mac did not leave the LAN during the bounded window. No offsite handshake or sandbox request ran.
+At 08:04:09 Coordinated Universal Time (UTC) the final lease expired. The deletion request returned NAT-PMP result 2.
+Tower stopped the listener and removed its state. The Mac removed the temporary client profile.
+
+### Sandbox end-to-end check repairs
+
+The Linux slave stream-limit case passes on the local Linux host. The test
+uses the hosted feature set `testing,cloudflare,slave`. Its two unrelated
+program fixtures now set the optional preset field to `None`.
+[#1844](https://github.com/ewe-studios/ewe_platform/issues/1844)
+
+The Vault Transit test passed on the hosted Linux runner. The workflow
+reported a failure in its output check after the test. This branch now uses
+the check from `9189a05da`. The check accepts a long passing log and rejects
+a skipped, missing, or failed test. Exact hosted verification is pending.
+[#1773](https://github.com/ewe-studios/ewe_platform/issues/1773)
+
+### Cloudflare publication authority address
+
+The native authority test accepts an endpoint with a trailing slash.
+The product Worker accepts preflight and stages the ordinary named workload
+from the macOS operator. The same route previously returned HTTP 404
+before upload. Full Worker activation remains open.
+[#1846](https://github.com/ewe-studios/ewe_platform/issues/1846)
+
+The hosted Vault Transit step passed at `24fcf6f37`.
+The named test ran and Cargo reported one pass. A later push superseded
+the other end-to-end jobs.
+[Vault job](https://github.com/ewe-studios/ewe_platform/actions/runs/48511183172/job/149029572266)
+
+The activation test timed out after it staged the module. The authority
+reported successful cleanup, but the provider still listed one candidate.
+The test removed it and confirmed HTTP 404. Keep the activation acceptance
+open until cleanup and publication coordinate per receipt.
+[#1847](https://github.com/ewe-studios/ewe_platform/issues/1847)
+
+### Release writable guest image locks
+
+The hosted Linux sandbox suite passed 455 tests and failed the writable image lock test (issue #1849).
+The test could not reacquire the image lock directly after its owner dropped it.
+The virtual file system now returns an exclusive lock guard to the Firecracker and libkrun drivers.
+The guard releases the lock explicitly when the last owner drops it.
+The regression keeps a forked child alive while the parent releases and reacquires the lock.
+The exact native file system regression passed on macOS.
+The Linux sandbox suite still needs a hosted replay.
+
+The Linux Firecracker plan also needs a debug representation for the lock guard.
+The Linux fork regression passes with this correction.
+The writable image regression passes in the provider profile and the hosted Linux feature set.
+
+The provider profile now handles published Cloudflare Worker records (issue #1860).
+It reports the existing Cloudflare provider and the canonical Worker driver name.
+
+### Phone hotspot WireGuard trials
+
+The native Mac used the same disposable identity after it moved from the local network to a phone hotspot.
+The private listener became unreachable, and an outside observer reported a different public IPv4 address.
+The authenticated List started at 10:26:15 UTC and timed out. Tower suspended during that request.
+The socket trace contained a 32-byte send and no successful receive in the bounded request window.
+
+A second fixture used a temporary systemd inhibitor for sleep and idle. The sandbox service still ran as the normal user.
+The Mac enrolled over the local UDP path and passed a fresh authenticated List in 1.32 seconds.
+The fixture changed only the saved UDP destination. It checked the registered identities, certificate trust and credential bytes.
+On the hotspot, a fresh process tried List at 10:41:49 UTC and returned a deadline error with exit 125.
+Tower showed no suspend entry and received no datagrams on the test socket in the measured request window.
+The positive local control had successful receives on the same socket.
+
+The gateway acknowledged release of both UDP mappings. Both listeners and private states were removed.
+The inhibitor released when its fixture ended. The tests changed no persistent power settings.
+The outside-network handshake and authenticated request remain open.
+
+### Local socket and authenticated network discovery
+
+The native server publishes the versioned `.server.json` inventory after every bind succeeds.
+It keeps the private socket when the operator requests a network listener. `--no-socket` disables it.
+The client reads legacy `.server` records and uses the socket first when available.
+It can also select an authorized HTTPS entry by transport.
+Legacy TCP and WireGuard management appear in the inventory and retain explicit authorization.
+
+A Dark Tower fixture used a private custom socket beside explicit certificate and bearer authentication.
+It created a Docker guest through the socket, listed and executed it through HTTPS, and stopped it through the socket.
+The contender with the same socket failed and released its network port. The first server remained available.
+A network-only restart used the saved profile for bare List without a new enrollment.
+Windows uses the supported network transport while [#1861](https://github.com/ewe-studios/ewe_platform/issues/1861) tracks a private local transport.
+
+### Dark Tower service upgrade
+
+Dark Tower runs the native operator built from `90ec3ef34f179927da004c439d5dfc05cae2fda3`.
+Its SHA-256 digest is `a7a518787dac6df0bf007f275547738b3c4ea6fae1935a214a6e6acf571fed39`.
+An authenticated List confirmed zero guests before the user service restarted.
+A reversible user-service override preserved the existing state, port 7070, certificate, private key and bearer authorization.
+The configuration directory published a mode-0600 `.server.json` with Unix and HTTPS management entries.
+A fresh interactive shell passed bare List. Explicit HTTPS and the existing named profile also passed.
+The old executable and service settings remain in a private backup.
+
+### Keep Cloudflare slave requests in the Worker request
+
+The hosted Cloudflare acceptance failed while the Linux container slave was listening (issue #1859).
+The same failure reproduced with the pinned tools on a local Worker.
+The WebAssembly container adapter now performs its own request-scoped port fetch.
+It returns the response as a stream and preserves typed port errors.
+
+A clean local Worker passed the ordinary create, command and stop case.
+A separate traced run reported preparation 13.04 seconds before the started event and reached Ready.
+The local probes left no containers or listeners.
+The strict minimal WebAssembly sandbox check and four native transport tests passed.
+The hosted Cloudflare suite still needs a replay.
+
+### Windows local management feasibility
+
+The native Windows Server 2025 probe passed in the `foundation_sandbox` audit for commit `4749fcc0c`.
+It verified owner duplex input and output, cross-account denial, first-instance collision, and removal of the temporary account.
+The product transport adapter, discovery, and the installed command tests remain open under [#1861](https://github.com/ewe-studios/ewe_platform/issues/1861).
+[Native Windows test job](https://github.com/ewe-studios/ewe_platform/actions/runs/48533473920/job/149110755250)
+
+### Sandbox runtime profile verification
+
+Issue #1866 repairs the runtime initializer after hosted Linux job 149110755313 reported a strict lint failure.
+Dark Tower passes strict all-target lint for `slave,cli,testing`, `cli,provider,testing`, `installer`, `libkrun,libkrun-runner,testing`, and `operator-cli,testing`.
+
+### Observe offsite WireGuard packet delivery
+
+A native Mac enrolled on the local network and completed an authenticated List with its disposable device identity.
+The fixture changed only the saved UDP destination to the address and port returned by the gateway.
+A capture of packet headers on Dark Tower confirmed that the local control test reached the selected network interface.
+On the phone hotspot, the Mac's public IPv4 address changed and the private enrollment listener became unreachable.
+A new process started List at 11:59:11 UTC. It reached its deadline and exited with status 125.
+Dark Tower remained awake. During the observation window, its interface and WireGuard socket saw no inbound datagram for the fixture.
+The gateway acknowledged a zero-lifetime request. The test removed its listener, capture, inhibitor, and disposable credentials.
+Offsite authenticated access remains open.
+
+### Compare both WireGuard packet observation points
+
+A fresh local List passed from the signed native Mac client with a disposable enrolled identity.
+Mac and Tower captures saw the corresponding 148-byte handshake datagrams on the local network.
+The gateway and two independent public address services agreed on the Tower address.
+The gateway held the same internal and external UDP port through lease renewals.
+The saved client route used this address and port with the original enrolled identity and certificate.
+The phone hotspot made private enrollment unreachable. The Mac route to Tower used an existing virtual network interface.
+The signed client started a fresh List at 12:27:34 UTC. It reached its deadline after 19.884 seconds with exit 125.
+The Mac capture saw two 148-byte outbound datagrams, at 12:27:45 and 12:27:50 UTC.
+Tower's network interface and the WireGuard socket saw no matching datagram.
+The sleep inhibitor remained in use and the journal had no suspend event in the observation window.
+The gateway acknowledged release. Both captures, the listener, the inhibitor, and the disposable credentials were removed.
+Authenticated offsite access remains open.
+
+### Worker publication cleanup after disconnect
+
+The project authority owns verified module files until the provider write completes.
+Cleanup waits for the same receipt and rejects a later replay of the removed receipt.
+The Durable Object also serializes activation and the expiry alarm for that receipt.
+The name index still selects one candidate for a project.
+
+The local native test pauses a provider write after it receives the module bytes.
+It drops the publication caller, resumes the provider, and verifies ordered cleanup.
+The same test fails before the fix because the provider receives deletion before publication finishes.
+The seven native authority tests and the strict WebAssembly Cloudflare lint pass.
+Ordinary deployment through two hosted projects remains a separate acceptance check.
+
+### Windows private management endpoint
+
+The Windows operator derives a private pipe from the serving account and the resolved settings directory.
+The local discovery record lists that pipe only after it binds successfully.
+A bare List and an explicit socket selection use the same private endpoint.
+When a network listener is configured, HTTPS and the private pipe share one control plane.
+The `--no-socket` option retains the existing network-only mode.
+The native Windows audit runs the operator profile and the standalone command fixture.
+The combined operator profile passes an all-target Windows GNU compile check.
+The native Windows runtime and copied operator checks remain open until the hosted audit runs.
+
+### Verify delayed Worker publication cleanup
+
+The exact #1847 authority ran through ordinary Workerd and two separate native project policies.
+Both projects registered on the installed command with independent fixture credentials.
+In two live attempts, the first named deployment reached the publication path and returned a deadline before Ready.
+Each authority completed cleanup. The provider returned zero candidate scripts for both scopes before fallback cleanup.
+A second provider query confirmed empty scopes. The authority confirmed empty staging and removed all fixture credentials.
+The timed repeat returned after 11.834 seconds. The authority received Publish and Cleanup together.
+Both authority responses completed 547 milliseconds later.
+The paired winner check stays open under [#1873](https://github.com/ewe-studios/ewe_platform/issues/1873).
+
+### Native Cloudflare transport lint
+
+The Linux audit builds the package but fails strict lint in the `cloudflare,testing` profile.
+The port transport now moves its source into the native client.
+The WebAssembly build retains its separate source for direct requests.
+The original strict Linux profile, minimal strict WebAssembly profile, and four transport tests pass.
+[#1875](https://github.com/ewe-studios/ewe_platform/issues/1875)
+
+### Verified Windows private management
+
+The copied Windows operator passes bare List using the private pipe.
+It passes with a private listener only and with a simultaneous authenticated network listener.
+The test rejects a competing listener and a changed discovery record. It replaces stale discovery on restart.
+The transport rejects a different account and a foreign-owned pipe. It releases pending operations before rebinding.
+A sandbox created through the private pipe appears through the authenticated network listener.
+The other Windows operator tests include three separate failures. The four Windows private management tests pass.
+[Native audit of commit `7c76f4cd4`](https://github.com/ewe-studios/ewe_platform/actions/runs/48552676618/job/149178674883)
+
+### Windows project publication fixtures
+
+The native Windows operator profile ran the authority tests.
+Two fixtures failed while they used the same local network runtime for the provider and the authority.
+The scoped provider fixture now controls the provider replies through the network client interface.
+The authenticated caller still uses a real local Hypertext Transfer Protocol (HTTP) connection.
+The seven Linux authority tests and strict lint pass. A native Windows rerun remains pending.
+[#1876](https://github.com/ewe-studios/ewe_platform/issues/1876)
+
+### Stream Worker publication in its request
+
+The WebAssembly Hypertext Transfer Protocol (HTTP) transport starts streamed Fetch in the active request.
+The generated client drives the request sender and response receiver with the protocol tasks.
+The request body still uses a bounded pipe. The caller still owns its deadline.
+The native socket suite passes 16 tests. The native request suite passes 10 tests.
+The new tests send across multiple pipe windows and confirm the deadline drops a pending input.
+Local Workerd receives the typed archive stream and validates its digest for both ordinary client deployments.
+
+The live provider test deploys two independent projects in 5.520 and 4.217 seconds.
+Each named workload returns its own expected reply.
+An unapproved replacement fails. Both previous deployments continue to serve their expected replies.
+Both ordinary Stop calls succeed, and both later List calls return empty.
+Provider readback finds no scoped candidates before fallback cleanup.
+The authority leaves no staged archive. The fixture removes its credentials and configuration.
+The Worker module digest is `4d23bba8d451e13ebc6dd3395dc4e2721c8b31bbc8c913b99579c205462404eb`.
+
+The check retries transient provider status 404 during registration of the public route.
+[Issue #1881](https://github.com/ewe-studios/ewe_platform/issues/1881) tracks that provider readiness gap.
+A separate controlled replacement crosses the caller deadline before publication returns.
+The canceled call still replaces the old winner in Workerd. [Issue #1880](https://github.com/ewe-studios/ewe_platform/issues/1880) tracks that lifecycle gap.
+
+### Keep the selected Worker after an interrupted replacement
+
+A real Workerd test runs two registered projects and delays the second publication in project A.
+It confirms that the expired request cleans publication 2 and the saved route still serves publication 1.
+Both projects stop normally and return an empty list.
+The 13 native Cloudflare routing tests pass.
+
+The paired hosted test uses the ordinary operator and Cloudflare publication authority.
+The tested WebAssembly module has SHA-256 `388cb9804ba9f6975e7644df81e0841d4477762366cd9783e0a931940b41946b`.
+Both projects deploy and return distinct expected replies.
+The operator rejects an unapproved replacement and reports a deadline for the deliberately delayed approved replacement.
+The saved project A route still serves the first workload after the deadline.
+Both Stop commands succeed. Both saved lists are empty. Independent provider readback shows zero live candidates in both scopes.
+The fixture removes its temporary credential files and stops its local processes.
+[#1880](https://github.com/ewe-studios/ewe_platform/issues/1880)
+
+## Windows image list result
+
+The exact hosted Windows check passes for commit cddc2f68.
+The image-list fixture verifies exit 125 and the unsupported-platform message.
+The operator profile passes all 285 tests.
+The installed operator discovers its private pipe and preserves network authentication.
+The pipe and the HTTPS listener use the same manager.
+The account isolation and pending-operation cleanup tests pass.
+[Windows test job](https://github.com/ewe-studios/ewe_platform/actions/runs/48562511184/job/149227150132)
+[Image-list fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1877)
+
+The macOS job also passes for the same commit.
+It verifies the image-list success path in a 397-test operator profile.
+[macOS test job](https://github.com/ewe-studios/ewe_platform/actions/runs/48562511184/job/149227150045)
+
+The same native Windows operator run verifies cleanup of resources owned by the receipt.
+It also verifies activation of the scoped workers.dev route.
+[Authority fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1876)
+
+### Feature 06 native preset with a hosted model
+
+Dark Tower runs the ordinary named `agent_rpc` preset on an AMD64 Firecracker host.
+The operator has SHA-256 `ee778b7b5b8ea4aabb826d3a0a67b5dd6e116259941b8e7fdb75cadcd4bc4943`.
+It uses the installed version 4 catalog and selects `ewe/agent-rpc:0.0.5`.
+The saved authenticated route returns capabilities, ten model text events, and successful terminal frames.
+A disposable, bearer-protected Worker calls real Workers AI with `@cf/meta/llama-3.3-70b-instruct-fp8-fast`.
+The exact `FROM` recipe keeps the sandbox identifier.
+The operator refuses a different model endpoint and a missing credential before upload.
+The first workload remains available after both refusals.
+Stop succeeds, the saved list is empty, and the scoped process and credential checks pass.
+Cloudflare reports that the disposable Worker is absent after deletion.
+
+### Feature 06 ordinary Arm64 activation on Apple M5
+
+An Apple M5 starts an isolated Debian 13 Arm64 host with nested virtualization.
+The host verifies Kernel-based Virtual Machine (KVM) application programming interface (API) version 12 and creates a virtual machine.
+Package run `48548562287` builds source `43cdf5535`.
+The complete Arm64 Linux package checksum list passes. Its operator SHA-256 is `29505f93229cf209877cfa2753f3e52920aa81fabeedcf5eefe9c2703814b693`.
+The installer verifies the staged Arm64 guest and kernel, and the prepositioned Firecracker 1.18.0 monitor.
+The ordinary named preset deploys and its authenticated route returns capabilities and creates an agent instance.
+The exact `FROM` recipe keeps the identifier. The same grant denial checks leave the service reachable.
+Stop succeeds, the named list is empty, and the Linux host reports no Firecracker process before power-off.
+The test removes the temporary disk, the duplicate package, and its credential files.
+
+The Arm64 `ChatStream` call returns a typed transport timeout from the workload relay.
+The outer Debian host also times out before receiving an HTTP response from the hosted model endpoint.
+Arm64 hosted model streaming remains open. The successful Tower model receipt does not close it.
+The named Cloudflare preset also remains open. The current client explicitly rejects its missing startup path.
+The second-preset scenario remains open because the catalog currently accepts only the agent service base.
+
+### Create the implicit Unix listener directory
+
+The Linux operator test exited before the control plane could publish a listener record.
+The exact hosted image reproduced the startup error on Dark Tower.
+The child exited with code 125. The kernel reported that the socket parent did not exist.
+The server now prepares the implicit socket directory through its injected filesystem before binding.
+The test still rejects a tampered record while the socket is available.
+[#1888](https://github.com/ewe-studios/ewe_platform/issues/1888)
+
+### Release owned file locks before child execution
+
+A parallel sandbox test sometimes fails when it immediately reacquires a private registry lock.
+The same device selection passes in isolation.
+The Linux filesystem test reproduced the retained lock while a forked child remained alive.
+The test passes with an explicit unlock when the owned guard drops.
+The sandbox registry, publication and installer consumers now use the guard.
+[#1890](https://github.com/ewe-studios/ewe_platform/issues/1890)
+
+### Managed OAuth host registration
+
+The shared Rust client supports Cloudflare Access discovery, authorization, and grant renewal.
+The native operator uses a private credential file and a temporary loopback callback.
+Its authenticated host probe completes before it saves a new registration.
+A repeated sign-in can replace the grant only for the same saved host identity.
+
+The portable contract tests verify provider metadata, callback state, key proof, grant rotation, and rejected resource changes.
+The Linux socket test rejects the wrong host header and state before accepting the valid browser reply.
+The shared code also compiles for WebAssembly.
+A public Cloudflare Access browser sign-in remains a separate acceptance check.
+The staged Linux profile passed 3 OAuth tests, 28 command-line tests, and 5 boundary tests.
+Strict Clippy passed for all targets in that Linux profile.
+
+### Feature 05 personal Cloudflare control plane
+
+The installed operator loads the project's typed plan and its prepared Worker artifact.
+It reserves a unique Worker name in the project registry before it uploads the script.
+The staged script denies requests until the Access application supplies its audience.
+The provider binds the Access application to the immutable Worker identifier.
+The initial exact email allow rule and Managed OAuth registration are part of that application.
+Redeploy reads the existing application and preserves edits to its policy.
+The client registers the provider endpoint through Managed OAuth.
+
+A native provider fixture verifies the initial policy, a read-only check after a policy edit, and rejection of another Worker destination.
+A signed assertion test verifies the intended application and rejects the same assertion at a second application.
+Hosted acceptance requires two disposable personal Workers and two approved identities.
+
+The native operator passes strict all-target lint.
+The existing container command checks and the missing-email check pass on Dark Tower.
+The Worker passes strict WebAssembly lint with the nested lock.
+
+### Verify the personal Worker integration checks
+
+The Linux sandbox installer suite found provider timeout setup inside the personal Worker command.
+The command now shares the native Cloudflare deployment client setup.
+Strict Auth lint accepts the assertion type binding.
+The Cloudflare demo lock records the Worker's direct Auth dependency.
+The Linux installer profile passes its boundary scan and all 172 profile tests.
+[#1903](https://github.com/ewe-studios/ewe_platform/issues/1903)
+
+### Native Windows Managed OAuth and sandbox checks
+
+Dark Tower booted a disposable Windows Server 2022 guest with the published platform launcher.
+Rust reported the native `x86_64-pc-windows-msvc` host at revision `dc2425b8b3769b9cada00c7d293f8a0e5200fca9`.
+All seven Windows sandbox test profiles passed.
+
+| Features | Passed tests in the main integration target |
+|---|---:|
+| Defaults | 70 |
+| `testing` | 182 |
+| `cli,testing` | 205 |
+| `operator-cli,testing` | 288 |
+| `installer` | 100 |
+| `cloudflare,testing` | 314 |
+| `deployment-registry-files,deployment-registry-db-tests` | 78 |
+
+The separate native Managed Open Authorization (OAuth) run passed all three contract tests.
+The loopback case rejected the wrong host and state before it accepted the expected callback.
+The test used an injected browser and provider.
+An actual Cloudflare Access browser sign-in remains open.
+The guest did not use the hosted account-provisioning precondition.
+The [published launcher tag](https://hub.docker.com/r/ewestudios/ewe-platform-ci-windows/tags?name=hash-ead932daaece8b88c323) matches the exact Tower manifest.
+
+### Preset execution architectures
+
+The version 4 catalog requires both Linux architectures for Docker and Firecracker.
+Cloudflare Containers requires Linux x86-64.
+Catalog validation rejects a missing supported row and a Cloudflare Arm64 row.
+The eight release tests and two producer task tests pass.
+The version 3 operator release continues to use its guest and kernel catalog.
+The version 4 preset assets remain staged.
+See [issue #1884](https://github.com/ewe-studios/ewe_platform/issues/1884).
+
+### Attach the preset release archives
+
+The attachment task reads the validated version 4 catalog.
+It checks each guest disk, kernel and Worker module archive and its checksum file.
+The release tools tests cover missing checksums, digest mismatches and unlisted files.
+A local publication simulation attached all 38 files for five preset rows.
+The files included four previously built operator packages and the prepared preset archives.
+The version 3 operator release uses its existing attachment set.
+The public preset registry references and publication remain pending.
+See [issue #1889](https://github.com/ewe-studios/ewe_platform/issues/1889).
+
+### Personal Worker live provisioning and client discovery
+
+The ordinary command creates a disposable Worker, container, and Access application.
+Provider readback confirms the immutable Worker destination and one exact initial email policy.
+The original client receives HTTP status 403 and Cloudflare error 1010 before Access discovery.
+The operator now identifies its Cloudflare requests with its product name and version.
+The same endpoint returns the Managed OAuth challenge and matching protected-resource metadata.
+The repaired client completes dynamic registration and opens the system browser.
+The first callback window expires before the client can save a credential.
+Two authenticated deployments and the ordinary workload lifecycle still need hosted verification.
+[#1909](https://github.com/ewe-studios/ewe_platform/issues/1909)
+Provider readback confirms that the Worker, Access application, container, and registry image are absent.
+The test removes its local private files. It saves no browser grant.
+The exact source passes strict Linux lint and all three Managed OAuth tests.
+
+### Personal Worker browser sign-in retry
+
+The operator on Dark Tower opened Cloudflare Access in the Mac browser.
+The operator completed sign-in and saved the host as `personal-test`.
+A new operator process ran `ewe_sandbox list --host personal-test` and returned an empty list.
+An anonymous request to the same List operation received status 401 and an Access challenge.
+Cloudflare reported one email policy for the selected Worker.
+After cleanup, Cloudflare returned status 404 for that Worker.
+The test found zero matching Access applications, containers, or registry images.
+The test removed its saved host credential and browser callback request.
+This run covered one identity and one Worker. Two-Worker isolation and the workload lifecycle remain open.
+
+### Windows Worker module uploads
+
+Native Windows passed a module upload that continued for more than six seconds.
+A stalled source returned its idle error. An active source also stopped at its configured total deadline.
+See [issue 1926](https://github.com/ewe-studios/ewe_platform/issues/1926).
+
+### Feature 06 second program preset
+
+The version 5 catalog declares a project file, command arguments, and a port.
+The preview client and host check the same program recipe before activation.
+Dark Tower used the existing Python identity service and a digest-pinned Docker image.
+Both the command selector and the versioned Sandboxfile returned `service-preset` through the saved service route.
+The second deployment retained the first sandbox identifier. The operator removed the sandbox after verification.
+The public 0.0.9 catalog contains the standard guest images and kernels.
+The prepared preset catalog remains separate.
+[Program guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-program-preset.md)
+
+### Personal Worker email grant
+
+The operator added a second exact email to one live personal Worker. A repeated grant left the complete policy unchanged.
+The application kept its original user and restrictions. Cloudflare recorded separate allowed logins under both users.
+The second user completed browser sign-in with an empty client registry. A fresh client process listed sandboxes on the protected Worker.
+The shared project registry serializes administrative writes. Independently copied registries still require coordination.
+Both users created a container sandbox, ran a command, and received their own expected output.
+Both users stopped their sandbox. The protected list then returned zero entries.
+The deployment allowed one running container, so the checks ran in sequence.
+Issue #1935 tracks concurrent writes from independently copied registries.
+
+### Personal Cloudflare grants and credential storage
+
+The library verifies the signed caller email and computes the personal host key.
+On Linux, two concurrent grant requests retained both emails.
+After an interrupted provider update, a new coordinator recovered the pending grant.
+A native credential store rejected stale replacements and removals.
+The hosted grant route and independent client sign-ins still need a live test.
+
+### Personal host registration and renewal
+
+An independent memory registry and credential store completed sign-in and renewal on Linux.
+A failed second renewal preserved the last sign-in and the host record.
+The native registry separated two owners with the same name and a guest with access to both hosts.
+Both command forms rejected an insecure endpoint and an obsolete bearer-token option.
+The runtime check built the Worker for WebAssembly. Hosted provisioning, legacy receipt recovery, and coordinated remote policy edits still need verification.
+
+### Legacy registration and the grant provider
+
+A native migration test verified the original Worker identity before adopting the new registration. The sandbox route remained available.
+The Access policy client builds for WebAssembly. Three Linux tests confirmed policy preservation, application ownership, and repeat grants.
+The generated client also builds for WebAssembly after the repair in issue #1944.
+
+### Select an owner for a named host
+
+The operator accepts `--host-owner` and `--host-user` for named sandbox operations.
+Two Linux routing tests pass on Dark Tower.
+Two simulated control planes each create a sandbox named `build` under the same host name.
+Stopping one sandbox preserves the other route. The test uses separate host credentials.
+
+### Rehearse the candidate preset inventory
+
+The manual release workflow accepts a preset producer run. Its catalog task verifies the complete inventory before installation.
+The Dark Tower fixture supplied five preset rows and 38 release files.
+A clean Linux installation stored an exact copy of the candidate catalog.
+Four release tool tests pass. Public preset image references and the hosted producer remain open under issue #1889.
+
+### Compile the policy provider in the agent Worker
+
+The generated Cloudflare clients use the Worker fetch transport on WebAssembly. Native hosts keep their threaded transport.
+The complete sandbox Worker compiles with the typed Cloudflare Access client.
+Five generator tests and three native provider tests pass. See issue #1952.
+
+### Hosted preset release archive validation
+
+The release task verifies the compressed digest and parses the prepared Worker upload before it replaces the catalog.
+Four release task tests pass on Linux. One test gives invalid bytes their correct checksum and verifies that the previous catalog survives.
+Named deployment through the project publisher remains open in #1939.
+
+The Firecracker artifact job builds the publication client without the control feature.
+The client now uses its injected idle timer in that feature profile.
+[Artifact job](https://github.com/ewe-studios/ewe_platform/actions/runs/48713130847/job/149741088710)
+
+### Personal Worker grant verification
+
+Two signed-in users reached the held Worker and received their distinct session identities.
+Two separate owner clients concurrently requested the two existing email grants over HTTPS. Both requests succeeded.
+The invited user's grant request returned HTTP 403. Provider readback confirmed both emails and the existing restrictions.
+The test revoked the temporary policy credential. Its next application read returned HTTP 401.
+The test restored the original Worker version.
+These live requests used the existing email entries. The test fixture covers concurrent additions and restart recovery.
+
+## Sandbox Cargo features
+
+The Cargo feature audit removes 28 unused switches and 44 implied conditions. Seven representative build profiles pass on Linux. See [the feature inventory](feature-gates.md).
+
+## Embedded release catalog
+
+The tagged operator embeds the verified release catalog from the same package file.
+Preset resolution reads the installed catalog first and the embedded catalog before the first installation.
+The install command uses the embedded catalog and downloads each archive from the same release tag.
+The package script checks that the tagged binary contains the release tag.
+Install tests cover the catalog cache, the archive download, archive corruption, preset resolution before installation, wrong-tag rejection, invalid bytes, the catalog content tag, and the installed catalog preference.
+
+### Database host storage
+
+The client host registry and credential store now have a database adapter.
+`DatabaseHostRegistry` and `DatabaseHostCredentials` use `foundation_db::DoSql`.
+One contract test runs against the file adapter and the database adapter.
+Registration, enrollment, and WireGuard enrollment accept supplied stores.
+The native command still selects the file stores at startup.
+CI runs the `host-registry-db-tests` feature on each operating system.

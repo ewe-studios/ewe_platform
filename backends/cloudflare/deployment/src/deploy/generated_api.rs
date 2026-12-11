@@ -6,6 +6,7 @@
 //! generated functions of `foundation_cloudflare_workers`.
 
 use std::path::Path;
+use std::time::Duration;
 
 use foundation_auth::server_credential::Secret;
 use foundation_context::Ctx;
@@ -25,19 +26,27 @@ use crate::generated::workers::{
     public_update_application_request, worker_deployments_create_deployment_request,
     worker_deployments_delete_deployment_request, worker_deployments_get_deployment_request,
     worker_put_script_secret_request, worker_routes_create_route_request,
-    worker_script_list_workers_request, worker_script_post_subdomain_request,
-    worker_script_upload_worker_module_request, worker_subdomain_get_subdomain_request,
-    worker_versions_upload_version_request, CcCreateApplicationRequest,
-    CcDurableObjectsConfigurationScriptAndClass, CcPublicApplication,
+    worker_script_delete_worker_request, worker_script_list_workers_request,
+    worker_script_post_subdomain_request, worker_script_upload_worker_module_request,
+    worker_subdomain_get_subdomain_request, worker_versions_upload_version_request,
+    CcCreateApplicationRequest, CcDurableObjectsConfigurationScriptAndClass, CcPublicApplication,
     CcSandboxApplicationConfiguration, CcUpdateApplicationRequest, PublicCreateApplicationArgs,
     PublicListApplicationsArgs, PublicUpdateApplicationArgs, WorkerDeploymentsCreateDeploymentArgs,
     WorkerDeploymentsDeleteDeploymentArgs, WorkerDeploymentsGetDeploymentArgs,
-    WorkerPutScriptSecretArgs, WorkerRoutesCreateRouteArgs, WorkerScriptListWorkersArgs,
-    WorkerScriptPostSubdomainArgs, WorkerScriptPostSubdomainRequest,
+    WorkerPutScriptSecretArgs, WorkerRoutesCreateRouteArgs, WorkerScriptDeleteWorkerArgs,
+    WorkerScriptListWorkersArgs, WorkerScriptPostSubdomainArgs, WorkerScriptPostSubdomainRequest,
     WorkerScriptUploadWorkerModuleArgs, WorkerSubdomainGetSubdomainArgs,
     WorkerVersionsUploadVersionArgs, WorkersDeploymentRequest, WorkersDeploymentVersion,
     WorkersLimits, WorkersRouteRequest,
 };
+
+#[cfg(feature = "cloudflare_access")]
+mod personal_access;
+#[cfg(feature = "cloudflare_access")]
+mod personal_grant;
+mod rollouts;
+#[cfg(feature = "cloudflare_access")]
+pub use personal_access::PersonalAccessApplication;
 
 /// The generated calls of the Cloudflare API.
 #[derive(Clone)]
@@ -48,6 +57,8 @@ pub struct GeneratedCloudflareApi {
     base_url: String,
     token: Secret,
     upload_context: Option<Ctx>,
+    rollout_timeout: Duration,
+    rollout_interval: Duration,
 }
 
 impl GeneratedCloudflareApi {
@@ -67,7 +78,19 @@ impl GeneratedCloudflareApi {
             base_url: base_url.into(),
             token,
             upload_context: None,
+            rollout_timeout: Duration::from_secs(600),
+            rollout_interval: Duration::from_secs(2),
         }
+    }
+
+    /// Set the container rollout deadline and poll interval.
+    /// The default deadline follows the ten-minute Kubernetes Deployment progress deadline.
+    /// The default polling interval is two seconds.
+    #[must_use]
+    pub fn with_rollout_timing(mut self, timeout: Duration, interval: Duration) -> Self {
+        self.rollout_timeout = timeout;
+        self.rollout_interval = interval;
+        self
     }
 
     /// Set the context for direct version and staging calls.
@@ -150,7 +173,35 @@ impl GeneratedCloudflareApi {
             .find(|id| id == name))
     }
 
-    async fn application(&self, name: &str) -> Result<Option<CcPublicApplication>, DeployError> {
+    /// Remove the script bound when this account client was configured.
+    /// # Errors
+    /// Returns a provider error when the existing script cannot be removed.
+    pub async fn delete_configured_script(&self) -> Result<(), DeployError> {
+        let result = worker_script_delete_worker_request(
+            self.http.clone(),
+            &WorkerScriptDeleteWorkerArgs {
+                account_id: self.account_id.clone(),
+                script_name: self.worker_name.clone(),
+                force: None,
+            },
+            &self.base_url,
+            Some(self.auth()),
+        )
+        .await;
+        match result {
+            Ok(_) | Err(ApiError::HttpStatus { code: 404, .. }) => Ok(()),
+            Err(error) => Err(operation_error("delete a Worker candidate", error)),
+        }
+    }
+
+    /// Read the named application's configuration and placement counts from Cloudflare.
+    ///
+    /// # Errors
+    /// Returns an error if the provider refuses the lookup.
+    pub async fn application(
+        &self,
+        name: &str,
+    ) -> Result<Option<CcPublicApplication>, DeployError> {
         let list = public_list_applications_request(
             self.http.clone(),
             &PublicListApplicationsArgs {
@@ -359,11 +410,8 @@ impl DeploymentApi for GeneratedCloudflareApi {
             };
             let max_instances = Some(i64::from(container.max_instances));
             if let Some(application) = existing {
-                if application.configuration.is_some_and(|existing| {
-                    existing.image == configuration.image
-                        && existing.instance_type == configuration.instance_type
-                }) && application.max_instances == max_instances
-                {
+                self.roll_out_image(&application, configuration).await?;
+                if application.max_instances == max_instances {
                     return Ok(());
                 }
                 public_update_application_request(
@@ -372,7 +420,7 @@ impl DeploymentApi for GeneratedCloudflareApi {
                         account_id: self.account_id.clone(),
                         application_id: application.id,
                         body: CcUpdateApplicationRequest {
-                            configuration: Some(configuration),
+                            configuration: None,
                             max_instances,
                         },
                     },
@@ -406,6 +454,20 @@ impl DeploymentApi for GeneratedCloudflareApi {
             }
             Ok(())
         })
+    }
+
+    fn ensure_container_in(
+        &self,
+        ctx: &Ctx,
+        worker_name: &str,
+        container: &ContainerDeployment,
+        tag: &str,
+    ) -> DeployFuture<'_, Result<(), DeployError>> {
+        let api = self.clone().with_upload_context(ctx.clone());
+        let container = container.clone();
+        let worker_name = worker_name.to_owned();
+        let tag = tag.to_owned();
+        Box::pin(async move { api.ensure_container(&worker_name, &container, &tag).await })
     }
 
     fn stage_worker(

@@ -164,41 +164,56 @@ Scenario: Prevent duplicate execution
   Then it cannot submit a duplicate create without a verified replay guarantee
 ```
 
-## Local access to the managed network listener
+## Local and network listeners
 
-A bare `ewe_sandbox serve` keeps the private Unix socket as its default listener.
-The `--address` and `--port` form selects an encrypted network listener.
-Resolve the sandbox configuration directory through the shared configuration mechanism.
-Store local certificates in `ssl/default` under that directory.
-Keep the existing runtime and asset directory defaults. Respect explicit configuration overrides.
+A bare `ewe_sandbox serve` opens the private local socket on supported platforms.
+A requested network listener opens that socket as well by default.
+Both `--listen tcp:ADDRESS` and `--address` with `--port` use this rule.
+Use `--listen unix:PATH` for one explicit socket or `--socket PATH` beside a network listener.
+Use `--no-socket` to disable the socket. Reject a configuration with no supported listener.
+Windows currently rejects Unix sockets. It uses the configured authenticated network listener.
+[Issue #1861](https://github.com/ewe-studios/ewe_platform/issues/1861) tracks Windows local transport support.
 
-Provision the local trust material during installation. On first network startup, create any missing material for the selected endpoint.
-Reuse valid keys and the established host identity on restart.
-The local client uses a distinct client key. Protect the signing key and both private keys.
-Publish the verified local endpoint only after binding succeeds.
-Never save a wildcard address as a client destination.
-An unqualified local command can reach the active managed listener with its local credentials.
-Preserve saved local sandbox routes. Retain invitation enrollment for remote clients.
-
-Given the user starts the network listener from a clean installation,
-when a second local shell runs list, create, execute, and stop,
-then each command authenticates without a manual certificate, invitation, or endpoint argument.
-Verify both specific and wildcard binds. Preserve a working local socket when present.
+All listeners share one manager, guest set and shutdown signal.
+Preserve the established local account and network TLS identities.
+Complete all binds before publication. Release newly bound sockets and network ports if any bind fails.
+An occupied live socket or any unrelated file causes startup to fail.
+Only remove a stale socket if its path still refers to that socket.
+Use a distinct configuration directory and socket for a second control plane that publishes discovery.
+A second control plane can use `--no-socket` with its own directory.
 
 ### Discover the running local server
 
-Use the same resolved configuration directory in the server and the client.
-After a successful bind, atomically write the reachable local endpoint to `.server` in that directory.
-The private discovery file contains connection information only. Keep private keys and bearer tokens out of it.
-A local client reads this file first. If it is absent, use the configured Unix socket.
-An explicit connection argument takes precedence over discovery.
-If the file exists but the connection or authentication fails, report the endpoint and the cause.
-On shutdown, remove the record only if it still belongs to that server instance.
+The server and client resolve the same configuration directory.
+After every bind succeeds, atomically publish a versioned list of management endpoints in `.server.json`.
+Each entry records a concrete dial address, transport type, authentication mode and credential reference when needed.
+Record the actual bound port. Keep the bind address separate when it differs from the dial address.
+A wildcard is a bind address only. Exclude enrollment-only endpoints.
+Inventory legacy TCP and WireGuard management as explicit-only.
+For those entries, keep the existing explicit credential and route selection.
+The private file contains no credentials or invitations.
+On shutdown remove only the record that belongs to that server instance.
 
-Given a temporary custom configuration directory,
-when the server starts and a second local client runs list,
-then the client finds the server through the custom directory's `.server` file.
-When the record is absent, the client tries the configured Unix socket.
+A bare local command chooses the private socket, then an authorized network endpoint if there is no socket.
+Use `--local-transport socket` or `--local-transport https` for a specific local endpoint.
+The selected entry keeps its authentication policy.
+Explicit connection and named host arguments keep their behavior.
+When `.server.json` is absent, read the legacy `.server` managed record.
+When both records are absent, try the configured default local socket on a supported platform.
+Report invalid, stale or unauthorized records with their location and the diagnostic log path.
+
+Managed HTTPS uses the local client certificate under `ssl/default`.
+An explicit certificate and bearer listener uses one already authorized saved profile for the same origin and host identity.
+The client reads its credential through the private registry. Reject missing or ambiguous authorization.
+Keep local sandbox routes and remote invitation enrollment intact.
+
+Given a server has a private socket and an authenticated network listener,
+when one client changes sandbox state through one endpoint,
+then another client sees the same state through the other endpoint.
+When the socket is disabled, a bare command selects the authorized network endpoint.
+Verify both network flag forms, explicit selection, custom sockets and `--no-socket`.
+Verify bind rollback, stale discovery and socket contention between two servers.
+Verify the configured Windows transport and an equivalent isolated Dark Tower service.
 
 ## Diagnose a failed local request
 

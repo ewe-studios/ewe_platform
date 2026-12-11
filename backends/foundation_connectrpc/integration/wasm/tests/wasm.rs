@@ -935,12 +935,10 @@ async fn h1_transport_unary_over_the_host_fetch() {
     let ctx = transport_ctx();
     let request = Request::new(b"ping".to_vec());
 
-    let response = foundation_connectrpc_wasm_tests::drive_on_valtron(async move {
-        client.unary(ctx, request).await
-    })
-    .await
-    .expect("case 14: the valtron engine runs the call")
-    .expect("case 14: the endpoint answers");
+    let response = client
+        .unary(ctx, request)
+        .await
+        .expect("case 14: the endpoint answers in the calling request");
 
     assert_eq!(
         response.msg,
@@ -960,12 +958,10 @@ async fn h1_transport_error_status_is_typed() {
     let ctx = transport_ctx();
     let request = Request::new(b"ping".to_vec());
 
-    let error = foundation_connectrpc_wasm_tests::drive_on_valtron(async move {
-        client.unary(ctx, request).await
-    })
-    .await
-    .expect("case 15: the valtron engine runs the call")
-    .expect_err("case 15: the endpoint rejects the call");
+    let error = client
+        .unary(ctx, request)
+        .await
+        .expect_err("case 15: the endpoint rejects the call");
 
     assert_eq!(
         error.current_context().code(),
@@ -989,12 +985,9 @@ async fn h1_transport_server_stream_delivers_frames() {
     let ctx = transport_ctx();
     let request = Request::new(b"seed".to_vec());
 
-    let messages = foundation_connectrpc_wasm_tests::drive_on_valtron(async move {
-        receive_all(client, ctx, request).await
-    })
-    .await
-    .expect("case 16: the valtron engine runs the call")
-    .expect("case 16: the stream arrives");
+    let messages = receive_all(client, ctx, request)
+        .await
+        .expect("case 16: the stream and terminal status arrive in the calling request");
 
     assert_eq!(
         messages,
@@ -1019,6 +1012,51 @@ async fn receive_all(
         messages.push(message);
     }
     Ok(messages)
+}
+
+/// The same transport opens two independent Fetch exchanges before either completes.
+#[wasm_bindgen_test]
+async fn h1_transport_concurrent_fetches_keep_their_responses() {
+    let Some(base) = transport_base() else {
+        return;
+    };
+    let client = build_client(&base, "case.CaseService/Unary");
+    let (first, second) = futures::join!(
+        client.unary(transport_ctx(), Request::new(b"amber".to_vec())),
+        client.unary(transport_ctx(), Request::new(b"indigo".to_vec())),
+    );
+
+    assert_eq!(first.expect("first reply").msg, b"echo:amber");
+    assert_eq!(second.expect("second reply").msg, b"echo:indigo");
+}
+
+/// Canceling a response does not affect another request to the same host.
+#[wasm_bindgen_test]
+async fn h1_transport_cancellation_is_local_to_the_call() {
+    let Some(base) = transport_base() else {
+        return;
+    };
+    let client = build_client(&base, "case.CaseService/Stream");
+    let cancel = foundation_connectrpc::CancelSignal::new();
+    let mut stream = client
+        .server_stream(
+            transport_ctx().with_cancellation(cancel.clone()),
+            Request::new(b"first".to_vec()),
+        )
+        .await
+        .expect("open stream");
+    assert_eq!(stream.receive().await.expect("first frame"), Some(b"frame-0".to_vec()));
+
+    cancel.cancel();
+    let failure = stream.receive().await.expect_err("cancel stops the next receive");
+    assert_eq!(failure.current_context().code(), Code::Canceled);
+    drop(stream);
+
+    let other = build_client(&base, "case.CaseService/Unary")
+        .unary(transport_ctx(), Request::new(b"still-live".to_vec()))
+        .await
+        .expect("second request survives");
+    assert_eq!(other.msg, b"echo:still-live");
 }
 
 // ── case 17 ────────────────────────────────────────────────────────────────

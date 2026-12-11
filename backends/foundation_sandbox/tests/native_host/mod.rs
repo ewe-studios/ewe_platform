@@ -86,8 +86,7 @@ fn a_process_identifier_1_parent_is_alive() {
 fn spawn_env_is_empty() {
     let dir = temp_dir("env");
     let spawner = NativeProcessSpawner::new();
-    let child = spawner
-        .spawn(spec("/usr/bin/env", &[], &dir))
+    let child = crate::pool::block_on(spawner.spawn(spec("/usr/bin/env", &[], &dir)))
         .expect("the child starts");
     let exit = crate::pool::block_on(child.wait()).expect("the child exits");
     assert_eq!(exit.code, Some(0));
@@ -114,7 +113,7 @@ fn spawn_inherits_a_descriptor_mapped_to_itself() {
     child_spec.extra_fds.push((fd, file.into()));
 
     let spawner = NativeProcessSpawner::new();
-    let child = spawner.spawn(child_spec).expect("start the child");
+    let child = crate::pool::block_on(spawner.spawn(child_spec)).expect("start the child");
     let exit = crate::pool::block_on(child.wait()).expect("wait for the child");
     let stdout = std::fs::read_to_string(dir.join("out.log")).expect("read the output");
     let stderr = std::fs::read_to_string(dir.join("err.log")).expect("read the error log");
@@ -128,15 +127,13 @@ fn spawn_inherits_a_descriptor_mapped_to_itself() {
 fn spawn_wait_and_signal() {
     let dir = temp_dir("signal");
     let spawner = NativeProcessSpawner::new();
-    let child = spawner
-        .spawn(spec("/bin/sh", &["-c", "exit 7"], &dir))
+    let child = crate::pool::block_on(spawner.spawn(spec("/bin/sh", &["-c", "exit 7"], &dir)))
         .expect("the child starts");
     let exit = crate::pool::block_on(child.wait()).expect("the child exits");
     assert_eq!(exit.code, Some(7));
     assert_eq!(exit.signal, None);
 
-    let child = spawner
-        .spawn(spec("/bin/sleep", &["60"], &dir))
+    let child = crate::pool::block_on(spawner.spawn(spec("/bin/sleep", &["60"], &dir)))
         .expect("the child starts");
     child.signal(libc::SIGKILL).expect("the signal");
     let exit = crate::pool::block_on(child.wait()).expect("the child exits");
@@ -192,18 +189,17 @@ fn helper_entry() {
         .expect("the pid file has a directory")
         .to_path_buf();
     let spawner = NativeProcessSpawner::new();
-    let child = spawner
-        .spawn(ProcessSpec {
-            program: PathBuf::from("/bin/sleep"),
-            args: vec!["60".to_string()],
-            env: Vec::new(),
-            cwd: dir.clone(),
-            stdout: dir.join("sleep.out"),
-            stderr: dir.join("sleep.err"),
-            kill_with_parent: true,
-            extra_fds: Vec::new(),
-        })
-        .expect("the sleep starts");
+    let child = crate::pool::block_on(spawner.spawn(ProcessSpec {
+        program: PathBuf::from("/bin/sleep"),
+        args: vec!["60".to_string()],
+        env: Vec::new(),
+        cwd: dir.clone(),
+        stdout: dir.join("sleep.out"),
+        stderr: dir.join("sleep.err"),
+        kill_with_parent: true,
+        extra_fds: Vec::new(),
+    }))
+    .expect("the sleep starts");
     std::fs::write(&pid_file, child.pid().to_string()).expect("the pid file");
     loop {
         std::thread::park();
@@ -218,8 +214,7 @@ fn spawn_survives_pool_thread_exit() {
     let shared = Arc::clone(&spawner);
     let child_dir = dir.clone();
     let pid = std::thread::spawn(move || {
-        let child = shared
-            .spawn(spec("/bin/sleep", &["60"], &child_dir))
+        let child = crate::pool::block_on(shared.spawn(spec("/bin/sleep", &["60"], &child_dir)))
             .expect("the child starts");
         child.pid()
     })
@@ -231,6 +226,37 @@ fn spawn_survives_pool_thread_exit() {
         let _ = unsafe { libc::kill(pid, libc::SIGKILL) };
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn dropping_an_unclaimed_delivery_stops_the_child() {
+    let directory = temp_dir("unclaimed-child");
+    let spawner = NativeProcessSpawner::new();
+    let spec = spec(
+        "/bin/sh",
+        &["-c", r#"printf '%s\n' "$$"; exec sleep 60"#],
+        &directory,
+    );
+    let prepared = crate::pool::block_on(spawner.prepare(spec)).expect("prepare child logs");
+    let delivery = spawner.launch(prepared).expect("queue the prepared child");
+    let pid = wait_for_pid(&directory.join("out.log"));
+    let was_running = spawner.is_running(pid);
+    drop(delivery);
+    let ctx = Ctx::host();
+    let deadline = ctx.clock().now() + Duration::from_secs(5);
+    while spawner.is_running(pid) {
+        assert!(
+            ctx.clock().now() < deadline,
+            "the unclaimed child is still running"
+        );
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(
+        was_running,
+        "the child started before delivery was canceled"
+    );
+    std::fs::remove_dir_all(directory).expect("remove child fixture");
 }
 
 /// The last process identifier that a helper wrote.
@@ -564,7 +590,10 @@ async fn long_state_uses_a_private_short_socket_root() {
     });
     let ctx = foundation_context::Ctx::host();
     ctx.store(foundation_nativeapis::native::vfs::NativeFs::for_host(&home).unwrap());
-    let runtime = host.run_root(&ctx).await.expect("open the short run directory");
+    let runtime = host
+        .run_root(&ctx)
+        .await
+        .expect("open the short run directory");
     assert_ne!(runtime, state);
     assert_eq!(host.config.state_dir, state);
     let socket = runtime.join("000000000000/slave.sock");
@@ -574,7 +603,10 @@ async fn long_state_uses_a_private_short_socket_root() {
         .permissions()
         .mode();
     assert_eq!(mode & 0o777, 0o700);
-    assert_eq!(host.run_root(&ctx).await.expect("reopen the run directory"), runtime);
+    assert_eq!(
+        host.run_root(&ctx).await.expect("reopen the run directory"),
+        runtime
+    );
     std::fs::remove_dir(&runtime).expect("remove the run directory");
     std::fs::remove_dir_all(home).expect("remove the fixture home");
 }
@@ -637,7 +669,6 @@ fn discover_finds_installed_guest_and_firecracker() {
 mod filesystem_boundary;
 mod record;
 
-#[cfg(feature = "control")]
 #[test]
 fn local_manager_requires_the_injected_host() {
     use foundation_sandbox::native::host::local_manager;

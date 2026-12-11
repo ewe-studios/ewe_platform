@@ -16,6 +16,7 @@ use foundation_sandbox::shared::control::testing::SlaveCall;
 use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::limits::BuildLimits;
 use foundation_sandbox::shared::rpc::messages::ExecEventKind;
+use foundation_sandbox::shared::spec::FirecrackerLaunch;
 
 use super::support::key_of;
 use super::support::{base_name, one_step, write_file, Harness, TempDir};
@@ -127,6 +128,36 @@ fn build_sim_cache() {
         .build_options(&text, options)
         .expect("the no-cache build succeeds");
     assert_eq!(harness.driver.launch_calls(), before + 5);
+}
+
+#[test]
+fn add_build_guest_receives_firecracker_launch_choice() {
+    let _serial = crate::control::support::serial();
+    let harness = Harness::new("add-launch-choice");
+    harness.base(&base_name());
+    let context = harness.cache.parent().expect("the context");
+    write_file(context, "program", b"#!/bin/sh\nexit 0\n");
+    let recipe = Harness::file(
+        &base_name(),
+        "ADD --mode 0755 program /usr/local/bin/program\n",
+    );
+
+    for firecracker_launch in [FirecrackerLaunch::HostDefault, FirecrackerLaunch::Unjailed] {
+        let options = BuildOptions {
+            firecracker_launch,
+            no_cache: true,
+            ..BuildOptions::default()
+        };
+        harness
+            .build_options(&recipe, options)
+            .expect("the build simulator starts the ADD guest");
+        let spec = harness
+            .driver
+            .launch_spec()
+            .expect("the driver received a guest");
+        assert_eq!(spec.firecracker_launch, firecracker_launch);
+    }
+    assert_eq!(harness.driver.launch_calls(), 2);
 }
 
 #[test]

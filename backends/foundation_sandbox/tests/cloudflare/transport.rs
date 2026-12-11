@@ -3,14 +3,14 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use foundation_sandbox::shared::BoxFuture;
 use foundation_sandbox::shared::cloudflare::testing::transport_round_trip;
 use foundation_sandbox::shared::cloudflare::transport::{ContainerPortTransport, PortSource};
 use foundation_sandbox::shared::cloudflare::{PortError, PortRequest, PortResponse};
 use foundation_sandbox::shared::control::SlaveClient;
 use foundation_sandbox::shared::error::SandboxError;
-use foundation_sandbox::shared::BoxFuture;
 
-use super::support::{self, block_on, Harness};
+use super::support::{self, Harness, block_on};
 
 /// A port that never answers.
 struct Never;
@@ -30,7 +30,8 @@ fn transport_refuses_request_streaming() {
     let h = Harness::new(50, true, false);
     let container: Arc<dyn foundation_sandbox::shared::cloudflare::ContainerApi> =
         h.container.clone();
-    let transport = ContainerPortTransport::over_container(container, 1024);
+    let transport =
+        ContainerPortTransport::over_container(container, 1024, &foundation_context::Ctx::host());
     assert!(!transport.accepts_request_stream());
 }
 
@@ -51,7 +52,8 @@ fn transport_streams_response() {
     });
     let container: Arc<dyn foundation_sandbox::shared::cloudflare::ContainerApi> =
         h.container.clone();
-    let transport = ContainerPortTransport::over_container(container, 8080);
+    let transport =
+        ContainerPortTransport::over_container(container, 8080, &foundation_context::Ctx::host());
     let (status, lengths) =
         transport_round_trip(&transport, "/large", Vec::new()).expect("the exchange works");
     assert_eq!(status, 200);
@@ -66,7 +68,7 @@ fn port_call_times_out() {
     // call instead of waiting forever.
     let ctx = foundation_context::Ctx::host();
     let limits = support::limits().with_rpc_timeout(Duration::from_millis(50));
-    let transport = ContainerPortTransport::new(Arc::new(Never));
+    let transport = ContainerPortTransport::new(Arc::new(Never), &foundation_context::Ctx::host());
     let client = SlaveClient::new(ctx, Arc::new(transport), limits.clone()).expect("client");
     let error = block_on(client.info(limits.rpc_timeout)).expect_err("the call times out");
     assert!(

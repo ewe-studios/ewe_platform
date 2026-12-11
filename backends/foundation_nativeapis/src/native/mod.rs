@@ -24,3 +24,7 @@ pub mod watcher;
 /// `vfs-search`.
 #[cfg(any(feature = "vfs-native", feature = "vfs-search", feature = "vfs-object"))]
 pub mod vfs;
+
+/// Account-scoped local byte streams on Windows.
+#[cfg(windows)]
+pub mod windows_pipe;

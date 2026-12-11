@@ -666,6 +666,34 @@ impl Acceptor for std::net::TcpListener {
     }
 }
 
+/// A Unix socket has no Internet address. Use an unspecified address for accounting.
+#[cfg(unix)]
+impl Acceptor for std::os::unix::net::UnixListener {
+    fn accept_connection(&self) -> std::io::Result<(Connection, std::net::SocketAddr)> {
+        let (stream, _) = self.accept()?;
+        Ok((
+            Connection::Unix(stream),
+            std::net::SocketAddr::from(([0, 0, 0, 0], 0)),
+        ))
+    }
+
+    fn set_nonblocking(&self, nonblocking: bool) -> std::io::Result<()> {
+        Self::set_nonblocking(self, nonblocking)
+    }
+
+    fn local_addr(&self) -> std::io::Result<std::net::SocketAddr> {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::AddrNotAvailable,
+            "a Unix listener has no Internet address",
+        ))
+    }
+
+    fn raw_fd(&self) -> Option<std::os::fd::RawFd> {
+        use std::os::fd::AsRawFd as _;
+        Some(self.as_raw_fd())
+    }
+}
+
 /// An honest asymmetric split into a read half and a write half.
 ///
 /// WHY: `SplitReadStream::split_connection` is a `try_clone` in disguise — it

@@ -1648,3 +1648,111 @@ The exact branch check found an unused old deadline declaration. The correction 
 - The driver keeps the existing start retry limits.
 - The 94 Linux Cloudflare tests pass.
   Strict native test and WebAssembly library lint pass.
+
+## Apply the Cloudflare port error limit
+
+The Worker uses the caller's byte limit for request errors and response stream errors.
+A four-byte limit preserves complete characters and the typed port-owner error.
+The focused Linux run passes 94 Cloudflare tests. Strict WebAssembly lint passes.
+[Issue #889](https://github.com/ewe-studios/ewe_platform/issues/889)
+
+### Signed Apple Silicon image build
+
+The signed macOS operator came from [run 48375498452](https://github.com/ewe-studios/ewe_platform/actions/runs/48375498452).
+The [Arm64 archive](https://github.com/ewe-studios/ewe_platform/actions/runs/48375498452/artifacts/16329235441) used revision `2b5949a49644fa9e449ddedad8eb41ba583e5dec`.
+The operator SHA-256 digest was `88fe68dafb7d357ffe82d50a0025ce14d90c01547f52d8c6af94fcd38c617641`.
+Strict code-signature verification passed.
+
+Doctor reported the hypervisor, signed runner, and block device support in 0.12 seconds total.
+The guest ran `RUN --network host wget` and reached the isolated host endpoint.
+The image catalog contained Arm64 image `e65dcefbca265a23a01e594ea333a9e0` after the build.
+The full image build took 11,322.48 seconds. The record below tracks the slow commit separately.
+
+## Feature 19 direct command guide
+
+The operator guide uses the installed command after the driver check.
+The optional release smoke script remains a separate check.
+The public product release is `agent_sandbox-v0.0.8`.
+The site labels its named Firecracker example as a preview package command.
+[Operator guide](https://ewe-studios.github.io/agent-sandbox/#sample)
+
+### Apple Silicon driver probe timing
+
+The packaged Apple Silicon image build and guest receipt remain recorded above.
+A local native build of the diagnostic change passed the real library probe with the default 30-second budget.
+The hypervisor check took 4.689 seconds. The signature check took 1.327 seconds. The runner took 16.154 seconds.
+The report confirmed block device support.
+
+A signed test wrapper added six seconds before starting the same real runner.
+With the configured 60-second limit the runner completed in 17.941 seconds and the block check passed.
+The 2-second check reported a deadline and unknown block support, and the probe process was reaped.
+A separate loaded 30-second run had the same timeout classification after a slow hypervisor check.
+
+### Managed invitation and startup sweep checks
+
+Dark Tower ran both checks from `81526b540ec60f695fa64c42dd35102204090bc0`.
+The signed-invitation check used one private managed listener and two independent client settings directories.
+A separate process issued each invitation while the same listener kept its trust database open.
+Each client enrolled and successfully ran a named list in a fresh process.
+The listener stopped and removed its discovery record. No guest was needed.
+The operator executable has SHA-256 digest `49d56bb384bc27b0170596fa078e72561b3f8f21db7ea5c80ae3c0850e1fff67`.
+This verifies [#1704](https://github.com/ewe-studios/ewe_platform/issues/1704).
+
+All three Linux Firecracker sweep tests passed in the `operator-cli,testing` profile.
+The sweep removed a dead process directory and an old Firecracker directory without a process identifier.
+A live process, the record and enrollment directories, and a sibling driver directory survived.
+This verifies [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707).
+
+### macOS Create fixture replay
+
+The hosted `cli,testing` profile at `8d2b06e2a` stopped reporting three Create results.
+The later hosted [macOS replay](https://github.com/ewe-studios/ewe_platform/actions/runs/48426042700/job/148742615534) passed all 286 integration tests at `f4a53d643`.
+
+Apple Silicon ran the same profile with default test parallelism four times at `81526b540`.
+All three named Create cases passed in all four runs.
+Each run passed 285 of 286 integration tests. The single failure was the separate command boundary in [#1836](https://github.com/ewe-studios/ewe_platform/issues/1836).
+The four integration runs completed in 49.53 to 69.64 seconds.
+The original cause of [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) remains unproven.
+
+The launch-mode repair passed strict Clippy in the Linux `cli,testing` profile.
+The full profile passed 349 integration tests in 46.15 seconds against `a38fdd8b` plus the three-file repair.
+The boundary scan and the explicit launch selection regression passed.
+The corrected full macOS test is in progress.
+
+The original hosted revision `8d2b06e2a` ran three more times on Apple Silicon with macOS 27.2.1.
+Each run used default test parallelism across ten logical processors and passed all 274 integration tests.
+The integration runs took 39.62 to 44.58 seconds.
+All three named Create cases passed each time, and no process reached the hang sampling threshold.
+
+The macOS source boundary scan also passed on the corrected `288ce397e` files in 8.34 seconds.
+The scan used the existing native test executable to read the corrected source files.
+The full rebuilt macOS profile waits for the shared Cargo target.
+
+### Verify container image updates
+
+Issue #1940 tracks image updates on existing Cloudflare container applications.
+The provider uses application rollouts and checks the active image and instance size.
+The tests cover a conflicting update, a matching retry, and an old healthy image.
+They also cover repeated requests when Cloudflare reports resource dimensions.
+
+### Repeat the Rust container deployment on Cloudflare
+
+The project deploys the original four-image container and then deploys a changed image through the Rust provider.
+Both commands target the same named Worker. Provider readback confirms that the container application keeps its identifier.
+The update command exits successfully when the application reports the new image and two healthy placements.
+A third deployment requests the same image. The provider then reports one rollout, with status completed.
+The test removes the Worker, application, and both registry tags. Independent provider requests confirm removal.
+
+The initial placement took longer than the guest boot timeout. Issue #1948 tracks the first-placement deadline.
+
+### Wait for the requested Cloudflare image with a placement deadline
+
+The Cloudflare provider now uses a separate, configurable placement deadline and polling interval.
+It checks the published image before reporting readiness. It logs changes to the instance counts.
+The tests cover older configuration files and both smaller deployment feature profiles.
+
+### Verify initial placement of the product container
+
+The first project deployment publishes a 14.2 GB uncompressed image with the new placement deadline.
+The application initially reports three starting placements. The deployment command continues waiting.
+The command exits successfully. Independent provider readback confirms the requested image digest and two healthy placements.

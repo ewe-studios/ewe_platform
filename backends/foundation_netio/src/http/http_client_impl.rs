@@ -184,6 +184,16 @@ impl<R: DnsResolver + Clone + Send + 'static> NativeHttpClient<R> {
             SimpleMethod::PATCH => self.patch(&url_str)?,
             SimpleMethod::HEAD => self.head(&url_str)?,
             SimpleMethod::OPTIONS => self.options(&url_str)?,
+            SimpleMethod::Custom(ref name) => {
+                let method = http::Method::from_bytes(name.as_bytes())
+                    .map_err(|error| HttpClientError::Reason(error.to_string()))?;
+                if matches!(method, http::Method::CONNECT | http::Method::TRACE) {
+                    return Err(HttpClientError::NotSupported);
+                }
+                ClientRequestBuilder::new(req.method.clone(), &url_str)?
+                    .client_config(self.config.clone())
+                    .with_pool(self.pool.clone())
+            }
             _ => return Err(HttpClientError::NotSupported),
         };
 

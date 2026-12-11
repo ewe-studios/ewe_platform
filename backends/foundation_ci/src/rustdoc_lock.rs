@@ -388,33 +388,49 @@ impl ProcessTable {
     fn nested_build(&self, root: u32) -> Option<(u32, String)> {
         self.descendants(root).into_iter().find_map(|pid| {
             let command = self.command.get(&pid)?;
-            let is_cargo = Path::new(command).file_name() == Some(OsStr::new("cargo"));
-            (is_nested_cargo(command) && !(is_cargo && locates_project(pid)))
+            (is_nested_cargo(command) && has_live_build_arguments(pid, command))
                 .then(|| (pid, command.clone()))
         })
     }
 }
 
-// Workspace embedding asks Cargo to resolve the workspace manifest. It keeps
-// the doctest's build units untouched.
+// A process can exit between the snapshot and the argument read.
 #[cfg(target_os = "linux")]
-fn locates_project(pid: u32) -> bool {
-    std::fs::read(format!("/proc/{pid}/cmdline"))
-        .is_ok_and(|args| args.split(|byte| *byte == 0).nth(1) == Some(b"locate-project"))
+fn has_live_build_arguments(pid: u32, command: &str) -> bool {
+    std::fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|args| {
+        let mut argv = args.split(|byte| *byte == 0);
+        let live = argv.next().is_some_and(|name| !name.is_empty());
+        let cargo = Path::new(command).file_name() == Some(OsStr::new("cargo"));
+        live && (!cargo
+            || argv
+                .next()
+                .is_some_and(|arg| !arg.is_empty() && arg != b"locate-project"))
+    })
 }
 
+// The workspace location query uses no Cargo build inputs.
 #[cfg(all(unix, not(target_os = "linux")))]
-fn locates_project(pid: u32) -> bool {
-    Command::new("ps")
-        .args(["-p", &pid.to_string(), "-o", "args="])
+fn has_live_build_arguments(pid: u32, command: &str) -> bool {
+    let Ok(output) = Command::new("ps")
+        .args(["-ww", "-p", &pid.to_string(), "-o", "args="])
         .output()
-        .is_ok_and(|output| {
-            output.status.success()
-                && String::from_utf8_lossy(&output.stdout)
-                    .split_whitespace()
-                    .nth(1)
-                    == Some("locate-project")
-        })
+    else {
+        return false;
+    };
+    let line = String::from_utf8_lossy(&output.stdout);
+    let line = line.trim();
+    if !output.status.success() || line.is_empty() {
+        return false;
+    }
+    let cargo = Path::new(command).file_name() == Some(OsStr::new("cargo"));
+    let args = line
+        .strip_prefix(command)
+        .and_then(|tail| tail.strip_prefix(char::is_whitespace));
+    let first = args.map_or_else(
+        || line.split_whitespace().nth(1),
+        |args| args.split_whitespace().next(),
+    );
+    !cargo || first.is_some_and(|arg| arg != "locate-project")
 }
 
 /// Return true when a process command names a nested Cargo build.

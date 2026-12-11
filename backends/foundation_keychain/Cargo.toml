@@ -74,9 +74,8 @@ foundation_auth = { path = "../foundation_auth", version = "0.0.18", default-fea
 # Native SQL backend (Turso/SQLite). wasm uses D1 via wasm-bindgen-storage (above).
 foundation_db = { workspace = true, features = ["turso"] }
 # Feature 009 — SSH key provisioning (Argon2id app secrets are native-only).
-# `getrandom` gives ssh-key its own rand_core 0.6 `OsRng` (rand 0.9 implements
-# rand_core 0.9, which ssh-key 0.6's `CryptoRngCore` bound does not accept).
-ssh-key = { version = "0.6", features = ["ed25519", "rsa", "getrandom"] }
+# The native generator uses the operating system random source.
+ssh-key = { workspace = true, features = ["std", "ecdsa", "ed25519", "rsa", "getrandom"] }
 age = { version = "0.12" }
 
 [dev-dependencies]

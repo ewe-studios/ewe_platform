@@ -830,18 +830,17 @@ fn sweep_keeps_live() {
     fs.insert_dir("/state/000000000002");
     fs.insert_file("/state/000000000002/vmm.log", b"");
     let spawner = FakeProcessSpawner::new();
-    let child = spawner
-        .spawn(ProcessSpec {
-            program: PathBuf::from("/bin/sleep"),
-            args: vec!["60".to_string()],
-            env: Vec::new(),
-            cwd: PathBuf::from("/state"),
-            stdout: PathBuf::from("/state/000000000002/out"),
-            stderr: PathBuf::from("/state/000000000002/err"),
-            kill_with_parent: true,
-            extra_fds: Vec::new(),
-        })
-        .expect("the child starts");
+    let child = crate::pool::block_on(spawner.spawn(ProcessSpec {
+        program: PathBuf::from("/bin/sleep"),
+        args: vec!["60".to_string()],
+        env: Vec::new(),
+        cwd: PathBuf::from("/state"),
+        stdout: PathBuf::from("/state/000000000002/out"),
+        stderr: PathBuf::from("/state/000000000002/err"),
+        kill_with_parent: true,
+        extra_fds: Vec::new(),
+    }))
+    .expect("the child starts");
     fs.insert_file(
         "/state/000000000002/pid",
         child.pid().to_string().as_bytes(),
@@ -899,18 +898,17 @@ fn handle_model() {
     let fs = seeded_fs();
     fs.insert_dir(run_dir());
     let spawner = FakeProcessSpawner::new();
-    let child = spawner
-        .spawn(ProcessSpec {
-            program: PathBuf::from("/bin/firecracker"),
-            args: Vec::new(),
-            env: Vec::new(),
-            cwd: run_dir(),
-            stdout: run_dir().join("console.log"),
-            stderr: run_dir().join("console.log"),
-            kill_with_parent: true,
-            extra_fds: Vec::new(),
-        })
-        .expect("the child starts");
+    let child = crate::pool::block_on(spawner.spawn(ProcessSpec {
+        program: PathBuf::from("/bin/firecracker"),
+        args: Vec::new(),
+        env: Vec::new(),
+        cwd: run_dir(),
+        stdout: run_dir().join("console.log"),
+        stderr: run_dir().join("console.log"),
+        kill_with_parent: true,
+        extra_fds: Vec::new(),
+    }))
+    .expect("the child starts");
     let control = spawner.last_child().expect("the child control");
     let handle = FcHandle::new(
         ctx.clone(),
@@ -945,6 +943,7 @@ fn machine_config_body() {
     let plan = foundation_sandbox::native::firecracker::driver::FcPlan {
         id: sandbox_id(),
         run_dir: run_dir(),
+        jail_root: None,
         firecracker: PathBuf::from("/bin/firecracker"),
         kernel: PathBuf::from("/kernel"),
         initramfs: PathBuf::from("/initramfs"),
@@ -975,6 +974,7 @@ fn network_interface_leaves_mtu_unset() {
     let plan = foundation_sandbox::native::firecracker::driver::FcPlan {
         id: sandbox_id(),
         run_dir: run_dir(),
+        jail_root: None,
         firecracker: PathBuf::from("/bin/firecracker"),
         kernel: PathBuf::from("/kernel"),
         initramfs: PathBuf::from("/initramfs"),

@@ -296,3 +296,20 @@ Keep the runtime-neutral durable protocol tests active in both modes.
 Task registration alone does not expose a public command.
 The ConnectRPC fixtures need a native client in every host test configuration.
 The fixture dependency enables that client without changing production features.
+
+## Keep equivalent catalog assertions together
+
+The catalog test exceeded its strict size check after it gained Python assets.
+Check both archive arrays in their catalog order.
+Keep explicit totals and all name and checksum assertions.
+[Catalog test lint](https://github.com/ewe-studios/ewe_platform/issues/1809)
+
+## The shared build path can change during a run
+
+Cargo can replace a running executable in the shared target.
+On Linux the old file then appears with a deleted path suffix.
+A runner that uses that path as its rustdoc wrapper cannot start documentation tests.
+Copy the running image into usual private scratch before starting Cargo.
+Keep the copy until the last package check ends.
+The documentation input locks and shared target continue to work as before.
+[Runner executable defect](https://github.com/ewe-studios/ewe_platform/issues/1804)

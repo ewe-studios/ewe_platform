@@ -21,9 +21,10 @@ use foundation_deployment_docker::streaming::decoder::LogOutput;
 use serde_json::json;
 
 use crate::native::docker::api::{
-    create_body, is_not_found, map_error, DockerApi, LABEL_CONTAINER_CONTROL,
+    DockerApi, LABEL_CONTAINER_CONTROL, create_body, is_not_found, map_error,
 };
 use crate::native::driver_files::{file_error, files};
+use crate::shared::BoxFuture;
 use crate::shared::command::{Command, ExecEvent, ExitStatus};
 use crate::shared::container::{
     ContainerCapabilities, ContainerControl, ContainerHandle, ContainerId, ContainerInfo,
@@ -34,7 +35,6 @@ use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::handles::{ExecEvents, ExecHandle, ExecHandleOps, ExecStdin};
 use crate::shared::ids::{DriverId, ExecId};
 use crate::shared::spec::NetworkMode;
-use crate::shared::BoxFuture;
 
 /// How many log lines the control reads for one error message.
 ///
@@ -166,6 +166,23 @@ impl ContainerOps for DockerContainerOps {
             signal: true,
             logs: true,
         }
+    }
+
+    fn published_tcp(&self, port: u16) -> BoxFuture<'_, SandboxResult<std::net::SocketAddrV4>> {
+        Box::pin(async move {
+            let inspected = self
+                .api
+                .inspect_container(self.info.id.as_str())
+                .await
+                .map_err(map_error)?;
+            docker_loopback_port(&inspected, port).ok_or_else(|| {
+                SandboxError::InvalidSpec {
+                    field: "published_tcp".into(),
+                    reason: "Docker did not report exactly one loopback port".into(),
+                }
+                .into()
+            })
+        })
     }
 
     fn fetch(
@@ -390,9 +407,11 @@ fn control_body(spec: &ContainerSpec) -> foundation_deployment_docker::client::C
                     .collect(),
             )
         },
-        labels: Some(json!(labels
-            .into_iter()
-            .collect::<std::collections::BTreeMap<String, String>>())),
+        labels: Some(json!(
+            labels
+                .into_iter()
+                .collect::<std::collections::BTreeMap<String, String>>()
+        )),
         ..ContainerConfig::default()
     };
     let host = HostConfig {
@@ -536,4 +555,26 @@ pub(crate) async fn read_log_tail(api: &dyn DockerApi, id: &str, max: usize) -> 
         }
     }
     bytes
+}
+
+fn docker_loopback_port(
+    inspected: &ContainerInspectResponse,
+    port: u16,
+) -> Option<std::net::SocketAddrV4> {
+    use std::net::{Ipv4Addr, SocketAddrV4};
+    let bindings = inspected
+        .network_settings
+        .as_ref()?
+        .ports
+        .as_ref()?
+        .get(format!("{port}/tcp"))?
+        .as_array()?;
+    let [binding] = bindings.as_slice() else {
+        return None;
+    };
+    if binding.get("HostIp")?.as_str()? != "127.0.0.1" {
+        return None;
+    }
+    let port = binding.get("HostPort")?.as_str()?.parse().ok()?;
+    (port != 0).then_some(SocketAddrV4::new(Ipv4Addr::LOCALHOST, port))
 }

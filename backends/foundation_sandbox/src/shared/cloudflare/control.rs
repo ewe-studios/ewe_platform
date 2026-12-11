@@ -6,22 +6,22 @@
 //! fires.
 
 use std::io;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use bytes::Bytes;
 use foundation_compact::Instant;
 use foundation_connectrpc::{
-    in_memory_body, CallHooks, CancelSignal, ConnectError, ConnectRpcHandler, EnvelopeWriter,
-    ResponseSink,
+    CallHooks, CancelSignal, ConnectError, ConnectRpcHandler, EnvelopeWriter, RequestBody,
+    ResponseSink, in_memory_body,
 };
 use foundation_context::Ctx;
 use foundation_core::valtron::{Pipe, PipeReceiver, PipeSender};
 use foundation_errstacks::ErrorTrace;
 use foundation_netio::shared::http::{SendSafeBody, SimpleHeaders, SimpleOutgoingResponse, Status};
-use futures::future::{select, Either};
 use futures::StreamExt;
+use futures::future::{Either, select};
 
 use crate::shared::cloudflare::container_service::ContainerControlService;
 use crate::shared::cloudflare::driver::CloudflareContainerDriver;
@@ -29,7 +29,7 @@ use crate::shared::cloudflare::exec::{DirectCallsFactory, DirectExecFileCalls};
 use crate::shared::cloudflare::transport::PortConnector;
 use foundation_db::core::storage_provider::BlobStore;
 
-use crate::shared::cloudflare::{blob_error, CloudflareConfig, CloudflareHost, DoSlaveConnector};
+use crate::shared::cloudflare::{CloudflareConfig, CloudflareHost, DoSlaveConnector, blob_error};
 use crate::shared::cloudflare::{CloudflareContainerControl, DoRecordStore};
 use crate::shared::container::ContainerControl;
 use crate::shared::control::record::created_unix_ms;
@@ -145,9 +145,30 @@ pub(crate) async fn dispatch_streaming(
     stream_max_duration: Option<Duration>,
     cancel: CancelSignal,
 ) -> HttpResponseParts {
+    let body = in_memory_body(request.body.take());
+    dispatch_with_body(
+        ctx,
+        handler,
+        request,
+        body,
+        queue_len,
+        stream_max_duration,
+        cancel,
+    )
+    .await
+}
+
+pub(crate) async fn dispatch_with_body(
+    ctx: Ctx,
+    handler: &ConnectRpcHandler,
+    request: HttpRequestParts,
+    body: RequestBody<'static>,
+    queue_len: usize,
+    stream_max_duration: Option<Duration>,
+    cancel: CancelSignal,
+) -> HttpResponseParts {
     let deadline = stream_max_duration.map(|limit| ctx.clock().now() + limit);
     let deadline_ctx = ctx.clone();
-    let body = in_memory_body(request.body.take());
     let (sender, receiver) = Pipe::<ResponseEvent>::with_depth(queue_len);
     let sink: Box<dyn ResponseSink> = Box::new(StreamSink { sender });
     let dispatch = handler.dispatch_to(ctx, request, body, sink, CallHooks::new(cancel));
@@ -664,6 +685,73 @@ impl DoControlPlane {
     #[must_use]
     pub fn config(&self) -> &CloudflareConfig {
         &self.inner.host.config
+    }
+
+    #[cfg(target_family = "wasm")]
+    pub(crate) async fn prepare_workload_container(
+        &self,
+        limits: SandboxLimits,
+        cancel: CancelSignal,
+    ) -> SandboxResult<crate::shared::control::SandboxHandle> {
+        use crate::shared::rpc::messages::CreateEvent;
+        use crate::shared::spec::{RootFs, SandboxSpec};
+
+        self.restore().await;
+        self.arm_create_expiry(cancel).await?;
+        let sandbox = self.sandboxes();
+        let service = ControlService::new(Arc::clone(&sandbox), limits);
+        let mut spec = SandboxSpec::new(RootFs::ContainerImage(self.config().image_name.clone()));
+        spec.labels.insert(
+            super::workload::WORKLOAD_CANDIDATE_LABEL.into(),
+            String::new(),
+        );
+        let mut steps = service
+            .prepare_create(spec, None)
+            .await
+            .map_err(|error| SandboxError::from_connect(error.current_context()))?;
+        while let Some(event) = steps.next().await {
+            self.inner.host.record_writer.flush().await?;
+            if let CreateEvent::Created(_) =
+                event.map_err(|error| SandboxError::from_connect(error.current_context()))?
+            {
+                return sandbox.get(self.inner.id.clone()).await;
+            }
+        }
+        Err(SandboxError::StreamLost.into())
+    }
+
+    #[cfg(target_family = "wasm")]
+    pub(crate) async fn fetch_workload_port(
+        &self,
+        port: u16,
+        request: crate::shared::container::PortRequest,
+    ) -> SandboxResult<crate::shared::container::PortResponse> {
+        self.restore().await;
+        self.reap().await;
+        self.touch().await;
+        let response = self
+            .inner
+            .host
+            .container
+            .fetch(port, request)
+            .await
+            .map_err(|error| super::port_fetch_error(&error))?;
+        Ok(crate::shared::container::PortResponse {
+            status: response.status,
+            headers: response.headers,
+            body: with_stream_guard(response.body, self.stream_guard()),
+        })
+    }
+
+    #[cfg(target_family = "wasm")]
+    pub(crate) async fn discard_workload_container(&self) {
+        self.inner.manager.discard(&self.inner.id).await;
+        if let Err(error) = self.inner.host.record_writer.flush().await {
+            tracing::warn!(%error, "cannot save workload container cleanup");
+        }
+        if let Err(error) = self.inner.host.index.remove(&self.inner.id).await {
+            tracing::warn!(%error, "cannot remove the discarded workload from the index");
+        }
     }
 
     /// Loads the record and finds the substrate again. It runs one time for each

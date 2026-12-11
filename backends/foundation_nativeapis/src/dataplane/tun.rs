@@ -137,6 +137,11 @@ mod imp {
         let mtu =
             libc::c_int::try_from(mtu).map_err(|_| out_of_range("MTU does not fit in a C int"))?;
         let ifr_name = kernel_name(name)?;
+        #[cfg(all(target_os = "linux", target_env = "musl"))]
+        let request = libc::Ioctl::try_from(libc::SIOCSIFMTU)
+            .map_err(|_| out_of_range("the request does not fit in the ioctl type"))?;
+        #[cfg(not(all(target_os = "linux", target_env = "musl")))]
+        let request = libc::SIOCSIFMTU;
         let sock = control_socket()?;
         let mut ifr: libc::ifreq = unsafe { std::mem::zeroed() };
         ifr.ifr_name = ifr_name;
@@ -144,7 +149,7 @@ mod imp {
         let rc = unsafe {
             libc::ioctl(
                 sock,
-                libc::SIOCSIFMTU,
+                request,
                 std::ptr::addr_of_mut!(ifr).cast::<libc::c_void>(),
             )
         };
@@ -160,13 +165,18 @@ mod imp {
     /// Read the MTU of interface `name` back from the kernel.
     fn read_interface_mtu(name: &str) -> io::Result<u32> {
         let ifr_name = kernel_name(name)?;
+        #[cfg(all(target_os = "linux", target_env = "musl"))]
+        let request = libc::Ioctl::try_from(libc::SIOCGIFMTU)
+            .map_err(|_| out_of_range("the request does not fit in the ioctl type"))?;
+        #[cfg(not(all(target_os = "linux", target_env = "musl")))]
+        let request = libc::SIOCGIFMTU;
         let sock = control_socket()?;
         let mut ifr: libc::ifreq = unsafe { std::mem::zeroed() };
         ifr.ifr_name = ifr_name;
         let rc = unsafe {
             libc::ioctl(
                 sock,
-                libc::SIOCGIFMTU,
+                request,
                 std::ptr::addr_of_mut!(ifr).cast::<libc::c_void>(),
             )
         };
@@ -255,7 +265,7 @@ mod imp {
         #[cfg(target_os = "linux")]
         fn open_linux(config: &TunConfig) -> io::Result<Self> {
             // TUNSETIFF = _IOW('T', 202, int) — see <linux/if_tun.h>.
-            const TUNSETIFF: libc::c_ulong = 0x4004_54ca;
+            const TUNSETIFF: libc::Ioctl = 0x4004_54ca;
 
             let fd = unsafe {
                 libc::open(

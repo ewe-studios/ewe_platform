@@ -24,7 +24,19 @@ pub(super) fn check_begin(begin: &WorkloadBegin, limits: &ArtifactLimits) -> San
     if !valid_digest(&begin.sha256) || !valid_digest(&manifest.sandboxfile_sha256) {
         return Err(invalid("the workload archive and recipe need valid SHA-256 digests").into());
     }
-    match (begin.requirements.kind, &manifest.guest) {
+    if manifest.worker.is_some() || matches!(begin.requirements.kind, WorkloadKind::Worker { .. }) {
+        return Err(super::worker_publication_unsupported());
+    }
+    if let Some(preset) = &begin.requirements.preset {
+        if manifest.startup != preset.command()
+            || manifest.service_port != Some(preset.startup.port)
+        {
+            return Err(
+                invalid("the preset command and service port must match the declaration").into(),
+            );
+        }
+    }
+    match (&begin.requirements.kind, &manifest.guest) {
         (WorkloadKind::Program { .. }, None) if !manifest.startup.is_empty() => Ok(()),
         (WorkloadKind::Guest { .. }, Some(guest))
             if [&guest.disk, &guest.kernel].iter().all(|member| {
@@ -37,6 +49,46 @@ pub(super) fn check_begin(begin: &WorkloadBegin, limits: &ArtifactLimits) -> San
         }
         _ => Err(invalid("the workload manifest does not match the requested format").into()),
     }
+}
+
+fn verify_guest_member(
+    fs: &impl VfsFileSystem,
+    output: (&str, &str),
+    name: &str,
+    data: &mut impl Read,
+    size: u64,
+    guest: &crate::shared::guest_deploy::GuestBundleMembers,
+    limits: &ArtifactLimits,
+) -> SandboxResult<()> {
+    match name {
+        DISK => save_member(fs, output.0, data, size, &guest.disk, limits),
+        KERNEL => save_member(fs, output.1, data, size, &guest.kernel, limits),
+        "Kernelfile" => {
+            let expected = guest
+                .kernelfile_sha256
+                .as_deref()
+                .ok_or_else(|| invalid("the workload did not declare a Kernelfile"))?;
+            let data = small_member(data, size, limits)?;
+            checksum(expected, &format!("{:x}", Sha256::digest(data)))
+        }
+        _ => Err(invalid("the guest bundle contains an unexpected member").into()),
+    }
+}
+
+fn verify_preset_manifest(
+    requirements: &crate::shared::guest_deploy::WorkloadRequirements,
+    data: &mut impl Read,
+    size: u64,
+    limits: &ArtifactLimits,
+) -> SandboxResult<()> {
+    let preset = requirements.preset.as_ref().expect("preset branch");
+    let bytes = small_member(data, size, limits)?;
+    if crate::shared::preset_startup::PresetStartup::for_entry(&preset.entry, &bytes)?
+        != preset.startup
+    {
+        return Err(invalid("the preset service manifest differs from preflight").into());
+    }
+    Ok(())
 }
 
 fn valid_digest(text: &str) -> bool {
@@ -94,6 +146,7 @@ pub(super) fn archive(
     let mut bytes = 0u64;
     let mut recipe = None;
     let mut bundle_manifest = false;
+    let mut preset_manifest = false;
     for next in tar
         .entries()
         .map_err(|error| io("read workload archive", &error))?
@@ -115,7 +168,7 @@ pub(super) fn archive(
             );
         }
         let kind = entry.header().entry_type();
-        if kind.is_dir() && begin.manifest.guest.is_none() {
+        if kind.is_dir() && begin.manifest.guest.is_none() && begin.requirements.preset.is_none() {
             continue;
         }
         if !kind.is_file() {
@@ -125,6 +178,14 @@ pub(super) fn archive(
             Some("Sandboxfile") => {
                 let data = small_member(&mut entry, size, limits)?;
                 recipe = Some(check_recipe(&data, &begin.manifest)?);
+            }
+            Some(member)
+                if begin.requirements.preset.as_ref().is_some_and(|preset| {
+                    member == crate::shared::preset_startup::project_member(&preset.entry)
+                }) =>
+            {
+                verify_preset_manifest(&begin.requirements, &mut entry, size, limits)?;
+                preset_manifest = true;
             }
             Some("manifest.json") if begin.manifest.guest.is_some() => {
                 let data = small_member(&mut entry, size, limits)?;
@@ -139,21 +200,10 @@ pub(super) fn archive(
             }
             Some(name) if begin.manifest.guest.is_some() => {
                 let guest = begin.manifest.guest.as_ref().expect("guest member branch");
-                match name {
-                    DISK => save_member(fs, disk, &mut entry, size, &guest.disk, limits)?,
-                    KERNEL => save_member(fs, kernel, &mut entry, size, &guest.kernel, limits)?,
-                    "Kernelfile" => {
-                        let expected = guest
-                            .kernelfile_sha256
-                            .as_deref()
-                            .ok_or_else(|| invalid("the workload did not declare a Kernelfile"))?;
-                        let data = small_member(&mut entry, size, limits)?;
-                        checksum(expected, &format!("{:x}", Sha256::digest(data)))?;
-                    }
-                    _ => {
-                        return Err(invalid("the guest bundle contains an unexpected member").into())
-                    }
-                }
+                verify_guest_member(fs, (disk, kernel), name, &mut entry, size, guest, limits)?;
+            }
+            _ if begin.requirements.preset.is_some() => {
+                return Err(invalid("the preset archive contains an unexpected file").into());
             }
             _ => {
                 stdio::copy(&mut entry, &mut stdio::sink())
@@ -163,8 +213,11 @@ pub(super) fn archive(
     }
     let recipe =
         recipe.ok_or_else(|| invalid("the workload archive must contain a Sandboxfile"))?;
+    if begin.requirements.preset.is_some() && !preset_manifest {
+        return Err(invalid("the archive has no preset service manifest").into());
+    }
     if let (WorkloadKind::Guest { target }, Some(guest)) =
-        (begin.requirements.kind, &begin.manifest.guest)
+        (&begin.requirements.kind, &begin.manifest.guest)
     {
         if !bundle_manifest
             || !seen.contains(Path::new(DISK))

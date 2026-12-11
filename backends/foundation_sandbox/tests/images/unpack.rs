@@ -330,6 +330,13 @@ fn unpack_whiteouts() {
     std::fs::write(dir.path().join("a/b"), b"old").expect("the file");
     std::fs::create_dir_all(dir.path().join("c")).expect("the directory");
     std::fs::write(dir.path().join("c/d"), b"old").expect("the file");
+    #[cfg(target_os = "linux")]
+    let native_entry = dir
+        .path()
+        .join("c")
+        .join(<std::ffi::OsStr as std::os::unix::ffi::OsStrExt>::from_bytes(b"old-\xff"));
+    #[cfg(target_os = "linux")]
+    std::fs::write(&native_entry, b"old").expect("the native path");
     let mut tar = TestTar::new();
     tar.file("a/.wh.b", b"", 0o644);
     tar.file("c/.wh..wh..opq", b"", 0o644);
@@ -344,6 +351,11 @@ fn unpack_whiteouts() {
     assert!(
         !dir.path().join("c/d").exists(),
         "the opaque whiteout removes d"
+    );
+    #[cfg(target_os = "linux")]
+    assert!(
+        !native_entry.exists(),
+        "the opaque whiteout removes the file with native path bytes"
     );
     assert_eq!(
         std::fs::read(dir.path().join("c/e")).expect("the new file"),

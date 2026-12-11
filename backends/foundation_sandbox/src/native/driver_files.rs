@@ -95,14 +95,7 @@ pub(super) async fn kvm_is_openable(files: &NativeFs) -> bool {
 }
 
 /// Check access to an operating system device.
-#[cfg(all(
-    target_os = "linux",
-    any(
-        feature = "firecracker",
-        feature = "libkrun",
-        feature = "installer-runtime"
-    )
-))]
+#[cfg(all(target_os = "linux", any(feature = "firecracker", feature = "libkrun")))]
 pub(super) async fn device_is_openable(files: &NativeFs, path: &str) -> bool {
     let Ok(device) = files.canonicalize_path_async(PathBuf::from(path)).await else {
         return false;
@@ -176,7 +169,7 @@ pub(super) async fn path_exists(files: &NativeFs, path: &Path) -> bool {
 pub(super) async fn writable_root_lock(
     files: &NativeFs,
     path: &Path,
-) -> SandboxResult<Arc<foundation_nativeapis::native::vfs::native_fs::NativeFile>> {
+) -> SandboxResult<Arc<foundation_nativeapis::native::vfs::native_fs::NativeFileLock>> {
     let lock = files
         .try_lock_path_async(path.to_owned())
         .await

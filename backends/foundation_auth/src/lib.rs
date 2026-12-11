@@ -36,7 +36,10 @@ pub mod native;
 #[cfg(feature = "server")]
 pub mod server;
 
-#[cfg(any(feature = "wasm-bindgen-oauth", feature = "wasm-bindgen-session"))]
+#[cfg(all(
+    target_family = "wasm",
+    any(feature = "wasm-bindgen-oauth", feature = "wasm-bindgen-session")
+))]
 pub mod wasm_bindgen;
 
 // Re-export shared items at crate root for backward compatibility.
@@ -62,6 +65,9 @@ pub use shared::jwt::{
 };
 
 // Feature 02: JWKS Manager
+pub use shared::cloudflare_access::{
+    AccessAssertionConfig, AccessAssertionVerifier, VerifiedAccessUser,
+};
 pub use shared::jwks::{Jwk, Jwks, JwksError, JwksManager};
 
 // Feature 03: OIDC Discovery

@@ -5,6 +5,8 @@
 //! traits inside [`foundation_compact::SendWrapper`]. The assertion is sound on
 //! single-threaded wasm.
 
+#[cfg(feature = "cloudflare-grants")]
+pub mod grants;
 mod http;
 mod index_do;
 mod sandbox_do;
@@ -18,8 +20,8 @@ use worker::js_sys::futures::JsFuture;
 use worker::wasm_bindgen::{JsCast, JsValue};
 
 use crate::shared::cloudflare::{
-    port_error_from_text, CloudflareConfig, CloudflareHost, ContainerApi, ContainerStart, DoAlarm,
-    DoRecordStore, SandboxIndex,
+    bounded_port_error_message, port_error_from_text, CloudflareConfig, CloudflareHost,
+    ContainerApi, ContainerStart, DoAlarm, DoRecordStore, SandboxIndex,
 };
 use crate::shared::cloudflare::{PortError, PortRequest, PortResponse};
 use crate::shared::control::{RecordStore, RecordWriter, StoreRecordWriter};
@@ -368,14 +370,20 @@ impl ContainerApi for WorkerContainer {
     ) -> BoxFuture<'_, Result<PortResponse, PortError>> {
         Box::pin(SendWrapper::new(async move {
             let Some(container) = self.container() else {
-                return Err(PortError::Other(
-                    "the Durable Object has no container".to_string(),
-                ));
+                return Err(PortError::Other(bounded_port_error_message(
+                    "the Durable Object has no container",
+                    self.max_error_message,
+                )));
             };
             let fetcher = container.get_tcp_port(port).map_err(|error| {
                 port_error_from_text(&error.to_string(), self.max_error_message)
             })?;
-            let worker_request = worker_port_request("http://container.local", request)?;
+            let worker_request = worker_port_request(
+                "http://container.local",
+                request,
+                self.max_error_message,
+                false,
+            )?;
             let response = fetcher
                 .fetch_request(worker_request)
                 .await
@@ -390,23 +398,62 @@ impl ContainerApi for WorkerContainer {
 fn worker_port_request(
     authority: &str,
     request: PortRequest,
+    limit: usize,
+    fixed_authority: bool,
 ) -> Result<worker::Request, PortError> {
     let headers = worker::Headers::new();
     for (name, value) in request.headers {
-        headers
-            .append(&name, &value)
-            .map_err(|error| PortError::Other(error.to_string()))?;
+        headers.append(&name, &value).map_err(|error| {
+            PortError::Other(bounded_port_error_message(&error.to_string(), limit))
+        })?;
     }
     let mut init = worker::RequestInit::new();
     init.with_method(worker::Method::from(request.method));
     init.with_headers(headers);
+    if fixed_authority {
+        init.with_redirect(worker::RequestRedirect::Manual);
+    }
     if !request.body.is_empty() {
         let body = worker::js_sys::Uint8Array::from(request.body.as_slice());
         init.with_body(Some(JsValue::from(body)));
     }
     let path = format!("{authority}/{}", request.path.trim_start_matches('/'));
     worker::Request::new_with_init(&path, &init)
-        .map_err(|error| PortError::Other(error.to_string()))
+        .map_err(|error| PortError::Other(bounded_port_error_message(&error.to_string(), limit)))
+}
+
+async fn fetch_published_worker(
+    address: &str,
+    mut request: PortRequest,
+    limit: usize,
+) -> SandboxResult<PortResponse> {
+    let invalid = |_| SandboxError::HostNotConfigured;
+    let url = worker::Url::parse(address).map_err(invalid)?;
+    if url.scheme() != "https"
+        || url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.query().is_some()
+        || url.fragment().is_some()
+    {
+        return Err(SandboxError::HostNotConfigured.into());
+    }
+    request
+        .headers
+        .retain(|(name, _)| !name.eq_ignore_ascii_case("host"));
+    let request = worker_port_request(address.trim_end_matches('/'), request, limit, true)
+        .map_err(|error| crate::shared::cloudflare::port_fetch_error(&error))?;
+    let response = worker::Fetch::Request(request)
+        .send()
+        .await
+        .map_err(|error| {
+            crate::shared::cloudflare::port_fetch_error(&port_error_from_text(
+                &error.to_string(),
+                limit,
+            ))
+        })?;
+    worker_port_response(response, limit)
+        .map_err(|error| crate::shared::cloudflare::port_fetch_error(&error))
 }
 
 fn worker_port_response(
@@ -415,14 +462,23 @@ fn worker_port_response(
 ) -> Result<PortResponse, PortError> {
     let status = response.status_code();
     let headers = response.headers().entries().collect::<Vec<_>>();
+    // A HEAD or 204 response has a valid head and no readable body.
+    if matches!(response.body(), worker::ResponseBody::Empty) {
+        return Ok(PortResponse {
+            status,
+            headers,
+            body: Box::pin(futures::stream::empty()),
+        });
+    }
+
     let stream = response
         .stream()
         .map_err(|error| port_error_from_text(&error.to_string(), limit))?;
-    let body = stream.map(|item| {
+    let body = stream.map(move |item| {
         item.map_err(|error| {
             SandboxError::Io {
                 op: "container fetch".to_string(),
-                message: error.to_string(),
+                message: bounded_port_error_message(&error.to_string(), limit),
             }
             .into()
         })
@@ -433,6 +489,62 @@ fn worker_port_response(
         headers,
         body,
     })
+}
+
+/// The Worker secret that authenticates sandbox control calls.
+pub const SANDBOX_TOKEN_SECRET: &str = "SANDBOX_TOKEN";
+
+/// Reads the runtime capability for this registered project.
+/// # Errors
+/// Returns a configuration error when the declared runtime cannot be decoded.
+pub fn program_runtime(
+    env: &worker::Env,
+) -> worker::Result<Option<crate::shared::guest_deploy::CloudflareProgramRuntime>> {
+    let value = match env.var(crate::shared::guest_deploy::PROGRAM_RUNTIME_BINDING) {
+        Ok(value) => value.to_string(),
+        Err(_) => return Ok(None),
+    };
+    serde_json::from_str(&value).map(Some).map_err(|error| {
+        worker::Error::RustError(format!("invalid program runtime binding: {error}"))
+    })
+}
+
+fn worker_publisher(
+    env: &worker::Env,
+    ctx: &foundation_context::Ctx,
+    timeout: std::time::Duration,
+) -> SandboxResult<crate::shared::worker_publication_client::WorkerPublisher> {
+    let address = env
+        .var("SANDBOX_WORKER_AUTHORITY")
+        .map_err(|_| SandboxError::HostNotConfigured)?;
+    let address =
+        worker::Url::parse(&address.to_string()).map_err(|_| SandboxError::HostNotConfigured)?;
+    if address.scheme() != "https"
+        || address.host().is_none()
+        || !address.username().is_empty()
+        || address.password().is_some()
+        || address.query().is_some()
+        || address.fragment().is_some()
+    {
+        return Err(SandboxError::HostNotConfigured.into());
+    }
+    let credential = env
+        .secret("SANDBOX_WORKER_AUTHORITY_TOKEN")
+        .map_err(|_| SandboxError::HostNotConfigured)?;
+    let credential = crate::shared::Secret::new(credential.to_string());
+    if credential.is_empty() {
+        return Err(SandboxError::HostNotConfigured.into());
+    }
+    let transport = Arc::new(foundation_connectrpc::H1Transport::new(
+        foundation_netio::HttpClientBuilder::new().build(),
+    ));
+    crate::shared::worker_publication_client::WorkerPublisher::new(
+        ctx.clone(),
+        transport,
+        address.as_str(),
+        &credential,
+        timeout,
+    )
 }
 
 /// `BlobStore` over the Durable Object's `worker::Storage`.
@@ -580,3 +692,5 @@ impl CloudflareHost {
         })
     }
 }
+
+mod workload_program;

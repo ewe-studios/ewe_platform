@@ -44,18 +44,16 @@ fn request_from_web(
         }
     }
 
-    let body = req.body().map(|stream| {
-        SendSafeBody::Stream(Some(Box::new(WasmByteStream::new(
-            stream,
-            body_queue_chunks,
-            Some(max_request_bytes),
-        ))))
-    });
+    let stream = req
+        .body()
+        .map(|body| WasmByteStream::new(body, body_queue_chunks, Some(max_request_bytes)));
+    let read_wake = stream.as_ref().map(WasmByteStream::read_wake_source);
+    let body = stream.map(|stream| SendSafeBody::Stream(Some(Box::new(stream))));
 
     // The host already framed this request. Keep its wire headers, so a
     // streamed body keeps `Content-Length` and gains no `Transfer-Encoding`
     // (issue #1019).
-    let simple_req = SimpleIncomingRequest::builder()
+    let mut simple_req = SimpleIncomingRequest::builder()
         .with_parsed_url(url)
         .with_uri(request_uri)
         .with_method(method)
@@ -66,6 +64,9 @@ fn request_from_web(
         .build()
         .map_err(|e| JsError::new(&format!("failed to build request: {e}")))?;
 
+    if let Some(read_wake) = read_wake {
+        simple_req.set_body_read_wake_source(move || Some(Arc::clone(&read_wake)));
+    }
     Ok(simple_req)
 }
 

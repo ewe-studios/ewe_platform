@@ -89,3 +89,46 @@ fn is_sensitive_classification() {
     assert!(!SimpleHeader::CONTENT_TYPE.is_sensitive());
     assert!(!SimpleHeader::Custom("x-trace-id".into()).is_sensitive());
 }
+
+#[test]
+fn request_and_response_parser_traces_keep_credentials_private() {
+    use foundation_core::io::ioutils::SharedByteBufferStream;
+    use foundation_netio::shared::http::{HttpRequestReader, HttpResponseReader, SimpleHttpBody};
+    use std::io::{Cursor, Write};
+    use std::sync::{Arc, Mutex};
+
+    #[derive(Clone, Default)]
+    struct Capture(Arc<Mutex<Vec<u8>>>);
+
+    impl Write for Capture {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(bytes);
+            Ok(bytes.len())
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    let captured = Capture::default();
+    let writer = captured.clone();
+    let subscriber = tracing_subscriber::fmt()
+        .with_max_level(tracing::Level::TRACE)
+        .with_writer(move || writer.clone())
+        .finish();
+    tracing::subscriber::with_default(subscriber, || {
+        let header =
+            "Authorization: Bearer synthetic-parser-sentinel\r\nContent-Length: 1\r\n\r\na";
+        let request = format!("POST /test HTTP/1.1\r\n{header}");
+        let response = format!("HTTP/1.1 200 OK\r\n{header}");
+        let stream = SharedByteBufferStream::rwrite(Cursor::new(request.into_bytes()));
+        assert!(HttpRequestReader::new(stream, SimpleHttpBody::default()).all(|part| part.is_ok()));
+        let stream = SharedByteBufferStream::rwrite(Cursor::new(response.into_bytes()));
+        assert!(HttpResponseReader::new(stream, SimpleHttpBody::default()).all(|part| part.is_ok()));
+    });
+    let logs = captured.0.lock().unwrap();
+    let logs = std::str::from_utf8(&logs).unwrap();
+    assert!(logs.contains("Parsed header"));
+    assert!(!logs.contains("synthetic-parser-sentinel"));
+}

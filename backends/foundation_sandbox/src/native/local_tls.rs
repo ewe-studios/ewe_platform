@@ -4,7 +4,7 @@ use std::path::PathBuf;
 
 use foundation_auth::pki::{CaKey, KeyAlgorithm};
 use foundation_context::Ctx;
-use foundation_nativeapis::native::vfs::{native_fs::NativeFile, NativeFs};
+use foundation_nativeapis::native::vfs::{native_fs::NativeFileLock, NativeFs};
 use foundation_nativeapis::shared::vfs::AsyncVfsFileSystem as _;
 use serde::{Deserialize, Serialize};
 
@@ -14,7 +14,9 @@ use crate::shared::Secret;
 
 pub(crate) const DIRECTORY: &str = "/ssl/default";
 const KEY_FILE: &str = "client.toml";
-const ENDPOINT_FILE: &str = ".server";
+const ENDPOINT_FILE: &str = ".server.json";
+const LEGACY_ENDPOINT_FILE: &str = ".server";
+const DISCOVERY_VERSION: u8 = 1;
 const LISTENER_LOCK: &str = ".server.lock";
 
 /// The private configuration directory for local network credentials.
@@ -74,11 +76,68 @@ pub(crate) struct LocalCertificate {
     pub(crate) expires_at: u64,
 }
 
+#[derive(Deserialize)]
+struct LegacyEndpoint {
+    endpoint: String,
+    identity: HostIdentity,
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(tag = "type", rename_all = "kebab-case")]
+pub(crate) enum LocalEndpoint {
+    Unix {
+        path: PathBuf,
+        identity: HostIdentity,
+    },
+    NamedPipe {
+        name: String,
+        identity: HostIdentity,
+        credential: NamedPipeCredential,
+    },
+    Tcp {
+        address: Option<std::net::SocketAddr>,
+        bind: std::net::SocketAddr,
+        credential: String,
+    },
+    WireGuardTls {
+        address: String,
+        overlay_bind: std::net::SocketAddr,
+        udp_bind: std::net::SocketAddr,
+        credential: String,
+    },
+    Https {
+        address: String,
+        bind: Option<std::net::SocketAddr>,
+        identity: HostIdentity,
+        credential: HttpsCredential,
+    },
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum NamedPipeCredential {
+    SameWindowsAccount,
+}
+
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum HttpsCredential {
+    LocalCertificate,
+    AuthorizedSavedProfile,
+}
+
+#[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "cli", derive(clap::ValueEnum))]
+pub(crate) enum LocalTransport {
+    Socket,
+    Https,
+}
+
 #[derive(Deserialize, Serialize)]
-pub(crate) struct LocalEndpoint {
-    pub(crate) endpoint: String,
-    pub(crate) identity: HostIdentity,
+struct LocalRecord {
+    version: u8,
     instance: String,
+    endpoints: Vec<LocalEndpoint>,
 }
 
 fn registry_error(error: &RegistryError) -> NamedHostError {
@@ -118,6 +177,10 @@ async fn credential(
     Ok(record)
 }
 
+#[cfg(all(
+    feature = "installer-runtime",
+    any(target_os = "linux", target_os = "macos")
+))]
 pub(crate) async fn provision(ctx: &Ctx) -> Result<(), NamedHostError> {
     if let Some(root) = ctx.get::<LocalTlsRoot>() {
         let files = root
@@ -133,7 +196,7 @@ pub(crate) struct LocalPublication {
     filesystem: NativeFs,
     files: RegistryFiles<NativeFs>,
     instance: String,
-    _lease: NativeFile,
+    _lease: NativeFileLock,
 }
 
 impl LocalPublication {
@@ -164,11 +227,12 @@ impl LocalPublication {
         }))
     }
 
-    pub(crate) async fn publish(
+    pub(crate) async fn managed_endpoint(
         &self,
         ctx: &Ctx,
         server: &super::enrollment::EnrollmentServer,
-    ) -> Result<(), NamedHostError> {
+        bind: Option<std::net::SocketAddr>,
+    ) -> Result<LocalEndpoint, NamedHostError> {
         let mut local = credential(ctx, &self.files).await?;
         if !server.local_certificate_is_current(local.certificate.as_ref()) {
             let key = CaKey::from_pem(local.key.expose())
@@ -187,22 +251,34 @@ impl LocalPublication {
                 .await
                 .map_err(|error| registry_error(&error))?;
         }
-        let endpoint = LocalEndpoint {
-            endpoint: server.endpoint().to_owned(),
+        Ok(LocalEndpoint::Https {
+            address: server.endpoint().to_owned(),
+            bind,
             identity: server.identity().clone(),
+            credential: HttpsCredential::LocalCertificate,
+        })
+    }
+
+    pub(crate) async fn publish(
+        &self,
+        endpoints: Vec<LocalEndpoint>,
+    ) -> Result<(), NamedHostError> {
+        let record = LocalRecord {
+            version: DISCOVERY_VERSION,
             instance: self.instance.clone(),
+            endpoints,
         };
         self.files
-            .write_private_file("/", ENDPOINT_FILE, &endpoint)
+            .write_private_json("/", ENDPOINT_FILE, &record)
             .await
             .map_err(|error| registry_error(&error))
     }
 
     pub(crate) async fn clear(&self) -> Result<(), NamedHostError> {
         let path = format!("/{ENDPOINT_FILE}");
-        let record: Option<LocalEndpoint> = self
+        let record: Option<LocalRecord> = self
             .files
-            .read_private_file(path.clone())
+            .read_private_json(path.clone())
             .await
             .map_err(|error| registry_error(&error))?;
         if record.is_some_and(|record| record.instance == self.instance) {
@@ -215,9 +291,8 @@ impl LocalPublication {
     }
 }
 
-pub(crate) async fn discover(
-    ctx: &Ctx,
-) -> Result<Option<(LocalEndpoint, LocalCredential)>, NamedHostError> {
+pub(crate) async fn discover(ctx: &Ctx) -> Result<Option<LocalEndpoint>, NamedHostError> {
+    let selected = ctx.get::<LocalTransport>();
     let Some(root) = ctx.get::<LocalTlsRoot>() else {
         return Ok(None);
     };
@@ -225,35 +300,93 @@ pub(crate) async fn discover(
         return Ok(None);
     };
     let files = RegistryFiles::new(ctx, filesystem);
-    let endpoint: Option<LocalEndpoint> = files
-        .read_private_file(format!("/{ENDPOINT_FILE}"))
+    let invalid = |name| NamedHostError::TransportFailure {
+        reason: format!(
+            "the local listener record is invalid at {}",
+            root.root().join(name).display()
+        ),
+    };
+    let record: Option<LocalRecord> = files
+        .read_private_json(format!("/{ENDPOINT_FILE}"))
         .await
-        .map_err(|_| NamedHostError::TransportFailure {
-            reason: format!(
-                "the local .server record is invalid at {}",
-                root.root().join(ENDPOINT_FILE).display()
-            ),
-        })?;
-    let Some(endpoint) = endpoint else {
-        return Ok(None);
+        .map_err(|_| invalid(ENDPOINT_FILE))?;
+    let endpoints = if let Some(record) = record {
+        if record.version != DISCOVERY_VERSION
+            || record.endpoints.is_empty()
+            || record.endpoints.len() > 2
+        {
+            return Err(invalid(ENDPOINT_FILE));
+        }
+        record.endpoints
+    } else {
+        let legacy: Option<LegacyEndpoint> = files
+            .read_private_file(format!("/{LEGACY_ENDPOINT_FILE}"))
+            .await
+            .map_err(|_| invalid(LEGACY_ENDPOINT_FILE))?;
+        let Some(legacy) = legacy else {
+            return Ok(None);
+        };
+        vec![LocalEndpoint::Https {
+            address: legacy.endpoint,
+            bind: None,
+            identity: legacy.identity,
+            credential: HttpsCredential::LocalCertificate,
+        }]
     };
     match files.lock("/", LISTENER_LOCK).await {
         Ok(_) => {
             return Err(NamedHostError::TransportFailure {
                 reason: format!(
-                "the local listener at {} has stopped. Run ewe_sandbox serve to start it. See {}",
-                endpoint.endpoint,
-                super::diagnostics::ServerLog::path(root.root()).display()
-            ),
+                    "the local listener has stopped. Run ewe_sandbox serve. See {}",
+                    super::diagnostics::ServerLog::path(root.root()).display()
+                ),
             })
         }
         Err(RegistryError::Busy) => {}
         Err(error) => return Err(registry_error(&error)),
     }
-    let credentials = files
+    let mut socket = None;
+    let mut https = None;
+    for endpoint in endpoints {
+        let slot = match &endpoint {
+            #[cfg(unix)]
+            LocalEndpoint::Unix { .. } => &mut socket,
+            #[cfg(windows)]
+            LocalEndpoint::NamedPipe { .. } => &mut socket,
+            #[cfg(not(unix))]
+            LocalEndpoint::Unix { .. } => return Err(invalid(ENDPOINT_FILE)),
+            #[cfg(not(windows))]
+            LocalEndpoint::NamedPipe { .. } => return Err(invalid(ENDPOINT_FILE)),
+            LocalEndpoint::Https { .. } => &mut https,
+            LocalEndpoint::Tcp { .. } | LocalEndpoint::WireGuardTls { .. } => continue,
+        };
+        if slot.replace(endpoint).is_some() {
+            return Err(invalid(ENDPOINT_FILE));
+        }
+    }
+    let choice = match selected.as_deref() {
+        Some(LocalTransport::Socket) => socket,
+        Some(LocalTransport::Https) => https,
+        None => socket.or(https),
+    };
+    choice
+        .map(Some)
+        .ok_or_else(|| NamedHostError::TransportFailure {
+            reason: "no compatible local management transport is published. Use an explicit authorized connection or saved host".to_owned(),
+        })
+}
+
+pub(crate) async fn read_credentials(ctx: &Ctx) -> Result<LocalCredential, NamedHostError> {
+    let root = ctx
+        .get::<LocalTlsRoot>()
+        .ok_or(NamedHostError::ServicesMissing)?;
+    let filesystem = root
+        .filesystem(ctx, false)
+        .await?
+        .ok_or(NamedHostError::CredentialFailure)?;
+    RegistryFiles::new(ctx, filesystem)
         .read_private_file(format!("{DIRECTORY}/{KEY_FILE}"))
         .await
         .map_err(|error| registry_error(&error))?
-        .ok_or(NamedHostError::CredentialFailure)?;
-    Ok(Some((endpoint, credentials)))
+        .ok_or(NamedHostError::CredentialFailure)
 }

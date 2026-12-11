@@ -3,14 +3,18 @@
 #[cfg(feature = "control")]
 use crate::cli::sandbox::{SandboxCli, SandboxCommand};
 #[cfg(all(feature = "slave", target_os = "linux"))]
-use crate::cli::slave::{SlaveCli, run_process, unpack_child};
+use crate::cli::slave::{run_process, unpack_child, SlaveCli};
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 
 #[cfg(all(feature = "firecracker", target_os = "linux"))]
 use crate::native::firecracker::linked::{LinkedRuntime, MonitorEntry};
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Default)]
 struct Runtime {
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    personal_selection: Option<crate::host_client::PersonalHostSelection>,
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    local_transport: Option<crate::native::local_tls::LocalTransport>,
     #[cfg(all(feature = "firecracker", target_os = "linux"))]
     monitor: Option<MonitorEntry>,
 }
@@ -18,6 +22,18 @@ struct Runtime {
 #[derive(Parser)]
 #[command(name = "agent_sandbox", about = "Create sandboxes and run commands")]
 struct Cli {
+    /// Select this personal Worker's owner when multiple registrations share a name.
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    #[arg(long, global = true)]
+    host_owner: Option<String>,
+    /// Select this signed-in user when several profiles can use the same Worker.
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    #[arg(long, global = true)]
+    host_user: Option<String>,
+    /// Select one management transport from the local discovery record.
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    #[arg(long, global = true, value_enum)]
+    local_transport: Option<crate::native::local_tls::LocalTransport>,
     #[command(subcommand)]
     command: Role,
 }
@@ -27,6 +43,9 @@ enum Role {
     #[cfg(feature = "control")]
     #[command(flatten)]
     Host(Box<SandboxCommand>),
+    /// Report a changing public address.
+    #[cfg(feature = "address-reporter-service")]
+    AddressReporter(crate::cli::address_reporter::ReporterArgs),
     /// Serve commands and files inside a sandbox.
     #[cfg(all(feature = "slave", target_os = "linux"))]
     #[command(hide = true)]
@@ -74,8 +93,20 @@ pub fn run() -> i32 {
 #[cfg(all(feature = "firecracker", target_os = "linux"))]
 #[must_use]
 pub fn run_linked(monitor: MonitorEntry) -> i32 {
+    use crate::native::firecracker::jailer;
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    if args.as_slice() == [jailer::SUPERVISOR_ROLE] {
+        return jailer::run_supervisor();
+    }
+    if let Some(code) = crate::native::firecracker::linked::run_jailed(monitor, &args) {
+        return code;
+    }
     run_with(Runtime {
         monitor: Some(monitor),
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        personal_selection: None,
+        #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+        local_transport: None,
     })
 }
 
@@ -99,6 +130,15 @@ fn run_with(runtime: Runtime) -> i32 {
     }
 
     let matches = Cli::command().get_matches();
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    let runtime = {
+        let owner = matches.get_one::<String>("host_owner").cloned();
+        let signed_in = matches.get_one::<String>("host_user").cloned();
+        let mut runtime = runtime;
+        runtime.personal_selection = (owner.is_some() || signed_in.is_some())
+            .then_some(crate::host_client::PersonalHostSelection { owner, signed_in });
+        runtime
+    };
     #[cfg(feature = "installer")]
     if let Some(args) = matches.subcommand_matches("install") {
         return host_command(HostCommand::Install(args.clone()), runtime);
@@ -107,10 +147,17 @@ fn run_with(runtime: Runtime) -> i32 {
     if let Some(args) = matches.subcommand_matches("deploy") {
         return host_command(HostCommand::Deploy(args.clone()), runtime);
     }
-    match Cli::from_arg_matches(&matches)
-        .unwrap_or_else(|error| error.exit())
-        .command
-    {
+    let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    let runtime = Runtime {
+        local_transport: cli.local_transport,
+        ..runtime
+    };
+    match cli.command {
+        #[cfg(feature = "address-reporter-service")]
+        Role::AddressReporter(args) => {
+            i32::from(crate::cli::address_reporter::run(args) != std::process::ExitCode::SUCCESS)
+        }
         #[cfg(feature = "control")]
         Role::Host(command) => host_command(HostCommand::Sandbox(command), runtime),
         #[cfg(all(feature = "slave", target_os = "linux"))]
@@ -225,7 +272,12 @@ fn host_command(command: HostCommand, runtime: Runtime) -> i32 {
     let config = if let Some(entry) = runtime.monitor {
         let mut config = config;
         #[cfg(feature = "libkrun-runner")]
-        if std::env::var_os("EWE_SANDBOX_KRUN").is_none() {
+        if cfg!(target_feature = "crt-static") {
+            ctx.store(crate::native::operator::package::LinkedPackage {
+                executable: executable.clone(),
+                runner_override: std::env::var_os("EWE_SANDBOX_KRUN").is_some(),
+            });
+        } else if std::env::var_os("EWE_SANDBOX_KRUN").is_none() {
             config.krun_runner_path = Some(executable.clone());
         }
         if std::env::var_os("EWE_FIRECRACKER").is_none() {
@@ -233,12 +285,26 @@ fn host_command(command: HostCommand, runtime: Runtime) -> i32 {
             ctx.store(LinkedRuntime {
                 program: executable,
                 version: entry.version,
+                jailer: crate::native::firecracker::jailer::Policy::discover(|name| {
+                    std::env::var_os(name)
+                })
+                .map_err(|error| error.to_string()),
+                allow_unjailed: std::env::var_os("EWE_SANDBOX_ALLOW_UNJAILED")
+                    .is_some_and(|option| option == "1"),
             });
         }
         config
     } else {
         config
     };
+    #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+    if let Some(transport) = runtime.local_transport {
+        ctx.store(transport);
+    }
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    if let Some(selection) = runtime.personal_selection {
+        ctx.store(selection);
+    }
     ctx.store(SandboxHost::native(config));
     ctx.store(fs.clone());
     #[cfg(feature = "native-lan")]
@@ -273,6 +339,15 @@ async fn run_host(
     env: foundation_core::env::Env,
     command: HostCommand,
 ) -> i32 {
+    #[cfg(all(
+        feature = "firecracker",
+        feature = "libkrun-runner",
+        target_os = "linux"
+    ))]
+    if let Err(error) = crate::native::operator::package::use_packaged_runner(&ctx).await {
+        eprintln!("ewe_sandbox: {error}");
+        return 125;
+    }
     match command {
         HostCommand::Sandbox(command) => {
             crate::cli::sandbox::run(ctx, SandboxCli { command: *command }).await

@@ -68,6 +68,33 @@ fn generated_source(crate_dir: &std::path::Path) -> String {
 // ── the selection reaches the generator ──────────────────────────────────────
 
 #[test]
+fn provider_feature_exposes_all_groups_without_rewriting_the_manifest() {
+    let dir = tmpdir("provider-feature");
+    let spec = write_spec(&dir, "1.0.0");
+    let krate = dir.join("crate");
+    std::fs::create_dir_all(&krate).unwrap();
+    let manifest = "[features]\ntestprov = []\n";
+    std::fs::write(krate.join("Cargo.toml"), manifest).unwrap();
+    let declaration = generate()
+        .provider("testprov")
+        .spec(&spec)
+        .crate_dir(&krate)
+        .with_provider_feature_only();
+    declaration.write().unwrap();
+    declaration.check().unwrap();
+    let source = generated_source(&krate);
+    assert!(source.contains("list_servers") || source.contains("ListServers"));
+    assert!(source.contains("invoices") || source.contains("Invoices"));
+    assert!(source.contains(r#"[cfg(feature = "testprov")]"#));
+    assert!(!source.contains(r#"cfg(feature = "testprov_"#));
+    assert_eq!(
+        std::fs::read_to_string(krate.join("Cargo.toml")).unwrap(),
+        manifest
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn only_the_selected_paths_are_generated() {
     // This is the whole feature: code for the endpoint we asked for, and NO code
     // for the one we did not. Asserting the absence is the half that matters —

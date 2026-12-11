@@ -16,6 +16,8 @@ pub struct FirecrackerRelease {
     pub archive_sha256: &'static str,
     /// The executable's SHA-256 digest.
     pub executable_sha256: &'static str,
+    /// The matching jailer executable's SHA-256 digest.
+    pub jailer_sha256: &'static str,
     /// The release version.
     pub version: &'static str,
 }
@@ -23,19 +25,22 @@ pub struct FirecrackerRelease {
 /// The matching release for the given guest processor.
 #[must_use]
 pub const fn firecracker_release(arch: GuestArch) -> FirecrackerRelease {
-    let (archive_sha256, executable_sha256) = match arch {
+    let (archive_sha256, executable_sha256, jailer_sha256) = match arch {
         GuestArch::X86_64 => (
             env!("FOUNDATION_SANDBOX_FIRECRACKER_X86_64_SHA256"),
             env!("FOUNDATION_SANDBOX_FIRECRACKER_X86_64_EXECUTABLE_SHA256"),
+            env!("FOUNDATION_SANDBOX_FIRECRACKER_X86_64_JAILER_SHA256"),
         ),
         GuestArch::Aarch64 => (
             env!("FOUNDATION_SANDBOX_FIRECRACKER_AARCH64_SHA256"),
             env!("FOUNDATION_SANDBOX_FIRECRACKER_AARCH64_EXECUTABLE_SHA256"),
+            env!("FOUNDATION_SANDBOX_FIRECRACKER_AARCH64_JAILER_SHA256"),
         ),
     };
     FirecrackerRelease {
         archive_sha256,
         executable_sha256,
+        jailer_sha256,
         version: env!("FOUNDATION_SANDBOX_FIRECRACKER_VERSION"),
     }
 }

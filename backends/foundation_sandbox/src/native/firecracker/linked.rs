@@ -1,6 +1,5 @@
 //! Start the linked monitor from a private launch channel.
 
-use std::io;
 #[cfg(feature = "cli")]
 use std::mem::size_of;
 use std::os::fd::OwnedFd;
@@ -8,6 +7,7 @@ use std::os::fd::OwnedFd;
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::net::UnixDatagram;
 use std::path::PathBuf;
+use std::{ffi::OsString, io};
 
 use serde::{Deserialize, Serialize};
 
@@ -15,6 +15,7 @@ use crate::shared::{ids::SandboxId, limits::SandboxLimits};
 
 pub(crate) const MONITOR_ROLE: &str = "fc_monitor";
 pub(crate) const MONITOR_CHANNEL: i32 = 5;
+const JAILED_MONITOR_ROLE: &str = "firecracker";
 
 /// The linked runtime provided by the Linux product executable.
 #[derive(Clone, Copy)]
@@ -31,6 +32,10 @@ pub struct MonitorEntry {
 pub(crate) struct LinkedRuntime {
     pub program: PathBuf,
     pub version: &'static str,
+    #[cfg(feature = "cli")]
+    pub jailer: Result<super::jailer::Policy, String>,
+    #[cfg(feature = "cli")]
+    pub allow_unjailed: bool,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -43,6 +48,100 @@ struct Launch {
 
 fn invalid(reason: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidInput, reason)
+}
+
+/// Decode the exact argument prefix supplied by the upstream jailer.
+///
+/// Returns no monitor arguments for a normal operator invocation.
+///
+/// # Errors
+/// Returns an invalid input error for a malformed monitor invocation.
+pub fn jailed_monitor_arguments(args: &[OsString]) -> io::Result<Option<Vec<String>>> {
+    if args.first().is_none_or(|flag| flag != "--id") {
+        return Ok(None);
+    }
+    let [
+        id_flag,
+        id,
+        start_flag,
+        start,
+        cpu_flag,
+        cpu,
+        parent_flag,
+        parent,
+        role,
+    ] = args
+    else {
+        return Err(invalid("invalid jailed Firecracker launch"));
+    };
+    if start_flag != "--start-time-us"
+        || cpu_flag != "--start-time-cpu-us"
+        || parent_flag != "--parent-cpu-time-us"
+        || role != JAILED_MONITOR_ROLE
+    {
+        return Err(invalid("invalid jailed Firecracker argument order"));
+    }
+    id.to_str()
+        .and_then(|id| id.parse::<SandboxId>().ok())
+        .ok_or_else(|| invalid("invalid jailed sandbox identifier"))?;
+    for time in [start, cpu, parent] {
+        let Some(time) = time.to_str() else {
+            return Err(invalid("invalid jailed Firecracker timing"));
+        };
+        if !time.bytes().all(|byte| byte.is_ascii_digit()) || time.parse::<u64>().is_err() {
+            return Err(invalid("invalid jailed Firecracker timing"));
+        }
+    }
+    let mut monitor = vec![JAILED_MONITOR_ROLE.to_owned()];
+    for arg in [
+        id_flag,
+        id,
+        start_flag,
+        start,
+        cpu_flag,
+        cpu,
+        parent_flag,
+        parent,
+    ] {
+        monitor.push(arg.to_string_lossy().into_owned());
+    }
+    monitor.extend(
+        [
+            "--api-sock",
+            "/fc.sock",
+            "--log-path",
+            "/vmm.log",
+            "--level",
+            "Warning",
+        ]
+        .map(ToString::to_string),
+    );
+    Ok(Some(monitor))
+}
+
+#[cfg(feature = "cli")]
+pub(crate) fn run_jailed(entry: MonitorEntry, args: &[OsString]) -> Option<i32> {
+    match jailed_monitor_arguments(args) {
+        Ok(None) => None,
+        Ok(Some(args)) => {
+            // SAFETY: This call only reads the effective user identifier.
+            if std::process::id() != 1 || unsafe { libc::geteuid() } == 0 {
+                eprintln!(
+                    "ewe_sandbox: the jailed monitor requires a private PID and guest identity"
+                );
+                return Some(125);
+            }
+            if !(entry.has_filters)() {
+                eprintln!("ewe_sandbox: linked Firecracker is missing a production filter");
+                return Some(125);
+            }
+            Some(i32::from((entry.start)(&args)))
+        }
+        Err(error) => {
+            eprintln!("ewe_sandbox: {error}");
+            Some(125)
+        }
+    }
 }
 
 pub(crate) fn channel(args: &[String]) -> io::Result<OwnedFd> {

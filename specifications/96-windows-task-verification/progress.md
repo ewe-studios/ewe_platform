@@ -40,3 +40,14 @@ The configured Windows recipes still exclude the macro and platform packages.
 The macro package cites [issue 531](https://github.com/ewe-studios/ewe_platform/issues/531).
 The platform package still cites [closed issue 526](https://github.com/ewe-studios/ewe_platform/issues/526).
 Keep the package and command-line checks open until an exact native run verifies them.
+
+## Windows version probes
+
+The integration guest at `b174d8596` reached Rust toolchain version collection.
+Windows PowerShell 5.1 stopped on an informational line from `rustup --version`.
+The earlier master guest stopped at the Git version probe.
+The new guest captures native output and checks the native exit code.
+The targeted run must still verify fresh provisioning and the PowerShell 5.1 process fixture.
+
+[Issue #444](https://github.com/ewe-studios/ewe_platform/issues/444)
+[Integration guest run](https://github.com/ewe-studios/ewe_platform/actions/runs/48443565467)

@@ -162,15 +162,22 @@ pub trait Transport: Send + Sync + 'static {
     /// What this transport can do (for capability matching before sending).
     fn capabilities(&self) -> TransportCapabilities;
 
-    /// Open a streaming exchange. Spawns the byte pump on the valtron pool and
-    /// returns the caller-facing pipe halves synchronously. Unary is the
-    /// degenerate case (send one, close, receive one).
+    /// Open a streaming exchange and return the caller-facing pipe halves.
+    /// The transport can spawn its byte pump or let the caller drive it.
+    /// Unary sends one message, closes its request, and receives one response.
     ///
     /// # Errors
     ///
     /// Returns `TransportError` if the pump task cannot be spawned (e.g. pool not
     /// initialised) or if building the request fails synchronously.
     fn open(&self, request: RequestDescriptor) -> Result<TransportStream, TransportError>;
+
+    /// Whether a client-streaming call must drive exchange I/O on its own task.
+    ///
+    /// Fetch on a Worker belongs to the active request that starts it.
+    fn streams_in_request(&self) -> bool {
+        false
+    }
 
     /// Whether this transport must receive a complete request body instead of a
     /// stream on this host.
@@ -233,6 +240,65 @@ pub struct TransportStream {
     /// transport does not support trailers (e.g. HTTP/1.1 Connect) or the peer
     /// sent none. Consumers call `trailers.receive().await` after draining `recv_body`.
     pub trailers: PipeReceiver<SimpleHeaders>,
+}
+
+/// A request-body sink for an exchange whose body was sent at open time.
+///
+/// It is closed from the start, so a later push fails instead of sending a
+/// second body (issue #753).
+pub(super) struct ClosedSendBody;
+
+impl SendBody for ClosedSendBody {
+    fn try_send(&self, _item: Bytes) -> Result<(), ()> {
+        Err(())
+    }
+
+    fn send_async(&self, _item: Bytes) -> SendBodyFuture<'_> {
+        Box::pin(async { Err(()) })
+    }
+
+    fn close(&self) {}
+
+    fn is_closed(&self) -> bool {
+        true
+    }
+}
+
+impl TransportStream {
+    /// Drives a fixed-body request as its response is read.
+    ///
+    /// The future supplies the response head and its stream exactly once.
+    /// It runs on the caller's task and owns the request until it completes.
+    pub fn from_fixed_response(
+        response: impl Future<Output = Result<(Status, SimpleHeaders, BodyStream), TransportError>>
+            + Send
+            + 'static,
+    ) -> Self {
+        use foundation_core::valtron::Pipe;
+        use futures::{channel::oneshot, stream, FutureExt, TryStreamExt};
+
+        let (publish_body, receive_body) = oneshot::channel();
+        let head = async move {
+            let (status, headers, body) = response.await?;
+            drop(publish_body.send(body));
+            Ok((status, headers))
+        }
+        .shared();
+        let body_head = head.clone();
+        let body = stream::once(async move {
+            body_head.await?;
+            receive_body.await.map_err(|_| TransportError::Canceled)
+        })
+        .try_flatten();
+        let (trailer_tx, trailers) = Pipe::with_depth(1);
+        let _ = trailer_tx.close();
+        Self {
+            send_body: Arc::new(ClosedSendBody),
+            head: Box::pin(stream::once(head)),
+            recv_body: Box::pin(body),
+            trailers,
+        }
+    }
 }
 
 /// A transport-layer failure — a failure where no RPC response exists at all

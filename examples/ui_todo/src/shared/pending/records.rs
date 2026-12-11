@@ -9,6 +9,8 @@ use foundation_db::{KeyValueStore, MemoryStorage};
 use foundation_ui_native::storage::NativeRecordFile;
 #[cfg(all(feature = "web", target_family = "wasm"))]
 use foundation_wasm_ui::storage::{HostStorage, KeyValueStore};
+#[cfg(all(feature = "mobile", not(target_family = "wasm")))]
+use futures_util::TryStreamExt;
 use std::collections::BTreeMap;
 
 const PREFIX: &str = "pending/";
@@ -98,7 +100,6 @@ pub(super) async fn load(ctx: &Context) -> Result<Entries> {
                     .await
                     .map_err(storage_error)?;
             }
-            use futures_util::TryStreamExt;
             let mut records = db.records::<Pending>(PREFIX).await.map_err(storage_error)?;
             let mut entries = Entries::new();
             while let Some((key, value)) = records.try_next().await.map_err(storage_error)? {

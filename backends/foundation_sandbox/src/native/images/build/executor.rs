@@ -42,7 +42,8 @@ use crate::shared::host::SandboxHost;
 use crate::shared::ids::DriverId;
 use crate::shared::images::{ImageManifest, IMAGE_SCHEMA};
 use crate::shared::spec::{
-    GuestArch, ImageRef, KernelSource, NetworkMode, RootFs, RootMode, SandboxSpec,
+    FirecrackerLaunch, GuestArch, ImageRef, KernelSource, NetworkMode, RootFs, RootMode,
+    SandboxSpec,
 };
 use crate::shared::unpack::UnpackOptions;
 use crate::shared::BoxByteStream;
@@ -274,7 +275,6 @@ impl ImageBuilder {
         progress: ProgressSink,
         cancel: Arc<std::sync::atomic::AtomicBool>,
     ) -> SandboxResult<ImageRef> {
-        let total = u32::try_from(file.steps.len()).unwrap_or(u32::MAX);
         let first = file
             .steps
             .first()
@@ -303,7 +303,24 @@ impl ImageBuilder {
                 .await;
         }
 
-        let driver = self.choose_driver(&file).await?;
+        #[cfg(target_os = "linux")]
+        if options.release_recipe
+            && matches!(base, BaseRef::Oci(reference) if reference == crate::shared::release_catalog::RELEASE_PYTHON_OCI)
+            && file.steps[1..].iter().all(|step| {
+                !matches!(
+                    step.kind,
+                    StepKind::Add { .. } | StepKind::Fetch { .. } | StepKind::Run { .. }
+                )
+            })
+        {
+            return self
+                .build_release_python(&file, &options, output_dir.as_deref(), &progress, &cancel)
+                .await;
+        }
+
+        let driver = self
+            .choose_driver(&file, options.firecracker_launch)
+            .await?;
         let native_files = files(&self.ctx)?;
         let cache = StepCache::new(
             self.ctx.clone(),
@@ -312,23 +329,10 @@ impl ImageBuilder {
             options.limits.clone(),
         )
         .await?;
-        // Step 1: FROM. The base image is already a complete root file system.
-        progress
-            .step_started(1, total, first.line, &file.lines()[0])
-            .await;
-        let started = self.started();
-        let (_base_path, base_manifest, base_cached) = self.resolve_base(base, &options).await?;
-        let metadata = metadata_from_manifest(&base_manifest);
-        let previous_key = keys::base_key(&base_manifest.key, GuestArch::host(), options.size_mib);
-        let snapshot = SnapshotName::Image(base_manifest.key.clone());
-        let mut protected = HashSet::new();
-        protected.insert(previous_key.clone());
-        if base_cached {
-            progress.cache_hit(1).await;
-        }
-        progress.step_done(1, self.elapsed(started)).await;
-
-        let excluded_dir = match output_dir.as_deref() {
+        let mut state = self
+            .resolve_build_base(&file, base, first.line, &options, &progress)
+            .await?;
+        state.excluded_dir = match output_dir.as_deref() {
             Some(path) if path_exists(&native_files, path).await => Some(
                 native_files
                     .canonicalize_path_async(path.to_owned())
@@ -338,13 +342,6 @@ impl ImageBuilder {
                     })?,
             ),
             _ => None,
-        };
-        let mut state = BuildState {
-            excluded_dir,
-            metadata,
-            previous_key,
-            snapshot,
-            protected,
         };
         // Steps 2 and later: metadata or a changing step.
         for (position, step) in file.steps.iter().enumerate().skip(1) {
@@ -368,6 +365,50 @@ impl ImageBuilder {
             &mut state,
         )
         .await
+    }
+
+    /// Resolve the `FROM` image and initialize the state for guest build steps.
+    async fn resolve_build_base(
+        &self,
+        file: &Sandboxfile,
+        base: &BaseRef,
+        line: u32,
+        options: &BuildOptions,
+        progress: &ProgressSink,
+    ) -> SandboxResult<BuildState> {
+        let total = u32::try_from(file.steps.len()).unwrap_or(u32::MAX);
+        // Step 1: FROM. The base image is already a complete root file system.
+        progress
+            .step_started(1, total, line, &file.lines()[0])
+            .await;
+        let started = self.started();
+        let (_base_path, base_manifest, base_cached) = self.resolve_base(base, options).await?;
+        let metadata = metadata_from_manifest(&base_manifest);
+        let base_rootfs_sha256 = match base {
+            BaseRef::Image(ImageRef::Tag(name))
+                if crate::shared::release_name::ReleaseGuestName::parse(name).is_some() =>
+            {
+                Some(base_manifest.rootfs_sha256.clone())
+            }
+            _ => None,
+        };
+        let previous_key = keys::base_key(&base_manifest.key, GuestArch::host(), options.size_mib);
+        let snapshot = SnapshotName::Image(base_manifest.key.clone());
+        let mut protected = HashSet::new();
+        protected.insert(previous_key.clone());
+        if base_cached {
+            progress.cache_hit(1).await;
+        }
+        progress.step_done(1, self.elapsed(started)).await;
+
+        Ok(BuildState {
+            base_rootfs_sha256,
+            excluded_dir: None,
+            metadata,
+            previous_key,
+            snapshot,
+            protected,
+        })
     }
 
     /// Runs one step after `FROM`.
@@ -500,7 +541,12 @@ impl ImageBuilder {
         let final_key = image_key(&state.previous_key, &state.metadata.canonical_json());
         let last_snapshot = self.snapshot_path(&state.snapshot).await?;
         let work = self.store.snapshot(&last_snapshot).await?;
-        let manifest = final_manifest(&final_key, &state.metadata, file);
+        let manifest = final_manifest(
+            &final_key,
+            &state.metadata,
+            file,
+            state.base_rootfs_sha256.clone(),
+        );
         let cache_tag = if output_dir.is_some() {
             None
         } else {
@@ -560,7 +606,7 @@ impl ImageBuilder {
                 .store
                 .create_work_image(options.size_mib, Some(&root))
                 .await?;
-            let manifest = final_manifest(&key, &metadata, file);
+            let manifest = final_manifest(&key, &metadata, file, None);
             match self
                 .store
                 .commit_keyed(work.clone(), manifest, None, key.clone())
@@ -583,8 +629,72 @@ impl ImageBuilder {
         Ok(image)
     }
 
+    /// Format the pinned Python recipe without starting a guest.
+    #[cfg(target_os = "linux")]
+    async fn build_release_python(
+        &self,
+        file: &Sandboxfile,
+        options: &BuildOptions,
+        output_dir: Option<&Path>,
+        progress: &ProgressSink,
+        cancel: &std::sync::atomic::AtomicBool,
+    ) -> SandboxResult<ImageRef> {
+        let files = files(&self.ctx)?;
+        self.store.initialize().await?;
+        let stage_path = self
+            .store
+            .work_dir()
+            .join(format!("release-{}", self.store.random_name()?));
+        let stage = files
+            .create_staging_directory_async(stage_path.clone(), 0o700)
+            .await
+            .map_err(|error| file_error("stage the Python release root", &stage_path, error))?;
+        let root = stage_path.join("root");
+        files
+            .create_directory_tree_async(root.clone(), 0o755)
+            .await
+            .map_err(|error| file_error("prepare the Python root filesystem", &root, error))?;
+        let base = self
+            .importer
+            .stage_release_python(&root, &stage, options.size_mib)
+            .await?;
+        let mut metadata = metadata_from_manifest(&base);
+        let mut key = keys::base_key(&base.source, base.arch, options.size_mib);
+        for (step, line) in file.steps[1..].iter().zip(&file.lines()[1..]) {
+            apply_metadata(&mut metadata, &step.kind)?;
+            key = keys::step_key(&key, line, None);
+        }
+        if cancel.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(SandboxError::StreamLost.into());
+        }
+        progress.committing().await;
+        let key = image_key(&key, &metadata.canonical_json());
+        let work = self
+            .store
+            .create_work_image(options.size_mib, Some(&root))
+            .await?;
+        let mut manifest = final_manifest(&key, &metadata, file, None);
+        manifest.source = base.source;
+        let outcome = self
+            .store
+            .commit_keyed(work.clone(), manifest, options.tag.as_deref(), key)
+            .await;
+        if outcome.is_err() {
+            super::super::remove_work_file(&files, &work).await;
+        }
+        let image = outcome?;
+        if let Some(directory) = output_dir {
+            self.store.export_portable(&image, directory).await?;
+        }
+        Ok(image)
+    }
+
     /// The driver that can run every step of `file`.
-    async fn choose_driver(&self, file: &Sandboxfile) -> SandboxResult<DriverId> {
+    async fn choose_driver(
+        &self,
+        file: &Sandboxfile,
+        launch: FirecrackerLaunch,
+    ) -> SandboxResult<DriverId> {
         let reports = self.control.probe().await?;
         let network_line = file.steps.iter().find_map(|step| match &step.kind {
             StepKind::Run {
@@ -595,6 +705,9 @@ impl ImageBuilder {
         });
         let mut writable = false;
         for report in &reports {
+            if launch == FirecrackerLaunch::Unjailed && report.driver != DriverId::Firecracker {
+                continue;
+            }
             if !report.usable || !has_writable(&report.capabilities) {
                 continue;
             }
@@ -621,6 +734,11 @@ impl ImageBuilder {
         options: &BuildOptions,
     ) -> SandboxResult<(PathBuf, ImageManifest, bool)> {
         match base {
+            BaseRef::Preset(_) => Err(SandboxError::UnsupportedCapability {
+                capability: "build a workload preset with the project deployment command"
+                    .to_owned(),
+            }
+            .into()),
             BaseRef::Worker(_) => Err(SandboxError::UnsupportedCapability {
                 capability: "building a Worker recipe as a guest image".to_string(),
             }
@@ -709,6 +827,11 @@ impl ImageBuilder {
         progress: &ProgressSink,
     ) -> SandboxResult<SnapshotName> {
         let previous = self.snapshot_path(snapshot).await?;
+        #[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
+        let (_stage, work, build_snapshot) = self
+            .build_snapshot(&previous, *driver, options.firecracker_launch)
+            .await?;
+        #[cfg(not(all(target_os = "linux", feature = "firecracker", feature = "cli")))]
         let work = self.store.snapshot(&previous).await?;
         let network = match kind {
             StepKind::Run { network, .. } => *network,
@@ -716,6 +839,11 @@ impl ImageBuilder {
         };
         let mut spec = SandboxSpec::new(RootFs::Ext4Image(work.clone()));
         spec.driver = Some(*driver);
+        spec.firecracker_launch = options.firecracker_launch;
+        #[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
+        {
+            spec.build_snapshot = build_snapshot;
+        }
         spec.root_mode = RootMode::Writable;
         spec.vcpus = options.vcpus;
         spec.memory_mib = options.memory_mib;
@@ -762,6 +890,54 @@ impl ImageBuilder {
         }
         cache.store_snapshot(key, &work).await?;
         Ok(SnapshotName::Step(key.to_string()))
+    }
+
+    #[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
+    async fn build_snapshot(
+        &self,
+        source: &Path,
+        driver: DriverId,
+        launch: crate::shared::spec::FirecrackerLaunch,
+    ) -> SandboxResult<(
+        Option<foundation_nativeapis::native::vfs::native_fs::NativeStagingDirectory>,
+        PathBuf,
+        Option<crate::native::firecracker::jailer::BuildSnapshot>,
+    )> {
+        use crate::native::firecracker::jailer;
+
+        if driver != DriverId::Firecracker
+            || !launch.is_default()
+            || jailer::policy(&self.ctx, launch)?.is_none()
+        {
+            return Ok((None, self.store.snapshot(source).await?, None));
+        }
+        let files = files(&self.ctx)?;
+        let path = self
+            .store
+            .work_dir()
+            .join(format!("{}.run", self.store.random_name()?));
+        let stage = files
+            .create_staging_directory_async(path.clone(), 0o700)
+            .await
+            .map_err(|error| file_error("allocate a private build directory", &path, error))?;
+        let disk = path.join("rootfs.ext4");
+        files
+            .clone_path_async(source.to_owned(), disk.clone())
+            .await
+            .map_err(|error| file_error("copy the build image", &disk, error))?;
+        files
+            .set_path_mode_async(disk.clone(), 0o600)
+            .await
+            .map_err(|error| file_error("protect the build image", &disk, error))?;
+        let metadata = files
+            .inspect_path_async(disk.clone())
+            .await
+            .map_err(|error| file_error("inspect the build image", &disk, error))?;
+        let snapshot = jailer::BuildSnapshot::new(&metadata).map_err(|error| SandboxError::Io {
+            op: "verify the private build image".into(),
+            message: error.to_string(),
+        })?;
+        Ok((Some(stage), disk, Some(snapshot)))
     }
 
     /// Applies the action of one changing step in its sandbox.
@@ -849,7 +1025,7 @@ impl ImageBuilder {
                             exit: None,
                             signal: Some(9),
                         }
-                        .into())
+                        .into());
                     }
                     None => return Err(SandboxError::StreamLost.into()),
                 };
@@ -923,6 +1099,8 @@ impl ImageBuilder {
 
 /// The state that the steps of one build carry.
 struct BuildState {
+    /// The resolved base digest when the recipe selects a release guest.
+    base_rootfs_sha256: Option<String>,
     /// The portable output directory that an ancestor ADD skips.
     excluded_dir: Option<PathBuf>,
     /// The metadata so far.
@@ -1039,14 +1217,19 @@ fn apply_metadata(metadata: &mut BuildMetadata, kind: &StepKind) -> SandboxResul
                 field: "sandboxfile".to_string(),
                 reason: "the step changes the image".to_string(),
             }
-            .into())
+            .into());
         }
     }
     Ok(())
 }
 
 /// The manifest of the final image.
-fn final_manifest(key: &str, metadata: &BuildMetadata, file: &Sandboxfile) -> ImageManifest {
+fn final_manifest(
+    key: &str,
+    metadata: &BuildMetadata,
+    file: &Sandboxfile,
+    base_rootfs_sha256: Option<String>,
+) -> ImageManifest {
     ImageManifest {
         schema: IMAGE_SCHEMA,
         key: key.to_string(),
@@ -1058,6 +1241,7 @@ fn final_manifest(key: &str, metadata: &BuildMetadata, file: &Sandboxfile) -> Im
         user: metadata.user.clone(),
         kernel: metadata.kernel.clone(),
         ports: metadata.ports.clone(),
+        base_rootfs_sha256,
         rootfs_sha256: String::new(),
         rootfs_size: 0,
         source: format!("sandboxfile:{key}"),

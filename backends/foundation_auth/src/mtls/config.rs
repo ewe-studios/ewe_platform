@@ -143,7 +143,7 @@ impl MtlsConfig {
 /// race to install a global provider.
 #[must_use]
 pub fn crypto_provider() -> Arc<rustls::crypto::CryptoProvider> {
-    Arc::new(rustls::crypto::ring::default_provider())
+    Arc::new(rustls::crypto::aws_lc_rs::default_provider())
 }
 
 fn time_provider(ctx: &Ctx) -> Arc<dyn TimeProvider> {

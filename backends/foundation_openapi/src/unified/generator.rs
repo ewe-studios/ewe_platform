@@ -6,7 +6,7 @@
 //!
 //! HOW: String templates for each endpoint unit, grouped into modules.
 
-use crate::{sanitize_identifier, to_pascal_case, to_snake_case, EndpointInfo, ResponseType};
+use crate::{EndpointInfo, ResponseType, sanitize_identifier, to_pascal_case, to_snake_case};
 use std::collections::HashSet;
 use std::fmt::Write as FmtWrite;
 use std::fs;
@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 
 use super::analyzer::ApiGroup;
 use super::emit::{
-    self, EnumVariant, Field, ModuleFile, TypeDef, Variant, VariantShape, ARGS_DERIVES,
-    SCHEMA_DERIVES,
+    self, ARGS_DERIVES, EnumVariant, Field, ModuleFile, SCHEMA_DERIVES, TypeDef, Variant,
+    VariantShape,
 };
 
 /// How deep `allOf` members are followed through `$ref`s before giving up — a
@@ -603,8 +603,8 @@ fn escape_url_for_format(path: &str, path_params: &[String]) -> (String, Vec<Str
                 while let Some(&next_c) = chars.peek() {
                     if next_c == '}' {
                         chars.next(); // consume the closing brace
-                                      // Check if this param is in our path_params list.
-                                      // Strip GCP resource expansion prefix (+) from param_content.
+                        // Check if this param is in our path_params list.
+                        // Strip GCP resource expansion prefix (+) from param_content.
                         let normalized = param_content.strip_prefix('+').unwrap_or(&param_content);
                         if let Some(matching_param) = path_params.iter().find(|p| {
                             let sanitized = sanitize_identifier(p);
@@ -955,6 +955,7 @@ pub fn rewrite_umbrella_for_split_str(
     let provider_feature = provider.replace(['-', '/'], "_");
     let all_feature = format!("{provider_feature}_all");
     let group_prefix = format!("{provider_feature}_");
+    let shared_feature = format!("{provider_feature}_shared");
 
     // Group features in a stable order, deduplicated by sanitised name.
     let mut group_entries: Vec<(String, String, String)> = Vec::new(); // (feature, crate, dir)
@@ -1062,7 +1063,21 @@ pub fn rewrite_umbrella_for_split_str(
     // Each group feature now enables its crate. The `<provider>_<group>` key
     // stays exactly the same name callers already pass.
     for (feature, crate_name, _) in &group_entries {
-        set_feature(features, feature, str_array(&[format!("dep:{crate_name}")]));
+        let mut entries = vec![format!("dep:{crate_name}")];
+        // Retain the optional adapters used by hand-written calls in this group.
+        if let Some(existing) = features.get(feature).and_then(toml_edit::Item::as_array) {
+            let generated_prefix = format!("dep:foundation_{provider_feature}_");
+            entries.extend(
+                existing
+                    .iter()
+                    .filter_map(|value| value.as_str())
+                    .filter(|value| {
+                        value.starts_with("dep:") && !value.starts_with(&generated_prefix)
+                    })
+                    .map(str::to_string),
+            );
+        }
+        set_feature(features, feature, str_array(&entries));
     }
 
     // Drop stale group features whose group no longer exists.
@@ -1072,12 +1087,21 @@ pub fn rewrite_umbrella_for_split_str(
         .filter(|k| {
             k.starts_with(&group_prefix)
                 && *k != all_feature
+                && *k != shared_feature
                 && !group_entries.iter().any(|(f, _, _)| f == k)
         })
         .collect();
     for key in stale {
         features.remove(&key);
     }
+
+    // Enable the shared shim independently from the complete provider.
+    let shared_dependency = "dep:foundation_cloudflare_types";
+    set_feature(
+        features,
+        &shared_feature,
+        str_array(&[shared_dependency.to_string()]),
+    );
 
     // The umbrellas keep listing every group, plus any hand-written entries.
     let group_features: Vec<String> = group_entries.iter().map(|(f, _, _)| f.clone()).collect();
@@ -1088,20 +1112,12 @@ pub fn rewrite_umbrella_for_split_str(
             .map_or_default(|a| {
                 a.iter()
                     .filter_map(|v| v.as_str())
-                    .filter(|e| !e.starts_with(&group_prefix))
+                    .filter(|e| !e.starts_with(&group_prefix) && *e != shared_dependency)
                     .map(str::to_string)
                     .collect()
             });
         entries.extend(group_features.iter().cloned());
-        // The shim's `shared` module (compiled only when the base feature is on)
-        // re-exports the shared types crate, so the base feature pulls it in.
-        if *umbrella == provider_feature
-            && !entries
-                .iter()
-                .any(|e| e == "dep:foundation_cloudflare_types")
-        {
-            entries.push("dep:foundation_cloudflare_types".to_string());
-        }
+        entries.push(shared_feature.clone());
         set_feature(features, umbrella, str_array(&entries));
     }
 
@@ -1200,6 +1216,7 @@ struct StrictRules {
 
 /// Unified generator that produces cohesive per-endpoint units.
 pub struct UnifiedGenerator {
+    group_features: bool,
     output_dir: PathBuf,
     /// Optional override: write files directly to this directory instead of
     /// `output_dir.join(provider)`. Used for providers split into their own
@@ -1311,17 +1328,34 @@ pub fn group_crate_manifest(
     )
     .unwrap();
     writeln!(manifest, "foundation_macros = {{ workspace = true }}").unwrap();
-    writeln!(
-        manifest,
-        "foundation_netio = {{ path = \"../../foundation_netio\", version = \"{netio}\", default-features = false, features = [\"ssl\", \"multi\"] }}"
-    )
-    .unwrap();
     writeln!(manifest, "serde = {{ workspace = true }}").unwrap();
     writeln!(manifest, "serde_json = {{ workspace = true }}").unwrap();
     // The generated module derives `foundation_macros::JsonHash`, whose
     // expansion uses `sha2` for the digest and `base85rs` for the encoding.
     writeln!(manifest, "base85rs = \"0.1\"").unwrap();
     writeln!(manifest, "sha2 = {{ workspace = true }}").unwrap();
+    writeln!(manifest).unwrap();
+    writeln!(
+        manifest,
+        "[target.'cfg(not(target_family = \"wasm\"))'.dependencies]"
+    )
+    .unwrap();
+    writeln!(
+        manifest,
+        "foundation_netio = {{ path = \"../../foundation_netio\", version = \"{netio}\", default-features = false, features = [\"ssl\", \"multi\"] }}"
+    )
+    .unwrap();
+    writeln!(manifest).unwrap();
+    writeln!(
+        manifest,
+        "[target.'cfg(target_family = \"wasm\")'.dependencies]"
+    )
+    .unwrap();
+    writeln!(
+        manifest,
+        "foundation_netio = {{ path = \"../../foundation_netio\", version = \"{netio}\", default-features = false, features = [\"std\", \"standard\", \"wasm-fetch\"] }}"
+    )
+    .unwrap();
     writeln!(manifest).unwrap();
     writeln!(manifest, "[lints]").unwrap();
     writeln!(manifest, "workspace = true").unwrap();
@@ -1408,9 +1442,20 @@ impl UnifiedGenerator {
             sibling_crates_dir: None,
             typed_unions: std::collections::BTreeSet::new(),
             strict: StrictRules::default(),
+            group_features: true,
             shared_types_only: false,
             common_import_path: None,
         }
+    }
+
+    /// Keep all operation groups under the provider Cargo feature.
+    ///
+    /// The caller declares that feature in its manifest. By default, each group
+    /// has a separate feature. Split-crate providers keep their crate features.
+    #[must_use]
+    pub fn with_provider_feature_only(mut self) -> Self {
+        self.group_features = false;
+        self
     }
 
     /// Names the import path of the common API types in the generated shared
@@ -1619,7 +1664,10 @@ impl UnifiedGenerator {
         if self.provider_dir_override.is_none() {
             let parent_mod = provider_root.join("mod.rs");
             if !parent_mod.exists() {
-                fs::write(&parent_mod, "//! Auto-generated thin re-export module.\n//! Replace with hand-written code — this file will not be overwritten.\npub mod generated;\n")?;
+                fs::write(
+                    &parent_mod,
+                    "//! Auto-generated thin re-export module.\n//! Replace with hand-written code — this file will not be overwritten.\npub mod generated;\n",
+                )?;
             }
         }
 
@@ -1636,7 +1684,7 @@ impl UnifiedGenerator {
             )
         };
 
-        if cargo_toml_path.exists() {
+        if self.group_features && cargo_toml_path.exists() {
             update_cargo_toml(provider, &analysis.groups, &cargo_toml_path).map_err(|e| {
                 GenError::WriteFile {
                     path: cargo_toml_path.display().to_string(),
@@ -1856,7 +1904,7 @@ impl UnifiedGenerator {
         writeln!(out, "//! Generated by `cargo run --bin genapi generate`.").unwrap();
         writeln!(out, "//! DO NOT EDIT MANUALLY.").unwrap();
         writeln!(out).unwrap();
-        writeln!(out, "#![cfg(feature = \"{provider_safe}\")]").unwrap();
+        writeln!(out, "#![cfg(feature = \"{provider_safe}_shared\")]").unwrap();
         writeln!(
             out,
             "#![allow(clippy::too_many_arguments, clippy::type_complexity, clippy::too_many_lines, clippy::struct_excessive_bools)]"
@@ -1965,7 +2013,7 @@ impl UnifiedGenerator {
         // In split mode the group is its own crate, so the umbrella feature gate
         // (and its doc line) do not exist; the crate is pulled in by the feature
         // on the umbrella manifest instead.
-        if self.groups_dir.is_none() {
+        if self.groups_dir.is_none() && self.group_features {
             writeln!(out, "//! Feature flag: `{provider_safe}_{safe_name} `")?;
             writeln!(out)?;
             writeln!(out, "#![cfg(feature = \"{provider_safe}_{safe_name}\")]")?;
@@ -2544,7 +2592,11 @@ impl UnifiedGenerator {
         recursive_types: &std::collections::HashSet<String>,
         enums: &mut Vec<TypeDef>,
     ) -> Option<TypeDef> {
-        let members = schema.one_of.as_ref().filter(|m| m.len() >= 2)?;
+        let members = schema
+            .one_of
+            .as_ref()
+            .or(schema.any_of.as_ref())
+            .filter(|members| members.len() >= 2)?;
         let mut taken: std::collections::HashSet<String> = std::collections::HashSet::new();
         let mut variants = Vec::with_capacity(members.len());
         for (index, member) in members.iter().enumerate() {
@@ -2815,7 +2867,10 @@ impl UnifiedGenerator {
                 )?;
             }
         }
-        writeln!(out, "/// * `builder_mod` - Optional closure to modify the request builder (e.g., add headers)")?;
+        writeln!(
+            out,
+            "/// * `builder_mod` - Optional closure to modify the request builder (e.g., add headers)"
+        )?;
         if let Some(rt) = streaming {
             writeln!(out, "///")?;
             writeln!(out, "/// # Response body")?;
@@ -2954,7 +3009,10 @@ impl UnifiedGenerator {
         // Add body if present.
         if ep.request_type.is_some() {
             writeln!(out, "    builder = builder.body_json(&args.body)")?;
-            writeln!(out, "        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;")?;
+            writeln!(
+                out,
+                "        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;"
+            )?;
             writeln!(out)?;
         }
 
@@ -2963,7 +3021,10 @@ impl UnifiedGenerator {
         if let Some(raw) = &ep.raw_request_body {
             if raw.multipart {
                 writeln!(out, "    builder = body.populate(builder)")?;
-                writeln!(out, "        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;")?;
+                writeln!(
+                    out,
+                    "        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;"
+                )?;
             } else if raw.required {
                 writeln!(
                     out,
@@ -3069,10 +3130,16 @@ impl UnifiedGenerator {
                 out,
                 "// Re-export common API types from foundation_deployment"
             )?;
-            writeln!(out, "pub use {common_path}::{{ApiError, ApiPending, ApiResponse, BoxedSendExecutionAction, Empty, Operation}};")?;
+            writeln!(
+                out,
+                "pub use {common_path}::{{ApiError, ApiPending, ApiResponse, BoxedSendExecutionAction, Empty, Operation}};"
+            )?;
             // Sending, streaming bodies and the bounded error-body read the
             // `*_request` functions use (see `generate_endpoint_client_functions`).
-            writeln!(out, "pub use {common_path}::{{read_error_body, send_bytes, send_checked, send_json, send_json_lines, send_without_body, with_raw_body, ApiClient, BodyLimits, ByteStream, JsonLinesStream}};")?;
+            writeln!(
+                out,
+                "pub use {common_path}::{{read_error_body, send_bytes, send_checked, send_json, send_json_lines, send_without_body, with_raw_body, ApiClient, BodyLimits, ByteStream, JsonLinesStream}};"
+            )?;
             writeln!(out)?;
         }
         writeln!(out, "// Imports for shared resource types")?;
@@ -3200,7 +3267,6 @@ impl UnifiedGenerator {
 
     /// Generate provider mod.rs with feature guards.
     /// Generate `mod.rs` inside `generated/` that declares all sub-modules.
-    #[allow(clippy::unused_self)] // Kept on `self` so it sits with the other generator methods.
     fn generate_provider_mod(
         &self,
         provider: &str,
@@ -3240,7 +3306,9 @@ impl UnifiedGenerator {
             if !seen_modules.insert(safe_name.clone()) {
                 continue; // duplicate module name — skip
             }
-            writeln!(out, "#[cfg(feature = \"{feature_name:}_{safe_name:}\")]")?;
+            if self.group_features {
+                writeln!(out, "#[cfg(feature = \"{feature_name:}_{safe_name:}\")]")?;
+            }
             writeln!(out, "pub mod {safe_name:};")?;
         }
 

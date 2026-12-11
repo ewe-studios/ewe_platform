@@ -14,7 +14,7 @@ use crate::shared::Secret;
 
 use super::{HostCredentials, NamedHostError};
 
-const DIRECTORY: &str = "/sandbox-host-credentials";
+pub(super) const DIRECTORY: &str = "/sandbox-host-credentials";
 
 /// Read and write host credentials through a private scoped virtual filesystem.
 pub struct FileHostCredentials<F> {
@@ -148,9 +148,64 @@ impl<F: AsyncVfsFileSystem> HostCredentials for FileHostCredentials<F> {
     }
 }
 
-fn credential_path(reference: &str) -> Result<String, NamedHostError> {
+pub(super) fn credential_path(reference: &str) -> Result<String, NamedHostError> {
     let id: SandboxId = reference
         .parse()
         .map_err(|_| NamedHostError::CredentialFailure)?;
     Ok(format!("{DIRECTORY}/{id}"))
+}
+
+#[async_trait]
+impl<F> super::HostCredentialStore for FileHostCredentials<F>
+where
+    F: AsyncVfsFileSystem + crate::project_deploy::DeploymentFileLocks + Clone,
+{
+    async fn insert(&self, ctx: &Ctx, value: &Secret) -> Result<String, NamedHostError> {
+        self.store(ctx, value).await
+    }
+
+    async fn replace_if_current(
+        &self,
+        ctx: &Ctx,
+        reference: &str,
+        expected: &Secret,
+        next: &Secret,
+    ) -> Result<(), NamedHostError> {
+        credential_path(reference)?;
+        let bytes = next.expose().as_bytes();
+        if bytes.is_empty() || bytes.len() > self.maximum_bytes {
+            return Err(NamedHostError::CredentialFailure);
+        }
+        let mut files = crate::project_deploy::RegistryFiles::new(ctx, self.files.clone());
+        files.max_record_bytes = self.maximum_bytes as u64;
+        let _guard = files
+            .lock(DIRECTORY, &format!(".{reference}.lock"))
+            .await
+            .map_err(|_| NamedHostError::CredentialFailure)?;
+        if self.read(reference).await?.expose() != expected.expose() {
+            return Err(NamedHostError::CredentialChanged);
+        }
+        files
+            .write_record_bytes(DIRECTORY, reference, bytes, 0o600)
+            .await
+            .map_err(|_| NamedHostError::CredentialFailure)
+    }
+
+    async fn remove_if_current(
+        &self,
+        ctx: &Ctx,
+        reference: &str,
+        expected: &Secret,
+    ) -> Result<(), NamedHostError> {
+        credential_path(reference)?;
+        let files = crate::project_deploy::RegistryFiles::new(ctx, self.files.clone());
+        let _guard = files
+            .lock(DIRECTORY, &format!(".{reference}.lock"))
+            .await
+            .map_err(|_| NamedHostError::CredentialFailure)?;
+        if self.read(reference).await?.expose() != expected.expose() {
+            return Err(NamedHostError::CredentialChanged);
+        }
+        self.remove(reference).await
+    }
 }

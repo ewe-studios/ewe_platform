@@ -144,13 +144,9 @@ if (Test-Path $layers) {
 $versions = Join-Path $Oem 'status\versions.txt'
 New-Item -ItemType Directory -Force -Path (Split-Path $versions) | Out-Null
 $lines = @()
-foreach ($cmd in @('git --version', 'pwsh --version', 'clang --version', 'nu --version', 'node --version', 'python --version', 'cmake --version', 'rustup --version')) {
-    $parts = $cmd -split ' '
-    $out = & $parts[0] $parts[1..($parts.Length - 1)] 2>&1 | Select-Object -First 1 -Wait
-    if ($LASTEXITCODE -ne 0) {
-        throw ("{0} failed after provisioning with exit code {1}: {2}" -f $cmd, $LASTEXITCODE, $out)
-    }
-    $lines += ("{0}: {1}" -f $parts[0], $out)
+foreach ($tool in @('git', 'pwsh', 'clang', 'nu', 'node', 'python', 'cmake', 'rustup')) {
+    $version = Get-NativeVersionLine -FilePath $tool
+    $lines += ("{0}: {1}" -f $tool, $version)
 }
 $lines | Set-Content -Path $versions
 Write-PiLog 'provisioning done'

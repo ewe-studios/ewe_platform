@@ -17,7 +17,7 @@ use foundation_connectrpc::{Code, ConnectError, EndStreamResponse};
 use foundation_errstacks::ErrorTrace;
 use futures::{Stream, StreamExt};
 
-use crate::shared::cloudflare::{port_fetch_error, ContainerApi, PortRequest, ServiceBinding};
+use crate::shared::cloudflare::{ContainerApi, PortRequest, ServiceBinding, port_fetch_error};
 use crate::shared::container::PortResponse;
 use crate::shared::driver::SlaveEndpoint;
 use crate::shared::error::{SandboxError, SandboxResult};
@@ -195,7 +195,7 @@ impl DirectExecFileCalls {
                     return Err(ErrorTrace::new(SandboxError::InvalidSpec {
                         field: "endpoint".to_string(),
                         reason: format!("the direct caller does not reach {other:?}"),
-                    }))
+                    }));
                 }
             };
             if response.status != 200 {
@@ -283,7 +283,7 @@ impl ExecFileCalls for DirectExecFileCalls {
                         op: "exec request".to_string(),
                         message: error.to_string(),
                     }))
-                })
+                });
             }
         };
         let stream = self.stream::<ExecEventMsg>(EXEC_PATH, &body);
@@ -302,13 +302,25 @@ impl ExecFileCalls for DirectExecFileCalls {
                         op: "file read request".to_string(),
                         message: error.to_string(),
                     }))
-                })
+                });
             }
         };
         let stream = self.stream::<FileChunk>(FILE_READ_PATH, &body);
         Box::pin(async move {
             let stream = stream.await?;
             Ok(stream as FileChunkStream)
+        })
+    }
+
+    fn start_workload_program(&self, request: ExecRequest) -> BoxFuture<'_, SandboxResult<()>> {
+        Box::pin(async move {
+            let _: crate::shared::rpc::messages::Empty = self
+                .unary(
+                    crate::shared::rpc::slave::procedure::START_WORKLOAD_PROGRAM,
+                    &request,
+                )
+                .await?;
+            Ok(())
         })
     }
 

@@ -35,10 +35,13 @@ pub mod control;
 pub mod do_slave;
 pub mod driver;
 pub mod exec;
+/// Serialize and recover email grants for one managed Access policy.
+pub mod personal_grants;
 pub mod platform;
 pub mod routing;
 pub mod store;
 pub mod transport;
+pub mod workload;
 
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -489,25 +492,24 @@ impl CloudflareConfig {
 /// native host.
 #[must_use]
 pub fn port_error_from_text(text: &str, max_error_message: usize) -> PortError {
-    let max = max_error_message;
     if text.contains("the container is not listening") {
         PortError::NotListening
     } else if crate::shared::error::is_local_container_port_limit(text) {
         // The local container runtime refused the port of a container that
         // another Durable Object made (issue #1221).
-        PortError::PortOwnerMismatch(text[..char_boundary(text, max)].to_string())
+        PortError::PortOwnerMismatch(bounded_port_error_message(text, max_error_message))
     } else {
-        PortError::Other(text[..char_boundary(text, max)].to_string())
+        PortError::Other(bounded_port_error_message(text, max_error_message))
     }
 }
 
-/// The largest byte index at or below `max` that is a character boundary.
-fn char_boundary(text: &str, max: usize) -> usize {
+/// Copy at most the configured byte limit without cutting a character.
+pub(crate) fn bounded_port_error_message(text: &str, max: usize) -> String {
     let mut end = text.len().min(max);
     while end > 0 && !text.is_char_boundary(end) {
         end -= 1;
     }
-    end
+    text[..end].to_owned()
 }
 
 /// One failed port fetch as a sandbox error.

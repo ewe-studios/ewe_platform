@@ -17,7 +17,7 @@ first, then `LEARNINGS.md` (the handoff guide at the top) before touching code._
 | 03 — agent RPC core | ✅ 4/4 | branch `spec83/f03-agent-rpc-core` |
 | 04 — native host and DST | 🔎 T17 and T18 done; pull request #909 open. The DST harness uses a scripted registry until #908 part (b) lands | `c9e6f1c85` |
 | 05 — Worker host and web client | 🔎 T20, T21, T22 and T26 done; pull request #990 | `973562c5d` |
-| 06 — Cloudflare host | 🔎 T4, T5 and T6 done; in pull request #1009 | `056c7ea74` |
+| 06 — Cloudflare host | 🔎 Local native transport and registrar TCP receipt verified. Workers AI passed over both protocols. Public remote routing and the second listener remain open. | [Acceptance receipts](#feature-06-acceptance-receipts) |
 | 07 — pluggable agent RPC landing | ✅ landed (#126 on master); T0 complete | — |
 | 08 — key protection at rest | 🔎 K1 to K6 done, the `keys` commands wired; pull request #993 | `b5cddb07b` |
 
@@ -325,3 +325,178 @@ The simulation manifest declares its authentication dependency directly.
 The locked Cargo metadata check passes for the simulation workspace.
 Cargo regenerates the same lockfile bytes.
 [Crate matrix blocker](https://github.com/ewe-studios/ewe_platform/issues/1717)
+
+## Verify separate Agent RPC owners on one Worker
+
+A local workerd session uses the production authentication and Durable Object registry.
+Two fixture owners create the same instance name.
+The fixture checks distinct object identifiers and separate prompt histories.
+Both deletes succeed and leave no instance index rows.
+The required test rejects either missing identity. The credential-free suite stays usable.
+[Repeat the fixture](../../examples/cf-agent-rpc/README.md#verify-two-owners-with-the-same-instance-name) · [Issue #987](https://github.com/ewe-studios/ewe_platform/issues/987)
+
+## Feature 00 T7 hosted examples
+
+The Cloudflare provider example and adjacent agent loop example build for WebAssembly.
+The deployed mock and OpenRouter stream checks returned Hypertext Transfer Protocol (HTTP) status 403.
+Neither produced a live streamed reply. T7 remains open.
+
+A separate disposable Worker used the exact provider example and a private test gate.
+Public and authenticated GET and empty POST calls returned HTTP 403 before the gate response.
+The test installed no OpenRouter credential.
+Both known working Cloudflare program projects use the same workers.dev namespace.
+The disposable Worker declares workers.dev enabled and the provider reports a published version.
+The observed response does not identify which ingress or account rule refused the request.
+The provider lookup confirms all disposable Workers are absent.
+
+[Open ingress issue #1813](https://github.com/ewe-studios/ewe_platform/issues/1813)
+
+## Feature 06 acceptance receipts
+
+- T4. Both Connect and gRPC-Web passed on the exact `cf-agent-rpc` Worker from `cf08c672`.
+  Local Workerd used the Workers AI REST adapter and an isolated model fixture.
+  The fixture released its second server-sent event only after the client received the first text event.
+  Both calls returned the expected text, one Done event, and a clean terminal status.
+  The deployed Worker used the real Workers AI binding and model `@cf/meta/llama-3.3-70b-instruct-fp8-fast`.
+  Both authenticated protocols returned nonempty text, one Done event, and a clean terminal status.
+  The Worker version was `0a45ad66-6735-4d43-8b7a-b6ad669b9cff`.
+  Its module SHA-256 was `d491338648b02a2a70e6a753ef4e4e855836101a8c7994972bbd4e8365443575`.
+  Each run destroyed both instances. The deployed Worker, database, and fixture credentials were removed.
+  [Run the opt-in check](../../examples/cf-agent-rpc/README.md#verify-workers-ai-over-connect-and-grpc-web).
+- T5. The deployed Spec92 demo used the guest service relay to reach a native model container.
+  The exact local Spec83 Workerd test uses the generated agent client and the native model server.
+  A direct JavaScript Fetch reads the real server's capabilities.
+  Two concurrent remote requests return a typed stream with clean completion and a typed `not_found`, respectively.
+  The test uses a deterministic loopback model provider and removes the native host.
+  Public remote model selection and same-name isolation with two authenticated owners remain open.
+- T7. The exact integration build runs the native registrar as a container supervisor.
+  A version 2 manifest starts `ai_agentrpc serve`, and the TCP startup and readiness probes pass.
+  `GetCapabilities` returns the declared model on the container's loopback port.
+  The registrar exits successfully and the test removes the network-isolated container.
+  The current native manifest supports one TCP listener. The earlier dual-listener requirement remains open.
+
+[Spec92 deployed and manifest receipts](../92-sandbox-and-agent-rpc-closure/progress.md) · [Workerd transport issue #1830](https://github.com/ewe-studios/ewe_platform/issues/1830)
+
+### Feature 00 deployed provider stream
+
+The `cf-cloud-provider` example streams a real OpenRouter reply on the approved Cloudflare account.
+The test uses the generated WebAssembly (Wasm) entry point and an authenticated disposable Worker.
+It waits for the Workers route and checks the fixture's expected HTTP 401 before it installs any provider secret.
+The authenticated stream returns HTTP 200, 16 text frames, 182 characters, and terminal completion.
+The first text arrives at 1.880 seconds. Completion arrives at 2.298 seconds.
+The test removes the Worker `ewe-t7-router-entry-79005ebb8839`.
+
+The `cf-agent-loop` example returns HTTP 200 and the exact text
+`Deployed mock provider ready.` for a nonempty prompt on Cloudflare.
+An HTTP service binding connects the example to a disposable mock Worker.
+The mock checks the method, account path, and synthetic model credential.
+It returns answer fragments followed by the end marker.
+The test uses the same patched Wasm module as the local workerd check.
+
+The provider reports HTTP 404 for the deleted Workers
+`ewe-t7-router-entry-79005ebb8839`, `ewe-t7-loop-bf07a849b50f`,
+and `ewe-t7-mock-bf07a849b50f`. Readback also confirms removal of the
+earlier T7 fixture variants. The test removes its caller credential.
+
+The tracked local Miniflare test passes on Linux. It also rejects a prompt
+above the request limit before a second model call.
+
+### Feature 06 typed request on a registrar-managed container
+
+The native agent and registrar binaries come from integration source `8fbeb683b`.
+The test starts the registrar as process 1 in a fresh AMD64 container with network isolation.
+A loopback model fixture supplies the expected model text.
+The client sends Connect `GetCapabilities`, `CreateInstance`, and `ChatStream` to the declared TCP port.
+It checks the typed text, one Done event, and a successful terminal frame.
+Destroy and list prove that no instance remains. The registrar exits with code zero and the test removes the container.
+
+This verifies the native TCP entry with the registrar.
+The owner-only Unix socket, hosted container handle, and four-image publication chain remain separate acceptance items.
+
+### Feature 06 local model image chain
+
+A local Linux AMD64 build extends the pinned `ewe-platform-ci` image with three images.
+The model image adds llama.cpp and the pinned SmolLM2 model.
+The agent image adds the verified model-enabled `ai_agentrpc` executable.
+The demonstration image adds the registrar and its service manifests.
+Each image preserves the preceding root filesystem layers and adds exactly one layer.
+The four image descriptors have 19, 20, 21, and 22 root filesystem layers.
+
+| Image | Local descriptor digest |
+| --- | --- |
+| Continuous integration base | `sha256:bd8be317652fdca5df0deb7b6d4e1c7768b75a2a220dfd9cf2fbce1c0f27e7f7` |
+| Model base | `sha256:1ccc7876a30a6410f63497a78e03fefa9ea730287116a7f4b32f97e1b59457d8` |
+| Agent server | `sha256:b53e2e2bf4efc1de0e4df288ff864f68108659395ca50e9b1be87d69f106d198` |
+| Demonstration | `sha256:e9e8d27b33ab0a81ea15f40db540609055956c5038f327e56c04fcda0e1391b5` |
+
+The registrar starts the real model service as a child and reports it ready.
+The typed Connect stream returns model text, one Done event, and a successful terminal frame.
+The client destroys the instance and verifies the empty list.
+The registrar exits with code zero, and the test removes its container.
+Task T6 still needs a hosted deployment and a typed call through the Spec 77 container handle.
+The image publication also remains open.
+
+### Container-local agent listeners
+
+One registrar entry starts one agent process on Dark Tower.
+The process listens on its private Unix socket and its container loopback port.
+The isolated container publishes no network ports.
+The client creates an instance through the socket. The network listener lists and destroys that same instance.
+The socket client then receives an empty list. Registrar shutdown removes the socket and exits successfully.
+The library regression confirms that the network port closes after shutdown.
+The five service-manifest tests and focused strict lint pass on Linux.
+[Listener issue](https://github.com/ewe-studios/ewe_platform/issues/1924)
+
+### Four-image Cloudflare verification
+
+The base image supplied the Linux tools. The next image added llama.cpp and the pinned SmolLM2 model.
+The third image added the native agent. The final image started the registrar as process 1.
+The model file had SHA-256 digest `ed5fa30c487b282ec156c29062f1222e5c20875a944ac98289dbd242e947f747`.
+
+The candidate on Dark Tower returned real model text over authenticated HTTP/2.
+The same candidate returned HTTP 505 through the hosted Cloudflare container port.
+A private prototype used the existing dual-protocol router with the same bearer authentication.
+Locally, each protocol returned 200 for the correct token and 401 for missing and incorrect tokens.
+
+The example's Rust task deployed the prototype image. Cloudflare reported the expected image tag and a healthy placement.
+The protected test Worker sent a typed start request. The container handle fetched the agent's capabilities.
+The model streamed 16 text events, one completion, and a successful terminal frame.
+After the client destroyed the agent instance, the list was empty. Container stop returned 200.
+The prototype does not change the released agent. Issue #1938 tracks product support and its regression tests.
+
+The same deployment name also exposed a separate problem. The update reported success with the previous image still active.
+Issue #1940 tracks the required image rollout and verification.
+
+The Cloudflare rollout endpoint returned HTTP 201 for a controlled return to the original image.
+The rollout completed on the same application. The application reported the expected image and two healthy placements.
+A new container request returned the original HTTP 505. Container stop returned 200.
+The test removed the temporary Worker, container application, and both registry image tags.
+Provider readback confirmed all four removals.
+
+### Stream the model after an image update
+
+The Rust project deployment command updates the existing four-image container application in place.
+A provider request confirms the new image and two healthy placements.
+The typed container request receives 19 model text events and one completion.
+The test destroys the agent, verifies an empty agent list, and stops the container.
+This run uses the private authenticated HTTP/1.1 prototype from issue #1938.
+
+### Allow authenticated HTTP/1.1 container ingress
+
+The native host and service manifest now support an explicit HTTP/1.1 option for bearer-authenticated ingress.
+The product image returns 401 for missing and wrong credentials on both protocols. A valid credential returns 200.
+
+### Verify native authenticated container ingress
+
+The full product image contains the native agent RPC binary built with GGUF support.
+The example manifest enables HTTP/1.1 for the private container listener.
+The Docker test sends valid, incorrect, and missing credentials on HTTP/1.1 and HTTP/2.
+Only the two requests with a valid credential succeed.
+
+The Rust deployment task publishes the same image to Cloudflare.
+A provider query confirms the published image digest and two healthy placements.
+The Worker rejects an anonymous request and starts the container for an authenticated request.
+The first private capabilities request precedes readiness. A retry reaches the model service.
+The typed container request receives 15 real text events and one completion.
+The agent is removed, the list is empty, and container stop returns 200.
+Provider checks confirm removal of the disposable Worker, container application, and registry image.

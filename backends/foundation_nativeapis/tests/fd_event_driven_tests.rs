@@ -168,16 +168,17 @@ fn legacy_registered_fd_keeps_polling_and_wakes() {
 #[foundation_macros::timeout(30_000)]
 #[serial_test::serial]
 fn stop_signal_wakes_a_parked_task_without_polling() {
+    use std::sync::{mpsc, Mutex};
+
     use foundation_nativeapis::valtron::StopSignal;
 
     struct ParkUntilStopped {
         signal: EventReadinessPtr,
-        started: Instant,
         step: u8,
     }
 
     impl TaskIterator for ParkUntilStopped {
-        type Ready = u128;
+        type Ready = Instant;
         type Pending = ();
 
         fn next_status(&mut self, _ctx: Ctx) -> Option<TaskStatus<Self::Ready, Self::Pending>> {
@@ -188,47 +189,71 @@ fn stop_signal_wakes_a_parked_task_without_polling() {
                 }
                 1 => {
                     self.step = 2;
-                    Some(TaskStatus::Ready(self.started.elapsed().as_millis()))
+                    Some(TaskStatus::Ready(Instant::now()))
                 }
                 _ => None,
             }
         }
     }
 
-    struct CountingStop(StopSignal, Arc<AtomicUsize>);
+    struct CountingStop {
+        signal: StopSignal,
+        checks: Arc<AtomicUsize>,
+        registered: Mutex<Option<mpsc::Sender<()>>>,
+    }
 
     impl EventReadiness for CountingStop {
         fn is_ready(&self, dur: Option<Duration>) -> bool {
-            self.1.fetch_add(1, Ordering::SeqCst);
-            self.0.is_ready(dur)
+            self.checks.fetch_add(1, Ordering::SeqCst);
+            self.signal.is_ready(dur)
         }
 
         fn register(&self, waker: &ReadinessWaker) -> bool {
-            self.0.register(waker)
+            if !self.signal.register(waker) {
+                return false;
+            }
+            if let Some(sender) = self.registered.lock().expect("registration lock").take() {
+                sender.send(()).expect("notify the stop thread");
+            }
+            true
         }
     }
 
     let _guard: PoolGuard = initialize_pool(42, Some(3));
     let stop = StopSignal::new();
-    assert!(stop.register(&ReadinessWaker::noop()));
     let checks = Arc::new(AtomicUsize::new(0));
+    let (registered, waiting) = mpsc::channel();
     let stopper = stop.clone();
-    thread::spawn(move || {
+    let stop_thread = thread::spawn(move || {
+        waiting
+            .recv_timeout(Duration::from_secs(5))
+            .expect("executor registers a wake callback");
         thread::sleep(Duration::from_millis(200));
+        let signaled = Instant::now();
         stopper.stop();
+        signaled
     });
     let task = ParkUntilStopped {
-        signal: Arc::new(CountingStop(stop, Arc::clone(&checks))),
-        started: Instant::now(),
+        signal: Arc::new(CountingStop {
+            signal: stop,
+            checks: Arc::clone(&checks),
+            registered: Mutex::new(Some(registered)),
+        }),
         step: 0,
     };
     let results = collect_result(execute(task, None).expect("execute"));
+    let signaled = stop_thread.join().expect("stop thread");
+    let [woke] = results.as_slice() else {
+        panic!("expected one task result");
+    };
+    let latency = woke
+        .checked_duration_since(signaled)
+        .expect("the task wakes after stop");
     let checks = checks.load(Ordering::SeqCst);
-    eprintln!("stop signal: {results:?} ms, {checks} checks");
+    eprintln!("stop signal: {latency:?} after stop, {checks} checks");
     assert!(
-        (200..450).contains(&results[0]),
-        "woke at {} ms",
-        results[0]
+        latency < Duration::from_millis(250),
+        "wake took {latency:?}"
     );
     assert!(
         checks <= 20,

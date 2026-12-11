@@ -204,7 +204,14 @@ pub const CLOUDFLARE_HOISTED_SCHEMAS: &[&str] = &[
 ];
 
 /// Cloudflare `oneOf` schemas generated as untagged enums.
-pub const CLOUDFLARE_TYPED_UNIONS: &[&str] = &["d1_batch_query", "dns_records_dns_record_patch"];
+pub const CLOUDFLARE_TYPED_UNIONS: &[&str] = &[
+    "access_app_request",
+    "access_app_response",
+    "access_policy_selector",
+    "access_destination",
+    "d1_batch_query",
+    "dns_records_dns_record_patch",
+];
 
 /// Apply the Cloudflare wire-type settings to `codegen`: the overlays, the
 /// hoisted schemas and the typed unions above. One function, so the CLI and the
@@ -221,6 +228,13 @@ pub fn cloudflare_wire_types(
         .overlays_in(workspace_root.join(CLOUDFLARE_OVERLAYS_DIR))?
         .hoist_to_shared(CLOUDFLARE_HOISTED_SCHEMAS.iter().copied())
         .typed_unions(CLOUDFLARE_TYPED_UNIONS.iter().copied()))
+}
+
+/// The Cargo feature that selects each generated operation group.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum GroupFeature {
+    Individual,
+    Provider,
 }
 
 /// What a crate generates, declared once.
@@ -251,6 +265,7 @@ pub struct Codegen {
     skip_optional_none: bool,
     /// Generate the schemas that error responses name.
     error_types: bool,
+    group_feature: GroupFeature,
     /// The import path of the common API types in the generated shared module.
     common_import_path: Option<String>,
 }
@@ -281,6 +296,7 @@ impl Default for Codegen {
             inline_enums: false,
             skip_optional_none: false,
             error_types: false,
+            group_feature: GroupFeature::Individual,
             common_import_path: None,
         }
     }
@@ -467,6 +483,16 @@ impl Codegen {
     #[must_use]
     pub fn with_inline_enums(mut self, enabled: bool) -> Self {
         self.inline_enums = enabled;
+        self
+    }
+
+    /// Keep all operation groups under the provider Cargo feature.
+    ///
+    /// The caller declares that feature in its manifest. By default, each group
+    /// has a separate feature. Split-crate providers keep their crate features.
+    #[must_use]
+    pub fn with_provider_feature_only(mut self) -> Self {
+        self.group_feature = GroupFeature::Provider;
         self
     }
 
@@ -900,6 +926,9 @@ impl Codegen {
             .with_inline_enums(self.inline_enums)
             .with_skip_optional_none(self.skip_optional_none)
             .with_error_types(self.error_types);
+        if self.group_feature == GroupFeature::Provider {
+            generator = generator.with_provider_feature_only();
+        }
         if let Some(path) = &self.common_import_path {
             generator = generator.with_common_import_path(path.clone());
         }

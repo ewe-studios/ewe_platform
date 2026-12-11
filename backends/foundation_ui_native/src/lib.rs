@@ -9,6 +9,11 @@ pub mod android_device_host;
 
 pub mod command;
 mod core;
+#[cfg(all(
+    feature = "desktop",
+    any(target_os = "macos", target_os = "windows", target_os = "linux")
+))]
+pub mod desktop;
 pub mod graphics;
 mod host;
 #[cfg(not(target_family = "wasm"))]
@@ -16,6 +21,8 @@ pub mod resources;
 pub mod rpc;
 #[cfg(feature = "storage")]
 pub mod storage;
+#[cfg(all(feature = "test-infrastructure", not(target_family = "wasm")))]
+pub mod test_infrastructure;
 pub mod websocket;
 pub use core::{CoreConfig, NativeCore, NativeCoreBuilder, NativePlatform};
 pub use host::{

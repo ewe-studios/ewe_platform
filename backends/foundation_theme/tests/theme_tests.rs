@@ -117,9 +117,24 @@ fn native_manifest_uses_the_same_tokens_in_both_appearances() {
     let theme = foundation_theme::Theme::new()
         .color("primary", "#123456", Some("#abcdef"))
         .spacing("md", "16px")
+        .radius("soft", "48px")
+        .token("line-height", "display", "52px", None)
         .build();
     let manifest: serde_json::Value = serde_json::from_str(&theme.native_manifest()).unwrap();
     assert_eq!(manifest["text-primary"]["color"][1], "#abcdef");
     assert_eq!(manifest["p-md"]["padding"][0], "16px");
+    assert_eq!(manifest["rounded-soft"]["border-radius"][0], "48px");
+    assert_eq!(manifest["leading-display"]["line-height"][1], "52px");
+    assert_eq!(manifest["max-w-full"]["max-width"][0], "100%");
+    assert_eq!(manifest["max-h-full"]["max-height"][0], "100%");
+    assert_eq!(manifest["justify-center"]["justify-content"][0], "center");
     assert!(theme.to_css().contains(".text-primary"));
+    assert!(theme
+        .to_css()
+        .contains(".leading-display { line-height: var(--line-height-display); }"));
+    assert!(theme.to_css().contains(".max-w-full { max-width: 100%; }"));
+    assert!(theme.to_css().contains(".max-h-full { max-height: 100%; }"));
+    assert!(theme
+        .to_css()
+        .contains(".justify-center { justify-content: center; }"));
 }

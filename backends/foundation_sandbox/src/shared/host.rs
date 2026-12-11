@@ -75,7 +75,6 @@ impl SandboxHost {
             .map(|host| (*host).clone())
             .ok_or_else(|| SandboxError::HostNotConfigured.into())
     }
-
 }
 
 /// Turns a slave endpoint into an RPC transport.
@@ -155,7 +154,7 @@ pub trait ProcessSpawner: Send + Sync + 'static {
     ///
     /// # Errors
     /// [`SandboxError::Io`] when the program cannot start.
-    fn spawn(&self, spec: ProcessSpec) -> SandboxResult<Box<dyn ChildProcess>>;
+    fn spawn(&self, spec: ProcessSpec) -> BoxFuture<'_, SandboxResult<Box<dyn ChildProcess>>>;
 
     /// Whether a process with `pid` exists.
     ///
@@ -275,6 +274,12 @@ pub trait GuestMounts: Send + Sync + 'static {
     /// # Errors
     /// The operating system error of the file calls.
     fn write_file(&self, path: &Path, data: &[u8]) -> std::io::Result<()>;
+
+    /// Create the empty file only when its path has no entry.
+    ///
+    /// # Errors
+    /// The operating system error of creating a missing file.
+    fn ensure_file(&self, path: &Path) -> std::io::Result<()>;
 }
 
 /// The power state of the guest.

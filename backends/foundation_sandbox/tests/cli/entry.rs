@@ -117,7 +117,16 @@ fn unified_image_list_runs_with_native_context() {
     if directory.exists() {
         std::fs::remove_dir_all(directory).expect("remove the test directory");
     }
-    assert!(output.status.success(), "{output:?}");
+    if cfg!(unix) {
+        assert!(output.status.success(), "{output:?}");
+    } else {
+        assert_eq!(output.status.code(), Some(125), "{output:?}");
+        let stderr = String::from_utf8(output.stderr).expect("diagnostic is text");
+        assert!(
+            stderr.contains("local image operations require a Linux or macOS host"),
+            "{stderr}"
+        );
+    }
 }
 
 #[cfg(all(target_os = "linux", feature = "slave"))]
@@ -318,6 +327,14 @@ fn create_target_help_lists_execution_targets_and_connection_options() {
     assert_eq!(unsupported.status.code(), Some(2), "{unsupported:?}");
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
+#[test]
+fn personal_cloudflare_create_requires_initial_email_before_opening_the_project() {
+    let output = invoke(UNIFIED, &["create", "cloudflare", "--name", "alice"]);
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("both --name and --email"));
+}
+
 #[test]
 fn create_target_and_driver_are_checked_before_connection() {
     let rejected = invoke(
@@ -494,11 +511,9 @@ fn hosts_add_rejects_invalid_input_before_creating_the_registry() {
             "native-host",
             "--endpoint",
             "http://127.0.0.1:65535",
-            "--token-file",
-            "missing-token",
         ];
         if mode == "https" {
-            args.extend(["--ca-file", "missing-ca"]);
+            args.extend(["--token-file", "missing-token", "--ca-file", "missing-ca"]);
         }
         let output = Command::new(UNIFIED)
             .args(args)
@@ -602,13 +617,11 @@ fn stop_operator_fixture(child: &mut std::process::Child) -> bool {
 #[cfg(all(unix, feature = "operator-cli"))]
 #[test]
 fn implicit_network_discovery_rejects_a_tampered_record_without_socket_fallback() {
-    use std::io::Write as _;
-    use std::os::unix::fs::OpenOptionsExt as _;
     use std::process::Stdio;
 
-    let directory = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join(format!(".local-test-{}", std::process::id()));
-    std::fs::create_dir_all(&directory).expect("create a private external process fixture");
+    let directory =
+        std::path::Path::new("/tmp").join(format!("ewe-cli-local-test-{}", std::process::id()));
+    std::fs::create_dir(&directory).expect("create a clean external process fixture");
     let command = || {
         let mut child = Command::new(env!("CARGO_BIN_EXE_ewe_sandbox"));
         child
@@ -620,13 +633,22 @@ fn implicit_network_discovery_rejects_a_tampered_record_without_socket_fallback(
     let mut unix_server = command()
         .args(["serve", "--driver", "docker"])
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(Stdio::inherit())
         .spawn()
         .expect("start the default socket listener");
     let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let socket = directory.join("state/control.sock");
         let mut ready = false;
         for _ in 0..50 {
+            if !directory.join(".server.json").exists() {
+                let exited = unix_server.try_wait().expect("poll the local listener");
+                assert!(
+                    exited.is_none(),
+                    "serve exited before discovery: {exited:?}"
+                );
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                continue;
+            }
             let hosts = command()
                 .args(["hosts", "--probe-timeout-seconds", "1"])
                 .output()
@@ -647,23 +669,18 @@ fn implicit_network_discovery_rejects_a_tampered_record_without_socket_fallback(
             ready,
             "the local socket must appear without saved remote hosts: {socket:?}"
         );
-        let mut record = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(directory.join(".server"))
-            .expect("write a tampered record");
-        record
-            .write_all(b"not a correct record")
-            .expect("write the hand-edited data");
+        let record = directory.join(".server.json");
+        let original = std::fs::read(&record).expect("read the published record");
+        std::fs::write(&record, b"not a correct record").expect("tamper with the record");
         let list = command()
             .arg("list")
             .output()
             .expect("connect an independent command");
+        std::fs::write(&record, original).expect("restore the record for orderly shutdown");
         assert!(!list.status.success(), "{list:?}");
         let stderr = String::from_utf8_lossy(&list.stderr);
         assert!(
-            stderr.contains("the local .server record is invalid"),
+            stderr.contains("the local listener record is invalid"),
             "{stderr}"
         );
     }));
@@ -714,7 +731,7 @@ fn managed_listener_publishes_and_removes_local_discovery_for_separate_processes
         .expect("start a private managed listener");
     let checked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         for _ in 0..50 {
-            if directory.join(".server").is_file() {
+            if directory.join(".server.json").is_file() {
                 break;
             }
             assert!(
@@ -724,12 +741,28 @@ fn managed_listener_publishes_and_removes_local_discovery_for_separate_processes
             std::thread::sleep(std::time::Duration::from_millis(100));
         }
         let record =
-            std::fs::read_to_string(directory.join(".server")).expect("read local discovery");
+            std::fs::read_to_string(directory.join(".server.json")).expect("read local discovery");
         assert!(
             record.contains(&format!("https://127.0.0.1:{port}")),
             "{record}"
         );
         assert!(!record.contains("PRIVATE KEY"));
+        let discovery: serde_json::Value = serde_json::from_str(&record).unwrap();
+        assert_eq!(discovery["version"], 1);
+        let endpoints = discovery["endpoints"].as_array().unwrap();
+        assert_eq!(endpoints.len(), 2);
+        assert_eq!(endpoints[0]["type"], "unix");
+        assert_eq!(endpoints[1]["type"], "https");
+        assert_eq!(endpoints[1]["credential"], "local-certificate");
+        let https = command()
+            .args(["list", "--local-transport", "https"])
+            .output()
+            .expect("select published HTTPS");
+        assert!(
+            https.status.success(),
+            "{}",
+            String::from_utf8_lossy(&https.stderr)
+        );
         let listed = command()
             .arg("list")
             .output()
@@ -746,14 +779,12 @@ fn managed_listener_publishes_and_removes_local_discovery_for_separate_processes
         assert!(hosts.status.success(), "{hosts:?}");
         let output = String::from_utf8_lossy(&hosts.stdout);
         assert!(
-            output.contains(&format!(
-                "local https://127.0.0.1:{port} HTTPS mTLS running"
-            )),
+            output.contains("local unix:") && output.contains(" HTTP running"),
             "{output}"
         );
     }));
     let stopped = stop_operator_fixture(&mut server);
-    let clean = !directory.join(".server").exists();
+    let clean = !directory.join(".server.json").exists();
     std::fs::remove_dir_all(&directory).expect("remove the fixture directory");
     if let Err(panic) = checked {
         std::panic::resume_unwind(panic);
@@ -943,4 +974,317 @@ fn krun_rejects_a_malformed_configuration() {
     std::fs::remove_file(path).expect("remove the configuration fixture");
     assert_eq!(output.status.code(), Some(64), "{output:?}");
     assert!(String::from_utf8_lossy(&output.stderr).contains("bad JSON"));
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+#[test]
+fn deploy_preset_accepts_the_default_project_and_refuses_a_disk_override() {
+    use clap::Parser as _;
+    use foundation_sandbox::cli::sandbox::SandboxCli;
+
+    let command = [
+        "ewe_sandbox",
+        "deploy",
+        "--host",
+        "native",
+        "--name",
+        "assistant",
+        "--preset",
+        "agent_rpc",
+    ];
+    SandboxCli::try_parse_from(command).expect("load the preset from the current directory");
+    SandboxCli::try_parse_from(command.into_iter().chain(["./agent"]))
+        .expect("select an explicit project directory");
+    let error = SandboxCli::try_parse_from(command.into_iter().chain([
+        "--rootfs",
+        "disk.ext4",
+        "--kernel",
+        "vmlinux",
+    ]))
+    .expect_err("do not override the preset's verified root and kernel");
+    assert_eq!(error.kind(), clap::error::ErrorKind::ArgumentConflict);
+}
+
+#[cfg(all(windows, feature = "operator-cli"))]
+struct WindowsLocalOperator {
+    directory: std::path::PathBuf,
+    child: Option<std::process::Child>,
+}
+
+#[cfg(all(windows, feature = "operator-cli"))]
+impl WindowsLocalOperator {
+    fn new() -> Self {
+        let directory = std::env::temp_dir().join(format!("ewe-pipe-cli-{}", std::process::id()));
+        std::fs::create_dir(&directory).expect("create isolated operator fixture");
+        std::fs::create_dir(directory.join("bin")).expect("create standalone operator directory");
+        std::fs::copy(
+            env!("CARGO_BIN_EXE_ewe_sandbox"),
+            directory.join("bin/ewe_sandbox.exe"),
+        )
+        .expect("stage the standalone Windows operator");
+        Self {
+            directory,
+            child: None,
+        }
+    }
+
+    fn command(&self) -> Command {
+        let mut command = Command::new(self.directory.join("bin/ewe_sandbox.exe"));
+        command
+            .current_dir(&self.directory)
+            .env("EWE_SANDBOX_CONFIG_DIR", self.directory.join("settings"))
+            .env_remove("EWE_SANDBOX_STATE_DIR")
+            .env_remove("EWE_SANDBOX_REGISTRY_DIR")
+            .env_remove("EWE_SANDBOX_CONNECT");
+        command
+    }
+
+    fn start(&mut self, args: &[&str]) {
+        self.child = Some(
+            self.command()
+                .arg("serve")
+                .args(args)
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .expect("start isolated Windows operator"),
+        );
+    }
+
+    fn rejects_serve(&self, args: &[&str]) {
+        let mut child = self
+            .command()
+            .arg("serve")
+            .args(args)
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .expect("start the rejected Windows operator");
+        for _ in 0..250 {
+            if let Some(status) = child.try_wait().expect("poll the rejected operator") {
+                assert!(!status.success(), "serve {args:?} unexpectedly succeeded");
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        child.kill().expect("stop the unexpected listener");
+        child.wait().expect("reap the unexpected listener");
+        panic!("serve {args:?} unexpectedly stayed active");
+    }
+
+    fn record(&self) -> std::path::PathBuf {
+        self.directory.join("settings/.server.json")
+    }
+
+    fn wait_for_endpoints(&mut self, types: &[&str]) -> serde_json::Value {
+        for _ in 0..250 {
+            if let Ok(bytes) = std::fs::read(self.record()) {
+                let record: serde_json::Value =
+                    serde_json::from_slice(&bytes).expect("discovery JSON");
+                assert_eq!(record["version"], 1);
+                let endpoints = record["endpoints"].as_array().expect("endpoints");
+                if endpoints
+                    .iter()
+                    .map(|entry| entry["type"].as_str().unwrap())
+                    .eq(types.iter().copied())
+                {
+                    return record;
+                }
+            }
+            assert!(
+                self.child.as_mut().unwrap().try_wait().unwrap().is_none(),
+                "Windows operator exited"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        panic!("Windows endpoints did not publish: {types:?}");
+    }
+
+    fn list(&self, options: &[&str]) -> Output {
+        self.command()
+            .arg("list")
+            .args(options)
+            .output()
+            .expect("run independent List")
+    }
+
+    fn terminate(&mut self) {
+        if let Some(mut child) = self.child.take() {
+            let _ = child.kill();
+            child.wait().expect("reap the Windows process");
+        }
+    }
+}
+
+#[cfg(all(windows, feature = "operator-cli"))]
+impl Drop for WindowsLocalOperator {
+    fn drop(&mut self) {
+        self.terminate();
+        if let Err(error) = std::fs::remove_dir_all(&self.directory) {
+            eprintln!("cannot remove the Windows operator fixture: {error}");
+        }
+    }
+}
+
+#[cfg(all(windows, feature = "operator-cli"))]
+#[test]
+fn windows_operator_discovers_its_private_pipe_and_preserves_network_auth() {
+    let mut fixture = WindowsLocalOperator::new();
+    fixture.start(&[]);
+    let mut record = fixture.wait_for_endpoints(&["named-pipe"]);
+    assert_eq!(record["endpoints"][0]["credential"], "same-windows-account");
+    let output = fixture.list(&[]);
+    assert!(output.status.success(), "{output:?}");
+    let hosts = fixture
+        .command()
+        .arg("hosts")
+        .output()
+        .expect("list host endpoints");
+    assert!(hosts.status.success(), "{hosts:?}");
+    assert!(String::from_utf8_lossy(&hosts.stdout).contains("HTTP same-account running"));
+    fixture.rejects_serve(&["--socket", "explicit.sock"]);
+    fixture.rejects_serve(&[]);
+    assert!(fixture
+        .list(&["--local-transport", "socket"])
+        .status
+        .success());
+
+    let original = std::fs::read(fixture.record()).unwrap();
+    record["endpoints"][0]["name"] = serde_json::Value::String("unexpected-pipe".to_owned());
+    std::fs::write(fixture.record(), serde_json::to_vec(&record).unwrap()).unwrap();
+    let denied = fixture.list(&[]);
+    assert!(!denied.status.success(), "{denied:?}");
+    assert!(String::from_utf8_lossy(&denied.stderr).contains("does not match this account"));
+    std::fs::write(fixture.record(), original).unwrap();
+
+    fixture.terminate();
+    assert!(
+        fixture.record().is_file(),
+        "a hard stop leaves the stale record for this check"
+    );
+    let stale = fixture.list(&[]);
+    assert!(!stale.status.success(), "{stale:?}");
+    assert!(String::from_utf8_lossy(&stale.stderr).contains("local listener has stopped"));
+
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+        .to_string();
+    fixture.start(&["--address", "127.0.0.1", "--port", &port]);
+    fixture.wait_for_endpoints(&["named-pipe", "https"]);
+    let local = fixture.list(&[]);
+    let https = fixture.list(&["--local-transport", "https"]);
+    assert!(local.status.success(), "{local:?}");
+    assert!(https.status.success(), "{https:?}");
+    assert_eq!(local.stdout, https.stdout);
+    fixture.terminate();
+
+    fixture.start(&["--address", "127.0.0.1", "--port", &port, "--no-socket"]);
+    fixture.wait_for_endpoints(&["https"]);
+    let network_only = fixture.list(&[]);
+    assert!(network_only.status.success(), "{network_only:?}");
+    assert!(!fixture
+        .list(&["--local-transport", "socket"])
+        .status
+        .success());
+}
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+#[test]
+fn personal_cloudflare_registration_aliases_require_access_and_validate_the_same_endpoint() {
+    for command in [
+        vec!["cloudflare", "add"],
+        vec!["hosts", "add", "cloudflare"],
+    ] {
+        let mut args = command.clone();
+        args.extend(["personal", "--endpoint", "http://invalid.example/"]);
+        let invalid = invoke(UNIFIED, &args);
+        assert!(!invalid.status.success());
+        assert!(String::from_utf8_lossy(&invalid.stderr).contains("needs an HTTPS address"));
+        args.extend(["--token-file", "unread-legacy-token"]);
+        let legacy = invoke(UNIFIED, &args);
+        assert!(!legacy.status.success());
+        assert!(String::from_utf8_lossy(&legacy.stderr).contains("--token-file"));
+    }
+}
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+#[test]
+fn cloudflare_refresh_refuses_legacy_and_missing_refresh_credentials() {
+    use foundation_context::Ctx;
+    use foundation_nativeapis::native::vfs::NativeFs;
+    use foundation_sandbox::host_client::{
+        FileHostCredentials, FileHostRegistry, HostCredentials, HostEndpoint, HostIdentity,
+        HostRegistration, HostRegistry, RegisteredHost,
+    };
+    use foundation_sandbox::shared::{
+        limits::SandboxLimits,
+        personal_host::{PersonalHostKey, PersonalHostSession},
+        Secret,
+    };
+    let ctx = Ctx::host();
+    let fixture = std::env::temp_dir().join(format!(
+        "sandbox-refresh-{}",
+        foundation_sandbox::shared::ids::SandboxId::generate(&ctx)
+    ));
+    std::fs::create_dir(&fixture).unwrap();
+    let fs = NativeFs::new(&fixture).unwrap();
+    let registry = FileHostRegistry::new(&ctx, fs.clone());
+    let credentials = FileHostCredentials::new(fs, &SandboxLimits::default());
+    let url = String::from("https://worker.example.test/");
+    for (name, endpoint, reason) in [
+        (
+            "old",
+            HostEndpoint::Cloudflare { url: url.clone() },
+            "legacy bearer",
+        ),
+        (
+            "personal",
+            HostEndpoint::CloudflarePersonal {
+                url: url.clone(),
+                session: PersonalHostSession {
+                    host: PersonalHostKey::new("personal", "owner@example.test").unwrap(),
+                    signed_in_email: "owner@example.test".into(),
+                    application: "application".into(),
+                    audience: "audience".into(),
+                },
+            },
+            "sign-in cannot be renewed",
+        ),
+    ] {
+        let secret = Secret::new("private-test-value-to-preserve");
+        let reference = crate::pool::block_on(credentials.store(&ctx, &secret)).unwrap();
+        let host = RegisteredHost {
+            registration: HostRegistration {
+                name: name.parse().unwrap(),
+                endpoint,
+                credential: reference.clone(),
+            },
+            identity: HostIdentity::new([7; 32]),
+        };
+        crate::pool::block_on(registry.insert_host(host.clone())).unwrap();
+        let output = Command::new(UNIFIED)
+            .args(["cloudflare", "refresh", "--host", name])
+            .env("EWE_SANDBOX_CONFIG_DIR", &fixture)
+            .env("EWE_SANDBOX_REGISTRY_DIR", &fixture)
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains(reason),
+            "{output:?}"
+        );
+        assert!(!String::from_utf8_lossy(&output.stderr).contains(secret.expose()));
+        assert_eq!(
+            crate::pool::block_on(credentials.read(&reference))
+                .unwrap()
+                .expose(),
+            secret.expose()
+        );
+        assert_eq!(
+            crate::pool::block_on(registry.host(&host.registration.name)).unwrap(),
+            host
+        );
+    }
+    std::fs::remove_dir_all(fixture).unwrap();
 }

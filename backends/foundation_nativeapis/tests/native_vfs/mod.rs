@@ -394,6 +394,37 @@ async fn exclusive_file_lock_remains_held_until_its_vfs_handle_drops() {
         .is_some());
 }
 
+#[cfg(target_os = "linux")]
+#[valtron_test]
+async fn dropping_owned_guard_unlocks_while_forked_child_is_alive() {
+    let temp = TempDir::new("owned_lock_fork");
+    let files = NativeFs::new(temp.path()).unwrap();
+    let name = "/lease";
+    let guard = files
+        .try_exclusive_lock_async(name.to_owned())
+        .await
+        .unwrap()
+        .unwrap();
+
+    // The child inherits the open file description. It only calls pause after fork.
+    let child = unsafe { libc::fork() };
+    if child == 0 {
+        loop {
+            unsafe { libc::pause() };
+        }
+    }
+    assert!(child > 0, "fork failed");
+    drop(guard);
+    let reacquired = files.try_exclusive_lock_async(name.to_owned()).await;
+    let mut status = 0;
+    // Stop and reap the child before checking the lock result.
+    let killed = unsafe { libc::kill(child, libc::SIGKILL) };
+    let reaped = unsafe { libc::waitpid(child, &raw mut status, 0) };
+    assert_eq!(killed, 0, "stop the test child");
+    assert_eq!(reaped, child, "reap the test child");
+    assert!(reacquired.unwrap().is_some());
+}
+
 #[cfg(unix)]
 #[valtron_test]
 async fn file_lock_accepts_legacy_owner_mode_and_rejects_link_entries() {
@@ -751,9 +782,47 @@ async fn native_fs_large_read_does_not_hold_worker() {
     );
 }
 
+#[cfg(unix)]
+struct ForkLockChild {
+    signal: std::os::unix::net::UnixStream,
+    pid: libc::pid_t,
+}
+
+#[cfg(unix)]
+impl Drop for ForkLockChild {
+    fn drop(&mut self) {
+        let _ = self.signal.shutdown(std::net::Shutdown::Write);
+        // SAFETY: This test owns the child and waits without a status buffer.
+        unsafe { libc::waitpid(self.pid, std::ptr::null_mut(), 0) };
+    }
+}
+
+#[cfg(unix)]
+fn hold_inherited_lock() -> ForkLockChild {
+    use std::os::fd::AsRawFd as _;
+    use std::os::unix::net::UnixStream;
+
+    let (signal, reader) = UnixStream::pair().expect("make the child signal");
+    let signal_fd = signal.as_raw_fd();
+    let reader_fd = reader.as_raw_fd();
+    // SAFETY: The child calls only async-signal-safe functions until _exit.
+    let pid = unsafe {
+        let pid = libc::fork();
+        if pid == 0 {
+            let mut marker = 0_u8;
+            libc::close(signal_fd);
+            libc::read(reader_fd, std::ptr::addr_of_mut!(marker).cast(), 1);
+            libc::_exit(0);
+        }
+        pid
+    };
+    assert!(pid > 0, "could not fork the lock holder");
+    ForkLockChild { signal, pid }
+}
+
 // The lock follows an existing image inode. It never creates a replacement.
 #[valtron_test]
-async fn regular_image_lock_releases_on_close() {
+async fn regular_image_lock_releases_after_fork() {
     let dir = TempDir::new("image-lock");
     fs::write(dir.path().join("image"), b"disk").expect("write the image");
     let files = NativeFs::new(dir.path()).expect("open the filesystem");
@@ -768,12 +837,16 @@ async fn regular_image_lock_releases_on_close() {
         .await
         .expect("check the lock")
         .is_none());
+    #[cfg(unix)]
+    let inherited = hold_inherited_lock();
     drop(lease);
     assert!(files
         .try_lock_path_async(image)
         .await
         .expect("lock the image again")
         .is_some());
+    #[cfg(unix)]
+    drop(inherited);
     assert!(files
         .try_lock_path_async(PathBuf::from("absent"))
         .await
@@ -875,6 +948,13 @@ async fn native_path_listing_preserves_bytes_and_inspection_keeps_links() {
     entries.sort();
     let data = PathBuf::from("/sub/data");
     assert_eq!(entries, [data.clone(), path, link.clone()]);
+    let mut walk = files.stream_paths_async("/sub".into()).await.unwrap();
+    let mut walked = Vec::new();
+    while let Some(child) = walk.next_path_async().await.unwrap() {
+        walked.push(child);
+    }
+    walked.sort();
+    assert_eq!(walked, entries);
     assert!(files
         .inspect_path_async(link.clone())
         .await
@@ -926,4 +1006,148 @@ async fn native_stream_reads_keep_the_decoder_position() {
         .await
         .expect("end of input");
     assert_eq!(end, b"");
+}
+
+#[cfg(target_os = "linux")]
+#[valtron_test]
+async fn trusted_native_write_uses_the_original_path_bytes() {
+    use std::os::unix::ffi::OsStringExt as _;
+
+    let dir = TempDir::new("native-path-write");
+    let files = NativeFs::for_host(dir.path()).expect("open trusted native storage");
+    let name = std::ffi::OsString::from_vec(b"dns-\xff.conf".to_vec());
+    let path = dir.path().join(name);
+    files
+        .write_path_async(path.clone(), b"old content".to_vec())
+        .await
+        .expect("create the file at its byte path");
+    files
+        .write_path_async(path.clone(), b"new".to_vec())
+        .await
+        .expect("replace the existing file");
+    assert_eq!(
+        fs::read(path).expect("read the file by its byte path"),
+        b"new"
+    );
+}
+
+#[cfg(windows)]
+#[valtron_test]
+async fn private_windows_file_reopens_and_rejects_inherited_acl() {
+    use foundation_nativeapis::shared::vfs::VfsError;
+
+    let directory = TempDir::new("private-windows-file");
+    let files = NativeFs::new(directory.path()).expect("open fixture filesystem");
+    fs::write(directory.path().join("inherited"), b"ordinary file").expect("create inherited ACL");
+    match files.open_owned_file_async("/inherited".into()).await {
+        Ok(_) => panic!("an inherited ACL is not private"),
+        Err(error) => assert!(matches!(
+            error.current_context(),
+            VfsError::Io { source } if source.kind() == std::io::ErrorKind::PermissionDenied
+        )),
+    }
+    assert_eq!(
+        fs::read(directory.path().join("inherited")).expect("keep the original file"),
+        b"ordinary file"
+    );
+    let private = files
+        .open_owned_file_async("/private".into())
+        .await
+        .expect("create private file");
+    private
+        .write_all_at_async(b"owned".to_vec(), 0)
+        .await
+        .expect("write private file");
+    drop(private);
+    let restored = files
+        .open_owned_file_async("/private".into())
+        .await
+        .expect("reopen private file");
+    assert_eq!(restored.read_at_async(5, 0).await.unwrap(), b"owned");
+}
+
+#[cfg(unix)]
+#[valtron_test]
+async fn preparing_mount_entries_keeps_existing_mode_contents_and_links() {
+    use std::os::unix::fs::{symlink, PermissionsExt as _};
+
+    let root = TempDir::new("mount-points");
+    let files = NativeFs::for_host(root.path()).expect("trust the test root");
+    files
+        .ensure_directory_entry_async("parent/mount".into(), 0o700)
+        .await
+        .unwrap();
+    let mount = root.path().join("parent/mount");
+    assert_eq!(
+        fs::metadata(&mount).unwrap().permissions().mode() & 0o7777,
+        0o700
+    );
+    fs::set_permissions(&mount, fs::Permissions::from_mode(0o1777)).unwrap();
+    files
+        .ensure_directory_entry_async("parent/mount".into(), 0o700)
+        .await
+        .unwrap();
+    assert_eq!(
+        fs::metadata(&mount).unwrap().permissions().mode() & 0o7777,
+        0o1777
+    );
+
+    let resolver = mount.join("resolv.conf");
+    files
+        .ensure_file_entry_async(resolver.clone())
+        .await
+        .unwrap();
+    fs::write(&resolver, b"existing").unwrap();
+    files
+        .ensure_file_entry_async(resolver.clone())
+        .await
+        .unwrap();
+    let link = mount.join("alias");
+    symlink(&resolver, &link).unwrap();
+    files.ensure_file_entry_async(link.clone()).await.unwrap();
+    assert_eq!(fs::read_link(link).unwrap(), resolver);
+    assert_eq!(fs::read(resolver).unwrap(), b"existing");
+}
+
+#[valtron_test]
+async fn read_only_private_open_never_creates_a_missing_file() {
+    let directory = TempDir::new("owned-read");
+    let files = NativeFs::new(directory.path()).expect("open fixture filesystem");
+    assert!(files
+        .open_owned_read_async("/missing".into())
+        .await
+        .is_err());
+    assert!(!directory.path().join("missing").exists());
+    let owned = files.open_owned_file_async("/owned".into()).await.unwrap();
+    owned
+        .write_all_at_async(b"value".to_vec(), 0)
+        .await
+        .unwrap();
+    drop(owned);
+    let read = files.open_owned_read_async("/owned".into()).await.unwrap();
+    assert_eq!(read.read_at_async(5, 0).await.unwrap(), b"value");
+    assert!(read.write_all_at_async(b"other".to_vec(), 0).await.is_err());
+    assert_eq!(fs::read(directory.path().join("owned")).unwrap(), b"value");
+}
+
+#[cfg(unix)]
+#[valtron_test]
+async fn read_only_private_open_rejects_links_and_public_files() {
+    use std::os::unix::fs::{symlink, PermissionsExt as _};
+
+    let directory = TempDir::new("owned-read-mode");
+    let files = NativeFs::new(directory.path()).expect("open fixture filesystem");
+    let private = files
+        .open_owned_file_async("/private".into())
+        .await
+        .unwrap();
+    drop(private);
+    symlink("private", directory.path().join("alias")).unwrap();
+    assert!(files.open_owned_read_async("/alias".into()).await.is_err());
+    let path = directory.path().join("private");
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(files
+        .open_owned_read_async("/private".into())
+        .await
+        .is_err());
 }

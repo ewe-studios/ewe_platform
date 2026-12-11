@@ -33,8 +33,11 @@
 fn main() {
     configure_firecracker_release();
     println!("cargo:rustc-check-cfg=cfg(sandbox_embedded_guest)");
+    println!("cargo:rustc-check-cfg=cfg(sandbox_embedded_catalog)");
     #[cfg(feature = "installer")]
     configure_embedded_guest();
+    #[cfg(feature = "installer")]
+    configure_embedded_catalog();
     #[cfg(feature = "firecracker")]
     generate();
 }
@@ -55,6 +58,15 @@ fn configure_firecracker_release() {
     println!("cargo:rerun-if-changed=specs/firecracker-release.toml");
     let minimum = firecracker_pin("min_firecracker_version");
     println!("cargo:rustc-env=FOUNDATION_SANDBOX_MIN_FIRECRACKER_VERSION={minimum}");
+
+    for key in [
+        "firecracker_x86_64_jailer_sha256",
+        "firecracker_aarch64_jailer_sha256",
+    ] {
+        let name = key.to_ascii_uppercase();
+        let value = firecracker_pin(key);
+        println!("cargo:rustc-env=FOUNDATION_SANDBOX_{name}={value}");
+    }
 
     #[cfg(feature = "installer-runtime")]
     for key in [
@@ -94,6 +106,7 @@ fn generate() {
 
     let codegen = foundation_codegentools::generate()
         .provider("firecracker")
+        .with_provider_feature_only()
         .spec(&spec)
         .spec_version(firecracker_pin("firecracker_version"))
         // The output root is the crate, so the generator finds this crate's
@@ -149,4 +162,27 @@ fn configure_embedded_guest() {
     );
     println!("cargo:rerun-if-changed={}", path.display());
     println!("cargo:rustc-cfg=sandbox_embedded_guest");
+}
+
+/// Select the release catalog that the package build supplies.
+///
+/// The package build supplies the same file that it publishes.
+/// The operator can then resolve a named preset before its first installation.
+#[cfg(feature = "installer")]
+fn configure_embedded_catalog() {
+    println!("cargo:rerun-if-env-changed=FOUNDATION_SANDBOX_EMBED_CATALOG");
+    let Some(path) = std::env::var_os("FOUNDATION_SANDBOX_EMBED_CATALOG") else {
+        return;
+    };
+    let path = std::path::PathBuf::from(path);
+    assert!(
+        path.is_absolute() && path.is_file(),
+        "the bundled release catalog must be an absolute file path"
+    );
+    assert!(
+        std::env::var_os("FOUNDATION_SANDBOX_RELEASE_TAG").is_some(),
+        "the bundled release catalog needs the release tag"
+    );
+    println!("cargo:rerun-if-changed={}", path.display());
+    println!("cargo:rustc-cfg=sandbox_embedded_catalog");
 }

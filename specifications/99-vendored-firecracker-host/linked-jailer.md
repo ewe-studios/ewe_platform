@@ -99,3 +99,62 @@ The operator and the jailed monitor use the same executable build.
 15. Verify deploy sends the same launch choice and cannot bypass host policy.
 
 [Upstream jailer](https://raw.githubusercontent.com/firecracker-microvm/firecracker/eaf83bb718a559d324613d566eaf776b31a62340/docs/jailer.md) · [Upstream host guidance](https://raw.githubusercontent.com/firecracker-microvm/firecracker/eaf83bb718a559d324613d566eaf776b31a62340/docs/prod-host-setup.md)
+
+## Verify the full staged operator
+
+Build a static linked operator and a GNU libkrun runner from one revision.
+Use private package paths. Keep the Linux guest executable separate from the host runner.
+Verify the runner, libraries, and firmware with the package manifest.
+Keep the executable and library directories under administrator control.
+
+Verify archive extraction on a host with no global libkrun installation.
+Use the installed operator and ordinary Firecracker and libkrun driver selection.
+Check the monitor executable, confinement, and the libkrun runner's library mappings.
+Boot and stop each guest, then check that the runtime resources are gone.
+
+Use these tests to decide the supported Linux library baseline.
+The existing public downloader and release selection remain in force until separate approval.
+
+### Proposed release and installer changes
+
+The proposed linked package baseline is Debian 13 with its standard GNU C library and compiler runtime.
+Keep the existing ordinary user installation for client use and authorized direct launch.
+Restrict the protected prefix and its parent directories when an administrator enables jailed launch.
+
+1. Build both Linux architectures from the same pinned operator and libkrun inputs.
+2. Keep the independently verified lightweight slave under the same release tag.
+3. Generate a manifest for the tag, architecture, roles, sizes, and file digests.
+4. Verify the archive and its manifest before extracting any executable.
+5. Verify each regular file and validate relative links within the archive.
+6. Stage the complete package in a protected, versioned prefix.
+7. Publish the executable link atomically. Keep the previous release available for recovery.
+8. Keep the old prefix while an operator or its guests can still use it.
+
+Resolve the packaged runner from the actual running operator's installed directory.
+Verify the runner and libkrun against the selected package's manifest.
+Pass the verified absolute library path to the runner. Keep its loader environment clear.
+Check that the firmware resolves within the protected package.
+Reject a missing or changed packaged member before launch.
+Keep the ordinary user installation and administrator-enabled direct mode available.
+
+Use unpublished release fixtures to test a fresh install, upgrade, rollback, and altered archives.
+Verify the same running executable when the operator is invoked through a link.
+Test one guest on each driver and architecture from the installed package.
+Keep the public archive, package defaults, and release tag pending owner approval.
+
+## Select the launch mode for Sandboxfile build guests
+
+Issue [#1834](https://github.com/ewe-studios/ewe_platform/issues/1834) records the approved build guest correction.
+Build instructions such as `ADD` start a normal sandbox.
+Keep the host launch default for that sandbox.
+Let the operator request direct Firecracker with `image build --unjailed`.
+Pass the request through the public image builder into the sandbox specification.
+Only select Firecracker for an explicit direct request.
+Apply the existing host authorization to every real build guest.
+The built image does not record a launch mode.
+
+Use the ordinary image build command in the release proof.
+The linked GNU preview passes its explicit direct flag into the build command.
+No other package changes its default.
+Build a real ADD instruction and run the copied program with both modes.
+Check a denied direct request and keep the default jailer refusal for a dynamic-only preview.

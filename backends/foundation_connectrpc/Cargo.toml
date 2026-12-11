@@ -85,6 +85,9 @@ serial_test = { workspace = true }
 # Real client fixtures use the native transport in every tested feature set.
 foundation_netio = { workspace = true, features = ["multi"] }
 
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+foundation_http = { path = "../foundation_http", version = "0.0.19", default-features = false, features = ["ssl-rustls-ring"] }
+
 [build-dependencies]
 # Durable Streams messages from `proto/` (buffa-build, needs `protoc`) and the
 # service stubs (foundation_connectrpc_codegen) — the

@@ -144,6 +144,7 @@ pub fn client_manager_with_caller(
     let dispatcher = builder.build();
     let connection = Connection::stateless(caps.clone(), caps.mount, 0);
     ActionManager::new(registry, caps.mount, 0, *writer.wire_limits())
+        .with_platform(caps.platform)
         .with_host(Arc::new(LocalDispatcher::new(dispatcher, ctx, connection)))
 }
 

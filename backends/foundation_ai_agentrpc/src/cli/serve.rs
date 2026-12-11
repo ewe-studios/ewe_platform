@@ -48,6 +48,8 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<ServeArgs, CliErr
 pub struct ServeManifest {
     /// The address where the agent service listens.
     pub bind: String,
+    /// Optional private Unix socket for a loopback plaintext service.
+    pub unix_socket: Option<PathBuf>,
     /// The address where enrollment listens, if set.
     pub bootstrap_bind: Option<String>,
     /// The public URL of the agent service, if set.
@@ -60,6 +62,9 @@ pub struct ServeManifest {
     pub kek_file: Option<PathBuf>,
     /// The policy that controls access to the service.
     pub token_policy: TokenPolicy,
+    /// Accept HTTP/1.1 from an authenticated container ingress in addition to HTTP/2.
+    #[serde(default)]
+    pub ingress_http1: bool,
     /// Name of the secret for a service behind authenticated ingress.
     pub ingress_token_secret: Option<String>,
     /// The model to serve.
@@ -148,6 +153,12 @@ impl ServeManifest {
         read_secret: &dyn Fn(&str) -> Option<String>,
         ctx: &Ctx,
     ) -> AgentRpcResult<NativeHostConfig> {
+        if self.ingress_http1 && !matches!(self.token_policy, TokenPolicy::IngressBearer) {
+            return Err(crate::error::AgentRpcError::Config(
+                "ingress_http1 requires the ingress_bearer token policy".into(),
+            )
+            .into());
+        }
         let security = match self.token_policy {
             TokenPolicy::Mtls => NativeSecurity::Mtls {
                 accept_access_secrets: false,
@@ -178,12 +189,14 @@ impl ServeManifest {
         };
         let mut config = NativeHostConfig {
             bind: self.bind,
+            unix_socket: self.unix_socket,
             bootstrap_bind: self.bootstrap_bind,
             state_dir: self.state_dir,
             kek: self
                 .kek_file
                 .map(|path| crate::keys::KekConfig::SecretFile { path }),
             security,
+            ingress_http1: self.ingress_http1,
             public_url: self.public_url,
             public_enroll_url: self.public_enroll_url,
             ..NativeHostConfig::default()

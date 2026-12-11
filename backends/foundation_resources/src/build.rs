@@ -1,7 +1,12 @@
 //! Resolve application resource declarations for one packaging target.
+#[cfg(feature = "desktop-launch")]
+#[path = "desktop_launch.rs"]
+mod desktop_launch;
 #[cfg(feature = "mobile-launch")]
 #[path = "launch/mod.rs"]
 pub mod launch;
+#[cfg(feature = "desktop-launch")]
+pub use desktop_launch::DesktopLaunch;
 
 #[path = "bundler.rs"]
 mod bundler;
@@ -150,6 +155,8 @@ fn invalid_name(error: crate::InvalidName) -> io::Error {
 
 const INDEX: &str = ".ewe-resource-index";
 const INDEX_TARGET: &str = ".ewe-resource-target=";
+const BACKUP_MARKER: &str = ".ewe-resource-backup";
+const BACKUP_CONTENTS: &str = "previous";
 fn preserve_user_files(
     root: &Path,
     relative: &Path,
@@ -206,6 +213,9 @@ fn preserve_user_files(
 }
 
 /// Stage a complete set in the destination. Preserve other files in that directory.
+///
+/// Replacement uses atomic directory exchange when the file system supports it.
+/// Otherwise, replacement uses a backup directory and two renames.
 ///
 /// # Errors
 /// Returns an error for invalid declarations, conflicting names, or failed file operations.
@@ -480,20 +490,87 @@ pub(crate) fn same_file(first: &Path, second: &Path) -> io::Result<bool> {
 }
 
 fn recover_previous(dest: &Path, backup: &Path) -> io::Result<()> {
-    if backup.exists() {
-        if !backup.join(INDEX).is_file() {
+    let metadata = match fs::symlink_metadata(backup) {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => return Err(error),
+    };
+    if metadata.is_dir() {
+        if fs::symlink_metadata(backup.join(BACKUP_MARKER)).is_ok_and(|entry| entry.is_file()) {
+            let previous = backup.join(BACKUP_CONTENTS);
+            if previous.exists() {
+                if !dest.exists() {
+                    fs::rename(previous, dest)?;
+                } else if !dest.join(INDEX).is_file() {
+                    return Err(invalid(format!(
+                        "Cannot replace unmanaged destination {} while its backup exists",
+                        dest.display()
+                    )));
+                }
+            }
+            return fs::remove_dir_all(backup);
+        }
+        if fs::symlink_metadata(backup.join(INDEX)).is_ok_and(|entry| entry.is_file()) {
+            return if dest.exists() {
+                fs::remove_dir_all(backup)
+            } else {
+                fs::rename(backup, dest)
+            };
+        }
+    }
+    Err(invalid(format!(
+        "Resource backup path contains user files: {}",
+        backup.display()
+    )))
+}
+
+fn prepare_backup(backup: &Path) -> io::Result<()> {
+    let parent = backup
+        .parent()
+        .ok_or_else(|| invalid("Resource backup needs a parent"))?;
+    let prepared = tempfile::tempdir_in(parent)?;
+    fs::write(prepared.path().join(BACKUP_MARKER), [])?;
+    // Install the marked backup under the publication lock.
+    #[cfg(any(target_vendor = "apple", target_os = "linux", target_os = "android"))]
+    {
+        use rustix::fs::{renameat_with, RenameFlags, CWD};
+        match renameat_with(CWD, prepared.path(), CWD, backup, RenameFlags::NOREPLACE) {
+            Ok(()) => return Ok(()),
+            Err(error) if io::Error::from(error).kind() == io::ErrorKind::Unsupported => {}
+            Err(error) => return Err(error.into()),
+        }
+    }
+    match fs::symlink_metadata(backup) {
+        Ok(_) => {
             return Err(invalid(format!(
-                "Resource backup path contains user files: {}",
+                "Resource backup path already exists: {}",
                 backup.display()
             )));
         }
-        if dest.exists() {
-            fs::remove_dir_all(backup)?;
-        } else {
-            fs::rename(backup, dest)?;
-        }
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+        Err(error) => return Err(error),
     }
-    Ok(())
+    fs::rename(prepared.path(), backup)
+}
+
+fn publish_with_backup(stage: &Path, dest: &Path, backup: &Path) -> io::Result<()> {
+    prepare_backup(backup)?;
+    if let Err(error) = fs::rename(dest, backup.join(BACKUP_CONTENTS)) {
+        recover_previous(dest, backup)?;
+        return Err(error);
+    }
+    if let Err(error) = fs::rename(stage, dest) {
+        return match recover_previous(dest, backup) {
+            Ok(()) => Err(error),
+            Err(rollback) => Err(io::Error::new(
+                error.kind(),
+                format!(
+                    "Cannot install staged resources: {error}. Cannot restore backup: {rollback}"
+                ),
+            )),
+        };
+    }
+    fs::remove_dir_all(backup)
 }
 
 fn read_index(
@@ -599,25 +676,19 @@ fn publish(inputs: &Inputs, dest: &Path, target: Option<(ResourceTarget, bool)>)
     if unchanged {
         return stage.close();
     }
+    if !dest.exists() {
+        return fs::rename(stage.path(), dest);
+    }
     #[cfg(any(target_vendor = "apple", target_os = "linux", target_os = "android"))]
-    if dest.exists() {
+    {
         use rustix::fs::{renameat_with, RenameFlags, CWD};
-        renameat_with(CWD, stage.path(), CWD, dest, RenameFlags::EXCHANGE)?;
-        return stage.close();
-    }
-    if dest.exists() {
-        fs::rename(dest, &backup)?;
-    }
-    if let Err(error) = fs::rename(stage.path(), dest) {
-        if backup.exists() {
-            fs::rename(&backup, dest)?;
+        match renameat_with(CWD, stage.path(), CWD, dest, RenameFlags::EXCHANGE) {
+            Ok(()) => return stage.close(),
+            Err(error) if io::Error::from(error).kind() == io::ErrorKind::Unsupported => {}
+            Err(error) => return Err(error.into()),
         }
-        return Err(error);
     }
-    if backup.exists() {
-        fs::remove_dir_all(backup)?;
-    }
-    Ok(())
+    publish_with_backup(stage.path(), dest, &backup)
 }
 
 /// Stage the current package after its build script finishes generating inputs.

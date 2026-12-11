@@ -81,6 +81,93 @@ fn plan_writes_counts_and_respects_platform_settings() {
     assert_eq!(mac["include"][0]["weight"], 2);
 }
 
+#[test]
+fn desktop_phase_runs_explicit_cargo_target_only() {
+    let fixture = fixture();
+    let root = fixture.path();
+    write(
+        root,
+        "core/Cargo.toml",
+        "[package]\nname='tiny-core'\nversion='0.1.0'\nedition='2021'\n\
+         [features]\ndisplay=[]\n\
+         [[test]]\nname='screen'\npath='tests/screen.rs'\ntest=false\n",
+    );
+    write(
+        root,
+        "core/tests/screen.rs",
+        "#[test]\nfn required_display_feature() { assert!(cfg!(feature = \"display\")); }",
+    );
+    write(
+        root,
+        "core/tests/ordinary.rs",
+        "#[test]\nfn ordinary_case() { panic!(\"ordinary test ran in desktop phase\"); }",
+    );
+    write(
+        root,
+        "ci/packages.toml",
+        "[packages.tiny-core]\ndesktop-tests=[{target='screen',features=['display']}]\n",
+    );
+    let binary = env!("CARGO_BIN_EXE_foundation-ci");
+    let plan = command(root, binary, &["plan", "--packages", "tiny-core,tiny-app"]);
+    assert!(plan.status.success(), "{plan:?}");
+    let outputs = fs::read_to_string(root.join("output")).unwrap();
+    assert!(outputs
+        .lines()
+        .any(|line| line == "desktop-packages=tiny-core"));
+
+    let run = command(
+        root,
+        binary,
+        &[
+            "run",
+            "tiny-core",
+            "--profile",
+            "dev",
+            "--step",
+            "desktop-test",
+        ],
+    );
+    assert!(run.status.success(), "{run:?}");
+    assert!(String::from_utf8_lossy(&run.stdout).contains("required_display_feature ... ok"));
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn cargo_can_start_rustdoc_after_the_runner_file_is_removed() {
+    let fixture = fixture();
+    let root = fixture.path();
+    let runner = root.join("foundation-ci");
+    fs::copy(env!("CARGO_BIN_EXE_foundation-ci"), &runner).unwrap();
+    write(
+        root,
+        "ci/packages.toml",
+        "[packages.tiny-core]\nruns=['']\n",
+    );
+    write(
+        root,
+        "core/build.rs",
+        &format!("fn main() {{ std::fs::remove_file({runner:?}).unwrap(); }}"),
+    );
+    write(
+        root,
+        "core/src/lib.rs",
+        "/// ```\n/// assert_eq!(tiny_core::answer(), 42);\n/// ```\n\
+         pub fn answer() -> u32 { 42 }\n",
+    );
+    let run = command(
+        root,
+        runner.to_str().unwrap(),
+        &["run", "tiny-core", "--profile", "dev", "--step", "test"],
+    );
+    assert!(!runner.exists(), "the build removed the running executable");
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert!(String::from_utf8_lossy(&run.stdout).contains("1 passed"));
+}
+
 /// A wasm group package sets `test = "off"` because its checks are the recipe
 /// build and clippy steps. The shard must still select it, so the macOS job
 /// runs those steps (issue #1461). A plain `test = "off"` package stays out.
@@ -296,6 +383,31 @@ fn plan_rejects_an_unexplained_opt_out() {
 }
 
 #[test]
+fn plan_checks_powerset_exclusion_names() {
+    let fixture = fixture();
+    let root = fixture.path();
+    let binary = env!("CARGO_BIN_EXE_foundation-ci");
+    let plan = |feature| {
+        write(
+            root,
+            "ci/packages.toml",
+            &format!(
+                "[defaults]\npowerset=true\n[packages.tiny-core]\npowerset-exclude=['{feature}']\n"
+            ),
+        );
+        command(root, binary, &["plan", "--packages", "tiny-core"])
+    };
+
+    let output = plan("linux");
+    assert!(output.status.success(), "{output:?}");
+
+    let output = plan("typo");
+    assert!(!output.status.success());
+    assert!(String::from_utf8_lossy(&output.stderr)
+        .contains("tiny-core: powerset-exclude names undefined feature \"typo\""));
+}
+
+#[test]
 fn build_groups_follow_configured_paths_and_member_references() {
     let dir = fixture();
     let root = dir.path();
@@ -422,6 +534,7 @@ fn manifest_consumer_change_selects_the_configured_contract_group() {
 fn shard_execution_continues_and_reports_failures_at_the_end() {
     let dir = fixture();
     let root = dir.path();
+    write(root, "ci/packages.toml", "[defaults]\n");
     write(
         root,
         "core/src/lib.rs",
@@ -589,7 +702,7 @@ fn source_guard_checks_production_code_and_its_allowlist() {
     assert!(String::from_utf8_lossy(&unused.stderr).contains("unused"));
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 #[test]
 fn feature_powerset_requires_single_features_and_groups() {
     use std::os::unix::fs::PermissionsExt;
@@ -861,8 +974,8 @@ fn fixture_commit(dir: &Path) {
 #[test]
 fn pinned_submodule_installs_a_baked_copy_and_preserves_existing_files() {
     let fixture = tempfile::tempdir().unwrap();
-    let root = fixture.path().join("checkout");
-    let baked = fixture.path().join("baked");
+    let root = fixture.path().join("checkout space & literal");
+    let baked = fixture.path().join("baked space %PATH% !");
     let name = "tools/source";
     let repo = baked.join(name);
     for dir in [&root, &repo] {
@@ -904,17 +1017,14 @@ fn pinned_submodule_installs_a_baked_copy_and_preserves_existing_files() {
     )
     .unwrap();
     let visit = |mode: &str| {
-        command(
-            &root,
-            env!("CARGO_BIN_EXE_foundation-ci"),
-            &[
-                "link-submodules",
-                "--lock",
-                lock.to_str().unwrap(),
-                "--mode",
-                mode,
-            ],
-        )
+        Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+            .current_dir(&root)
+            .env("GIT_ALLOW_PROTOCOL", "file")
+            .args(["link-submodules", "--lock"])
+            .arg(&lock)
+            .args(["--mode", mode])
+            .output()
+            .expect("run the baked submodule fixture")
     };
     write(&root, &format!("{name}/user.txt"), "keep");
     assert!(!visit("symlink").status.success());
@@ -941,4 +1051,82 @@ fn pinned_submodule_installs_a_baked_copy_and_preserves_existing_files() {
     );
     assert!(root.join(name).read_link().is_err());
     assert!(visit("submodule").status.success());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn run_keeps_rustdoc_available_after_replacing_the_runner() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let fixture = tempfile::tempdir().unwrap();
+    let root = fixture.path();
+    write(root, "ci/packages.toml", "[defaults]\n");
+    write(
+        root,
+        "Cargo.toml",
+        "[package]\nname='replaced-ci-runner-fixture'\nversion='0.1.0'\nedition='2021'\n",
+    );
+    write(
+        root,
+        "src/lib.rs",
+        "/// ```\n/// assert_eq!(replaced_ci_runner_fixture::answer(), 42);\n/// ```\npub fn answer() -> u8 { 42 }\n",
+    );
+    let runner = root.join("foundation-ci");
+    fs::copy(env!("CARGO_BIN_EXE_foundation-ci"), &runner).unwrap();
+    write(
+        root,
+        "bin/cargo",
+        r#"#!/bin/sh
+set -eu
+if [ "$1" = metadata ]; then
+    "$FIXTURE_CARGO" "$@"
+    mv "$FIXTURE_RUNNER" "$FIXTURE_RUNNER.old"
+    rm "$FIXTURE_RUNNER.old"
+    printf 'replaced\n' > "$FIXTURE_RUNNER"
+else
+    exec "$FIXTURE_CARGO" "$@"
+fi
+"#,
+    );
+    fs::set_permissions(root.join("bin/cargo"), fs::Permissions::from_mode(0o700)).unwrap();
+    let path = std::env::join_paths(
+        std::iter::once(root.join("bin")).chain(
+            std::env::var_os("PATH")
+                .iter()
+                .flat_map(std::env::split_paths),
+        ),
+    )
+    .unwrap();
+    let scratch = root.join("runner-scratch");
+    fs::create_dir(&scratch).unwrap();
+    let output = Command::new(&runner)
+        .current_dir(root)
+        .env("PATH", path)
+        .env("TMPDIR", &scratch)
+        .env("FIXTURE_CARGO", env!("CARGO"))
+        .env("FIXTURE_RUNNER", &runner)
+        .env_remove("RUSTDOC")
+        .env_remove("EWE_RUSTDOC_REAL")
+        .args([
+            "run",
+            "replaced-ci-runner-fixture",
+            "--step",
+            "test",
+            "--profile",
+            "dev",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(fs::read_to_string(&runner).unwrap(), "replaced\n");
+    assert!(fs::read_dir(scratch).unwrap().all(|entry| !entry
+        .unwrap()
+        .file_name()
+        .to_string_lossy()
+        .starts_with("foundation-ci-rustdoc-")));
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success() && stdout.contains("src/lib.rs - answer"),
+        "{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }

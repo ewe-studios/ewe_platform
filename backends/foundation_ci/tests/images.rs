@@ -457,7 +457,16 @@ fn vm_logs_preserve_completed_files_and_distinguish_absence() {
         (
             "docker",
             r#"#!/bin/sh
-if test "$1" = container; then printf '%064d running\n' 0; else printf host; printf diagnostic >&2; fi
+case "$1" in
+    container) printf '%064d running\n' 0 ;;
+    logs) printf host; printf diagnostic >&2 ;;
+    exec)
+        printf '%s\n' "$@" >> screen-calls
+        if test "$BOOT_SCREEN_RESPONSE" != good; then exit 44; fi
+        printf 'P6\n1 1\n255\nabc'
+        ;;
+    *) exit 127 ;;
+esac
 "#,
         ),
         (
@@ -478,11 +487,12 @@ case "$*" in *versions.txt*) exit 44 ;; *) printf 'guest\000log\377'; printf dia
             .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
     )
     .unwrap();
-    let invoke = |os: &str, response: &str| {
+    let invoke = |os: &str, response: &str, screen_response: &str, options: &[&str]| {
         Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
             .current_dir(root)
             .env("PATH", &path)
             .env("RESPONSE", response)
+            .env("BOOT_SCREEN_RESPONSE", screen_response)
             .args([
                 "task",
                 "run",
@@ -494,6 +504,7 @@ case "$*" in *versions.txt*) exit 44 ;; *) printf 'guest\000log\377'; printf dia
                 "--out",
                 "output",
             ])
+            .args(options)
             .output()
             .unwrap()
     };
@@ -501,7 +512,7 @@ case "$*" in *versions.txt*) exit 44 ;; *) printf 'guest\000log\377'; printf dia
     fs::create_dir(&out).unwrap();
     fs::write(out.join("versions.txt"), "old").unwrap();
     for os in ["windows", "macos"] {
-        let result = invoke(os, "good");
+        let result = invoke(os, "good", "good", &[]);
         assert!(
             result.status.success(),
             "{}",
@@ -513,14 +524,51 @@ case "$*" in *versions.txt*) exit 44 ;; *) printf 'guest\000log\377'; printf dia
         assert!(!out.join("versions.txt").exists());
         let host = fs::read_to_string(out.join("container.log")).unwrap();
         assert!(host.contains("host") && host.contains("diagnostic"));
-        assert_eq!(invoke(os, "255").status.code(), Some(255));
+        assert_eq!(invoke(os, "255", "good", &[]).status.code(), Some(255));
         assert_eq!(
             fs::read(out.join("provision.log")).unwrap(),
             b"guest\0log\xff"
         );
     }
+    check_windows_boot_capture(root, &out, invoke);
     let probes = fs::read_to_string(root.join("probes")).unwrap();
     assert!(probes.contains("CopyTo") && probes.contains("exec cat"));
+}
+
+#[cfg(unix)]
+fn check_windows_boot_capture(
+    root: &std::path::Path,
+    out: &std::path::Path,
+    invoke: impl Fn(&str, &str, &str, &[&str]) -> std::process::Output,
+) {
+    assert!(!root.join("screen-calls").exists());
+    for (os, screen_response, captures) in [
+        ("macos", "good", false),
+        ("windows", "missing", false),
+        ("windows", "good", true),
+    ] {
+        let capture = invoke(
+            os,
+            "255",
+            screen_response,
+            &[
+                "--boot-screen",
+                "--boot-screen-seconds",
+                "3",
+                "--boot-screen-bytes",
+                "1024",
+            ],
+        );
+        assert_eq!(capture.status.code(), Some(255));
+        assert_eq!(out.join("boot-screen.ppm").exists(), captures);
+    }
+    assert_eq!(
+        fs::read(out.join("boot-screen.ppm")).unwrap(),
+        b"P6\n1 1\n255\nabc",
+    );
+    let screen_calls = fs::read_to_string(root.join("screen-calls")).unwrap();
+    assert_eq!(screen_calls.matches("/run/shm/monitor.sock").count(), 4);
+    assert!(screen_calls.ends_with("boot-screen\n3\n1024\n"));
 }
 
 #[cfg(unix)]
@@ -765,7 +813,7 @@ esac
             "windows",
             "C:/platform-images/exec.ps1",
             "pwsh -NoProfile -File",
-            "$ErrorActionPreference = 'Stop'\n$PSNativeCommandUseErrorActionPreference = $true\nSet-Location -LiteralPath 'work dir'\n",
+            "Set-Location -LiteralPath 'work dir'\n",
         ),
         (
             "macos",
@@ -781,16 +829,42 @@ esac
             "{}",
             String::from_utf8_lossy(&output.stderr)
         );
-        assert_eq!(
-            fs::read_to_string(root.join("script")).unwrap(),
-            format!("{prologue}{body}")
-        );
+        let script = fs::read_to_string(root.join("script")).unwrap();
+        if os == "windows" {
+            assert!(script.contains("$PSNativeCommandUseErrorActionPreference = $true"));
+            assert!(script.contains("[Environment]::GetEnvironmentVariable('Path', 'Machine')"));
+            assert!(script.ends_with(&format!("{prologue}{body}")));
+        } else {
+            assert_eq!(script, format!("{prologue}{body}"));
+        }
         let calls = fs::read_to_string(root.join("calls")).unwrap();
         assert!(calls.contains(remote), "{calls}");
         assert!(calls.contains(command), "{calls}");
         fs::remove_file(root.join("script")).unwrap();
         fs::remove_file(root.join("calls")).unwrap();
     }
+}
+
+#[cfg(windows)]
+#[test]
+fn vm_exec_refreshes_the_machine_path_and_keeps_process_paths() {
+    let setup = include_str!("../src/images/vm/windows-build-environment.ps1");
+    let probe = format!(
+        r#"$env:Path = 'C:\process-only'
+{setup}
+if (!(Get-Command where.exe -CommandType Application)) {{ exit 1 }}
+if ('C:\process-only' -notin ($env:Path -split ';')) {{ exit 2 }}
+"#
+    );
+    let output = std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &probe])
+        .output()
+        .expect("start Windows PowerShell");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[cfg(unix)]

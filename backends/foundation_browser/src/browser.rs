@@ -14,7 +14,8 @@ use std::path::Path;
 use std::time::Duration;
 
 use foundation_context::Ctx;
-use serde_json::Value;
+use serde::Deserialize;
+use serde_json::{json, Value};
 
 use crate::backend::Backend;
 use crate::bidi::backend::BiDiBackend;
@@ -41,6 +42,26 @@ impl CtxSource<'_> {
             Self::Borrowed(ctx) => ctx,
         }
     }
+}
+
+/// Measurements from one named element in a browser document.
+#[derive(Debug, Deserialize)]
+pub struct ElementObservation {
+    /// The text in this element.
+    pub text: String,
+    /// Bounds in viewport pixels.
+    pub bounds: crate::Rect,
+    /// An identity token scoped to this document and runtime instance.
+    pub identity: u64,
+}
+
+/// Measurements from a single browser document.
+#[derive(Debug, Deserialize)]
+pub struct DocumentObservation {
+    /// The time origin of the observed document.
+    pub document: String,
+    /// One result per selector, in the same order as the request.
+    pub elements: Vec<Option<ElementObservation>>,
 }
 
 /// A launched browser: the process + the JSON-RPC engine over its socket.
@@ -200,6 +221,42 @@ impl Page<'_> {
     /// Protocol error, or a thrown exception surfaced as [`BrowserError::Protocol`].
     pub fn eval(&self, expression: &str) -> Result<Value> {
         self.backend.evaluate(expression)
+    }
+
+    /// Read element text, bounds, and identity from the Ewe browser runtime.
+    ///
+    /// # Errors
+    /// The runtime is unavailable, a selector is invalid, or the result is invalid.
+    pub fn observe_elements(&self, selectors: &[&str]) -> Result<DocumentObservation> {
+        let selectors = json!(selectors);
+        let value = self.eval(&format!(
+            "FoundationUiObservation.observeElements({selectors})"
+        ))?;
+        Ok(serde_json::from_value(value)?)
+    }
+
+    /// Wait for a named element to expose text different from `previous`.
+    ///
+    /// A change that has already arrived also satisfies this check.
+    ///
+    /// # Errors
+    /// A protocol error or an expired wait budget.
+    pub fn wait_for_text_change(
+        &self,
+        selector: &str,
+        previous: &str,
+        timeout: Duration,
+    ) -> Result<String> {
+        let timeout_ms = timeout.as_millis().try_into().unwrap_or(u64::MAX);
+        let selector = json!(selector);
+        let previous = json!(previous);
+        let value = self.eval(&format!(
+            "FoundationUiObservation.waitForTextChange({selector}, {previous}, {{timeoutMs: {timeout_ms}}})"
+        ))?;
+        serde_json::from_value::<Option<String>>(value)?.ok_or_else(|| BrowserError::Timeout {
+            op: format!("wait for text change in {selector}"),
+            after_ms: timeout_ms,
+        })
     }
 
     /// Capture a PNG screenshot to `path`.
