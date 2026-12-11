@@ -1243,12 +1243,12 @@ async fn launch_spec(
         Some(progress) => {
             driver
                 .check_kernel_with_progress(ctx.clone(), spec.kernel.clone(), progress)
-                .await?
+                .await?;
         }
         None => {
             driver
                 .check_kernel(ctx.clone(), spec.kernel.clone())
-                .await?
+                .await?;
         }
     }
     Ok(spec)
