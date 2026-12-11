@@ -205,11 +205,13 @@ fn produce_bundles(
     tools: &Tools<'_>,
     packages: &[Package],
     app: &Package,
-    private: &Path,
     tree: &Path,
     entry: &Path,
     compact: bool,
 ) -> io::Result<Vec<(String, PathBuf)>> {
+    let private = tree
+        .parent()
+        .ok_or_else(|| io::Error::other("Missing private directory"))?;
     let mut artifacts = produce_modules(options, tools, packages, app, private, tree)?;
     artifacts.push(write_bundle(
         entry,
@@ -313,14 +315,7 @@ pub(super) fn prepare(
         offline,
     )?;
     artifacts.extend(produce_bundles(
-        options,
-        &tools,
-        &packages,
-        app,
-        private.path(),
-        &tree,
-        &entry,
-        compact,
+        options, &tools, &packages, app, &tree, &entry, compact,
     )?);
     let host_bindings = &tools.private_bindings;
     let generated = tempfile::Builder::new()
