@@ -1251,6 +1251,16 @@ The sender checks source inactivity before it sends another chunk.
 This preserves the idle error when the authority closes a stalled request.
 The whole publication still has a separate deadline.
 
+### Select a program preset from the installed release
+
+The original resolver accepted one service name and one agent manifest.
+A plain Python program exposed that restriction.
+A trusted catalog row now supplies the startup arguments and the allowed project file.
+The host compares the client row with its own catalog.
+The host also verifies the file checksum, port, and arguments before starting the program.
+The client selects a usable driver that has a compatible catalog row.
+An explicit image tag remains available for projects that use their own base image.
+
 ### Verify the enrolled user
 
 A successful sandbox list proves that Access accepted a credential. It does not identify the browser account.

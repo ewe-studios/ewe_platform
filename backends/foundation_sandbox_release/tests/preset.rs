@@ -36,6 +36,7 @@ fn rows() -> Vec<PresetEntry> {
     ]
     .into_iter()
     .map(|artifacts| PresetEntry {
+        program: None,
         base: AGENT_RPC_BASE.to_string(),
         arch: GuestArch::X86_64,
         artifacts,
@@ -177,4 +178,56 @@ fn v4_catalog_carries_presets_without_changing_legacy_catalogs() {
     );
     catalog.presets.push(unsupported);
     assert_eq!(catalog.validate(None), Err(CatalogError::InvalidPreset));
+}
+
+#[test]
+fn program_recipe_resolves_by_name_and_version_and_checks_the_project_member() {
+    use foundation_sandbox_release::preset::ProgramRecipe;
+    let mut entries = rows();
+    let mut program = entries[0].clone();
+    program.base = "ewe/http-identity:1.0.0".into();
+    program.program = Some(ProgramRecipe {
+        file: "server.py".into(),
+        command: vec!["/usr/local/bin/python3".into(), "server.py".into()],
+        port: 8090,
+    });
+    let mut standalone = super::full_v3_catalog();
+    standalone.version = foundation_sandbox_release::PROGRAM_CATALOG_VERSION;
+    standalone.presets.push(program.clone());
+    assert!(standalone
+        .validate_complete(&standalone.release_tag)
+        .is_ok());
+    standalone.version = foundation_sandbox_release::PRESET_CATALOG_VERSION;
+    assert!(standalone.validate(None).is_err());
+    entries.push(program.clone());
+    let resolve = |entries: &[PresetEntry], reference| {
+        resolve_preset(
+            entries,
+            reference,
+            PresetPlatform::Docker,
+            GuestArch::X86_64,
+        )
+        .cloned()
+    };
+    assert_eq!(
+        resolve(&entries, PresetReference::Preset("http_identity")),
+        Ok(program.clone())
+    );
+    assert_eq!(
+        resolve(&entries, PresetReference::Base("ewe/http-identity:1.0.0")),
+        Ok(program)
+    );
+    for member in [
+        "../server.py",
+        "/tmp/server.py",
+        "manifest.json",
+        "Sandboxfile",
+        "a/b",
+    ] {
+        entries.last_mut().unwrap().program.as_mut().unwrap().file = member.into();
+        assert_eq!(
+            resolve(&entries, PresetReference::Preset("http_identity")),
+            Err(PresetResolutionError::InvalidArtifact)
+        );
+    }
 }

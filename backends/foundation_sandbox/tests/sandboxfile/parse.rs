@@ -358,3 +358,20 @@ fn parse_agent_rpc_release_base_without_image_prefix() {
         assert!(Sandboxfile::parse(&format!("FROM ewe/agent-rpc:{invalid}\n")).is_err());
     }
 }
+
+#[test]
+fn versioned_program_presets_keep_their_selector_separate_from_local_image_tags() {
+    let name = "ewe/http-identity:1.0.0";
+    for (selector, expected) in [
+        (name.to_string(), BaseRef::Preset(name.to_string())),
+        (
+            format!("image:{name}"),
+            BaseRef::Image(ImageRef::Tag(name.to_string())),
+        ),
+    ] {
+        let source = format!("FROM {selector}\n");
+        let recipe = Sandboxfile::parse(&source).unwrap();
+        assert_eq!(recipe.steps[0].kind, StepKind::From(expected));
+        assert_eq!(recipe.print(), source);
+    }
+}
