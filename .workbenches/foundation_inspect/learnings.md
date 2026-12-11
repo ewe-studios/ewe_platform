@@ -63,3 +63,9 @@ The direct rule serves tools that cannot load WebAssembly and improves warm resp
 - Visible text and bounds do not supply semantic heading levels.
 - Native window reports preserve the window identity in rule evidence.
 - A native window without prose structure cannot supply separator counts for the em-dash rule.
+
+## Mobile report boundaries
+
+- Android measures named elements in the selected window and captures the full display.
+- XCTest supplies a capture of the retained iOS window and reports bounds in points.
+- The Rust decoder reads capture dimensions from the Portable Network Graphics (PNG) header.

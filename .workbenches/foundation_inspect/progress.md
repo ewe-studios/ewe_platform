@@ -53,3 +53,9 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 - The contract distinguishes missing elements, missing bounds, and unavailable heading levels.
 - Both contract tests pass with a native Rust build and the shared dependency cache.
 - Native window evidence without an outline returns an unknown skipped-heading result.
+
+## Rust mobile adapter
+
+- The mobile adapter reads the typed window report and capture metadata from each device observer.
+- The Android Gradle repeat provides two live reports from the same window and two 1080 by 2400 pixel images.
+- The Rust adapter reads both Android reports and confirms the text change, bounds, and full-display scope.

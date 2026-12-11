@@ -7332,6 +7332,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_mobile"
+version = "0.0.1"
+dependencies = [
+ "foundation_inspect",
+ "serde_json",
+]
+
+[[package]]
 name = "foundation_nativeapis"
 version = "0.0.18"
 dependencies = [
