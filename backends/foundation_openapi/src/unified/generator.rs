@@ -1063,7 +1063,21 @@ pub fn rewrite_umbrella_for_split_str(
     // Each group feature now enables its crate. The `<provider>_<group>` key
     // stays exactly the same name callers already pass.
     for (feature, crate_name, _) in &group_entries {
-        set_feature(features, feature, str_array(&[format!("dep:{crate_name}")]));
+        let mut entries = vec![format!("dep:{crate_name}")];
+        // Retain the optional adapters used by hand-written calls in this group.
+        if let Some(existing) = features.get(feature).and_then(toml_edit::Item::as_array) {
+            let generated_prefix = format!("dep:foundation_{provider_feature}_");
+            entries.extend(
+                existing
+                    .iter()
+                    .filter_map(|value| value.as_str())
+                    .filter(|value| {
+                        value.starts_with("dep:") && !value.starts_with(&generated_prefix)
+                    })
+                    .map(str::to_string),
+            );
+        }
+        set_feature(features, feature, str_array(&entries));
     }
 
     // Drop stale group features whose group no longer exists.
@@ -1202,6 +1216,7 @@ struct StrictRules {
 
 /// Unified generator that produces cohesive per-endpoint units.
 pub struct UnifiedGenerator {
+    group_features: bool,
     output_dir: PathBuf,
     /// Optional override: write files directly to this directory instead of
     /// `output_dir.join(provider)`. Used for providers split into their own
@@ -1313,17 +1328,34 @@ pub fn group_crate_manifest(
     )
     .unwrap();
     writeln!(manifest, "foundation_macros = {{ workspace = true }}").unwrap();
-    writeln!(
-        manifest,
-        "foundation_netio = {{ path = \"../../foundation_netio\", version = \"{netio}\", default-features = false, features = [\"ssl\", \"multi\"] }}"
-    )
-    .unwrap();
     writeln!(manifest, "serde = {{ workspace = true }}").unwrap();
     writeln!(manifest, "serde_json = {{ workspace = true }}").unwrap();
     // The generated module derives `foundation_macros::JsonHash`, whose
     // expansion uses `sha2` for the digest and `base85rs` for the encoding.
     writeln!(manifest, "base85rs = \"0.1\"").unwrap();
     writeln!(manifest, "sha2 = {{ workspace = true }}").unwrap();
+    writeln!(manifest).unwrap();
+    writeln!(
+        manifest,
+        "[target.'cfg(not(target_family = \"wasm\"))'.dependencies]"
+    )
+    .unwrap();
+    writeln!(
+        manifest,
+        "foundation_netio = {{ path = \"../../foundation_netio\", version = \"{netio}\", default-features = false, features = [\"ssl\", \"multi\"] }}"
+    )
+    .unwrap();
+    writeln!(manifest).unwrap();
+    writeln!(
+        manifest,
+        "[target.'cfg(target_family = \"wasm\")'.dependencies]"
+    )
+    .unwrap();
+    writeln!(
+        manifest,
+        "foundation_netio = {{ path = \"../../foundation_netio\", version = \"{netio}\", default-features = false, features = [\"std\", \"standard\", \"wasm-fetch\"] }}"
+    )
+    .unwrap();
     writeln!(manifest).unwrap();
     writeln!(manifest, "[lints]").unwrap();
     writeln!(manifest, "workspace = true").unwrap();
@@ -1410,9 +1442,20 @@ impl UnifiedGenerator {
             sibling_crates_dir: None,
             typed_unions: std::collections::BTreeSet::new(),
             strict: StrictRules::default(),
+            group_features: true,
             shared_types_only: false,
             common_import_path: None,
         }
+    }
+
+    /// Keep all operation groups under the provider Cargo feature.
+    ///
+    /// The caller declares that feature in its manifest. By default, each group
+    /// has a separate feature. Split-crate providers keep their crate features.
+    #[must_use]
+    pub fn with_provider_feature_only(mut self) -> Self {
+        self.group_features = false;
+        self
     }
 
     /// Names the import path of the common API types in the generated shared
@@ -1641,7 +1684,7 @@ impl UnifiedGenerator {
             )
         };
 
-        if cargo_toml_path.exists() {
+        if self.group_features && cargo_toml_path.exists() {
             update_cargo_toml(provider, &analysis.groups, &cargo_toml_path).map_err(|e| {
                 GenError::WriteFile {
                     path: cargo_toml_path.display().to_string(),
@@ -1970,7 +2013,7 @@ impl UnifiedGenerator {
         // In split mode the group is its own crate, so the umbrella feature gate
         // (and its doc line) do not exist; the crate is pulled in by the feature
         // on the umbrella manifest instead.
-        if self.groups_dir.is_none() {
+        if self.groups_dir.is_none() && self.group_features {
             writeln!(out, "//! Feature flag: `{provider_safe}_{safe_name} `")?;
             writeln!(out)?;
             writeln!(out, "#![cfg(feature = \"{provider_safe}_{safe_name}\")]")?;
@@ -3224,7 +3267,6 @@ impl UnifiedGenerator {
 
     /// Generate provider mod.rs with feature guards.
     /// Generate `mod.rs` inside `generated/` that declares all sub-modules.
-    #[allow(clippy::unused_self)] // Kept on `self` so it sits with the other generator methods.
     fn generate_provider_mod(
         &self,
         provider: &str,
@@ -3264,7 +3306,9 @@ impl UnifiedGenerator {
             if !seen_modules.insert(safe_name.clone()) {
                 continue; // duplicate module name — skip
             }
-            writeln!(out, "#[cfg(feature = \"{feature_name:}_{safe_name:}\")]")?;
+            if self.group_features {
+                writeln!(out, "#[cfg(feature = \"{feature_name:}_{safe_name:}\")]")?;
+            }
             writeln!(out, "pub mod {safe_name:};")?;
         }
 

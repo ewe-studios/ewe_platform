@@ -5,6 +5,8 @@
 //! traits inside [`foundation_compact::SendWrapper`]. The assertion is sound on
 //! single-threaded wasm.
 
+#[cfg(feature = "cloudflare-grants")]
+pub mod grants;
 mod http;
 mod index_do;
 mod sandbox_do;
@@ -18,8 +20,8 @@ use worker::js_sys::futures::JsFuture;
 use worker::wasm_bindgen::{JsCast, JsValue};
 
 use crate::shared::cloudflare::{
-    CloudflareConfig, CloudflareHost, ContainerApi, ContainerStart, DoAlarm, DoRecordStore,
-    SandboxIndex, bounded_port_error_message, port_error_from_text,
+    bounded_port_error_message, port_error_from_text, CloudflareConfig, CloudflareHost,
+    ContainerApi, ContainerStart, DoAlarm, DoRecordStore, SandboxIndex,
 };
 use crate::shared::cloudflare::{PortError, PortRequest, PortResponse};
 use crate::shared::control::{RecordStore, RecordWriter, StoreRecordWriter};
@@ -52,7 +54,7 @@ pub fn sandbox_object_stub(
     binding: &str,
     name: &str,
 ) -> worker::Result<worker::Stub> {
-    use crate::project_deploy::{DURABLE_OBJECT_LOCATION_HINT_BINDING, DurableObjectLocationHint};
+    use crate::project_deploy::{DurableObjectLocationHint, DURABLE_OBJECT_LOCATION_HINT_BINDING};
 
     let namespace = env.durable_object(binding)?;
     let key = JsValue::from(DURABLE_OBJECT_LOCATION_HINT_BINDING);

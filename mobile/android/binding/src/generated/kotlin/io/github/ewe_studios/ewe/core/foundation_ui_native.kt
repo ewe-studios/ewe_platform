@@ -11057,7 +11057,8 @@ public object FfiConverterTypeHostDeviceFailure: FfiConverterRustBuffer<HostDevi
 enum class NativePlatform {
     
     IOS,
-    ANDROID;
+    ANDROID,
+    DESKTOP;
 
     
 

@@ -21,7 +21,12 @@ Run your server for **{{ PROJECT_NAME }}**, or use a compatible endpoint that yo
 Change the server address with the `server` launch option.
 The emulator reaches the development computer at `10.0.2.2`.
 The app permits Hypertext Transfer Protocol (HTTP) to that address in both builds. Use Hypertext Transfer Protocol Secure (HTTPS) for other addresses.
-The screen loads from `GET /open-count`. Tap **Refresh** to send `server:refresh_count`.
+The screen requests the native representation from `GET /` by default.
+The read-only launcher requires a local SDK candidate with the negotiated index API.
+See the [mobile SDK release issue](https://github.com/ewe-studios/ewe_platform/issues/1731).
+Use the `index_path` launch extra to select a different view route.
+For the action-backed Todo sample, pass `--es index_path /open-count --es server_actions refresh_count`.
+Tap **Refresh** in that sample to send `server:refresh_count`.
 Change the route and action in `MainActivity.kt`.
 {% endif %}
 Build and install the application. Start the activity with the Android Debug Bridge (adb).

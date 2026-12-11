@@ -443,7 +443,7 @@ mod real {
         let Some(docker) = docker() else {
             return;
         };
-        let directory = crate::images::support::TempDir::new("image-python");
+        let directory = crate::image_directory::TempDir::new("image-python");
         let mut image_host = host.clone();
         Arc::make_mut(&mut image_host.config).cache_dir = directory.path().join("cache");
         let store = ImageStore::new(ctx.clone(), image_host);
@@ -525,7 +525,7 @@ mod real {
         let Some((ctx, host)) = usable_host() else {
             return;
         };
-        let directory = crate::images::support::TempDir::new("image-limit");
+        let directory = crate::image_directory::TempDir::new("image-limit");
         let tar = directory.path().join("big.tar");
         make_sparse_tar(&tar, 64 * 1024 * 1024);
         let mut image_host = host.clone();

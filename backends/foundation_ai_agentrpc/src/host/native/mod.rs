@@ -74,6 +74,13 @@ impl NativeHost {
             ));
         }
 
+        if config.ingress_http1 && !matches!(config.security, NativeSecurity::IngressBearer { .. })
+        {
+            return Err(state_error(
+                "ingress_http1 requires the ingress bearer policy",
+            ));
+        }
+
         if let NativeSecurity::IngressBearer { token } = &config.security {
             if token.is_empty() || !token.expose().bytes().all(|byte| byte.is_ascii_graphic()) {
                 return Err(state_error(

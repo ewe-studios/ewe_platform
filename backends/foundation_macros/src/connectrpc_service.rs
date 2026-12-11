@@ -388,7 +388,7 @@ fn to_pascal_case(name: &str) -> String {
         })
         .collect()
 }
-fn to_snake_case(name: &str) -> String {
+pub(crate) fn to_snake_case(name: &str) -> String {
     let mut result = String::with_capacity(name.len() + 4);
     let chars: Vec<char> = name.chars().collect();
     let len = chars.len();

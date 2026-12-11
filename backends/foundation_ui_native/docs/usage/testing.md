@@ -1,0 +1,143 @@
+# Test a remote view
+
+## Observe an Android application
+
+Use `foundation_ui_native::tasks::device::android::Screen` for device launch, accessibility observation, and screenshots.
+Pass the selected device command and application package when you create the screen.
+Use `launch_launcher` for the normal entry point or `launch_component` for an explicit activity.
+Both launch methods accept string intent extras.
+
+Call `observe_named` with the accessibility report path and application element names.
+The result contains the focused window identifier, named text and bounds, and visible text.
+The screen removes the temporary report after success and failure.
+Call `screenshot_to` with a host path to save a display capture as a PNG file.
+Keep package building and fixture content in the test driver.
+Use `install_package` and `uninstall_package` for direct package control.
+Use `InstalledPackage::open` and `close` when a package spans several observations.
+Use `with_installed_package` when the package should be removed after the work, including failed installation.
+Use `ReverseForward` when a server-backed app needs a host port mapping across several observations.
+Call `close` to remove that mapping. Use `with_reverse` for a mapping limited to one operation.
+
+The Android Hello acceptance driver uses the normal launcher for embedded content.
+It uses the explicit activity and a `server` extra for server-backed content.
+Both paths use the same selected device and generic screen support.
+
+`EweTheme.fromAsset` reads a theme from an Android asset path.
+It delegates to `fromManifest` and reports missing files or invalid JSON to its caller.
+
+## Build Swift sources from Cargo
+
+Enable the `tasks` feature on a Cargo build dependency on `foundation_ui_native`.
+In `build.rs`, supply your project directory, Swift source paths, module name, and output path to `tasks::swift::SwiftBuild`.
+Set the target triple and Apple software development kit (SDK) when you cross-compile for an Apple target.
+Initialize the Valtron pool with the host context.
+Run the task with a host `TaskContext` that contains `TaskEnv` and `NativeBuildEnv`.
+Add a Cargo change directive for each source and configuration file that the compiler uses.
+
+Use `tasks::swift::RustSwiftFramework` when the Swift project also needs a Rust library.
+Pass the static archive, dynamic library, UniFFI generator, and configuration from your build.
+Use a generator built with `bindgen-cli` so it uses the explicit component roots without calling Cargo.
+If the project uses nightly Cargo, it can declare the libraries as artifact dependencies.
+The build script can then generate bindings and package the library after Cargo finishes those dependencies.
+Use a dedicated output directory. The task replaces it with the generated Swift sources and XCFramework.
+
+Use `tasks::fixture::FixtureBuild` to prepare Rust-backed iOS or Android fixtures.
+Pass the Cargo package manifests, an output directory, and the platforms to prepare.
+The task reads package identities from Cargo and module settings from the packages' `uniffi.toml` files.
+Use `--binding-dependency` for each additional package that supplies types to the generated bindings.
+The command prints the generated artifact directories as JavaScript Object Notation (JSON).
+Use `native-task task run native:fixture:prepare --help` for the command options.
+
+Run the iOS Hello cases from the checkout on macOS with Xcode and the simulator runtime installed.
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+export EWE_IOS_DESTINATION="platform=iOS Simulator,id=<simulator-id>"
+cargo test --locked --profile uat -p foundation_ui_native --features desktop-test,hello-server \
+  --test hello_spec -- --test-threads=1 ios:: ios_example::
+```
+
+The first applicable Hello case prepares its platform after Cargo builds the test executable.
+Later cases in the same process reuse the generated files.
+The iOS library depends on `foundation_ui_native`. Its build script locates the workspace for fixture preparation.
+Set `EWE_HELLO_IOS_ARTIFACTS` to use a directory with a prepared Swift binding and framework.
+
+## Observe an iOS application
+
+Use `foundation_ui_native::tasks::device::ios::Simulator` with an injected task context and an Xcode destination.
+Build a command with `test_command`, including the project, scheme, test name, derived data path, and result bundle path.
+Use `run` for a complete test or `supervise` while the test reports observations.
+The task runner stops the simulator test when its observation work fails or is cancelled.
+Keep the result bundle path inside the test fixture so failure cleanup preserves the complete result.
+
+Use `EweTheme(resource:bundle:subdirectory:)` to load a named JavaScript Object Notation (JSON) theme from an application bundle.
+It throws when the resource is missing and returns JSON decoding errors to the caller.
+Use `ApplicationWindow.waitForText` to bind named text and bounds to one application window.
+Use `ApplicationWindow.attach` to save those values with a screenshot of that same window.
+Use a simulator display screenshot only when the test needs the full display, and label it as a display capture.
+
+Both Apple observers use `EweObservationSupport` for shared request types and validation.
+The `ewe_apple_observer_sources` Cargo package exposes the canonical Swift sources to Rust.
+It lets standalone Cargo consumers build the macOS observer without an `ewe_platform` checkout.
+Publish `ewe_apple_observer_sources` before `foundation_ui_native`.
+
+Use `foundation_ui_native::test_infrastructure::ServerStub` as the remote service for an acceptance test.
+Enable the `test-infrastructure` feature on your development dependency. Set the path to your local platform checkout.
+
+```toml
+[dev-dependencies]
+foundation_ui_native = { path = "../ewe_platform/backends/foundation_ui_native", features = ["test-infrastructure"] }
+```
+
+1. Install the test host effects in a context. Pass that context to `ServerStub::start`.
+   The stub opens an available loopback port. Supply a stream identifier and path when the scenario needs updates.
+2. Use `register_view` to serve a response based on the incoming request.
+   Render with the normal application or fixture view. Use the framework response writer.
+   Use `register_asset` for static files. Use `prepare` to install a response under `/app/` after startup.
+3. Give the stub's `endpoint()` to the ordinary application launcher.
+   Keep application observations and scenario assertions in the acceptance test.
+4. Wait for a subscription before publishing a change. Use the framework writers to prepare the update messages.
+5. Use `exchanges()` to inspect requests and their selected responses in arrival order.
+   Use `drain_selected()` to remove selected exchanges while retaining pending requests.
+   Use `publications()` to inspect the messages and positions submitted to the stream.
+6. Await `shutdown()` after the scenario. It closes the stream and clears the routes and history.
+
+The exchange history records selected replies. Check the client observation to confirm delivery.
+A response held behind a gate remains pending until the test releases it.
+
+Run the stub checks from the platform checkout with only its test feature enabled.
+
+```sh
+cargo test --locked -p foundation_ui_native --features test-infrastructure --test integration server_stub_tests::
+```
+
+[Hello acceptance tests](../../tests/acceptance/hello/hello_tests.rs) · [Stub integration tests](../../tests/server_stub_tests.rs)
+
+
+## Observe a desktop application
+
+Use `foundation_ui_native::test_infrastructure::desktop::DesktopApplication` with the same development feature.
+Pass a process command to `launch`. The library prepares its packaged observer before it opens the process.
+Await `observe` with a window request. Select elements by their accessibility identifiers and roles.
+The result returns the native window identifier, measured text, and bounds when the host supplies them.
+
+Pass the returned window identifier to the next request. Supply the previous text to wait for a change.
+A request can require named elements to be absent and compare stated colors with pixels in the window.
+Supply a capture path to save a Portable Network Graphics (PNG) image of the selected window.
+Keep the expected colors and text in the scenario.
+Await `shutdown` to stop and reap the process.
+
+The macOS observer needs the Swift compiler and Accessibility access.
+Grant Screen Recording access for captures.
+Linux needs the accessibility bus and the capture tools for its display session.
+Windows uses PowerShell and User Interface (UI) Automation.
+
+Run the desktop Hello examples in a visible session:
+
+```sh
+cargo test -p foundation_ui_native --features desktop-test,hello-server \
+  --test desktop_hello_spec -- --test-threads=1
+```
+
+Each case checks its captures. Set `EWE_DESKTOP_HELLO_SCREENSHOT` to keep the embedded capture
+at a new file path. Set `EWE_HELLO_SERVER_CAPTURES` to keep the server captures in an existing directory.

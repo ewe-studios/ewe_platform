@@ -151,5 +151,5 @@ fn native_installer_rejects_build_tools_with_libkrun() {
         .contains("Firecracker build tools require AMD64 Linux"));
 }
 
-#[cfg(all(unix, feature = "images", feature = "installer-runtime"))]
+#[cfg(all(unix, feature = "images"))]
 mod release;

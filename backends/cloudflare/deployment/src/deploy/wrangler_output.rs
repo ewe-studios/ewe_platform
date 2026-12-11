@@ -97,6 +97,31 @@ pub async fn prepare_wrangler_output(
     limits: WranglerOutputLimits,
 ) -> Result<PreparedWorkerBundle, DeployError> {
     validate(plan)?;
+    stage_upload(artifact, module_dir, Some(plan), limits).await
+}
+
+/// Check a release upload before catalog publication.
+/// Each module is read from the archive and verified in the caller's private staging directory.
+/// Project bindings and credentials are authorized separately by the deployment provider.
+///
+/// # Errors
+/// Returns an error for malformed metadata, missing entry modules, invalid files, or exceeded limits.
+pub async fn verify_wrangler_output(
+    artifact: &Path,
+    module_dir: &Path,
+    limits: WranglerOutputLimits,
+) -> Result<(), DeployError> {
+    stage_upload(artifact, module_dir, None, limits)
+        .await
+        .map(|_| ())
+}
+
+async fn stage_upload(
+    artifact: &Path,
+    module_dir: &Path,
+    plan: Option<&DeploymentPlan>,
+    limits: WranglerOutputLimits,
+) -> Result<PreparedWorkerBundle, DeployError> {
     let artifact_info = symlink_metadata(artifact)
         .await
         .map_err(|error| file_error(&error))?;
@@ -150,7 +175,11 @@ pub async fn prepare_wrangler_output(
         main_module,
         modules,
     };
-    bundle.validate(&plan.worker)?;
+    if let Some(plan) = plan {
+        bundle.validate(&plan.worker)?;
+    } else {
+        bundle.validate_files()?;
+    }
     Ok(bundle)
 }
 
@@ -190,7 +219,7 @@ async fn read_boundary(reader: &mut BufReader<File>) -> Result<String, DeployErr
 
 async fn read_metadata(
     multipart: &mut Multipart<'_>,
-    plan: &DeploymentPlan,
+    plan: Option<&DeploymentPlan>,
 ) -> Result<String, DeployError> {
     let field = multipart
         .next_field()
@@ -213,7 +242,10 @@ async fn read_metadata(
             "the Wrangler metadata has invalid or unsupported fields",
         )
     })?;
-    metadata.validate(plan)
+    match plan {
+        Some(plan) => metadata.validate(plan),
+        None => Ok(metadata.main_module),
+    }
 }
 
 async fn stage_modules(

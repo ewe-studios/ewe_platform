@@ -13,7 +13,15 @@ autotests = false
 name = "integration"
 path = "tests/mod.rs"
 
+[features]
+worker-archives = ["dep:blocking", "dep:flate2", "dep:tar", "dep:sha2", "dep:hex"]
+
 [dependencies]
+sha2 = {workspace = true, optional = true}
+hex = {workspace = true, optional = true}
+blocking = { workspace = true, optional = true }
+flate2 = { workspace = true, optional = true }
+tar = { workspace = true, optional = true }
 serde = { workspace = true, features = ["derive"] }
 
 [dev-dependencies]

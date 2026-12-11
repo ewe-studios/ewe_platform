@@ -1,0 +1,37 @@
+{
+  "snapshot": {
+    "version": 1,
+    "surface": "browser",
+    "target": "heading-gap.html",
+    "document": "fixture-document",
+    "headings": [
+      {"identity": "heading-previous", "level": 2, "text": "Accounts", "footer": null},
+      {"identity": "heading-current", "level": 4, "text": "Site search", "footer": null}
+    ],
+    "notes": []
+  },
+  "expected": {
+    "check": "skipped-heading",
+    "surface": "browser",
+    "target": "heading-gap.html",
+    "status": "fail",
+    "severity": "warning",
+    "findings": [
+      {
+        "check": "skipped-heading",
+        "severity": "warning",
+        "message": "<h2> \"Accounts\" followed by <h4> \"Site search\" (missing h3)",
+        "selector": "h4",
+        "target_identity": "heading-current",
+        "file": null,
+        "line": 0,
+        "snippet": "Site search",
+        "values": {"prevLevel": 2, "level": 4, "missingLevel": 3},
+        "advisory": false
+      }
+    ],
+    "inputs": {"heading_count": 2},
+    "evidence": {"document": "fixture-document"},
+    "notes": []
+  }
+}

@@ -80,14 +80,22 @@ pub(super) async fn resolve<S: AsyncVfsFileSystem + 'static>(
 #[cfg(all(unix, feature = "installer-runtime", feature = "images"))]
 async fn catalog(ctx: &Ctx) -> Result<foundation_sandbox_release::Catalog, NamedHostError> {
     let host = crate::shared::host::SandboxHost::from_ctx(ctx)?;
+    let embedded = crate::native::artifacts::release::embedded_catalog();
     Ok(
         crate::native::artifacts::ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone())
-            .installed_release_catalog(option_env!("FOUNDATION_SANDBOX_RELEASE_TAG"))
+            .release_catalog(
+                option_env!("FOUNDATION_SANDBOX_RELEASE_TAG"),
+                embedded.as_deref(),
+            )
             .await?,
     )
 }
 
 #[cfg(not(all(unix, feature = "installer-runtime", feature = "images")))]
-async fn catalog(_ctx: &Ctx) -> Result<foundation_sandbox_release::Catalog, NamedHostError> {
-    Err(io_failure("this operator has no preset catalog adapter"))
+fn catalog(
+    _ctx: &Ctx,
+) -> std::future::Ready<Result<foundation_sandbox_release::Catalog, NamedHostError>> {
+    std::future::ready(Err(io_failure(
+        "this operator has no preset catalog adapter",
+    )))
 }

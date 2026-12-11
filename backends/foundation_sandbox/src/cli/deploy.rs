@@ -1,6 +1,5 @@
 //! The command adapter for deploying sandbox workloads and control planes.
 
-#[cfg(feature = "deployment-project-task")]
 #[path = "deploy_project.rs"]
 mod project;
 
@@ -72,7 +71,6 @@ enum DeployTarget {
     },
 
     /// Set up and inspect named project deployments.
-    #[cfg(feature = "deployment-project-task")]
     Project {
         #[command(subcommand)]
         command: project::ProjectCommand,
@@ -151,7 +149,6 @@ pub async fn deploy(task: TaskContext, args: DeployArgs) -> TaskResult {
             token_file,
             program_runtime,
         }) => (name, worker_main, guest_image, token_file, program_runtime),
-        #[cfg(feature = "deployment-project-task")]
         Some(DeployTarget::Project { command }) => return project::run(task, command).await,
     };
     let account = CloudflareAccount {

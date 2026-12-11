@@ -17,7 +17,12 @@ Change the `increment` action in {% if COMPOSED %}`../native-core/src/lib.rs`{% 
 {% else %}
 Set `EWE_SERVER` in the scheme environment. The default address is `http://127.0.0.1:8080`.
 The debug build declares a Hypertext Transfer Protocol (HTTP) exception for `127.0.0.1`. Use Hypertext Transfer Protocol Secure (HTTPS) for other addresses.
-Run the scheme. The screen loads from `GET /open-count`. Tap **Refresh** to send `server:refresh_count` to the server.
+Run the scheme. The screen requests the native representation from `GET /` by default.
+The read-only launcher requires a local SDK candidate with the negotiated index API.
+See the [mobile SDK release issue](https://github.com/ewe-studios/ewe_platform/issues/1731).
+Set `EWE_INDEX_PATH` to select a different view route.
+For the action-backed Todo sample, set `EWE_INDEX_PATH=/open-count` and `EWE_SERVER_ACTIONS=refresh_count`.
+Tap **Refresh** in that sample to send `server:refresh_count`.
 Change the initial route and action in `App/App.swift`.
 
 Run your server for **{{ PROJECT_NAME }}**, or set `EWE_SERVER` in the Xcode scheme to a compatible endpoint you already host.

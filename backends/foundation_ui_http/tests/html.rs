@@ -30,6 +30,7 @@ fn shared_controls_use_browser_roles_and_bindings() {
     let toggle = element(
         "Toggle",
         &[
+            ("id", "filter-switch"),
             ("checked", "true"),
             ("enabled", "false"),
             ("ewe:on:change", "server:toggle"),
@@ -50,6 +51,7 @@ fn shared_controls_use_browser_roles_and_bindings() {
     assert!(text.starts_with("<div class=\"ewe-list\" role=\"list\""));
     assert!(text.contains("style=\"gap:5px;flex-direction:row;\""));
     assert!(text.contains("<input class=\"ewe-toggle\" type=\"checkbox\" role=\"switch\""));
+    assert!(text.contains("id=\"filter-switch\""));
     assert!(text.contains("checked=\"\" disabled=\"\" primal:onchange=\"server:toggle\">"));
     assert!(!text.contains("</input>"));
 }
@@ -133,4 +135,24 @@ fn explicit_controls_keep_their_document_elements_and_children() {
         );
         assert!(html.contains(&format!(">Child</{tag}>")), "{html}");
     }
+}
+
+#[test]
+fn typed_stream_mount_writes_the_existing_browser_element() {
+    let typed = foundation_ui_runtime::html! {
+        <MountStream endpoint="/live" channel="2" cursor="7" shared="false"/>
+    };
+    let canonical = foundation_ui_runtime::html! {
+        <mount-stream protocol="frame" api="/live" data-channel-id="2"
+                      data-resume-from="7" data-connection-shared="false"/>
+    };
+    let render = |view| {
+        let mut output = Vec::new();
+        session()
+            .body(Response::html(view))
+            .write_body(&mut output)
+            .unwrap();
+        output
+    };
+    assert_eq!(render(typed), render(canonical));
 }

@@ -101,9 +101,6 @@ jobs:
       - uses: actions/checkout@v4.4.0
         with:
           # The job builds only the sandbox crates. They use no submodule.
-          # A recursive checkout of tools/dawn failed with
-          # "fatal: Failed to recurse into submodule path 'tools/dawn'"
-          # and stopped the job (run 45859043290).
           submodules: false
 
       - name: Enable /dev/kvm and /dev/net/tun permissions
@@ -249,7 +246,7 @@ jobs:
           firecracker --version
 
       - name: Install mise
-        uses: jdx/mise-action@v5.4.0
+        uses: jdx/mise-action@v5.6.0
         with:
           install: false
 
@@ -423,7 +420,7 @@ jobs:
           worker-build --version
 
       - name: Install mise
-        uses: jdx/mise-action@v5.4.0
+        uses: jdx/mise-action@v5.6.0
         with:
           install: false
 

@@ -225,6 +225,41 @@ pub fn sleep_for(duration: Duration, ctx: &Ctx) -> Sleep {
     sleep_until(ctx.clock().now() + duration, ctx)
 }
 
+/// The operation did not complete before its deadline.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TimeoutError;
+
+impl core::fmt::Display for TimeoutError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("The operation timed out.")
+    }
+}
+
+impl std::error::Error for TimeoutError {}
+
+/// Wait for `future` until the context clock reaches the deadline.
+/// A ready operation wins when both are ready in the same poll.
+///
+/// # Errors
+/// Returns [`TimeoutError`] when the deadline passes before the operation is ready.
+pub async fn with_timeout<F: Future>(
+    future: F,
+    duration: Duration,
+    ctx: &Ctx,
+) -> Result<F::Output, TimeoutError> {
+    let deadline = ctx.clock().now() + duration;
+    let mut timer = ctx.timer().sleep_until(ctx.clone(), deadline);
+    let mut future = std::pin::pin!(future);
+    std::future::poll_fn(|cx| {
+        if let Poll::Ready(value) = future.as_mut().poll(cx) {
+            Poll::Ready(Ok(value))
+        } else {
+            timer.as_mut().poll(cx).map(|()| Err(TimeoutError))
+        }
+    })
+    .await
+}
+
 /// The timer that [`Ctx::timer`] derives from the context clock.
 ///
 /// It holds the clock, never the [`Ctx`], so the context map cannot close an

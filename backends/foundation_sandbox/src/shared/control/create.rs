@@ -543,7 +543,7 @@ pub async fn create_sandbox(
             spec,
             launch,
             deadline,
-        } => Some(launch_state(ctx, task, id, spec, launch, deadline).await),
+        } => Some(Box::pin(launch_state(ctx, task, id, spec, launch, deadline)).await),
         CreateState::AwaitSlave {
             id,
             spec,

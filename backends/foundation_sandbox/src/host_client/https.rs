@@ -19,8 +19,8 @@ use foundation_netio::{
 
 #[cfg(feature = "native-lan")]
 use super::{
-    FileHostCredentials, FileHostRegistry, HostEndpoint, HostName, HostRegistration, HostRegistry,
-    RegisteredHost,
+    FileHostCredentials, FileHostRegistry, HostCredentialStore, HostEndpoint, HostName,
+    HostRegistration, HostRegistry, RegisteredHost,
 };
 #[cfg(feature = "native-lan")]
 use crate::project_deploy::DeploymentFileLocks;
@@ -193,14 +193,30 @@ pub async fn register_native_https_host<F>(
 where
     F: AsyncVfsFileSystem + DeploymentFileLocks + Clone,
 {
+    let registry = FileHostRegistry::new(&ctx, files.clone());
+    let credentials = FileHostCredentials::new(files, &limits);
+    register_native_https_host_with_stores(&ctx, &registry, &credentials, request, limits).await
+}
+
+/// Authenticate a native host and save it through the supplied stores.
+///
+/// # Errors
+/// Returns an error for invalid trust, authentication failure, or a storage conflict.
+#[cfg(feature = "native-lan")]
+pub async fn register_native_https_host_with_stores(
+    ctx: &Ctx,
+    registry: &dyn HostRegistry,
+    credentials: &dyn HostCredentialStore,
+    request: NativeHttpsRegistration,
+    limits: SandboxLimits,
+) -> Result<RegisteredHost, NamedHostError> {
     let NativeHttpsRegistration {
         name,
         endpoint,
         ca_pem,
         token,
     } = request;
-    let registry = FileHostRegistry::new(&ctx, files.clone());
-    require_new_host(&registry, &name).await?;
+    require_new_host(registry, &name).await?;
     let session = connect_native_https_host(
         ctx.clone(),
         &endpoint,
@@ -210,9 +226,9 @@ where
     )
     .await?;
     save_host(
-        &ctx,
+        ctx,
         registry,
-        FileHostCredentials::new(files, &limits),
+        credentials,
         name,
         HostEndpoint::Https {
             url: endpoint,
@@ -226,7 +242,7 @@ where
 
 #[cfg(feature = "native-lan")]
 pub(super) async fn require_new_host(
-    registry: &impl HostRegistry,
+    registry: &dyn HostRegistry,
     name: &HostName,
 ) -> Result<(), NamedHostError> {
     if name.is_local() {
@@ -240,16 +256,16 @@ pub(super) async fn require_new_host(
 }
 
 #[cfg(feature = "native-lan")]
-pub(super) async fn save_host<F: AsyncVfsFileSystem>(
+pub(super) async fn save_host(
     ctx: &Ctx,
-    registry: impl HostRegistry,
-    credentials: FileHostCredentials<F>,
+    registry: &dyn HostRegistry,
+    credentials: &dyn HostCredentialStore,
     name: HostName,
     endpoint: HostEndpoint,
     session: HostSession,
     secret: &Secret,
 ) -> Result<RegisteredHost, NamedHostError> {
-    let credential = credentials.store(ctx, secret).await?;
+    let credential = credentials.insert(ctx, secret).await?;
     let record = RegisteredHost {
         registration: HostRegistration {
             name,
@@ -259,7 +275,9 @@ pub(super) async fn save_host<F: AsyncVfsFileSystem>(
         identity: session.identity,
     };
     if let Err(error) = registry.insert_host(record.clone()).await {
-        credentials.remove(&record.registration.credential).await?;
+        credentials
+            .remove_if_current(ctx, &record.registration.credential, secret)
+            .await?;
         return Err(error);
     }
     Ok(record)

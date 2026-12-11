@@ -237,6 +237,19 @@ The Linux WireGuard test closes the direct connection and reopens the saved sand
 Both authentication modes run the expected guest command and stop that sandbox.
 [WireGuard named lookup issue](https://github.com/ewe-studios/ewe_platform/issues/1708)
 
+## Enrollment command boundary
+
+Issue [#1765](https://github.com/ewe-studios/ewe_platform/issues/1765) tracks the failed command boundary check.
+Native enrollment now converts the invitation lifetime from seconds.
+The operator feature set passes all three boundary checks on macOS.
+The managed enrollment test passes. The operator issues one-use invitations for 600 default seconds and 73 configured seconds.
+
+## Vault Transit workflow check
+
+Issue [#1773](https://github.com/ewe-studios/ewe_platform/issues/1773) tracks a false failure after the Vault Transit test passes.
+The workflow accepts the successful test and rejects a failure, a skip, or a missing case.
+The shell regression passes. The hosted Sandbox E2E job passes Vault Transit and the full sandbox run.
+[Hosted result](https://github.com/ewe-studios/ewe_platform/actions/jobs/148544900150)
 ## Driver selection and staged release images
 
 A Linux preview installs the recipe-built guest and Firecracker kernel into a clean home.
@@ -1871,3 +1884,56 @@ The operator accepts `--host-owner` and `--host-user` for named sandbox operatio
 Two Linux routing tests pass on Dark Tower.
 Two simulated control planes each create a sandbox named `build` under the same host name.
 Stopping one sandbox preserves the other route. The test uses separate host credentials.
+
+### Rehearse the candidate preset inventory
+
+The manual release workflow accepts a preset producer run. Its catalog task verifies the complete inventory before installation.
+The Dark Tower fixture supplied five preset rows and 38 release files.
+A clean Linux installation stored an exact copy of the candidate catalog.
+Four release tool tests pass. Public preset image references and the hosted producer remain open under issue #1889.
+
+### Compile the policy provider in the agent Worker
+
+The generated Cloudflare clients use the Worker fetch transport on WebAssembly. Native hosts keep their threaded transport.
+The complete sandbox Worker compiles with the typed Cloudflare Access client.
+Five generator tests and three native provider tests pass. See issue #1952.
+
+### Hosted preset release archive validation
+
+The release task verifies the compressed digest and parses the prepared Worker upload before it replaces the catalog.
+Four release task tests pass on Linux. One test gives invalid bytes their correct checksum and verifies that the previous catalog survives.
+Named deployment through the project publisher remains open in #1939.
+
+The Firecracker artifact job builds the publication client without the control feature.
+The client now uses its injected idle timer in that feature profile.
+[Artifact job](https://github.com/ewe-studios/ewe_platform/actions/runs/48713130847/job/149741088710)
+
+### Personal Worker grant verification
+
+Two signed-in users reached the held Worker and received their distinct session identities.
+Two separate owner clients concurrently requested the two existing email grants over HTTPS. Both requests succeeded.
+The invited user's grant request returned HTTP 403. Provider readback confirmed both emails and the existing restrictions.
+The test revoked the temporary policy credential. Its next application read returned HTTP 401.
+The test restored the original Worker version.
+These live requests used the existing email entries. The test fixture covers concurrent additions and restart recovery.
+
+## Sandbox Cargo features
+
+The Cargo feature audit removes 28 unused switches and 44 implied conditions. Seven representative build profiles pass on Linux. See [the feature inventory](feature-gates.md).
+
+## Embedded release catalog
+
+The tagged operator embeds the verified release catalog from the same package file.
+Preset resolution reads the installed catalog first and the embedded catalog before the first installation.
+The install command uses the embedded catalog and downloads each archive from the same release tag.
+The package script checks that the tagged binary contains the release tag.
+Install tests cover the catalog cache, the archive download, archive corruption, preset resolution before installation, wrong-tag rejection, invalid bytes, the catalog content tag, and the installed catalog preference.
+
+### Database host storage
+
+The client host registry and credential store now have a database adapter.
+`DatabaseHostRegistry` and `DatabaseHostCredentials` use `foundation_db::DoSql`.
+One contract test runs against the file adapter and the database adapter.
+Registration, enrollment, and WireGuard enrollment accept supplied stores.
+The native command still selects the file stores at startup.
+CI runs the `host-registry-db-tests` feature on each operating system.

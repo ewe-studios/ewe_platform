@@ -78,7 +78,10 @@ Redeploy preserves the dashboard policy.
 
 ## Give another user access
 
-From the project that owns the personal Worker, run the following command with its administrator credentials.
+Configure the Worker's scoped credential in the Cloudflare account.
+Give it **Individual Access App Read** for this application and **Individual Access Policy Admin** for its managed policy.
+Add it as the Worker secret `EWE_SANDBOX_GRANT_POLICY_TOKEN`.
+Sign in as the owner on each client that can grant access.
 
 ```sh
 ewe_sandbox cloudflare grant --host personal-test --email teammate@example.com
@@ -86,7 +89,8 @@ ewe_sandbox cloudflare grant --host personal-test --email teammate@example.com
 
 The command checks the registered Worker and its Access application before updating the application policy.
 It keeps the existing allowed users and restrictions. Repeating the command for the same email leaves the policy unchanged.
-Use one project registry for administrative changes. Separate registry copies do not share its write lock.
+Independent clients submit grants to one Durable Object for this policy.
+The object records each pending grant, updates Cloudflare, and verifies the result before acknowledging it.
 
 The invited user signs in from their device using the same Worker endpoint.
 

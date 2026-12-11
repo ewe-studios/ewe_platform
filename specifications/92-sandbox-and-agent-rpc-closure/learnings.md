@@ -1122,6 +1122,19 @@ The feature combination check ends with signal 9 independently of these source d
 The first local Linux containers stop with status 255 before they report source results.
 [Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48191907250/job/147923662830) · [Finite lint findings](https://github.com/ewe-studios/ewe_platform/issues/1699) · [Feature combination check](https://github.com/ewe-studios/ewe_platform/issues/1561).
 
+## Firefox checks the owner of its home directory
+
+The timeout can occur before Firefox opens its remote control port.
+In the Linux runner, Firefox refuses a root process with a home that belongs to a different user.
+Set the home for the Firefox child to its private profile directory.
+The launch keeps Chromium and the parent environment independent of this setting.
+
+## Give the wake counter a distinct name
+
+The Loom test checks that a shutdown signal wakes a task when registration and shutdown occur at the same time.
+Strict Clippy requires distinct local names for the wake counter and the waker.
+The wake counter name keeps the same count assertion.
+
 ## Preserve the first failure in the reconnect fixture
 
 The assertion kept a mutex guard while its error message tried to take the same lock.
@@ -1477,3 +1490,24 @@ Windows Vulkan builds exposed two independent failures in the nested shader gene
 The Visual Studio generator started installation before configuration created the install script.
 With Ninja and a long target directory, the compiler tried to write a 262-character debug filename.
 A short shared target and Ninja passed the full native example build.
+
+### Diagnose an empty dependency update
+
+GitHub run 48715440876 continued after the nested test checkout failed.
+The updater tried to commit an update to rand. The only reported change was uncommitted work inside the Dawn submodule.
+A submodule stores its own files. The parent repository can stage only its commit identifier.
+Use `git -C tools/dawn status` to inspect uncommitted vendor work.
+
+## Hosted Windows tools and image fixtures
+
+A fresh Windows Secure Shell (SSH) session can retain its earlier environment after tool installation.
+Refresh the configured paths before starting Cargo. A short build directory and Ninja let the Vulkan generator finish.
+
+Image import tests share a temporary directory with simulated image tests. Keep that fixture independent of simulation features.
+
+## Split the signing rotation test at the server restart
+
+The first phase enrolls a client with the original server.
+The restarted server checks the previous credentials and issues new ones.
+Keep expiry checks with the test clock that advances them.
+The Linux package audit checks these test functions with the same strict lint settings as the library.

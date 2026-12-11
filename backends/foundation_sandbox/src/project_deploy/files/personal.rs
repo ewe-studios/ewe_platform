@@ -77,71 +77,6 @@ struct PersonalRecord {
 }
 
 impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
-    /// Grant one email on the personal deployment registered under this key.
-    ///
-    /// # Errors
-    /// Returns an error for an unregistered host, changed identity, or rejected policy update.
-    pub async fn grant_personal_email(
-        &self,
-        key: &DeploymentKey,
-        owner: &PersonalHostKey,
-        account: CloudflareAccount,
-        expected_endpoint: Option<&str>,
-        email: &str,
-        http: DynNetClient,
-    ) -> Result<(), PersonalWorkerError> {
-        if !foundation_deployment_cloudflare::GeneratedCloudflareApi::is_exact_personal_email(email)
-        {
-            return Err(invalid("an exact email address is required"));
-        }
-        let _guard = self.lock(key).await?;
-        let directory = format!("{REGISTRY}/{}", owner.digest());
-        let mut record = self
-            .storage
-            .read_file::<PersonalRecord>(format!("{directory}/{RECEIPT_FILE}"))
-            .await?
-            .ok_or_else(|| invalid("the host has no registered personal deployment"))?;
-        if record.key != *key || record.account != account.id || &record.host != owner {
-            return Err(invalid("account or deployment alias mismatch"));
-        }
-        let app = record
-            .access
-            .as_ref()
-            .ok_or_else(|| invalid("the registered deployment has no Access application"))?;
-        if record.worker_tag.as_deref() != Some(app.worker_tag.as_str()) {
-            return Err(invalid(
-                "the receipt and application identify different Workers",
-            ));
-        }
-        let api = foundation_deployment_cloudflare::GeneratedCloudflareApi::new(
-            http,
-            account.id,
-            record.worker_name.clone(),
-            "https://api.cloudflare.com/client/v4",
-            account.token,
-        );
-        if api.worker_tag(&record.worker_name).await? != record.worker_tag {
-            return Err(invalid("the registered Worker identity changed"));
-        }
-        let endpoint = api.account_worker_url().await?;
-        if expected_endpoint.is_some_and(|expected| expected != endpoint) {
-            return Err(invalid("the registered host points to a different Worker"));
-        }
-        let policy_id = api.personal_policy_id(app).await?;
-        if let Some(saved) = &record.managed_policy_id {
-            if *saved != policy_id {
-                return Err(invalid("the managed policy identity changed"));
-            }
-        } else {
-            record.managed_policy_id = Some(policy_id.clone());
-            self.storage
-                .write_file(&directory, RECEIPT_FILE, &record)
-                .await?;
-        }
-        api.grant_personal_email(app, &policy_id, email).await?;
-        Ok(())
-    }
-
     /// Provision or update one reserved personal Worker and return its Access endpoint.
     ///
     /// The caller authenticates and registers this endpoint after the provider check.
@@ -220,32 +155,21 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
                 .await?;
         }
 
-        let access = if let Some(selected) = &record.access {
-            selected.clone()
-        } else {
-            let selected = match host
-                .api
-                .recover_personal_access(&record.worker_name, &tag)
-                .await?
-            {
-                Some(selected) => selected,
-                None => {
-                    host.api
-                        .create_personal_access(&record.worker_name, &tag, email)
-                        .await?
-                }
-            };
-            record.access = Some(selected.clone());
-            self.storage
-                .write_file(&directory, RECEIPT_FILE, &record)
-                .await?;
-            selected
-        };
+        let (access, policy) = self
+            .access_for_worker(&host.api, &directory, &mut record, &tag, email)
+            .await?;
         set_plain_binding(
             &mut plan,
             "EWE_SANDBOX_ACCESS_APPLICATION",
             access.app_id.clone(),
         );
+        for (name, value) in [
+            ("EWE_SANDBOX_GRANT_ACCOUNT", record.account.clone()),
+            ("EWE_SANDBOX_GRANT_WORKER_TAG", tag.clone()),
+            ("EWE_SANDBOX_GRANT_POLICY", policy),
+        ] {
+            set_plain_binding(&mut plan, name, value);
+        }
         let plan = host.api.personal_plan(plan, team, &access).await?;
         let deployment_ctx = ctx.fork();
         deployment_ctx.store(host.deployment.clone().with_secrets(secrets));
@@ -264,6 +188,51 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
             .await?;
         Ok(outcome.worker_url)
     }
+    async fn access_for_worker(
+        &self,
+        api: &foundation_deployment_cloudflare::GeneratedCloudflareApi,
+        directory: &str,
+        record: &mut PersonalRecord,
+        tag: &str,
+        email: &str,
+    ) -> Result<(PersonalAccessApplication, String), PersonalWorkerError> {
+        let access = if let Some(selected) = &record.access {
+            selected.clone()
+        } else {
+            let selected = match api
+                .recover_personal_access(&record.worker_name, tag)
+                .await?
+            {
+                Some(selected) => selected,
+                None => {
+                    api
+                        .create_personal_access(&record.worker_name, tag, email)
+                        .await?
+                }
+            };
+            record.access = Some(selected.clone());
+            self.storage
+                .write_file(directory, RECEIPT_FILE, record)
+                .await?;
+            selected
+        };
+        let policy = api.personal_policy_id(&access).await?;
+        if record
+            .managed_policy_id
+            .as_ref()
+            .is_some_and(|saved| saved != &policy)
+        {
+            return Err(invalid("the managed policy identity changed"));
+        }
+        if record.managed_policy_id.is_none() {
+            record.managed_policy_id = Some(policy.clone());
+            self.storage
+                .write_file(directory, RECEIPT_FILE, record)
+                .await?;
+        }
+        Ok((access, policy))
+    }
+
     async fn reserve_personal_worker(
         &self,
         key: &DeploymentKey,

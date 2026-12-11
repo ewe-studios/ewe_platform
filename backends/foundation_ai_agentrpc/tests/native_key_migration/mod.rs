@@ -4,25 +4,25 @@ use std::io::{BufRead, BufReader};
 use std::net::{SocketAddr, TcpListener};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::{Arc, mpsc};
+use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
-use foundation_ai_agentrpc::client::{ClientIdentity, connect_mtls, generate_csr_seeded};
+use foundation_ai_agentrpc::client::{connect_mtls, generate_csr_seeded, ClientIdentity};
 use foundation_ai_agentrpc::host::native::SIGNING_KEY_FILE;
 use foundation_ai_agentrpc::proto::v1::__buffa::oneof::enroll_request::Credential;
 use foundation_ai_agentrpc::proto::v1::bootstrap_service::BootstrapServiceClient;
 use foundation_ai_agentrpc::proto::v1::{EnrollRequest, HealthRequest};
 use foundation_auth::keystore::{FsKeyStore, KeyId, StoredPrivateKey};
-use foundation_auth::pki::{CA_CERT_FILE, sha256_hex};
+use foundation_auth::pki::{sha256_hex, CA_CERT_FILE};
 use foundation_auth::secret::{
     SecretDomain, SecretIssuer, SecretRequest, SignedSecret, SigningKey,
 };
 use foundation_connectrpc::{ClientOptions, Code, ConnectResult, H1Transport, Request};
-use foundation_context::Ctx;
 use foundation_context::env::EntropySourceExt as _;
+use foundation_context::Ctx;
 use foundation_core::valtron::valtron_test;
-use foundation_netio::HttpClientBuilder;
 use foundation_netio::netcap::ssl::SSLConnector;
+use foundation_netio::HttpClientBuilder;
 use serde_json::json;
 
 use super::{ctx, rpc, write_operator_keys};
@@ -236,13 +236,11 @@ fn reject_wrong_key(command_dir: &Path, manifest: &Path, key_file: &Path) {
     std::fs::write(key_file, [8; 32]).expect("wrong test key");
     let mut wrong = ServiceProcess::start(command_dir, manifest, "wrong-key");
     assert!(wrong.ready_line().is_empty(), "wrong key must stop startup");
-    assert!(
-        !wrong
-            .child
-            .wait()
-            .expect("wait for the failed service")
-            .success()
-    );
+    assert!(!wrong
+        .child
+        .wait()
+        .expect("wait for the failed service")
+        .success());
     let errors = wrong.errors();
     assert!(errors.contains("server key store"), "{errors}");
     std::fs::write(key_file, [7; 32]).expect("restore the test key");

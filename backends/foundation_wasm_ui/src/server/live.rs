@@ -240,7 +240,7 @@ impl LiveChannel {
         client: impl FrameTransport + Send + 'static,
         resume_from: u64,
     ) -> Result<Vec<Arc<[u8]>>, LiveError> {
-        self.subscribe(client, &ClientCaps::web_current(), resume_from)
+        self.subscribe_with_caps(client, &ClientCaps::web_current(), resume_from)
     }
 
     /// Subscribes a native renderer and returns its replay before its live frames.
@@ -252,14 +252,18 @@ impl LiveChannel {
         client: impl FrameTransport + Send + 'static,
         resume_from: u64,
     ) -> Result<Vec<Arc<[u8]>>, LiveError> {
-        self.subscribe(
+        self.subscribe_with_caps(
             client,
             &ClientCaps::native_current(Platform::Unknown),
             resume_from,
         )
     }
 
-    fn subscribe(
+    /// Subscribe with the capabilities advertised by one client.
+    ///
+    /// # Errors
+    /// Returns a cursor or encoding error before the transport attaches.
+    pub fn subscribe_with_caps(
         &self,
         client: impl FrameTransport + Send + 'static,
         caps: &ClientCaps,

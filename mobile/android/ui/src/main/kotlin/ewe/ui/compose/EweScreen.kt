@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -21,8 +22,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -36,6 +41,7 @@ import ewe.ui.NodeKind
 import ewe.ui.PropId
 import ewe.ui.compose.behaviours.BehaviourRegistry
 import ewe.ui.runtime.*
+import kotlin.math.roundToInt
 
 data class ScreenStyle(
     val colors: (UInt) -> Color?,
@@ -89,6 +95,26 @@ private fun Modifier.sizeProp(value: Property?, width: Boolean): Modifier {
     return this
 }
 
+private fun Modifier.limitSize(maxWidth: String?, maxHeight: String?): Modifier {
+    if (maxWidth == null && maxHeight == null) return this
+    return layout { measurable, constraints ->
+        fun limit(css: String?, min: Int, max: Int, bounded: Boolean): Int {
+            if (css == null) return max
+            val pixels = EweTheme.length(css)?.dp?.roundToPx()
+                ?: EweTheme.fraction(css)?.takeIf { bounded }?.let { (max * it).roundToInt() }
+                ?: return max
+            return pixels.coerceIn(min, max)
+        }
+        val item = measurable.measure(
+            constraints.copy(
+                maxWidth = limit(maxWidth, constraints.minWidth, constraints.maxWidth, constraints.hasBoundedWidth),
+                maxHeight = limit(maxHeight, constraints.minHeight, constraints.maxHeight, constraints.hasBoundedHeight),
+            ),
+        )
+        layout(item.width, item.height) { item.placeRelative(0, 0) }
+    }
+}
+
 @Composable
 fun NodeView(
     store: NodeStore,
@@ -102,7 +128,7 @@ fun NodeView(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 private fun RenderNode(
     store: NodeStore,
@@ -119,16 +145,20 @@ private fun RenderNode(
     val scroll = bindings.all { it.scrollEnabled }
     val parent = record.parent?.let(store::record)
     val formInputs = FormInputs.current
+    val dark = isSystemInDarkTheme()
+    val appearance = NodeAppearance(record, style, dark)
     var m =
         modifier
+            .limitSize(appearance.maxWidth, appearance.maxHeight)
             .sizeProp(record.props[PropId.WIDTH], true)
             .sizeProp(record.props[PropId.HEIGHT], false)
+    record.props[PropId.ID]?.label?.let { name ->
+        m = m.testTag(name).semantics { testTagsAsResourceId = true }
+    }
     val label = record.props[PropId.A11Y_LABEL]?.label
     if (label != null && record.kind != NodeKind.DRAWING_SURFACE) {
         m = m.semantics { contentDescription = label }
     }
-    val dark = isSystemInDarkTheme()
-    val appearance = NodeAppearance(record, style, dark)
     if (record.props[PropId.UTILITY_CLASSES]?.label?.split(' ')?.contains("animate-pulse") == true) {
         val opacity = if (ValueAnimator.areAnimatorsEnabled()) {
             val transition = rememberInfiniteTransition(label = "Pulse")
@@ -136,7 +166,10 @@ private fun RenderNode(
         } else 0.7f
         m = m.alpha(opacity)
     }
-    appearance.background?.let { m = m.background(it) }
+    appearance.background?.let { color ->
+        val shape = appearance.radius?.let { RoundedCornerShape(it.dp) } ?: RectangleShape
+        m = m.background(color, shape)
+    }
     m = when (record.kind) {
         NodeKind.INSET_LIST -> m.fillMaxWidth()
         NodeKind.SEGMENTED_CONTROL -> m.selectableGroup()
@@ -152,7 +185,8 @@ private fun RenderNode(
                 key(child) { RenderNode(store, bridge, child, style) }
             }
         }
-        val spacing = Arrangement.spacedBy(record.length(PropId.SPACING).dp)
+        val gap = record.length(PropId.SPACING).dp
+        val spacing = Arrangement.spacedBy(gap)
         if (web != null) style.webView(web, m)
         else
             when (record.kind) {
@@ -179,11 +213,16 @@ private fun RenderNode(
                     } else if (record.kind == NodeKind.CHECKLIST_ROW) {
                         ChecklistRow(record, nodes, bridge, m) { RenderNode(store, bridge, it.id, style) }
                     } else if (record.props[PropId.AXIS]?.label == "Horizontal") {
-                        Row(m, horizontalArrangement = spacing, verticalAlignment = when (align) {
-                            "Center" -> Alignment.CenterVertically
-                            "End" -> Alignment.Bottom
-                            else -> Alignment.Top
-                        }) { children() }
+                        Row(
+                            m,
+                            horizontalArrangement =
+                                if (appearance.centered) Arrangement.spacedBy(gap, Alignment.CenterHorizontally) else spacing,
+                            verticalAlignment = when (align) {
+                                "Center" -> Alignment.CenterVertically
+                                "End" -> Alignment.Bottom
+                                else -> Alignment.Top
+                            },
+                        ) { children() }
                     }
                     else if (record.children.lastOrNull()?.let(store::record)?.kind == NodeKind.BOTTOM_SHEET) {
                         val sheetId = record.children.last()
@@ -201,7 +240,8 @@ private fun RenderNode(
                     } else
                         Column(
                             m,
-                            verticalArrangement = spacing,
+                            verticalArrangement =
+                                if (appearance.centered) Arrangement.spacedBy(gap, Alignment.CenterVertically) else spacing,
                             horizontalAlignment =
                                 when (align) {
                                     "Center" -> Alignment.CenterHorizontally
@@ -330,5 +370,6 @@ internal fun StyledLabel(record: NodeRecord, appearance: NodeAppearance, enabled
         color = if (enabled) appearance.foreground ?: Color.Unspecified else Color.Unspecified,
         style = appearance.font ?: LocalTextStyle.current,
         fontSize = appearance.fontSize?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
+        lineHeight = appearance.lineHeight?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
     )
 }

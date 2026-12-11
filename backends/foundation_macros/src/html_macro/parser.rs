@@ -331,6 +331,10 @@ fn parse_element(cursor: &mut Cursor) -> ParseResult<ParsedNode> {
 
     let (tag, tag_span) = parse_tag_name(cursor, open_span)?;
 
+    if tag == "MountStream" {
+        return parse_mount_stream(cursor, tag_span);
+    }
+
     // Capitalized tags are RESERVED compile-time built-ins (spec-42
     // feature 00 §6) — never DOM elements (real tags are lowercase; custom
     // elements require a dash).
@@ -674,6 +678,81 @@ fn parse_compound_name(cursor: &mut Cursor) -> Option<(String, Span)> {
 fn parse_tag_name(cursor: &mut Cursor, open_span: Span) -> ParseResult<(String, Span)> {
     parse_compound_name(cursor)
         .ok_or_else(|| ParseError::new(open_span, "html!: expected a tag name after '<'"))
+}
+
+// Keep the shared component and the existing explicit protocol element on one path.
+fn parse_mount_stream(cursor: &mut Cursor, tag_span: Span) -> ParseResult<ParsedNode> {
+    let attrs = parse_attributes(cursor, "MountStream", tag_span)?;
+    if !cursor.eat_punct('/') || !cursor.eat_punct('>') {
+        return Err(ParseError::new(
+            tag_span,
+            "html!: <MountStream> must be self-closing",
+        ));
+    }
+    let mut output = vec![ParsedAttr::Static {
+        name: "protocol".into(),
+        value: "frame".into(),
+    }];
+    let mut seen = std::collections::HashSet::new();
+    for mut attr in attrs {
+        let (ParsedAttr::Static { name, .. }
+        | ParsedAttr::Dynamic { name, .. }
+        | ParsedAttr::StaticDynamic { name, .. }) = &mut attr
+        else {
+            return Err(ParseError::new(
+                tag_span,
+                "html!: <MountStream> accepts only its stream properties",
+            ));
+        };
+        let property = match name.as_str() {
+            "endpoint" => "api",
+            "channel" => "data-channel-id",
+            "cursor" => "data-resume-from",
+            "transport" => "transport",
+            "shared" => "data-connection-shared",
+            "keep-alive" => "data-connection-keep-alive",
+            other => {
+                return Err(ParseError::new(
+                    tag_span,
+                    format!("html!: <MountStream> has no property named '{other}'"),
+                ))
+            }
+        };
+        if !seen.insert(property) {
+            return Err(ParseError::new(
+                tag_span,
+                format!("html!: duplicate <MountStream> property '{name}'"),
+            ));
+        }
+        *name = property.into();
+        if let ParsedAttr::Static { value, .. } = &attr {
+            let valid = match property {
+                "api" => !value.is_empty(),
+                "data-channel-id" | "data-resume-from" => value.parse::<u64>().is_ok(),
+                "transport" => matches!(value.as_str(), "sse" | "websocket" | "fetch" | "local"),
+                _ => matches!(value.as_str(), "true" | "false"),
+            };
+            if !valid {
+                return Err(ParseError::new(
+                    tag_span,
+                    format!("html!: invalid <MountStream> property '{property}'"),
+                ));
+            }
+        }
+        output.push(attr);
+    }
+    if !seen.contains("api") || !seen.contains("data-channel-id") {
+        return Err(ParseError::new(
+            tag_span,
+            "html!: <MountStream> requires endpoint and channel",
+        ));
+    }
+    Ok(ParsedNode::Element {
+        tag: "mount-stream".into(),
+        tag_span,
+        attrs: output,
+        children: Vec::new(),
+    })
 }
 
 /// Parse attributes up to (but not consuming) `>` or `/>`.

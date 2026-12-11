@@ -24,8 +24,8 @@ use super::enrollment::request_certificate;
 use super::https::{native_http, require_new_host, save_host};
 use super::{
     https::{certificate_blocks_only, connect_https, native_http_on_route, verify_https_endpoint},
-    FileHostCredentials, FileHostRegistry, HostEndpoint, HostName, HostSession, NamedHostError,
-    NativeTlsTrust, RegisteredHost, WireGuardRoute,
+    FileHostCredentials, FileHostRegistry, HostCredentialStore, HostEndpoint, HostName,
+    HostRegistry, HostSession, NamedHostError, NativeTlsTrust, RegisteredHost, WireGuardRoute,
 };
 use crate::native::enrollment::EnrollmentInvite;
 use crate::native::wireguard::{BindPeerRequest, SandboxWireGuardClient};
@@ -72,14 +72,42 @@ pub(crate) async fn enroll_native_wireguard_device<F>(
 where
     F: AsyncVfsFileSystem + DeploymentFileLocks + Clone,
 {
+    let registry = FileHostRegistry::new(&ctx, files.clone());
+    let credentials = FileHostCredentials::new(files, &limits);
+    enroll_native_wireguard_device_with_stores(
+        ctx,
+        &registry,
+        &credentials,
+        name,
+        address,
+        port,
+        invitation,
+        limits,
+    )
+    .await
+}
+
+/// Enroll a named host and save its tunnel data through the supplied stores.
+///
+/// # Errors
+/// Returns an error for invalid enrollment, failed overlay authentication, or failed storage.
+pub async fn enroll_native_wireguard_device_with_stores(
+    ctx: Ctx,
+    registry: &dyn HostRegistry,
+    credentials: &dyn HostCredentialStore,
+    name: HostName,
+    address: String,
+    port: u16,
+    invitation: &str,
+    limits: SandboxLimits,
+) -> Result<(RegisteredHost, PeerId), NamedHostError> {
     if invitation.len() > limits.max_error_message || address.is_empty() || port == 0 {
         return Err(NamedHostError::InvalidEnrollmentInvitation);
     }
     let invite = EnrollmentInvite::verify(invitation, &ctx)
         .map_err(|_| NamedHostError::InvalidEnrollmentInvitation)?;
     verify_https_endpoint(&invite.endpoint)?;
-    let registry = FileHostRegistry::new(&ctx, files.clone());
-    require_new_host(&registry, &name).await?;
+    require_new_host(registry, &name).await?;
     let (key, certificate) = request_certificate(&ctx, &invite, &name, invitation, &limits).await?;
     let raw_key = ctx
         .require_env()
@@ -109,7 +137,7 @@ where
     let host = save_host(
         &ctx,
         registry,
-        FileHostCredentials::new(files, &limits),
+        credentials,
         name,
         HostEndpoint::WireGuardTls { route, trust },
         session,

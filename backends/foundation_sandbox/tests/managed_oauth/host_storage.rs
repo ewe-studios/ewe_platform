@@ -68,7 +68,7 @@ impl HostCredentialStore for Vault {
         new: &Secret,
     ) -> Result<(), NamedHostError> {
         let mut entries = self.0.lock().unwrap();
-        if !entries.get(key).is_some_and(|v| v.expose() == old.expose()) {
+        if entries.get(key).is_none_or(|v| v.expose() != old.expose()) {
             return Err(NamedHostError::CredentialChanged);
         }
         entries.insert(key.to_owned(), new.clone());
@@ -81,7 +81,7 @@ impl HostCredentialStore for Vault {
         old: &Secret,
     ) -> Result<(), NamedHostError> {
         let mut entries = self.0.lock().unwrap();
-        if !entries.get(key).is_some_and(|v| v.expose() == old.expose()) {
+        if entries.get(key).is_none_or(|v| v.expose() != old.expose()) {
             return Err(NamedHostError::CredentialChanged);
         }
         entries.remove(key);
@@ -132,6 +132,108 @@ fn sign_in_and_renewal_use_the_supplied_host_registry_and_private_store() {
         let latest = vault.read(key).await.unwrap();
         assert!(private.refresh_host(&registry, &name).await.is_err());
         assert_eq!(vault.read(key).await.unwrap().expose(), latest.expose());
+        assert_eq!(registry.host(&name).await.unwrap(), record);
+    });
+}
+
+#[test]
+fn only_an_owner_uses_the_saved_access_grant_at_the_workers_grant_endpoint() {
+    futures::executor::block_on(async {
+        for is_owner in [false, true] {
+            let authority = Arc::new(Authority {
+                owner_session: is_owner,
+                ..Authority::default()
+            });
+            let http = AccessClient::new(authority.clone(), 16 * 1024);
+            let ctx = Ctx::with_seed(Arc::new(MonotonicClock::new()), 18);
+            let grant = http
+                .authorize(
+                    &ctx,
+                    ENDPOINT,
+                    Url::parse("https://client.example/callback").unwrap(),
+                    &Browser(authority.clone()),
+                )
+                .await
+                .unwrap();
+            let private = ManagedAccessCredentials::new(ctx, Arc::new(Vault::default()), http);
+            let registry = Registry::default();
+            let name = "personal".parse::<HostName>().unwrap();
+            private
+                .register(
+                    &registry,
+                    name.clone(),
+                    ENDPOINT.to_owned(),
+                    HostIdentity::new([6; 32]),
+                    grant,
+                )
+                .await
+                .unwrap();
+            let result = private
+                .grant_selected(&registry, &name, None, None, "New@example.test")
+                .await;
+            assert_eq!(result.is_ok(), is_owner, "{result:?}");
+        }
+    });
+}
+
+// WHY: A database-backed host client must renew a grant through its own store.
+// WHAT: Renewal replaces the saved credential in place and keeps it on failure.
+#[cfg(feature = "host-registry-db-tests")]
+#[test]
+fn database_sign_in_and_renewal_replace_the_saved_credential_in_place() {
+    use std::sync::Arc;
+
+    use foundation_db::SqliteDoSql;
+    use foundation_sandbox::host_client::{DatabaseHostCredentials, DatabaseHostRegistry};
+    use foundation_sandbox::shared::limits::SandboxLimits;
+
+    futures::executor::block_on(async {
+        let authority = Arc::new(Authority::default());
+        let http = AccessClient::new(authority.clone(), 16 * 1024);
+        let ctx = Ctx::with_seed(Arc::new(MonotonicClock::new()), 18);
+        let grant = http
+            .authorize(
+                &ctx,
+                ENDPOINT,
+                Url::parse("https://client.example/callback").unwrap(),
+                &Browser(authority.clone()),
+            )
+            .await
+            .unwrap();
+        let sql = Arc::new(SqliteDoSql::in_memory(ctx.clone()).await.unwrap());
+        let registry = DatabaseHostRegistry::open(sql.clone()).await.unwrap();
+        let store = Arc::new(
+            DatabaseHostCredentials::open(sql, &SandboxLimits::default())
+                .await
+                .unwrap(),
+        );
+        let private = ManagedAccessCredentials::new(ctx.clone(), store.clone(), http);
+        let name = "personal".parse::<HostName>().unwrap();
+        let record = private
+            .register(
+                &registry,
+                name.clone(),
+                ENDPOINT.to_owned(),
+                HostIdentity::new([6; 32]),
+                grant,
+            )
+            .await
+            .unwrap();
+        let key = &record.registration.credential;
+        let signed_in = store.read(key).await.unwrap();
+        private.refresh_host(&registry, &name).await.unwrap();
+        let refreshed = store.read(key).await.unwrap();
+        assert_ne!(signed_in.expose(), refreshed.expose());
+        assert_eq!(
+            private
+                .read_for(&record.registration.endpoint, key)
+                .await
+                .unwrap()
+                .expose(),
+            "oauth:second"
+        );
+        assert!(private.refresh_host(&registry, &name).await.is_err());
+        assert_eq!(store.read(key).await.unwrap().expose(), refreshed.expose());
         assert_eq!(registry.host(&name).await.unwrap(), record);
     });
 }

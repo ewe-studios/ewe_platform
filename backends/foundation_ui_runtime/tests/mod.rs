@@ -29,6 +29,8 @@ mod network_app_tests;
 mod placement_order_tests;
 #[cfg(not(target_family = "wasm"))]
 mod protected_route_tests;
+#[cfg(not(target_family = "wasm"))]
+mod render_platform_tests;
 mod signer_context_tests;
 mod state_keys_tests;
 mod state_signer_tests;

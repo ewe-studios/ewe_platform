@@ -55,9 +55,6 @@ pub enum CloudflareCommand {
         /// Exact email address to allow.
         #[arg(long)]
         email: String,
-        /// Project containing the personal deployment receipt.
-        #[arg(long, default_value = ".")]
-        project_root: PathBuf,
     },
 }
 
@@ -96,14 +93,20 @@ pub(super) async fn administration(
                 Err("this build requires Cloudflare Access sign-in support".to_string())
             }
         }
-        CloudflareCommand::Grant {
-            host,
-            email,
-            project_root,
-        } => grant(&ctx, &host, &email, project_root, &limits)
-            .await
-            .map(|()| format!("Verified the email grant on {host}."))
-            .map_err(|error| error.to_string()),
+        CloudflareCommand::Grant { host, email } => {
+            #[cfg(feature = "native-lan")]
+            {
+                grant(&ctx, &host, &email, &limits)
+                    .await
+                    .map(|()| format!("Verified the email grant on {host}."))
+                    .map_err(|error| error.to_string())
+            }
+            #[cfg(not(feature = "native-lan"))]
+            {
+                let _ = (host, email);
+                Err("this build requires Cloudflare Access sign-in support".to_string())
+            }
+        }
     };
     match result {
         Ok(message) => {
@@ -117,76 +120,27 @@ pub(super) async fn administration(
     }
 }
 
+#[cfg(feature = "native-lan")]
 async fn grant(
     ctx: &Ctx,
     name: &HostName,
     email: &str,
-    project: PathBuf,
     limits: &SandboxLimits,
-) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    let fs = ctx
-        .get::<NativeFs>()
-        .ok_or_else(|| std::io::Error::other("project filesystem unavailable"))?
-        .scope_directory_async(project)
-        .await?;
-    let manifest = RegistryFiles::new(ctx, fs.clone())
-        .read_file::<PersonalProject>("/deploy/cf/personal.toml".into())
-        .await?
-        .ok_or_else(|| std::io::Error::other("project has no personal deployment manifest"))?;
-    let key = DeploymentKey::new(manifest.project.clone(), name.to_string())?;
-    let hosts = super::hosts::client(ctx, limits).await?.hosts().await?;
-    let mut candidates = hosts.iter().filter(|h| h.registration.name == *name);
-    let (owner, endpoint) = match candidates.next().map(|h| &h.registration.endpoint) {
-        Some(HostEndpoint::CloudflarePersonal { url, session })
-            if session
-                .host
-                .owner()
-                .eq_ignore_ascii_case(&session.signed_in_email) =>
-        {
-            (&session.host, url.as_str())
-        }
-        _ => {
-            return Err(std::io::Error::other(
-                "grant access from the owner's verified personal registration",
-            )
-            .into())
-        }
-    };
-    if candidates.next().is_some() {
-        return Err(std::io::Error::other(
-            "the name has multiple personal registrations; select the owner's profile",
-        )
-        .into());
-    }
-    if std::env::var("CLOUDFLARE_ACCOUNT_ID").is_ok_and(|account| account != manifest.account_id) {
-        return Err(std::io::Error::other(
-            "CLOUDFLARE_ACCOUNT_ID differs from the registered project",
-        )
-        .into());
-    }
-    let token = std::env::var("CLOUDFLARE_API_TOKEN")
-        .ok()
-        .filter(|t| !t.is_empty())
-        .map(Secret::new)
-        .ok_or_else(|| {
-            std::io::Error::other(
-                "set CLOUDFLARE_API_TOKEN to an administrator credential for this account",
-            )
-        })?;
-    FileRegistry::new(ctx, manifest.project, fs)?
-        .grant_personal_email(
-            &key,
-            owner,
-            CloudflareAccount {
-                id: manifest.account_id,
-                token,
-            },
-            Some(endpoint),
+) -> Result<(), crate::host_client::NamedHostError> {
+    use crate::host_client::managed_oauth::ManagedAccessCredentials;
+    use crate::host_client::{FileHostRegistry, PersonalHostSelection};
+    let files = super::hosts::host_files(ctx).await?;
+    let registry = FileHostRegistry::new(ctx, files.clone());
+    let selection = ctx.get::<PersonalHostSelection>();
+    ManagedAccessCredentials::native(ctx, files, limits)
+        .grant_selected(
+            &registry,
+            name,
+            selection.as_ref().and_then(|s| s.owner.as_deref()),
+            selection.as_ref().and_then(|s| s.signed_in.as_deref()),
             email,
-            crate::native::deploy::deployment_http_client(limits),
         )
-        .await?;
-    Ok(())
+        .await
 }
 
 pub(super) async fn create(

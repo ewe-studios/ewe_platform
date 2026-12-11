@@ -1999,18 +1999,7 @@ async fn create_sandbox_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimit
                 }
                 Err(error) => {
                     if local {
-                        use foundation_nativeapis::shared::vfs::{dynfs::DynFs, VfsFileType};
-                        let root = crate::native::host::SandboxPaths::root_from_env(|key| {
-                            std::env::var(key).ok()
-                        });
-                        let path = crate::native::diagnostics::ServerLog::path(&root);
-                        let has_log = ctx.get::<DynFs>().is_some_and(|fs| {
-                            fs.stat(&path.to_string_lossy())
-                                .is_ok_and(|entry| entry.file_type == VfsFileType::Regular)
-                        });
-                        if has_log {
-                            eprintln!("agent_sandbox: local control log {}", path.display());
-                        }
+                        print_local_server_log(&ctx);
                     }
                     named_failure(&error)
                 }
@@ -2030,6 +2019,22 @@ async fn create_sandbox_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimit
             0
         }
         Err(error) => failure(&error),
+    }
+}
+
+#[cfg(feature = "deploy-cloudflare-cli")]
+fn print_local_server_log(ctx: &Ctx) {
+    use foundation_nativeapis::shared::vfs::{dynfs::DynFs, VfsFileType};
+    let root = crate::native::host::SandboxPaths::root_from_env(|key| {
+        std::env::var(key).ok()
+    });
+    let path = crate::native::diagnostics::ServerLog::path(&root);
+    let has_log = ctx.get::<DynFs>().is_some_and(|fs| {
+        fs.stat(&path.to_string_lossy())
+            .is_ok_and(|entry| entry.file_type == VfsFileType::Regular)
+    });
+    if has_log {
+        eprintln!("agent_sandbox: local control log {}", path.display());
     }
 }
 

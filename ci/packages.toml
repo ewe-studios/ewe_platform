@@ -37,6 +37,8 @@
 #   powerset        = true    run `cargo hack --feature-powerset` in the clippy
 #                             and test steps. Every feature combination runs.
 #                             Needs `cargo-hack` in the CI image. Default false.
+#   powerset-exclude = ["a","b"]    omit these features from the powerset.
+#                             Plan checks each name against the package features.
 #   powerset-exclusive = ["a,b"]  feature groups that must not be enabled
 #                             together. Each entry skips those combinations.
 #                             Only used with powerset = true.
@@ -47,6 +49,10 @@
 #                             Linux. macOS and Windows test every package with
 #                             the entries of `runs`, minus each entry that
 #                             turns on one of these features.
+#   desktop-tests   = [{ target = "integration", features = ["desktop"] }]
+#                             Additional Cargo test targets that need a desktop
+#                             session. Set test = false on the Cargo targets
+#                             to keep them out of the ordinary test runs.
 #   macos-runs      = [...]   one `cargo test` per entry on the macOS runner (job
 #                             `macos-test` in check.yaml), same feature-flag
 #                             syntax as `runs`. Optional: it replaces the
@@ -306,6 +312,9 @@ reason = "4 pedantic warnings; clear them and delete this override (#441)"
 [packages.foundation_theme]
 runs = ["", "native-manifest"]
 
+[packages.foundation_gpui]
+runs = ["", "inspection"]
+
 [packages.foundation_ui_gpu]
 wasm = "enforce"
 
@@ -325,6 +334,7 @@ clippy-runs = ["", "install,scripts"]
 
 [packages.foundation_ui_native]
 runs = ["", "app", "tasks", "android-device-host,tasks"]
+desktop-tests = [{ target = "desktop_hello_spec", features = ["desktop-test", "hello-server"] }]
 wasm = "off"
 reason = "Swift and Kotlin use this crate on native devices."
 
@@ -383,8 +393,8 @@ reason = "67 pedantic warnings; clear them and delete this override (#441)"
 # provider and catalog SSE turn suite.
 runs = ["testing", "--no-default-features --features testing"]
 clippy-runs = ["testing", "--no-default-features --features testing"]
-# CUDA requires the CUDA builder. The default Linux runner exercises the CPU profiles.
-powerset = false
+# The generic image has no CUDA compiler. The CUDA job checks those features.
+powerset-exclude = ["cuda", "cuda_static", "candle-cuda", "candle-gpu"]
 timeout-minutes = 90
 # Wasm gate (spec 83 00-foundation): the agentic layer + cloud providers must
 # compile to wasm32 with no local (llamacpp/candle) backends.
@@ -672,6 +682,11 @@ wasm-runs = [
     "--no-default-features --features wasm-fetch",
     "--no-default-features --features js-foundation-wasm",
 ]
+
+[packages.foundation_inspect]
+runs = ["", "browser-tests"]
+wasm = "enforce"
+wasm-runs = ["", "wasm"]
 
 [packages.foundation_browser]
 # At zero clippy warnings under `--all-targets` (spec 70 feature 109): a new one
@@ -974,11 +989,11 @@ runs = [""]
 # they run on Linux with the `slave` feature. The `cli` run parses the two
 # programs and serves the control plane; the `provider` run proves the
 # `Provider` facade (spec 77 feature 06).
-# The generated Firecracker API groups make the unrestricted powerset too
-# large for a hosted runner (#1735). Check the supported feature profiles.
+# The operator, guest, and Worker use distinct build profiles.
+# Test the supported combinations on their execution targets.
 powerset = false
 wasm = "enforce"
-wasm-runs = ["", "--no-default-features", "--no-default-features --features control,cloudflare", "--no-default-features --features deployment-registry-do-sql"]
+wasm-runs = ["", "--no-default-features", "--no-default-features --features control,cloudflare", "--no-default-features --features deployment-registry-do-sql", "--no-default-features --features control,host-registry-do-sql"]
 runs = [
     "",
     "slave",
@@ -987,7 +1002,7 @@ runs = [
     "cli provider testing",
     "operator-cli testing",
     "installer",
-    "deployment-registry-files deployment-registry-db-tests",
+    "control managed-oauth deployment-registry-files deployment-registry-db-tests host-registry-db-tests",
     "cloudflare testing",
     "libkrun libkrun-runner testing",
     # The Docker driver and the nested driver tests (features 10 and 11): the

@@ -9,6 +9,9 @@ mod arch;
 pub mod preset;
 /// Parse versioned guest and kernel names.
 pub mod release_name;
+/// Open the release archive for a prepared Worker upload.
+#[cfg(feature = "worker-archives")]
+pub mod worker_archive;
 
 pub use arch::GuestArch;
 use release_name::{ReleaseGuestName, ReleaseKernelName};

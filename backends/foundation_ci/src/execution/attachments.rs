@@ -1,9 +1,9 @@
 //! Validate release archives and attach them to the release for an existing tag.
-use crate::{CiEnvironment, workspace::capture};
+use crate::{workspace::capture, CiEnvironment};
 use clap::Args;
 use foundation_sandbox_release::{
-    CATALOG_FILE, Catalog, GUEST_ARCHITECTURES, KERNEL_DRIVERS, RELEASE_GUESTS, kernel_archive,
-    stable_tag,
+    kernel_archive, stable_tag, Catalog, CATALOG_FILE, GUEST_ARCHITECTURES, KERNEL_DRIVERS,
+    RELEASE_GUESTS,
 };
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult, TaskSet};
 use serde::Deserialize;
@@ -25,6 +25,9 @@ struct Attach {
     /// Publish a stable sandbox release after verifying every uploaded asset.
     #[arg(long)]
     publish_sandbox: bool,
+    /// Verify the complete sandbox inventory without contacting GitHub.
+    #[arg(long, conflicts_with = "publish_sandbox")]
+    verify_sandbox: bool,
 }
 
 pub(super) fn register(set: &mut TaskSet) -> TaskResult {
@@ -247,16 +250,22 @@ async fn present(ctx: &TaskContext, repo: &str, tag: &str) -> Result<bool, TaskE
 }
 async fn attach(ctx: TaskContext, args: Attach) -> TaskResult {
     let host = ctx.require::<CiEnvironment>()?;
-    let repo = args
-        .repo
-        .or_else(|| host.text("GITHUB_REPOSITORY"))
-        .ok_or_else(|| TaskError::operation("Missing release repository"))?;
-    if args.publish_sandbox && !stable_tag(&args.tag) {
+    let sandbox = args.publish_sandbox || args.verify_sandbox;
+    if sandbox && !stable_tag(&args.tag) {
         return Err(TaskError::operation(
             "Expected a stable sandbox release tag",
         ));
     }
-    let files = release_files(&host.root.join(args.dir), &args.tag, args.publish_sandbox)?;
+    let dir = host.root.join(args.dir);
+    let tag = args.tag.clone();
+    let files = blocking::unblock(move || release_files(&dir, &tag, sandbox)).await?;
+    if args.verify_sandbox {
+        return Ok(());
+    }
+    let repo = args
+        .repo
+        .or_else(|| host.text("GITHUB_REPOSITORY"))
+        .ok_or_else(|| TaskError::operation("Missing release repository"))?;
     if !present(&ctx, &repo, &args.tag).await? {
         let create = ProcessCommand::new("gh").args([
             "release",
@@ -386,6 +395,11 @@ async fn publish_sandbox(
 }
 
 fn verify_uploads(release: &UploadedRelease, local: &[(&str, String)]) -> TaskResult {
+    if release.assets.len() != local.len() {
+        return Err(TaskError::operation(
+            "Published asset count differs from the release inventory",
+        ));
+    }
     for (name, digest) in local {
         if !release.matches(name, digest) {
             return Err(TaskError::operation(format!(

@@ -220,6 +220,40 @@ impl ManagedAccessCredentials {
         }
     }
 
+    /// Grant one email through the coordinator of the selected personal Worker.
+    ///
+    /// # Errors
+    /// Returns an error for ambiguous hosts, invalid sign-ins, denied grants, or failed readback.
+    pub async fn grant_selected(
+        &self,
+        registry: &dyn super::HostRegistry,
+        name: &super::HostName,
+        owner: Option<&str>,
+        signed_in: Option<&str>,
+        email: &str,
+    ) -> Result<(), NamedHostError> {
+        let host = registry.select_host(name, owner, signed_in).await?;
+        let HostEndpoint::CloudflarePersonal { url, session } = &host.registration.endpoint else {
+            return Err(NamedHostError::PersonalSignInRequired);
+        };
+        if !session
+            .host
+            .owner()
+            .eq_ignore_ascii_case(&session.signed_in_email)
+        {
+            return Err(NamedHostError::TransportFailure {
+                reason: "sign in as the personal Worker's owner to grant access".into(),
+            });
+        }
+        let bearer = self
+            .read_for(&host.registration.endpoint, &host.registration.credential)
+            .await?;
+        self.oauth
+            .grant_email(url, &bearer, email)
+            .await
+            .map_err(named_oauth_error)
+    }
+
     /// Renew the sign-in for a host from the application's registry.
     ///
     /// # Errors
@@ -261,16 +295,15 @@ impl ManagedAccessCredentials {
         let old = self.private.read(reference).await?;
         let new: SavedGrant =
             serde_json::from_str(saved.expose()).map_err(|_| NamedHostError::CredentialFailure)?;
-        let previous = match serde_json::from_str::<SavedGrant>(old.expose()) {
-            Ok(scoped) => scoped.session,
-            Err(_) => {
-                let old_grant: AccessGrant = serde_json::from_str(old.expose())
-                    .map_err(|_| NamedHostError::PersonalSignInRequired)?;
-                self.oauth
-                    .personal_session(url, &old_grant)
-                    .await
-                    .map_err(named_oauth_error)?
-            }
+        let previous = if let Ok(scoped) = serde_json::from_str::<SavedGrant>(old.expose()) {
+            scoped.session
+        } else {
+            let old_grant: AccessGrant = serde_json::from_str(old.expose())
+                .map_err(|_| NamedHostError::PersonalSignInRequired)?;
+            self.oauth
+                .personal_session(url, &old_grant)
+                .await
+                .map_err(named_oauth_error)?
         };
         if previous != new.session {
             return Err(NamedHostError::PersonalSignInRequired);

@@ -330,17 +330,22 @@ async fn install_release_artifacts(
     };
 
     let release_tag = option_env!("FOUNDATION_SANDBOX_RELEASE_TAG");
-    let Some(source) = args
-        .release_catalog
-        .clone()
-        .map(ReleaseSource::Staged)
-        .or_else(|| release_tag.map(|tag| ReleaseSource::Published(tag.to_owned())))
-    else {
+    let source = if let Some(path) = args.release_catalog.clone() {
+        ReleaseSource::Staged(path)
+    } else if let Some(tag) = release_tag {
+        match crate::native::artifacts::release::embedded_catalog() {
+            Some(bytes) => ReleaseSource::EmbeddedCatalog {
+                tag: tag.to_owned(),
+                bytes,
+            },
+            None => ReleaseSource::Published(tag.to_owned()),
+        }
+    } else {
         return Ok(());
     };
     let store = ArtifactStore::new(task.context().clone(), host.config.cache_dir.clone());
     let drivers = match (selected, args.driver) {
-        (InstallDriver::Firecracker, None) if cfg!(feature = "libkrun") => {
+        (InstallDriver::Firecracker, None) => {
             &[KernelDriver::Firecracker, KernelDriver::Libkrun][..]
         }
         (InstallDriver::Firecracker, _) => &[KernelDriver::Firecracker][..],
@@ -390,7 +395,6 @@ fn install_driver(
         InstallDriver::Firecracker => {
             Box::new(crate::native::firecracker::driver::FirecrackerDriver::new())
         }
-        #[cfg(feature = "libkrun")]
         InstallDriver::Krun => Box::new(crate::native::libkrun::LibkrunDriver::new()),
         #[cfg(feature = "docker")]
         InstallDriver::Docker => Box::new(crate::native::docker::driver::DockerDriver::new()),

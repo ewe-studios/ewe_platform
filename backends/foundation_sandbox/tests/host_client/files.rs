@@ -269,11 +269,10 @@ mod routing {
             token: Secret,
         ) -> Result<HostSession, NamedHostError> {
             self.attempts.fetch_add(1, Ordering::Relaxed);
-            let url = match endpoint {
-                HostEndpoint::Cloudflare { url } | HostEndpoint::CloudflarePersonal { url, .. } => {
-                    url
-                }
-                _ => panic!("the registered hosts use HTTPS"),
+            let (HostEndpoint::Cloudflare { url } | HostEndpoint::CloudflarePersonal { url, .. }) =
+                endpoint
+            else {
+                panic!("the registered hosts use HTTPS");
             };
             let (expected_token, session) = &self.hosts[url];
             assert_eq!(token.expose(), expected_token.as_str());
@@ -400,11 +399,18 @@ mod routing {
         }
     }
 
+    fn owner_client(ctx: &Ctx, email: &str) -> NamedHostClient {
+        let scope = ctx.fork();
+        scope.store(foundation_sandbox::host_client::PersonalHostSelection {
+            owner: Some(email.to_owned()),
+            signed_in: Some(email.to_owned()),
+        });
+        NamedHostClient::from_ctx(&scope).unwrap()
+    }
+
     #[test]
     fn owner_selection_routes_equal_sandbox_names_to_independent_workers() {
-        use foundation_sandbox::host_client::{
-            HostRegistry, PersonalHostSelection, RegisteredHost,
-        };
+        use foundation_sandbox::host_client::{HostRegistry, RegisteredHost};
         use foundation_sandbox::shared::personal_host::{PersonalHostKey, PersonalHostSession};
         let _serial = support::serial();
         support::block_on(async {
@@ -473,16 +479,8 @@ mod routing {
                 unscoped.inspect(&alias).await,
                 Err(NamedHostError::AmbiguousHost { .. })
             ));
-            let scoped = |email: &str| {
-                let child = ctx.fork();
-                child.store(PersonalHostSelection {
-                    owner: Some(email.to_owned()),
-                    signed_in: Some(email.to_owned()),
-                });
-                NamedHostClient::from_ctx(&child).unwrap()
-            };
-            let alice = scoped("alice@example.test");
-            let bob = scoped("bob@example.test");
+            let alice = owner_client(&ctx, "alice@example.test");
+            let bob = owner_client(&ctx, "bob@example.test");
             let first = alice
                 .create(alias.clone(), sandbox.clone(), spec())
                 .await
@@ -697,5 +695,19 @@ fn migration_checks_the_old_worker_and_preserves_the_route() {
             .unwrap();
         assert_eq!(registry.host(&route.host).await.unwrap(), enrolled);
         assert_eq!(registry.routes(&route.name).await.unwrap(), vec![route]);
+    });
+}
+
+// WHY: The file and database adapters must provide one storage contract.
+// WHAT: The same host, route, migration and credential checks pass on files.
+#[test]
+fn the_file_stores_match_the_shared_contract() {
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        let directory = TestDirectory::new(&ctx);
+        let files = NativeFs::new(&directory.0).expect("open the test registry directory");
+        let registry = FileHostRegistry::new(&ctx, files.clone());
+        let credentials = FileHostCredentials::new(files, &SandboxLimits::default());
+        super::contract::host_contract(&ctx, &registry, &credentials).await;
     });
 }

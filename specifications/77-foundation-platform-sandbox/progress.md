@@ -1744,3 +1744,15 @@ A third deployment requests the same image. The provider then reports one rollou
 The test removes the Worker, application, and both registry tags. Independent provider requests confirm removal.
 
 The initial placement took longer than the guest boot timeout. Issue #1948 tracks the first-placement deadline.
+
+### Wait for the requested Cloudflare image with a placement deadline
+
+The Cloudflare provider now uses a separate, configurable placement deadline and polling interval.
+It checks the published image before reporting readiness. It logs changes to the instance counts.
+The tests cover older configuration files and both smaller deployment feature profiles.
+
+### Verify initial placement of the product container
+
+The first project deployment publishes a 14.2 GB uncompressed image with the new placement deadline.
+The application initially reports three starting placements. The deployment command continues waiting.
+The command exits successfully. Independent provider readback confirms the requested image digest and two healthy placements.

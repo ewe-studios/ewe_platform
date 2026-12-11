@@ -36,6 +36,24 @@ macro_rules! __ewe_action_mobile {
     (@items $($item:item)*) => {};
 }
 
+#[cfg(ewe_action_desktop)]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __ewe_action_desktop {
+    (@enabled) => { true };
+    (@items $($item:item)*) => { $($item)* };
+}
+
+#[cfg(not(ewe_action_desktop))]
+#[doc(hidden)]
+#[macro_export]
+macro_rules! __ewe_action_desktop {
+    (@enabled) => {
+        false
+    };
+    (@items $($item:item)*) => {};
+}
+
 #[cfg(ewe_action_server)]
 #[doc(hidden)]
 #[macro_export]

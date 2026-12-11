@@ -303,7 +303,7 @@ fn verify_preset_publication(
 ) {
     use foundation_sandbox_release::{Catalog, CATALOG_FILE};
     use sha2::{Digest, Sha256};
-    use std::{fs, path::Path, process::Command};
+    use std::{fs, process::Command};
 
     let tag = "agent_sandbox-v9.9.9";
     let manifest = tools.join("presets.json");
@@ -318,12 +318,24 @@ fn verify_preset_publication(
         .unwrap();
     assert!(generated.status.success(), "{generated:?}");
 
+    let verify = || {
+        Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+            .args(["attach-binaries", "--verify-sandbox", "--tag", tag, "--dir"])
+            .arg(dist)
+            .env_remove("GITHUB_REPOSITORY")
+            .output()
+            .unwrap()
+    };
+    let verified = verify();
+    assert!(verified.status.success(), "{verified:?}");
+
     let worker = dist.join("worker-x86_64.tar.gz");
     let checksum = worker.with_extension("gz.sha256");
     let sidecar = fs::read(&checksum).unwrap();
     fs::remove_file(&checksum).unwrap();
     assert!(!run(true, false).status.success());
     assert!(!upload.exists());
+    assert!(!verify().status.success());
     fs::write(&checksum, sidecar).unwrap();
 
     let catalog_path = dist.join(CATALOG_FILE);
@@ -355,6 +367,20 @@ fn verify_preset_publication(
     fs::remove_file(dist.join(&extra.location)).unwrap();
     fs::remove_file(dist.join(format!("{}.sha256", extra.location))).unwrap();
 
+    verify_release_asset_list(tools, dist, upload, run, &records);
+}
+
+#[cfg(unix)]
+fn verify_release_asset_list(
+    tools: &std::path::Path,
+    dist: &std::path::Path,
+    upload: &std::path::Path,
+    run: impl Fn(bool, bool) -> std::process::Output,
+    records: &[foundation_sandbox_release::preset::PresetEntry],
+) {
+    use sha2::{Digest, Sha256};
+    use std::{fs, path::Path};
+
     let assets = fs::read_dir(dist)
         .unwrap()
         .map(|file| {
@@ -374,6 +400,16 @@ fn verify_preset_publication(
     }
     let valid = run(true, false);
     assert!(valid.status.success(), "{valid:?}");
+    let mut extra = assets.clone();
+    extra.push(serde_json::json!({"name":"stale.tar.gz","digest":null,"state":"uploaded"}));
+    let state = serde_json::json!({"isDraft":false,"isPrerelease":false,"assets":extra});
+    fs::write(
+        tools.join("state.json"),
+        serde_json::to_vec(&state).unwrap(),
+    )
+    .unwrap();
+    let rejected = run(true, false);
+    assert!(!rejected.status.success(), "{rejected:?}");
     let args = fs::read_to_string(upload).unwrap();
     for archive in records
         .iter()
@@ -493,9 +529,11 @@ fn sandbox_catalog_task_writes_verified_recipe_assets() {
 
 #[test]
 fn sandbox_catalog_task_verifies_preset_archives_before_replacement() {
+    use foundation_sandbox_release::preset::PresetArtifacts;
     use foundation_sandbox_release::{
         kernel_archive, CATALOG_FILE, GUEST_ARCHITECTURES, KERNEL_DRIVERS, RELEASE_GUESTS,
     };
+    use sha2::{Digest, Sha256};
     use std::{fs, process::Command};
 
     let root = tempfile::tempdir().unwrap();
@@ -531,6 +569,33 @@ fn sandbox_catalog_task_verifies_preset_archives_before_replacement() {
     let decoded: foundation_sandbox_release::Catalog = serde_json::from_slice(&catalog).unwrap();
     assert_eq!(decoded.presets, records);
 
+    // A matching checksum cannot make an invalid Worker upload publishable.
+    let mut malformed = records.clone();
+    let modules = malformed
+        .iter_mut()
+        .find_map(|record| match &mut record.artifacts {
+            PresetArtifacts::Cloudflare { modules, .. } => Some(modules),
+            _ => None,
+        })
+        .unwrap();
+    let path = dir.join(&modules.location);
+    let original = fs::read(&path).unwrap();
+    let checksum = dir.join(format!("{}.sha256", modules.location));
+    let original_checksum = fs::read(&checksum).unwrap();
+    let invalid = b"not a Worker upload";
+    modules.sha256 = hex::encode(Sha256::digest(invalid));
+    fs::write(&path, invalid).unwrap();
+    fs::write(
+        &checksum,
+        format!("{}  {}\n", modules.sha256, modules.location),
+    )
+    .unwrap();
+    fs::write(&manifest, serde_json::to_vec(&malformed).unwrap()).unwrap();
+    assert!(!run().status.success());
+    assert_eq!(fs::read(dir.join(CATALOG_FILE)).unwrap(), catalog);
+    fs::write(&path, original).unwrap();
+    fs::write(&checksum, original_checksum).unwrap();
+
     let mut changed = records.clone();
     let foundation_sandbox_release::preset::PresetArtifacts::Firecracker { disk, .. } =
         &mut changed[1].artifacts
@@ -543,6 +608,29 @@ fn sandbox_catalog_task_verifies_preset_archives_before_replacement() {
     assert_eq!(fs::read(dir.join(CATALOG_FILE)).unwrap(), catalog);
 }
 
+fn worker_preset_archive() -> Vec<u8> {
+    use flate2::{write::GzEncoder, Compression};
+    let upload = concat!(
+        "--worker\r\nContent-Disposition: form-data; name=\"metadata\"\r\n\r\n",
+        "{\"main_module\":\"index.js\",\"compatibility_date\":\"2026-01-01\",\"bindings\":[]}\r\n",
+        "--worker\r\nContent-Disposition: form-data; name=\"index.js\"; filename=\"index.js\"\r\n",
+        "Content-Type: application/javascript+module\r\n\r\nexport default {};\r\n--worker--\r\n",
+    );
+    let mut archive = tar::Builder::new(GzEncoder::new(Vec::new(), Compression::default()));
+    let mut header = tar::Header::new_gnu();
+    header.set_size(upload.len() as u64);
+    header.set_mode(0o644);
+    header.set_cksum();
+    archive
+        .append_data(
+            &mut header,
+            foundation_sandbox_release::worker_archive::UPLOAD_MEMBER,
+            upload.as_bytes(),
+        )
+        .unwrap();
+    archive.into_inner().unwrap().finish().unwrap()
+}
+
 fn write_preset_fixture(
     dir: &std::path::Path,
     name: &str,
@@ -550,8 +638,13 @@ fn write_preset_fixture(
     use sha2::{Digest, Sha256};
     use std::fs;
 
-    fs::write(dir.join(name), name.as_bytes()).unwrap();
-    let sha256 = hex::encode(Sha256::digest(name.as_bytes()));
+    let bytes = if name == "worker-x86_64.tar.gz" {
+        worker_preset_archive()
+    } else {
+        name.as_bytes().to_vec()
+    };
+    fs::write(dir.join(name), &bytes).unwrap();
+    let sha256 = hex::encode(Sha256::digest(&bytes));
     fs::write(
         dir.join(format!("{name}.sha256")),
         format!("{sha256}  {name}\n"),

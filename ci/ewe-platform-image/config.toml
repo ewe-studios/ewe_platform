@@ -39,10 +39,6 @@ files = ["rust-toolchain.toml", "Cargo.lock", ".cargo/config.toml"]
 mise_config = "mise.toml"
 mise_lock = "mise.lock"
 # Submodules baked at their gitlink SHAs. The others are left out on purpose:
-#   tools/dawn                    not built by any crate (DAWN_DIR use is
-#                                 commented out in llama-bindings/build.rs);
-#                                 multi-GB with its gclient deps
-#   tools/depot_tools             no URL in .gitmodules
 #   .agents                       agent docs, not a build input
 #   artefacts/models/whisper.cpp  model weights (Hugging Face LFS), not a
 #                                 build input

@@ -47,6 +47,7 @@ const TEAM: &str = "https://ewe.cloudflareaccess.com";
 
 #[derive(Default)]
 struct Authority {
+    owner_session: bool,
     challenge: Mutex<Option<String>>,
     writes: Mutex<Vec<String>>,
 }
@@ -76,7 +77,23 @@ impl HttpClient for Authority {
                 assert!(authorization
                     .iter()
                     .any(|value| value == "Bearer oauth:first" || value == "Bearer oauth:second"));
-                r#"{"host":{"name":"personal","owner":"owner@example.test"},"signed_in_email":"member@example.test","application":"stable-app","audience":"audience"}"#
+                if self.owner_session {
+                    r#"{"host":{"name":"personal","owner":"owner@example.test"},"signed_in_email":"owner@example.test","application":"stable-app","audience":"audience"}"#
+                } else {
+                    r#"{"host":{"name":"personal","owner":"owner@example.test"},"signed_in_email":"member@example.test","application":"stable-app","audience":"audience"}"#
+                }
+            }
+            "https://alice.example/ewe-sandbox/personal/v1/grants" => {
+                assert_eq!(request.method.to_string(), "POST");
+                assert!(request
+                    .headers
+                    .get(&SimpleHeader::AUTHORIZATION)
+                    .unwrap()
+                    .contains(&"Bearer oauth:first".to_owned()));
+                let grant: serde_json::Value =
+                    serde_json::from_slice(&request_bytes(request).await?).unwrap();
+                assert_eq!(grant, serde_json::json!({"email":"new@example.test"}));
+                r#"{"email":"new@example.test"}"#
             }
             "https://alice.example/.well-known/cloudflare-access-protected-resource/" => {
                 r#"{"resource":"https://alice.example","authorization_servers":["https://ewe.cloudflareaccess.com"]}"#

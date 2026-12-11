@@ -1050,9 +1050,20 @@ export class FetchTransport {
   }
 
   async send(url, method = "POST", data = undefined) {
-    const init = { method, headers: this.config.headers };
+    const headers = new Headers(this.config.headers);
+    const type = {
+      frame: "application/vnd.ewe.frame",
+      html: "text/html",
+      json: "application/primal-json",
+    }[this.config.protocol];
+    if (type && !headers.has("accept")) headers.set("accept", type);
+    const init = { method, headers };
     if (data !== undefined && method !== "GET" && method !== "HEAD") {
-      init.body = typeof data === "string" ? data : JSON.stringify(data);
+      if (typeof data === "string") init.body = data;
+      else {
+        if (!headers.has("content-type")) headers.set("content-type", "application/json");
+        init.body = JSON.stringify(data);
+      }
     }
     const response = await this.fetchFn(url, init);
     if (!response.ok) throw new Error(`FetchTransport: ${method} ${url} -> ${response.status}`);
@@ -1423,11 +1434,18 @@ export class ChunkedTransport {
 
   async connect(url, data, onChunk) {
     this.abort = new AbortController();
+    const headers = new Headers(this.config.headers);
+    if (this.config.protocol === "frame" && !headers.has("accept")) {
+      headers.set("accept", "application/primal-frame");
+    }
+    if (data !== undefined && !headers.has("content-type")) {
+      headers.set("content-type", "application/json");
+    }
     const response = await this.fetchFn(url, {
       method: data === undefined ? "GET" : "POST",
       body: data === undefined ? undefined : JSON.stringify(data),
       signal: this.abort.signal,
-      headers: this.config.headers,
+      headers,
     });
     if (response.status === 410 && this.config.onExpired) { this.config.onExpired(); return; }
     if (!response.ok) throw new Error("Stream request failed with HTTP " + response.status);

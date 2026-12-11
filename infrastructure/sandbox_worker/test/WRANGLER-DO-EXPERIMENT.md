@@ -38,12 +38,12 @@ input/output for another DO in the same isolate. Issue #1409 tracks the limit.
      --persist-to <state-dir> [--name <worker-name>]
    ```
 
-5. Run the multi-DO test with the `dual-container` feature:
+5. Run the two-sandbox test against the Worker:
 
    ```sh
    EWE_SANDBOX_WORKER_URL=http://127.0.0.1:<port> \
    EWE_SANDBOX_WORKER_TOKEN=test \
-   cargo test -p foundation_sandbox --features "testing cloudflare dual-container" \
+   cargo test -p foundation_sandbox --features "testing cloudflare" \
      --profile uat e2e_cloudflare::e2e_cloudflare_two_sandboxes -- --nocapture
    ```
 

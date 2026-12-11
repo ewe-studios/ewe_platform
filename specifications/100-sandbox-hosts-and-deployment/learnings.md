@@ -167,6 +167,16 @@ Keep release instructions pinned to the installer that provides those options.
 A wildcard bind selects interfaces. The advertised endpoint names the server for certificate verification.
 A specific advertised endpoint lets a managed wildcard listener bind while preserving its certificate identity.
 
+## Enrollment command boundary
+
+The boundary check rejects duration construction in the command adapter.
+Keep seconds in the command arguments. Convert them in native enrollment.
+The existing duration-based enrollment method serves both paths.
+
+## Vault Transit workflow output
+
+A short-reading pipeline can close before the shell writes all captured output.
+The workflow now checks the captured string directly.
 ## Readiness on a WireGuard route
 
 A user-space WireGuard stream has no operating-system socket descriptor.
@@ -1293,3 +1303,51 @@ The Worker can reuse the native policy client after its generated dependencies b
 Two owners can use the same host name and sandbox name.
 Select the saved routes by both host name and verified host identity before resolving the sandbox.
 A host name alone cannot distinguish these routes.
+
+### Verify the candidate before publication
+
+A verified catalog can refer to a private test registry.
+Checking its archive inventory proves local file integrity. Public installation also requires a reachable image registry.
+A draft release can retain a file from a previous upload. Check the complete remote inventory before publication.
+
+### Select transports for the complete Worker
+
+Cargo combines dependency features across the application. Native networking in one provider selected a threaded executor throughout the Worker.
+A standalone provider build missed this conflict. The combined agent Worker exposed it.
+Preserve each group's optional adapters when the generator rewrites its feature list.
+
+### Prepared Worker release archives
+
+A matching checksum identifies bytes but cannot prove that a Worker can use them.
+The release reader expects one regular file named `worker.multipart` in a compressed tar archive.
+The release task checks the main module and archive members before publication.
+The project publisher must also validate the module bindings against its own deployment plan.
+
+The public module publisher compiles in each feature profile.
+Its injected timer requires no control-plane implementation.
+The full operator tests enabled the control feature and missed the narrower build failure.
+
+### Share personal grants across client devices
+
+Use one Durable Object for each application and policy. All owner clients send grant requests to that object.
+Bind its credential to the individual Access application and managed policy.
+A successful client response follows provider readback. Keep existing restrictions when an owner repeats a grant.
+During live deployment, the identity route briefly returned HTTP 500 before both sessions reached the new version.
+
+## Sandbox Cargo features
+
+The Firecracker driver selected every generated operation group. The generator can keep one provider feature while other clients retain individual groups.
+
+## Embedded release catalog
+
+A release operator can resolve a named preset before its first installation.
+The package build embeds the exact catalog file that it publishes.
+The installed catalog stays authoritative after installation.
+The archive source still uses the release tag, so the embedded catalog verifies the same files.
+
+### Database host storage
+
+The file registry keeps personal hosts in one record for each host name and owner digest.
+The database schema uses the same fields in its primary key. Two owners can share one host name.
+A non-personal host and a personal host cannot share a name. The insert checks enforce this rule.
+A conditional SQL update preserves the route revision check and the personal host migration.

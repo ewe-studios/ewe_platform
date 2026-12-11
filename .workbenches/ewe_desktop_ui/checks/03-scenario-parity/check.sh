@@ -181,15 +181,27 @@ verify_target() (
         return 1
     fi
 
-    if ! cargo metadata --locked --no-deps --format-version 1 |
-        jq -e --arg package "$package" --arg target "$target" --arg source "$repo/$source" '
+    local required_features
+    if ! required_features=$(cargo metadata --locked --no-deps --format-version 1 |
+        jq -er --arg package "$package" --arg target "$target" --arg source "$repo/$source" '
             [.packages[] | select(.name == $package) | .targets[] |
              select(.name == $target and .kind == ["test"] and .src_path == $source)] |
-            length == 1
-        ' >/dev/null; then
+            if length == 1 then (.[0]["required-features"] // [] | join(",")) else error("missing test target") end
+        '); then
         echo "$source: Cargo must register this source as test target $package/$target" >&2
         return 1
     fi
+
+    local -a scenario_sources=("$source")
+    local included include_path
+    while IFS= read -r included; do
+        include_path="$(dirname -- "$source")/$included"
+        if [[ ! -f "$include_path" || -L "$include_path" ]]; then
+            echo "$include_path: included scenario source is missing or is a symbolic link" >&2
+            return 1
+        fi
+        scenario_sources+=("$include_path")
+    done < <(sed -nE 's/^[[:space:]]*include!\("([[:alnum:]_.-]+\.rs)"\);[[:space:]]*$/\1/p' "$source")
 
     EXPECTED_RUST_TESTS="$expected" awk '
         BEGIN {
@@ -203,6 +215,8 @@ verify_target() (
 
         /^[[:space:]]*#\[specification\(tests[[:space:]]*=/ { specifications++ }
         /^[[:space:]]*#\[scenario\][[:space:]]*$/ { scenario = 1; next }
+
+        scenario && /^[[:space:]]*#\[(tokio|valtron)::test\][[:space:]]*$/ { next }
 
         scenario {
             if ($0 ~ /^[[:space:]]*(pub[[:space:]]+)?(async[[:space:]]+)?fn[[:space:]]+/) {
@@ -220,7 +234,7 @@ verify_target() (
                 bad = 1
             }
             for (name in required) {
-                if (defined[name] != 1 || required[name] != 1) {
+                if (defined[name] != 1) {
                     print FILENAME ": expected one #[scenario] method for " name > "/dev/stderr"
                     bad = 1
                 }
@@ -233,9 +247,13 @@ verify_target() (
             }
             exit bad
         }
-    ' "$source"
+    ' "${scenario_sources[@]}"
 
-    if ! output=$(cargo test --locked -p "$package" --profile uat --test "$target" -- \
+    local -a test_command=(cargo test --locked -p "$package" --profile uat --test "$target")
+    if [[ -n "$required_features" ]]; then
+        test_command+=(--features "$required_features")
+    fi
+    if ! output=$("${test_command[@]}" -- \
         --test-threads=1 --format pretty --color never); then
         printf '%s\n' "$output"
         echo "The acceptance test target $package/$target failed" >&2

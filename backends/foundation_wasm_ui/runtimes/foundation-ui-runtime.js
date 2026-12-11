@@ -10448,12 +10448,23 @@
             this.fetchFn = config.fetchFn ?? ((...args)=>globalThis.fetch(...args));
         }
         async send(url, method = "POST", data = undefined) {
+            const headers = new Headers(this.config.headers);
+            const type = {
+                frame: "application/vnd.ewe.frame",
+                html: "text/html",
+                json: "application/primal-json"
+            }[this.config.protocol];
+            if (type && !headers.has("accept")) headers.set("accept", type);
             const init = {
                 method,
-                headers: this.config.headers
+                headers
             };
             if (data !== undefined && method !== "GET" && method !== "HEAD") {
-                init.body = typeof data === "string" ? data : JSON.stringify(data);
+                if (typeof data === "string") init.body = data;
+                else {
+                    if (!headers.has("content-type")) headers.set("content-type", "application/json");
+                    init.body = JSON.stringify(data);
+                }
             }
             const response = await this.fetchFn(url, init);
             if (!response.ok) throw new Error(`FetchTransport: ${method} ${url} -> ${response.status}`);
@@ -10765,11 +10776,18 @@
         }
         async connect(url, data, onChunk) {
             this.abort = new AbortController();
+            const headers = new Headers(this.config.headers);
+            if (this.config.protocol === "frame" && !headers.has("accept")) {
+                headers.set("accept", "application/primal-frame");
+            }
+            if (data !== undefined && !headers.has("content-type")) {
+                headers.set("content-type", "application/json");
+            }
             const response = await this.fetchFn(url, {
                 method: data === undefined ? "GET" : "POST",
                 body: data === undefined ? undefined : JSON.stringify(data),
                 signal: this.abort.signal,
-                headers: this.config.headers
+                headers
             });
             if (response.status === 410 && this.config.onExpired) {
                 this.config.onExpired();
@@ -15371,16 +15389,19 @@
             const { mount, moduleLoader, onError = console.error } = options;
             const doc = mount.ownerDocument;
             const registry = new JsActionRegistry();
-            const local = await WasmActionTransport.boot(moduleLoader, options.moduleUrl, {
-                registry,
-                start: options.start,
-                startArgs: options.startArgs,
-                imports: options.imports,
-                window: doc.defaultView,
-                bindings: options.bindings,
-                storage: options.storage
-            });
-            cleanup.push(()=>moduleLoader.runtime.dispose(), ()=>local.close());
+            let local;
+            if (options.moduleUrl !== undefined) {
+                local = await WasmActionTransport.boot(moduleLoader, options.moduleUrl, {
+                    registry,
+                    start: options.start,
+                    startArgs: options.startArgs,
+                    imports: options.imports,
+                    window: doc.defaultView,
+                    bindings: options.bindings,
+                    storage: options.storage
+                });
+                cleanup.push(()=>moduleLoader.runtime.dispose(), ()=>local.close());
+            }
             const runtime = mod1.Patcher.runtime;
             const connections = mod1.frameConnections();
             cleanup.push(()=>connections.close());
@@ -15407,11 +15428,11 @@
             mod1.registerWebComponents();
             cleanup.push(frames.registerView(options.view, mount));
             let manager;
-            const server = typeof options.transport === "function" ? await options.transport() : options.transport?.socket ? WebSocketActionTransport.connect(connections, options.transport.socket) : new FetchActionTransport({
+            const server = options.transport === false ? undefined : typeof options.transport === "function" ? await options.transport() : options.transport?.socket ? WebSocketActionTransport.connect(connections, options.transport.socket) : new FetchActionTransport({
                 url: options.transport?.http ?? "/action",
                 hello: ()=>manager.hello()
             });
-            cleanup.push(()=>server.close?.());
+            cleanup.push(()=>server?.close?.());
             manager = installActionRuntime(mod1, {
                 registry,
                 frames,
@@ -15433,22 +15454,27 @@
                 mount.addEventListener("ewe:data", receive);
                 cleanup.push(()=>mount.removeEventListener("ewe:data", receive));
             }
-            for (const bytes of (await server.send(manager.hello())))await manager.receive(bytes);
-            const view = frames.registerLoader(mount, async (signal)=>{
-                const response = await fetch(options.initialRoute, {
-                    signal,
-                    headers: {
-                        "X-Ewe-Hello": base64urlEncode(manager.hello())
-                    }
+            if (server) {
+                for (const bytes of (await server.send(manager.hello())))await manager.receive(bytes);
+            }
+            if (options.initialRoute !== undefined) {
+                const view = frames.registerLoader(mount, async (signal)=>{
+                    const response = await fetch(options.initialRoute, {
+                        signal,
+                        headers: {
+                            "Accept": "application/vnd.ewe.frame",
+                            "X-Ewe-Hello": base64urlEncode(manager.hello())
+                        }
+                    });
+                    return readViewResponse(response, frames.maxFrameBytes);
+                }, {
+                    onError: (error)=>onError({
+                            code: "ViewRecovery",
+                            detail: error.message
+                        })
                 });
-                return readViewResponse(response, frames.maxFrameBytes);
-            }, {
-                onError: (error)=>onError({
-                        code: "ViewRecovery",
-                        detail: error.message
-                    })
-            });
-            await view.open();
+                await view.open();
+            }
             const deliveries = initialDeliveries;
             initialDeliveries = null;
             await Promise.all(deliveries);
