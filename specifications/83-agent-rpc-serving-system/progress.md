@@ -485,3 +485,18 @@ This run uses the private authenticated HTTP/1.1 prototype from issue #1938.
 
 The native host and service manifest now support an explicit HTTP/1.1 option for bearer-authenticated ingress.
 The product image returns 401 for missing and wrong credentials on both protocols. A valid credential returns 200.
+
+### Verify native authenticated container ingress
+
+The full product image contains the native agent RPC binary built with GGUF support.
+The example manifest enables HTTP/1.1 for the private container listener.
+The Docker test sends valid, incorrect, and missing credentials on HTTP/1.1 and HTTP/2.
+Only the two requests with a valid credential succeed.
+
+The Rust deployment task publishes the same image to Cloudflare.
+A provider query confirms the published image digest and two healthy placements.
+The Worker rejects an anonymous request and starts the container for an authenticated request.
+The first private capabilities request precedes readiness. A retry reaches the model service.
+The typed container request receives 15 real text events and one completion.
+The agent is removed, the list is empty, and container stop returns 200.
+Provider checks confirm removal of the disposable Worker, container application, and registry image.

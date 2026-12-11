@@ -2823,3 +2823,6 @@ A provider read confirmed the new image and two healthy placements when the repe
 ### Wait for the requested Cloudflare image with a placement deadline
 
 A starting placement can spend several minutes downloading a large image. Its deadline must be independent of the running guest boot time.
+
+Cloudflare can report the correct image before a placement becomes healthy.
+Test both conditions together. The guest can still need time to start its model process after placement.
