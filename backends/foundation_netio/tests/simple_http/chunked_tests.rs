@@ -599,3 +599,22 @@ fn test_cr_stripping_no_op_on_clean_content() {
     let output_str = String::from_utf8_lossy(&collected_bytes);
     assert_eq!(output_str, "{\"status\": \"ok\", \"count\": 42}");
 }
+
+#[test]
+fn completed_chunked_body_preserves_the_next_response() {
+    use std::io::Read;
+
+    for trailer in ["", "Result: accepted\r\n"] {
+        let following = b"HTTP/1.1 204 No Content\r\n\r\n";
+        let mut bytes = format!("1\r\nx\r\n0\r\n{trailer}\r\n").into_bytes();
+        bytes.extend_from_slice(following);
+        let mut stream = SharedByteBufferStream::rwrite(Cursor::new(bytes));
+        let mut chunks = SimpleHttpChunkIterator::new(vec![], SimpleHeaders::new(), stream.clone());
+        let chunks_read = chunks.by_ref().collect::<Result<Vec<_>, _>>().unwrap();
+        assert!(chunks_read.contains(&ChunkedData::DataEnded));
+        assert!(chunks.next().is_none());
+        let mut remaining = Vec::new();
+        stream.read_to_end(&mut remaining).unwrap();
+        assert_eq!(remaining, following);
+    }
+}

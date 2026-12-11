@@ -5999,6 +5999,8 @@ impl<T: std::io::Read + Send + Sync> Iterator for SimpleSseIterator<T> {
 /// Progress through the chunk currently being streamed.
 #[derive(Debug, Default)]
 struct ChunkProgress {
+    /// The iterator consumed the complete trailer section.
+    trailers_read: bool,
     /// Data bytes of the current chunk not yet handed out.
     remaining: u64,
     /// The current chunk's extensions, attached to its first piece.
@@ -6133,36 +6135,39 @@ impl<T: std::io::Read + Send + Sync> Iterator for SimpleHttpChunkIterator<T> {
         let ending_indicator = self.ended.clone();
 
         if ending_indicator.load(Ordering::Acquire) {
-            tracing::trace!("ChunKState::ParsingTrailer");
-
-            // The trailer section was buffered (and capped) together with the
-            // last chunk's size line, so this parse reads only buffered bytes.
-            return match ChunkState::parse_http_trailer_from_pointer(&self.stream) {
-                Ok(value) => match value {
-                    Some(item) => match item {
-                        ChunkState::Trailer(inner) => {
-                            tracing::trace!("Processing::Chunk::Trailer: {:?} ", &inner);
-                            let trailers: Vec<(String, Option<String>)> = inner
-                                    .split('\n')
-                                    .filter(|item| !item.trim().is_empty())
-                                    .map(|item| match item.find(':') {
-                                        Some(index) => {
-                                            let (key, value) = item.split_at(index);
-                                            tracing::trace!("Processing::Chunk::Trailer::parts: key={:?} value={:?}", &key, value);
-                                            (key.into(), Some(value[1..].trim().into()))
-                                        }
-                                        None => (item.into(), None),
-                                    })
-                                    .collect();
-
-                            Some(Ok(ChunkedData::Trailers(trailers)))
-                        }
-                        _ => Some(Err(Box::new(HttpReaderError::OnlyTrailersAreAllowedHere))),
-                    },
-                    None => None,
-                },
-                Err(err) => Some(Err(Box::new(err))),
-            };
+            let mut progress = self
+                .progress
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if progress.trailers_read {
+                return None;
+            }
+            progress.trailers_read = true;
+            // Framing has buffered the last size line and all trailer lines.
+            // Consume their terminators before the connection returns to the pool.
+            return self.stream.do_once_mut(|reader| {
+                let mut line = String::new();
+                if let Err(error) = reader.read_line(&mut line) {
+                    return Some(Err(Box::new(error) as BoxedError));
+                }
+                let mut trailers = Vec::new();
+                loop {
+                    line.clear();
+                    if let Err(error) = reader.read_line(&mut line) {
+                        return Some(Err(Box::new(error) as BoxedError));
+                    }
+                    let line = line.trim_end_matches(['\r', '\n']);
+                    if line.is_empty() {
+                        return (!trailers.is_empty())
+                            .then_some(Ok(ChunkedData::Trailers(trailers)));
+                    }
+                    let field = match line.split_once(':') {
+                        Some((key, value)) => (key.to_string(), Some(value.trim().to_string())),
+                        None => (line.to_string(), None),
+                    };
+                    trailers.push(field);
+                }
+            });
         }
 
         let progress_handle = self.progress.clone();
@@ -6324,7 +6329,7 @@ impl SimpleHttpBody {
         tracing::trace!(
             "FullBody: streaming body with potential max body size: {:?}, headers={:?}",
             &optional_max_body_size,
-            RedactedHeaders(&headers)
+            RedactedHeaders(headers)
         );
 
         #[allow(clippy::cast_possible_truncation)]

@@ -1445,3 +1445,13 @@ See [issue #1897](https://github.com/ewe-studios/ewe_platform/issues/1897).
 A redacted header summary cannot protect raw lines logged during parsing.
 The parser now logs the validated field name. The server reader logs the number of headers.
 A captured trace test covers parsing in both directions.
+
+### Windows publication transport
+
+The old cleanup assertion accepted any error, including a timeout.
+A completed chunked response left four delimiter bytes on the connection.
+The next request read them as an empty status line.
+Draining the socket masked those bytes and waited three seconds on a complete response.
+The chunk reader now consumes the delimiters, and a complete response can return directly to the pool.
+The client drives streaming request input while the transport sends it.
+The server uses elapsed time when it waits for the first body byte.

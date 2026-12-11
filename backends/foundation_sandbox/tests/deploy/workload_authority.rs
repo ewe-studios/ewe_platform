@@ -291,7 +291,7 @@ fn project_publisher_streams_through_authenticated_http() {
     use foundation_http::{Serve, ShutdownSignal};
     use foundation_sandbox::project_deploy::workload_authority::WorkerPublicationRpc;
     use foundation_sandbox::shared::rpc::worker_publication::{
-        WorkerPublicationBegin, procedure, register_worker_publication_service,
+        procedure, register_worker_publication_service, WorkerPublicationBegin,
     };
     use foundation_sandbox::shared::worker_publication_client::WorkerPublisher;
     use foundation_sandbox::shared::worker_workload::WorkerPublicationTarget;
@@ -571,7 +571,8 @@ fn project_publisher_enables_the_scoped_workers_dev_route() {
 
 #[cfg(feature = "native-lan")]
 fn provider_fixture() -> Arc<provider::Provider> {
-    let script = "/client/v4/accounts/test-account/workers/scripts/test-project-candidate-0123456789ab";
+    let script =
+        "/client/v4/accounts/test-account/workers/scripts/test-project-candidate-0123456789ab";
     let subdomain = (
         "GET /client/v4/accounts/test-account/workers/subdomain".into(),
         r#"{"subdomain":"test-account"}"#,
@@ -581,7 +582,10 @@ fn provider_fixture() -> Arc<provider::Provider> {
         exchanges: std::sync::Mutex::new(
             [
                 subdomain.clone(),
-                ("GET /client/v4/accounts/test-account/workers/scripts".into(), "[]"),
+                (
+                    "GET /client/v4/accounts/test-account/workers/scripts".into(),
+                    "[]",
+                ),
                 (
                     format!("PUT {script}"),
                     r#"{"id":"candidate","deployment_id":"first","startup_time_ms":1}"#,
@@ -633,14 +637,16 @@ async fn publish_then_clean(
         "https://test-project-candidate-0123456789ab.test-account.workers.dev"
     );
     assert_eq!(result.deployment, "first");
-    assert!(
-        caller
-            .cleanup(WorkerPublicationCleanup {
-                project: identity('b'),
-                receipt: receipt(),
-            })
-            .await
-            .is_err()
+    let denied = caller
+        .cleanup(WorkerPublicationCleanup {
+            project: identity('b'),
+            receipt: receipt(),
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(
+        denied.current_context().code(),
+        foundation_connectrpc::Code::PermissionDenied
     );
     caller
         .cleanup(WorkerPublicationCleanup {
@@ -701,7 +707,7 @@ async fn cancel_publish_and_cleanup(
         WorkerPublicationBegin, WorkerPublicationCleanup, WorkerPublicationInput,
         WorkerPublicationService,
     };
-    use futures::future::{Either, select};
+    use futures::future::{select, Either};
 
     let bytes = b"export default {};";
     let workload = workload(bytes, WorkerBase::Wrangler("4.168.0".into()));

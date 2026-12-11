@@ -2250,3 +2250,12 @@ The Windows parser test reads a request and response with a synthetic credential
 Its captured trace contains parser activity and zero matches for the credential.
 The native publication test also emits 241 network trace events without the synthetic credential.
 See [issue 1923](https://github.com/ewe-studios/ewe_platform/issues/1923).
+
+### Windows publication cleanup
+
+A native Windows guest passed the permission rejection and the next authorized cleanup on the same service.
+Twelve repeated runs passed with the original five-second call deadline.
+The consolidated source also passed the lifecycle check and 82 chunked transfer tests.
+See [issue 1902](https://github.com/ewe-studios/ewe_platform/issues/1902).
+
+A separate test of delayed module uploads remains open in [issue 1926](https://github.com/ewe-studios/ewe_platform/issues/1926).

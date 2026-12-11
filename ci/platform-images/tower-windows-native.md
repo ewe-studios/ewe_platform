@@ -108,3 +108,14 @@ The repository-wide mise step reports GitHub API limits and temporary download e
 The scoped sandbox trial uses the verified native tools already installed in the guest.
 The trial removed its container, disk, and SSH key.
 The preexisting Windows container stayed stopped.
+
+## Verify Cloudflare publication cleanup
+
+Run this command in the Windows guest from the repository root.
+
+```powershell
+cargo test --locked --profile uat -p foundation_sandbox --features operator-cli,testing --test mod -- deploy::workload_authority::project_publisher_enables_the_scoped_workers_dev_route --exact
+```
+
+The fixture starts a local publication service. It uses a synthetic credential and a simulated provider.
+It publishes the program, checks the wrong project receives permission denied, then removes the program through the same service.
