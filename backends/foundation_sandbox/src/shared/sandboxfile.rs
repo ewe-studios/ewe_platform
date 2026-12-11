@@ -41,8 +41,6 @@ pub struct Step {
 /// The base image of a `FROM` step.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum BaseRef {
-    /// A versioned program recipe from the installed release catalog.
-    Preset(String),
     /// A version of feature 03's Alpine manifest, for example `3.22`.
     Alpine(String),
     /// A tag or a key in the local image store.
@@ -277,10 +275,12 @@ fn print_step(step: &Step) -> String {
 
 /// The canonical text of one base reference.
 fn print_base(base: &BaseRef) -> String {
+    use foundation_sandbox_release::preset::PresetReference;
     match base {
-        BaseRef::Preset(name) => name.clone(),
         BaseRef::Alpine(version) => format!("alpine:{version}"),
-        BaseRef::Image(ImageRef::Tag(tag)) if tag.starts_with("ewe/agent-rpc:") => tag.clone(),
+        BaseRef::Image(ImageRef::Tag(tag)) if PresetReference::versioned_base(tag).is_some() => {
+            tag.clone()
+        }
         BaseRef::Image(ImageRef::Tag(tag)) => format!("image:{tag}"),
         BaseRef::Image(ImageRef::Key(key)) => format!("image:{key}"),
         BaseRef::Docker(name) => format!("docker:{name}"),
@@ -502,13 +502,10 @@ fn parse_instruction(
 
 /// Parses a `FROM` base.
 fn parse_base(value: &str, line: u32) -> SandboxResult<BaseRef> {
-    if value.starts_with("ewe/") && !value.starts_with("ewe/Cloudflare:") {
+    if value.starts_with("ewe/agent-rpc:") {
         foundation_sandbox_release::preset::PresetReference::versioned_base(value)
-            .ok_or_else(|| invalid(line, "the release base requires an exact version"))?;
-        if value.starts_with("ewe/agent-rpc:") {
-            return Ok(BaseRef::Image(ImageRef::Tag(value.to_string())));
-        }
-        return Ok(BaseRef::Preset(value.to_string()));
+            .ok_or_else(|| invalid(line, "the agent RPC base requires an exact release version"))?;
+        return Ok(BaseRef::Image(ImageRef::Tag(value.to_string())));
     }
     if let Some(version) = value.strip_prefix("ewe/Cloudflare:") {
         return Ok(BaseRef::Worker(WorkerBase::Ewe(worker_version(

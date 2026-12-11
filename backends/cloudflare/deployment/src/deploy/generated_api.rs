@@ -41,6 +41,7 @@ use crate::generated::workers::{
 
 #[cfg(feature = "cloudflare_access")]
 mod personal_access;
+mod personal_grant;
 #[cfg(feature = "cloudflare_access")]
 pub use personal_access::PersonalAccessApplication;
 

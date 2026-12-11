@@ -273,3 +273,17 @@ The command must never print a credential or change an account deployment token.
 
 Verify that renewal allows the next sandbox list request.
 Verify that a failed renewal preserves the saved host and leaves other hosts unchanged.
+
+### Grant access to one registered Worker
+
+Use `ewe_sandbox cloudflare grant --host NAME --email EMAIL`.
+Resolve the registered host to its account, Access application, and managed allow policy.
+Require an administrator credential for that account. A sandbox user's session alone cannot grant access.
+Fail before mutation if the host uses direct authentication or the application ownership is unclear.
+Add the exact email to the managed allow policy. Preserve existing users, restrictions, and other policies.
+Repeat grants succeed without duplicate entries. Prevent concurrent grants from discarding existing entries.
+Read back the policy after mutation. Report success only when the selected policy includes the email.
+The command calls the public library operation. It never requests or prints the invited user's sign-in token.
+
+Verify that the new user can sign in to the selected Worker through an independent client profile.
+Verify that the original user retains access and another Worker's policy remains unchanged.

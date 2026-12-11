@@ -75,3 +75,24 @@ The email on the provision command seeds the initial exact allow policy.
 Repeat the command from the same project to reuse the recorded deployment.
 Change who can connect in the Cloudflare Access dashboard.
 Redeploy preserves the dashboard policy.
+
+## Give another user access
+
+From the project that owns the personal Worker, run the following command with its administrator credentials.
+
+```sh
+ewe_sandbox cloudflare grant --host personal-test --email teammate@example.com
+```
+
+The command checks the registered Worker and its Access application before updating the application policy.
+It keeps the existing allowed users and restrictions. Repeating the command for the same email leaves the policy unchanged.
+Use one project registry for administrative changes. Separate registry copies do not share its write lock.
+
+The invited user signs in from their device using the same Worker endpoint.
+
+```sh
+ewe_sandbox hosts add cloudflare personal-test --endpoint https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev
+ewe_sandbox list --host personal-test
+```
+
+Select the invited email in the browser.

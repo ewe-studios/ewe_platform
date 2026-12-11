@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::{release_name::ReleaseGuestName, valid_digest, GuestArch, KernelDriver};
+use crate::{GuestArch, KernelDriver, release_name::ReleaseGuestName, valid_digest};
 
 /// Preset identifier used by the ordinary deployment command.
 pub const AGENT_RPC_PRESET: &str = "agent_rpc";
@@ -122,39 +122,6 @@ impl PresetArtifacts {
     }
 }
 
-/// A program installed from a trusted release recipe.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ProgramRecipe {
-    /// One project file included with the program.
-    pub file: String,
-    /// The executable and its arguments, in execution order.
-    pub command: Vec<String>,
-    /// The port the program listens on inside the sandbox.
-    pub port: u16,
-}
-
-impl ProgramRecipe {
-    fn valid(&self) -> bool {
-        self.port != 0
-            && self
-                .file
-                .as_bytes()
-                .first()
-                .is_some_and(u8::is_ascii_alphanumeric)
-            && self
-                .file
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'-'))
-            && !matches!(self.file.as_str(), "Sandboxfile" | "manifest.json")
-            && self.command.first().is_some_and(|arg| arg.starts_with('/'))
-            && self
-                .command
-                .iter()
-                .all(|arg| !arg.contains(char::is_control))
-    }
-}
-
 /// One release catalog row for a version and platform.
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -165,13 +132,9 @@ pub struct PresetEntry {
     pub arch: GuestArch,
     /// Verified artifacts that the execution platform can consume.
     pub artifacts: PresetArtifacts,
-    /// The program definition for a custom workload.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub program: Option<ProgramRecipe>,
 }
 
 /// How the client names the exact same service base.
-#[derive(Clone, Copy)]
 pub enum PresetReference<'a> {
     /// A preset identifier, such as `agent_rpc`.
     Preset(&'a str),
@@ -185,42 +148,21 @@ impl<'a> PresetReference<'a> {
     pub fn versioned_base(base: &'a str) -> Option<Self> {
         let name = ReleaseGuestName::parse(base)?;
         let mut parts = name.version().split('.');
-        let valid = (0..3).all(|_| {
-            parts.next().is_some_and(|part| {
-                (part == "0" || !part.starts_with('0')) && part.parse::<u64>().is_ok()
+        let valid = name.distribution() == "agent-rpc"
+            && (0..3).all(|_| {
+                parts.next().is_some_and(|part| {
+                    (part == "0" || !part.starts_with('0')) && part.parse::<u64>().is_ok()
+                })
             })
-        }) && parts.next().is_none();
+            && parts.next().is_none();
         valid.then_some(Self::Base(base))
     }
 
-    fn selection(self) -> Result<Selection<'a>, PresetResolutionError> {
+    fn base(self) -> Option<&'a str> {
         match self {
-            Self::Preset(AGENT_RPC_PRESET) => Ok(Selection::Exact(AGENT_RPC_BASE)),
-            Self::Preset(alias)
-                if !alias.is_empty()
-                    && alias
-                        .bytes()
-                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_') =>
-            {
-                Ok(Selection::Distribution(alias.replace('_', "-")))
-            }
-            Self::Base(base) if Self::versioned_base(base).is_some() => Ok(Selection::Exact(base)),
-            _ => Err(PresetResolutionError::InvalidName),
-        }
-    }
-}
-
-enum Selection<'a> {
-    Exact(&'a str),
-    Distribution(String),
-}
-
-impl Selection<'_> {
-    fn matches(&self, base: &str) -> bool {
-        match self {
-            Self::Exact(requested) => *requested == base,
-            Self::Distribution(distribution) => ReleaseGuestName::parse(base)
-                .is_some_and(|name| name.distribution() == distribution),
+            Self::Preset(AGENT_RPC_PRESET) => Some(AGENT_RPC_BASE),
+            Self::Preset(_) => None,
+            Self::Base(base) => Self::versioned_base(base).map(|_| base),
         }
     }
 }
@@ -247,17 +189,15 @@ pub fn resolve_preset<'a>(
     platform: PresetPlatform,
     arch: GuestArch,
 ) -> Result<&'a PresetEntry, PresetResolutionError> {
-    let selection = reference.selection()?;
+    let base = reference.base().ok_or(PresetResolutionError::InvalidName)?;
     let mut selected = entries.iter().filter(|entry| {
-        selection.matches(&entry.base)
-            && entry.arch == arch
-            && entry.artifacts.platform() == platform
+        entry.base == base && entry.arch == arch && entry.artifacts.platform() == platform
     });
     let entry = selected.next().ok_or(PresetResolutionError::Missing)?;
     if selected.next().is_some() {
         return Err(PresetResolutionError::Ambiguous);
     }
-    if !entry.valid() {
+    if !platform.supports_arch(arch) || !entry.artifacts.verified() {
         return Err(PresetResolutionError::InvalidArtifact);
     }
     Ok(entry)
@@ -269,7 +209,7 @@ pub(crate) fn validate_entries(entries: &[PresetEntry]) -> Result<(), PresetReso
         if PresetReference::versioned_base(&entry.base).is_none() {
             return Err(PresetResolutionError::InvalidName);
         }
-        if !entry.valid() {
+        if !entry.artifacts.platform().supports_arch(entry.arch) || !entry.artifacts.verified() {
             return Err(PresetResolutionError::InvalidArtifact);
         }
         if !keys.insert((&entry.base, entry.arch.as_str(), entry.artifacts.platform())) {
@@ -277,17 +217,4 @@ pub(crate) fn validate_entries(entries: &[PresetEntry]) -> Result<(), PresetReso
         }
     }
     Ok(())
-}
-
-impl PresetEntry {
-    fn valid(&self) -> bool {
-        let agent = ReleaseGuestName::parse(&self.base)
-            .is_some_and(|name| name.distribution() == "agent-rpc");
-        self.artifacts.platform().supports_arch(self.arch)
-            && self.artifacts.verified()
-            && match &self.program {
-                Some(program) => !agent && program.valid(),
-                None => agent,
-            }
-    }
 }

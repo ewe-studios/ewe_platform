@@ -43,8 +43,6 @@ pub const RELEASE_LIBKRUN_KERNEL_NAME: &str = "ewe/linux-kernel:6.12.62";
 pub const CATALOG_VERSION: u32 = 3;
 /// The version that carries named service presets.
 pub const PRESET_CATALOG_VERSION: u32 = 4;
-/// The format that accepts custom program recipes.
-pub const PROGRAM_CATALOG_VERSION: u32 = 5;
 /// Guest architectures included in a complete release.
 pub const GUEST_ARCHITECTURES: [GuestArch; 2] = [GuestArch::X86_64, GuestArch::Aarch64];
 /// Kernel variants included for each architecture.
@@ -212,14 +210,11 @@ impl Catalog {
         validate_tag(&self.release_tag, expected_tag)?;
         if !matches!(
             self.version,
-            1 | 2 | CATALOG_VERSION | PRESET_CATALOG_VERSION | PROGRAM_CATALOG_VERSION
+            1 | 2 | CATALOG_VERSION | PRESET_CATALOG_VERSION
         ) {
             return Err(CatalogError::UnsupportedVersion);
         }
-        if (self.version < PRESET_CATALOG_VERSION && !self.presets.is_empty())
-            || (self.version < PROGRAM_CATALOG_VERSION
-                && self.presets.iter().any(|entry| entry.program.is_some()))
-        {
+        if self.version < PRESET_CATALOG_VERSION && !self.presets.is_empty() {
             return Err(CatalogError::InvalidPreset);
         }
         preset::validate_entries(&self.presets).map_err(|_| CatalogError::InvalidPreset)?;
@@ -274,8 +269,7 @@ impl Catalog {
         {
             return Err(CatalogError::MissingArchive);
         }
-        let includes_agent = self.presets.iter().any(|entry| entry.program.is_none());
-        if self.version == PRESET_CATALOG_VERSION || includes_agent {
+        if self.version >= PRESET_CATALOG_VERSION {
             for arch in GUEST_ARCHITECTURES {
                 for platform in [
                     preset::PresetPlatform::Docker,

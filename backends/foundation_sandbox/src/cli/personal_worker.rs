@@ -30,6 +30,101 @@ struct PersonalProject {
     plan: DeploymentPlan,
 }
 
+/// Manage the selected Cloudflare deployment.
+#[derive(Debug, Clone, clap::Subcommand)]
+pub enum CloudflareCommand {
+    /// Allow one exact email to sign in to a registered personal Worker.
+    Grant {
+        /// Registered deployment name.
+        #[arg(long)]
+        host: HostName,
+        /// Exact email address to allow.
+        #[arg(long)]
+        email: String,
+        /// Project containing the personal deployment receipt.
+        #[arg(long, default_value = ".")]
+        project_root: PathBuf,
+    },
+}
+
+pub(super) async fn administration(
+    ctx: Ctx,
+    command: CloudflareCommand,
+    limits: SandboxLimits,
+) -> i32 {
+    let CloudflareCommand::Grant {
+        host,
+        email,
+        project_root,
+    } = command;
+    match grant(&ctx, &host, &email, project_root, &limits).await {
+        Ok(()) => {
+            println!("Verified the email grant on {host}.");
+            0
+        }
+        Err(error) => {
+            eprintln!("ewe_sandbox: {error}");
+            125
+        }
+    }
+}
+
+async fn grant(
+    ctx: &Ctx,
+    name: &HostName,
+    email: &str,
+    project: PathBuf,
+    limits: &SandboxLimits,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let fs = ctx
+        .get::<NativeFs>()
+        .ok_or_else(|| std::io::Error::other("project filesystem unavailable"))?
+        .scope_directory_async(project)
+        .await?;
+    let manifest = RegistryFiles::new(ctx, fs.clone())
+        .read_file::<PersonalProject>("/deploy/cf/personal.toml".into())
+        .await?
+        .ok_or_else(|| std::io::Error::other("project has no personal deployment manifest"))?;
+    let key = DeploymentKey::new(manifest.project.clone(), name.to_string())?;
+    let hosts = super::hosts::client(ctx, limits).await?.hosts().await?;
+    let registered = hosts.iter().find(|h| h.registration.name == *name);
+    let endpoint = match registered.map(|h| &h.registration.endpoint) {
+        Some(HostEndpoint::CloudflareAccess { url }) => Some(url.as_str()),
+        Some(_) => {
+            return Err(std::io::Error::other("this host does not use Cloudflare Access").into())
+        }
+        None => None,
+    };
+    if std::env::var("CLOUDFLARE_ACCOUNT_ID").is_ok_and(|account| account != manifest.account_id) {
+        return Err(std::io::Error::other(
+            "CLOUDFLARE_ACCOUNT_ID differs from the registered project",
+        )
+        .into());
+    }
+    let token = std::env::var("CLOUDFLARE_API_TOKEN")
+        .ok()
+        .filter(|t| !t.is_empty())
+        .map(Secret::new)
+        .ok_or_else(|| {
+            std::io::Error::other(
+                "set CLOUDFLARE_API_TOKEN to an administrator credential for this account",
+            )
+        })?;
+    FileRegistry::new(ctx, manifest.project, fs)?
+        .grant_personal_email(
+            &key,
+            CloudflareAccount {
+                id: manifest.account_id,
+                token,
+            },
+            endpoint,
+            email,
+            crate::native::deploy::deployment_http_client(limits),
+        )
+        .await?;
+    Ok(())
+}
+
 pub(super) async fn create(
     ctx: Ctx,
     name: Option<String>,

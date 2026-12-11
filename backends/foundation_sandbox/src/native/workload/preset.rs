@@ -4,9 +4,7 @@ use std::{path::Path, sync::Arc};
 
 use foundation_context::Ctx;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFileSystem, SyncFs};
-use foundation_sandbox_release::preset::{
-    resolve_preset, PresetPlatform, PresetReference, PresetResolutionError,
-};
+use foundation_sandbox_release::preset::{resolve_preset, PresetPlatform, PresetReference};
 
 use crate::host_client::NamedHostError;
 use crate::shared::{
@@ -26,54 +24,42 @@ pub(super) async fn resolve<S: AsyncVfsFileSystem + 'static>(
     let arch = probe
         .guest_arch
         .ok_or_else(|| io_failure("the selected host did not report its guest architecture"))?;
+    let platform = probe
+        .reports
+        .iter()
+        .find_map(|report| {
+            if !report.usable {
+                return None;
+            }
+            match report.driver {
+                DriverId::Docker => Some(PresetPlatform::Docker),
+                DriverId::Firecracker => Some(PresetPlatform::Firecracker),
+                DriverId::CloudflareContainer | DriverId::CloudflareWorker => {
+                    Some(PresetPlatform::Cloudflare)
+                }
+                _ => None,
+            }
+        })
+        .ok_or_else(|| io_failure("the host has no driver that supports preset deployments"))?;
     let reference = if selector.starts_with("ewe/") {
         PresetReference::Base(selector)
     } else {
         PresetReference::Preset(selector)
     };
     let catalog = catalog(ctx).await?;
-    let mut selected = None;
-    for report in probe.reports.iter().filter(|report| report.usable) {
-        let platform = match report.driver {
-            DriverId::Docker => PresetPlatform::Docker,
-            DriverId::Firecracker => PresetPlatform::Firecracker,
-            DriverId::CloudflareContainer | DriverId::CloudflareWorker => {
-                PresetPlatform::Cloudflare
-            }
-            _ => continue,
-        };
-        match resolve_preset(&catalog.presets, reference, platform, arch) {
-            Ok(entry) => {
-                selected = Some(entry);
-                break;
-            }
-            Err(PresetResolutionError::Missing) => {}
-            Err(error) => {
-                return Err(io_failure(format!(
-                    "cannot resolve preset {selector}: {error:?}"
-                )))
-            }
-        }
-    }
-    let entry = selected
-        .ok_or_else(|| {
-            io_failure(format!(
-                "the host has no available platform for preset {selector}"
-            ))
-        })?
+    let entry = resolve_preset(&catalog.presets, reference, platform, arch)
+        .map_err(|error| io_failure(format!("cannot resolve preset {selector}: {error:?}")))?
         .clone();
-    if entry.artifacts.platform() == PresetPlatform::Cloudflare {
+    if platform == PresetPlatform::Cloudflare {
         return Err(io_failure(
             "the selected project has no configured preset startup path",
         ));
     }
     let fs = Arc::clone(source);
     let project = project.to_path_buf();
-    let member = crate::shared::preset_startup::project_member(&entry).to_owned();
     let bytes =
-        background(move || archive::preset_manifest(&SyncFs::from_arc(fs), &project, &member))
-            .await?;
-    let startup = PresetStartup::for_entry(&entry, &bytes)?;
+        background(move || archive::preset_manifest(&SyncFs::from_arc(fs), &project)).await?;
+    let startup = PresetStartup::read(&bytes)?;
     Ok(WorkloadPreset { entry, startup })
 }
 

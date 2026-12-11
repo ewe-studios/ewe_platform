@@ -71,9 +71,74 @@ struct PersonalRecord {
     worker_name: String,
     worker_tag: Option<String>,
     access: Option<PersonalAccessApplication>,
+    managed_policy_id: Option<String>,
 }
 
 impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
+    /// Grant one email on the personal deployment registered under this key.
+    ///
+    /// # Errors
+    /// Returns an error for an unregistered host, changed identity, or rejected policy update.
+    pub async fn grant_personal_email(
+        &self,
+        key: &DeploymentKey,
+        account: CloudflareAccount,
+        expected_endpoint: Option<&str>,
+        email: &str,
+        http: DynNetClient,
+    ) -> Result<(), PersonalWorkerError> {
+        if !foundation_deployment_cloudflare::GeneratedCloudflareApi::is_exact_personal_email(email)
+        {
+            return Err(invalid("an exact email address is required"));
+        }
+        let _guard = self.lock(key).await?;
+        let directory = format!("{REGISTRY}/{}", key.name());
+        let mut record = self
+            .storage
+            .read_file::<PersonalRecord>(format!("{directory}/{RECEIPT_FILE}"))
+            .await?
+            .ok_or_else(|| invalid("the host has no registered personal deployment"))?;
+        if record.key != *key || record.account != account.id {
+            return Err(invalid("account or deployment alias mismatch"));
+        }
+        let app = record
+            .access
+            .as_ref()
+            .ok_or_else(|| invalid("the registered deployment has no Access application"))?;
+        if record.worker_tag.as_deref() != Some(app.worker_tag.as_str()) {
+            return Err(invalid(
+                "the receipt and application identify different Workers",
+            ));
+        }
+        let api = foundation_deployment_cloudflare::GeneratedCloudflareApi::new(
+            http,
+            account.id,
+            record.worker_name.clone(),
+            "https://api.cloudflare.com/client/v4",
+            account.token,
+        );
+        if api.worker_tag(&record.worker_name).await? != record.worker_tag {
+            return Err(invalid("the registered Worker identity changed"));
+        }
+        let endpoint = api.account_worker_url().await?;
+        if expected_endpoint.is_some_and(|expected| expected != endpoint) {
+            return Err(invalid("the registered host points to a different Worker"));
+        }
+        let policy_id = api.personal_policy_id(app).await?;
+        if let Some(saved) = &record.managed_policy_id {
+            if *saved != policy_id {
+                return Err(invalid("the managed policy identity changed"));
+            }
+        } else {
+            record.managed_policy_id = Some(policy_id.clone());
+            self.storage
+                .write_file(&directory, RECEIPT_FILE, &record)
+                .await?;
+        }
+        api.grant_personal_email(app, &policy_id, email).await?;
+        Ok(())
+    }
+
     /// Provision or update one reserved personal Worker and return its Access endpoint.
     ///
     /// The caller authenticates and registers this endpoint after the provider check.
@@ -215,6 +280,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
             worker_name: format!("ewe-personal-{id}"),
             worker_tag: None,
             access: None,
+            managed_policy_id: None,
         };
         self.storage
             .write_file(directory, RECEIPT_FILE, &record)
@@ -245,15 +311,7 @@ fn validate_personal_inputs(
     account: &str,
     plan: &DeploymentPlan,
 ) -> Result<(), PersonalWorkerError> {
-    let email_valid = email.split_once('@').is_some_and(|(local, domain)| {
-        !local.is_empty()
-            && !domain.is_empty()
-            && !domain.contains('@')
-            && email
-                .bytes()
-                .all(|byte| byte.is_ascii_graphic() && byte != b'*')
-    });
-    if !email_valid
+    if !foundation_deployment_cloudflare::GeneratedCloudflareApi::is_exact_personal_email(email)
         || team.is_empty()
         || team.starts_with('-')
         || team.ends_with('-')

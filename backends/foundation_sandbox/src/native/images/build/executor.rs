@@ -734,11 +734,6 @@ impl ImageBuilder {
         options: &BuildOptions,
     ) -> SandboxResult<(PathBuf, ImageManifest, bool)> {
         match base {
-            BaseRef::Preset(_) => Err(SandboxError::UnsupportedCapability {
-                capability: "build a workload preset with the project deployment command"
-                    .to_owned(),
-            }
-            .into()),
             BaseRef::Worker(_) => Err(SandboxError::UnsupportedCapability {
                 capability: "building a Worker recipe as a guest image".to_string(),
             }

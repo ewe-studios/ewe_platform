@@ -1,11 +1,11 @@
 //! Generate the staged catalog for a complete sandbox release.
 
-use crate::{staging, CiEnvironment};
+use crate::{CiEnvironment, staging};
 use clap::Args;
 use foundation_sandbox_release::{
-    kernel_archive, preset::PresetEntry, validate_tag, Catalog, GuestAsset, KernelAsset,
-    CATALOG_FILE, CATALOG_SUMS, CATALOG_VERSION, GUEST_ARCHITECTURES, KERNEL_DRIVERS,
-    PRESET_CATALOG_VERSION, PROGRAM_CATALOG_VERSION, RELEASE_GUESTS,
+    CATALOG_FILE, CATALOG_SUMS, CATALOG_VERSION, Catalog, GUEST_ARCHITECTURES, GuestAsset,
+    KERNEL_DRIVERS, KernelAsset, PRESET_CATALOG_VERSION, RELEASE_GUESTS, kernel_archive,
+    preset::PresetEntry, validate_tag,
 };
 use foundation_tasks::{TaskContext, TaskError, TaskResult, TaskSet};
 use std::{
@@ -118,12 +118,7 @@ fn write_catalog(
             });
         }
     }
-    let version = if presets
-        .as_ref()
-        .is_some_and(|rows| rows.iter().any(|entry| entry.program.is_some()))
-    {
-        PROGRAM_CATALOG_VERSION
-    } else if presets.is_some() {
+    let version = if presets.is_some() {
         PRESET_CATALOG_VERSION
     } else {
         CATALOG_VERSION

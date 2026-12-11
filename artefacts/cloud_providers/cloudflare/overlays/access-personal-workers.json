@@ -730,6 +730,25 @@
             "enabled",
             "allow_any_on_loopback"
           ]
+        },
+        "access_app_policy_response": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/components/schemas/access_policy_resp"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "precedence": {
+                  "$ref": "#/components/schemas/access_precedence"
+                },
+                "reusable": {
+                  "type": "boolean"
+                }
+              }
+            }
+          ]
         }
       }
     }
