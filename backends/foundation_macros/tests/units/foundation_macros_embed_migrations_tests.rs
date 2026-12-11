@@ -1,6 +1,10 @@
 //! Build-time checks of `embed_migrations!`.
 
-use std::{fs, path::Path, process::Command};
+use std::{
+    fs,
+    path::Path,
+    process::{Command, Stdio},
+};
 
 #[test]
 fn embed_migrations_rejects_a_gap() {
@@ -36,11 +40,30 @@ foundation_db = {{ path = {database:?}, default-features = false }}
         ),
     )
     .unwrap();
+    // Reuse the workspace versions when the offline cache has a locked, yanked version.
+    fs::copy(
+        macros.join("../../Cargo.lock"),
+        package.path().join("Cargo.lock"),
+    )
+    .unwrap();
+    let resolve = Command::new(env!("CARGO"))
+        .current_dir(macros)
+        .args(["tree", "--offline", "--manifest-path"])
+        .arg(&manifest)
+        .stdout(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(
+        resolve.status.success(),
+        "The fixture must resolve with the workspace lock: {}",
+        String::from_utf8_lossy(&resolve.stderr)
+    );
     let result = Command::new(env!("CARGO"))
         .current_dir(macros)
         .args([
             "check",
             "--offline",
+            "--locked",
             "--message-format=json",
             "--manifest-path",
         ])
