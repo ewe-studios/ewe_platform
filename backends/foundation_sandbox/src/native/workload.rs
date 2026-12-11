@@ -1,13 +1,11 @@
 //! Package client files and deploy them through the authenticated control plane.
 
 mod archive;
-#[cfg(feature = "deploy-cloudflare")]
-mod cloudflare_preset;
 mod preset;
 mod vfs;
 
 #[cfg(feature = "deploy-cloudflare")]
-pub use cloudflare_preset::CloudflarePresetDeployment;
+pub use crate::project_deploy::CloudflarePresetDeployment;
 pub use preset::target_for_driver as preset_target_for_driver;
 
 #[cfg(feature = "deploy-cloudflare-cli")]
@@ -466,23 +464,17 @@ where
 #[cfg(feature = "deploy-cloudflare")]
 fn deploy_cloudflare_preset(
     _ctx: &Ctx,
-    request: &DeployRequest,
+    _request: &DeployRequest,
     selected: &preset::CloudflarePresetSelection,
     _limits: &SandboxLimits,
     _progress: Arc<dyn Fn(DeployProgress) + Send + Sync>,
 ) -> Result<WorkloadResult, NamedHostError> {
     let deployment = CloudflarePresetDeployment::for_entry(&selected.entry)?;
-    let image = deployment.container_image(selected.target)?;
-    let modules = deployment
-        .modules
-        .as_ref()
-        .map_or("the project Worker modules", |modules| {
-            modules.location.as_str()
-        });
-    let _ = (request, image, modules);
-    Err(io_failure(
-        "a Cloudflare preset deploys through the project deployment task with the selected Worker modules and container image",
-    ))
+    let _ = deployment.container_image(selected.target)?;
+    Err(io_failure(format!(
+        "a Cloudflare preset deploys through the registered project task: tasks deploy <name> --preset {} --preset-modules <archive>",
+        selected.entry.base
+    )))
 }
 
 #[cfg(not(feature = "deploy-cloudflare"))]

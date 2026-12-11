@@ -17,8 +17,8 @@ use super::{
 };
 use crate::host_client::{HostIdentity, HostSession, NamedHostError, HOST_IDENTITY_BINDING};
 use crate::native::deploy::{
-    cloudflare_project_host, valid_token, verify_control_plane_address, worker_host_identity,
-    CloudflareAccount, CloudflareProjectHost,
+    cloudflare_project_host_for_image, valid_token, verify_control_plane_address,
+    worker_host_identity, CloudflareAccount, CloudflareProjectHost,
 };
 use crate::shared::{limits::SandboxLimits, Secret};
 
@@ -78,7 +78,7 @@ fn registered_container<'plan>(
     plan: &'plan mut DeploymentPlan,
     definition: &DeploymentDefinition,
     control_token: &Secret,
-) -> Result<(Option<String>, &'plan str), ProviderFailure> {
+) -> Result<(Option<String>, &'plan ContainerImage), ProviderFailure> {
     let failure = || ProviderFailure {
         stage: "check the registered plan",
         partial: None,
@@ -121,10 +121,10 @@ fn registered_container<'plan>(
     {
         return Err(failure());
     }
-    let ContainerImage::LocalImage(image) = &container.image else {
+    if matches!(&container.image, ContainerImage::Dockerfile(_)) {
         return Err(failure());
-    };
-    Ok((route, image))
+    }
+    Ok((route, &container.image))
 }
 
 #[async_trait]
@@ -141,7 +141,7 @@ impl ProjectDeploymentProvider for CloudflareRegistryProvider {
     ) -> Result<VerifiedDeployment, ProviderFailure> {
         let (route, image) =
             registered_container(&mut plan, definition, &credential.control_token)?;
-        let host = cloudflare_project_host(
+        let host = cloudflare_project_host_for_image(
             self.engine.clone(),
             self.http.clone(),
             CloudflareAccount {

@@ -1975,8 +1975,46 @@ Checks on Dark Tower, feature branch head:
 
 Remaining gaps:
 
-- The Cloudflare preset deployer maps the Worker modules and container image, but the registered
-  project task does not apply them yet. Issue #1939 stays open.
+- The registered project task now applies the Cloudflare preset artifacts. Issue #1939 stays open
+  until the owner runs the live Cloudflare test.
 - The live Access deployment test needs a real account and owner sign-in.
 - The external preset producer must add libkrun presets for both architectures before the next rehearsal.
 - The Windows guest check did not run. Another session held the Windows platform guest on Dark Tower.
+
+## Cloudflare preset project deployment
+
+Landed on the `feat/preset-project-task` branch. This branch starts from `feat/preset-catalog-access`
+(pull request #1994).
+
+- `tasks deploy <name> --preset <selector> --preset-modules <archive>` resolves the Cloudflare
+  preset from the installed release catalog.
+- `--preset-form container` selects the container form. `--preset-catalog` selects another catalog
+  file.
+- The task verifies the Worker modules digest before any upload.
+- The task applies the pinned registry image and keeps model credentials as Worker secret
+  references.
+- `cloudflare_project_host_for_image` accepts a digest-pinned registry image.
+- The client workload path names the project task command for a Cloudflare preset. The native
+  workload archive is not part of the path.
+
+Checks on Dark Tower, feature branch head:
+
+- `cargo test -p foundation_sandbox --test mod --features deploy-cloudflare-cli,testing -- preset`
+  passes 12 tests. Six tests are new. The other six are the existing preset tests and the project
+  preset command test.
+- The new tests check the pinned image, the verified modules, the secret reference, the digest
+  rejection before any upload, the wrong project and the missing credential.
+- Strict Clippy passes for `foundation_sandbox`, `foundation_deployment_cloudflare` and
+  `foundation_sandbox_release` with `--no-deps`.
+- The changed files pass `rustfmt --check`. `cargo fmt --check` reports pre-existing diffs in
+  unrelated crates, as recorded above.
+
+Remaining gaps:
+
+- The live Cloudflare preset test needs a real account and owner sign-in. Issue #1939 stays open.
+- The external preset producer must publish `agent-rpc-worker.tar.gz` in the release envelope.
+- The placement check compares the Cloudflare container image readback with `repository@digest`.
+  The live test must confirm that form.
+- #2007 (low): the project task opens a Docker client for a registry-only preset.
+- The Windows guest check did not run. Another session held the Windows platform guest on Dark
+  Tower.

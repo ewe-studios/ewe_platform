@@ -67,3 +67,6 @@ mod workload_authority;
 
 #[cfg(feature = "deployment-project-task")]
 mod workload_build;
+
+#[cfg(feature = "deployment-project-task")]
+mod preset_task;

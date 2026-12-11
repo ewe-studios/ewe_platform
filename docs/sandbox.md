@@ -721,6 +721,22 @@ agent_sandbox list --connect "$preview_url" --token-file /path/to/preview.token
 agent_sandbox deploy project show production --project example
 ```
 
+A named Cloudflare preset supplies its own Worker modules and pinned image.
+Select the preset with `--preset` and give the digest-verified modules archive.
+Use `--preset-form container` for a container preset.
+The task reads the installed release catalog unless `--preset-catalog` names another file.
+
+```sh
+cargo run -- tasks deploy preview --preset agent_rpc --preset-form worker \
+  --preset-modules /path/to/agent-rpc-worker.tar.gz \
+  --token-file /path/to/preview.token
+```
+
+The task verifies the archive digest before any upload.
+Keep each model credential in the plan as a Worker secret reference.
+The task reads its value from the matching environment variable.
+The native workload archive is not part of the Cloudflare preset path.
+
 The task writes `state.toml` after it verifies the selected control plane.
 The file holds the address and provider identifiers.
 The task reads secret values at execution.

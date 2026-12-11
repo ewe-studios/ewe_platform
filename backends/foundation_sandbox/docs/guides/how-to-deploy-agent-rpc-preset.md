@@ -87,3 +87,53 @@ ewe_sandbox list --host linux-host
 ```
 
 The stopped workload no longer appears in the list.
+
+## Deploy the preset on a registered Cloudflare project
+
+Use a registered Cloudflare project deployment.
+See [Register project deployments](../../../../docs/sandbox.md#register-project-deployments).
+Install the release that holds the `cloudflareworker` preset.
+The release assets include the Worker modules archive and the digest-pinned image.
+
+Set the account token in the shell that runs the task.
+
+```sh
+export CLOUDFLARE_API_TOKEN="$(cat /path/to/cloudflare-api-token)"
+```
+
+Run the project deployment task with the preset selector and the modules archive.
+
+```sh
+cargo run -- tasks deploy preview \
+  --preset agent_rpc \
+  --preset-form worker \
+  --preset-modules /path/to/agent-rpc-worker.tar.gz \
+  --token-file /path/to/preview.token
+```
+
+The task reads the installed release catalog.
+Use `--preset-catalog` to select another catalog file.
+The task verifies the modules archive digest before it contacts Cloudflare.
+A digest mismatch stops the command with no upload.
+The task uses the pinned registry image from the catalog.
+Do not pass `--guest-image` with a preset.
+
+The task keeps the project plan bindings, migrations, routes, and secret references.
+Declare each model credential as a Worker secret reference in `src/tasks/deploy.rs`.
+Set the matching environment variable in the task shell, for example `MODEL_API_KEY`.
+The task sends the value to the deployment secret store.
+The value never enters the plan or the Worker modules archive.
+
+For the `cloudflarecontainer` preset, select the container form.
+The container image carries the program.
+The project still supplies the Worker bundle with `--worker-main` or `--wrangler-output`.
+
+```sh
+cargo run -- tasks deploy preview \
+  --preset agent_rpc \
+  --preset-form container \
+  --worker-main build/index.js \
+  --token-file /path/to/preview.token
+```
+
+Read the confirmed address with `agent_sandbox deploy project address preview --project example`.

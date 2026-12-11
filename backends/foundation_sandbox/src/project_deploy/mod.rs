@@ -35,6 +35,13 @@ pub use cloudflare::{
     CloudflareRegistryCredentials, CloudflareRegistryProvider, connect_cloudflare_host,
 };
 
+/// Map a resolved Cloudflare preset to the project deployer inputs.
+#[cfg(all(not(target_family = "wasm"), feature = "deploy-cloudflare"))]
+mod preset;
+
+#[cfg(all(not(target_family = "wasm"), feature = "deploy-cloudflare"))]
+pub use preset::CloudflarePresetDeployment;
+
 /// The native task adapter for a project-owned plan.
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-project-task"))]
 pub mod tasks;
