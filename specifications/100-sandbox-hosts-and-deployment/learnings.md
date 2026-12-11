@@ -1327,3 +1327,10 @@ During live deployment, the identity route briefly returned HTTP 500 before both
 ## Sandbox Cargo features
 
 The Firecracker driver selected every generated operation group. The generator can keep one provider feature while other clients retain individual groups.
+
+## Embedded release catalog
+
+A release operator can resolve a named preset before its first installation.
+The package build embeds the exact catalog file that it publishes.
+The installed catalog stays authoritative after installation.
+The archive source still uses the release tag, so the embedded catalog verifies the same files.

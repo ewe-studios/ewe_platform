@@ -14,6 +14,7 @@ use foundation_sandbox::shared::personal_host::PersonalHostKey;
 #[derive(Default)]
 struct Policy {
     emails: Mutex<BTreeSet<String>>,
+    restrictions: Mutex<Vec<String>>,
     interrupt: AtomicBool,
 }
 
@@ -44,6 +45,7 @@ async fn independent_grants_survive_an_interrupted_update_and_preserve_other_use
     let store: Arc<dyn BlobStore> = Arc::new(MemoryDoStorage::new());
     let host = PersonalHostKey::new("lab", "owner@example.test").unwrap();
     let policy = Policy::default();
+    *policy.restrictions.lock().unwrap() = vec!["require:team-engineering".into()];
     let coordinator = GrantCoordinator::new(store.clone());
     let (alice, bob) = futures::join!(
         coordinator.grant(&host, host.owner(), "alice@example.test", &policy),
@@ -91,5 +93,9 @@ async fn independent_grants_survive_an_interrupted_update_and_preserve_other_use
         .into_iter()
         .map(String::from)
         .collect()
+    );
+    assert_eq!(
+        *policy.restrictions.lock().unwrap(),
+        ["require:team-engineering"]
     );
 }
