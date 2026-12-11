@@ -45,9 +45,9 @@
 //!
 //! # Features
 //!
-//! - `std` (default): Enables std features including threading
+//! This crate requires the standard library for its test tools.
+//! The default `std` feature enables standard library support in its dependencies.
 
-#![cfg_attr(not(feature = "std"), no_std)]
 #![allow(clippy::pedantic)]
 #![allow(dead_code)]
 #![allow(clippy::cast_possible_truncation)]
@@ -76,7 +76,6 @@ pub mod scenarios;
 pub mod stress;
 
 /// The deterministic simulation testing (DST) replay harness.
-#[cfg(feature = "std")]
 pub mod dst;
 
 // HuggingFace model downloading (optional feature)

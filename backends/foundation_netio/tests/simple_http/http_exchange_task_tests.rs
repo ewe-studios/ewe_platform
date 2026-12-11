@@ -330,6 +330,56 @@ fn test_connection_close_is_not_pooled() {
     );
 }
 
+/// An HTTP/1.0 server closes after a response without a keep-alive token.
+#[test]
+fn consecutive_http10_exchanges_discard_closed_sockets() {
+    let _guard = foundation_core::valtron::initialize_pool(87, Some(4));
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+    let port = listener.local_addr().expect("addr").port();
+    let server = std::thread::spawn(move || {
+        use std::io::{BufRead, BufReader};
+        for body in ["first", "second"] {
+            let (mut stream, _) = listener.accept().expect("accept a fresh connection");
+            let mut reader = BufReader::new(&mut stream);
+            loop {
+                let mut line = String::new();
+                assert_ne!(reader.read_line(&mut line).expect("read a request line"), 0);
+                if line == "\r\n" {
+                    break;
+                }
+            }
+            write!(
+                stream,
+                "HTTP/1.0 200 OK\r\nContent-Length: {}\r\n\r\n{body}",
+                body.len()
+            )
+            .expect("write the response");
+        }
+    });
+    let (pool, config) = default_pool_and_config();
+    let url = format!("http://127.0.0.1:{port}/test");
+    for expected in ["first", "second"] {
+        let exchange = HttpExchangeTask::new(
+            request_to(SimpleMethod::GET, &url),
+            config.max_redirects,
+            pool.clone(),
+            config.clone(),
+        );
+        let mut body = Vec::new();
+        for event in valtron::execute(exchange, None).expect("execute") {
+            match event {
+                Stream::Next(HttpExchange::Head { status, .. }) => assert_eq!(status, Status::OK),
+                Stream::Next(HttpExchange::BodyChunk(bytes)) => body.extend_from_slice(&bytes),
+                Stream::Next(HttpExchange::Failed(error)) => panic!("exchange failed: {error}"),
+                _ => {}
+            }
+        }
+        assert_eq!(body, expected.as_bytes());
+        assert_eq!(pool.connection_count("127.0.0.1", port), 0);
+    }
+    server.join().expect("the two connections completed");
+}
+
 /// The compressed member can finish before the chunked message ends.
 #[cfg(feature = "gzip")]
 #[test]

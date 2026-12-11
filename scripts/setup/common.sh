@@ -20,7 +20,7 @@ install_wasm_targets() {
 }
 
 # Path-scoped on purpose: `git submodule update --init` without a path aborts on
-# the stray `tools/depot_tools` gitlink that has no .gitmodules entry.
+# a stray gitlink that has no .gitmodules entry.
 init_submodules() {
     echo "Initializing llama.cpp submodule..."
     git submodule update --init --recursive tools/llama.cpp

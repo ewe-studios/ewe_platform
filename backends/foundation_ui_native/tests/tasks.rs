@@ -1,17 +1,176 @@
 use foundation_context::Ctx;
 use foundation_tasks::{
-    Cancellation, OutputStream, ProcessCommand, TaskEnv, TaskError, TaskOutput, TaskProcess,
-    TaskResult, TaskRunner,
+    Cancellation, OutputStream, ProcessCommand, TaskContext, TaskEnv, TaskError, TaskOutput,
+    TaskProcess, TaskResult, TaskRunner,
 };
 use foundation_ui_native::tasks::{self, NativeBuildEnv};
 use futures_util::future::BoxFuture;
 use sha2::{Digest, Sha256};
 use std::fmt::Write as _;
 use std::{
+    ffi::OsString,
     io,
     path::Path,
     sync::{Arc, Mutex},
 };
+
+#[derive(Default)]
+struct DeviceCommands {
+    commands: Mutex<Vec<ProcessCommand>>,
+    fail_on: Mutex<Option<OsString>>,
+}
+
+impl TaskProcess for DeviceCommands {
+    fn run(
+        &self,
+        command: ProcessCommand,
+        _: Arc<dyn TaskOutput>,
+        _: Cancellation,
+    ) -> BoxFuture<'_, TaskResult> {
+        Box::pin(async move {
+            self.commands.lock().unwrap().push(command.clone());
+            if self
+                .fail_on
+                .lock()
+                .unwrap()
+                .as_ref()
+                .is_some_and(|argument| command.args.contains(argument))
+            {
+                return Err(TaskError::Exit {
+                    program: command.program,
+                    code: 1,
+                });
+            }
+            Ok(())
+        })
+    }
+}
+
+fn device_context(process: Arc<DeviceCommands>) -> TaskContext {
+    let root = Ctx::host();
+    root.store(TaskEnv {
+        process,
+        output: Arc::new(Capture::default()),
+        cancellation: Cancellation::new(),
+    });
+    TaskContext::new(root)
+}
+
+#[test]
+fn android_package_scope_uninstalls_after_work_failure() {
+    let process = Arc::new(DeviceCommands::default());
+    let ctx = device_context(process.clone());
+    let result = futures_lite::future::block_on(
+        foundation_ui_native::tasks::device::android::with_installed_package(
+            &ctx,
+            ProcessCommand::new("adb"),
+            Path::new("app.apk"),
+            "example.app",
+            || async { Err(TaskError::operation("fixture work failed")) },
+        ),
+    );
+    assert!(result.is_err());
+    let commands = process.commands.lock().unwrap();
+    assert_eq!(commands.len(), 2);
+    assert_eq!(commands[0].args[0], "install");
+    assert_eq!(commands[1].args, ["uninstall", "example.app"]);
+}
+
+#[test]
+fn android_package_scope_uninstalls_after_partial_install_failure() {
+    let process = Arc::new(DeviceCommands::default());
+    *process.fail_on.lock().unwrap() = Some("install".into());
+    let ctx = device_context(process.clone());
+    let result = futures_lite::future::block_on(
+        foundation_ui_native::tasks::device::android::with_installed_package(
+            &ctx,
+            ProcessCommand::new("adb"),
+            Path::new("app.apk"),
+            "example.app",
+            || async { Ok(()) },
+        ),
+    );
+    assert!(result.is_err());
+    let commands = process.commands.lock().unwrap();
+    assert_eq!(commands.len(), 2);
+    assert_eq!(commands[0].args[0], "install");
+    assert_eq!(commands[1].args, ["uninstall", "example.app"]);
+}
+
+#[test]
+fn android_package_session_stays_installed_until_close() {
+    let process = Arc::new(DeviceCommands::default());
+    let ctx = device_context(process.clone());
+    let installed = futures_lite::future::block_on(
+        foundation_ui_native::tasks::device::android::InstalledPackage::open(
+            &ctx,
+            ProcessCommand::new("adb"),
+            Path::new("app.apk"),
+            "example.app",
+        ),
+    )
+    .unwrap();
+    assert_eq!(process.commands.lock().unwrap().len(), 1);
+    futures_lite::future::block_on(installed.close()).unwrap();
+    let commands = process.commands.lock().unwrap();
+    assert_eq!(commands.len(), 2);
+    assert_eq!(commands[1].args, ["uninstall", "example.app"]);
+}
+
+#[test]
+fn android_reverse_scope_removes_mapping_after_work_failure() {
+    let process = Arc::new(DeviceCommands::default());
+    let ctx = device_context(process.clone());
+    let result =
+        futures_lite::future::block_on(foundation_ui_native::tasks::device::android::with_reverse(
+            &ctx,
+            ProcessCommand::new("adb"),
+            "http://127.0.0.1:4567".into(),
+            |_| async { Err(TaskError::operation("fixture work failed")) },
+        ));
+    assert!(result.is_err());
+    let commands = process.commands.lock().unwrap();
+    assert_eq!(commands.len(), 2);
+    assert_eq!(commands[0].args, ["reverse", "tcp:4567", "tcp:4567"]);
+    assert_eq!(commands[1].args, ["reverse", "--remove", "tcp:4567"]);
+}
+
+#[test]
+fn android_reverse_session_keeps_mapping_until_close() {
+    let process = Arc::new(DeviceCommands::default());
+    let ctx = device_context(process.clone());
+    let forward = futures_lite::future::block_on(
+        foundation_ui_native::tasks::device::android::ReverseForward::open(
+            &ctx,
+            ProcessCommand::new("adb"),
+            "http://127.0.0.1:4567",
+        ),
+    )
+    .unwrap();
+    assert_eq!(process.commands.lock().unwrap().len(), 1);
+    futures_lite::future::block_on(forward.close()).unwrap();
+    let commands = process.commands.lock().unwrap();
+    assert_eq!(commands.len(), 2);
+    assert_eq!(commands[1].args, ["reverse", "--remove", "tcp:4567"]);
+}
+
+#[test]
+fn android_reverse_open_cleans_a_failed_partial_mapping() {
+    let process = Arc::new(DeviceCommands::default());
+    *process.fail_on.lock().unwrap() = Some("reverse".into());
+    let ctx = device_context(process.clone());
+    let result = futures_lite::future::block_on(
+        foundation_ui_native::tasks::device::android::ReverseForward::open(
+            &ctx,
+            ProcessCommand::new("adb"),
+            "http://127.0.0.1:4567",
+        ),
+    );
+    assert!(matches!(result, Err(TaskError::Cleanup { .. })));
+    let commands = process.commands.lock().unwrap();
+    assert_eq!(commands.len(), 2);
+    assert_eq!(commands[1].args, ["reverse", "--remove", "tcp:4567"]);
+}
 
 #[derive(Default)]
 struct Capture(Mutex<Vec<u8>>);
@@ -45,6 +204,56 @@ enum Fixture {
 #[derive(Default)]
 struct FakeProcess(Mutex<Vec<ProcessCommand>>, Fixture);
 
+async fn respond_to_public_tags(
+    fixture: Fixture,
+    command: &ProcessCommand,
+    output: &dyn TaskOutput,
+) -> TaskResult {
+    if let Fixture::PublicTags {
+        native,
+        swift,
+        apple_project,
+    } = fixture
+    {
+        if command.program == "git" && command.args.first().is_some_and(|arg| arg == "ls-remote") {
+            for tag in command.args.iter().skip(3).map(|arg| arg.to_string_lossy()) {
+                if !tag.ends_with("^{}") {
+                    continue;
+                }
+                let revision = if tag.starts_with("refs/tags/native-ui-v") {
+                    native
+                } else {
+                    swift
+                };
+                output
+                    .write(
+                        OutputStream::Stdout,
+                        format!("{revision}\t{tag}\n").as_bytes(),
+                    )
+                    .await
+                    .map_err(TaskError::operation)?;
+            }
+        }
+        if let Some(project) = apple_project {
+            if command.program == "tar" {
+                let root = Path::new(command.args.last().unwrap());
+                let file = root.join("fixtures/consumer/ios/Starter.xcodeproj/project.pbxproj");
+                std::fs::create_dir_all(file.parent().unwrap()).map_err(TaskError::operation)?;
+                std::fs::write(file, project).map_err(TaskError::operation)?;
+            } else if command.program == "xcodebuild" {
+                let directory = Path::new(command.args.get(1).expect("starter project path"));
+                let contents = std::fs::read_to_string(directory.join("project.pbxproj"))
+                    .map_err(TaskError::operation)?;
+                assert_eq!(
+                    contents,
+                    project.replacen("version = 0.1.2;", "version = 0.1.5;", 1)
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
 impl TaskProcess for FakeProcess {
     fn run(
         &self,
@@ -53,53 +262,7 @@ impl TaskProcess for FakeProcess {
         _: Cancellation,
     ) -> BoxFuture<'_, TaskResult> {
         Box::pin(async move {
-            if let Fixture::PublicTags {
-                native,
-                swift,
-                apple_project,
-            } = self.1
-            {
-                if command.program == "git"
-                    && command.args.first().is_some_and(|arg| arg == "ls-remote")
-                {
-                    for tag in command.args.iter().skip(3).map(|arg| arg.to_string_lossy()) {
-                        if !tag.ends_with("^{}") {
-                            continue;
-                        }
-                        let revision = if tag.starts_with("refs/tags/native-ui-v") {
-                            native
-                        } else {
-                            swift
-                        };
-                        output
-                            .write(
-                                OutputStream::Stdout,
-                                format!("{revision}\t{tag}\n").as_bytes(),
-                            )
-                            .await
-                            .map_err(TaskError::operation)?;
-                    }
-                }
-                if let Some(project) = apple_project {
-                    if command.program == "tar" {
-                        let root = Path::new(command.args.last().unwrap());
-                        let file =
-                            root.join("fixtures/consumer/ios/Starter.xcodeproj/project.pbxproj");
-                        std::fs::create_dir_all(file.parent().unwrap())
-                            .map_err(TaskError::operation)?;
-                        std::fs::write(file, project).map_err(TaskError::operation)?;
-                    } else if command.program == "xcodebuild" {
-                        let directory =
-                            Path::new(command.args.get(1).expect("starter project path"));
-                        let contents = std::fs::read_to_string(directory.join("project.pbxproj"))
-                            .map_err(TaskError::operation)?;
-                        assert_eq!(
-                            contents,
-                            project.replacen("version = 0.1.2;", "version = 0.1.5;", 1)
-                        );
-                    }
-                }
-            }
+            respond_to_public_tags(self.1, &command, output.as_ref()).await?;
             if !matches!(self.1, Fixture::Silent) {
                 if command.program == "mise" && command.args.first().is_some_and(|arg| arg == "env")
                 {
@@ -187,9 +350,11 @@ fn command(
     output: Arc<Capture>,
 ) -> TaskResult {
     let ctx = Ctx::host();
+    let temporary = root.join("temporary files");
+    std::fs::create_dir_all(&temporary).map_err(TaskError::operation)?;
     ctx.store(
         NativeBuildEnv::new(root.into())
-            .with_host_directories(root.as_os_str().to_owned(), root.join("temporary files")),
+            .with_host_directories(root.as_os_str().to_owned(), temporary),
     );
     ctx.store(TaskEnv {
         process,
@@ -1100,14 +1265,24 @@ impl TaskProcess for StarterProcess {
                         "adb",
                         ["-s", "test-device", "shell", "am", "start", "-n", "ewe.starter/.MainActivity", "--es", "server", "http://127.0.0.1:48123"],
                     ) => operations.push("launch"),
-                    ("adb", ["-s", "test-device", "shell", "uiautomator", "dump", file]) => {
-                        reply = (*file).into();
+                    (
+                        "adb",
+                        ["-s", "test-device", "shell", "uiautomator", "dump", "/sdcard/ewe-screen.xml"],
+                    ) => {
+                        operations.push("report-dump");
+                        reply = "/sdcard/ewe-screen.xml".into();
+                    }
+                    (
+                        "adb",
+                        ["-s", "test-device", "shell", "rm", "-f", "/sdcard/ewe-screen.xml"],
+                    ) => {
+                        operations.push("report-remove");
                     }
                     ("adb", ["-s", "test-device", "shell", "input", "tap", "5", "5"]) => {
                         assert!(operations.contains(&"seed"));
                         operations.push("refresh");
                     }
-                    ("adb", ["-s", "test-device", "shell", "cat", _]) => {
+                    ("adb", ["-s", "test-device", "shell", "cat", "/sdcard/ewe-screen.xml"]) => {
                         let refreshed = operations.contains(&"refresh");
                         let count = if refreshed { "1" } else { "0" };
                         operations.push(if refreshed { "one" } else { "zero" });
@@ -1210,11 +1385,17 @@ fn run_android_starter(candidate: bool) {
             "reverse",
             "install",
             "launch",
+            "report-dump",
             "zero",
+            "report-remove",
             "seed",
+            "report-dump",
             "zero",
+            "report-remove",
             "refresh",
+            "report-dump",
             "one",
+            "report-remove",
             "reverse-remove",
             "server-stop",
         ]

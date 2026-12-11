@@ -192,6 +192,17 @@ verify_target() (
         return 1
     fi
 
+    local -a scenario_sources=("$source")
+    local included include_path
+    while IFS= read -r included; do
+        include_path="$(dirname -- "$source")/$included"
+        if [[ ! -f "$include_path" || -L "$include_path" ]]; then
+            echo "$include_path: included scenario source is missing or is a symbolic link" >&2
+            return 1
+        fi
+        scenario_sources+=("$include_path")
+    done < <(sed -nE 's/^[[:space:]]*include!\("([[:alnum:]_.-]+\.rs)"\);[[:space:]]*$/\1/p' "$source")
+
     EXPECTED_RUST_TESTS="$expected" awk '
         BEGIN {
             split(ENVIRON["EXPECTED_RUST_TESTS"], names, "\n")
@@ -236,7 +247,7 @@ verify_target() (
             }
             exit bad
         }
-    ' "$source"
+    ' "${scenario_sources[@]}"
 
     local -a test_command=(cargo test --locked -p "$package" --profile uat --test "$target")
     if [[ -n "$required_features" ]]; then

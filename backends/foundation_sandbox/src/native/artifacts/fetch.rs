@@ -13,13 +13,13 @@
 //! helper ended such a body early on this host (2026-11-25).
 
 use std::fmt::Write as _;
-use std::io::Write;
 use std::pin::Pin;
 use std::sync::Arc;
 
 use foundation_context::env::Timer;
 use foundation_context::Ctx;
 use foundation_core::valtron::{execute, StreamIteratorExt};
+use foundation_nativeapis::native::vfs::native_fs::NativeFile;
 use foundation_netio::shared::client::request_task::HttpExchange;
 use foundation_netio::shared::http::{HttpClientError, SimpleHeader, SimpleHeaders, Status};
 use foundation_netio::DynNetClient;
@@ -45,7 +45,7 @@ pub enum Step {
 /// One streamed download.
 pub struct Download {
     stream: ExchangeStream,
-    writer: Box<dyn Write + Send>,
+    writer: NativeFile,
     hasher: Sha256,
     done: u64,
     total: Option<u64>,
@@ -103,7 +103,7 @@ pub async fn open(
     ctx: &Ctx,
     timer: Arc<dyn Timer>,
     url: &str,
-    writer: Box<dyn Write + Send>,
+    writer: NativeFile,
     expected: &str,
     limits: &ArtifactLimits,
 ) -> SandboxResult<Download> {
@@ -211,29 +211,26 @@ impl Download {
                 }
                 .into());
             }
-            None => {
-                self.writer.flush().map_err(|error| SandboxError::Io {
-                    op: "download".to_string(),
-                    message: error.to_string(),
-                })?;
-                return Ok(Step::Done);
-            }
+            None => return Ok(Step::Done),
         };
-        self.done = self.done.saturating_add(chunk.len() as u64);
-        if self.done > self.limits.max_download_bytes {
+        let offset = self.done;
+        let done = offset.saturating_add(chunk.len() as u64);
+        if done > self.limits.max_download_bytes {
             return Err(SandboxError::ArtifactTooLarge {
                 limit: self.limits.max_download_bytes,
-                message: format!("the body passed the limit after {} bytes", self.done),
+                message: format!("the body passed the limit after {done} bytes"),
             }
             .into());
         }
         self.hasher.update(&chunk);
         self.writer
-            .write_all(&chunk)
+            .write_all_at_async(chunk.to_vec(), offset)
+            .await
             .map_err(|error| SandboxError::Io {
                 op: "download".to_string(),
                 message: error.to_string(),
             })?;
+        self.done = done;
         Ok(Step::Chunk)
     }
 
@@ -243,30 +240,24 @@ impl Download {
         self.done
     }
 
-    /// Checks the hash of the body that arrived, flushes the writer and closes
-    /// it.
+    /// Checks the hash after the download has finished writing.
     ///
     /// This function consumes the download. The writer drops before the call
     /// returns, so the file handle is closed. A caller then renames the
     /// temporary file, which an open handle blocks on Windows.
     ///
     /// # Errors
-    /// [`SandboxError::ArtifactHashMismatch`] when the hash differs, and
-    /// [`SandboxError::Io`] when the writer cannot flush.
+    /// [`SandboxError::ArtifactHashMismatch`] when the hash differs.
     pub fn finish(self) -> SandboxResult<()> {
         self.finish_digest().map(|_| ())
     }
 
     /// Checks a known digest or returns the digest for a first-use input.
-    pub(super) fn finish_digest(mut self) -> SandboxResult<String> {
-        self.writer.flush().map_err(|error| SandboxError::Io {
-            op: "download".to_string(),
-            message: error.to_string(),
-        })?;
-        let actual = hex(&self.hasher.clone().finalize());
+    pub(super) fn finish_digest(self) -> SandboxResult<String> {
+        let actual = hex(&self.hasher.finalize());
         if !self.expected.is_empty() && actual != self.expected {
             return Err(SandboxError::ArtifactHashMismatch {
-                expected: self.expected.clone(),
+                expected: self.expected,
                 actual,
             }
             .into());

@@ -10,7 +10,6 @@
 //! sent with no `Authorization` header (invariant I4).
 
 use std::fmt;
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
@@ -21,6 +20,8 @@ use foundation_compact::rng::Rng as _;
 use foundation_compact::Instant;
 use foundation_context::Ctx;
 use foundation_core::valtron::{execute, StreamIteratorExt as _};
+use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_nativeapis::shared::vfs::{AsyncVfsFile as _, VfsError};
 use foundation_netio::shared::client::request_task::HttpExchange;
 use foundation_netio::shared::http::{SimpleHeader, SimpleHeaders};
 use foundation_netio::{DynNetClient, HttpClientBuilder, PreparedRequestBuilder};
@@ -28,8 +29,8 @@ use futures::future::{select, Either};
 use futures::{Stream, StreamExt as _};
 use sha2::{Digest as _, Sha256};
 
+use crate::native::publication::file_error;
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::HostFs;
 use crate::shared::spec::GuestArch;
 use crate::shared::Secret;
 
@@ -263,7 +264,7 @@ struct TokenEntry {
 /// (feature 15, section 6.3). The `Debug` form never shows a token.
 pub struct RegistryClient {
     ctx: Ctx,
-    fs: Arc<dyn HostFs>,
+    fs: Arc<NativeFs>,
     cache_dir: PathBuf,
     options: RegistryOptions,
     client: DynNetClient,
@@ -286,12 +287,7 @@ impl RegistryClient {
     /// The client creates the blob cache directory when it writes the first
     /// blob.
     #[must_use]
-    pub fn new(
-        ctx: Ctx,
-        fs: Arc<dyn HostFs>,
-        cache_dir: PathBuf,
-        options: RegistryOptions,
-    ) -> Self {
+    pub fn new(ctx: Ctx, fs: Arc<NativeFs>, cache_dir: PathBuf, options: RegistryOptions) -> Self {
         let limits = &options.limits;
         let client = HttpClientBuilder::new()
             .connect_timeout(limits.connect_timeout)
@@ -399,7 +395,11 @@ impl RegistryClient {
             .into());
         }
         let path = self.fetch_blob(reference, descriptor, &mut |_| {}).await?;
-        let body = self.fs.read(&path, max)?;
+        let body = self
+            .fs
+            .read_file_prefix_async(path.clone(), max as u64)
+            .await
+            .map_err(|error| file_error("read the image configuration", &path, error))?;
         let config = serde_json::from_slice(&body).map_err(|error| SandboxError::Io {
             op: "read the image configuration".to_string(),
             message: format!("{}: {error}", path.display()),
@@ -423,36 +423,44 @@ impl RegistryClient {
         progress: &mut (dyn FnMut(u64) + Send),
     ) -> SandboxResult<PathBuf> {
         let path = self.blob_path(&descriptor.digest)?;
-        if self.fs.exists(&path) && self.fs.file_size(&path)? == descriptor.size {
-            self.mark_used(&path);
+        if self.cached_blob(&path, descriptor.size).await {
+            self.mark_used(&path).await;
             progress(descriptor.size);
             return Ok(path);
         }
-        let _ = self.fs.remove_file(&path);
         let parent = path.parent().unwrap_or(Path::new(".")).to_path_buf();
-        self.fs.create_dir_all(&parent, 0o755)?;
-        let temporary = parent.join(format!(
+        self.fs
+            .create_directory_tree_async(parent.clone(), 0o755)
+            .await
+            .map_err(|error| file_error("create the registry cache", &parent, error))?;
+        let stage_path = parent.join(format!(
             "{}.tmp-{}",
             digest_hex(&descriptor.digest)?,
             self.random_name()?
         ));
-        if let Err(error) = self
-            .download_blob(reference, descriptor, &temporary, progress)
+        let stage = self
+            .fs
+            .create_staging_directory_async(stage_path.clone(), 0o700)
             .await
-        {
-            let _ = self.fs.remove_file(&temporary);
-            return Err(error);
-        }
-        if let Err(error) = self.fs.rename(&temporary, &path) {
-            let _ = self.fs.remove_file(&temporary);
-            if self.fs.exists(&path) {
-                self.mark_used(&path);
-                return Ok(path);
+            .map_err(|error| file_error("stage a registry blob", &stage_path, error))?;
+        let files = self.fs.with_staging_lifetime(&stage);
+        let temporary = stage_path.join("blob");
+        self.download_blob(reference, descriptor, &files, &temporary, progress)
+            .await?;
+        if let Err(error) = files.rename_entry_async(temporary, path.clone()).await {
+            if !self.cached_blob(&path, descriptor.size).await {
+                return Err(file_error("publish a registry blob", &path, error).into());
             }
-            return Err(error);
         }
-        self.mark_used(&path);
+        self.mark_used(&path).await;
         Ok(path)
+    }
+
+    async fn cached_blob(&self, path: &Path, size: u64) -> bool {
+        self.fs
+            .inspect_path_async(path.to_owned())
+            .await
+            .is_ok_and(|metadata| metadata.is_file() && metadata.len() == size)
     }
 
     /// Removes the least recently used blobs until the cache is under its
@@ -465,7 +473,7 @@ impl RegistryClient {
     ///
     /// # Errors
     /// [`SandboxError::Io`] when the blob directory cannot be listed.
-    pub fn prune_blob_cache(
+    pub async fn prune_blob_cache(
         &self,
         max_bytes: u64,
         min_age: Duration,
@@ -476,13 +484,22 @@ impl RegistryClient {
             .join(BLOB_CACHE)
             .join(BLOB_DIR)
             .join(BLOB_ALGORITHM);
-        if !self.fs.exists(&directory) {
-            return Ok(());
-        }
+        let paths = match self.fs.list_paths_async(directory.clone()).await {
+            Ok(paths) => paths,
+            Err(error)
+                if matches!(error.current_context(),
+                VfsError::Io { source } if source.kind() == std::io::ErrorKind::NotFound) =>
+            {
+                return Ok(());
+            }
+            Err(error) => {
+                return Err(file_error("list the registry cache", &directory, error).into())
+            }
+        };
         let now = self.ctx.clock().wall_now();
         let mut entries = Vec::new();
         let mut total = 0_u64;
-        for path in self.fs.read_dir(&directory)? {
+        for path in paths {
             let Some(name) = path
                 .file_name()
                 .and_then(std::ffi::OsStr::to_str)
@@ -490,15 +507,23 @@ impl RegistryClient {
             else {
                 continue;
             };
-            // A `.used` marker and a `.tmp-` file are not blobs.
-            if Path::new(&name).extension().is_some() {
+            if name.len() != 64 || !name.bytes().all(|byte| byte.is_ascii_hexdigit()) {
                 continue;
             }
-            let size = self.fs.file_size(&path).unwrap_or(0);
+            let Ok(metadata) = self.fs.inspect_path_async(path.clone()).await else {
+                continue;
+            };
+            if !metadata.is_file() {
+                continue;
+            }
+            let size = metadata.len();
             let used = self
                 .fs
-                .modified(&path.with_extension("used"))
-                .or_else(|| self.fs.modified(&path));
+                .inspect_path_async(path.with_extension("used"))
+                .await
+                .ok()
+                .and_then(|marker| marker.modified().ok())
+                .or_else(|| metadata.modified().ok());
             total = total.saturating_add(size);
             entries.push((used, size, path, name));
         }
@@ -519,17 +544,29 @@ impl RegistryClient {
             if recent {
                 continue;
             }
-            if self.fs.remove_file(&path).is_ok() {
+            if self.fs.remove_file_entry_async(path.clone()).await.is_ok() {
                 total = total.saturating_sub(size);
+                if let Err(error) = self
+                    .fs
+                    .remove_file_entry_async(path.with_extension("used"))
+                    .await
+                {
+                    tracing::debug!(%error, path = %path.display(), "cannot remove the registry use marker");
+                }
             }
-            let _ = self.fs.remove_file(&path.with_extension("used"));
         }
         Ok(())
     }
 
     /// Records the last use of one cached blob.
-    fn mark_used(&self, path: &Path) {
-        let _ = self.fs.write(&path.with_extension("used"), b"");
+    async fn mark_used(&self, path: &Path) {
+        if let Err(error) = self
+            .fs
+            .replace_path_async(path.with_extension("used"), 0o644)
+            .await
+        {
+            tracing::debug!(%error, path = %path.display(), "cannot record registry cache use");
+        }
     }
 
     /// Streams one blob into `temporary`, checks its size and its digest, and
@@ -538,6 +575,7 @@ impl RegistryClient {
         &self,
         reference: &OciReference,
         descriptor: &OciDescriptor,
+        files: &NativeFs,
         temporary: &Path,
         progress: &mut (dyn FnMut(u64) + Send),
     ) -> SandboxResult<()> {
@@ -549,13 +587,17 @@ impl RegistryClient {
                 .await;
             return Err(registry_status(response.status, &body));
         }
-        let mut writer = self.fs.create_file(temporary)?;
+        let writer = files
+            .replace_path_async(temporary.to_owned(), 0o644)
+            .await
+            .map_err(|error| file_error("open a registry blob", temporary, error))?;
         let mut hasher = Sha256::new();
         let mut done = 0_u64;
         loop {
             let Some(chunk) = self.next_chunk(&mut response.stream).await? else {
                 break;
             };
+            let offset = done;
             done = done.saturating_add(u64::try_from(chunk.len()).unwrap_or(u64::MAX));
             if done > descriptor.size {
                 return Err(size_mismatch(descriptor.size, done));
@@ -568,17 +610,16 @@ impl RegistryClient {
                 .into());
             }
             hasher.update(&chunk);
-            writer.write_all(&chunk).map_err(|error| SandboxError::Io {
-                op: "write a blob".to_string(),
-                message: format!("{}: {error}", temporary.display()),
-            })?;
+            writer
+                .write_all_at_async(chunk.to_vec(), offset)
+                .await
+                .map_err(|error| file_error("write a registry blob", temporary, error))?;
             progress(done);
         }
-        writer.flush().map_err(|error| SandboxError::Io {
-            op: "write a blob".to_string(),
-            message: format!("{}: {error}", temporary.display()),
-        })?;
-        drop(writer);
+        writer
+            .sync_data_async()
+            .await
+            .map_err(|error| file_error("flush a registry blob", temporary, error))?;
         if done != descriptor.size {
             return Err(size_mismatch(descriptor.size, done));
         }

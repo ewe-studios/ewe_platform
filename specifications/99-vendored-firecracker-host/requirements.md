@@ -1,6 +1,6 @@
 ---
 description: "Run a vendored Firecracker host from the sandbox executable on Linux."
-status: under-review
+status: approved
 created: 2026-12-07
 has_features: false
 has_fundamentals: false
@@ -26,35 +26,41 @@ issue: 1598
 | Vendoring | Keeping a fixed copy of upstream source in this repository. |
 | Root filesystem | The files that the guest uses after it starts. |
 | Initial random-access memory filesystem (initramfs) | The temporary set of files that the guest kernel uses during startup. |
+| Secure Hash Algorithm 256-bit (SHA-256) | A digest that checks the exact bytes of an artifact. |
 | Stripped executable | An executable from which the build removes debugging information and unnecessary symbols. |
 
 ## Owner outcome
 
-A maintainer installs the sandbox host and runs `agent_sandbox create` or `agent_sandbox run`.
+A maintainer installs the sandbox host and runs `ewe_sandbox create` or `ewe_sandbox run`.
 The host starts its linked Firecracker monitor without a separate Firecracker installation.
 The same commands work for guests with and without a network link.
 The guest uses `agent_sandbox slave` from a lean build. [Scheduled issue](https://github.com/ewe-studios/ewe_platform/issues/1598)
 
 The installer runtime, vendored source, and generated driver API must come from one stable Firecracker revision.
 
-This specification is under review.
-The current installer, release files, and external Firecracker path remain the delivery path during review.
+The owner approves implementation on 2026-12-10.
+The public 0.0.8 package uses the external runtime.
+The owner approves the linked Linux package for the next release after its acceptance checks.
+The separate GNU linked preview remains available for nonpublishing verification.
 
 ## Evidence and design limits
 
 | Evidence | Effect on the proposal |
 |---|---|
-| The installer pins the Firecracker runtime to `1.15.0`. The upstream release points to commit `7db02adc28eaeb5f54a0d4a8c312e7e9954070b6`. | This is the current installer baseline. The release must use the shared stable pin. |
-| The generated API uses commit `778a26c0594c80025ed798088a66c2511ba618de`, version `1.19.0-dev`. | This differs from the current installer runtime. Regenerate the driver API from the shared stable pin. |
-| At both pins, the Firecracker library exports `api_server`. The binary owns startup and the monitor run loop. | A small tracked adapter must expose startup to the private child. Validate it against the unchanged upstream binary. |
+| The external installer used Firecracker 1.15.0 before this work. | Keep 1.15.0 as the minimum supported external runtime. |
+| The previous driver API used 1.19.0-dev. The installer used a different revision. | Use one verified stable revision for both. |
+| The Firecracker library exports `api_server`. The upstream binary owns startup and the monitor run loop. | A small tracked adapter must expose startup to the private child. Validate it against the unchanged upstream binary. |
 | Upstream startup sets the logger and panic hook. It also registers signals, configures file descriptors, and loads seccomp. | Run startup inside the child before the sandbox controller installs its own process-wide services. |
 | The upstream build can use an empty seccomp filter for debug builds or targets with no matching filter. | Prove which filter the release embeds and uses. Require an active filter for each supported release target. |
 | Upstream KVM initialization checks the interface version and required capabilities. | The controller checks device access before launch. The child must still report compatibility errors from upstream startup. |
 | The existing driver checks the external executable, builds a launch plan, and uses the API socket. | Retain the existing configuration and monitor control path. Change how the plan selects the executable and arguments. |
 
-The [installer runtime pin](https://github.com/ewe-studios/ewe_platform/blob/39752cbac41d1b5ea08c8ca81583c4d2c5781513/backends/foundation_sandbox/src/native/install/artifact.rs) supplies version and artifact digests.
-The stable release has its own [library](https://raw.githubusercontent.com/firecracker-microvm/firecracker/7db02adc28eaeb5f54a0d4a8c312e7e9954070b6/src/firecracker/src/lib.rs), [startup](https://raw.githubusercontent.com/firecracker-microvm/firecracker/7db02adc28eaeb5f54a0d4a8c312e7e9954070b6/src/firecracker/src/main.rs), and [seccomp build](https://raw.githubusercontent.com/firecracker-microvm/firecracker/7db02adc28eaeb5f54a0d4a8c312e7e9954070b6/src/firecracker/build.rs).
-The development pin and current driver are documented in the [vendored API record](../../backends/foundation_sandbox/specs/README.md), [upstream library](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/firecracker/src/lib.rs), [upstream startup](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/firecracker/src/main.rs), [seccomp compiler](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/firecracker/build.rs), [KVM initialization](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/src/vmm/src/vstate/kvm.rs), and [sandbox driver](../../backends/foundation_sandbox/src/native/firecracker/driver.rs).
+The [shared release pin](../../backends/foundation_sandbox/specs/firecracker-release.toml)
+identifies Firecracker 1.18.0 at upstream commit `eaf83bb718a559d324613d566eaf776b31a62340`.
+The installer, source submodule, and generated driver select that commit.
+The [vendored API record](../../backends/foundation_sandbox/specs/README.md) lists the upgrade checks.
+The [stable startup](https://github.com/firecracker-microvm/firecracker/blob/eaf83bb718a559d324613d566eaf776b31a62340/src/firecracker/src/main.rs)
+defines the initial process settings and monitor run loop.
 
 ## Proposed structure
 
@@ -87,7 +93,7 @@ Keep local patches in a separate ordered list. For each patch, record its purpos
 Keep upstream license and notice files with the source.
 Review notices for bundled dependencies and build inputs.
 Include the applicable licenses and third-party notices in the release.
-Mark modified upstream files. [License](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/LICENSE) · [Upstream notices](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/NOTICE)
+Mark modified upstream files. [License](https://raw.githubusercontent.com/firecracker-microvm/firecracker/eaf83bb718a559d324613d566eaf776b31a62340/LICENSE) · [Upstream notices](https://raw.githubusercontent.com/firecracker-microvm/firecracker/eaf83bb718a559d324613d566eaf776b31a62340/NOTICE)
 
 Use an optional Linux host feature and target-specific dependencies.
 Its first supported targets are Linux x86-64 and Arm64.
@@ -116,9 +122,29 @@ Report readiness through the existing socket and check the child exit status bef
 
 Retain a verified production seccomp policy on each release target.
 Set limits for logs, open files, memory, and child shutdown time.
-Review the upstream jailer or an equivalent set of constraints before enabling production use.
-User and network namespaces alone do not establish equivalence.
-[Upstream production host guidance](https://raw.githubusercontent.com/firecracker-microvm/firecracker/778a26c0594c80025ed798088a66c2511ba618de/docs/prod-host-setup.md)
+Use the pinned upstream jailer for default linked launch.
+Keep direct launch subject to administrator policy.
+
+The GNU C library (glibc) build uses the same production filters as the stable MUSL release.
+Each build selects the upstream JavaScript Object Notation (JSON) file for its architecture.
+
+| Linked release target | Verified upstream input | SHA-256 |
+| --- | --- | --- |
+| `x86_64-unknown-linux-gnu` | `x86_64-unknown-linux-musl.json` | `e165d4a31f03c7e8398622fe11078f506f7e0191b7f9272c2d583274f3f51656` |
+| `aarch64-unknown-linux-gnu` | `aarch64-unknown-linux-musl.json` | `9b73ffb7d5d76c4ba29b4cd7437b9c28bda14627b997a8a4046a3033785b2a96` |
+
+Dark Tower runs the AMD64 tests.
+The Apple M5 runs Arm64 Debian Linux 6.12.121 with nested virtualization.
+The Arm64 test requires KVM interface version 12 and a successful empty virtual machine creation.
+Both systems check seccomp mode 2 and an active filter for each monitor thread.
+
+The upstream jailer uses filesystem isolation, a dedicated identity and control groups (cgroups).
+The staged linked host uses the existing process boundaries and private network helper.
+The administrator provisions the protected launch root, host identities, and delegated resources.
+The staged package verifies filesystem, identity, and resource isolation.
+Routine operation by a delegate without administrator permissions is deferred.
+
+[Upstream production host guidance](https://raw.githubusercontent.com/firecracker-microvm/firecracker/eaf83bb718a559d324613d566eaf776b31a62340/docs/prod-host-setup.md)
 
 ### Networking and cleanup
 
@@ -149,12 +175,19 @@ For each supported architecture, build these artifacts from the same commit, too
 |---|---|
 | Existing host and existing external Firecracker package | Stripped bytes per executable and compressed bytes for the install. |
 | Linked host and any required network helper | Stripped bytes per executable, shared libraries, and total compressed bytes. |
-| Lean guest and optional slave-only executable | Stripped bytes and compressed initramfs bytes. |
+| Lean embedded guest and standalone slave | Stripped bytes and compressed initramfs bytes. |
 | Guest image with the same workload | Logical byte count, allocated byte count, and compressed transfer bytes. |
 
 Record the build flags, target, checksums, and compression settings beside the measurements.
 Measure package and image changes separately.
-Publish a second guest executable only after the owner reviews its measured benefit and maintenance cost.
+The Linux release has the full operator archive and a lightweight standalone `agent-sandbox-slave` asset.
+The full archive includes one static linked operator, a private GNU libkrun runner, and its verified libraries.
+Install each version into a separate directory and verify all its files before replacing the command link.
+The [package plan](full-operator-package.md) defines the archive and runtime checks.
+The standalone slave serves commands inside containers and guest operating systems.
+It uses the `slave-cli` feature and excludes the host operator.
+Use the operator release tag for both assets. Supply a checksum for each asset.
+The operator also embeds its lean boot guest. The standalone slave is a separate download.
 
 The older demo at commit `af4e4543c` used `agent-slave` and the external Firecracker path.
 Its hosted build reports a 536,870,912-byte image and a 259,322,742-byte upload bundle.
@@ -178,7 +211,7 @@ Keep the previous supported release available until the upgrade passes.
 | Check | Required result |
 |---|---|
 | Linked host | An installation without an external Firecracker binary boots a guest with no Firecracker download or extraction. |
-| Public interface | `agent_sandbox create` and `agent_sandbox run` work. The private role remains absent from public help. |
+| Public interface | `ewe_sandbox create` and `ewe_sandbox run` work. The private role remains absent from public help. |
 | Build matrix | Linux x86-64 and Arm64 compile and boot. Unsupported targets and the lean guest exclude Firecracker from their dependency graphs. |
 | Shared stable revision | The installer runtime, vendored source, and driver API derive from the same stable release commit. |
 | Drift rejection | CI fails if any revision or digest differs, or if API regeneration produces a difference. |
@@ -188,13 +221,10 @@ Keep the previous supported release available until the upgrade passes.
 | Process lifecycle | Successful starts, startup errors, signal exits, timeout, and controller exit account for each child and clean its resources. |
 | Security policy | Release builds load the expected seccomp filter. The release records the selected jailer or equivalent process constraints. |
 | Lean guest | The guest boots, enters `agent_sandbox slave`, and runs a command through the normal sandbox connection. |
-| Packaging decision | The report includes individual executable sizes, guest image sizes, and the decision on separate guest publication. |
+| Packaging | Each Linux release stages its operator archive and standalone slave assets under one tag. The report records individual executable and image sizes. |
 
 ## Open decisions
 
-1. Which stable revision should supply all three inputs, and does its generated API cover the operations the driver needs?
-2. Which smallest startup patch preserves upstream behavior and supports both target architectures?
-3. Which target environment and jailer-equivalent constraints meet the release security requirement?
-4. Can the network helper use the same executable without changes to privileges, descriptors, or cleanup?
-5. What measured savings justify a separately published guest artifact?
-6. Which Linux Arm64 host can provide real KVM for the acceptance run?
+1. Which supported Linux library baseline and package inputs apply to each architecture?
+2. How does the release installer verify and update the protected operator prefix?
+3. When does the owner authorize a public release tag?

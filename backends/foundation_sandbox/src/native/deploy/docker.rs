@@ -15,12 +15,13 @@ use foundation_deployment_cloudflare::generated::workers::{
 };
 use foundation_deployment_docker::client::DockerClient;
 use foundation_deployment_docker::generated::auth::AuthConfig;
-use foundation_netio::{DynNetClient, HttpClientBuilder, PreparedRequestBuilder};
+use foundation_netio::{DynNetClient, PreparedRequestBuilder};
 
 use super::{
     cloudflare, valid_token, worker_host_identity, CloudflareDeployment, CloudflareDeploymentError,
 };
-use crate::shared::{host::SandboxHost, limits::SandboxLimits, Secret};
+use crate::native::driver_files::{files, path_exists};
+use crate::shared::{limits::SandboxLimits, Secret};
 
 const REGISTRY: &str = "registry.cloudflare.com";
 const API: &str = "https://api.cloudflare.com/client/v4";
@@ -38,15 +39,17 @@ pub struct CloudflareAccount {
 ///
 /// # Errors
 /// Returns an error when the Engine, deployment, or readiness check fails.
+#[expect(
+    clippy::result_large_err,
+    reason = "the public error keeps the deployment outcome and the provider error"
+)]
 pub async fn cloudflare_on_native_host(
     ctx: &Ctx,
     account: CloudflareAccount,
     request: CloudflareDeployment,
 ) -> Result<DeploymentOutcome, CloudflareDeploymentError> {
     let limits = SandboxLimits::default().for_cloudflare();
-    let http = HttpClientBuilder::new()
-        .read_timeout(limits.boot_timeout)
-        .build();
+    let http = crate::native::deploy::deployment_http_client(&limits);
     let engine = DockerClient::connect_with_defaults()
         .map_err(|_| CloudflareDeploymentError::Input("cannot connect to Docker Engine"))?;
     cloudflare_with_docker(ctx, engine, http, account, request, limits).await
@@ -59,6 +62,10 @@ pub async fn cloudflare_on_native_host(
 ///
 /// # Errors
 /// Returns invalid input, a registry or deployment failure, or a failed service check.
+#[expect(
+    clippy::result_large_err,
+    reason = "the public error keeps the deployment outcome and the provider error"
+)]
 pub async fn cloudflare_with_docker(
     ctx: &Ctx,
     engine: DockerClient,
@@ -72,9 +79,10 @@ pub async fn cloudflare_with_docker(
             "select a local Docker guest image",
         ));
     };
-    let host = SandboxHost::from_ctx(ctx)
-        .map_err(|_| CloudflareDeploymentError::Input("the native sandbox host is missing"))?;
-    if !host.fs.exists(&request.worker_main) {
+    let files = files(ctx).map_err(|_| {
+        CloudflareDeploymentError::Input("the native sandbox filesystem is missing")
+    })?;
+    if !path_exists(&files, &request.worker_main).await {
         return Err(CloudflareDeploymentError::Input(
             "the Worker entry module is absent",
         ));
@@ -111,6 +119,10 @@ impl CloudflareProjectHost {
     ///
     /// # Errors
     /// Returns the deployment identity when no healthy placement can be verified.
+    #[expect(
+        clippy::result_large_err,
+        reason = "the public error keeps the deployment outcome and the provider error"
+    )]
     pub async fn wait_for_placement(
         &self,
         ctx: &Ctx,
@@ -118,20 +130,66 @@ impl CloudflareProjectHost {
         outcome: DeploymentOutcome,
         limits: &SandboxLimits,
     ) -> Result<DeploymentOutcome, CloudflareDeploymentError> {
-        let deadline = ctx.clock().now() + limits.boot_timeout;
+        if limits.cloudflare_placement_timeout.is_zero()
+            || limits.cloudflare_placement_poll_interval.is_zero()
+        {
+            return Err(CloudflareDeploymentError::Input(
+                "set positive Cloudflare placement times",
+            ));
+        }
+        let deadline = ctx.clock().now() + limits.cloudflare_placement_timeout;
+        let mut previous = None;
         loop {
-            match self.api.container_ready(name).await {
-                Ok(true) => return Ok(outcome),
-                Ok(false) if ctx.clock().now() < deadline => {
-                    foundation_context::timer::sleep_for(limits.start_retry_backoff, ctx).await;
+            let application = self.api.application(name).await.map_err(|source| {
+                CloudflareDeploymentError::ContainerNotReady {
+                    outcome: outcome.clone(),
+                    source: Some(source),
                 }
-                result => {
-                    return Err(CloudflareDeploymentError::ContainerNotReady {
-                        outcome,
-                        source: result.err(),
-                    });
-                }
+            })?;
+            let expected_image = application
+                .as_ref()
+                .and_then(|app| app.configuration.as_ref())
+                .is_some_and(|config| outcome.container_tags.contains(&config.image));
+            let counts = application
+                .and_then(|app| app.health)
+                .and_then(|health| health.instances);
+            let status = counts.map(|c| {
+                (
+                    c.scheduling.unwrap_or(0),
+                    c.starting.unwrap_or(0),
+                    c.healthy.unwrap_or(0),
+                    c.failed.unwrap_or(0),
+                )
+            });
+            if previous != Some((expected_image, status)) {
+                tracing::info!(
+                    application = name,
+                    expected_image,
+                    scheduling = status.map(|s| s.0),
+                    starting = status.map(|s| s.1),
+                    healthy = status.map(|s| s.2),
+                    failed = status.map(|s| s.3),
+                    "Cloudflare container placement"
+                );
+                previous = Some((expected_image, status));
             }
+            if expected_image && status.is_some_and(|s| s.2 > 0) {
+                return Ok(outcome);
+            }
+            let now = ctx.clock().now();
+            if now >= deadline {
+                return Err(CloudflareDeploymentError::ContainerNotReady {
+                    outcome,
+                    source: None,
+                });
+            }
+            foundation_context::timer::sleep_for(
+                limits
+                    .cloudflare_placement_poll_interval
+                    .min(deadline - now),
+                ctx,
+            )
+            .await;
         }
     }
 }
@@ -143,6 +201,10 @@ impl CloudflareProjectHost {
 ///
 /// # Errors
 /// Returns an invalid input, a Docker Engine error, or a Cloudflare access error.
+#[expect(
+    clippy::result_large_err,
+    reason = "the public error keeps the deployment outcome and the provider error"
+)]
 pub async fn cloudflare_project_host(
     engine: DockerClient,
     http: DynNetClient,

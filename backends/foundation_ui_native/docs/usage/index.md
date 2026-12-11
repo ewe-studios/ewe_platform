@@ -4,21 +4,22 @@
 
 Add `foundation_ui_runtime`, `foundation_ui_traits`, and `foundation_ui_wire` from the same checkout. The `html!` macro uses their types.
 
-An index action supplies the first view. Give it a stable name and register one instance with the native core. The `index_view` attribute supplies unit state and string input when you omit those types.
+An index action supplies the first view. Register one instance with the native core.
+The `view_defaults` attribute supplies unit state and string input when you omit those types.
+It uses the type name in snake case by default, such as `album_view` for `AlbumView`.
+Use `name = "..."` or `const NAME` to select a different action name.
 
 ```rust,ignore
 use foundation_ui_runtime::{
     action::{ActionRegistry, ActionResult, Context, Interaction},
-    html, index_view,
+    html, view_defaults,
     view::{index_content, RenderPlatform},
 };
 
 struct IndexView;
 
-#[index_view]
+#[view_defaults(name = "index")]
 impl RenderPlatform for IndexView {
-    const NAME: &'static str = "index";
-
     async fn web(&self, ctx: &Context, _event: Interaction<()>) -> ActionResult {
         index_content(ctx, html! {
             <Stack>

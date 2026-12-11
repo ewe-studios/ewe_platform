@@ -221,7 +221,7 @@ fn an_untagged_build_is_rejected_up_front() {
     });
 }
 
-/// The BuildKit backend: needs the `buildkit` feature and a live buildkitd.
+/// The `BuildKit` backend: needs the `buildkit` feature and a live buildkitd.
 ///
 /// Start one with:
 /// ```sh
@@ -236,12 +236,11 @@ mod buildkit_backend {
     fn buildkitd_addr() -> Option<String> {
         let addr =
             std::env::var("EWE_BUILDKITD_ADDR").unwrap_or_else(|_| "127.0.0.1:13434".to_string());
-        match std::net::TcpStream::connect(&addr) {
-            Ok(_) => Some(addr),
-            Err(_) => {
-                eprintln!("SKIP: no buildkitd at {addr} (set EWE_BUILDKITD_ADDR)");
-                None
-            }
+        if std::net::TcpStream::connect(&addr).is_ok() {
+            Some(addr)
+        } else {
+            eprintln!("SKIP: no buildkitd at {addr} (set EWE_BUILDKITD_ADDR)");
+            None
         }
     }
 

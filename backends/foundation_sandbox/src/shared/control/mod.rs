@@ -35,6 +35,8 @@ pub trait CallsFactory: Send + Sync + 'static {
 #[cfg(feature = "control")]
 pub mod create;
 #[cfg(feature = "control")]
+mod create_watch;
+#[cfg(feature = "control")]
 pub mod handle;
 #[cfg(feature = "control")]
 pub mod host;
@@ -86,7 +88,6 @@ pub use stop::{kill_record, reap_exited, spawn_detached, start_watcher, stop_rec
 /// # Errors
 /// [`crate::shared::error::SandboxError::HostNotConfigured`] when the context
 /// holds no environment with a timer.
-#[cfg(feature = "control")]
 pub(crate) async fn wait_until(
     deadline: foundation_compact::Instant,
     ctx: &foundation_context::Ctx,
@@ -265,6 +266,89 @@ pub trait SandboxProvider: Send + Sync + 'static {
                 probe: None,
             })
         })
+    }
+
+    /// Creates one sandbox and sends preparation progress on a bounded channel.
+    #[cfg(feature = "control")]
+    fn create_on_host_with_progress(
+        &self,
+        spec: SandboxSpec,
+        _progress: futures::channel::mpsc::Sender<crate::shared::driver::CreateProgress>,
+    ) -> BoxFuture<'_, SandboxResult<create::HostCreate>> {
+        self.create_on_host(spec)
+    }
+
+    /// Check whether an older guest uses the native workload upload directory.
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    fn uses_verified_guest_storage(&self, _id: &SandboxId, _root: &std::path::Path) -> bool {
+        false
+    }
+
+    /// Publish a ready candidate under the expected workload name.
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    fn commit_workload_name(
+        &self,
+        _name: crate::shared::ids::SlaveName,
+        _expected: Option<SandboxId>,
+        _candidate: SandboxId,
+        _durable: BoxFuture<'static, SandboxResult<()>>,
+    ) -> BoxFuture<'static, SandboxResult<()>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
+    /// Checks workload compatibility before the client sends artifacts.
+    fn workload_preflight(
+        &self,
+        _requirements: crate::shared::guest_deploy::WorkloadRequirements,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::guest_deploy::WorkloadPreflight>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
+    /// Streams a workload to the selected control plane for verification and activation.
+    fn workload_upload(
+        &self,
+        _upload: crate::shared::guest_deploy::WorkloadStream,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::guest_deploy::WorkloadResult>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
+    /// Verifies a workload on the host and returns its one-use receipt.
+    fn workload_stage(
+        &self,
+        _upload: crate::shared::guest_deploy::WorkloadStream,
+        _timeout: Option<std::time::Duration>,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::guest_deploy::WorkloadReceipt>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
+    /// Claims a receipt and streams progress until the workload becomes ready.
+    fn workload_activate(
+        &self,
+        _receipt: crate::shared::guest_deploy::WorkloadReceipt,
+        _timeout: Option<std::time::Duration>,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::guest_deploy::WorkloadActivationStream>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
+    }
+
+    /// Fetches an HTTP reply from a published workload service.
+    fn workload_fetch(
+        &self,
+        _id: SandboxId,
+        _request: crate::shared::container::PortRequest,
+    ) -> BoxFuture<'_, SandboxResult<crate::shared::container::PortResponse>> {
+        Box::pin(std::future::ready(Err(
+            crate::shared::guest_deploy::unsupported_delivery(),
+        )))
     }
 
     /// Finds a live sandbox.

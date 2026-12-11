@@ -97,6 +97,7 @@ The reported service endpoint must be usable from the requesting client.
 
 ## External acceptance
 
-From the Mac, deploy a Python service to Dark Tower and request its identity at the returned endpoint.
+Deploy a Python service from a separate client. Request its identity at the returned endpoint.
+Keep the disk and kernel on the client for the second deployment. Follow the [remote delivery plan](features/04-project-deployment/plan.md).
 Use a distinct identity for a second deployment from a prebuilt disk and explicit kernel.
 Check each response and the second guest's actual kernel version. A web response alone cannot identify the booted kernel.

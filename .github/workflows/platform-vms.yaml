@@ -33,6 +33,10 @@ on:
         type: choice
         options: [ssh, runner]
         default: ssh
+      windows-boot-screen:
+        description: Capture the screen if the isolated Windows boot fails before SSH.
+        type: boolean
+        default: false
       macos-ssh-key:
         description: "macOS: path on the self-hosted host of the private key authorised in the VM"
         type: string
@@ -56,9 +60,16 @@ jobs:
     with:
       os: windows
       mode: ssh
+      windows-boot-screen: ${{ github.event_name == 'workflow_dispatch' && inputs.windows-boot-screen }}
       run: |
+        # The nested shader compiler needs short paths for its debug files.
+        $env:CARGO_TARGET_DIR = Join-Path ([IO.Path]::GetPathRoot($env:SystemRoot)) 'ewe-ci'
+        powershell.exe -NoProfile -File ci/platform-images/tests/windows-native-version.ps1
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         cargo run --locked --profile uat -p foundation_ci -- link-submodules
         cargo run --locked --profile uat -p foundation_ci -- run foundation_jsonschema --profile uat
+        # Ninja builds the shader generator before its install step.
+        $env:CMAKE_GENERATOR = 'Ninja'
         cargo build --profile uat -p infrastructure_llama_cpp --features vulkan --examples
     secrets: inherit
 

@@ -36,3 +36,10 @@ pub fn require_local_operation(operation: LocalOperation) -> SandboxResult<()> {
         _ => Err(operation.unavailable().into()),
     }
 }
+
+#[cfg(all(
+    feature = "firecracker",
+    feature = "libkrun-runner",
+    target_os = "linux"
+))]
+pub(crate) mod package;

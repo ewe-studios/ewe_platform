@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::{
     Binding, CloudflareDeployer, ContainerImage, DeployError, DeploymentPlan,
-    FoundationCloudflareDeployer, PreparedWorkerBundle, SecretStore,
+    FoundationCloudflareDeployer, PreparedWorkerBundle, Route, SecretStore,
 };
 use foundation_deployment_docker::client::DockerClient;
 use foundation_netio::DynNetClient;
@@ -74,6 +74,59 @@ impl CloudflareRegistryProvider {
     }
 }
 
+fn registered_container<'plan>(
+    plan: &'plan mut DeploymentPlan,
+    definition: &DeploymentDefinition,
+    control_token: &Secret,
+) -> Result<(Option<String>, &'plan str), ProviderFailure> {
+    let failure = || ProviderFailure {
+        stage: "check the registered plan",
+        partial: None,
+    };
+    let [container] = plan.containers.as_slice() else {
+        return Err(failure());
+    };
+    if plan.worker.name != definition.worker_name
+        || container.name != definition.container_name
+        || !valid_token(control_token)
+    {
+        return Err(failure());
+    }
+    match plan
+        .bindings
+        .iter()
+        .find(|binding| binding.name() == HOST_IDENTITY_BINDING)
+    {
+        Some(Binding::PlainText { value, .. }) if value.parse::<HostIdentity>().is_ok() => {}
+        Some(_) => return Err(failure()),
+        None => plan.bindings.push(Binding::PlainText {
+            name: HOST_IDENTITY_BINDING.to_string(),
+            value: worker_host_identity(&definition.account_id, &definition.worker_name)
+                .to_string(),
+        }),
+    }
+    if let Some(hint) = definition.durable_object_location_hint {
+        plan.bindings
+            .retain(|binding| binding.name() != DURABLE_OBJECT_LOCATION_HINT_BINDING);
+        plan.bindings.push(Binding::PlainText {
+            name: DURABLE_OBJECT_LOCATION_HINT_BINDING.into(),
+            value: hint.as_str().into(),
+        });
+    }
+    foundation_deployment_cloudflare::deploy::plan::validate(plan).map_err(|_| failure())?;
+    let route = plan.routes.first().map(Route::worker_address);
+    if route
+        .as_deref()
+        .is_some_and(|address| !safe_address(address))
+    {
+        return Err(failure());
+    }
+    let ContainerImage::LocalImage(image) = &container.image else {
+        return Err(failure());
+    };
+    Ok((route, image))
+}
+
 #[async_trait]
 impl ProjectDeploymentProvider for CloudflareRegistryProvider {
     type Plan = DeploymentPlan;
@@ -86,51 +139,8 @@ impl ProjectDeploymentProvider for CloudflareRegistryProvider {
         mut plan: DeploymentPlan,
         credential: CloudflareRegistryCredentials,
     ) -> Result<VerifiedDeployment, ProviderFailure> {
-        let failure = || ProviderFailure {
-            stage: "check the registered plan",
-            partial: None,
-        };
-        let [container] = plan.containers.as_slice() else {
-            return Err(failure());
-        };
-        if plan.worker.name != definition.worker_name
-            || container.name != definition.container_name
-            || !valid_token(&credential.control_token)
-        {
-            return Err(failure());
-        }
-        match plan
-            .bindings
-            .iter()
-            .find(|binding| binding.name() == HOST_IDENTITY_BINDING)
-        {
-            Some(Binding::PlainText { value, .. }) if value.parse::<HostIdentity>().is_ok() => {}
-            Some(_) => return Err(failure()),
-            None => plan.bindings.push(Binding::PlainText {
-                name: HOST_IDENTITY_BINDING.to_string(),
-                value: worker_host_identity(&definition.account_id, &definition.worker_name)
-                    .to_string(),
-            }),
-        }
-        if let Some(hint) = definition.durable_object_location_hint {
-            plan.bindings
-                .retain(|binding| binding.name() != DURABLE_OBJECT_LOCATION_HINT_BINDING);
-            plan.bindings.push(Binding::PlainText {
-                name: DURABLE_OBJECT_LOCATION_HINT_BINDING.into(),
-                value: hint.as_str().into(),
-            });
-        }
-        foundation_deployment_cloudflare::deploy::plan::validate(&plan).map_err(|_| failure())?;
-        let route = plan.routes.first().map(|route| route.worker_address());
-        if route
-            .as_deref()
-            .is_some_and(|address| !safe_address(address))
-        {
-            return Err(failure());
-        }
-        let ContainerImage::LocalImage(image) = &container.image else {
-            return Err(failure());
-        };
+        let (route, image) =
+            registered_container(&mut plan, definition, &credential.control_token)?;
         let host = cloudflare_project_host(
             self.engine.clone(),
             self.http.clone(),
@@ -179,20 +189,17 @@ impl ProjectDeploymentProvider for CloudflareRegistryProvider {
             }
         };
         let deployment_id = Some(outcome.id.to_string());
-        let outcome = match host
+        let Ok(outcome) = host
             .wait_for_placement(ctx, &definition.container_name, outcome, &self.limits)
             .await
-        {
-            Ok(outcome) => outcome,
-            Err(_) => {
-                return Err(partial_failure(
-                    &host,
-                    definition,
-                    "verify container placement",
-                    deployment_id,
-                )
-                .await)
-            }
+        else {
+            return Err(partial_failure(
+                &host,
+                definition,
+                "verify container placement",
+                deployment_id,
+            )
+            .await);
         };
         let expected = route.as_deref().unwrap_or(&host.worker_url);
         if outcome.worker_url != expected

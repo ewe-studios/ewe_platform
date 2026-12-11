@@ -39,10 +39,6 @@ files = ["rust-toolchain.toml", "Cargo.lock", ".cargo/config.toml"]
 mise_config = "mise.toml"
 mise_lock = "mise.lock"
 # Submodules baked at their gitlink SHAs. The others are left out on purpose:
-#   tools/dawn                    not built by any crate (DAWN_DIR use is
-#                                 commented out in llama-bindings/build.rs);
-#                                 multi-GB with its gclient deps
-#   tools/depot_tools             no URL in .gitmodules
 #   .agents                       agent docs, not a build input
 #   artefacts/models/whisper.cpp  model weights (Hugging Face LFS), not a
 #                                 build input
@@ -69,7 +65,7 @@ RUST_EXTRA_TARGETS = "wasm32-wasip1 wasm32-wasip2"
 
 [vm.windows]
 base_name = "ci-windows"
-base_from = "docker.io/ewestudios/windows@sha256:6459721fc185e6599e55a6266b03f20bf896980859afd483ddcb1a5b8be8fad3"
+base_from = "docker.io/ewestudios/windows@sha256:083fb8867a78bed2663940d6f9f69b7975326a6be3a734b1e6157a645119f9e0"
 name = "ewe-platform-ci-windows"
 dockerfile = "ci/ewe-platform-image/windows/Dockerfile"
 layer_dir = "ci/ewe-platform-image/windows/layer"

@@ -17,6 +17,10 @@ use crate::native::slave::{run as run_slave, ListenAddr, SlaveArgs};
     about = "Serve SlaveService in a sandbox"
 )]
 pub struct SlaveCli {
+    /// The slave diagnostic level. The default is DEBUG.
+    #[arg(long)]
+    pub log_level: Option<tracing::level_filters::LevelFilter>,
+
     /// The listen address: `vsock:<port>`, `unix:<path>` or `tcp:<host>:<port>`.
     #[arg(long)]
     pub listen: Option<String>,
@@ -145,6 +149,18 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
         },
         listen_from_cmdline,
     );
+    let level = cli
+        .log_level
+        .or_else(|| kernel_arg("ewe.log-level=").and_then(|level| level.parse().ok()))
+        .or_else(|| {
+            std::env::var(crate::native::SLAVE_LOG_LEVEL_ENV)
+                .ok()
+                .and_then(|level| level.parse().ok())
+        })
+        .unwrap_or(tracing::level_filters::LevelFilter::DEBUG);
+    initialize_diagnostics(level);
+    foundation_logging::debug!(target: "sandbox_slave", stage = "startup", "sandbox slave");
+    foundation_logging::trace!(target: "sandbox_slave", stage = "configuration", "resolve listener");
     if let Some(error) = mount_error {
         eprintln!("agent_sandbox slave: the kernel file systems did not mount: {error}");
     }
@@ -165,24 +181,9 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
             return 64;
         }
     };
-    if let (Some(name), Some(path)) = (cli.name, cli.token_file) {
-        match crate::native::slave::SlaveIdentity::from_file(
-            &crate::native::host::NativeFs,
-            name,
-            &path,
-            &crate::shared::limits::SandboxLimits::default(),
-        ) {
-            Ok(identity) => {
-                ctx.store(identity);
-            }
-            Err(error) => {
-                eprintln!("agent_sandbox slave: {error}");
-                return 64;
-            }
-        }
-    }
+    let identity = cli.name.zip(cli.token_file);
     #[cfg(feature = "guest-services")]
-    if let Some(path) = cli
+    let services = if let Some(path) = cli
         .service_manifest
         .or_else(|| std::env::var_os("EWE_SANDBOX_SERVICE_MANIFEST").map(std::path::PathBuf::from))
     {
@@ -193,17 +194,19 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
                 return 64;
             }
         };
-        match load_guest_services(&path, credential) {
-            Ok(services) => {
-                ctx.store(services);
-            }
-            Err(error) => {
-                eprintln!("agent_sandbox slave: {error}");
-                return 64;
-            }
-        }
-    }
-    run_slave(
+        Some((path, credential))
+    } else {
+        None
+    };
+    ctx.store(crate::native::slave::SlaveInputFiles {
+        identity,
+        #[cfg(feature = "guest-services")]
+        services,
+    });
+    let clock = ctx.clock();
+    let started = clock.now();
+    foundation_logging::trace!(target: "sandbox_slave", stage = "listen", "start serving");
+    let code = run_slave(
         ctx,
         SlaveArgs {
             listen: address,
@@ -211,29 +214,9 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
             plain_root: cli.plain_root,
             socket_mode: cli.socket_mode,
         },
-    )
-}
-
-#[cfg(feature = "guest-services")]
-fn load_guest_services(
-    path: &std::path::Path,
-    credential: crate::shared::Secret,
-) -> crate::shared::error::SandboxResult<crate::native::slave::services::GuestServices> {
-    use crate::shared::error::SandboxError;
-    use crate::shared::host::HostFs;
-
-    let limits = crate::shared::limits::SandboxLimits::default();
-    let fs = crate::native::host::NativeFs;
-    let maximum = limits.max_message_bytes;
-    if fs.file_size(path)? > maximum as u64 {
-        return Err(SandboxError::ArtifactTooLarge {
-            limit: maximum as u64,
-            message: "the guest service manifest exceeds the configured size".into(),
-        }
-        .into());
-    }
-    let bytes = fs.read(path, maximum)?;
-    crate::native::slave::services::GuestServices::from_manifest(&bytes, credential, limits)
+    );
+    foundation_logging::trace!(target: "sandbox_slave", stage = "shutdown", elapsed_ms = %clock.now().duration_since(started).as_millis(), exit_code = code, "slave stopped");
+    code
 }
 
 /// Mounts the kernel file systems before the kernel command line is read.
@@ -262,19 +245,36 @@ pub fn resolve_listen(
     (error, read_cmdline())
 }
 
-/// The `ewe.listen=` value of `/proc/cmdline`, when the file has one.
+fn initialize_diagnostics(level: tracing::level_filters::LevelFilter) {
+    use tracing_subscriber::filter::filter_fn;
+    use tracing_subscriber::layer::{Layer as _, SubscriberExt as _};
+
+    let layer = tracing_subscriber::fmt::layer()
+        .with_writer(std::io::stderr)
+        .with_ansi(false)
+        .with_filter(filter_fn(|meta| meta.target() == "sandbox_slave"));
+    let subscriber = tracing_subscriber::registry().with(level).with(layer);
+    if let Err(error) = tracing::subscriber::set_global_default(subscriber) {
+        eprintln!("ewe_sandbox slave: cannot initialize diagnostics: {error}");
+    }
+}
+
+/// The value of a named argument from the Linux kernel command line.
 #[cfg(target_os = "linux")]
-fn listen_from_cmdline() -> Option<String> {
+fn kernel_arg(prefix: &str) -> Option<String> {
     let text = std::fs::read_to_string("/proc/cmdline").ok()?;
     text.split_ascii_whitespace()
-        .find_map(|word| word.strip_prefix("ewe.listen="))
+        .find_map(|word| word.strip_prefix(prefix))
         .map(ToString::to_string)
 }
 
-/// Another target has no kernel command line.
 #[cfg(not(target_os = "linux"))]
-fn listen_from_cmdline() -> Option<String> {
+fn kernel_arg(_prefix: &str) -> Option<String> {
     None
+}
+
+fn listen_from_cmdline() -> Option<String> {
+    kernel_arg("ewe.listen=")
 }
 
 /// Whether the kernel command line asks for the control role (`ewe.control=1`).

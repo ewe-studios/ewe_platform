@@ -1,0 +1,87 @@
+--- a/src/linux/epoll.rs
++++ b/src/linux/epoll.rs
+@@ -11,7 +11,7 @@
+ #[cfg(any(target_os = "linux", target_os = "android"))]
+ use bitflags::bitflags;
+ use libc::{
+-    epoll_create1, epoll_ctl, epoll_event, epoll_wait, EPOLLERR, EPOLLET, EPOLLEXCLUSIVE, EPOLLHUP,
++    epoll_create1, epoll_ctl, epoll_event, epoll_pwait, EPOLLERR, EPOLLET, EPOLLEXCLUSIVE, EPOLLHUP,
+     EPOLLIN, EPOLLONESHOT, EPOLLOUT, EPOLLPRI, EPOLLRDHUP, EPOLLWAKEUP, EPOLL_CLOEXEC,
+     EPOLL_CTL_ADD, EPOLL_CTL_DEL, EPOLL_CTL_MOD,
+ };
+@@ -307,11 +307,12 @@
+             // about the subset of file descriptors in the interest list.
+             // We also check the return value.
+             unsafe {
+-                epoll_wait(
++                epoll_pwait(
+                     self.epoll_fd,
+                     events.as_mut_ptr() as *mut epoll_event,
+                     events.len() as i32,
+                     timeout,
++                    std::ptr::null(), // Preserve the current signal mask.
+                 )
+             },
+         )
+--- a/src/linux/poll.rs
++++ b/src/linux/poll.rs
+@@ -19,7 +19,7 @@
+ use std::time::Duration;
+ 
+ use libc::{
+-    c_int, epoll_create1, epoll_ctl, epoll_event, epoll_wait, EINTR, EPOLLERR, EPOLLHUP, EPOLLIN,
++    c_int, epoll_create1, epoll_ctl, epoll_event, epoll_pwait, EINTR, EPOLLERR, EPOLLHUP, EPOLLIN,
+     EPOLLOUT, EPOLL_CLOEXEC, EPOLL_CTL_ADD, EPOLL_CTL_DEL, EPOLL_CTL_MOD,
+ };
+ 
+@@ -681,11 +681,12 @@
+             // SAFETY: Safe because we give an epoll context and a properly sized epoll_events
+             // array pointer, which we trust the kernel to fill in properly.
+             unsafe {
+-                handle_eintr_errno!(epoll_wait(
++                handle_eintr_errno!(epoll_pwait(
+                     self.epoll_ctx.as_raw_fd(),
+                     &mut epoll_events[0],
+                     max_events,
+-                    timeout_millis
++                    timeout_millis,
++                    std::ptr::null(), // Preserve the current signal mask.
+                 ))
+             }
+         };
+--- a/src/unix/terminal.rs
++++ b/src/unix/terminal.rs
+@@ -13,12 +13,31 @@
+ use std::os::unix::io::RawFd;
+ 
+ use libc::{
+-    c_int, fcntl, isatty, read, tcgetattr, tcsetattr, termios, ECHO, F_GETFL, F_SETFL, ICANON,
+-    ISIG, O_NONBLOCK, STDIN_FILENO, TCSANOW,
++    c_int, fcntl, read, termios, ECHO, F_GETFL, F_SETFL, ICANON, ISIG, O_NONBLOCK, STDIN_FILENO,
+ };
+ 
+ use crate::errno::{errno_result, Result};
+ 
++#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
++use libc::{isatty, tcgetattr, tcsetattr, TCSANOW};
++
++#[cfg(all(target_os = "linux", target_env = "gnu"))]
++fn modify_mode<F: FnOnce(&mut termios)>(fd: RawFd, f: F) -> Result<()> {
++    // Linux writes only its termios prefix. The storage covers that prefix.
++    let mut mode: termios = unsafe { zeroed() };
++    // SAFETY: TCGETS writes into a valid live termios object.
++    if unsafe { libc::ioctl(fd, libc::TCGETS, &mut mode) } < 0 {
++        return Ok(());
++    }
++    f(&mut mode);
++    // SAFETY: TCSETS reads the initialized Linux termios fields.
++    if unsafe { libc::ioctl(fd, libc::TCSETS, &mode) } < 0 {
++        return errno_result();
++    }
++    Ok(())
++}
++
++#[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+ fn modify_mode<F: FnOnce(&mut termios)>(fd: RawFd, f: F) -> Result<()> {
+     // SAFETY: Safe because we check the return value of isatty.
+     if unsafe { isatty(fd) } != 1 {

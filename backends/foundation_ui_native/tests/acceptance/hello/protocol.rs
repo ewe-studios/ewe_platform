@@ -6,7 +6,7 @@ pub(crate) struct HelloObservation {
 }
 
 pub(crate) trait HelloProtocol {
-    async fn open_and_observe(&mut self, frames: &[u8]) -> HelloObservation;
+    async fn open_and_observe(&mut self) -> HelloObservation;
 }
 
 pub(crate) struct RemoteObservation {
@@ -18,7 +18,7 @@ pub(crate) struct RemoteObservation {
 }
 
 pub(crate) trait RemoteHelloProtocol {
-    async fn open(&mut self, endpoint: &str) -> RemoteObservation;
-    async fn observe_update(&mut self) -> RemoteObservation;
-    async fn finish(&mut self) {}
+    async fn configure_service(&mut self, greeting: &str);
+    async fn open_and_observe(&mut self) -> RemoteObservation;
+    async fn publish_and_observe(&mut self, greeting: &str) -> RemoteObservation;
 }

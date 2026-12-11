@@ -12,16 +12,16 @@ use foundation_ui_runtime::state::{
     install_state_signer, verify_state, HmacStateSigner, StateConfig,
 };
 use foundation_ui_wire::writer::{ClientCaps, FrameHeader, WriteError};
-use foundation_ui_wire::{
-    read_frame, ErrorCode, HtmlMorphT, MessageT, OperationT, Platform, SetTextT, TargetSelectorT,
-    UiOperationT, WebOperation, WebOperationT, WireLimits,
-};
+use foundation_ui_wire::{read_frame, ErrorCode, MessageT, Platform, WebOperation, WireLimits};
 
 use super::dispatch_support::request;
 use super::support::{test_ctx, WALL};
 
 #[foundation_ui_runtime::action(server)]
 async fn render(ctx: &Context, event: Interaction<()>) -> ActionResult {
+    use foundation_ui_wire::{
+        HtmlMorphT, OperationT, SetTextT, TargetSelectorT, UiOperationT, WebOperationT,
+    };
     let mut text = SetTextT::default();
     text.node_id = event.node_id;
     text.text = Some("x".into());

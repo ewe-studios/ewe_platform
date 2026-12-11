@@ -2,6 +2,7 @@
 //!
 //! `cargo test -p foundation_auth --test client_auth_tests` runs all of them.
 
+mod cloudflare_access;
 mod any_of;
 mod common;
 mod forwarded;

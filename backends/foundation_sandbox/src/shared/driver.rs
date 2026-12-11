@@ -1,5 +1,6 @@
 //! The driver interface: what a driver can do on this host.
 
+use std::cmp::Ordering;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,7 +16,7 @@ use crate::shared::error::{cut, SandboxError, SandboxResult};
 use crate::shared::handles::ExecFileCalls;
 use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::rpc::messages::SlaveInfo;
-use crate::shared::spec::{GuestMount, RootFs, RootMode, RootSetup, SandboxSpec};
+use crate::shared::spec::{GuestMount, KernelSource, RootFs, RootMode, RootSetup, SandboxSpec};
 use crate::shared::BoxFuture;
 
 /// What a driver can do on this host.
@@ -49,6 +50,28 @@ pub struct Capabilities {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CreateProgress {
+    /// The service is still connected while it waits for a stage.
+    Heartbeat {
+        /// The host stage that is still in progress.
+        phase: CreatePhase,
+        /// The time since the host entered this stage.
+        elapsed_ms: u64,
+    },
+    /// The host accepts the create request.
+    Accepted,
+    /// The host selects a driver for the request.
+    SelectingDriver,
+    /// The host prepares an artifact before it starts the substrate.
+    Artifact {
+        /// Which file the host prepares.
+        artifact: CreateArtifact,
+        /// The current preparation stage.
+        stage: CreateArtifactStage,
+        /// The received bytes.
+        done: u64,
+        /// The known file size, if available.
+        total: Option<u64>,
+    },
     /// The driver prepares the substrate.
     Preparing,
     /// The substrate process or container starts.
@@ -61,6 +84,108 @@ pub enum CreateProgress {
     SlaveConnected,
     /// The slave is prepared.
     SlaveReady,
+}
+
+/// An artifact prepared before a guest starts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CreateArtifact {
+    /// The Linux kernel.
+    Kernel,
+    /// The guest root file system.
+    RootFileSystem,
+}
+
+impl CreateArtifact {
+    /// The order in which the sandbox manager prepares the artifacts.
+    const fn preparation_rank(self) -> u8 {
+        match self {
+            Self::RootFileSystem => 0,
+            Self::Kernel => 1,
+        }
+    }
+}
+
+impl Ord for CreateArtifact {
+    fn cmp(&self, other: &Self) -> Ordering {
+        self.preparation_rank().cmp(&other.preparation_rank())
+    }
+}
+
+impl PartialOrd for CreateArtifact {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+/// A stage of create artifact preparation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CreateArtifactStage {
+    /// The host requests the artifact.
+    Fetching,
+    /// The host receives the artifact body.
+    Downloading,
+    /// The host verifies the artifact digest.
+    Verifying,
+    /// The verified artifact is ready.
+    Ready,
+}
+
+/// The stage of Create, in operation order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CreatePhase {
+    /// The host accepted the request.
+    Accepted,
+    /// The host selects a driver.
+    SelectingDriver,
+    /// The host prepares the current artifact.
+    Artifact {
+        /// The artifact that the host prepares.
+        artifact: CreateArtifact,
+        /// The current preparation step.
+        stage: CreateArtifactStage,
+    },
+    /// The driver prepares the substrate.
+    Preparing,
+    /// The substrate starts.
+    SubstrateStarted,
+    /// The driver configures the substrate.
+    SubstrateConfigured,
+    /// The guest boots.
+    Booting,
+    /// The control plane connects to the guest.
+    SlaveConnected,
+    /// The guest is ready.
+    SlaveReady,
+}
+
+impl CreateProgress {
+    /// The advancing work stage of this event, if it carries work.
+    #[must_use]
+    pub fn advancement(self) -> Option<(CreatePhase, u64)> {
+        let phase = match self {
+            Self::Heartbeat { .. } => return None,
+            Self::Accepted => CreatePhase::Accepted,
+            Self::SelectingDriver => CreatePhase::SelectingDriver,
+            Self::Artifact {
+                artifact,
+                stage,
+                done,
+                ..
+            } => {
+                return Some((CreatePhase::Artifact { artifact, stage }, done));
+            }
+            Self::Preparing => CreatePhase::Preparing,
+            Self::SubstrateStarted => CreatePhase::SubstrateStarted,
+            Self::SubstrateConfigured => CreatePhase::SubstrateConfigured,
+            Self::Booting => CreatePhase::Booting,
+            Self::SlaveConnected => CreatePhase::SlaveConnected,
+            Self::SlaveReady => CreatePhase::SlaveReady,
+        };
+        Some((phase, 0))
+    }
 }
 
 /// One check of a host probe.
@@ -303,6 +428,34 @@ pub trait SandboxDriver: Send + Sync + 'static {
         Box::pin(std::future::ready(Err(
             SandboxError::UnsupportedRootFs.into()
         )))
+    }
+
+    /// Resolve the default root and send preparation progress as it occurs.
+    fn default_root_with_progress<'a>(
+        &'a self,
+        ctx: Ctx,
+        _progress: &'a mut futures::channel::mpsc::Sender<CreateProgress>,
+    ) -> BoxFuture<'a, SandboxResult<RootFs>> {
+        self.default_root(ctx)
+    }
+
+    /// Check that this driver can use the requested kernel before it starts.
+    fn check_kernel(
+        &self,
+        _ctx: Ctx,
+        _kernel: Option<KernelSource>,
+    ) -> BoxFuture<'_, SandboxResult<()>> {
+        Box::pin(std::future::ready(Ok(())))
+    }
+
+    /// Check the kernel and report preparation progress before the driver starts.
+    fn check_kernel_with_progress<'a>(
+        &'a self,
+        ctx: Ctx,
+        kernel: Option<KernelSource>,
+        _progress: &'a mut futures::channel::mpsc::Sender<CreateProgress>,
+    ) -> BoxFuture<'a, SandboxResult<()>> {
+        self.check_kernel(ctx, kernel)
     }
 
     /// Starts one substrate. It emits progress, then one result.

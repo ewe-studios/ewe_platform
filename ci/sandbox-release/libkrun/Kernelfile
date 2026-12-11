@@ -1,0 +1,2 @@
+FROM linux:6.12.62
+PROFILE libkrun

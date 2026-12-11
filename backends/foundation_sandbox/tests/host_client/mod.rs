@@ -41,3 +41,36 @@ fn ambiguous_name_reports_the_known_hosts() {
     feature = "control"
 ))]
 mod files;
+
+#[cfg(all(
+    feature = "control",
+    any(
+        all(not(target_family = "wasm"), feature = "deployment-registry-files"),
+        feature = "host-registry-db-tests"
+    )
+))]
+mod contract;
+
+#[cfg(all(
+    not(target_family = "wasm"),
+    feature = "control",
+    feature = "host-registry-db-tests"
+))]
+mod database;
+
+#[test]
+fn personal_identity_hashes_versioned_fields_and_checks_persisted_values() {
+    use foundation_sandbox::shared::personal_host::PersonalHostKey;
+    let alice = PersonalHostKey::new("Personal", "Alice@example.test").unwrap();
+    let bob = PersonalHostKey::new("personal", "bob@example.test").unwrap();
+    assert_ne!(alice.digest(), bob.digest());
+    assert_eq!(
+        alice.digest(),
+        "b736ab1c408ea7a2801aaf30c2ea00ce68533d9a779db78fbefa025688ca4038"
+    );
+    assert_eq!(
+        serde_json::from_value::<PersonalHostKey>(serde_json::to_value(&alice).unwrap()).unwrap(),
+        alice
+    );
+    assert!(serde_json::from_str::<PersonalHostKey>(r#"{"name":"local","owner":"*"}"#).is_err());
+}

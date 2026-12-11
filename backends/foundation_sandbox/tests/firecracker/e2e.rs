@@ -35,6 +35,7 @@ fn usable_host() -> Option<(Ctx, SandboxHost)> {
     // outside the test binary's directory, so the sibling rule alone does not
     // find it. A value in the environment still wins.
     let config = HostConfig::discover(
+        &foundation_sandbox::native::host::host_file_system().expect("open the test filesystem"),
         |name| {
             std::env::var(name).ok().or_else(|| match name {
                 "EWE_FIRECRACKER_NET" => {
@@ -47,6 +48,10 @@ fn usable_host() -> Option<(Ctx, SandboxHost)> {
     );
     let host = SandboxHost::native(config);
     ctx.store(host.clone());
+    ctx.store(
+        foundation_sandbox::native::host::native_host_file_system()
+            .expect("open fixture filesystem"),
+    );
     let report = crate::pool::block_on(FirecrackerDriver::new().probe(ctx.clone()));
     if !report.usable {
         // In CI the environment variable turns a skip into a failure, so the
@@ -67,7 +72,7 @@ fn usable_host() -> Option<(Ctx, SandboxHost)> {
 /// finds both files in the cache, so a cold network does not count as a boot
 /// time.
 fn ci_rootfs(ctx: &Ctx, host: &SandboxHost) -> PathBuf {
-    let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), host.config.cache_dir.clone());
+    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
     let _ =
         crate::pool::block_on(store.firecracker_kernel(GuestArch::host())).expect("the CI kernel");
     crate::pool::block_on(store.firecracker_ci_rootfs(GuestArch::host()))
@@ -588,7 +593,7 @@ fn e2e_ext4_root() {
     let Some((ctx, host)) = usable_host() else {
         return;
     };
-    let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), host.config.cache_dir.clone());
+    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
     let tree =
         crate::pool::block_on(store.alpine_rootfs_dir(GuestArch::host())).expect("the Alpine tree");
     let image = host.config.cache_dir.join("test-root.ext4");

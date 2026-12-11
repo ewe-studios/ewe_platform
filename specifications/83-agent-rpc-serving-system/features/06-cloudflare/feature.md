@@ -450,7 +450,7 @@ This feature adds no file to `foundation_deployment_cloudflare`. Spec 77 owns th
 
 ## Tasks
 
-- [ ] **T4: end to end, thin orchestrator on Workers.** Stream a Workers AI answer over
+- [x] **T4: end to end, thin orchestrator on Workers.** Stream a Workers AI answer over
       Connect and gRPC-Web (miniflare locally, then Cloudflare). This task is built on feature
       05 T21. The red test is the whole chain.
 - [ ] **T5: end to end, remote `ai_agentrpc` over F24.** The thin orchestrator calls a remote
@@ -571,3 +571,23 @@ So `depends_on` of this feature is 00, 01, 05, 07 and 77.
 ---
 
 _Created: 2026-10-19_
+
+## Approved personal deployment acceptance for T5
+
+For the personal deployment, use one project control plane Worker per person.
+Apply the [personal provisioning plan](../../../100-sandbox-hosts-and-deployment/features/05-cloud-hosts/plan.md#approved-personal-worker-provisioning).
+The existing shared Worker ownership test continues to cover its original authentication mode.
+For personal deployments, test two separate Workers and exact-email Access policies.
+Use the same agent name in both deployments. Verify distinct replies through each deployment's remote agent route.
+Check cross-deployment denial and cleanup. Isolate upstream instance state whenever the projects use remote services.
+This acceptance uses the existing control plane and deployment types. No additional public routing Worker is required.
+
+### Approved authenticated container ingress
+
+The native agent accepts an explicit service manifest option for HTTP/1.1 on authenticated container ingress.
+Existing manifests retain their current protocol selection.
+Both protocol handlers verify the same bearer credential before dispatch.
+The Cloudflare container example selects the option.
+Test valid, missing, and incorrect credentials on both protocols.
+Verify a real model stream through the deployed Worker using the product build.
+Verify one completion, agent removal, and container shutdown.

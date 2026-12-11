@@ -318,7 +318,7 @@ async fn zip_all<T: Send + 'static>(futs: Vec<futures_lite::future::Boxed<T>>) -
         .map(|f| async move { vec![f.await] }.boxed())
         .collect();
     while level.len() > 1 {
-        let mut next = Vec::with_capacity((level.len() + 1) / 2);
+        let mut next = Vec::with_capacity(level.len().div_ceil(2));
         let mut iter = level.into_iter();
         while let Some(a) = iter.next() {
             match iter.next() {
@@ -457,7 +457,7 @@ async fn ipc_out_of_order_responses_match_by_id() {
             .send_response(
                 VfsResponse {
                     id: second.id,
-                    body: VfsResponseBody::Data(vec![second.id as u8; 4]),
+                    body: VfsResponseBody::Data(vec![u8::try_from(second.id).expect("a test request ID fits"); 4]),
                 },
                 selector.clone(),
             )
@@ -466,7 +466,7 @@ async fn ipc_out_of_order_responses_match_by_id() {
             .send_response(
                 VfsResponse {
                     id: first.id,
-                    body: VfsResponseBody::Data(vec![first.id as u8; 4]),
+                    body: VfsResponseBody::Data(vec![u8::try_from(first.id).expect("a test request ID fits"); 4]),
                 },
                 selector,
             )

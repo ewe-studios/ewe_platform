@@ -1,5 +1,5 @@
 ---
-acceptance-source: backends/foundation_ui_native/tests/acceptance/hello/hello_tests.rs
+acceptance-source: backends/foundation_ui_native/tests/acceptance/hello/hello_spec.rs
 acceptance-package: foundation_ui_native
 acceptance-target: hello_spec
 ---

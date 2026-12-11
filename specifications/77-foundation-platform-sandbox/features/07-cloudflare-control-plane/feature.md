@@ -252,11 +252,17 @@ Feature: Cloudflare control plane
     And the container did not start a second time
     And the slave did not get a second Prepare
 
-  Scenario: A restarted DO with a dead container forgets the sandbox
-    Given a stored record with state Ready and a container that does not run
+  Scenario: A restarted DO recovers a stopped container for a Ready record
+    Given a stored Ready sandbox record whose container has stopped
     When a new DO control plane handles Get
+    Then the controller starts and prepares the guest for the same sandbox identifier
+    And the caller can run a command in the guest
+
+  Scenario: A stopped sandbox stays absent
+    Given Stop removed the sandbox record and its index entry
+    When a new DO control plane handles Get for the same identifier
     Then the result is NotFound
-    And storage has no record and the index has no entry
+    And List has no entry for the sandbox
 
   Scenario: An idle sandbox stops
     Given a ready sandbox and idle_timeout 10 minutes

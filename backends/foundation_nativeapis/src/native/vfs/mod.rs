@@ -97,3 +97,6 @@ pub use libsql_delta::LibsqlDelta;
 
 #[cfg(all(feature = "vfs-native", feature = "vfs-turso"))]
 pub use turso_delta::TursoDelta;
+
+#[cfg(all(windows, feature = "vfs-native"))]
+mod windows_private_file;

@@ -67,10 +67,7 @@ pub(crate) fn request_status<T: std::io::Read + Send + Sync + 'static>(
     tracing::trace!("Getting next request stream");
     for part_result in &mut request_stream {
         let part = match part_result {
-            Ok(p) => {
-                tracing::trace!("Received OK(IncomingRequestParts): {:?}", &p);
-                p
-            }
+            Ok(p) => p,
             Err(e) => {
                 tracing::trace!("Received Err(Error): {:?}", &e);
                 return Err(RequestReadStop::Parse(e));
@@ -94,7 +91,7 @@ pub(crate) fn request_status<T: std::io::Read + Send + Sync + 'static>(
                 builder = builder.with_method(method).with_url(url).with_proto(proto);
             }
             IncomingRequestParts::Headers(headers) => {
-                tracing::trace!("Seen IncomingRequestParts::Headers({:?})", &headers);
+                tracing::trace!(count = headers.len(), "Read request headers");
                 builder = builder.with_headers(headers);
             }
             IncomingRequestParts::SizedBody(body) => {

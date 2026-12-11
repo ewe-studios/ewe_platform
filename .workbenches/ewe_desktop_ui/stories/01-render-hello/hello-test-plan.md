@@ -12,8 +12,9 @@ The owner adds Android to the shared-view outline and groups the four protocol d
 
 The following Rust excerpts show the proposed domain-specific language (DSL).
 Each scenario creates a local `HelloDsl` that borrows the fixture's protocol driver.
-The DSL holds the observation for that scenario. Each step call corresponds to one Gherkin step.
-The outline fixture supplies its example row. Read the target before borrowing the driver.
+The fixture supplies the shared application for the Given step.
+The outline selects its protocol driver through the fixture registration.
+The DSL opens the application and holds its observation for the Then step.
 
 The Valtron test entry owns the pool while each scenario runs. The browser uses this pool.
 A browser that runs without a host pool starts its own pool.
@@ -25,19 +26,15 @@ Host driver calls that wait use async functions. Synchronous host tools run on b
 #[valtron::test]
 pub async fn open_the_shared_view_in_a_real_desktop_window(&mut self) {
     let mut dsl = HelloDsl::new(self.fixture.protocol_driver());
-    dsl.given_i_define_one_view_that_says("hello").await;
-    dsl.when_i_open_it_on_desktop().await;
+    dsl.when_i_open_it().await;
     dsl.then_i_see_in_the_window("hello");
 }
 
 #[scenario]
 #[valtron::test]
 pub async fn open_the_same_view_on_web_ios_and_android(&mut self) {
-    let target = self.fixture.target();
     let mut dsl = HelloDsl::new(self.fixture.protocol_driver());
-    dsl.given_i_use_the_same_view_as_my_desktop_application()
-        .await;
-    dsl.when_i_open_it_on(target).await;
+    dsl.when_i_open_it().await;
     dsl.then_i_see_in_the_view("hello");
 }
 ```
@@ -45,7 +42,7 @@ pub async fn open_the_same_view_on_web_ios_and_android(&mut self) {
 Register the first scenario with the desktop fixture.
 Register the same outline with the web, iOS, and Android fixtures.
 Keep the body independent of the driver type. Give each scenario its own specification block and generated registration macro.
-The proposed fixture registrations use the existing `ewe_specs` fixture form:
+The fixture registrations use the `ewe_specs` asynchronous fixture form.
 
 ```rust
 desktop_hello_tests!(desktop, DesktopHelloFixture);
@@ -60,7 +57,7 @@ The parity check must accept the shared method name and require all three full n
 ## Fixture and driver responsibilities
 
 - The consumer fixture defines one Rust view with the framework's text element. Each host opens that same definition through the application's registered action.
-- The Given step establishes the shared fixture. Check its source and entry point across the four builds. For a separate origin check, change only the shared text in an isolated fixture copy. Rebuild all four hosts. Each must display the changed text. Run the approved scenarios against the original fixture.
+- Each fixture starts from the same application definition for the Given step. Check its source and entry point across the four builds. For a separate origin check, change only the shared text in an isolated fixture copy. Rebuild all four hosts. Each must display the changed text. Run the approved scenarios against the original fixture.
 - The When step opens the application through the selected protocol driver and retains the observation of that opening.
 - The Then step checks the visible text in the receiving view or window. The DSL owns the expected text.
 - The driver opens the host, waits for its first rendered view, and reads its output. It must report absent or incorrect text.
@@ -92,7 +89,8 @@ Record the test name, host, and result for each case. Record any host that canno
 ## Approved desktop crate layout
 
 Move the GPUI renderer into the existing desktop module of `foundation_ui_native`.
-Enable the optional registry packages `gpui-pre` and `gpui-pre-platform` through the desktop feature on supported targets.
+Enable the optional registry packages `gpui` and `gpui_platform` through the desktop feature on supported targets.
+Enable runtime shader compilation through `gpui_platform_apple` on macOS.
 Use workspace dependency versions and keep the existing Rust import names.
 Build the desktop fixture from the main workspace. Remove the private companion manifest and lock file.
 Verify default and desktop builds, packaging, and the real window acceptance test.
@@ -117,7 +115,8 @@ Use the same Hello executable, server fixture, and scenario assertions on each s
 Select the window observer for the operating system. Keep launch, cleanup, and response release common.
 
 1. Launch the local example. Find its window and read the named greeting.
-2. Launch the remote example. Observe the startup artwork before releasing the first response.
+2. Launch the remote example. Send the response headers before the observer captures the startup artwork.
+   Release the view frame after the capture.
 3. Record the window identity and both greetings. Publish one update.
 4. Verify that only the lower greeting changes in the original window.
 5. Check for one index request and one stream request.
@@ -227,8 +226,77 @@ Use the Todo on-device starter as the reference for Hello.
 Give LocalScreen the shared Hello Rust core and the first frame from its registered action.
 Remove the prepared view file, manual view registration, and placeholder core from the local application.
 Use ServerScreen for the remote application.
-Run `bash backends/foundation_ui_native/tests/acceptance/hello/app/ios/prepare.sh` from the worktree.
-The script builds the shared Rust binding for the simulator and generates its Swift interfaces.
-It stores the simulator framework and Swift binding in `.artefacts/hello/ios-application/`.
+Use a reusable Rust build task from `foundation_ui_native::tasks` to prepare the simulator framework and Swift binding.
+Accept project paths, source files, target, module names, and output paths from the caller.
+Support compiling standalone Swift sources without Rust bindings. Compose binding generation and framework packaging when the project needs them.
+Verify the task with a small external Swift project and the Hello simulator fixture. Remove the preparation script after migrating its callers.
+Run the task from the selected mobile fixture before it launches the application. Use the existing `cargo test` entry point.
+Share one successful preparation per platform in each test process. Concurrent scenarios wait for the same preparation.
+Listing tests and running only web or desktop tests must skip mobile preparation. Report preparation errors before application launch.
+Provide one public task for mobile test fixtures. Accept iOS and Android package paths and the requested platforms.
+Resolve packages from the caller's Cargo manifest and package metadata. Read binding settings from each resolved package.
+Accept an output directory from the caller. Avoid assumptions about workspace depth or the location of this repository.
+Verify preparation from an external project with a different directory layout and working directory.
+Let callers request either platform or both. Return the artifact paths to the caller.
+Keep platform build commands and tool selection in the task. Track inputs so fresh runs rebuild stale artifacts.
+Check the build dependency graph for cycles. Run the clean test entry point without a manual preparation command.
+The Hello fixture stores its simulator framework and Swift binding in `.artefacts/hello/ios-application/`.
 Set `EWE_HELLO_IOS_ARTIFACTS` to use a different prepared directory.
 Launch both cases on the visible simulator and inspect the greetings through accessibility.
+
+## Share Apple observations and run Linux observations in Rust
+
+Move common Apple observation types, selector validation, and text change comparisons into one shared Swift target.
+Keep the shared target and both Apple observation adapters under `mobile/ios/Sources/`.
+Keep their validation tests under `mobile/ios/Tests/`. Register the targets in the root `Package.swift`.
+Import that target from the macOS observer and the iOS test library. Keep native window access in each platform adapter.
+Keep the command entry point with the macOS executable. Verify both consumers through their normal build paths.
+Limit the desktop Swift entry point to command input, library calls, and output.
+Keep window selection, capture, matching, and validation inside the library targets. Remove redundant desktop forwarding code.
+
+Move Linux observation into the optional inspection feature of `foundation_gpui`. Replace the Python observer with the Rust driver.
+Verify window selection, element text, bounds, screenshots, and pixel samples on X11 and Sway.
+Run the existing local and server Hello scenarios on both displays. Preserve the existing visual expectations and design assets.
+Give each observation capability its own acceptance suite. Share its examples across the applicable protocol drivers.
+
+## Reuse Android device control
+
+Keep host device control in Rust. Reuse the existing `Screen` operations for launch, named observations, waits, and screenshots.
+Move reusable install, port forwarding, and cleanup operations from the Hello driver into Rust test support.
+Keep greeting names, fixtures, and expected outcomes in Hello. Test cleanup after partial setup through the library interface.
+Keep Android framework operations that need Kotlin in the Android library. Check the device path with both Hello scenarios.
+
+## Organize native Rust test infrastructure
+
+Use `foundation_ui_native/src/infrastructure/testing/` for fixtures, the server stub, and device host control.
+Use `foundation_ui_native/src/infrastructure/verifications/` for native observation adapters and verification helpers that the crate owns.
+Move the existing `android_device_host` implementation under `testing/`. Preserve its independent feature and supported host systems.
+Update module paths, imports, documentation, package assets, and consumer checks together. Preserve existing public imports with re-exports.
+Keep executable test cases in `tests/`. Check remaining helpers by their callers before moving them.
+
+## Keep frame handling inside the local Hello driver
+
+The local open operation returns observed greeting evidence. The scenario and its fixture pass no frame bytes or platform labels.
+Keep desktop frame decoding inside the desktop implementation. Verify the shared frame contract separately where needed.
+Preserve the visible greeting checks for all four hosts and the desktop window check.
+
+## Keep remote Hello operations behind its protocol driver
+
+Give the shared scenario its driver through the fixture. Keep scenario inputs and expected observations in the domain language.
+Let drivers configure the service, open the application, publish a greeting, and return evidence for checks.
+Keep service handles, endpoints, wire frames, selectors, platform labels, and splash timing inside the driver implementation.
+Keep protocol negotiation, request counts, and startup behavior covered by explicit checks with the appropriate drivers.
+Verify both local and remote scenarios on all supported hosts. Verify cleanup after startup or observation failures.
+
+Use the published asynchronous fixture interface for the local and remote cases.
+Prepare each selected host before the first scenario step. Report a preparation error before the application opens.
+Build and stage the Android application package during fixture preparation.
+Prepare the iOS simulator framework and Swift binding during fixture preparation. Stage the service address when the application opens.
+Wait for application and service cleanup after a scenario fails. Keep cleanup outside the scenario language.
+
+## Supply defaults for view implementations
+
+Rename `index_view` to `view_defaults`. Apply it to implementations of `RenderPlatform`.
+Use the struct name in snake case for the default action name. Use `name = "..."` for an explicit override.
+Supply `State = ()` and `Input = String` when omitted. Preserve explicit associated items and existing action registration.
+Check the default registered name and the override through the registry. Preserve names that callers already use.

@@ -38,3 +38,42 @@ Scenario: Reject an invalid enrollment
 ```
 
 [Specification](../../requirements.md)
+
+## Production enrollment and local network verification
+
+The host binds management to the WireGuard overlay.
+The raw TCP listener serves enrollment and certificate-authenticated peer binding.
+A signed invitation issues a device certificate. The device binds its WireGuard public key to that certificate.
+The registry retains the host key and network address. Private storage holds the device key and credentials.
+The client resolves the saved address and checks the original host identity after restart.
+A device revocation prevents its next management request.
+
+A Linux command in a container on a Mac enrolled with the native Dark Tower service.
+Fresh processes listed before and after invitation expiry against the same running service.
+A new expired enrollment failed. Direct TCP management returned status 404.
+The client created a Docker sandbox, matched the guest reply, stopped it, and saw an empty list.
+A revoked device failed to connect. Both test machines removed their temporary credentials.
+
+[Operator guide](../../../../backends/foundation_sandbox/docs/guides/how-to-connect-over-wireguard.md)
+
+The signed Apple Silicon package passed enrollment and named operations on the local network.
+It used a Tower build with bounded stage diagnostics for the successful post-expiry replay.
+A separate stock replay returned a deadline after expiry. See [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794).
+The outside-network scenario remains open. It requires a reachable router UDP path and a separate client network.
+Optional invitation source restrictions and binding an invitation to a preselected device key remain open.
+
+### Scenario: Revoke one device with a shared name
+
+```gherkin
+Given two devices enroll with the same host alias
+When the operator asks the host to revoke that name
+Then the host lists both public device keys and preserves both enrollments
+When the operator revokes one public key
+Then only that device loses access
+And the other device can use its saved sandbox name in a new process
+```
+
+The Tower command-line test verified the ambiguous result and access from both clients.
+It revoked one key, denied that client, and ran a command from the other client's saved name.
+The command returned `selective-revocation-retained-device`. The sandbox stopped and the final list was empty.
+Tracked in [#1790](https://github.com/ewe-studios/ewe_platform/issues/1790).

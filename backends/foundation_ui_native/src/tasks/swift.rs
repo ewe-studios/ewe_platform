@@ -1,4 +1,7 @@
 //! Bind the isolated starter project to a verified Swift package.
+
+mod application;
+pub use application::{RustSwiftFramework, SwiftBinding, SwiftBuild};
 use foundation_tasks::{TaskError, TaskResult};
 use regex::{NoExpand, Regex};
 use serde::Deserialize;
@@ -79,7 +82,6 @@ pub(super) async fn configure_xcode(
     // This release uses a binary framework. Its checkout needs only Swift package sources.
     let mut command = command.args(["-scmProvider", "system"]);
     for submodule in [
-        "tools/dawn",
         "tools/emsdk",
         "tools/llama.cpp",
         "tools/whisper.cpp",

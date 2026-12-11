@@ -90,7 +90,7 @@ const POLL_TAG: u64 = 1 << 62;
 const SEND_TAG: u64 = 1 << 61;
 
 /// Tag bit marking an `IORING_OP_SEND_ZC` (zero-copy) completion (F50 Part C).
-/// SEND_ZC yields **two** CQEs per submission — the first reports bytes on the
+/// `SEND_ZC` yields **two** CQEs per submission — the first reports bytes on the
 /// wire (`F_MORE` set), the second (`F_NOTIF`) says the buffer is reusable — so
 /// its buffer lives until the notif, unlike plain SEND.
 const SENDZC_TAG: u64 = 1 << 60;
@@ -169,7 +169,7 @@ struct FdEntry {
     mode: Mode,
 }
 
-/// io_uring completion-mode selector.
+/// `io_uring` completion-mode selector.
 pub struct Selector {
     ring: IoUring,
     sq: Mutex<()>,
@@ -195,7 +195,7 @@ pub struct Selector {
     next_send_id: AtomicU64,
     /// Per-token mailbox of finished sends, drained by `take_send_completions`.
     send_mailboxes: Mutex<HashMap<Token, VecDeque<SendCompletion>>>,
-    /// SEND_ZC buffers submitted directly (not through the SendPool) — e.g. a
+    /// `SEND_ZC` buffers submitted directly (not through the `SendPool`) — e.g. a
     /// `ProvidedBuf` from the RECV ring (F50 Part C tail). Keyed by send id;
     /// the buffer (and its backing RECV-ring slot) is held until the `F_NOTIF`
     /// CQE, at which point it is dropped — returning it to the RECV ring.
@@ -216,12 +216,9 @@ impl std::fmt::Debug for Selector {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("uring_completion::Selector")
             .field("ring_fd", &self.ring.as_raw_fd())
-            .field(
-                "registered",
-                &self.entries.lock().map(|e| e.len()).unwrap_or(0),
-            )
+            .field("registered", &self.entries.lock().map_or(0, |e| e.len()))
             .field("bufring", &self.bufring)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -239,7 +236,7 @@ fn is_listening(fd: RawFd) -> bool {
 /// Read one `SOL_SOCKET` integer option, or `None` if `fd` is not a socket.
 fn sockopt(fd: RawFd, name: libc::c_int) -> Option<libc::c_int> {
     let mut value: libc::c_int = 0;
-    let mut len = std::mem::size_of::<libc::c_int>() as libc::socklen_t;
+    let mut len = libc::socklen_t::try_from(std::mem::size_of::<libc::c_int>()).ok()?;
     // SAFETY: `value`/`len` are valid out-params of the expected sizes.
     let rc = unsafe {
         libc::getsockopt(
@@ -247,7 +244,7 @@ fn sockopt(fd: RawFd, name: libc::c_int) -> Option<libc::c_int> {
             libc::SOL_SOCKET,
             name,
             std::ptr::from_mut(&mut value).cast(),
-            &mut len,
+            &raw mut len,
         )
     };
     (rc == 0).then_some(value)
@@ -259,7 +256,7 @@ impl Selector {
     /// WHY: completion mode needs a ring *and* a registered buffer pool before
     /// it can accept a single registration.
     ///
-    /// WHAT: create the io_uring instance and register its buffer ring.
+    /// WHAT: create the `io_uring` instance and register its buffer ring.
     ///
     /// HOW: `io_uring_setup`, then `IORING_REGISTER_PBUF_RING` and publish every
     /// buffer. Both steps are screened by the F42 probe before the ladder picks
@@ -396,6 +393,8 @@ impl Selector {
         if n == 0 {
             return Ok(0);
         }
+        let length =
+            u32::try_from(n).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
         let send_id = self.next_send_id.fetch_add(1, Ordering::Relaxed) & (SEND_TAG - 1);
         let user_data = SEND_TAG | send_id;
         // Capture the stable heap pointer before the buffer moves into the map;
@@ -410,7 +409,7 @@ impl Selector {
         // held in `in_flight_sends`; it stays alive and unmoved until this send's
         // CQE removes it in `drain_completions`. The len fits `u32` (pool buffers
         // are 16 KiB).
-        let sqe = opcode::Send::new(types::Fd(fd), ptr, n as u32)
+        let sqe = opcode::Send::new(types::Fd(fd), ptr, length)
             .build()
             .user_data(user_data);
         if let Err(e) = self.push_and_submit(&sqe) {
@@ -429,7 +428,7 @@ impl Selector {
     /// buffer of `data`. Like [`submit_send`](Self::submit_send) but the kernel
     /// sends directly from the pinned buffer without copying it into the socket's
     /// send buffer — a CPU win for large writes. The buffer is held until the
-    /// second (`F_NOTIF`) CQE, not the first, since SEND_ZC keeps referencing it
+    /// second (`F_NOTIF`) CQE, not the first, since `SEND_ZC` keeps referencing it
     /// until then.
     ///
     /// # Errors
@@ -444,6 +443,8 @@ impl Selector {
         if n == 0 {
             return Ok(0);
         }
+        let length =
+            u32::try_from(n).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
         let send_id = self.next_send_id.fetch_add(1, Ordering::Relaxed) & (SENDZC_TAG - 1);
         let user_data = SENDZC_TAG | send_id;
         let ptr = buf.as_ptr();
@@ -455,7 +456,7 @@ impl Selector {
         // SAFETY: `ptr` addresses `n` initialised bytes owned by the `SendBuf`
         // held in `in_flight_sends`; it stays alive and unmoved until this send's
         // `F_NOTIF` CQE removes it in `drain_completions`.
-        let sqe = opcode::SendZc::new(types::Fd(fd), ptr, n as u32)
+        let sqe = opcode::SendZc::new(types::Fd(fd), ptr, length)
             .build()
             .user_data(user_data);
         if let Err(e) = self.push_and_submit(&sqe) {
@@ -492,6 +493,8 @@ impl Selector {
         if n == 0 {
             return Ok(0);
         }
+        let length =
+            u32::try_from(n).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
         let send_id = self.next_send_id.fetch_add(1, Ordering::Relaxed) & (SENDZC_TAG - 1);
         let user_data = SENDZC_TAG | send_id;
         let ptr = buf.as_ptr();
@@ -503,7 +506,7 @@ impl Selector {
         // SAFETY: `ptr` addresses `n` initialised bytes in the RECV ring's mmap'd
         // region, owned by the `ProvidedBuf` now held in `in_flight_zc_direct` —
         // stable until this send's `F_NOTIF` CQE drops it in `drain_completions`.
-        let sqe = opcode::SendZc::new(types::Fd(fd), ptr, n as u32)
+        let sqe = opcode::SendZc::new(types::Fd(fd), ptr, length)
             .build()
             .user_data(user_data);
         if let Err(e) = self.push_and_submit(&sqe) {
@@ -546,6 +549,9 @@ impl Selector {
 
     /// Number of SEND buffers currently in flight (submitted, CQE not yet seen).
     /// For monitoring the send pool.
+    ///
+    /// # Panics
+    /// Panics if the send lock is poisoned.
     #[must_use]
     pub fn sends_in_flight(&self) -> usize {
         self.in_flight_sends
@@ -708,7 +714,7 @@ impl Selector {
     /// change, and `Poll::new()` picking this backend would inflict it on every
     /// existing user.
     ///
-    /// WHAT: register `fd` for readiness, exactly as the epoll and io_uring
+    /// WHAT: register `fd` for readiness, exactly as the epoll and `io_uring`
     /// readiness selectors do. No bytes are consumed.
     ///
     /// HOW: multishot `POLL_ADD`. Completion mode is opted into per
@@ -933,7 +939,7 @@ impl Selector {
         }
     }
 
-    /// `EVFILT_VNODE` has no io_uring equivalent.
+    /// `EVFILT_VNODE` has no `io_uring` equivalent.
     ///
     /// # Errors
     /// Always `Unsupported`.
@@ -959,7 +965,7 @@ impl Selector {
         fn is_benign(e: &io::Error) -> bool {
             matches!(
                 e.raw_os_error(),
-                Some(libc::ETIME) | Some(libc::EINTR) | Some(libc::EBUSY) | Some(libc::EAGAIN)
+                Some(libc::ETIME | libc::EINTR | libc::EBUSY | libc::EAGAIN)
             )
         }
 
@@ -1095,11 +1101,14 @@ impl Selector {
 
                 if user_data & POLL_TAG != 0 {
                     // ── multishot POLL_ADD, as in readiness mode ──
-                    let token = Token((user_data & MAX_TOKEN) as usize);
-                    if result < 0 {
+                    let (Ok(token), Ok(result)) = (
+                        usize::try_from(user_data & MAX_TOKEN),
+                        u32::try_from(result),
+                    ) else {
                         continue;
-                    }
-                    *seen.entry(token).or_insert(0) |= Self::epoll_bits_from_revents(result as u32);
+                    };
+                    let token = Token(token);
+                    *seen.entry(token).or_insert(0) |= Self::epoll_bits_from_revents(result);
                     if !cqueue::more(flags) {
                         rearm_poll.push(token);
                     }
@@ -1107,239 +1116,11 @@ impl Selector {
                 }
 
                 if user_data & SEND_TAG != 0 {
-                    // ── one-shot IORING_OP_SEND (F49) ──
-                    let send_id = user_data & (SEND_TAG - 1);
-                    let removed = self
-                        .in_flight_sends
-                        .lock()
-                        .expect("uring in-flight sends lock poisoned")
-                        .remove(&send_id);
-                    // Dropping the taken `SendBuf` (in `_buf`) recycles it to the pool.
-                    if let Some((token, _buf)) = removed {
-                        let completion = if result >= 0 {
-                            SendCompletion::Written(result as usize)
-                        } else {
-                            let errno = -result;
-                            // Cancelled by deregistration: the buffer is reclaimed,
-                            // and the token is gone — nothing to report.
-                            if errno == libc::ECANCELED {
-                                continue;
-                            }
-                            SendCompletion::Error(io::Error::from_raw_os_error(errno))
-                        };
-                        self.send_mailboxes
-                            .lock()
-                            .expect("uring send mailbox lock poisoned")
-                            .entry(token)
-                            .or_default()
-                            .push_back(completion);
-                        // Wake the task parked on `flush()` for this token.
-                        *seen.entry(token).or_insert(0) |= libc::EPOLLOUT as u32;
-                    }
-                    continue;
-                }
-
-                if user_data & SENDZC_TAG != 0 {
-                    // ── IORING_OP_SEND_ZC (F50 Part C): two CQEs per submission ──
-                    let send_id = user_data & (SENDZC_TAG - 1);
-                    if cqueue::notif(flags) {
-                        // Second CQE: the kernel is done with the buffer — recycle
-                        // it. Check both the pool-backed map and the direct-provided
-                        // map (F50 Part C tail).
-                        let mut found: Option<(Token,)> = None;
-                        {
-                            let mut sends = self
-                                .in_flight_sends
-                                .lock()
-                                .expect("uring in-flight sends lock poisoned");
-                            if let Some((token, _buf)) = sends.remove(&send_id) {
-                                found = Some((token,));
-                            }
-                        }
-                        if found.is_none() {
-                            let mut zc = self
-                                .in_flight_zc_direct
-                                .lock()
-                                .expect("uring zc-direct lock poisoned");
-                            if let Some((token, _buf)) = zc.remove(&send_id) {
-                                found = Some((token,));
-                            }
-                        }
-                        if let Some((token,)) = found {
-                            // Wake `flush` once the buffer is fully released.
-                            *seen.entry(token).or_insert(0) |= libc::EPOLLOUT as u32;
-                        }
-                        continue;
-                    }
-                    // First CQE: bytes are on the wire. Report, but hold the buffer
-                    // until the notif — unless no notif will follow (an error clears
-                    // `F_MORE`), in which case reclaim it now.
-                    let token = {
-                        let flight = self
-                            .in_flight_sends
-                            .lock()
-                            .expect("uring in-flight sends lock poisoned");
-                        let tk = flight.get(&send_id).map(|(t, _)| *t);
-                        drop(flight);
-                        if tk.is_some() {
-                            tk
-                        } else {
-                            self.in_flight_zc_direct
-                                .lock()
-                                .expect("uring zc-direct lock poisoned")
-                                .get(&send_id)
-                                .map(|(t, _)| *t)
-                        }
-                    };
-                    if let Some(token) = token {
-                        let completion = if result >= 0 {
-                            SendCompletion::Written(result as usize)
-                        } else {
-                            let errno = -result;
-                            if errno != libc::ECANCELED {
-                                SendCompletion::Error(io::Error::from_raw_os_error(errno))
-                            } else {
-                                // Cancelled: no report; the notif (if any) recycles.
-                                if !cqueue::more(flags) {
-                                    self.in_flight_sends
-                                        .lock()
-                                        .expect("uring in-flight sends lock poisoned")
-                                        .remove(&send_id);
-                                    self.in_flight_zc_direct
-                                        .lock()
-                                        .expect("uring zc-direct lock poisoned")
-                                        .remove(&send_id);
-                                }
-                                continue;
-                            }
-                        };
-                        self.send_mailboxes
-                            .lock()
-                            .expect("uring send mailbox lock poisoned")
-                            .entry(token)
-                            .or_default()
-                            .push_back(completion);
-                        *seen.entry(token).or_insert(0) |= libc::EPOLLOUT as u32;
-                        if !cqueue::more(flags) {
-                            // No notif will follow (e.g. an error) — recycle now.
-                            self.in_flight_sends
-                                .lock()
-                                .expect("uring in-flight sends lock poisoned")
-                                .remove(&send_id);
-                            self.in_flight_zc_direct
-                                .lock()
-                                .expect("uring zc-direct lock poisoned")
-                                .remove(&send_id);
-                        }
-                    }
-                    continue;
-                }
-
-                // ── multishot RECV: the kernel already read the bytes ──
-                let recv_id = user_data;
-                let more = cqueue::more(flags);
-                let live = {
-                    let mut arms = self
-                        .recv_arms
-                        .lock()
-                        .expect("uring recv arms lock poisoned");
-                    let token = arms.by_id.get(&recv_id).copied();
-                    // A completion without F_MORE ends this receive.
-                    if let (Some(token), false) = (token, more) {
-                        arms.remove(recv_id, token);
-                    }
-                    token
-                };
-                let Some(token) = live else {
-                    // Stale: the receive was cancelled (deregistered or replaced).
-                    // Return its buffer to the pool and deliver nothing.
-                    if result > 0 {
-                        if let Some(bid) = cqueue::buffer_select(flags) {
-                            // SAFETY: as for live data below — the kernel just
-                            // reported `bid`, so no other ProvidedBuf exists for it.
-                            drop(unsafe {
-                                ProvidedBuf::from_completion(
-                                    Arc::clone(&self.bufring),
-                                    bid,
-                                    result as usize,
-                                )
-                            });
-                        }
-                    }
-                    continue;
-                };
-
-                if result > 0 {
-                    match cqueue::buffer_select(flags) {
-                        Some(bid) => {
-                            // SAFETY: the kernel just reported `bid` in this CQE, so
-                            // it is no longer published and no other ProvidedBuf can
-                            // exist for it. `result` is the byte count it wrote.
-                            let buf = unsafe {
-                                ProvidedBuf::from_completion(
-                                    Arc::clone(&self.bufring),
-                                    bid,
-                                    result as usize,
-                                )
-                            };
-                            self.push_completion(token, Completion::Data(buf));
-                            *seen.entry(token).or_insert(0) |= libc::EPOLLIN as u32;
-                        }
-                        None => {
-                            // A recv completion without a buffer id should be
-                            // impossible with BUFFER_SELECT; surfacing it beats
-                            // silently dropping the bytes.
-                            tracing::error!(
-                                token = token.0,
-                                result,
-                                "recv completion carried no buffer id; bytes lost"
-                            );
-                            self.push_completion(
-                                token,
-                                Completion::Error(io::Error::other(
-                                    "io_uring recv completion carried no buffer id",
-                                )),
-                            );
-                            *seen.entry(token).or_insert(0) |= libc::EPOLLERR as u32;
-                        }
-                    }
-                } else if result == 0 {
-                    // Peer closed. Multishot ends here; nothing to re-arm.
-                    self.push_completion(token, Completion::Eof);
-                    *seen.entry(token).or_insert(0) |=
-                        libc::EPOLLIN as u32 | libc::EPOLLRDHUP as u32;
-                    continue;
+                    self.record_send(user_data, result, &mut seen);
+                } else if user_data & SENDZC_TAG != 0 {
+                    self.record_send_zc(user_data, flags, result, &mut seen);
                 } else {
-                    let errno = -result;
-                    match errno {
-                        // Pool exhausted: park the token until a buffer returns.
-                        // Park only when the receive ended. With F_MORE it is
-                        // still live, and a re-arm would add a second receive.
-                        libc::ENOBUFS => {
-                            if !more {
-                                self.starved
-                                    .lock()
-                                    .expect("uring starved lock poisoned")
-                                    .insert(token);
-                                tracing::debug!(token = token.0, "recv starved: buffer pool empty");
-                            }
-                            continue;
-                        }
-                        // Cancelled by deregistration.
-                        libc::ECANCELED => continue,
-                        _ => {
-                            self.push_completion(
-                                token,
-                                Completion::Error(io::Error::from_raw_os_error(errno)),
-                            );
-                            *seen.entry(token).or_insert(0) |= libc::EPOLLERR as u32;
-                            continue;
-                        }
-                    }
-                }
-
-                if !more {
-                    rearm_recv.push(token);
+                    self.record_recv(user_data, flags, result, &mut seen, &mut rearm_recv);
                 }
             }
         }
@@ -1357,6 +1138,239 @@ impl Selector {
         }
 
         (seen, rearm_recv)
+    }
+
+    fn record_send(&self, user_data: u64, result: i32, seen: &mut HashMap<Token, u32>) {
+        // ── one-shot IORING_OP_SEND (F49) ──
+        let send_id = user_data & (SEND_TAG - 1);
+        let removed = self
+            .in_flight_sends
+            .lock()
+            .expect("uring in-flight sends lock poisoned")
+            .remove(&send_id);
+        // Dropping the taken `SendBuf` (in `_buf`) recycles it to the pool.
+        if let Some((token, _buf)) = removed {
+            let completion = if let Ok(written) = usize::try_from(result) {
+                SendCompletion::Written(written)
+            } else {
+                let errno = -result;
+                // Cancelled by deregistration: the buffer is reclaimed,
+                // and the token is gone — nothing to report.
+                if errno == libc::ECANCELED {
+                    return;
+                }
+                SendCompletion::Error(io::Error::from_raw_os_error(errno))
+            };
+            self.send_mailboxes
+                .lock()
+                .expect("uring send mailbox lock poisoned")
+                .entry(token)
+                .or_default()
+                .push_back(completion);
+            // Wake the task parked on `flush()` for this token.
+            *seen.entry(token).or_insert(0) |= libc::EPOLLOUT as u32;
+        }
+    }
+
+    fn record_send_zc(
+        &self,
+        user_data: u64,
+        flags: u32,
+        result: i32,
+        seen: &mut HashMap<Token, u32>,
+    ) {
+        // ── IORING_OP_SEND_ZC (F50 Part C): two CQEs per submission ──
+        let send_id = user_data & (SENDZC_TAG - 1);
+        if cqueue::notif(flags) {
+            // Second CQE: the kernel is done with the buffer — recycle
+            // it. Check both the pool-backed map and the direct-provided
+            // map (F50 Part C tail).
+            let mut found: Option<(Token,)> = None;
+            {
+                let mut sends = self
+                    .in_flight_sends
+                    .lock()
+                    .expect("uring in-flight sends lock poisoned");
+                if let Some((token, _buf)) = sends.remove(&send_id) {
+                    found = Some((token,));
+                }
+            }
+            if found.is_none() {
+                let mut zc = self
+                    .in_flight_zc_direct
+                    .lock()
+                    .expect("uring zc-direct lock poisoned");
+                if let Some((token, _buf)) = zc.remove(&send_id) {
+                    found = Some((token,));
+                }
+            }
+            if let Some((token,)) = found {
+                // Wake `flush` once the buffer is fully released.
+                *seen.entry(token).or_insert(0) |= libc::EPOLLOUT as u32;
+            }
+            return;
+        }
+        // First CQE: bytes are on the wire. Report, but hold the buffer
+        // until the notif — unless no notif will follow (an error clears
+        // `F_MORE`), in which case reclaim it now.
+        let token = {
+            let flight = self
+                .in_flight_sends
+                .lock()
+                .expect("uring in-flight sends lock poisoned");
+            let tk = flight.get(&send_id).map(|(t, _)| *t);
+            drop(flight);
+            if tk.is_some() {
+                tk
+            } else {
+                self.in_flight_zc_direct
+                    .lock()
+                    .expect("uring zc-direct lock poisoned")
+                    .get(&send_id)
+                    .map(|(t, _)| *t)
+            }
+        };
+        if let Some(token) = token {
+            let completion = if let Ok(written) = usize::try_from(result) {
+                SendCompletion::Written(written)
+            } else {
+                let errno = -result;
+                if errno == libc::ECANCELED {
+                    // Cancelled: no report; the notif (if any) recycles.
+                    if !cqueue::more(flags) {
+                        self.in_flight_sends
+                            .lock()
+                            .expect("uring in-flight sends lock poisoned")
+                            .remove(&send_id);
+                        self.in_flight_zc_direct
+                            .lock()
+                            .expect("uring zc-direct lock poisoned")
+                            .remove(&send_id);
+                    }
+                    return;
+                }
+                SendCompletion::Error(io::Error::from_raw_os_error(errno))
+            };
+            self.send_mailboxes
+                .lock()
+                .expect("uring send mailbox lock poisoned")
+                .entry(token)
+                .or_default()
+                .push_back(completion);
+            *seen.entry(token).or_insert(0) |= libc::EPOLLOUT as u32;
+            if !cqueue::more(flags) {
+                // No notif will follow (e.g. an error) — recycle now.
+                self.in_flight_sends
+                    .lock()
+                    .expect("uring in-flight sends lock poisoned")
+                    .remove(&send_id);
+                self.in_flight_zc_direct
+                    .lock()
+                    .expect("uring zc-direct lock poisoned")
+                    .remove(&send_id);
+            }
+        }
+    }
+
+    fn record_recv(
+        &self,
+        user_data: u64,
+        flags: u32,
+        result: i32,
+        seen: &mut HashMap<Token, u32>,
+        rearm_recv: &mut Vec<Token>,
+    ) {
+        // ── multishot RECV: the kernel already read the bytes ──
+        let recv_id = user_data;
+        let more = cqueue::more(flags);
+        let live = {
+            let mut arms = self
+                .recv_arms
+                .lock()
+                .expect("uring recv arms lock poisoned");
+            let token = arms.by_id.get(&recv_id).copied();
+            // A completion without F_MORE ends this receive.
+            if let (Some(token), false) = (token, more) {
+                arms.remove(recv_id, token);
+            }
+            token
+        };
+        let Some(token) = live else {
+            // Stale: the receive was cancelled (deregistered or replaced).
+            // Return its buffer to the pool and deliver nothing.
+            if let Some(length) = usize::try_from(result).ok().filter(|&length| length > 0) {
+                if let Some(bid) = cqueue::buffer_select(flags) {
+                    // SAFETY: as for live data below — the kernel just
+                    // reported `bid`, so no other ProvidedBuf exists for it.
+                    drop(unsafe {
+                        ProvidedBuf::from_completion(Arc::clone(&self.bufring), bid, length)
+                    });
+                }
+            }
+            return;
+        };
+
+        if let Some(length) = usize::try_from(result).ok().filter(|&length| length > 0) {
+            if let Some(bid) = cqueue::buffer_select(flags) {
+                // SAFETY: the kernel just reported `bid` in this CQE, so
+                // it is no longer published and no other ProvidedBuf can
+                // exist for it. `result` is the byte count it wrote.
+                let buf =
+                    unsafe { ProvidedBuf::from_completion(Arc::clone(&self.bufring), bid, length) };
+                self.push_completion(token, Completion::Data(buf));
+                *seen.entry(token).or_insert(0) |= libc::EPOLLIN as u32;
+            } else {
+                // A recv completion without a buffer id should be
+                // impossible with BUFFER_SELECT; surfacing it beats
+                // silently dropping the bytes.
+                tracing::error!(
+                    token = token.0,
+                    result,
+                    "recv completion carried no buffer id; bytes lost"
+                );
+                self.push_completion(
+                    token,
+                    Completion::Error(io::Error::other(
+                        "io_uring recv completion carried no buffer id",
+                    )),
+                );
+                *seen.entry(token).or_insert(0) |= libc::EPOLLERR as u32;
+            }
+            if !more {
+                rearm_recv.push(token);
+            }
+            return;
+        }
+        if result == 0 {
+            // Peer closed. Multishot ends here; nothing to re-arm.
+            self.push_completion(token, Completion::Eof);
+            *seen.entry(token).or_insert(0) |= libc::EPOLLIN as u32 | libc::EPOLLRDHUP as u32;
+        } else {
+            let errno = -result;
+            match errno {
+                // Pool exhausted: park the token until a buffer returns.
+                // Park only when the receive ended. With F_MORE it is
+                // still live, and a re-arm would add a second receive.
+                libc::ENOBUFS => {
+                    if !more {
+                        self.starved
+                            .lock()
+                            .expect("uring starved lock poisoned")
+                            .insert(token);
+                        tracing::debug!(token = token.0, "recv starved: buffer pool empty");
+                    }
+                }
+                // Cancelled by deregistration.
+                libc::ECANCELED => {},
+                _ => {
+                    self.push_completion(
+                        token,
+                        Completion::Error(io::Error::from_raw_os_error(errno)),
+                    );
+                    *seen.entry(token).or_insert(0) |= libc::EPOLLERR as u32;
+                }
+            }
+        }
     }
 
     /// Wait for readiness and fill `events`.

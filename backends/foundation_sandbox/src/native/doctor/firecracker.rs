@@ -1,10 +1,13 @@
 use std::path::{Path, PathBuf};
 
 use foundation_compact::rng::Rng as _;
+use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_nativeapis::shared::vfs::{AsyncVfsFile as _, OpenMode};
 use futures::future::{select, Either};
 use futures::FutureExt as _;
 
 use super::{check, Ctx, HostReport, SandboxLimits};
+use crate::native::driver_files::{device_is_openable, files};
 use crate::native::firecracker::driver::FirecrackerDriver;
 use crate::native::firecracker_network::{PROBE_NAMESPACE_OK, PROBE_TAP_OK};
 use crate::shared::driver::SandboxDriver;
@@ -16,7 +19,10 @@ pub(super) async fn diagnose(ctx: Ctx, limits: &SandboxLimits) -> HostReport {
     let Ok(host) = SandboxHost::from_ctx(&ctx) else {
         return report;
     };
-    let tun = host.fs.is_openable_read_write(Path::new("/dev/net/tun"));
+    let tun = match files(&ctx) {
+        Ok(files) => device_is_openable(&files, "/dev/net/tun").await,
+        Err(_) => false,
+    };
     report.checks.push(check(
         "tun",
         tun,
@@ -132,16 +138,24 @@ async fn run_probe(
         .map_err(|_| io_error("random source is locked"))?
         .next_u64();
     let dir = host.config.state_dir.join(format!("doctor-{nonce:016x}"));
-    host.fs.create_dir_all(&dir, 0o700)?;
-    let result = probe_in_directory(ctx, host, limits, &dir, program, args).await;
-    host.fs.remove_dir_all(&dir)?;
-    result
+    let files = files(ctx)?;
+    files
+        .create_directory_tree_async(host.config.state_dir.clone(), 0o700)
+        .await
+        .map_err(|error| io_error(error.to_string()))?;
+    let staged = files
+        .create_staging_directory_async(dir.clone(), 0o700)
+        .await
+        .map_err(|error| io_error(error.to_string()))?;
+    let files = files.with_staging_lifetime(&staged);
+    probe_in_directory(ctx, host, limits, &files, &dir, program, args).await
 }
 
 async fn probe_in_directory(
     ctx: &Ctx,
     host: &SandboxHost,
     limits: &SandboxLimits,
+    files: &NativeFs,
     dir: &Path,
     program: PathBuf,
     args: Vec<String>,
@@ -153,16 +167,19 @@ async fn probe_in_directory(
     let deadline = ctx.clock().now() + limits.rpc_timeout;
     let stdout = dir.join("stdout");
     let stderr = dir.join("stderr");
-    let child = host.processes.spawn(ProcessSpec {
-        program,
-        args,
-        env: Vec::new(),
-        cwd: dir.to_path_buf(),
-        stdout: stdout.clone(),
-        stderr: stderr.clone(),
-        kill_with_parent: true,
-        extra_fds: Vec::new(),
-    })?;
+    let child = host
+        .processes
+        .spawn(ProcessSpec {
+            program,
+            args,
+            env: Vec::new(),
+            cwd: dir.to_path_buf(),
+            stdout: stdout.clone(),
+            stderr: stderr.clone(),
+            kill_with_parent: true,
+            extra_fds: Vec::new(),
+        })
+        .await?;
     let exit = match select(
         child.wait(),
         timer.sleep_until(ctx.clone(), deadline).boxed(),
@@ -179,12 +196,26 @@ async fn probe_in_directory(
     };
     Ok(ProbeResult {
         exit,
-        stdout: String::from_utf8_lossy(&host.fs.read(&stdout, limits.max_error_message)?)
-            .into_owned(),
-        stderr: String::from_utf8_lossy(&host.fs.read(&stderr, limits.max_error_message)?)
-            .trim()
-            .to_string(),
+        stdout: String::from_utf8_lossy(
+            &read_probe(files, stdout, limits.max_error_message).await?,
+        )
+        .into_owned(),
+        stderr: String::from_utf8_lossy(
+            &read_probe(files, stderr, limits.max_error_message).await?,
+        )
+        .trim()
+        .to_string(),
     })
+}
+
+async fn read_probe(files: &NativeFs, path: PathBuf, maximum: usize) -> SandboxResult<Vec<u8>> {
+    let file = files
+        .open_path_async(path, OpenMode::Read)
+        .await
+        .map_err(|error| io_error(error.to_string()))?;
+    file.read_at_async(maximum, 0)
+        .await
+        .map_err(|error| io_error(error.to_string()).into())
 }
 
 fn io_error(message: impl Into<String>) -> SandboxError {

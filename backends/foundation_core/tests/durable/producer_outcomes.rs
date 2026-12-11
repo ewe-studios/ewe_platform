@@ -159,7 +159,7 @@ fn enqueue(producer: &Producer, byte: u8) -> AppendFuture {
     future
 }
 
-fn assert_result(result: Result<AppendResult, ClientError>, detached: bool) {
+fn assert_result(result: &Result<AppendResult, ClientError>, detached: bool) {
     if detached {
         assert!(matches!(result, Err(ClientError::Detached)));
     } else {
@@ -203,7 +203,7 @@ fn check_batch(actions: &[WaiterAction], detached: bool) {
     );
 
     // A live caller drives the restored batch or receives the detach error.
-    assert_result(finish(&mut successor), detached);
+    assert_result(&finish(&mut successor), detached);
     let mut consumed = 1;
     assert_eq!(producer.retained_outcomes(), live_waiters);
 
@@ -211,7 +211,7 @@ fn check_batch(actions: &[WaiterAction], detached: bool) {
         let Some(mut waiter) = waiter else { continue };
         match action {
             WaiterAction::Consume => {
-                assert_result(finish(&mut waiter), detached);
+                assert_result(&finish(&mut waiter), detached);
                 consumed += 1;
             }
             WaiterAction::DropAfterCompletion => {

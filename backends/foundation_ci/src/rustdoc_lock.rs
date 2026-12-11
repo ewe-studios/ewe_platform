@@ -62,16 +62,6 @@ pub const DEFAULT_WATCH_POLL_MILLIS: u64 = 200;
 /// The exit code when the locks cannot be taken in time.
 const LOCK_TIMEOUT_EXIT: u8 = 97;
 
-/// Keep the executable available when Cargo replaces its build output.
-pub(crate) fn pin_wrapper(binary: &Path) -> std::io::Result<(tempfile::TempDir, PathBuf)> {
-    let directory = tempfile::Builder::new().prefix("ewe-rustdoc-").tempdir()?;
-    let wrapper = directory
-        .path()
-        .join(format!("foundation-ci{}", std::env::consts::EXE_SUFFIX));
-    std::fs::hard_link(binary, &wrapper).or_else(|_| std::fs::copy(binary, &wrapper).map(drop))?;
-    Ok((directory, wrapper))
-}
-
 /// Return true when Cargo starts this binary as the rustdoc wrapper.
 ///
 /// The arguments decide, not the environment: a test child inherits the
@@ -398,9 +388,49 @@ impl ProcessTable {
     fn nested_build(&self, root: u32) -> Option<(u32, String)> {
         self.descendants(root).into_iter().find_map(|pid| {
             let command = self.command.get(&pid)?;
-            is_nested_cargo(command).then(|| (pid, command.clone()))
+            (is_nested_cargo(command) && has_live_build_arguments(pid, command))
+                .then(|| (pid, command.clone()))
         })
     }
+}
+
+// A process can exit between the snapshot and the argument read.
+#[cfg(target_os = "linux")]
+fn has_live_build_arguments(pid: u32, command: &str) -> bool {
+    std::fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|args| {
+        let mut argv = args.split(|byte| *byte == 0);
+        let live = argv.next().is_some_and(|name| !name.is_empty());
+        let cargo = Path::new(command).file_name() == Some(OsStr::new("cargo"));
+        live && (!cargo
+            || argv
+                .next()
+                .is_some_and(|arg| !arg.is_empty() && arg != b"locate-project"))
+    })
+}
+
+// The workspace location query uses no Cargo build inputs.
+#[cfg(all(unix, not(target_os = "linux")))]
+fn has_live_build_arguments(pid: u32, command: &str) -> bool {
+    let Ok(output) = Command::new("ps")
+        .args(["-ww", "-p", &pid.to_string(), "-o", "args="])
+        .output()
+    else {
+        return false;
+    };
+    let line = String::from_utf8_lossy(&output.stdout);
+    let line = line.trim();
+    if !output.status.success() || line.is_empty() {
+        return false;
+    }
+    let cargo = Path::new(command).file_name() == Some(OsStr::new("cargo"));
+    let args = line
+        .strip_prefix(command)
+        .and_then(|tail| tail.strip_prefix(char::is_whitespace));
+    let first = args.map_or_else(
+        || line.split_whitespace().nth(1),
+        |args| args.split_whitespace().next(),
+    );
+    !cargo || first.is_some_and(|arg| arg != "locate-project")
 }
 
 /// Return true when a process command names a nested Cargo build.

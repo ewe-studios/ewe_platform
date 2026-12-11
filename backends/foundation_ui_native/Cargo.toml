@@ -17,12 +17,13 @@ crate-type = ["lib", "staticlib", "cdylib"]
 android-device-host = ["dep:jni"]
 storage = ["dep:foundation_db", "dep:serde", "dep:serde_json"]
 tasks = ["dep:foundation_ui_project", "dep:foundation_tasks", "dep:clap", "dep:tempfile", "dep:serde_json", "dep:sha2", "dep:hex", "dep:zip", "dep:plist", "dep:regex", "dep:serde", "dep:toml", "dep:quick-xml", "dep:sha1", "dep:base64", "dep:uuid"]
-bindgen = ["uniffi/cli", "uniffi/cargo-metadata"]
+bindgen = ["bindgen-cli", "uniffi/cargo-metadata"]
+bindgen-cli = ["uniffi/cli"]
 app = ["dep:foundation_wasm_ui", "dep:foundation_wasm"]
-desktop = ["dep:gpui", "dep:gpui_platform", "dep:foundation_theme", "dep:base64", "dep:foundation_core", "dep:url", "foundation_netio/multi"]
+desktop = ["dep:gpui", "dep:gpui_platform", "dep:gpui_platform_apple", "dep:foundation_theme", "dep:base64", "dep:foundation_core", "dep:url", "foundation_netio/multi"]
 desktop-hello = ["desktop", "dep:foundation_resources", "foundation_resources/desktop-launch"]
-desktop-test = ["desktop-hello", "tasks", "test-infrastructure", "foundation_wasm_ui/embedded-js"]
-test-infrastructure = ["dep:foundation_core", "dep:foundation_gpui", "dep:foundation_http", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json", "dep:tempfile"]
+desktop-test = ["dep:image", "desktop-hello", "tasks", "test-infrastructure", "foundation_wasm_ui/embedded-js"]
+test-infrastructure = ["dep:ewe_apple_observer_sources", "dep:foundation_core", "dep:foundation_gpui", "dep:foundation_http", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json", "dep:tempfile"]
 window-inspection-tests = ["dep:foundation_gpui", "dep:foundation_inspect", "dep:foundation_mobile"]
 hello-server = ["dep:base64", "dep:foundation_core", "dep:foundation_http", "dep:foundation_theme", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json"]
 
@@ -72,9 +73,16 @@ foundation_wasm = { path = "../foundation_wasm", optional = true, version = "0.0
 [target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
 foundation_gpui = { workspace = true, features = ["inspection"], optional = true }
 gpui = { workspace = true, optional = true }
-gpui_platform = { workspace = true, optional = true, features = ["font-kit", "runtime_shaders", "wayland", "x11"] }
+gpui_platform = { workspace = true, optional = true, features = ["font-kit", "wayland", "x11"] }
 foundation_theme = { workspace = true, optional = true, features = ["native-manifest"] }
 jni = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+gpui_platform_apple = { workspace = true, optional = true, features = ["runtime_shaders"] }
+ewe_apple_observer_sources = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+image = { workspace = true, features = ["png"], optional = true }
 
 [target.'cfg(target_os = "android")'.dependencies]
 ash.workspace = true
@@ -89,7 +97,7 @@ objc2-metal = { workspace = true, features = ["MTLCommandQueue", "MTLDevice", "M
 foundation_resources = { workspace = true, optional = true }
 
 [dev-dependencies]
-ewe_specs = "0.4.0"
+ewe_specs = { workspace = true }
 foundation_browser.workspace = true
 foundation_testing.workspace = true
 foundation_theme = { workspace = true, features = ["native-manifest"] }
@@ -101,7 +109,7 @@ foundation_core = { workspace = true, features = ["test-clock"] }
 [[bin]]
 name = "uniffi-bindgen"
 path = "src/bin/uniffi_bindgen.rs"
-required-features = ["bindgen"]
+required-features = ["bindgen-cli"]
 
 [[bin]]
 name = "native-task"

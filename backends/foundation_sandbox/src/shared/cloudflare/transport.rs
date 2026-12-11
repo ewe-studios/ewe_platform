@@ -20,9 +20,10 @@ use foundation_connectrpc::shared::transport::{
 };
 use foundation_context::Ctx;
 use foundation_core::valtron::{
-    from_future, from_stream, FutureTask, Stream as ValtronStream, StreamTask, TaskIterator,
-    TaskStatus,
+    FutureTask, Stream as ValtronStream, StreamTask, TaskIterator, TaskStatus, from_future,
+    from_stream,
 };
+use foundation_netio::DynNetClient;
 use foundation_netio::shared::client::body_reader::{
     SendSafeBodyBytesItem, SendSafeBodyBytesIterator,
 };
@@ -42,8 +43,9 @@ use foundation_netio::websocket::shared::client::{
 };
 use foundation_netio::websocket::shared::connector::{WebSocketConnector, WsExchangeTask};
 use foundation_netio::websocket::shared::error::WebSocketError;
-use foundation_netio::DynNetClient;
 
+use crate::shared::BoxByteStream;
+use crate::shared::BoxFuture;
 use crate::shared::cloudflare::{
     CloudflareConfig, ContainerApi, DoSlaveConnector, PortError, PortRequest, PortResponse,
 };
@@ -51,8 +53,6 @@ use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::SlaveConnector;
 use crate::shared::ids::SandboxId;
 use crate::shared::limits::SandboxLimits;
-use crate::shared::BoxByteStream;
-use crate::shared::BoxFuture;
 
 /// One place that answers a port request: the container, or a service binding.
 pub trait PortSource: Send + Sync + 'static {
@@ -87,22 +87,34 @@ impl PortSource for ContainerSource {
 /// a fetch.
 pub struct ContainerPortTransport {
     inner: H1Transport,
+    #[cfg(target_family = "wasm")]
+    source: Arc<dyn PortSource>,
+    #[cfg(target_family = "wasm")]
+    context: Ctx,
 }
 
 impl ContainerPortTransport {
     /// A transport over `source`.
     #[must_use]
-    pub fn new(source: Arc<dyn PortSource>) -> Self {
+    pub fn new(source: Arc<dyn PortSource>, context: &Ctx) -> Self {
+        #[cfg(not(target_family = "wasm"))]
+        let _ = context;
+        #[cfg(target_family = "wasm")]
+        let request_source = Arc::clone(&source);
         let client: DynNetClient = Arc::new(ContainerPortClient { source });
         Self {
             inner: H1Transport::new(client),
+            #[cfg(target_family = "wasm")]
+            source: request_source,
+            #[cfg(target_family = "wasm")]
+            context: context.clone(),
         }
     }
 
     /// A transport over one container port.
     #[must_use]
-    pub fn over_container(container: Arc<dyn ContainerApi>, port: u16) -> Self {
-        Self::new(Arc::new(ContainerSource { container, port }))
+    pub fn over_container(container: Arc<dyn ContainerApi>, port: u16, context: &Ctx) -> Self {
+        Self::new(Arc::new(ContainerSource { container, port }), context)
     }
 
     /// Whether the port can take a streamed request body. It cannot: every call
@@ -135,7 +147,45 @@ impl Transport for ContainerPortTransport {
         request: RequestDescriptor,
         body: Bytes,
     ) -> Result<TransportStream, TransportError> {
-        self.inner.open_with_body(request, body)
+        #[cfg(not(target_family = "wasm"))]
+        {
+            self.inner.open_with_body(request, body)
+        }
+
+        #[cfg(target_family = "wasm")]
+        {
+            use foundation_connectrpc::shared::transport::BodyStream;
+            use futures::TryStreamExt;
+
+            let source = Arc::clone(&self.source);
+            let ctx = self.context.clone();
+            let uri = request.request_uri;
+            let path = uri.query().map_or_else(
+                || uri.path().to_string(),
+                |query| format!("{}?{query}", uri.path()),
+            );
+            let request = PortRequest {
+                method: request.method.to_string(),
+                path,
+                headers: flatten_headers(&request.headers),
+                body: body.to_vec(),
+            };
+            Ok(TransportStream::from_fixed_response(async move {
+                let response = source
+                    .fetch(&ctx, request)
+                    .await
+                    .map_err(|error| TransportError::Connect(Arc::new(PortFailure(error))))?;
+                let status = Status::from(response.status.to_string());
+                let headers = to_simple_headers(response.headers);
+                let body: BodyStream = Box::pin(
+                    response
+                        .body
+                        .map_ok(Bytes::from)
+                        .map_err(|error| TransportError::Connect(Arc::new(error))),
+                );
+                Ok((status, headers, body))
+            }))
+        }
     }
 }
 
@@ -483,7 +533,7 @@ impl SlaveConnector for PortConnector {
     ) -> SandboxResult<Arc<dyn Transport>> {
         match endpoint {
             crate::shared::driver::SlaveEndpoint::CloudflarePort { port } => Ok(Arc::new(
-                ContainerPortTransport::over_container(Arc::clone(&self.container), *port),
+                ContainerPortTransport::over_container(Arc::clone(&self.container), *port, ctx),
             )),
             crate::shared::driver::SlaveEndpoint::CloudflareDo { .. } => {
                 let Some(connector) = &self.do_slave else {

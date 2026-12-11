@@ -93,7 +93,7 @@ pub(super) fn worker_response(parts: HttpResponseParts) -> worker::Result<Respon
 pub fn connect_error_response(
     request: &Request,
     body: &[u8],
-    error: SandboxError,
+    error: impl std::borrow::Borrow<SandboxError>,
     max_error_message: usize,
 ) -> worker::Result<Response> {
     let parts = simple_request(request, body)?;
@@ -102,7 +102,7 @@ pub fn connect_error_response(
         .write(
             &mut response,
             &parts,
-            &ErrorTrace::new(error.to_connect(max_error_message)),
+            &ErrorTrace::new(error.borrow().to_connect(max_error_message)),
         )
         .map_err(worker_error_from_sandbox)?;
     outgoing_to_worker(response)

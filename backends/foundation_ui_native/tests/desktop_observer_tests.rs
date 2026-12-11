@@ -32,6 +32,9 @@ fn desktop_process_reports_observation_failure_and_reaps_the_child() {
             })
             .await
             .expect_err("Report a process without a visible window");
+        #[cfg(target_os = "linux")]
+        assert!(matches!(missing, DesktopError::Linux(_)));
+        #[cfg(not(target_os = "linux"))]
         assert!(matches!(
             missing,
             DesktopError::Command {

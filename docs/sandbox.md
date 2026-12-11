@@ -398,7 +398,7 @@ Replace the example SSH destination and HTTPS origin.
 
 ```bash
 ssh -T operator@linux-host.example '"$HOME/.local/bin/ewe_sandbox" invite --endpoint https://192.0.2.24:7070' |
-  ewe_sandbox hosts add https linux-host
+  ewe_sandbox hosts add linux-host
 ```
 
 When the listen address differs from the client address, set the listener's `--endpoint` to the client HTTPS origin.

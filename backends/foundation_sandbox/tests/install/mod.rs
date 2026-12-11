@@ -9,9 +9,8 @@ struct Command {
 
 #[test]
 fn install_help_lists_local_and_remote_checks() {
-    let error = match Command::try_parse_from(["install", "--help"]) {
-        Ok(_) => panic!("help must exit before the installer can run"),
-        Err(error) => error,
+    let Err(error) = Command::try_parse_from(["install", "--help"]) else {
+        panic!("help must exit before the installer can run");
     };
     assert_eq!(error.kind(), ErrorKind::DisplayHelp);
     assert!(error
@@ -56,9 +55,8 @@ fn install_rejects_remote_and_local_package_selection() {
         "tcp:localhost:5000",
         "--build-tools",
     ];
-    let error = match Command::try_parse_from(args) {
-        Ok(_) => panic!("the local and remote choices must conflict"),
-        Err(error) => error,
+    let Err(error) = Command::try_parse_from(args) else {
+        panic!("the local and remote choices must conflict");
     };
     assert_eq!(error.kind(), ErrorKind::ArgumentConflict);
 }
@@ -94,6 +92,8 @@ fn registered_and_typed_install_share_the_failure_status() {
             driver: None,
             check: false,
             build_tools: false,
+            #[cfg(all(unix, feature = "images"))]
+            release_catalog: None,
             remote: ConnectArgs {
                 connect: Some("bad-address".to_string()),
                 token_file: None,
@@ -141,6 +141,8 @@ fn native_installer_rejects_build_tools_with_libkrun() {
         driver: Some(InstallDriver::Krun),
         check: true,
         build_tools: true,
+        #[cfg(feature = "images")]
+        release_catalog: None,
     });
     let error = futures::executor::block_on(run(&task, request))
         .expect_err("the unsupported driver combination fails before acquiring tools");
@@ -148,3 +150,6 @@ fn native_installer_rejects_build_tools_with_libkrun() {
         .to_string()
         .contains("Firecracker build tools require AMD64 Linux"));
 }
+
+#[cfg(all(unix, feature = "images"))]
+mod release;

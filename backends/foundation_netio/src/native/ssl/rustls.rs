@@ -73,22 +73,9 @@ impl rustls::client::danger::ServerCertVerifier for NoServerCertVerify {
 
 #[must_use]
 pub fn initialize_tls_provider() -> Option<CryptoProvider> {
-    // Priority: aws-lc-rs > ring. When both are enabled (--all-features), use aws-lc-rs.
-    #[cfg(feature = "ssl-provider-awsrc")]
-    {
-        Some(rustls::crypto::aws_lc_rs::default_provider())
-    }
-
-    #[cfg(all(feature = "ssl-provider-ring", not(feature = "ssl-provider-awsrc")))]
-    {
-        Some(rustls::crypto::ring::default_provider())
-    }
-
-    #[cfg(all(
-        not(feature = "ssl-provider-ring"),
-        not(feature = "ssl-provider-awsrc")
-    ))]
-    {
+    if cfg!(any(feature = "ssl-provider-ring", feature = "ssl-provider-awsrc")) {
+        Some(super::configured_rustls_provider())
+    } else {
         None
     }
 }
@@ -341,6 +328,24 @@ impl<T, D> RustlsStream<T>
 where
     T: core::ops::Deref<Target = rustls::ConnectionCommon<D>>,
 {
+    /// Checks the Application-Layer Protocol Negotiation result.
+    ///
+    /// # Errors
+    /// Returns an error if the TLS state cannot be read.
+    pub fn negotiated_protocol_is(&self, protocol: &[u8]) -> std::io::Result<bool> {
+        let state = self
+            .0
+            .lock()
+            .map_err(|_| std::io::Error::other("TLS state lock poisoned"))?;
+        Ok(state.conn.alpn_protocol() == Some(protocol))
+    }
+
+    /// Returns true when the socket must accept pending TLS records.
+    #[must_use]
+    pub fn needs_write(&self) -> bool {
+        self.0.lock().is_ok_and(|state| state.conn.wants_write())
+    }
+
     /// The readiness a task stalled on this TLS stream must wait for.
     ///
     /// WHY: the I/O call the caller made does not say which way the socket must
@@ -390,9 +395,20 @@ where
 {
     #[must_use]
     pub fn conn_readiness(&self) -> crate::native::connection::ConnReadiness {
+        use crate::native::connection::ConnReadiness;
         use std::os::fd::AsRawFd;
-        let fd = self.as_raw_fd();
-        crate::native::connection::ConnReadiness::Fd(fd, Some(std::sync::Arc::new(self.clone())))
+
+        let readiness = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .sock
+            .conn_readiness();
+        let tls = std::sync::Arc::new(self.clone());
+        match readiness {
+            Some(ConnReadiness::Overlay(socket)) => ConnReadiness::TlsOverlay(socket, tls),
+            _ => ConnReadiness::Fd(self.as_raw_fd(), Some(tls)),
+        }
     }
 }
 #[cfg(unix)]
@@ -641,6 +657,13 @@ impl RustlsAcceptor {
         Self(config)
     }
 
+    /// Sets the protocols offered during Application-Layer Protocol Negotiation.
+    #[must_use]
+    pub fn with_alpn_protocols(mut self, protocols: Vec<Vec<u8>>) -> Self {
+        Arc::make_mut(&mut self.0).alpn_protocols = protocols;
+        self
+    }
+
     ///
     /// # Errors
     ///
@@ -663,7 +686,8 @@ impl RustlsAcceptor {
         let certs = certs_result?;
         let p_key = PrivateKeyDer::from_pem_slice(private_key.as_slice())?;
 
-        let tls_conf = rustls::ServerConfig::builder()
+        let tls_conf = rustls::ServerConfig::builder_with_provider(super::rustls_connection_provider())
+            .with_safe_default_protocol_versions()?
             .with_no_client_auth()
             .with_single_cert(certs, p_key)?;
 
@@ -727,6 +751,13 @@ impl RustlsConnector {
     #[must_use]
     pub fn with_config(config: Arc<rustls::ClientConfig>) -> Self {
         Self(config)
+    }
+
+    /// Sets the protocols offered during Application-Layer Protocol Negotiation.
+    #[must_use]
+    pub fn with_alpn_protocols(mut self, protocols: Vec<Vec<u8>>) -> Self {
+        Arc::make_mut(&mut self.0).alpn_protocols = protocols;
+        self
     }
 
     /// Trust only the Certificate Authorities in the supplied PEM data.
@@ -908,11 +939,17 @@ fn finish_handshake(
     ctx: &Ctx,
 ) -> std::io::Result<()> {
     let readiness = stream.conn_readiness();
-    crate::native::readiness::complete_handshake_blocking(
+    crate::native::readiness::complete_handshake_with_wait(
         || stream.drive_handshake(),
-        || readiness.poll_fd(crate::native::readiness::IoInterest::Readable),
         timeout,
         ctx,
+        |deadline| {
+            readiness.wait_blocking(
+                crate::native::readiness::IoInterest::Readable,
+                deadline,
+                ctx,
+            )
+        },
     )
 }
 

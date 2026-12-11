@@ -32,3 +32,10 @@ Scenario: Reject a duplicate on one host
 ```
 
 [Specification](../../requirements.md)
+
+## Installed command verification
+
+Use two enrolled control planes with a saved sandbox named `build` on each.
+The ambiguous operation must fail before either guest creates its marker.
+The qualified operation must return the stored reply from the selected guest.
+See [Enroll a Linux host](../../../../backends/foundation_sandbox/docs/guides/how-to-enroll-a-linux-host.md).

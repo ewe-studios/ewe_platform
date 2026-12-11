@@ -56,7 +56,6 @@ ci-package:
 
 update_submodules:
 	git submodule update --init --remote .agents
-	git submodule update --init --recursive --remote tools/dawn
 	git submodule update --init --recursive --remote tools/emsdk
 	git submodule update --init --recursive --remote infrastructure/llama-bindings/llama.cpp/
 

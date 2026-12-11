@@ -27,6 +27,14 @@ on:
         description: Build and verify only the sandbox packages
         type: boolean
         default: false
+      sandbox_preset_run:
+        description: Optional producer run with the sandbox-preset-inputs artifact for a sandbox rehearsal
+        type: string
+        default: ""
+      linked_firecracker_preview:
+        description: Verify the linked Linux Firecracker preview. Requires sandbox_only.
+        type: boolean
+        default: false
       packages:
         description: Bin packages to build (space separated)
         type: string
@@ -191,6 +199,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       parallel: ${{ steps.limit.outputs.parallel }}
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - uses: actions/checkout@v4.4.0
         with:
@@ -204,9 +213,22 @@ jobs:
               defaults = tomllib.load(file)["defaults"]
           print("parallel=" + str(min(defaults[f"max-parallel-{os}"] for os in ("linux", "macos", "windows"))))
           PYTHON
+      - name: Select the sandbox package label
+        id: tag
+        env:
+          SANDBOX_ONLY: ${{ inputs.sandbox_only }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$SANDBOX_ONLY" == true ]]; then
+            tag=agent_sandbox-v0.0.0
+          fi
+          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
 
   sandbox:
     name: Sandbox package on ${{ matrix.runner }}
+    env:
+      EWE_SANDBOX_FULL_LINUX_PACKAGE: ${{ (startsWith(github.ref, 'refs/tags/agent_sandbox-v') || (inputs.sandbox_only && !inputs.linked_firecracker_preview)) && '1' || '0' }}
+      EWE_SANDBOX_LINKED_FIRECRACKER: ${{ github.event_name == 'workflow_dispatch' && inputs.sandbox_only && inputs.linked_firecracker_preview && '1' || '0' }}
     needs: sandbox-plan
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
@@ -214,7 +236,8 @@ jobs:
       fail-fast: false
       max-parallel: ${{ fromJSON(needs.sandbox-plan.outputs.parallel) }}
       matrix:
-        runner: [ubuntu-latest, ubuntu-24.04-arm, macos-26, windows-2025]
+        # Keep both Linux recipe builds on Ubuntu 24.04.
+        runner: [ubuntu-24.04, ubuntu-24.04-arm, macos-26, windows-2025]
     steps:
       - uses: actions/checkout@v4.4.0
         with:
@@ -228,91 +251,54 @@ jobs:
         run: |
           git config --global core.longpaths true
           printf 'CARGO_HOME=D:/c\nCARGO_NET_GIT_FETCH_WITH_CLI=true\n' >> "$GITHUB_ENV"
+      - name: Prepare the Linux recipe build tools
+        if: >-
+          ${{ runner.os == 'Linux' &&
+              (inputs.sandbox_only || startsWith(github.ref, 'refs/tags/agent_sandbox-v')) }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc binutils bison cpio e2fsprogs flex gcc libelf-dev libssl-dev make uidmap xz-utils
+          if [[ "$EWE_SANDBOX_LINKED_FIRECRACKER" == 1 || "$EWE_SANDBOX_FULL_LINUX_PACKAGE" == 1 ]]; then
+            sudo apt-get install -y --no-install-recommends libseccomp-dev lld musl-tools
+            # GCC can require a linker name with its target prefix.
+            linkers=$(mktemp -d "$RUNNER_TEMP/sandbox-linkers.XXXXXXXX")
+            target_linker="$(gcc -dumpmachine)-ld.lld"
+            ln -s "$(command -v ld.lld)" "$linkers/$target_linker"
+            printf '%s\n' "$linkers" >> "$GITHUB_PATH"
+          fi
+          if [[ "$EWE_SANDBOX_FULL_LINUX_PACKAGE" == 1 ]]; then
+            sudo apt-get install -y --no-install-recommends linux-libc-dev
+            # Give musl the Linux kernel headers without the glibc headers.
+            headers=$(mktemp -d "$RUNNER_TEMP/sandbox-linux-headers.XXXXXXXX")
+            arch=$(uname -m)
+            triple=$(gcc -dumpmachine)
+            test -f "/usr/include/$triple/asm/types.h"
+            ln -s /usr/include/linux /usr/include/asm-generic "$headers/"
+            ln -s "/usr/include/$triple/asm" "$headers/asm"
+            printf 'CFLAGS_%s_unknown_linux_musl=-isystem%s\n' "$arch" "$headers" >> "$GITHUB_ENV"
+          fi
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          unshare --map-auto --map-root-user true
       - name: Build and check the sandbox package
         id: build
         shell: bash
-        run: bash ci/package_sandbox.sh "$GITHUB_REF_NAME"
-      - name: Boot the packaged guest and run a Sandboxfile program
-        if: >-
-          ${{ matrix.runner == 'ubuntu-latest' &&
-              (inputs.sandbox_only || startsWith(github.ref, 'refs/tags/agent_sandbox-v')) }}
-        shell: bash
         env:
-          PACKAGE: ${{ steps.build.outputs.name }}
-        run: |
-          set -euo pipefail
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
-            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          sudo udevadm settle
-          test -c /dev/kvm && test -r /dev/kvm && test -w /dev/kvm
-          if [[ ! -e /dev/net/tun ]]; then
-            sudo mkdir -p /dev/net
-            sudo mknod /dev/net/tun c 10 200
-          fi
-          sudo chmod a+rw /dev/net/tun
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          unshare -Urn true
-          proof=$(mktemp -d /tmp/sandbox-package.XXXXXX)
-          tar -xzf "dist/$PACKAGE.tar.gz" -C "$proof"
-          export PATH="$proof/$PACKAGE:$PATH"
-          export EWE_SANDBOX_CACHE_DIR="$proof/cache"
-          export EWE_SANDBOX_STATE_DIR="$proof/state"
-          agent_sandbox install --driver firecracker --build-tools
+          SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
+        run: bash ci/package_sandbox.sh "$SANDBOX_TAG"
 
-          sudo chmod 000 /dev/net/tun
-          trap 'sudo chmod a+rw /dev/net/tun' EXIT
-          if agent_sandbox doctor --driver=firecracker > "$proof/denied.log" 2>&1; then
-            echo "Expected doctor to report denied tunnel access." >&2
-            exit 1
-          fi
-          cat "$proof/denied.log"
-          grep -F '  tun: failed ' "$proof/denied.log"
-          grep -F '  namespace: ok ' "$proof/denied.log"
-          grep -F '  tap: failed ' "$proof/denied.log"
-          sudo chmod a+rw /dev/net/tun
-          trap - EXIT
-          agent_sandbox doctor --driver=firecracker | tee "$proof/firecracker.log"
-          for check in kvm tun unshare namespace tap; do
-            grep -F "  $check: ok " "$proof/firecracker.log"
-          done
-          agent_sandbox doctor --driver=all | tee "$proof/all.log"
-          grep -Fx 'firecracker: ok' "$proof/all.log"
-          grep -E '^libkrun: (ok|not usable)$' "$proof/all.log"
-          test -z "$(find "$proof/state" -maxdepth 1 -name 'doctor-*' -print -quit)"
-
-          find "$proof/state" -mindepth 1 -maxdepth 1 -type d | sort > "$proof/state-before"
-          reply=$(agent_sandbox run --driver firecracker -- /bin/echo 'Hello from a Firecracker guest.' </dev/null)
-          printf '%s\n' "$reply"
-          test "$reply" = 'Hello from a Firecracker guest.'
-          find "$proof/state" -mindepth 1 -maxdepth 1 -type d | sort > "$proof/state-after"
-          diff -u "$proof/state-before" "$proof/state-after"
-
-          cp examples/sandbox-agent-demo/{Kernelfile,demo.config} "$proof/"
-          (
-            cd "$proof"
-            agent_sandbox kernel build --amd64
-            cd builds/amd64
-            sha256sum -c SHA256SUMS
-          )
-          cd "$proof"
-          cat > hello <<'PROGRAM'
-          #!/bin/sh
-          printf '%s\n' 'Hello from your program.'
-          PROGRAM
-          cat > Sandboxfile <<'SANDBOXFILE'
-          FROM alpine:3.22
-          ADD --mode 0755 hello /usr/local/bin/hello
-          CMD ["/usr/local/bin/hello"]
-          SANDBOXFILE
-          agent_sandbox image build --tag guide-program .
-          reply=$(agent_sandbox run --driver firecracker \
-            --kernel ./builds/amd64/vmlinux --image guide-program \
-            -- /bin/sh -c 'uname -r; exec /usr/local/bin/hello' </dev/null)
-          printf '%s\n' "$reply"
-          expected=$(printf '%s\n' '6.1.155-ewe-agent-firecracker' 'Hello from your program.')
-          test "$reply" = "$expected"
+      - name: Upload the recipe-built sandbox assets
+        if: >-
+          ${{ runner.os == 'Linux' &&
+              (inputs.sandbox_only || startsWith(github.ref, 'refs/tags/agent_sandbox-v')) }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: sandbox-recipe-assets-${{ matrix.runner }}
+          path: |
+            dist/linux-build-*.tar.gz*
+            dist/python-build-*.tar.gz*
+            dist/build-kernel-*.tar.gz*
+          if-no-files-found: error
 
       - name: Upload the standalone Linux slave
         if: >-
@@ -327,15 +313,31 @@ jobs:
           if-no-files-found: error
 
       - name: Stage the public installer
-        if: startsWith(github.ref, 'refs/tags/agent_sandbox-v') && matrix.runner == 'ubuntu-latest'
+        if: >-
+          ${{ matrix.runner == 'ubuntu-24.04' &&
+              (inputs.sandbox_only || startsWith(github.ref, 'refs/tags/agent_sandbox-v')) }}
         shell: bash
         run: |
+          set -euo pipefail
+          installer=scripts/sandbox/install-release.sh
+          bash -n "$installer"
+          expected='Usage: install-release.sh [--tag RELEASE_TAG] [--bin-dir DIRECTORY] [--package-dir DIRECTORY] [--archive FILE] [--download-only]'
+          test "$(bash "$installer" --help)" = "$expected"
+          if bash "$installer" --run-firecracker-sample > "$RUNNER_TEMP/installer-unsupported.log" 2>&1; then
+            echo 'The installer accepted the unavailable sample option.' >&2
+            exit 1
+          else
+            test "$?" -eq 2
+          fi
+          python3 ci/test_sandbox_package_install.py
           cp scripts/sandbox/install-release.sh dist/
           cd dist
           sha256sum install-release.sh > install-release.sh.sha256
 
       - name: Upload the public installer
-        if: startsWith(github.ref, 'refs/tags/agent_sandbox-v') && matrix.runner == 'ubuntu-latest'
+        if: >-
+          ${{ matrix.runner == 'ubuntu-24.04' &&
+              (inputs.sandbox_only || startsWith(github.ref, 'refs/tags/agent_sandbox-v')) }}
         uses: actions/upload-artifact@v7
         with:
           name: sandbox-release-installer
@@ -351,12 +353,232 @@ jobs:
           path: dist/${{ steps.build.outputs.name }}.tar.gz*
           if-no-files-found: error
 
+  sandbox-catalog:
+    name: Assemble the sandbox release catalog
+    needs: [sandbox-plan, sandbox]
+    if: ${{ inputs.sandbox_only || startsWith(github.ref, 'refs/tags/agent_sandbox-v') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          submodules: false
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Download the selected preset producer output
+        if: inputs.sandbox_preset_run != ''
+        uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.sandbox_preset_run }}
+          name: sandbox-preset-inputs
+          path: preset-inputs
+      - name: Verify the archive checksums and write the catalog
+        env:
+          PRESET_RUN: ${{ inputs.sandbox_preset_run }}
+          SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
+        run: |
+          toolchain=$(cat ci/release-rust-toolchain)
+          rustup toolchain install "$toolchain" --profile minimal --no-self-update
+          args=()
+          if [[ -n "$PRESET_RUN" ]]; then
+            test -f preset-inputs/presets.json
+            shopt -s nullglob dotglob
+            for file in preset-inputs/archives/*; do
+              test -f "$file" && test ! -L "$file" || exit 1
+              ln "$file" "dist/${file##*/}"
+            done
+            args=(--preset-manifest preset-inputs/presets.json)
+          fi
+          ci=(cargo "+$toolchain" run --locked --profile uat -p foundation_ci --)
+          "${ci[@]}" sandbox-release-catalog --dir dist --tag "$SANDBOX_TAG" "${args[@]}"
+          "${ci[@]}" attach-binaries --verify-sandbox --dir dist --tag "$SANDBOX_TAG"
+      - name: Keep the verified preset archives for the install test
+        if: inputs.sandbox_preset_run != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: sandbox-preset-archives
+          path: preset-inputs/archives/*
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sandbox-release-catalog
+          path: dist/sandbox-release-catalog.json*
+          if-no-files-found: error
+
+  # backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md
+  sandbox-proof:
+    name: Boot installed sandbox release artifacts
+    needs: [sandbox-plan, sandbox-catalog]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Boot the catalog guest with the packaged operator
+        shell: bash
+        env:
+          SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
+          SANDBOX_LINKED_PREVIEW: ${{ inputs.linked_firecracker_preview }}
+        run: |
+          set -euo pipefail
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo udevadm settle
+          test -c /dev/kvm && test -r /dev/kvm && test -w /dev/kvm
+          if [[ ! -e /dev/net/tun ]]; then
+            sudo mkdir -p /dev/net
+            sudo mknod /dev/net/tun c 10 200
+          fi
+          sudo chmod a+rw /dev/net/tun
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          unshare -Urn true
+
+          proof=$(mktemp -d /tmp/sandbox-package.XXXXXX)
+          jail_proof=
+          jail_group=
+          cleanup() {
+            sudo chmod a+rw /dev/net/tun
+            if [[ -n "$jail_group" ]]; then sudo rmdir "/sys/fs/cgroup/$jail_group"; fi
+            if [[ -n "$jail_proof" ]]; then sudo rm -rf -- "$jail_proof"; fi
+            sudo rm -rf -- "$proof"
+          }
+          trap cleanup EXIT
+          mkdir "$proof/home" "$proof/project" "$proof/doctor-home"
+          package="agent_sandbox-$SANDBOX_TAG-x86_64-unknown-linux-gnu"
+          archive="$PWD/dist/$package.tar.gz"
+          catalog="$PWD/dist/sandbox-release-catalog.json"
+          launch=()
+          if [[ "$SANDBOX_LINKED_PREVIEW" == true ]]; then
+            (cd dist && sha256sum -c "$package.tar.gz.sha256")
+            tar -xzf "$archive" -C "$proof"
+            operator="$proof/$package/ewe_sandbox"
+            cp "$proof/$package/agent_sandbox" "$operator"
+            export EWE_SANDBOX_ALLOW_UNJAILED=1
+            launch=(--unjailed)
+          else
+            (cd dist && sha256sum -c install-release.sh.sha256)
+            if sudo env HOME="$proof/home" SHELL=/bin/bash bash dist/install-release.sh \
+                --tag "$SANDBOX_TAG" --archive "$archive" --package-dir "$proof/unsafe-versions" \
+                --bin-dir "$proof/unsafe-bin" --download-only >"$proof/unsafe-install.log" 2>&1; then
+              echo "Expected rejection of a package path below the shared temporary directory." >&2
+              exit 1
+            fi
+            grep -F 'Unsafe privileged package directory /tmp' "$proof/unsafe-install.log"
+            test ! -e "$proof/unsafe-bin/ewe_sandbox"
+            jail_proof=$(sudo mktemp -d /var/lib/ewe-ci.XXXXXX)
+            sudo chmod 0755 "$jail_proof"
+            sudo install -d -m 0700 "$jail_proof/jail"
+            jail_group="ewe-ci.${jail_proof##*.}"
+            sudo mkdir "/sys/fs/cgroup/$jail_group"
+            printf '+cpu +memory +pids\n' | sudo tee "/sys/fs/cgroup/$jail_group/cgroup.subtree_control"
+            sudo env HOME="$proof/home" SHELL=/bin/bash bash dist/install-release.sh \
+              --tag "$SANDBOX_TAG" --archive "$archive" \
+              --package-dir "$jail_proof/versions" --bin-dir "$jail_proof/bin" --download-only
+            operator="$jail_proof/bin/ewe_sandbox"
+          fi
+          sandbox() {
+            if [[ -n "$jail_proof" ]]; then
+              sudo env HOME="$proof/home" EWE_SANDBOX_JAIL_ROOT="$jail_proof/jail" \
+                EWE_SANDBOX_JAIL_CGROUP="$jail_group" EWE_SANDBOX_JAIL_FIRST_ID=65240 \
+                EWE_SANDBOX_JAIL_ID_COUNT=4 EWE_SANDBOX_JAIL_MEMORY_OVERHEAD_MIB=96 \
+                EWE_SANDBOX_JAIL_TASKS_MAX=32 "$operator" "$@"
+            else
+              env HOME="$proof/home" "$operator" "$@"
+            fi
+          }
+          # Use the packaged runtime and the verified catalog assets.
+          sandbox install --driver firecracker --release-catalog "$catalog"
+
+          sudo chmod 000 /dev/net/tun
+          if env HOME="$proof/doctor-home" "$operator" doctor --driver=firecracker > "$proof/denied.log" 2>&1; then
+            echo "Expected doctor to report denied tunnel access." >&2
+            exit 1
+          fi
+          cat "$proof/denied.log"
+          grep -F '  tun: failed ' "$proof/denied.log"
+          grep -F '  namespace: ok ' "$proof/denied.log"
+          grep -F '  tap: failed ' "$proof/denied.log"
+          sudo chmod a+rw /dev/net/tun
+          sandbox doctor --driver=firecracker | tee "$proof/firecracker.log"
+          for check in kvm tun unshare namespace tap; do
+            grep -F "  $check: ok " "$proof/firecracker.log"
+          done
+          sandbox doctor --driver=all | tee "$proof/all.log"
+          grep -Fx 'firecracker: ok' "$proof/all.log"
+          if [[ -n "$jail_proof" ]]; then
+            grep -Fx 'libkrun: ok' "$proof/all.log"
+            reply=$(sandbox run --driver libkrun --image ewe/alpine:3.22.8 -- /bin/echo libkrun-guest)
+            test "$reply" = libkrun-guest
+          else
+            grep -E '^libkrun: (ok|not usable)$' "$proof/all.log"
+          fi
+          state="$proof/home/config/ewe_sandbox/state"
+          scan=()
+          if [[ -n "$jail_proof" ]]; then scan=(sudo); fi
+          leftovers=$("${scan[@]}" find "$state" -maxdepth 1 -name 'doctor-*' -print -quit)
+          test -z "$leftovers"
+
+          state_entries() {
+            "${scan[@]}" find "$state" -mindepth 1 -maxdepth 1 -type d ! -name records
+            # The store can create its parent directory on the first run.
+            if [[ -d "$state/records" ]]; then
+              "${scan[@]}" find "$state/records" -mindepth 1
+            fi
+          }
+          state_entries | sort > "$proof/state-before"
+          reply=$(sandbox run --driver firecracker "${launch[@]}" -- /bin/echo 'Hello from a Firecracker guest.' </dev/null)
+          printf '%s\n' "$reply"
+          test "$reply" = 'Hello from a Firecracker guest.'
+          state_entries | sort > "$proof/state-after"
+          diff -u "$proof/state-before" "$proof/state-after"
+
+          reply=$(sandbox run --driver firecracker "${launch[@]}" --kernel-name ewe/linux-kernel:6.1.155 \
+            --image ewe/alpine:3.22.8 -- /bin/sh -c 'uname -r; echo release-guest' </dev/null)
+          printf '%s\n' "$reply"
+          kernel_archive="$PWD/dist/build-kernel-$SANDBOX_TAG-firecracker-x86_64.tar.gz"
+          kernel_release=$(tar -xOf "$kernel_archive" build.json |
+            python3 -c 'import json, sys; print(json.load(sys.stdin)["release"])')
+          expected=$(printf '%s\n' "$kernel_release" 'release-guest')
+          test "$reply" = "$expected"
+
+          cd "$proof/project"
+          cat > hello <<'PROGRAM'
+          #!/bin/sh
+          printf '%s\n' 'Hello from your program.'
+          PROGRAM
+          cat > Sandboxfile <<'SANDBOXFILE'
+          FROM image:ewe/alpine:3.22.8
+          ADD --mode 0755 hello /usr/local/bin/hello
+          CMD ["/usr/local/bin/hello"]
+          SANDBOXFILE
+          sandbox image build "${launch[@]}" --no-cache --tag guide-program .
+          reply=$(sandbox run --driver firecracker "${launch[@]}" --kernel-name ewe/linux-kernel:6.1.155 \
+            --image guide-program -- /usr/local/bin/hello </dev/null)
+          printf '%s\n' "$reply"
+          test "$reply" = 'Hello from your program.'
+          state_entries | sort > "$proof/state-after"
+          diff -u "$proof/state-before" "$proof/state-after"
+          if [[ -n "$jail_proof" ]]; then
+            test -z "$(sudo find "/sys/fs/cgroup/$jail_group" -mindepth 1 -type d -print -quit)"
+            test -z "$(sudo find "$jail_proof/jail/ewe_sandbox" -mindepth 1 -print -quit)"
+          fi
+
   publish:
     name: Attach to the GitHub release
-    needs: [linux, sandbox]
+    needs: [linux, sandbox, sandbox-proof]
     if: >-
       ${{ always() && needs.sandbox.result == 'success' &&
-          ((startsWith(github.ref, 'refs/tags/agent_sandbox-v') && needs.linux.result == 'skipped') ||
+          ((startsWith(github.ref, 'refs/tags/agent_sandbox-v') &&
+            needs.linux.result == 'skipped' && needs.sandbox-proof.result == 'success') ||
            ((startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/ewe_platform-v')) &&
             needs.linux.result == 'success')) }}
     runs-on: ubuntu-latest

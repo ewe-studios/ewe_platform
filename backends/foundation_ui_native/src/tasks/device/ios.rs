@@ -56,6 +56,10 @@ impl Simulator {
     ///
     /// The task process stops if the observation future fails or is cancelled.
     /// The result bundle remains at the path given to `test_command`.
+    ///
+    /// # Errors
+    /// Returns an error when the task environment is missing, the process fails,
+    /// the observation future fails, or the task is cancelled.
     pub async fn supervise<F>(self, command: ProcessCommand, work: F) -> TaskResult
     where
         F: Future<Output = TaskResult> + Send,
@@ -101,6 +105,9 @@ impl Simulator {
     }
 
     /// Run a simulator test and wait for its exit status.
+    ///
+    /// # Errors
+    /// Returns an error when the process cannot start or exits unsuccessfully.
     pub async fn run(&self, command: ProcessCommand) -> TaskResult {
         self.ctx.exec(command).await
     }

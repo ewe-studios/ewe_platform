@@ -8,112 +8,28 @@ mod valtron {
 }
 
 mod protocol;
-use foundation_ui_native::test_infrastructure::{Selection, ServerStub};
+#[path = "infra/drivers/server.rs"]
+mod server_driver;
 use protocol::{HelloObservation, HelloProtocol, RemoteHelloProtocol, RemoteObservation};
-use shared::hello_theme;
 
-use ewe_specs::{scenario, specification, Fixture};
-use foundation_netio::shared::http::{RequestDescriptor, SimpleHeader, SimpleMethod};
-use foundation_ui_native::NativePlatform;
-use foundation_ui_wire::{read_frame, PlacementKind, Platform, PropId, WireLimits};
-use shared::HelloSurface;
-
-trait RendererHost {
-    const SURFACE: HelloSurface;
-}
-
-impl RendererHost for desktop_driver::DesktopDriver {
-    const SURFACE: HelloSurface = HelloSurface::Native(NativePlatform::Desktop);
-}
+use ewe_specs::{scenario, specification, AsyncFixture};
+use server_driver::{RemoteApplication, RemoteHelloDriver};
 
 struct HelloDsl<'a, D> {
     driver: &'a mut D,
-    frames: Vec<u8>,
     observed: Option<HelloObservation>,
 }
 
-impl<'a, D: HelloProtocol + RendererHost> HelloDsl<'a, D> {
+impl<'a, D: HelloProtocol> HelloDsl<'a, D> {
     fn new(driver: &'a mut D) -> Self {
         Self {
             driver,
-            frames: Vec::new(),
             observed: None,
         }
     }
 
-    async fn given_i_define_one_view_that_says(&mut self, text: &str) {
-        self.prepare_shared_view().await;
-        assert_eq!(self.named_text("local-hello"), text);
-        assert_eq!(self.named_text("shared-hello"), text);
-    }
-
-    async fn given_i_use_the_same_view_as_my_desktop_application(&mut self) {
-        self.prepare_shared_view().await;
-        if !self.frames.is_empty() {
-            assert_eq!(
-                self.named_text("local-hello"),
-                self.named_text("shared-hello")
-            );
-        }
-    }
-
-    async fn prepare_shared_view(&mut self) {
-        if let HelloSurface::Native(platform) = D::SURFACE {
-            self.frames = shared::define(platform).await;
-            let frame = read_frame(&self.frames, &WireLimits::default())
-                .expect("the embedded shared view produces a valid frame");
-            let mounts = frame
-                .kind_as_frame_message()
-                .and_then(|message| message.messages())
-                .expect("the embedded shared view produces frame operations")
-                .iter()
-                .filter_map(|message| message.operation()?.ui_as_live_mount())
-                .count();
-            assert_eq!(mounts, 0, "embedded views do not mount remote channels");
-        }
-    }
-
-    fn named_text(&self, name: &str) -> &str {
-        let frame = read_frame(&self.frames, &WireLimits::default())
-            .expect("the shared view produces a valid Foundation frame");
-        let placements = frame
-            .kind_as_frame_message()
-            .and_then(|message| message.messages())
-            .expect("the shared view produces a frame message");
-        let operations = || {
-            placements
-                .iter()
-                .filter_map(|message| message.operation()?.ui_as_place())
-                .filter(|place| place.kind() == PlacementKind::FullView)
-                .filter_map(|place| place.operations())
-                .flat_map(|operations| operations.iter())
-        };
-        let mut matches = operations().filter_map(|operation| {
-            let id = operation.ui_as_set_prop()?;
-            (id.prop() == PropId::ID && id.value_as_text()?.v()? == name).then_some(id.node_id())
-        });
-        let node = matches
-            .next()
-            .expect("the shared view has the named element");
-        assert!(
-            matches.next().is_none(),
-            "the shared view has one element named {name}"
-        );
-        operations()
-            .filter_map(|operation| operation.ui_as_set_text())
-            .find(|text| text.node_id() == node)
-            .and_then(|text| text.text())
-            .expect("the named element has text")
-    }
-
-    async fn when_i_open_it_on_desktop(&mut self) {
-        self.when_i_open_it_on(HelloSurface::Native(NativePlatform::Desktop))
-            .await;
-    }
-
-    async fn when_i_open_it_on(&mut self, target: HelloSurface) {
-        assert_eq!(D::SURFACE, target);
-        self.observed = Some(self.driver.open_and_observe(&self.frames).await);
+    async fn when_i_open_it(&mut self) {
+        self.observed = Some(self.driver.open_and_observe().await);
     }
 
     fn then_i_see_in_the_view(&self, text: &str) {
@@ -128,43 +44,45 @@ impl<'a, D: HelloProtocol + RendererHost> HelloDsl<'a, D> {
     }
 }
 
-trait HelloFixture: Fixture {
-    fn target(&self) -> HelloSurface;
+type PreparationError = Box<dyn std::error::Error + Send + Sync>;
+
+trait PrepareHello {
+    async fn prepare(&mut self) -> Result<(), PreparationError> {
+        Ok(())
+    }
 }
 
 struct HostFixture<D>(D);
 
-impl<D: Default + RendererHost> HelloFixture for HostFixture<D> {
-    fn target(&self) -> HelloSurface {
-        D::SURFACE
-    }
-}
-
-impl<D: Default> Fixture for HostFixture<D> {
+impl<D: Default + PrepareHello> AsyncFixture for HostFixture<D> {
     type ProtocolDriver = D;
 
-    fn setup() -> Self {
+    async fn setup() -> Self {
         Self(D::default())
+    }
+
+    async fn prepare(&mut self) -> Result<(), PreparationError> {
+        self.0.prepare().await
     }
 
     fn protocol_driver(&mut self) -> &mut D {
         &mut self.0
     }
 
-    fn shutdown(self) {
+    async fn shutdown(self) {
         drop(self.0);
     }
 }
 
-struct DesktopHelloSpec<'a, F: Fixture> {
+struct DesktopHelloSpec<'a, F: AsyncFixture> {
     fixture: &'a mut F,
 }
 
-#[specification(tests = desktop_hello_tests, fixture)]
+#[specification(tests = desktop_hello_tests, async_fixture)]
 impl<'a, F> DesktopHelloSpec<'a, F>
 where
-    F: HelloFixture,
-    F::ProtocolDriver: HelloProtocol + RendererHost,
+    F: AsyncFixture,
+    F::ProtocolDriver: HelloProtocol,
 {
     fn new(fixture: &'a mut F) -> Self {
         Self { fixture }
@@ -174,8 +92,7 @@ where
     #[valtron::test]
     pub async fn open_the_shared_view_in_a_real_desktop_window(&mut self) {
         let mut dsl = HelloDsl::new(self.fixture.protocol_driver());
-        dsl.given_i_define_one_view_that_says("hello").await;
-        dsl.when_i_open_it_on_desktop().await;
+        dsl.when_i_open_it().await;
         dsl.then_i_see_in_the_window("hello");
     }
 }
@@ -186,82 +103,24 @@ impl Default for desktop_driver::DesktopDriver {
     }
 }
 
+impl PrepareHello for desktop_driver::DesktopDriver {}
+
 type DesktopHelloFixture = HostFixture<desktop_driver::DesktopDriver>;
-
-trait RemoteHost: Default + RemoteHelloProtocol {
-    const NATIVE_PLATFORM: Option<Platform>;
-    const HOLD_INITIAL: bool = false;
-
-    fn driver(_server: &ServerStub) -> Self {
-        Self::default()
-    }
-}
-
-impl RemoteHost for desktop_driver::RemoteDesktopDriver {
-    const NATIVE_PLATFORM: Option<Platform> = Some(Platform::Desktop);
-    const HOLD_INITIAL: bool = true;
-
-    fn driver(server: &ServerStub) -> Self {
-        let release = server.initial_release_callback();
-        Self::with_release(move || {
-            release().expect("release the initial response after the splash")
-        })
-    }
-}
-
-struct ServerFixture<D> {
-    driver: D,
-    server: Option<ServerStub>,
-}
-
-impl<D: Default> Fixture for ServerFixture<D> {
-    type ProtocolDriver = D;
-
-    fn setup() -> Self {
-        Self {
-            driver: D::default(),
-            server: None,
-        }
-    }
-
-    fn protocol_driver(&mut self) -> &mut D {
-        &mut self.driver
-    }
-
-    fn shutdown(self) {
-        drop(self.driver);
-        drop(self.server);
-    }
-}
-
-trait RemoteFixture: Fixture {
-    fn parts(&mut self) -> (&mut Self::ProtocolDriver, &mut Option<ServerStub>);
-}
-
-impl<D: Default> RemoteFixture for ServerFixture<D> {
-    fn parts(&mut self) -> (&mut D, &mut Option<ServerStub>) {
-        (&mut self.driver, &mut self.server)
-    }
-}
 
 struct RemoteHelloDsl<'a, D> {
     driver: &'a mut D,
-    server: &'a mut Option<ServerStub>,
+    next_greeting: Option<String>,
     initial: Option<RemoteObservation>,
     updated: Option<RemoteObservation>,
-    requests_before_update: Vec<RequestDescriptor>,
-    update: Option<Vec<foundation_ui_wire::MessageT>>,
 }
 
-impl<'a, D: RemoteHost> RemoteHelloDsl<'a, D> {
-    fn new(driver: &'a mut D, server: &'a mut Option<ServerStub>) -> Self {
+impl<'a, D: RemoteHelloProtocol> RemoteHelloDsl<'a, D> {
+    fn new(driver: &'a mut D) -> Self {
         Self {
             driver,
-            server,
+            next_greeting: None,
             initial: None,
             updated: None,
-            requests_before_update: Vec::new(),
-            update: None,
         }
     }
 
@@ -270,28 +129,12 @@ impl<'a, D: RemoteHost> RemoteHelloDsl<'a, D> {
         initial: &str,
         update: &str,
     ) {
-        use shared::application::{greeting_update, IndexView, LIVE_ROUTE, STREAM_ID};
-
-        let ctx = foundation_context::Ctx::host();
-        foundation_core::env::install(&ctx, foundation_core::env::system)
-            .expect("install the fixture effects");
-        ctx.store(foundation_ui_runtime::view::ViewIds::range(1, u32::MAX));
-        let index = IndexView::new(initial, shared::application::IndexSource::ServerBacked);
-        let update = greeting_update(&ctx, update).expect("prepare the application update");
-        let server =
-            blocking::unblock(move || ServerStub::start(ctx, Some((STREAM_ID, LIVE_ROUTE))))
-                .await
-                .expect("start the fixture server");
-        shared::register_index(&server, index, D::HOLD_INITIAL);
-        web_driver::register_assets(&server).await;
-        self.update = Some(update);
-        *self.driver = D::driver(&server);
-        *self.server = Some(server);
+        self.driver.configure_service(initial).await;
+        self.next_greeting = Some(update.to_owned());
     }
 
     async fn when_i_open_the_combined_demo(&mut self) {
-        let server = self.server.as_ref().expect("start the server");
-        self.initial = Some(self.driver.open(server.endpoint()).await);
+        self.initial = Some(self.driver.open_and_observe().await);
     }
 
     fn then_i_see_the_local_greeting_above_the_server_greeting(&self, local: &str, text: &str) {
@@ -303,22 +146,12 @@ impl<'a, D: RemoteHost> RemoteHelloDsl<'a, D> {
     }
 
     async fn when_the_server_publishes_its_next_greeting(&mut self) {
-        let server = self.server.as_ref().expect("start the server");
-        server
-            .wait_for_subscription(std::time::Duration::from_secs(10))
-            .await
-            .expect("observe the open subscription");
-        self.requests_before_update = server.requests();
-        let messages = self.update.take().expect("prepare the application update");
-        server
-            .publish(messages)
-            .expect("publish the prepared view change");
-        self.updated = Some(self.driver.observe_update().await);
-        self.driver.finish().await;
+        let greeting = self.next_greeting.take().expect("supply the next greeting");
+        self.updated = Some(self.driver.publish_and_observe(&greeting).await);
     }
 
-    async fn then_i_see_the_updated_server_greeting_below_the_same_local_greeting(
-        &mut self,
+    fn then_i_see_the_updated_server_greeting_below_the_same_local_greeting(
+        &self,
         local: &str,
         text: &str,
     ) {
@@ -329,105 +162,6 @@ impl<'a, D: RemoteHost> RemoteHelloDsl<'a, D> {
         assert_eq!(updated.local_text, initial.local_text);
         assert!(updated.local_top < updated.server_top);
         assert_eq!(updated.session, initial.session);
-
-        let server = self.server.as_ref().expect("start the server");
-        let requests = server.requests();
-        let before: Vec<_> = self
-            .requests_before_update
-            .iter()
-            .map(|request| (&request.method, request.request_url.url.as_str()))
-            .collect();
-        let after: Vec<_> = requests
-            .iter()
-            .map(|request| (&request.method, request.request_url.url.as_str()))
-            .collect();
-        assert_eq!(after, before, "the update needs no additional request");
-        let view_requests: Vec<_> = requests
-            .iter()
-            .filter(|request| {
-                matches!(
-                    request.request_url.path(),
-                    "/" | shared::application::LIVE_ROUTE
-                )
-            })
-            .collect();
-        let routes: Vec<_> = view_requests
-            .iter()
-            .map(|request| (&request.method, request.request_url.path()))
-            .collect();
-        let negotiation: Vec<_> = view_requests
-            .iter()
-            .map(|request| {
-                (
-                    request.headers.get(&SimpleHeader::ACCEPT),
-                    request
-                        .headers
-                        .contains_key(&SimpleHeader::custom("x-ewe-hello")),
-                )
-            })
-            .collect();
-        assert_eq!(
-            routes,
-            [
-                (&SimpleMethod::GET, "/"),
-                (&SimpleMethod::GET, shared::application::LIVE_ROUTE),
-            ],
-            "request the initial view once and open one subscription: Accept and capability presence {negotiation:?}",
-        );
-        let exchanges = server.exchanges();
-        let initial_exchange = exchanges
-            .iter()
-            .find(|entry| !entry.control && entry.request.request_url.path() == "/")
-            .expect("record the actual initial exchange");
-        let Selection::Response(response) = initial_exchange.selection() else {
-            panic!("record the negotiated response before sending it");
-        };
-        assert_eq!(response.get_status().into_usize(), 200);
-        let expected_type = if D::NATIVE_PLATFORM.is_some() {
-            "application/vnd.ewe.frame"
-        } else {
-            "text/html; charset=utf-8"
-        };
-        assert_eq!(
-            response.get_headers_ref().get(&SimpleHeader::CONTENT_TYPE),
-            Some(&vec![expected_type.to_owned()]),
-            "send the representation accepted by the host",
-        );
-        if D::NATIVE_PLATFORM.is_some() {
-            assert_eq!(
-                view_requests[0]
-                    .headers
-                    .get(&SimpleHeader::ACCEPT)
-                    .map(Vec::as_slice),
-                Some(&["application/vnd.ewe.frame".to_owned()][..]),
-                "request the native representation explicitly",
-            );
-            assert!(view_requests[0]
-                .headers
-                .contains_key(&SimpleHeader::custom("x-ewe-hello")));
-            assert!(view_requests[1]
-                .headers
-                .contains_key(&SimpleHeader::custom("x-ewe-hello")));
-            let query = view_requests[1].request_uri.query_params();
-            let stream = shared::application::STREAM_ID.to_string();
-            assert_eq!(query.get("stream_id"), Some(stream.as_str()));
-            assert_eq!(query.get("resume_from"), Some("0"));
-        }
-        assert_eq!(
-            view_requests[1]
-                .headers
-                .get(&SimpleHeader::ACCEPT)
-                .map(Vec::as_slice),
-            Some(&["text/event-stream".to_owned()][..]),
-            "request the live stream representation",
-        );
-        println!("Hello stream requests: {routes:?}");
-        self.server
-            .as_mut()
-            .expect("start the server")
-            .shutdown()
-            .await
-            .expect("stop the fixture server");
     }
 }
 
@@ -435,11 +169,11 @@ struct ServerHelloSpec<'a, F> {
     fixture: &'a mut F,
 }
 
-#[specification(tests = server_hello_tests, fixture)]
+#[specification(tests = server_hello_tests, async_fixture)]
 impl<'a, F> ServerHelloSpec<'a, F>
 where
-    F: RemoteFixture,
-    F::ProtocolDriver: RemoteHost,
+    F: AsyncFixture,
+    F::ProtocolDriver: RemoteHelloProtocol,
 {
     fn new(fixture: &'a mut F) -> Self {
         Self { fixture }
@@ -448,8 +182,7 @@ where
     #[scenario]
     #[valtron::test]
     pub async fn see_the_server_greeting_change_in_the_open_view(&mut self) {
-        let (driver, server) = self.fixture.parts();
-        let mut dsl = RemoteHelloDsl::new(driver, server);
+        let mut dsl = RemoteHelloDsl::new(self.fixture.protocol_driver());
         dsl.given_the_server_greeting_starts_at_and_later_changes_to(
             "hello from the server",
             "hello from the live stream",
@@ -464,9 +197,30 @@ where
         dsl.then_i_see_the_updated_server_greeting_below_the_same_local_greeting(
             "hello",
             "hello from the live stream",
-        )
-        .await;
+        );
     }
 }
 
-type CombinedDesktopFixture = ServerFixture<desktop_driver::RemoteDesktopDriver>;
+struct ServerHelloFixture<A: RemoteApplication>(RemoteHelloDriver<A>);
+
+impl<A: RemoteApplication> AsyncFixture for ServerHelloFixture<A> {
+    type ProtocolDriver = RemoteHelloDriver<A>;
+
+    async fn setup() -> Self {
+        Self(RemoteHelloDriver::default())
+    }
+
+    async fn prepare(&mut self) -> Result<(), PreparationError> {
+        self.0.prepare().await
+    }
+
+    fn protocol_driver(&mut self) -> &mut Self::ProtocolDriver {
+        &mut self.0
+    }
+
+    async fn shutdown(self) {
+        self.0.shutdown().await;
+    }
+}
+
+type CombinedDesktopFixture = ServerHelloFixture<desktop_driver::RemoteDesktopDriver>;

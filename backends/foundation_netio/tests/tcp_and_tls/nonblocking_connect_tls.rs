@@ -618,3 +618,58 @@ fn ctx() -> foundation_context::Ctx {
         foundation_context::MonotonicClock::new(),
     ))
 }
+
+/// A custom connector gets the HTTP connect limit and the silent TLS peer is bounded.
+#[cfg(feature = "ssl-rustls")]
+#[valtron_test(seed = 30_004, threads = 4, timeout = 10_000)]
+fn custom_connector_receives_the_configured_connect_timeout() {
+    use foundation_netio::native::connection::{Connection, Connector};
+    use std::sync::mpsc;
+
+    struct ObserveTimeout {
+        address: SocketAddr,
+        observed: mpsc::Sender<Option<Duration>>,
+    }
+
+    impl Connector for ObserveTimeout {
+        fn connect(
+            &self,
+            _host: &str,
+            _port: u16,
+            timeout: Option<Duration>,
+        ) -> std::io::Result<Connection> {
+            self.observed.send(timeout).expect("test reads the timeout");
+            // End the old path without waiting for a handshake with no deadline.
+            let budget = timeout.ok_or(std::io::ErrorKind::TimedOut)?;
+            let stream = std::net::TcpStream::connect_timeout(&self.address, budget)?;
+            stream.set_nonblocking(true)?;
+            Ok(Connection::Tcp(stream))
+        }
+    }
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind silent peer");
+    let (observed, timeout) = mpsc::channel();
+    let connector = ObserveTimeout {
+        address: listener.local_addr().expect("listener address"),
+        observed,
+    };
+    let pool = Arc::new(
+        HttpConnectionPool::new(ConnectionPool::default(), MockDnsResolver::new())
+            .with_connector(Arc::new(connector)),
+    );
+    let expected = Duration::from_millis(200);
+    let config = ClientConfig::default().with_connect_timeout(expected);
+    let started = Instant::now();
+    let exchange = valtron::execute(
+        HttpExchangeTask::new(get("https://custom-connector.test/"), 0, pool, config),
+        None,
+    )
+    .expect("execute custom connector");
+
+    let _error = drain_error(exchange);
+    assert_eq!(
+        timeout.try_recv().expect("connector called"),
+        Some(expected)
+    );
+    assert!(started.elapsed() >= expected, "the TLS wait ended early");
+}

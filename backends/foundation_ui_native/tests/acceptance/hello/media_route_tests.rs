@@ -12,9 +12,11 @@ use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use foundation_context::Ctx;
 use foundation_core::valtron::valtron_test;
 use foundation_netio::{shared::http::SimpleHeader, PreparedRequestBuilder};
-use foundation_ui_native::test_infrastructure::ServerStub;
+use foundation_ui_native::{test_infrastructure::ServerStub, NativePlatform};
 use foundation_ui_runtime::{network::client_hello, view::ViewIds};
-use foundation_ui_wire::{read_frame, writer::ClientCaps, Platform, WireLimits};
+use foundation_ui_wire::{
+    read_frame, writer::ClientCaps, Frame, PlacementKind, Platform, PropId, WireLimits,
+};
 use futures_lite::StreamExt;
 
 #[valtron_test]
@@ -95,4 +97,61 @@ async fn one_hello_route_negotiates_documents_and_frames() {
         }
     }
     stub.shutdown().await.expect("stop the fixture server");
+}
+
+#[valtron_test]
+async fn embedded_native_frame_contains_both_greetings_without_a_live_mount() {
+    for platform in [
+        NativePlatform::Desktop,
+        NativePlatform::Ios,
+        NativePlatform::Android,
+    ] {
+        let bytes = shared::embedded_frame(platform).await;
+        let frame = read_frame(&bytes, &WireLimits::default()).expect("decode the shared frame");
+        let messages = frame
+            .kind_as_frame_message()
+            .and_then(|message| message.messages())
+            .expect("the embedded shared view produces frame operations");
+        assert!(
+            messages
+                .iter()
+                .filter_map(|message| message.operation()?.ui_as_live_mount())
+                .next()
+                .is_none(),
+            "embedded views do not mount remote channels on {platform:?}"
+        );
+        assert_eq!(frame_greeting_text(&frame, "local-hello"), "hello");
+        assert_eq!(frame_greeting_text(&frame, "shared-hello"), "hello");
+    }
+}
+
+fn frame_greeting_text<'a>(frame: &Frame<'a>, name: &str) -> &'a str {
+    let placements = frame
+        .kind_as_frame_message()
+        .and_then(|message| message.messages())
+        .expect("the shared view produces a frame message");
+    let operations = || {
+        placements
+            .iter()
+            .filter_map(|message| message.operation()?.ui_as_place())
+            .filter(|place| place.kind() == PlacementKind::FullView)
+            .filter_map(|place| place.operations())
+            .flat_map(|operations| operations.iter())
+    };
+    let mut matches = operations().filter_map(|operation| {
+        let id = operation.ui_as_set_prop()?;
+        (id.prop() == PropId::ID && id.value_as_text()?.v()? == name).then_some(id.node_id())
+    });
+    let node = matches
+        .next()
+        .expect("the shared view has the named element");
+    assert!(
+        matches.next().is_none(),
+        "the shared view has one element named {name}"
+    );
+    operations()
+        .filter_map(|operation| operation.ui_as_set_text())
+        .find(|text| text.node_id() == node)
+        .and_then(|text| text.text())
+        .expect("the named element has text")
 }

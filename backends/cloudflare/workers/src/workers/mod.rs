@@ -767,7 +767,7 @@ pub type CcObservabilityLogs = super::shared::EnabledObject2;
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct CcPublicApplication {
     /// `configuration` property.
-    pub configuration: Option<CcSandboxApplicationConfiguration>,
+    pub configuration: Option<CcSandboxStoredConfiguration>,
     /// `created_at` property.
     pub created_at: String,
     /// `durable_objects` property.
@@ -786,6 +786,8 @@ pub struct CcPublicApplication {
     pub observability: Option<CcObservability>,
     /// `rollout_active_grace_period` property.
     pub rollout_active_grace_period: Option<i64>,
+    /// `scheduling_policy` property.
+    pub scheduling_policy: Option<String>,
     /// `updated_at` property.
     pub updated_at: String,
     /// `version` property.
@@ -831,6 +833,66 @@ pub struct CcSandboxApplicationConfiguration {
     pub image: String,
     /// `instance_type` property.
     pub instance_type: Option<String>,
+}
+
+/// `CcSandboxRollout` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct CcSandboxRollout {
+    /// `id` property.
+    pub id: String,
+    /// `status` property.
+    pub status: String,
+    /// `target_configuration` property.
+    pub target_configuration: Option<CcSandboxApplicationConfiguration>,
+}
+
+/// `CcSandboxRolloutListResponse` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct CcSandboxRolloutListResponse {
+    /// `result` property.
+    pub result: Vec<CcSandboxRollout>,
+}
+
+/// `CcSandboxRolloutRequest` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct CcSandboxRolloutRequest {
+    /// `description` property.
+    pub description: String,
+    /// `step_percentage` property.
+    pub step_percentage: Option<i64>,
+    /// `strategy` property.
+    pub strategy: String,
+    /// `target_configuration` property.
+    pub target_configuration: CcSandboxApplicationConfiguration,
+}
+
+/// `CcSandboxRolloutResponse` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct CcSandboxRolloutResponse {
+    /// `result` property.
+    pub result: CcSandboxRollout,
+}
+
+/// `CcSandboxStoredConfiguration` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct CcSandboxStoredConfiguration {
+    /// `disk` property.
+    pub disk: Option<CcSandboxStoredDisk>,
+    /// `image` property.
+    pub image: String,
+    /// `instance_type` property.
+    pub instance_type: Option<String>,
+    /// `memory_mib` property.
+    pub memory_mib: Option<i64>,
+    /// `vcpu` property.
+    pub vcpu: Option<f64>,
+}
+
+/// `CcSandboxStoredDisk` type.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct CcSandboxStoredDisk {
+    /// `size_mb` property.
+    pub size_mb: Option<i64>,
 }
 
 /// `CcUpdateApplicationRequest` type.
@@ -5314,6 +5376,37 @@ pub struct PublicUpdateApplicationArgs {
     pub body: CcUpdateApplicationRequest,
 }
 
+/// Arguments for [`publicListSandboxRollouts_request`].
+#[derive(Debug, Clone, Default, Serialize, JsonHash)]
+pub struct PublicListSandboxRolloutsArgs {
+    /// Path parameter: `account_id`.
+    pub account_id: String,
+    /// Path parameter: `application_id`.
+    pub application_id: String,
+}
+
+/// Arguments for [`publicCreateSandboxRollout_request`].
+#[derive(Debug, Clone, Default, Serialize, JsonHash)]
+pub struct PublicCreateSandboxRolloutArgs {
+    /// Path parameter: `account_id`.
+    pub account_id: String,
+    /// Path parameter: `application_id`.
+    pub application_id: String,
+    /// Request body.
+    pub body: CcSandboxRolloutRequest,
+}
+
+/// Arguments for [`publicGetSandboxRollout_request`].
+#[derive(Debug, Clone, Default, Serialize, JsonHash)]
+pub struct PublicGetSandboxRolloutArgs {
+    /// Path parameter: `account_id`.
+    pub account_id: String,
+    /// Path parameter: `application_id`.
+    pub application_id: String,
+    /// Path parameter: `rollout_id`.
+    pub rollout_id: String,
+}
+
 /// Arguments for [`generateImageRegistryCredentials_request`].
 #[derive(Debug, Clone, Default, Serialize, JsonHash)]
 pub struct GenerateImageRegistryCredentialsArgs {
@@ -8729,6 +8822,151 @@ where
 
     builder = builder
         .body_json(&args.body)
+        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
+
+    if let Some(f) = builder_mod {
+        f(&mut builder);
+    }
+
+    super::shared::send_json(client.into(), builder.build()).await
+}
+
+// -----------------------------------------------------------------------------
+// GET /accounts/{account_id}/containers/applications/{application_id}/rollouts
+// -----------------------------------------------------------------------------
+
+/// GET /accounts/{account_id}/containers/applications/{application_id}/rollouts.
+///
+/// Takes a client and args, builds the request, optionally applies
+/// modifications, then sends it via `send_async().await`.
+///
+/// # Arguments
+///
+/// * `client` - HTTP client for making the request: a `DynNetClient`, or an `ApiClient` carrying the `BodyLimits` the response is read under
+/// * `args` - Request arguments (path params, query params, body)
+/// * `builder_mod` - Optional closure to modify the request builder (e.g., add headers)
+///
+/// # Example
+///
+/// ```ignore
+/// let response = public_list_sandbox_rollouts_request(client.clone(), &args, Some(|b: &mut PreparedRequestBuilder| {
+///     b.header("X-Custom-Header", "value");
+/// })).await?;
+/// ```
+pub async fn public_list_sandbox_rollouts_request<F>(
+    client: impl Into<super::shared::ApiClient>,
+    args: &PublicListSandboxRolloutsArgs,
+    base_url: &str,
+    builder_mod: Option<F>,
+) -> Result<ApiResponse<CcSandboxRolloutListResponse>, super::shared::ApiError>
+where
+    F: FnOnce(&mut PreparedRequestBuilder),
+{
+    let path = format!(
+        "/accounts/{}/containers/applications/{}/rollouts",
+        args.account_id, args.application_id
+    );
+    let endpoint_url = format!("{base_url}{path}");
+
+    let mut builder = PreparedRequestBuilder::get(&endpoint_url)
+        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
+
+    if let Some(f) = builder_mod {
+        f(&mut builder);
+    }
+
+    super::shared::send_json(client.into(), builder.build()).await
+}
+
+// -----------------------------------------------------------------------------
+// POST /accounts/{account_id}/containers/applications/{application_id}/rollouts
+// -----------------------------------------------------------------------------
+
+/// POST /accounts/{account_id}/containers/applications/{application_id}/rollouts.
+///
+/// Takes a client and args, builds the request, optionally applies
+/// modifications, then sends it via `send_async().await`.
+///
+/// # Arguments
+///
+/// * `client` - HTTP client for making the request: a `DynNetClient`, or an `ApiClient` carrying the `BodyLimits` the response is read under
+/// * `args` - Request arguments (path params, query params, body)
+/// * `builder_mod` - Optional closure to modify the request builder (e.g., add headers)
+///
+/// # Example
+///
+/// ```ignore
+/// let response = public_create_sandbox_rollout_request(client.clone(), &args, Some(|b: &mut PreparedRequestBuilder| {
+///     b.header("X-Custom-Header", "value");
+/// })).await?;
+/// ```
+pub async fn public_create_sandbox_rollout_request<F>(
+    client: impl Into<super::shared::ApiClient>,
+    args: &PublicCreateSandboxRolloutArgs,
+    base_url: &str,
+    builder_mod: Option<F>,
+) -> Result<ApiResponse<CcSandboxRolloutResponse>, super::shared::ApiError>
+where
+    F: FnOnce(&mut PreparedRequestBuilder),
+{
+    let path = format!(
+        "/accounts/{}/containers/applications/{}/rollouts",
+        args.account_id, args.application_id
+    );
+    let endpoint_url = format!("{base_url}{path}");
+
+    let mut builder = PreparedRequestBuilder::post(&endpoint_url)
+        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
+
+    builder = builder
+        .body_json(&args.body)
+        .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
+
+    if let Some(f) = builder_mod {
+        f(&mut builder);
+    }
+
+    super::shared::send_json(client.into(), builder.build()).await
+}
+
+// -----------------------------------------------------------------------------
+// GET /accounts/{account_id}/containers/applications/{application_id}/rollouts/{rollout_id}
+// -----------------------------------------------------------------------------
+
+/// GET /accounts/{account_id}/containers/applications/{application_id}/rollouts/{rollout_id}.
+///
+/// Takes a client and args, builds the request, optionally applies
+/// modifications, then sends it via `send_async().await`.
+///
+/// # Arguments
+///
+/// * `client` - HTTP client for making the request: a `DynNetClient`, or an `ApiClient` carrying the `BodyLimits` the response is read under
+/// * `args` - Request arguments (path params, query params, body)
+/// * `builder_mod` - Optional closure to modify the request builder (e.g., add headers)
+///
+/// # Example
+///
+/// ```ignore
+/// let response = public_get_sandbox_rollout_request(client.clone(), &args, Some(|b: &mut PreparedRequestBuilder| {
+///     b.header("X-Custom-Header", "value");
+/// })).await?;
+/// ```
+pub async fn public_get_sandbox_rollout_request<F>(
+    client: impl Into<super::shared::ApiClient>,
+    args: &PublicGetSandboxRolloutArgs,
+    base_url: &str,
+    builder_mod: Option<F>,
+) -> Result<ApiResponse<CcSandboxRolloutResponse>, super::shared::ApiError>
+where
+    F: FnOnce(&mut PreparedRequestBuilder),
+{
+    let path = format!(
+        "/accounts/{}/containers/applications/{}/rollouts/{}",
+        args.account_id, args.application_id, args.rollout_id
+    );
+    let endpoint_url = format!("{base_url}{path}");
+
+    let mut builder = PreparedRequestBuilder::get(&endpoint_url)
         .map_err(|e| super::shared::ApiError::RequestBuildFailed(e.to_string()))?;
 
     if let Some(f) = builder_mod {

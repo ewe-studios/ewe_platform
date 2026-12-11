@@ -91,7 +91,7 @@ fn into_error_trace_result_has_single_context_frame() {
 #[test]
 fn display_impl_shows_current_context() {
     let trace = ErrorTrace::new(SimpleError("visible"));
-    let display = format!("{}", trace);
+    let display = format!("{trace}");
 
     assert!(display.contains("visible"));
 }
@@ -102,7 +102,7 @@ fn display_on_enriched_trace_shows_top_context() {
         code: 500,
         message: "outer",
     });
-    let display = format!("{}", trace);
+    let display = format!("{trace}");
 
     assert!(display.contains("500"));
     assert!(display.contains("outer"));
@@ -123,7 +123,7 @@ fn from_error_trace_for_box_error() {
     let boxed: Box<dyn core::error::Error + Send + Sync> = trace.into();
 
     // The boxed error should display correctly.
-    let display = format!("{}", boxed);
+    let display = format!("{boxed}");
     assert!(display.contains("boxed"));
 }
 

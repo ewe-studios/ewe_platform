@@ -23,14 +23,28 @@ pub mod images;
 pub mod krun_config;
 pub mod limits;
 pub mod listen;
+/// Shared Cloudflare Access OAuth protocol.
+#[cfg(feature = "managed-oauth")]
+pub mod managed_oauth;
+/// Identity of a personal Cloudflare host and its authenticated client.
+pub mod personal_host;
 pub mod platform;
+pub use foundation_sandbox_release as release_catalog;
+pub use foundation_sandbox_release::release_name;
+/// Verify an authored preset service manifest before starting its executable.
+pub mod preset_startup;
 pub mod rpc;
+/// The portable sandbox build recipe grammar.
+pub mod sandboxfile;
 pub mod sequence;
 pub mod serde_helpers;
 pub mod services;
 pub mod spec;
 pub mod unpack;
 pub mod user;
+/// Publish verified modules through an authenticated project authority.
+pub mod worker_publication_client;
+pub mod worker_workload;
 
 /// The Cloudflare part of the platform. Feature 07 fills this module.
 #[cfg(feature = "cloudflare")]

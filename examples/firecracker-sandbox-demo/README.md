@@ -1,5 +1,7 @@
 # Firecracker command-line demo
 
+See the [operator how-to](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md) for direct commands and expected results.
+
 Build a Linux kernel and a guest image, then run two Firecracker guests with `agent_sandbox`.
 Each guest runs its own Python web service. The host reaches both services while they run.
 Each guest also resolves and reaches an external HTTPS endpoint.

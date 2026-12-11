@@ -1,0 +1,70 @@
+# How to run a Cloudflare container sandbox
+
+Use a deployed Worker control plane that offers a Linux container.
+Get its real Hypertext Transfer Protocol Secure (HTTPS) endpoint and a private sandbox caller token file.
+Use a compatible preview operator for the target subcommand in this guide.
+
+The caller token authorizes sandbox requests. Cloudflare account credentials authorize provisioning.
+See [Provision the Worker](../../../../infrastructure/sandbox_worker/README.md#deploy) to set up the service.
+
+## Client terminal
+
+Replace the example endpoint and token file. Use the image name configured by the deployment.
+
+```sh
+worker=https://sandbox.example.com
+token="$HOME/config/ewe_sandbox/trust/worker-token"
+id=$(ewe_sandbox create cloudflare container --connect "$worker" \
+  --token-file "$token" --image sandbox)
+ewe_sandbox exec --connect "$worker" --token-file "$token" "$id" -- /bin/echo hello
+ewe_sandbox stop --connect "$worker" --token-file "$token" "$id"
+```
+
+The guest prints `hello`. The stop ends the container sandbox.
+Keep the caller token out of command arguments and logs.
+If you provisioned a disposable deployment, remove its Worker and container application after the test.
+
+For agent turns, use the [Cloudflare model demo](../../../../examples/cf-sandbox-demo/README.md).
+For separate custom workloads, use the [Cloudflare project example](../../../../examples/cf-sandbox-project/README.md).
+See the [Cloudflare acceptance record](README.md#cloudflare) for deployment and local test coverage.
+
+## Create progress and disconnects
+
+Create streams progress until the sandbox is ready.
+When the Worker receives a disconnect signal, it cancels the pending Create.
+If the runtime omits the disconnect signal, the Durable Object idle alarm cleans up a pending container.
+`SANDBOX_IDLE_TIMEOUT_SECONDS` sets the idle budget. The default is 600 seconds.
+
+## Register a host protected by Cloudflare Access
+
+Enable Managed Open Authorization (OAuth) and allow the loopback redirect for the Access application.
+Use the exact Hypertext Transfer Protocol Secure (HTTPS) resource address from the application.
+
+```sh
+ewe_sandbox hosts add cloudflare personal --endpoint https://personal.example.com
+ewe_sandbox list --host personal
+```
+
+The operator opens the default browser on Linux, macOS, and Windows.
+Sign in with an account that the Access policy permits.
+After the browser returns to the operator, the operator verifies the control plane and saves a private credential.
+Later named commands renew an expired grant when the provider permits it.
+If the provider revokes the grant, repeat the registration command with the same name and address.
+The operator accepts the replacement grant only if the verified host identity still matches.
+
+For a control plane that uses an explicit bearer credential, add `--token-file PATH`.
+See [Cloudflare Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/).
+
+### Update an existing container
+
+Build the changed guest image and run the same project deployment command with its new tag.
+The provider starts a rolling update on the existing container application.
+It waits for Cloudflare to report the requested image, instance size, and a healthy instance.
+If the command stops, run it again with the same image.
+It resumes a matching update. A conflicting update returns an error and keeps its current owner.
+
+The Cloudflare scheduler must first distribute a newly published image.
+The default placement deadline is ten minutes. The default polling interval is two seconds.
+A project can configure both values with `SandboxLimits::with_cloudflare_placement`.
+Placement logs report scheduling, starting, healthy, and failed instance counts.
+The guest boot timeout applies after placement.

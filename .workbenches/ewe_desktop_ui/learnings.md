@@ -23,6 +23,9 @@
 | 19 | Cancelled tests can leave Xcode on the simulator | Story 01 | 2026-12-10 |
 | 20 | A visible greeting needs its native accessibility value | Story 01 | 2026-12-10 |
 | 21 | A sparse color sample can reject a painted window | Story 01 | 2026-12-10 |
+| 33 | Generated view names affect existing action references | Story 01 | 2026-12-11 |
+| 34 | CUDA combinations need the CUDA image | Linux package check | 2026-12-11 |
+| 35 | Swift build scripts need a running Valtron pool | Story 01 | 2026-12-11 |
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -313,3 +316,146 @@ An explicit integration test target puts the suite registration in Cargo.
 The desktop command uses the same target on each host.
 The Linux launcher forwards its arguments without a shell rewrite.
 The application fixtures own the screenshot names and assertions.
+
+## 29. The browser driver owns its runtime assets
+
+All three desktop jobs select the dedicated Cargo target.
+The target omits the browser driver, but the shared fixture still calls that driver by module name.
+The browser fixture now registers its runtime assets through the shared fixture contract.
+Android starter fixtures must also accept the report removal after each accessibility observation.
+
+## 30. Android package fixtures need scoped cleanup
+
+`Screen` already handles device launch, accessibility reports, and screenshots.
+The Hello driver still owned package installation, uninstallation, and reverse port forwarding.
+`InstalledPackage` and `ReverseForward` now preserve those resources across Hello observations.
+Their `close` methods use uncancelled cleanup commands. Scoped helpers clean up failed installation and work.
+The Android fixture keeps APK builds, theme assets, and greeting assertions.
+`EweTheme.fromAsset` already provides the reusable Kotlin theme loader, so the fixture needs no Kotlin move.
+
+## 31. A macOS capture has two window identity checks
+
+After the observer finds the requested elements, ScreenCaptureKit must list the window for that process.
+A second Accessibility enumeration must match the selected Accessibility element and window identifier.
+The previous error gave the same message for both failures.
+Separate errors preserve the checks and help identify which inventory changed.
+An observation timeout before capture gives neither result.
+
+## 32. The Hello fixture owns failure cleanup
+
+The Hello scenarios only need the host observation and the server greeting inputs.
+The drivers keep endpoints, release timing, frame operations, and request checks private.
+The asynchronous fixture harness waits for preparation before it runs the scenario.
+It also waits for driver cleanup before it reports a preparation error or scenario panic.
+The parity check uses the registered Cargo target source and reads scenario declarations from its direct local includes.
+A forced browser capture failure confirms that the fixture waits for the browser worker and stops the service.
+The first macOS remote run captures the splash and then times out. Its retry displays both greetings and the update in the original window.
+
+## 33. Generated view names affect existing action references
+
+The `view_defaults` attribute uses the implementing type name in snake case.
+Existing action references can depend on a different name.
+The Hello and mobile starter declarations use an explicit name to preserve those references.
+The attribute rejects a name argument when the implementation also declares `NAME`.
+
+## 34. CUDA combinations need the CUDA image
+
+The feature powerset checks combinations of package features.
+The generic Linux image lacks `nvcc`, the CUDA compiler.
+Four feature names select CUDA directly or through another feature.
+An exclusion for these four names retains the CPU combinations in the same job.
+Cargo Hack lists 8,989 commands before the exclusion and 910 after it.
+The hosted CUDA 12.9 image checks `testing,cuda,candle-cuda` and `testing,cuda_static`.
+The job links the combined CUDA test binaries. Device execution needs a graphics processing unit (GPU).
+
+The CPU job reaches multimedia tokenization and bitmap code after the exclusion.
+The pinned llama.cpp headers require the input byte length and return a bitmap with an optional video decoder.
+The bitmap wrapper releases both resources for video input because it accepts images and audio.
+The CUDA job also builds provider tests. Their llama server helper borrows the test context.
+
+The attention query passes a raw chunk pointer to llama.cpp.
+Its caller must supply a valid chunk pointer or null.
+The null case selects the default image behavior.
+
+## 35. Swift build scripts need a running Valtron pool
+
+Swift compilation uses the native process service from the task context.
+A Cargo build script initializes the Valtron pool with its host context before it runs the task.
+The build script watches the Swift sources. Cargo reruns the task when a watched source changes.
+A build script can package prebuilt Rust libraries without starting a nested Cargo build.
+
+Xcode adds a suffix to each named attachment in its result bundle.
+The exact screenshot names find no files. The name prefix and file extension select each screenshot.
+[Simulator screenshot issue](https://github.com/ewe-studios/ewe_platform/issues/1920)
+
+## 36. Credential tests can use the memory provider without Turso
+
+Cargo makes the Turso constructor available only with the Turso feature.
+The storage wrapper already accepts a memory provider.
+Apply the Turso gate to its three tests so the other credential checks run without default features.
+The legacy file loader uses a lazy future to start the read only when its caller polls the future.
+
+## 33. Capture the splash while the view body waits
+
+The initial desktop request expects response headers within five seconds.
+Holding the headers until a capture completes can exhaust that time.
+The desktop error text mentions the live stream. The reproduced failure occurs before a subscription starts.
+Sending the headers can satisfy the initial request while the first view frame waits for release.
+
+## Upstream GPUI package source
+
+The 0.3.0 package archives record commit `531fd5df2f7fb9c6f8406f885c5254dfa5755ba9` in their version control metadata.
+The platform package supplies font support and the X11 and Wayland backends.
+The macOS package forwards shader selection to `gpui_platform_apple`.
+The Apple package selects the shader build path, so the macOS dependency can enable that feature directly.
+The Windows backend enables Direct3D 11 by default.
+The upstream renderer requires `wgpu` 31. The Foundation renderer uses `wgpu` 30.
+The desktop tests use the existing named accessibility elements and window captures.
+The macOS server capture keeps the greeting positions and text wrapping from the earlier capture.
+The Linux observer suites verify window selection, named text, bounds, capture, and pixel samples in both display sessions.
+[Upstream source](https://github.com/zed-industries/gpui/tree/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9)
+
+## Read the initial desktop response outside the foreground executor
+
+The Windows network client uses a blocking body read when the socket has no readiness signal.
+The desktop renderer polls that read on the foreground executor after it opens the window.
+The observer cannot capture the waiting window until the read returns.
+The fixture releases the body only after it captures the splash, so the read reaches its deadline first.
+Run the initial frame read on the background executor. Mount the completed frame on the foreground executor.
+Both Windows scenarios then pass with the existing deadlines and request order.
+[Windows splash issue](https://github.com/ewe-studios/ewe_platform/issues/1936)
+
+## Match native command arguments in task tests
+
+The process command stores each argument as `OsString`.
+The fixture used `String` for the argument that triggers a failure.
+Rust cannot compare those types directly.
+Use `OsString` for the trigger to preserve the native argument representation.
+The Android build task creates a temporary child directory inside the path supplied by the context.
+The test fixture must create that parent directory before it calls the task.
+[Android build fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1949)
+[Task integration issue](https://github.com/ewe-studios/ewe_platform/issues/1945)
+
+## Keep both desktop observation entry points
+
+The inspection branch moves the earlier observer into the GPUI crate.
+The Hello fixture uses its own process adapter, the Rust Linux observer, and the shared Apple sources.
+The merge keeps those paths and the inspection process adapter.
+
+## Resolve Swift package sources from the canonical tree
+
+The Swift package declares its observation targets under `mobile/ios/Sources`.
+The Hello fixture used a second source copy from the retired desktop path.
+An empty directory in an older checkout can hide the copy failure.
+A tracked source export reproduces the failure and verifies the corrected staging path.
+[Clean fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1958)
+
+## Separate the target to avoid a build-script deadlock
+
+`gpui_platform_apple` 0.3.0 runs `cargo metadata` in its build script when no sibling `gpui` checkout exists.
+The parent Cargo process holds the package-cache lock for the whole build.
+The nested metadata waits for the same lock. The build stops.
+A separate target directory plus the shared Cargo cache and `CARGO_NET_OFFLINE=true` clears the deadlock.
+The build script completes, and the two iOS Hello cases pass.
+The shared target still deadlocks. The root cause stays in [issue #1968](https://github.com/ewe-studios/ewe_platform/issues/1968).
+The older Apple file system (HFS+) volume can unmount during a build. A stuck `mount_hfs` cannot be killed. Remount or reboot, then verify the volume.

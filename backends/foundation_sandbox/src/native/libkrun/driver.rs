@@ -21,12 +21,15 @@ use foundation_context::Ctx;
 use foundation_core::valtron::{execute, task, TaskStatus};
 use futures::future::{select, Either};
 
+use crate::native::driver_files::{
+    file_error, files, path_exists, remove_run_dir_logged, tail, writable_root_lock, write_run_file,
+};
 use crate::shared::driver::{
     Capabilities, CreateProgress, HostCheck, HostReport, LaunchStream, SandboxDriver,
     SlaveEndpoint, StoredRecord, Substrate, SubstrateExit, SubstrateHandle,
 };
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::{ChildProcess, HostFs, ProcessExit, ProcessSpec, SandboxHost};
+use crate::shared::host::{ChildProcess, ProcessExit, ProcessSpec, SandboxHost};
 use crate::shared::ids::{check_socket_path, DriverId, SandboxId};
 use crate::shared::krun_config::{
     KrunDisk, KrunMount, KrunProbe, KrunRunnerConfig, KRUN_LOG_LEVEL_WARN,
@@ -37,6 +40,7 @@ use crate::shared::spec::{
     SandboxSpec,
 };
 use crate::shared::BoxFuture;
+use foundation_nativeapis::native::vfs::{native_fs::NativeFileLock, NativeFs};
 
 /// The vsock port that the slave listens on.
 pub const SLAVE_VSOCK_PORT: u32 = 1024;
@@ -163,7 +167,7 @@ pub struct KrunPlan {
     /// The started runner, after the first `Spawn` step.
     pub started: Option<KrunStarted>,
     /// The exclusive lock on a writable image. It is held until `cleanup`.
-    pub lock: Option<Arc<crate::shared::host::FileLock>>,
+    pub lock: Option<Arc<NativeFileLock>>,
 }
 
 /// One started runner process.
@@ -252,17 +256,13 @@ pub async fn krun_launch(
     Some(next)
 }
 
-#[allow(
-    clippy::unused_async,
-    reason = "the #[task] transition is async; the prepare step is a short sync call"
-)]
 async fn prepare(
     ctx: Ctx,
     id: SandboxId,
     spec: SandboxSpec,
     log_level: u32,
 ) -> (KrunLaunch, Status) {
-    match prepare_plan(&ctx, &id, &spec, log_level) {
+    match prepare_plan(&ctx, &id, &spec, log_level).await {
         Ok(plan) => (
             KrunLaunch::Spawn { ctx, plan },
             TaskStatus::Pending(CreateProgress::Preparing),
@@ -271,13 +271,9 @@ async fn prepare(
     }
 }
 
-#[allow(
-    clippy::unused_async,
-    reason = "the #[task] transition is async; the spawn step is a short sync boundary call"
-)]
 async fn spawn(ctx: Ctx, mut plan: KrunPlan) -> (KrunLaunch, Status) {
     if plan.started.is_some() {
-        return ready(&ctx, plan);
+        return ready(&ctx, plan).await;
     }
     let Ok(host) = SandboxHost::from_ctx(&ctx) else {
         // The host bundle is gone, so no file system is left to clean up with.
@@ -290,21 +286,23 @@ async fn spawn(ctx: Ctx, mut plan: KrunPlan) -> (KrunLaunch, Status) {
             TaskStatus::Ready(Err(SandboxError::HostNotConfigured.into())),
         );
     };
-    match spawn_runner(&host, &mut plan) {
+    match spawn_runner(&host, &mut plan).await {
         Ok(()) => (
             KrunLaunch::Spawn { ctx, plan },
             TaskStatus::Pending(CreateProgress::SubstrateStarted),
         ),
         Err(error) => {
-            remove_dir_logged(&host.fs, &plan.run_dir);
+            if let Ok(files) = files(&ctx) {
+                remove_run_dir_logged(&files, plan.run_dir).await;
+            }
             (KrunLaunch::Done, TaskStatus::Ready(Err(error)))
         }
     }
 }
 
 /// Builds the substrate after the runner started.
-fn ready(ctx: &Ctx, plan: KrunPlan) -> (KrunLaunch, Status) {
-    let Ok(host) = SandboxHost::from_ctx(ctx) else {
+async fn ready(ctx: &Ctx, plan: KrunPlan) -> (KrunLaunch, Status) {
+    let Ok(files) = files(ctx) else {
         tracing::warn!(
             run_dir = %plan.run_dir.display(),
             "cannot remove the run directory: the sandbox host is not configured"
@@ -323,7 +321,7 @@ fn ready(ctx: &Ctx, plan: KrunPlan) -> (KrunLaunch, Status) {
         ..
     } = plan;
     let Some(started) = started else {
-        remove_dir_logged(&host.fs, &run_dir);
+        remove_run_dir_logged(&files, run_dir).await;
         let error: SandboxResult<Substrate> = Err(SandboxError::Io {
             op: "build the substrate".to_string(),
             message: "the runner process is missing".to_string(),
@@ -335,19 +333,13 @@ fn ready(ctx: &Ctx, plan: KrunPlan) -> (KrunLaunch, Status) {
     let handle = KrunHandle::new(
         ctx.clone(),
         started.child,
-        host.fs.clone(),
+        files,
         run_dir.clone(),
         started.lifeline,
         lock,
     );
     #[cfg(not(target_os = "macos"))]
-    let handle = KrunHandle::new(
-        ctx.clone(),
-        started.child,
-        host.fs.clone(),
-        run_dir.clone(),
-        lock,
-    );
+    let handle = KrunHandle::new(ctx.clone(), started.child, files, run_dir.clone(), lock);
     let substrate = Substrate {
         endpoint: SlaveEndpoint::Unix {
             path: run_dir.join("slave.sock"),
@@ -370,12 +362,9 @@ impl SandboxDriver for LibkrunDriver {
     fn default_root(&self, ctx: Ctx) -> BoxFuture<'_, SandboxResult<RootFs>> {
         Box::pin(async move {
             let host = SandboxHost::from_ctx(&ctx)?;
-            let store = crate::native::artifacts::ArtifactStore::new(
-                ctx,
-                Arc::clone(&host.fs),
-                host.config.cache_dir.clone(),
-            )
-            .with_limits(host.config.artifact_limits.clone());
+            let store =
+                crate::native::artifacts::ArtifactStore::new(ctx, host.config.cache_dir.clone())
+                    .with_limits(host.config.artifact_limits.clone());
             store
                 .alpine_rootfs_dir(GuestArch::host())
                 .await
@@ -383,12 +372,24 @@ impl SandboxDriver for LibkrunDriver {
         })
     }
 
+    fn check_kernel(
+        &self,
+        ctx: Ctx,
+        kernel: Option<crate::shared::spec::KernelSource>,
+    ) -> BoxFuture<'_, SandboxResult<()>> {
+        use crate::shared::spec::KernelSource;
+        Box::pin(async move {
+            if matches!(kernel, Some(KernelSource::Path(_) | KernelSource::Named(_))) {
+                let host = SandboxHost::from_ctx(&ctx)?;
+                resolve_kernel(&ctx, &host, kernel.as_ref()).await?;
+            }
+            Ok(())
+        })
+    }
+
     fn probe(&self, ctx: Ctx) -> BoxFuture<'static, HostReport> {
         Box::pin(async move {
-            // One deadline for every host program: `probe` waits no longer than
-            // `rpc_timeout` (invariant I9).
-            let deadline = ctx.clock().now() + SandboxLimits::default().rpc_timeout;
-            let Ok(host) = SandboxHost::from_ctx(&ctx) else {
+            let (Ok(host), Ok(files)) = (SandboxHost::from_ctx(&ctx), files(&ctx)) else {
                 return HostReport {
                     driver: DriverId::Libkrun,
                     usable: false,
@@ -400,15 +401,20 @@ impl SandboxDriver for LibkrunDriver {
                     capabilities: capabilities(0, false),
                 };
             };
+            let started = ctx.clock().now();
+            let deadline = started
+                .checked_add(host.config.libkrun_probe_timeout)
+                .unwrap_or(started);
             let mut checks = Vec::new();
 
             let hypervisor = check_hypervisor(&ctx, &host, deadline).await;
             checks.push(hypervisor);
 
             let runner_path = host.config.krun_runner_path.clone();
-            let runner_present = runner_path
-                .as_ref()
-                .is_some_and(|path| host.fs.exists(path));
+            let runner_present = match &runner_path {
+                Some(path) => path_exists(&files, path).await,
+                None => false,
+            };
             checks.push(HostCheck {
                 name: "runner".to_string(),
                 ok: runner_present,
@@ -432,10 +438,13 @@ impl SandboxDriver for LibkrunDriver {
                 name: "libkrun".to_string(),
                 ok: probe.is_ok(),
                 message: match &probe {
-                    Ok(found) => {
+                    Ok((found, elapsed_ms)) => {
                         max_vcpus = found.max_vcpus;
                         blk = found.blk;
-                        format!("{} with at most {} vCPUs", found.library, found.max_vcpus)
+                        format!(
+                            "{} with at most {} vCPUs ({elapsed_ms} ms)",
+                            found.library, found.max_vcpus
+                        )
                     }
                     Err(reason) => reason.clone(),
                 },
@@ -446,19 +455,21 @@ impl SandboxDriver for LibkrunDriver {
             checks.push(HostCheck {
                 name: "blk".to_string(),
                 ok: blk,
-                message: if blk {
-                    "the library has block device support".to_string()
-                } else {
-                    "the library has no block device support: build libkrun with `BLK=1`"
-                        .to_string()
+                message: match &probe {
+                    Ok((found, _)) if found.blk => {
+                        "the library has block device support".to_string()
+                    }
+                    Ok(_) => "the library has no block device support: build libkrun with `BLK=1`"
+                        .to_string(),
+                    Err(_) => "block device support is unknown because the library probe failed"
+                        .to_string(),
                 },
             });
 
-            let slave_present = host
-                .config
-                .slave_path
-                .as_ref()
-                .is_some_and(|path| host.fs.exists(path));
+            let slave_present = match &host.config.slave_path {
+                Some(path) => path_exists(&files, path).await,
+                None => false,
+            };
             let arch = GuestArch::host();
             checks.push(HostCheck {
                 name: "slave".to_string(),
@@ -523,10 +534,11 @@ impl SandboxDriver for LibkrunDriver {
         let id = record.id.clone();
         Box::pin(async move {
             let host = SandboxHost::from_ctx(&ctx)?;
-            let run_dir = host.run_root()?.join(id.as_str());
-            if host.fs.exists(&run_dir) {
-                host.fs.remove_dir_all(&run_dir)?;
-            }
+            let run_dir = host.run_root(&ctx).await?.join(id.as_str());
+            files(&ctx)?
+                .remove_directory_tree_async(run_dir)
+                .await
+                .map_err(|error| file_error("remove libkrun run directory", error))?;
             Ok(None)
         })
     }
@@ -541,14 +553,14 @@ impl SandboxDriver for LibkrunDriver {
     clippy::type_complexity,
     reason = "the four values are the root of the design, and a named record would only rename them"
 )]
-fn resolve_root(
-    host: &SandboxHost,
+async fn resolve_root(
+    files: &NativeFs,
     spec: &SandboxSpec,
 ) -> SandboxResult<(
     Option<KrunMount>,
     Vec<KrunDisk>,
     RootSetup,
-    Option<Arc<crate::shared::host::FileLock>>,
+    Option<Arc<NativeFileLock>>,
 )> {
     match &spec.rootfs {
         RootFs::Directory(path) => {
@@ -559,7 +571,7 @@ fn resolve_root(
                 }
                 .into());
             }
-            if !host.fs.exists(path) {
+            if !path_exists(files, path).await {
                 return Err(SandboxError::InvalidSpec {
                     field: "rootfs".to_string(),
                     reason: format!("the root directory {} does not exist", path.display()),
@@ -583,24 +595,14 @@ fn resolve_root(
             ))
         }
         RootFs::Ext4Image(path) => {
-            if !host.fs.exists(path) {
+            if !path_exists(files, path).await {
                 return Err(SandboxError::BinaryNotFound {
                     name: path.display().to_string(),
                 }
                 .into());
             }
             let lock = if spec.root_mode == RootMode::Writable {
-                let lock = host
-                    .fs
-                    .lock_exclusive(path)
-                    .map_err(|_| SandboxError::InvalidSpec {
-                        field: "rootfs".to_string(),
-                        reason: format!(
-                            "the image {} is used by another writable sandbox",
-                            path.display()
-                        ),
-                    })?;
-                Some(Arc::new(lock))
+                Some(writable_root_lock(files, path).await?)
             } else {
                 None
             };
@@ -628,19 +630,23 @@ fn resolve_root(
     }
 }
 
-fn resolve_kernel(
+async fn resolve_kernel(
     ctx: &Ctx,
     host: &SandboxHost,
     source: Option<&crate::shared::spec::KernelSource>,
 ) -> SandboxResult<Option<PathBuf>> {
     use crate::shared::spec::{GuestArch, KernelSource};
 
+    let files = files(ctx)?;
     let path = match source {
-        Some(KernelSource::Path(path)) => host.fs.canonicalize(path)?,
-        Some(KernelSource::Named(name)) => named_kernel(ctx, host, name)?,
+        Some(KernelSource::Path(path)) => path.clone(),
+        Some(KernelSource::Named(name)) => named_kernel(ctx, host, name).await?,
         None | Some(KernelSource::Default) => return Ok(None),
     };
-    let header = host.fs.read(&path, 64)?;
+    let header = files
+        .read_file_prefix_async(path.clone(), 64)
+        .await
+        .map_err(|error| file_error("read libkrun kernel header", error))?;
     let matches_format = match GuestArch::host() {
         GuestArch::Aarch64 => header.get(56..60) == Some(b"ARM\x64"),
         GuestArch::X86_64 => {
@@ -658,17 +664,22 @@ fn resolve_kernel(
         }
         .into());
     }
-    Ok(Some(path))
+    files
+        .canonicalize_path_async(path)
+        .await
+        .map(Some)
+        .map_err(|error| file_error("resolve libkrun kernel path", error).into())
 }
 
 #[cfg(feature = "artifacts")]
-fn named_kernel(ctx: &Ctx, host: &SandboxHost, name: &str) -> SandboxResult<PathBuf> {
+async fn named_kernel(ctx: &Ctx, host: &SandboxHost, name: &str) -> SandboxResult<PathBuf> {
     use crate::native::artifacts::{kernelfile::KernelDriver, ArtifactStore};
     use crate::shared::spec::GuestArch;
 
-    let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), host.config.cache_dir.clone());
+    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
     store
-        .named_kernel(name, KernelDriver::Libkrun, GuestArch::host())?
+        .named_kernel(name, KernelDriver::Libkrun, GuestArch::host())
+        .await?
         .map(|(path, _)| path)
         .ok_or_else(|| {
             SandboxError::BinaryNotFound {
@@ -679,42 +690,51 @@ fn named_kernel(ctx: &Ctx, host: &SandboxHost, name: &str) -> SandboxResult<Path
 }
 
 #[cfg(not(feature = "artifacts"))]
-fn named_kernel(_ctx: &Ctx, _host: &SandboxHost, name: &str) -> SandboxResult<PathBuf> {
-    Err(SandboxError::InvalidSpec {
+async fn named_kernel(_ctx: &Ctx, _host: &SandboxHost, name: &str) -> SandboxResult<PathBuf> {
+    std::future::ready(Err(SandboxError::InvalidSpec {
         field: "kernel".to_string(),
         reason: format!("this build cannot resolve the named kernel {name}; give a file path"),
     }
-    .into())
+    .into()))
+    .await
 }
 
 /// Resolves every file of one virtual machine and makes its run directory.
-fn prepare_plan(
+async fn prepare_plan(
     ctx: &Ctx,
     id: &SandboxId,
     spec: &SandboxSpec,
     log_level: u32,
 ) -> SandboxResult<KrunPlan> {
     let host = SandboxHost::from_ctx(ctx)?;
-    let kernel = resolve_kernel(ctx, &host, spec.kernel.as_ref())?;
-    let (user_root, disks, root, lock) = resolve_root(&host, spec)?;
+    let files = files(ctx)?;
+    let kernel = resolve_kernel(ctx, &host, spec.kernel.as_ref()).await?;
+    let (user_root, disks, root, lock) = resolve_root(&files, spec).await?;
     let runner = resolve_program(
-        &host,
+        &files,
         host.config.krun_runner_path.as_deref(),
         "agent_sandbox krun",
-    )?;
+    )
+    .await?;
     let slave = resolve_program(
-        &host,
+        &files,
         host.config.slave_path.as_deref(),
         "agent_sandbox guest",
-    )?;
-    let run_dir = host.run_root()?.join(id.as_str());
+    )
+    .await?;
+    let run_dir = host.run_root(ctx).await?.join(id.as_str());
     let boot_root = run_dir.join("root");
 
-    let prepared = (|| -> SandboxResult<(KrunRunnerConfig, Vec<GuestMount>)> {
-        host.fs.create_dir_all(&run_dir, 0o700)?;
-        host.fs.create_dir_all(&boot_root, 0o700)?;
+    let prepared = async {
+        files
+            .create_directory_tree_async(boot_root.clone(), 0o700)
+            .await
+            .map_err(|error| file_error("create libkrun boot root", error))?;
         for directory in BOOT_ROOT_DIRS {
-            host.fs.create_dir_all(&boot_root.join(directory), 0o755)?;
+            files
+                .create_directory_tree_async(boot_root.join(directory), 0o755)
+                .await
+                .map_err(|error| file_error("create libkrun boot directory", error))?;
         }
         check_socket_path(&run_dir.join("slave.sock"))?;
 
@@ -748,15 +768,19 @@ fn prepare_plan(
             mounts: krun_mounts,
             disks: disks.clone(),
             log_level,
+            slave_log_level: ctx
+                .get::<crate::native::SlaveLogLevel>()
+                .map(|level| level.0.to_string()),
             lifeline_fd: lifeline_fd(),
         };
         let json = serde_json::to_vec_pretty(&config).map_err(|error| SandboxError::Io {
             op: "encode krun.json".to_string(),
             message: error.to_string(),
         })?;
-        host.fs.write(&run_dir.join("krun.json"), &json)?;
-        Ok((config, guest_mounts))
-    })();
+        write_run_file(&files, &run_dir.join("krun.json"), json).await?;
+        Ok::<_, foundation_errstacks::ErrorTrace<SandboxError>>((config, guest_mounts))
+    }
+    .await;
 
     match prepared {
         Ok((config, mounts)) => {
@@ -777,7 +801,7 @@ fn prepare_plan(
             })
         }
         Err(error) => {
-            remove_dir_logged(&host.fs, &run_dir);
+            remove_run_dir_logged(&files, run_dir).await;
             Err(error)
         }
     }
@@ -812,8 +836,8 @@ fn runner_env(config: &KrunRunnerConfig) -> Vec<(String, String)> {
 }
 
 /// Resolves one configured program and checks that it exists.
-fn resolve_program(
-    host: &SandboxHost,
+async fn resolve_program(
+    files: &NativeFs,
     configured: Option<&Path>,
     name: &str,
 ) -> SandboxResult<PathBuf> {
@@ -822,7 +846,7 @@ fn resolve_program(
         .ok_or_else(|| SandboxError::BinaryNotFound {
             name: name.to_string(),
         })?;
-    if !host.fs.exists(&path) {
+    if !path_exists(files, &path).await {
         return Err(SandboxError::BinaryNotFound {
             name: path.display().to_string(),
         }
@@ -832,7 +856,7 @@ fn resolve_program(
 }
 
 /// Starts the runner process of one plan.
-fn spawn_runner(host: &SandboxHost, plan: &mut KrunPlan) -> SandboxResult<()> {
+async fn spawn_runner(host: &SandboxHost, plan: &mut KrunPlan) -> SandboxResult<()> {
     let (extra_fds, lifeline) = make_lifeline()?;
     let args = vec!["krun".to_string(), plan.config_path().display().to_string()];
     let spec = ProcessSpec {
@@ -846,7 +870,7 @@ fn spawn_runner(host: &SandboxHost, plan: &mut KrunPlan) -> SandboxResult<()> {
         kill_with_parent: cfg!(target_os = "linux"),
         extra_fds,
     };
-    let child = host.processes.spawn(spec)?;
+    let child = host.processes.spawn(spec).await?;
     plan.started = Some(KrunStarted {
         child: Arc::from(child),
         lifeline,
@@ -899,17 +923,6 @@ fn make_lifeline() -> SandboxResult<(Vec<(i32, std::os::fd::OwnedFd)>, Lifeline)
     Ok((Vec::new(), ()))
 }
 
-/// Removes one private directory and reports a failure.
-fn remove_dir_logged(fs: &Arc<dyn HostFs>, path: &Path) {
-    if let Err(error) = fs.remove_dir_all(path) {
-        tracing::warn!(
-            path = %path.display(),
-            error = %error,
-            "cannot remove a private directory of the sandbox"
-        );
-    }
-}
-
 /// Maps a runner exit code to its error (feature 09, section 3.5).
 #[must_use]
 pub fn krun_exit_error(code: Option<i32>, log_tail: Vec<u8>) -> SandboxError {
@@ -943,20 +956,18 @@ pub fn krun_exit_error(code: Option<i32>, log_tail: Vec<u8>) -> SandboxError {
 }
 
 /// The last `max` bytes of `console.log`.
-#[must_use]
-pub fn read_log_tail(fs: &Arc<dyn HostFs>, run_dir: &Path, max: usize) -> Vec<u8> {
-    fs.tail(&run_dir.join("console.log"), max)
-        .unwrap_or_default()
+pub async fn read_log_tail(fs: &NativeFs, run_dir: &Path, max: usize) -> Vec<u8> {
+    tail(fs, run_dir.join("console.log"), max).await
 }
 
 /// The handle of one runner process.
 pub struct KrunHandle {
     ctx: Ctx,
     child: Arc<dyn ChildProcess>,
-    fs: Arc<dyn HostFs>,
+    fs: Arc<NativeFs>,
     run_dir: PathBuf,
     forced: AtomicBool,
-    lock: Mutex<Option<Arc<crate::shared::host::FileLock>>>,
+    lock: Mutex<Option<Arc<NativeFileLock>>>,
     #[cfg(target_os = "macos")]
     lifeline: Mutex<Option<std::os::fd::OwnedFd>>,
 }
@@ -968,10 +979,10 @@ impl KrunHandle {
     pub fn new(
         ctx: Ctx,
         child: Arc<dyn ChildProcess>,
-        fs: Arc<dyn HostFs>,
+        fs: Arc<NativeFs>,
         run_dir: PathBuf,
         lifeline: Lifeline,
-        lock: Option<Arc<crate::shared::host::FileLock>>,
+        lock: Option<Arc<NativeFileLock>>,
     ) -> Self {
         Self {
             ctx,
@@ -991,9 +1002,9 @@ impl KrunHandle {
     pub fn new(
         ctx: Ctx,
         child: Arc<dyn ChildProcess>,
-        fs: Arc<dyn HostFs>,
+        fs: Arc<NativeFs>,
         run_dir: PathBuf,
-        lock: Option<Arc<crate::shared::host::FileLock>>,
+        lock: Option<Arc<NativeFileLock>>,
     ) -> Self {
         Self {
             ctx,
@@ -1092,7 +1103,7 @@ impl SubstrateHandle for KrunHandle {
     }
 
     fn log_tail(&self, max: usize) -> BoxFuture<'_, Vec<u8>> {
-        Box::pin(async move { read_log_tail(&self.fs, &self.run_dir, max) })
+        Box::pin(read_log_tail(&self.fs, &self.run_dir, max))
     }
 
     fn cleanup(&self) -> BoxFuture<'_, SandboxResult<()>> {
@@ -1107,10 +1118,10 @@ impl SubstrateHandle for KrunHandle {
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner)
                 .take();
-            if self.fs.exists(&self.run_dir) {
-                self.fs.remove_dir_all(&self.run_dir)?;
-            }
-            Ok(())
+            self.fs
+                .remove_directory_tree_async(self.run_dir.clone())
+                .await
+                .map_err(|error| file_error("remove libkrun run directory", error).into())
         })
     }
 
@@ -1127,8 +1138,11 @@ impl SubstrateHandle for KrunHandle {
 async fn check_hypervisor(ctx: &Ctx, host: &SandboxHost, deadline: Instant) -> HostCheck {
     #[cfg(target_os = "linux")]
     {
-        let _ = (ctx, deadline);
-        let ok = host.fs.is_openable_read_write(Path::new("/dev/kvm"));
+        let _ = (host, deadline);
+        let ok = match files(ctx) {
+            Ok(files) => crate::native::driver_files::kvm_is_openable(&files).await,
+            Err(_) => false,
+        };
         HostCheck {
             name: "hypervisor".to_string(),
             ok,
@@ -1143,33 +1157,40 @@ async fn check_hypervisor(ctx: &Ctx, host: &SandboxHost, deadline: Instant) -> H
     }
     #[cfg(target_os = "macos")]
     {
-        let arch_ok = cfg!(target_arch = "aarch64");
-        let supported = if arch_ok {
+        let result = if cfg!(target_arch = "aarch64") {
             let args = vec!["-n".to_string(), "kern.hv_support".to_string()];
-            run_capture(ctx, host, PathBuf::from("/usr/sbin/sysctl"), args, deadline)
-                .await
-                .and_then(|(code, output)| {
-                    if code != Some(0) {
-                        return None;
-                    }
-                    String::from_utf8(output)
-                        .ok()
-                        .map(|text| text.trim() == "1")
-                })
-                .unwrap_or(false)
+            run_capture(
+                ctx,
+                host,
+                "hypervisor",
+                PathBuf::from("/usr/sbin/sysctl"),
+                args,
+                deadline,
+            )
+            .await
+            .and_then(|capture| {
+                if capture.code != Some(0) {
+                    return Err(format!(
+                        "hypervisor probe exited with {:?} after {} ms",
+                        capture.code, capture.elapsed_ms
+                    ));
+                }
+                let supported = String::from_utf8_lossy(&capture.output).trim() == "1";
+                let message = if supported {
+                    "the hypervisor is available"
+                } else {
+                    "sysctl kern.hv_support is not 1"
+                };
+                Ok((supported, format!("{message} ({} ms)", capture.elapsed_ms)))
+            })
         } else {
-            false
+            Err("libkrun needs Apple silicon on macOS".to_string())
         };
+        let (ok, message) = result.unwrap_or_else(|reason| (false, reason));
         HostCheck {
             name: "hypervisor".to_string(),
-            ok: arch_ok && supported,
-            message: if !arch_ok {
-                "libkrun needs Apple silicon on macOS".to_string()
-            } else if supported {
-                "the hypervisor is available".to_string()
-            } else {
-                "sysctl kern.hv_support is not 1".to_string()
-            },
+            ok,
+            message,
         }
     }
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
@@ -1207,7 +1228,11 @@ async fn check_runner_signed(ctx: &Ctx, host: &SandboxHost, deadline: Instant) -
                 message: "no runner program configured".to_string(),
             };
         };
-        if !host.fs.exists(&runner) {
+        let present = match files(ctx) {
+            Ok(files) => path_exists(&files, &runner).await,
+            Err(_) => false,
+        };
+        if !present {
             return HostCheck {
                 name: "runner_signed".to_string(),
                 ok: false,
@@ -1220,28 +1245,46 @@ async fn check_runner_signed(ctx: &Ctx, host: &SandboxHost, deadline: Instant) -
             "-".to_string(),
             runner.display().to_string(),
         ];
-        let signed = run_capture(
+        let result = run_capture(
             ctx,
             host,
+            "runner_signed",
             PathBuf::from("/usr/bin/codesign"),
             args,
             deadline,
         )
-        .await
-        .is_some_and(|(_code, output)| {
-            String::from_utf8_lossy(&output).contains("com.apple.security.hypervisor")
-        });
+        .await;
+        let (ok, message) = match result {
+            Ok(capture) if capture.code != Some(0) => (
+                false,
+                format!(
+                    "runner signature probe exited with {:?} after {} ms",
+                    capture.code, capture.elapsed_ms,
+                ),
+            ),
+            Ok(capture) => {
+                let signed = String::from_utf8_lossy(&capture.output)
+                    .contains("com.apple.security.hypervisor");
+                let message = if signed {
+                    format!(
+                        "the runner has the hypervisor entitlement ({} ms)",
+                        capture.elapsed_ms
+                    )
+                } else {
+                    format!(
+                        "{} has no hypervisor entitlement: run `mise run sandbox:krun` ({} ms)",
+                        runner.display(),
+                        capture.elapsed_ms,
+                    )
+                };
+                (signed, message)
+            }
+            Err(reason) => (false, reason),
+        };
         HostCheck {
             name: "runner_signed".to_string(),
-            ok: signed,
-            message: if signed {
-                "the runner has the hypervisor entitlement".to_string()
-            } else {
-                format!(
-                    "{} has no hypervisor entitlement: run `mise run sandbox:krun`",
-                    runner.display()
-                )
-            },
+            ok,
+            message,
         }
     }
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
@@ -1260,7 +1303,7 @@ async fn probe_library(
     ctx: &Ctx,
     host: &SandboxHost,
     deadline: Instant,
-) -> Result<KrunProbe, String> {
+) -> Result<(KrunProbe, u128), String> {
     let runner = host
         .config
         .krun_runner_path
@@ -1271,39 +1314,73 @@ async fn probe_library(
         args.push("--libkrun".to_string());
         args.push(library.display().to_string());
     }
-    let Some((code, output)) = run_capture(ctx, host, runner.clone(), args, deadline).await else {
+    let capture = run_capture(ctx, host, "libkrun", runner.clone(), args, deadline).await?;
+    if capture.code != Some(0) {
         return Err(format!(
-            "{} --probe did not finish before the probe deadline",
-            runner.display()
-        ));
-    };
-    if code != Some(0) {
-        return Err(format!(
-            "{} --probe exited with {code:?}: {}",
+            "{} --probe exited with {:?} after {} ms: {}",
             runner.display(),
-            String::from_utf8_lossy(&output)
+            capture.code,
+            capture.elapsed_ms,
+            String::from_utf8_lossy(&capture.output),
         ));
     }
-    String::from_utf8_lossy(&output)
+    String::from_utf8_lossy(&capture.output)
         .lines()
         .find_map(|line| serde_json::from_str::<KrunProbe>(line.trim()).ok())
-        .ok_or_else(|| format!("{} --probe printed no JSON line", runner.display()))
+        .map(|probe| (probe, capture.elapsed_ms))
+        .ok_or_else(|| {
+            format!(
+                "{} --probe printed no JSON line after {} ms",
+                runner.display(),
+                capture.elapsed_ms
+            )
+        })
 }
 
-/// Runs one host program and reads a bounded part of its output.
-///
-/// `None` means that the program did not end before `deadline`, or that the host
-/// could not start it.
+struct CapturedProbe {
+    code: Option<i32>,
+    output: Vec<u8>,
+    elapsed_ms: u128,
+}
+
+/// Run one host check and report the time and any failure at that stage.
 async fn run_capture(
+    ctx: &Ctx,
+    host: &SandboxHost,
+    check: &'static str,
+    program: PathBuf,
+    args: Vec<String>,
+    deadline: Instant,
+) -> Result<CapturedProbe, String> {
+    let started = ctx.clock().now();
+    let result = capture_output(ctx, host, program, args, deadline).await;
+    let elapsed_ms = ctx
+        .clock()
+        .now()
+        .saturating_duration_since(started)
+        .as_millis();
+    result
+        .map(|(code, output)| CapturedProbe {
+            code,
+            output,
+            elapsed_ms,
+        })
+        .map_err(|failure| format!("{check} {failure} after {elapsed_ms} ms"))
+}
+
+async fn capture_output(
     ctx: &Ctx,
     host: &SandboxHost,
     program: PathBuf,
     args: Vec<String>,
     deadline: Instant,
-) -> Option<(Option<i32>, Vec<u8>)> {
-    let dir = probe_dir(ctx, host)?;
+) -> Result<(Option<i32>, Vec<u8>), &'static str> {
+    let files = files(ctx).map_err(|_| "could not open the host filesystem")?;
+    let dir = probe_dir(ctx, host)
+        .await
+        .ok_or("could not prepare the probe directory")?;
     let result = run_in(ctx, host, program, args, deadline, &dir).await;
-    remove_dir_logged(&host.fs, &dir);
+    remove_run_dir_logged(&files, dir).await;
     result
 }
 
@@ -1315,10 +1392,10 @@ async fn run_in(
     args: Vec<String>,
     deadline: Instant,
     dir: &Path,
-) -> Option<(Option<i32>, Vec<u8>)> {
-    let remaining = deadline.saturating_duration_since(ctx.clock().now());
-    if remaining.is_zero() {
-        return None;
+) -> Result<(Option<i32>, Vec<u8>), &'static str> {
+    let timed_out = "did not finish before the probe deadline";
+    if deadline <= ctx.clock().now() {
+        return Err(timed_out);
     }
     let stdout = dir.join("stdout");
     let stderr = dir.join("stderr");
@@ -1332,32 +1409,61 @@ async fn run_in(
         kill_with_parent: true,
         extra_fds: Vec::new(),
     };
-    let child = host.processes.spawn(spec).ok()?;
-    let timer = ctx.require_env().ok()?.timer();
-    let (exit, timed_out) =
-        match select(child.wait(), timer.sleep_until(ctx.clone(), deadline)).await {
-            Either::Left((exit, _)) => (exit.ok(), false),
-            Either::Right(_) => (None, true),
-        };
-    if timed_out {
-        let _ = child.signal(libc::SIGKILL);
-        let _ = child.wait().await;
-        return None;
-    }
-    let mut output = host.fs.read(&stdout, 4096).unwrap_or_default();
-    output.extend_from_slice(&host.fs.read(&stderr, 4096).unwrap_or_default());
-    Some((exit.and_then(|exit| exit.code), output))
+    let timer = ctx
+        .require_env()
+        .map_err(|_| "could not load the probe timer")?
+        .timer();
+    let (child, sleep) = match select(
+        host.processes.spawn(spec),
+        timer.sleep_until(ctx.clone(), deadline),
+    )
+    .await
+    {
+        Either::Left((result, sleep)) => (
+            result.map_err(|_| "could not start the probe process")?,
+            sleep,
+        ),
+        Either::Right(_) => return Err(timed_out),
+    };
+    let exit = match select(child.wait(), sleep).await {
+        Either::Left((result, _)) => result.map_err(|_| "could not wait for the probe process")?,
+        Either::Right(_) => {
+            let _ = child.signal(libc::SIGKILL);
+            let _ = child.wait().await;
+            return Err(timed_out);
+        }
+    };
+    let files = files(ctx).map_err(|_| "could not open the host filesystem")?;
+    let mut output = files
+        .read_file_prefix_async(stdout, 4096)
+        .await
+        .unwrap_or_default();
+    output.extend_from_slice(
+        &files
+            .read_file_prefix_async(stderr, 4096)
+            .await
+            .unwrap_or_default(),
+    );
+    Ok((exit.code, output))
 }
 
 /// A new private directory for one probe program.
-fn probe_dir(ctx: &Ctx, host: &SandboxHost) -> Option<PathBuf> {
+async fn probe_dir(ctx: &Ctx, host: &SandboxHost) -> Option<PathBuf> {
     use foundation_compact::rng::Rng as _;
     let suffix = {
         let rng = ctx.rng();
         let mut rng = rng.lock().ok()?;
         format!("{:016x}", rng.next_u64())
     };
-    let dir = host.run_root().ok()?.join(format!("probe-{suffix}"));
-    host.fs.create_dir_all(&dir, 0o700).ok()?;
+    let dir = host
+        .run_root(ctx)
+        .await
+        .ok()?
+        .join(format!("probe-{suffix}"));
+    files(ctx)
+        .ok()?
+        .create_directory_tree_async(dir.clone(), 0o700)
+        .await
+        .ok()?;
     Some(dir)
 }

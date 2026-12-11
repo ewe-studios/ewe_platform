@@ -20,7 +20,7 @@ crate-type = ["cdylib", "rlib"]
 # provides its own entry turns it off: one WebAssembly module must hold one
 # `fetch` export.
 default = ["entry", "agent"]
-entry = []
+entry = ["foundation_sandbox/cloudflare-grants"]
 # Export the agent runtime and retain its state migration endpoint.
 agent = ["dep:foundation_ai_agentrpc"]
 
@@ -33,6 +33,7 @@ foundation_ai_agentrpc = { path = "../../backends/foundation_ai_agentrpc", defau
 # The context that every side effect comes from, and `SendWrapper` for the
 # JavaScript values that cross into the `Send + Sync` traits.
 foundation_context = { path = "../../backends/foundation_context" }
+foundation_auth = { path = "../../backends/foundation_auth", default-features = false }
 foundation_compact = { path = "../../backends/foundation_compact", default-features = false }
 # The single-threaded wasm executor and the entropy seed of spec 76.
 foundation_core = { path = "../../backends/foundation_core", default-features = false, features = ["js-wasmbindgen", "std"] }

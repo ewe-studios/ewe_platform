@@ -20,14 +20,16 @@ pub mod sandbox;
 pub mod slave;
 
 pub use container::{
-    register_container_service, ContainerService, ContainerServiceClient,
-    ContainerServiceClientExt, UnimplementedContainerServiceHandler,
+    ContainerService, ContainerServiceClient, ContainerServiceClientExt,
+    UnimplementedContainerServiceHandler, register_container_service,
 };
 pub use sandbox::{
-    register_sandbox_service, SandboxService, SandboxServiceClient, SandboxServiceClientExt,
-    UnimplementedSandboxServiceHandler,
+    SandboxService, SandboxServiceClient, SandboxServiceClientExt,
+    UnimplementedSandboxServiceHandler, register_sandbox_service,
 };
 pub use slave::{
-    register_slave_service, SlaveService, SlaveServiceClient, SlaveServiceClientExt,
-    UnimplementedSlaveServiceHandler,
+    SlaveService, SlaveServiceClient, SlaveServiceClientExt, UnimplementedSlaveServiceHandler,
+    register_slave_service,
 };
+
+pub mod worker_publication;

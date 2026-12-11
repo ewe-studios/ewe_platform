@@ -7,7 +7,7 @@ use foundation_http::wasm::cf_conn::CfConn;
 fn test_cf_conn_default() {
     let conn = CfConn::default();
     assert_eq!(conn.status, 200);
-    assert!(conn.headers.is_empty());
+    assert_eq!(conn.headers, []);
     assert!(conn.body.is_none());
 }
 

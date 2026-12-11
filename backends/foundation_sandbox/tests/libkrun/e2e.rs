@@ -6,7 +6,6 @@
 
 #![cfg(all(
     any(target_os = "linux", target_os = "macos"),
-    feature = "control",
     feature = "artifacts"
 ))]
 #![allow(
@@ -43,9 +42,17 @@ fn usable_host() -> Option<(Ctx, SandboxHost)> {
     let effects = env::system(&ctx).ok()?;
     ctx.store(effects);
     let exe_dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
-    let config = HostConfig::discover(|name| std::env::var(name).ok(), &exe_dir);
+    let config = HostConfig::discover(
+        &foundation_sandbox::native::host::host_file_system().expect("open the test filesystem"),
+        |name| std::env::var(name).ok(),
+        &exe_dir,
+    );
     let host = SandboxHost::native(config);
     ctx.store(host.clone());
+    ctx.store(
+        foundation_sandbox::native::host::native_host_file_system()
+            .expect("open fixture filesystem"),
+    );
     let report = crate::pool::block_on(LibkrunDriver::new().probe(ctx.clone()));
     if !report.usable {
         eprintln!("skip: the host cannot run libkrun: {report:?}");
@@ -56,7 +63,7 @@ fn usable_host() -> Option<(Ctx, SandboxHost)> {
 
 /// The Alpine root directory, fetched before the create deadline starts.
 fn alpine_rootfs(ctx: &Ctx, host: &SandboxHost) -> PathBuf {
-    let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), host.config.cache_dir.clone());
+    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
     crate::pool::block_on(store.alpine_rootfs_dir(GuestArch::host()))
         .expect("the Alpine root directory")
 }

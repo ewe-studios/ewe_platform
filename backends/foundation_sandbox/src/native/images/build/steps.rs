@@ -10,22 +10,20 @@
 //! its standard input.
 
 use std::collections::VecDeque;
-use std::io::Read;
 use std::path::{Component, Path, PathBuf};
-use std::pin::Pin;
 use std::sync::Arc;
-use std::task::{Context, Poll};
 
 use foundation_context::Ctx;
-use futures::Stream;
-use sha2::{Digest as _, Sha256};
+use foundation_nativeapis::native::vfs::{native_fs::NativeFile, NativeFs};
+use foundation_nativeapis::shared::vfs::{AsyncVfsFile as _, OpenMode, VfsFileType};
+use futures::stream;
 
+use crate::native::publication::{file_error, hash_output};
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::{EntryKind, HostFs};
 use crate::shared::limits::BuildLimits;
 use crate::shared::BoxByteStream;
 
-use super::keys::{sha256_hex, tree_hash, TreeEntry, TreeKind};
+use super::keys::{tree_hash, TreeEntry, TreeKind};
 
 /// The largest chunk of file content that the tar stream yields.
 const TAR_CHUNK: usize = 64 * 1024;
@@ -76,8 +74,21 @@ impl TarPlan {
     /// The tar stream of this plan.
     ///
     /// The stream yields at most one 64 KiB chunk of file content at a time.
-    pub fn tar_stream(self, fs: Arc<dyn HostFs>) -> BoxByteStream {
-        Box::pin(TarStream::new(self.entries, fs))
+    pub fn tar_stream(self, fs: Arc<NativeFs>) -> BoxByteStream {
+        Box::pin(stream::unfold(
+            TarStream::new(self.entries, fs),
+            |mut state| async move {
+                let chunk = match state.next_chunk().await {
+                    Ok(None) => return None,
+                    Ok(Some(chunk)) => Ok(chunk),
+                    Err(error) => {
+                        state.phase = TarPhase::Done;
+                        Err(error)
+                    }
+                };
+                Some((chunk, state))
+            },
+        ))
     }
 }
 
@@ -96,20 +107,20 @@ pub struct AddPlan {
 /// [`SandboxError::InvalidSpec`] when the source leaves the build context or
 /// is missing, and [`SandboxError::ArtifactTooLarge`] when the input passes a
 /// configured limit.
-pub fn plan_add(
-    fs: &Arc<dyn HostFs>,
+pub async fn plan_add(
+    fs: &NativeFs,
     context: &Path,
     source: &str,
     destination: &str,
     mode: Option<u32>,
     limits: &BuildLimits,
 ) -> SandboxResult<AddPlan> {
-    plan_add_excluding(fs, context, source, destination, mode, limits, None)
+    plan_add_excluding(fs, context, source, destination, mode, limits, None).await
 }
 
 /// Plans one copy without adding generated output from an ancestor source.
-pub(super) fn plan_add_excluding(
-    fs: &Arc<dyn HostFs>,
+pub(super) async fn plan_add_excluding(
+    fs: &NativeFs,
     context: &Path,
     source: &str,
     destination: &str,
@@ -117,12 +128,15 @@ pub(super) fn plan_add_excluding(
     limits: &BuildLimits,
     excluded_dir: Option<&Path>,
 ) -> SandboxResult<AddPlan> {
-    let canonical_context = fs.canonicalize(context).map_err(|error| {
-        invalid(format!(
-            "the build context {} is not readable: {error}",
-            context.display()
-        ))
-    })?;
+    let canonical_context = fs
+        .canonicalize_path_async(context.to_owned())
+        .await
+        .map_err(|error| {
+            invalid(format!(
+                "the build context {} is not readable: {error}",
+                context.display()
+            ))
+        })?;
     let source_path = Path::new(source);
     if source_path.is_absolute()
         || source_path
@@ -133,9 +147,10 @@ pub(super) fn plan_add_excluding(
             "the ADD source must stay inside the build context".to_string(),
         ));
     }
-    let joined = canonical_context.join(source_path);
+    let joined = context.join(source_path);
     let canonical = fs
-        .canonicalize(&joined)
+        .canonicalize_path_async(joined.clone())
+        .await
         .map_err(|_| invalid(format!("the ADD source {source} does not exist")))?;
     if !canonical.starts_with(&canonical_context) {
         return Err(invalid(format!(
@@ -146,14 +161,15 @@ pub(super) fn plan_add_excluding(
     let mut guest_paths = Vec::new();
     collect_add(
         fs,
+        &joined,
         &canonical,
-        source,
         destination,
         mode,
         &mut entries,
         &mut guest_paths,
         excluded_dir,
-    )?;
+    )
+    .await?;
     entries.sort_by(|left, right| left.path.cmp(&right.path));
     entries.dedup_by(|left, right| left.path == right.path);
     if entries.len() > limits.max_context_entries {
@@ -207,56 +223,64 @@ pub fn plan_fetch(cache_path: &Path, destination: &str, size: u64) -> TarPlan {
     clippy::too_many_arguments,
     reason = "one traversal keeps the input and both output lists"
 )]
-fn collect_add(
-    fs: &Arc<dyn HostFs>,
+async fn collect_add(
+    fs: &NativeFs,
+    source: &Path,
     canonical: &Path,
-    source: &str,
     destination: &str,
     mode: Option<u32>,
     entries: &mut Vec<TarSpec>,
     tree: &mut Vec<TreeEntry>,
     excluded_dir: Option<&Path>,
 ) -> SandboxResult<()> {
-    let meta = fs.entry_meta(canonical)?;
-    match meta.kind {
-        EntryKind::File => {
-            let name = canonical.file_name().map_or_else(
-                || source.to_string(),
-                |name| name.to_string_lossy().into_owned(),
-            );
-            let target = if destination.ends_with('/') {
-                join_guest(destination, &name)
-            } else {
-                destination.to_string()
-            };
-            push_parents(entries, &target);
-            push_file(fs, entries, tree, canonical, &target, mode)
-        }
-        EntryKind::Directory => {
-            let root = destination.trim_end_matches('/');
-            push_parents(entries, root);
-            entries.push(TarSpec {
-                path: root.to_string(),
-                kind: TreeKind::Dir,
-                mode: 0o755,
-                size: 0,
-                source: TarSource::Empty,
-            });
-            walk_directory(
-                fs,
-                canonical,
-                canonical,
-                root,
-                mode,
-                entries,
-                tree,
-                excluded_dir,
-            )
-        }
-        EntryKind::Symlink | EntryKind::Other => Err(invalid(format!(
-            "the ADD source {source} must be a file or a directory"
-        ))),
+    let meta = fs
+        .stat_path_async(source.to_owned())
+        .await
+        .map_err(|error| file_error("inspect an ADD source", source, error))?;
+    if matches!(meta.file_type, VfsFileType::Regular) {
+        let name = canonical
+            .file_name()
+            .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
+        let target = if destination.ends_with('/') {
+            join_guest(destination, &name)
+        } else {
+            destination.to_string()
+        };
+        push_parents(entries, &target);
+        let mode = mode.unwrap_or(meta.permissions & 0o777);
+        let (content, size) = hash_output(fs, source).await?;
+        entries.push(TarSpec {
+            path: target,
+            kind: TreeKind::File,
+            mode,
+            size,
+            source: TarSource::File(source.to_owned()),
+        });
+        tree.push(TreeEntry {
+            path: name,
+            kind: TreeKind::File,
+            mode,
+            size,
+            content,
+        });
+        return Ok(());
     }
+    if !matches!(meta.file_type, VfsFileType::Directory) {
+        return Err(invalid(format!(
+            "the ADD source {} must be a file or a directory",
+            source.display()
+        )));
+    }
+    let root = destination.trim_end_matches('/');
+    push_parents(entries, root);
+    entries.push(TarSpec {
+        path: root.to_string(),
+        kind: TreeKind::Dir,
+        mode: 0o755,
+        size: 0,
+        source: TarSource::Empty,
+    });
+    walk_directory(fs, source, source, root, mode, entries, tree, excluded_dir).await
 }
 
 /// Walks one directory that `ADD` copies.
@@ -264,8 +288,8 @@ fn collect_add(
     clippy::too_many_arguments,
     reason = "recursion keeps the original input and both output lists"
 )]
-fn walk_directory(
-    fs: &Arc<dyn HostFs>,
+async fn walk_directory(
+    fs: &NativeFs,
     root: &Path,
     directory: &Path,
     guest_root: &str,
@@ -274,13 +298,27 @@ fn walk_directory(
     tree: &mut Vec<TreeEntry>,
     excluded_dir: Option<&Path>,
 ) -> SandboxResult<()> {
-    let mut children = fs.read_dir(directory)?;
+    let mut children = fs
+        .list_paths_async(directory.to_owned())
+        .await
+        .map_err(|error| file_error("list an ADD directory", directory, error))?;
     children.sort();
     for child in children {
-        if excluded_dir == Some(child.as_path()) {
-            continue;
+        let meta = fs
+            .inspect_path_async(child.clone())
+            .await
+            .map_err(|error| file_error("inspect an ADD entry", &child, error))?;
+        if meta.is_dir() {
+            if let Some(excluded) = excluded_dir {
+                let canonical = fs
+                    .canonicalize_path_async(child.clone())
+                    .await
+                    .map_err(|error| file_error("resolve an ADD entry", &child, error))?;
+                if canonical == excluded {
+                    continue;
+                }
+            }
         }
-        let meta = fs.entry_meta(&child)?;
         let relative = child.strip_prefix(root).map_err(|_| {
             invalid(format!(
                 "the ADD path {} leaves its source",
@@ -289,108 +327,89 @@ fn walk_directory(
         })?;
         let relative = guest_relative(relative)?;
         let guest = join_guest(guest_root, &relative);
-        match meta.kind {
-            EntryKind::Directory => {
-                entries.push(TarSpec {
-                    path: guest.clone(),
-                    kind: TreeKind::Dir,
-                    mode: 0o755,
-                    size: 0,
-                    source: TarSource::Empty,
-                });
-                tree.push(TreeEntry {
-                    path: relative,
-                    kind: TreeKind::Dir,
-                    mode: 0o755,
-                    size: 0,
-                    content: String::new(),
-                });
-                walk_directory(
-                    fs,
-                    root,
-                    &child,
-                    guest_root,
-                    mode,
-                    entries,
-                    tree,
-                    excluded_dir,
-                )?;
-            }
-            EntryKind::File => {
-                let file_mode = mode.unwrap_or(meta.mode & 0o777);
-                let content = hash_file(fs, &child)?;
-                entries.push(TarSpec {
-                    path: guest,
-                    kind: TreeKind::File,
-                    mode: file_mode,
-                    size: meta.size,
-                    source: TarSource::File(child),
-                });
-                tree.push(TreeEntry {
-                    path: relative,
-                    kind: TreeKind::File,
-                    mode: file_mode,
-                    size: meta.size,
-                    content,
-                });
-            }
-            EntryKind::Symlink => {
-                let target = fs.read_link(&child)?;
-                let target = target.to_string_lossy().into_owned();
-                entries.push(TarSpec {
-                    path: guest,
-                    kind: TreeKind::Symlink,
-                    mode: 0o777,
-                    size: u64::try_from(target.len()).unwrap_or(u64::MAX),
-                    source: TarSource::Link(target.clone()),
-                });
-                tree.push(TreeEntry {
-                    path: relative,
-                    kind: TreeKind::Symlink,
-                    mode: 0o777,
-                    size: u64::try_from(target.len()).unwrap_or(u64::MAX),
-                    content: target,
-                });
-            }
-            EntryKind::Other => {
-                return Err(invalid(format!(
-                    "the ADD entry {} is not a file, a directory or a link",
-                    child.display()
-                )));
-            }
+        if meta.is_dir() {
+            entries.push(TarSpec {
+                path: guest.clone(),
+                kind: TreeKind::Dir,
+                mode: 0o755,
+                size: 0,
+                source: TarSource::Empty,
+            });
+            tree.push(TreeEntry {
+                path: relative,
+                kind: TreeKind::Dir,
+                mode: 0o755,
+                size: 0,
+                content: String::new(),
+            });
+            Box::pin(walk_directory(
+                fs,
+                root,
+                &child,
+                guest_root,
+                mode,
+                entries,
+                tree,
+                excluded_dir,
+            ))
+            .await?;
+        } else if meta.is_file() {
+            let file_mode = mode.unwrap_or_else(|| native_mode(&meta));
+            let (content, size) = hash_output(fs, &child).await?;
+            entries.push(TarSpec {
+                path: guest,
+                kind: TreeKind::File,
+                mode: file_mode,
+                size,
+                source: TarSource::File(child),
+            });
+            tree.push(TreeEntry {
+                path: relative,
+                kind: TreeKind::File,
+                mode: file_mode,
+                size,
+                content,
+            });
+        } else if meta.is_symlink() {
+            push_link(fs, &child, guest, relative, entries, tree).await?;
+        } else {
+            return Err(invalid(format!(
+                "the ADD entry {} is not a file, a directory or a link",
+                child.display()
+            )));
         }
     }
     Ok(())
 }
 
-/// Pushes one file entry and its tree entry.
-fn push_file(
-    fs: &Arc<dyn HostFs>,
+/// Adds a link without following it on the host.
+async fn push_link(
+    fs: &NativeFs,
+    path: &Path,
+    guest: String,
+    relative: String,
     entries: &mut Vec<TarSpec>,
     tree: &mut Vec<TreeEntry>,
-    path: &Path,
-    guest: &str,
-    mode: Option<u32>,
 ) -> SandboxResult<()> {
-    let meta = fs.entry_meta(path)?;
-    let file_mode = mode.unwrap_or(meta.mode & 0o777);
-    let content = hash_file(fs, path)?;
+    let target = fs
+        .read_link_path_async(path.to_owned())
+        .await
+        .map_err(|error| file_error("read an ADD symbolic link", path, error))?;
+    let target = target.to_string_lossy().into_owned();
+    let size = u64::try_from(target.len()).unwrap_or(u64::MAX);
     entries.push(TarSpec {
-        path: guest.to_string(),
-        kind: TreeKind::File,
-        mode: file_mode,
-        size: meta.size,
-        source: TarSource::File(path.to_path_buf()),
+        path: guest,
+        kind: TreeKind::Symlink,
+        mode: 0o777,
+        size,
+        source: TarSource::Link(target.clone()),
     });
-    let name = path
-        .file_name()
-        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
     tree.push(TreeEntry {
-        path: name,
-        kind: TreeKind::File,
-        mode: file_mode,
-        size: meta.size,
-        content,
+        path: relative,
+        kind: TreeKind::Symlink,
+        mode: 0o777,
+        size,
+        content: target,
     });
     Ok(())
 }
@@ -453,21 +472,15 @@ fn guest_relative(path: &Path) -> SandboxResult<String> {
 }
 
 /// The SHA-256 of one host file.
-fn hash_file(fs: &Arc<dyn HostFs>, path: &Path) -> SandboxResult<String> {
-    let mut reader = fs.open_read(path)?;
-    let mut hasher = Sha256::new();
-    let mut buffer = vec![0_u8; TAR_CHUNK];
-    loop {
-        let read = reader.read(&mut buffer).map_err(|error| SandboxError::Io {
-            op: "hash an ADD file".to_string(),
-            message: format!("{}: {error}", path.display()),
-        })?;
-        if read == 0 {
-            break;
-        }
-        hasher.update(&buffer[..read]);
-    }
-    Ok(sha256_hex(&hasher.finalize()))
+#[cfg(unix)]
+fn native_mode(meta: &std::fs::Metadata) -> u32 {
+    use std::os::unix::fs::MetadataExt as _;
+    meta.mode() & 0o777
+}
+
+#[cfg(not(unix))]
+fn native_mode(_meta: &std::fs::Metadata) -> u32 {
+    0o644
 }
 
 /// The error of a wrong `ADD` input.
@@ -495,18 +508,17 @@ enum TarPhase {
 
 /// The tar stream of one plan.
 struct TarStream {
-    fs: Arc<dyn HostFs>,
+    fs: Arc<NativeFs>,
     entries: VecDeque<TarSpec>,
     current: Option<TarSpec>,
-    reader: Option<Box<dyn Read + Send>>,
+    reader: Option<NativeFile>,
     remaining: u64,
     pad: usize,
     phase: TarPhase,
-    error: Option<SandboxError>,
 }
 
 impl TarStream {
-    fn new(entries: Vec<TarSpec>, fs: Arc<dyn HostFs>) -> Self {
+    fn new(entries: Vec<TarSpec>, fs: Arc<NativeFs>) -> Self {
         Self {
             fs,
             entries: entries.into(),
@@ -515,15 +527,14 @@ impl TarStream {
             remaining: 0,
             pad: 0,
             phase: TarPhase::Entry,
-            error: None,
         }
     }
 
     /// The next chunk, or `None` at the end.
-    fn next_chunk(&mut self) -> Option<Vec<u8>> {
+    async fn next_chunk(&mut self) -> SandboxResult<Option<Vec<u8>>> {
         loop {
             match self.phase {
-                TarPhase::Done => return None,
+                TarPhase::Done => return Ok(None),
                 TarPhase::Entry => {
                     self.current = None;
                     self.reader = None;
@@ -531,73 +542,49 @@ impl TarStream {
                         self.phase = TarPhase::End;
                         continue;
                     };
-                    let header = match tar_header(&entry) {
-                        Ok(header) => header,
-                        Err(error) => {
-                            self.error = Some(error.current_context().clone());
-                            self.phase = TarPhase::Done;
-                            return None;
-                        }
-                    };
+                    let header = tar_header(&entry)?;
                     if let TarSource::File(path) = &entry.source {
-                        match self.fs.open_read(path) {
-                            Ok(reader) => {
-                                self.remaining = entry.size;
-                                self.reader = Some(reader);
-                                self.phase = if entry.size == 0 {
-                                    TarPhase::Entry
-                                } else {
-                                    TarPhase::Body
-                                };
-                            }
-                            Err(error) => {
-                                self.error = Some(error.current_context().clone());
-                                self.phase = TarPhase::Done;
-                                return None;
-                            }
+                        let reader = self
+                            .fs
+                            .open_path_async(path.clone(), OpenMode::Read)
+                            .await
+                            .map_err(|error| file_error("open an ADD file", path, error))?;
+                        if entry.size > 0 {
+                            self.remaining = entry.size;
+                            self.reader = Some(reader);
+                            self.phase = TarPhase::Body;
                         }
                     }
                     self.current = Some(entry);
-                    return Some(header.to_vec());
+                    return Ok(Some(header.to_vec()));
                 }
                 TarPhase::Body => {
                     let size = self.current.as_ref().map_or(0, |entry| entry.size);
                     let want =
                         usize::try_from(self.remaining.min(TAR_CHUNK as u64)).unwrap_or(TAR_CHUNK);
-                    let mut buffer = vec![0_u8; TAR_CHUNK];
-                    let read = match self.reader.as_mut() {
-                        Some(reader) => reader.read(&mut buffer[..want]),
-                        None => Ok(0),
+                    let Some(reader) = self.reader.as_ref() else {
+                        return Err(invalid("the ADD file has no reader".to_string()));
                     };
-                    match read {
-                        Ok(0) => {
-                            self.error = Some(SandboxError::Io {
-                                op: "read an ADD file".to_string(),
-                                message: "the file is shorter than its size".to_string(),
-                            });
-                            self.phase = TarPhase::Done;
-                            return None;
+                    let buffer = reader
+                        .read_at_async(want, size - self.remaining)
+                        .await
+                        .map_err(|error| SandboxError::Io {
+                            op: "read an ADD file".to_string(),
+                            message: error.to_string(),
+                        })?;
+                    if buffer.is_empty() {
+                        return Err(SandboxError::Io {
+                            op: "read an ADD file".to_string(),
+                            message: "the file is shorter than its size".to_string(),
                         }
-                        Ok(read) => {
-                            buffer.truncate(read);
-                            self.remaining = self
-                                .remaining
-                                .saturating_sub(u64::try_from(read).unwrap_or(0));
-                            if self.remaining == 0 {
-                                self.pad = (512 - (size % 512) as usize) % 512;
-                                self.phase = TarPhase::Pad;
-                            }
-                            return Some(buffer);
-                        }
-                        Err(error) => {
-                            self.error = Some(SandboxError::Io {
-                                op: "read an ADD file".to_string(),
-                                message: error.to_string(),
-                            });
-                            self.phase = TarPhase::Done;
-                            return None;
-                        }
+                        .into());
                     }
+                    self.remaining -= buffer.len() as u64;
+                    if self.remaining == 0 {
+                        self.pad = (512 - (size % 512) as usize) % 512;
+                        self.phase = TarPhase::Pad;
+                    }
+                    return Ok(Some(buffer));
                 }
                 TarPhase::Pad => {
                     if self.pad == 0 {
@@ -609,31 +596,13 @@ impl TarStream {
                     if self.pad == 0 {
                         self.phase = TarPhase::Entry;
                     }
-                    return Some(vec![0_u8; take]);
+                    return Ok(Some(vec![0_u8; take]));
                 }
                 TarPhase::End => {
                     self.phase = TarPhase::Done;
-                    return Some(vec![0_u8; 1024]);
+                    return Ok(Some(vec![0_u8; 1024]));
                 }
             }
-        }
-    }
-}
-
-impl Stream for TarStream {
-    type Item = SandboxResult<Vec<u8>>;
-
-    fn poll_next(self: Pin<&mut Self>, _context: &mut Context<'_>) -> Poll<Option<Self::Item>> {
-        let this = self.get_mut();
-        if let Some(error) = this.error.take() {
-            return Poll::Ready(Some(Err(error.into())));
-        }
-        match this.next_chunk() {
-            Some(chunk) => Poll::Ready(Some(Ok(chunk))),
-            None => match this.error.take() {
-                Some(error) => Poll::Ready(Some(Err(error.into()))),
-                None => Poll::Ready(None),
-            },
         }
     }
 }
@@ -712,7 +681,7 @@ pub async fn write_script(
 /// A builder of the tar stream for one verified download.
 ///
 /// It is here so the executor names one type for `ADD` and `FETCH`.
-pub type StreamFactory = Box<dyn FnOnce(Arc<dyn HostFs>) -> BoxByteStream + Send + 'static>;
+pub type StreamFactory = Box<dyn FnOnce(Arc<NativeFs>) -> BoxByteStream + Send + 'static>;
 
 /// Makes the factory of one tar plan.
 pub fn stream_factory(plan: TarPlan) -> StreamFactory {
@@ -723,8 +692,6 @@ pub fn stream_factory(plan: TarPlan) -> StreamFactory {
 pub struct DownloadContext<'a> {
     /// The injected context.
     pub ctx: &'a Ctx,
-    /// The host file system.
-    pub fs: &'a Arc<dyn HostFs>,
     /// The build limits.
     pub limits: &'a BuildLimits,
 }
@@ -744,14 +711,22 @@ pub async fn download(
     url: &str,
     sha256: &str,
 ) -> SandboxResult<PathBuf> {
+    use crate::native::artifacts::{artifact_file_error, artifact_path_exists};
+
+    let files = context
+        .ctx
+        .get::<foundation_nativeapis::native::vfs::NativeFs>()
+        .ok_or(SandboxError::HostNotConfigured)?;
     let fetch_dir = cache_dir.join("fetch");
-    context.fs.create_dir_all(&fetch_dir, 0o755)?;
+    files
+        .create_directory_tree_async(fetch_dir.clone(), 0o755)
+        .await
+        .map_err(|error| artifact_file_error("make the fetch cache", &fetch_dir, error))?;
     let target = fetch_dir.join(sha256);
-    if context.fs.exists(&target) {
+    if artifact_path_exists(&files, &target).await? {
         return Ok(target);
     }
-    let temporary = fetch_dir.join(format!("{sha256}.tmp-{}", random_name(context.ctx)?));
-    let writer = context.fs.create_file(&temporary)?;
+    let staging = fetch_dir.join(format!("{sha256}.tmp-{}", random_name(context.ctx)?));
     let timer = context
         .ctx
         .require_env()
@@ -764,7 +739,16 @@ pub async fn download(
         .refuse_https_downgrade(true)
         .build();
     limits.max_download_bytes = context.limits.max_fetch_bytes;
-    let open = crate::native::artifacts::fetch::open(
+    let stage = files
+        .create_staging_directory_async(staging.clone(), 0o755)
+        .await
+        .map_err(|error| artifact_file_error("make a fetch staging directory", &staging, error))?;
+    let temporary = staging.join("download");
+    let writer = files
+        .replace_staged_file_async(&stage, "download", 0o666)
+        .await
+        .map_err(|error| artifact_file_error("open a temporary fetch file", &temporary, error))?;
+    let mut download = crate::native::artifacts::fetch::open(
         &client,
         context.ctx,
         timer,
@@ -773,34 +757,14 @@ pub async fn download(
         sha256,
         &limits,
     )
-    .await;
-    let mut download = match open {
-        Ok(download) => download,
-        Err(error) => {
-            let _ = context.fs.remove_file(&temporary);
-            return Err(error);
-        }
-    };
-    loop {
-        match download.step().await {
-            Ok(crate::native::artifacts::fetch::Step::Chunk) => {}
-            Ok(crate::native::artifacts::fetch::Step::Done) => break,
-            Err(error) => {
-                let _ = context.fs.remove_file(&temporary);
-                return Err(error);
-            }
-        }
-    }
-    // `finish` consumes the download and closes the file handle before the
-    // rename. An open handle blocks a rename on Windows.
-    if let Err(error) = download.finish() {
-        let _ = context.fs.remove_file(&temporary);
-        return Err(error);
-    }
-    if let Err(error) = context.fs.rename(&temporary, &target) {
-        let _ = context.fs.remove_file(&temporary);
-        return Err(error);
-    }
+    .await?;
+    while download.step().await? == crate::native::artifacts::fetch::Step::Chunk {}
+    // Close the downloaded file before the rename.
+    download.finish()?;
+    files
+        .rename_entry_async(temporary.clone(), target.clone())
+        .await
+        .map_err(|error| artifact_file_error("publish a fetched file", &target, error))?;
     Ok(target)
 }
 

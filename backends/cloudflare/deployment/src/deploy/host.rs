@@ -36,6 +36,17 @@ pub trait DeploymentApi: Send + Sync + 'static {
         tag: &str,
     ) -> DeployFuture<'_, Result<(), DeployError>>;
 
+    /// Apply the container configuration with the caller's clock and timers.
+    fn ensure_container_in(
+        &self,
+        _ctx: &Ctx,
+        worker_name: &str,
+        container: &ContainerDeployment,
+        tag: &str,
+    ) -> DeployFuture<'_, Result<(), DeployError>> {
+        self.ensure_container(worker_name, container, tag)
+    }
+
     /// Uploads a new Worker version. The version is not live yet.
     ///
     /// # Errors

@@ -1,0 +1,757 @@
+{
+  "description": "Generate the Worker-wide Access application and its initial exact-email policy. Preserve other applications and rules.",
+  "patch": {
+    "components": {
+      "schemas": {
+        "access_app_request": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/access_personal_worker_request"
+            },
+            {
+              "$ref": "#/components/schemas/access_other_app_request"
+            }
+          ]
+        },
+        "access_app_response": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/access_personal_worker_response"
+            },
+            {
+              "$ref": "#/components/schemas/access_other_app_response"
+            }
+          ]
+        },
+        "access_personal_worker_request": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "self_hosted"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "destinations": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/access_destination"
+              }
+            },
+            "oauth_configuration": {
+              "$ref": "#/components/schemas/access_personal_oauth_configuration"
+            },
+            "policies": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/access_personal_worker_policy"
+              }
+            }
+          },
+          "required": [
+            "type",
+            "name",
+            "destinations",
+            "oauth_configuration",
+            "policies"
+          ]
+        },
+        "access_personal_worker_response": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "aud": {
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "enum": [
+                "self_hosted"
+              ]
+            },
+            "destinations": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/access_destination"
+              }
+            },
+            "oauth_configuration": {
+              "$ref": "#/components/schemas/access_oauth_configuration"
+            }
+          },
+          "required": [
+            "id",
+            "aud",
+            "type",
+            "destinations"
+          ]
+        },
+        "access_destination": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/access_worker_destination"
+            },
+            {
+              "$ref": "#/components/schemas/access_other_destination"
+            }
+          ]
+        },
+        "access_other_destination": {
+          "oneOf": [
+            {
+              "description": "A public hostname that Access will secure. Public destinations support sub-domain and path. Wildcard '*' can be used in the definition.\n",
+              "properties": {
+                "type": {
+                  "enum": [
+                    "public"
+                  ],
+                  "type": "string"
+                },
+                "uri": {
+                  "description": "The URI of the destination. Public destinations' URIs can include a domain and path with [wildcards](https://developers.cloudflare.com/cloudflare-one/policies/access/app-paths/).\n",
+                  "type": "string"
+                }
+              },
+              "title": "Public destination",
+              "type": "object"
+            },
+            {
+              "properties": {
+                "cidr": {
+                  "description": "The CIDR range of the destination. Single IPs will be computed as /32.",
+                  "type": "string"
+                },
+                "hostname": {
+                  "description": "The hostname of the destination. Matches a valid SNI served by an HTTPS origin.",
+                  "type": "string"
+                },
+                "l4_protocol": {
+                  "description": "The L4 protocol of the destination. When omitted, both UDP and TCP traffic will match.",
+                  "enum": [
+                    "tcp",
+                    "udp"
+                  ],
+                  "type": "string"
+                },
+                "port_range": {
+                  "description": "The port range of the destination. Can be a single port or a range of ports. When omitted, all ports will match.\n",
+                  "type": "string"
+                },
+                "type": {
+                  "enum": [
+                    "private"
+                  ],
+                  "type": "string"
+                },
+                "vnet_id": {
+                  "description": "The VNET ID to match the destination. When omitted, all VNETs will match.",
+                  "type": "string"
+                }
+              },
+              "title": "Private destination",
+              "type": "object"
+            },
+            {
+              "description": "A MCP server id configured in ai-controls. Access will secure the MCP server if accessed through a MCP portal.\n",
+              "properties": {
+                "mcp_server_id": {
+                  "description": "The MCP server id configured in ai-controls.",
+                  "type": "string"
+                },
+                "type": {
+                  "enum": [
+                    "via_mcp_server_portal"
+                  ],
+                  "type": "string"
+                }
+              },
+              "title": "Via MCP Server Portal destination",
+              "type": "object"
+            }
+          ]
+        },
+        "access_worker_destination": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "worker"
+              ]
+            },
+            "worker_id": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "worker_id"
+          ]
+        },
+        "access_personal_worker_policy": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "decision": {
+              "type": "string",
+              "enum": [
+                "allow"
+              ]
+            },
+            "include": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/access_policy_selector"
+              }
+            }
+          },
+          "required": [
+            "name",
+            "decision",
+            "include"
+          ]
+        },
+        "access_policy_selector": {
+          "anyOf": [
+            {
+              "$ref": "#/components/schemas/access_exact_email_selector"
+            },
+            {
+              "$ref": "#/components/schemas/access_other_policy_selector"
+            }
+          ]
+        },
+        "access_other_policy_selector": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/access_access_group_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_any_valid_service_token_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_auth_context_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_authentication_method_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_azure_group_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_certificate_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_common_name_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_country_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_device_posture_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_domain_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_email_list_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_email_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_everyone_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_external_evaluation_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_github_organization_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_gsuite_group_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_login_method_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_ip_list_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_ip_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_okta_group_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_saml_group_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_oidc_claim_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_service_token_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_linked_app_token_rule"
+            },
+            {
+              "$ref": "#/components/schemas/access_user_risk_score_rule"
+            }
+          ],
+          "type": "object"
+        },
+        "access_exact_email_selector": {
+          "type": "object",
+          "properties": {
+            "email": {
+              "$ref": "#/components/schemas/access_exact_email"
+            }
+          },
+          "required": [
+            "email"
+          ]
+        },
+        "access_exact_email": {
+          "type": "object",
+          "properties": {
+            "email": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "email"
+          ]
+        },
+        "access_other_app_request": {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_self_hosted_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_req_embedded_policies"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_req_embedded_scim_config"
+                }
+              ],
+              "title": "Self Hosted Application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_saas_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_req_embedded_policies"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_req_embedded_scim_config"
+                }
+              ],
+              "title": "SaaS Application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_ssh_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_req_embedded_policies"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_req_embedded_scim_config"
+                }
+              ],
+              "title": "Browser SSH Application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_vnc_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_req_embedded_policies"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_req_embedded_scim_config"
+                }
+              ],
+              "title": "Browser VNC Application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_app_launcher_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_req_embedded_policies"
+                }
+              ],
+              "title": "App Launcher Application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_warp_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_req_embedded_policies"
+                }
+              ],
+              "title": "Device Enrollment Permissions Application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_biso_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_req_embedded_policies"
+                }
+              ],
+              "title": "Browser Isolation Permissions Application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_proxy_endpoint_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_req_embedded_policies"
+                }
+              ],
+              "title": "Gateway Identity Proxy Endpoint Application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_bookmark_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_req_embedded_policies"
+                }
+              ],
+              "title": "Bookmark application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_infra_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_infra_app_req_embedded_policies"
+                }
+              ],
+              "title": "Infrastructure application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_rdp_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_req_embedded_policies"
+                }
+              ],
+              "title": "Browser RDP Application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_mcp_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_req_embedded_policies"
+                }
+              ],
+              "title": "MCP Server Application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_mcp_portal_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_req_embedded_policies"
+                }
+              ],
+              "title": "MCP Server Portal Application",
+              "type": "object"
+            }
+          ]
+        },
+        "access_other_app_response": {
+          "anyOf": [
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_basic_app_response_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_self_hosted_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_resp_embedded_policies"
+                }
+              ],
+              "title": "Self Hosted Application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_basic_app_response_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_saas_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_resp_embedded_policies"
+                }
+              ],
+              "title": "SaaS Application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_basic_app_response_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_ssh_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_resp_embedded_policies"
+                }
+              ],
+              "title": "Browser SSH Application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_basic_app_response_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_vnc_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_resp_embedded_policies"
+                }
+              ],
+              "title": "Browser VNC Application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_basic_app_response_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_launcher_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_resp_embedded_policies"
+                }
+              ],
+              "title": "App Launcher Application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_basic_app_response_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_warp_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_resp_embedded_policies"
+                }
+              ],
+              "title": "Device Enrollment Permissions Application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_basic_app_response_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_biso_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_resp_embedded_policies"
+                }
+              ],
+              "title": "Browser Isolation Permissions Application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_basic_app_response_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_proxy_endpoint_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_resp_embedded_policies"
+                }
+              ],
+              "title": "Gateway Identity Proxy Endpoint Application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_basic_app_response_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_bookmark_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_resp_embedded_policies"
+                }
+              ],
+              "title": "Bookmark application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_basic_app_response_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_infra_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_infra_app_resp_embedded_policies"
+                }
+              ],
+              "title": "Infrastructure application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_basic_app_response_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_rdp_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_resp_embedded_policies"
+                }
+              ],
+              "title": "Browser RDP Application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_basic_app_response_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_mcp_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_resp_embedded_policies"
+                }
+              ],
+              "title": "MCP Server Application",
+              "type": "object"
+            },
+            {
+              "allOf": [
+                {
+                  "$ref": "#/components/schemas/access_basic_app_response_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_mcp_portal_props"
+                },
+                {
+                  "$ref": "#/components/schemas/access_app_resp_embedded_policies"
+                }
+              ],
+              "title": "MCP Server Portal Application",
+              "type": "object"
+            }
+          ]
+        },
+        "access_personal_oauth_configuration": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "dynamic_client_registration": {
+              "$ref": "#/components/schemas/access_personal_oauth_registration"
+            }
+          },
+          "required": [
+            "enabled",
+            "dynamic_client_registration"
+          ]
+        },
+        "access_personal_oauth_registration": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "allow_any_on_loopback": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "enabled",
+            "allow_any_on_loopback"
+          ]
+        },
+        "access_app_policy_response": {
+          "type": "object",
+          "allOf": [
+            {
+              "$ref": "#/components/schemas/access_policy_resp"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "precedence": {
+                  "$ref": "#/components/schemas/access_precedence"
+                },
+                "reusable": {
+                  "type": "boolean"
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "source": "https://developers.cloudflare.com/workers/configuration/cloudflare-access/"
+}

@@ -269,23 +269,35 @@ pub fn io_or_deadline(io: EventReadinessPtr, deadline: Instant, ctx: Ctx) -> Eve
 /// `Unsupported` when the backend cannot report readiness.
 #[cfg(unix)]
 pub fn complete_handshake_blocking(
-    mut drive: impl FnMut() -> std::io::Result<()>,
+    drive: impl FnMut() -> std::io::Result<()>,
     mut poll_target: impl FnMut() -> Option<(std::os::unix::io::RawFd, IoInterest)>,
     timeout: Option<Duration>,
     ctx: &Ctx,
+) -> std::io::Result<()> {
+    complete_handshake_with_wait(drive, timeout, ctx, |deadline| {
+        let Some((fd, interest)) = poll_target() else {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "the TLS backend cannot report handshake readiness",
+            ));
+        };
+        SocketReadiness::new(fd, interest).wait_blocking(deadline, ctx)
+    })
+}
+
+#[cfg(unix)]
+pub(crate) fn complete_handshake_with_wait(
+    mut drive: impl FnMut() -> std::io::Result<()>,
+    timeout: Option<Duration>,
+    ctx: &Ctx,
+    mut wait: impl FnMut(Option<Instant>) -> std::io::Result<bool>,
 ) -> std::io::Result<()> {
     let deadline = timeout.map(|timeout| ctx.clock().now() + timeout);
     loop {
         match drive() {
             Ok(()) => return Ok(()),
             Err(err) if err.kind() == std::io::ErrorKind::WouldBlock => {
-                let Some((fd, interest)) = poll_target() else {
-                    return Err(std::io::Error::new(
-                        std::io::ErrorKind::Unsupported,
-                        "the TLS backend cannot report handshake readiness",
-                    ));
-                };
-                if !SocketReadiness::new(fd, interest).wait_blocking(deadline, ctx)? {
+                if !wait(deadline)? {
                     return Err(std::io::Error::new(
                         std::io::ErrorKind::TimedOut,
                         "TLS handshake timed out",

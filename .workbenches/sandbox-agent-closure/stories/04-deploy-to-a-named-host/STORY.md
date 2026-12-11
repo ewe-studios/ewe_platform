@@ -1,7 +1,8 @@
-# Deploy a program from the Mac
+# Deploy a program from a client
 
 ## Story
 
+My client holds the project, guest disk, and kernel. The deployment command transfers the files that the host needs.
 I register Dark Tower once. I deploy my Python service there from its project directory.
 I create a second sandbox for builds. I can address either sandbox by name after restarting the client.
 When I travel, I can still reach both through my paired device identity.

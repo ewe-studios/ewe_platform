@@ -180,8 +180,9 @@ fn answer(state: &mut MockState, path: &str, body: &Value) -> (u16, String) {
     let top_k = body["top_k"].as_u64().unwrap() as usize;
     let include: Vec<&str> = body["include_attributes"]
         .as_array()
-        .map(|a| a.iter().map(|v| v.as_str().unwrap()).collect())
-        .unwrap_or_default();
+        .map_or_else(Vec::new, |items| {
+            items.iter().map(|item| item.as_str().unwrap()).collect()
+        });
     let render = |id: &str, vector: &[f32], meta: &Option<String>, dist: Option<f32>| {
         let mut row = json!({ "id": id });
         if let Some(d) = dist {

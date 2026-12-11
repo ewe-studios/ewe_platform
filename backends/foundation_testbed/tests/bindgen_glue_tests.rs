@@ -7,6 +7,8 @@
 //! runs. The testbed replaces the call with the externref table setup alone.
 //! WHAT: writes a glue-shaped file, patches it, reads it back.
 
+#![cfg(feature = "wasm")]
+
 use foundation_testbed::wasm::wasm::patch_bindgen_glue;
 
 /// A glue file with the shape the CLI emits: the start call, the imports

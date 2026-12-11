@@ -343,3 +343,35 @@ fn value_strategy(min: usize, max: usize) -> impl Strategy<Value = String> {
 fn words_strategy(min: usize, max: usize) -> impl Strategy<Value = Vec<String>> {
     proptest::collection::vec(word_strategy(1, 6), min..max)
 }
+
+#[test]
+fn parse_agent_rpc_release_base_without_image_prefix() {
+    use foundation_sandbox::shared::sandboxfile::{BaseRef, Sandboxfile, StepKind};
+    use foundation_sandbox::shared::spec::ImageRef;
+    let base = "ewe/agent-rpc:0.0.5";
+    let parsed = Sandboxfile::parse(&format!("FROM {base}\n")).unwrap();
+    assert_eq!(
+        parsed.steps[0].kind,
+        StepKind::From(BaseRef::Image(ImageRef::Tag(base.to_string()))),
+    );
+    for invalid in ["latest", "0.5", "0.0.05", "0.0.5-alpha"] {
+        assert!(Sandboxfile::parse(&format!("FROM ewe/agent-rpc:{invalid}\n")).is_err());
+    }
+}
+
+#[test]
+fn versioned_program_presets_keep_their_selector_separate_from_local_image_tags() {
+    let name = "ewe/http-identity:1.0.0";
+    for (selector, expected) in [
+        (name.to_string(), BaseRef::Preset(name.to_string())),
+        (
+            format!("image:{name}"),
+            BaseRef::Image(ImageRef::Tag(name.to_string())),
+        ),
+    ] {
+        let source = format!("FROM {selector}\n");
+        let recipe = Sandboxfile::parse(&source).unwrap();
+        assert_eq!(recipe.steps[0].kind, StepKind::From(expected));
+        assert_eq!(recipe.print(), source);
+    }
+}

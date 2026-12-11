@@ -20,12 +20,13 @@ use std::time::Duration;
 
 use foundation_connectrpc::{ClientOptions, H1Transport, Request, RpcCtx};
 use foundation_context::Ctx;
-use foundation_core::valtron::{execute, StreamIteratorExt};
+use foundation_core::valtron::{StreamIteratorExt, execute};
 use foundation_errstacks::ErrorTrace;
 use foundation_netio::shared::client::request_task::HttpExchange;
 use foundation_netio::shared::http::{SimpleHeader, SimpleMethod};
 use foundation_netio::{HttpClientBuilder, PreparedRequestBuilder};
 use foundation_sandbox::native::connect::ConnectAddr;
+use foundation_sandbox::shared::Secret;
 use foundation_sandbox::shared::cloudflare::CloudflareConfig;
 use foundation_sandbox::shared::command::{Command as SandboxCommand, ExecEvent};
 use foundation_sandbox::shared::control::{
@@ -35,9 +36,8 @@ use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::ids::{DriverId, SandboxId};
 use foundation_sandbox::shared::limits::SandboxLimits;
 use foundation_sandbox::shared::rpc::messages::{ContainerGetRequest, ContainerGetResponse};
-use foundation_sandbox::shared::rpc::ContainerServiceClient;
+use foundation_sandbox::shared::rpc::{ContainerServiceClient, SandboxServiceClient};
 use foundation_sandbox::shared::spec::{NetworkMode, RootFs, SandboxSpec};
-use foundation_sandbox::shared::Secret;
 use futures::StreamExt;
 
 use crate::cloudflare_limit::skip_cross_durable_object;
@@ -285,6 +285,10 @@ fn is(error: &ErrorTrace<SandboxError>, predicate: impl Fn(&SandboxError) -> boo
 /// image, and it stays after a sandbox stops. The tests count only the workload
 /// container.
 fn docker_containers() -> Vec<String> {
+    docker_containers_for(CONTAINER_NAME)
+}
+
+fn docker_containers_for(name: &str) -> Vec<String> {
     let output = Command::new(DOCKER)
         .args(["ps", "--format", "{{.ID}} {{.Names}} {{.Image}}"])
         .output();
@@ -293,7 +297,7 @@ fn docker_containers() -> Vec<String> {
     };
     String::from_utf8_lossy(&output.stdout)
         .lines()
-        .filter(|line| line.contains(CONTAINER_NAME))
+        .filter(|line| line.contains(name))
         .filter(|line| !line.contains("-proxy"))
         .filter(|line| !line.contains("proxy-everything"))
         .filter_map(|line| line.split_whitespace().next().map(str::to_string))
@@ -319,6 +323,9 @@ fn docker_remove_workload_containers() {
 /// and ports. Issue #1526 tracks this local-only limit. The path works on a
 /// deployed Worker, where each object has its own isolate.
 fn skip_local_container_binding(what: &str) -> bool {
+    if std::env::var("EWE_SANDBOX_E2E_HOSTED").as_deref() == Ok("1") {
+        return false;
+    }
     println!(
         "{what}: skip: the local runtime binds container input/output to the wrong Durable Object;          issue #1526 tracks this local-only limit; the path works on a deployed Worker; this test returns"
     );
@@ -375,16 +382,6 @@ fn wait_for_no_docker_containers(timeout: Duration) -> Vec<String> {
         std::thread::sleep(Duration::from_millis(250));
     }
     docker_containers()
-}
-
-/// Every byte of one file stream.
-async fn read_all(handle: &SandboxHandle, path: &str) -> Vec<u8> {
-    let mut stream = handle.read_file(path).await.expect("the file read");
-    let mut data = Vec::new();
-    while let Some(chunk) = stream.next().await {
-        data.extend_from_slice(&chunk.expect("a file chunk"));
-    }
-    data
 }
 
 /// Writes one small file.
@@ -454,22 +451,26 @@ fn raw_request(
     RawResponse { status, body }
 }
 
-/// One `ContainerService` call through the Worker reaches the sandbox DO.
-async fn container_get(id: String) -> ContainerGetResponse {
+/// Makes the authenticated container client for the fixture Worker.
+fn container_client() -> ContainerServiceClient {
     use std::sync::Arc;
 
     let url = worker_url().expect("the test skipped without a URL");
     let transport = Arc::new(H1Transport::new(HttpClientBuilder::new().build()));
-    let client = ContainerServiceClient::new(
+    ContainerServiceClient::new(
         transport,
         &url,
         ClientOptions::new()
             .with_codec("json")
             .with_header("AUTHORIZATION".to_string(), format!("Bearer {}", token())),
     )
-    .expect("the container client builds");
+    .expect("the container client builds")
+}
+
+/// One `ContainerService` call through the Worker reaches the sandbox DO.
+async fn container_get(id: String) -> ContainerGetResponse {
     let ctx = RpcCtx::client(Ctx::host()).with_deadline(Duration::from_secs(30));
-    client
+    container_client()
         .get(ctx, Request::new(ContainerGetRequest { container_id: id }))
         .await
         .expect("the container Get")
@@ -519,6 +520,197 @@ fn e2e_cloudflare_acceptance() {
             .expect("the command");
         assert_eq!(uname.stdout, b"Linux\n");
         sandbox.stop().await.expect("the stop");
+    });
+}
+
+fn create_rpc(token: &str) -> SandboxServiceClient {
+    let url = worker_url().expect("the test requires a Worker URL");
+    let transport = std::sync::Arc::new(H1Transport::new(HttpClientBuilder::new().build()));
+    SandboxServiceClient::new(
+        transport,
+        &url,
+        ClientOptions::new()
+            .with_codec("json")
+            .with_header("AUTHORIZATION".to_string(), format!("Bearer {token}")),
+    )
+    .expect("create client")
+}
+
+// WHY: A client needs updates while its Cloudflare container starts.
+// WHAT: The typed client observes separate live events across a configured settle wait.
+#[test]
+fn e2e_cloudflare_create_streams_before_ready() {
+    use foundation_sandbox::shared::driver::{CreatePhase, CreateProgress};
+    use foundation_sandbox::shared::rpc::messages::{CreateEvent, CreateRequest};
+
+    if skip("e2e_cloudflare_create_streams_before_ready") {
+        return;
+    }
+    run(async {
+        let token = token();
+        let rpc = create_rpc(&token);
+        let ctx = Ctx::host();
+        let mut spec = container_spec();
+        let settle = SandboxLimits::default().create_heartbeat_interval + Duration::from_secs(3);
+        let boot_timeout = spec.limits.boot_timeout + settle;
+        spec.limits = spec
+            .limits
+            .with_start_settle(settle)
+            .with_boot_timeout(boot_timeout);
+        let mut stream = rpc
+            .create(
+                RpcCtx::client(ctx.clone()).with_deadline(CloudflareConfig::default().boot_timeout),
+                Request::new(CreateRequest { spec }),
+            )
+            .await
+            .expect("open the live Create stream");
+        let accepted = matches!(
+            stream.receive().await,
+            Ok(Some(CreateEvent::Progress(CreateProgress::Accepted)))
+        );
+        let mut preparation_heartbeat = false;
+        let mut prepared = None;
+        let mut started = None;
+        let mut result = Vec::new();
+        while let Some(event) = stream
+            .receive()
+            .await
+            .expect("the live Create stream completes")
+        {
+            let observed = ctx.clock().now();
+            match event {
+                CreateEvent::Progress(CreateProgress::Preparing) => {
+                    prepared.get_or_insert(observed);
+                }
+                CreateEvent::Progress(CreateProgress::SubstrateStarted) => {
+                    started.get_or_insert(observed);
+                }
+                CreateEvent::Progress(CreateProgress::Heartbeat {
+                    phase: CreatePhase::Preparing,
+                    elapsed_ms,
+                }) if started.is_none() && elapsed_ms > 0 => preparation_heartbeat = true,
+                CreateEvent::Created(info) => result.push(info),
+                CreateEvent::Progress(_) => {}
+            }
+        }
+
+        let control = client(Some(&token));
+        for info in &result {
+            let id = info
+                .id
+                .parse()
+                .expect("the Created event contains an identifier");
+            SandboxProvider::stop(&control, id)
+                .await
+                .expect("stop the test sandbox");
+        }
+        assert!(accepted, "the stream reports acceptance first");
+        assert!(
+            preparation_heartbeat,
+            "the client receives a heartbeat during container start"
+        );
+        assert_eq!(result.len(), 1, "exactly one terminal Create event");
+        assert_eq!(result[0].state, SandboxState::Ready);
+        let delay = started
+            .expect("container start progress")
+            .saturating_duration_since(prepared.expect("preparation progress"));
+        assert!(
+            delay
+                >= settle
+                    .checked_sub(Duration::from_secs(1))
+                    .expect("the settling interval includes the timing tolerance"),
+            "the client received both stages {delay:?} apart during a {settle:?} settle wait"
+        );
+        println!("Cloudflare preparation arrived {delay:?} before the started event.");
+    });
+}
+
+// WHY: A dropped Create response must leave no container during preparation.
+// WHAT: Close the typed stream during the settle wait and observe Docker cleanup.
+#[test]
+fn e2e_cloudflare_create_cancel_stops_launch() {
+    use foundation_sandbox::shared::driver::{CreatePhase, CreateProgress};
+    use foundation_sandbox::shared::rpc::messages::{CreateEvent, CreateRequest};
+
+    let test = "e2e_cloudflare_create_cancel_stops_launch";
+    if skip(test) {
+        return;
+    }
+    let local_name = std::env::var("EWE_SANDBOX_E2E_LOCAL_CONTAINER_NAME").ok();
+    let hosted = std::env::var("EWE_SANDBOX_E2E_HOSTED_CANCEL_FIXTURE").as_deref() == Ok("1");
+    if local_name.is_none() && !hosted {
+        eprintln!("skip: this check requires an isolated Worker fixture");
+        return;
+    }
+    if local_name.is_some() && skip_without(DOCKER, test) {
+        return;
+    }
+    run(async {
+        let token = token();
+        let rpc = create_rpc(&token);
+        let ctx = Ctx::host();
+        let initial = local_name
+            .as_deref()
+            .map_or_else(Vec::new, docker_containers_for);
+        let mut spec = container_spec();
+        let settle = spec.limits.create_heartbeat_interval * 3;
+        let boot_timeout = spec.limits.boot_timeout + settle;
+        spec.limits = spec
+            .limits
+            .with_start_settle(settle)
+            .with_boot_timeout(boot_timeout);
+        let mut stream = rpc
+            .create(
+                RpcCtx::client(ctx).with_deadline(CloudflareConfig::default().boot_timeout),
+                Request::new(CreateRequest { spec }),
+            )
+            .await
+            .expect("open the live Create stream");
+        loop {
+            let event = stream
+                .receive()
+                .await
+                .expect("read the Create event")
+                .expect("the stream has another event");
+            match event {
+                CreateEvent::Progress(CreateProgress::Heartbeat {
+                    phase: CreatePhase::Preparing,
+                    ..
+                }) => break,
+                CreateEvent::Created(_) => panic!("Create finished before cancellation"),
+                CreateEvent::Progress(_) => {}
+            }
+        }
+        if let Some(name) = local_name.as_deref() {
+            let launched: Vec<_> = docker_containers_for(name)
+                .into_iter()
+                .filter(|id| !initial.contains(id))
+                .collect();
+            assert_eq!(launched.len(), 1, "one container starts during preparation");
+            stream.close();
+            for _ in 0..120 {
+                if !docker_containers_for(name)
+                    .iter()
+                    .any(|id| launched.contains(id))
+                {
+                    println!("The disconnected request's local container stopped.");
+                    return;
+                }
+                std::thread::sleep(Duration::from_millis(250));
+            }
+            panic!("the request's container stayed active after the client closed the stream");
+        }
+        stream.close();
+        std::thread::sleep(Duration::from_secs(8));
+        let control = client(Some(&token));
+        let listed = SandboxProvider::list(&control)
+            .await
+            .expect("list the isolated Worker");
+        assert!(
+            listed.is_empty(),
+            "the disconnected Create leaves no hosted sandbox: {listed:?}"
+        );
+        println!("The disconnected request left no hosted sandbox record.");
     });
 }
 
@@ -729,20 +921,63 @@ fn e2e_cloudflare_two_sandboxes() {
             return;
         };
         write_file(&first, "tmp/a", b"first").await;
-        // The same relative path in the second sandbox names a missing file
-        // under its own workdir, so the read is `NotFound`.
-        let result = second.read_file("tmp/a").await;
-        assert!(
-            result
-                .err()
-                .is_some_and(|error| is(&error, |error| matches!(
-                    error,
-                    SandboxError::NotFound { .. }
-                ))),
-            "the second sandbox does not see the file"
+        // A shared workdir would show the first guest's file in the second guest.
+        let absence = second
+            .run(SandboxCommand::new([
+                "/bin/sh",
+                "-c",
+                "test ! -e /workspace/tmp/a",
+            ]))
+            .await;
+        let first_stop = first.stop().await;
+        let second_stop = second.stop().await;
+        first_stop.expect("stop the first isolated sandbox");
+        second_stop.expect("stop the second isolated sandbox");
+        assert_eq!(
+            absence
+                .expect("check the second guest's workdir")
+                .status
+                .exit_code(),
+            Some(0),
+            "the second guest must have its own workdir"
         );
-        let _ = or_skip("e2e_cloudflare_two_sandboxes", first.stop().await);
-        let _ = or_skip("e2e_cloudflare_two_sandboxes", second.stop().await);
+        let remaining = list(&control).await;
+        assert!(
+            !remaining
+                .iter()
+                .any(|info| info.id == first.id().as_str() || info.id == second.id().as_str())
+        );
+        println!("Two sandboxes on the same Worker kept separate files and stopped.");
+    });
+}
+
+/// Reads a missing guest file and checks its terminal stream error.
+#[test]
+fn e2e_cloudflare_missing_file_preserves_not_found() {
+    use foundation_sandbox::shared::error::SlaveErrorCode;
+
+    if skip("e2e_cloudflare_missing_file_preserves_not_found")
+        || skip_local_container_binding("e2e_cloudflare_missing_file_preserves_not_found")
+    {
+        return;
+    }
+    run(async {
+        let control = client(Some(&token()));
+        let Some(sandbox) = create(&control, container_spec(), "the create").await else {
+            return;
+        };
+        let result = match sandbox.read_file("/tmp/ewe-absent-file").await {
+            Ok(mut stream) => stream.next().await,
+            Err(error) => Some(Err(error)),
+        };
+        sandbox.stop().await.expect("stop the file-read fixture");
+        assert!(
+            matches!(&result, Some(Err(error)) if matches!(
+                error.current_context(),
+                SandboxError::SlaveError { code: SlaveErrorCode::NotFound, .. }
+            )),
+            "the guest must send a typed missing-file error: {result:?}"
+        );
     });
 }
 
@@ -910,6 +1145,7 @@ fn e2e_cloudflare_versions() {
         }
         first.stop().await.expect("the first stop");
         second.stop().await.expect("the second stop");
+        println!("Both guest versions match the Worker, and both guests stopped.");
     });
 }
 
@@ -940,10 +1176,57 @@ fn e2e_cloudflare_restart_create() {
     });
 }
 
+/// Destroys the fixture container while its sandbox record is still ready.
+#[test]
+fn e2e_cloudflare_restart_destroy_fixture() {
+    use foundation_sandbox::shared::rpc::messages::ContainerDestroyRequest;
+
+    if std::env::var("EWE_SANDBOX_RESTART_DESTROY").as_deref() != Ok("1") {
+        return;
+    }
+    assert_eq!(std::env::var("EWE_SANDBOX_E2E_HOSTED").as_deref(), Ok("1"));
+    let input = std::env::var("EWE_SANDBOX_RESTART_ID").expect("the fixture identifier");
+    let id: SandboxId = input.parse().expect("the fixture identifier parses");
+    run(async {
+        let sandbox_client = client(Some(&token()));
+        let sandbox = SandboxProvider::get(&sandbox_client, id.clone())
+            .await
+            .expect("the fixture exists before the restart");
+        let output = sandbox
+            .run(SandboxCommand::new([
+                "/bin/sh",
+                "-c",
+                "echo initial > /tmp/ewe-restart-marker",
+            ]))
+            .await
+            .expect("write a marker in the initial container");
+        assert_eq!(output.status.exit_code(), Some(0));
+        let ctx = RpcCtx::client(Ctx::host()).with_deadline(Duration::from_secs(30));
+        container_client()
+            .destroy(
+                ctx,
+                Request::new(ContainerDestroyRequest {
+                    container_id: input,
+                }),
+            )
+            .await
+            .expect("destroy the fixture container");
+        let sandboxes = SandboxProvider::list(&sandbox_client)
+            .await
+            .expect("read the index");
+        assert!(
+            sandboxes
+                .iter()
+                .any(|info| info.id == id.as_str() && info.state == SandboxState::Ready)
+        );
+        println!("The fixture container stopped while its Ready sandbox record remained.");
+    });
+}
+
 /// A restarted Durable Object finds its sandbox, or finds none, exactly once.
 ///
 /// The harness performs the restart. It sets `EWE_SANDBOX_RESTART_ID` and
-/// `EWE_SANDBOX_RESTART_STATE` (`ready` or `absent`) after the restart.
+/// `EWE_SANDBOX_RESTART_STATE` (`ready`, `recovered`, or `absent`) after the restart.
 #[test]
 fn e2e_cloudflare_restart() {
     if skip("e2e_cloudflare_restart") {
@@ -961,7 +1244,7 @@ fn e2e_cloudflare_restart() {
     run(async move {
         let control = client(Some(&token()));
         match expected.as_str() {
-            "ready" => {
+            "ready" | "recovered" => {
                 let Some(sandbox) = or_skip(
                     "e2e_cloudflare_restart",
                     SandboxProvider::get(&control, id).await,
@@ -969,23 +1252,27 @@ fn e2e_cloudflare_restart() {
                     return;
                 };
                 assert_eq!(sandbox.info().state, SandboxState::Ready);
-                let Some(output) = or_skip(
-                    "e2e_cloudflare_restart",
-                    sandbox.run(SandboxCommand::new(["echo", "hello"])).await,
-                ) else {
+                let command = if expected == "recovered" {
+                    SandboxCommand::new([
+                        "/bin/sh",
+                        "-c",
+                        "test ! -e /tmp/ewe-restart-marker && echo hello",
+                    ])
+                } else {
+                    SandboxCommand::new(["echo", "hello"])
+                };
+                let Some(output) = or_skip("e2e_cloudflare_restart", sandbox.run(command).await)
+                else {
                     return;
                 };
                 assert_eq!(output.stdout, b"hello\n");
-                let _ = or_skip("e2e_cloudflare_restart", sandbox.stop().await);
+                assert_eq!(output.status.exit_code(), Some(0));
+                sandbox.stop().await.expect("stop the restored fixture");
+                println!("The persisted sandbox returned to Ready with a working guest.");
             }
             "absent" => {
                 match SandboxProvider::get(&control, id.clone()).await {
-                    Ok(_) => {
-                        println!(
-                            "e2e_cloudflare_restart: skip: the local runtime keeps the Durable Object record but loses the container on a restart with the same state; issue #1528 tracks this local-only state; this test returns"
-                        );
-                        return;
-                    }
+                    Ok(_) => panic!("a stopped sandbox was restored"),
                     Err(error) if skip_cross_durable_object("e2e_cloudflare_restart", &error) => {
                         return;
                     }
@@ -1002,8 +1289,11 @@ fn e2e_cloudflare_restart() {
                     return;
                 };
                 assert!(!sandboxes.iter().any(|info| info.id == id.to_string()));
+                println!("The stopped sandbox stayed absent after restart.");
             }
-            other => panic!("EWE_SANDBOX_RESTART_STATE must be ready or absent, not {other}"),
+            other => {
+                panic!("EWE_SANDBOX_RESTART_STATE must be ready, recovered, or absent: {other}")
+            }
         }
     });
 }
@@ -1026,3 +1316,6 @@ fn provider_e2e_cloudflare() {
     provider.stop(&handle).expect("the stop");
     assert!(!provider.is_running(&handle));
 }
+
+#[cfg(feature = "artifacts")]
+mod workload;

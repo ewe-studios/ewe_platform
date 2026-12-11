@@ -610,3 +610,10 @@ The old Durable script references a target variable after its assignment is remo
 The server never starts, so all reference requests fail with a refused connection.
 Use Cargo metadata to resolve the configured build directory and build both examples with the same profile.
 Check the server process and its response before starting the reference suites. [Issue 1412](https://github.com/ewe-studios/ewe_platform/issues/1412)
+
+## Native version commands in PowerShell
+
+Select-Object can stop a native command pipeline when it reads the first output line.
+The exit code can then come from an earlier command.
+Keep Select-Object waiting for the version command to finish.
+[PowerShell exit-code issue](https://github.com/PowerShell/PowerShell/issues/19848)

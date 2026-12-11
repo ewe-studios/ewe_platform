@@ -27,6 +27,8 @@ mod service_create;
 mod sim_driver;
 mod stop;
 mod worker_local;
+#[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+mod workload_names;
 
 use foundation_core::valtron::Stream;
 use foundation_sandbox::shared::control::SandboxHandle;

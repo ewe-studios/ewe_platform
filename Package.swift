@@ -20,11 +20,13 @@ let package = Package(name: "EweUI", platforms: [.iOS(.v17), .macOS(.v14)],
     targets: [
         core,
         .target(name: "EweGraphicsBridge", path: "mobile/ios/Sources/EweGraphicsBridge"),
+        .target(name: "EweObservationSupport", path: "mobile/ios/Sources/EweObservationSupport"),
         .target(name: "EweCore", dependencies: ["EweCoreFFI"], path: "mobile/ios/Sources/EweCore"),
         .target(name: "EweWire", dependencies: [.product(name: "FlatBuffers", package: "flatbuffers")], path: "mobile/ios/Sources/EweWire"),
         .target(name: "EweUI", dependencies: ["EweGraphicsBridge", "EweWire", .product(name: "FlatBuffers", package: "flatbuffers"),
             .target(name: "EweCore", condition: .when(platforms: [.iOS, .macOS]))], path: "mobile/ios/Sources/EweUI"),
-        .target(name: "EweMacOSObservations", path: "desktop/macos/Sources/EweMacOSObservations"),
-        .target(name: "EweIOSObservations", path: "mobile/ios/Sources/EweIOSObservations"),
-        .testTarget(name: "EweUITests", dependencies: ["EweUI"], path: "mobile/ios/Tests/EweUITests", resources: [.copy("Fixtures")])
+        .target(name: "EweMacOSObservations", dependencies: ["EweObservationSupport"], path: "mobile/ios/Sources/EweMacOSObservations"),
+        .target(name: "EweIOSObservations", dependencies: ["EweObservationSupport"], path: "mobile/ios/Sources/EweIOSObservations"),
+        .executableTarget(name: "EweDesktopObserver", dependencies: ["EweMacOSObservations"], path: "mobile/ios/Sources/EweDesktopObserver"),
+        .testTarget(name: "EweUITests", dependencies: ["EweUI", "EweObservationSupport"], path: "mobile/ios/Tests/EweUITests", resources: [.copy("Fixtures")])
     ], swiftLanguageModes: [.v5])

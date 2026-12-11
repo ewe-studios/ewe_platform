@@ -1121,3 +1121,393 @@ The testing feature uses control records, so it must enable control when default
 The feature combination check ends with signal 9 independently of these source diagnostics.
 The first local Linux containers stop with status 255 before they report source results.
 [Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48191907250/job/147923662830) · [Finite lint findings](https://github.com/ewe-studios/ewe_platform/issues/1699) · [Feature combination check](https://github.com/ewe-studios/ewe_platform/issues/1561).
+
+## Firefox checks the owner of its home directory
+
+The timeout can occur before Firefox opens its remote control port.
+In the Linux runner, Firefox refuses a root process with a home that belongs to a different user.
+Set the home for the Firefox child to its private profile directory.
+The launch keeps Chromium and the parent environment independent of this setting.
+
+## Give the wake counter a distinct name
+
+The Loom test checks that a shutdown signal wakes a task when registration and shutdown occur at the same time.
+Strict Clippy requires distinct local names for the wake counter and the waker.
+The wake counter name keeps the same count assertion.
+
+## Preserve the first failure in the reconnect fixture
+
+The assertion kept a mutex guard while its error message tried to take the same lock.
+A channel transfers each captured request and avoids a second lock in the failure path.
+The fixture waits for the first event before a socket reset. The reset can discard queued bytes.
+The asynchronous stream follows executor waits and retry delays.
+The fixture uses an elapsed-time limit instead of a poll count.
+[macOS reconnect fixture](https://github.com/ewe-studios/ewe_platform/issues/1684)
+
+## Empty request framing during Google Cloud key teardown
+
+Google Cloud requires an empty teardown request and rejects the missing length field with HTTP 411.
+The request send path declares zero length for an empty POST without transfer coding.
+The same path continues to provide chunked framing for streamed request bodies.
+The provider's create path succeeds before the teardown fails.
+The cleanup check only acts on the two successful test creates that the initial inventory excludes.
+[Google Cloud teardown method](https://docs.cloud.google.com/kms/docs/reference/rest/v1/projects.locations.keyRings.cryptoKeys.cryptoKeyVersions/destroy)
+[Framing issue](https://github.com/ewe-studios/ewe_platform/issues/1775)
+
+
+## Feature 15 scope and upstream requirements
+
+A resolver dry run proves which Rust version Cargo uses. It does not prove that Dependabot can update upstream pins.
+The merged entropy guard checks four crates. Its result does not cover the wider entropy issue.
+The named sandbox profiles report individual lint failures. A completed run of those profiles distinguishes lint failures from the former signal 9.
+
+
+## Arm64 Firecracker host on Apple Silicon
+
+Apple Virtualization accepted nested virtualization on M5 with macOS 27.2.1.
+The Debian 13 host reported Linux 6.12.121.
+The Kernel-based Virtual Machine (KVM) device returned interface version 12 and created a virtual machine.
+The container host did not expose that device. A separate temporary Linux host did.
+The first firmware boot gave no console output. The matching Debian kernel and initial RAM disk gave a working console.
+The test reused the normal Linux Firecracker operator and the existing two-agent script.
+[Repeat the test](../../ci/sandbox-agent-demo/nested-arm64.md)
+
+## Keep feature-specific suites reachable
+
+The authentication credential store suite uses Turso. Gate that suite with the Turso feature.
+The Agent RPC suite keeps pure naming tests in the minimal profile. Worker HTTP tests need the HTTP client feature.
+Native rotation and migration tests keep their assertions in smaller helpers.
+The platform container start future is large at each call site. Box it at the start boundary.
+The browser action macro omits server bodies. Keep server-only imports inside those bodies.
+[Issue #1782](https://github.com/ewe-studios/ewe_platform/issues/1782)
+
+## Cargo Hack ends before compilation
+
+The hosted logs show signal 9 before the first compile step for each failed powerset.
+NetIO declares 32 features, Docker declares 67, and Cloudflare deployment declares 49.
+The Cloudflare deployment job already restricts Cargo to one build job.
+The logs show where each process ended. Runner memory telemetry is unavailable.
+The isolated native Cloudflare `zones` trial exposed separate unresolved generated-type imports.
+The complete native profile and the existing WebAssembly profiles remain in the plan.
+[Issue #1781](https://github.com/ewe-studios/ewe_platform/issues/1781) · [Issue #1783](https://github.com/ewe-studios/ewe_platform/issues/1783)
+
+## Feature-specific strict lint
+
+The errstacks serialization code used the standard library prelude to find its string conversion.
+The serde-only build needs the trait from the allocation library.
+The vectors check reached a separate assertion only after the store slice checks passed.
+The Linux commands retain all targets and warnings as errors for the checked feature sets.
+[Strict lint issue](https://github.com/ewe-studios/ewe_platform/issues/1785)
+
+## Kernel and target checks in crate lint
+
+The Reactor completion queue reported conversions from kernel results that could lose sign or width.
+Checked conversions now keep the error and completion paths distinct.
+The separate send and receive handlers retain their existing completion and rearm order.
+The Testbed feature check exposed two tests that imported the optional module without its feature.
+The HTTP host build must exclude web bindings that compile only on WebAssembly.
+[Repair issue](https://github.com/ewe-studios/ewe_platform/issues/1787)
+
+## Generated shared types need their own feature
+
+The native Cloudflare zone profile imported DNS and Worker types from the generated module.
+The module depended on the full provider feature, which enables every generated group.
+The generator now gives the shared module its own gate, separate from endpoint groups.
+The `zones` profile keeps the groups used by the native deployment and DNS interfaces.
+The `workers` feature selects the WebAssembly Worker interface.
+The native build alone uses `foundation_compact` directly. The manifest now declares it on that target.
+[Issue #1783](https://github.com/ewe-studios/ewe_platform/issues/1783)
+
+## Keep guide and guest proof separate
+
+An HTTP status and an anchor match verify that the guide destination exists.
+The release recipe and actual guest result need their own checks.
+[Feature 17 evidence](features/17-release-and-pages/feature.md#published-guide-link-verification)
+
+## Check downloaded Firecracker artifacts with a real boot
+
+The artifact job completes before the separate runtime job can start.
+The runtime job verifies both guest certificates and both host service responses.
+A skipped dedicated variant gives no test result for that variant.
+[Hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/48431071697)
+
+## Simulated readiness after an early exit
+
+Create races the slave readiness reply, substrate exit, cancellation, and the boot deadline.
+When the substrate exits first, Create drops the losing readiness future and retries.
+The simulated slave used to suppress a fixed number of requests.
+Cancellation can prevent an old request from reaching the slave.
+The fixture then suppresses the valid request on the last start, and its simulated long timer stays pending.
+
+Make readiness depend on completed restarts instead of requests received.
+The single-processor run makes this test stall repeatable.
+The other three cases share the executor lock and cannot start while the first case waits.
+Keep the separate intermittent macOS issue open until repeated evidence covers it.
+
+## Resolve the authentication key graph together
+
+Older Rivest-Shamir-Adleman (RSA) code uses a digest trait that differs from the workspace Secure Hash Algorithm 256 trait.
+Update RSA and both OpenSSH key consumers together.
+Keep the injected signing entropy and the existing key encoding.
+The linked operator has its own lock. Its older message authentication dependencies also constrain resolution.
+The final graph uses RSA 0.10.0 in each lock that contains RSA.
+[RSA build defect](https://github.com/ewe-studios/ewe_platform/issues/1805)
+
+## Resolve the Deno extension set together
+
+The earlier Deno transport pins Rustls 0.23.40. The newer extensions pin Rustls 0.23.48.
+Deno also needs the asynchronous descriptor registration in Tokio 1.54.
+Deno Fetch now calls the span exit hook even when tracing is disabled.
+Provide the no-operation hook and leave both tracing and header propagation disabled.
+Hickory remains at 0.25.2 because the current Deno network extension requires its 0.25 series.
+Rustls 0.22.4 remains in another dependency graph. The platform library GLib remains at 0.18.5.
+A Tauri 2.13 resolution selects GLib 0.22.11. Application compatibility remains unverified.
+
+The default updater run encounters a dirty `tools/dawn` submodule and fails without a staged change.
+The grouped updater reports a missing manifest while it handles a package inside the root workspace.
+Neither result proves that resolving the Rust packages repairs the updater.
+[Root updater job](https://github.com/ewe-studios/ewe_platform/actions/runs/48268620433/job/148180367263) · [Grouped updater job](https://github.com/ewe-studios/ewe_platform/actions/runs/48268620535/job/148180367108)
+
+## Declare the host entropy required by authentication
+
+The previous token dependency selected the JavaScript entropy backend through an indirect dependency.
+The updated key graph no longer selects it.
+Declare that backend for WebAssembly (Wasm) in authentication, where the token graph needs it.
+The Worker already enabled the backend. Standalone minimum builds therefore exposed the missing dependency edge.
+Native builds keep their existing entropy path.
+[WebAssembly entropy defect](https://github.com/ewe-studios/ewe_platform/issues/1810)
+
+### Measure wakeup from the stop signal
+
+The old test started the clock after it started the sleeper.
+The two start times can differ by one millisecond.
+The corrected test waits for readiness registration before signaling stop.
+It measures the wake delay from the signal and preserves the readiness check bound.
+The Linux fixture failure is separate from the passing native Windows access control tests.
+[Issue #1812](https://github.com/ewe-studios/ewe_platform/issues/1812) tracks strict lint in the optional ptrace profile.
+
+## Check each package operation independently
+
+The platform package job checks the archive and runs the extracted operator.
+The installed boot job checks the named release assets and the derived program image.
+The publication dry run exercises Cargo packaging with the local dependency graph.
+Use the job that runs the failing operation when closing its issue.
+[Feature 15 packaging evidence](features/15-open-high-issues/feature.md#later-sandbox-packaging-follow-ups)
+
+### Keep the binding parser and formatter type compatible
+
+Cargo accepts the parser versions allowed by bindgen's broad dependency range.
+The formatter's unparse function requires the File type of its own syn dependency.
+The lock must select the same type version for these two dependencies.
+The older formatters retain their own compatible parser versions.
+
+The native Windows runner skips a package when its fixture opts out.
+The shard continuation test must enable both packages.
+Windows junction creation needs a local drive path. Containment checks still
+use the canonical path. The Clippy powerset scenario belongs to Linux tests.
+
+A nested Cargo process can exit after the process table reports it.
+If the guard cannot read a live argument list, it must not classify that
+process as a build. The deterministic fixture shows that the former decision
+stopped an otherwise valid rustdoc process.
+
+## Create Windows submodule junctions through the native application programming interface
+
+The local-drive path repair in [#1824](https://github.com/ewe-studios/ewe_platform/issues/1824) reaches the command interpreter.
+The interpreter rejects the quoted command line in the native Windows job.
+Standard argument escaping applies to Windows executables.
+The command interpreter uses different rules for its command tail.
+
+Use the native junction library that the workspace already resolves for Deno.
+Deno fixes that dependency at version 1.2.0.
+The Windows-only dependency edge keeps one version.
+The same fixture exercises paths with spaces, ampersand, percent, and exclamation characters.
+The existing destination preservation checks still apply.
+
+## Separate a compatible dependency update from the updater failure
+
+The exact `cookie` version 0.18.3 fits the existing UI dependency constraints.
+Android already selects that version.
+The workspace, iOS example, and Todo example need only their lock entry updates.
+A general lock refresh also changes a bindgen edge. This repair keeps that edge unchanged.
+
+The root Dependabot job tries to commit a rand update with no staged files.
+Dawn appears as a dirty submodule in that job's status.
+The current jwt-simple version fixes rand at 0.8.5, so Cargo rejects a direct move to 0.8.6.
+The grouped member job reports a missing manifest even though the checkout tracks it.
+These updater outcomes need independent verification for [#447](https://github.com/ewe-studios/ewe_platform/issues/447).
+
+### Boot screen and Secure Shell (SSH) record different boundaries (#444)
+
+The same Windows Boot Manager messages precede both the hosted stall and a successful local SSH connection.
+A screen from the guest monitor shows whether Windows Setup or local provisioning has started.
+The collector uses the container-local monitor and runs only when explicitly requested for a fresh hosted Windows guest.
+A failed capture preserves the original SSH error.
+The local test stopped deliberately after early provisioning, so its disk does not establish full provisioning success.
+
+### Git local paths on Windows (#1824)
+
+Canonical Windows paths use a verbatim prefix that the Git URL parser does not accept for a local checkout.
+The checkout reuses the local drive path conversion that the junction uses.
+Canonical paths still control filesystem containment.
+
+### Feature 15 dependency and audit evidence
+
+The registry confirms that Deno TLS 0.248.0 requires Rustls 0.23.48.
+Deno Fetch and Deno Net continue to require Hickory 0.25.2 or a compatible
+0.25 patch. libSQL 0.10.0 still requires `hyper-rustls` 0.25 and its
+SQLite parser 0.13. The lock file changes in the pull request do not
+change the default branch's dependency updater result.
+
+The passing Linux audit uses named all-target checks. It checks the
+default sandbox, guest, command-line tool, installer, Cloudflare, Docker,
+and libkrun profiles without enumerating every feature combination.
+[Linux audit](https://github.com/ewe-studios/ewe_platform/actions/runs/48439464237/job/148797724371)
+
+### Keep encrypted URI requests off the cleartext transport
+
+The Cloud Run example uses two transport legs.
+It uses HTTPS to the ingress and cleartext HTTP/2 from the ingress to its service.
+That receipt does not verify a direct TLS connection by the native HTTP/2 transport.
+The regression now checks that encrypted URI schemes fail before address resolution.
+[Issue #1883](https://github.com/ewe-studios/ewe_platform/issues/1883)
+
+## Feature 14 transport verification
+
+The injected TLS endpoint binds a resolved address to an expected authority.
+The server sees no remote procedure call (RPC) if trust or name verification fails.
+The pump completes protocol negotiation before sending any HTTP/2 bytes.
+A caller can configure one authority without adding TLS to the static guest.
+The local test uses zero shutdown grace to bound cleanup for rejected handshakes.
+
+### Read the complete failed step before classifying a failure
+
+The scoped Linux log arrives in sections. An early read stopped at a test that later passed.
+The complete log shows one named discovery test fails because its server exits before discovery.
+The report-only formatter result and the aggregate job report separate outcomes.
+The PR job rollup also mixes test evidence with runner queues and event-based skips.
+Read the workflow event and exact revision before using a newer run as repair evidence.
+
+### AgentRPC Loom check environment
+
+The exact feature combination includes the local model backend.
+A repository archive needs a separate copy of the pinned llama.cpp submodule for that check.
+
+### Firefox checks the owner of its home
+
+Firefox refused to start as root with another account's home.
+The smoke harness reported a remote debugging port timeout after the process exited.
+The same container opened the port when the Firefox child used its own profile as its home.
+Both trials logged the same user namespace warning.
+
+### Match the AI feature profiles to runner tools
+
+The full feature matrix selects CUDA through both llama.cpp and Candle.
+The default CPU image cannot compile these variants.
+Name the verified CPU profiles in the package plan.
+Use a CUDA image for checks that require its compiler.
+
+### A browser feature still needs a target boundary
+
+Cargo can enable a browser feature on a native build.
+That feature does not make the browser's storage bindings available on the native target.
+Make the module target boundary explicit.
+Name the key-value trait so alternate credential adapters cannot select another method.
+
+### Windows guest provisioning and scoped test results
+
+The Windows native Rust toolchain reached the configured sandbox test profile.
+The wider provisioning step reported GitHub download errors for other tools.
+The test archive also had two file paths that differed only in letter case.
+The scoped extraction excluded the unused uppercase record and retained the lowercase one.
+See [issue #1891](https://github.com/ewe-studios/ewe_platform/issues/1891).
+
+### A short prefix cannot predict a large download
+
+Several Linux profiles run the real Firecracker artifact test in fresh processes.
+A fast prefix does not guarantee that a complete transfer fits the command budget.
+Reuse the verified bytes across profiles in a private test directory.
+Check the pinned length and digest each time a test reads the reused file.
+
+### A feature dependency can make the Rustls default ambiguous
+
+A downstream application can enable two providers through feature unification.
+A constructor without an explicit provider can panic before it handles certificate data.
+Keep the caller's installed provider, or select the repository's configured provider.
+The linked release uses a separate lock and has its own Rustls feature edges.
+
+### Windows Worker cleanup timeout
+
+The complete operator profile passed the publication and cleanup test.
+The same unchanged test timed out when it ran alone.
+The wrong-project request can time out, so a general error assertion does not prove the intended permission check.
+The instrumented authorized request reached the provider and issued the expected delete operation.
+The client still timed out before it received the response.
+
+### Repeat the Linux package profiles with a verified fixture cache
+
+The test-only cache avoids download delays between profiles.
+The first fetch took 13.93 seconds. A second process reused the bytes in 1.20 seconds.
+The required network check used a separate cache and verified a fresh download in 9.42 seconds.
+The complete Linux runner returned success.
+Hosted jobs still supply native macOS and Windows tests and installed release archive boot.
+See [issue #1897](https://github.com/ewe-studios/ewe_platform/issues/1897).
+
+### Private header tracing
+
+A redacted header summary cannot protect raw lines logged during parsing.
+The parser now logs the validated field name. The server reader logs the number of headers.
+A captured trace test covers parsing in both directions.
+
+### Windows publication transport
+
+The old cleanup assertion accepted any error, including a timeout.
+A completed chunked response left four delimiter bytes on the connection.
+The next request read them as an empty status line.
+Draining the socket masked those bytes and waited three seconds on a complete response.
+The chunk reader now consumes the delimiters, and a complete response can return directly to the pool.
+The client drives streaming request input while the transport sends it.
+The server uses elapsed time when it waits for the first body byte.
+
+The Windows launcher called an undefined disk check when it found existing storage.
+The launcher moved the original guest disk to backup and started a fresh installation.
+The QEMU image provides `hasDisk`. All three checks now use this function.
+
+The entropy guard matches four dependency names and their import paths.
+It misses identifiers that allocate entropy internally, such as `Uuid::new_v4`.
+It also misses `fastrand` in a crate that it scans.
+The compact byte-fill helper returns errors, but the nonce helper still assumes success.
+
+PowerShell can return multiple applications for one name when the command specifies an application type.
+A process start request needs one executable path.
+Check for duplicate executable names when testing Windows provisioning.
+
+Windows starts the Secure Shell service before provisioning installs the toolchain.
+The guest passes inventory in the installer shell. A new remote command can still inherit an old process path.
+Refresh the provisioned machine paths and tool settings before running each build script.
+
+Windows Vulkan builds exposed two independent failures in the nested shader generator.
+The Visual Studio generator started installation before configuration created the install script.
+With Ninja and a long target directory, the compiler tried to write a 262-character debug filename.
+A short shared target and Ninja passed the full native example build.
+
+### Diagnose an empty dependency update
+
+GitHub run 48715440876 continued after the nested test checkout failed.
+The updater tried to commit an update to rand. The only reported change was uncommitted work inside the Dawn submodule.
+A submodule stores its own files. The parent repository can stage only its commit identifier.
+Use `git -C tools/dawn status` to inspect uncommitted vendor work.
+
+## Hosted Windows tools and image fixtures
+
+A fresh Windows Secure Shell (SSH) session can retain its earlier environment after tool installation.
+Refresh the configured paths before starting Cargo. A short build directory and Ninja let the Vulkan generator finish.
+
+Image import tests share a temporary directory with simulated image tests. Keep that fixture independent of simulation features.
+
+## Split the signing rotation test at the server restart
+
+The first phase enrolls a client with the original server.
+The restarted server checks the previous credentials and issues new ones.
+Keep expiry checks with the test clock that advances them.
+The Linux package audit checks these test functions with the same strict lint settings as the library.

@@ -8,21 +8,89 @@
 use std::str::FromStr;
 
 use foundation_compact::SendWrapper;
+use foundation_connectrpc::{CancelSignal, ConnectResult, Request, Response, RpcCtx};
+use foundation_context::Ctx;
+use std::sync::Arc;
 
+use super::http::{simple_request, worker_response};
+use crate::host_client::{HOST_IDENTITY_BINDING, HostIdentity};
+use crate::shared::cloudflare::control::dispatch_streaming;
+use crate::shared::cloudflare::workload::{preflight, resolve_workload_name};
+use crate::shared::guest_deploy::{WorkloadKind, WorkloadPreflight, WorkloadRequirements};
+use crate::shared::rpc::{SandboxService, register_sandbox_service};
+use crate::shared::worker_workload::WorkerPublicationTarget;
+
+use crate::shared::BoxFuture;
 use crate::shared::cloudflare::SandboxIndex;
 use crate::shared::control::SandboxInfo;
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::ids::{SandboxId, SlaveName};
 use crate::shared::limits::SandboxLimits;
 use crate::shared::rpc::messages::ListResponse;
-use crate::shared::BoxFuture;
 
-use super::{connect_error_response, read_bounded_body, INDEX_BINDING, INDEX_PREFIX, LIST_PATH};
+use super::{INDEX_BINDING, INDEX_PREFIX, LIST_PATH, connect_error_response, read_bounded_body};
 
 const RECORD_PREFIX: &str = "sbx:";
+const WORKLOAD_PREFLIGHT_PATH: &str = "/ewe.sandbox.control.v1.SandboxService/WorkloadPreflight";
+
+/// Compare the selected generation before replacing its index entry.
+#[derive(serde::Serialize, serde::Deserialize)]
+struct PromoteWorkload {
+    expected: Option<SandboxId>,
+    candidate: SandboxInfo,
+}
+
+struct WorkloadPreflightService {
+    ctx: Ctx,
+    env: SendWrapper<worker::Env>,
+    records: ListResponse,
+    runtime: Option<crate::shared::guest_deploy::CloudflareProgramRuntime>,
+    limits: SandboxLimits,
+}
+
+impl SandboxService for WorkloadPreflightService {
+    async fn workload_preflight(
+        &self,
+        _ctx: RpcCtx,
+        request: Request<WorkloadRequirements>,
+    ) -> ConnectResult<Response<WorkloadPreflight>> {
+        let requirements = request.into_message();
+        let answer = SendWrapper::new(async {
+            let WorkloadKind::Worker { tool } = &requirements.kind else {
+                return preflight(
+                    &requirements,
+                    &self.records.sandboxes,
+                    self.runtime.as_ref(),
+                );
+            };
+            let project = self
+                .env
+                .var(HOST_IDENTITY_BINDING)
+                .map_err(|_| SandboxError::HostNotConfigured)?
+                .to_string()
+                .parse::<HostIdentity>()?;
+            let publisher = super::worker_publisher(&self.env, &self.ctx, self.limits.rpc_timeout)?;
+            publisher
+                .preflight(WorkerPublicationTarget {
+                    project,
+                    name: requirements.name.clone(),
+                    tool: tool.clone(),
+                })
+                .await?;
+            resolve_workload_name(&requirements, &self.records.sandboxes, None)
+        })
+        .await;
+        answer.map(Response::new).map_err(|error| {
+            error
+                .current_context()
+                .to_connect(self.limits.max_error_message)
+                .into()
+        })
+    }
+}
 
 /// One worker error of the index call as a sandbox error.
-fn index_error(error: worker::Error) -> foundation_errstacks::ErrorTrace<SandboxError> {
+fn index_error(error: &worker::Error) -> foundation_errstacks::ErrorTrace<SandboxError> {
     SandboxError::Io {
         op: "index".to_string(),
         message: error.to_string(),
@@ -34,13 +102,22 @@ fn index_error(error: worker::Error) -> foundation_errstacks::ErrorTrace<Sandbox
 pub struct SandboxIndexObject {
     state: worker::State,
     limits: SandboxLimits,
+    ctx: Ctx,
+    writes: futures::lock::Mutex<()>,
+    env: worker::Env,
 }
 
 impl SandboxIndexObject {
     /// Use the Durable Object state and the exporting Worker's limits.
     #[must_use]
-    pub fn new(state: worker::State, limits: SandboxLimits) -> Self {
-        Self { state, limits }
+    pub fn new(state: worker::State, limits: SandboxLimits, ctx: Ctx, env: worker::Env) -> Self {
+        Self {
+            state,
+            limits,
+            ctx,
+            env,
+            writes: futures::lock::Mutex::new(()),
+        }
     }
 
     /// Handle a request to the index.
@@ -60,7 +137,7 @@ impl SandboxIndexObject {
                     let body = match read_bounded_body(&mut request, limit).await {
                         Ok(body) => body,
                         Err(error) => {
-                            return self.error_response(&request, error.current_context().clone())
+                            return self.error_response(&request, error.current_context().clone());
                         }
                     };
                     let info = match serde_json::from_slice::<SandboxInfo>(&body) {
@@ -72,7 +149,7 @@ impl SandboxIndexObject {
                                     field: "sandbox_info".to_string(),
                                     reason: error.to_string(),
                                 },
-                            )
+                            );
                         }
                     };
                     if info.id != id.as_str() {
@@ -100,11 +177,14 @@ impl SandboxIndexObject {
                             );
                         }
                     } else {
+                        let _write = self.writes.lock().await;
                         self.state.storage().put(&key, &info).await?;
                     }
                     worker::Response::empty()
                 }
+                worker::Method::Post => self.select_candidate(request, id).await,
                 worker::Method::Delete => {
+                    let _write = self.writes.lock().await;
                     self.state
                         .storage()
                         .delete(&format!("{RECORD_PREFIX}{id}"))
@@ -119,6 +199,9 @@ impl SandboxIndexObject {
                 ),
             };
         }
+        if path == WORKLOAD_PREFLIGHT_PATH {
+            return self.workload_preflight(request).await;
+        }
         if path == LIST_PATH {
             let response = self.list().await?;
             return worker::Response::from_json(&response);
@@ -131,6 +214,81 @@ impl SandboxIndexObject {
         )
     }
 
+    async fn select_candidate(
+        &self,
+        mut request: worker::Request,
+        id: SandboxId,
+    ) -> worker::Result<worker::Response> {
+        let body = match read_bounded_body(&mut request, self.limits.max_message_bytes).await {
+            Ok(body) => body,
+            Err(error) => {
+                return self.error_response(&request, error.current_context().clone());
+            }
+        };
+        let change: PromoteWorkload = match serde_json::from_slice(&body) {
+            Ok(change) => change,
+            Err(error) => {
+                return self.error_response(
+                    &request,
+                    SandboxError::InvalidSpec {
+                        field: "workload_selection".into(),
+                        reason: error.to_string(),
+                    },
+                );
+            }
+        };
+        let name = change
+            .candidate
+            .name()
+            .map_err(super::worker_error_from_sandbox)?;
+        let Some(name) = name.filter(|_| change.candidate.id == id.as_str()) else {
+            return self.error_response(
+                &request,
+                SandboxError::InvalidSpec {
+                    field: "workload_selection".into(),
+                    reason: "the ready candidate must have a name and match the path".into(),
+                },
+            );
+        };
+        if !self.promote(change, name.clone()).await? {
+            return self.error_response(&request, SandboxError::NameConflict { name: name.into() });
+        }
+        worker::Response::empty()
+    }
+
+    async fn workload_preflight(
+        &self,
+        mut request: worker::Request,
+    ) -> worker::Result<worker::Response> {
+        let body = match read_bounded_body(&mut request, self.limits.max_message_bytes).await {
+            Ok(body) => body,
+            Err(error) => {
+                return self.error_response(&request, error.current_context().clone());
+            }
+        };
+        let mut router = foundation_connectrpc::Router::new();
+        register_sandbox_service(
+            &mut router,
+            Arc::new(WorkloadPreflightService {
+                ctx: self.ctx.clone(),
+                env: SendWrapper::new(self.env.clone()),
+                records: self.list().await?,
+                runtime: super::program_runtime(&self.env)?,
+                limits: self.limits.clone(),
+            }),
+        );
+        let response = dispatch_streaming(
+            self.ctx.clone(),
+            &router.into_handler(),
+            simple_request(&request, &body)?,
+            1,
+            None,
+            CancelSignal::default(),
+        )
+        .await;
+        worker_response(response)
+    }
+
     /// Keep other index requests out while local storage claims the name.
     async fn put_named(
         &self,
@@ -138,13 +296,14 @@ impl SandboxIndexObject {
         info: SandboxInfo,
         name: SlaveName,
     ) -> worker::Result<bool> {
+        let _write = self.writes.lock().await;
         let storage = self.state.storage();
         self.state
             .block_concurrency_while(async move {
                 let rows = storage
                     .list_with_options(worker::ListOptions::new().prefix(RECORD_PREFIX))
                     .await?;
-                for existing in records(rows)? {
+                for existing in records(&rows)? {
                     let existing_name =
                         existing.name().map_err(super::worker_error_from_sandbox)?;
                     if existing.id != info.id && existing_name.as_ref() == Some(&name) {
@@ -152,6 +311,55 @@ impl SandboxIndexObject {
                     }
                 }
                 storage.put(&key, info).await?;
+                Ok(true)
+            })
+            .await
+    }
+
+    async fn promote(&self, change: PromoteWorkload, name: SlaveName) -> worker::Result<bool> {
+        use crate::shared::spec::{HOST_SLAVE_NAME_LABEL, SANDBOX_NAME_LABEL};
+        let _write = self.writes.lock().await;
+        let storage = self.state.storage();
+        self.state
+            .block_concurrency_while(async move {
+                let rows = storage
+                    .list_with_options(worker::ListOptions::new().prefix(RECORD_PREFIX))
+                    .await?;
+                let mut update = std::collections::BTreeMap::new();
+                for mut existing in records(&rows)? {
+                    let existing_name =
+                        existing.name().map_err(super::worker_error_from_sandbox)?;
+                    if existing_name.as_ref() != Some(&name) {
+                        continue;
+                    }
+                    if existing.id == change.candidate.id {
+                        return Ok(true);
+                    }
+                    if change.expected.as_ref().map(SandboxId::as_str) != Some(existing.id.as_str())
+                    {
+                        return Ok(false);
+                    }
+                    existing.labels.remove(SANDBOX_NAME_LABEL);
+                    existing.labels.remove(HOST_SLAVE_NAME_LABEL);
+                    update.insert(format!("{RECORD_PREFIX}{}", existing.id), existing);
+                    break;
+                }
+                if change.expected.is_some() && update.is_empty() {
+                    return Ok(false);
+                }
+                update.insert(
+                    format!("{RECORD_PREFIX}{}", change.candidate.id),
+                    change.candidate,
+                );
+                // The batch API takes an object with enumerable storage keys.
+                // The default serializer represents a Rust map as a JS Map.
+                let values = worker::js_sys::Object::new();
+                for (key, info) in update {
+                    let value = serde_wasm_bindgen::to_value(&info)?;
+                    worker::js_sys::Reflect::set(&values, &key.into(), &value)
+                        .map_err(|error| worker::Error::from(format!("{error:?}")))?;
+                }
+                storage.put_multiple_raw(values).await?;
                 Ok(true)
             })
             .await
@@ -172,12 +380,12 @@ impl SandboxIndexObject {
             .list_with_options(worker::ListOptions::new().prefix(RECORD_PREFIX))
             .await?;
         Ok(ListResponse {
-            sandboxes: records(map)?,
+            sandboxes: records(&map)?,
         })
     }
 }
 
-fn records(map: worker::js_sys::Map) -> worker::Result<Vec<SandboxInfo>> {
+fn records(map: &worker::js_sys::Map) -> worker::Result<Vec<SandboxInfo>> {
     // Read the Map values. Object values cannot read a Map (issue #1125).
     let values = map.values();
     let mut records = Vec::new();
@@ -207,6 +415,60 @@ impl WorkerSandboxIndex {
         Self(SendWrapper::new(env))
     }
 
+    pub(super) async fn selected_workload(
+        &self,
+        name: &SlaveName,
+    ) -> SandboxResult<Option<SandboxInfo>> {
+        let namespace = self
+            .0
+            .durable_object(INDEX_BINDING)
+            .map_err(|error| index_error(&error))?;
+        let stub = namespace
+            .get_by_name("index")
+            .map_err(|error| index_error(&error))?;
+        let mut response = stub
+            .fetch_with_str(&format!("https://index.rpc{LIST_PATH}"))
+            .await
+            .map_err(|error| index_error(&error))?;
+        if response.status_code() != 200 {
+            return Err(SandboxError::Io {
+                op: "read workload selection".into(),
+                message: format!(
+                    "the project index answered status {}",
+                    response.status_code()
+                ),
+            }
+            .into());
+        }
+        let records: ListResponse = response.json().await.map_err(|error| index_error(&error))?;
+        for record in records.sandboxes {
+            if record.name()?.as_ref() == Some(name) {
+                return Ok(Some(record));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Atomically select the ready candidate in this Worker's index.
+    pub(super) async fn select_workload(
+        &self,
+        candidate: SandboxInfo,
+        expected: Option<SandboxId>,
+    ) -> SandboxResult<()> {
+        let name = candidate.name()?;
+        let path = format!("{INDEX_PREFIX}{}", candidate.id);
+        let bytes = serde_json::to_vec(&PromoteWorkload {
+            expected,
+            candidate,
+        })
+        .map_err(|error| SandboxError::Io {
+            op: "encode workload selection".into(),
+            message: error.to_string(),
+        })?;
+        self.send(worker::Method::Post, path, Some(bytes), name)
+            .await
+    }
+
     /// Sends one internal request to the index DO.
     fn send(
         &self,
@@ -216,8 +478,13 @@ impl WorkerSandboxIndex {
         name: Option<SlaveName>,
     ) -> BoxFuture<'_, SandboxResult<()>> {
         Box::pin(SendWrapper::new(async move {
-            let namespace = self.0.durable_object(INDEX_BINDING).map_err(index_error)?;
-            let stub = namespace.get_by_name("index").map_err(index_error)?;
+            let namespace = self
+                .0
+                .durable_object(INDEX_BINDING)
+                .map_err(|error| index_error(&error))?;
+            let stub = namespace
+                .get_by_name("index")
+                .map_err(|error| index_error(&error))?;
             let init = worker::RequestInit::new();
             let mut init = init;
             init.with_method(method);
@@ -226,11 +493,12 @@ impl WorkerSandboxIndex {
                 init.with_body(Some(worker::wasm_bindgen::JsValue::from(array)));
             }
             let url = format!("https://index.rpc{path}");
-            let request = worker::Request::new_with_init(&url, &init).map_err(index_error)?;
+            let request =
+                worker::Request::new_with_init(&url, &init).map_err(|error| index_error(&error))?;
             let response = stub
                 .fetch_with_request(request)
                 .await
-                .map_err(index_error)?;
+                .map_err(|error| index_error(&error))?;
             let status = response.status_code();
             if (200..300).contains(&status) {
                 Ok(())
@@ -249,6 +517,13 @@ impl WorkerSandboxIndex {
 
 impl SandboxIndex for WorkerSandboxIndex {
     fn put(&self, info: SandboxInfo) -> BoxFuture<'_, SandboxResult<()>> {
+        if info
+            .labels
+            .contains_key(crate::shared::cloudflare::workload::WORKLOAD_CANDIDATE_LABEL)
+        {
+            return Box::pin(std::future::ready(Ok(())));
+        }
+
         let name = match info.name() {
             Ok(name) => name,
             Err(error) => return Box::pin(std::future::ready(Err(error))),
@@ -262,7 +537,7 @@ impl SandboxIndex for WorkerSandboxIndex {
                         message: error.to_string(),
                     }
                     .into())
-                })
+                });
             }
         };
         let path = format!("{INDEX_PREFIX}{}", info.id);

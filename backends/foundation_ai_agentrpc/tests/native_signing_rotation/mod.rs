@@ -3,11 +3,11 @@ use std::net::{SocketAddr, TcpListener};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{mpsc, Arc};
+use std::sync::{Arc, mpsc};
 use std::time::Duration;
 
 use ed25519_compact::{KeyPair, Seed};
-use foundation_ai_agentrpc::host::native::OperatorKeyConfig;
+use foundation_ai_agentrpc::host::native::{OperatorKeyConfig, RunningServer};
 use foundation_ai_agentrpc::keys::KekConfig;
 use foundation_ai_agentrpc::proto::v1::__buffa::oneof::enroll_request::Credential;
 use foundation_ai_agentrpc::proto::v1::EnrollResponse;
@@ -101,11 +101,13 @@ impl InitialHost {
     }
 
     fn stop(&mut self) {
-        assert!(Command::new("/bin/kill")
-            .args(["-TERM", &self.0.id().to_string()])
-            .status()
-            .expect("stop the old host")
-            .success());
+        assert!(
+            Command::new("/bin/kill")
+                .args(["-TERM", &self.0.id().to_string()])
+                .status()
+                .expect("stop the old host")
+                .success()
+        );
         let deadline = std::time::Instant::now() + Duration::from_secs(30);
         loop {
             if let Some(status) = self.0.try_wait().expect("wait for the old host") {
@@ -141,7 +143,7 @@ fn issuer(key: SigningKey, ctx: &Ctx) -> SecretIssuer {
         SecretDomain::AGENT_RPC,
         key,
         ctx.clone(),
-        Duration::from_secs(900),
+        Duration::from_mins(15),
     )
 }
 
@@ -192,19 +194,73 @@ async fn use_access_secret(url: &str, fingerprint: &str, token: &str) -> Connect
         .map(|reply| reply.msg.status)
 }
 
-async fn verify_rotation(use_override: bool) {
-    let dir = tempfile::tempdir().expect("rotation state directory");
-    let state = dir.path();
-    let clock = Arc::new(ShiftClock {
-        clock: MonotonicClock::new(),
-        seconds: AtomicU64::new(0),
-    });
-    let ctx = Ctx::fixed(clock.clone());
-    foundation_core::env::install(&ctx, foundation_core::env::system).expect("host environment");
-    write_operator_keys(state, &ctx);
+async fn verify_restarted_credentials(
+    restarted: &RunningServer,
+    previous_token: &SignedSecret,
+    previous_access_secret: &str,
+    expected_kid: Option<&str>,
+) {
+    let bootstrap = restarted
+        .bootstrap_url()
+        .expect("restart enrollment address");
+    let fingerprint = restarted.tls_fingerprint().expect("restart fingerprint");
+    let base_url = format!("https://{}", restarted.local_addr());
+    let previous_result = enroll(bootstrap, fingerprint, previous_token, 8).await;
+    let previous_access = use_access_secret(&base_url, fingerprint, previous_access_secret).await;
+
+    if expected_kid.is_none() {
+        assert_eq!(
+            previous_result
+                .expect_err("override excludes archived signer")
+                .current_context()
+                .code(),
+            Code::Unauthenticated
+        );
+        assert_eq!(
+            previous_access
+                .expect_err("override excludes archived bearer")
+                .current_context()
+                .code(),
+            Code::Unauthenticated
+        );
+    } else {
+        previous_result.expect("previous indexed enrollment token survives rotation");
+        assert_eq!(
+            previous_access.expect("previous bearer survives rotation"),
+            "serving"
+        );
+    }
+
+    let next = restarted
+        .issue_enroll_secret(Duration::from_secs(600))
+        .expect("current token");
+    assert_eq!(next.kid(), expected_kid);
+    if expected_kid.is_none() {
+        assert_ne!(next.public_key(), previous_token.public_key());
+    }
+    let next_enrollment = enroll(bootstrap, fingerprint, &next, 9)
+        .await
+        .expect("current enrollment");
+    let next_access =
+        SignedSecret::decode(&next_enrollment.access_secret, &DecodeLimits::default())
+            .expect("current access token");
+    assert_eq!(next_access.kid(), next.kid());
+    assert_eq!(
+        use_access_secret(&base_url, fingerprint, &next_enrollment.access_secret)
+            .await
+            .expect("current bearer"),
+        "serving"
+    );
+}
+
+async fn enroll_before_rotation(
+    state: &std::path::Path,
+    ctx: &Ctx,
+) -> (String, EnrollResponse, SignedSecret) {
+    write_operator_keys(state, ctx);
     let signing_pem = std::fs::read_to_string(state.join(SIGNING_KEY_FILE)).expect("old key file");
     let old_key = SigningKey::from_pkcs8_pem(&signing_pem, None).expect("old signing key");
-    let old_issuer = issuer(old_key, &ctx);
+    let old_issuer = issuer(old_key, ctx);
     let bootstrap_addr = TcpListener::bind("127.0.0.1:0")
         .expect("reserve enrollment port")
         .local_addr()
@@ -223,6 +279,87 @@ async fn verify_rotation(use_override: bool) {
     let old_access = SignedSecret::decode(&enrollment.access_secret, &DecodeLimits::default())
         .expect("old access token");
     old.stop();
+
+    (signing_pem, enrollment, old_access)
+}
+
+async fn verify_expiration(
+    clock: &ShiftClock,
+    restarted: &foundation_ai_agentrpc::host::native::RunningServer,
+    expiring_token: &SignedSecret,
+    access_secret: &str,
+    old_access: &SignedSecret,
+) {
+    let bootstrap = restarted
+        .bootstrap_url()
+        .expect("restart enrollment address");
+    let fingerprint = restarted.tls_fingerprint().expect("restart fingerprint");
+    let base_url = format!("https://{}", restarted.local_addr());
+    clock.seconds.store(31, Ordering::Relaxed);
+    let error = enroll(bootstrap, fingerprint, expiring_token, 10)
+        .await
+        .expect_err("expired previous enrollment token");
+    assert_eq!(error.current_context().code(), Code::Unauthenticated);
+    assert!(
+        error.current_context().to_string().contains("expired"),
+        "{error}"
+    );
+    clock.seconds.store(
+        old_access.valid_until() - old_access.valid_from() + 301,
+        Ordering::Relaxed,
+    );
+    let error = use_access_secret(&base_url, fingerprint, access_secret)
+        .await
+        .expect_err("expired previous bearer");
+    assert_eq!(error.current_context().code(), Code::Unauthenticated);
+}
+
+async fn restart_after_rotation(
+    state: &std::path::Path,
+    kek: &std::path::Path,
+    use_override: bool,
+    ctx: Ctx,
+) -> foundation_ai_agentrpc::host::native::RunningServer {
+    let mut config = NativeHostConfig::default()
+        .with_state_dir(state)
+        .with_bind("127.0.0.1:0")
+        .with_public_urls(Some(AUDIENCE.into()), None)
+        .with_catalog(Arc::new(OneModel::new()))
+        .with_preload(false)
+        .with_security(NativeSecurity::Mtls {
+            accept_access_secrets: true,
+        });
+    config.kek = Some(KekConfig::SecretFile {
+        path: kek.to_path_buf(),
+    });
+    config.enroll.clock_skew = Duration::ZERO;
+    config.http.shutdown_grace = Duration::from_millis(250);
+    if use_override {
+        let path = state.join("operator-signing");
+        let key = SigningKey::generate_ed25519(&ctx, None).expect("operator override key");
+        std::fs::write(&path, key.to_pkcs8_pem().as_bytes()).expect("operator override file");
+        config.signing_key = Some(OperatorKeyConfig::file(path));
+    }
+    NativeHost::start(config, ctx)
+        .await
+        .expect("restart after CLI rotation")
+}
+
+fn rotation_test_context() -> (Arc<ShiftClock>, Ctx) {
+    let clock = Arc::new(ShiftClock {
+        clock: MonotonicClock::new(),
+        seconds: AtomicU64::new(0),
+    });
+    let ctx = Ctx::fixed(clock.clone());
+    foundation_core::env::install(&ctx, foundation_core::env::system).expect("host environment");
+    (clock, ctx)
+}
+
+async fn verify_rotation(use_override: bool) {
+    let dir = tempfile::tempdir().expect("rotation state directory");
+    let state = dir.path();
+    let (clock, ctx) = rotation_test_context();
+    let (signing_pem, enrollment, old_access) = enroll_before_rotation(state, &ctx).await;
 
     let kek = state.join("fixture-kek");
     std::fs::write(&kek, [7; 32]).expect("fixture key encryption key");
@@ -250,101 +387,25 @@ async fn verify_rotation(use_override: bool) {
         .expect("current key");
     assert_ne!(previous_kid, current.kid());
 
-    let mut config = NativeHostConfig::default()
-        .with_state_dir(state)
-        .with_bind("127.0.0.1:0")
-        .with_public_urls(Some(AUDIENCE.into()), None)
-        .with_catalog(Arc::new(OneModel::new()))
-        .with_preload(false)
-        .with_security(NativeSecurity::Mtls {
-            accept_access_secrets: true,
-        });
-    config.kek = Some(KekConfig::SecretFile { path: kek });
-    config.enroll.clock_skew = Duration::ZERO;
-    config.http.shutdown_grace = Duration::from_millis(250);
-    if use_override {
-        let path = state.join("operator-signing");
-        let key = SigningKey::generate_ed25519(&ctx, None).expect("operator override key");
-        std::fs::write(&path, key.to_pkcs8_pem().as_bytes()).expect("operator override file");
-        config.signing_key = Some(OperatorKeyConfig::file(path));
-    }
-    let restarted = NativeHost::start(config, ctx)
-        .await
-        .expect("restart after CLI rotation");
-    let bootstrap = restarted
-        .bootstrap_url()
-        .expect("restart enrollment address");
-    let fingerprint = restarted.tls_fingerprint().expect("restart fingerprint");
-    let base_url = format!("https://{}", restarted.local_addr());
-    let previous_result = enroll(bootstrap, fingerprint, &previous_token, 8).await;
-    let previous_access =
-        use_access_secret(&base_url, fingerprint, &enrollment.access_secret).await;
-
-    if use_override {
-        assert_eq!(
-            previous_result
-                .expect_err("override excludes archived signer")
-                .current_context()
-                .code(),
-            Code::Unauthenticated
-        );
-        assert_eq!(
-            previous_access
-                .expect_err("override excludes archived bearer")
-                .current_context()
-                .code(),
-            Code::Unauthenticated
-        );
-    } else {
-        previous_result.expect("previous indexed enrollment token survives rotation");
-        assert_eq!(
-            previous_access.expect("previous bearer survives rotation"),
-            "serving"
-        );
-    }
-
-    let next = restarted
-        .issue_enroll_secret(Duration::from_secs(600))
-        .expect("current token");
-    let expected_kid = current.kid();
-    if use_override {
-        assert_eq!(next.kid(), None);
-        assert_ne!(next.public_key(), previous_token.public_key());
-    } else {
-        assert_eq!(next.kid(), Some(expected_kid.as_str()));
-    }
-    let next_enrollment = enroll(bootstrap, fingerprint, &next, 9)
-        .await
-        .expect("current enrollment");
-    let next_access =
-        SignedSecret::decode(&next_enrollment.access_secret, &DecodeLimits::default())
-            .expect("current access token");
-    assert_eq!(next_access.kid(), next.kid());
-    assert_eq!(
-        use_access_secret(&base_url, fingerprint, &next_enrollment.access_secret)
-            .await
-            .expect("current bearer"),
-        "serving"
-    );
+    let restarted = restart_after_rotation(state, &kek, use_override, ctx).await;
+    let current_kid = current.kid();
+    verify_restarted_credentials(
+        &restarted,
+        &previous_token,
+        &enrollment.access_secret,
+        (!use_override).then_some(current_kid.as_str()),
+    )
+    .await;
 
     if !use_override {
-        clock.seconds.store(31, Ordering::Relaxed);
-        let error = enroll(bootstrap, fingerprint, &expiring_token, 10)
-            .await
-            .expect_err("expired previous enrollment token");
-        assert_eq!(error.current_context().code(), Code::Unauthenticated);
-        assert!(
-            error.current_context().to_string().contains("expired"),
-            "{error}"
-        );
-        clock.seconds.store(
-            old_access.valid_until() - old_access.valid_from() + 301,
-            Ordering::Relaxed,
-        );
-        let error = use_access_secret(&base_url, fingerprint, &enrollment.access_secret)
-            .await
-            .expect_err("expired previous bearer");
-        assert_eq!(error.current_context().code(), Code::Unauthenticated);
+        verify_expiration(
+            &clock,
+            &restarted,
+            &expiring_token,
+            &enrollment.access_secret,
+            &old_access,
+        )
+        .await;
     }
     restarted
         .graceful_shutdown()

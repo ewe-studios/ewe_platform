@@ -1676,7 +1676,7 @@ Use this inventory for the successor pull request.
 
 | Scope | Remaining check |
 | --- | --- |
-| Spec 77 named kernel and image | Boot the Arm64 Firecracker export on a Linux host with Kernel-based Virtual Machine access. Resolve the libkrun image probe and verify the full image build. Verify the portable guest disk output. [Arm64 runner](https://github.com/ewe-studios/ewe_platform/issues/1636) · [libkrun image probe](https://github.com/ewe-studios/ewe_platform/issues/1624) |
+| Spec 77 named kernel and image | The Arm64 Firecracker export booted two agents on Debian 13 with Kernel-based Virtual Machine access. Resolve the libkrun image probe and verify the full image build. Verify the portable guest disk output. [Arm64 runner](https://github.com/ewe-studios/ewe_platform/issues/1636) · [libkrun image probe](https://github.com/ewe-studios/ewe_platform/issues/1624) |
 | Specs 77 and 92 Cloudflare runtime | Resolve the intermittent response framing failure. The deployed container exposes a device node and reports `can_control=false`. Nested Firecracker stays in the separate Linux example. [Framing issue](https://github.com/ewe-studios/ewe_platform/issues/1634) |
 | Spec 92 Feature 06 | Deploy the persistent demo with the manifest-defined local model. Verify two instances, scoped streaming, unauthorized rejection, and survival of the second instance after stop. [Local model issue](https://github.com/ewe-studios/ewe_platform/issues/1276) |
 | Specs 83 and 92 operational proofs | Keep the deployed agent model path, two-service Cloud Run smoke, and version 2 registrar lifecycle separate from the local key and migration proofs. |
@@ -1821,3 +1821,523 @@ The testing feature now enables control. The test run with default features off 
 [Testing feature fix](https://github.com/ewe-studios/ewe_platform/issues/1696).
 The separate feature combination check remains open after the Linux runner ends it with signal 9.
 [Linux package job](https://github.com/ewe-studios/ewe_platform/actions/runs/48191907250/job/147923662830) · [Source lint findings](https://github.com/ewe-studios/ewe_platform/issues/1699) · [Feature combination follow-up](https://github.com/ewe-studios/ewe_platform/issues/1561).
+
+## Start Firefox in the Linux browser container
+
+Apply the Firefox launch change from main branch commit `a7480b82a`.
+That revision passes all 17 smoke tests with the same Firefox test image.
+A local check with Firefox 161.0.1 reproduces the launch refusal when the root process inherits a home owned by user 1001.
+The same command opens its WebDriver Bidirectional Protocol (BiDi) port when its home is the private profile directory.
+The browser package passes the formatting check.
+[Browser issue](https://github.com/ewe-studios/ewe_platform/issues/1894) · [Hosted failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48615709404/job/149429314757)
+
+## Check the turn shutdown wake test
+
+The branch uses the wake counter name from main branch commit `3fc8f2444`.
+The source matches the main branch fix. That fix passes the focused Loom test and strict Clippy for the failing feature combination.
+[Shutdown wake issue](https://github.com/ewe-studios/ewe_platform/issues/1893) · [Hosted failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48615709404/job/149429314831)
+
+## Native event stream reconnect fixture
+
+The native fixture waits for the first server-sent event before it resets the connection.
+It reads the stream through the asynchronous executor with a deadline.
+Both requests keep the method, body, authority, and authentication header.
+The test checks that one reconnect marker separates the first event from the replay.
+
+A forced assertion mismatch reproduces the reporting deadlock on Linux before the repair.
+The old fixture takes the same lock while it formats the failed assertion.
+The corrected fixture exits with the assertion error.
+The unmodified Linux baseline passes repeated runs. The original macOS scheduling trigger remains unproven.
+[macOS reconnect fixture](https://github.com/ewe-studios/ewe_platform/issues/1684) · [Closure checklist](../../.workbenches/sandbox-agent-closure/closure-checklist.md)
+
+## Google Cloud key teardown with empty request framing
+
+The exact billed fixture creates two fresh key versions, seals and opens data, and rejects the wrong key.
+Before the framing repair, Google Cloud answers both teardown requests with HTTP 411.
+An independent query confirms both versions are scheduled for destruction after targeted cleanup.
+Four preexisting keys are excluded by the inventory.
+
+The repaired client sends a zero content length with the empty teardown request.
+The billed replay passes and schedules both newly created versions itself.
+It also confirms that both versions reject later encryption.
+An independent provider query confirms both scheduled states.
+The Linux client runs inside an isolated container on the Mac.
+The wire regression returns HTTP 411 before the repair and HTTP 200 after it.
+Eleven redirect tests and nine streamed-body framing tests pass.
+[Create path issue](https://github.com/ewe-studios/ewe_platform/issues/1582)
+[Empty POST framing issue](https://github.com/ewe-studios/ewe_platform/issues/1775)
+
+
+## Feature 15 landing record reconciliation
+
+All original issue rows except #447 have a closed issue and a landed fix.
+The dependency check confirmed Rust 1.98. The upstream requirements in the lock file leave the Dependabot result open.
+The sandbox runner executes its named profiles on the pending pull request. Issue #1561 remains open.
+The wide entropy audit remains open under #453. This change records evidence for the existing scope.
+
+
+## Arm64 Firecracker acceptance
+
+The Linux host on Apple M5 passed the Kernel-based Virtual Machine (KVM) device calls.
+The unchanged two-agent test passed with Firecracker 1.15.0 and an exported Linux 6.1.155 kernel.
+The test checked writable isolation, both streams, the second stream after stop, and cleanup.
+The test disk kept SHA-256 `4a75ae5b72687ff70e8896169b1b2a8de9fedd53368abd53a73ec5e259cdd66e`.
+The Linux host powered off, and its temporary disks and Docker fixture were removed.
+[Repeat the test](../../ci/sandbox-agent-demo/nested-arm64.md) · [Issue #1636](https://github.com/ewe-studios/ewe_platform/issues/1636)
+
+## Restore strict package checks
+
+Linux strict checks pass for the authentication and Agent RPC package profiles.
+Agent RPC passed four native tests, including signing rotation and stored key migration.
+Authentication passed five credential store tests and 35 key store tests.
+
+The platform check passes with Docker and BuildKit enabled. The Cloudflare native check also passes.
+The action-browser and Android native user interface profiles pass with warnings treated as errors.
+Hosted checks remain pending.
+[Issue #1782](https://github.com/ewe-studios/ewe_platform/issues/1782)
+
+## Keep named package profiles within runner limits
+
+The plan selects explicit profiles for NetIO, Docker, and Cloudflare deployment.
+Docker keeps separate strict checks for its API, BuildKit, and all generated endpoints.
+NetIO keeps native and QUIC checks. The WebAssembly profiles and Docker integration build stay scheduled.
+The planner selected the three named packages. All selected strict profiles pass on Linux.
+Hosted execution remains pending.
+[Issue #1781](https://github.com/ewe-studios/ewe_platform/issues/1781)
+
+## Strict lint across the Linux crate jobs
+
+The same Linux strict lint commands pass for boringtun, buildtools, browser, errstacks, logging, nostd, toolings, wasm, and vectors.
+The check includes the feature combinations from the failed run.
+The HTTP, reactor, testbed, code generation, and Todo example run in a separate change.
+[Failed pull request run](https://github.com/ewe-studios/ewe_platform/actions/runs/48375428927) · [Repair issue](https://github.com/ewe-studios/ewe_platform/issues/1785)
+
+## Strict lint after the first Linux crate fixes
+
+The exact Linux Codegentools, Reactor, and Testbed lint commands pass.
+The Reactor suite passes 25 tests. Its existing ignored example stays ignored.
+The HTTP no-default, all-feature, and failed-run configurations pass strict lint.
+The 40 focused HTTP response, stream, and server tests pass.
+The Linux HTTP powerset has 8,960 rows. The local check does not finish that powerset.
+[Repair issue](https://github.com/ewe-studios/ewe_platform/issues/1787)
+
+## Verify minimal network and Cloudflare profiles
+
+The Linux audit adds minimal QUIC and native Cloudflare profiles.
+The minimal QUIC, HTTP/3, and WebTransport suites pass 85 tests.
+The native `zones` profile passes 58 tests. It enables the DNS, zones, and Worker groups.
+The OpenAPI manifest tests pass four tests. The generator reproduces the updated manifest.
+The WebAssembly plan checks the two NetIO event loop backends separately.
+The default and minimal Cloudflare WebAssembly checks pass.
+[Issue #1781](https://github.com/ewe-studios/ewe_platform/issues/1781) · [Issue #1783](https://github.com/ewe-studios/ewe_platform/issues/1783)
+
+## Verify the public sandbox guide links
+
+The Feature 17 crawl passes 37 local page or anchor destinations and 15 external links or assets.
+The release remains `agent_sandbox-v0.0.8`.
+[Feature 17 evidence](features/17-release-and-pages/feature.md#published-guide-link-verification)
+
+## Verify the hosted sandbox and downloaded Firecracker demo
+
+The hosted run passes four jobs at `0bdc7d3d8e0dfef76994b9b087b9302b38fe6c6d`.
+The jobs cover Cloudflare, native Linux with explicit libkrun, artifact creation, and the downloaded demo.
+The demo starts two Firecracker guests. Both guests validate the public certificate of the test site.
+The host receives `firecracker-first` and `firecracker-second` from their Python services.
+The second service remains available after the first guest stops.
+The separate two-agent AMD64 variant is skipped in this run.
+[Hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/48431071697) · [Downloaded demo job](https://github.com/ewe-studios/ewe_platform/actions/runs/48431071697/job/148766890590)
+
+## Linux sandbox create test stall
+
+The Linux package audit reached its 60-minute deadline in the `cli,provider,testing` row.
+All nine reported strict lint groups pass. The previous two feature rows also finish.
+The corresponding macOS job passes the create cases at the same source revision.
+
+On Tower Linux, the unchanged test executable stalls with one processor and four test threads.
+The retry-success test also stalls when it runs alone, so the other three cases wait for its shared lock.
+The fixture now makes the slave ready after two substrate restarts.
+The test still checks two restarts and backoff periods of 250 and 500 milliseconds.
+
+[Linux audit](https://github.com/ewe-studios/ewe_platform/actions/runs/48426042700/job/148742616105) · [macOS audit](https://github.com/ewe-studios/ewe_platform/actions/runs/48426042700/job/148742615534) · [Linux issue #1550](https://github.com/ewe-studios/ewe_platform/issues/1550) · [Intermittent macOS issue #1736](https://github.com/ewe-studios/ewe_platform/issues/1736)
+
+The repaired fixture passes all 80 parallel repetitions on one processor.
+It also passes 60 repetitions of the isolated retry-success case on one processor.
+The Linux integration row passes 344 tests. The separate boundary test also passes.
+The hosted package audit repeats this check after the change reaches the branch.
+
+### Hosted verification of the corrected readiness fixture
+
+The scoped audit passes on Linux, macOS, and Windows at `691101829f3dca347ff2cf901d1abf2a32df09c5`.
+The Linux `cli,provider,testing` row passes 344 integration tests in 29.84 seconds.
+The four cases that previously blocked the shared test executor all pass.
+
+```text
+test control::create::substrate_early_exit_retries_then_succeeds ... ok
+test control::create::substrate_exit_during_start ... ok
+test control::create::validate_before_launch ... ok
+test control::drop::drop_create_future_cancels ... ok
+```
+
+Linux strict lint and the WebAssembly check also pass.
+The intermittent macOS report remains open for independent repeat evidence.
+[Hosted Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48439464237/job/148797724371) · [Issue #1550](https://github.com/ewe-studios/ewe_platform/issues/1550) · [Issue #1736](https://github.com/ewe-studios/ewe_platform/issues/1736)
+
+## Update the Rivest-Shamir-Adleman (RSA) dependency in Feature 15
+
+The authentication crate uses RSA 0.10.0 with Secure Hash Algorithm 256 (SHA-256).
+The stored Private Key Cryptography Standards number 8 (PKCS#8) fixtures remain readable.
+The keychain creates the same Ed25519 and 4096-bit RSA key types.
+All 42 locked metadata checks pass, including the 41 nested workspaces.
+The three affected Cloudflare examples build for WebAssembly (Wasm).
+The authentication and keychain suites pass 414 and 79 runtime tests.
+Strict lint and the authentication documentation step also pass.
+Issue 447 remains open until the dependency updater succeeds.
+[RSA build defect](https://github.com/ewe-studios/ewe_platform/issues/1805) · [Dependency updates](https://github.com/ewe-studios/ewe_platform/issues/447)
+
+## Update embedded Deno in Feature 15
+
+The Deno extension update selects Rustls 0.23.48 and Tokio 1.54.1.
+The embedded runtime passes nine tests without an external JavaScript runtime.
+The loopback Hypertext Transfer Protocol (HTTP) fixture receives no tracing or baggage headers.
+All 31 testbed cases that run pass. Strict lint and 42 locked metadata checks pass.
+The same 16 virtual machine cases stay ignored. They require images and Kernel-based Virtual Machine (KVM) support.
+Three generated Deno extension documentation samples remain ignored. All embedded runtime cases execute.
+Issue 447 stays open for the dependency updater and remaining constraints.
+[Dependency updates](https://github.com/ewe-studios/ewe_platform/issues/447)
+
+## Select host entropy for the minimum WebAssembly graph
+
+Authentication declares the host Web Crypto backend on WebAssembly (Wasm).
+The minimum authentication and sandbox WebAssembly builds pass.
+The same host entropy works for the Worker graph.
+All 42 locked metadata checks pass without lock changes.
+[WebAssembly entropy defect](https://github.com/ewe-studios/ewe_platform/issues/1810)
+
+### Verify wakeup after stop on Linux
+
+The [Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48456559027/job/148857013691) failed the stop-signal test at 199 milliseconds.
+[Issue #1811](https://github.com/ewe-studios/ewe_platform/issues/1811) tracks the fixture.
+The corrected test waits for the executor to register its wake callback.
+It then signals stop and verifies the task wakes after the signal.
+All three file descriptor tests pass in the original Linux feature profile.
+The stop test also passes 25 consecutive runs of the same test executable.
+Strict lint passes for the configured native virtual file system feature profile.
+
+The [hosted Linux native API job](https://github.com/ewe-studios/ewe_platform/actions/runs/48464336207/job/148882957869) passed at `c3122e7dc`.
+The stop-signal test passed in the original feature profile and in all 12 configured Linux profiles.
+Issue #1811 is closed.
+Those 25 runs each perform four readiness checks and wake in 32 to 111 microseconds.
+
+## Verify the sandbox packaging follow-ups
+
+Feature 15 records passing hosted jobs for doctor selection, Windows archive layout, Linux boot cleanup, and Cargo packaging.
+The jobs run on the consolidated branch. The older failures have exact fixes and passing checks.
+[Feature 15 packaging evidence](features/15-open-high-issues/feature.md#later-sandbox-packaging-follow-ups)
+
+### Verify the binding formatter dependency on macOS
+
+The [macOS workspace build](https://github.com/ewe-studios/ewe_platform/actions/runs/48464336207/job/148874675408) failed in bindgen.
+[Issue #1821](https://github.com/ewe-studios/ewe_platform/issues/1821) tracks the bad lock edge.
+The workspace resolves bindgen 0.73.2 and prettyplease 0.3.0 to the same syn 3.0.10 package.
+The original lock reproduces the compiler error. The repaired lock compiles the formatter.
+Locked dependency metadata for Apple Silicon also passes.
+The pinned llama package also completes its locked check on Linux.
+
+### Foundation CI host fixtures
+
+The Windows shard fixture enables tests for both member packages.
+The Windows junction call uses regular local drive paths.
+The macOS suite omits the fixture for the Linux-only Clippy recipe.
+Issues #1824, #1825, and #1826 record the separate hosted failures.
+The scoped Linux and Windows compile checks pass.
+The native Windows and macOS replays remain scheduled.
+
+### Rustdoc process snapshot
+
+Issue #1827 reproduces a false nested-build error with an expired process
+identifier. The fixed guard passes all 13 focused Linux tests.
+The full Linux Foundation CI integration suite passes 61 tests with default
+features and 62 tests with Cloudflare object support. The hosted Linux,
+macOS, and Windows replay still needs to complete.
+
+## Verify the Windows junction repair
+
+The earlier [CI run](https://github.com/ewe-studios/ewe_platform/actions/runs/48476394058) completes the native macOS and Linux package jobs.
+The [Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/48476394058/job/148917361009) fails the baked submodule fixture in both profiles.
+The shard fixture does not fail in this replay.
+The junction task now uses the native Windows library and reports operating system errors with both paths.
+
+Locked package metadata passes.
+Both Windows GNU cross-target profiles compile all targets.
+The expanded preservation fixture passes on Linux.
+Native Windows execution remains the acceptance gate for [#1824](https://github.com/ewe-studios/ewe_platform/issues/1824).
+
+## Update the compatible cookie dependency for F15
+
+The workspace and the iOS and Todo Tauri examples now lock `cookie` 0.18.3.
+The Android Tauri example already uses this version.
+Each changed lock differs in one package's version and digest.
+Locked metadata passes for the workspace and all three examples.
+
+The native UI app profile passes 13 tests. Four existing documentation examples stay ignored.
+The nested Todo application builds on Linux with `cookie` 0.18.3.
+This completes one compatible dependency update for [#447](https://github.com/ewe-studios/ewe_platform/issues/447).
+Keep the issue open until the Dependabot updater passes.
+
+### Windows test guest boot diagnostics (#444)
+
+Hosted run 48451072998 reached Windows Boot Manager and exhausted its Secure Shell (SSH) wait.
+The same pinned image reached SSH 92 seconds after the first observed boot-manager entry on Dark Tower.
+The test guest started provisioning and verified PowerShell and Git before an intentional shutdown.
+The ephemeral container, disk, and key were removed after the receipts were saved.
+The hosted failure remains open.
+
+The manual Windows test now offers an optional boot screenshot for a fresh hosted guest.
+The collector preserves SSH exit code 255 and bounds monitor wait time and image size.
+The collector fixture, Linux strict lint, workflow lint, and Nushell syntax check pass.
+
+### Windows baked Git checkout (#1824)
+
+The native Windows junction succeeded in job 148941959400.
+Both profiles then failed because Git interpreted the verbatim baked path as a hostname.
+The baked checkout passes a normal local drive path to Git.
+The focused Linux test and the Windows cross checks pass.
+The fixture permits Git's file protocol only.
+
+The [native Windows replay for #1824](https://github.com/ewe-studios/ewe_platform/actions/runs/48498773478/job/148989349927)
+passes both Foundation CI profiles at `4a858d35d`.
+The baked local Git fixture passes in both profiles.
+The suites report 30 and 31 passed tests.
+
+### Feature 15 scope check
+
+The exact Linux sandbox audit passed all eight strict lint profiles and
+the runtime rows at `691101829`. The sandbox package policy equals the
+policy at `503082102`. This checks the original runner failure scope.
+Default branch verification follows merge.
+[#1561](https://github.com/ewe-studios/ewe_platform/issues/1561)
+
+The dependency updater acceptance remains open. The consolidated branch
+updates Deno, Rustls, Cookie, and RSA. The default branch still contains
+the older resolution. The wider direct entropy audit remains open.
+[#447](https://github.com/ewe-studios/ewe_platform/issues/447)
+[#453](https://github.com/ewe-studios/ewe_platform/issues/453)
+
+### Cleartext HTTP/2 URI guard
+
+The HTTP version 2 over cleartext (h2c) transport now rejects encrypted Uniform Resource Identifier (URI) schemes before a dial.
+The new regression failed before the guard. It now passes with the other 15 dial and stream cases on Linux.
+Strict Clippy passes for the ConnectRPC library and the stream test.
+Feature 14 still requires Transport Layer Security (TLS) with a verified certificate and negotiated HTTP/2.
+[Issue #1883](https://github.com/ewe-studios/ewe_platform/issues/1883)
+
+## Feature 14 direct secure client
+
+The native HTTP/2 client completes an encrypted call against a local server.
+Five Transport Layer Security (TLS) cases check trust, identity, negotiation, and authority.
+The full Linux ConnectRPC fixture suite passes. The cleartext dial tests pass (4).
+The streaming suite passes (17), including all five new cases.
+Targeted strict Clippy and the native no-default transport profile pass.
+The Linux x86-64 musl slave profile checks successfully. Its normal graph has no Rustls.
+The Windows GNU target checks the TLS library with the NetIO default feature set.
+The full Windows cross check stops in the Zstandard C build.
+Feature 07 owns the separate hosted Cloud Run proof.
+
+### CI failure inventory for master and pull request 1710
+
+This inventory records the first failed step and the exact tested revision.
+A runner queue and a skipped gate do not provide test results.
+
+| Scope and failed step | First cause and severity | Disposition and verification owner |
+| --- | --- | --- |
+| Master `00820afb8`, audit Plan, Check the nested lockfiles | The standalone Agent RPC simulation workspace cannot inherit `foundation_connectrpc_auth`. [Job](https://github.com/ewe-studios/ewe_platform/actions/runs/48328552234/job/148494248929) · [High #1717](https://github.com/ewe-studios/ewe_platform/issues/1717) | Integration contains `717bdfd41`. The newer Plan succeeds. Closure inventory retains the master merge check. [Plan](https://github.com/ewe-studios/ewe_platform/actions/runs/48575968126/job/149260980083) |
+| Master, macOS Build | `examples/ui_todo/src/server.rs:90` passes `SharedRouter` to a function that expects `Router`. Cargo stops with E0308. [Job](https://github.com/ewe-studios/ewe_platform/actions/runs/48328552234/job/148494249612) · [High #1718](https://github.com/ewe-studios/ewe_platform/issues/1718) | Integration contains `751c8311c`. The issue is closed. The later scoped macOS workspace Build passes. Closure inventory retains the master merge check. [Build](https://github.com/ewe-studios/ewe_platform/actions/runs/48562511184/job/149220038755) |
+| Master, Sandbox E2E, Run the sandbox tests | `boundary::boundaries_have_no_logic` finds `Duration::from_` in `cli/sandbox.rs`. Totals are 431 pass and one fail. [Scheduled job](https://github.com/ewe-studios/ewe_platform/actions/runs/48332126204/job/148403179018) · [Push job](https://github.com/ewe-studios/ewe_platform/actions/runs/48271510525/job/148200285939) · [High #1765](https://github.com/ewe-studios/ewe_platform/issues/1765) | The issue is closed. The current integration sandbox test and complete Sandbox E2E run pass at `adf09b85e`. Closure inventory retains the master merge check. [E2E](https://github.com/ewe-studios/ewe_platform/actions/runs/48575968217) |
+| Master, Platform Docker Tests, Run foundation_macros tests | The offline migration-gap fixture resolves the yanked Serde 1.0.229 before it can compile the intended test case. Totals are 55 pass and one fail. [Job](https://github.com/ewe-studios/ewe_platform/actions/runs/48359204104/job/148500756581) · [Medium #1544](https://github.com/ewe-studios/ewe_platform/issues/1544) | `dc7df8fca` uses the workspace lock. Closure checks delivered the repair and the exact hosted macro row passed. The issue is closed. [Macro job](https://github.com/ewe-studios/ewe_platform/actions/runs/48456559027/job/148857013634) |
+| Master, Windows SSH virtual machine, Boot the VM | The guest stops during provisioning after SSH banner exchange timeouts. The later targeted boot and log collection also fail. [Master boot](https://github.com/ewe-studios/ewe_platform/actions/runs/48361241973/job/148516331361) · [Targeted boot](https://github.com/ewe-studios/ewe_platform/actions/runs/48451072998/job/148833915082) · [Medium #444](https://github.com/ewe-studios/ewe_platform/issues/444) | Open. Closure checks owns the isolated guest run and must verify hosted boot and successful SSH. The native Windows crate audit exercises a different path. |
+| Scoped rerun `cddc2f68f`, Linux `foundation_sandbox`, test | `implicit_network_discovery_rejects_a_tampered_record_without_socket_fallback` panics at `tests/cli/entry.rs:638` because serve exits before discovery. The `operator-cli,testing` profile has 660 pass and one fail. The exact hosted-image replay reproduces a missing Unix socket parent. Bind fails with `ENOENT`. [High #1888](https://github.com/ewe-studios/ewe_platform/issues/1888) · [Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48562511184/job/149229405068) | Release audit owns the repair. The exact red case reproduces on Tower. The repaired named test passes in the same image at `f7e0d06d`. The repair creates the implicit socket parent through the injected file system. The hosted cross-platform scope remains to verify. macOS and Windows passed on this rerun. [macOS](https://github.com/ewe-studios/ewe_platform/actions/runs/48562511184/job/149227150045) · [Windows](https://github.com/ewe-studios/ewe_platform/actions/runs/48562511184/job/149227150132) |
+
+The master `Checks passed` job reports upstream results. The scoped rerun has the same secondary failure.
+The scoped formatter warning is report-only. The Linux build and Clippy steps pass.
+Master's KMS Local, local Google Cloud KMS, Live KMS, platform image publication, and CodeQL runs succeed. Its crate publish audit is skipped.
+The previous release rehearsal is separately green at `43cdf5535`. [Package run](https://github.com/ewe-studios/ewe_platform/actions/runs/48548562287)
+
+At the 15:44 UTC snapshot on December 10, 2026, PR head `adf09b85e` has 28 passes.
+One check is neutral, eight skip, and 142 wait or run.
+The snapshot shows zero failed checks at that head. The broad Linux audit is still active.
+The branch skips native macOS and Windows matrix shards on the normal pull request event.
+The independent scoped rerun supplies those native results.
+Keep the broad audit available for new failures. Use one exact scoped rerun for the discovery repair when it lands.
+Audit run `48581184810` belongs to the unrelated `feature/gpui-renderer` branch.
+[PR checks](https://github.com/ewe-studios/ewe_platform/pull/1710/checks) · [Current broad audit](https://github.com/ewe-studios/ewe_platform/actions/runs/48575968126)
+
+The exact unfiltered Linux operator row passed 661 tests after the discovery fix.
+The full local matrix stopped at its 60-minute limit during a pinned Firecracker download in the installer row.
+The operator receipt and the installer interruption are separate outcomes.
+
+### AgentRPC turn shutdown lint
+
+The Linux AgentRPC powerset rejected the wake counter name in the Loom test.
+The rename preserves the wake assertion. The focused Loom test passed on Dark Tower.
+The exact failing feature combination also passed strict Clippy. [#1893](https://github.com/ewe-studios/ewe_platform/issues/1893)
+
+### Firefox starts in the Linux CI container
+
+The Linux browser smoke harness gives Firefox the temporary profile directory as its home.
+The exact runner image reproduced all four failures with a root process and an inherited home owned by another account.
+The same setup passed all 17 smoke tests in 4.16 seconds after the fix.
+Strict Clippy passed for all targets in the browser test profile.
+See [issue #1894](https://github.com/ewe-studios/ewe_platform/issues/1894).
+
+### Run AI checks on CPU runners
+
+The default Linux audit ran all feature combinations for `foundation_ai`.
+The CUDA dependency failed at its build script because the image has no CUDA compiler.
+The Linux CI image now passes lint for the normal and minimal CPU profiles.
+The existing warning policy and CUDA-specific builds stay in effect.
+[#1674](https://github.com/ewe-studios/ewe_platform/issues/1674)
+
+### Keep browser credential storage on its supported target
+
+The Linux feature audit enabled browser session storage and compiled its D1 imports on Linux.
+The repair gates browser modules to WebAssembly and calls the key-value storage trait explicitly.
+Two optional test fixtures also compile with the current hashing and lint interfaces.
+The focused native combination passes strict lint. The browser OAuth and session combination compiles for WebAssembly.
+The explicit Transport Layer Security (TLS) provider update has a separate issue.
+[#1895](https://github.com/ewe-studios/ewe_platform/issues/1895) · [#1896](https://github.com/ewe-studios/ewe_platform/issues/1896)
+
+### Native Windows sandbox trial on Dark Tower
+
+The pinned Windows platform image booted a temporary Windows Server 2022 guest.
+The guest built the exact `adf09b85ea0446bcce6ae5f9b4f6d18c9309dc78` operator with the `x86_64-pc-windows-msvc` Rust toolchain.
+Four representative tests from the hosted Windows profile passed inside the guest.
+The full Windows provisioning gate remains open in [issue #444](https://github.com/ewe-studios/ewe_platform/issues/444).
+The [trial guide](../../ci/platform-images/tower-windows-native.md) records the image digest, flags, cases, and cleanup.
+
+### Reuse verified Firecracker fixture bytes across Linux profiles
+
+The first Dark Tower Linux trial completed the operator profile.
+A later installer profile reached the package runner time limit during a repeated guest download.
+The optional private test cache keeps one verified copy of the 108 MB root file system.
+A second process reused the same file in 1.20 seconds and checked its full digest.
+The loopback test also detects a changed cache entry with the same size.
+The required network test still uses a fresh temporary directory.
+[#1897](https://github.com/ewe-studios/ewe_platform/issues/1897)
+
+### Select the native TLS providers explicitly
+
+The updated Rustls library deprecates the ring factory used by the Auth package.
+Auth now supplies the AWS LC provider through its native mutual TLS builder.
+The network HTTPS and QUIC constructors also select their provider explicitly.
+A caller can still supply its process provider before creating a connection.
+The existing ring-only profile stays available.
+
+Both native HTTPS and QUIC tests reproduced Rustls provider ambiguity with two providers.
+The corrected HTTPS connection and both ten-test QUIC profiles pass.
+The 23 mutual TLS cases pass with AWS LC.
+Locked metadata passes for all 15 affected Rustls graphs.
+The trusted build tools link the AMD64 Firecracker operator against musl.
+The static executable reports the operator and doctor command interfaces.
+[#1896](https://github.com/ewe-studios/ewe_platform/issues/1896)
+
+The static Linux operator also accepts a signed invitation through its ordinary host command.
+Two separate invocations reconnect to the saved host and list its sandboxes.
+The control plane stops and removes its private listener record.
+
+### Windows Worker cleanup replay
+
+All seven sandbox profiles passed on the native Windows Server 2022 guest at `dc2425b8b`.
+A later run of only the Worker publication route test reproduced the hosted cleanup timeout.
+See [issue #1902](https://github.com/ewe-studios/ewe_platform/issues/1902).
+
+### Full Linux sandbox package replay
+
+The official Linux test image ran the repository package runner on Dark Tower.
+The source at `e9197137c` matches master merge `31f1bb5c6` with zero file differences.
+The build, eight strict lint profiles and four WebAssembly profiles passed.
+All 13 Linux runtime profiles passed, with 4,661 tests and 13 source guard checks.
+The operator profile passed 666 tests, including the tampered discovery test.
+The installer profile passed 172 tests in the configured matrix.
+
+### Private HTTP parser traces
+
+The Windows parser test reads a request and response with a synthetic credential.
+Its captured trace contains parser activity and zero matches for the credential.
+The native publication test also emits 241 network trace events without the synthetic credential.
+See [issue 1923](https://github.com/ewe-studios/ewe_platform/issues/1923).
+
+### Windows publication cleanup
+
+A native Windows guest passed the permission rejection and the next authorized cleanup on the same service.
+Twelve repeated runs passed with the original five-second call deadline.
+The consolidated source also passed the lifecycle check and 82 chunked transfer tests.
+See [issue 1902](https://github.com/ewe-studios/ewe_platform/issues/1902).
+
+A separate test of delayed module uploads remains open in [issue 1926](https://github.com/ewe-studios/ewe_platform/issues/1926).
+
+The Windows base image uses the disk check from its pinned QEMU image.
+The published repair has digest `sha256:083fb8867a78bed2663940d6f9f69b7975326a6be3a734b1e6157a645119f9e0`.
+Dark Tower kept its provisioned guest and Secure Shell identity across two restarts with the repaired launcher.
+
+### Entropy source audit for issue 453
+
+Dark Tower passed the existing entropy source check against four crates.
+The check scans `foundation_core`, `foundation_http`, `foundation_ci`, and `foundation_event_stream`.
+Only the first is among the eight crates in issue 453.
+Its retry code still creates a random generator directly through `fastrand`.
+
+| Crate | Current operation outside the guard |
+|---|---|
+| `foundation_netio` | WebSocket masks read four bytes from `fastrand`. |
+| `foundation_auth` | Services generate version 4 identifiers and password salts from global sources. |
+| `foundation_wireguard` | Key generation calls `getrandom` directly. |
+| `foundation_proxy` | Certificate account key generation uses the operating system random generator directly. |
+| `foundation_keychain` | Secure Shell key generation uses `ssh_key::getrandom::SysRng` directly. |
+| `foundation_nativeapis` | Two interprocess communication paths generate version 4 identifiers directly. |
+| `foundation_compact` | Nonce generation still panics when platform entropy fails. |
+
+The production paths for security keys, password salts, and reset codes require cryptographically secure entropy.
+Issue 453 remains open. The existing guard does not cover all these operations.
+
+Windows Git installs two executable paths. The old version probe failed at Git after provisioning.
+Dark Tower reproduced that failure with the production helper.
+Selecting the first application on the search path lets Windows PowerShell 5.1 report all eight tool versions.
+The duplicate-path and error-stream tests also pass on Windows Server 2022.
+Issue 444 still requires a fresh hosted boot.
+
+### Hosted Windows guest boot on December 11
+
+The hosted guest finished provisioning and answered through Secure Shell [SSH].
+The guest passed its Windows PowerShell 5.1 version checks.
+The following build command could not find Cargo in its process environment.
+Issue 444 is closed. Issue 1941 tracks the SSH build environment.
+[Hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/48700743259/job/149704370684)
+
+Dark Tower built all Windows Vulkan examples with Ninja and a short Cargo target.
+The GitHub Windows job uses the same build settings.
+Issue 1943 tracks the fresh hosted result.
+
+### Dependency update checkout
+
+The December 11 Cargo updater tolerated an unavailable nested Dawn test repository.
+Its later status check found modified content inside Dawn. Git could stage no dependency change for the resulting commit.
+The Dawn status setting excludes uncommitted nested files from the parent status check.
+A local test verified that a new Dawn commit still appears and can be staged.
+A hosted Cargo updater run after merge remains required.
+
+## Hosted Windows build and Linux operator image checks
+
+The hosted Windows guest boots from its published image. It runs the native Rust tests and builds the Vulkan examples.
+The job collects its logs and shuts down. [Hosted Windows run](https://github.com/ewe-studios/ewe_platform/actions/runs/48711484001/job/149741022286).
+
+The Linux operator image tests compile with the operator feature alone. Their temporary directory needs no simulated control plane.
+
+## Verify the signing rotation fixture
+
+The test separates enrollment before rotation from the checks after server restart.
+The test still checks the archived credentials, the operator override, the new credentials, and expiry.
+Use a 15-minute issuer limit. The compiler confirms that this limit equals the previous 900-second value.
+The changed test files pass formatting and whitespace checks.
+The earlier strict check stops while the operating system creates a directory.
+The consolidated revision keeps the new enrollment expiry check. Its strict check remains pending.
+[Signing rotation lint issue](https://github.com/ewe-studios/ewe_platform/issues/1919)

@@ -38,7 +38,7 @@ use crate::native::readiness::IoInterest;
 use crate::shared::client::body_reader::{SendSafeBodyBytesItem, SendSafeBodyBytesIterator};
 use crate::shared::client::request_task::{HttpExchange, HttpExchangePending};
 use crate::shared::client::{ClientConfig, DnsResolver, PreparedRequest, SystemDnsResolver};
-use crate::shared::http::{HttpClientError, IncomingResponseParts, SimpleHeader};
+use crate::shared::http::{HttpClientError, IncomingResponseParts, Proto, SimpleHeader};
 
 type ChildReceiver<R> = foundation_core::valtron::DrivenRecvIterator<SendRequestTask<R>>;
 
@@ -124,18 +124,17 @@ impl<R: DnsResolver + Send + 'static> HttpExchangeTask<R> {
 
     /// Return a finished connection to the pool.
     ///
-    /// Leftover bytes are drained first (a non-blocking drain stops at
-    /// `WouldBlock` instead of sitting out a read timeout). The socket is then put
+    /// The reader has consumed the complete framed response. Reading again can
+    /// wait for the next request on a persistent connection. The socket is put
     /// back into blocking mode, because pooled connections are handed to callers
     /// that may read synchronously. A connection whose mode cannot be restored is
     /// dropped, not pooled.
     fn release(
         pool: &HttpConnectionPool<R>,
-        mut conn: HttpClientConnection,
+        conn: HttpClientConnection,
         nonblocking: bool,
         ctx: &Ctx,
     ) {
-        conn.drain_stream();
         if nonblocking {
             if let Err(err) = conn.set_nonblocking(false) {
                 tracing::warn!(?err, "dropping connection: cannot restore blocking mode");
@@ -190,13 +189,21 @@ impl<R: DnsResolver + Send + 'static> HttpExchangeTask<R> {
         } else {
             Box::new(stream)
         };
-        let keep_alive = !headers
+        let connection_tokens = headers
             .get(&SimpleHeader::CONNECTION)
-            .is_some_and(|values| {
-                values
-                    .iter()
-                    .any(|value| value.eq_ignore_ascii_case("close"))
-            });
+            .into_iter()
+            .flatten()
+            .flat_map(|value| value.split(',').map(str::trim));
+        let mut keep_alive = intro.1 == Proto::HTTP11;
+        for token in connection_tokens {
+            if token.eq_ignore_ascii_case("close") {
+                keep_alive = false;
+                break;
+            }
+            if token.eq_ignore_ascii_case("keep-alive") && intro.1 == Proto::HTTP10 {
+                keep_alive = true;
+            }
+        }
         self.state = State::StreamingBody(Box::new(BodyStream {
             conn: Some(conn),
             body_reader,

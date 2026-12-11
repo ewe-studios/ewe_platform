@@ -66,6 +66,10 @@ impl GuestMounts for Recorder {
     fn write_file(&self, path: &Path, _data: &[u8]) -> io::Result<()> {
         self.record(format!("write {}", path.display()))
     }
+
+    fn ensure_file(&self, path: &Path) -> io::Result<()> {
+        self.write_file(path, b"")
+    }
 }
 
 impl GuestPower for Recorder {

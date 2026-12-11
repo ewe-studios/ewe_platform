@@ -21,8 +21,10 @@ use foundation_deployment_docker::streaming::decoder::LogOutput;
 use serde_json::json;
 
 use crate::native::docker::api::{
-    create_body, is_not_found, map_error, DockerApi, LABEL_CONTAINER_CONTROL,
+    DockerApi, LABEL_CONTAINER_CONTROL, create_body, is_not_found, map_error,
 };
+use crate::native::driver_files::{file_error, files};
+use crate::shared::BoxFuture;
 use crate::shared::command::{Command, ExecEvent, ExitStatus};
 use crate::shared::container::{
     ContainerCapabilities, ContainerControl, ContainerHandle, ContainerId, ContainerInfo,
@@ -33,7 +35,6 @@ use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::handles::{ExecEvents, ExecHandle, ExecHandleOps, ExecStdin};
 use crate::shared::ids::{DriverId, ExecId};
 use crate::shared::spec::NetworkMode;
-use crate::shared::BoxFuture;
 
 /// How many log lines the control reads for one error message.
 ///
@@ -167,6 +168,23 @@ impl ContainerOps for DockerContainerOps {
         }
     }
 
+    fn published_tcp(&self, port: u16) -> BoxFuture<'_, SandboxResult<std::net::SocketAddrV4>> {
+        Box::pin(async move {
+            let inspected = self
+                .api
+                .inspect_container(self.info.id.as_str())
+                .await
+                .map_err(map_error)?;
+            docker_loopback_port(&inspected, port).ok_or_else(|| {
+                SandboxError::InvalidSpec {
+                    field: "published_tcp".into(),
+                    reason: "Docker did not report exactly one loopback port".into(),
+                }
+                .into()
+            })
+        })
+    }
+
     fn fetch(
         &self,
         _port: u16,
@@ -246,7 +264,7 @@ impl ContainerOps for DockerContainerOps {
                 Err(error) if is_not_found(&error) => {}
                 Err(error) => return Err(map_error(error).into()),
             }
-            remove_run_dir(&ctx, id.as_str())
+            remove_run_dir(&ctx, id.as_str()).await
         })
     }
 
@@ -389,9 +407,11 @@ fn control_body(spec: &ContainerSpec) -> foundation_deployment_docker::client::C
                     .collect(),
             )
         },
-        labels: Some(json!(labels
-            .into_iter()
-            .collect::<std::collections::BTreeMap<String, String>>())),
+        labels: Some(json!(
+            labels
+                .into_iter()
+                .collect::<std::collections::BTreeMap<String, String>>()
+        )),
         ..ContainerConfig::default()
     };
     let host = HostConfig {
@@ -495,15 +515,15 @@ pub fn exit_of(response: &ContainerWaitResponse) -> SubstrateExit {
 }
 
 /// Removes the run directory of a container, when this host has one.
-fn remove_run_dir(ctx: &Ctx, id: &str) -> SandboxResult<()> {
+async fn remove_run_dir(ctx: &Ctx, id: &str) -> SandboxResult<()> {
     let Ok(host) = crate::shared::host::SandboxHost::from_ctx(ctx) else {
         return Ok(());
     };
-    let dir = host.run_root()?.join(id);
-    if host.fs.exists(&dir) {
-        host.fs.remove_dir_all(&dir)?;
-    }
-    Ok(())
+    let dir = host.run_root(ctx).await?.join(id);
+    files(ctx)?
+        .remove_directory_tree_async(dir)
+        .await
+        .map_err(|error| file_error("remove Docker run directory", error).into())
 }
 
 /// The last `max` bytes of the container log.
@@ -535,4 +555,26 @@ pub(crate) async fn read_log_tail(api: &dyn DockerApi, id: &str, max: usize) -> 
         }
     }
     bytes
+}
+
+fn docker_loopback_port(
+    inspected: &ContainerInspectResponse,
+    port: u16,
+) -> Option<std::net::SocketAddrV4> {
+    use std::net::{Ipv4Addr, SocketAddrV4};
+    let bindings = inspected
+        .network_settings
+        .as_ref()?
+        .ports
+        .as_ref()?
+        .get(format!("{port}/tcp"))?
+        .as_array()?;
+    let [binding] = bindings.as_slice() else {
+        return None;
+    };
+    if binding.get("HostIp")?.as_str()? != "127.0.0.1" {
+        return None;
+    }
+    let port = binding.get("HostPort")?.as_str()?.parse().ok()?;
+    (port != 0).then_some(SocketAddrV4::new(Ipv4Addr::LOCALHOST, port))
 }

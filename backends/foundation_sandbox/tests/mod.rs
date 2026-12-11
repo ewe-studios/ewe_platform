@@ -7,6 +7,24 @@ mod address_reporter;
 
 mod pool;
 
+#[cfg(any(
+    all(unix, feature = "testing"),
+    all(target_os = "linux", feature = "firecracker", feature = "images")
+))]
+#[path = "support/image_directory.rs"]
+mod image_directory;
+
+#[cfg(all(
+    unix,
+    feature = "testing",
+    any(
+        feature = "docker",
+        feature = "libkrun",
+        all(target_os = "linux", feature = "firecracker")
+    )
+))]
+mod driver_files;
+
 mod contract;
 
 mod host_client;
@@ -31,17 +49,17 @@ mod deploy;
 mod artifacts;
 
 /// The control-plane simulation tests. They need the `testing` helpers.
-#[cfg(all(feature = "control", feature = "testing"))]
+#[cfg(feature = "testing")]
 mod control;
 
 /// The sandbox image tests (feature 12). They need the control plane and its
 /// simulation helpers; the store reads real files.
-#[cfg(all(unix, feature = "control", feature = "testing"))]
+#[cfg(all(unix, feature = "testing"))]
 mod images;
 
 /// The `Sandboxfile` builder tests (feature 14). They need the control plane,
 /// its simulation helpers and the image store.
-#[cfg(all(unix, feature = "images", feature = "control", feature = "testing"))]
+#[cfg(all(unix, feature = "images", feature = "testing"))]
 mod sandboxfile;
 
 /// The image import end-to-end tests (feature 13). They need a Linux host with
@@ -66,7 +84,7 @@ mod cloudflare;
 
 /// The one skip rule for the local Cloudflare runtime limit (issue #1409).
 /// Both Cloudflare end-to-end suites use it.
-#[cfg(all(not(target_family = "wasm"), feature = "testing"))]
+#[cfg(all(not(target_family = "wasm"), feature = "cloudflare", feature = "testing"))]
 mod cloudflare_limit;
 
 /// The bounded create retry of the Cloudflare end-to-end suites. It retries a
@@ -77,22 +95,13 @@ mod create_retry;
 
 /// The Cloudflare end-to-end tests (spec 77 feature 08). They need a running
 /// Worker: `infrastructure/sandbox_worker/test/run.sh` starts it.
-#[cfg(all(
-    not(target_family = "wasm"),
-    feature = "control",
-    feature = "cloudflare"
-))]
+#[cfg(all(not(target_family = "wasm"), feature = "cloudflare", feature = "testing"))]
 mod e2e_cloudflare;
 
 /// The Cloudflare Sandbox product end-to-end tests (spec 77 feature 17). They
 /// need a running product Worker:
 /// `infrastructure/sandbox_worker/test/product.sh` starts it.
-#[cfg(all(
-    not(target_family = "wasm"),
-    feature = "control",
-    feature = "cloudflare",
-    feature = "testing"
-))]
+#[cfg(all(not(target_family = "wasm"), feature = "cloudflare", feature = "testing"))]
 mod e2e_cf_product;
 
 /// The native side-effect tests of feature 05. They start real processes and
@@ -115,8 +124,11 @@ mod libkrun_runner;
 
 /// The `SandboxService` server and client on a real socket (feature 06). They
 /// need the control plane and the simulation helpers; no virtual machine runs.
-#[cfg(all(unix, feature = "control", feature = "testing"))]
+#[cfg(all(unix, feature = "testing"))]
 mod serve;
+
+#[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+mod workload_receive;
 
 /// The command-line tests of feature 06.
 #[cfg(all(not(target_family = "wasm"), feature = "cli", feature = "control"))]
@@ -135,7 +147,7 @@ mod docker;
 /// nested host image; the real child tests also need Linux, Kernel-based
 /// Virtual Machine (KVM) and the Firecracker program. A host without them
 /// prints the probe report and returns.
-#[cfg(all(unix, feature = "control", feature = "docker", feature = "testing"))]
+#[cfg(all(unix, feature = "docker", feature = "testing"))]
 mod nested;
 
 /// The execution host installer.
@@ -150,3 +162,16 @@ mod install;
     feature = "slave"
 ))]
 mod named_slaves;
+
+#[cfg(all(
+    feature = "workload-client",
+    feature = "workload-delivery",
+    not(target_family = "wasm")
+))]
+mod workload_client;
+
+#[cfg(all(target_os = "windows", feature = "cli", feature = "testing"))]
+mod windows_local_pipe;
+
+#[cfg(feature = "managed-oauth")]
+mod managed_oauth;

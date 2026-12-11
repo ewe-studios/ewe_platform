@@ -18,6 +18,7 @@ pub struct ParsedResponse {
 }
 
 impl WasmStream {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             buffer: Vec::new(),
@@ -26,11 +27,9 @@ impl WasmStream {
     }
 
     /// Parse the collected HTTP wire format into a structured `WasmResponse`.
-    pub fn into_wasm_response(mut self) -> crate::wasm::response::WasmResponse {
-        if self.parsed.is_none() {
-            self.parsed = Some(parse_raw(&self.buffer));
-        }
-        let parsed = self.parsed.unwrap();
+    #[must_use]
+    pub fn into_wasm_response(self) -> crate::wasm::response::WasmResponse {
+        let parsed = self.parsed.unwrap_or_else(|| parse_raw(&self.buffer));
 
         crate::wasm::response::WasmResponse {
             status: parsed.status,
@@ -40,6 +39,7 @@ impl WasmStream {
     }
 
     /// Consume the stream and return the collected response bytes.
+    #[must_use]
     pub fn into_bytes(self) -> Vec<u8> {
         self.buffer
     }
@@ -72,6 +72,7 @@ impl std::io::Write for WasmStream {
 }
 
 /// Parse raw HTTP/1.1 wire format into structured components.
+#[must_use]
 pub fn parse_raw(bytes: &[u8]) -> ParsedResponse {
     let mut status: u16 = 200;
     let mut headers: Vec<(String, String)> = Vec::new();

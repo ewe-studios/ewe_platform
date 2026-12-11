@@ -1,7 +1,7 @@
 //! The libkrun disk rows of section 7 (feature 12): the runner configuration
 //! and the probe's block support. No libkrun library runs here.
 
-#![cfg(all(unix, feature = "libkrun"))]
+#![cfg(unix)]
 
 use foundation_sandbox::native::libkrun::capabilities;
 use foundation_sandbox::shared::krun_config::{KrunDisk, KrunProbe, KrunRunnerConfig};

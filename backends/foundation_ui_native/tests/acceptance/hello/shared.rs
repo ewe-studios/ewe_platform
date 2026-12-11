@@ -2,11 +2,9 @@
 
 use std::sync::Arc;
 
-use foundation_context::Ctx;
 use foundation_netio::shared::http::{SimpleMethod, SimpleResponse};
 use foundation_ui_http::MediaHtmlRoute;
 use foundation_ui_native::{NativeCore, NativePlatform};
-use foundation_ui_runtime::action::ActionRegistry;
 
 use foundation_ui_native::test_infrastructure::{ServerStub, APP_ASSET_PREFIX};
 
@@ -14,23 +12,9 @@ use foundation_ui_native::test_infrastructure::{ServerStub, APP_ASSET_PREFIX};
 pub(crate) mod application;
 #[path = "app/web/document.rs"]
 mod web;
-pub(crate) use application::hello_theme;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum HelloSurface {
-    Browser,
-    Native(NativePlatform),
-}
-
-pub(super) async fn define(platform: NativePlatform) -> Vec<u8> {
-    render(
-        platform,
-        application::action_registry("hello", application::IndexSource::Embedded),
-    )
-    .await
-}
-
-async fn render(platform: NativePlatform, (ctx, actions): (Ctx, ActionRegistry)) -> Vec<u8> {
+pub(super) async fn embedded_frame(platform: NativePlatform) -> Vec<u8> {
+    let (ctx, actions) = application::action_registry("hello", application::IndexSource::Embedded);
     NativeCore::builder(platform, ctx, actions)
         .build()
         .open_index::<application::IndexView>()

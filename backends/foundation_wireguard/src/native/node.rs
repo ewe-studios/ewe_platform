@@ -80,6 +80,7 @@ pub struct PeerInfo {
 /// Shared state between the runtime loop and the handle.
 struct MeshShared {
     members: Mutex<Vec<PeerRecord>>,
+    authorized_peers: Option<Mutex<Vec<PeerRecord>>>,
     my_ip: IpAddr,
     my_id: PeerId,
     bootstrap_addr: SocketAddr,
@@ -165,15 +166,7 @@ impl WgNode {
     ///
     /// # Panics
     /// Never panics.
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one assembly routine wires the driver, SWIM, relay and threads; \
-                  splitting it spreads the shared arcs across helpers"
-    )]
     pub fn join(self) -> WgResult<WgHandle> {
-        let ctx = self.ctx.clone();
-        let network_id = self.config.network_id();
-        let boot = self.config.wg_seed().derive_bootstrap(&network_id);
         // Load a persisted identity if configured (F09 persistence), otherwise
         // generate a fresh one. The identity_path from config tells us where.
         let identity = if let Some(ref path) = self.config.node.identity_path {
@@ -185,6 +178,43 @@ impl WgNode {
         } else {
             IdentityKeypair::generate()?
         };
+        self.join_with_identity(&identity)
+    }
+
+    /// Join once with an identity supplied by the caller.
+    ///
+    /// # Errors
+    /// Returns a network error when the node cannot bind or bootstrap.
+    pub fn join_with_identity(self, identity: &IdentityKeypair) -> WgResult<WgHandle> {
+        self.start(identity, None)
+    }
+
+    /// Start from authorized peer records without presenting a bootstrap invitation.
+    ///
+    /// The caller supplies its saved identity, the mesh credential, and trusted peer records.
+    /// Only the authorized peer keys can complete a `WireGuard` handshake.
+    ///
+    /// # Errors
+    /// Returns an error when the node cannot bind or a saved peer uses an invalid overlay address.
+    pub fn resume(self, identity: &IdentityKeypair, peers: Vec<PeerRecord>) -> WgResult<WgHandle> {
+        let id = PeerId(*identity.public().as_bytes());
+        validate_authorized_peers(id, &peers)?;
+        self.start(identity, Some(peers))
+    }
+
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one assembly routine wires the driver, SWIM, relay and threads; \
+                  splitting it spreads the shared arcs across helpers"
+    )]
+    fn start(
+        self,
+        identity: &IdentityKeypair,
+        saved_peers: Option<Vec<PeerRecord>>,
+    ) -> WgResult<WgHandle> {
+        let ctx = self.ctx.clone();
+        let network_id = self.config.network_id();
+        let boot = self.config.wg_seed().derive_bootstrap(&network_id);
         let my_id = PeerId(*identity.public().as_bytes());
         let local_ip = derive_tunnel_ip(&my_id);
 
@@ -210,7 +240,8 @@ impl WgNode {
 
         let seed_endpoints = self.config.seed_endpoints();
         // Bootstrap join (joiners only): pull membership + announce self.
-        if !seed_endpoints.is_empty() {
+        let resuming = saved_peers.is_some();
+        if !resuming && !seed_endpoints.is_empty() {
             let client = BootstrapClient::new(boot.channel_psk)?;
             let mut joined = false;
             for endpoint in seed_endpoints {
@@ -239,7 +270,7 @@ impl WgNode {
 
         let swim = Arc::new(Mutex::new(swim));
         let policy = Arc::new(AdmissionPolicy {
-            revoked: AtomicBool::new(false),
+            revoked: AtomicBool::new(resuming),
             expires_at: self.config.seed_expires_at(),
             ctx: ctx.clone(),
         });
@@ -249,12 +280,22 @@ impl WgNode {
             swim: Arc::clone(&swim),
             policy: Arc::clone(&policy),
         });
-        let server =
-            BootstrapServer::bind(self.config.bootstrap_listen(), boot.channel_psk, handler)?;
+        let bootstrap_listen = if resuming {
+            SocketAddr::from(([127, 0, 0, 1], 0))
+        } else {
+            self.config.bootstrap_listen()
+        };
+        let server = BootstrapServer::bind(bootstrap_listen, boot.channel_psk, handler)?;
         let bootstrap_addr = server.local_addr()?;
 
-        let relay_enabled = self.config.relay.advertise;
-        let membership_path = self.config.node.membership_path.clone();
+        let relay_enabled = self.config.relay.advertise && !resuming;
+        let membership_path = self
+            .config
+            .node
+            .membership_path
+            .as_ref()
+            .filter(|_| !resuming)
+            .cloned();
         // Load membership snapshot for fast restart (F09).
         if let Some(ref path) = membership_path {
             if let Some(snapshot) = load_membership_snapshot(path) {
@@ -263,6 +304,7 @@ impl WgNode {
         }
         let shared = Arc::new(MeshShared {
             members: Mutex::new(swim.lock().expect("swim lock").snapshot()),
+            authorized_peers: saved_peers.map(Mutex::new),
             my_ip: local_ip,
             my_id,
             bootstrap_addr,
@@ -396,6 +438,11 @@ impl WgNode {
         let netstack = dp.netstack().cloned();
         let driver =
             TunnelDriver::new(udp, dp, ctx.clone()).with_identity(identity.secret().clone());
+        let driver = if resuming {
+            driver.with_restricted_peer_addresses()
+        } else {
+            driver
+        };
         let gossip = if let Some(ref ns) = netstack {
             GossipTransport::overlay(
                 ns.clone()
@@ -543,6 +590,23 @@ impl WgHandle {
     #[must_use]
     pub fn is_relay(&self) -> bool {
         self.shared.relay_enabled
+    }
+
+    /// Replace the peer keys accepted by a node started with [`WgNode::resume`].
+    ///
+    /// # Errors
+    /// Returns an error for a mesh node or when a peer address collides or is invalid.
+    pub fn replace_authorized_peers(&self, peers: Vec<PeerRecord>) -> WgResult<()> {
+        validate_authorized_peers(self.shared.my_id, &peers)?;
+        let records = self
+            .shared
+            .authorized_peers
+            .as_ref()
+            .ok_or_else(|| WgError::Protocol("the node uses mesh membership".into()))?;
+        *records
+            .lock()
+            .map_err(|_| WgError::Protocol("authorized peer lock failed".into()))? = peers;
+        Ok(())
     }
 
     /// Open an overlay TCP listener on this node's overlay IP.
@@ -756,6 +820,24 @@ pub struct WgMeshTask {
 impl WgMeshTask {
     fn tick(&mut self) {
         let now = self.ctx.clock().now();
+        if let Some(peers) = &self.shared.authorized_peers {
+            let peers = peers.lock().expect("authorized peer lock");
+            reconcile(
+                &mut self.driver,
+                peers.iter(),
+                &self.my_id,
+                &self.my_secret,
+                self.wg_psk,
+                &self.next_index,
+            );
+            self.driver.drive_once(now);
+            self.shared
+                .members
+                .lock()
+                .expect("members lock")
+                .clone_from(&peers);
+            return;
+        }
         self.driver.drive_once(now);
 
         let buf = &mut self.recv_buf;
@@ -812,7 +894,7 @@ impl WgMeshTask {
 
         reconcile(
             &mut self.driver,
-            &swim,
+            swim.membership().iter(),
             &self.my_id,
             &self.my_secret,
             self.wg_psk,
@@ -963,16 +1045,16 @@ fn send_swim(
 }
 
 /// Reconcile the driver's peer tunnels against the current alive membership.
-fn reconcile(
+fn reconcile<'a>(
     driver: &mut TunnelDriver<MeshDataPlane>,
-    swim: &Swim,
+    records: impl Iterator<Item = &'a PeerRecord>,
     my_id: &PeerId,
     my_secret: &StaticSecret,
     wg_psk: [u8; 32],
     next_index: &AtomicU32,
 ) {
     let mut alive_ips: HashSet<IpAddr> = HashSet::new();
-    for record in swim.membership().iter() {
+    for record in records {
         if record.id == *my_id || record.state != MemberState::Alive {
             continue;
         }
@@ -1136,11 +1218,27 @@ fn wait_readable(fd: std::os::unix::io::RawFd, timeout_ms: u64, ctx: &Ctx) {
 // ---------------------------------------------------------------------------
 
 /// Derive a stable overlay IP from an identity key (decision 12: IP-from-pubkey). Uses a
-/// `10.x.y.z/8` address; collisions are gossip-detectable (deferred).
-fn derive_tunnel_ip(id: &PeerId) -> IpAddr {
+/// `10.x.y.z/8` address.
+#[must_use]
+pub fn derive_tunnel_ip(id: &PeerId) -> IpAddr {
     let b = id.as_bytes();
     let last = if b[2] == 0 || b[2] == 255 { 1 } else { b[2] };
     IpAddr::V4(Ipv4Addr::new(10, b[0], b[1], last))
+}
+
+fn validate_authorized_peers(local: PeerId, peers: &[PeerRecord]) -> WgResult<()> {
+    let mut assigned = HashSet::from([derive_tunnel_ip(&local)]);
+    for peer in peers {
+        if peer.tunnel_ip != derive_tunnel_ip(&peer.id)
+            || peer.state != MemberState::Alive
+            || !assigned.insert(peer.tunnel_ip)
+        {
+            return Err(
+                WgError::Protocol("invalid or colliding authorized peer address".into()).into(),
+            );
+        }
+    }
+    Ok(())
 }
 
 fn seed_from_id(id: &PeerId) -> u64 {

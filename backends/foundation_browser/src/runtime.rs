@@ -18,7 +18,7 @@
 use std::sync::OnceLock;
 use std::thread::available_parallelism;
 
-use foundation_core::valtron::{PoolGuard, multi::is_pool_initialized};
+use foundation_core::valtron::{multi::is_pool_initialized, PoolGuard};
 
 static POOL: OnceLock<PoolGuard> = OnceLock::new();
 

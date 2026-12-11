@@ -18,10 +18,11 @@ List the values in column order, separated by a comma and a space.
 For example, use `Open the same view on web and iOS [web]` for the row that contains `web`.
 
 Register a Rust integration test in each feature's metadata.
-Set `acceptance-source` to the repository-relative Rust file path.
+Set `acceptance-source` to the repository-relative path of the Cargo test entry point.
 Set `acceptance-package` to the Cargo package name and `acceptance-target` to its integration test target name.
 The check verifies the registration against Cargo and runs each feature's target.
-The file declares an `ewe_specs` specification and the scenario methods.
+Declare the specification and scenario methods in the entry point or in files that it includes.
+The check reads direct `include!("filename.rs");` calls for files in the same directory.
 An async scenario can place `#[tokio::test]` or `#[valtron::test]` between `#[scenario]` and its method.
 A test name in the table must match its method name and the name that the test harness reports.
 Each mapped test must pass.

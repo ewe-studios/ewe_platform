@@ -153,7 +153,7 @@ impl SigningKey {
             _ => {}
         }
         #[cfg(all(feature = "secret-rsa", not(target_family = "wasm")))]
-        if let Ok(private) = rsa::RsaPrivateKey::from_pkcs8_der(der) {
+        if let Ok(private) = rsa::PrivateKey::from_pkcs8_der(der) {
             use rsa::traits::PublicKeyParts as _;
 
             // The design accepts RSA keys of 2048 to 8192 bits.
@@ -267,46 +267,16 @@ fn encode_pkcs8_pem(der: &[u8]) -> Zeroizing<String> {
     pem
 }
 
-/// A random source over the injected [`EntropySource`], for RSA-PSS.
+/// Seed the signing random source using the injected entropy.
 #[cfg(all(feature = "secret-rsa", not(target_family = "wasm")))]
-struct EntropyRng(rand_chacha::ChaCha12Rng);
-
-#[cfg(all(feature = "secret-rsa", not(target_family = "wasm")))]
-impl EntropyRng {
-    /// Seed a `ChaCha12` stream from 32 bytes of the injected entropy. The seed
-    /// fill is the one fallible step; the stream then serves every byte that
-    /// the signing code asks for.
-    fn new(entropy: &dyn EntropySource) -> Result<Self, SecretError> {
-        use rsa::rand_core::SeedableRng as _;
-        let mut seed = Zeroizing::new([0u8; 32]);
-        entropy
-            .fill(&mut *seed)
-            .map_err(|e| SecretError::Entropy(e.to_string()))?;
-        Ok(Self(rand_chacha::ChaCha12Rng::from_seed(*seed)))
-    }
+fn entropy_rng(entropy: &dyn EntropySource) -> Result<rand_chacha::ChaCha12Rng, SecretError> {
+    use rsa::rand_core::SeedableRng as _;
+    let mut seed = Zeroizing::new([0u8; 32]);
+    entropy
+        .fill(&mut *seed)
+        .map_err(|error| SecretError::Entropy(error.to_string()))?;
+    Ok(rand_chacha::ChaCha12Rng::from_seed(*seed))
 }
-
-#[cfg(all(feature = "secret-rsa", not(target_family = "wasm")))]
-impl rsa::rand_core::RngCore for EntropyRng {
-    fn next_u32(&mut self) -> u32 {
-        self.0.next_u32()
-    }
-
-    fn next_u64(&mut self) -> u64 {
-        self.0.next_u64()
-    }
-
-    fn fill_bytes(&mut self, dest: &mut [u8]) {
-        self.0.fill_bytes(dest);
-    }
-
-    fn try_fill_bytes(&mut self, dest: &mut [u8]) -> Result<(), rsa::rand_core::Error> {
-        self.0.try_fill_bytes(dest)
-    }
-}
-
-#[cfg(all(feature = "secret-rsa", not(target_family = "wasm")))]
-impl rsa::rand_core::CryptoRng for EntropyRng {}
 
 /// Sign `message` with RSA-PSS and SHA-256. The salt comes from `entropy`.
 #[cfg(all(feature = "secret-rsa", not(target_family = "wasm")))]
@@ -315,7 +285,7 @@ fn sign_rsa_pss(
     message: &[u8],
     entropy: &dyn EntropySource,
 ) -> Result<Vec<u8>, SecretError> {
-    let mut rng = EntropyRng::new(entropy)?;
+    let mut rng = entropy_rng(entropy)?;
     let signature = signing
         .try_sign_with_rng(&mut rng, message)
         .map_err(|e| SecretError::BadRequest(format!("RSA-PSS signing failed: {e}")))?;
@@ -410,7 +380,7 @@ fn verify_rsa_pss(
 ) -> Result<bool, SecretError> {
     use rsa::pkcs1::DecodeRsaPublicKey as _;
 
-    let public = rsa::RsaPublicKey::from_pkcs1_der(public_key_der)
+    let public = rsa::PublicKey::from_pkcs1_der(public_key_der)
         .map_err(|e| SecretError::BadKey(format!("RSA public key: {e}")))?;
     let verifying = rsa::pss::VerifyingKey::<sha2::Sha256>::new(public);
     let signature =

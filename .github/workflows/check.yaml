@@ -157,8 +157,97 @@ jobs:
       # check a lockfile without dependency resolution, so this reads full
       # metadata, not `--no-deps`. The root `Cargo.lock` is covered by the
       # package jobs and is skipped here.
+      - name: Prepare the linked Firecracker workspace
+        run: cargo run --locked --profile uat -p foundation_ci -- sandbox-prepare-firecracker
+
       - name: Check the nested lockfiles
         run: cargo run --locked --profile uat -p foundation_ci -- check-lockfiles
+
+  image-cuda:
+    name: CI image (CUDA)
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.matrix).include.*.package, 'foundation_ai')
+    uses: ./.github/workflows/platform-images.yaml
+    with:
+      config: ci/ewe-platform-image/config.toml
+      flavor: cuda
+      free-disk: true
+    secrets:
+      registry-password: ${{ secrets.DOCKERHUB_EWESTUDIO_TOKEN }}
+
+  foundation-ai-cuda:
+    name: foundation_ai (CUDA)
+    needs: image-cuda
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      IMAGE: ${{ needs.image-cuda.outputs.image-ref }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.4.0
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      - name: Fetch the pull request base
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags --depth=1 origin "$CI_BASE_SHA"
+
+      - name: Free runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune --all --force
+
+      - name: Log in to Docker Hub
+        if: needs.image-cuda.outputs.registry-username != ''
+        uses: docker/login-action@v4.8.0
+        with:
+          username: ${{ needs.image-cuda.outputs.registry-username }}
+          password: ${{ secrets.DOCKERHUB_EWESTUDIO_TOKEN }}
+
+      - name: Download the image artifact
+        if: needs.image-cuda.outputs.image-source == 'artifact'
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.image-cuda.outputs.artifact-name }}
+          path: ${{ runner.temp }}/cuda-image
+
+      - name: Load the image
+        env:
+          IMAGE_SOURCE: ${{ needs.image-cuda.outputs.image-source }}
+        run: |
+          if [ "$IMAGE_SOURCE" = artifact ]; then
+            docker load --input "$RUNNER_TEMP/cuda-image/image.tar"
+            rm "$RUNNER_TEMP/cuda-image/image.tar"
+          else
+            docker pull "$IMAGE"
+          fi
+
+      - name: Build and lint the CUDA profiles
+        # The hosted runner has no GPU. Link the test binaries to check both
+        # backends. Pin one CUDA architecture so the build needs no device probe.
+        run: |
+          docker run --rm --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" --workdir "$GITHUB_WORKSPACE" \
+            --env CI_BASE_SHA --env GITHUB_ACTIONS --env CARGO_TERM_COLOR --env CARGO_INCREMENTAL \
+            --env CARGO_PROFILE_UAT_DEBUG --env CI_PROFILE \
+            --env CUDA_COMPUTE_CAP=89 --env CMAKE_CUDA_ARCHITECTURES=89-real \
+            "$IMAGE" bash -euo pipefail -c '
+              git config --global --add safe.directory "$PWD"
+              cargo run --locked --profile "$CI_PROFILE" -p foundation_ci -- link-submodules
+              if [ -n "${CI_BASE_SHA:-}" ]; then
+                affected=$(cargo run --locked --profile "$CI_PROFILE" -p foundation_ci -- affected --base "$CI_BASE_SHA" --json)
+                selected=$(printf "%s\n" "$affected" | python3 -c "import json, sys; print(int(\"foundation_ai\" in json.load(sys.stdin)[\"affected\"]))")
+                if [ "$selected" = 0 ]; then
+                  echo "The pull request does not affect foundation_ai"
+                  exit 0
+                fi
+              fi
+              nvcc --version
+              cargo clippy --locked --profile "$CI_PROFILE" -p foundation_ai --all-targets --features testing,cuda,candle-cuda
+              cargo test --locked --profile "$CI_PROFILE" -p foundation_ai --no-run --features testing,cuda,candle-cuda
+              cargo check --locked --profile "$CI_PROFILE" -p foundation_ai --all-targets --features testing,cuda_static
+            '
 
   package:
     name: ${{ matrix.package }}
@@ -383,7 +472,16 @@ jobs:
             test bindgen-web backends/foundation_auth \
             --features secret,wasm-kek --headless
 
+      - name: Install a separate runner for its own tests
+        if: matrix.package == 'foundation_ci'
+        uses: ./ci/actions/install-task-runner
+
       - name: test
+        if: matrix.package == 'foundation_ci'
+        run: foundation-ci run foundation_ci --step test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
+
+      - name: test
+        if: matrix.package != 'foundation_ci'
         env:
           # The CDP wire trace only on a manual run (spec 88 T8).
           PRIMAL_CDP_TRACE: ${{ matrix.package == 'wasm-tests' && github.event_name == 'workflow_dispatch' && '1' || '' }}
@@ -511,7 +609,16 @@ jobs:
         if: matrix.package == 'foundation_nativeapis'
         run: docker exec --env EWE_REQUIRE_PTRACE=1 ci cargo test --profile "$CI_PROFILE" -p foundation_nativeapis --features vfs-native,vfs-ptrace --test ptrace_probe -- --nocapture
 
+      - name: Install a separate runner for its own tests
+        if: matrix.package == 'foundation_ci'
+        run: docker exec ci cargo install --locked --profile uat --path backends/foundation_ci --root /tmp/foundation-ci
+
       - name: test
+        if: matrix.package == 'foundation_ci'
+        run: docker exec --env CI_BASE_SHA --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' ci /tmp/foundation-ci/bin/foundation-ci run foundation_ci --step test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
+
+      - name: test
+        if: matrix.package != 'foundation_ci'
         run: docker exec --env CI_BASE_SHA --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' ci cargo run --locked --profile uat -p foundation_ci -- run ${{ matrix.package }} --step test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
 
       - name: wasm
@@ -672,7 +779,7 @@ jobs:
       - &todo-test-tool-manager
         name: Set up the Todo test tool manager
         if: contains(format(' {0} ', matrix.packages), ' ui_todo ')
-        uses: jdx/mise-action@v5.4.0
+        uses: jdx/mise-action@v5.6.0
         with:
           install: false
 
@@ -885,11 +992,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            at-spi2-core clang cmake dbus-x11 fonts-dejavu-core gir1.2-atspi-2.0 grim imagemagick \
+            at-spi2-core clang cmake dbus-x11 fonts-dejavu-core grim imagemagick \
             libasound2-dev libclang-dev libfontconfig-dev libglib2.0-bin libglib2.0-dev libssl-dev libudev-dev \
             libva-dev libvulkan-dev libwayland-dev libx11-xcb-dev libxcb1-dev libxcb-cursor-dev \
             libxcb-randr0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-x11-dev \
-            lld mesa-vulkan-drivers openbox pkg-config python3-gi python3-pil sway x11-utils xauth xvfb
+            lld mesa-vulkan-drivers openbox pkg-config sway x11-utils xauth xvfb
 
       - name: Cache cargo registry and target dir
         uses: Swatinem/rust-cache@v2.9.2
@@ -1121,7 +1228,7 @@ jobs:
   # every selected package passed, or when no package needed testing.
   checks-passed:
     name: Checks passed
-    needs: [image, plan, package, package-artifact, windows, macos-test, windows-test, desktop-linux, durable-conformance, durable-valtron]
+    needs: [image, plan, image-cuda, foundation-ai-cuda, package, package-artifact, windows, macos-test, windows-test, desktop-linux, durable-conformance, durable-valtron]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -1129,6 +1236,8 @@ jobs:
         env:
           IMAGE: ${{ needs.image.result }}
           PLAN: ${{ needs.plan.result }}
+          IMAGE_CUDA: ${{ needs.image-cuda.result }}
+          FOUNDATION_AI_CUDA: ${{ needs.foundation-ai-cuda.result }}
           PACKAGES: ${{ needs.package.result }}
           PACKAGES_ARTIFACT: ${{ needs.package-artifact.result }}
           WINDOWS: ${{ needs.windows.result }}
@@ -1139,8 +1248,9 @@ jobs:
           DURABLE_VALTRON: ${{ needs.durable-valtron.result }}
         run: |
           echo "image: $IMAGE, plan: $PLAN, packages: $PACKAGES, packages (image artifact): $PACKAGES_ARTIFACT, windows: $WINDOWS, macOS tests: $MACOS_TESTS, Windows tests: $WINDOWS_TESTS, Linux desktop tests: $DESKTOP_LINUX, durable conformance: $DURABLE, durable valtron: $DURABLE_VALTRON"
+          echo "CUDA image: $IMAGE_CUDA, foundation_ai CUDA checks: $FOUNDATION_AI_CUDA"
           if [ "$IMAGE" != "success" ] || [ "$PLAN" != "success" ]; then exit 1; fi
-          for result in "$PACKAGES" "$PACKAGES_ARTIFACT" "$WINDOWS" "$MACOS_TESTS" "$WINDOWS_TESTS" "$DESKTOP_LINUX" "$DURABLE" "$DURABLE_VALTRON"; do
+          for result in "$IMAGE_CUDA" "$FOUNDATION_AI_CUDA" "$PACKAGES" "$PACKAGES_ARTIFACT" "$WINDOWS" "$MACOS_TESTS" "$WINDOWS_TESTS" "$DESKTOP_LINUX" "$DURABLE" "$DURABLE_VALTRON"; do
             case "$result" in
               success|skipped) ;;
               *) exit 1 ;;

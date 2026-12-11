@@ -174,12 +174,24 @@ proptest! {
 
 #[valtron_test(threads = 8)]
 async fn ingress_host_requires_its_own_bearer_on_http2() {
+    verify_ingress(false).await;
+}
+
+#[valtron_test(threads = 8)]
+async fn both_ingress_protocols_require_the_server_bearer() {
+    verify_ingress(true).await;
+}
+
+async fn verify_ingress(allow_http1: bool) {
     use foundation_connectrpc::{Code, H2Transport};
     use foundation_netio::shared::http::SimpleHeader;
 
     let dir = tempfile::tempdir().expect("state directory");
     let ctx = context();
     let mut input = manifest(dir.path());
+    if allow_http1 {
+        input["ingress_http1"] = json!(true);
+    }
     input["token_policy"] = json!("ingress_bearer");
     input["ingress_token_secret"] = json!("APP_TOKEN");
     let model_key_only = |name: &str| (name == "TEST_KEY").then(|| "provider-key".into());
@@ -196,40 +208,94 @@ async fn ingress_host_requires_its_own_bearer_on_http2() {
             &ctx,
         )
         .expect("the ingress policy resolves its token");
+    assert_eq!(config.ingress_http1, allow_http1);
     let server = NativeHost::start(config, ctx.clone())
         .await
         .expect("the ingress service starts");
     assert!(server.bootstrap_addr().is_none());
     assert!(server.base_url().starts_with("https://"));
     let private = format!("http://{}", server.local_addr());
-    for token in [
-        None,
-        Some("other-service-token"),
-        Some("test-service-token"),
-    ] {
-        let mut options = ClientOptions::new().with_connect();
-        if let Some(token) = token {
-            options = options.with_header(SimpleHeader::AUTHORIZATION, format!("Bearer {token}"));
-        }
-        let client = pb::agent_service::AgentServiceClient::new(
-            Arc::new(H2Transport::new()),
-            &private,
-            options,
-        )
-        .expect("HTTP/2 client");
-        let result = client
-            .get_capabilities(
-                RpcCtx::client(ctx.clone()).with_deadline(Duration::from_secs(20)),
-                Request::new(pb::GetCapabilitiesRequest::default()),
-            )
-            .await;
-        if token == Some("test-service-token") {
-            let reply = result.expect("the matching token succeeds");
-            assert_eq!(reply.msg.models[0].name, "catalog-model");
-        } else {
-            let error = result.expect_err("the unauthorized request fails");
-            assert_eq!(error.current_context().code(), Code::Unauthenticated);
+    let mut transports: Vec<Arc<dyn foundation_connectrpc::Transport>> =
+        vec![Arc::new(H2Transport::new())];
+    if allow_http1 {
+        transports.push(Arc::new(H1Transport::new(Arc::new(
+            NativeHttpClient::from_system(),
+        ))));
+    }
+    for transport in transports {
+        for token in [
+            None,
+            Some("other-service-token"),
+            Some("test-service-token"),
+        ] {
+            let mut options = ClientOptions::new().with_connect();
+            if let Some(token) = token {
+                options =
+                    options.with_header(SimpleHeader::AUTHORIZATION, format!("Bearer {token}"));
+            }
+            let client =
+                pb::agent_service::AgentServiceClient::new(transport.clone(), &private, options)
+                    .expect("ingress client");
+            let result = client
+                .get_capabilities(
+                    RpcCtx::client(ctx.clone()).with_deadline(Duration::from_secs(20)),
+                    Request::new(pb::GetCapabilitiesRequest::default()),
+                )
+                .await;
+            if token == Some("test-service-token") {
+                let reply = result.expect("the matching token succeeds");
+                assert_eq!(reply.msg.models[0].name, "catalog-model");
+            } else {
+                let error = result.expect_err("the unauthorized request fails");
+                assert_eq!(error.current_context().code(), Code::Unauthenticated);
+            }
         }
     }
     server.graceful_shutdown().expect("clean shutdown");
+}
+
+#[cfg(unix)]
+#[valtron_test(threads = 8)]
+async fn a_private_socket_and_tcp_serve_one_agent() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().expect("state directory");
+    let socket = dir.path().join("agent.sock");
+    let mut settings = manifest(dir.path());
+    settings["unix_socket"] = json!(socket);
+    let manifest: ServeManifest = serde_json::from_value(settings).expect("service manifest");
+    let ctx = context();
+    let config = manifest
+        .host_config(&|_| Some("fixture".into()), &ctx)
+        .expect("host configuration");
+    let server = NativeHost::start(config, ctx)
+        .await
+        .expect("dual listeners");
+    let addr = server.local_addr();
+    let mode = socket
+        .metadata()
+        .expect("socket metadata")
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o600);
+    let tcp = capabilities(&server).await;
+    let client = pb::agent_service::AgentServiceClient::new(
+        Arc::new(H1Transport::new(
+            HttpClientBuilder::new().unix_socket(&socket).build(),
+        )),
+        server.base_url(),
+        ClientOptions::new().with_connect(),
+    )
+    .expect("Unix socket client");
+    let unix = client
+        .get_capabilities(
+            RpcCtx::background().with_deadline(Duration::from_secs(10)),
+            Request::new(pb::GetCapabilitiesRequest::default()),
+        )
+        .await
+        .expect("Unix capabilities");
+    assert_eq!(unix.msg.models[0].name, tcp.models[0].name);
+    server.graceful_shutdown().expect("clean shutdown");
+    assert!(!socket.exists());
+    assert!(std::net::TcpStream::connect(addr).is_err());
 }

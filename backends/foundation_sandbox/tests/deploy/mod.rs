@@ -25,6 +25,7 @@ fn invalid_worker_name_fails_before_the_deployer_needs_an_api() {
                 worker_main: PathBuf::from("index.js"),
                 image: ContainerImage::LocalImage("guest:latest".to_string()),
                 sandbox_token: Secret::new("test-secret-value"),
+                program_runtime: None,
             },
             SandboxLimits::default(),
         )
@@ -60,3 +61,9 @@ fn cloudflare_create_keeps_the_transport_open_for_the_boot_deadline() {
     assert_eq!(cloudflare.rpc_timeout, cloudflare.create_deadline());
     assert!(cloudflare.rpc_timeout > local.rpc_timeout);
 }
+
+#[cfg(feature = "deployment-project-task")]
+mod workload_authority;
+
+#[cfg(feature = "deployment-project-task")]
+mod workload_build;

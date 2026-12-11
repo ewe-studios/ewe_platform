@@ -7,11 +7,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::driver_files::DriverFiles;
 use foundation_context::Ctx;
 use foundation_sandbox::native::libkrun::driver::{
     capabilities, krun_exit_error, KrunHandle, LibkrunDriver, USER_ROOT_TAG,
 };
-use foundation_sandbox::shared::control::testing::{FakeHostFs, FakeProcessSpawner};
+use foundation_sandbox::shared::control::testing::FakeProcessSpawner;
 use foundation_sandbox::shared::driver::{
     Capabilities, CreateProgress, HostReport, SandboxDriver, SlaveEndpoint, SubstrateHandle,
 };
@@ -68,6 +69,7 @@ fn krun_config_roundtrip() {
         }],
         disks: Vec::new(),
         log_level: KRUN_LOG_LEVEL_WARN,
+        slave_log_level: None,
         lifeline_fd: Some(3),
     };
     let json = serde_json::to_string(&config).expect("the config encodes");
@@ -190,7 +192,7 @@ fn launch_with_explicit_kernel_checks_format_and_preserves_path() {
         .err()
         .expect("a format error");
     assert!(error.to_string().contains("libkrun kernel"));
-    assert!(spawner.specs().is_empty());
+    assert_eq!(spawner.specs(), []);
 
     let mut header = [0u8; 64];
     if cfg!(target_arch = "aarch64") {
@@ -199,14 +201,22 @@ fn launch_with_explicit_kernel_checks_format_and_preserves_path() {
         header[..6].copy_from_slice(b"\x7fELF\x02\x01");
         header[18..20].copy_from_slice(&[62, 0]);
     }
-    fs.insert_file(&path, &header);
+    fs.insert_file(&path, header);
     let result = run_launch(&driver, &ctx, spec, deadline);
     assert!(result_of(result).is_ok());
     let json = fs
         .file(&run_dir().join("krun.json"))
         .expect("runner config");
     let config: KrunRunnerConfig = serde_json::from_slice(&json).expect("valid config");
-    assert_eq!(config.kernel, Some(path));
+    assert_eq!(
+        config.kernel,
+        Some(
+            fs.root()
+                .canonicalize()
+                .expect("the fixture root")
+                .join("kernel")
+        )
+    );
 }
 
 #[test]
@@ -217,7 +227,7 @@ fn launch_fault_matrix() {
     // The root directory does not exist.
     {
         let (ctx, _clock) = sim_ctx(8, Duration::from_millis(1));
-        let fs = FakeHostFs::new();
+        let fs = DriverFiles::new();
         fs.insert_file("/bin/agent_sandbox", b"runner");
         fs.insert_file("/bin/agent_sandbox-x86_64", b"slave");
         let spawner = FakeProcessSpawner::new();
@@ -236,7 +246,7 @@ fn launch_fault_matrix() {
     // The runner is missing.
     {
         let (ctx, _clock) = sim_ctx(9, Duration::from_millis(1));
-        let fs = FakeHostFs::new();
+        let fs = DriverFiles::new();
         fs.insert_dir("/root");
         fs.insert_file("/bin/agent_sandbox-x86_64", b"slave");
         let spawner = FakeProcessSpawner::new();
@@ -267,23 +277,36 @@ fn launch_fault_matrix() {
         assert!(!fs.has_dir(&run_dir()), "no run directory is left");
     }
 
-    // The socket path is too long.
+    // A long state path uses the short private root.
     {
         let (ctx, _clock) = sim_ctx(11, Duration::from_millis(1));
         let fs = seeded_fs();
         let spawner = FakeProcessSpawner::new();
+        spawner.exit_next_with(70);
         let mut config = host_config();
         config.state_dir = PathBuf::from("/tmp").join("a".repeat(100));
-        let run_dir = config.state_dir.join(sandbox_id().as_str());
+        let original_run_dir = config.state_dir.join(sandbox_id().as_str());
         install_host_with(&ctx, &fs, &spawner, Arc::new(FailingConnector), config);
         let deadline = ctx.clock().now() + Duration::from_secs(10);
-        let result = result_of(run_launch(&driver, &ctx, sim_spec(), deadline));
-        assert!(matches!(
-            result,
-            Err(error)
-                if matches!(error.current_context(), SandboxError::SocketPathTooLong { .. })
-        ));
-        assert!(!fs.has_dir(&run_dir), "no run directory is left");
+        let sandbox = result_of(run_launch(&driver, &ctx, sim_spec(), deadline))
+            .expect("launch with the short socket");
+        let exit = crate::pool::block_on(sandbox.handle.exited());
+        assert_eq!(exit.code, Some(70));
+        crate::pool::block_on(sandbox.handle.cleanup()).expect("remove the short run directory");
+        let specs = spawner.specs();
+        assert_eq!(specs.len(), 1, "the short path reaches the process adapter");
+        let short_run_dir = &specs[0].cwd;
+        assert_ne!(&original_run_dir, short_run_dir);
+        foundation_sandbox::shared::ids::check_socket_path(&short_run_dir.join("slave.sock"))
+            .expect("the fallback socket path fits");
+        assert!(
+            !fs.has_dir(short_run_dir),
+            "cleanup removes the run directory"
+        );
+        assert!(
+            !fs.has_dir(&original_run_dir),
+            "no long run directory is created"
+        );
     }
 }
 
@@ -342,7 +365,6 @@ fn exit_code_mapping() {
     ));
 }
 
-#[cfg(feature = "control")]
 #[test]
 fn create_runner_exit_71() {
     use foundation_sandbox::shared::control::testing::{in_memory_connector, ScriptedSlave};
@@ -380,7 +402,6 @@ fn create_runner_exit_71() {
     assert!(!fs.has_dir(&run_dir()), "no run directory is left");
 }
 
-#[cfg(feature = "control")]
 #[test]
 fn create_slave_timeout() {
     use foundation_sandbox::shared::control::testing::{in_memory_connector, ScriptedSlave};
@@ -424,7 +445,7 @@ fn probe_missing_runner() {
     let _guard = serial();
     // Every process wait resolves at once, so a probe never blocks a test.
     let (ctx, _clock) = sim_ctx(14, Duration::from_secs(60));
-    let fs = FakeHostFs::new();
+    let fs = DriverFiles::new();
     fs.insert_dir("/root");
     fs.insert_file("/bin/agent_sandbox-x86_64", b"slave");
     let spawner = FakeProcessSpawner::new();
@@ -440,6 +461,131 @@ fn probe_missing_runner() {
         .find(|check| check.name == "runner")
         .expect("the runner check");
     assert!(!check.ok);
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn a_slow_probe_completes_within_the_host_startup_budget() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
+
+    let _guard = serial();
+    let directory = DriverFiles::new();
+    let runner = directory.root().join("agent_sandbox");
+    std::fs::write(
+        &runner,
+        b"#!/bin/sh\n/bin/sleep 6\nprintf '%s\\n' '{\"library\":\"fake\",\"max_vcpus\":8,\"blk\":true}'\n",
+    )
+    .expect("write the slow probe command");
+    std::fs::set_permissions(&runner, std::fs::Permissions::from_mode(0o700))
+        .expect("make the runner executable");
+
+    let ctx = Ctx::host();
+    ctx.store(foundation_core::env::system(&ctx).expect("make the native environment"));
+    ctx.store(
+        foundation_sandbox::native::host::native_host_file_system()
+            .expect("open the native host filesystem"),
+    );
+    ctx.store(SandboxHost::native(HostConfig {
+        state_dir: directory.root().join("state"),
+        krun_runner_path: Some(runner),
+        libkrun_probe_timeout: Duration::from_secs(20),
+        ..HostConfig::default()
+    }));
+
+    let report = crate::pool::block_on(LibkrunDriver::new().probe(ctx));
+    assert!(report
+        .checks
+        .iter()
+        .any(|check| check.name == "libkrun" && check.ok));
+    assert!(report
+        .checks
+        .iter()
+        .any(|check| check.name == "blk" && check.ok));
+    assert!(report.capabilities.rootfs_ext4);
+}
+
+#[test]
+fn probe_timeout_leaves_block_capability_unknown() {
+    let _guard = serial();
+    let timeout = Duration::from_secs(2);
+    let (ctx, _clock) = sim_ctx(15, timeout);
+    let fs = seeded_fs();
+    let spawner = FakeProcessSpawner::new();
+    script_probe(&spawner, &fs);
+    fs.insert_file("/bin/unresponsive-runner", b"runner");
+    let mut config = host_config();
+    config.krun_runner_path = Some(PathBuf::from("/bin/unresponsive-runner"));
+    config.libkrun_probe_timeout = timeout;
+    install_host_with(&ctx, &fs, &spawner, Arc::new(FailingConnector), config);
+
+    let report = crate::pool::block_on(LibkrunDriver::new().probe(ctx));
+    assert!(!report.usable);
+    assert!(!report.capabilities.rootfs_ext4);
+    assert!(report.checks.iter().any(|check| {
+        check.name == "libkrun"
+            && !check.ok
+            && check
+                .message
+                .contains("libkrun did not finish before the probe deadline after")
+            && check.message.ends_with(" ms")
+    }));
+    assert!(report
+        .checks
+        .iter()
+        .any(|check| { check.name == "blk" && !check.ok && check.message.contains("is unknown") }));
+    let child = spawner.last_child().expect("the probe child");
+    assert_eq!(child.signals(), [libc::SIGKILL]);
+    assert!(!child.is_live());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn probe_reports_process_start_failure_separately_from_timeout() {
+    let _guard = serial();
+    let (ctx, _clock) = sim_ctx(17, Duration::from_secs(60));
+    let fs = seeded_fs();
+    let spawner = FakeProcessSpawner::new();
+    script_probe(&spawner, &fs);
+    spawner.fail_next("the executable cannot start");
+    install_host_with(
+        &ctx,
+        &fs,
+        &spawner,
+        Arc::new(FailingConnector),
+        host_config(),
+    );
+
+    let report = crate::pool::block_on(LibkrunDriver::new().probe(ctx));
+    assert!(report.checks.iter().any(|check| {
+        check.name == "libkrun"
+            && !check.ok
+            && check
+                .message
+                .contains("could not start the probe process after")
+            && check.message.ends_with(" ms")
+    }));
+    assert!(!report.capabilities.rootfs_ext4);
+}
+
+#[test]
+fn completed_probe_can_report_that_block_support_is_absent() {
+    let _guard = serial();
+    let (ctx, _clock) = sim_ctx(16, Duration::from_secs(60));
+    let fs = seeded_fs();
+    let spawner = FakeProcessSpawner::new();
+    script_probe(&spawner, &fs);
+    install_host(&ctx, &fs, &spawner, Arc::new(FailingConnector));
+
+    let report = crate::pool::block_on(LibkrunDriver::new().probe(ctx));
+    assert!(report
+        .checks
+        .iter()
+        .any(|check| check.name == "libkrun" && check.ok));
+    assert!(report.checks.iter().any(|check| {
+        check.name == "blk" && !check.ok && check.message.contains("has no block device support")
+    }));
 }
 
 #[test]
@@ -472,24 +618,23 @@ fn handle_model() {
     let fs = seeded_fs();
     fs.insert_dir(run_dir());
     let spawner = FakeProcessSpawner::new();
-    let child = spawner
-        .spawn(ProcessSpec {
-            program: PathBuf::from("/bin/agent_sandbox"),
-            args: Vec::new(),
-            env: Vec::new(),
-            cwd: run_dir(),
-            stdout: run_dir().join("console.log"),
-            stderr: run_dir().join("console.log"),
-            kill_with_parent: false,
-            extra_fds: Vec::new(),
-        })
-        .expect("the child starts");
+    let child = crate::pool::block_on(spawner.spawn(ProcessSpec {
+        program: PathBuf::from("/bin/agent_sandbox"),
+        args: Vec::new(),
+        env: Vec::new(),
+        cwd: run_dir(),
+        stdout: run_dir().join("console.log"),
+        stderr: run_dir().join("console.log"),
+        kill_with_parent: false,
+        extra_fds: Vec::new(),
+    }))
+    .expect("the child starts");
     let control = spawner.last_child().expect("the child control");
     #[cfg(target_os = "macos")]
     let handle = KrunHandle::new(
         ctx.clone(),
         Arc::from(child),
-        Arc::new(fs.clone()),
+        Arc::new(fs.native()),
         run_dir(),
         None,
         None,
@@ -498,7 +643,7 @@ fn handle_model() {
     let handle = KrunHandle::new(
         ctx.clone(),
         Arc::from(child),
-        Arc::new(fs.clone()),
+        Arc::new(fs.native()),
         run_dir(),
         None,
     );
@@ -568,18 +713,24 @@ fn no_krun_symbols_outside_runner() {
 
 /// Scripts the programs of the host probe, so a manager create can choose the
 /// driver with no real machine.
-fn script_probe(spawner: &FakeProcessSpawner, fs: &FakeHostFs) {
+fn script_probe(spawner: &FakeProcessSpawner, fs: &DriverFiles) {
     #[cfg(target_os = "linux")]
     fs.insert_file("/dev/kvm", b"");
-    spawner.with_program_output(
-        fs.clone(),
+    script_native_probe(
+        spawner,
+        fs.root(),
         "agent_sandbox",
         "{\"library\":\"/fake/libkrun.dylib\",\"max_vcpus\":8}\n",
     );
     #[cfg(target_os = "macos")]
     {
-        spawner.with_program_output(fs.clone(), "sysctl", "1\n");
-        spawner.with_program_output(fs.clone(), "codesign", "com.apple.security.hypervisor\n");
+        script_native_probe(spawner, fs.root(), "sysctl", "1\n");
+        script_native_probe(
+            spawner,
+            fs.root(),
+            "codesign",
+            "com.apple.security.hypervisor\n",
+        );
     }
 }
 
@@ -597,4 +748,23 @@ fn source_files(root: &Path) -> Vec<PathBuf> {
         }
     }
     files
+}
+
+fn script_native_probe(
+    spawner: &FakeProcessSpawner,
+    root: &Path,
+    program: &str,
+    text: &'static str,
+) {
+    let root = root.to_path_buf();
+    spawner.with_native_probe_output(program, move |path| {
+        let relative = path.strip_prefix("/").unwrap_or(path);
+        std::fs::write(root.join(relative), text).map_err(|error| {
+            foundation_sandbox::shared::error::SandboxError::Io {
+                op: "write the probe fixture".to_string(),
+                message: error.to_string(),
+            }
+            .into()
+        })
+    });
 }
