@@ -1,6 +1,6 @@
 ---
 feature: "Test and runner hygiene"
-status: "pending"
+status: "matrix fixed in #1981; #1919 verified; #1980 medium remains"
 priority: "medium"
 model: "sonnet"
 phase: "2"
