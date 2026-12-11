@@ -2301,3 +2301,11 @@ Issue 444 is closed. Issue 1941 tracks the SSH build environment.
 Dark Tower built all Windows Vulkan examples with Ninja and a short Cargo target.
 The GitHub Windows job uses the same build settings.
 Issue 1943 tracks the fresh hosted result.
+
+### Dependency update checkout
+
+The December 11 Cargo updater tolerated an unavailable nested Dawn test repository.
+Its later status check found modified content inside Dawn. Git could stage no dependency change for the resulting commit.
+The Dawn status setting excludes uncommitted nested files from the parent status check.
+A local test verified that a new Dawn commit still appears and can be staged.
+A hosted Cargo updater run after merge remains required.

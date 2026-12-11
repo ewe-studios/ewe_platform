@@ -1477,3 +1477,10 @@ Windows Vulkan builds exposed two independent failures in the nested shader gene
 The Visual Studio generator started installation before configuration created the install script.
 With Ninja and a long target directory, the compiler tried to write a 262-character debug filename.
 A short shared target and Ninja passed the full native example build.
+
+### Diagnose an empty dependency update
+
+GitHub run 48715440876 continued after the nested test checkout failed.
+The updater tried to commit an update to rand. The only reported change was uncommitted work inside the Dawn submodule.
+A submodule stores its own files. The parent repository can stage only its commit identifier.
+Use `git -C tools/dawn status` to inspect uncommitted vendor work.
