@@ -1121,3 +1121,10 @@ The testing feature uses control records, so it must enable control when default
 The feature combination check ends with signal 9 independently of these source diagnostics.
 The first local Linux containers stop with status 255 before they report source results.
 [Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48191907250/job/147923662830) · [Finite lint findings](https://github.com/ewe-studios/ewe_platform/issues/1699) · [Feature combination check](https://github.com/ewe-studios/ewe_platform/issues/1561).
+
+## Firefox checks the owner of its home directory
+
+The timeout can occur before Firefox opens its remote control port.
+In the Linux runner, Firefox refuses a root process with a home that belongs to a different user.
+Set the home for the Firefox child to its private profile directory.
+The launch keeps Chromium and the parent environment independent of this setting.
