@@ -88,6 +88,8 @@ async fn catalog(ctx: &Ctx) -> Result<foundation_sandbox_release::Catalog, Named
 }
 
 #[cfg(not(all(unix, feature = "installer-runtime", feature = "images")))]
-async fn catalog(_ctx: &Ctx) -> Result<foundation_sandbox_release::Catalog, NamedHostError> {
-    Err(io_failure("this operator has no preset catalog adapter"))
+fn catalog(
+    _ctx: &Ctx,
+) -> std::future::Ready<Result<foundation_sandbox_release::Catalog, NamedHostError>> {
+    std::future::ready(Err(io_failure("this operator has no preset catalog adapter")))
 }
