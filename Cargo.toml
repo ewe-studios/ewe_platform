@@ -288,13 +288,18 @@ thiserror = { version = "2"}
 criterion = { version = "0.5.1" }
 # Property tests (spec 77 requirement 8); one version for every crate that uses it.
 proptest = { version = "1.12" }
-# 0.73.2 accepts syn 3 (`syn = ">=2, <4"`) and `prettyplease >=0.2.7, <0.4`.
-# `prettyplease` 0.3 uses syn 3, so the default features compile with the
-# workspace's syn 3. Older bindgen edges (0.66/0.69/0.72, through libsql-ffi,
-# turso and v8) need `prettyplease` 0.2 for their syn 2. Cargo.lock therefore
-# holds both `prettyplease` versions. The old edges force the second version
-# (rule 17).
-bindgen = "0.73.2"
+# bindgen 0.73.2 accepts syn `>=2, <4` and `prettyplease >=0.2.7, <0.4`.
+# Cargo can then pair bindgen's syn 2 with prettyplease 0.3, which uses syn 3.
+# The `prettyplease::unparse` call then receives a syn 3 `File` from a syn 2
+# `parse_quote!`. The crate fails to compile (`syn::File: ParseQuote`).
+# The default formatter is rustfmt. We do not use the prettyplease formatter.
+# Disable the `prettyplease` default feature, so bindgen compiles with syn 2.
+# Older bindgen edges (0.66/0.69/0.72, through libsql-ffi, turso and v8) still
+# use prettyplease 0.2. Cargo.lock holds that one version.
+bindgen = { version = "0.73.2", default-features = false, features = [
+    "logging",
+    "runtime",
+] }
 cc = { version = "1.2.49" }
 chrono = { version = "0.4", features = ["serde"] }
 encoding_rs = { version = "0.8.35" }
@@ -326,10 +331,17 @@ fuser = { version = "0.16", default-features = false }
 # the link use the dynamic runtime (`/MD`); a Windows binary that uses it fails
 # to link (issue #772). The patch lets `cc` follow the target. The upstream note
 # is in patches/esaxx-rs/UPSTREAM.md.
+# Vendored patch of gpui_platform_apple 0.3.0. Its build script ran
+# `cargo metadata` as a nested process. The parent Cargo process holds the
+# package-cache lock, so the nested process waited for the same lock and the
+# build deadlocked (issue #1968). The patch reads the gpui source path from the
+# Cargo environment and the registry layout. The upstream note is in
+# patches/gpui_platform_apple/UPSTREAM.md.
 [patch.crates-io]
 esaxx-rs = { path = "patches/esaxx-rs" }
 gemm-common = { path = "patches/gemm-common" }
 gemm-f16 = { path = "patches/gemm-f16" }
+gpui_platform_apple = { path = "patches/gpui_platform_apple" }
 
 [workspace.lints.rust]
 missing_docs = { level = "allow" }

@@ -2339,5 +2339,10 @@ The test still checks the archived credentials, the operator override, the new c
 Use a 15-minute issuer limit. The compiler confirms that this limit equals the previous 900-second value.
 The changed test files pass formatting and whitespace checks.
 The earlier strict check stops while the operating system creates a directory.
-The consolidated revision keeps the new enrollment expiry check. Its strict check remains pending.
-[Signing rotation lint issue](https://github.com/ewe-studios/ewe_platform/issues/1919)
+
+The strict check is now green on Linux. Dark Tower reproduced the two errors at revision `509bdcb9`.
+The first error is `duration_suboptimal_units` at line 144. The second error is `too_many_lines` at line 195, for a 153-line function.
+The fixed revision passes the default and no-default strict profiles.
+The GGUF profile stops at a separate dependency error, issue #1986.
+The fix merged in pull request #1956. Issue #1919 is closed.
+[Signing rotation lint issue](https://github.com/ewe-studios/ewe_platform/issues/1919) · [GGUF dependency issue](https://github.com/ewe-studios/ewe_platform/issues/1986)
