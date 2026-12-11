@@ -1,6 +1,6 @@
 # Progress
 
-Updated 2026-12-10.
+Updated 2026-12-11.
 
 ## Active unit
 
@@ -32,9 +32,15 @@ Xcode packages two Swift bindings with an existing Rust archive. The Swift compi
 The clean Hello test prepares the simulator framework and Swift sources from Cargo.
 The embedded case passes on the iPhone 17e simulator.
 The remote XCTest case records both greetings and the live update.
-The Rust test fails when it exports the remote screenshots.
-Both corrected filters export one image from the saved result. The full rerun waits for Cargo.
+The corrected filters export one image for each capture.
+The clean snapshot at `688a17459` passes both iOS Hello cases on the iPhone 17e simulator.
+The build takes 8 minutes 7 seconds. The two cases pass in 26 minutes 21 seconds.
+The run uses a separate target, the shared Cargo cache, and offline mode.
+The separate target clears the shared-target build deadlock.
+Evidence: `.artefacts/hello/ios-attachment-proof/run.target-separate/`.
+The older Apple file system (HFS+) volume unmounted during the first build. It remounted. Verify the volume after an unclean unmount.
 [Simulator screenshot issue](https://github.com/ewe-studios/ewe_platform/issues/1920)
+[Build deadlock issue](https://github.com/ewe-studios/ewe_platform/issues/1968)
 
 ## Done
 
