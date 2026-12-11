@@ -103,6 +103,7 @@ fn generate() {
 
     let codegen = foundation_codegentools::generate()
         .provider("firecracker")
+        .with_provider_feature_only()
         .spec(&spec)
         .spec_version(firecracker_pin("firecracker_version"))
         // The output root is the crate, so the generator finds this crate's

@@ -974,8 +974,8 @@ runs = [""]
 # they run on Linux with the `slave` feature. The `cli` run parses the two
 # programs and serves the control plane; the `provider` run proves the
 # `Provider` facade (spec 77 feature 06).
-# The generated Firecracker API groups make the unrestricted powerset too
-# large for a hosted runner (#1735). Check the supported feature profiles.
+# The operator, guest, and Worker use distinct build profiles.
+# Test the supported combinations on their execution targets.
 powerset = false
 wasm = "enforce"
 wasm-runs = ["", "--no-default-features", "--no-default-features --features control,cloudflare", "--no-default-features --features deployment-registry-do-sql"]

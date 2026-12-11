@@ -206,8 +206,7 @@ docker = [
     "dep:tar",
 ]
 # The Firecracker API client and driver (features 04 and 05). Linux only in use.
-# The generator writes one `firecracker_<group>` feature for each operation
-# group; this feature turns them all on, below the one `firecracker` gate.
+# The driver uses one feature for all generated operations.
 firecracker = [
     # Resolve guest files through the artifact store (feature 03).
     "artifacts",
@@ -217,87 +216,7 @@ firecracker = [
     # The guest network uses the shared Ethernet data plane.
     "foundation_nativeapis/netstack",
     "foundation_nativeapis/tap",
-    "firecracker_actions",
-    "firecracker_balloon",
-    "firecracker_boot_source",
-    "firecracker_config",
-    "firecracker_cpu_config",
-    "firecracker_create",
-    "firecracker_default",
-    "firecracker_drives",
-    "firecracker_enclave",
-    "firecracker_entropy",
-    "firecracker_load",
-    "firecracker_logger",
-    "firecracker_machine_config",
-    "firecracker_memory",
-    "firecracker_metrics",
-    "firecracker_mmds",
-    "firecracker_network_interfaces",
-    "firecracker_pmem",
-    "firecracker_serial",
-    "firecracker_start",
-    "firecracker_statistics",
-    "firecracker_status",
-    "firecracker_stop",
-    "firecracker_version",
-    "firecracker_vm",
-    "firecracker_vsock",
 ]
-firecracker_actions = []
-firecracker_all = [
-    "firecracker_actions",
-    "firecracker_balloon",
-    "firecracker_boot_source",
-    "firecracker_config",
-    "firecracker_cpu_config",
-    "firecracker_create",
-    "firecracker_default",
-    "firecracker_drives",
-    "firecracker_enclave",
-    "firecracker_entropy",
-    "firecracker_load",
-    "firecracker_logger",
-    "firecracker_machine_config",
-    "firecracker_memory",
-    "firecracker_metrics",
-    "firecracker_mmds",
-    "firecracker_network_interfaces",
-    "firecracker_pmem",
-    "firecracker_serial",
-    "firecracker_start",
-    "firecracker_statistics",
-    "firecracker_status",
-    "firecracker_stop",
-    "firecracker_version",
-    "firecracker_vm",
-    "firecracker_vsock",
-]
-firecracker_balloon = []
-firecracker_boot_source = []
-firecracker_config = []
-firecracker_cpu_config = []
-firecracker_create = []
-firecracker_default = []
-firecracker_drives = []
-firecracker_enclave = []
-firecracker_entropy = []
-firecracker_load = []
-firecracker_logger = []
-firecracker_machine_config = []
-firecracker_memory = []
-firecracker_metrics = []
-firecracker_mmds = []
-firecracker_network_interfaces = []
-firecracker_pmem = []
-firecracker_serial = []
-firecracker_start = []
-firecracker_statistics = []
-firecracker_status = []
-firecracker_stop = []
-firecracker_version = []
-firecracker_vm = []
-firecracker_vsock = []
 # The libkrun driver (feature 09). Native Unix only.
 libkrun = []
 # Named deployment storage and native project tasks.
@@ -336,12 +255,6 @@ guest-services = ["slave"]
 slave-cli = ["guest-services", "dep:clap"]
 # The simulation helpers (feature 02).
 testing = ["control"]
-# Opt-in for the Cloudflare end-to-end tests that keep two containers in one
-# Worker. Issue #1221 tracks them, and the default end-to-end run skips them so
-# that the local `sandbox-cloudflare` job stays clean. It affects only the
-# native tests of `tests/e2e_cloudflare`; it adds no code to the library.
-dual-container = []
-
 # Host and guest builds share the same command.
 [[bin]]
 name = "agent_sandbox"

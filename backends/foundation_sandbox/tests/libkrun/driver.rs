@@ -365,7 +365,6 @@ fn exit_code_mapping() {
     ));
 }
 
-#[cfg(feature = "control")]
 #[test]
 fn create_runner_exit_71() {
     use foundation_sandbox::shared::control::testing::{in_memory_connector, ScriptedSlave};
@@ -403,7 +402,6 @@ fn create_runner_exit_71() {
     assert!(!fs.has_dir(&run_dir()), "no run directory is left");
 }
 
-#[cfg(feature = "control")]
 #[test]
 fn create_slave_timeout() {
     use foundation_sandbox::shared::control::testing::{in_memory_connector, ScriptedSlave};

@@ -1903,3 +1903,7 @@ The invited user's grant request returned HTTP 403. Provider readback confirmed 
 The test revoked the temporary policy credential. Its next application read returned HTTP 401.
 The test restored the original Worker version.
 These live requests used the existing email entries. The test fixture covers concurrent additions and restart recovery.
+
+## Sandbox Cargo features
+
+The Cargo feature audit removes 28 unused switches and 44 implied conditions. Seven representative build profiles pass on Linux. See [the feature inventory](feature-gates.md).

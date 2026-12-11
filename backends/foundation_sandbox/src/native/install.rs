@@ -340,7 +340,7 @@ async fn install_release_artifacts(
     };
     let store = ArtifactStore::new(task.context().clone(), host.config.cache_dir.clone());
     let drivers = match (selected, args.driver) {
-        (InstallDriver::Firecracker, None) if cfg!(feature = "libkrun") => {
+        (InstallDriver::Firecracker, None) => {
             &[KernelDriver::Firecracker, KernelDriver::Libkrun][..]
         }
         (InstallDriver::Firecracker, _) => &[KernelDriver::Firecracker][..],
@@ -390,7 +390,6 @@ fn install_driver(
         InstallDriver::Firecracker => {
             Box::new(crate::native::firecracker::driver::FirecrackerDriver::new())
         }
-        #[cfg(feature = "libkrun")]
         InstallDriver::Krun => Box::new(crate::native::libkrun::LibkrunDriver::new()),
         #[cfg(feature = "docker")]
         InstallDriver::Docker => Box::new(crate::native::docker::driver::DockerDriver::new()),
