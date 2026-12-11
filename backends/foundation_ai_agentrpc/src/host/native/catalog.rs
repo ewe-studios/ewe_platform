@@ -295,7 +295,7 @@ fn describe(source: &ModelSource) -> (String, ModelKind, Device) {
             crate::model::GgufDevice::Gpu => Device::Cuda { ordinal: 0 },
             crate::model::GgufDevice::Metal => Device::Metal { ordinal: 0 },
         };
-        return (name.clone(), ModelKind::Gguf, device);
+        (name.clone(), ModelKind::Gguf, device)
     }
     #[cfg(not(feature = "gguf"))]
     {

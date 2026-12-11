@@ -260,11 +260,13 @@ impl H2Socket {
     }
 
     fn request_scheme(&self) -> Bytes {
-        #[cfg(feature = "netio-defaults")]
-        if matches!(self, Self::Tls(_)) {
-            return Bytes::from_static(b"https");
+        match self {
+            #[cfg(feature = "netio-defaults")]
+            Self::Tls(_) => Bytes::from_static(b"https"),
+            #[cfg(unix)]
+            Self::Unix(_) => Bytes::from_static(b"http"),
+            Self::Tcp(_) | Self::Connecting { .. } => Bytes::from_static(b"http"),
         }
-        Bytes::from_static(b"http")
     }
 
     /// The raw fd to register with the reactor, if the socket has one.

@@ -1,20 +1,21 @@
 //! `ids::id` tests (moved from `src/ids/id.rs`).
 
-use foundation_compact::ids::{Generator, Id, RandSource, StdSystemTime, TimeSource};
+use foundation_compact::ids::{Generator, Id, RandSource, TimeSource};
 
-/// A generator with a real RNG and the test time source.
+use foundation_compact::rng::{Rng, SeedableRng, SmallRng};
+
+/// A generator with a seeded random source and the test time source.
 fn for_testing() -> Generator<impl RandSource, impl TimeSource> {
-    struct MockRandSource;
+    struct MockRandSource(SmallRng);
     impl RandSource for MockRandSource {
         fn next_u32(&mut self) -> u32 {
-            use foundation_compact::rng::Rng;
-            foundation_compact::rng::rng().next_u32()
+            self.0.next_u32()
         }
     }
     fn time_source() -> impl TimeSource {
         #[cfg(feature = "std")]
         {
-            StdSystemTime
+            foundation_compact::ids::StdSystemTime
         }
         #[cfg(not(feature = "std"))]
         {
@@ -28,7 +29,7 @@ fn for_testing() -> Generator<impl RandSource, impl TimeSource> {
             MockTimeSource(0x0123_4567_89ab)
         }
     }
-    Generator::with_rand_and_time_sources(MockRandSource, time_source())
+    Generator::with_rand_and_time_sources(MockRandSource(SmallRng::seed_from_u64(0)), time_source())
 }
 
 const MAX_UINT48: u64 = (1 << 48) - 1;
