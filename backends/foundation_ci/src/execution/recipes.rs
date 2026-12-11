@@ -672,7 +672,7 @@ fn powerset_commands(
     manifest: Option<&str>,
     target: Option<&str>,
 ) -> Vec<CommandStep> {
-    if !s.powerset {
+    if !s.powerset || !s.powerset_steps.iter().any(|enabled| enabled == step) {
         return Vec::new();
     }
     let (subcommand, all_targets) = match step {

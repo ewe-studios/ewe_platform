@@ -803,6 +803,48 @@ fn feature_powerset_depth_rejects_zero() {
     );
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn feature_powerset_steps_scope_the_combination_list() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let fixture = fixture();
+    let root = fixture.path();
+    write(
+        root,
+        "ci/packages.toml",
+        "[packages.tiny-core]\npowerset=true\npowerset-depth=1\npowerset-steps=[\"clippy\"]\n",
+    );
+    write(
+        root,
+        "cargo",
+        "#!/bin/sh\ncase \"$1\" in\n  clippy|test) exit 0;;\n  hack) printf '%s\\n' \"$@\";;\n  *) exec \"$TEST_CARGO\" \"$@\";;\nesac\n",
+    );
+    fs::set_permissions(root.join("cargo"), fs::Permissions::from_mode(0o755)).unwrap();
+    let current_path = std::env::var_os("PATH").unwrap();
+    let path = std::env::join_paths(
+        std::iter::once(root.to_path_buf()).chain(std::env::split_paths(&current_path)),
+    )
+    .unwrap();
+    let binary = env!("CARGO_BIN_EXE_foundation-ci");
+    let run = |step: &str| {
+        Command::new(binary)
+            .current_dir(root)
+            .env("PATH", &path)
+            .env("TEST_CARGO", env!("CARGO"))
+            .env_remove("GITHUB_ACTIONS")
+            .args(["run", "tiny-core", "--step", step, "--profile", "dev"])
+            .output()
+            .unwrap()
+    };
+    let test = run("test");
+    assert!(test.status.success(), "{test:?}");
+    assert!(!String::from_utf8_lossy(&test.stdout).contains("--feature-powerset"));
+    let clippy = run("clippy");
+    assert!(clippy.status.success(), "{clippy:?}");
+    assert!(String::from_utf8_lossy(&clippy.stdout).contains("--feature-powerset"));
+}
+
 #[test]
 fn chromium_uses_the_configured_browser_or_a_complete_cache() {
     let root = tempfile::tempdir().unwrap();

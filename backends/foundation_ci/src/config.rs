@@ -56,6 +56,12 @@ pub struct Settings {
     /// excludes the all-features run, because that run enables more features
     /// than the bound.
     pub powerset_depth: Option<usize>,
+    /// The steps that run the feature powerset.
+    ///
+    /// The default is every step that supports a powerset: `build`, `clippy`
+    /// and `test`. A package whose test suite is expensive sets this to
+    /// `["clippy"]` and keeps its named test runs.
+    pub powerset_steps: Vec<String>,
     pub wasm_deny_warnings: bool,
     pub failure_lines: usize,
     /// Retain up to 8 KiB per diagnostic line by default.
@@ -94,6 +100,7 @@ impl Default for Settings {
             powerset_exclusive: Vec::new(),
             powerset_require: Vec::new(),
             powerset_depth: None,
+            powerset_steps: vec!["build".into(), "clippy".into(), "test".into()],
             wasm_deny_warnings: false,
             failure_lines: 200,
             failure_line_bytes: 8192,
@@ -177,6 +184,14 @@ impl Settings {
     #[must_use]
     pub fn with_powerset_depth(mut self, depth: Option<usize>) -> Self {
         self.powerset_depth = depth;
+        self
+    }
+    /// Set the steps that run the feature powerset.
+    ///
+    /// See [`Settings::powerset_steps`].
+    #[must_use]
+    pub fn with_powerset_steps(mut self, steps: Vec<String>) -> Self {
+        self.powerset_steps = steps;
         self
     }
 }
@@ -294,6 +309,15 @@ impl Policy {
         if s.powerset_depth == Some(0) {
             return Err(TaskError::operation(format!(
                 "{name}: powerset-depth must be a positive integer"
+            )));
+        }
+        if let Some(step) = s
+            .powerset_steps
+            .iter()
+            .find(|step| !matches!(step.as_str(), "build" | "clippy" | "test"))
+        {
+            return Err(TaskError::operation(format!(
+                "{name}: powerset-steps names unknown step {step:?}"
             )));
         }
         if s.runs.is_empty() {

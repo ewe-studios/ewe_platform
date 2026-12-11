@@ -47,6 +47,10 @@
 #                             feature alone. A bound also excludes the
 #                             all-features run, because that run enables more
 #                             features than the bound.
+#   powerset-steps  = ["clippy"]  the steps that run the powerset. The default
+#                             is ["build","clippy","test"], which is every step
+#                             that supports a powerset. Use it to keep an
+#                             expensive test suite on its named `runs`.
 #   powerset-exclude = ["a","b"]    omit these features from the powerset.
 #                             Plan checks each name against the package features.
 #   powerset-exclusive = ["a,b"]  feature groups that must not be enabled
@@ -1018,6 +1022,9 @@ runs = [""]
 powerset = true
 powerset-depth = 1
 powerset-exclude = ["cli", "native-lan", "native-wireguard"]
+# The test step keeps its named runs. A depth-one test powerset would run the
+# suite for every feature and exceed the 60-minute package timeout.
+powerset-steps = ["clippy"]
 wasm = "enforce"
 wasm-runs = ["", "--no-default-features", "--no-default-features --features control,cloudflare", "--no-default-features --features deployment-registry-do-sql", "--no-default-features --features control,host-registry-do-sql"]
 runs = [
