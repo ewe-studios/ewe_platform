@@ -446,3 +446,23 @@ The socket client then receives an empty list. Registrar shutdown removes the so
 The library regression confirms that the network port closes after shutdown.
 The five service-manifest tests and focused strict lint pass on Linux.
 [Listener issue](https://github.com/ewe-studios/ewe_platform/issues/1924)
+
+### Four-image Cloudflare verification
+
+The base image supplied the Linux tools. The next image added llama.cpp and the pinned SmolLM2 model.
+The third image added the native agent. The final image started the registrar as process 1.
+The model file had SHA-256 digest `ed5fa30c487b282ec156c29062f1222e5c20875a944ac98289dbd242e947f747`.
+
+The candidate on Dark Tower returned real model text over authenticated HTTP/2.
+The same candidate returned HTTP 505 through the hosted Cloudflare container port.
+A private prototype used the existing dual-protocol router with the same bearer authentication.
+Locally, each protocol returned 200 for the correct token and 401 for missing and incorrect tokens.
+
+The example's Rust task deployed the prototype image. Cloudflare reported the expected image tag and a healthy placement.
+The protected test Worker sent a typed start request. The container handle fetched the agent's capabilities.
+The model streamed 16 text events, one completion, and a successful terminal frame.
+After the client destroyed the agent instance, the list was empty. Container stop returned 200.
+The prototype does not change the released agent. Issue #1938 tracks product support and its regression tests.
+
+The same deployment name also exposed a separate problem. The update reported success with the previous image still active.
+Issue #1940 tracks the required image rollout and verification.
