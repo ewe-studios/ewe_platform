@@ -22,7 +22,9 @@ use crate::host_client::{
     FileHostCredentials, FileHostRegistry, HostEndpoint, HostName, HostSession, HostTransport,
     NamedHostClient, NamedHostError, NamedHostServices, RegisteredHost,
 };
-use crate::project_deploy::{connect_cloudflare_host, tasks::read_private_token};
+use crate::project_deploy::connect_cloudflare_host;
+#[cfg(feature = "native-lan")]
+use crate::project_deploy::tasks::read_private_token;
 use crate::shared::host::SandboxHost;
 use crate::shared::limits::SandboxLimits;
 
