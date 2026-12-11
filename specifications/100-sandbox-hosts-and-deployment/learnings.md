@@ -1359,3 +1359,22 @@ One key with two variants cannot hold both forms for one base name.
 Version 6 requires the agent preset and both libkrun presets. The external preset producer owns those artifacts.
 A libkrun-only install must stage preset images. A Firecracker driver condition hid that path.
 Rejecting versions 4 and 5 requires a version 6 catalog with the client upgrade.
+
+The implementation confirmed these points.
+
+- `PresetPlatform` was an alias. Five target keys need a distinct enum, because the Worker and
+  container keys must hold the same base name in separate lists.
+- The native resolver must check the reported driver before it builds a guest manifest. A Cloudflare
+  target has no native guest manifest, so it must leave the native path before that step.
+- `DriverId::Libkrun` was missing from the driver map. It fell through the catch-all branch.
+- The installer gated preset image staging on the Firecracker driver. A libkrun-only install then
+  skipped every preset image. The staging loop must select the entries by the requested drivers.
+- The personal Worker path always created Access resources. The token mode needs the same plan
+  without Access bindings and keeps the `SANDBOX_TOKEN` secret.
+- The token mode needs the control-plane token for its readiness check. The token comes from the
+  project Worker secret store, not from the account token.
+- The release producer selects the libkrun presets outside this repository. Record the requirement
+  in the workflow input; do not edit that producer run here.
+- The Cloudflare preset deployer inputs are the Worker modules and the registry image with its
+  digest. The native workload archive is never used for this path.
+- The registered project task that applies those inputs remains open in issue #1939.

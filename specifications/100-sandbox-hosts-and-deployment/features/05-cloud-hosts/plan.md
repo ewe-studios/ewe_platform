@@ -171,14 +171,15 @@ flowchart LR
 
 The diagram shows the path for a container sandbox.
 
-1. Accept `ewe_sandbox create cloudflare --name alice --email alice@example.com` for personal provisioning.
-2. Require the email for this operation. Keep existing project provisioning and sandbox creation available.
+1. Accept `ewe_sandbox create cloudflare --name alice` for personal provisioning.
+2. Add `--email alice@example.com` only with `--with-cf-access`. The default uses the control-plane token.
 3. Use the public deployment library and the project plan. Keep application topology in the project.
-4. Create an isolated deployment, registry, and bindings. Attach an exact-email allow policy covering production and preview traffic.
-5. Enable Managed OAuth for the Access application. Configure an allowed local callback for the native client.
-6. Fail closed during provisioning. Confirm Access coverage before reporting success or registering the host as ready.
-7. On retry, reuse the recorded deployment. Preserve the current Access policy on redeploy.
-8. Register the verified endpoint in the calling client's host registry. Another client can register the same endpoint separately.
+4. Create an isolated deployment, registry, and bindings.
+5. With `--with-cf-access`, attach an exact-email allow policy covering production and preview traffic.
+6. With `--with-cf-access`, enable Managed OAuth for the Access application and configure an allowed local callback.
+7. With `--with-cf-access`, fail closed. Confirm Access coverage before reporting success or registering the host as ready.
+8. On retry, reuse the recorded deployment. Preserve the current Access policy on redeploy.
+9. Register the verified endpoint in the calling client's host registry. Another client can register the same endpoint separately.
 
 For a container inside an existing deployment, retain `create cloudflare container`.
 After registration, `ewe_sandbox create --host alice --name web` addresses Alice's control plane.
@@ -187,7 +188,8 @@ Neither operation provisions another personal Worker. The deployment email appli
 The Rust client discovers the Managed OAuth authorization endpoints and requests a token for the registered resource.
 It opens the system browser and receives the authorization code through a local callback.
 Use the existing credential store for tokens. Refresh the session under the provider's policy.
-The Worker accepts only identity verified by Access for its application. Ignore caller-supplied identity headers.
+With `--with-cf-access`, the Worker accepts only identity verified by Access for its application.
+Without the flag, the Worker accepts the control-plane token. Ignore caller-supplied identity headers.
 Keep any upstream service credential private to its deployment. Public clients need no account management credential.
 
 ```gherkin
@@ -237,8 +239,11 @@ Record live sign-in evidence for each platform that completes the provider flow.
 
 ## Approved Cloudflare Access and grant coordination
 
-Require Cloudflare Access for personal Worker provisioning and registration.
-Existing bearer-token registrations must enroll through Access before use.
+Cloudflare Access is opt-in with `--with-cf-access`.
+The default Cloudflare deployment makes zero Access management requests.
+Without the flag, the control-plane token controls access.
+The client does not coordinate who is allowed.
+With the flag, provisioning and registration use Access and the identity key `(control plane, email)`.
 Keep account deployment credentials separate from client sign-in credentials.
 
 The public library returns typed errors. The command prints the failed operation and a recovery step.
@@ -249,8 +254,10 @@ Keep credentials, callback addresses with query parameters, and authorization he
 
 ### Acceptance examples
 
-- Given a personal Worker without a valid Access session, its client cannot manage sandboxes.
-- Given a signed-in invited user, a grant request is denied and the policy remains unchanged.
+- Given a Cloudflare deployment and no `--with-cf-access`, provisioning makes zero Access management requests.
+- Given a Cloudflare deployment and no `--with-cf-access`, the control-plane token rejects a request without the token.
+- Given a personal Worker with Access and no valid session, its client cannot manage sandboxes.
+- Given `--with-cf-access` and a signed-in invited user, a grant request is denied and the policy remains unchanged.
 - Given insufficient Access permissions, provisioning identifies the rejected Access operation and explains how to update the account token.
 - Given an existing protected deployment, a failed update preserves its policy and its working route.
 - Given an existing host, registration uses only its endpoint and client credential.
@@ -259,6 +266,8 @@ Keep credentials, callback addresses with query parameters, and authorization he
 
 Use `ewe_sandbox cloudflare add NAME --endpoint URL` as a short form of `ewe_sandbox hosts add cloudflare NAME --endpoint URL`.
 Both commands accept the same registration options and call the same public library operation.
+Without `--with-cf-access`, registration reads the control-plane token from `--token-file`.
+With `--with-cf-access`, registration uses the Access sign-in flow.
 Both commands save the same host record and return the same errors.
 Test both forms against the same registration fixture.
 
@@ -268,7 +277,7 @@ Use `ewe_sandbox cloudflare refresh --host NAME` to renew the saved sign-in for 
 The public library loads the host registration and exchanges its saved refresh token with the registered issuer.
 Store the new credentials together after a successful exchange. Keep the existing registration on failure.
 If the issuer requires a new sign-in, explain how to sign in again.
-If a legacy registration uses a private bearer token, explain how to enroll through Access.
+A bearer-token registration stays valid. Enroll through Access only when the user sets `--with-cf-access`.
 If the host uses Access but has no saved refresh credential, return an error that asks the user to sign in again.
 Verify that both failures return a nonzero exit status and preserve stored credentials.
 The command must never print a credential or change an account deployment token.

@@ -5,7 +5,7 @@ use std::{path::Path, sync::Arc};
 use foundation_context::Ctx;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFileSystem, SyncFs};
 use foundation_sandbox_release::preset::{
-    resolve_preset, PresetPlatform, PresetReference, PresetResolutionError,
+    resolve_preset, PresetEntry, PresetReference, PresetResolutionError, PresetTarget,
 };
 
 use crate::host_client::NamedHostError;
@@ -16,13 +16,42 @@ use crate::shared::{
 
 use super::{archive, background, io_failure};
 
+/// The target that a reported host driver runs presets on.
+#[must_use]
+pub fn target_for_driver(driver: DriverId) -> Option<PresetTarget> {
+    match driver {
+        DriverId::Docker => Some(PresetTarget::Docker),
+        DriverId::Firecracker => Some(PresetTarget::Firecracker),
+        DriverId::Libkrun => Some(PresetTarget::Libkrun),
+        DriverId::CloudflareWorker => Some(PresetTarget::CloudflareWorker),
+        DriverId::CloudflareContainer => Some(PresetTarget::CloudflareContainer),
+        _ => None,
+    }
+}
+
+/// One resolved preset and the path that deploys it.
+pub(super) enum PresetSelection {
+    /// The native workload path uses the guest manifest and release images.
+    Native(WorkloadPreset),
+    /// The Cloudflare project path uses the Worker modules or a container image.
+    Cloudflare(CloudflarePresetSelection),
+}
+
+/// A resolved Cloudflare preset. The deployment authority supplies credentials.
+pub(super) struct CloudflarePresetSelection {
+    /// The exact catalog entry for the selected form.
+    pub entry: PresetEntry,
+    /// The target list that supplied the entry.
+    pub target: PresetTarget,
+}
+
 pub(super) async fn resolve<S: AsyncVfsFileSystem + 'static>(
     ctx: &Ctx,
     source: &Arc<S>,
     project: &Path,
     selector: &str,
     probe: &ProbeResponse,
-) -> Result<WorkloadPreset, NamedHostError> {
+) -> Result<PresetSelection, NamedHostError> {
     let arch = probe
         .guest_arch
         .ok_or_else(|| io_failure("the selected host did not report its guest architecture"))?;
@@ -34,16 +63,18 @@ pub(super) async fn resolve<S: AsyncVfsFileSystem + 'static>(
     let catalog = catalog(ctx).await?;
     let mut selected = None;
     for report in probe.reports.iter().filter(|report| report.usable) {
-        let platform = match report.driver {
-            DriverId::Docker => PresetPlatform::Docker,
-            DriverId::Firecracker => PresetPlatform::Firecracker,
-            DriverId::CloudflareContainer | DriverId::CloudflareWorker => {
-                PresetPlatform::Cloudflare
-            }
-            _ => continue,
+        let Some(target) = target_for_driver(report.driver) else {
+            continue;
         };
-        match resolve_preset(catalog.presets_for(platform), reference, platform, arch) {
+        match resolve_preset(catalog.presets_for(target), reference, target, arch) {
             Ok(entry) => {
+                // Cloudflare targets never enter the native upload path.
+                if target.is_cloudflare() {
+                    return Ok(PresetSelection::Cloudflare(CloudflarePresetSelection {
+                        entry: entry.clone(),
+                        target,
+                    }));
+                }
                 selected = Some(entry);
                 break;
             }
@@ -62,11 +93,6 @@ pub(super) async fn resolve<S: AsyncVfsFileSystem + 'static>(
             ))
         })?
         .clone();
-    if entry.artifacts.platform() == PresetPlatform::Cloudflare {
-        return Err(io_failure(
-            "use the Cloudflare project deployment path for this preset",
-        ));
-    }
     let fs = Arc::clone(source);
     let project = project.to_path_buf();
     let member = crate::shared::preset_startup::project_member(&entry).to_owned();
@@ -74,7 +100,7 @@ pub(super) async fn resolve<S: AsyncVfsFileSystem + 'static>(
         background(move || archive::preset_manifest(&SyncFs::from_arc(fs), &project, &member))
             .await?;
     let startup = PresetStartup::for_entry(&entry, &bytes)?;
-    Ok(WorkloadPreset { entry, startup })
+    Ok(PresetSelection::Native(WorkloadPreset { entry, startup }))
 }
 
 #[cfg(all(unix, feature = "installer-runtime", feature = "images"))]

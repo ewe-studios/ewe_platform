@@ -147,14 +147,28 @@ pub(super) async fn create(
     ctx: Ctx,
     name: Option<String>,
     email: Option<String>,
+    with_cf_access: bool,
     project_root: PathBuf,
     limits: SandboxLimits,
 ) -> i32 {
-    let (Some(name), Some(email)) = (name, email) else {
-        eprintln!("Personal Cloudflare provisioning needs both --name and --email.");
+    let Some(name) = name else {
+        eprintln!("Personal Cloudflare provisioning needs --name.");
         return 2;
     };
-    match provision(&ctx, name, &email, project_root, limits).await {
+    if with_cf_access && email.is_none() {
+        eprintln!("--with-cf-access needs --email.");
+        return 2;
+    }
+    match provision(
+        &ctx,
+        name,
+        email.as_deref(),
+        with_cf_access,
+        project_root,
+        limits,
+    )
+    .await
+    {
         Ok(endpoint) => {
             println!("{endpoint}");
             0
@@ -169,7 +183,8 @@ pub(super) async fn create(
 async fn provision(
     ctx: &Ctx,
     name: String,
-    email: &str,
+    email: Option<&str>,
+    with_cf_access: bool,
     project_root: PathBuf,
     limits: SandboxLimits,
 ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
@@ -194,7 +209,7 @@ async fn provision(
         registered.registration.name == name
             && match &registered.registration.endpoint {
                 HostEndpoint::CloudflarePersonal { session, .. } => {
-                    session.host.owner().eq_ignore_ascii_case(email)
+                    email.is_some_and(|email| session.host.owner().eq_ignore_ascii_case(email))
                 }
                 _ => true,
             }
@@ -231,6 +246,7 @@ async fn provision(
             PersonalWorkerRequest {
                 key: &key,
                 email,
+                with_cf_access,
                 expected_endpoint,
                 team: &manifest.access_team,
                 account: CloudflareAccount {
@@ -249,8 +265,27 @@ async fn provision(
     drop(stage);
     if known.is_some() {
         client.inspect(&name).await?;
+    } else if with_cf_access {
+        super::hosts::register_cloudflare(ctx.clone(), name, endpoint.clone(), true, None, limits)
+            .await?;
     } else {
-        super::hosts::register_cloudflare(ctx.clone(), name, endpoint.clone(), limits).await?;
+        let token = std::env::var("SANDBOX_TOKEN")
+            .ok()
+            .filter(|token| !token.is_empty())
+            .map(Secret::new)
+            .ok_or_else(|| {
+                std::io::Error::other("SANDBOX_TOKEN is required without --with-cf-access")
+            })?;
+        let files = super::hosts::host_files(ctx).await?;
+        crate::host_client::https::register_cloudflare_token_host(
+            ctx.clone(),
+            files,
+            name,
+            endpoint.clone(),
+            token,
+            limits,
+        )
+        .await?;
     }
     Ok(endpoint)
 }
@@ -260,11 +295,7 @@ struct ProjectSecrets(BTreeMap<String, Secret>);
 impl ProjectSecrets {
     fn from_environment(plan: &DeploymentPlan) -> Result<Self, std::io::Error> {
         let mut secrets = BTreeMap::new();
-        for reference in plan
-            .secrets
-            .iter()
-            .filter(|entry| entry.name != "SANDBOX_TOKEN")
-        {
+        for reference in &plan.secrets {
             if reference.source != SecretSource::WorkerSecret {
                 return Err(std::io::Error::other(
                     "unsupported personal Worker secret source",

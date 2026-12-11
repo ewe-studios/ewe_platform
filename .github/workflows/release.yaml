@@ -27,6 +27,8 @@ on:
         description: Build and verify only the sandbox packages
         type: boolean
         default: false
+      # The producer must also supply libkrun presets for both architectures.
+      # Version 6 always includes the agent preset for each required target.
       sandbox_preset_run:
         description: Optional producer run with the sandbox-preset-inputs artifact for a sandbox rehearsal
         type: string

@@ -240,6 +240,48 @@ pub async fn register_native_https_host_with_stores(
     .await
 }
 
+/// Authenticate a Cloudflare control plane with its bearer token and save it.
+///
+/// This is the default registration path. It makes no Cloudflare Access
+/// request. The `--with-cf-access` path uses the managed Access sign-in.
+///
+/// # Errors
+/// Returns an error for an invalid endpoint, authentication failure, or a storage conflict.
+#[cfg(feature = "native-lan")]
+pub async fn register_cloudflare_token_host<F>(
+    ctx: Ctx,
+    files: F,
+    name: HostName,
+    endpoint: String,
+    token: Secret,
+    limits: SandboxLimits,
+) -> Result<RegisteredHost, NamedHostError>
+where
+    F: AsyncVfsFileSystem + DeploymentFileLocks + Clone,
+{
+    let registry = FileHostRegistry::new(&ctx, files.clone());
+    let credentials = FileHostCredentials::new(files, &limits);
+    require_new_host(&registry, &name).await?;
+    let http = HttpClientBuilder::new()
+        .expect_continue(false)
+        .default_header("User-Agent", super::CLOUDFLARE_USER_AGENT)
+        .max_redirects(0)
+        .read_timeout(limits.rpc_timeout)
+        .build();
+    let session =
+        connect_https_host(ctx.clone(), http, &endpoint, token.clone(), limits.clone()).await?;
+    save_host(
+        ctx,
+        &registry,
+        &credentials,
+        name,
+        HostEndpoint::Cloudflare { url: endpoint },
+        session,
+        &token,
+    )
+    .await
+}
+
 #[cfg(feature = "native-lan")]
 pub(super) async fn require_new_host(
     registry: &dyn HostRegistry,

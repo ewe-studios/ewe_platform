@@ -1949,6 +1949,23 @@ Access is opt-in with `--with-cf-access`. No `--no-cloudflare-access` flag exist
 A libkrun-only install stages the libkrun preset images.
 A container preset needs no `program` recipe.
 The specification is [target-namespaces.md](features/06-presets/target-namespaces.md).
-Implementation is in progress on the `feat/preset-catalog-access` branch.
-The branch does not build yet: three call sites still use the old shapes.
-The next step is to apply the decisions to the implementation and finish tasks T5 to T14.
+
+Landed on the `feat/preset-catalog-access` branch:
+
+- `PresetTarget` is a distinct five-value enum with the two Cloudflare keys.
+- `PresetArtifacts::platform()` returns the exact target key, so one base can exist in both Cloudflare forms.
+- Version 6 requires the agent preset for Docker, Firecracker, Libkrun and the Worker form.
+- The container form needs no program recipe.
+- The native resolver maps `DriverId::Libkrun` and dispatches Cloudflare targets before the native upload.
+- A libkrun-only install stages the libkrun preset images.
+- The installer no longer gates preset staging on the Firecracker driver.
+- Cloudflare deployment and registration default to the control-plane token.
+- `--with-cf-access` enables the Access policy, sign-in and grant path.
+- The external producer requirement is recorded in the release workflow input and the learnings.
+
+Remaining gaps:
+
+- The Cloudflare preset deployer maps the Worker modules and container image, but the registered
+  project task does not apply them yet. Issue #1939 stays open.
+- The live Access deployment test needs a real account and owner sign-in.
+- The external preset producer must add libkrun presets for both architectures before the next rehearsal.

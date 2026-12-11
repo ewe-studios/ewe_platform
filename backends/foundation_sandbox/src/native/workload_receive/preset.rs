@@ -4,7 +4,7 @@ use std::{collections::BTreeSet, sync::Arc};
 
 use foundation_context::Ctx;
 use foundation_sandbox_release::preset::{
-    resolve_preset, KernelDriver, PresetArtifacts, PresetPlatform, PresetReference,
+    resolve_preset, KernelDriver, PresetArtifacts, PresetReference,
 };
 
 use crate::shared::error::{SandboxError, SandboxResult};
@@ -61,7 +61,7 @@ pub(super) async fn check(ctx: &Ctx, request: &WorkloadRequirements) -> SandboxR
         return Ok(());
     };
     if !matches!(request.kind, WorkloadKind::Program { arch } if arch == preset.entry.arch)
-        || preset.entry.artifacts.platform() == PresetPlatform::Cloudflare
+        || preset.entry.artifacts.platform().is_cloudflare()
     {
         return Err(invalid_preset(
             "the preset target does not match a native program",

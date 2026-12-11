@@ -70,8 +70,9 @@ pub async fn generate_catalog_with_presets(
     validate_tag(tag, None).map_err(TaskError::operation)?;
     if let Some(entries) = &presets {
         for entry in entries {
-            if let foundation_sandbox_release::preset::PresetArtifacts::Cloudflare {
-                modules, ..
+            if let foundation_sandbox_release::preset::PresetArtifacts::CloudflareWorker {
+                modules,
+                ..
             } = &entry.artifacts
             {
                 verify_worker_archive(dir, modules).await?;
@@ -178,7 +179,10 @@ fn write_catalog(
     };
     let mut grouped: BTreeMap<PresetTarget, Vec<PresetEntry>> = BTreeMap::new();
     for entry in presets.unwrap_or_default() {
-        grouped.entry(entry.artifacts.platform()).or_default().push(entry);
+        grouped
+            .entry(entry.artifacts.platform())
+            .or_default()
+            .push(entry);
     }
     let catalog = Catalog {
         version,
