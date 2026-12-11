@@ -1274,3 +1274,10 @@ A provider can accept an email before its response reaches the Worker.
 Persist the email before the request. On restart, verify or repeat that update before accepting the next grant.
 A private sign-in can also change while a client waits for a renewal response.
 The credential store compares the saved value before replacing or removing it. A stale request preserves the latest sign-in.
+
+### Distinguish an owner from a signed-in guest
+
+Cloudflare verifies a user's email for one Access application.
+The protected Worker supplies the owner binding. Both emails differ when a guest accepts an invitation.
+Compare the host key, signed-in email, application identifier, and audience before saving a renewed credential.
+The same test can inject a memory credential store. A file path in the OAuth exchange would prevent that substitution.

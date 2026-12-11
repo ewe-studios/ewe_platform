@@ -33,6 +33,20 @@ struct PersonalProject {
 /// Manage the selected Cloudflare deployment.
 #[derive(Debug, Clone, clap::Subcommand)]
 pub enum CloudflareCommand {
+    /// Sign in and register an existing personal Worker.
+    Add(super::hosts::CloudflareRegistration),
+    /// Renew the saved Cloudflare Access sign-in for one host.
+    Refresh {
+        /// Registered personal host.
+        #[arg(long)]
+        host: HostName,
+        /// Select this verified deployment owner.
+        #[arg(long)]
+        owner: Option<String>,
+        /// Select this user when several sign-ins share the same host.
+        #[arg(long)]
+        signed_in: Option<String>,
+    },
     /// Allow one exact email to sign in to a registered personal Worker.
     Grant {
         /// Registered deployment name.
@@ -52,14 +66,48 @@ pub(super) async fn administration(
     command: CloudflareCommand,
     limits: SandboxLimits,
 ) -> i32 {
-    let CloudflareCommand::Grant {
-        host,
-        email,
-        project_root,
-    } = command;
-    match grant(&ctx, &host, &email, project_root, &limits).await {
-        Ok(()) => {
-            println!("Verified the email grant on {host}.");
+    let result = match command {
+        CloudflareCommand::Add(args) => args
+            .run(ctx, limits)
+            .await
+            .map(|record| format!("Registered {}.", record.registration.name))
+            .map_err(|error| error.to_string()),
+        CloudflareCommand::Refresh {
+            host,
+            owner,
+            signed_in,
+        } => {
+            #[cfg(feature = "native-lan")]
+            {
+                super::hosts::refresh_cloudflare(
+                    &ctx,
+                    &host,
+                    owner.as_deref(),
+                    signed_in.as_deref(),
+                    &limits,
+                )
+                .await
+                .map(|()| format!("Renewed the sign-in for {host}."))
+                .map_err(|error| error.to_string())
+            }
+            #[cfg(not(feature = "native-lan"))]
+            {
+                let _ = (host, owner, signed_in);
+                Err("this build requires Cloudflare Access sign-in support".to_string())
+            }
+        }
+        CloudflareCommand::Grant {
+            host,
+            email,
+            project_root,
+        } => grant(&ctx, &host, &email, project_root, &limits)
+            .await
+            .map(|()| format!("Verified the email grant on {host}."))
+            .map_err(|error| error.to_string()),
+    };
+    match result {
+        Ok(message) => {
+            println!("{message}");
             0
         }
         Err(error) => {
@@ -87,14 +135,29 @@ async fn grant(
         .ok_or_else(|| std::io::Error::other("project has no personal deployment manifest"))?;
     let key = DeploymentKey::new(manifest.project.clone(), name.to_string())?;
     let hosts = super::hosts::client(ctx, limits).await?.hosts().await?;
-    let registered = hosts.iter().find(|h| h.registration.name == *name);
-    let endpoint = match registered.map(|h| &h.registration.endpoint) {
-        Some(HostEndpoint::CloudflareAccess { url }) => Some(url.as_str()),
-        Some(_) => {
-            return Err(std::io::Error::other("this host does not use Cloudflare Access").into())
+    let mut candidates = hosts.iter().filter(|h| h.registration.name == *name);
+    let (owner, endpoint) = match candidates.next().map(|h| &h.registration.endpoint) {
+        Some(HostEndpoint::CloudflarePersonal { url, session })
+            if session
+                .host
+                .owner()
+                .eq_ignore_ascii_case(&session.signed_in_email) =>
+        {
+            (&session.host, url.as_str())
         }
-        None => None,
+        _ => {
+            return Err(std::io::Error::other(
+                "grant access from the owner's verified personal registration",
+            )
+            .into())
+        }
     };
+    if candidates.next().is_some() {
+        return Err(std::io::Error::other(
+            "the name has multiple personal registrations; select the owner's profile",
+        )
+        .into());
+    }
     if std::env::var("CLOUDFLARE_ACCOUNT_ID").is_ok_and(|account| account != manifest.account_id) {
         return Err(std::io::Error::other(
             "CLOUDFLARE_ACCOUNT_ID differs from the registered project",
@@ -113,11 +176,12 @@ async fn grant(
     FileRegistry::new(ctx, manifest.project, fs)?
         .grant_personal_email(
             &key,
+            owner,
             CloudflareAccount {
                 id: manifest.account_id,
                 token,
             },
-            endpoint,
+            Some(endpoint),
             email,
             crate::native::deploy::deployment_http_client(limits),
         )
@@ -172,13 +236,19 @@ async fn provision(
     let key = DeploymentKey::new(manifest.project.clone(), name.to_string())?;
     let limits = limits.for_cloudflare();
     let client = super::hosts::client(ctx, &limits).await?;
-    let known = client
-        .hosts()
-        .await?
-        .into_iter()
-        .find(|registered| registered.registration.name == name);
+    let known = client.hosts().await?.into_iter().find(|registered| {
+        registered.registration.name == name
+            && match &registered.registration.endpoint {
+                HostEndpoint::CloudflarePersonal { session, .. } => {
+                    session.host.owner().eq_ignore_ascii_case(email)
+                }
+                _ => true,
+            }
+    });
     let expected_endpoint = match known.as_ref().map(|entry| &entry.registration.endpoint) {
-        Some(HostEndpoint::CloudflareAccess { url }) => Some(url.as_str()),
+        Some(
+            HostEndpoint::CloudflareAccess { url } | HostEndpoint::CloudflarePersonal { url, .. },
+        ) => Some(url.as_str()),
         Some(_) => return Err(std::io::Error::other("the host name is already registered").into()),
         None => None,
     };
@@ -226,8 +296,7 @@ async fn provision(
     if known.is_some() {
         client.inspect(&name).await?;
     } else {
-        super::hosts::register_cloudflare(ctx.clone(), name, endpoint.clone(), None, limits)
-            .await?;
+        super::hosts::register_cloudflare(ctx.clone(), name, endpoint.clone(), limits).await?;
     }
     Ok(endpoint)
 }

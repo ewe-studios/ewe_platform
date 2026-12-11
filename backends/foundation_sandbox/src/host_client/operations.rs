@@ -57,6 +57,13 @@ pub enum HostEndpoint {
         /// The verified service address.
         url: String,
     },
+    /// A personal Worker and the verified user who signs in to its Access application.
+    CloudflarePersonal {
+        /// The verified service address.
+        url: String,
+        /// The identity returned by that authenticated personal Worker.
+        session: crate::shared::personal_host::PersonalHostSession,
+    },
     /// A native control plane that uses a private certificate authority.
     Https {
         /// The verified service address.
@@ -124,6 +131,38 @@ pub trait HostRegistry: Send + Sync {
     /// Returns a registry failure or an error when the host is unknown.
     async fn host(&self, name: &HostName) -> Result<RegisteredHost, NamedHostError>;
 
+    /// Select one registered host by name and optional verified identities.
+    ///
+    /// # Errors
+    /// Returns an error when no host matches or the selection is ambiguous.
+    async fn select_host(
+        &self,
+        name: &HostName,
+        owner: Option<&str>,
+        signed_in: Option<&str>,
+    ) -> Result<RegisteredHost, NamedHostError> {
+        let mut matches = self.hosts().await?.into_iter().filter(|host| {
+            if &host.registration.name != name {
+                return false;
+            }
+            match &host.registration.endpoint {
+                HostEndpoint::CloudflarePersonal { session, .. } => {
+                    owner.is_none_or(|owner| session.host.owner().eq_ignore_ascii_case(owner))
+                        && signed_in
+                            .is_none_or(|email| session.signed_in_email.eq_ignore_ascii_case(email))
+                }
+                _ => owner.is_none() && signed_in.is_none(),
+            }
+        });
+        let first = matches
+            .next()
+            .ok_or_else(|| NamedHostError::UnknownHost { name: name.clone() })?;
+        if matches.next().is_some() {
+            return Err(NamedHostError::AmbiguousHost { name: name.clone() });
+        }
+        Ok(first)
+    }
+
     /// Read all saved host registrations.
     ///
     /// # Errors
@@ -182,7 +221,10 @@ pub trait HostCredentials: Send + Sync {
         endpoint: &HostEndpoint,
         reference: &str,
     ) -> Result<Secret, NamedHostError> {
-        if matches!(endpoint, HostEndpoint::CloudflareAccess { .. }) {
+        if matches!(
+            endpoint,
+            HostEndpoint::CloudflareAccess { .. } | HostEndpoint::CloudflarePersonal { .. }
+        ) {
             return Err(NamedHostError::CredentialFailure);
         }
         self.read(reference).await

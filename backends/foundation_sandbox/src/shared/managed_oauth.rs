@@ -429,6 +429,37 @@ impl AccessClient {
         }
     }
 
+    /// Ask the protected Worker to identify its verified caller and application.
+    ///
+    /// # Errors
+    /// Returns an error for a different endpoint, a denied session, or a malformed response.
+    pub async fn personal_session(
+        &self,
+        endpoint: &str,
+        grant: &AccessGrant,
+    ) -> Result<super::personal_host::PersonalHostSession, AccessOAuthError> {
+        grant.verify_resource(endpoint)?;
+        let url = secure_url(endpoint)?
+            .join(super::personal_host::SESSION_PATH)
+            .map_err(|_| AccessOAuthError::Metadata)?;
+        let request = PreparedRequestBuilder::get(url.as_str())
+            .map_err(|_| AccessOAuthError::Metadata)?
+            .header(
+                SimpleHeader::AUTHORIZATION,
+                foundation_auth::bearer_header(&grant.access()),
+            );
+        let bytes = self.request(request).await?;
+        let session: super::personal_host::PersonalHostSession =
+            serde_json::from_slice(&bytes).map_err(|_| AccessOAuthError::Metadata)?;
+        if session.application.is_empty()
+            || session.audience.is_empty()
+            || !super::personal_host::valid_email(&session.signed_in_email)
+        {
+            return Err(AccessOAuthError::Metadata);
+        }
+        Ok(session)
+    }
+
     async fn discover(&self, endpoint: &str) -> Result<AccessResource, AccessOAuthError> {
         let origin = secure_url(endpoint)?;
         let challenge = self

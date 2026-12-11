@@ -1850,3 +1850,11 @@ On Linux, two concurrent grant requests retained both emails.
 After an interrupted provider update, a new coordinator recovered the pending grant.
 A native credential store rejected stale replacements and removals.
 The hosted grant route and independent client sign-ins still need a live test.
+
+### Personal host registration and renewal
+
+An independent memory registry and credential store completed sign-in and renewal on Linux.
+A failed second renewal preserved the last sign-in and the host record.
+The native registry separated two owners with the same name and a guest with access to both hosts.
+Both command forms rejected an insecure endpoint and an obsolete bearer-token option.
+The runtime check built the Worker for WebAssembly. Hosted provisioning, legacy receipt recovery, and coordinated remote policy edits still need verification.

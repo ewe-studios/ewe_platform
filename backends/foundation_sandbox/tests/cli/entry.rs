@@ -511,11 +511,9 @@ fn hosts_add_rejects_invalid_input_before_creating_the_registry() {
             "native-host",
             "--endpoint",
             "http://127.0.0.1:65535",
-            "--token-file",
-            "missing-token",
         ];
         if mode == "https" {
-            args.extend(["--ca-file", "missing-ca"]);
+            args.extend(["--token-file", "missing-token", "--ca-file", "missing-ca"]);
         }
         let output = Command::new(UNIFIED)
             .args(args)
@@ -644,7 +642,10 @@ fn implicit_network_discovery_rejects_a_tampered_record_without_socket_fallback(
         for _ in 0..50 {
             if !directory.join(".server.json").exists() {
                 let exited = unix_server.try_wait().expect("poll the local listener");
-                assert!(exited.is_none(), "serve exited before discovery: {exited:?}");
+                assert!(
+                    exited.is_none(),
+                    "serve exited before discovery: {exited:?}"
+                );
                 std::thread::sleep(std::time::Duration::from_millis(100));
                 continue;
             }
@@ -1186,4 +1187,23 @@ fn windows_operator_discovers_its_private_pipe_and_preserves_network_auth() {
         .list(&["--local-transport", "socket"])
         .status
         .success());
+}
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+#[test]
+fn personal_cloudflare_registration_aliases_require_access_and_validate_the_same_endpoint() {
+    for command in [
+        vec!["cloudflare", "add"],
+        vec!["hosts", "add", "cloudflare"],
+    ] {
+        let mut args = command.clone();
+        args.extend(["personal", "--endpoint", "http://invalid.example/"]);
+        let invalid = invoke(UNIFIED, &args);
+        assert!(!invalid.status.success());
+        assert!(String::from_utf8_lossy(&invalid.stderr).contains("needs an HTTPS address"));
+        args.extend(["--token-file", "unread-legacy-token"]);
+        let legacy = invoke(UNIFIED, &args);
+        assert!(!legacy.status.success());
+        assert!(String::from_utf8_lossy(&legacy.stderr).contains("--token-file"));
+    }
 }

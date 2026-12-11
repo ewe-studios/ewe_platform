@@ -220,6 +220,12 @@ pub enum NamedHostError {
         /// The requested host name.
         name: HostName,
     },
+    /// More than one personal host or sign-in matches the selection.
+    #[display("host {name} has multiple registrations; select its owner and signed-in email")]
+    AmbiguousHost {
+        /// The ambiguous registration name.
+        name: HostName,
+    },
     /// A registered host already uses this name.
     #[display("host {name} is already registered")]
     HostConflict {
@@ -330,6 +336,8 @@ pub fn resolve_sandbox_route<'a>(
 #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
 pub mod managed_oauth;
 
+#[cfg(all(feature = "control", feature = "managed-oauth"))]
+pub mod personal_access;
 
 #[cfg(all(
     not(target_family = "wasm"),

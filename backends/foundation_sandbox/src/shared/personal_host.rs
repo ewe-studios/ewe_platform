@@ -46,6 +46,12 @@ impl PersonalHostKey {
         })
     }
 
+    /// Return the registered host name.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        self.name.as_str()
+    }
+
     /// Return the owner email used for this personal host.
     #[must_use]
     pub fn owner(&self) -> &str {
@@ -77,13 +83,15 @@ pub(crate) fn valid_email(value: &str) -> bool {
 }
 
 /// Identity returned only after the Worker verifies the caller's Access assertion.
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PersonalHostSession {
     /// The immutable personal host selected by its owner.
     pub host: PersonalHostKey,
     /// The verified email from this caller's assertion.
     pub signed_in_email: String,
+    /// The immutable Access application identifier.
+    pub application: String,
     /// The Access application audience the Worker required.
     pub audience: String,
 }

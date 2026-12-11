@@ -2,7 +2,8 @@
 
 use std::sync::Arc;
 
-use foundation_context::{env::Env, Ctx};
+use crate::shared::personal_host::PersonalHostKey;
+use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::generated_api::PersonalAccessApplication;
 use foundation_deployment_cloudflare::deploy::{
     validate, Binding, ContainerImage, DeployError, DeploymentPlan, FoundationCloudflareDeployer,
@@ -65,6 +66,7 @@ pub enum PersonalWorkerError {
 
 #[derive(Deserialize, Serialize)]
 struct PersonalRecord {
+    host: PersonalHostKey,
     key: DeploymentKey,
     account: String,
     team: String,
@@ -82,6 +84,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
     pub async fn grant_personal_email(
         &self,
         key: &DeploymentKey,
+        owner: &PersonalHostKey,
         account: CloudflareAccount,
         expected_endpoint: Option<&str>,
         email: &str,
@@ -92,13 +95,13 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
             return Err(invalid("an exact email address is required"));
         }
         let _guard = self.lock(key).await?;
-        let directory = format!("{REGISTRY}/{}", key.name());
+        let directory = format!("{REGISTRY}/{}", owner.digest());
         let mut record = self
             .storage
             .read_file::<PersonalRecord>(format!("{directory}/{RECEIPT_FILE}"))
             .await?
             .ok_or_else(|| invalid("the host has no registered personal deployment"))?;
-        if record.key != *key || record.account != account.id {
+        if record.key != *key || record.account != account.id || &record.host != owner {
             return Err(invalid("account or deployment alias mismatch"));
         }
         let app = record
@@ -165,10 +168,19 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
         } = request;
         validate_personal_inputs(email, team, &account.id, &plan)?;
         let _lock = self.lock(key).await?;
-        let directory = format!("{REGISTRY}/{}", key.name());
+        let owner = PersonalHostKey::new(key.name(), email)
+            .map_err(|_| invalid("the personal host identity is invalid"))?;
+        let directory = format!("{REGISTRY}/{}", owner.digest());
         ensure_dir(&self.storage.files, &directory).await?;
         let mut record = self
-            .reserve_personal_worker(ctx, key, &account.id, team, expected_endpoint, &directory)
+            .reserve_personal_worker(
+                key,
+                &owner,
+                &account.id,
+                team,
+                expected_endpoint,
+                &directory,
+            )
             .await?;
         plan.worker.name.clone_from(&record.worker_name);
         let [container] = plan.containers.as_mut_slice() else {
@@ -194,7 +206,11 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
         let tag = match (&record.worker_tag, observed) {
             (Some(saved), Some(current)) if saved == &current => current,
             (Some(_), _) => return Err(invalid("the saved Worker identity changed")),
-            (None, Some(current)) => current,
+            (None, Some(_)) => {
+                return Err(invalid(
+                    "the provider name exists without a verified Worker receipt",
+                ))
+            }
             (None, None) => host.api.stage_personal_worker(ctx, &plan, &bundle).await?,
         };
         if record.worker_tag.is_none() {
@@ -225,6 +241,11 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
                 .await?;
             selected
         };
+        set_plain_binding(
+            &mut plan,
+            "EWE_SANDBOX_ACCESS_APPLICATION",
+            access.app_id.clone(),
+        );
         let plan = host.api.personal_plan(plan, team, &access).await?;
         let deployment_ctx = ctx.fork();
         deployment_ctx.store(host.deployment.clone().with_secrets(secrets));
@@ -245,8 +266,8 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
     }
     async fn reserve_personal_worker(
         &self,
-        ctx: &Ctx,
         key: &DeploymentKey,
+        owner: &PersonalHostKey,
         account: &str,
         team: &str,
         expected_endpoint: Option<&str>,
@@ -257,7 +278,11 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
             .read_file::<PersonalRecord>(format!("{directory}/{RECEIPT_FILE}"))
             .await?
         {
-            if record.key != *key || record.account != account || record.team != team {
+            if record.key != *key
+                || record.account != account
+                || record.team != team
+                || &record.host != owner
+            {
                 return Err(invalid(
                     "the saved personal deployment identity does not match",
                 ));
@@ -269,15 +294,14 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> FileRegistry<F> {
                 "this client alias has no matching personal project record",
             ));
         }
-        let env = ctx
-            .get::<Env>()
-            .ok_or_else(|| invalid("the task identity source is missing"))?;
-        let id = env.ids().next_id().to_string().to_ascii_lowercase();
+        // The full key remains in the receipt and the protected Worker bindings.
+        let digest = owner.digest();
         let record = PersonalRecord {
+            host: owner.clone(),
             key: key.clone(),
             account: account.into(),
             team: team.into(),
-            worker_name: format!("ewe-personal-{id}"),
+            worker_name: format!("ewe-ph-{}", &digest[..56]),
             worker_tag: None,
             access: None,
             managed_policy_id: None,
@@ -293,16 +317,22 @@ fn add_deployment_identity(plan: &mut DeploymentPlan, record: &PersonalRecord, a
     let identity = worker_host_identity(&record.account, &record.worker_name).to_string();
     for (name, value) in [
         (HOST_IDENTITY_BINDING, identity),
+        ("EWE_SANDBOX_HOST_NAME", record.host.name().to_owned()),
+        ("EWE_SANDBOX_OWNER_EMAIL", record.host.owner().to_owned()),
         ("AGENT_RPC_LOCAL_PRINCIPAL", record.worker_name.clone()),
         ("AGENT_RPC_PUBLIC_URL", address.to_string()),
     ] {
-        plan.bindings.retain(|binding| binding.name() != name);
-        plan.bindings.push(Binding::PlainText {
-            name: name.into(),
-            value,
-        });
+        set_plain_binding(plan, name, value);
     }
     plan.secrets.retain(|secret| secret.name != "SANDBOX_TOKEN");
+}
+
+fn set_plain_binding(plan: &mut DeploymentPlan, name: &str, value: String) {
+    plan.bindings.retain(|binding| binding.name() != name);
+    plan.bindings.push(Binding::PlainText {
+        name: name.into(),
+        value,
+    });
 }
 
 fn validate_personal_inputs(

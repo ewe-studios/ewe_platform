@@ -96,3 +96,22 @@ ewe_sandbox list --host personal-test
 ```
 
 Select the invited email in the browser.
+
+## Register the Worker from another device
+
+Use the registered name and the Worker's HTTPS address. The command opens Cloudflare Access in your browser.
+
+```sh
+ewe_sandbox cloudflare add personal-test --endpoint https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev
+ewe_sandbox cloudflare refresh --host personal-test
+ewe_sandbox list --host personal-test
+```
+
+The client stores your private sign-in separately from the host record.
+If the name matches several registrations, specify the owner and your signed-in email.
+
+```sh
+ewe_sandbox cloudflare refresh --host personal-test --owner owner@example.com --signed-in teammate@example.com
+```
+
+A failed renewal preserves the saved credential. If Access asks you to sign in again, repeat the registration command.

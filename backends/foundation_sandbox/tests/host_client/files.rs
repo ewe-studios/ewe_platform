@@ -431,11 +431,97 @@ fn stale_credential_updates_preserve_the_latest_native_sign_in() {
         let original = Secret::new("first sign-in");
         let next = Secret::new("renewed sign-in");
         let reference = private.insert(&ctx, &original).await.expect("save");
-        private.replace_if_current(&ctx, &reference, &original, &next).await.expect("renew");
-        assert!(matches!(private.remove_if_current(&ctx, &reference, &original).await, Err(NamedHostError::CredentialChanged)));
-        assert!(matches!(private.replace_if_current(&ctx, &reference, &original, &original).await, Err(NamedHostError::CredentialChanged)));
-        assert_eq!(private.read(&reference).await.expect("read").expose(), next.expose());
-        private.remove_if_current(&ctx, &reference, &next).await.expect("remove");
+        private
+            .replace_if_current(&ctx, &reference, &original, &next)
+            .await
+            .expect("renew");
+        assert!(matches!(
+            private.remove_if_current(&ctx, &reference, &original).await,
+            Err(NamedHostError::CredentialChanged)
+        ));
+        assert!(matches!(
+            private
+                .replace_if_current(&ctx, &reference, &original, &original)
+                .await,
+            Err(NamedHostError::CredentialChanged)
+        ));
+        assert_eq!(
+            private.read(&reference).await.expect("read").expose(),
+            next.expose()
+        );
+        private
+            .remove_if_current(&ctx, &reference, &next)
+            .await
+            .expect("remove");
         assert!(private.read(&reference).await.is_err());
+    });
+}
+
+#[test]
+fn two_personal_owners_and_an_invited_identity_share_one_registry() {
+    use foundation_sandbox::host_client::{HostIdentity, NamedHostError};
+    use foundation_sandbox::shared::personal_host::{PersonalHostKey, PersonalHostSession};
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        let directory = TestDirectory::new(&ctx);
+        let files = NativeFs::new(&directory.0).unwrap();
+        let registry = FileHostRegistry::new(&ctx, files);
+        let name = "lab".parse().unwrap();
+        let host = |owner: &str, user: &str, id: u8| {
+            let session = PersonalHostSession {
+                host: PersonalHostKey::new("lab", owner).unwrap(),
+                signed_in_email: user.to_owned(),
+                application: format!("application-{id}"),
+                audience: format!("audience-{id}"),
+            };
+            RegisteredHost {
+                registration: HostRegistration {
+                    name: "lab".parse().unwrap(),
+                    endpoint: HostEndpoint::CloudflarePersonal {
+                        url: format!("https://lab-{id}.example"),
+                        session,
+                    },
+                    credential: format!("private/{id}/{user}"),
+                },
+                identity: HostIdentity::new([id; 32]),
+            }
+        };
+        let a = host("alice@example.test", "alice@example.test", 1);
+        let b = host("bob@example.test", "bob@example.test", 2);
+        let guest = host("bob@example.test", "alice@example.test", 2);
+        for entry in [&a, &b, &guest] {
+            registry.insert_host(entry.clone()).await.unwrap();
+        }
+        assert!(matches!(
+            registry.host(&name).await,
+            Err(NamedHostError::AmbiguousHost { .. })
+        ));
+        assert_eq!(
+            registry
+                .select_host(&name, Some("Alice@example.test"), None)
+                .await
+                .unwrap(),
+            a
+        );
+        assert_eq!(
+            registry
+                .select_host(&name, Some("bob@example.test"), Some("alice@example.test"))
+                .await
+                .unwrap(),
+            guest
+        );
+        assert_eq!(
+            registry
+                .select_host(&name, Some("bob@example.test"), Some("bob@example.test"))
+                .await
+                .unwrap(),
+            b
+        );
+        let impostor = host("bob@example.test", "third@example.test", 3);
+        assert!(matches!(
+            registry.insert_host(impostor).await,
+            Err(NamedHostError::HostConflict { .. })
+        ));
+        assert_eq!(registry.hosts().await.unwrap().len(), 3);
     });
 }
