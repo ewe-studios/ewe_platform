@@ -2,8 +2,8 @@
 
 use foundation_context::Ctx;
 use foundation_sandbox::host_client::{
-    HostCredentialStore, HostCredentials, HostEndpoint, HostIdentity, HostName, HostRegistration,
-    HostRegistry, NamedHostError, RegisteredHost, SandboxRoute,
+    HostCredentialStore, HostEndpoint, HostIdentity, HostName, HostRegistration, HostRegistry,
+    NamedHostError, RegisteredHost, SandboxRoute,
 };
 use foundation_sandbox::shared::personal_host::{PersonalHostKey, PersonalHostSession};
 use foundation_sandbox::shared::Secret;
@@ -51,6 +51,8 @@ fn route(host: &str, identity: HostIdentity, id: &str) -> SandboxRoute {
 }
 
 /// Run the shared checks against one host registry and credential store.
+// The contract is one ordered scenario. A split would hide the order.
+#[allow(clippy::too_many_lines)]
 pub(super) async fn host_contract(
     ctx: &Ctx,
     registry: &dyn HostRegistry,
@@ -255,11 +257,13 @@ pub(super) async fn host_contract(
         .remove_route(&replacement)
         .await
         .expect("remove the route again");
-    assert!(registry
-        .routes(&saved_route.name)
-        .await
-        .expect("read the routes")
-        .is_empty());
+    assert_eq!(
+        registry
+            .routes(&saved_route.name)
+            .await
+            .expect("read the routes"),
+        Vec::<SandboxRoute>::new()
+    );
     assert!(matches!(
         registry
             .insert_route(route("unknown", HostIdentity::new([1; 32]), "000000000005"))

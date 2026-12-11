@@ -1511,3 +1511,6 @@ The first phase enrolls a client with the original server.
 The restarted server checks the previous credentials and issues new ones.
 Keep expiry checks with the test clock that advances them.
 The Linux package audit checks these test functions with the same strict lint settings as the library.
+The strict Linux check is green after the split. The failing revision had a 153-line function and a 900-second issuer limit.
+The Linux audit also runs the GGUF profile. That profile now stops in `bindgen` before the test compiles.
+Issue #1986 tracks the `bindgen` `syn` edge.
