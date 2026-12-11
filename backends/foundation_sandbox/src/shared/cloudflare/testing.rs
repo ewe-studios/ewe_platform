@@ -16,7 +16,9 @@ use foundation_netio::shared::http::{
     Proto, SendSafeBody, SimpleHeader, SimpleHeaders, SimpleIncomingRequest, SimpleMethod,
 };
 
-use foundation_db::core::storage_provider::{BlobStore, StorageError};
+use foundation_db::core::storage_provider::{
+    content_etag, BlobPutCondition, BlobStore, StorageError,
+};
 
 use crate::shared::cloudflare::{
     CloudflareHost, ContainerApi, ContainerStart, DoAlarm, PortError, PortRequest, PortResponse,
@@ -721,6 +723,39 @@ impl BlobStore for MemoryDoStorage {
 
     async fn blob_exists(&self, key: &str) -> Result<bool, StorageError> {
         Ok(self.value(key).is_some())
+    }
+
+    async fn blob_etag(&self, key: &str) -> Result<Option<String>, StorageError> {
+        Ok(self.value(key).as_deref().map(content_etag))
+    }
+
+    /// The test store performs the compare and the write under one lock, as a
+    /// real conditional write does.
+    async fn put_blob_conditionally(
+        &self,
+        key: &str,
+        value: &[u8],
+        condition: BlobPutCondition,
+    ) -> Result<(), StorageError> {
+        let mut values = self
+            .values
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        match condition {
+            BlobPutCondition::IfNoneMatch => {
+                if values.contains_key(key) {
+                    return Err(StorageError::PreconditionFailed(key.to_string()));
+                }
+            }
+            BlobPutCondition::IfMatch(expected) => {
+                let current = values.get(key).map(|value| content_etag(value));
+                if current.as_deref() != Some(expected.as_str()) {
+                    return Err(StorageError::PreconditionFailed(key.to_string()));
+                }
+            }
+        }
+        values.insert(key.to_string(), value.to_vec());
+        Ok(())
     }
 }
 

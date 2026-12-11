@@ -1,5 +1,6 @@
 use foundation_auth::server_credential::Secret;
 use foundation_core::valtron::{block_on_future, initialize_pool};
+use foundation_deployment_cloudflare::personal_policy::PersonalPolicyClient;
 use foundation_deployment_cloudflare::GeneratedCloudflareApi;
 use foundation_netio::HttpClientBuilder;
 use serde_json::{json, Value};
@@ -72,8 +73,6 @@ fn creates_exact_email_once_and_requires_the_saved_worker_destination() {
 
 #[test]
 fn grant_preserves_restrictions_and_repeating_it_sends_no_update() {
-    use foundation_deployment_cloudflare::deploy::generated_api::PersonalAccessApplication;
-
     let _pool = initialize_pool(4, None);
     let app = envelope(
         &json!({
@@ -101,21 +100,20 @@ fn grant_preserves_restrictions_and_repeating_it_sends_no_update() {
         (200, app),
         (200, envelope(&after.to_string())),
     ]);
-    let api = GeneratedCloudflareApi::new(
-        HttpClientBuilder::new().build(),
-        "account",
-        "worker",
-        format!("http://{address}"),
-        Secret::new("fixture"),
-    );
-    let target = PersonalAccessApplication {
-        worker_tag: "tag".into(),
-        app_id: "app-id".into(),
-        audience: "aud".into(),
+    let target = PersonalPolicyClient {
+        http: HttpClientBuilder::new().build(),
+        account: "account",
+        application: "app-id",
+        worker_tag: "tag",
+        audience: "aud",
+        policy: "policy-id",
+        token: Box::leak(Box::new(Secret::new("fixture"))),
+        base_url: Box::leak(format!("http://{address}").into_boxed_str()),
     };
     block_on_future(async move {
         for _ in 0..2 {
-            api.grant_personal_email(&target, "policy-id", "second@example.test")
+            target
+                .ensure_email("second@example.test")
                 .await
                 .expect("verified grant");
         }
@@ -134,8 +132,6 @@ fn grant_preserves_restrictions_and_repeating_it_sends_no_update() {
 
 #[test]
 fn refuses_a_reusable_or_replaced_policy_before_it_can_grant_access() {
-    use foundation_deployment_cloudflare::deploy::generated_api::PersonalAccessApplication;
-
     let _pool = initialize_pool(4, None);
     let app = envelope(
         &json!({
@@ -160,24 +156,19 @@ fn refuses_a_reusable_or_replaced_policy_before_it_can_grant_access() {
         (200, app),
         (200, policy("replaced", false)),
     ]);
-    let api = GeneratedCloudflareApi::new(
-        HttpClientBuilder::new().build(),
-        "account",
-        "worker",
-        format!("http://{address}"),
-        Secret::new("fixture"),
-    );
-    let target = PersonalAccessApplication {
-        app_id: "app".into(),
-        audience: "audience".into(),
-        worker_tag: "tag".into(),
+    let target = PersonalPolicyClient {
+        http: HttpClientBuilder::new().build(),
+        account: "account",
+        application: "app",
+        worker_tag: "tag",
+        audience: "audience",
+        policy: "expected",
+        token: Box::leak(Box::new(Secret::new("fixture"))),
+        base_url: Box::leak(format!("http://{address}").into_boxed_str()),
     };
     block_on_future(async move {
         for _ in 0..2 {
-            assert!(api
-                .grant_personal_email(&target, "expected", "second@example.test")
-                .await
-                .is_err());
+            assert!(target.ensure_email("second@example.test").await.is_err());
         }
     });
     assert!(calls

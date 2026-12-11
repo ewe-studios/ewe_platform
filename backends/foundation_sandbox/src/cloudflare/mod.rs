@@ -14,7 +14,7 @@ mod sandbox_do;
 use std::sync::Arc;
 
 use foundation_compact::SendWrapper;
-use foundation_db::core::storage_provider::{BlobStore, StorageError};
+use foundation_db::core::storage_provider::{content_etag, BlobStore, StorageError};
 use futures::{Stream, StreamExt};
 use worker::js_sys::futures::JsFuture;
 use worker::wasm_bindgen::{JsCast, JsValue};
@@ -600,6 +600,13 @@ impl BlobStore for WorkerStorage {
 
     async fn blob_exists(&self, key: &str) -> Result<bool, StorageError> {
         self.get_blob(key).await.map(|value| value.is_some())
+    }
+
+    /// Derive the `ETag` from the stored bytes. The Durable Object processes
+    /// one instance on one thread, and the caller holds its grant lock, so the
+    /// default check-then-write is serial here.
+    async fn blob_etag(&self, key: &str) -> Result<Option<String>, StorageError> {
+        Ok(self.get_blob(key).await?.as_deref().map(content_etag))
     }
 }
 

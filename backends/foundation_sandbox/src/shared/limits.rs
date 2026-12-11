@@ -141,6 +141,15 @@ pub struct SandboxLimits {
     ///
     /// Default 4096: `PATH_MAX` on Linux. A longer path fails the unpack.
     pub max_unpack_path_bytes: usize,
+    /// The most attempts for one personal Worker grant.
+    ///
+    /// One attempt adds the email to the authoritative durable set or applies
+    /// the set to the Access policy. One apply costs one policy read and, when
+    /// the policy lacks an email, one readback. Eight attempts cover a small
+    /// administration group that adds emails at the same time. An attempt also
+    /// follows a concurrent policy change, so both grants stay in the policy.
+    #[serde(default = "default_grant_attempts")]
+    pub max_grant_attempts: usize,
 }
 
 fn default_create_idle() -> Duration {
@@ -182,6 +191,11 @@ fn default_placement_poll_interval() -> Duration {
     Duration::from_secs(2)
 }
 
+/// The default number of personal Worker grant reconcile rounds.
+fn default_grant_attempts() -> usize {
+    8
+}
+
 impl Default for SandboxLimits {
     fn default() -> Self {
         Self {
@@ -210,6 +224,7 @@ impl Default for SandboxLimits {
             max_unpack_entries: 1_000_000,
             max_unpack_bytes: 16 * 1024 * 1024 * 1024,
             max_unpack_path_bytes: 4096,
+            max_grant_attempts: default_grant_attempts(),
         }
     }
 }
