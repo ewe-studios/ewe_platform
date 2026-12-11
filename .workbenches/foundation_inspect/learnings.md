@@ -7,6 +7,9 @@
 - A full-width text control keeps its measured bounds when the greeting text changes.
 - The display capture includes system content outside the selected application window.
 - The accessibility dump can temporarily return no root node after a tap. A new dump can recover.
+- The standalone device host checks the primary-display window before and after capture.
+- It transfers the Android accessibility report to a temporary file and reads the file as a stream.
+- It replaces the requested screenshot file only after the focus check and remote cleanup succeed.
 
 ## Skipped heading
 

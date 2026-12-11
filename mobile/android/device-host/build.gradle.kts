@@ -18,6 +18,7 @@ application {
 dependencies {
     implementation("dev.mobile:dadb:2.0.0")
     implementation("com.squareup.okio:okio:3.18.1")
+    implementation(libs.json)
 }
 
 tasks.register<Jar>("standaloneJar") {

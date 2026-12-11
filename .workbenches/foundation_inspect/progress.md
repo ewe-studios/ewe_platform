@@ -8,6 +8,9 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 - The Android emulator reports `hello` and then `hello after refresh` in the same focused window.
 - Both reports preserve the measured greeting bounds. Both full-display captures use 1080 by 2400 pixels.
 - The local evidence directory `.artefacts/android-inspection/` holds the reports, screenshots, and raw accessibility data.
+- The standalone Kotlin device host emits the named window report and an optional display screenshot.
+- The live Kotlin check confirms the greeting update, missing-name omission, and capture without a screenshot.
+- The check also confirms that focus and report limit errors leave no screenshot or remote scratch files.
 
 ## Implemented and checked locally
 
