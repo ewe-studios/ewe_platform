@@ -5,7 +5,13 @@ script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$script_dir/../.." && pwd)
 cd "$root"
 toolchain_check=$(cargo build --locked --profile uat -p foundation_ci --bin foundation-ci --message-format=json \
-  | python3 -Ic 'import json,sys; print(next(e["executable"] for line in sys.stdin if (e:=json.loads(line)).get("executable")))')
+  | python3 -Ic 'import json,sys
+exe = None
+for line in sys.stdin:
+    event = json.loads(line)
+    if exe is None and event.get("executable"):
+        exe = event["executable"]
+print(exe)')
 unset JAVA_HOME
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
