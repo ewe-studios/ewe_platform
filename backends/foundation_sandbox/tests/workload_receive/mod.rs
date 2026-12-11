@@ -103,6 +103,7 @@ fn make_bundle(disk: &[u8], kernel: &[u8], expected: WorkloadMember) -> (Workloa
     (begin, bytes)
 }
 
+#[cfg(unix)]
 pub(super) fn guest_upload() -> foundation_sandbox::shared::guest_deploy::WorkloadStream {
     let (disk, mut kernel) = image();
     let arch = GuestArch::host();

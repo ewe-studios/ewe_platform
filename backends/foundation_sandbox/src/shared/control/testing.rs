@@ -2344,6 +2344,7 @@ impl SpawnerState {
 }
 
 /// How the next fake child ends at once.
+#[cfg(unix)]
 #[derive(Clone, Copy, Debug)]
 enum NextExit {
     /// The child exits with this code.
