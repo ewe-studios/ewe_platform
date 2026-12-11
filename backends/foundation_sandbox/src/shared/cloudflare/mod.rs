@@ -35,6 +35,8 @@ pub mod control;
 pub mod do_slave;
 pub mod driver;
 pub mod exec;
+/// Serialize and recover email grants for one managed Access policy.
+pub mod personal_grants;
 pub mod platform;
 pub mod routing;
 pub mod store;
@@ -50,8 +52,8 @@ pub use control::{DoControlPlane, HttpRequestParts, HttpResponseParts, StopReaso
 pub use do_slave::{DoSlaveConnector, ServiceBinding};
 pub use driver::CloudflareContainerDriver;
 pub use exec::{DirectCallsFactory, DirectExecFileCalls};
-pub use platform::{CloudflarePlatform, as_cloudflare};
-pub use routing::{RouteTarget, is_create_path, route};
+pub use platform::{as_cloudflare, CloudflarePlatform};
+pub use routing::{is_create_path, route, RouteTarget};
 pub use store::DoRecordStore;
 pub use transport::{ContainerPortTransport, PortConnector, PortSource};
 

@@ -10,6 +10,14 @@ use jwt_simple::prelude::Token;
 use crate::client_auth::{AuthError, AuthMethod, Principal};
 use crate::{JwksError, JwksManager};
 
+/// Identity established by one signed Cloudflare Access application assertion.
+pub struct VerifiedAccessUser {
+    /// The subject and issuer authenticated by the assertion.
+    pub principal: Principal,
+    /// The email address authenticated by the same assertion.
+    pub email: String,
+}
+
 /// Limits and trusted settings for one Access application.
 pub struct AccessAssertionConfig {
     /// Team label in the Cloudflare Access issuer.
@@ -98,6 +106,14 @@ impl AccessAssertionVerifier {
     /// # Errors
     /// Returns an error for invalid assertions or unavailable keys.
     pub async fn verify(&mut self, token: &str) -> Result<Principal, AuthError> {
+        Ok(self.verify_user(token).await?.principal)
+    }
+
+    /// Check a human assertion and return its signed email address.
+    ///
+    /// # Errors
+    /// Returns an error when signature, issuer, audience, expiry, or human claims are invalid.
+    pub async fn verify_user(&mut self, token: &str) -> Result<VerifiedAccessUser, AuthError> {
         if token.len() > self.config.max_assertion_bytes {
             return Err(invalid_assertion());
         }
@@ -107,9 +123,9 @@ impl AccessAssertionVerifier {
             return Err(invalid_assertion());
         }
         let now = self.ctx.clock().now();
-        let can_refresh = self.last_early_refresh.is_none_or(|last| {
-            now.duration_since(last) >= self.config.key_refresh_interval
-        });
+        let can_refresh = self
+            .last_early_refresh
+            .is_none_or(|last| now.duration_since(last) >= self.config.key_refresh_interval);
         let key = match self.keys.find_key(kid).await {
             Ok(key) => key,
             Err(JwksError::KeyNotFound(_)) if can_refresh => {
@@ -135,21 +151,29 @@ impl AccessAssertionVerifier {
         let claims = verifier
             .verify_at(token, seconds)
             .map_err(|_| invalid_assertion())?;
-        let email = claims.custom.get("email").and_then(serde_json::Value::as_str);
-        let assertion_type = claims.custom.get("type").and_then(serde_json::Value::as_str);
+        let email = claims
+            .custom
+            .get("email")
+            .and_then(serde_json::Value::as_str)
+            .filter(|value| !value.trim().is_empty())
+            .ok_or_else(invalid_assertion)?;
+        let assertion_type = claims
+            .custom
+            .get("type")
+            .and_then(serde_json::Value::as_str);
         if claims.sub.trim().is_empty()
             || claims.exp.timestamp() <= i64::try_from(seconds).unwrap_or(i64::MAX)
-            || email.is_none_or(|email| email.trim().is_empty())
             || assertion_type != Some("app")
         {
             return Err(invalid_assertion());
         }
-        Ok(Principal {
-            subject: claims.sub,
-            method: AuthMethod::Jwt {
-                issuer: claims.iss,
+        Ok(VerifiedAccessUser {
+            email: email.to_owned(),
+            principal: Principal {
+                subject: claims.sub,
+                method: AuthMethod::Jwt { issuer: claims.iss },
+                roles: Vec::new(),
             },
-            roles: Vec::new(),
         })
     }
 }

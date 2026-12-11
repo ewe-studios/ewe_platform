@@ -124,6 +124,14 @@ async fn an_access_identity_can_operate_only_its_application() {
     let assertion = issue("first", "dashboard-user@example.test");
     assert_eq!(
         first
+            .verify_user(&assertion)
+            .await
+            .expect("verified email")
+            .email,
+        "dashboard-user@example.test"
+    );
+    assert_eq!(
+        first
             .verify(&assertion)
             .await
             .expect("admitted identity")
