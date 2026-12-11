@@ -449,3 +449,13 @@ The Hello fixture used a second source copy from the retired desktop path.
 An empty directory in an older checkout can hide the copy failure.
 A tracked source export reproduces the failure and verifies the corrected staging path.
 [Clean fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1958)
+
+## Separate the target to avoid a build-script deadlock
+
+`gpui_platform_apple` 0.3.0 runs `cargo metadata` in its build script when no sibling `gpui` checkout exists.
+The parent Cargo process holds the package-cache lock for the whole build.
+The nested metadata waits for the same lock. The build stops.
+A separate target directory plus the shared Cargo cache and `CARGO_NET_OFFLINE=true` clears the deadlock.
+The build script completes, and the two iOS Hello cases pass.
+The shared target still deadlocks. The root cause stays in [issue #1968](https://github.com/ewe-studios/ewe_platform/issues/1968).
+The older Apple file system (HFS+) volume can unmount during a build. A stuck `mount_hfs` cannot be killed. Remount or reboot, then verify the volume.
