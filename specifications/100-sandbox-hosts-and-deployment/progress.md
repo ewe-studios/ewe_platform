@@ -1963,9 +1963,20 @@ Landed on the `feat/preset-catalog-access` branch:
 - `--with-cf-access` enables the Access policy, sign-in and grant path.
 - The external producer requirement is recorded in the release workflow input and the learnings.
 
+Checks on Dark Tower, feature branch head:
+
+- `foundation_sandbox_release` `integration` tests: 13 preset tests pass.
+- `foundation_ci` `integration` tests: 4 release-tool tests pass.
+- `foundation_sandbox` `mod` tests: 8 preset tests pass with `--features operator-cli,testing`.
+- The libkrun-only staging test and the three Cloudflare Access flag tests pass.
+- Strict Clippy passes for the three crates with `--no-deps` and the preset feature profile.
+- `cargo fmt --check` reports pre-existing diffs in unrelated crates. The changed files pass.
+- The exact default-feature Clippy command fails on the baseline issues #1971, #1973, #1978 and #1979.
+
 Remaining gaps:
 
 - The Cloudflare preset deployer maps the Worker modules and container image, but the registered
   project task does not apply them yet. Issue #1939 stays open.
 - The live Access deployment test needs a real account and owner sign-in.
 - The external preset producer must add libkrun presets for both architectures before the next rehearsal.
+- The Windows guest check did not run. Another session held the Windows platform guest on Dark Tower.

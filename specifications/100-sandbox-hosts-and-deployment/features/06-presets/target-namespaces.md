@@ -314,12 +314,18 @@ Keep `CARGO_HOME` shared at its default.
 Run Linux checks on Dark Tower.
 
 ```text
-cargo test -p foundation_sandbox_release --test mod preset
-cargo test -p foundation_sandbox --test mod preset
-cargo test -p foundation_ci --test mod release_tools
-cargo clippy -p foundation_sandbox_release -p foundation_sandbox -p foundation_ci --all-targets -- -D warnings
+cargo test -p foundation_sandbox_release --test integration preset
+cargo test -p foundation_ci --test integration release_tools
+cargo test -p foundation_sandbox --test mod --features deploy-cloudflare-cli,testing preset
+cargo clippy -p foundation_sandbox_release -p foundation_ci --all-targets --no-deps -- -D warnings
+cargo clippy -p foundation_sandbox --lib --features deploy-cloudflare-cli,installer-runtime,images,testing --no-deps -- -D warnings
 cargo fmt --check
 ```
+
+The release and Continuous Integration (CI) crates name their test target `integration`.
+The sandbox preset module needs `deploy-cloudflare-cli`.
+The baseline default-feature Clippy run fails on open issues #1971, #1973, #1978 and #1979.
+Use `--no-deps`; `foundation_macros` has a separate open lint finding.
 
 The worker adds the exact test names. The new tests must fail before the fix.
 
