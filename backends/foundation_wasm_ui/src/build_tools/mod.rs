@@ -87,6 +87,21 @@ pub struct PlannedFile {
     pub kind: &'static str,
 }
 
+fn selected_runtime(release: bool, assets: &[(&str, &Path)]) -> Option<&'static str> {
+    let preferred = if release {
+        "bundle.js"
+    } else {
+        "bundle.tools.js"
+    };
+    if assets.iter().any(|(name, _)| *name == preferred) {
+        Some(preferred)
+    } else if assets.iter().any(|(name, _)| *name == "bundle.js") {
+        Some("bundle.js")
+    } else {
+        None
+    }
+}
+
 pub struct WasmBundleGenerator {
     inner: WasmBinGenerator,
     entrypoints: Vec<BundleEntrypoint>,
@@ -260,9 +275,10 @@ impl WasmBundleGenerator {
             .join(format!("{crate_name}.wasm"));
         let wasm_bytes = std::fs::read(&wasm_path).map_err(|e| io_err(&wasm_path, e))?;
 
+        let runtime = selected_runtime(release, runtime_assets);
         let mut written = Vec::new();
         for ep in &self.entrypoints {
-            written.extend(self.write_entrypoint(ep, &wasm_bytes)?);
+            written.extend(self.write_entrypoint(ep, &wasm_bytes, runtime)?);
         }
 
         self.write_runtime_assets(skip_runtimes, runtime_assets, &mut written)?;
@@ -276,17 +292,32 @@ impl WasmBundleGenerator {
         written: &mut Vec<PlannedFile>,
     ) -> Result<(), WasmBinError> {
         let needs_bundle = self.entrypoints.iter().any(|ep| ep.jsruntime_single);
-        let prebuilt = assets.iter().find(|(name, _)| *name == "bundle.js");
-        if let Some((_, source)) = prebuilt.filter(|_| needs_bundle) {
-            let path = self.output_dir.join("bundle.js");
-            std::fs::copy(source, &path).map_err(|e| io_err(&path, e))?;
-            written.push(PlannedFile {
-                path,
-                kind: "runtime bundle",
-            });
-        } else if needs_bundle {
+        let prebuilt = assets.iter().any(|(name, _)| *name == "bundle.js");
+        if needs_bundle || !skip_runtimes {
+            for (name, source) in assets {
+                if matches!(
+                    *name,
+                    "bundle.js" | "bundle.tools.js" | "foundation-ui-stats.js"
+                ) {
+                    let path = self.output_dir.join(name);
+                    std::fs::copy(source, &path).map_err(|e| io_err(&path, e))?;
+                    written.push(PlannedFile {
+                        path,
+                        kind: if *name == "foundation-ui-stats.js" {
+                            "runtime asset"
+                        } else {
+                            "runtime bundle"
+                        },
+                    });
+                }
+            }
+        }
+        if needs_bundle && !prebuilt {
             let mut bundle = String::new();
             for (file_name, source) in assets {
+                if matches!(*file_name, "bundle.tools.js" | "foundation-ui-stats.js") {
+                    continue;
+                }
                 let content = std::fs::read_to_string(source).map_err(|e| io_err(source, e))?;
                 bundle.push_str("\n/* ═════════ ");
                 bundle.push_str(file_name);
@@ -314,7 +345,10 @@ impl WasmBundleGenerator {
             .any(|ep| !ep.jsruntime_single || ep.mode != BundleMode::Bin);
         if needs_modules && !skip_runtimes {
             for (file_name, source) in assets {
-                if *file_name == "bundle.js" {
+                if matches!(
+                    *file_name,
+                    "bundle.js" | "bundle.tools.js" | "foundation-ui-stats.js"
+                ) {
                     continue;
                 }
                 let path = self.output_dir.join(file_name);
@@ -421,6 +455,7 @@ impl WasmBundleGenerator {
         std::fs::create_dir_all(&self.output_dir).map_err(|e| io_err(&self.output_dir, e))?;
 
         let profile_dir = if release { "release" } else { "uat" };
+        let runtime = selected_runtime(release, runtime_assets);
         let mut written = Vec::new();
         for ep in &self.entrypoints {
             let wasm_path = self
@@ -429,7 +464,7 @@ impl WasmBundleGenerator {
                 .join(profile_dir)
                 .join(format!("{}.wasm", ep.name));
             let wasm_bytes = std::fs::read(&wasm_path).map_err(|e| io_err(&wasm_path, e))?;
-            written.extend(self.write_entrypoint(ep, &wasm_bytes)?);
+            written.extend(self.write_entrypoint(ep, &wasm_bytes, runtime)?);
         }
 
         self.write_runtime_assets(skip_runtimes, runtime_assets, &mut written)?;
@@ -475,7 +510,6 @@ impl WasmBundleGenerator {
       color: #ccd6f6;
     }}
   </style>
-  <script src="bundle.js"></script>
 </head>
 <body>
 {init_blocks}
@@ -498,13 +532,16 @@ impl WasmBundleGenerator {
         &self,
         ep: &BundleEntrypoint,
         wasm_bytes: &[u8],
+        runtime: Option<&str>,
     ) -> Result<Vec<PlannedFile>, WasmBinError> {
         // (file name, contents, kind) — written in one pass below.
         let mut outputs: Vec<(String, Vec<u8>, &'static str)> = Vec::new();
 
-        let use_bundle = ep.jsruntime_single;
+        let runtime = ep
+            .jsruntime_single
+            .then_some(runtime.unwrap_or("bundle.js"));
         let wrapper = match ep.mode {
-            BundleMode::Bin => js_wrapper::bin_wrapper_with_bundle(&ep.name, use_bundle),
+            BundleMode::Bin => js_wrapper::bin_wrapper_with_runtime(&ep.name, runtime),
             BundleMode::Worker => {
                 outputs.push((
                     format!("{}-worker-host.js", ep.name),

@@ -27,7 +27,9 @@ use alloc::borrow::Cow;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt::Write as _;
-use utilities::shared_utilities;
+#[cfg(feature = "native-manifest")]
+pub use utilities::NativeUtilities;
+use utilities::{shared_utilities, PORTABLE_LAYOUT_UTILITIES};
 
 /// One design token: a `name` within a `category`, a `light` value, and an
 /// optional explicit `dark` value (auto-derived for colors when absent).
@@ -493,6 +495,9 @@ pub fn theme_css(tokens: &[ThemeToken]) -> String {
             "radius" => {
                 let _ = writeln!(css, ".rounded-{name} {{ border-radius: var({var}); }}");
             }
+            "line-height" => {
+                let _ = writeln!(css, ".leading-{name} {{ line-height: var({var}); }}");
+            }
             "shadow" => {
                 let _ = writeln!(css, ".shadow-{name} {{ box-shadow: var({var}); }}");
             }
@@ -509,6 +514,9 @@ pub fn theme_css(tokens: &[ThemeToken]) -> String {
         }
     }
     css.push_str(BUILTIN_UTILITIES);
+    for &(class, property, value) in PORTABLE_LAYOUT_UTILITIES {
+        let _ = writeln!(css, ".{class} {{ {property}: {value}; }}");
+    }
     append_scales(&mut css);
     css
 }

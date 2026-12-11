@@ -108,6 +108,40 @@ final class ContainerViewTests: XCTestCase {
     XCTAssertEqual(try JSONDecoder().decode(Input.self, from: XCTUnwrap(input.json)), value)
   }
 
+  @MainActor func testPercentageChildrenStayWithinTheirParent() throws {
+    let store = NodeStore()
+    let root = try XCTUnwrap(store.record(1))
+    root.props[.spacing] = .length(0, "pt")
+    for (rowID, fillID, color) in [(10 as UInt32, 11 as UInt32, 7 as UInt32), (12, 13, 8)] {
+      let row = try XCTUnwrap(store.make(rowID, .stack, 0))
+      row.props[.width] = .length(120, "pt")
+      row.props[.height] = .length(100, "pt")
+      let fill = try XCTUnwrap(store.make(fillID, .stack, 0))
+      fill.props[.width] = .length(100, "%")
+      fill.props[.height] = .length(100, "%")
+      fill.props[.background] = .color(color)
+      store.insert(row.id, root.id, 0)
+      store.insert(fill.id, row.id, 0)
+    }
+
+    let screen = EweScreen(store: store, bridge: EventBridge(store: store, core: ContainerTestCore()),
+      colors: [7: .red, 8: .blue])
+    let image = try XCTUnwrap(ImageRenderer(content: screen.frame(width: 120, height: 200)).cgImage)
+    let stride = image.width * 4
+    let context = try XCTUnwrap(CGContext(data: nil, width: image.width, height: image.height,
+      bitsPerComponent: 8, bytesPerRow: stride, space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+    context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    try withExtendedLifetime(context) {
+      let pixels = try XCTUnwrap(context.data).assumingMemoryBound(to: UInt8.self)
+      let center = image.width / 2 * 4
+      let upper = (0..<100).filter { pixels[$0 * stride + center] > 180 }
+      let lower = (100..<200).filter { pixels[$0 * stride + center + 2] > 180 }
+      XCTAssertEqual(upper.count, 100)
+      XCTAssertEqual(lower.count, 100)
+    }
+  }
+
   @MainActor func testStackPinsItsTrailingSheetToTheBottom() throws {
     let store = NodeStore()
     let screen = EweScreen(store: store,

@@ -3,7 +3,7 @@ use super::{
     NativeBuildEnv,
 };
 use clap::Args;
-use foundation_tasks::{TaskContext, TaskError, TaskResult};
+use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult};
 use std::path::{Path, PathBuf};
 
 #[derive(Args)]
@@ -78,19 +78,13 @@ pub(super) async fn build_at(ctx: &TaskContext, root: &Path, out: &Path) -> Task
         )
         .await?;
     }
-    let mut framework = cmd("xcodebuild").arg("-create-xcframework");
-    for archive in [device, simulator, mac] {
-        framework = framework
-            .arg("-library")
-            .arg(archive)
-            .arg("-headers")
-            .arg(layout.join("headers"));
-    }
-    ctx.exec(
-        framework
-            .arg("-output")
-            .arg(layout.join("EweCoreFFI.xcframework")),
-    )
+    ctx.exec(framework_command(
+        &env,
+        root,
+        [device.as_path(), simulator.as_path(), mac.as_path()],
+        &layout.join("headers"),
+        &layout.join("EweCoreFFI.xcframework"),
+    ))
     .await?;
     let archive_layout = layout.clone();
     blocking::unblock(move || super::archive::apple(&archive_layout)).await?;
@@ -109,6 +103,98 @@ pub(super) async fn build_at(ctx: &TaskContext, root: &Path, out: &Path) -> Task
         stage.close().map_err(TaskError::operation)
     })
     .await
+}
+
+pub(super) fn framework_command<'a>(
+    env: &NativeBuildEnv,
+    root: &Path,
+    archives: impl IntoIterator<Item = &'a Path>,
+    headers: &Path,
+    output: &Path,
+) -> ProcessCommand {
+    let mut command = env
+        .apple_command(root, "xcodebuild")
+        .arg("-create-xcframework");
+    for archive in archives {
+        command = command
+            .arg("-library")
+            .arg(archive)
+            .arg("-headers")
+            .arg(headers);
+    }
+    command.arg("-output").arg(output)
+}
+
+pub(super) struct FixtureLibrary<'a> {
+    pub manifest: &'a Path,
+    pub package: &'a str,
+    pub library: &'a str,
+    pub target: &'a str,
+    pub deployment: &'a str,
+    pub profile: &'a str,
+    pub offline: bool,
+}
+
+pub(super) async fn fixture_libraries(
+    ctx: &TaskContext,
+    build: FixtureLibrary<'_>,
+) -> Result<(PathBuf, PathBuf), TaskError> {
+    let FixtureLibrary {
+        manifest,
+        package,
+        library,
+        target,
+        deployment,
+        profile,
+        offline,
+    } = build;
+    let root = manifest
+        .parent()
+        .ok_or_else(|| TaskError::operation("Specify an iOS Cargo manifest"))?;
+    let env = ctx.require::<NativeBuildEnv>()?;
+    let cmd = |program| env.apple_command(root, program);
+    let sdk = crate::tasks::device::text(
+        ctx,
+        cmd("xcrun").args(["--sdk", "iphonesimulator", "--show-sdk-path"]),
+    )
+    .await?;
+    let command = cmd("cargo")
+        .env("SDKROOT", sdk)
+        .env("IPHONEOS_DEPLOYMENT_TARGET", deployment)
+        .args(["rustc", "--locked", "--manifest-path"])
+        .arg(manifest)
+        .args([
+            "-p",
+            package,
+            "--lib",
+            "--target",
+            target,
+            "--profile",
+            profile,
+            "--crate-type",
+            "staticlib,cdylib",
+            "--message-format=json-render-diagnostics",
+        ])
+        .args(offline.then_some("--offline"));
+    let mut archive = None;
+    let mut metadata = None;
+    for path in
+        super::output::package_artifacts(ctx, command, Some(package), library, &[".a", ".dylib"])
+            .await?
+    {
+        match path.extension().and_then(std::ffi::OsStr::to_str) {
+            Some("a") => archive = Some(path),
+            Some("dylib") => metadata = Some(path),
+            _ => {}
+        }
+    }
+    Ok((
+        archive
+            .ok_or_else(|| TaskError::operation("Cargo did not produce an Apple static library"))?,
+        metadata.ok_or_else(|| {
+            TaskError::operation("Cargo did not produce a UniFFI dynamic library")
+        })?,
+    ))
 }
 
 async fn build_slices(

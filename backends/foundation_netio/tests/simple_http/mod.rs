@@ -82,3 +82,5 @@ mod url_query_tests;
 mod url_scheme_tests;
 mod url_tests;
 mod url_trace_tests;
+
+mod wire_serde_tests;

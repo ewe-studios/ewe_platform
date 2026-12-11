@@ -1,0 +1,7 @@
+[bindings.kotlin]
+package_name = "ewe.fixture.framehost.hello"
+cdylib_name = "hello_android_app"
+
+[bindings.swift]
+module_name = "EweHelloCore"
+ffi_module_name = "EweHelloCoreFFI"

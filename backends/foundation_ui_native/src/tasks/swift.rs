@@ -1,4 +1,7 @@
 //! Bind the isolated starter project to a verified Swift package.
+
+mod application;
+pub use application::{RustSwiftFramework, SwiftBinding, SwiftBuild};
 use foundation_tasks::{TaskError, TaskResult};
 use regex::{NoExpand, Regex};
 use serde::Deserialize;

@@ -167,6 +167,16 @@ Keep release instructions pinned to the installer that provides those options.
 A wildcard bind selects interfaces. The advertised endpoint names the server for certificate verification.
 A specific advertised endpoint lets a managed wildcard listener bind while preserving its certificate identity.
 
+## Enrollment command boundary
+
+The boundary check rejects duration construction in the command adapter.
+Keep seconds in the command arguments. Convert them in native enrollment.
+The existing duration-based enrollment method serves both paths.
+
+## Vault Transit workflow output
+
+A short-reading pipeline can close before the shell writes all captured output.
+The workflow now checks the captured string directly.
 ## Readiness on a WireGuard route
 
 A user-space WireGuard stream has no operating-system socket descriptor.

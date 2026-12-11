@@ -1,0 +1,5 @@
+error: specify the view name with either name or const NAME
+ --> tests/trybuild/action/fail_16_view_name_conflict.rs:5:24
+  |
+5 | #[view_defaults(name = "override")]
+  |                        ^^^^^^^^^^

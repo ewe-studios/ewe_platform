@@ -45,7 +45,7 @@ pub use foundation_macros::{
     http_patch as patch, http_post as post, http_put as put,
 };
 #[cfg(not(target_family = "wasm"))]
-pub use native::serve::Serve;
-pub use shared::router::Route;
+pub use native::serve::{Connection, Serve};
 pub use shared::router::{delete, get, head, options, patch, post, put};
+pub use shared::router::{Route, RouterHandle, WeakRouterHandle};
 pub use shared::serve::{ConnectionResult, ServeOutcome};

@@ -1589,6 +1589,7 @@ dependencies = [
  "foundation_reactor",
  "futures-core",
  "futures-lite",
+ "http",
  "js-sys",
  "libc",
  "memchr",

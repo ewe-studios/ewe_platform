@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hello mobile layout preview</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px; color: #352347; background: #fff; font: 16px/1.4 system-ui, sans-serif; }
+  main { display: flex; gap: 20px; flex-wrap: wrap; }
+  figure { margin: 0; max-width: 100%; }
+  figcaption { margin: 0 0 10px; font-size: 14px; font-weight: 650; }
+  .screen { width: 390px; max-width: calc(100vw - 56px); min-height: 560px; padding: 55px 20px 36px; border: 1px solid #ded3df; border-radius: 34px; background: #faf6f9; position: relative; }
+  .narrow { width: 320px; }
+  .screen + .screen { margin-left: 0; }
+  .screen::before { content: ""; position: absolute; top: 16px; left: 50%; width: 76px; height: 7px; transform: translateX(-50%); border-radius: 20px; background: #352347; }
+  .android::before { width: 9px; height: 9px; }
+  .screen::after { content: ""; position: absolute; bottom: 12px; left: 50%; width: 86px; height: 4px; transform: translateX(-50%); border-radius: 20px; background: #8e7e93; }
+  .panel { border-radius: 28px; background: #e8dcfb; }
+  .local { padding: 24px; font-size: 45px; line-height: 1.16; text-align: center; }
+  .server { margin-top: 16px; padding: 24px; }
+  .greeting { margin: 0; font-size: 28px; line-height: 1.25; overflow-wrap: anywhere; }
+  button { display: inline-flex; min-height: 48px; align-items: center; justify-content: center; margin-top: 12px; border: 0; padding: 0 20px; border-radius: 24px; color: #fff; background: #352347; font: 650 15px/1.3 system-ui, sans-serif; text-align: center; white-space: normal; }
+  @media (max-width: 370px) { body { padding: 16px; } .screen { max-width: calc(100vw - 32px); } }
+</style>
+<main>
+  <figure>
+    <figcaption>iPhone · short greeting</figcaption>
+    <div class="screen">
+      <div class="panel local">hello</div>
+      <div class="panel server">
+        <p class="greeting">hello after refresh</p>
+        <button type="button">Refresh greeting</button>
+      </div>
+    </div>
+  </figure>
+  <figure>
+    <figcaption>Android · long greeting at narrow width</figcaption>
+    <div class="screen narrow android">
+      <div class="panel local">hello</div>
+      <div class="panel server">
+        <p class="greeting">hello from the server. This longer greeting should wrap across several lines and stay clear of the panel edges.</p>
+        <button type="button">Refresh greeting</button>
+      </div>
+    </div>
+  </figure>
+</main>
+</html>

@@ -13,9 +13,11 @@ public final class HelloActivity extends Activity {
         super.onCreate(state);
 
         final TextView greeting = new TextView(this);
+        greeting.setId(R.id.greeting);
         greeting.setText("hello");
 
         final Button refresh = new Button(this);
+        refresh.setId(R.id.refresh_greeting);
         refresh.setText("Refresh greeting");
         refresh.setAllCaps(false);
         refresh.setOnClickListener(view -> greeting.setText("hello after refresh"));

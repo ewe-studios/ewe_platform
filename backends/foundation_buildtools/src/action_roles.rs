@@ -47,10 +47,11 @@ pub fn emit_action_roles_with(explicit: [bool; 3]) {
     let os = std::env::var("CARGO_CFG_TARGET_OS").expect("Cargo supplies the target OS");
     let families =
         std::env::var("CARGO_CFG_TARGET_FAMILY").expect("Cargo supplies the target family");
-    let roles = resolve_roles(explicit, &os, &families);
-    for (name, enabled) in ["browser", "mobile", "server", "host"]
+    let [browser, mobile, server, host] = resolve_roles(explicit, &os, &families);
+    let desktop = host && matches!(os.as_str(), "linux" | "macos" | "windows");
+    for (name, enabled) in ["browser", "mobile", "server", "host", "desktop"]
         .into_iter()
-        .zip(roles)
+        .zip([browser, mobile, server, host, desktop])
     {
         println!("cargo::rustc-check-cfg=cfg(ewe_action_{name})");
         if enabled {
