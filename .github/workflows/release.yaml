@@ -27,6 +27,10 @@ on:
         description: Build and verify only the sandbox packages
         type: boolean
         default: false
+      sandbox_preset_run:
+        description: Optional producer run with the sandbox-preset-inputs artifact for a sandbox rehearsal
+        type: string
+        default: ""
       linked_firecracker_preview:
         description: Verify the linked Linux Firecracker preview. Requires sandbox_only.
         type: boolean
@@ -354,23 +358,52 @@ jobs:
     needs: [sandbox-plan, sandbox]
     if: ${{ inputs.sandbox_only || startsWith(github.ref, 'refs/tags/agent_sandbox-v') }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4.4.0
         with:
           submodules: false
       - uses: actions/download-artifact@v8
         with:
-          pattern: sandbox-recipe-assets-*
           path: dist
           merge-multiple: true
+      - name: Download the selected preset producer output
+        if: inputs.sandbox_preset_run != ''
+        uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.sandbox_preset_run }}
+          name: sandbox-preset-inputs
+          path: preset-inputs
       - name: Verify the archive checksums and write the catalog
         env:
+          PRESET_RUN: ${{ inputs.sandbox_preset_run }}
           SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
         run: |
           toolchain=$(cat ci/release-rust-toolchain)
           rustup toolchain install "$toolchain" --profile minimal --no-self-update
-          cargo "+$toolchain" run --locked --profile uat -p foundation_ci -- \
-            sandbox-release-catalog --dir dist --tag "$SANDBOX_TAG"
+          args=()
+          if [[ -n "$PRESET_RUN" ]]; then
+            test -f preset-inputs/presets.json
+            shopt -s nullglob dotglob
+            for file in preset-inputs/archives/*; do
+              test -f "$file" && test ! -L "$file" || exit 1
+              ln "$file" "dist/${file##*/}"
+            done
+            args=(--preset-manifest preset-inputs/presets.json)
+          fi
+          ci=(cargo "+$toolchain" run --locked --profile uat -p foundation_ci --)
+          "${ci[@]}" sandbox-release-catalog --dir dist --tag "$SANDBOX_TAG" "${args[@]}"
+          "${ci[@]}" attach-binaries --verify-sandbox --dir dist --tag "$SANDBOX_TAG"
+      - name: Keep the verified preset archives for the install test
+        if: inputs.sandbox_preset_run != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: sandbox-preset-archives
+          path: preset-inputs/archives/*
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v7
         with:
           name: sandbox-release-catalog

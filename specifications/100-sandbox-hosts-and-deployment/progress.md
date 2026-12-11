@@ -1871,3 +1871,10 @@ The operator accepts `--host-owner` and `--host-user` for named sandbox operatio
 Two Linux routing tests pass on Dark Tower.
 Two simulated control planes each create a sandbox named `build` under the same host name.
 Stopping one sandbox preserves the other route. The test uses separate host credentials.
+
+### Rehearse the candidate preset inventory
+
+The manual release workflow accepts a preset producer run. Its catalog task verifies the complete inventory before installation.
+The Dark Tower fixture supplied five preset rows and 38 release files.
+A clean Linux installation stored an exact copy of the candidate catalog.
+Four release tool tests pass. Public preset image references and the hosted producer remain open under issue #1889.

@@ -318,12 +318,24 @@ fn verify_preset_publication(
         .unwrap();
     assert!(generated.status.success(), "{generated:?}");
 
+    let verify = || {
+        Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+            .args(["attach-binaries", "--verify-sandbox", "--tag", tag, "--dir"])
+            .arg(dist)
+            .env_remove("GITHUB_REPOSITORY")
+            .output()
+            .unwrap()
+    };
+    let verified = verify();
+    assert!(verified.status.success(), "{verified:?}");
+
     let worker = dist.join("worker-x86_64.tar.gz");
     let checksum = worker.with_extension("gz.sha256");
     let sidecar = fs::read(&checksum).unwrap();
     fs::remove_file(&checksum).unwrap();
     assert!(!run(true, false).status.success());
     assert!(!upload.exists());
+    assert!(!verify().status.success());
     fs::write(&checksum, sidecar).unwrap();
 
     let catalog_path = dist.join(CATALOG_FILE);
@@ -374,6 +386,16 @@ fn verify_preset_publication(
     }
     let valid = run(true, false);
     assert!(valid.status.success(), "{valid:?}");
+    let mut extra = assets.clone();
+    extra.push(serde_json::json!({"name":"stale.tar.gz","digest":null,"state":"uploaded"}));
+    let state = serde_json::json!({"isDraft":false,"isPrerelease":false,"assets":extra});
+    fs::write(
+        tools.join("state.json"),
+        serde_json::to_vec(&state).unwrap(),
+    )
+    .unwrap();
+    let stale = run(true, false);
+    assert!(!stale.status.success(), "{stale:?}");
     let args = fs::read_to_string(upload).unwrap();
     for archive in records
         .iter()

@@ -1,0 +1,46 @@
+{
+  "manifest_version": 2,
+  "entries": [
+    {
+      "name": "local-model",
+      "version": "1.0.0",
+      "source": {
+        "kind": "cargo"
+      },
+      "deploy": {
+        "kind": "none"
+      },
+      "services": [
+        {
+          "name": "ai-agentrpc",
+          "command": [
+            "/usr/local/bin/ai_agentrpc",
+            "serve",
+            "--manifest",
+            "/opt/ewe/agent-serve.json"
+          ],
+          "cwd": "/tmp",
+          "endpoints": [
+            {
+              "kind": "tcp",
+              "address": "127.0.0.1:8080"
+            }
+          ],
+          "startup": {
+            "tcp": "127.0.0.1:8080",
+            "every": "250ms",
+            "timeout": "200ms",
+            "failures": 40
+          },
+          "readiness": {
+            "tcp": "127.0.0.1:8080",
+            "every": "250ms",
+            "timeout": "200ms",
+            "failures": 40
+          },
+          "restart": "never"
+        }
+      ]
+    }
+  ]
+}

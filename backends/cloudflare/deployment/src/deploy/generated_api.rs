@@ -194,7 +194,14 @@ impl GeneratedCloudflareApi {
         }
     }
 
-    async fn application(&self, name: &str) -> Result<Option<CcPublicApplication>, DeployError> {
+    /// Read the named application's configuration and placement counts from Cloudflare.
+    ///
+    /// # Errors
+    /// Returns an error if the provider refuses the lookup.
+    pub async fn application(
+        &self,
+        name: &str,
+    ) -> Result<Option<CcPublicApplication>, DeployError> {
         let list = public_list_applications_request(
             self.http.clone(),
             &PublicListApplicationsArgs {
