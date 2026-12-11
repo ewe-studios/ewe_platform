@@ -1439,3 +1439,9 @@ The required network check used a separate cache and verified a fresh download i
 The complete Linux runner returned success.
 Hosted jobs still supply native macOS and Windows tests and installed release archive boot.
 See [issue #1897](https://github.com/ewe-studios/ewe_platform/issues/1897).
+
+### Private header tracing
+
+A redacted header summary cannot protect raw lines logged during parsing.
+The parser now logs the validated field name. The server reader logs the number of headers.
+A captured trace test covers parsing in both directions.

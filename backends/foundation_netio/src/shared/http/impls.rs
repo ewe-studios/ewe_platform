@@ -3648,8 +3648,6 @@ where
 
             line_read_result?;
 
-            tracing::trace!("HeaderLine: {:?}", &line);
-
             if line.trim().is_empty()
                 && (line == "\n" || line == "\r\n" || line == "\n\n" || line.is_empty())
             {
@@ -3671,8 +3669,6 @@ where
 
             let line_parts: Vec<&str> = line.splitn(2, ':').collect();
 
-            tracing::trace!("HeaderLineParts: {:?}", &line_parts);
-
             // if its start with an invalid character then indicate error
             if line_parts.len() == 2 && line_parts[1].starts_with('\r') {
                 return Err(HttpReaderError::HeaderValueStartingWithCR);
@@ -3686,11 +3682,6 @@ where
             let (header_key, header_value) = if !line.contains(':') && last_header.is_some() {
                 (last_header.clone().unwrap(), line.clone())
             } else {
-                tracing::trace!(
-                    "HeaderLinePartsUnicodeTrim: {:?} -- {:?}",
-                    &line_parts[0],
-                    line_parts[1].trim_matches(|c: char| c.is_whitespace() || c.is_control()),
-                );
                 (line_parts[0].to_string(), line_parts[1].trim().to_string())
             };
 
@@ -3740,13 +3731,6 @@ where
                 }
             }
 
-            tracing::trace!("HeaderKey: {:?}", &header_key);
-            tracing::trace!(
-                "HeaderValue: {:?} -> trimmed: {:?}",
-                &header_value,
-                header_value.trim()
-            );
-
             if header_value.starts_with('\r') {
                 return Err(HttpReaderError::HeaderValueStartingWithCR);
             }
@@ -3788,9 +3772,7 @@ where
             // check if there is any funny business with headers
             // for header_value_part in header_value.split(','). {}
 
-            tracing::trace!("[2] HeaderKey: {:?}", &header_key);
-            tracing::trace!("[2] HeaderValue: {:?}", &header_value);
-
+            tracing::trace!(key = %header_key, "Parsed header");
             let actual_key = SimpleHeader::from(header_key);
 
             if let Some(values) = headers.get_mut(&actual_key) {
@@ -3800,10 +3782,8 @@ where
                 }
 
                 if NO_SPLIT_HEADERS.iter().any(|n| n == &actual_key) {
-                    tracing::trace!("[2] ExtendHeader: {:?}", &header_value);
                     values.push(header_value);
                 } else {
-                    tracing::trace!("[2] ExtendAndSplitHeader: {:?}", &header_value);
                     values.extend(header_value.split(',').map(|t| t.trim().into()));
                 }
 
@@ -3825,17 +3805,10 @@ where
             }
 
             if NO_SPLIT_HEADERS.iter().any(|n| n == &actual_key) {
-                tracing::trace!("[2] InsertHeader: {:?}", &header_value);
-
                 headers.insert(actual_key, vec![header_value]);
             } else {
                 let header_values: Vec<String> =
                     header_value.split(',').map(|t| t.trim().into()).collect();
-                tracing::trace!(
-                    "[2] InsertAndSplitHeader: {:?} -> values: {:?}",
-                    &header_value,
-                    &header_values
-                );
 
                 if let Some(allowed_max_value_count) = self.max_header_values_count {
                     if header_values.len() > allowed_max_value_count {
@@ -4508,7 +4481,7 @@ where
         let no_body = matches!(&self.state, HttpReadState::OnlyHeaders);
         tracing::trace!(
             "Current state of HttpResponseReader: {:?} -> should handle as no_body={}",
-            &self.state,
+            std::mem::discriminant(&self.state),
             no_body
         );
 
@@ -4841,7 +4814,7 @@ where
                         }
                     }
                 } else {
-                    tracing::trace!("Response has no body: {:?}", &headers);
+                    tracing::trace!("Response has no body: {:?}", RedactedHeaders(&headers));
                     self.state = HttpReadState::NoBody;
                     Some(Ok(IncomingResponseParts::Headers(headers)))
                 }
@@ -6351,7 +6324,7 @@ impl SimpleHttpBody {
         tracing::trace!(
             "FullBody: streaming body with potential max body size: {:?}, headers={:?}",
             &optional_max_body_size,
-            headers
+            RedactedHeaders(&headers)
         );
 
         #[allow(clippy::cast_possible_truncation)]
@@ -6393,7 +6366,7 @@ impl SimpleHttpBody {
     ) -> Result<SendSafeBody, SendableBoxedError> {
         tracing::trace!(
             "SseBody: returning SSE body iterator with headers={:?}",
-            headers
+            RedactedHeaders(&headers)
         );
         // A response with a Content-Length ends after that many bytes, even
         // when the server keeps the connection open for the next request.
@@ -6533,7 +6506,7 @@ impl BodyExtractor for SimpleHttpBody {
             Body::LineFeedBody(headers) => {
                 tracing::trace!(
                     "LineFeedBody: returning lineFeed body reader/iterator with headers={:?}",
-                    headers
+                    RedactedHeaders(&headers)
                 );
                 // Decode the content encoding before the line parser reads the
                 // bytes, never after it (issue #1220). With no content coding,
@@ -6568,7 +6541,7 @@ impl BodyExtractor for SimpleHttpBody {
                 Ok(self.extract_full(&headers, optional_max_body_size, stream))
             }
             Body::LimitedBody(content_length, headers) => {
-                tracing::trace!("LimitedBody: streaming limited content body with content_length: {:?}, headers={:?}", &content_length, headers);
+                tracing::trace!("LimitedBody: streaming limited content body with content_length: {:?}, headers={:?}", &content_length, RedactedHeaders(&headers));
 
                 if content_length == 0 {
                     tracing::trace!("LimitedBody: content length is 0");
@@ -6618,7 +6591,7 @@ impl BodyExtractor for SimpleHttpBody {
                 tracing::trace!(
                     "ChunkedBody: reading transfer_encoding={:?}, headers={:?}",
                     &transfer_encoding,
-                    &headers
+                    RedactedHeaders(&headers)
                 );
                 let chunked_iterator = Box::new(
                     SimpleHttpChunkIterator::new(transfer_encoding, headers, stream)

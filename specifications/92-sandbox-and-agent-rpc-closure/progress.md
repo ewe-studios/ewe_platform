@@ -2243,3 +2243,10 @@ The build, eight strict lint profiles and four WebAssembly profiles passed.
 All 13 Linux runtime profiles passed, with 4,661 tests and 13 source guard checks.
 The operator profile passed 666 tests, including the tampered discovery test.
 The installer profile passed 172 tests in the configured matrix.
+
+### Private HTTP parser traces
+
+The Windows parser test reads a request and response with a synthetic credential.
+Its captured trace contains parser activity and zero matches for the credential.
+The native publication test also emits 241 network trace events without the synthetic credential.
+See [issue 1923](https://github.com/ewe-studios/ewe_platform/issues/1923).
