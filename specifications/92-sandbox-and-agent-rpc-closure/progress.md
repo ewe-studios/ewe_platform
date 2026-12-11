@@ -1830,3 +1830,9 @@ A local check with Firefox 161.0.1 reproduces the launch refusal when the root p
 The same command opens its WebDriver Bidirectional Protocol (BiDi) port when its home is the private profile directory.
 The browser package passes the formatting check.
 [Browser issue](https://github.com/ewe-studios/ewe_platform/issues/1894) · [Hosted failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48615709404/job/149429314757)
+
+## Check the turn shutdown wake test
+
+The branch uses the wake counter name from main branch commit `3fc8f2444`.
+The source matches the main branch fix. That fix passes the focused Loom test and strict Clippy for the failing feature combination.
+[Shutdown wake issue](https://github.com/ewe-studios/ewe_platform/issues/1893) · [Hosted failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48615709404/job/149429314831)

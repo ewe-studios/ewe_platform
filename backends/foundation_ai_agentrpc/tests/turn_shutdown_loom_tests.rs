@@ -47,8 +47,8 @@ impl Wake for CountWakes {
 fn fire_reaches_a_waker_that_registers_during_the_fire() {
     loom::model(|| {
         let shutdown = TurnShutdown::default();
-        let wakes = Arc::new(CountWakes(AtomicUsize::new(0)));
-        let waker = Waker::from(Arc::clone(&wakes));
+        let wake_count = Arc::new(CountWakes(AtomicUsize::new(0)));
+        let waker = Waker::from(Arc::clone(&wake_count));
 
         let turn = loom::thread::spawn({
             let shutdown = shutdown.clone();
@@ -63,7 +63,7 @@ fn fire_reaches_a_waker_that_registers_during_the_fire() {
         fire.join().unwrap();
 
         assert!(
-            wakes.0.load(Ordering::SeqCst) > 0,
+            wake_count.0.load(Ordering::SeqCst) > 0,
             "a fire that races the registration must still wake the turn"
         );
     });

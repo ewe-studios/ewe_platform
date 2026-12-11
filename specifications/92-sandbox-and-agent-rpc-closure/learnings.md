@@ -1128,3 +1128,9 @@ The timeout can occur before Firefox opens its remote control port.
 In the Linux runner, Firefox refuses a root process with a home that belongs to a different user.
 Set the home for the Firefox child to its private profile directory.
 The launch keeps Chromium and the parent environment independent of this setting.
+
+## Give the wake counter a distinct name
+
+The Loom test checks that a shutdown signal wakes a task when registration and shutdown occur at the same time.
+Strict Clippy requires distinct local names for the wake counter and the waker.
+The wake counter name keeps the same count assertion.
