@@ -667,6 +667,7 @@ pub(super) async fn refresh_cloudflare(
         .await
 }
 
+#[cfg(feature = "native-lan")]
 async fn load_token(
     ctx: &Ctx,
     path: &std::path::Path,

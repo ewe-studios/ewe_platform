@@ -70,7 +70,11 @@ fn cloudflare_worker_preset_receives_modules_and_image() {
         CloudflarePresetDeployment::for_entry(&preset).expect("the Worker preset is Cloudflare");
     assert_eq!(deployment.target, PresetTarget::CloudflareWorker);
     assert_eq!(
-        deployment.modules.expect("the Worker modules").location,
+        deployment
+            .modules
+            .as_ref()
+            .expect("the Worker modules")
+            .location,
         "agent-rpc-worker.tar.gz"
     );
     assert_eq!(deployment.image.location, preset_image());
