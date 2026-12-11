@@ -1,6 +1,6 @@
 //! Run the package checks in the same Linux container as the hosted jobs.
 use crate::{
-    workspace::{capture, cargo_target_directory, local_mac_target, verify_local_target},
+    workspace::{capture, cargo_target_directory},
     CiEnvironment,
 };
 use clap::Args;
@@ -106,14 +106,8 @@ async fn target_mount(
     host: &CiEnvironment,
     platform: &str,
 ) -> Result<(String, Option<&'static str>), TaskError> {
-    if local_mac_target(&host.root).is_some() {
+    if cfg!(target_os = "macos") {
         let resolved = cargo_target_directory(ctx, &host.root).await?;
-        verify_local_target(&host.root, &resolved)?;
-        if host.text("CI_TARGET_VOLUME").is_some() {
-            return Err(TaskError::operation(
-                "Local Linux builds use the shared Cargo target. Remove CI_TARGET_VOLUME.",
-            ));
-        }
         let target = match platform {
             "linux/amd64" | "linux/amd64/v1" => "x86_64-unknown-linux-gnu",
             "linux/arm64" | "linux/arm64/v8" => "aarch64-unknown-linux-gnu",

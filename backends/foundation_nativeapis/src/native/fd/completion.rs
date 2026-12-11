@@ -54,7 +54,7 @@ pub use crate::native::poll::sys::unix::selector::uring_completion::SendCompleti
 /// A source of bytes the kernel has already read.
 ///
 /// Implemented by `RegisteredFd` and `FdRegistration`. On every backend except
-/// io_uring completion mode this is inert: [`Self::is_completion_source`]
+/// `io_uring` completion mode this is inert: [`Self::is_completion_source`]
 /// returns `false` and [`Self::take_completions`] returns nothing, because the
 /// bytes are still in the socket and the caller must `read` them.
 #[cfg(all(target_os = "linux", feature = "uring"))]
@@ -66,7 +66,7 @@ pub trait CompletionSource {
     /// WHAT: whether this fd delivers bytes through [`Self::take_completions`]
     /// rather than through `read(2)`.
     ///
-    /// HOW: true only when the reactor selected the io_uring completion backend
+    /// HOW: true only when the reactor selected the `io_uring` completion backend
     /// *and* this fd took the recv path (sockets do; pipes and eventfds do not,
     /// because `RECV` is a socket operation).
     ///

@@ -3,7 +3,13 @@ set -euo pipefail
 
 source_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 proof=$(cd "$source_dir/../.." && cargo build --locked --profile uat -p foundation_ci --bin foundation-ci --message-format=json \
-  | python3 -Ic 'import json,sys; print(next(e["executable"] for line in sys.stdin if (e:=json.loads(line)).get("executable")))')
+  | python3 -Ic 'import json,sys
+exe = None
+for line in sys.stdin:
+    event = json.loads(line)
+    if exe is None and event.get("executable"):
+        exe = event["executable"]
+print(exe)')
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 root="$work/repo"

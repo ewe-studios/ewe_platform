@@ -1937,3 +1937,15 @@ One contract test runs against the file adapter and the database adapter.
 Registration, enrollment, and WireGuard enrollment accept supplied stores.
 The native command still selects the file stores at startup.
 CI runs the `host-registry-db-tests` feature on each operating system.
+
+### Concurrent grants from independent client registries
+
+The grant operation stores the complete email set in the policy's one Durable Object.
+Each grant writes its exact email to that durable set with a conditional write before it changes Cloudflare.
+A bounded reconcile loop applies the complete set and repeats when another grant changes the set.
+The policy update keeps every existing selector and every original restriction.
+An interrupted provider call leaves its email in the durable set. The next grant applies it.
+The direct client-side policy writer is removed, so administration has one route.
+A test runs two independent coordinators over one store with two new emails.
+It reads back both emails and every original restriction.
+Checks: the grant tests and the deployment personal-access tests pass on Dark Tower. The pre-fix algorithm loses one email in the same test.

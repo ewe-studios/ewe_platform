@@ -33,6 +33,13 @@ binaries and attaches them to that GitHub release.
 
 - `CARGO_REGISTRY_TOKEN`: crates.io API token with publish rights for every
   crate in the workspace. Required.
+- `OP_SERVICE_ACCOUNT_TOKEN`: 1Password service account token for the
+  `ewe-platform-release-signer` account. The token reads the release signing
+  key from the `ewe-platform-release` vault. Required for a tagged release.
+- `RELEASE_SIGNING_KEY_OP_REF`: repository variable with the 1Password item
+  reference. The value is
+  `op://ewe-platform-release/ewe-platform-release-signing-key`. Required for a
+  tagged release.
 - The GitHub App behind `EWE_RUNNER_REGISTRA_CLIENT_ID` and
   `EWE_RUNNER_REGISTRA_PRIVATE_KEY` (the one that registers VM runners). The
   release job mints a short-lived token from it, so the app needs
@@ -41,6 +48,19 @@ binaries and attaches them to that GitHub release.
   If minting fails, the job warns and falls back to `GITHUB_TOKEN`, and GitHub
   then runs no workflows for what that token creates: the release PR would
   get no CI, and the `ewe_platform-v*` tag would not start `release.yaml`.
+
+## Signed release manifests
+
+Tagged `agent_sandbox-v*` and `ewe_platform-v*` releases include
+`operator-release.json` and `operator-release.json.sig`.
+The release job builds the manifest, signs it with the ML-DSA-65 key in
+1Password, verifies the signature, and uploads both files.
+The job fails when `OP_SERVICE_ACCOUNT_TOKEN` or
+`RELEASE_SIGNING_KEY_OP_REF` is absent.
+
+See [Release signing](release-signing.md) for the one-time key setup, the
+manual signing commands, the verification steps, and the key rotation steps.
+
 
 ## Notes
 
