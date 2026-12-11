@@ -242,11 +242,11 @@ enum HostCommand {
 // Clippy sees the profiles that never read it and asks for a reference.
 #[allow(clippy::needless_pass_by_value)]
 fn host_command(command: HostCommand, runtime: Runtime) -> i32 {
-    #[cfg(not(all(feature = "firecracker", target_os = "linux")))]
-    let _ = runtime;
-
     use crate::shared::host::{HostConfig, SandboxHost};
     use foundation_context::Ctx;
+
+    #[cfg(not(all(feature = "firecracker", target_os = "linux")))]
+    let _ = runtime;
 
     let ctx = Ctx::host();
     let env = match foundation_core::env::system(&ctx) {

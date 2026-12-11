@@ -19,10 +19,12 @@ use crate::host_client::{
     NativeHttpsRegistration,
 };
 use crate::host_client::{
-    FileHostCredentials, FileHostRegistry, HostEndpoint, HostName, HostRegistry, HostSession,
-    HostTransport, NamedHostClient, NamedHostError, NamedHostServices, RegisteredHost,
+    FileHostCredentials, FileHostRegistry, HostEndpoint, HostName, HostSession, HostTransport,
+    NamedHostClient, NamedHostError, NamedHostServices, RegisteredHost,
 };
-use crate::project_deploy::{connect_cloudflare_host, tasks::read_private_token};
+use crate::project_deploy::connect_cloudflare_host;
+#[cfg(feature = "native-lan")]
+use crate::project_deploy::tasks::read_private_token;
 use crate::shared::host::SandboxHost;
 use crate::shared::limits::SandboxLimits;
 
@@ -531,6 +533,9 @@ async fn read_enrollment_stdin(
         .map_err(|_| NamedHostError::InvalidEnrollmentInvitation)?
 }
 
+// The native-LAN profile awaits inside this function. The Cloudflare-only
+// profile has no await, but it keeps the same async call shape.
+#[allow(clippy::unused_async)]
 pub(super) async fn register_cloudflare(
     ctx: Ctx,
     name: HostName,
@@ -603,6 +608,7 @@ pub(super) async fn refresh_cloudflare(
         .await
 }
 
+#[cfg(feature = "native-lan")]
 async fn load_token(
     ctx: &Ctx,
     path: &std::path::Path,
