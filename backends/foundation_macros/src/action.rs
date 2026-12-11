@@ -55,24 +55,23 @@ fn view_defaults_checked(attr: TokenStream, item: TokenStream) -> syn::Result<To
         ));
     }
     if !explicit_name {
-        let name = match name {
-            Some(name) => name,
-            None => {
-                let Type::Path(path) = implementation.self_ty.as_ref() else {
-                    return Err(Error::new_spanned(
-                        &implementation.self_ty,
-                        "specify name for a view without a named type",
-                    ));
-                };
-                let ident = &path
-                    .path
-                    .segments
-                    .last()
-                    .expect("type path has a segment")
-                    .ident;
-                let value = crate::connectrpc_service::to_snake_case(&ident.unraw().to_string());
-                LitStr::new(&value.to_lowercase(), ident.span())
-            }
+        let name = if let Some(name) = name {
+            name
+        } else {
+            let Type::Path(path) = implementation.self_ty.as_ref() else {
+                return Err(Error::new_spanned(
+                    &implementation.self_ty,
+                    "specify name for a view without a named type",
+                ));
+            };
+            let ident = &path
+                .path
+                .segments
+                .last()
+                .expect("type path has a segment")
+                .ident;
+            let value = crate::connectrpc_service::to_snake_case(&ident.unraw().to_string());
+            LitStr::new(&value.to_lowercase(), ident.span())
         };
         implementation.items.push(syn::parse_quote!(
             const NAME: &'static str = #name;

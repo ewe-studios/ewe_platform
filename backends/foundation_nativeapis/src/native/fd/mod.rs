@@ -313,7 +313,7 @@ impl FdRegistration {
     ///
     /// WHAT: read up to `buf.len()` bytes from `fd`, nonblocking.
     ///
-    /// HOW: in io_uring completion mode the kernel has already read the bytes,
+    /// HOW: in `io_uring` completion mode the kernel has already read the bytes,
     /// so this copies them out of the inbox — **no syscall**. On every other
     /// backend it issues an ordinary `read(2)`. Both report end-of-stream as
     /// `Ok(0)` and "nothing available" as `WouldBlock`, so a caller's loop is
@@ -334,14 +334,6 @@ impl FdRegistration {
     pub fn read_bytes(&self, fd: RawFd, buf: &mut [u8]) -> io::Result<usize> {
         use completion::CompletionSource;
 
-        if !self.is_completion_source() {
-            return Self::read_syscall(fd, buf);
-        }
-
-        if buf.is_empty() {
-            return Ok(0);
-        }
-
         /// What the head of the staging queue yielded, decided before the queue
         /// is mutated so the borrow of the head buffer has already ended.
         enum Step {
@@ -350,6 +342,14 @@ impl FdRegistration {
             Eof,
             Failed,
             Empty,
+        }
+
+        if !self.is_completion_source() {
+            return Self::read_syscall(fd, buf);
+        }
+
+        if buf.is_empty() {
+            return Ok(0);
         }
 
         let mut guard = self.staged.lock().expect("staged reads lock poisoned");
@@ -432,11 +432,11 @@ impl FdRegistration {
         if n < 0 {
             return Err(io::Error::last_os_error());
         }
-        Ok(n as usize)
+        Ok(n.cast_unsigned())
     }
 
     /// WHY: the SEND mirror of [`read_bytes`](Self::read_bytes) — the write half
-    /// of Decision 14 F4 (F49). On an io_uring completion socket the bytes are
+    /// of Decision 14 F4 (F49). On an `io_uring` completion socket the bytes are
     /// copied into a pool buffer and submitted as `IORING_OP_SEND` with **no
     /// `write(2)`**; on every other fd it degrades to `write(2)`, exactly as
     /// `read_bytes` degrades to `read(2)`.
@@ -572,7 +572,7 @@ impl FdRegistration {
         if n < 0 {
             return Err(io::Error::last_os_error());
         }
-        Ok(n as usize)
+        Ok(n.cast_unsigned())
     }
 }
 
@@ -772,7 +772,7 @@ impl<T: AsRawFd> RegisteredFd<T> {
     }
 
     /// WHY: the one call a transport changes to adopt completion mode. In
-    /// io_uring completion mode the bytes are copied out of the kernel-filled
+    /// `io_uring` completion mode the bytes are copied out of the kernel-filled
     /// inbox with **no syscall**; on every other backend this is `read(2)`.
     ///
     /// WHAT: read up to `buf.len()` bytes, nonblocking.
@@ -819,6 +819,12 @@ impl<T: AsRawFd> RegisteredFd<T> {
 
     /// Zero-copy send: like [`send_bytes`](Self::send_bytes) but via
     /// `IORING_OP_SEND_ZC` (F50 Part C). See [`FdRegistration::send_bytes_zc`].
+    ///
+    /// # Errors
+    /// Returns the socket's `io::Error` when the send fails.
+    ///
+    /// # Panics
+    /// Panics when the inner descriptor is already taken.
     #[cfg(all(target_os = "linux", feature = "uring"))]
     pub fn send_bytes_zc(&self, data: &[u8]) -> io::Result<usize> {
         let fd = self
@@ -832,6 +838,12 @@ impl<T: AsRawFd> RegisteredFd<T> {
     /// Zero-copy send from an owned [`ProvidedBuf`] — the true zero-copy relay
     /// (F50 Part C tail). No pool copy; the buffer's RECV-ring memory goes
     /// straight to `IORING_OP_SEND_ZC`. See [`FdRegistration::send_bytes_zc_direct`].
+    ///
+    /// # Errors
+    /// Returns the socket's `io::Error` when the send fails.
+    ///
+    /// # Panics
+    /// Panics when the inner descriptor is already taken.
     #[cfg(all(target_os = "linux", feature = "uring"))]
     pub fn send_bytes_zc_direct(
         &self,

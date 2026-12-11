@@ -207,7 +207,7 @@ impl<T: AsRawFd + Read + Write> CompletionSocket<T> {
         )
     }
 
-    /// The per-backend registration. On Linux with io_uring, `arm_completion`
+    /// The per-backend registration. On Linux with `io_uring`, `arm_completion`
     /// selects multishot `RECV`; otherwise a plain registration. Off Linux the
     /// flag is irrelevant — there is no completion inbox — so both register
     /// plainly and reads stay `read(2)`.
