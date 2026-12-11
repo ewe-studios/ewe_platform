@@ -172,10 +172,9 @@ esac
     let args = fs::read_to_string(&upload).unwrap();
     for name in [amd, arm, "operator.tar.gz"] {
         assert!(args.lines().any(|arg| Path::new(arg) == dist.join(name)));
-        assert!(
-            args.lines()
-                .any(|arg| Path::new(arg) == dist.join(format!("{name}.sha256")))
-        );
+        assert!(args
+            .lines()
+            .any(|arg| Path::new(arg) == dist.join(format!("{name}.sha256"))));
     }
 
     verify_sandbox_publication(tools, &dist, &upload, write_asset, run);
@@ -283,11 +282,9 @@ fn verify_sandbox_publication(
     assert_eq!(fs::read_to_string(&state).unwrap(), complete);
     let args = fs::read_to_string(upload).unwrap();
     let already_uploaded = assets[0].split('"').nth(3).unwrap();
-    assert!(
-        !args
-            .lines()
-            .any(|arg| Path::new(arg) == dist.join(already_uploaded))
-    );
+    assert!(!args
+        .lines()
+        .any(|arg| Path::new(arg) == dist.join(already_uploaded)));
 
     fs::remove_file(upload).unwrap();
     let idempotent = run(true, true);
@@ -304,7 +301,7 @@ fn verify_preset_publication(
     upload: &std::path::Path,
     run: impl Fn(bool, bool) -> std::process::Output,
 ) {
-    use foundation_sandbox_release::{CATALOG_FILE, Catalog};
+    use foundation_sandbox_release::{Catalog, CATALOG_FILE};
     use sha2::{Digest, Sha256};
     use std::{fs, path::Path, process::Command};
 
@@ -497,7 +494,7 @@ fn sandbox_catalog_task_writes_verified_recipe_assets() {
 #[test]
 fn sandbox_catalog_task_verifies_preset_archives_before_replacement() {
     use foundation_sandbox_release::{
-        CATALOG_FILE, GUEST_ARCHITECTURES, KERNEL_DRIVERS, RELEASE_GUESTS, kernel_archive,
+        kernel_archive, CATALOG_FILE, GUEST_ARCHITECTURES, KERNEL_DRIVERS, RELEASE_GUESTS,
     };
     use std::{fs, process::Command};
 
@@ -571,9 +568,9 @@ fn preset_fixture_records(
     tag: &str,
 ) -> Vec<foundation_sandbox_release::preset::PresetEntry> {
     use foundation_sandbox_release::preset::{
-        AGENT_RPC_BASE, PresetArtifact, PresetArtifacts, PresetEntry,
+        PresetArtifact, PresetArtifacts, PresetEntry, AGENT_RPC_BASE,
     };
-    use foundation_sandbox_release::{GUEST_ARCHITECTURES, KernelDriver, kernel_archive};
+    use foundation_sandbox_release::{kernel_archive, KernelDriver, GUEST_ARCHITECTURES};
 
     GUEST_ARCHITECTURES
         .into_iter()
@@ -600,6 +597,7 @@ fn preset_fixture_records(
                 });
             }
             artifacts.into_iter().map(move |artifacts| PresetEntry {
+                program: None,
                 base: AGENT_RPC_BASE.into(),
                 arch,
                 artifacts,

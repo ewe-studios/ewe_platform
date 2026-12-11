@@ -1820,3 +1820,14 @@ This run covered one identity and one Worker. Two-Worker isolation and the workl
 Native Windows passed a module upload that continued for more than six seconds.
 A stalled source returned its idle error. An active source also stopped at its configured total deadline.
 See [issue 1926](https://github.com/ewe-studios/ewe_platform/issues/1926).
+
+### Feature 06 second program preset
+
+The version 5 catalog declares a project file, command arguments, and a port.
+The preview client and host check the same program recipe before activation.
+Dark Tower used the existing Python identity service and a digest-pinned Docker image.
+Both the command selector and the versioned Sandboxfile returned `service-preset` through the saved service route.
+The second deployment retained the first sandbox identifier. The operator removed the sandbox after verification.
+The public 0.0.9 catalog contains the standard guest images and kernels.
+The prepared preset catalog remains separate.
+[Program guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-program-preset.md)
