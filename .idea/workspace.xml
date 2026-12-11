@@ -161,7 +161,6 @@
     <cargoProject FILE="$PROJECT_DIR$/target/debug/build/ewe_platform-f47cd2b1653b1778/out/templates/api-app/Cargo.toml" />
     <cargoProject FILE="$PROJECT_DIR$/target/debug/build/ewe_platform-f47cd2b1653b1778/out/templates/static-html-app/Cargo.toml" />
     <cargoProject FILE="$PROJECT_DIR$/target/debug/build/ewe_platform-f47cd2b1653b1778/out/templates/web-app/Cargo.toml" />
-    <cargoProject FILE="$PROJECT_DIR$/tools/dawn/third_party/protobuf/rust/release_crates/Cargo.toml" />
   </component>
   <component name="ChangeListManager">
     <list default="true" id="31f3c09f-c47f-45de-bf8d-e264887aa698" name="Changes" comment="">

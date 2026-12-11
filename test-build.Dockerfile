@@ -25,9 +25,6 @@ RUN mkdir -p /tools && \
     ./emsdk install latest && \
     ./emsdk activate latest
 
-# Setup dawn
-RUN git clone --depth=1 https://github.com/google/dawn.git /tools/dawn
-
 # Configure cargo to use clang with mold linker (platform-specific)
 RUN if [ "$TARGETPLATFORM" = "linux/arm64" ]; then \
         mkdir -p /root/.cargo && \
@@ -44,8 +41,7 @@ COPY . .
 
 # Create tools directory with symlinks to match .cargo/config.toml paths
 RUN mkdir -p tools && \
-    ln -sf /tools/emsdk tools/emsdk && \
-    ln -sf /tools/dawn tools/dawn
+    ln -sf /tools/emsdk tools/emsdk
 
 # Set environment variables for build
 ENV EMSDK_DIR=/tools/emsdk
