@@ -189,6 +189,39 @@ pub trait HostCredentials: Send + Sync {
     }
 }
 
+/// Store private host credentials independently of route and deployment records.
+#[async_trait]
+pub trait HostCredentialStore: HostCredentials {
+    /// Save a new private value and return its opaque reference.
+    ///
+    /// # Errors
+    /// Returns an error when the store cannot create the value.
+    async fn insert(&self, ctx: &Ctx, value: &Secret) -> Result<String, NamedHostError>;
+
+    /// Replace a value only if the caller still holds the current revision.
+    ///
+    /// # Errors
+    /// Returns an error for stale credentials, a missing reference, or a storage failure.
+    async fn replace_if_current(
+        &self,
+        ctx: &Ctx,
+        reference: &str,
+        expected: &Secret,
+        next: &Secret,
+    ) -> Result<(), NamedHostError>;
+
+    /// Remove one value only if it still equals the expected revision.
+    ///
+    /// # Errors
+    /// Returns an error for stale credentials, a missing reference, or a storage failure.
+    async fn remove_if_current(
+        &self,
+        ctx: &Ctx,
+        reference: &str,
+        expected: &Secret,
+    ) -> Result<(), NamedHostError>;
+}
+
 /// An authenticated connection to a control plane.
 pub struct HostSession {
     /// The control plane identity that the connection verifies.

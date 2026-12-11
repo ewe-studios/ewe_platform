@@ -1842,3 +1842,11 @@ Both users created a container sandbox, ran a command, and received their own ex
 Both users stopped their sandbox. The protected list then returned zero entries.
 The deployment allowed one running container, so the checks ran in sequence.
 Issue #1935 tracks concurrent writes from independently copied registries.
+
+### Personal Cloudflare grants and credential storage
+
+The library verifies the signed caller email and computes the personal host key.
+On Linux, two concurrent grant requests retained both emails.
+After an interrupted provider update, a new coordinator recovered the pending grant.
+A native credential store rejected stale replacements and removals.
+The hosted grant route and independent client sign-ins still need a live test.

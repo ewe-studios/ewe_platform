@@ -419,3 +419,23 @@ fn the_private_store_rejects_a_file_with_inherited_permissions() {
         ));
     });
 }
+
+#[test]
+fn stale_credential_updates_preserve_the_latest_native_sign_in() {
+    use foundation_sandbox::host_client::{HostCredentialStore, NamedHostError};
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        let directory = TestDirectory::new(&ctx);
+        let files = NativeFs::new(&directory.0).expect("open credential directory");
+        let private = FileHostCredentials::new(files, &SandboxLimits::default());
+        let original = Secret::new("first sign-in");
+        let next = Secret::new("renewed sign-in");
+        let reference = private.insert(&ctx, &original).await.expect("save");
+        private.replace_if_current(&ctx, &reference, &original, &next).await.expect("renew");
+        assert!(matches!(private.remove_if_current(&ctx, &reference, &original).await, Err(NamedHostError::CredentialChanged)));
+        assert!(matches!(private.replace_if_current(&ctx, &reference, &original, &original).await, Err(NamedHostError::CredentialChanged)));
+        assert_eq!(private.read(&reference).await.expect("read").expose(), next.expose());
+        private.remove_if_current(&ctx, &reference, &next).await.expect("remove");
+        assert!(private.read(&reference).await.is_err());
+    });
+}

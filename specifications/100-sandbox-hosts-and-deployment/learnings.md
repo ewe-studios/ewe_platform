@@ -1267,3 +1267,10 @@ A successful sandbox list proves that Access accepted a credential. It does not 
 Match the allowed login against the exact Access application, intended email, and callback time.
 An isolated browser profile and separate client directory allowed the second user to choose their own account.
 Cloudflare accepted a policy update with a stale conditional request header. Use one authoritative registry for grants.
+
+### Recover after the provider accepts a grant
+
+A provider can accept an email before its response reaches the Worker.
+Persist the email before the request. On restart, verify or repeat that update before accepting the next grant.
+A private sign-in can also change while a client waits for a renewal response.
+The credential store compares the saved value before replacing or removing it. A stale request preserves the latest sign-in.
