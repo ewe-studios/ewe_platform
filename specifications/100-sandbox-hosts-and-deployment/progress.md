@@ -1878,3 +1878,9 @@ The manual release workflow accepts a preset producer run. Its catalog task veri
 The Dark Tower fixture supplied five preset rows and 38 release files.
 A clean Linux installation stored an exact copy of the candidate catalog.
 Four release tool tests pass. Public preset image references and the hosted producer remain open under issue #1889.
+
+### Compile the policy provider in the agent Worker
+
+The generated Cloudflare clients use the Worker fetch transport on WebAssembly. Native hosts keep their threaded transport.
+The complete sandbox Worker compiles with the typed Cloudflare Access client.
+Five generator tests and three native provider tests pass. See issue #1952.

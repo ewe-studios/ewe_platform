@@ -25,4 +25,6 @@ pub mod common;
 #[cfg(not(target_family = "wasm"))]
 pub mod kms;
 pub mod openapi;
+/// Native specification downloads use a subprocess and a local directory.
+#[cfg(not(target_family = "wasm"))]
 pub mod standard;

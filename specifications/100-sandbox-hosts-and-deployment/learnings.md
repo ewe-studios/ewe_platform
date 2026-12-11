@@ -1299,3 +1299,9 @@ A host name alone cannot distinguish these routes.
 A verified catalog can refer to a private test registry.
 Checking its archive inventory proves local file integrity. Public installation also requires a reachable image registry.
 A draft release can retain a file from a previous upload. Check the complete remote inventory before publication.
+
+### Select transports for the complete Worker
+
+Cargo combines dependency features across the application. Native networking in one provider selected a threaded executor throughout the Worker.
+A standalone provider build missed this conflict. The combined agent Worker exposed it.
+Preserve each group's optional adapters when the generator rewrites its feature list.

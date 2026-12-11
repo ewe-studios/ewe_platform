@@ -1063,7 +1063,21 @@ pub fn rewrite_umbrella_for_split_str(
     // Each group feature now enables its crate. The `<provider>_<group>` key
     // stays exactly the same name callers already pass.
     for (feature, crate_name, _) in &group_entries {
-        set_feature(features, feature, str_array(&[format!("dep:{crate_name}")]));
+        let mut entries = vec![format!("dep:{crate_name}")];
+        // Retain the optional adapters used by hand-written calls in this group.
+        if let Some(existing) = features.get(feature).and_then(toml_edit::Item::as_array) {
+            let generated_prefix = format!("dep:foundation_{provider_feature}_");
+            entries.extend(
+                existing
+                    .iter()
+                    .filter_map(|value| value.as_str())
+                    .filter(|value| {
+                        value.starts_with("dep:") && !value.starts_with(&generated_prefix)
+                    })
+                    .map(str::to_string),
+            );
+        }
+        set_feature(features, feature, str_array(&entries));
     }
 
     // Drop stale group features whose group no longer exists.
@@ -1313,17 +1327,34 @@ pub fn group_crate_manifest(
     )
     .unwrap();
     writeln!(manifest, "foundation_macros = {{ workspace = true }}").unwrap();
-    writeln!(
-        manifest,
-        "foundation_netio = {{ path = \"../../foundation_netio\", version = \"{netio}\", default-features = false, features = [\"ssl\", \"multi\"] }}"
-    )
-    .unwrap();
     writeln!(manifest, "serde = {{ workspace = true }}").unwrap();
     writeln!(manifest, "serde_json = {{ workspace = true }}").unwrap();
     // The generated module derives `foundation_macros::JsonHash`, whose
     // expansion uses `sha2` for the digest and `base85rs` for the encoding.
     writeln!(manifest, "base85rs = \"0.1\"").unwrap();
     writeln!(manifest, "sha2 = {{ workspace = true }}").unwrap();
+    writeln!(manifest).unwrap();
+    writeln!(
+        manifest,
+        "[target.'cfg(not(target_family = \"wasm\"))'.dependencies]"
+    )
+    .unwrap();
+    writeln!(
+        manifest,
+        "foundation_netio = {{ path = \"../../foundation_netio\", version = \"{netio}\", default-features = false, features = [\"ssl\", \"multi\"] }}"
+    )
+    .unwrap();
+    writeln!(manifest).unwrap();
+    writeln!(
+        manifest,
+        "[target.'cfg(target_family = \"wasm\")'.dependencies]"
+    )
+    .unwrap();
+    writeln!(
+        manifest,
+        "foundation_netio = {{ path = \"../../foundation_netio\", version = \"{netio}\", default-features = false, features = [\"std\", \"standard\", \"wasm-fetch\"] }}"
+    )
+    .unwrap();
     writeln!(manifest).unwrap();
     writeln!(manifest, "[lints]").unwrap();
     writeln!(manifest, "workspace = true").unwrap();
