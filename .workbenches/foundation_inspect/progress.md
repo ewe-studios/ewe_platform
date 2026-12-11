@@ -85,4 +85,5 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 - The shared greeting changes from `hello from the server` to `hello from the live stream`.
 - The local greeting stays `hello`. Both reports use the same selected window.
 - The local evidence directory `.artefacts/ios-inspection/` holds two named text reports and two selected-window images.
+- Both Rust iOS cases pass with the exported reports. All six native window cases pass.
 - The [verification record](verification.md) maps the cases to evidence and lists the remaining checks.

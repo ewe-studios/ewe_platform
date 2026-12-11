@@ -15,7 +15,7 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 | Package delivery and evaluator fallback | `delivery::chromium::installed_package_imports_independently`, `delivery`, and `browser_evaluator_fallback` | Chromium starts both application profiles. Production omits inspection tooling. The JavaScript package works without Wasm. Missing evaluators return unknown and keep the snapshot. | `.artefacts/inspect/cdp-acceptance-and-benchmark.log` and `9940e2b0a`. |
 | Named desktop text, bounds, and image | `window::gpui` | The macOS observer keeps the same Hello window when the server greeting changes. Both native desktop scenarios pass. | `.artefacts/inspect/live-native-final-direct.log`, `.artefacts/inspect/gpui-live-edit/`, and adapter commit `3f1c456d4`. |
 | Named Android text, bounds, and image | `window::android` | The Android emulator keeps the selected window and bounds when its greeting changes. The image covers the full display. The Rust tests read the device reports. The packaged Gradle observer repeats the same measurements. | `.artefacts/inspect/android-packaged-rust-report.log`, `.artefacts/android-inspection/kotlin/`, Kotlin commit `b4fbee2515`, and Rust decoder commit `39bd82ec3`. |
-| Named iOS text, bounds, and image | `window::ios` | The iPhone 17e simulator is available. The selected-window evidence is pending. | `.artefacts/ios-inspection/` is the expected report directory. |
+| Named iOS text, bounds, and image | iPhone 17e XCTest and `window::ios` | Both Rust cases and the live XCTest pass. The shared greeting changes in `FrameHost:0`. Both images cover the selected 1170 by 2532 pixel window. | `.artefacts/ios-inspection/`, `.artefacts/inspect/live-ios-rust-direct.log`, and Swift commit `80c96e5f`. |
 
 The [browser suites](../../backends/foundation_inspect/tests/acceptance/mod.rs) drive Chromium through Chrome DevTools Protocol (CDP).
 The [native suite](../../backends/foundation_ui_native/tests/inspection_spec/window.rs) drives the desktop directly and checks saved reports from the mobile tools.
@@ -34,13 +34,12 @@ The standard Cargo check passes for Foundation Inspect, GPUI inspection, and Fou
 ## Pilot criteria
 
 - Browser capture, edit, and evaluator delivery meet their examples on Chromium.
-- Named native text, bounds, and image capture meet their examples on macOS and the Android emulator.
-- iOS awaits a live report from the retained XCTest window.
+- Named native text, bounds, and image capture meet their examples on macOS, the Android emulator, and the iPhone 17e simulator.
 
 ## Open verification
 
 - This run verifies GPUI on macOS. Live desktop evidence on Linux and Windows remains open.
-- Native reports cover selected text, bounds, and captures. They do not supply semantic heading levels or prose structure.
+- Semantic heading levels and prose structure remain unavailable from these native observers.
 - The other 60 catalog rules, their examples, and their surface adapters remain outside this pilot.
-- The standard browser and native test commands wait for the shared build directory. The executable scenarios pass when built directly with the repository compiler and shared artifacts.
+- The standard test and lint reruns stopped while they waited for shared locks. The direct scenarios use the repository compiler and shared build artifacts.
 - The upstream GPUI dependency change has its own tracking issue. [Issue 1878](https://github.com/ewe-studios/ewe_platform/issues/1878)
