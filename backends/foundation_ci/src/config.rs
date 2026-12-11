@@ -46,6 +46,16 @@ pub struct Settings {
     pub powerset_exclusive: Vec<String>,
     /// Feature groups where at least one member must be enabled.
     pub powerset_require: Vec<String>,
+    /// The deepest feature combination the powerset checks.
+    ///
+    /// `None` is the default. It checks every combination, which is the
+    /// cargo-hack default. Cargo Hack builds the full combination list in
+    /// memory before it runs the first check. A package with many features
+    /// therefore needs a bound, or the runner kills Cargo with signal 9
+    /// (issue #1561). `Some(1)` checks each feature alone. A bound also
+    /// excludes the all-features run, because that run enables more features
+    /// than the bound.
+    pub powerset_depth: Option<usize>,
     pub wasm_deny_warnings: bool,
     pub failure_lines: usize,
     /// Retain up to 8 KiB per diagnostic line by default.
@@ -83,6 +93,7 @@ impl Default for Settings {
             powerset_exclude: Vec::new(),
             powerset_exclusive: Vec::new(),
             powerset_require: Vec::new(),
+            powerset_depth: None,
             wasm_deny_warnings: false,
             failure_lines: 200,
             failure_line_bytes: 8192,
@@ -158,6 +169,15 @@ impl Settings {
             _ => None,
         }
         .unwrap_or(&self.env)
+    }
+    /// Set the deepest feature combination the powerset checks.
+    ///
+    /// Pass `None` to check every combination. Pass `Some(1)` to check each
+    /// feature alone. See [`Settings::powerset_depth`].
+    #[must_use]
+    pub fn with_powerset_depth(mut self, depth: Option<usize>) -> Self {
+        self.powerset_depth = depth;
+        self
     }
 }
 
@@ -269,6 +289,11 @@ impl Policy {
         if let Some(feature) = invalid_exclusion {
             return Err(TaskError::operation(format!(
                 "{name}: powerset-exclude names undefined feature {feature:?}"
+            )));
+        }
+        if s.powerset_depth == Some(0) {
+            return Err(TaskError::operation(format!(
+                "{name}: powerset-depth must be a positive integer"
             )));
         }
         if s.runs.is_empty() {

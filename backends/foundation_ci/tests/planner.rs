@@ -741,6 +741,68 @@ fn feature_powerset_requires_single_features_and_groups() {
     );
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn feature_powerset_depth_bounds_the_combination_list() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let fixture = fixture();
+    let root = fixture.path();
+    write(
+        root,
+        "ci/packages.toml",
+        "[packages.tiny-core]\npowerset=true\npowerset-depth=1\n",
+    );
+    write(
+        root,
+        "cargo",
+        "#!/bin/sh\ncase \"$1\" in\n  clippy) exit 0;;\n  hack) printf '%s\\n' \"$@\";;\n  *) exec \"$TEST_CARGO\" \"$@\";;\nesac\n",
+    );
+    fs::set_permissions(root.join("cargo"), fs::Permissions::from_mode(0o755)).unwrap();
+    let current_path = std::env::var_os("PATH").unwrap();
+    let path = std::env::join_paths(
+        std::iter::once(root.to_path_buf()).chain(std::env::split_paths(&current_path)),
+    )
+    .unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+        .current_dir(root)
+        .env("PATH", path)
+        .env("TEST_CARGO", env!("CARGO"))
+        .env_remove("GITHUB_ACTIONS")
+        .args(["run", "tiny-core", "--step", "clippy", "--profile", "dev"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        stdout.contains("--feature-powerset\n--depth\n1\n--exclude-all-features\n"),
+        "{stdout}"
+    );
+}
+
+#[test]
+fn feature_powerset_depth_rejects_zero() {
+    let fixture = fixture();
+    let root = fixture.path();
+    write(
+        root,
+        "ci/packages.toml",
+        "[packages.tiny-core]\npowerset=true\npowerset-depth=0\n",
+    );
+    let output = command(
+        root,
+        env!("CARGO_BIN_EXE_foundation-ci"),
+        &["run", "tiny-core", "--step", "clippy", "--profile", "dev"],
+    );
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr)
+            .contains("powerset-depth must be a positive integer"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 #[test]
 fn chromium_uses_the_configured_browser_or_a_complete_cache() {
     let root = tempfile::tempdir().unwrap();

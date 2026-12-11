@@ -686,6 +686,14 @@ fn powerset_commands(
         args.extend(["-p", name]);
     }
     args.push("--feature-powerset");
+    // Bound the combination list before Cargo Hack builds it in memory
+    // (issue #1561). The default is unbounded; a package with many features
+    // sets `powerset-depth` in ci/packages.toml. The all-features run enables
+    // more features than the bound, so it is excluded.
+    let depth = s.powerset_depth.map(|depth| depth.to_string());
+    if let Some(depth) = depth.as_deref() {
+        args.extend(["--depth", depth, "--exclude-all-features"]);
+    }
     if all_targets {
         args.push("--all-targets");
     }
