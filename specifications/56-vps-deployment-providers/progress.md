@@ -139,3 +139,30 @@ heartbeat took 3.3 s to 3.9 s under load, which overlaps the blocking case.
 The DNS wait is now 10 s. A yielding wait leaves the heartbeat near 2 s. A
 blocking wait makes it about 12 s. The check fails the heartbeat at 6 s. The
 HTTP flow time does not affect the check. See #1545 and pull request #1546.
+
+## Generated-code formatting without rustfmt (2026-12-12)
+
+The Publish dry-run failed in `package-workspace`. The job builds `foundation_ci`,
+which depends on `foundation_deployment_cloudflare`. The release toolchain installs
+with `--profile minimal`, so it has no `rustfmt` binary. The build script of
+`foundation_deployment_cloudflare` calls `check()`, and `check()` formatted the
+generated code with `rustfmt`. The missing binary made `check()` return an error, and
+the build script panicked at `build.rs:80`.
+
+`format_files` now uses `rustfmt` when it is available. When the toolchain has no
+`rustfmt`, it formats the generated code in process with `prettyplease`. The in-process
+output differs from `rustfmt`'s output. `check()` skips the byte comparison in that mode
+and prints a `cargo:warning`. The normal developer build still uses `rustfmt`, so the
+committed generated files do not change.
+
+Evidence:
+
+| Step | Command | Result |
+|---|---|---|
+| Red | `RUSTUP_TOOLCHAIN=1.98.0 cargo check --locked -p foundation_deployment_cloudflare --lib` | Failed. `generation failed: rustfmt failed on the generated code: error: 'rustfmt' is not installed for the toolchain '1.98.0'` |
+| Green | Same command | Passed. |
+| Tests | `cargo test -p foundation_openapi --test formatter_fallback` and `cargo test -p foundation_codegentools --test codegen` | Passed. |
+
+Files: `backends/foundation_openapi/src/unified/generator.rs`,
+`backends/foundation_codegentools/src/codegen.rs`.
+
