@@ -1864,3 +1864,20 @@ Evidence:
 - An earlier default parallel attempt on the older base hit the shared-pool hang in issue
   #867 after 196 tests. The rebased profiles did not reproduce it, and the slave group
   passes in parallel, so the hang is outside this change.
+
+### Issue #2027: a shutdown cut a chunked `Exec` stream on the host control plane
+
+The host control plane built `ServerConfig::defaults` in both `serve_bound` paths.
+A SIGTERM dropped a parked server-streaming response at the drain checkpoint.
+The client reported `ChunkSizeNotFound`, as in issue #2005.
+
+Both paths now set `drain_async_on_shutdown(true)`.
+An in-flight response may finish within the default 30 s grace.
+The deadline force-closes a response that does not finish.
+
+Evidence:
+- New test `serve::shutdown_does_not_cut_a_stream_the_caller_reads_later`: red in 0.64 s
+  before the fix (`ChunkSizeNotFound`), green in 0.80 s after it.
+- All 13 `serve::` tests pass on Dark Tower.
+- `cargo clippy -p foundation_sandbox --features testing --all-targets -- -D warnings`
+  passes.

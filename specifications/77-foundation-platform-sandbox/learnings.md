@@ -2896,3 +2896,16 @@ The test `slave::lifecycle::shutdown_does_not_cut_a_stream_the_caller_reads_late
 the response writer.
 The program writes 4 MiB while the caller does not read.
 The test failed in 0.9 s before the fix and passes after it.
+
+## 2026-12-12. The host control plane has the same shutdown drain rule
+
+The host control plane served `SandboxService` with `ServerConfig::defaults` (issue #2027).
+A SIGTERM then cut a server-streaming `Exec` response between two chunks.
+The client reported `ChunkSizeNotFound`.
+This is the same defect as issue #2005, at the other server.
+`serve_bound` has two config sites: the TLS path and the plain path.
+Both now set `drain_async_on_shutdown(true)`.
+The default 30 s `shutdown_grace` applies, and the deadline force-closes a slow response.
+The test `serve::shutdown_does_not_cut_a_stream_the_caller_reads_later` failed in 0.64 s
+before the fix and passed in 0.80 s after it.
+The test splits 4 MiB into 32 KiB events, below the 4 MiB response frame limit.
