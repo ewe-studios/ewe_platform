@@ -154,9 +154,12 @@ impl WorkloadPreset {
     pub fn native_recipe(&self) -> SandboxResult<String> {
         let base = match &self.entry.artifacts {
             PresetArtifacts::Docker { image } => format!("oci:{}", image.location),
-            PresetArtifacts::Firecracker { .. } => format!("image:{}", self.entry.base),
-            PresetArtifacts::Cloudflare { .. } => {
-                return Err(invalid("select the project Worker recipe"));
+            PresetArtifacts::Firecracker { .. } | PresetArtifacts::Libkrun { .. } => {
+                format!("image:{}", self.entry.base)
+            }
+            PresetArtifacts::CloudflareWorker { .. }
+            | PresetArtifacts::CloudflareContainer { .. } => {
+                return Err(invalid("select the Cloudflare project deployment recipe"));
             }
         };
         let command = serde_json::to_string(&self.command())

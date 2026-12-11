@@ -303,14 +303,20 @@ impl ArtifactStore {
         arch: GuestArch,
     ) -> SandboxResult<Vec<(PathBuf, String)>> {
         let mut tags = Vec::new();
-        for entry in catalog.presets.iter().filter(|entry| entry.arch == arch) {
-            let PresetArtifacts::Firecracker {
-                disk,
-                kernel,
-                driver,
-            } = &entry.artifacts
-            else {
-                continue;
+        for entry in catalog
+            .presets
+            .values()
+            .flatten()
+            .filter(|entry| entry.arch == arch)
+        {
+            let (disk, kernel, driver) = match &entry.artifacts {
+                PresetArtifacts::Firecracker {
+                    disk,
+                    kernel,
+                    driver,
+                } => (disk, kernel, *driver),
+                PresetArtifacts::Libkrun { disk, kernel } => (disk, kernel, KernelDriver::Libkrun),
+                _ => continue,
             };
             if !catalog.kernels.iter().any(|entry| {
                 entry.arch == arch

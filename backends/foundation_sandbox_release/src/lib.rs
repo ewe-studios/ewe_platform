@@ -1,6 +1,6 @@
 //! File names and metadata shared by sandbox release tools and the installer.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -48,6 +48,8 @@ pub const CATALOG_VERSION: u32 = 3;
 pub const PRESET_CATALOG_VERSION: u32 = 4;
 /// The format that accepts custom program recipes.
 pub const PROGRAM_CATALOG_VERSION: u32 = 5;
+/// The format that groups presets by target namespace.
+pub const NAMESPACED_CATALOG_VERSION: u32 = 6;
 /// Guest architectures included in a complete release.
 pub const GUEST_ARCHITECTURES: [GuestArch; 2] = [GuestArch::X86_64, GuestArch::Aarch64];
 /// Kernel variants included for each architecture.
@@ -127,9 +129,9 @@ pub struct Catalog {
     pub guests: Vec<GuestAsset>,
     /// Kernel archives.
     pub kernels: Vec<KernelAsset>,
-    /// The exact platform artifacts for each named service preset.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub presets: Vec<preset::PresetEntry>,
+    /// The exact target artifacts for each named service preset.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub presets: BTreeMap<preset::PresetTarget, Vec<preset::PresetEntry>>,
 }
 
 /// A guest filesystem archive for one processor architecture.
@@ -215,14 +217,11 @@ impl Catalog {
         validate_tag(&self.release_tag, expected_tag)?;
         if !matches!(
             self.version,
-            1 | 2 | CATALOG_VERSION | PRESET_CATALOG_VERSION | PROGRAM_CATALOG_VERSION
+            1 | 2 | CATALOG_VERSION | NAMESPACED_CATALOG_VERSION
         ) {
             return Err(CatalogError::UnsupportedVersion);
         }
-        if (self.version < PRESET_CATALOG_VERSION && !self.presets.is_empty())
-            || (self.version < PROGRAM_CATALOG_VERSION
-                && self.presets.iter().any(|entry| entry.program.is_some()))
-        {
+        if self.version < NAMESPACED_CATALOG_VERSION && !self.presets.is_empty() {
             return Err(CatalogError::InvalidPreset);
         }
         preset::validate_entries(&self.presets).map_err(|_| CatalogError::InvalidPreset)?;
@@ -277,19 +276,24 @@ impl Catalog {
         {
             return Err(CatalogError::MissingArchive);
         }
-        let includes_agent = self.presets.iter().any(|entry| entry.program.is_none());
-        if self.version == PRESET_CATALOG_VERSION || includes_agent {
+        let includes_agent = self
+            .presets
+            .values()
+            .flatten()
+            .any(|entry| entry.program.is_none());
+        if self.version == NAMESPACED_CATALOG_VERSION || includes_agent {
             for arch in GUEST_ARCHITECTURES {
                 for platform in [
                     preset::PresetPlatform::Docker,
                     preset::PresetPlatform::Firecracker,
+                    preset::PresetPlatform::Libkrun,
                     preset::PresetPlatform::Cloudflare,
                 ] {
                     if !platform.supports_arch(arch) {
                         continue;
                     }
                     preset::resolve_preset(
-                        &self.presets,
+                        self.presets_for(platform),
                         preset::PresetReference::Preset(preset::AGENT_RPC_PRESET),
                         platform,
                         arch,
@@ -299,6 +303,12 @@ impl Catalog {
             }
         }
         Ok(())
+    }
+
+    /// Return the presets for one target.
+    #[must_use]
+    pub fn presets_for(&self, target: preset::PresetTarget) -> &[preset::PresetEntry] {
+        self.presets.get(&target).map_or(&[], Vec::as_slice)
     }
 }
 

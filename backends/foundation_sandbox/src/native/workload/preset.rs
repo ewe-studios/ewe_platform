@@ -42,7 +42,7 @@ pub(super) async fn resolve<S: AsyncVfsFileSystem + 'static>(
             }
             _ => continue,
         };
-        match resolve_preset(&catalog.presets, reference, platform, arch) {
+        match resolve_preset(catalog.presets_for(platform), reference, platform, arch) {
             Ok(entry) => {
                 selected = Some(entry);
                 break;
@@ -64,7 +64,7 @@ pub(super) async fn resolve<S: AsyncVfsFileSystem + 'static>(
         .clone();
     if entry.artifacts.platform() == PresetPlatform::Cloudflare {
         return Err(io_failure(
-            "the selected project has no configured preset startup path",
+            "use the Cloudflare project deployment path for this preset",
         ));
     }
     let fs = Arc::clone(source);
