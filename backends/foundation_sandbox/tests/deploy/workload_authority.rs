@@ -64,6 +64,14 @@ fn authority_with_client(
     secrets: Arc<dyn SecretStore>,
     client: foundation_netio::DynNetClient,
 ) -> WorkerPublicationAuthority {
+    authority_with_limits(secrets, client, SandboxLimits::default())
+}
+
+fn authority_with_limits(
+    secrets: Arc<dyn SecretStore>,
+    client: foundation_netio::DynNetClient,
+    limits: SandboxLimits,
+) -> WorkerPublicationAuthority {
     WorkerPublicationAuthority::new(
         client,
         WorkerPublicationPolicy {
@@ -84,7 +92,7 @@ fn authority_with_client(
             },
         },
         secrets,
-        SandboxLimits::default(),
+        limits,
         foundation_deployment_cloudflare::deploy::wrangler::WranglerOutputLimits::default(),
     )
 }
@@ -499,8 +507,34 @@ mod provider {
 }
 
 #[cfg(feature = "native-lan")]
+#[derive(Clone, Copy)]
+enum PublicationTiming {
+    Immediate,
+    Active,
+    Idle,
+    Deadline,
+}
+
+#[cfg(feature = "native-lan")]
 #[test]
 fn project_publisher_enables_the_scoped_workers_dev_route() {
+    verify_publication(PublicationTiming::Immediate);
+}
+
+#[cfg(feature = "native-lan")]
+#[test]
+fn worker_publication_distinguishes_idle_from_total_time() {
+    for timing in [
+        PublicationTiming::Active,
+        PublicationTiming::Idle,
+        PublicationTiming::Deadline,
+    ] {
+        verify_publication(timing);
+    }
+}
+
+#[cfg(feature = "native-lan")]
+fn verify_publication(timing: PublicationTiming) {
     use foundation_auth::server_credential::StaticToken;
     use foundation_connectrpc::{ConnectRpcServe, H1Transport, Router};
     use foundation_connectrpc_auth::ClientAuthInterceptor;
@@ -530,7 +564,15 @@ fn project_publisher_enables_the_scoped_workers_dev_route() {
         StaticToken::new(secret.clone()).named("publisher"),
     )));
     let mut router = Router::new().with_global_interceptors(vec![auth]);
-    let authority = authority_with_client(Arc::new(provider::FixtureCredential), provider.clone());
+    let idle = match timing {
+        PublicationTiming::Idle => std::time::Duration::from_millis(250),
+        _ => std::time::Duration::from_secs(3),
+    };
+    let authority = authority_with_limits(
+        Arc::new(provider::FixtureCredential),
+        provider.clone(),
+        SandboxLimits::default().with_upload_idle_timeout(idle),
+    );
     register_worker_publication_service(
         &mut router,
         Arc::new(WorkerPublicationRpc::new(
@@ -552,20 +594,24 @@ fn project_publisher_enables_the_scoped_workers_dev_route() {
     let transport = Arc::new(H1Transport::new(
         foundation_netio::HttpClientBuilder::new().build(),
     ));
-    let caller = WorkerPublisher::new(
-        ctx,
-        transport,
-        &endpoint,
-        &secret,
-        std::time::Duration::from_secs(5),
-    )
-    .unwrap();
-    block_on_future(async move { publish_then_clean(&caller).await });
-    assert!(provider.exchanges.lock().unwrap().is_empty());
-    assert_eq!(std::fs::read_dir(&root).unwrap().count(), 0);
-
+    let total = match timing {
+        PublicationTiming::Active => std::time::Duration::from_secs(15),
+        PublicationTiming::Deadline => std::time::Duration::from_secs(2),
+        _ => std::time::Duration::from_secs(5),
+    };
+    let caller = WorkerPublisher::new(ctx.clone(), transport, &endpoint, &secret, total)
+        .unwrap()
+        .with_upload_idle_timeout(idle);
+    block_on_future(async move { publish_then_clean(&caller, timing, ctx).await });
+    if matches!(
+        timing,
+        PublicationTiming::Immediate | PublicationTiming::Active
+    ) {
+        assert!(provider.exchanges.lock().unwrap().is_empty());
+    }
     shutdown.turn_on();
     thread.join().unwrap();
+    assert_eq!(std::fs::read_dir(&root).unwrap().count(), 0);
     std::fs::remove_dir(&root).unwrap();
 }
 
@@ -605,11 +651,14 @@ fn provider_fixture() -> Arc<provider::Provider> {
 #[cfg(feature = "native-lan")]
 async fn publish_then_clean(
     caller: &foundation_sandbox::shared::worker_publication_client::WorkerPublisher,
+    timing: PublicationTiming,
+    ctx: Ctx,
 ) {
     use foundation_sandbox::shared::rpc::worker_publication::{
         WorkerPublicationBegin, WorkerPublicationCleanup,
     };
     use foundation_sandbox::shared::worker_workload::WorkerPublicationTarget;
+    use futures::StreamExt as _;
     let bytes = b"export default {};";
     let tool = WorkerBase::Wrangler("4.168.0".into());
     let workload = workload(bytes, tool.clone());
@@ -627,11 +676,51 @@ async fn publish_then_clean(
             sha256: format!("{:x}", Sha256::digest(bytes)),
         },
     };
-    let chunks = bytes.chunks(3).map(|chunk| Ok(chunk.to_vec()));
-    let result = caller
-        .publish(begin, Box::pin(futures::stream::iter(chunks)))
-        .await
-        .unwrap();
+    let delay = match timing {
+        PublicationTiming::Immediate => std::time::Duration::ZERO,
+        PublicationTiming::Active | PublicationTiming::Deadline => {
+            std::time::Duration::from_millis(1050)
+        }
+        PublicationTiming::Idle => std::time::Duration::from_millis(500),
+    };
+    let clock = ctx.clock();
+    let started = clock.now();
+    let chunks = futures::stream::iter(bytes.chunks(3)).then(move |chunk| {
+        let ctx = ctx.clone();
+        async move {
+            if !delay.is_zero() {
+                ctx.timer()
+                    .sleep_until(ctx.clone(), ctx.clock().now() + delay)
+                    .await;
+            }
+            Ok(chunk.to_vec())
+        }
+    });
+    let result = caller.publish(begin, Box::pin(chunks)).await;
+    if matches!(
+        timing,
+        PublicationTiming::Idle | PublicationTiming::Deadline
+    ) {
+        let error = result.unwrap_err();
+        assert_eq!(
+            error.current_context().code(),
+            foundation_connectrpc::Code::DeadlineExceeded,
+            "{error}"
+        );
+        let message = error.to_string();
+        match timing {
+            PublicationTiming::Idle => {
+                assert!(message.contains("module source stopped"), "{message}");
+            }
+            PublicationTiming::Deadline => assert!(message.contains("call deadline"), "{message}"),
+            _ => unreachable!(),
+        }
+        return;
+    }
+    let result = result.unwrap();
+    if matches!(timing, PublicationTiming::Active) {
+        assert!(clock.now().saturating_duration_since(started) > std::time::Duration::from_secs(5));
+    }
     assert_eq!(
         result.address,
         "https://test-project-candidate-0123456789ab.test-account.workers.dev"

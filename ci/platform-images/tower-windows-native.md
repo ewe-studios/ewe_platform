@@ -119,3 +119,11 @@ cargo test --locked --profile uat -p foundation_sandbox --features operator-cli,
 
 The fixture starts a local publication service. It uses a synthetic credential and a simulated provider.
 It publishes the program, checks the wrong project receives permission denied, then removes the program through the same service.
+
+To check slow and stalled program sources, run the timing test in the same guest.
+
+```powershell
+cargo test --locked --profile uat -p foundation_sandbox --features operator-cli,testing --test mod -- deploy::workload_authority::worker_publication_distinguishes_idle_from_total_time --exact
+```
+
+The test sends six chunks over more than five seconds, then checks a stalled source and a total deadline.

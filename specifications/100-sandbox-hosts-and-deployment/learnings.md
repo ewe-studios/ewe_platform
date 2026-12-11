@@ -1242,3 +1242,11 @@ Send an anonymous request to the same List operation to confirm the access polic
 The registered client received an empty list. The anonymous client received status 401.
 The browser can run on the Mac while the operator runs on Dark Tower.
 Forward only the browser callback port to the operator during sign-in.
+
+### Windows module upload readiness
+
+Windows sockets can report that a read would block between module chunks.
+The native server now waits on its configured asynchronous timer before the next socket read.
+The sender checks source inactivity before it sends another chunk.
+This preserves the idle error when the authority closes a stalled request.
+The whole publication still has a separate deadline.

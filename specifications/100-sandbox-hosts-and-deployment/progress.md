@@ -1814,3 +1814,9 @@ After cleanup, Cloudflare returned status 404 for that Worker.
 The test found zero matching Access applications, containers, or registry images.
 The test removed its saved host credential and browser callback request.
 This run covered one identity and one Worker. Two-Worker isolation and the workload lifecycle remain open.
+
+### Windows Worker module uploads
+
+Native Windows passed a module upload that continued for more than six seconds.
+A stalled source returned its idle error. An active source also stopped at its configured total deadline.
+See [issue 1926](https://github.com/ewe-studios/ewe_platform/issues/1926).
