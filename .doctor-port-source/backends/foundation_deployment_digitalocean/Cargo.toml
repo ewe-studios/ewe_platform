@@ -1,0 +1,95 @@
+[build-dependencies.foundation_codegentools]
+path = "../foundation_codegentools"
+version = "0.1.9"
+
+[dependencies]
+base85rs = "0.1"
+sha2 = { workspace = true }
+
+[dependencies.chrono]
+workspace = true
+
+[dependencies.derive_more]
+workspace = true
+
+[dependencies.foundation_core]
+path = "../foundation_core"
+version = "0.0.27"
+
+[dependencies.foundation_db]
+workspace = true
+features = ["turso", "d1", "r2"]
+
+[dependencies.foundation_deployment]
+path = "../foundation_deployment"
+version = "0.0.8"
+
+[dependencies.foundation_macros]
+workspace = true
+
+[dependencies.foundation_netio]
+features = [
+    "ssl",
+    "multi",
+]
+path = "../foundation_netio"
+version = "0.0.20"
+
+[dependencies.serde]
+workspace = true
+
+[dependencies.serde_json]
+workspace = true
+
+[dependencies.tracing]
+workspace = true
+
+[dev-dependencies.foundation_db]
+workspace = true
+features = ["turso", "d1", "r2"]
+
+[dev-dependencies.foundation_deployment]
+path = "../foundation_deployment"
+
+[dev-dependencies.foundation_netio]
+path = "../foundation_netio"
+
+[dev-dependencies.foundation_testing]
+path = "../foundation_testing"
+
+[features]
+default = ["digitalocean"]
+digitalocean = [
+    "digitalocean_droplets",
+    "digitalocean_keys",
+]
+digitalocean_all = [
+    "digitalocean_droplets",
+    "digitalocean_keys",
+]
+digitalocean_droplets = []
+digitalocean_keys = []
+
+[lints]
+workspace = true
+
+[package]
+description = "DigitalOcean API v2 client — droplet provisioning and SSH keys"
+name = "foundation_deployment_digitalocean"
+version = "0.1.7"
+
+[package.authors]
+workspace = true
+
+[package.edition]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[package.rust-version]
+workspace = true
+

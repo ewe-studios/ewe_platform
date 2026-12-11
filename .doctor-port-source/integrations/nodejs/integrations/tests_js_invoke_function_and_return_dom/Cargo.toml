@@ -1,0 +1,20 @@
+[package]
+name = "tests_js_invoke_function_and_return_dom"
+version = "0.0.1"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords = ["tests", "callfunction"]
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+foundation_wasm = { path = "../../../../backends/foundation_wasm", version = "0.0.12", features = ["web"] }
+foundation_wasm_ui = { path = "../../../../backends/foundation_wasm_ui" }
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true

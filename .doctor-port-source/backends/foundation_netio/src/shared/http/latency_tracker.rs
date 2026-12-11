@@ -1,0 +1,399 @@
+//! Per-endpoint latency tracking for adaptive timeout calculation.
+//!
+//! WHY: Different endpoints have different latency characteristics. API endpoints
+//! may respond in <100ms while upload endpoints take seconds. Static timeouts
+//! can't adapt to these differences.
+//!
+//! WHAT: `LatencyTracker` records per-endpoint request latencies and calculates
+//! P50 (median) and P99 percentiles. `TimeoutCalculator` uses these to adjust
+//! timeouts based on historical endpoint behavior.
+//!
+//! HOW: Ring buffer per endpoint stores recent samples. Percentiles are calculated
+//! on-demand or cached. Old samples are expired based on TTL.
+//!
+//! # Example
+//!
+//! ```
+//! use foundation_netio::shared::http::latency_tracker::LatencyTracker;
+//! use std::time::Duration;
+//!
+//! let tracker = LatencyTracker::new(foundation_context::Ctx::host());
+//!
+//! // Record a latency sample
+//! tracker.record("api.example.com/users", Duration::from_millis(150));
+//!
+//! // Get percentile stats
+//! if let Some(stats) = tracker.get_stats("api.example.com/users") {
+//!     println!("P50: {:?}, P99: {:?}", stats.p50, stats.p99);
+//! }
+//! ```
+
+use foundation_context::Ctx;
+use std::collections::{HashMap, VecDeque};
+use std::sync::{Arc, RwLock};
+use std::time::Duration;
+
+use foundation_compact::Instant;
+
+/// A single latency sample.
+#[derive(Debug, Clone, Copy)]
+pub struct LatencySample {
+    /// When the sample was recorded.
+    pub timestamp: Instant,
+    /// The latency duration.
+    pub duration: Duration,
+}
+
+impl LatencySample {
+    /// Create a new latency sample stamped with `clock`.
+    #[must_use]
+    pub fn new(duration: Duration, ctx: &Ctx) -> Self {
+        Self {
+            timestamp: ctx.clock().now(),
+            duration,
+        }
+    }
+}
+
+/// Statistics for an endpoint's latency distribution.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct LatencyStats {
+    /// 50th percentile (median) latency.
+    pub p50: Duration,
+    /// 99th percentile latency.
+    pub p99: Duration,
+    /// Number of samples in the calculation.
+    pub sample_count: usize,
+    /// When these stats were calculated.
+    pub calculated_at: Instant,
+}
+
+/// Per-endpoint latency history with ring buffer.
+pub struct EndpointLatency {
+    /// Ring buffer of samples (oldest at front).
+    samples: VecDeque<LatencySample>,
+    /// Maximum samples to store.
+    max_samples: usize,
+    /// Cached statistics.
+    cached_stats: Option<LatencyStats>,
+    /// When cache was last updated.
+    cache_timestamp: Instant,
+    /// The clock that measures the cache age and the sample TTL.
+    ctx: Ctx,
+}
+
+impl core::fmt::Debug for EndpointLatency {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("EndpointLatency")
+            .field("samples", &self.samples)
+            .field("max_samples", &self.max_samples)
+            .finish_non_exhaustive()
+    }
+}
+
+impl EndpointLatency {
+    /// Create a new endpoint latency tracker.
+    #[must_use]
+    pub fn new(max_samples: usize, ctx: Ctx) -> Self {
+        let cache_timestamp = ctx.clock().now();
+        Self {
+            samples: VecDeque::with_capacity(max_samples.min(100)),
+            max_samples,
+            cached_stats: None,
+            cache_timestamp,
+            ctx,
+        }
+    }
+
+    /// Record a new latency sample.
+    ///
+    /// If at capacity, removes the oldest sample.
+    pub fn record(&mut self, sample: LatencySample) {
+        // Remove oldest if at capacity
+        if self.samples.len() >= self.max_samples {
+            self.samples.pop_front();
+        }
+        self.samples.push_back(sample);
+        // Invalidate cache
+        self.cached_stats = None;
+    }
+
+    /// Get statistics for this endpoint.
+    ///
+    /// Calculates percentiles if not cached or if cache is stale.
+    #[must_use]
+    pub fn get_stats(&mut self, max_cache_age: Duration) -> Option<LatencyStats> {
+        // Return cached if fresh
+        if let Some(ref stats) = self.cached_stats {
+            if self
+                .ctx
+                .clock()
+                .now()
+                .saturating_duration_since(self.cache_timestamp)
+                < max_cache_age
+            {
+                return Some(*stats);
+            }
+        }
+
+        if self.samples.is_empty() {
+            return None;
+        }
+
+        // Calculate percentiles
+        let stats = self.calculate_percentiles();
+        self.cached_stats = Some(stats);
+        self.cache_timestamp = self.ctx.clock().now();
+        Some(stats)
+    }
+
+    /// Calculate P50 and P99 from samples.
+    // A u64 count of milliseconds spans ~584 million years, so the u128 ->
+    // u64 cast of `as_millis()` is lossless for any real sample.
+    #[allow(clippy::cast_possible_truncation)]
+    fn calculate_percentiles(&self) -> LatencyStats {
+        let durations: Vec<u64> = self
+            .samples
+            .iter()
+            .map(|s| s.duration.as_millis() as u64)
+            .collect();
+
+        let p50 = percentile(&durations, 50);
+        let p99 = percentile(&durations, 99);
+
+        LatencyStats {
+            p50: Duration::from_millis(p50),
+            p99: Duration::from_millis(p99),
+            sample_count: durations.len(),
+            calculated_at: self.ctx.clock().now(),
+        }
+    }
+
+    /// Remove samples older than the given duration.
+    pub fn expire_old_samples(&mut self, ttl: Duration) {
+        let now = self.ctx.clock().now();
+        while let Some(sample) = self.samples.front() {
+            if now.duration_since(sample.timestamp) > ttl {
+                self.samples.pop_front();
+                // Invalidate cache
+                self.cached_stats = None;
+            } else {
+                break;
+            }
+        }
+    }
+
+    /// Get the number of samples.
+    #[must_use]
+    pub fn sample_count(&self) -> usize {
+        self.samples.len()
+    }
+}
+
+/// Calculate a percentile value from data. Empty data returns 0.
+#[must_use]
+pub fn percentile(data: &[u64], p: usize) -> u64 {
+    if data.is_empty() {
+        return 0;
+    }
+
+    let mut sorted = data.to_vec();
+    sorted.sort_unstable();
+
+    let idx = (sorted.len() * p) / 100;
+    let idx = idx.min(sorted.len() - 1);
+
+    sorted[idx]
+}
+
+/// Configuration for `LatencyTracker`.
+#[derive(Debug, Clone, Copy)]
+pub struct LatencyTrackerConfig {
+    /// Maximum samples per endpoint.
+    pub max_samples_per_endpoint: usize,
+    /// Sample TTL before expiry.
+    pub sample_ttl: Duration,
+    /// Cache TTL for calculated statistics.
+    pub stats_cache_ttl: Duration,
+    /// Cleanup interval (0 for on-read cleanup only).
+    pub cleanup_interval: Duration,
+}
+
+impl Default for LatencyTrackerConfig {
+    fn default() -> Self {
+        Self {
+            max_samples_per_endpoint: 1000,
+            sample_ttl: Duration::from_secs(3600),    // 1 hour
+            stats_cache_ttl: Duration::from_secs(60), // 1 minute
+            cleanup_interval: Duration::ZERO,         // On-read cleanup
+        }
+    }
+}
+
+/// Thread-safe per-endpoint latency tracker.
+///
+/// WHY: Multiple threads may record latencies for the same endpoint.
+/// WHAT: RwLock-protected `HashMap` of endpoint -> `EndpointLatency`.
+#[derive(Clone)]
+pub struct LatencyTracker {
+    /// Per-endpoint latency history.
+    endpoints: Arc<RwLock<HashMap<String, EndpointLatency>>>,
+    /// Configuration.
+    config: LatencyTrackerConfig,
+    /// Last cleanup time.
+    last_cleanup: Arc<RwLock<Instant>>,
+    /// The clock that measures cleanup age, cache age and sample times.
+    ctx: Ctx,
+}
+
+impl core::fmt::Debug for LatencyTracker {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("LatencyTracker")
+            .field("config", &self.config)
+            .finish_non_exhaustive()
+    }
+}
+
+impl LatencyTracker {
+    /// Create a new latency tracker with default config.
+    #[must_use]
+    pub fn new(ctx: Ctx) -> Self {
+        Self::with_config(LatencyTrackerConfig::default(), ctx)
+    }
+
+    /// Create a new latency tracker with custom config.
+    #[must_use]
+    pub fn with_config(config: LatencyTrackerConfig, ctx: Ctx) -> Self {
+        let last_cleanup = ctx.clock().now();
+        Self {
+            endpoints: Arc::new(RwLock::new(HashMap::new())),
+            config,
+            last_cleanup: Arc::new(RwLock::new(last_cleanup)),
+            ctx,
+        }
+    }
+
+    /// Record a latency sample for an endpoint.
+    ///
+    /// Creates the endpoint entry if it doesn't exist.
+    ///
+    /// # Panics
+    ///
+    /// This function does not panic.
+    pub fn record(&self, endpoint: &str, duration: Duration) {
+        let sample = LatencySample::new(duration, &self.ctx);
+
+        let mut endpoints = self.endpoints.write().expect("poisoned lock");
+        let endpoint_latency = endpoints.entry(endpoint.to_string()).or_insert_with(|| {
+            EndpointLatency::new(self.config.max_samples_per_endpoint, self.ctx.clone())
+        });
+
+        endpoint_latency.record(sample);
+    }
+
+    /// Get latency statistics for an endpoint.
+    ///
+    /// Returns None if no samples exist for the endpoint.
+    #[must_use]
+    ///
+    /// # Panics
+    ///
+    /// This function does not panic.
+    pub fn get_stats(&self, endpoint: &str) -> Option<LatencyStats> {
+        // Try cleanup if needed
+        self.maybe_cleanup();
+
+        let mut endpoints = self.endpoints.write().expect("poisoned lock");
+        endpoints
+            .get_mut(endpoint)
+            .and_then(|ep| ep.get_stats(self.config.stats_cache_ttl))
+    }
+
+    /// Check if we have enough samples for an endpoint to provide reliable stats.
+    #[must_use]
+    ///
+    /// # Panics
+    ///
+    /// This function does not panic.
+    pub fn has_reliable_stats(&self, endpoint: &str, min_samples: usize) -> bool {
+        let endpoints = self.endpoints.read().expect("poisoned lock");
+        endpoints
+            .get(endpoint)
+            .is_some_and(|ep| ep.sample_count() >= min_samples)
+    }
+
+    /// Remove an endpoint from tracking.
+    ///
+    /// # Panics
+    ///
+    /// This function does not panic.
+    pub fn remove_endpoint(&self, endpoint: &str) {
+        let mut endpoints = self.endpoints.write().expect("poisoned lock");
+        endpoints.remove(endpoint);
+    }
+
+    /// Clear all endpoints.
+    ///
+    /// # Panics
+    ///
+    /// This function does not panic.
+    pub fn clear(&self) {
+        let mut endpoints = self.endpoints.write().expect("poisoned lock");
+        endpoints.clear();
+    }
+
+    /// Get the number of tracked endpoints.
+    #[must_use]
+    ///
+    /// # Panics
+    ///
+    /// This function does not panic.
+    pub fn endpoint_count(&self) -> usize {
+        let endpoints = self.endpoints.read().expect("poisoned lock");
+        endpoints.len()
+    }
+
+    /// Run cleanup to remove expired samples.
+    fn maybe_cleanup(&self) {
+        // Skip if cleanup interval is 0 (on-read cleanup only)
+        if self.config.cleanup_interval.is_zero() {
+            return;
+        }
+
+        let should_cleanup = {
+            let last = self.last_cleanup.read().expect("poisoned lock");
+            self.ctx.clock().now().saturating_duration_since(*last) > self.config.cleanup_interval
+        };
+
+        if should_cleanup {
+            let mut endpoints = self.endpoints.write().expect("poisoned lock");
+            for endpoint_latency in endpoints.values_mut() {
+                endpoint_latency.expire_old_samples(self.config.sample_ttl);
+            }
+
+            // Remove empty endpoints
+            endpoints.retain(|_, ep| ep.sample_count() > 0);
+
+            let mut last = self.last_cleanup.write().expect("poisoned lock");
+            *last = self.ctx.clock().now();
+        }
+    }
+
+    /// Force immediate cleanup of expired samples.
+    ///
+    /// # Panics
+    ///
+    /// This function does not panic.
+    pub fn cleanup(&self) {
+        let mut endpoints = self.endpoints.write().expect("poisoned lock");
+        for endpoint_latency in endpoints.values_mut() {
+            endpoint_latency.expire_old_samples(self.config.sample_ttl);
+        }
+
+        // Remove empty endpoints
+        endpoints.retain(|_, ep| ep.sample_count() > 0);
+
+        let mut last = self.last_cleanup.write().expect("poisoned lock");
+        *last = self.ctx.clock().now();
+    }
+}

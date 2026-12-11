@@ -1,0 +1,47 @@
+# The manual view of the product deployment plan (spec 77 feature 17).
+#
+# The primary path is `FoundationCloudflareDeployer` with
+# `DeploymentPlan::sandbox_worker_product()`. This file is the same plan for
+# `WranglerCloudflareDeployer` and a manual `wrangler dev`.
+#
+# `mise run sandbox:product-dockerfile` writes `Dockerfile.product` from
+# `Dockerfile.product.in`. Run it before `wrangler`. The file is in
+# `.gitignore`.
+name = "ewe-sandbox"
+main = "build/index.js"
+compatibility_date = "2026-05-12"
+
+[build]
+command = "worker-build --release"
+
+[[durable_objects.bindings]]
+name = "SANDBOX"
+class_name = "SandboxDo"
+
+[[durable_objects.bindings]]
+name = "SANDBOX_INDEX"
+class_name = "SandboxIndexDo"
+
+# The agent service has its own Durable Object.
+[[durable_objects.bindings]]
+name = "AGENT_RUNTIME"
+class_name = "AgentDo"
+
+# The Workers AI binding for the agent service.
+[ai]
+binding = "AI"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SandboxDo", "SandboxIndexDo", "ModelSlaveDo"]
+
+[[migrations]]
+tag = "v2"
+renamed_classes = [{ from = "ModelSlaveDo", to = "AgentDo" }]
+
+[[containers]]
+class_name = "SandboxDo"
+name = "ewe-sandbox"
+image = "./Dockerfile.product"
+max_instances = 10
+instance_type = "lite"

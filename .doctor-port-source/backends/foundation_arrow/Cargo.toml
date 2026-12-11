@@ -1,0 +1,28 @@
+[package]
+name = "foundation_arrow"
+version = "0.0.6"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Arrow-based zero-copy serialization for any Rust type. Works on native, WASI, and WASM."
+
+[dependencies]
+# Slim by construction: the split arrow crates with default-features=false
+# pull exactly what the wire needs (ipc framing, arrays, schema) — no csv/
+# json/prettyprint, and NO chrono-tz (we use plain millisecond timestamps;
+# tz-name parsing and its embedded tz database are never needed).
+arrow-array = { version = "59", default-features = false }
+arrow-schema = { version = "59", default-features = false }
+arrow-ipc = { version = "59", default-features = false }
+arrow-data = { version = "59", default-features = false }
+arrow-buffer = { version = "59", default-features = false }
+chrono = { version = "0.4", default-features = false, features = ["std"] }
+serde_json = { workspace = true }
+# DomOp + the shared Row mapping + ProtocolEncoder contract (feature 05).
+foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4" }
+derive_more.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,14 @@
+[package]
+name = "app_resources"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["package-resources"]
+package-resources = []
+
+[build-dependencies]
+foundation_resources = { version = "={{ RUST_CRATES.foundation_resources }}", default-features = false, features = ["build"] }
+
+[workspace]

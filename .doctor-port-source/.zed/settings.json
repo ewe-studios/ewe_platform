@@ -1,0 +1,20 @@
+{
+  "git": {
+    "ignored_submodules": "all",
+    "ignore_untracked_in_submodules": true
+  },
+  "lsp": {
+    "rust-analyzer": {
+      "initialization_options": {
+        "check": {
+          "command": "clippy"
+        },
+        "cargo": {
+          "extraEnv": {
+            "PATH": "/home/darkvoid/.local/lib/zed-bin:/home/darkvoid/.cargo/bin:/usr/lib/rustup/bin:/usr/local/bin:/usr/bin:/bin"
+          }
+        }
+      }
+    }
+  }
+}

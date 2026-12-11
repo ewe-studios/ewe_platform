@@ -1,0 +1,9 @@
+targets = ["web"]
+
+[web]
+destination = "$OUT_DIR/resources/web"
+
+[[resource]]
+name = "index.html"
+path = "public/index.html"
+targets = ["web"]

@@ -1,0 +1,315 @@
+name: Publish crates to crates.io
+
+# The title each run gets in the Actions list: what triggered it.
+run-name: >-
+  Publish crates to crates.io —
+  ${{ github.event_name == 'workflow_dispatch' && 'manual run' || github.event.workflow_run.display_title }}
+
+# Versions and publishes the workspace's crates with release-plz (config:
+# release-plz.toml). It runs only after the "Audit: Checks & Tests" workflow (check.yaml) has passed on a
+# push to master, so nothing is released from a red master.
+#
+#   release-pr  ("Open or update the release PR") opens or updates the "chore: release" PR: version bumps for the
+#               crates that changed since their last crates.io release, the
+#               version requirements of their dependents, and CHANGELOG entries.
+#   publish     ("Publish to crates.io") publishes every crate whose version is not on crates.io yet and
+#               tags it `<crate>-v<version>`. Ordinary merges change no
+#               versions, so this is a no-op until a release PR is merged.
+#               crates.io limits the publish rate. the release retry task
+#               runs release-plz again after each failure: it waits until the
+#               retry time that crates.io gives, or backs off, and stops after
+#               a set number of failures or at a deadline. The next run (or a
+#               re-run of the job) continues where it stopped.
+#
+# Secrets:
+#   CARGO_REGISTRY_TOKEN  crates.io API token with publish rights (required to
+#                         publish).
+#   EWE_RUNNER_REGISTRA_CLIENT_ID / _PRIVATE_KEY
+#                         the repo's GitHub App (also used to register VM
+#                         runners). The release-pr job mints a short-lived
+#                         token from it with Contents and Pull requests write,
+#                         so the app must be granted those permissions. If
+#                         minting fails the job falls back to GITHUB_TOKEN,
+#                         and GitHub runs no workflows for events that token
+#                         creates: the release PR would get no CI.
+#                         The publish job uses GITHUB_TOKEN, because an app
+#                         token expires after one hour and a rate-limited
+#                         publish runs for hours. A tag pushed with
+#                         GITHUB_TOKEN starts no workflow, so the job starts
+#                         release.yaml itself for a new ewe_platform tag.
+
+on:
+  workflow_run:
+    # Must match check.yaml's `name:` exactly; renaming that workflow
+    # silently stops releases.
+    workflows: ["Audit: Checks & Tests"]
+    types: [completed]
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One release run at a time; never cancel one that is publishing.
+concurrency:
+  group: release-plz
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  # Pinned; bump deliberately.
+  RELEASE_PLZ_VERSION: "0.3.169"
+
+jobs:
+  gate:
+    name: "Gate (Audit: Checks & Tests passed on master?)"
+    # A green check.yaml run for a push to master, or a manual run.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - name: Commit to release
+        id: sha
+        env:
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          DISPATCH_SHA: ${{ github.sha }}
+        run: echo "sha=${RUN_SHA:-$DISPATCH_SHA}" >> "$GITHUB_OUTPUT"
+
+  image:
+    name: CI image (for building the crates)
+    needs: gate
+    uses: ./.github/workflows/platform-images.yaml
+    with:
+      config: ci/ewe-platform-image/config.toml
+    secrets:
+      registry-password: ${{ secrets.DOCKERHUB_EWESTUDIO_TOKEN }}
+
+  publish:
+    name: Publish to crates.io
+    needs: [gate, image]
+    # Stays on the GitHub-hosted runner. The job spends hours waiting out the
+    # crates.io rate limit (the release retry task), so a paid
+    # runner would bill for idle time, and faster hardware does not shorten
+    # a rate-limit wait.
+    runs-on: ubuntu-latest
+    # Publishing builds every crate from its packaged tarball, llama.cpp
+    # included, so it runs in the CI image with the baked submodules.
+    container:
+      image: ${{ needs.image.outputs.image-ref }}
+      credentials:
+        username: ${{ needs.image.outputs.registry-username }}
+        password: ${{ secrets.DOCKERHUB_EWESTUDIO_TOKEN }}
+    # The GitHub-hosted maximum. The publish step stops starting new waits at
+    # its --deadline, which leaves time for the setup and the last attempt.
+    timeout-minutes: 360
+    permissions:
+      contents: write
+      # Start release.yaml for a new ewe_platform tag (see the last step).
+      actions: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.4.0
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          fetch-depth: 0 # release-plz reads tags and history
+          submodules: false
+
+      - name: Check out the baked submodules
+        # Real submodule checkouts (not symlinks): cargo publish refuses a
+        # dirty tree.
+        uses: ./ci/platform-images/actions/link-submodules
+        with:
+          mode: submodule
+
+      - name: Install the task runner with the pinned development toolchain
+        uses: ./ci/actions/install-task-runner
+
+      - name: Cache release-plz
+        uses: actions/cache@v6
+        with:
+          path: /tmp/release-plz
+          key: release-plz-${{ env.RELEASE_PLZ_VERSION }}-${{ runner.os }}
+
+      - name: Select the release toolchain
+        run: foundation-ci toolchain-release --mode publish --version "$RELEASE_PLZ_VERSION" --cache /tmp/release-plz --github-env
+
+      - name: Git identity
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config --global user.name "ewe-platform release bot"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Record the ewe_platform tags
+        id: tag_snapshot
+        shell: bash
+        run: |
+          foundation-ci record-release-tags --state "$RUNNER_TEMP/ewe-tags"
+          foundation-ci record-release-tags --product browser --state "$RUNNER_TEMP/browser-tags"
+
+      - name: Publish in dependency order
+        # WHY: `cargo publish` resolves dev-dependencies when it prepares a
+        # package, and release-plz orders crates by their normal dependencies
+        # only. The dev-dependency cycle between foundation_nativeapis and
+        # foundation_db then stalls the publish (issue #468).
+        # WHAT: publish each crate whose version is not on crates.io yet, in an
+        # order that includes dev-dependencies. The step publishes and tags; the
+        # retry step below fills in what is left. A failure is a warning, so the
+        # retry step still runs.
+        shell: bash
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          GIT_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CARGO_REGISTRY_TOKEN" ]; then
+            echo "::warning::CARGO_REGISTRY_TOKEN is not set; skipping the ordered publish"
+            exit 0
+          fi
+          python3 scripts/ci/publish_crates.py --deadline-seconds 17940 \
+            || echo "::warning::publish_crates.py stopped early; release-plz continues with what is left"
+
+      - name: Publish what is not on crates.io yet
+        shell: bash
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          GIT_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [ -z "$CARGO_REGISTRY_TOKEN" ]; then
+            echo "::error::CARGO_REGISTRY_TOKEN is not set; cannot publish to crates.io"
+            exit 1
+          fi
+          # Defaults: 5 failures in a row with no new tag, backoff 30 s to
+          # 15 min. The deadline (300 min) stays below the job timeout.
+          foundation-ci publish-with-retry \
+            --deadline 18000 \
+            --progress-cmd "git ls-remote --tags origin" \
+            -- release-plz release
+
+      - name: Start the binary release for a new ewe_platform tag
+        # Also after a failed publish: the ewe_platform crate may be out.
+        if: always() && steps.tag_snapshot.outcome == 'success'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          foundation-ci dispatch-binary-releases --state "$RUNNER_TEMP/ewe-tags"
+
+      - name: Start the browser release for each new runtime tag
+        if: success() && steps.tag_snapshot.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: foundation-ci dispatch-binary-releases --product browser --state "$RUNNER_TEMP/browser-tags"
+
+  release-pr:
+    name: Open or update the release PR
+    # After publishing, so the next bumps are computed against what
+    # crates.io now has. Runs even when publishing failed, so the PR still
+    # reflects master; it skips only when the gate did.
+    needs: [gate, image, publish]
+    if: ${{ !cancelled() && needs.gate.result == 'success' && needs.image.result == 'success' }}
+    runs-on: ubuntu-latest
+    # Publishing builds every crate from its packaged tarball, llama.cpp
+    # included, so it runs in the CI image with the baked submodules.
+    container:
+      image: ${{ needs.image.outputs.image-ref }}
+      credentials:
+        username: ${{ needs.image.outputs.registry-username }}
+        password: ${{ secrets.DOCKERHUB_EWESTUDIO_TOKEN }}
+    timeout-minutes: 120
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Mint a release token from the GitHub App
+        id: app
+        # Optional: without it the job still publishes, using GITHUB_TOKEN.
+        continue-on-error: true
+        uses: actions/create-github-app-token@v3.4.0
+        with:
+          client-id: ${{ secrets.EWE_RUNNER_REGISTRA_CLIENT_ID }}
+          private-key: ${{ secrets.EWE_RUNNER_REGISTRA_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Pick the token
+        env:
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          if [ -z "$APP_TOKEN" ]; then
+            echo "::warning::Could not mint a GitHub App token (are Contents and Pull requests write granted to the app?). Using GITHUB_TOKEN: the release PR will get no CI and tags will not trigger release.yaml."
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v4.4.0
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+          fetch-depth: 0 # release-plz reads tags and history
+          submodules: false
+          token: ${{ steps.app.outputs.token || github.token }}
+
+      - name: Check out the baked submodules
+        # Real submodule checkouts (not symlinks): cargo publish refuses a
+        # dirty tree.
+        uses: ./ci/platform-images/actions/link-submodules
+        with:
+          mode: submodule
+
+      - name: Install the task runner with the pinned development toolchain
+        uses: ./ci/actions/install-task-runner
+
+      - name: Cache release-plz
+        uses: actions/cache@v6
+        with:
+          path: /tmp/release-plz
+          key: release-plz-${{ env.RELEASE_PLZ_VERSION }}-${{ runner.os }}
+
+      - name: Select the release toolchain
+        run: foundation-ci toolchain-release --mode pull-request --version "$RELEASE_PLZ_VERSION" --cache /tmp/release-plz --github-env
+
+      - name: Git identity
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git config --global user.name "ewe-platform release bot"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Put the gated commit on a branch
+        # release-pr refuses a detached HEAD. Name a local branch after the
+        # base branch, pointing at the commit the gate approved.
+        env:
+          BASE_BRANCH: ${{ github.event.workflow_run.head_branch || github.ref_name }}
+        run: git checkout -B "$BASE_BRANCH"
+
+      - name: Open or update the release PR
+        env:
+          GIT_TOKEN: ${{ steps.app.outputs.token || github.token }}
+        run: release-plz release-pr
+
+      - name: Sync the excluded workspaces, template pins and nested locks
+        # WHY: release-plz bumps the crate versions, but it does not touch the
+        # path requirements outside the root workspace, the template pins or
+        # the nested lockfiles. Those go stale and fail the release PR's own
+        # Plan and template checks (issue #544).
+        # WHAT: set every path requirement and template pin to the tree
+        # version, then regenerate each nested lockfile, and commit the result
+        # onto the branch release-plz just created or updated.
+        env:
+          GITHUB_TOKEN: ${{ steps.app.outputs.token || github.token }}
+        run: |
+          set -euo pipefail
+          # release-plz names its branch `release-plz-<UTC timestamp>`, so the
+          # newest name is the branch it just created or updated. `ls-remote`
+          # reads the remote directly: a remote-tracking ref can be missing.
+          branch=$(git ls-remote --heads origin 'refs/heads/release-plz-*' \
+            | awk '{print $2}' | sed 's|refs/heads/||' | sort | tail -1)
+          if [ -z "$branch" ]; then
+            echo "::error::no release-plz branch on origin; the release PR was not created"
+            exit 1
+          fi
+          echo "syncing $branch"
+          python3 scripts/ci/sync_release_tree.py --branch "$branch"

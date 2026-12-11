@@ -1,0 +1,121 @@
+# The tasks of the Cloudflare demo (spec 92 feature 06).
+#
+#   mise run deploy   build, deploy the persistent `ewe-sandbox-demo`, set the
+#                     OpenRouter secret and print the URL
+#   mise run test     build, deploy a preview name, run `test/live.sh`, then
+#                     delete the preview Worker and its container
+#   mise run destroy  remove the persistent Worker and its container
+#
+# The build needs the pinned tools of `ci/sandbox.toml`: `wrangler` 4.170.0 and
+# `worker-build` 0.8.7. The README shows how to install them.
+
+[tasks.build]
+description = "Build the guest programs and Worker module"
+run = """
+set -euo pipefail
+rustup target add wasm32-unknown-unknown x86_64-unknown-linux-musl
+
+# The static slave of the sandbox container. Cloudflare containers run
+# linux/amd64.
+root_target=$(cargo metadata --manifest-path ../../Cargo.toml --locked --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
+RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
+  cargo build --manifest-path ../../Cargo.toml --locked -p foundation_sandbox --bin agent_sandbox \
+    --profile agent --no-default-features --features guest-services,cli \
+    --target x86_64-unknown-linux-musl
+cp "${root_target}/x86_64-unknown-linux-musl/agent/agent_sandbox" agent_sandbox
+
+# The model host runs in the Ubuntu 24.04 image. Build on Linux AMD64
+# with an Ubuntu 24.04 compatible toolchain, or supply that build's binary.
+if [ -n "${EWE_DEMO_NATIVE_AGENT:-}" ]; then
+    install -m 0755 "${EWE_DEMO_NATIVE_AGENT}" ai_agentrpc
+elif [ "$(uname -s):$(uname -m)" = "Linux:x86_64" ]; then
+    cargo build --manifest-path ../../Cargo.toml --locked -p foundation_ai_agentrpc \
+      --bin ai_agentrpc --release --no-default-features --features gguf
+    install -m 0755 "${root_target}/release/ai_agentrpc" ai_agentrpc
+else
+    echo "supply an Ubuntu 24.04 AMD64 ai_agentrpc build in EWE_DEMO_NATIVE_AGENT" >&2
+    exit 2
+fi
+
+# The Worker module.
+worker-build --release
+echo "the build is ready: build/index.js and the container context"
+"""
+
+[tasks.deploy]
+description = "Build and deploy the persistent ewe-sandbox-demo, then print its URL"
+depends = ["build"]
+run = """
+set -euo pipefail
+# `wrangler` uses `CLOUDFLARE_API_TOKEN` when it is set, and otherwise its own
+# OAuth login (`wrangler login`). Both work here. The Workers AI token is a
+# fallback only when it carries the deploy scopes; it does not carry Containers
+# by default, so do not assume it.
+if [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
+    export CLOUDFLARE_API_TOKEN
+fi
+if [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ] && [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+    echo "set CLOUDFLARE_ACCOUNT_ID, or log in with wrangler login" >&2
+    exit 2
+fi
+
+set +e
+deploy_log=$(wrangler deploy --config wrangler.toml 2>&1)
+status=$?
+set -e
+printf '%s\\n' "${deploy_log}"
+if [ "${status}" -ne 0 ]; then
+    exit "${status}"
+fi
+
+if [ -n "${OPENROUTER_API_KEY:-}" ]; then
+    printf '%s' "${OPENROUTER_API_KEY}" | wrangler secret put OPENROUTER_API_KEY --config wrangler.toml
+else
+    echo "OPENROUTER_API_KEY is absent: the OpenRouter tab shows the missing secret" >&2
+fi
+
+url=$(printf '%s\\n' "${deploy_log}" | sed -E 's/\\x1B\\[[0-9;]*[mK]//g' | grep -Eo 'https://[A-Za-z0-9._-]+\\.workers\\.dev' | head -1) || true
+if [ -z "${url}" ]; then
+    subdomain=$(wrangler whoami 2>/dev/null \
+        | sed -nE 's/.*Workers\\.dev subdomain: *([A-Za-z0-9-]+).*/\\1/p' | head -1)
+    if [ -n "${subdomain}" ]; then
+        url="https://ewe-sandbox-demo.${subdomain}.workers.dev"
+    fi
+fi
+if [ -n "${url}" ]; then
+    echo "the demo URL is ${url}"
+else
+    echo "the deploy finished; open the Workers dashboard to read the URL" >&2
+fi
+"""
+
+[tasks.test]
+description = "Deploy a preview, run the live proof and remove the preview"
+depends = ["build"]
+run = """
+set -euo pipefail
+export EWE_DEMO_NAME="${EWE_DEMO_NAME:-ewe-sandbox-demo-test-$(date +%s)}"
+test/live.sh
+"""
+
+[tasks.agent-proof]
+description = "Deploy the preview agent-host proof, run it and delete it (issues #1367, #1368 and #1370)"
+run = "test/agent-proof.sh"
+
+[tasks.destroy]
+description = "Remove the persistent Worker and its container"
+run = """
+set -euo pipefail
+# `wrangler` uses an API token when one is present, and otherwise its own
+# OAuth login (`wrangler login`). Both work here.
+if [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
+    export CLOUDFLARE_API_TOKEN
+fi
+if [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ] && [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+    echo "set CLOUDFLARE_ACCOUNT_ID, or log in with wrangler login" >&2
+    exit 2
+fi
+wrangler delete --name ewe-sandbox-demo --config wrangler.toml --force || true
+wrangler containers list 2>/dev/null || true
+echo "the persistent Worker is deleted; any container that remains is named above"
+"""

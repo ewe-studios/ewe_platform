@@ -1,0 +1,23 @@
+# Vendored Firecracker API
+
+The release manifest in [firecracker-release.toml](firecracker-release.toml)
+pins the release, source commit, Swagger file and executable digests.
+The installer, generator and runtime workflow use this manifest.
+
+The Swagger 2 file is `firecracker.yaml`. Copy it from
+`src/firecracker/swagger/firecracker.yaml` at the commit in the manifest.
+The continuous integration (CI) check verifies the tag commit, Swagger
+digest, OpenAPI digest and OpenAPI version.
+
+From the repository root, convert the file and regenerate the driver:
+
+```bash
+python3 scripts/openapi/swagger2openapi.py \
+  --src backends/foundation_sandbox/specs/firecracker.yaml \
+  --out artefacts/cloud_providers/firecracker/openapi.json
+cargo check --locked -p foundation_sandbox --features firecracker
+```
+
+To update Firecracker, update the manifest and Swagger file together. Run
+the converter and generator again, then run the sandbox workflow against
+the pinned executable.

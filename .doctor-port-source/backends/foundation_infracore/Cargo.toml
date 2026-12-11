@@ -1,0 +1,30 @@
+[package]
+name = "foundation_infracore"
+version = "0.0.1"
+description = "Pure core infrastructure primitives shared by the Foundation crates"
+keywords.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[dependencies]
+chrono = { workspace = true }
+hmac = { workspace = true }
+sha2 = { workspace = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+toml = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
+
+[features]
+manifest = ["dep:serde", "dep:serde_json", "dep:toml", "dep:url"]
+
+# The signer tests live in tests/mod.rs.
+[[test]]
+name = "infracore_tests"
+path = "tests/mod.rs"
+
+[lints]
+workspace = true

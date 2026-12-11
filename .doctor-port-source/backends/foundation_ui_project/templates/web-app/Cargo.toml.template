@@ -1,0 +1,51 @@
+[package]
+name = "{{ PROJECT_NAME }}"
+version = "0.0.1"
+edition = "2021"
+rust-version = "1.98"
+license = "Apache-2.0"
+authors = ["EweStudios Consulting Limited"]
+repository = "{{GITHUB_NAMESPACE}}/{{PROJECT_NAME}}"
+keywords = ["http-app"]
+
+[lib]
+path = "./src/lib.rs"
+test = true
+doctest = true
+bench = false
+doc = true
+crate-type = ['lib']
+required-features = []
+
+[[bin]]
+name = "dev"
+test = false
+bench = false
+
+[[bin]]
+name = "app"
+test = false
+bench = false
+
+[dependencies]
+
+# -- ewe platform dependencies
+foundation_toolings = { version = "={{ RUST_CRATES.foundation_toolings }}" }
+foundation_http = { version = "={{ RUST_CRATES.foundation_http }}", features = ["multi"] }
+foundation_core = { version = "={{ RUST_CRATES.foundation_core }}", features = ["multi"] }
+foundation_config = { version = "={{ RUST_CRATES.foundation_config }}" }
+
+# directory embedding
+foundation_resources = { version = "={{ RUST_CRATES.foundation_resources }}", default-features = false, features = ["server"] }
+foundation_macros = { version = "={{ RUST_CRATES.foundation_macros }}" }
+foundation_nostd = { version = "={{ RUST_CRATES.foundation_nostd }}" }
+
+# -- serialization crates
+serde = { version = "1.0.197", features = ["derive"] }
+
+# -- tracing crates
+tracing = { version = "0.1.40" }
+tracing-subscriber = { version = "0.3.18" }
+
+[build-dependencies]
+foundation_resources = { version = "={{ RUST_CRATES.foundation_resources }}", default-features = false, features = ["build"] }

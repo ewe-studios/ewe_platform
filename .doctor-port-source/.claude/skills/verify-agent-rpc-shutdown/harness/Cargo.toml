@@ -1,0 +1,10 @@
+[package]
+name = "verify-turn-shutdown"
+version = "0.1.0"
+edition = "2021"
+
+# Standalone crate. It does not join the repository workspace.
+[workspace]
+
+[dependencies]
+loom = "0.7.2"

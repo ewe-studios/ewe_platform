@@ -1,0 +1,30 @@
+[package]
+name = "ewe_domain"
+version = "0.0.2"
+description = "The capabaility crate for the ewe_platform crate"
+edition = "2021"
+rust-version = "1.87"
+license = "Apache-2.0"
+authors = ["EweStudios Consulting Limited"]
+repository = "https://github.com/ewe-studios/ewe_platform"
+keywords = ["ewe_platform", "ewestudios-platform", "ewestudios_platform"]
+
+[dependencies]
+ewe_channels = { path = "../channels", version = "0.0.2" }
+tracing = { version = "0.1.40" }
+futures = { version = "0.3" }
+derive_more = { version = ">=2.0", features = ["full"] }
+foundation_errstacks = { path = "../../backends/foundation_errstacks", version = "0.0.4" }
+
+[dev-dependencies]
+# crossbeam::atomic backs the CounterApp model in the servicer tests.
+crossbeam = { version = "0.8" }
+
+# Opt out of the parent workspace — this crate is a self-contained crate
+# (the root workspace excludes `crates/*`).
+[workspace]
+
+# Mirror the root workspace's `uat` profile so `--profile uat` works here too
+# (the profile is not inherited across a workspace boundary).
+[profile.uat]
+inherits = "dev"

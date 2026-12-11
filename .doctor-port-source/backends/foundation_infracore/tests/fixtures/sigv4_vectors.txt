@@ -1,0 +1,7 @@
+# Public test vectors for the shared SigV4 signer.
+#
+# `aws_get_vanilla_secret` is the example key of the AWS Signature Version 4
+# `get-vanilla` documentation vector. `kms_test_secret` is the dummy moto
+# credential. Neither is a real secret.
+aws_get_vanilla_secret = wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY
+kms_test_secret = test

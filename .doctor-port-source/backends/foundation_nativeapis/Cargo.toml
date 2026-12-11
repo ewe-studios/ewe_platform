@@ -1,0 +1,546 @@
+[package]
+name = "foundation_nativeapis"
+version = "0.0.18"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Cross-platform native APIs: I/O readiness polling, io_uring, file watching, and interprocess messaging"
+keywords = ["io-uring", "epoll", "kqueue", "file-watcher", "ipc"]
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+foundation_core = { path = "../foundation_core", version = "0.0.27" }
+foundation_context = { path = "../foundation_context", version = "0.0.5" }
+foundation_nostd = { path = "../foundation_nostd", version = "0.0.10", optional = true }
+foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4", optional = true }
+foundation_compact = { path = "../foundation_compact", version = "0.2.7", optional = true, default-features = false, features = ["std"] }
+foundation_db = { workspace = true, optional = true }
+foundation_netio = { workspace = true, features = ["default"], optional = true }
+foundation_vfs = { workspace = true, optional = true }
+foundation_arrow = { path = "../foundation_arrow", version = "0.0.6", optional = true }
+
+concurrent-queue = { workspace = true }
+serde = { workspace = true }
+serde_bytes = { version = "0.11", optional = true }
+foundation_macros = { workspace = true, optional = true }
+cfg-if = "1"
+bincode = { version = "2", features = ["serde"], optional = true }
+uuid = { version = "1", features = ["v4"], optional = true }
+tracing = { workspace = true }
+derive_more = { workspace = true }
+serde_json = { version = "1", optional = true }
+libsql_backend = { workspace = true, features = ["default"], optional = true }
+fjall = { version = "2", optional = true }
+nfsserve = { version = "0.11", optional = true }
+hex = { workspace = true, optional = true }
+blake3 = { version = "1", optional = true }
+async-trait = { version = "0.1", optional = true }
+futures-lite = { version = "2", optional = true }
+futures-util = { workspace = true, optional = true }
+hmac = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+regex = { version = "1.10", optional = true }
+fff-search = { version = "0.9.3", optional = true }
+
+# The Cloudflare Workers R2 binding, on wasm32. The binding is the generated
+# Cloudflare API surface from foundation_db.
+wasm-bindgen = { workspace = true, optional = true }
+wasm-bindgen-futures = { workspace = true, optional = true }
+js-sys = { workspace = true, optional = true }
+
+# Userspace TCP/IP netstack for the WireGuard overlay data plane (spec-55, feature 00).
+# no_std / alloc only — the "phy" is us (the Tunn plaintext side), so no std/phy-* features.
+smoltcp = { version = "0.12", default-features = false, features = [
+    "medium-ip",
+    "medium-ethernet",
+    "proto-ipv4",
+    "proto-ipv6",
+    "socket-tcp",
+    "socket-udp",
+    "alloc",
+], optional = true }
+
+# Native only: the reactor serves the watcher and the I/O readiness code, which
+# the `native` module holds. A wasm build has no user of it, so the manifest
+# gates it to avoid an unused-dependency warning on that target.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+foundation_reactor = { path = "../foundation_reactor", version = "0.0.7" }
+
+# Unix-only: libc for epoll/kqueue/eventfd syscalls
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# FUSE adapter (Linux only)
+[target.'cfg(target_os = "linux")'.dependencies]
+fuser = { workspace = true, optional = true }
+nix = { version = "0.29", optional = true, features = ["ptrace", "process", "signal", "fs"] }
+# io_uring is Linux-only. The `uring` feature names this optional dependency, so
+# enabling the feature on another OS is a no-op instead of a build failure (the
+# code that uses it is `cfg(target_os = "linux")` too).
+io-uring = { version = "0.7", optional = true }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.59", features = [
+    "Win32_Storage_FileSystem",
+    "Win32_System_Console",
+    "Win32_System_IO",
+    "Win32_System_Threading",
+    "Win32_Foundation",
+    "Win32_Networking_WinSock",
+    "Win32_System_Memory",
+    "Win32_System_Pipes",
+    "Win32_Security",
+    "Win32_System_SystemInformation",
+]}
+
+# Enable multi-threaded executor only on supported platforms.
+[target.'cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", target_os = "ios"))'.dependencies]
+foundation_core = { path = "../foundation_core", version = "0.0.27" }
+
+# Native-only storage backends — excluded on wasm32 because the local engine
+# (turso_core) does not compile without a host filesystem.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+turso = { version = "0.8.3", optional = true, default-features = false }
+
+[dev-dependencies]
+foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["test-clock", "vfs-testkit"] }
+# The signal delivery tests measure elapsed time with the foundation_compact
+# instant type. The library dependency is optional (the `vfs` features), so the
+# test target needs its own entry.
+foundation_compact = { path = "../foundation_compact", version = "0.2.7", default-features = false, features = ["std"] }
+foundation_arrow = { path = "../foundation_arrow" }
+foundation_macros = { workspace = true }
+tracing-test.workspace = true
+tracing-subscriber.workspace = true
+serial_test = "3.3"
+ntest = "0.9"
+uuid = { version = "1", features = ["v4"] }
+futures-lite = "2"
+# The wrangler-driven R2 block test parses the Worker route JSON.
+serde_json = "1"
+# The SQL VFS block-tier tests run against a real SQLite engine, not a fake.
+# This is the same engine and version as the optional `vfs-sqlite` dependency.
+libsql_backend = { workspace = true, features = ["core"] }
+
+[target.'cfg(unix)'.dev-dependencies]
+nix = { version = "0.29", features = ["fs", "poll"] }
+tempfile = "3"
+
+# Test targets (directory-based test groups)
+# Integration test targets for tests/<dir>/mod.rs. `autotests` only picks up
+# tests/*.rs, so a directory without an entry here is silently never compiled.
+[[test]]
+name = "dataplane"
+path = "tests/dataplane/mod.rs"
+required-features = ["netstack"]
+
+[[test]]
+name = "poll"
+path = "tests/poll/mod.rs"
+required-features = ["poll"]
+
+[[test]]
+name = "fd"
+path = "tests/fd/mod.rs"
+required-features = ["fd"]
+
+[[test]]
+name = "watcher"
+path = "tests/watcher/mod.rs"
+# No `required-features`: the Linux tests are gated on `watcher-linux` and the
+# Windows tests on `watcher-windows` inside the test files.
+
+[[test]]
+name = "valtron_executor"
+path = "tests/valtron_executor/mod.rs"
+required-features = ["watcher-linux", "fd"]
+
+[[test]]
+name = "ipc"
+path = "tests/ipc/mod.rs"
+required-features = ["ipc"]
+
+[[test]]
+name = "vfs_shim_vfs"
+path = "tests/vfs_shim_vfs/mod.rs"
+required-features = ["vfs-preload"]
+
+[[test]]
+name = "vfs_shim_truncate"
+path = "tests/vfs_shim_truncate/mod.rs"
+required-features = ["vfs-preload"]
+
+[[test]]
+name = "valtron_vfs"
+path = "tests/valtron_vfs/mod.rs"
+required-features = ["vfs"]
+
+[[test]]
+name = "memory_vfs"
+path = "tests/memory_vfs/mod.rs"
+required-features = ["vfs"]
+
+[[test]]
+name = "overlay_vfs"
+path = "tests/overlay_vfs/mod.rs"
+required-features = ["vfs"]
+
+[[test]]
+name = "arrow_vfs"
+path = "tests/arrow_vfs/mod.rs"
+required-features = ["vfs-arrow"]
+
+[[test]]
+name = "native_vfs"
+path = "tests/native_vfs/mod.rs"
+required-features = ["vfs-native"]
+
+[[test]]
+name = "dir_delta_vfs"
+path = "tests/dir_delta_vfs/mod.rs"
+required-features = ["vfs-native"]
+
+[[test]]
+name = "durable_file_vfs"
+path = "tests/durable_file_vfs/mod.rs"
+required-features = ["vfs-native"]
+
+[[test]]
+name = "durable_object_vfs"
+path = "tests/durable_object_vfs/mod.rs"
+required-features = ["vfs-object"]
+
+[[test]]
+name = "r2_wrangler"
+path = "tests/r2_wrangler.rs"
+required-features = ["r2-wrangler"]
+
+[[test]]
+name = "observable_vfs"
+path = "tests/observable_vfs/mod.rs"
+required-features = ["vfs"]
+
+[[test]]
+name = "fuse_vfs"
+path = "tests/fuse_vfs/mod.rs"
+required-features = ["vfs-fuse"]
+
+[[test]]
+name = "ipc_vfs"
+path = "tests/ipc_vfs/mod.rs"
+required-features = ["vfs-ipc", "vfs-native"]
+
+[[test]]
+name = "ptrace_vfs"
+path = "tests/ptrace_vfs/mod.rs"
+required-features = ["vfs-ptrace-nix", "vfs-native"]
+
+[[test]]
+name = "ipc_errors_tests"
+path = "tests/ipc_errors_tests.rs"
+required-features = ["ipc"]
+
+[[test]]
+name = "ipc_label_tests"
+path = "tests/ipc_label_tests.rs"
+required-features = ["ipc"]
+
+[[test]]
+name = "ipc_options_tests"
+path = "tests/ipc_options_tests.rs"
+required-features = ["ipc"]
+
+[[test]]
+name = "ipc_selector_tests"
+path = "tests/ipc_selector_tests.rs"
+required-features = ["ipc"]
+
+[[test]]
+name = "ipc_util_tests"
+path = "tests/ipc_util_tests.rs"
+required-features = ["ipc"]
+
+# Examples (directory-based)
+[[example]]
+name = "memory_fs"
+path = "examples/memory_fs/main.rs"
+required-features = ["vfs"]
+
+[[example]]
+name = "native_fs"
+path = "examples/native_fs/main.rs"
+required-features = ["vfs-native"]
+
+[[example]]
+name = "overlay_fs"
+path = "examples/overlay_fs/main.rs"
+required-features = ["vfs"]
+
+[[example]]
+name = "observable_fs"
+path = "examples/observable_fs/main.rs"
+required-features = ["vfs"]
+
+[[example]]
+name = "sqlite_delta"
+path = "examples/sqlite_delta/main.rs"
+required-features = ["vfs-sqlite"]
+
+[[example]]
+name = "scaffold_macro"
+path = "examples/scaffold_macro/main.rs"
+required-features = ["vfs-native"]
+
+[[example]]
+name = "inode_native"
+path = "examples/inode_native/main.rs"
+required-features = ["vfs"]
+
+[[example]]
+name = "sync_async_bridge"
+path = "examples/sync_async_bridge/main.rs"
+required-features = ["vfs"]
+
+[[example]]
+name = "fd_readiness"
+path = "examples/fd_readiness/main.rs"
+required-features = ["fd"]
+
+[[example]]
+name = "file_watcher"
+path = "examples/file_watcher/main.rs"
+required-features = ["watcher-linux"]
+
+[[example]]
+name = "ipc_bench"
+path = "examples/ipc_bus/main_bench.rs"
+required-features = ["vfs"]
+
+[[example]]
+name = "ipc_latency"
+path = "examples/ipc_bus/main_latency.rs"
+required-features = ["vfs"]
+
+[[example]]
+name = "ipc_multiple_type"
+path = "examples/ipc_bus/main_multiple_type.rs"
+required-features = ["vfs"]
+
+[[example]]
+name = "ipc_region_free"
+path = "examples/ipc_bus/main_regionfree.rs"
+required-features = ["vfs"]
+
+[[example]]
+name = "ipc_rejoin"
+path = "examples/ipc_bus/main_rejoin.rs"
+required-features = ["vfs"]
+
+[[example]]
+name = "ipc_triangle"
+path = "examples/ipc_bus/main_triangle.rs"
+required-features = ["vfs"]
+
+[[example]]
+name = "arrow_serialization"
+path = "examples/arrow_serialization/main.rs"
+required-features = ["vfs-arrow"]
+
+[[example]]
+name = "fuse_mount"
+path = "examples/fuse_mount/main.rs"
+required-features = ["vfs-fuse"]
+
+[[example]]
+name = "vfs_shim"
+path = "examples/vfs_shim/main.rs"
+required-features = ["vfs-preload"]
+
+[[example]]
+name = "vfs_sqlite_delta"
+path = "examples/vfs_sqlite_delta/main.rs"
+required-features = ["vfs-sqlite"]
+
+[features]
+# Default: full platform-native stack.
+default = ["native", "signal"]
+
+# Multi-threaded executor: a default build keeps it; a deterministic simulation
+# build leaves it off.
+multi = ["foundation_core/multi"]
+
+# I/O readiness layer — extracted from mio
+poll = []
+
+# Cross-platform signal handling (SIGINT, SIGTERM, SIGHUP, SIGQUIT)
+signal = ["poll"]
+
+# Unix-only signal support (SIGHUP, SIGQUIT)
+signal-unix = ["signal"]
+
+# File descriptor readiness tracking (like tokio's AsyncFd)
+fd = ["poll"]
+
+# File watching layer (PollWatcher always available via shared)
+watcher-linux = ["poll"]
+watcher-macos = ["poll"]
+watcher-windows = ["poll"]
+
+# io_uring layer (Linux only). Forwards to the reactor's `uring` feature: the
+# uring send path here delegates to `Reactor::submit_send*`, and imports
+# `foundation_reactor::{send_pool, poll::sys::unix::selector::{bufring,
+# uring_completion}}`, all of which are gated behind that feature.
+uring = ["dep:io-uring", "foundation_reactor/uring"]
+
+# Interprocess message bus (adapted from ipmb)
+ipc = ["dep:bincode", "dep:foundation_macros", "dep:serde_bytes", "dep:uuid"]
+
+# Virtual filesystem abstraction — core traits + in-memory impls + overlay
+vfs = ["dep:async-trait", "dep:foundation_errstacks", "dep:foundation_compact", "dep:foundation_vfs"]
+
+# VFS search — grep/find over any VfsFileSystem with CLI fallback cascade
+vfs-search = ["vfs", "dep:regex"]
+vfs-search-fff = ["vfs-search", "dep:fff-search"]
+
+# VFS native filesystem passthrough + directory delta
+vfs-native = ["vfs", "dep:foundation_macros", "dep:foundation_nostd"]
+
+# VFS SQLite-backed DeltaStore (libsql)
+vfs-sqlite = ["vfs", "dep:libsql_backend", "dep:blake3", "dep:foundation_compact"]
+
+# VFS local Turso-engine-backed DeltaStore (the `turso` crate, native only)
+vfs-turso = ["vfs", "dep:turso", "dep:blake3", "dep:foundation_compact"]
+
+# Cloudflare D1 edge SQLite DeltaStore — uses foundation_db's D1 HTTP client
+vfs-d1 = ["vfs", "dep:foundation_db", "dep:serde_json", "dep:futures-lite", "foundation_db/d1"]
+
+# Cloudflare R2 S3-compatible DeltaStore — uses foundation_db's R2 HTTP client
+vfs-r2 = ["vfs", "dep:foundation_db", "dep:serde_json", "dep:futures-lite", "foundation_db/r2"]
+
+# Arrow serialization for VFS types
+vfs-arrow = ["vfs", "dep:foundation_arrow", "foundation_vfs/arrow"]
+
+# VFS IPC daemon/client over the message bus
+vfs-ipc = ["vfs", "ipc", "dep:foundation_macros"]
+
+# S3/R2 durable stream VFS: a local spool, an object-store batcher and a
+# conditional-write head. Native only: the spool needs a local file system.
+vfs-object = ["vfs", "dep:futures-util"]
+
+# The HTTP client half: S3 REST request shaping and the AWS Signature Version 4
+# (SigV4) signature over an injected transport.
+vfs-object-http = ["vfs-object", "dep:hmac", "dep:sha2"]
+
+# The native transport for the HTTP object store. It sends the shaped request
+# over the foundation_netio client, which owns Transmission Control Protocol
+# (TCP) and Transport Layer Security (TLS). Native only: the spool needs a local
+# file system and the client opens real sockets.
+vfs-object-netio = ["vfs-object-http", "dep:foundation_netio", "foundation_netio/multi"]
+
+# The Cloudflare R2 block tier for the SQL VFS, on wasm32. It uses the generated
+# R2 binding from foundation_db. A Worker has no local file system, so this tier
+# has no spool; the SQL VFS on Durable Object SQLite is the durable edge path.
+vfs-object-wasm = [
+    "vfs",
+    "dep:foundation_db",
+    "foundation_db/wasm-bindgen-bindings",
+    "dep:wasm-bindgen",
+    "dep:wasm-bindgen-futures",
+    "dep:js-sys",
+]
+
+# The wrangler-driven R2 block-store test. It starts `wrangler dev --local` for
+# the `integration/r2_blocks` fixture, so it needs Node, `wrangler` and
+# `worker-build`. Off by default; the test target requires this feature.
+r2-wrangler = []
+
+# Ptrace syscall interception (Linux only, nix raw ptrace backend)
+vfs-ptrace-nix = ["vfs-native", "dep:nix"]
+vfs-ptrace = ["vfs-ptrace-nix"]
+
+# FUSE mount adapter (Linux only)
+vfs-fuse = ["vfs-native", "dep:fuser"]
+vfs-fjall = ["vfs", "dep:fjall", "dep:hex", "dep:foundation_db", "dep:serde_json", "dep:foundation_compact", "dep:futures-lite"]
+vfs-nfs = ["vfs", "dep:nfsserve"]
+# Fjall LSM-tree + cacache CAS VFS backend
+
+# LD_PRELOAD VFS shim — produces a .so that intercepts libc calls
+vfs-preload = ["vfs-native"]
+
+# WireGuard overlay data plane (spec-55, feature 00).
+# `netstack` = smoltcp userspace TCP/IP stack (cross-target, default data plane).
+netstack = ["dep:smoltcp"]
+# `tap` = Ethernet TAP data plane: an Ethernet-mode netstack over `/dev/net/tun` in
+# TAP mode (Linux), used by the Firecracker guest network (spec 92, feature 02).
+tap = ["netstack"]
+# `tun` = kernel TUN device data plane (native-only, privileged). Implies `netstack`
+# because the `DataPlane` trait and overlay socket handle types live with the netstack.
+tun = ["netstack", "poll", "fd"]
+
+# Full feature set for current platform
+native = ["poll", "fd"]
+native-linux = ["native", "watcher-linux", "uring"]
+native-macos = ["native", "watcher-macos"]
+native-windows = ["native", "watcher-windows"]
+
+[lints]
+workspace = true
+
+[[test]]
+name = "vfs_async"
+path = "tests/vfs_async/mod.rs"
+required-features = ["vfs"]
+
+[[test]]
+name = "vfs_search"
+path = "tests/vfs_search/mod.rs"
+required-features = ["vfs-search"]
+
+[[test]]
+name = "blob_delta_vfs"
+path = "tests/blob_delta_vfs/mod.rs"
+required-features = ["vfs-native", "vfs-d1"]
+
+[[test]]
+name = "d1_delta_vfs"
+path = "tests/d1_delta_vfs/mod.rs"
+required-features = ["vfs-native", "vfs-d1"]
+
+[[test]]
+name = "turso_delta_vfs"
+path = "tests/turso_delta_vfs/mod.rs"
+required-features = ["vfs-native", "vfs-turso"]
+
+[[test]]
+name = "r2_delta_vfs"
+path = "tests/r2_delta_vfs/mod.rs"
+required-features = ["vfs-native", "vfs-r2"]
+
+[[test]]
+name = "fjall_vfs"
+path = "tests/fjall_vfs/mod.rs"
+required-features = ["vfs-fjall"]
+
+[[test]]
+name = "fjall_document_store"
+path = "tests/fjall_document_store/mod.rs"
+required-features = ["vfs-fjall"]
+
+[[test]]
+name = "nfs_vfs"
+path = "tests/nfs_vfs/mod.rs"
+required-features = ["vfs-native", "vfs-nfs"]
+
+[[test]]
+name = "copy_vfs"
+path = "tests/copy_vfs/mod.rs"
+required-features = ["vfs"]
+
+[[test]]
+name = "clock_injection"
+path = "tests/clock_injection/mod.rs"
+required-features = ["vfs"]

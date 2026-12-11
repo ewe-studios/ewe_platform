@@ -1,0 +1,40 @@
+# Sites allowed to take a bare clock (spec 76 feature 06).
+# Each entry: path, then `#` and the reason. A trailing `/` allows a directory.
+# The guard fails an entry that matches no hit: delete the entry with its fix.
+#
+# The clock's own crates are skipped in the script: foundation_context,
+# foundation_compact, foundation_nostd, and foundation_core/src/valtron.
+
+# Getters that return the clock held by the context. They are the kept API
+# surface from waves 2 and 3; the caller passes the Ctx.
+backends/foundation_connectrpc/src/shared/context/mod.rs  # RpcCtx::clock() getter
+backends/foundation_core/src/synca/sleepers.rs  # sleeper::clock() getter
+backends/foundation_deployment/src/provider_client.rs  # ProviderClient::clock() getter
+backends/foundation_deployment_platform/src/bootstrap/logger.rs  # BootstrapLogger::clock() getter
+backends/foundation_deployment_platform/src/winrm/mod.rs  # WinRM::clock() getter
+backends/foundation_sshkit/src/pool.rs  # ConnectionPool::clock() getter
+backends/foundation_testbed/src/docker.rs  # DockerControl::clock() getter
+backends/foundation_ui_runtime/src/action/context/host.rs  # The action context forwards the host clock methods from Ctx.
+
+# Host entry points build the first real clock.
+backends/foundation_codegentools/src/cli/normalize.rs  # CLI entry builds the host clock
+backends/foundation_macros/src/platform_test.rs  # macro-generated test entry point
+backends/foundation_macros/src/valtron_entry.rs  # macro-generated host entry point
+
+# The reactor's own poll timing sits below the context layer.
+backends/foundation_reactor/src/poll/sys/unix/selector/epoll.rs  # reactor poll timing
+backends/foundation_reactor/src/poll/sys/unix/selector/kqueue.rs  # reactor poll timing
+backends/foundation_reactor/src/poll/sys/unix/selector/uring.rs  # reactor poll timing
+
+# The migration runner keeps the clock it stamps rows with; a spec 76 follow-up
+# moves it onto Ctx.
+backends/foundation_db/src/core/schema/migrations.rs  # migration runner clock
+
+# Effects and the deterministic simulation harness build the first Ctx.
+backends/foundation_core/src/env.rs  # host Ctx example in a doc comment
+backends/foundation_testing/src/dst.rs  # DST harness builds the simulated clock
+backends/foundation_auth/src/client_auth/cloudflare.rs  # spec 87 TLS provider clock handle
+backends/foundation_auth/src/client_auth/mtls.rs  # spec 87 TLS provider clock handle
+backends/foundation_auth/src/mtls/time.rs  # rustls TimeProvider adapter
+backends/foundation_auth/src/pki/mod.rs  # spec 87 CA issuance clock handle
+backends/foundation_auth/src/trust/clients.rs  # spec 87 last-seen clock handle

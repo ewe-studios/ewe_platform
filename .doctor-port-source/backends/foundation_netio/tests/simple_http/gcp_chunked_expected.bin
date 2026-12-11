@@ -1,0 +1,5 @@
+{
+ "kind": "discovery#restDescription",
+ "required": ["name"]
+, "enumDescriptions": ["testvalue", "anotherline"]
+, "items": [{"name": "compute", "status": "ok"}]

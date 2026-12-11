@@ -1,0 +1,1562 @@
+# Spec 77 progress
+
+_Written in ASD-STE100 Simplified Technical English (STE). Code and identifiers stay as they
+are._
+
+**Abbreviations in this file.** remote procedure call (RPC); Hypertext Transfer Protocol
+(HTTP); virtual machine (VM); Durable
+Object (DO); minimum viable product (MVP); pull request (PR); continuous integration (CI);
+AeroSpace and Defence Industries Association of Europe (ASD), the owner of the STE standard
+ASD-STE100.
+
+## Landed
+
+- 2026-11-11: the research. The Firecracker, libkrun (1.19 and `main`), libkrunfw,
+  Cloudflare sandbox-sdk, Cloudflare containers and Rust `worker` crate sources were read.
+  The facts and their sources are in `learnings.md`.
+- 2026-11-11: the first design (one guest agent with an own frame protocol; a TypeScript
+  bridge Worker). The owner replaced it the same day; `learnings.md` section 7 records why
+  each part went.
+- 2026-11-11: the owner's architecture. A control plane (`agent-sandbox`) and a slave in
+  each sandbox (`agent-slave`) that talk over Connect RPC. All logic is library code in
+  `foundation_sandbox`, split into `shared`, `native` and `cloudflare`. Programs,
+  the DO and the `Provider` implementations are boundaries. The MVP is Firecracker, then
+  Cloudflare.
+- 2026-11-11: the spec in the story-driven form: `requirements.md` and 16 feature files.
+  Each feature has its story, bounded context, law worksheet, invariants, must-have lists,
+  acceptance scenarios, technical breakdown and a table from laws to tests.
+- 2026-11-12: a review by a fresh agent (a smaller model with no context, as the owner
+  asked). It found design defects and gaps; the spec was changed for each. The main ones:
+  a program start no longer needs `chroot` when the root is `/`; children are spawned from
+  one long-lived thread, because the parent-death signal follows the spawning thread; a
+  Durable Object stores its sandbox ID and restores before it handles an alarm; a manager
+  has a drop policy, so a restart does not kill what `restore` must find; one boot
+  deadline covers the launch, the readiness wait and `Prepare`; file paths resolve inside
+  the program root with `openat2`; the slave is a child subreaper when it is not PID 1;
+  `ControlService`, `SandboxRpcClient` and the bearer check moved to feature 02, so feature
+  07 does not need feature 06.
+- 2026-11-11: the skill `story-driven-specification` in the `.agents` repository (on its
+  `master`), and `specifications-management` version 5.0, which makes that layout
+  mandatory. The submodule pointer of this repository moved to that commit.
+
+- 2026-11-12: the owner's answers. "Docker sandbox" and "Cloudflare sandbox" are the
+  products. Feature 16 (the driver for Docker Sandboxes, through the `sbx` program) and
+  feature 17 (support for the Cloudflare Sandbox product: product images and a plain HTTP
+  way in) were added. Requirements section 2.3 was rewritten. Decisions D10 to D13 record
+  the answers; questions Q1 and Q3 are closed. `agent-slave` stays in `bin/agent_slave`
+  (superseded on 2026-11-25: decision D11 puts it in `foundation_sandbox/src/bin/`).
+
+- 2026-11-12: the owner made feature 16 (Docker Sandboxes product) a draft that is not a
+  must have, because the product is not ready (decision D14). It is out of the lane order.
+
+- 2026-11-14: the split-review fixes. The product examples use the control service path
+  `ewe.sandbox.control.v1`. Features 12, 13 and 15 match the feature graph. Feature 08 names
+  the crate `sandbox_worker`. Features 07 and 17 use `worker` 0.8.7, and learnings section 4.2
+  records the re-check. The spec has a `start.md` at its root and in every feature directory;
+  Q5 is closed.
+
+- 2026-11-14: the Cloudflare merge. Spec 83 feature 06 said the opposite of this spec: it put
+  Cloudflare deployment and a Sandboxes/Containers surface in `foundation_deployment_cloudflare`.
+  The owner merged both pathways into this spec (decision D15):
+  - A provider-neutral container surface: `ContainerControl`, `ContainerHandle`,
+    `ContainerOps`, `ContainerSpec`, `ContainerInfo`, `ContainerStatus`,
+    `ContainerResources`, `ContainerCapabilities`, `ContainerId`, `PortRequest`,
+    `PortResponse` and `PortError` (requirements section 6.6, feature 00 section 6.13).
+    `SandboxHandle::container()` and `SubstrateHandle::container()` return the handle of the
+    sandbox's own container.
+  - Feature 07 adds `CloudflareContainerControl`, `DoContainerOps`, `DoContainerClient` and
+    the internal `ContainerService` (section 6.4.1).
+  - Feature 08 owns Cloudflare deployment. Both paths are supported and apply one
+    `DeploymentPlan`: `FoundationCloudflareDeployer` (Rust, primary) and
+    `WranglerCloudflareDeployer` (manual, fallback) (section 6.8).
+  - Feature 10 adds `DockerContainerControl` and `DockerContainerOps` (section 6.7.1).
+  - Feature 17 deploys the product image through the same `DeploymentPlan`.
+  - Spec 83 feature 06 now consumes these surfaces. It is renamed "Cloudflare Host". It
+    adds no file to `foundation_deployment_cloudflare` or `foundation_sandbox`.
+  - Q4 is closed.
+
+- 2026-11-15: the six-conflict review. The owner sent six defects with one direction each.
+  Five of them change this spec:
+
+  | Defect | Direction | What changed here |
+  |---|---|---|
+  | The wasm fetch pump was planned in three places | One owner, delivered first | [Spec 85](../completed/85-wasm-fetch-transport/requirements.md) owns the wasm gaps: the streaming response body of the wasm client, the streaming bridges and sink, and `StubHttpClient`. Feature 07 section 6.5 and feature 08 section 6.4 use `H1Transport` over a `DynNetClient` and write no pump. |
+  | Mutual TLS was deferred to spec 65, which no longer owns it | One specification for mTLS | [Spec 87](../completed/87-mutual-tls/requirements.md) owns the CA, the trust store, the verifiers and the mTLS providers. Question Q4 points there. Feature 06 section 6.5 names `ServerTlsConfig` and `MtlsAuth`. |
+  | Two `Secret` types and two bearer parsers | One small specification in `foundation_auth` | [Spec 86](../completed/86-auth-primitives/requirements.md) owns `Secret`, `constant_time_eq` and the bearer parser. Feature 00 section 6.10 defines none; feature 02 section 6.10 has `authorize` over spec 86's `Secret`. |
+  | Two meanings of `IdSource`, and an `Env` design that did not match `Ctx` | One featureless specification | [Spec 84](../completed/84-context-injection/requirements.md) owns the `Env` entry. Feature 02's enum is renamed `SandboxIdPolicy`, and the field is `id_policy`. |
+  | No central handle for containers and sandboxes | One control surface at two levels | Section 6.0 states the handle doctrine and the `Platform` wrapper. `foundation_context` gets no change; each part adds a wrapper of its own (`NativePlatform`, `DockerPlatform`, `CloudflarePlatform`). `SandboxControl` is renamed `SandboxProvider`; `Sandbox` is renamed `SandboxHandle`; feature 06's deployment adapter is renamed `SandboxDeploymentProvider` and `SandboxDeploymentHandle` (decision D16). |
+
+  `related_specs` now names spec 84, 85, 86 and 87.
+
+- 2026-11-15 (second note): the owner rejected a `Platform` entry in the `Ctx` and a `Ctx`
+  method. "We wont go edit foundation_context, but rather wrap Ctx with whatever the cloudflare
+  part needs that provides the other cloudflare specific handles", and "same for others". So
+  section 6.0 gives a wrapper value instead: `Platform` holds the `Ctx` and the two controls,
+  and each part adds one wrapper (`NativePlatform` in features 05 and 09, `DockerPlatform` in
+  feature 10, `CloudflarePlatform` in feature 07). The wrappers share the `Platform` trait and
+  the `PlatformKind` enum, with `as_*` downcast helpers that give `PlatformMismatch` on a wrong
+  part. A function for one part takes the concrete type; a function that serves several takes
+  `&dyn Platform`. Spec 83 feature 06 takes `&CloudflarePlatform`. Feature 09 reuses
+  `NativePlatform`: a libkrun host registers a different driver in the same manager, so the
+  wrapper names no driver.
+- 2026-11-15 (third note): "just wrap the js with a SendWrapper to make it look Send, wasm is
+  non-send anyway". `CloudflarePlatform` now carries `Option<RuntimeFetch>`, with
+  `foundation_compact::SendWrapper` (no new dependency), and the spec forbids a wasm `atomics`
+  build. The owner also rejected a wasm-only wrapper: "this should properly separate whats wasm
+  and native, so the same API services both". So the wrapper lives in
+  `shared/cloudflare/platform.rs` and compiles everywhere. The deployer is not in the wrapper;
+  both deployers are native deployment-crate values.
+- 2026-11-15 (fourth note): "you know you can just add a RuntimeFetchInner with a
+  RuntimeFetchOuter(RuntimeFetchInner) that wraps it and hides away the presence or absence of a
+  SendWrapper". `RuntimeFetch` is now one outer newtype on every target, over a private inner
+  type: `SendWrapper<Rc<dyn Fetcher>>` on wasm, an uninhabited enum on native. The accessors
+  (`new`, `fetcher`) are wasm-only; the type and its fields are the same everywhere, and the
+  type is `Send + Sync` on both.
+- 2026-11-15 (audit): the owner asked "can you check where else you have made similar mistake".
+  Seven places had the same two shapes of defect, and all are fixed: the section 2.4 module
+  table, the `cloudflare` feature row, spec 85's `FetchTransport` field and body stream, spec
+  81's `KeySource` variant, spec 80's `MigrationSource` variant, spec 83's `SealFuture` and the
+  two crate rows of `agent-rpc-architecture.md`. The `worker` adapters of feature 07 now show
+  the wrapper, and `DockerApi` names its `Send + Sync + 'static` bound. The table is in
+  `learnings.md` section 10.1. Issue #556 records the set, and it is closed.
+
+- 2026-11-15 (fifth note): "should it not use our Http api that properly abstract out wasm/web
+  fetch vs native http as well? the `DynHttpClient` trait from foundation_netio". Section 6.0
+  now says what `RuntimeFetch` is not. It holds the JavaScript `fetch` function that spec 85
+  needs; a plain HTTP request goes through the `DynNetClient` of the `Env`. The wasm
+  `HttpClient` reads whole response bodies (`wasm/client/client.rs:334`), so it cannot carry a
+  streamed RPC response. There is no `DynHttpClient` type; the names are `HttpClient` and
+  `DynNetClient`. The two code defects are issues #557 and #558. `learnings.md` section 10.4
+  records the answer.
+
+No product code exists. The spec is a draft in a pull request for the owner's review.
+
+## Feature 00 design corrections (2026-11-24)
+
+The design file contradicted the tree in five places. `features/00-contract/feature.md`
+section 11 records the fix for each:
+
+- `proptest` is this crate's own dev-dependency (`foundation_core` has none, and dev-dependencies are not transitive).
+- The process types are `#[cfg(unix)]`, because `OwnedFd` does not exist on wasm.
+- `SlaveHost` stays in feature 01.
+- Feature 00 defines the opaque handle layer (`shared/handles.rs`); feature 02 adds behaviour.
+- `foundation_auth` is a dependency, and the `secret_is_redacted` test leaves this feature.
+
+## Owner corrections (2026-11-25)
+
+Two corrections from the owner changed the design.
+
+1. **The crate is `foundation_sandbox`.** It was `foundation_platform_sandbox`. The
+   directory is `backends/foundation_sandbox`, and the version is 0.0.2.
+2. **The programs and the provider facades live in that crate.** Both binaries are
+   `backends/foundation_sandbox/src/bin/agent_sandbox.rs` and `agent_slave.rs`. The
+   `Provider` facades are in `src/providers/`, behind the `provider` feature. Only the
+   `Provider` trait stays in `foundation_deployment_platform`. Decisions D1, D4 and D11 are
+   revised.
+3. **(Superseded 2026-11-28 by spec 92 feature 08.)** A Cloudflare slave may be another
+   Durable Object (DO). That DO answers `SlaveService` with agent turns against OpenRouter or
+   the Cloudflare Model API. The driver id is `cloudflare-do`. It gives no
+   operating-system isolation. Decision D16, feature 07 section 6.10, and feature 08's Worker
+   hosts the class `ModelSlaveDo` beside `SandboxDo` and `SandboxIndexDo`.
+
+## Feature 01: the slave core (2026-11-25)
+
+Feature 01 is on the branch `spec77/f01-slave-core`, stacked on the crate rename
+(`spec77/rename-foundation-sandbox`, pull request #824).
+
+The crate gains `src/native/slave/` behind `#[cfg(all(target_os = "linux", feature =
+"slave"))]`: `mod.rs` (`Slave`, `SlaveArgs`, `run`), `serve.rs` (UDS, TCP and vsock
+acceptors, the HTTP/1.1 Connect server), `state.rs`, `pid1.rs`, `root.rs`, `exec.rs`,
+`reaper.rs`, `files.rs` and `sys.rs`. `shared/host.rs` gains `SlaveHost`, `GuestMounts`
+and `GuestPower`.
+
+The `slave` feature links no C TLS library. The dependency change is in
+`learnings.md` section 12.1: `foundation_http`, `foundation_connectrpc`, `foundation_iogate`,
+`foundation_auth` and `foundation_db` gain a TLS-free feature set, and their default sets
+keep today's behaviour. `foundation_netio` now compiles without a TLS provider, and
+`Connection::from_stream_fd` wraps an accepted vsock descriptor.
+
+The tests are `tests/slave/` in the crate's single test binary: the scenarios and the
+property tests of feature section 7. They need Linux; `ci/packages.toml` runs them there
+with `runs = ["", "slave"]` and keeps the contract tests on macOS and Windows.
+
+Checks on the macOS host: see the pull request. The Linux test run is the pull request's
+CI job.
+
+## Feature 02: the control-plane core (2026-11-25)
+
+Feature 02 is on the branch `spec77/f02-control-plane-core`, stacked on feature 01
+(`spec77/f01-slave-core`, pull request #848) and, through it, on the crate rename
+(`spec77/rename-foundation-sandbox`, pull request #824).
+
+`src/shared/control/` is now a directory. `mod.rs` keeps the feature-00 interface and
+adds one method, `SandboxHandle::run`, which captures the output of a command. The
+`control` feature adds:
+
+- `manager.rs`: `SandboxManager`, `ManagerConfig`, the registry, the driver choice,
+  `restore` and `containers`.
+- `create.rs`: the `#[task]` create state machine, the one deadline and the fault
+  table of section 6.4.
+- `record.rs`: `SandboxRecord`, the state machine, `RecordStore` and
+  `MemoryRecordStore`.
+- `slave_client.rs`: `SlaveClient`, the typed client of `SlaveService`.
+- `handle.rs`: `exec_session`, `run_capture`, `write_file_stream`, `read_file_stream`,
+  `LocalSandboxOps`, `RemoteSandboxOps` and the scoped `ExecFileCalls` client.
+- `stop.rs`: the stop and kill stories and the watcher.
+- `service.rs`: `ControlService`, `SandboxRpcClient` and `authorize`.
+- `testing.rs` (feature `testing`): `SimDriver`, `ScriptedSlave`, `in_memory_connector`,
+  `in_memory_control_transport` and the counting and failing stores.
+
+The tests are `tests/control/` in the crate's single test binary. They run the real
+slave client, codec and router in the same process with no socket. They need the
+`testing` feature; the default `cargo test` builds them but runs none, so CI runs
+`cargo test -p foundation_sandbox --features testing control_`. The wasm32 check
+passes with the default features and with no default features.
+
+Checks on the macOS host pass: `cargo check` for native, with `slave`, and for
+wasm32 with and without the default features; `cargo test` (25 contract tests);
+`cargo test --features testing control_` (62 control tests); `cargo fmt --check`;
+and `cargo clippy --no-deps --all-targets` with `-D warnings`, with and without
+`testing`. `ci/packages.toml` adds `testing` to the Linux, macOS and Windows runs.
+
+The real slave process tests of feature section 7 (`control_slave_process_*`) are not
+in this change: they need Linux with the `slave` feature, and this host is macOS. They
+stay for the Linux CI job that feature 06 adds.
+
+The review added two tests: `state_machine_model` (a small proptest of the state table
+with `Exec`, `Stop`, `Kill`, substrate exit and lookup steps) and
+`store_error_after_ready_is_logged` (a store that fails after `Ready`; the stop result
+does not change and the manager stays usable).
+
+Issue [#852](https://github.com/ewe-studios/ewe_platform/issues/852) (severity: high)
+recorded the dropped-create defect: dropping the create receiver did not drop the pool
+task, so the create guard of section 6.4 did not run at the drop. It is fixed in this
+branch by a receiver-owned `CreateGuard`. Dropping the create stream or the create
+future cancels the task, kills and cleans up any launched substrate, and removes the
+record. `drop_create_receiver_cancels` and `drop_create_future_cancels` prove it: both
+fail on `befb4397d` and pass after the fix.
+
+## Feature 01 Linux CI fixes (2026-11-26)
+
+The first Linux run of the slave tests (job of run 45541929114, commit `3c3eb07fa`) failed
+in three groups. The branch now carries:
+
+- #850 (`21c254bfe`), which rebuilds the wire details of a server error on the client.
+  Every typed-error check passes without a slave change.
+
+- The slave process of the tests is `tests/support/slave_main.rs`, a `[[bin]]` target
+  (`test = false`, `required-features = ["slave"]`). Its `main` blocks `SIGCHLD` before
+  any thread starts. A libtest test cannot be the slave: the harness runs it on a spawned
+  thread and leaves the process main thread's mask clear, so `SIGCHLD` went there and the
+  `signalfd` missed every child.
+
+- A descriptor's readiness is cleared in the caller, before the I/O attempt, not before
+  the wait. The shared selector is edge-triggered, so the old order erased the edge that
+  the wake carried; a pending `SIGCHLD` or end of file then never woke the task. The
+  output pump drains its pipe to `WouldBlock` before it parks.
+
+- The exit watch no longer wakes on a finished output stream while the exit status is
+  absent; that condition made it spin on one worker.
+
+- A finished `exec_id` is remembered before the session leaves the table, so a signal
+  that arrives just after `Exit` is accepted. `signal_bad_number` drops its stream
+  instead of draining a one-minute program.
+
+Residual pass on 2026-11-26:
+
+- `stream_drop_kills` passes now. The HTTP/1.1 transport in `foundation_connectrpc`
+  ends the exchange when the caller drops the response body (`StopOnDrop` sets a
+  `ResumeSignal`, `StopDrive` ends the drive task and adds the signal to every wait).
+  The exchange drops, the connection closes, the server sees the hangup, and the
+  handler stream drops with the `Drop` that sends `SIGKILL`. Fail-then-pass: 1.67 s
+  FAILED without the change, 0.42 s ok with it, Linux container. The crate goes from
+  0.0.18 to 0.0.19 and every pin follows.
+
+- Issue #866 (severity: medium) records the intermittent lost wake
+  (`exec_output_property`, `input_model`). The branch does not close it.
+
+- The full Linux run with `--test-threads=1` hangs at the first slave test,
+  `slave::exec::drain_timeout`. The hang is pre-existing: it reproduces on
+  `8ee13b8db` without this change, and the test passes alone in 0.87 s. Issue
+  #867 (severity: medium) records it. The slave module alone (`-- slave::`) runs
+  to the end: 35 pass; the ten `slave::files` cases fail for the missing
+  `openat2` of this host, and `slave::input::input_model` hit #866 once.
+
+- `slave::lifecycle::no_blocking_calls` failed: the source scan matched
+  `Files::read`, a domain method, not a blocking descriptor read. The method is
+  now `Files::read_file`. Issue #868 (severity: high) records it, and this change
+  closes it.
+
+- The real Linux job (run 45676172618) failed on two input tests:
+  - `input_model` compared a repeat before the first chunk with an idempotent
+    repeat. The slave applies `seq 0` there, as `Sequence::accept` says. The model
+    now follows it, the case has its own test, and the seed is committed in
+    `tests/slave/input.proptest-regressions`.
+  - `input_queue_full_then_retry` depended on a one-second sleep in the child.
+    `SlaveLimits::input_pipe_bytes` (default 64 KiB) now bounds the input pipe
+    with `F_SETPIPE_SZ`, and the test stops the reader, fills the bounded storage
+    by one chunk, and retries on a `Stdout` event, with no sleep.
+
+  In the Linux container: the seven input tests pass; the queue test passes five
+  times in a row (0.78 to 0.84 s each), and `input_model` passes three times.
+
+Open: the lost wake of #866 stays intermittent; it is a wake race in the shared
+HTTP/1.1 streaming path (`learnings.md` section 13.5). The two named stalls and every
+typed-error check pass.
+## Feature 03: the guest artifacts (2026-11-25)
+
+Feature 03 is on the branch `spec77/f03-guest-artifacts`, stacked on feature 02
+(`spec77/f02-control-plane-core`, pull request #851) and, through it, on feature 01
+(`spec77/f01-slave-core`, pull request #848) and the crate rename (pull request #824).
+
+`src/native/artifacts/` holds the store:
+
+- `mod.rs`: `ArtifactStore`, `ArtifactSpec`, `ArtifactKind`, `ArtifactProgress`,
+  `ArtifactUpdate`, `ArtifactStream` and the `Job` that both `ensure` and
+  `ensure_with_progress` drive. The cache is `<cache_dir>/<kind>/<hash prefix 16>/` with a
+  `.ready` marker, a `<entry>.tmp-<random>` build and a rename as the commit.
+- `manifest.rs`: the pinned Alpine 3.22.8, Firecracker CI `v1.15` kernel 6.1.155 and
+  Ubuntu 24.04 squashfs entries for both architectures.
+- `fetch.rs`: the streamed download with a SHA-256 check, the status check first, the
+  bounded error body, the download limit and the idle deadline from `ctx`.
+- `tarball.rs`: the streamed unpack with the `..`/absolute check, the symbolic-link
+  defence, the mode copy, the device skip and the byte and entry limits.
+- `cpio.rs`: the deterministic `newc` writer.
+
+`src/native/host.rs` adds `NativeFs`, the real `HostFs`. `HostFs` gains `rename` and
+`create_file`. `HostConfig` gains `artifact_limits` (`ArtifactLimits`), and the `artifacts`
+feature is in the default set. The native `foundation_netio` dependency keeps its base
+features and takes TLS through `foundation_netio?/ssl`, so the musl slave build stays free
+of a C TLS library.
+
+The tests are `tests/artifacts/` in the crate's single test binary, with the fixtures under
+`tests/fixtures/artifacts/`. They cover every row of feature section 7:
+`cpio_golden` (checked one time with `cpio -tv`), `cpio_read_by_gnu_cpio`,
+`cpio_is_deterministic`, `fetch_checks_hash`, `fetch_stops_at_limit`,
+`fetch_reads_bounded_error`, `fetch_streams` (64 MiB with a recording writer),
+`store_is_atomic`, `store_reuses_entry`, `store_concurrent_ensure`, `tar_rejects_escape`,
+`tar_stops_at_limits`, `alpine_dir_real` and `ci_rootfs_real`. Two tests start every test
+binary from one pool (`tests/pool/mod.rs`); the two support modules had started it twice
+and the second start blocked.
+
+The download uses the streamed exchange of `foundation_netio`. Two client defects appeared
+during the work: `send_async` ended a large HTTPS body early (issue #861, the store does not
+use it), and the exchange task pooled a `Connection: close` socket (issue #860, fixed in
+this change). `learnings.md` section 14 has the details.
+
+The real x86_64 Alpine 3.22.8 archive, with its pinned hash, unpacked through the store on
+macOS: `bin/busybox` is a `0755` file and `usr/bin/yes` links to `/bin/busybox`. The two
+real-download tests skipped on this host because the content delivery networks measured 13 to
+17 KiB/s on 2026-11-25; `learnings.md` section 14.9 records the bounded probe. The Linux run
+and a full-link run of the network tests are the pull request's CI job.
+
+## Feature 04: the Firecracker API client (2026-11-26)
+
+Feature 04 is on the branch `spec77/f04-firecracker-api-client`, stacked on feature 03
+(`spec77/f03-guest-artifacts`, pull request #863) and, through it, on features 02 and 01
+and the crate rename.
+
+- `backends/foundation_sandbox/specs/firecracker-v1.19.yaml`: the vendored Firecracker
+  Swagger 2.0 file, commit `778a26c`, API version `1.19.0-dev`, with `specs/README.md`.
+- `artefacts/cloud_providers/firecracker/openapi.json`: the OpenAPI 3 form.
+- `scripts/openapi/swagger2openapi.py`: the shared Swagger 2.0 converter. The Docker script
+  is now a thin wrapper, so one implementation converts both specifications.
+- `backends/foundation_sandbox/build.rs`: the generator declaration and the staleness
+  check. On a stale tree it regenerates `src/native/firecracker/generated/`.
+- The generator gained three opt-in rules: inline string enums with renames, optional
+  fields that are absent when `None`, and error-response schemas. The rules are off by
+  default, so the other providers keep their committed output.
+- `src/native/firecracker/client.rs`: `FirecrackerClient` and `FirecrackerLimits` over a
+  Unix domain socket. Each call races the generated request with the injected timer at
+  `rpc_timeout`. A non-2xx answer becomes `SubstrateApi` with the vendor `fault_message`;
+  a silent server becomes the new `ApiTimeout` error.
+
+The tests are `tests/firecracker/` in the crate's single test binary. They use a mock HTTP
+server on a Unix socket. The time-out test uses `SimulatedClock`; no real sleep bounds a
+call. `generator_is_stable` is `scripts/sandbox/check-firecracker-gen.sh`: it hashes the
+generated tree, runs the build script again and compares the hash.
+
+Checks on the macOS host pass: `cargo check` for native, with `firecracker`, for wasm32,
+with no default features and with `--no-default-features --features libkrun`; `cargo test`
+(66 tests); `cargo test --features testing` (128 tests); `cargo fmt --check`; and clippy
+with `-D warnings` for `foundation_sandbox`, `foundation_openapi` and
+`foundation_codegentools`. The generator script passes.
+
+`types_match_real_firecracker` needs the `firecracker` program and `/dev/kvm`; this host has
+neither, so the test prints a skip message. The Linux CI job runs it. All other tests run on
+macOS and Linux. Windows compiles the generated module but not the client.
+
+The change also moves three crate versions: `foundation_openapi` 0.0.8 to 0.0.9,
+`foundation_codegentools` 0.1.7 to 0.1.8 and `foundation_sandbox` 0.0.5 to 0.0.6.
+
+Issue [#864](https://github.com/ewe-studios/ewe_platform/issues/864) (severity: low) records
+a finding: the committed Docker OpenAPI artefact is stale relative to its script and YAML.
+The shared-script move is behaviour-preserving; the stale value predates this change.
+
+## Feature 05: the Firecracker driver (2026-11-26)
+
+Feature 05 is on the branch `spec77/f05-firecracker-driver`, stacked on feature 04
+(`spec77/f04-firecracker-api-client`, pull request #865) and, through it, on #863, #848 and
+merged #824.
+
+- `src/native/firecracker/driver.rs`: `FirecrackerDriver`, `FcPlan`, the launch state
+  machine `FcLaunch`, `ConfigStep`, `FcHandle`, the boot argument builder, the host probe,
+  the stale run-directory sweep and the `FirecrackerApi` trait with its factory. The module
+  is behind the `firecracker` feature and `cfg(target_os = "linux")`.
+- `src/native/host.rs`: `NativeProcessSpawner` (one dedicated thread, `PR_SET_PDEATHSIG`,
+  empty environment, `/dev/null` input, log files), `NativeConnector` (Unix, TCP and the
+  Firecracker vsock with the `CONNECT <port>` preamble), `SandboxHost::native` and
+  `HostConfig::discover` with the documented source order.
+- `src/native/platform.rs`: `NativePlatform` and `dyn Platform::as_native`.
+- `foundation_netio`: `HttpClientBuilder::unix_socket_preamble`, the preamble step in the
+  Unix connect path, `HttpClientBuilder::unix_read_timeout`, and three tests.
+- `ci/sandbox.toml`: `min_firecracker_version = "1.15.0"`, the version of the CI artifact prefix; the build script reads it into
+  `FOUNDATION_SANDBOX_MIN_FIRECRACKER_VERSION`.
+- Tests: `tests/firecracker/driver.rs` (23 simulation tests), `tests/firecracker/e2e.rs`
+  (the real microVM tests, Linux with KVM) and `tests/native_host/` (7 tests on macOS and
+  Linux, 2 more Linux-only).
+
+Checks on the macOS host pass: `cargo check` (default, with `firecracker`, for
+wasm32-unknown-unknown and with no default features), `cargo test` (73 tests), `cargo test
+--features testing` (135 tests), `cargo fmt --check`, clippy with `-D warnings` for
+`foundation_sandbox` and `foundation_netio`, and the three `foundation_netio`
+`unix_socket_preamble` tests. The driver is Linux only, so the macOS test run does not
+compile it; during development it ran with a temporary `cfg(unix)` gate and its 23
+simulation tests passed. The Linux continuous integration (CI) image compiles the driver and
+its tests, clippy with `-D warnings` passes for all targets with the `testing` feature, and
+the 33 driver and native side-effect tests pass there, the two Linux-only process tests
+included.
+
+The real microVM tests need Linux with `/dev/kvm`, the `firecracker` program and the slave
+program. This host has no `/dev/kvm`, so those tests print a skip message. The CI job of
+feature 06 runs them and records the boot time and the oldest Firecracker version.
+
+The change moves two crate versions: `foundation_netio` 0.0.18 to 0.0.19 and
+`foundation_sandbox` 0.0.6 to 0.0.7, with every consumer.
+
+Issue [#872](https://github.com/ewe-studios/ewe_platform/issues/872) (severity: medium)
+records that the generic `SandboxSpec::validate` does not enforce
+`Capabilities::max_vcpus`; the Firecracker driver checks the value in its `Prepare` state.
+
+## The chain merges and the decision-16 correction (2026-11-26)
+
+Features 00 to 05 and the two fixes merged into `master`:
+
+- `5329c1c46` merge `fix/sync-target-tables`;
+- `9928e2aea` merge `spec77/f01-slave-core`;
+- `9a6f64274` merge `spec77/f03-guest-artifacts`;
+- `d1d79a0cf` merge `spec77/f04-firecracker-api-client`;
+- `6fc3b8c34` merge `spec77/f05-firecracker-driver`;
+- `7ba24e558` merge `fix/registrar-proto-reuse`.
+
+`scripts/ci/sync_release_tree.py` then set every path requirement to the tree version and
+regenerated 28 nested lock files (`5f1c6362e`).
+
+The full check of the merged tree is the `check.yaml` run with `packages=all`. A run
+cancelled by a newer push is not a failure (specifications rule 2). The run of the final
+commit is the record.
+
+The feature 07 and feature 08 documents now agree with decision D16. One part was not
+written down before: where each piece lives.
+
+**Historical record (2026-11-25). Superseded 2026-11-28 by spec 92 feature 08.** A model
+runtime is not a sandbox, and a turn does not travel on `exec`.
+
+| Piece | Owner |
+|---|---|
+| `DoSlaveConnector`, `ModelSlave`, `ModelClient`, `CloudflareDoDriver`, `SlaveEndpoint::CloudflareDo` | feature 07 library, `shared/cloudflare/` |
+| `ModelSlaveDo` (the `#[durable_object]` wrapper), `WorkerModelClient`, the `SLAVE` and `AI` bindings | feature 08 Worker |
+
+The other corrections:
+
+- `DoControlPlane::open` builds the manager with **two** drivers and one connector that
+  dispatches on the endpoint. Before, it named one driver and one `PortConnector`.
+- The `CloudflareAi` backend uses the `AI` binding and needs no key. Only `OpenRouter`
+  reads a key, from the `Ctx` environment entry that `ModelConfig.api_key_entry` names.
+- The model tests use a local fake model server. A model key is not in CI.
+
+Issue [#880](https://github.com/ewe-studios/ewe_platform/issues/880) (severity: low)
+records that `worker` has nine crate-local declarations, no `[workspace.dependencies]`
+entry, and a lock at 0.8.5 while the latest stable is 0.9.0.
+
+## Feature 06: the programs, the RPC server and the Provider (2026-11-27)
+
+Feature 06 is on the branch `spec77/f06-programs-rpc-provider`, from `master` at
+`35cd63630`, as pull request #881. Commits `4b9e2de92` and `22cff605a`.
+
+- `src/bin/agent_sandbox.rs` and `src/bin/agent_slave.rs`; the slave binary needs only
+  `slave,cli`.
+- `src/cli/`: `SandboxCli`, `SlaveCli`, `run(ctx, cli) -> i32`, `parse_listen`,
+  `parse_connect`, exit codes 64, 69, 125 and 1, signal handling, progress lines.
+- `src/native/serve.rs`: `SandboxService` on a Unix domain socket (mode 0600, stale-file
+  handling, path limit) and on TCP (constant-time bearer check, no start without a token).
+  `bind_control`, `serve_bound` and `serve_control_with` let a test read the port that the
+  kernel gives.
+- `src/native/connect.rs`: `ConnectAddr` and `SandboxRpcClient::connect` for `unix:`,
+  `tcp:` and `http(s)://`.
+- `src/providers/` behind the `provider` feature.
+- `foundation_deployment_platform`: `ProviderId::Firecracker` and the `sandbox` feature.
+- `sandbox-e2e.yaml` (Firecracker 1.15.0, KVM, mise slave build, `EWE_SANDBOX_E2E_REQUIRED=1`),
+  `ci/packages.toml` runs, the `agent` profile, the `sandbox:slave` task, `docs/sandbox.md`.
+- Versions: `foundation_sandbox` 0.0.8 and `foundation_deployment_platform` 0.1.9.
+
+The checks on the macOS host pass: 149 tests with `cli,provider,testing`, clippy with
+`-D warnings`, the wasm32 check, both musl checks, and `sync_release_tree.py --check`.
+
+The agent did not update this file, because the coordinator held uncommitted edits here and
+asked for explicit paths only. This section is that update.
+
+**Not done, and why:**
+
+| Item | Reason |
+|---|---|
+| `rpc_create_dropped_cleans_up`, `rpc_input_duplicate_and_gap` over a real Unix domain socket | The simulation half exists in feature 02. The real-socket half needs a Linux run. |
+| `token_never_logged` | No tracing-capture dev-dependency. A source scan is a cheaper proof. |
+| `cli_remote_flow`, `cli_run_*`, `provider_e2e_firecracker` | They need Linux with KVM. |
+| `agent_sandbox_cli.rs` as the test path | The tests live in `foundation_sandbox/tests/`, where the binary is built. |
+| The musl static-link `file` check | Only `cargo check` for both musl targets ran on macOS. `mise run sandbox:slave` runs it on Linux. |
+
+The source scan of invariant I12 treats `src/cli/` as a boundary, because
+`cli::sandbox::run` is the body of the `agent-sandbox` main function. The test documents
+this.
+
+## The Durable Streams study and feature 18 (2026-11-27)
+
+`research.md` records how `durable-streams-cloudflare` keeps its Cloudflare bill low. Two
+findings shape our design:
+
+1. A DO has one alarm. The project sets it to an absolute time for the expiry of a session.
+   Our idle deadline uses the only alarm, so a second deadline must share it.
+2. Every dollar figure in that project is an arithmetic model. The hit rates are measured;
+   the totals are not. The techniques are tested; the saving is an estimate.
+
+Feature 18 adopts two techniques: a lifetime limit that shares the alarm, and a
+`stream_max_duration` bound on an open `Exec` stream. Hibernation behind a WebSocket is not
+adopted, because `SandboxService` is RPC over HTTP. The edge cache of `Probe` and `List`, the
+Analytics Engine view and in-isolate coalescing wait for a later feature.
+
+## Feature 08: the Worker and the deployment (2026-11-27)
+
+Feature 08 is on branch `spec77/f08-cloudflare-worker`, from feature 07, with feature 06
+merged in. Commit `02fb725e4` is the first complete state.
+
+- Routing: `shared/cloudflare/routing.rs` with the property test.
+- Deployment: `foundation_deployment_cloudflare/src/deploy/{mod,plan,host,foundation,wrangler}.rs`,
+  both adapters, and `tests/deploy_plan.rs` (8 tests).
+- Provider: `ProviderId::CloudflareContainer` and `SandboxDeploymentProvider::cloudflare`.
+- Worker: `infrastructure/sandbox_worker/` with the entry, three DO classes, the model client,
+  `wrangler.toml`, the image, the README and `test/run.sh`. `worker-build --release` succeeds.
+- End to end: `tests/e2e_cloudflare/` (they print the reason and return without a URL).
+- CI: the `sandbox-cloudflare` job in `sandbox-e2e.yaml`.
+
+Local checks: 69 sandbox tests, 12 deployment tests, 4 provider tests, clippy clean, the wasm
+check clean.
+
+The review and two fix rounds closed thirteen issues: #910 (the multipart upload body),
+#911 (the container-application operations), #912 (the container route), #914 to #921, #933
+(the parallel test hang) and #934 (the route and deployment request shapes). The change is
+pull request #936.
+
+#913 is fixed here: the specification named the `ewe_deployables::cloudflare` module that
+spec 70 feature 22 removed. #935 records that a promoted Worker URL needs the account
+subdomain.
+
+## Feature 06: the end-to-end job timeout (2026-11-27)
+
+The `sandbox-e2e` job of pull request #881 ran its full 60 minutes and was cancelled. The
+job now allows 90 minutes and caches the musl slave build under a key that names the
+operating system and the `agent` profile (`611e7a77c`). No test changed. A cancelled run is
+not a failure (specifications rule 2).
+
+## One combined pull request (2026-11-27)
+
+The owner asked for one pull request instead of twelve. Branch `integration/spec77-spec83`
+merges features 06, 07, 08, 09, 10, 11, 12, 13, 17 and 18 (and the spec 83 branches below)
+into `master`. It is pull request #1009. The twelve earlier pull requests are closed with a
+pointer to it.
+
+The integration resolved the conflicts between the feature branches: one `ProviderId` and one
+`DriverId` union, one `Cargo.toml` per crate with every feature, one `ci/packages.toml` with
+every run, and the later `extract_path` that accepts a full URL. It also found and fixed a
+test that expected the old 404 and a nested-driver timer that used the native module.
+
+Checks on the branch: 302 sandbox tests, the agent-rpc suites (including 17 Cloudflare tests
+and the 4 simulation tests), the deployment and keystore suites, the wasm checks, and the
+lockfile checks. The CI matrix is the proof for the real Firecracker, Docker, Cloudflare and
+image-import paths.
+
+## Merged (2026-11-27)
+
+The owner merged the combined pull request #1009 into `master` as `348620340`, and the
+dependency pull request #1040 as `811d4682b`. Spec 77 features 00 to 15 and spec 83 features
+00 to 08 are on master. Feature 16 stays a draft.
+
+The full `check.yaml` run with `packages=all` on `348620340` is the proof for the real
+Firecracker, Docker, Cloudflare and image-import paths; its failures, if any, are routed by
+component.
+
+## Feature 16 is rejected (2026-11-27)
+
+The owner rejected the Docker Sandboxes product driver (`sbx`) and closed it out: the
+feature file says `status: rejected`, the requirements table and the graph drop it, and
+decision D18 records the reason. The Docker Sandboxes product stays unsupported.
+
+## A cold container start retries before it reports an exit (2026-11-29, #1361)
+
+`test/live.sh` failed a create sometimes with `SubstrateExited { code: None }`.
+The Cloudflare `ContainerApi::wait_for_exit` reported an exit before the cold
+container was ready, and the create treated every exit as final.
+
+The create now restarts the substrate when all of these are true:
+
+- the exit has no code,
+- it has no signal,
+- it is not forced,
+- the restart count is below `SandboxLimits::start_retry_attempts`,
+- the boot deadline has not passed.
+
+`SandboxLimits` gains two fields with documented defaults:
+`start_retry_attempts` (2) and `start_retry_backoff` (250 ms, doubled on each
+retry and capped by `boot_timeout`). Each retry logs the substrate log tail.
+A coded, signalled or forced exit is a real failure and is reported at once.
+`SubstrateHandle::restart` is the new seam; its default returns `Ok(false)`,
+and the Cloudflare container handle implements it.
+
+Tests: `tests/control/create.rs` proves a substrate that exits twice with no
+code and then stays up, one that never stays up (the typed error after two
+restarts), and a coded exit that is not retried. The restore path has the same
+gap and is recorded in #1372.
+
+Live proof (2026-11-29): the preview Worker `fix1361-1795949495` ran
+`examples/cf-sandbox-demo/test/live.sh`. All 20 steps passed. The first create
+took 4 s, and the two-sandbox create took 3 s. Exec, file write and read, the
+Workers AI turn, the OpenRouter turn, the central chat and destroy-all passed.
+The script deleted the Worker and its container and proved that nothing
+remains.
+
+## The launch retries a cold container start (2026-11-29, #1378)
+
+A matrix deploy failed once with `the substrate exited during the start (code
+None)` even though the branch had the readiness retry. The deployed demo branch
+`fix/create-storage` at `7a23386e7` does not contain the retry: a search for
+`start_retry_attempts` on that branch finds nothing. The failure is still a
+real risk, so the retry now starts in the driver launch.
+
+- The Cloudflare driver's `start` and `settle` steps retry a start error and an
+  exit inside `SandboxLimits::start_settle` (default 200 ms). The attempts and
+  backoff are `start_retry_attempts` (default 2) and `start_retry_backoff`
+  (default 250 ms, doubled and capped by `boot_timeout`).
+- The launch and the readiness wait share one budget.
+  `SubstrateHandle::start_restarts` reports the launch attempts, and the create
+  starts its readiness retry count from that value.
+- Each start attempt gets its own `boot_timeout` readiness window. An exit
+  after an earlier window still retries.
+- The typed error is kept when every attempt fails.
+
+Tests: three launch cases in `tests/cloudflare/driver.rs`: an exit twice and
+then success, an exit on every attempt, and a start error then success. The
+control create suite keeps its 96 tests.
+
+Live proof (2026-11-29): the preview Worker `fix1378-1795953799` ran
+`examples/cf-sandbox-demo/test/live.sh`, which has no create retry. Three
+container creates passed: the first in 3 s, the next two in 4 s. All 20 steps
+passed, 0 failed. The script deleted the Worker and its container and proved
+that nothing remains.
+
+## The master `sandbox-e2e` job (2026-11-30, #1432 to #1459)
+
+The job failed 17 tests after pull request #1427. The same 17 failed before it
+(run 46365492222), so #1427 did not cause them. #1427 made the runner devices
+usable and added a start report, and the report showed the real causes.
+
+- The slave read `/proc/cmdline` before `/proc` was mounted (#1432). Every
+  microVM exited with `no listen address`. `pid1::mount_kernel_file_systems` is
+  now a separate step that the command-line parser calls first.
+- `agent-fc-net` mapped the overflow identifier 65534 (#1433). The uid map
+  write returned `EPERM`. The helper now reads the identifiers before the
+  `unshare` call, and its errors name the failed step.
+- A child of a PID 1 slave exited at once (#1439). The parent-death guard read
+  parent PID 1 as a dead parent, so the nested control plane could not start
+  Firecracker. The guard now compares the child's parent with the process that
+  spawned it.
+- The guest root bind-mounted the kernel file systems by type (#1443).
+  `sysfs` gave a missing `/sysfs`, so every `Prepare` failed. The bind sources
+  are now `/proc`, `/sys` and `/dev`.
+- The program check followed an absolute guest link outside the root (#1445).
+  Alpine's `/bin/echo` then looked missing. The check now uses
+  `RESOLVE_IN_ROOT`.
+- The network request sent the optional `mtu`, which Firecracker 1.15 rejects
+  (#1446). The request leaves it unset.
+- Process identifier (PID) 1 kept the kernel name `init` (#1447). The slave now
+  names itself `agent-slave`.
+- The read-only end-to-end test used a work directory that the image lacks
+  (#1448). It uses `/root`.
+- The serve watchdog counted the shared test-pool wait as a hang (#1449). The
+  bound now starts after the set-up.
+- `serve_with_acceptor` left each accepted connection blocking (#1455). An idle
+  keep-alive read held a pool worker and starved the `run` stream. The accepted
+  connection is now non-blocking.
+- A lost readiness edge parked a task for ever on the runner (#866). The
+  slave's readiness wait now polls the descriptor once per reactor interval.
+- A second `Run` call on a network guest stopped at the transport connect
+  (#1457). The host-network test checks the interface and the link in one
+  command; the second call stays open in the issue.
+- The `spawn_kill_with_parent` test counted a zombie as live (#1459). It now
+  reads `/proc/<pid>/stat` and treats state `Z` as ended.
+- `clone_file` had no sparse copy (#1434). A snapshot of a sparse image wrote
+  its full size on ext4. The copy now uses `SEEK_DATA` and `SEEK_HOLE`.
+- The `path_escape` test asserted the rule before #1154 (#1435). It now keeps
+  the escape cases and proves that a relative path joins the work directory.
+- The guest-network helper needs `CAP_NET_ADMIN` for the TAP creation. A file
+  capability on the helper blocks `unshare(CLONE_NEWUSER)` with `EPERM` (run
+  46472307405), so the helper now runs as the plain runner user, makes a user
+  and network namespace and holds the capability as root inside them. A root
+  helper makes the network namespace alone; a container that denies it falls
+  back to the user namespace. The workflow grants no capability to the helper
+  and fails if one is present. The helper's standard error goes to `helper.log`,
+  apart from the guest console, and the test prints it on failure with the
+  console head and tail.
+- The unpack commit had no limit. It removed the session from the map at its
+  start, so the idle sweeper could not end it, and a child that never exits held
+  the caller for ever (rule 8). The commit now races the child result against
+  the configured idle timeout and kills the child on expiry. A test-only stage
+  map and the child kernel state show where a stuck writer is.
+- The host-network command has a 15 s time limit and prints the guest route and
+  address-resolution-protocol (ARP) tables, so a dead link reports the guest
+  state instead of consuming the call deadline.
+
+The last run was 46435675997: 368 passed and 2 failed (`e2e_host_network`
+and `unpack_writes_park_on_a_slow_reader`). Run 46446074016 measured the two
+changes above.
+
+Run 46446221354 passed 367 and failed 3:
+
+- `e2e_host_network` ran the guest command. The guest had `eth0`, the default
+  route and the on-link route, and an empty ARP table, so the link sent no
+  answer. The command ended at its 15 s limit.
+- `e2e_kill_parent_kills_vm` counted the zombie of the killed virtual machine.
+  The test now reads `/proc/<pid>/stat` like `native_host` does.
+- `unpack_writes_park_on_a_slow_reader`: all eight commits were at stage 1, all
+  eight children were asleep in `read`, and the test process held no input
+  descriptor. The input readiness registration keeps the pipe end referenced;
+  the commit now drops it before it waits.
+
+The service thread now writes `network.log` with the frame counts, and the test
+prints it with the helper log and the console.
+
+Run 46456829031 failed the same three tests with more detail:
+
+- `e2e_host_network`: `frames_in=13 frames_out=1 accepted=0`. The guest sent
+  frames, the stack wrote one back and no connection was accepted. The logs now
+  keep the first frames in each direction, and the guest prints six interface
+  counters and its address table before and after the connection.
+- `e2e_kill_parent_kills_vm`: the virtual machine was genuinely alive. The
+  Firecracker program had a file capability, and the `exec` of a binary that has
+  one clears the parent-death signal. The workflow grants no capability to the
+  Firecracker program; the helper sets its own parent-death signal from
+  `--parent`, and a non-root helper gives Firecracker the capability as root in
+  its user namespace.
+- `slave::unpack::unpack_writes_park_on_a_slow_reader`: all commits were at
+  stage 1 with the children asleep in `read`; the input readiness registration
+  kept the pipe end open. The commit drops it before the wait.
+
+Run 46472307405 passed 369 and failed 1: `e2e_host_network`. The helper answered
+`make the private namespaces: Permission denied` because a file capability on it
+blocked `unshare(CLONE_NEWUSER)`. The workflow now grants no capability to the
+helper, and the user namespace gives the capability instead.
+
+Run 46482053419 passed 369 and failed 1: `e2e_host_network`. The frame dumps
+showed the tap and layer 2 working: a correct ARP reply, then the guest's IPv4
+SYN to the host MAC, and no SYN-ACK. A virtio-net guest offloads the TCP
+checksum, and the packet-socket tap reads the frame before the kernel completes
+it; the stack dropped the SYN. The Ethernet device now reports
+`Checksum::Tx` (compute outbound, do not verify inbound); the IP medium keeps
+full verification. The relay and its listener run in the control plane, not in
+the namespace.
+
+The pull request is #1436.
+
+## The merge with master (2026-12-01)
+
+The branch merged master `9dd331997`. The failures that remained after the merge
+were master's own: the time-source guard, the installer fixture copy, the Python
+planner tests and clippy or doc-test lints in seven crates. The pull request fixes
+them so its audit can pass. The sandbox failures in the same audit belong to
+master, which lacks this branch's fixes, and are resolved by the merge.
+
+## In progress
+
+Feature 06 is pull request #881. Feature 07 is pull request #901, after a fix round for
+issues #885 to #891 (the streaming handler, the port deadline, the CI feature gate, the
+container service calls, the error cap and the exec id). Both wait on continuous
+integration (CI).
+
+Features 00 to 05 are on `master` and their tests pass in CI.
+
+## Next
+
+1. Feature 07 (the Cloudflare control plane, library): pull request #901, in review.
+2. Feature 08 (the Worker, the deployment and the end-to-end path): MVP-B, pull request
+   #936.
+3. Feature 09 (the libkrun driver): pull request #925, in review.
+4. Feature 18 (the lifetime deadline and the stream bound): pull request #964.
+5. Spec 83 feature 04: pull request #909, in review.
+6. Feature 10 (the Docker driver): pull request #946, in review. The real engine subset passes.
+7. Feature 17 (the Cloudflare Sandbox product): pull request #962.
+8. Feature 11 (nested sandboxes): on branch `spec77/f11-nested-sandboxes`, from feature 10.
+9. Feature 12 (sandbox images): pull request #982.
+10. Feature 13 (container image source): on branch `spec77/f13-container-image-source`, from
+    feature 12, with feature 10 merged.
+11. Feature 14 (the Sandboxfile builder): branch `spec77/f14-sandboxfile-builder`, merged
+    into pull request #1009.
+12. Feature 15 (registry pull): branch `spec77/f15-registry-pull`, merged into pull request
+    #1009. No spec 77 feature branch remains.
+
+## Milestones
+
+| Milestone | Features | Features deep (longest path) | State |
+|---|---|---|---|
+| MVP-A: a command runs in a Firecracker microVM through `agent-sandbox`, the library, RPC and a `Provider` | 00 to 06 | 4 (00, then one of 01 to 04, then 05, then 06) | not started |
+| MVP-B: the same calls work against a Cloudflare Worker | 07, 08 | 2 more (07 can start after 01 and 02; 08 also needs 06) | not started |
+| Phase 2: libkrun, Docker, nested sandboxes, Cloudflare Sandbox product, lifetime and stream cost | 09, 10, 11, 17, 18 | 1 to 2 more each | not started |
+| Draft, not scheduled: Docker Sandboxes product | 16 | 1 more after 10 | draft |
+| Phase 3: sandbox images | 12, 13, 14, 15 | 4 more | not started |
+
+## What was checked while the spec was written, and what was not
+
+Checked by a command in the specification session:
+
+- `foundation_nativeapis` with the `fd` feature compiles for `x86_64-unknown-linux-musl`.
+- `foundation_deployment_platform` does not compile for that target with default features
+  (a C dependency through TLS).
+- `foundation_deployment` depends on `foundation_db`.
+
+Taken from source code and documents, with file and line in `learnings.md`: every
+Firecracker, libkrun, libkrunfw, Cloudflare and `worker` crate fact.
+
+Not run: no microVM, no container and no Worker was started. The session had no
+`/dev/kvm`. The first real run of each driver is in its feature, and each feature's "Done
+when" needs that run.
+
+## Things a feature decides by a run
+
+These are not open design questions. The design does not depend on the answer; the feature
+records the value.
+
+| Feature | Value to record |
+|---|---|
+| 05 | The boot time; the oldest Firecracker version that the real tests pass on. |
+| 06 | The size of `agent-slave` for each target. |
+| 08 | Whether `wrangler dev` keeps a container across a restart (the test accepts both). |
+| 09 | The boot time on Linux and macOS; the libkrun version of each run. |
+| 12 | Which hosts have a libkrun with block support. |
+| 16 | The `sbx` version of the first real run; the template name for the README; whether the slave stays when the `sbx exec` client stops (the test accepts both). |
+| 17 | The digests of the two pinned images. |
+
+## Open questions for the owner
+
+Known layout difference: features 03, 04 and 09 have the story, context, rules and
+scenario sections with letters (A to D) between "1. Goal" and their numbered technical
+sections; the other features use the nine numbered sections of the skill. The content is
+the same. A renumber is a mechanical edit for a later pass.
+
+Requirements section 10.2: every question is closed. Q2 is decided: the Docker client stays
+`foundation_deployment_docker`, and a rename is a separate change. Q1 and Q3 are closed
+(decisions D10 and D11). Q5 is closed: the 2026-11-14 pass added the `start.md` files. Q4 is
+closed by decisions D15 and D17: a signed secret or Cloudflare's own mTLS, through the
+`Secret` of spec 86 and the `CfMtlsAuth` of spec 87.
+
+- 2026-11-15 (sixth note): "the core idea is `DynNetClient` is the platform agnostic way",
+  and "and connectrpc already builds on it". So `RuntimeFetch` leaves this specification
+  completely. `CloudflarePlatform` holds the `Ctx`, the two controls and the container
+  control; it carries no HTTP client. Section 6.0 says why: `HttpClient`, `DynNetClient`,
+  `HttpClientBuilder::build()` and `H1Transport` already exist on both targets, so a wrapper
+  around the raw JavaScript `fetch` repeats a solved problem. Feature 07 section 6.5 makes
+  `ContainerPortTransport` a thin wrapper over `H1Transport`. Feature 08's Worker entry is
+  `foundation_http`'s `HttpApp<Arc<dyn CfServe>>`. Spec 85 was rewritten for the same reason:
+  it now fills four gaps inside the existing types instead of adding a transport.
+
+## Findings to file as GitHub issues
+
+Decision D9: no issue is filed while the spec is in review. Feature 06, section 6.10, has
+the list to file when the owner approves.
+
+## Firecracker command-line demo
+
+The [runnable demo](../../examples/firecracker-sandbox-demo/README.md) builds a guest image from an empty directory.
+It installs Python and compiles a pinned Linux kernel. The build job uploads both files with their digests.
+A separate Kernel-based Virtual Machine (KVM) job downloads and verifies the artifact before it boots two guests.
+Both guests report Linux 6.1.155 and Python 3.12.3. Both run a file round-trip and reach a public secure endpoint.
+The host receives both Python service replies while both services run.
+The second service still responds after the first guest stops. Both listeners and run directories are removed.
+The diagnostic job reuses the verified kernel and guest image and compiles the current sandbox programs.
+[Hosted runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
+[Verified artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/artifacts/16060162372)
+The clean run builds the image and kernel from the example source on a Linux runner.
+A second Linux runner downloads artifact `16061956828`, verifies its manifest, and passes all runtime checks.
+The build verifies the pinned kernel source, guest Python 3.12.3, and the 536870912-byte image.
+[Clean build job](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/job/146634972462)
+[Clean runtime job](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/job/146644561054)
+[Download the verified artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113/artifacts/16061956828)
+
+## Stream lifetime process cleanup
+
+The required Linux run passes `cloudflare::stream_cost_linux::stream_cap_kills_program`.
+The test starts a real slave through its Unix domain socket. It exercises the control plane cap.
+The stream ends with `deadline_exceeded`. The original process is gone, and another guest command runs.
+The deployed Worker also passes the required stream deadline test.
+The guest starts process 11. The Worker returns `deadline_exceeded`.
+The guest removes process 11, runs a second command, and stops.
+The account lists no temporary container app or image after cleanup.
+The deleted Worker URL returns HTTP 404.
+[Linux check](https://github.com/ewe-studios/ewe_platform/actions/runs/47831761745/job/146672349369)
+
+## Unified sandbox command
+
+[Feature 19](features/19-unified-sandbox-command/feature.md) defines one command for host and guest roles. Implementation starts with the command dispatcher.
+
+The host and guest now share a Clap dispatcher in the feature worktree.
+The host starts Valtron after command selection. The guest sets its signal mask before it starts threads.
+Seven Linux command tests pass. They cover both command names, guest startup, driver roles, and exit codes.
+The local macOS build awaits the shared Cargo lock.
+[Linux command results](https://github.com/ewe-studios/ewe_platform/actions/runs/47841810088/job/146709827508)
+
+## Feature 19 native launch work
+
+- Linux prefers Firecracker. macOS prefers libkrun. The `krun` and `libkrun` names select the same driver.
+- The native executable is `agent_sandbox`. The Linux guest artifacts are `agent_sandbox-x86_64` and `agent_sandbox-aarch64`.
+- The Firecracker demo builds a Linux x86-64 host executable and an x86-64 static Linux guest.
+- All launch paths use the `agent_sandbox` executable and select its role.
+- The Linux runner checks the Firecracker kernel and image from a downloaded build artifact.
+- The first Linux host build fails in the Docker launch path. The corrected build and command checks pass.
+  [Closed build issue](https://github.com/ewe-studios/ewe_platform/issues/1599)
+- A fresh Linux Kernel-based Virtual Machine (KVM) run builds the kernel and static x86-64 guest executable.
+- The separate KVM job verifies the downloaded artifact and runs `agent_sandbox install --driver firecracker`.
+- Both guests boot Linux 6.1.155 as `/init slave`. Each guest returns its own file and validates a public certificate.
+- Both guest services reply from the host. One service stays available after the other guest stops.
+- Both run directories and published ports disappear after a clean shutdown.
+  [Artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/artifacts/16076085194) · [KVM job](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146751526269)
+- The same Linux run passes 393 sandbox tests. Its process identifier 1 test includes extra Firecracker boot arguments.
+  [Linux sandbox test job](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146737128146)
+- The first Fedora libkrun check starts a container with closed standard input. No guest command runs.
+- The corrected Fedora check passes. The guest prints Linux x86_64, exits with status 7, and leaves no run directory.
+  [Test harness issue](https://github.com/ewe-studios/ewe_platform/issues/1603) · [Linux libkrun rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/47854797160/job/146752787271)
+- The macOS proof uses libkrun 1.19.8 and the checksummed Alpine arm64 root file system.
+- The library provides all 13 runner symbols. The signed host build and guest boot wait for the shared Cargo target.
+
+### Installer
+
+- The release build stages only `agent_sandbox` for each of the four host targets.
+- Linux targets are `x86_64-unknown-linux-gnu` and `aarch64-unknown-linux-gnu`.
+- The macOS target is `aarch64-apple-darwin`. The Windows client target is `x86_64-pc-windows-msvc`.
+- The Unix packages include static `x86_64-unknown-linux-musl` or `aarch64-unknown-linux-musl` guests.
+- The installer places Firecracker at `<cache>/tools/firecracker`.
+- The installer places the Linux guest at `<cache>/tools/guest/<arch>/agent_sandbox`.
+- Bash syntax and release workflow checks pass. Both Firecracker release checksums match the downloaded files.
+- The executable verifier accepts both Firecracker target files and rejects the wrong processor.
+- Local Rust checks wait on the shared Cargo package cache lock.
+- Linux and Windows pass the installer unit checks. The macOS check waits for a runner.
+  [Installer unit check](https://github.com/ewe-studios/ewe_platform/actions/runs/47844688838)
+- Hosted package checks for all four targets run against the integrated source.
+  [Sandbox package check](https://github.com/ewe-studios/ewe_platform/actions/runs/47850055994)
+- Guest boots through the packaged installer and a Windows remote connection need runtime proof.
+
+### Single command and installation task
+
+Cargo metadata lists one product target, `agent_sandbox`, and two test fixtures.
+The host and guest use the same command name. The images start the guest with the `slave` role.
+The `install` command invokes the registered `sandbox:install` task.
+A typed host caller uses the same installation function and task context.
+Only the native installer feature enables `foundation_tasks`.
+
+- The updated caller scripts pass shell syntax checks.
+- A hosted Arm64 build verifies the static guest before the host build needs rustfmt.
+- A hosted Windows build completes after it uses the short Cargo home.
+- The local compile and test commands wait on the shared Cargo package cache lock.
+- The Linux command job passes 24 command-line tests and 7 installer tests.
+- The locked Linux guest graph excludes `foundation_tasks`. The resolved lockfile matches the committed file.
+  [Linux command and task check](https://github.com/ewe-studios/ewe_platform/actions/runs/47849897523/job/146736113376)
+- Windows passes 16 command-line tests and 5 installer tests.
+  [Windows command and task check](https://github.com/ewe-studios/ewe_platform/actions/runs/47849897523/job/146736113377)
+- macOS passes 17 command-line tests and 7 installer tests.
+  [macOS command and task check](https://github.com/ewe-studios/ewe_platform/actions/runs/47849897523/job/146736113550)
+- The Linux x86-64 and Arm64 packages contain one command and pass both installation runs.
+- Both packages verify the static guest, reuse both installed files, and discover them during a later check.
+- Both package hosts report missing Kernel-based Virtual Machine (KVM) access.
+  [Linux x86-64 package](https://github.com/ewe-studios/ewe_platform/actions/runs/47850055994/job/146738768965)
+  [Linux Arm64 package](https://github.com/ewe-studios/ewe_platform/actions/runs/47850055994/job/146738768938)
+- The Windows package passes. It reports a missing Linux endpoint with setup instructions.
+  [Windows package check](https://github.com/ewe-studios/ewe_platform/actions/runs/47850055994/job/146738768813)
+- Two macOS package attempts were cancelled before a runner began the package steps.
+  [Package matrix](https://github.com/ewe-studios/ewe_platform/actions/runs/47850055994)
+- The release generator and Windows path fixes pass their setup checks.
+  [Closed build settings issue](https://github.com/ewe-studios/ewe_platform/issues/1596)
+- The workspace lock includes the optional task dependency. The locked Linux build passes.
+  [Closed dependency lock issue](https://github.com/ewe-studios/ewe_platform/issues/1601)
+
+## Closure evidence for pull request #1567
+
+The clean example builds the kernel and guest image in one job. A second job
+verifies the downloaded artifact and installs Firecracker with `agent_sandbox install`.
+Two guests reach the internet and serve Python requests. Both listeners are removed.
+[Build proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146737127372)
+[Runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146751526269)
+
+The command and installer tests pass on Linux, macOS and Windows. Both Linux
+packages install twice and reuse the verified files. The Windows package reports
+a missing Linux endpoint with instructions. The local macOS package check passes.
+[Command tests](https://github.com/ewe-studios/ewe_platform/actions/runs/47849897523)
+[Package tests](https://github.com/ewe-studios/ewe_platform/actions/runs/47850055994)
+
+The Cloudflare Worker build failed in the same clean example run. A new run must
+prove the Cloudflare path. The native macOS libkrun guest and a Windows client
+connected to a Linux sandbox service also need runtime evidence.
+[Cloudflare job](https://github.com/ewe-studios/ewe_platform/actions/runs/47850298465/job/146737127843)
+[Pull request checks](https://github.com/ewe-studios/ewe_platform/pull/1567/checks)
+
+### macOS release archive check
+
+The package script passes on Apple Silicon with Rust 1.98.0 at `242f2922b`.
+The archive checksum passes. It contains one arm64 executable named `agent_sandbox`.
+Strict signature verification passes. The executable has the hypervisor entitlement.
+The first install extracts the static Linux arm64 guest. The second verifies and reuses it.
+Both runs report the available hypervisor, libkrun 1.19.8, and block device support.
+The later macOS guest boot uses the file descriptor repair and has its own runtime evidence.
+
+### Firecracker release alignment
+
+The installer, generator, and Linux runtime job now use release 1.15.0
+from one manifest. The manifest records the upstream commit and file digests.
+The sandbox workflow verifies the tag and API files before it builds the driver.
+The hosted Linux check regenerates the API and passes 58 Firecracker tests and 7 installer tests.
+[Verification job](https://github.com/ewe-studios/ewe_platform/actions/runs/47858057395/job/146764296277)
+[Issue 1602](https://github.com/ewe-studios/ewe_platform/issues/1602)
+
+### 2026-12-08 · Cloudflare Worker build
+
+The Worker release build succeeds after the duration parser returns the sandbox error type.
+The native stream deadline test also passes in this run.
+The local Worker starts. Its agent capability test stops on a gzip response.
+[Worker build and test job](https://github.com/ewe-studios/ewe_platform/actions/runs/47860370792/job/146772535670)
+
+The Cloudflare product suite runs the unified guest as process identifier 1.
+The route, shell, JSON stream, and separate missing-guest checks pass.
+The local runtime still skips the full acceptance case under issue #1526.
+[Cloudflare product job](https://github.com/ewe-studios/ewe_platform/actions/runs/47865956688/job/146792231971)
+
+### 2026-12-08 · Apple Silicon guest launch
+
+The native `agent_sandbox run` selects libkrun and boots Alpine 3.22.8.
+The guest prints `Linux aarch64` and the expected marker, then returns status 7.
+The launcher finds the signed native program and the matching static Linux guest.
+The process descriptor test passes. The run directory has no sandbox state after exit.
+[Launch defect](https://github.com/ewe-studios/ewe_platform/issues/1608)
+
+The local agent service passes its gzip capability check and streams a complete model turn.
+The pinned Wrangler test uses an actual Worker and a local test model server.
+[Response encoding issue](https://github.com/ewe-studios/ewe_platform/issues/1607)
+
+Both hosted local Worker harnesses pass on the corrected response encoding.
+The local runtime still skips the cases in issues #1526 and #1528.
+The separate deployed check proves the stream deadline and guest process removal.
+[Hosted Worker verification](https://github.com/ewe-studios/ewe_platform/actions/runs/47875209184/job/146824941684)
+
+## December 8, 2026. Build a named kernel
+
+The owner approves [feature 20](features/20-kernelfile-builder/feature.md). Implementation and the two-guest boot check remain open.
+
+## December 8, 2026. Cloudflare control plane deployment
+
+[Feature 22](features/22-deploy-cloudflare/feature.md) connects the native command to the typed Rust deployment and Docker Engine client.
+The Linux AMD64 guest image builds from the demo Dockerfile.
+The configured account permits reads of the Worker subdomain and issues temporary registry credentials.
+The first authorized preview pushed the guest image and uploaded the Worker.
+The Containers application response used nested health counts, which the old type rejected.
+The cleanup check confirms that the preview Worker, application, and image are absent.
+A later preview lists with the correct token and rejects a different token.
+The first create exits while the application has five placements in scheduling.
+After a healthy placement appears, create reaches slave readiness, exec returns the expected text, and stop succeeds.
+The second deployment reaches the traffic switch, where the older response type requires an absent timestamp.
+Candidate `fdef8f13d8d0169fa696bd4d134563960de51e71` passes the live Rust deployment and repeat deployment.
+The test checks one Worker and one application, then confirms removal of the Worker, application, and registry image.
+The optional diagnostic reports a `/dev/kvm` character device and `can_control=false`.
+The test leaves the persistent interactive demo in place.
+The [hosted Linux check](https://github.com/ewe-studios/ewe_platform/actions/runs/47974556376) passes the provider and command tests.
+The local macOS all-targets check and three focused tests pass.
+The Linux slave feature graph excludes the deployment provider.
+[Issue #1634](https://github.com/ewe-studios/ewe_platform/issues/1634) tracks the intermittent response framing failure in other live runs.
+[Provider repair issue](https://github.com/ewe-studios/ewe_platform/issues/1630)
+
+## Feature 21 create execution targets
+
+The create command accepts Firecracker, libkrun, Docker, nested, and Cloudflare container targets.
+The typed sandbox request checks the driver and parent before the client connects.
+An authenticated local TCP smoke test checks exact driver rejection and an empty sandbox list.
+The deployed Cloudflare service offers the container target. A Durable Object manages that container.
+A new live deployment check for this command spelling remains pending.
+The local run passes 17 command tests and 25 create tests, including the direct Rust target selection test.
+
+## December 8, 2026. Named kernel checks
+
+[Feature 20](features/20-kernelfile-builder/feature.md) has a local implementation and a hosted test snapshot.
+The Linux-target library check and strict Clippy pass.
+A macOS test confirms that the default kernel name selects the pinned cache entry.
+The [first Linux run](https://github.com/ewe-studios/ewe_platform/actions/runs/47898340288) rejects an incorrect source checksum.
+That run stops before compilation because GNU awk rejects a variable name.
+The implementation fixes that error.
+The [updated two-guest run](https://github.com/ewe-studios/ewe_platform/actions/runs/47900063057) waits for a runner.
+The named kernel build and both guest boots still need verification.
+
+### 2026-12-08 · Required Linux Docker tests
+
+The job loads Alpine and nginx before it runs the sandbox tests.
+The sidecar exit test reaches readiness, signals the main process, and verifies cleanup.
+The required suite still finds a Docker daemon timeout and a concurrent removal error.
+[Linux Docker evidence](https://github.com/ewe-studios/ewe_platform/actions/runs/47878799042/job/146837597805)
+
+All 17 Docker simulation tests pass with the removal and error reporting changes.
+A real Docker daemon confirms that its removal wait completes after deletion.
+The required Linux run is in progress. The Engine time limits stay the same.
+[Linux Docker rerun](https://github.com/ewe-studios/ewe_platform/actions/runs/47882688217)
+
+The Linux runner passes the real Docker restore and cleanup test.
+A diagnostic run measures a successful cold Engine Create at 6,100 milliseconds.
+The next required run uses the remaining sandbox boot deadline for Create.
+[Cold Create evidence](https://github.com/ewe-studios/ewe_platform/actions/runs/47885488762/job/146861386742) · [Required Linux proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47889752167)
+
+The normal Linux run passes cold Docker Create, restore, and sidecar exit.
+The sidecar HTTP check now waits for the server. A delayed nginx listener confirms the check.
+[Linux result](https://github.com/ewe-studios/ewe_platform/actions/runs/47889752167/job/146876532272)
+
+The required Linux job passes all seven Docker tests without skips.
+The same job passes all seven again in the broader 396-test suite.
+That suite reports skips for the two artifact cases and the host with no KVM.
+[Required Docker proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47891910872/job/146884143859)
+
+### 2026-12-08 · Required artifact downloads
+
+Both pinned artifact downloads and the probe regression pass locally with skips disabled.
+The required Linux job passes both downloads and the response head regression without skips.
+[Linux artifact proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47894633485/job/146893756233)
+
+### 2026-12-08 · Native image runtime
+
+The signed Apple Silicon runner boots a real ext4 image and prints `Linux aarch64`.
+The command exits with status zero. The sandbox removes its run directory.
+The image build now reaches the native unpack child after the route repair.
+The child rejects the first directory marker in the pinned Alpine archive.
+[Missing routes](https://github.com/ewe-studios/ewe_platform/issues/1619) · [Linux image run](https://github.com/ewe-studios/ewe_platform/actions/runs/47899864376)
+
+A real Linux Arm64 container starts on a Docker host with no KVM device.
+Its probe reports the missing device. The shutdown call exits with status zero.
+The direct check uses a Linux volume for the control socket and removes its test resources.
+The exact `nested::no_kvm::e2e_nested_no_kvm_host` test passes in 0.98 seconds.
+The Linux controller and guest use the real Arm64 Docker host. The test volume and image are removed.
+
+The Linux unpack child now accepts the unmodified pinned Alpine archive.
+It applies 520 entries with 8,532,050 bytes of file data. The seven unpack tests pass.
+The exact Apple Silicon build then reaches Commit and reproduces a child reaper race.
+[Alpine archive defect](https://github.com/ewe-studios/ewe_platform/issues/1620)
+
+The real Linux slave accepts a valid archive and writes the expected file.
+A malformed archive returns the child checksum error during the write.
+The slave shuts down with status zero and the test container is removed.
+[Child error](https://github.com/ewe-studios/ewe_platform/issues/1621) · [Child reaper](https://github.com/ewe-studios/ewe_platform/issues/1622) · [Linux image run](https://github.com/ewe-studios/ewe_platform/actions/runs/47900106708)
+
+The Apple Silicon ext4 guest also receives an HTTP 200 response from the host loopback server.
+The full image build still has no passing result. Its latest runs time out during the host probe.
+The Linux image job remains queued. The native child checks above pass.
+[Apple Silicon probe limit](https://github.com/ewe-studios/ewe_platform/issues/1624) · [Linux image run](https://github.com/ewe-studios/ewe_platform/actions/runs/47900106708)
+
+## December 8, 2026. Agent Sandbox v0.0.8 release
+
+The [Agent Sandbox release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.8) tags source commit `179c432f2126c2ea7a3f1b1b5fc37ee7284b681b`.
+It includes Linux x86-64, Linux arm64, macOS arm64, and Windows x86-64 packages.
+Each archive passes the host package check and the separate checksum and executable architecture checks.
+The [public installer check](https://github.com/ewe-studios/ewe_platform/actions/runs/47966438943) passes on all four hosts.
+The [Linux sample](https://github.com/ewe-studios/ewe_platform/actions/runs/47966438943/job/147141495207) boots a guest with the released command and prints `Hello from a Firecracker guest.`
+
+## December 8, 2026. Named kernel guest boot
+
+The hosted Linux job builds the checked Linux 6.1.155 kernel.
+The job verifies the packet socket and packet diagnostic configuration.
+It rejects a wrong source checksum, a conflicting lock, and a missing required kernel setting.
+Two Firecracker guests select the same checked image kernel by name.
+Both guests report Linux 6.1.155 and return distinct replies.
+The second service responds after the first guest stops.
+[Hosted build and boot](https://github.com/ewe-studios/ewe_platform/actions/runs/47965744366)
+
+## December 8, 2026. Portable kernel exports
+
+[Feature 20](features/20-kernelfile-builder/feature.md) exports both targets from one recipe.
+Hosted Linux builds both Firecracker kernels from revision `cf76e895`.
+The Dockerfile copies both files from a separate build context.
+The copied files match the original bytes.
+The AMD64 output matches the checksum of the kernel in the earlier two-guest proof.
+The separate libkrun run verifies each single-target flag and checks every output file.
+The local macOS crate check passes.
+[Firecracker export and Docker copy](https://github.com/ewe-studios/ewe_platform/actions/runs/47978377436/job/147181366367)
+[libkrun single-target checks](https://github.com/ewe-studios/ewe_platform/actions/runs/47978579776/job/147182051400)
+[Earlier AMD64 two-guest boot](https://github.com/ewe-studios/ewe_platform/actions/runs/47969471189/job/147159166411)
+
+Direct Arm64 Firecracker boot still needs a Linux host with access to the Kernel-based Virtual Machine (KVM).
+The libkrun driver tests use the portable outputs separately.
+[Arm64 Firecracker runtime blocker](https://github.com/ewe-studios/ewe_platform/issues/1636)
+
+## December 8, 2026. Portable guest filesystem
+
+A Sandboxfile build exports the disk, its architecture record, and its checksum to `builds/`.
+The same output directory keeps both kernel target folders.
+The repeat build uses the same image key and skips the generated output during ADD.
+The public export test rejects corrupt cached bytes and keeps the prior disk.
+The hosted Linux run verifies the exact 48 MiB file size and every checksum.
+Docker copies the disk and AMD64 kernel from a separate context.
+The extracted files match the originals.
+Firecracker boots the relative paths, reports AMD64, and reads the file from the Sandboxfile.
+[Hosted guest build, copy, and boot](https://github.com/ewe-studios/ewe_platform/actions/runs/47986126485)
+
+
+## December 8, 2026. Native library and Cloudflare response framing
+
+The deployment deadline and HTTP transport setup live in the native library.
+The installer takes a typed request. A native consumer can enable `installer-runtime` without command parsing.
+The native manager takes the injected host and driver order.
+The source scan, direct API tests, and affected all-target checks pass.
+[Deployment boundary](https://github.com/ewe-studios/ewe_platform/actions/runs/47984530301) · [Installer and framing](https://github.com/ewe-studios/ewe_platform/actions/runs/47987291242) · [Native manager](https://github.com/ewe-studios/ewe_platform/actions/runs/47987553338)
+
+The decompression path now waits for the HTTP framing to finish before it can return a connection to the pool.
+Tests cover a delayed final chunk and a compressed response with a fixed length.
+The checksum-verified Apple Silicon binary from the hosted build passes the live Cloudflare preview.
+Create, both exec calls, the authenticated capability request, stop, and repeat deployment pass.
+The Worker, application, and registry image are absent after cleanup.
+[Native binary build](https://github.com/ewe-studios/ewe_platform/actions/runs/47987149535) · [Framing issue](https://github.com/ewe-studios/ewe_platform/issues/1634)
+
+The owner approves the project-owned deployment task in [Feature 22](features/22-deploy-cloudflare/feature.md#approved-project-deployment-task).
+The native example task, independent plans, and isolated demo deployment require their own proof.
+
+Feature 23 has owner approval. The deployment worker takes it after feature 22 verification.
+
+## Feature 22 project deployment proof
+
+The demo registers `tasks deploy` through `foundation_tasks`.
+Its public plan includes the project bindings, container, CPU limit, and Durable Object migrations.
+The native task uses the Rust Cloudflare provider and the Docker Engine image publisher.
+It reads credentials at execution and sends the model credential as a Worker secret.
+
+The standalone sandbox command keeps its own authenticated control-plane plan.
+The two public plan tests verify their separate names, configuration, and secrets.
+The WebAssembly build excludes the native task, Docker client, and deployment provider.
+
+[Exact product build](https://github.com/ewe-studios/ewe_platform/actions/runs/48003390568)
+checked revision `384191d5fc3590f86ac124d1c29757dfce3be93e`.
+The macOS job checked formatting, native targets, and task help.
+All 12 provider tests and both demo tests passed.
+The Linux job checked the agent deployment feature and built the Worker for WebAssembly.
+
+The preview used the hosted artifacts after SHA-256 checks.
+It served its interactive page and created one selected container.
+A guest command returned `project-task-guest-ok` and exit code 0.
+The test stopped the guest and checked for an empty sandbox list.
+The Worker, container application, and registry image were absent after cleanup.
+The test used a temporary model secret.
+The local model proof remains in [specification 92](../92-sandbox-and-agent-rpc-closure/progress.md).
+
+## Feature 23 project deployment registry
+
+`foundation_sandbox::project_deploy` owns the typed deployment service and records.
+Registration stores the definition without reading credentials.
+The file registry uses the project VFS. The SQL registry uses `foundation_db`.
+The generated native task calls the existing Rust Cloudflare provider.
+
+The common registry tests cover missing records, duplicate names, and conditional updates.
+They also cover a keyed deployment guard, partial provider failures, and retry.
+The file tests cover an interrupted write and a second setup that preserves the edited task.
+Both native jobs passed the registry tests.
+The Linux job also checked the standalone deployment path.
+The WebAssembly check builds the library with its Durable Object SQLite adapter.
+
+The test uses the checksum-verified macOS command and generated task.
+It uses the prepared Worker and guest image from the feature 22 proof.
+The real Cloudflare test registers and deploys two named control planes.
+Each plane lists only its own test guest.
+The test updates preview and checks the production address, files, and running guest.
+Cleanup verified both Workers, both container applications, and both registry images absent.
+
+[Exact hosted verification](https://github.com/ewe-studios/ewe_platform/actions/runs/48010367411)
+checked revision `dc5652cf5d4a04f5a899a2ef9981e2b3a8efe769`.
+
+### 2026-12-08 — Two agent services with built kernels
+
+The owner approved the two-agent demonstration for libkrun and Firecracker.
+The supported build profiles cover AMD64 and Arm64 for both drivers.
+The demo files are in `examples/sandbox-agent-demo`. The acceptance plan is in
+`.workbenches/sandbox-agent-closure/firecracker-agent-container.md`.
+
+The Arm64 Ubuntu base builds in Kiri. A native agent service creates an
+instance through the OpenAI fixture and returns two text events and a final
+result. This diagnostic runs without a virtual machine.
+The Linux Kernel-based Virtual Machine (KVM) check for Firecracker on Arm64
+remains open. [#1636](https://github.com/ewe-studios/ewe_platform/issues/1636) tracks the missing Linux Arm64 KVM host.
+
+Native Apple Silicon libkrun boots the checked Linux 6.12.62 Image from
+[artifact 16132001984](https://github.com/ewe-studios/ewe_platform/actions/runs/47978579776/artifacts/16132001984).
+The demo now uses the exported `builds/guest.ext4` and its checksum.
+The two-guest test checks different writable values at the same guest path.
+
+The complete native Apple Silicon demo exits zero. Both libkrun guests boot
+the exported 384 mebibyte disk and report the explicit Linux 6.12.62 release.
+The disk digest is `f869ad5f0cf04e9b1071e7158488d698f2cc5e628e15d14723daeb0eff209a2d`.
+Each guest writes a different value at the same path. The real agent services
+return two text events and a final result through the deterministic fixture.
+After the first guest stops, the other guest retains its value and answers
+again. Both run directories are removed. The disk digest stays unchanged.
+The [first AMD64 check](https://github.com/ewe-studios/ewe_platform/actions/runs/47997490294/job/147244306445)
+builds both kernels, then stops at Firecracker helper discovery. The
+[corrected AMD64 check](https://github.com/ewe-studios/ewe_platform/actions/runs/48001183766/job/147256418815)
+passes on commit `fb04c944e`. It builds both kernels and exports the guest disk
+before it starts the two driver checks.
+
+| Driver | Architecture | Guest kernel release | Two-agent check |
+|---|---|---|---|
+| libkrun | Arm64 | `6.12.62` | Passed on native Apple Silicon |
+| libkrun | AMD64 | `6.12.62-ewe-agent-libkrun` | Passed on Linux |
+| Firecracker | AMD64 | `6.1.155-ewe-agent-firecracker` | Passed on Linux |
+| Firecracker | Arm64 | Pending | Requires a Linux Arm64 KVM host |
+
+Both Linux drivers boot the same exported disk. Its digest is
+`0315b6d066dd47fc1371f55c5ccbd4c1f06d0f9b867db591ac65bd93fcb2d0db`.
+Each driver boots two guests with independent writes. Both agents stream two
+text events and a final result. The surviving agent repeats its reply after
+the other guest stops. Both run directories are removed and the disk digest
+stays unchanged. The model replies come from the local test fixture.
+
+## Durable Object placement, native boundaries, and installer build tools
+
+- Feature 23 accepts the optional `durable_object_location_hint` in a deployment definition.
+  File and database registry tests cover an explicit hint and its absence.
+  The location parser accepts the documented values and rejects unknown values.
+  Linux and macOS pass these tests. The Worker builds for WebAssembly.
+  [Exact placement checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48019978125)
+- A generated deployment task changes a hint from `apac-ne` to `apac-se`.
+  Cloudflare Worker settings confirm the new text binding before guest creation.
+  A hinted guest and an unhinted guest both reach slave readiness.
+  Redeploying the hinted Worker preserves the other Worker record and guest execution.
+  The command rejects an unknown hint and clears the saved hint on request.
+  Both Workers, container applications, and registry images are absent after cleanup.
+- The generated project task uses the shared native task entry.
+  The guest entry reads the bounded manifest and passes its bytes for parsing.
+  Both blocking boundary scans, three guest service tests, and generated task help pass.
+  [Issue #1657](https://github.com/ewe-studios/ewe_platform/issues/1657)
+  [Exact boundary checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48020602108)
+- Feature 19 renames the installer setting to `--build-tools`.
+  The compiled command describes AMD64 Ubuntu Firecracker build tools.
+  It rejects the former flag and the libkrun driver combination.
+  Nine installer tests and the command help test pass on Linux.
+  [Exact installer checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48021352298)
+- The interactive demo also applies the `apac-se` binding.
+  Its live preview creates a guest, runs a command, and stops the guest.
+  Cleanup confirms its Worker, container application, and registry image are absent.
+- Integrated source `e25e51eb2d950af743e60cf1ae61c57291677434` passes the placement, boundary, and installer checks.
+  Its native task also creates a hinted guest and runs a command in a live preview.
+  Cleanup confirms the preview resources are absent.
+  [Exact integration checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48022428485)
+
+## Project site installer
+
+The project site publishes the one-command installer at a stable address.
+The script selects the latest stable sandbox archive and verifies its checksum.
+On Apple Silicon macOS, the live command installs the signed v0.0.8 package.
+It checks libkrun with the prepared library. A new Zsh shell finds the command.
+Fixtures check repeat setup for Bash, Zsh, and Fish, custom paths, and failure status.
+The driver-specific doctor and Firecracker sample guide require a compatible stable release.
+[Pages deployment](https://github.com/ewe-studios/agent-sandbox/actions/runs/48037991885)
+
+## Public operator walkthroughs
+
+The site publishes the local control, portable kernel and image, and Cloudflare walkthroughs.
+The checked v0.0.8 Arm64 Linux package runs the standalone slave on Unix and loopback TCP.
+The private host control plane starts a real Docker slave, runs a command, and stops its container.
+The checked v0.0.8 AMD64 Linux package creates the ext4 base.
+The published ADD example requires matching source programs because the release guest rejects its unpack request.
+[Released ADD limitation](https://github.com/ewe-studios/ewe_platform/issues/1666)
+[Prior source guest build and boot proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47986126485)
+
+The worked Cloudflare client replays the recorded live local-model stream.
+The test checks the sandbox selection, model headers, and cleanup.
+This guide change creates no Cloudflare resources.
+[Exact Pages deployment and delivered examples](https://github.com/ewe-studios/agent-sandbox/actions/runs/48044321030)
+
+The exact custom-program example passes with the matching source host and Linux guest.
+The build formats the ext4 base, applies the Sandboxfile, and prints `Hello from the custom guest.`
+The test removes its temporary build tree.
+[Hosted custom-program proof](https://github.com/ewe-studios/ewe_platform/actions/runs/48043753266)
+
+## Generic Cloudflare project example
+
+The Ubuntu Firecracker check built both Sandboxfiles and verified both exported ext4 disks.
+Each extracted program matched its workload source. Both Linux AMD64 images used the static sandbox slave.
+The Rust project task deployed separate greeting and report previews with separate tokens.
+Each sandbox reached SlaveReady, listed only under its own address, and printed its expected result.
+Both addresses rejected the other token. The cleanup verified both Workers, applications, and registry tags were absent.
+[Hosted workload build](https://github.com/ewe-studios/ewe_platform/actions/runs/48069536365)
+
+## Build an Alpine image with the released package
+
+The v0.0.8 check started with an empty directory and verified the release archive checksum.
+Docker exported an AMD64 Alpine file tree. Image Create formatted the tree as ext4.
+A Sandboxfile selected that image and Firecracker ran its shell.
+The check verified the BusyBox file mode, the shell link, and the guest output.
+[Hosted release proof](https://github.com/ewe-studios/ewe_platform/actions/runs/48100640669)
+
+The matching preview builds from pinned Alpine, Docker Alpine, and the public Alpine registry.
+Each exported disk passes its checksum and contains the expected BusyBox mode and shell link.
+Firecracker runs the shell from each disk with x86-64 output.
+The malformed upload returns the unpack child's checksum error.
+Eight archive tests and seven registry authentication tests pass.
+[Live Firecracker check](https://github.com/ewe-studios/ewe_platform/actions/runs/48102036968) · [Focused Rust checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48106806150)
+
+The standalone AMD64 slave runs the guest protocol on a private socket.
+The command rejects host commands and extracts the packaged test program.
+The common operator feature profile compiles on Apple Silicon.
+The release matrix must verify all four archives and run the packaged ADD example.
+The stable v0.0.8 release still has the ADD limitation in issue #1666.
+
+The sandbox release workflow accepts tags in the installer namespace.
+The package check builds the Firecracker example kernel with the packaged operator.
+It selects the exported kernel and Sandboxfile image for the boot check.
+The test requires the expected kernel release and program output.
+The attachment task checks both standalone guest binaries and their checksums.
+
+The sandbox tag workflow stages the public installer with a checksum.
+Publication checks the tag's master ancestry and all seven file pairs.
+The release becomes public after the uploaded digests match.
+
+Dark Tower runs Linux AMD64 with read and write access to the KVM device.
+The Firecracker test selection at `fffde84f5` reports 58 passed and zero failures.
+The run uses required mode and includes real guest networking and shutdown.
+The generated schema test also passes separately with Firecracker v1.15.0 on the path.
+The host records are in `/tmp/ewe-fc-proof.ztq875/firecracker-tests.log` and
+`/tmp/ewe-fc-source.JHMhym/real-schema.log`.
+The checks use the native AMD64 architecture.
+
+The Linux AMD64 and Arm64 packages pass the standalone slave service test.
+The packaged AMD64 operator applies the Sandboxfile and runs the installed program.
+The Apple Silicon operator archive also passes its packaging checks.
+[Operator package test](https://github.com/ewe-studios/ewe_platform/actions/runs/48096537076)
+
+The Dark Tower examples use the verified source archive for `fffde84f5`.
+The native Python example boots two guests from its built Linux 6.1.155 kernel.
+Both validate external domain resolution and HTTPS.
+Both published ports answer, and the second service survives the first guest shutdown.
+The example confirms that both ports and run directories disappear.
+The Python log is `/tmp/ewe-fc-source.JHMhym/python-runtime.log`.
+
+The project Linux container runs two Firecracker guests with the kernel and tunnel devices.
+Both report Linux 6.1.155-ewe-agent-firecracker and preserve independent writes.
+The first and second agent instances stream replies from the local model fixture.
+The second instance accepts another turn after the first guest stops.
+The test verifies both run directory removals and the original image digest.
+The container agent log is `/tmp/ewe-fc-source.JHMhym/agent-runtime.log`.
+
+All four operator packages pass on Linux AMD64, Linux Arm64, Apple Silicon, and Windows.
+The stable attachment fixture passes on Dark Tower Linux at `c9cc77c6a`.
+It verifies failed uploads, draft retry, and public digest checks with a test release service.
+
+The packaged AMD64 operator builds Linux 6.1.155-ewe-agent-firecracker.
+The guest reports that kernel release and runs the installed Sandboxfile program.
+[Packaged Firecracker kernel and program check](https://github.com/ewe-studios/ewe_platform/actions/runs/48101191551/job/147612523925)
+
+Dark Tower also runs the Python HTTP example inside the project Linux Docker container.
+This is separate from the native run and the two-agent service example.
+The container uses the verified `fffde84f5` build and gives Firecracker access to KVM and TUN.
+The guest services run Python only.
+Requests inside the container reach guest ports through Firecracker publishing.
+Requests from Dark Tower reach Docker host ports `18181` and `18182`.
+They return `firecracker-first` and `firecracker-second` respectively.
+After the first guest stops, the second port still returns `firecracker-second`.
+Both guests validate external domain lookup and HTTPS.
+Both run directories disappear, the container exits, and both host ports close.
+The logs are `/tmp/ewe-fc-docker-http.NW0uhQ/host.log` and `/tmp/ewe-fc-docker-http.NW0uhQ/container.log`.
+
+## Feature 24 named host slaves
+
+Linux can launch a new named host slave through the existing control plane.
+The control plane discovers names from authenticated external slaves.
+A name selects one exact route. A duplicate name cannot replace a route.
+The hosted test verifies duplicate requests, token mismatch, endpoint replacement, and control-plane restart.
+It also checks identifier-based execution, exit status, and owned process cleanup.
+[Hosted Linux verification](https://github.com/ewe-studios/ewe_platform/actions/runs/48121319231).
+The Linux test uses private Unix sockets.
+Publish the operator examples with the first release that includes both workflows.
+The host command dispatcher awaits its operations on the executable runtime.
+The slave starts that runtime after process identifier 1 initialization and signal setup.
+The Linux process test sends several input chunks and checks the byte count after input ends.
+The command source check rejects direct future drives in the sandbox commands and runtime helpers.
+
+### 2026-12-09 — Short two-agent example
+
+Dark Tower runs the reader build from revision `9ff976fce`.
+The Dockerfile builds the operator, the matching guest executable, and the Ubuntu base.
+The Sandboxfile reads the local Docker image and exports a 384 MiB `guest.ext4`.
+The Kernelfile exports `vmlinux` with release `6.1.155-ewe-agent-firecracker`.
+The separate acceptance command boots both AMD64 guests with these files.
+Both agents stream two text events and complete a turn.
+The second instance completes a new turn after the first guest stops.
+Both run directories disappear, and the guest disk checksum stays the same.
+The log is `/tmp/ewe-simple-agent-demo.ZkVA54/build-and-runtime.log`.
+The runner keeps the libkrun acceptance separate from the reader guide.
+[Hosted Firecracker and libkrun acceptance](https://github.com/ewe-studios/ewe_platform/actions/runs/48126279843)
+
+Dark Tower runs the relocated acceptance again in Fedora 44 with libkrun 1.19.8.
+It reuses the new guest disk and the checked portable AMD64 libkrun kernel.
+Both guests report Linux 6.12.62 and pass the same agent and teardown checks.
+This run reuses a kernel rather than making a new libkrun build.
+The log is `/tmp/ewe-simple-agent-demo.ZkVA54/libkrun-reused-kernel.log`.
+[Reused portable libkrun kernel](https://github.com/ewe-studios/ewe_platform/actions/runs/47978579776/artifacts/16132001984)
+
+The first hosted demo loses access to the KVM device after the Docker build.
+The corrected job installs the same persistent device rule as the other sandbox jobs.
+[Hosted KVM access issue](https://github.com/ewe-studios/ewe_platform/issues/1686)
+[Hosted retry](https://github.com/ewe-studios/ewe_platform/actions/runs/48131499144)
+
+## Feature 19 release verification
+
+The worker for specification 100 also owns feature 19 on pull request #1617.
+The project site runs the installed Firecracker command directly.
+Stable v0.0.8 uses `doctor --driver-order firecracker` before that command.
+
+The integrated release check of `c03ae71fe` passes on Linux x86-64, Linux Arm64, and Windows.
+The Linux x86-64 job also boots the packaged guest with a built kernel.
+The first macOS job is cancelled before it starts. The retry checks the signed package and passes.
+[Integrated release check](https://github.com/ewe-studios/ewe_platform/actions/runs/48111173052)
+
+The Linux slave fixture now supplies the native environment and lets the slave start one executor pool.
+The hosted Cloudflare stream cap test passes against a real Linux slave.
+The Linux sandbox and Cloudflare suites pass on the integration pull request.
+[Issue #1688](https://github.com/ewe-studios/ewe_platform/issues/1688)
+[Hosted stream cap test](https://github.com/ewe-studios/ewe_platform/actions/runs/48158592357/job/147804657723)
+[Linux sandbox suite](https://github.com/ewe-studios/ewe_platform/actions/runs/48162128667/job/147817359315)
+[Cloudflare suite](https://github.com/ewe-studios/ewe_platform/actions/runs/48162128667/job/147817358587)
+The direct Firecracker demo boots from the downloaded integration artifacts.
+[Downloaded artifact boot](https://github.com/ewe-studios/ewe_platform/actions/runs/48162128667/job/147837016146)
+
+## Typed Firecracker network helper
+
+The library exposes the network probe and the launch operation.
+The launch takes an owned Unix datagram channel. The command checks its inherited descriptor before it opens the channel.
+Linux builds the candidate and boots two guests from downloaded artifacts.
+The second Python service still responds after the first guest stops.
+[Firecracker boot proof](https://github.com/ewe-studios/ewe_platform/actions/runs/48174605294/job/147874418323)
+The library test rejects a negative frame check interval with the full operator feature set.
+[Typed helper verification](https://github.com/ewe-studios/ewe_platform/actions/runs/48179125400)
+
+## Typed sandbox run
+
+The public `SandboxRun` creates a sandbox and executes one command with a typed stream.
+It reports startup and cleanup failures separately. A command exit stops the sandbox.
+A failed command startup or a caller abort kills it.
+Three external library tests pass. The host command uses the same lifecycle.
+The hosted Linux command starts the static guest twice.
+The first run returns the expected text. The second preserves program exit code `7`.
+Both run directories disappear.
+[Typed run and Firecracker verification](https://github.com/ewe-studios/ewe_platform/actions/runs/48190172752)

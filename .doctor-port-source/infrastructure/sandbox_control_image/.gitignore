@@ -1,0 +1,5 @@
+# The programs and the token are build inputs, not source.
+agent_sandbox
+agent_sandbox-x86_64
+agent_sandbox-aarch64
+sandbox_token

@@ -1,0 +1,48 @@
+//! # `foundation_browser` — a pure-Rust browser test driver (spec-43)
+//!
+//! WHY: CDP (Chrome `DevTools` Protocol) and `WebDriver` `BiDi` are just JSON-RPC over
+//! a WebSocket. We already own a WebSocket client (`foundation_netio`), so we can
+//! speak those protocols DIRECTLY from Rust — no Node, no Playwright binary, no
+//! external driver. This lets us drive a real browser from Rust tests and verify
+//! the spec-42 UI machinery against real paint, layout, and trusted input.
+//!
+//! WHAT (phase 1, Chromium/CDP only): [`jsonrpc`] (the protocol-agnostic engine)
+//! plus the CDP client, browser supervision, and a `Page`/`Locator` API (added
+//! incrementally). Firefox/`BiDi` is a later feature behind the same engine.
+//!
+//! HOW: One reader thread drains the WebSocket, correlating `id → result` and
+//! fanning `method → events`; commands block on a per-request channel. Browser
+//! processes + sockets are RAII guards so a test's setup/teardown is
+//! deterministic on success, error, or panic (spec-43 phase-1 §0).
+//!
+//! The browser driver uses the native client transport on Windows.
+//! The local HTTP test server, its harness, and `wasm_ui_server` require Unix.
+
+#![allow(clippy::module_name_repetitions)]
+
+pub(crate) mod backend;
+pub(crate) mod bidi;
+pub mod browser;
+pub mod cdp;
+pub mod error;
+pub mod geometry;
+pub mod jsonrpc;
+pub mod locator;
+pub mod pause;
+pub mod runtime;
+pub mod supervisor;
+#[cfg(unix)]
+pub mod test;
+
+pub use browser::{BrowserDriver, Page};
+pub use cdp::launch::{resolve_browser, Browser, LaunchConfig};
+pub use error::{BrowserError, Result};
+pub use geometry::Rect;
+pub use jsonrpc::{RpcEngine, RpcEngineConfig, WireProtocol};
+pub use locator::{Locator, LocatorAssertions};
+pub use pause::WaitConfig;
+
+/// `#[wasm_ui_server]` — boot a server + browser for a test, with deterministic
+/// teardown (see the macro docs).
+#[cfg(unix)]
+pub use foundation_macros::wasm_ui_server;

@@ -1,0 +1,156 @@
+[package]
+name = "foundation_db"
+version = "0.0.14"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Unified storage backend with Turso sync API, D1, R2, and in-memory fallback"
+keywords = ["database", "storage", "turso", "foundation"]
+
+[dependencies]
+# -- Workspace dependencies
+# Multi-threaded support is optional - enable with `multi` feature
+foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["std"] }
+foundation_context = { path = "../foundation_context", version = "0.0.5" }
+foundation_compact = { path = "../foundation_compact", version = "0.2.7", features = ["crypto-chacha"] }
+# `embed_migrations!` and `embed_migration_layout!` are re-exported from here.
+foundation_macros = { workspace = true }
+# The VFS trait that reads a migration directory. `vfs` builds on wasm too.
+foundation_vfs = { workspace = true }
+
+# Serialization
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# Error handling
+derive_more = { version = "2.0", features = ["from", "error", "display"] }
+
+# Security
+zeroize = { workspace = true, features = ["derive"] }
+hex = { workspace = true }
+base64 = "0.22"
+
+# Hashing
+sha2 = { workspace = true }
+chrono = { workspace = true }
+
+# Utilities
+tracing = "0.1"
+futures-core = "0.3"
+futures-lite = "2"
+futures-util = { workspace = true }
+async-trait = "0.1"
+
+# Optional wasm-bindgen dependencies
+wasm-bindgen = { workspace = true, optional = true }
+js-sys = { workspace = true, optional = true }
+wasm-bindgen-futures = { workspace = true, optional = true }
+
+# workers-rs interop (the `workers-rs` feature; wasm-only code).
+[target.'cfg(target_family = "wasm")'.dependencies]
+# worker 0.8 has no `durable_object` feature: `durable` and `sql` compile
+# unconditionally. The DO executor adds the one call that worker 0.8 does not
+# bind, `DurableObjectStorage::transactionSync`.
+worker = { version = "0.8.3", optional = true, default-features = false, features = ["d1"] }
+
+# Native-only: the D1/R2 REST clients in src/native/ use foundation_netio with
+# its full default set — `multi` (threaded valtron) plus the TLS/socket HTTP
+# modules — and libsql's row streams use async-stream. Neither is used on wasm,
+# where `multi` would also force the single-threaded CF storage code onto
+# valtron's Send-required path. TLS is the feature `netio-ssl`: d1, r2 and the
+# default set enable it, so a consumer that must not link a C TLS library, such
+# as the static musl slave, keeps it off.
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+foundation_netio = { path = "../foundation_netio", version = "0.0.20", default-features = false, features = ["standard", "std", "compression", "wire-native"] }
+foundation_cloudflare_types = { path = "../cloudflare/types", version = "0.1.5" }
+async-stream = "0.3"
+# Connection gate for the single-connection SQL stores (already in the tree via foundation_netio).
+async-lock = "3"
+
+# Native-only storage backends — excluded on wasm32 to avoid
+# transitive deps (e.g. tracing-appender → symlink) that don't compile.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+turso = { version = "0.8.3", optional = true, default-features = false }
+libsql_backend = { workspace = true, optional = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"  # flock for FileStateStore::set_if_version
+
+[dev-dependencies]
+tracing-test = { version = "0.2", features = ["no-env-filter"] }
+tempfile = "3"
+serial_test = { workspace = true }
+ntest = { workspace = true }
+libc = "0.2"
+# Turns on the `test-hooks` and `testing` features for this crate's own test
+# targets only. The fault-injecting tests need `testing`.
+foundation_db = { path = ".", features = ["test-hooks", "testing"] }
+# `test-clock` provides `SimulatedClock`, so a test proves that a stored row
+# carries the simulated `created_at`, not the real time.
+foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["std", "multi", "test-clock"] }
+# The migration tests read directories through `MemoryFs`.
+# Keep this path-only edge out of the published archive.
+# The native package already depends on this database package.
+foundation_nativeapis = { path = "../foundation_nativeapis", default-features = false, features = ["vfs"] }
+
+[features]
+# Fault-injecting wrappers for deterministic simulation tests.
+testing = []
+# Test-only hooks (for example `inject_rollback_failure`). Off by default; the
+# crate's own tests turn it on through the self dev-dependency below.
+test-hooks = []
+default = ["turso", "d1", "r2"]
+# The native SQL engines do not need the threaded executor at the feature
+# level. Pulling `multi` here made the default build fail for wasm32, where
+# `multi` selects the Send task path and the turso dependency is absent. A
+# native host that wants the multi-threaded pool enables `multi` or
+# `foundation_core/multi` itself.
+turso = ["dep:turso"]
+# Use the local backend without libsql network support.
+libsql-local = ["dep:libsql_backend", "libsql_backend/core"]
+# Preserve the full backend for callers that use embedded replicas.
+libsql = ["libsql-local", "libsql_backend/default"]
+d1 = ["foundation_netio/multi", "netio-ssl"]
+r2 = ["foundation_netio/multi", "netio-ssl"]
+# The TLS provider of foundation_netio. On by default, through d1 and r2; a
+# consumer that must stay free of C code leaves the two stores off.
+netio-ssl = ["foundation_netio/ssl"]
+
+# Multi-threaded support - enables foundation_core's multi feature
+multi = ["foundation_core/multi", "foundation_netio/multi"]
+
+# Wasm compatibility — browser time APIs (entropy via foundation_compact)
+wasm = ["chrono/wasmbind"]
+
+# Wasm-bindgen bridge types for Cloudflare Workers (D1/R2/KV). Turns on
+# valtron's JS backend too: these stores only make progress when the isolate's
+# event loop runs, so valtron must not block there (no `Blocking<S>`).
+wasm-bindgen-bindings = ["dep:wasm-bindgen", "dep:js-sys", "foundation_core/js-wasmbindgen"]
+
+# Wasm-bindgen storage trait implementations (calls CF JS APIs directly)
+wasm-bindgen-storage = ["wasm-bindgen-bindings", "wasm", "dep:wasm-bindgen-futures"]
+
+browser-storage = ["dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "wasm"]
+
+# workers-rs interop: From<worker::D1Database> for foundation_db::D1Database.
+# The interop casts to the wasm-bindgen binding types, so it needs them.
+workers-rs = ["dep:worker", "wasm-bindgen-storage"]
+
+# Durable Object (DO) SQLite executor for the Durable Streams SQL VFS. Needs the
+# workers-rs state handle and the wasm-bindgen bridge types.
+do-sql = ["workers-rs"]
+
+# Migration-group tests live in one target with a module tree.
+[[test]]
+name = "migrations"
+path = "tests/migrations/mod.rs"
+
+# The Durable Object store contract (spec 83 feature 05, T20).
+[[test]]
+name = "do_sql_tests"
+path = "tests/do_sql_tests.rs"
+
+[lints]
+workspace = true

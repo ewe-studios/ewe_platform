@@ -1,0 +1,5 @@
+entry = "web/app.js"
+page = "web/index.html"
+connect = true
+resources = true
+companions = [["mathalley-web", "mathalley"]]

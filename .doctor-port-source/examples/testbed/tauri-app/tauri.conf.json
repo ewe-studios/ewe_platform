@@ -1,0 +1,24 @@
+{
+  "productName": "tauri-e2e-test",
+  "version": "0.1.0",
+  "identifier": "com.testbed.e2e",
+  "build": {
+    "frontendDist": "./dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Tauri E2E Test",
+        "width": 800,
+        "height": 600,
+        "resizable": true,
+        "fullscreen": false,
+        "visible": true,
+        "center": true
+      }
+    ]
+  },
+  "bundle": {}
+}

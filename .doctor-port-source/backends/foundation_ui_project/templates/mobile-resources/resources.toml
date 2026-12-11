@@ -1,0 +1,26 @@
+targets = [{% for target in RESOURCE_TARGETS %}"{{ target }}"{% if not loop.last %}, {% endif %}{% endfor %}]
+
+[web]
+destination = "$OUT_DIR/resources/web"
+
+[android]
+destination = "$OUT_DIR/resources/android"
+
+[ios]
+destination = "$OUT_DIR/resources/ios"
+
+[desktop]
+destination = "$OUT_DIR/resources/desktop"
+
+[[resource]]
+name = "app/title.txt"
+path = "assets/title.txt"
+
+[[resource]]
+name = "app/version.txt"
+generated = "version.txt"
+
+[[resource]]
+name = "browser.js"
+path = "assets/browser.js"
+targets = ["web"]

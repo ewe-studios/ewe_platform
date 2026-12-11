@@ -1,0 +1,450 @@
+//! The `SandboxService` server and client on a real socket (feature 06).
+//!
+//! These tests use the simulation driver and the scripted slave of feature 02,
+//! so they need no microVM. They prove invariants I1, I2, I3 and I4 and the two
+//! fault rows of a Unix domain socket.
+#![allow(
+    clippy::assert_is_empty,
+    reason = "the test reads clearer as an empty check on the listed sandboxes"
+)]
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+use foundation_context::Ctx;
+use foundation_core::env;
+use foundation_http::ShutdownSignal;
+
+use foundation_sandbox::native::connect::ConnectAddr;
+use foundation_sandbox::native::serve::{bind_control, serve_bound, ServeConfig, ServeError};
+use foundation_sandbox::shared::command::Command;
+use foundation_sandbox::shared::control::testing::{
+    in_memory_connector, spec, ScriptedSlave, SimDriver,
+};
+use foundation_sandbox::shared::control::{
+    ManagerConfig, MemoryRecordStore, SandboxManager, SandboxProvider, SandboxRpcClient,
+};
+use foundation_sandbox::shared::driver::SandboxDriver;
+use foundation_sandbox::shared::error::SandboxError;
+use foundation_sandbox::shared::ids::{DriverId, SandboxId};
+use foundation_sandbox::shared::limits::SandboxLimits;
+use foundation_sandbox::shared::listen::ListenAddress;
+use foundation_sandbox::shared::rpc::messages::ExecEventKind;
+use foundation_sandbox::shared::Secret;
+
+/// A socket file that this test removes on drop.
+struct SocketPath(PathBuf);
+
+impl SocketPath {
+    /// A short path below `/tmp`, because the kernel caps the path length.
+    fn new(tag: &str) -> Self {
+        static COUNTER: AtomicU64 = AtomicU64::new(0);
+        let id = COUNTER.fetch_add(1, Ordering::Relaxed);
+        Self(PathBuf::from(format!(
+            "/tmp/ewe-f06-{tag}-{}-{id}.sock",
+            std::process::id()
+        )))
+    }
+}
+
+impl Drop for SocketPath {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+/// A context with the host clock and the host environment.
+///
+/// These tests run a real socket and a real server thread, so its keep-alive
+/// and drain timers follow real time. A simulated clock that no thread
+/// advances does not fit a server that waits on a real connection.
+fn ctx(_seed: u64) -> Ctx {
+    crate::pool::pool();
+    let ctx = Ctx::host();
+    let env = env::system(&ctx).expect("the host environment builds");
+    ctx.store(env);
+    ctx
+}
+
+/// The time a serve test may take before the watchdog fails it.
+const WATCHDOG: Duration = Duration::from_secs(30);
+
+/// Runs `body` on this test thread and fails the run when it hangs.
+///
+/// A hung test otherwise holds the continuous integration (CI) runner until
+/// the job is cancelled (issue #1104). The body stays on the test thread, so
+/// the test pool lease and the serial guard stay on one thread. A body on a
+/// second thread waits for that pool and looks hung (issue #1498). The timer
+/// thread exits the whole test binary when the body does not finish.
+fn with_watchdog(body: impl FnOnce()) {
+    let (sender, receiver) = std::sync::mpsc::channel();
+    let watchdog = std::thread::spawn(move || {
+        if receiver.recv_timeout(WATCHDOG).is_err() {
+            eprintln!(
+                "watchdog: the serve test did not finish within {WATCHDOG:?}; \
+                 exiting to fail the job (issue #1104)"
+            );
+            std::process::exit(101);
+        }
+    });
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(body));
+    let _ = sender.send(());
+    let _ = watchdog.join();
+    if let Err(payload) = result {
+        std::panic::resume_unwind(payload);
+    }
+}
+
+/// A manager over one simulation driver and a scripted slave.
+fn manager(ctx: &Ctx, driver: SimDriver, slave: Arc<ScriptedSlave>) -> Arc<SandboxManager> {
+    Arc::new(SandboxManager::new(
+        ctx.clone(),
+        vec![Arc::new(driver) as Arc<dyn SandboxDriver>],
+        in_memory_connector(slave),
+        Arc::new(MemoryRecordStore::default()),
+        ManagerConfig::default(),
+    ))
+}
+
+/// The limits of these tests.
+///
+/// A loaded continuous integration (CI) runner must not turn a local call into
+/// a deadline error. The call deadline stays below the 30 s watchdog, so a
+/// hung call fails its test with a clear deadline error (issue #1498).
+fn client_limits() -> SandboxLimits {
+    SandboxLimits::default().with_rpc_timeout(Duration::from_secs(20))
+}
+
+/// Starts the server on `bound` and returns its thread.
+fn serve(
+    ctx: Ctx,
+    control: Arc<dyn SandboxProvider>,
+    bound: foundation_sandbox::native::serve::Bound,
+    auth: Option<Secret>,
+) -> std::thread::JoinHandle<()> {
+    let limits = client_limits();
+    std::thread::spawn(move || serve_bound(ctx, control, &bound, auth, &limits))
+}
+
+#[test]
+fn rpc_parity_uds() {
+    let _serial = crate::control::support::serial();
+    let ctx = ctx(80);
+    let slave = Arc::new(ScriptedSlave::new());
+    let driver = SimDriver::new(DriverId::Firecracker);
+    // A stop must not wait the whole shutdown grace: the driver's substrate
+    // exits at once when the slave receives `Shutdown`.
+    slave.with_shutdown_exit(driver.substrate());
+    slave.with_exec_events(vec![
+        ExecEventKind::Started { pid: 7 },
+        ExecEventKind::Stdout {
+            data: b"hi\n".to_vec(),
+        },
+        ExecEventKind::Exit {
+            code: Some(0),
+            signal: None,
+        },
+    ]);
+    let manager = manager(&ctx, driver, Arc::clone(&slave));
+    let socket = SocketPath::new("parity");
+    let shutdown = Arc::new(ShutdownSignal::new());
+    let listen = ListenAddress::Unix {
+        path: socket.0.clone(),
+    };
+    let bound = bind_control(&listen, Arc::clone(&shutdown), &ServeConfig::default())
+        .expect("the Unix listener binds");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let mode = std::fs::metadata(&socket.0)
+            .expect("the socket file")
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(mode, 0o600, "invariant I4: the socket file has mode 0600");
+    }
+    let control: Arc<dyn SandboxProvider> = Arc::clone(&manager) as Arc<dyn SandboxProvider>;
+    let server = serve(ctx.clone(), control, bound, None);
+
+    let limits = client_limits();
+    let client = SandboxRpcClient::connect(
+        ctx.clone(),
+        ConnectAddr::Unix(socket.0.clone()),
+        limits.clone(),
+    )
+    .expect("the client connects");
+    let sandbox = crate::pool::block_on(client.create(spec())).expect("the remote create");
+    let output =
+        crate::pool::block_on(sandbox.run(Command::new(["echo", "hi"]))).expect("the remote run");
+    assert_eq!(output.stdout, b"hi\n");
+    assert_eq!(output.status.exit_code(), Some(0));
+    let sandboxes = crate::pool::block_on(client.list()).expect("the remote list");
+    assert_eq!(sandboxes.len(), 1);
+    crate::pool::block_on(sandbox.stop()).expect("the remote stop");
+
+    shutdown.turn_on();
+    server.join().expect("the server thread ends");
+    assert!(!socket.0.exists(), "the server removes its socket file");
+}
+
+#[test]
+fn rpc_error_variants() {
+    let _serial = crate::control::support::serial();
+    let ctx = ctx(81);
+    let slave = Arc::new(ScriptedSlave::new());
+    let manager = manager(&ctx, SimDriver::new(DriverId::Firecracker), slave);
+    let socket = SocketPath::new("error");
+    let shutdown = Arc::new(ShutdownSignal::new());
+    let bound = bind_control(
+        &ListenAddress::Unix {
+            path: socket.0.clone(),
+        },
+        Arc::clone(&shutdown),
+        &ServeConfig::default(),
+    )
+    .expect("the Unix listener binds");
+    let control: Arc<dyn SandboxProvider> = Arc::clone(&manager) as Arc<dyn SandboxProvider>;
+    let server = serve(ctx.clone(), control, bound, None);
+
+    let client = SandboxRpcClient::connect(
+        ctx.clone(),
+        ConnectAddr::Unix(socket.0.clone()),
+        // The test maps two error variants. A deadline error is a third, so
+        // the client deadline is wider than the five-second default.
+        client_limits(),
+    )
+    .expect("the client connects");
+    let missing: SandboxId = "aaaaaaaaaaaa".parse().expect("id");
+    let Err(error) = crate::pool::block_on(client.get(missing.clone())) else {
+        panic!("get must fail");
+    };
+    assert!(matches!(
+        error.current_context(),
+        SandboxError::NotFound { .. }
+    ));
+    let Err(error) = crate::pool::block_on(client.stop(missing)) else {
+        panic!("stop must fail");
+    };
+    assert!(matches!(
+        error.current_context(),
+        SandboxError::NotFound { .. }
+    ));
+
+    shutdown.turn_on();
+    server.join().expect("the server thread ends");
+}
+
+#[test]
+fn tcp_needs_token() {
+    with_watchdog(|| {
+        let _serial = crate::control::support::serial();
+        let ctx = ctx(82);
+        let slave = Arc::new(ScriptedSlave::new());
+        let manager = manager(&ctx, SimDriver::new(DriverId::Firecracker), slave);
+        let shutdown = Arc::new(ShutdownSignal::new());
+        let bound = bind_control(
+            &ListenAddress::Tcp {
+                addr: "127.0.0.1:0".parse().expect("the address"),
+            },
+            Arc::clone(&shutdown),
+            &ServeConfig::default(),
+        )
+        .expect("the TCP listener binds");
+        let port = bound.local_addr().expect("the TCP address").port();
+        let control: Arc<dyn SandboxProvider> = Arc::clone(&manager) as Arc<dyn SandboxProvider>;
+        let server = serve(
+            ctx.clone(),
+            control,
+            bound,
+            Some(Secret::new("correct-token")),
+        );
+
+        let client = SandboxRpcClient::connect(
+            ctx.clone(),
+            ConnectAddr::Tcp {
+                host: "127.0.0.1".to_string(),
+                port,
+            },
+            client_limits(),
+        )
+        .expect("the client connects");
+        let error = crate::pool::block_on(client.list()).expect_err("no token must fail");
+        assert!(matches!(
+            error.current_context(),
+            SandboxError::Unauthorized
+        ));
+        let wrong = client.with_token(Secret::new("wrong-token"));
+        let error = crate::pool::block_on(wrong.list()).expect_err("a wrong token must fail");
+        assert!(matches!(
+            error.current_context(),
+            SandboxError::Unauthorized
+        ));
+
+        // Close the keep-alive connection before the drain, so the shutdown
+        // does not wait for an idle connection. `with_token` moved `client`
+        // into `wrong`, so this drop closes the one transport.
+        drop(wrong);
+        shutdown.turn_on();
+        server.join().expect("the server thread ends");
+    });
+}
+
+#[test]
+fn tcp_accepts_the_token() {
+    with_watchdog(|| {
+        let _serial = crate::control::support::serial();
+        let ctx = ctx(83);
+        let slave = Arc::new(ScriptedSlave::new());
+        let manager = manager(&ctx, SimDriver::new(DriverId::Firecracker), slave);
+        let shutdown = Arc::new(ShutdownSignal::new());
+        let bound = bind_control(
+            &ListenAddress::Tcp {
+                addr: "127.0.0.1:0".parse().expect("the address"),
+            },
+            Arc::clone(&shutdown),
+            &ServeConfig::default(),
+        )
+        .expect("the TCP listener binds");
+        let port = bound.local_addr().expect("the TCP address").port();
+        let control: Arc<dyn SandboxProvider> = Arc::clone(&manager) as Arc<dyn SandboxProvider>;
+        let server = serve(
+            ctx.clone(),
+            control,
+            bound,
+            Some(Secret::new("correct-token")),
+        );
+
+        let client = SandboxRpcClient::connect(
+            ctx.clone(),
+            ConnectAddr::Tcp {
+                host: "127.0.0.1".to_string(),
+                port,
+            },
+            client_limits(),
+        )
+        .expect("the client connects")
+        .with_token(Secret::new("correct-token"));
+        let sandboxes = crate::pool::block_on(client.list()).expect("a correct token passes");
+        assert!(sandboxes.is_empty());
+
+        // Close the keep-alive connection before the drain.
+        drop(client);
+        shutdown.turn_on();
+        server.join().expect("the server thread ends");
+    });
+}
+
+#[test]
+fn unix_stale_socket_removed() {
+    let socket = SocketPath::new("stale");
+    let listener = std::os::unix::net::UnixListener::bind(&socket.0).expect("the stale listener");
+    drop(listener);
+    assert!(
+        socket.0.exists(),
+        "the stale socket file stays after the drop"
+    );
+    let shutdown = Arc::new(ShutdownSignal::new());
+    let bound = bind_control(
+        &ListenAddress::Unix {
+            path: socket.0.clone(),
+        },
+        shutdown,
+        &ServeConfig::default(),
+    );
+    assert!(bound.is_ok(), "a stale socket file is removed");
+}
+
+#[test]
+fn unix_live_socket_refused() {
+    let socket = SocketPath::new("live");
+    let listener = std::os::unix::net::UnixListener::bind(&socket.0).expect("the live listener");
+    let shutdown = Arc::new(ShutdownSignal::new());
+    let bound = bind_control(
+        &ListenAddress::Unix {
+            path: socket.0.clone(),
+        },
+        shutdown,
+        &ServeConfig::default(),
+    );
+    assert!(matches!(bound, Err(ServeError::AddressInUse)));
+    assert!(socket.0.exists(), "a live socket file is not removed");
+    drop(listener);
+}
+
+#[test]
+fn unix_path_too_long() {
+    let path = format!("/tmp/{}", "a".repeat(200));
+    let shutdown = Arc::new(ShutdownSignal::new());
+    let bound = bind_control(
+        &ListenAddress::Unix {
+            path: PathBuf::from(path),
+        },
+        shutdown,
+        &ServeConfig::default(),
+    );
+    assert!(matches!(bound, Err(ServeError::SocketPathTooLong { .. })));
+}
+
+#[cfg(feature = "cli")]
+#[test]
+fn cli_exec_leaves_existing_sandbox_running() {
+    with_watchdog(|| {
+        use std::process::{Command as Process, Stdio};
+
+        let _serial = crate::control::support::serial();
+        let ctx = ctx(89);
+        let slave = Arc::new(ScriptedSlave::new());
+        let driver = SimDriver::new(DriverId::Firecracker);
+        slave.with_shutdown_exit(driver.substrate());
+        for _ in 0..2 {
+            slave.with_exec_events(vec![
+                ExecEventKind::Started { pid: 7 },
+                ExecEventKind::Stdout {
+                    data: b"hi\n".to_vec(),
+                },
+                ExecEventKind::Exit {
+                    code: Some(0),
+                    signal: None,
+                },
+            ]);
+        }
+        let manager = manager(&ctx, driver, slave);
+        let socket = SocketPath::new("cli-exec");
+        let shutdown = Arc::new(ShutdownSignal::new());
+        let listen = ListenAddress::Unix {
+            path: socket.0.clone(),
+        };
+        let bound = bind_control(&listen, Arc::clone(&shutdown), &ServeConfig::default())
+            .expect("the Unix listener binds");
+        let control: Arc<dyn SandboxProvider> = Arc::clone(&manager) as Arc<dyn SandboxProvider>;
+        let server = serve(ctx.clone(), control, bound, None);
+        let sandbox = crate::pool::block_on(manager.create(spec())).expect("the sandbox starts");
+        let address = format!("unix:{}", socket.0.display());
+        let id = sandbox.id().as_str();
+
+        let outputs = [0, 1].map(|_| {
+            Process::new(env!("CARGO_BIN_EXE_agent_sandbox"))
+                .env_remove("EWE_SANDBOX_TOKEN")
+                .args(["exec", "--connect", &address, id, "--", "echo", "hi"])
+                .stdin(Stdio::null())
+                .output()
+                .expect("the CLI process starts")
+        });
+        let live = crate::pool::block_on(manager.list()).expect("the sandbox list");
+        crate::pool::block_on(sandbox.stop()).expect("explicit stop");
+        shutdown.turn_on();
+        server.join().expect("the server thread ends");
+
+        assert_eq!(live.len(), 1, "both exec calls leave the sandbox running");
+        for output in outputs {
+            assert!(
+                output.status.success(),
+                "the command failed: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            assert_eq!(output.stdout, b"hi\n");
+        }
+    });
+}

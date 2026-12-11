@@ -1,0 +1,270 @@
+# Feature: Manage members within one tenant
+
+## Context
+
+A tenant administrator manages member access in a selected tenant.
+An invitation offers a target role in one tenant. Member is the default target role.
+The TenantOwner can invite a Member or an Admin. An Admin can invite a Member.
+A linked sign-in method is a method associated with a tenant account. A member list shows these methods to an administrator.
+
+## Scenarios
+
+```gherkin
+Feature: Manage members within one tenant
+
+  Background:
+    Given a ready sign-in instance with Acme and Beta tenants
+
+  Rule: Member management requires tenant authority in the selected tenant
+
+    Scenario: An Acme Admin invites Alex as a Member
+      Given Sam is an Acme Admin
+      When Sam invites Alex at the invited address to Acme without choosing a role
+      Then Alex receives an email invitation for Acme Member access
+
+    Scenario: The Acme TenantOwner invites Alex as an Admin
+      Given Sam is the sole Acme TenantOwner
+      When Sam invites Alex at the invited address to Acme as an Admin
+      Then Alex receives an email invitation for Acme Admin access
+
+    Scenario: The Acme TenantOwner invites Alex as a Member
+      Given Sam is the sole Acme TenantOwner
+      When Sam invites Alex at the invited address to Acme as a Member
+      Then Alex receives an email invitation for Acme Member access
+
+    Scenario: Acme allows a linked method request from an Acme Admin
+      Given Sam is an Acme Admin and Alex has a password linked to an Acme account
+      When Sam requests Alex's linked methods in Acme
+      Then Acme shows Alex's username and password method
+
+    Scenario: Acme allows a linked method request from the Acme TenantOwner
+      Given Sam is the sole Acme TenantOwner and Alex has a password linked to an Acme account
+      When Sam requests Alex's linked methods in Acme
+      Then Acme shows Alex's username and password method
+
+    Scenario: Acme denies an invitation request from an Acme Member
+      Given Sam is an Acme Member
+      When Sam invites Alex at the invited address to Acme as a Member
+      Then Acme denies the invitation request
+      And Acme sends no invitation
+
+    Scenario: Acme denies a linked method request from an Acme Member
+      Given Sam is an Acme Member and Alex has a password linked to an Acme account
+      When Sam requests Alex's linked methods in Acme
+      Then Acme denies the linked method request
+
+    Scenario: Acme denies an invitation request from a former Acme Admin
+      Given Sam has lost the Acme Admin role
+      When Sam invites Alex at the invited address to Acme as a Member
+      Then Acme denies the invitation request
+      And Acme sends no invitation
+
+    Scenario: Acme denies a linked method request from a former Acme Admin
+      Given Sam has lost the Acme Admin role and Alex has a password linked to an Acme account
+      When Sam requests Alex's linked methods in Acme
+      Then Acme denies the linked method request
+
+  Rule: An invitation offers only a role that the inviter may grant
+
+    Scenario: Acme denies an Admin's invitation for an Admin
+      Given Sam is an Acme Admin
+      When Sam invites Alex at the invited address to Acme as an Admin
+      Then Acme denies the invitation request
+      And Acme sends no invitation
+
+    Scenario: Acme denies an Admin's invitation for the TenantOwner
+      Given Sam is an Acme Admin
+      When Sam invites Alex at the invited address to Acme as the TenantOwner
+      Then Acme denies the invitation request
+      And Acme sends no invitation
+
+    Scenario: Acme denies a TenantOwner's invitation for a second TenantOwner
+      Given Sam is the sole Acme TenantOwner
+      When Sam invites Alex at the invited address to Acme as the TenantOwner
+      Then Acme denies the invitation request
+      And Acme sends no invitation
+
+  Rule: Authority in one tenant gives no member management access in another tenant
+
+    Scenario: Acme denies an invitation request from a Beta Admin
+      Given Sam is a Beta Admin with no Acme Admin role
+      When Sam invites Alex at the invited address to Acme as a Member
+      Then Acme denies the invitation request
+
+    Scenario: Acme denies an invitation request from the Beta TenantOwner
+      Given Sam is the sole Beta TenantOwner
+      When Sam invites Alex at the invited address to Acme as a Member
+      Then Acme denies the invitation request
+
+    Scenario: Acme denies a linked method request from a Beta Admin
+      Given Sam is a Beta Admin with no Acme Admin role and Alex has a password linked to an Acme account
+      When Sam requests Alex's linked methods in Acme
+      Then Acme denies the linked method request
+
+    Scenario: Acme denies a linked method request from the Beta TenantOwner
+      Given Sam is the sole Beta TenantOwner and Alex has a password linked to an Acme account
+      When Sam requests Alex's linked methods in Acme
+      Then Acme denies the linked method request
+
+  Rule: I2 Reading linked methods changes no membership
+
+    Scenario: Alex's membership does not change when Sam reads the linked methods
+      Given Sam is an Acme Admin
+      And Alex has an active Acme Member account with a password linked to it
+      When Sam requests Alex's linked methods in Acme
+      Then Acme shows Alex's username and password method
+      And Alex is still an active Acme Member with the same role
+```
+
+## Verbs (actions)
+
+| Verb | Kind | Trigger | Effect |
+| --- | --- | --- | --- |
+| `invite_member` | Behaviour | An administrator requests membership for a recipient with an optional target role | The service resolves the target role. Member is the default. The service sends an email invitation by default. |
+| `view_linked_methods` | Entity | An administrator reads a member's linked methods | The service returns the methods linked to that tenant account. |
+
+## Scope
+
+**Inside.** Member management owns requests to invite a person with a target role and read linked methods. It creates the invitation offer.
+
+**Outside.** The role feature appoints the TenantOwner and changes roles directly. Invitation acceptance completes the membership and links the sign-in method.
+
+## Laws
+
+| Law | Kind | Statement |
+| --- | --- | --- |
+| L1 | Bound | Member management requires tenant authority in the selected tenant. |
+| L2 | Linkage | An invitation offers only a role that the inviter may grant. |
+| L3 | Bound | Authority in one tenant gives no member management access in another tenant. |
+
+## Invariants
+
+| Invariant | Statement |
+| --- | --- |
+| I1 | An invitation offers a target role that the inviter may grant. |
+| I2 | Reading linked methods changes no membership. |
+| I3 | Member is the default invitation role. |
+| I4 | An invitation grants no membership before acceptance. |
+
+## Verification
+
+**Deterministic checks.**
+
+We run these commands locally before we push:
+
+```bash
+cargo check -p <crate> --profile uat
+cargo clippy -p <crate> --profile uat --no-deps -- -D warnings
+cargo test -p <crate> --profile uat
+cargo hack check -p <crate> --profile uat --feature-powerset
+cargo hack test -p <crate> --profile uat --feature-powerset
+```
+
+`cargo hack` runs every feature combination. A combination can expose a bug that one build hides.
+
+We run the crate's CI command:
+
+```bash
+make ci-package PACKAGE=<crate>
+```
+
+CI runs `cargo hack` through `foundation_ci`. CI must not catch a bug we can catch locally.
+
+We run the executable specification tests in the Implementation section with each driver.
+We assessed Lean and Bend. We do not add a formal proof. The laws are tenant access and role authority rules. The executable specification checks every decision against the Acme and Beta tenants.
+
+**Agentic checks.** An agent runs the scenarios against the page. It checks the invitation email, the target role, and the member list.
+
+## Code layout
+
+| Item | Where |
+| --- | --- |
+| Domain types, errors, service trait | `src/` |
+| `InvitationMail`, `MailSender` | `src/` |
+| Spec, scenarios, test values | `tests/` |
+| `MemberManagementProtocol`, `AcmeMemberManagementProtocolDriver` | `tests/protocol_drivers/` |
+| `MailStub` | `tests/stubs/` |
+
+`src/` holds production code. `tests/` holds the executable specification.
+The protocol driver creates each named tenant, account, and mailbox through an alias unique in the run.
+The email system is outside the feature. It has the `MailSender` port in `src/` and the `MailStub` in `tests/stubs/`.
+Run the scenarios against the real system. Stub only the email system outside its boundary.
+
+## Implementation
+
+The implementation must meet these expectations:
+
+1. Every scenario is in this feature's specification. Confirm it.
+2. Every scenario passes.
+3. Every scenario tests the verbs.
+
+The executable specification is not written yet.
+It will use protocol drivers that call the system under test.
+
+### `src/manage_company_members.rs`
+
+```rust
+use derive_more::{Display, Error};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Role {
+    TenantOwner,
+    Administrator,
+    OrdinaryMember,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LinkedMethod {
+    UsernamePassword,
+    Google,
+}
+
+#[derive(Debug, Display, Error, PartialEq, Eq)]
+pub enum MemberError {
+    #[display("not authorized")]
+    NotAuthorized,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Invitation {
+    pub tenant: TenantId,
+    pub recipient: EmailAddress,
+    pub role: Role,
+}
+
+pub trait MemberManagementService {
+    /// `None` selects the default role, Member.
+    fn invite_member(
+        &mut self,
+        tenant: TenantId,
+        actor: AccountId,
+        recipient: EmailAddress,
+        role: Option<Role>,
+    ) -> Result<Invitation, MemberError>;
+
+    fn view_linked_methods(
+        &self,
+        tenant: TenantId,
+        actor: AccountId,
+        member: AccountId,
+    ) -> Result<Vec<LinkedMethod>, MemberError>;
+
+    fn invitations(&self, tenant: TenantId) -> Vec<Invitation>;
+
+    fn has_membership(&self, tenant: TenantId, account: AccountId, role: Role) -> bool;
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InvitationMail {
+    pub recipient: EmailAddress,
+    pub role: Role,
+}
+
+/// The port for the email system, which is outside the system under test.
+pub trait MailSender {
+    fn send(&mut self, mail: InvitationMail);
+}
+```
+
+
+Each driver translates a step and observes the result. It does not implement the service.

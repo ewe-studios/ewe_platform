@@ -1,0 +1,251 @@
+//! # `BrowserDriver` + Page (spec-43 §5)
+//!
+//! WHY: The public entrypoint — launch a browser, open a page, drive it from
+//! Rust. Owns the process + engine as RAII so teardown is deterministic.
+//!
+//! WHAT: [`BrowserDriver`] (process + JSON-RPC engine) and [`Page`] (a backend
+//! session: `goto`, `eval`, `screenshot`, and — via `locator` — element ops).
+//!
+//! HOW: `launch` spawns the browser ([`crate::supervisor`]) and connects the
+//! engine ([`crate::jsonrpc`]); `new_page` builds the protocol [`Backend`] —
+//! CDP (Chromium) or `BiDi` (Firefox) — behind one `Page` API.
+
+use std::path::Path;
+use std::time::Duration;
+
+use foundation_context::Ctx;
+use serde_json::Value;
+
+use crate::backend::Backend;
+use crate::bidi::backend::BiDiBackend;
+use crate::cdp::backend::CdpBackend;
+use crate::cdp::launch::{Browser, LaunchConfig};
+use crate::error::{BrowserError, Result};
+use crate::jsonrpc::{RpcEngine, RpcEngineConfig};
+use crate::pause::{pause, WaitConfig};
+use crate::supervisor::BrowserProcess;
+
+/// The context a driver reads: an owned [`Ctx`], or a borrow from the host.
+///
+/// A launch with a [`LaunchConfig`] owns its `Ctx`; the testbed browser runner
+/// already holds a `&Ctx`, so it borrows that same instance.
+enum CtxSource<'a> {
+    Shared(Ctx),
+    Borrowed(&'a Ctx),
+}
+
+impl CtxSource<'_> {
+    fn ctx_ref(&self) -> &Ctx {
+        match self {
+            Self::Shared(ctx) => ctx,
+            Self::Borrowed(ctx) => ctx,
+        }
+    }
+}
+
+/// A launched browser: the process + the JSON-RPC engine over its socket.
+///
+/// Drop order (fields, declaration order): `engine` (close socket / stop reader)
+/// then `process` (kill + remove profile) — i.e. session before process.
+pub struct BrowserDriver<'a> {
+    engine: RpcEngine,
+    browser: Browser,
+    navigate_timeout: Duration,
+    ctx: CtxSource<'a>,
+    #[allow(dead_code)] // held for its Drop (kills the process)
+    process: BrowserProcess,
+}
+
+impl BrowserDriver<'static> {
+    /// Launch a browser and connect the driver.
+    ///
+    /// # Errors
+    /// [`BrowserError`] if the browser is missing, the launch fails, or the
+    /// CDP/BiDi socket can't be reached.
+    ///
+    ///
+    /// # Errors
+    /// [`BrowserError::Launch`] if `config` has no context. Call
+    /// [`LaunchConfig::ctx`] first.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "public API takes LaunchConfig by value; a reference would break every caller"
+    )]
+    pub fn launch(config: LaunchConfig) -> Result<Self> {
+        let ctx = config.ctx.clone().ok_or_else(|| {
+            BrowserError::Launch("LaunchConfig has no Ctx: call .ctx(ctx) before launch".into())
+        })?;
+        Self::launch_inner(&config, CtxSource::Shared(ctx))
+    }
+}
+
+impl<'a> BrowserDriver<'a> {
+    /// Launch a browser and connect the driver, borrowing `ctx`.
+    ///
+    /// Use this when the caller already holds a `&Ctx`, so no second
+    /// context enters the launch path.
+    ///
+    /// # Errors
+    /// [`BrowserError`] if the browser is missing, the launch fails, or the
+    /// CDP/BiDi socket can't be reached.
+    #[expect(
+        clippy::needless_pass_by_value,
+        reason = "public API takes LaunchConfig by value; a reference would break every caller"
+    )]
+    pub fn launch_borrowed(config: LaunchConfig, ctx: &'a Ctx) -> Result<Self> {
+        Self::launch_inner(&config, CtxSource::Borrowed(ctx))
+    }
+
+    fn launch_inner(config: &LaunchConfig, ctx: CtxSource<'a>) -> Result<Self> {
+        let browser = config.browser;
+        let process = BrowserProcess::launch(config, ctx.ctx_ref())?;
+        // Firefox's remote agent takes a beat to start listening; CDP's endpoint
+        // is ready as soon as DevToolsActivePort appears, so one shot suffices.
+        let engine = connect_with_retry(
+            process.ws_url(),
+            browser,
+            &config.wait,
+            ctx.ctx_ref(),
+            &config.engine,
+        )?;
+        // BiDi is connection-scoped: open the session once, up front.
+        if browser == Browser::Firefox {
+            crate::bidi::new_session(&engine)?;
+        }
+        Ok(Self {
+            engine,
+            browser,
+            navigate_timeout: config.navigate_timeout,
+            ctx,
+            process,
+        })
+    }
+
+    /// Open a fresh page (a CDP target session, or a `BiDi` browsing context).
+    ///
+    /// # Errors
+    /// Protocol errors during session/context setup.
+    pub fn new_page(&self) -> Result<Page<'_>> {
+        let backend: Box<dyn Backend + '_> = match self.browser {
+            Browser::Chromium => Box::new(CdpBackend::attach(
+                &self.engine,
+                self.ctx.ctx_ref(),
+                self.navigate_timeout,
+            )?),
+            Browser::Firefox => Box::new(BiDiBackend::create(&self.engine)?),
+        };
+        Ok(Page {
+            backend,
+            ctx: self.ctx.ctx_ref(),
+        })
+    }
+}
+
+/// Connect the engine, retrying briefly (Firefox needs a moment to listen).
+///
+/// The retry deadline and the pause between attempts follow the `ctx` clock.
+///
+/// # Errors
+/// The last connect error when the deadline passes.
+#[doc(hidden)]
+pub fn connect_with_retry(
+    ws_url: &str,
+    browser: Browser,
+    wait: &WaitConfig,
+    ctx: &Ctx,
+    config: &RpcEngineConfig,
+) -> Result<RpcEngine> {
+    if browser == Browser::Chromium {
+        return RpcEngine::connect(ws_url, *config);
+    }
+    let deadline = ctx.clock().now() + Duration::from_secs(20);
+    loop {
+        match RpcEngine::connect(ws_url, *config) {
+            Ok(engine) => return Ok(engine),
+            Err(e) if ctx.clock().now() >= deadline => return Err(e),
+            Err(_) => pause(ctx, wait.poll_interval, wait),
+        }
+    }
+}
+
+/// A browser page (one CDP target session or `BiDi` browsing context).
+pub struct Page<'d> {
+    backend: Box<dyn Backend + 'd>,
+    ctx: &'d Ctx,
+}
+
+impl Page<'_> {
+    /// The protocol backend — used by [`crate::locator`] for trusted input.
+    pub(crate) fn backend(&self) -> &dyn Backend {
+        self.backend.as_ref()
+    }
+
+    /// A [`Locator`](crate::locator::Locator) for `selector`.
+    #[must_use]
+    pub fn locator<'s>(&'s self, selector: &str) -> crate::locator::Locator<'s> {
+        crate::locator::Locator::new(self, selector, self.ctx)
+    }
+
+    /// Navigate to `url` and wait for load to complete.
+    ///
+    /// # Errors
+    /// Protocol error or a load timeout.
+    pub fn goto(&self, url: &str) -> Result<()> {
+        self.backend.navigate(url)
+    }
+
+    /// Evaluate a JS expression in the page and return its value (escape hatch).
+    ///
+    /// # Errors
+    /// Protocol error, or a thrown exception surfaced as [`BrowserError::Protocol`].
+    pub fn eval(&self, expression: &str) -> Result<Value> {
+        self.backend.evaluate(expression)
+    }
+
+    /// Capture a PNG screenshot to `path`.
+    ///
+    /// # Errors
+    /// Protocol error, or an IO error writing the file.
+    pub fn screenshot(&self, path: impl AsRef<Path>) -> Result<()> {
+        let bytes = self.backend.screenshot_png()?;
+        if let Some(parent) = path.as_ref().parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(path, bytes)?;
+        Ok(())
+    }
+
+    /// Wait until the server-driven DOM has SETTLED — no applied frame for
+    /// `quiet_ms` — or `timeout_ms` elapses. Reads the runtime's always-on frame
+    /// instrument (`globalThis.__primalFrames`, bumped by `Patcher.route`), so it
+    /// needs no in-page helper. Returns `true` if it settled, `false` on timeout.
+    ///
+    /// # Errors
+    /// Protocol error from the evaluate call.
+    pub fn wait_for_reactive(&self, quiet_ms: u64, timeout_ms: u64) -> Result<bool> {
+        let step = quiet_ms.clamp(1, 25);
+        let expr = format!(
+            "(async () => {{ const t=()=>performance.now(); const start=t(); \
+             for(;;) {{ const f=globalThis.__primalFrames; \
+             if (f && t()-f.at >= {quiet_ms}) return true; \
+             if (t()-start > {timeout_ms}) return false; \
+             await new Promise(r=>setTimeout(r,{step})); }} }})()"
+        );
+        Ok(self.eval(&expr)?.as_bool().unwrap_or(false))
+    }
+
+    /// Read the bounding boxes of many selectors in ONE layout pass. Returns a
+    /// JSON object `{ selector: {x,y,width,height} | null }`.
+    ///
+    /// # Errors
+    /// Protocol error from the evaluate call.
+    pub fn bounding_boxes(&self, selectors: &[&str]) -> Result<Value> {
+        let list = serde_json::to_string(selectors).unwrap_or_else(|_| "[]".into());
+        let expr = format!(
+            "Object.fromEntries({list}.map(s => {{ const el=document.querySelector(s); \
+             if(!el) return [s,null]; const r=el.getBoundingClientRect(); \
+             return [s,{{x:r.x,y:r.y,width:r.width,height:r.height}}]; }}))"
+        );
+        self.eval(&expr)
+    }
+}

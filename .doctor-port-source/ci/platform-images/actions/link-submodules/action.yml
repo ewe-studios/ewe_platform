@@ -1,0 +1,33 @@
+name: platform-images / link-submodules
+description: >
+  Put submodules into the checkout from the copies baked into the job's
+  platform-images container (no network), falling back loudly to fetching a
+  submodule whose gitlink SHA differs from the baked one. Run it after
+  actions/checkout (with `submodules: false`) in a job whose `container:` is a
+  layer 2 image. The foundation-ci link-submodules command verifies each revision.
+
+inputs:
+  paths:
+    description: Space-separated submodule paths. Empty means every submodule the image baked.
+    default: ""
+  mode:
+    description: "`symlink` (default) or `submodule` (a git-clean checkout cloned from the baked copy)."
+    default: symlink
+  workspace:
+    description: The checkout.
+    default: ${{ github.workspace }}
+
+runs:
+  using: composite
+  steps:
+    - name: Link baked submodules
+      shell: bash
+      env:
+        PATHS: ${{ inputs.paths }}
+        MODE: ${{ inputs.mode }}
+        WORKSPACE: ${{ inputs.workspace }}
+      run: |
+        set -euo pipefail
+        read -r -a paths <<< "$PATHS"
+        cargo run --locked --profile uat --manifest-path "$WORKSPACE/Cargo.toml" -p foundation_ci -- \
+          link-submodules --workspace "$WORKSPACE" --mode "$MODE" "${paths[@]}"

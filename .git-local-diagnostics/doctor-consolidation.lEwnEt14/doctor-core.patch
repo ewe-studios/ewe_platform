@@ -1,0 +1,497 @@
+diff --git a/backends/foundation_sandbox/src/cli/sandbox.rs b/backends/foundation_sandbox/src/cli/sandbox.rs
+--- a/backends/foundation_sandbox/src/cli/sandbox.rs
++++ b/backends/foundation_sandbox/src/cli/sandbox.rs
+@@ -16,7 +16,7 @@
+ use std::str::FromStr as _;
+ use std::sync::Arc;
+ 
+-use clap::{Args, Parser, Subcommand};
++use clap::{Args, Parser, Subcommand, ValueEnum};
+ use foundation_context::Ctx;
+ use foundation_http::ShutdownSignal;
+ use foundation_nativeapis::signal::{signal_task, SignalEvent, SignalKind};
+@@ -422,9 +422,23 @@
+ /// `doctor`.
+ #[derive(Debug, Args)]
+ pub struct DoctorArgs {
++    /// Check one driver or both virtualization drivers.
++    #[arg(long, value_enum, conflicts_with = "driver_order")]
++    pub driver: Option<DoctorDriverArg>,
+     /// The driver order, as a comma list.
+     #[arg(long = "driver-order")]
+     pub driver_order: Option<String>,
++}
++
++/// The virtualization drivers that doctor can check.
++#[derive(Clone, Copy, Debug, ValueEnum)]
++pub enum DoctorDriverArg {
++    /// Check Firecracker.
++    Firecracker,
++    /// Check libkrun.
++    Libkrun,
++    /// Check both drivers.
++    All,
+ }
+ 
+ /// `image`: the local sandbox images.
+@@ -690,7 +704,7 @@
+             stop_or_kill(ctx, args.target, limits, false, args.require_clean).await
+         }
+         SandboxCommand::Kill(args) => stop_or_kill(ctx, args, limits, true, false).await,
+-        SandboxCommand::Doctor(args) => doctor_command(ctx, args).await,
++        SandboxCommand::Doctor(args) => doctor_command(ctx, args, limits).await,
+         #[cfg(feature = "images")]
+         SandboxCommand::Image(args) => image_command(ctx, args, &limits).await,
+         #[cfg(feature = "artifacts-remote")]
+@@ -1409,7 +1423,17 @@
+ }
+ 
+ /// `doctor`: report what each driver can do on this host.
+-async fn doctor_command(ctx: Ctx, args: DoctorArgs) -> i32 {
++async fn doctor_command(ctx: Ctx, args: DoctorArgs, limits: SandboxLimits) -> i32 {
++    use crate::native::doctor::{diagnose, DoctorSelection};
++
++    if let Some(driver) = args.driver {
++        let selection = match driver {
++            DoctorDriverArg::Firecracker => DoctorSelection::Firecracker,
++            DoctorDriverArg::Libkrun => DoctorSelection::Libkrun,
++            DoctorDriverArg::All => DoctorSelection::All,
++        };
++        return print_doctor_reports(&diagnose(ctx, selection, limits).await);
++    }
+     let order = match args.driver_order.as_deref().map(parse_driver_order) {
+         Some(Err(error)) => return usage(&error),
+         Some(Ok(order)) => Some(order),
+@@ -1423,8 +1447,12 @@
+         Ok(reports) => reports,
+         Err(error) => return failure(&error),
+     };
++    print_doctor_reports(&reports)
++}
++
++fn print_doctor_reports(reports: &[crate::shared::driver::HostReport]) -> i32 {
+     let mut usable = false;
+-    for report in &reports {
++    for report in reports {
+         usable |= report.usable;
+         println!(
+             "{}: {}",
+diff --git a/backends/foundation_sandbox/src/native/mod.rs b/backends/foundation_sandbox/src/native/mod.rs
+--- a/backends/foundation_sandbox/src/native/mod.rs
++++ b/backends/foundation_sandbox/src/native/mod.rs
+@@ -24,6 +24,10 @@
+ /// The Docker driver and the container control (feature 10).
+ #[cfg(feature = "docker")]
+ pub mod docker;
++
++/// Inspect the requirements for native virtualization drivers.
++#[cfg(feature = "control")]
++pub mod doctor;
+ 
+ /// Provision a Cloudflare sandbox control plane.
+ #[cfg(feature = "deploy-cloudflare")]
+diff --git a/backends/foundation_sandbox/src/native/firecracker_network.rs b/backends/foundation_sandbox/src/native/firecracker_network.rs
+--- a/backends/foundation_sandbox/src/native/firecracker_network.rs
++++ b/backends/foundation_sandbox/src/native/firecracker_network.rs
+@@ -1257,7 +1257,8 @@
+ #[must_use]
+ pub fn run_cli(cli: HelperCli) -> i32 {
+     if cli.probe {
+-        return helper_result(probe_helper(&GuestNetworkConfig::default()).map(|()| {
++        let config = GuestNetworkConfig::default();
++        return helper_result(probe_network(&config, |step| println!("{step}")).map(|()| {
+             println!("Firecracker network namespace, device and packet socket are available");
+             0
+         }));
+@@ -1290,15 +1291,31 @@
+ /// Returns the operating system error and the network step that failed.
+ #[cfg(feature = "cli")]
+ pub fn probe_helper(config: &GuestNetworkConfig) -> std::io::Result<()> {
++    probe_network(config, |_| {})
++}
++
++#[cfg(feature = "cli")]
++fn probe_network(config: &GuestNetworkConfig, report: impl FnMut(&str)) -> std::io::Result<()> {
+     let mtu = u32::try_from(config.mtu).map_err(std::io::Error::other)?;
+-    let (_packet, _interface) = open_network(&config.tap, mtu)?;
++    let (_packet, _interface) = open_network(&config.tap, mtu, report)?;
+     Ok(())
+ }
+ 
+-#[cfg(feature = "cli")]
+-fn open_network(tap: &str, mtu: u32) -> std::io::Result<(std::os::fd::OwnedFd, i32)> {
++#[cfg(any(feature = "cli", feature = "control"))]
++pub(crate) const PROBE_NAMESPACE_OK: &str = "private namespaces verified";
++#[cfg(any(feature = "cli", feature = "control"))]
++pub(crate) const PROBE_TAP_OK: &str = "TAP device verified";
++
++#[cfg(feature = "cli")]
++fn open_network(
++    tap: &str,
++    mtu: u32,
++    mut report: impl FnMut(&str),
++) -> std::io::Result<(std::os::fd::OwnedFd, i32)> {
+     make_namespace().map_err(|error| step_context("make the private namespaces", &error))?;
++    report(PROBE_NAMESPACE_OK);
+     create_tap(tap, mtu).map_err(|error| step_context("make the TAP device", &error))?;
++    report(PROBE_TAP_OK);
+     let (packet, interface) =
+         open_packet_socket(tap).map_err(|error| step_context("open the packet socket", &error))?;
+     // SAFETY: the successful open gives this process the descriptor.
+@@ -1381,7 +1398,7 @@
+             "the control plane died before the helper started",
+         ));
+     }
+-    let (packet, interface) = open_network(&parsed.tap, parsed.mtu)?;
++    let (packet, interface) = open_network(&parsed.tap, parsed.mtu, |_| {})?;
+     frames
+         .set_nonblocking(true)
+         .map_err(|error| step_context("make the frame channel non-blocking", &error))?;
+diff --git a/backends/foundation_sandbox/tests/cli/entry.rs b/backends/foundation_sandbox/tests/cli/entry.rs
+--- a/backends/foundation_sandbox/tests/cli/entry.rs
++++ b/backends/foundation_sandbox/tests/cli/entry.rs
+@@ -23,6 +23,52 @@
+             .lines()
+             .any(|line| line.split_whitespace().next() == Some(command)));
+     }
++}
++
++#[test]
++fn doctor_accepts_driver_selection_and_preserves_driver_order() {
++    let help = invoke(UNIFIED, &["doctor", "--help"]);
++    assert!(help.status.success(), "{help:?}");
++    let help = String::from_utf8_lossy(&help.stdout);
++    for text in [
++        "--driver ",
++        "--driver-order",
++        "firecracker",
++        "libkrun",
++        "all",
++    ] {
++        assert!(help.contains(text), "{help}");
++    }
++
++    let conflict = invoke(
++        UNIFIED,
++        &["doctor", "--driver=all", "--driver-order", "libkrun"],
++    );
++    assert_eq!(conflict.status.code(), Some(2), "{conflict:?}");
++
++    let legacy = invoke(UNIFIED, &["doctor", "--driver-order", "invalid-driver"]);
++    assert_eq!(legacy.status.code(), Some(64), "{legacy:?}");
++}
++
++#[cfg(not(all(target_os = "linux", feature = "firecracker")))]
++#[test]
++fn doctor_reports_firecracker_unavailable_and_still_checks_libkrun() {
++    let firecracker = invoke(UNIFIED, &["doctor", "--driver=firecracker"]);
++    assert_eq!(firecracker.status.code(), Some(1), "{firecracker:?}");
++    let report = String::from_utf8_lossy(&firecracker.stdout);
++    assert!(report.contains("firecracker: not usable"), "{report}");
++    assert!(
++        report.contains("Firecracker requires a Linux build"),
++        "{report}"
++    );
++    assert!(!report.contains("libkrun:"), "{report}");
++
++    let all = invoke(UNIFIED, &["doctor", "--driver=all"]);
++    let report = String::from_utf8_lossy(&all.stdout);
++    assert!(report.contains("firecracker: not usable"), "{report}");
++    assert!(report.contains("libkrun:"), "{report}");
++    let libkrun_ok = report.lines().any(|line| line == "libkrun: ok");
++    assert_eq!(all.status.success(), libkrun_ok, "{report}");
+ }
+ 
+ #[test]
+diff --git a/backends/foundation_sandbox/src/native/doctor.rs b/backends/foundation_sandbox/src/native/doctor.rs
+new file mode 100644
+--- /dev/null
++++ b/backends/foundation_sandbox/src/native/doctor.rs
+@@ -0,0 +1,87 @@
++//! Read-only checks for native virtualization drivers.
++
++use foundation_context::Ctx;
++
++use crate::shared::driver::{HostCheck, HostReport};
++#[cfg(not(all(target_os = "linux", feature = "firecracker", feature = "libkrun")))]
++use crate::shared::ids::DriverId;
++use crate::shared::limits::SandboxLimits;
++
++/// Select the virtualization drivers to check on this host.
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub enum DoctorSelection {
++    /// Check Firecracker.
++    Firecracker,
++    /// Check libkrun.
++    Libkrun,
++    /// Check Firecracker and libkrun separately.
++    All,
++}
++
++/// Return one report for each selected driver, including unavailable drivers.
++///
++/// A report can contain informational checks. Read `HostReport::usable` to
++/// determine whether the driver passed the required checks.
++pub async fn diagnose(
++    ctx: Ctx,
++    selection: DoctorSelection,
++    limits: SandboxLimits,
++) -> Vec<HostReport> {
++    let mut reports = Vec::new();
++    if selection != DoctorSelection::Libkrun {
++        reports.push(firecracker::diagnose(ctx.clone(), &limits).await);
++    }
++    if selection != DoctorSelection::Firecracker {
++        reports.push(libkrun(ctx).await);
++    }
++    reports
++}
++
++#[cfg(all(feature = "libkrun", any(target_os = "linux", target_os = "macos")))]
++async fn libkrun(ctx: Ctx) -> HostReport {
++    use crate::native::libkrun::driver::LibkrunDriver;
++    use crate::shared::driver::SandboxDriver;
++
++    LibkrunDriver::new().probe(ctx).await
++}
++
++#[cfg(not(all(feature = "libkrun", any(target_os = "linux", target_os = "macos"))))]
++fn libkrun(_ctx: Ctx) -> std::future::Ready<HostReport> {
++    std::future::ready(unavailable(
++        DriverId::Libkrun,
++        "libkrun requires a Linux or macOS build with libkrun support",
++    ))
++}
++
++#[cfg(not(all(target_os = "linux", feature = "firecracker")))]
++mod firecracker {
++    use super::{unavailable, Ctx, DriverId, HostReport, SandboxLimits};
++
++    pub(super) fn diagnose(_ctx: Ctx, _limits: &SandboxLimits) -> std::future::Ready<HostReport> {
++        std::future::ready(unavailable(
++            DriverId::Firecracker,
++            "Firecracker requires a Linux build with Firecracker support",
++        ))
++    }
++}
++
++#[cfg(not(all(target_os = "linux", feature = "firecracker", feature = "libkrun")))]
++fn unavailable(driver: DriverId, reason: &str) -> HostReport {
++    HostReport {
++        driver,
++        usable: false,
++        checks: vec![check("platform", false, reason)],
++        capabilities: Default::default(),
++    }
++}
++
++fn check(name: &str, ok: bool, message: impl Into<String>) -> HostCheck {
++    HostCheck {
++        name: name.to_string(),
++        ok,
++        message: message.into(),
++    }
++}
++
++#[cfg(all(target_os = "linux", feature = "firecracker"))]
++mod firecracker;
+diff --git a/backends/foundation_sandbox/src/native/doctor/firecracker.rs b/backends/foundation_sandbox/src/native/doctor/firecracker.rs
+new file mode 100644
+--- /dev/null
++++ b/backends/foundation_sandbox/src/native/doctor/firecracker.rs
+@@ -0,0 +1,195 @@
++use std::path::{Path, PathBuf};
++
++use foundation_compact::rng::Rng as _;
++use futures::future::{select, Either};
++use futures::FutureExt as _;
++
++use super::{check, Ctx, HostReport, SandboxLimits};
++use crate::native::firecracker::driver::FirecrackerDriver;
++use crate::native::firecracker_network::{PROBE_NAMESPACE_OK, PROBE_TAP_OK};
++use crate::shared::driver::SandboxDriver;
++use crate::shared::error::{SandboxError, SandboxResult};
++use crate::shared::host::{ProcessExit, ProcessSpec, SandboxHost};
++
++pub(super) async fn diagnose(ctx: Ctx, limits: &SandboxLimits) -> HostReport {
++    let mut report = FirecrackerDriver::new().probe(ctx.clone()).await;
++    let Ok(host) = SandboxHost::from_ctx(&ctx) else {
++        return report;
++    };
++    let tun = host.fs.is_openable_read_write(Path::new("/dev/net/tun"));
++    report.checks.push(check(
++        "tun",
++        tun,
++        if tun {
++            "/dev/net/tun can be opened for reading and writing"
++        } else {
++            "cannot open /dev/net/tun for reading and writing. Load the tun module and grant access"
++        },
++    ));
++
++    let utility = run_probe(
++        &ctx,
++        &host,
++        limits,
++        "unshare".into(),
++        vec!["--version".into()],
++    )
++    .await;
++    let unshare_ok = utility
++        .as_ref()
++        .is_ok_and(|result| result.exit.code == Some(0));
++    report.checks.push(check(
++        "unshare",
++        unshare_ok,
++        if unshare_ok {
++            "the unshare utility is available"
++        } else {
++            "the unshare utility is unavailable. The network helper calls the kernel directly"
++        },
++    ));
++
++    let network = run_network_probe(&ctx, &host, limits).await;
++    let (namespace_ok, tap_ok, network_ok, details) = match network {
++        Ok(result) => (
++            result.stdout.lines().any(|line| line == PROBE_NAMESPACE_OK),
++            result.stdout.lines().any(|line| line == PROBE_TAP_OK),
++            result.exit.code == Some(0),
++            result.stderr,
++        ),
++        Err(error) => (false, false, false, error),
++    };
++    report.checks.push(check(
++        "namespace",
++        namespace_ok,
++        if namespace_ok {
++            "can create private user and network namespaces".to_string()
++        } else {
++            format!("cannot create private user and network namespaces. {details}")
++        },
++    ));
++    report.checks.push(check(
++        "tap",
++        tap_ok,
++        if tap_ok {
++            "can attach a virtual Ethernet interface (TAP)".to_string()
++        } else if namespace_ok {
++            format!("cannot attach a virtual Ethernet interface (TAP). {details}")
++        } else {
++            "cannot check TAP because the namespace probe failed".to_string()
++        },
++    ));
++    if namespace_ok && tap_ok {
++        report.checks.push(check(
++            "packet_socket",
++            network_ok,
++            if network_ok {
++                "can open the packet socket".to_string()
++            } else {
++                details
++            },
++        ));
++    }
++    report.usable &= tun && namespace_ok && tap_ok && network_ok;
++    report.capabilities.network_host = tun && namespace_ok && tap_ok && network_ok;
++    report
++}
++
++async fn run_network_probe(
++    ctx: &Ctx,
++    host: &SandboxHost,
++    limits: &SandboxLimits,
++) -> Result<ProbeResult, String> {
++    let program = host.config.firecracker_net_path.clone().ok_or_else(|| {
++        "cannot find the Firecracker network helper. Install the matching host package".to_string()
++    })?;
++    run_probe(
++        ctx,
++        host,
++        limits,
++        program,
++        vec!["fc_net".into(), "--probe".into()],
++    )
++    .await
++    .map_err(|error| error.to_string())
++}
++
++struct ProbeResult {
++    exit: ProcessExit,
++    stdout: String,
++    stderr: String,
++}
++
++async fn run_probe(
++    ctx: &Ctx,
++    host: &SandboxHost,
++    limits: &SandboxLimits,
++    program: PathBuf,
++    args: Vec<String>,
++) -> SandboxResult<ProbeResult> {
++    let nonce = ctx
++        .rng()
++        .lock()
++        .map_err(|_| io_error("random source is locked"))?
++        .next_u64();
++    let dir = host.config.state_dir.join(format!("doctor-{nonce:016x}"));
++    host.fs.create_dir_all(&dir, 0o700)?;
++    let result = probe_in_directory(ctx, host, limits, &dir, program, args).await;
++    host.fs.remove_dir_all(&dir)?;
++    result
++}
++
++async fn probe_in_directory(
++    ctx: &Ctx,
++    host: &SandboxHost,
++    limits: &SandboxLimits,
++    dir: &Path,
++    program: PathBuf,
++    args: Vec<String>,
++) -> SandboxResult<ProbeResult> {
++    let timer = ctx
++        .require_env()
++        .map_err(|error| io_error(error.to_string()))?
++        .timer();
++    let deadline = ctx.clock().now() + limits.rpc_timeout;
++    let stdout = dir.join("stdout");
++    let stderr = dir.join("stderr");
++    let child = host.processes.spawn(ProcessSpec {
++        program,
++        args,
++        env: Vec::new(),
++        cwd: dir.to_path_buf(),
++        stdout: stdout.clone(),
++        stderr: stderr.clone(),
++        kill_with_parent: true,
++        extra_fds: Vec::new(),
++    })?;
++    let exit = match select(
++        child.wait(),
++        timer.sleep_until(ctx.clone(), deadline).boxed(),
++    )
++    .await
++    {
++        Either::Left((exit, _)) => exit?,
++        Either::Right(((), pending)) => {
++            drop(pending);
++            child.signal(libc::SIGKILL)?;
++            child.wait().await?;
++            return Err(io_error("host process timed out").into());
++        }
++    };
++    Ok(ProbeResult {
++        exit,
++        stdout: String::from_utf8_lossy(&host.fs.read(&stdout, limits.max_error_message)?)
++            .into_owned(),
++        stderr: String::from_utf8_lossy(&host.fs.read(&stderr, limits.max_error_message)?)
++            .trim()
++            .to_string(),
++    })
++}
++
++fn io_error(message: impl Into<String>) -> SandboxError {
++    SandboxError::Io {
++        op: "doctor probe".to_string(),
++        message: message.into(),
++    }
++}

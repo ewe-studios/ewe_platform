@@ -1,0 +1,239 @@
+#!/usr/bin/env bash
+# Build and check the sandbox package for the compiler host.
+set -euo pipefail
+
+tag=${1:?supply a release tag}
+tag=${tag//\//-}
+[[ "$tag" =~ ^[[:alnum:]_.-]+$ ]] || { echo "Invalid release tag." >&2; exit 2; }
+
+toolchain=$(cat ci/release-rust-toolchain)
+rustup toolchain install "$toolchain" --profile minimal --component rustfmt --no-self-update
+cargo=(cargo "+$toolchain")
+target=$(rustc "+$toolchain" -vV | sed -n 's/^host: //p')
+python=python3
+if command -v cygpath >/dev/null 2>&1; then
+    python=python
+fi
+target_dir=$("${cargo[@]}" metadata --locked --no-deps --format-version 1 | "$python" -c '
+import json, sys
+print(json.load(sys.stdin)["target_directory"])
+')
+name="agent_sandbox-$tag-$target"
+stage=$(mktemp -d)
+trap 'rm -rf -- "$stage"' EXIT
+mkdir -p "$stage/$name" dist
+ext=
+case "$target" in
+    x86_64-unknown-linux-gnu|aarch64-unknown-linux-gnu)
+        case "$target" in
+            x86_64-*) protoc_platform=linux-x64 ;;
+            aarch64-*) protoc_platform=linux-arm64 ;;
+        esac
+        ;;
+    aarch64-apple-darwin)
+        protoc_platform=macos-arm64
+        ;;
+    x86_64-pc-windows-msvc)
+        target_dir=$(cygpath -u "$target_dir")
+        ext=.exe
+        protoc_platform=windows-x64
+        ;;
+    *)
+        echo "No sandbox package for $target." >&2
+        exit 2
+        ;;
+esac
+
+# Read the Protocol Buffers compiler pin that the workspace uses.
+protoc_dir="$stage/protoc"
+mkdir -p "$protoc_dir"
+protoc_url=$("$python" -c '
+import sys, tomllib
+with open("mise.lock", "rb") as lock:
+    print(tomllib.load(lock)["tools"]["protoc"][0][f"platforms.{sys.argv[1]}"]["url"])
+' "$protoc_platform")
+curl --fail --silent --show-error --location --proto '=https' --proto-redir '=https' \
+    "$protoc_url" --output "$protoc_dir/protoc.zip"
+"$python" - "$protoc_platform" "$protoc_dir" <<'PYTHON'
+import hashlib
+from pathlib import Path
+import sys
+import tomllib
+import zipfile
+
+platform = sys.argv[1]
+directory = Path(sys.argv[2])
+with open("mise.lock", "rb") as lock:
+    expected = tomllib.load(lock)["tools"]["protoc"][0][f"platforms.{platform}"]["checksum"]
+with (directory / "protoc.zip").open("rb") as archive:
+    actual = hashlib.file_digest(archive, "sha256").hexdigest()
+    if f"sha256:{actual}" != expected:
+        raise SystemExit("Protocol Buffers compiler checksum mismatch.")
+    with zipfile.ZipFile(archive) as files:
+        files.extractall(directory)
+PYTHON
+chmod +x "$protoc_dir/bin/protoc$ext"
+export PATH="$protoc_dir/bin:$PATH"
+
+checksum() {
+    "$python" -c '
+import hashlib, sys
+with open(sys.argv[1], "rb") as file:
+    print(hashlib.file_digest(file, "sha256").hexdigest())
+' "$1"
+}
+
+if [[ -z "$ext" ]]; then
+    arch=${target%%-*}
+    guest_target="$arch-unknown-linux-musl"
+    rustup target add --toolchain "$toolchain" "$guest_target"
+    RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
+        "${cargo[@]}" build --locked -p foundation_sandbox --profile agent \
+        --target "$guest_target" --no-default-features --features 'cli guest-services' --bin agent_sandbox
+    guest="$target_dir/$guest_target/agent/agent_sandbox"
+    "$python" ci/verify_sandbox_guest.py "$arch" "$guest"
+    export FOUNDATION_SANDBOX_EMBED_GUEST="$guest"
+    FOUNDATION_SANDBOX_GUEST_SHA256=$(checksum "$guest")
+    export FOUNDATION_SANDBOX_GUEST_SHA256
+fi
+
+"${cargo[@]}" build --locked -p foundation_sandbox --profile uat \
+    --no-default-features --features operator-cli --bin agent_sandbox
+binary="$stage/$name/agent_sandbox$ext"
+cp "$target_dir/uat/agent_sandbox$ext" "$binary"
+if [[ "$target" == aarch64-apple-darwin ]]; then
+    codesign --force --sign - --entitlements backends/foundation_sandbox/hvf-entitlements.plist "$binary"
+    codesign --verify --strict "$binary"
+fi
+archive="$name.tar.gz"
+tar -czf "dist/$archive" -C "$stage" "$name"
+(
+    cd dist
+    printf '%s  %s\n' "$(checksum "$archive")" "$archive" > "$archive.sha256"
+)
+mkdir "$stage/check"
+tar -xzf "dist/$archive" -C "$stage/check"
+binary="$stage/check/$name/agent_sandbox$ext"
+test "$(find "$stage/check/$name" -type f -print)" = "$binary"
+"$binary" --help > "$stage/operator-help.log"
+cat "$stage/operator-help.log"
+expected='create deploy doctor exec help image install kernel kill list run serve stop'
+commands=$(awk '/^Commands:/{commands=1;next} /^Options:/{commands=0} commands && NF {print $1}' "$stage/operator-help.log" |
+    LC_ALL=C sort | paste -sd ' ' -)
+test "$commands" = "$expected"
+"$binary" install --help
+doctor_help=$("$binary" doctor --help)
+grep -F -- '--driver <DRIVER>' <<< "$doctor_help"
+grep -F -- '--driver-order' <<< "$doctor_help"
+grep -F 'firecracker, libkrun, all' <<< "$doctor_help"
+"$binary" image --help
+"$binary" kernel build --help
+if [[ "$target" != *-linux-gnu ]]; then
+    if "$binary" kernel build > "$stage/kernel-unavailable.log" 2>&1; then
+        echo "Expected a Linux build host requirement." >&2
+        exit 1
+    fi
+    grep -F 'kernel build requires a Linux build host' "$stage/kernel-unavailable.log"
+fi
+if [[ "$target" == *-linux-gnu ]]; then
+    guest_name="agent-sandbox-slave-$tag-$guest_target"
+    unset FOUNDATION_SANDBOX_EMBED_GUEST FOUNDATION_SANDBOX_GUEST_SHA256
+    RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
+        "${cargo[@]}" build --locked -p foundation_sandbox --profile agent \
+        --target "$guest_target" --no-default-features --features slave-cli --bin agent-sandbox-slave
+    install -m 0755 "$target_dir/$guest_target/agent/agent-sandbox-slave" "dist/$guest_name"
+    (
+        cd dist
+        printf '%s  %s\n' "$(checksum "$guest_name")" "$guest_name" > "$guest_name.sha256"
+    )
+    standalone="$PWD/dist/$guest_name"
+    "$python" ci/verify_sandbox_guest.py "$arch" "$standalone"
+    "$standalone" --help | tee "$stage/slave-help.log"
+    grep -F 'Usage: agent-sandbox-slave' "$stage/slave-help.log"
+    grep -F -- '--service-manifest' "$stage/slave-help.log"
+    for command in install image kernel deploy serve; do
+        if "$standalone" "$command" --help; then
+            printf 'The slave accepted a host command: %s\n' "$command" >&2
+            exit 1
+        fi
+    done
+    EWE_STANDALONE_SLAVE="$standalone" "${cargo[@]}" test --locked --profile uat \
+        -p foundation_sandbox --no-default-features --features slave-cli --test mod \
+        slave::release::packaged_slave_runs_commands_and_declared_services -- --exact
+    printf 'guest_name=%s\n' "$guest_name" >> "${GITHUB_OUTPUT:-/dev/stdout}"
+    export EWE_SANDBOX_CACHE_DIR="$stage/cache" EWE_SANDBOX_STATE_DIR="$stage/state"
+    guest_install="$EWE_SANDBOX_CACHE_DIR/tools/guest/$arch/agent_sandbox"
+    firecracker="$EWE_SANDBOX_CACHE_DIR/tools/firecracker"
+    # Require successful installation and accept a report of missing virtualization
+    # support on a hosted runner. Both artifacts must verify independently.
+    for attempt in 1 2; do
+        if "$binary" install > "$stage/install.log" 2>&1; then
+            cat "$stage/install.log"
+        else
+            cat "$stage/install.log" >&2
+            grep -E 'cannot open /dev/(kvm|net/tun)|namespace check failed' "$stage/install.log"
+        fi
+        test -x "$firecracker"
+        "$firecracker" --version
+        cmp "$guest_install" "$guest"
+        "$python" ci/verify_sandbox_guest.py "$arch" "$guest_install"
+        if [[ "$attempt" == 2 ]]; then
+            grep -F 'verified Firecracker' "$stage/install.log"
+            grep -F 'verified Linux' "$stage/install.log"
+        fi
+    done
+    if "$binary" install --check > "$stage/check.log" 2>&1; then
+        cat "$stage/check.log"
+    else
+        cat "$stage/check.log" >&2
+        grep -E 'cannot open /dev/(kvm|net/tun)|namespace check failed' "$stage/check.log"
+    fi
+    grep -F "ok: slave: the slave is at $guest_install" "$stage/check.log"
+    grep -F 'ok: firecracker_version:' "$stage/check.log"
+elif [[ "$target" == aarch64-apple-darwin ]]; then
+    export EWE_SANDBOX_CACHE_DIR="$stage/cache" EWE_SANDBOX_STATE_DIR="$stage/state"
+    guest_install="$EWE_SANDBOX_CACHE_DIR/tools/guest/$arch/agent_sandbox"
+    for attempt in 1 2; do
+        if "$binary" install > "$stage/install.log" 2>&1; then
+            cat "$stage/install.log"
+        else
+            cat "$stage/install.log" >&2
+            grep -F 'missing: hypervisor: sysctl kern.hv_support is not 1' "$stage/install.log"
+        fi
+        grep -F 'ok: libkrun:' "$stage/install.log"
+        grep -F 'ok: runner_signed:' "$stage/install.log"
+        cmp "$guest_install" "$guest"
+        "$python" ci/verify_sandbox_guest.py "$arch" "$guest_install"
+        if [[ "$attempt" == 2 ]]; then
+            grep -F 'verified Linux' "$stage/install.log"
+        fi
+    done
+    if "$binary" doctor --driver=firecracker > "$stage/doctor-firecracker.log" 2>&1; then
+        echo "Expected the macOS package to report Firecracker unavailable." >&2
+        exit 1
+    fi
+    grep -F 'Firecracker requires a Linux build' "$stage/doctor-firecracker.log"
+    if ! "$binary" doctor --driver=libkrun > "$stage/doctor-libkrun.log" 2>&1; then
+        grep -F 'sysctl kern.hv_support is not 1' "$stage/doctor-libkrun.log"
+    fi
+    cat "$stage/doctor-libkrun.log"
+    grep -F '  libkrun: ok' "$stage/doctor-libkrun.log"
+elif [[ "$target" == *-windows-msvc ]]; then
+    if "$binary" doctor --driver=all > "$stage/doctor-all.log" 2>&1; then
+        echo "Expected the Windows package to report both native drivers unavailable." >&2
+        exit 1
+    fi
+    grep -Fx 'firecracker: not usable' "$stage/doctor-all.log"
+    grep -Fx 'libkrun: not usable' "$stage/doctor-all.log"
+    if "$binary" image list > "$stage/image-unavailable.log" 2>&1; then
+        echo "Expected a local image host requirement." >&2
+        exit 1
+    fi
+    grep -F 'local image operations require a Linux or macOS host' "$stage/image-unavailable.log"
+    if "$binary" install --check > "$stage/install.log" 2>&1; then
+        echo "Expected the Windows client to report a missing execution host." >&2
+        exit 1
+    fi
+    grep -F 'requires a configured execution host' "$stage/install.log"
+fi
+printf 'name=%s\n' "$name" >> "${GITHUB_OUTPUT:-/dev/stdout}"

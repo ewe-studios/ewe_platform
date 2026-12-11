@@ -1,0 +1,69 @@
+[package]
+name = "foundation_macros"
+version = "0.0.27"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Macros for the foundations_jsnostd crate providing suitable support to simplify usage"
+keywords = ["foundations_macros"]
+readme = "README.md"
+
+[lib]
+proc-macro = true
+
+[dependencies]
+foundation_nostd = { path = "../foundation_nostd", version = "0.0.10" }
+# `include_json!` and `include_yaml!` write a `phf::Map` literal at expansion
+# time. The runtime map type comes from `foundation_nostd`'s `phf` re-export.
+phf_codegen = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+serde_yaml_ng = { workspace = true }
+# Shared theme CSS generator — called at macro-expansion time so theme!{} and
+# #[derive(ThemeTokens)] embed identical, runtime-generated CSS.
+foundation_theme = { path = "../foundation_theme", version = "0.0.6" }
+
+syn = { version = ">=2.0, <3.0", features = ["full", "parsing", "extra-traits"] }
+quote = ">=1.0"
+proc-macro2 = ">=1.0"
+proc-macro-crate = "3.3.0"
+synstructure = "0.13.2"
+
+# brotli 
+brotli = "8.0.2"
+
+# gzip, zlib compression
+flate2.workspace = true
+
+# UUID parsing for TypeUuid derive
+uuid = { version = "1", default-features = false }
+
+# Compute hash
+sha2 = { workspace = true }
+
+# Encode hash & etag
+base85rs = "0.1"
+
+# Compute the mime types
+new_mime_guess = { workspace = true }
+
+[dev-dependencies]
+trybuild = { workspace = true }
+tempfile.workspace = true
+serde = { workspace = true }
+serde_json = { workspace = true }
+foundation_arrow = { path = "../foundation_arrow" }
+foundation_jsonschema = { path = "../foundation_jsonschema" }
+# No version: path-only dev-dependencies are stripped on publish, which
+# breaks the connectrpc -> macros -> connectrpc cycle for `cargo publish`.
+foundation_connectrpc = { path = "../foundation_connectrpc" }
+# The migration tests compile `foundation_db::embed_migrations!`. `foundation_db`
+# depends on this crate, so this edge is a dev-only cycle (Cargo allows it).
+foundation_db = { path = "../foundation_db", default-features = false }
+futures = "0.3"
+
+[lints]
+workspace = true
+

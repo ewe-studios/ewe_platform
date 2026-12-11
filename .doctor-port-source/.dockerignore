@@ -1,0 +1,14 @@
+target
+Dockerfile
+.dockerignore
+.gitignore
+.agents
+.git
+.gitmodules
+tools/dawn
+tools/emsdk
+**/.git/**
+**/tools/dawn/**
+**/tools/emsdk/**
+
+examples/sandbox-agent-demo/builds

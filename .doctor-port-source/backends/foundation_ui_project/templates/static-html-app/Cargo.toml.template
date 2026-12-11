@@ -1,0 +1,30 @@
+[package]
+name = "{{ PROJECT_NAME }}"
+version = "0.0.1"
+edition = "2021"
+rust-version = "1.98"
+license = "Apache-2.0"
+authors = ["EweStudios Consulting Limited"]
+repository = "{{GITHUB_NAMESPACE}}/{{PROJECT_NAME}}"
+keywords = ["static-html-app", "static html app"]
+
+[dependencies]
+
+# -- ewe platform dependencies
+foundation_http = { version = "={{ RUST_CRATES.foundation_http }}", features = ["multi"] }
+foundation_core = { version = "={{ RUST_CRATES.foundation_core }}", features = ["multi"] }
+
+# directory embedding
+foundation_resources = { version = "={{ RUST_CRATES.foundation_resources }}", default-features = false, features = ["server"] }
+foundation_macros = { version = "={{ RUST_CRATES.foundation_macros }}" }
+foundation_nostd = { version = "={{ RUST_CRATES.foundation_nostd }}" }
+
+# -- tracing crates
+tracing = { version = "0.1.40" }
+tracing-subscriber = { version = "0.3.18" }
+
+[features]
+default = []
+
+[build-dependencies]
+foundation_resources = { version = "={{ RUST_CRATES.foundation_resources }}", default-features = false, features = ["build"] }

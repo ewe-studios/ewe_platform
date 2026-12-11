@@ -1,0 +1,193 @@
+use alloc::{boxed::Box, vec::Vec};
+
+#[derive(PartialEq, Eq, Debug, Clone)]
+#[repr(u8)]
+pub enum TickState {
+    REQUEUE = 1,
+    STOP = 2,
+}
+
+impl TickState {
+    #[must_use]
+    pub fn into_u8(self) -> u8 {
+        self as u8
+    }
+}
+
+impl From<TickState> for u8 {
+    fn from(val: TickState) -> Self {
+        val as u8
+    }
+}
+
+impl From<u8> for TickState {
+    fn from(value: u8) -> Self {
+        match value {
+            1 => Self::REQUEUE,
+            2 => Self::STOP,
+            _ => unreachable!("No other u8 state is supported"),
+        }
+    }
+}
+
+#[cfg(target_family = "wasm")]
+pub trait FrameCallback {
+    fn tick(&self, value: f64) -> TickState;
+}
+
+#[cfg(not(target_family = "wasm"))]
+pub trait FrameCallback: Send + Sync {
+    fn tick(&self, value: f64) -> TickState;
+}
+
+#[cfg(target_family = "wasm")]
+pub struct FnFrameCallback(Box<dyn Fn(f64) -> TickState>);
+
+#[cfg(not(target_family = "wasm"))]
+pub struct FnFrameCallback(
+    foundation_nostd::comp::basic::Mutex<Box<dyn Fn(f64) -> TickState + Send + 'static>>,
+);
+
+impl FnFrameCallback {
+    #[cfg(not(target_family = "wasm"))]
+    pub fn from<F>(elem: F) -> Self
+    where
+        F: Fn(f64) -> TickState + Send + 'static,
+    {
+        Self::new(Box::new(elem))
+    }
+
+    #[cfg(target_family = "wasm")]
+    pub fn from<F>(elem: F) -> Self
+    where
+        F: Fn(f64) -> TickState + 'static,
+    {
+        Self::new(Box::new(elem))
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    #[must_use]
+    pub fn new(elem: Box<dyn Fn(f64) -> TickState + Send + 'static>) -> Self {
+        Self(foundation_nostd::comp::basic::Mutex::new(elem))
+    }
+
+    #[cfg(target_family = "wasm")]
+    pub fn new(elem: Box<dyn Fn(f64) -> TickState>) -> Self {
+        Self(elem)
+    }
+}
+
+#[cfg(target_family = "wasm")]
+unsafe impl Sync for FnFrameCallback {}
+
+#[cfg(target_family = "wasm")]
+unsafe impl Send for FnFrameCallback {}
+
+impl FrameCallback for FnFrameCallback {
+    fn tick(&self, value: f64) -> TickState {
+        #[cfg(not(target_family = "wasm"))]
+        {
+            (self
+                .0
+                .lock()
+                .unwrap_or_else(foundation_nostd::comp::basic::PoisonError::into_inner))(
+                value
+            )
+        }
+
+        #[cfg(target_family = "wasm")]
+        {
+            (self.0)(value)
+        }
+    }
+}
+
+pub struct FrameCallbackList {
+    #[cfg(not(target_family = "wasm"))]
+    items: Vec<Option<Box<dyn FrameCallback + Send + Sync + 'static>>>,
+
+    #[cfg(target_family = "wasm")]
+    items: Vec<Option<Box<dyn FrameCallback + 'static>>>,
+}
+
+impl FrameCallbackList {
+    #[must_use]
+    pub fn with_capacity(capacity: usize) -> Self {
+        Self {
+            items: Vec::with_capacity(capacity),
+        }
+    }
+
+    #[must_use]
+    pub fn new() -> Self {
+        Self { items: Vec::new() }
+    }
+
+    #[must_use]
+    pub const fn create() -> Self {
+        Self { items: Vec::new() }
+    }
+}
+
+impl Default for FrameCallbackList {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl FrameCallbackList {
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.items.len()
+    }
+
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+
+    #[cfg(target_family = "wasm")]
+    pub fn add(&mut self, handler: Box<dyn FrameCallback + 'static>) {
+        self.items.push(Some(handler));
+    }
+
+    #[cfg(not(target_family = "wasm"))]
+    pub fn add(&mut self, handler: Box<dyn FrameCallback + Send + Sync + 'static>) {
+        self.items.push(Some(handler));
+    }
+
+    pub fn call(&mut self, value: f64) -> TickState {
+        let total = self.items.len();
+        let mut to_keep: Vec<usize> = Vec::with_capacity(total);
+
+        for (index, item) in self.items.iter().enumerate() {
+            if let Some(elem) = item {
+                if TickState::REQUEUE == elem.tick(value) {
+                    to_keep.push(index);
+                }
+            }
+        }
+
+        if to_keep.is_empty() {
+            self.items.clear();
+            return TickState::STOP;
+        }
+
+        let mut place_index = 0;
+        for index in to_keep {
+            self.items.swap(place_index, index);
+            place_index += 1;
+        }
+
+        // truncate to only what is kept
+        self.items.truncate(place_index);
+
+        TickState::REQUEUE
+    }
+}
+
+#[cfg(target_family = "wasm")]
+unsafe impl Sync for FrameCallbackList {}
+
+#[cfg(target_family = "wasm")]
+unsafe impl Send for FrameCallbackList {}

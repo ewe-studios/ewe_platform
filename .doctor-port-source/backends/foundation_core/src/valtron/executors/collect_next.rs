@@ -1,0 +1,121 @@
+use std::{any::Any, marker::PhantomData};
+
+use crate::synca::Entry;
+use crate::valtron::{
+    BoxedExecutionEngine, BoxedExecutionIterator, BoxedPanicHandler, ExecutionAction,
+    ExecutionIterator, State, TaskIterator, TaskStatus,
+};
+use foundation_context::Ctx;
+// Only the `multi`-gated `Into<BoxedSendExecutionIterator>` uses this alias.
+#[cfg(feature = "multi")]
+use crate::valtron::BoxedSendExecutionIterator;
+
+use crate::compati::Mutex;
+
+/// [`CollectNext`] provides an implementer of [`ExecutionIterator`] collects all the .
+/// ready state [`TaskStatus::Ready`] into a provided [`Vec`] that will be the container
+/// of all the results.
+///
+/// It ensures to move your task [`TaskIterator`] forward, applying the actions correctly
+/// and forwarding the sgianls (delay, pending) properly.
+///
+/// The `CollectNext` is focused around just driving the underlying process/operation
+/// your iterator performs.
+pub struct CollectNext<'a, Task, Done, Pending>
+where
+    Task: TaskIterator,
+{
+    task: Mutex<Task>,
+    panic_handler: Option<BoxedPanicHandler>,
+    _marker: PhantomData<(Done, Pending)>,
+    list: &'a mut Vec<TaskStatus<Done, Pending>>,
+}
+
+impl<'a, Task, Done, Pending> CollectNext<'a, Task, Done, Pending>
+where
+    Task: TaskIterator<Pending = Pending, Ready = Done>,
+{
+    pub fn new(iter: Task, list: &'a mut Vec<TaskStatus<Done, Pending>>) -> Self {
+        Self {
+            list,
+            panic_handler: None,
+            task: Mutex::new(iter),
+            _marker: PhantomData,
+        }
+    }
+
+    #[must_use]
+    pub fn with_panic_handler<T>(mut self, handler: T) -> Self
+    where
+        T: Fn(Box<dyn Any + Send>) + Send + Sync + 'static,
+    {
+        self.panic_handler = Some(Box::new(handler));
+        self
+    }
+}
+
+#[cfg(feature = "multi")]
+#[allow(clippy::from_over_into)]
+impl<'a: 'static, Task, Done: Send + 'a, Pending: Send + 'a> Into<BoxedSendExecutionIterator>
+    for CollectNext<'a, Task, Done, Pending>
+where
+    Task: TaskIterator<Pending = Pending, Ready = Done> + Send + 'a,
+{
+    fn into(self) -> BoxedSendExecutionIterator {
+        Box::new(self)
+    }
+}
+
+#[allow(clippy::from_over_into)]
+impl<'a: 'static, Task, Done: 'a, Pending: 'a> Into<BoxedExecutionIterator>
+    for CollectNext<'a, Task, Done, Pending>
+where
+    Task: TaskIterator<Pending = Pending, Ready = Done> + 'a,
+{
+    fn into(self) -> BoxedExecutionIterator {
+        Box::new(self)
+    }
+}
+
+impl<Task, Done, Pending> ExecutionIterator for CollectNext<'_, Task, Done, Pending>
+where
+    Task: TaskIterator<Pending = Pending, Ready = Done>,
+{
+    fn next(&mut self, entry: Entry, executor: BoxedExecutionEngine, ctx: Ctx) -> Option<State> {
+        let task_response = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            self.task.lock().unwrap().next_status(ctx.clone())
+        })) {
+            Ok(inner) => inner,
+            Err(panic_error) => {
+                if let Some(panic_handler) = &self.panic_handler {
+                    (panic_handler)(panic_error);
+                }
+                return Some(State::Panicked);
+            }
+        };
+
+        Some(match task_response {
+            Some(inner) => match inner {
+                TaskStatus::Delayed(dur) => State::Pending(Some(dur)),
+                TaskStatus::Pending(_)
+                | TaskStatus::Init
+                | TaskStatus::Ignore
+                | TaskStatus::Spread(_) => State::Pending(None),
+                TaskStatus::Spawn(mut action) => match action.apply(Some(entry), executor) {
+                    Ok(info) => State::SpawnFinished(info),
+                    Err(err) => {
+                        tracing::error!("Failed to apply ExecutionAction: {:?}", err);
+                        State::SpawnFailed(entry)
+                    }
+                },
+                TaskStatus::Ready(next) => {
+                    self.list.push(TaskStatus::Ready(next));
+                    State::ReadyValue(entry)
+                }
+                TaskStatus::Wait => State::Wait,
+                TaskStatus::Depends(signal) => State::Depends(signal),
+            },
+            None => State::Done,
+        })
+    }
+}

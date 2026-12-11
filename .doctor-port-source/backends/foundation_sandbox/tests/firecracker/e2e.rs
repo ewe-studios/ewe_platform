@@ -1,0 +1,711 @@
+//! The real microVM tests (feature 05).
+//!
+//! Each test calls `probe()` first. A host without `/dev/kvm`, the
+//! `firecracker` program or the slave program prints the report and returns.
+//! The continuous integration (CI) job of feature 06 sets
+//! `EWE_SANDBOX_E2E_REQUIRED=1`, so a skipped run fails there.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+use foundation_context::Ctx;
+use foundation_core::env;
+use foundation_sandbox::native::artifacts::{sha256_hex, ArtifactStore};
+use foundation_sandbox::native::firecracker::driver::{boot_args, FirecrackerDriver};
+use foundation_sandbox::native::firecracker::GuestNetworkConfig;
+use foundation_sandbox::shared::command::Command;
+use foundation_sandbox::shared::control::{
+    ManagerConfig, MemoryRecordStore, SandboxHandle, SandboxManager, SandboxProvider,
+};
+use foundation_sandbox::shared::driver::SandboxDriver;
+use foundation_sandbox::shared::error::SandboxError;
+use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
+use foundation_sandbox::shared::spec::{GuestArch, NetworkMode, RootFs, RootMode, SandboxSpec};
+
+/// A host that can run a microVM, or `None` with the reason.
+fn usable_host() -> Option<(Ctx, SandboxHost)> {
+    crate::pool::pool();
+    let ctx = Ctx::host();
+    let effects = env::system(&ctx).ok()?;
+    ctx.store(effects);
+    let exe_dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    // The guest network helper is a binary of this package. Cargo gives its
+    // path to an integration test as `CARGO_BIN_EXE_<name>`. The build puts it
+    // outside the test binary's directory, so the sibling rule alone does not
+    // find it. A value in the environment still wins.
+    let config = HostConfig::discover(
+        |name| {
+            std::env::var(name).ok().or_else(|| match name {
+                "EWE_FIRECRACKER_NET" => {
+                    option_env!("CARGO_BIN_EXE_agent_sandbox").map(ToString::to_string)
+                }
+                _ => None,
+            })
+        },
+        &exe_dir,
+    );
+    let host = SandboxHost::native(config);
+    ctx.store(host.clone());
+    let report = crate::pool::block_on(FirecrackerDriver::new().probe(ctx.clone()));
+    if !report.usable {
+        // In CI the environment variable turns a skip into a failure, so the
+        // job cannot pass by running no microVM (feature 06, section 6.8).
+        assert!(
+            std::env::var("EWE_SANDBOX_E2E_REQUIRED").as_deref() != Ok("1"),
+            "the CI runner cannot run Firecracker: {report:?}"
+        );
+        eprintln!("skip: the host cannot run Firecracker: {report:?}");
+        return None;
+    }
+    Some((ctx, host))
+}
+
+/// The continuous integration root file system.
+///
+/// The kernel is fetched here too, outside the boot deadline. The driver then
+/// finds both files in the cache, so a cold network does not count as a boot
+/// time.
+fn ci_rootfs(ctx: &Ctx, host: &SandboxHost) -> PathBuf {
+    let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), host.config.cache_dir.clone());
+    let _ =
+        crate::pool::block_on(store.firecracker_kernel(GuestArch::host())).expect("the CI kernel");
+    crate::pool::block_on(store.firecracker_ci_rootfs(GuestArch::host()))
+        .expect("the CI root file system")
+}
+
+/// A manager with this driver.
+fn manager(ctx: &Ctx, host: &SandboxHost) -> Arc<SandboxManager> {
+    manager_with_driver(ctx, host, FirecrackerDriver::new())
+}
+
+fn manager_with_driver(
+    ctx: &Ctx,
+    host: &SandboxHost,
+    driver: FirecrackerDriver,
+) -> Arc<SandboxManager> {
+    Arc::new(SandboxManager::new(
+        ctx.clone(),
+        vec![Arc::new(driver)],
+        host.connector.clone(),
+        Arc::new(MemoryRecordStore::default()),
+        ManagerConfig::default(),
+    ))
+}
+
+/// Creates one sandbox with the CI image.
+fn create(host: &SandboxHost, manager: &SandboxManager, rootfs: &std::path::Path) -> SandboxHandle {
+    create_spec(
+        host,
+        manager,
+        SandboxSpec::new(RootFs::SquashfsImage(rootfs.to_path_buf())),
+    )
+}
+
+/// Creates one sandbox, and prints why the start failed.
+///
+/// A failed launch removes its run directory (invariant I5). The error holds
+/// the last bytes of `console.log` and `vmm.log`, so this function prints them
+/// with the state directory and the two host devices. It then panics with the
+/// error, as the test expects.
+fn create_spec(host: &SandboxHost, manager: &SandboxManager, spec: SandboxSpec) -> SandboxHandle {
+    match crate::pool::block_on(manager.create(spec)) {
+        Ok(sandbox) => sandbox,
+        Err(error) => {
+            print_start_failure(host, error.current_context());
+            panic!("the sandbox starts: {error}");
+        }
+    }
+}
+
+/// Prints the substrate log tail and the host state of a failed start.
+fn print_start_failure(host: &SandboxHost, error: &SandboxError) {
+    eprintln!("--- the sandbox did not start ---");
+    match error {
+        SandboxError::SubstrateExited { code, log_tail } => {
+            eprintln!("the substrate exited with code {code:?}");
+            eprintln!("--- console.log and vmm.log tail ---");
+            eprintln!("{}", String::from_utf8_lossy(log_tail));
+            eprintln!("--- end of the log tail ---");
+        }
+        SandboxError::BootTimeout { stage, log_tail } => {
+            eprintln!("the boot timed out at stage {stage}");
+            eprintln!("--- console.log and vmm.log tail ---");
+            eprintln!("{}", String::from_utf8_lossy(log_tail));
+            eprintln!("--- end of the log tail ---");
+        }
+        other => eprintln!("the start failed before a boot stage: {other:?}"),
+    }
+    eprintln!(
+        "--- the state directory {} ---",
+        host.config.state_dir.display()
+    );
+    match std::fs::read_dir(&host.config.state_dir) {
+        Ok(entries) => {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                eprintln!("{}", path.display());
+                if let Ok(files) = std::fs::read_dir(&path) {
+                    for file in files.flatten() {
+                        eprintln!("  {}", file.path().display());
+                    }
+                }
+            }
+        }
+        Err(error) => eprintln!("cannot list the state directory: {error}"),
+    }
+    eprintln!("--- the host devices ---");
+    for path in ["/dev/kvm", "/dev/net/tun"] {
+        match std::fs::symlink_metadata(path) {
+            Ok(metadata) => {
+                use std::os::unix::fs::{MetadataExt as _, PermissionsExt as _};
+                eprintln!(
+                    "{path}: mode {:o}, uid {}, gid {}",
+                    metadata.permissions().mode(),
+                    metadata.uid(),
+                    metadata.gid()
+                );
+            }
+            Err(error) => eprintln!("{path}: {error}"),
+        }
+    }
+    eprintln!("--- end of the start report ---");
+}
+
+/// Prints the console, helper and VMM logs of one running sandbox.
+///
+/// A failed command leaves the run directory in place, so these logs hold the
+/// guest's last messages. The helper log is first: it names the step that the
+/// runner refused (a TAP device, an `AF_PACKET` socket or the program start).
+fn print_sandbox_logs(host: &SandboxHost, id: &foundation_sandbox::shared::ids::SandboxId) {
+    let dir = host.config.state_dir.join(id.as_str());
+    for name in ["helper.log", "network.log", "console.log", "vmm.log"] {
+        let path = dir.join(name);
+        match std::fs::read(&path) {
+            Ok(bytes) => {
+                // The console is quiet after boot; a helper error is its first
+                // line, so print the head and the tail of a long stream.
+                let tail = bytes.len().saturating_sub(8 * 1024);
+                let head = bytes.len().min(1024);
+                if tail > head {
+                    eprintln!(
+                        "--- {name} (first {head} bytes) ---\n{}",
+                        String::from_utf8_lossy(&bytes[..head])
+                    );
+                }
+                eprintln!(
+                    "--- {name} ---\n{}--- end of {name} ---",
+                    String::from_utf8_lossy(&bytes[tail..])
+                );
+            }
+            Err(error) => eprintln!("cannot read {}: {error}", path.display()),
+        }
+    }
+}
+
+/// Prints the tail of each guest console and VMM log in the state directory.
+///
+/// A `Run` failure does not carry the guest logs, so a second call that times
+/// out needs them to name the side that did not answer (issue #1457).
+fn print_state_logs(host: &SandboxHost) {
+    eprintln!("--- guest logs ---");
+    match std::fs::read_dir(&host.config.state_dir) {
+        Ok(entries) => {
+            for entry in entries.flatten() {
+                for name in ["console.log", "vmm.log"] {
+                    let path = entry.path().join(name);
+                    if let Ok(bytes) = std::fs::read(&path) {
+                        let start = bytes.len().saturating_sub(8192);
+                        eprintln!("--- {} ---", path.display());
+                        eprintln!("{}", String::from_utf8_lossy(&bytes[start..]));
+                    }
+                }
+            }
+        }
+        Err(error) => eprintln!("cannot list the state directory: {error}"),
+    }
+    eprintln!("--- end of the guest logs ---");
+}
+
+#[test]
+fn e2e_command() {
+    let Some((ctx, host)) = usable_host() else {
+        return;
+    };
+    let rootfs = ci_rootfs(&ctx, &host);
+    let manager = manager(&ctx, &host);
+    let sandbox = create(&host, &manager, &rootfs);
+    let output = crate::pool::block_on(sandbox.run(Command::new(["echo", "hello"])))
+        .expect("the command runs");
+    assert_eq!(output.stdout, b"hello\n");
+    assert_eq!(output.status.exit_code(), Some(0));
+    crate::pool::block_on(sandbox.stop()).expect("the sandbox stops");
+}
+
+#[test]
+fn e2e_slave_is_pid1() {
+    let Some((ctx, host)) = usable_host() else {
+        return;
+    };
+    let rootfs = ci_rootfs(&ctx, &host);
+    // Help and host commands must have no effect when the kernel starts the slave.
+    let args = format!("{} -- --help serve", boot_args(GuestArch::host()));
+    let driver = FirecrackerDriver::new().with_boot_args(args);
+    let manager = manager_with_driver(&ctx, &host, driver);
+    let sandbox = create(&host, &manager, &rootfs);
+    let info = sandbox.info();
+    let slave = info.slave.expect("the slave answered");
+    assert!(slave.is_pid1, "the slave is the first process");
+    let comm = crate::pool::block_on(sandbox.run(Command::new(["cat", "/proc/1/comm"])))
+        .expect("the command runs");
+    assert!(
+        String::from_utf8_lossy(&comm.stdout).contains("agent_sandbox"),
+        "the first process is the slave"
+    );
+    let cmdline = crate::pool::block_on(sandbox.run(Command::new(["cat", "/proc/1/cmdline"])))
+        .expect("the command runs");
+    assert_eq!(cmdline.stdout, b"/init\0slave\0--help\0serve\0");
+    assert_eq!(cmdline.status.exit_code(), Some(0));
+    crate::pool::block_on(sandbox.stop()).expect("the sandbox stops");
+}
+
+#[test]
+fn e2e_image_not_changed() {
+    let Some((ctx, host)) = usable_host() else {
+        return;
+    };
+    let rootfs = ci_rootfs(&ctx, &host);
+    let before = sha256_hex(&std::fs::read(&rootfs).expect("the image"));
+    let manager = manager(&ctx, &host);
+    let sandbox = create(&host, &manager, &rootfs);
+    crate::pool::block_on(sandbox.run(Command::new(["sh", "-c", "echo x > /root/f"])))
+        .expect("the command runs");
+    crate::pool::block_on(sandbox.stop()).expect("the sandbox stops");
+    let after = sha256_hex(&std::fs::read(&rootfs).expect("the image"));
+    assert_eq!(before, after, "the image never changes");
+}
+
+#[test]
+fn e2e_two_sandboxes_one_image() {
+    let Some((ctx, host)) = usable_host() else {
+        return;
+    };
+    let rootfs = ci_rootfs(&ctx, &host);
+    let manager = manager(&ctx, &host);
+    let first = create(&host, &manager, &rootfs);
+    let second = create(&host, &manager, &rootfs);
+    crate::pool::block_on(first.run(Command::new(["sh", "-c", "touch /tmp/a"])))
+        .expect("the first writes");
+    let output = crate::pool::block_on(second.run(Command::new(["sh", "-c", "test ! -e /tmp/a"])))
+        .expect("the second runs");
+    assert_eq!(
+        output.status.exit_code(),
+        Some(0),
+        "the second does not see the write"
+    );
+    crate::pool::block_on(first.stop()).expect("the first stops");
+    crate::pool::block_on(second.stop()).expect("the second stops");
+}
+
+#[test]
+fn e2e_readonly_mode() {
+    let Some((ctx, host)) = usable_host() else {
+        return;
+    };
+    let rootfs = ci_rootfs(&ctx, &host);
+    let manager = manager(&ctx, &host);
+    let mut spec = SandboxSpec::new(RootFs::SquashfsImage(rootfs));
+    spec.root_mode = RootMode::ReadOnly;
+    // The read-only mode cannot make a mount point; a missing work directory
+    // is a `RootSetupFailed` (feature 01, step 2b). The CI image has `/root`
+    // and no `/workspace`.
+    spec.workdir = "/root".to_string();
+    let sandbox = create_spec(&host, &manager, spec);
+    let denied = crate::pool::block_on(sandbox.run(Command::new(["sh", "-c", "touch /etc/x"])))
+        .expect("the command runs");
+    assert_ne!(denied.status.exit_code(), Some(0), "/etc is read-only");
+    let allowed =
+        crate::pool::block_on(sandbox.run(Command::new(["sh", "-c", "touch /tmp/x && touch x"])))
+            .expect("the command runs");
+    assert_eq!(
+        allowed.status.exit_code(),
+        Some(0),
+        "/tmp and the work directory write"
+    );
+    crate::pool::block_on(sandbox.stop()).expect("the sandbox stops");
+}
+
+#[test]
+fn e2e_no_network() {
+    let Some((ctx, host)) = usable_host() else {
+        return;
+    };
+    let rootfs = ci_rootfs(&ctx, &host);
+    let manager = manager(&ctx, &host);
+    let sandbox = create(&host, &manager, &rootfs);
+    let output =
+        crate::pool::block_on(sandbox.run(Command::new(["sh", "-c", "ls /sys/class/net"])))
+            .expect("the command runs");
+    assert_eq!(output.stdout, b"lo\n", "the only interface is lo");
+    crate::pool::block_on(sandbox.stop()).expect("the sandbox stops");
+}
+
+/// `NetworkMode::Host`: the guest reaches a Transmission Control Protocol (TCP) server
+/// in this process through the Ethernet TAP link.
+///
+/// Only the Kernel-based Virtual Machine (KVM) runner proves this row: it needs
+/// `/dev/kvm`, `/dev/net/tun`, and unprivileged user and network namespaces. A host
+/// without them prints the probe report and returns, and `EWE_SANDBOX_E2E_REQUIRED=1`
+/// turns that skip into a failure.
+#[test]
+#[allow(
+    clippy::too_many_lines,
+    reason = "the test sets up the server, the driver and the guest link as one story"
+)]
+fn e2e_host_network() {
+    use std::io::{Read as _, Write as _};
+    use std::net::{SocketAddr, TcpListener};
+    use std::time::Duration;
+
+    let Some((ctx, host)) = usable_host() else {
+        return;
+    };
+    let rootfs = ci_rootfs(&ctx, &host);
+
+    // The link also needs the helper program, `/dev/net/tun`, and unprivileged user
+    // namespaces. A host without them prints the reason; the continuous integration
+    // (CI) runner sets `EWE_SANDBOX_E2E_REQUIRED=1`, which turns the skip into a
+    // failure.
+    let helper = host
+        .config
+        .firecracker_net_path
+        .as_ref()
+        .is_some_and(|path| path.is_file());
+    let tun = std::path::Path::new("/dev/net/tun").exists();
+    let namespaces = std::process::Command::new("unshare")
+        .args(["-Urn", "true"])
+        .status()
+        .is_ok_and(|status| status.success());
+    if !helper || !tun || !namespaces {
+        assert!(
+            std::env::var("EWE_SANDBOX_E2E_REQUIRED").as_deref() != Ok("1"),
+            "the CI runner cannot make the guest network: helper={helper}, \
+             /dev/net/tun={tun}, user namespaces={namespaces}"
+        );
+        eprintln!(
+            "skip: the guest network needs the agent_sandbox fc_net helper (found={helper}), \
+             /dev/net/tun (found={tun}) and unprivileged user namespaces \
+             (found={namespaces})"
+        );
+        return;
+    }
+
+    // The tiny server in this process. It accepts one connection, reads one request
+    // line and answers it. It stops after a minute, so a failed guest cannot hang the
+    // test.
+    let listener = TcpListener::bind("127.0.0.1:0").expect("the local server binds");
+    let port = listener.local_addr().expect("the local address").port();
+    listener
+        .set_nonblocking(true)
+        .expect("the server is non-blocking");
+    let clock = ctx.clock();
+    let server = std::thread::spawn(move || {
+        let deadline = clock.now() + Duration::from_secs(60);
+        while clock.now() < deadline {
+            match listener.accept() {
+                Ok((mut stream, _)) => {
+                    let mut request = [0_u8; 512];
+                    let _ = stream.read(&mut request);
+                    let _ = stream.write_all(
+                        b"HTTP/1.0 200 OK\r\ncontent-length: 6\r\nconnection: close\r\n\r\nfcnet!",
+                    );
+                    return;
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                Err(_) => return,
+            }
+        }
+    });
+
+    let config = GuestNetworkConfig::default()
+        .with_tcp_forward(port, SocketAddr::from(([127, 0, 0, 1], port)));
+    let driver = FirecrackerDriver::new().with_network(config.clone());
+    let manager = Arc::new(SandboxManager::new(
+        ctx.clone(),
+        vec![Arc::new(driver)],
+        host.connector.clone(),
+        Arc::new(MemoryRecordStore::default()),
+        ManagerConfig::default(),
+    ));
+    let mut spec = SandboxSpec::new(RootFs::SquashfsImage(rootfs));
+    spec.network = NetworkMode::Host;
+    // The guest's bash connection and the relay need more than the five-second
+    // default call deadline on a shared continuous integration (CI) runner.
+    // The in-process server allows a minute.
+    spec.limits = spec.limits.with_rpc_timeout(Duration::from_secs(60));
+    let sandbox = create_spec(&host, &manager, spec);
+
+    // The guest lists its interfaces and its route and address tables, then
+    // opens one TCP connection through the link and reads the answer. Bash
+    // opens `/dev/tcp` streams with its built-in redirection. The connection
+    // has a time limit: a dead link must end the command with the state that
+    // it printed, not consume the whole call deadline. One command runs all
+    // the checks, because a network-enabled guest answered only one call on
+    // the continuous integration (CI) runner (issue #1457). The six interface
+    // counters before and after the connection say whether the guest received
+    // any frame at all; the address table after it says whether it accepted the
+    // reply.
+    let counters = "for f in tx_packets rx_packets tx_errors rx_errors tx_dropped rx_dropped; \
+                    do printf '%s=' \"$f\"; cat /sys/class/net/eth0/statistics/$f; done";
+    let script = format!(
+        "ls /sys/class/net; cat /proc/net/route; cat /proc/net/arp; {counters}; \
+         timeout 15 bash -c 'exec 3<>/dev/tcp/{}/{}; \
+         printf \"GET / HTTP/1.0\\r\\n\\r\\n\" >&3; cat <&3'; \
+         echo after-the-connect; cat /proc/net/arp; {counters}",
+        config.host_ip, port
+    );
+    let output = match crate::pool::block_on(sandbox.run(Command::new([
+        "bash".to_string(),
+        "-c".to_string(),
+        script,
+    ]))) {
+        Ok(output) => output,
+        Err(error) => {
+            // The first command ran, so the failure is about the guest link or
+            // the slave. The console and the VMM log name the cause.
+            print_sandbox_logs(&host, sandbox.id());
+            print_state_logs(&host);
+            panic!("the command runs: {error}");
+        }
+    };
+    let reply = String::from_utf8_lossy(&output.stdout);
+    let errors = String::from_utf8_lossy(&output.stderr);
+    // The guest printed its route and address-resolution-protocol (ARP) table,
+    // so a missing reply is about the link. The logs say which side sent no
+    // frame.
+    if !reply.contains("fcnet!") {
+        print_sandbox_logs(&host, sandbox.id());
+    }
+    assert!(
+        reply.split_whitespace().any(|name| name == "eth0"),
+        "the guest has eth0: {reply} / {errors}"
+    );
+    assert!(
+        reply.contains("fcnet!"),
+        "the guest reached the in-process server: {reply} / {errors}"
+    );
+
+    crate::pool::block_on(sandbox.stop()).expect("the sandbox stops");
+    let _ = server.join();
+}
+
+#[test]
+fn e2e_bad_listen_arg() {
+    let Some((ctx, host)) = usable_host() else {
+        return;
+    };
+    let rootfs = ci_rootfs(&ctx, &host);
+    let driver =
+        FirecrackerDriver::new().with_boot_args("console=ttyS0 reboot=k panic=1 ewe.listen=bad");
+    let manager = Arc::new(SandboxManager::new(
+        ctx.clone(),
+        vec![Arc::new(driver)],
+        host.connector.clone(),
+        Arc::new(MemoryRecordStore::default()),
+        ManagerConfig::default(),
+    ));
+    let result =
+        crate::pool::block_on(manager.create(SandboxSpec::new(RootFs::SquashfsImage(rootfs))));
+    match result {
+        Ok(_) => panic!("a guest with a bad listen address must fail"),
+        Err(error) => {
+            let text = format!("{error}");
+            let log_tail = match error.current_context() {
+                foundation_sandbox::shared::error::SandboxError::SubstrateExited {
+                    log_tail,
+                    ..
+                }
+                | foundation_sandbox::shared::error::SandboxError::BootTimeout {
+                    log_tail, ..
+                } => log_tail.clone(),
+                other => panic!("expected a boot error, got {other:?}"),
+            };
+            assert!(
+                String::from_utf8_lossy(&log_tail).contains("agent_sandbox"),
+                "the console tail names the slave: {text}"
+            );
+        }
+    }
+}
+
+#[test]
+fn e2e_stop_is_clean() {
+    let Some((ctx, host)) = usable_host() else {
+        return;
+    };
+    let rootfs = ci_rootfs(&ctx, &host);
+    let manager = manager(&ctx, &host);
+    let sandbox = create(&host, &manager, &rootfs);
+    let id = sandbox.id().clone();
+    let report = crate::pool::block_on(sandbox.stop()).expect("the sandbox stops");
+    assert!(!report.killed, "the guest powered itself off");
+    assert!(
+        !host.config.state_dir.join(id.as_str()).exists(),
+        "the run directory is gone"
+    );
+}
+
+#[test]
+fn e2e_boot_time() {
+    let Some((ctx, host)) = usable_host() else {
+        return;
+    };
+    let rootfs = ci_rootfs(&ctx, &host);
+    let manager = manager(&ctx, &host);
+    let started = ctx.clock().now();
+    let sandbox = create(&host, &manager, &rootfs);
+    let elapsed = ctx.clock().now().saturating_duration_since(started);
+    eprintln!("boot time: {} ms", elapsed.as_millis());
+    assert!(
+        elapsed < Duration::from_secs(10),
+        "the create fits the boot timeout"
+    );
+    crate::pool::block_on(sandbox.stop()).expect("the sandbox stops");
+}
+
+#[test]
+fn e2e_ext4_root() {
+    if std::process::Command::new("mkfs.ext4")
+        .arg("-V")
+        .output()
+        .is_err()
+    {
+        eprintln!("skip: mkfs.ext4 is not installed");
+        return;
+    }
+    let Some((ctx, host)) = usable_host() else {
+        return;
+    };
+    let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), host.config.cache_dir.clone());
+    let tree =
+        crate::pool::block_on(store.alpine_rootfs_dir(GuestArch::host())).expect("the Alpine tree");
+    let image = host.config.cache_dir.join("test-root.ext4");
+    let status = std::process::Command::new("mkfs.ext4")
+        .args(["-q", "-F", "-d"])
+        .arg(&tree)
+        .arg(&image)
+        .arg("64M")
+        .status()
+        .expect("mkfs.ext4 runs");
+    assert!(status.success(), "mkfs.ext4 makes the image");
+    let manager = manager(&ctx, &host);
+    let sandbox = create_spec(
+        &host,
+        &manager,
+        SandboxSpec::new(RootFs::Ext4Image(image.clone())),
+    );
+    let output = crate::pool::block_on(sandbox.run(Command::new(["echo", "ext4"])))
+        .expect("the command runs");
+    assert_eq!(output.stdout, b"ext4\n");
+    crate::pool::block_on(sandbox.stop()).expect("the sandbox stops");
+    let _ = std::fs::remove_file(&image);
+}
+
+#[test]
+fn e2e_kill_parent_kills_vm() {
+    let Some((ctx, host)) = usable_host() else {
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("ewe-e2e-parent-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("the temporary directory");
+    let pid_file = dir.join("firecracker.pid");
+    let mut helper = std::process::Command::new(std::env::current_exe().expect("the test binary"))
+        .args([
+            "--exact",
+            "firecracker::e2e::kill_parent_helper",
+            "--nocapture",
+            "--test-threads=1",
+        ])
+        .env("EWE_TEST_E2E_PID_FILE", &pid_file)
+        .spawn()
+        .expect("the helper starts");
+    let firecracker_pid = wait_for_pid(&ctx, &pid_file);
+    helper.kill().expect("the helper is killed");
+    let _ = helper.wait();
+    let deadline = ctx.clock().now() + Duration::from_secs(2);
+    while process_exists(firecracker_pid) {
+        assert!(
+            ctx.clock().now() < deadline,
+            "the VM is still alive after its parent died"
+        );
+        std::thread::yield_now();
+    }
+    let _ = host;
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The helper of `e2e_kill_parent_kills_vm`.
+#[test]
+fn kill_parent_helper() {
+    let Ok(pid_file) = std::env::var("EWE_TEST_E2E_PID_FILE") else {
+        return;
+    };
+    let Some((ctx, host)) = usable_host() else {
+        return;
+    };
+    let rootfs = ci_rootfs(&ctx, &host);
+    let manager = manager(&ctx, &host);
+    let sandbox = create(&host, &manager, &rootfs);
+    let firecracker_pid = std::fs::read_to_string(
+        host.config
+            .state_dir
+            .join(sandbox.id().as_str())
+            .join("pid"),
+    )
+    .expect("the pid file");
+    std::fs::write(&pid_file, firecracker_pid.trim()).expect("the pid file");
+    loop {
+        std::thread::park();
+    }
+}
+
+fn wait_for_pid(ctx: &Ctx, path: &std::path::Path) -> u32 {
+    let deadline = ctx.clock().now() + Duration::from_secs(600);
+    loop {
+        if let Ok(text) = std::fs::read_to_string(path) {
+            if let Ok(pid) = text.trim().parse() {
+                return pid;
+            }
+        }
+        assert!(ctx.clock().now() < deadline, "the helper wrote no pid");
+        // A real substrate test: the helper downloads the image first, so poll
+        // with a short wait instead of a busy loop.
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// Whether a process with `pid` exists.
+///
+/// A zombie has ended; only its unreaped entry remains. An init or a subreaper
+/// that does not reap an orphan keeps that entry, and `kill(pid, 0)` still
+/// succeeds, so the kernel state decides first.
+fn process_exists(pid: u32) -> bool {
+    if let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) {
+        if let Some(state) = stat
+            .rsplit_once(')')
+            .and_then(|(_, rest)| rest.split_whitespace().next())
+        {
+            if state == "Z" {
+                return false;
+            }
+        }
+    }
+    let Ok(pid) = libc::pid_t::try_from(pid) else {
+        return false;
+    };
+    // SAFETY: signal 0 checks for the process and sends nothing.
+    unsafe { libc::kill(pid, 0) == 0 }
+}

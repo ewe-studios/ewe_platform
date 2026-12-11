@@ -1,0 +1,1512 @@
+# =============================================================================
+# EWE Platform - mise configuration
+# =============================================================================
+# Replaces: root Makefile, assets/public/Makefile, examples/todo/Makefile,
+#           backends/foundation_nostd/Makefile
+#
+# Usage:
+#   mise install          Install all tools
+#   mise run <task>       Run a task
+#   mise tasks            List all available tasks
+# =============================================================================
+
+[env]
+CARGO_TERM_COLOR = "always"
+ANDROID_HOME = { value = '{% if tools["http:android-sdk"] is defined %}{{ tools["http:android-sdk"].path }}{% else %}{{ env.ANDROID_HOME | default(value="") }}{% endif %}', tools = true }
+ANDROID_COMPILE_SDK = "36"
+ANDROID_UI_COMPILE_SDK = "37.2"
+ANDROID_BUILD_TOOLS = "36.0.0"
+ANDROID_GRADLE_PLUGIN = "9.5.1"
+ANDROID_KOTLIN_VERSION = { value = '{% if tools.kotlin is defined %}{{ tools.kotlin.version }}{% endif %}', tools = true }
+ANDROID_NDK = "27.0.12077973"
+XCODE_MIN = "26.2"
+# The wrangler the Cloudflare integration tests run. Pinned: they use its local
+# explorer REST API (/cdn-cgi/local/explorer/api), which is beta and may change.
+# `package.json` carries its own wrangler for other uses.
+WRANGLER_VERSION = "4.156.2"
+# Dev builds on Cranelift (fast compiles; needs the pinned nightly and its
+# rustc-codegen-cranelift component). Kept out of Cargo.toml/.cargo/config.toml
+# because `codegen-backend` is nightly-only and releases build on stable.
+# `uat` stays on LLVM (Cranelift can't do catch_unwind or coverage).
+CARGO_UNSTABLE_CODEGEN_BACKEND = "true"
+CARGO_PROFILE_DEV_CODEGEN_BACKEND = "cranelift"
+CARGO_PROFILE_UAT_CODEGEN_BACKEND = "llvm"
+PROJECT_ROOT = "{{config_root}}"
+TOOLS_DIR = "{{config_root}}/tools"
+DEPOT_DIR = "{{env.TOOLS_DIR}}/depot_tools"
+DAWN_DIR = "{{env.TOOLS_DIR}}/dawn"
+EMSDK_DIR = "{{env.TOOLS_DIR}}/emsdk"
+WHISPER_DIR = "{{env.TOOLS_DIR}}/whisper.cpp"
+LLAMA_SUBMODULE_PATH = "tools/llama.cpp"
+LLAMA_DIR = "{{config_root}}/{{env.LLAMA_SUBMODULE_PATH}}"
+LLAMA_BINDINGS_DIR = "{{config_root}}/infrastructure/llama-bindings"
+LLAMA_SYMLINK_DIR = "{{env.LLAMA_BINDINGS_DIR}}/llama.cpp"
+NO_CAPTURE = "{{ env.NO_CAPTURE | default(value='--show-output') }}"
+TARGET_TEST = "{{ env.TARGET_TEST | default(value='') }}"
+_.path = ["./node_modules/.bin", "{{env.DEPOT_DIR}}"]
+
+# =============================================================================
+# Test model — single source of truth for llama-server integration tests.
+# Change the model here and every task/test that references it updates.
+# =============================================================================
+LLAMA_TEST_MODEL_DIR = "{{config_root}}/artefacts/models"
+LLAMA_TEST_MODEL_FILE = "{{config_root}}/artefacts/models/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+LLAMA_TEST_MODEL_NAME = "qwen2.5-0.5b-instruct"
+LLAMA_TEST_MODEL_URL = "https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_k_m.gguf"
+LLAMA_TEST_MODEL_DESC = "Qwen2.5-0.5B-Instruct q4_k_m, ~370MB"
+
+# =============================================================================
+# Tool versions - mise manages these automatically
+# =============================================================================
+# NOTE: Rust toolchain is managed by rust-toolchain.toml (rustup).
+# mise defers to rust-toolchain.toml when present, so we don't duplicate it.
+
+#
+# Every tool is pinned, and mise.lock records each one's download URL and
+# sha256: `mise install` here, in the CI image (ci/ewe-platform-image) and on
+# the Windows/macOS images installs exactly the same versions. Only [tools]
+# (and [settings]) feed the CI image, so editing tasks or env doesn't rebuild
+# it. After changing a version, refresh the lock (needs GitHub API access):
+#   mise lock --platform linux-x64,macos-arm64,macos-x64,windows-x64
+#   cargo run --locked --profile uat -p foundation_ci -- toolchain-android-lock
+#   bash scripts/toolchain/lock_test.sh
+# The shared versions match ci/platform-images/images/linux/mise/mise.toml.
+
+[tools]
+nushell = "0.116.1"
+node = "24.21.0"
+python = "3.12.15"
+pnpm = "10.34.6"
+cmake = "3.31.12"
+ninja = "1.13.2"
+protoc = "36.2"
+sccache = "0.18.0"
+cargo-binstall = "1.25.2"
+"github:wasm-bindgen/wasm-pack" = "0.15.0"
+# wasm-bindgen CLI and Deno stay pinned here so the CI image bakes them (the
+# image's version_checks reads this [tools] table and drifts-check it against
+# Cargo.lock). The wasm runtime tasks themselves live in mise.wasm.toml, which
+# also pins deno + wasm-bindgen, so a wasm task never installs every tool here.
+# Deno must stay here too: the macOS wasm shard loads mise.toml only, and an
+# unpinned deno name resolves to latest and drifts from mise.lock (issue #1504).
+"aqua:denoland/deno" = "2.9.7"
+"github:wasm-bindgen/wasm-bindgen" = "0.2.130"
+"github:WebAssembly/binaryen" = "version_133"
+wasmtime = "49.0.2"
+actionlint = "1.7.12"
+"cargo:cargo-nextest" = "0.9.148"
+"cargo:cargo-audit" = "0.22.2"
+"cargo:bacon" = "3.26.0"
+# No Intel-macOS build (the macOS CI VM is x86_64).
+pitchfork = { version = "2.30.1", os = ["linux", "windows"] }
+# The Cloudflare integration tests run the pinned WRANGLER_VERSION (see [env]).
+# wrangler is managed via project devDependencies (pnpm), not mise —
+# mise's npm shim installs wrangler into a nested tree where sharp's
+# prebuilt-binary check fails and falls back to a node-gyp build.
+
+# User interface schema and native build tools (feature 17).
+"github:google/flatbuffers" = "25.9.23"
+java = "temurin-25.0.5+8.0.LTS"
+gradle = "9.9.1"
+kotlin = "2.4.21"
+# Use the upstream binaries so the lock records each download and checksum.
+"github:bbqsrc/cargo-ndk" = "4.1.2"
+
+# Use direct downloads so mise verifies the lock checksum on installation.
+[tools."http:android-sdk"]
+version = "23.0"
+strip_components = 0
+bin_path = "cmdline-tools/bin"
+
+[tools."http:android-sdk".platforms]
+linux-x64 = { url = "https://dl.google.com/android/repository/commandlinetools-linux-16111833_latest.zip" }
+macos-arm64 = { url = "https://dl.google.com/android/repository/commandlinetools-mac_arm64-16111833_latest.zip" }
+macos-x64 = { url = "https://dl.google.com/android/repository/commandlinetools-mac_x86_64-16111833_latest.zip" }
+windows-x64 = { url = "https://dl.google.com/android/repository/commandlinetools-win-16111833_latest.zip" }
+
+# =============================================================================
+# Tasks - Setup
+# =============================================================================
+
+[tasks."toolchain:check"]
+description = "Check installed tools against the workspace versions"
+run = "cargo run --locked --profile uat -p foundation_ci -- toolchain-check"
+
+[tasks."toolchain:android"]
+description = "Install the Android Software Development Kit packages"
+run = "cargo run --locked --profile uat -p foundation_ci -- toolchain-android"
+
+[tasks."toolchain:android-build"]
+description = "Build and verify a sample Android application"
+depends = ["toolchain:android"]
+run = "cargo run --locked --profile uat -p foundation_ci -- toolchain-android-build"
+
+[tasks."toolchain:wire"]
+description = "Verify the FlatBuffers schema compiler"
+run = "cargo run --locked --profile uat -p foundation_ci -- toolchain-wire"
+
+[tasks."toolchain:apple"]
+description = "Check Xcode and compile the UniFFI Swift binding for the iOS simulator"
+run = ["cargo run --locked --profile uat -p foundation_ci -- toolchain-check --scope apple", "cargo run --locked --profile uat -p foundation_ci -- toolchain-proof --scope apple"]
+
+[tasks."ui-web:bundle"]
+description = "Build the self-contained browser runtime"
+run = "cargo run --locked --profile uat -p foundation_wasm_ui --features tasks --bin ewe-wasm-bundle -- task run wasm-bundle:runtime"
+
+[tasks."ui-web:test"]
+description = "Test browser frames and component behaviours"
+run = "node --test backends/foundation_wasm_ui/integration/test/*.test.js backends/foundation_ui_components/integration/test/*.test.js"
+
+[tasks."ui-wire:generate"]
+description = "Generate and bundle the user interface wire bindings"
+run = "cargo run --locked --profile uat -p foundation_ci -- wire-generate"
+
+[tasks."ui-wire:check"]
+description = "Check the user interface wire bindings for drift"
+run = "cargo run --locked --profile uat -p foundation_ci -- wire-check"
+
+[tasks."ui-wire:test-ts"]
+description = "Read the Rust wire fixtures with the TypeScript bindings"
+run = "node --test backends/foundation_ui_wire/tests/ts/fixtures.test.mjs"
+
+[tasks.setup]
+description = "Install all dev tools and WASM targets for this OS"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+case "$(uname -s)" in
+  Darwin)
+    bash "{{config_root}}/scripts/setup/macos.sh"
+    ;;
+  Linux)
+    if [ -f /etc/arch-release ]; then
+      bash "{{config_root}}/scripts/setup/archlinux.sh"
+    else
+      echo "Unsupported Linux distro. See scripts/setup/archlinux.sh for the recipe." >&2
+      exit 1
+    fi
+    ;;
+  *)
+    echo "Unsupported OS: $(uname -s)" >&2
+    exit 1
+    ;;
+esac
+echo "✓ Development environment setup complete"
+"""
+
+[tasks."setup:tools"]
+description = "Install rustfmt, clippy, rust-analyzer, cargo-nextest, cargo-audit, and C/C++ toolchains"
+depends = ["tools:llama:init", "tools:emsdk:init", "tools:fff"]
+run = """
+echo "Installing development tools..."
+rustup component add rustfmt clippy rust-analyzer 2>/dev/null || true
+echo "Installing pnpm dependencies..."
+pnpm install
+echo "✓ Tools installed (cargo-nextest and cargo-audit managed by mise)"
+"""
+
+[tasks."setup:wasm"]
+description = "Install WASM compilation targets (full matrix: uu, emscripten, wasip1, wasip2)"
+run = """
+echo "Installing WASM targets..."
+rustup target add wasm32-unknown-unknown
+rustup target add wasm32-unknown-emscripten
+rustup target add wasm32-wasip1
+rustup target add wasm32-wasip2
+echo "✓ WASM targets installed (unknown-unknown, emscripten, wasip1, wasip2)"
+"""
+
+# ── spec-43: pure-Rust browser testing (no node) ─────────────────────────────
+# The foundation_browser driver speaks the Chrome DevTools Protocol (CDP)
+# directly to a Chromium binary; these tasks install one and run the suite. Set
+# PRIMAL_TEST_CHROMIUM_BIN to point at a specific binary.
+[tasks."test:browsers"]
+alias = "test-browsers"
+description = "Install browsers for the pure-Rust browser test driver (spec-43)"
+depends = ["test:browsers:chromium", "test:browsers:firefox"]
+run = 'echo "✓ test browsers installed"'
+
+[tasks."test:browsers:chromium"]
+description = "Install chrome-headless-shell for the pure-Rust CDP driver (Linux and macOS, no sudo)"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Pinned Chrome for Testing build. Bump this line to move to a newer build.
+CHROME_VERSION="157.0.8103.51"
+CACHE_DIR="${FOUNDATION_CHROMIUM_DIR:-$HOME/.cache/foundation/chromium}"
+BINARY="$CACHE_DIR/chrome"
+
+# 1. A binary named by the environment wins; a run never installs over it.
+if [ -n "${PRIMAL_TEST_CHROMIUM_BIN:-}" ] && [ -f "$PRIMAL_TEST_CHROMIUM_BIN" ]; then
+  echo "chromium: $PRIMAL_TEST_CHROMIUM_BIN (PRIMAL_TEST_CHROMIUM_BIN)"
+  exit 0
+fi
+
+# 2. The cache path. The second run prints it and downloads nothing. The
+#    resource check repairs a cache that holds the binary alone: the binary
+#    exits at once with "icudtl.dat not found in bundle" without its files.
+if [ -f "$BINARY" ] && [ -f "$CACHE_DIR/icudtl.dat" ]; then
+  echo "chromium: $BINARY (cached)"
+  exit 0
+fi
+
+# 3. A browser on PATH is already the one the driver finds (the search order of
+#    invariant I4 reads the cache first, then PATH). The Linux CI image ships
+#    one, so CI installs nothing. No sudo and no /etc/os-release.
+for name in chromium google-chrome chromium-browser chrome; do
+  if found="$(command -v "$name" 2>/dev/null)"; then
+    echo "chromium: $found (PATH)"
+    exit 0
+  fi
+done
+
+# 4. Download a pinned headless build into the cache.
+case "$(uname -s)" in
+  Darwin)
+    case "$(uname -m)" in
+      arm64) PLATFORM="mac-arm64" ;;
+      *)     PLATFORM="mac-x64" ;;
+    esac
+    ;;
+  Linux) PLATFORM="linux64" ;;
+  *)
+    echo "Unsupported OS $(uname -s): install a Chromium build and set PRIMAL_TEST_CHROMIUM_BIN" >&2
+    exit 1
+    ;;
+esac
+
+URL="https://storage.googleapis.com/chrome-for-testing-public/${CHROME_VERSION}/${PLATFORM}/chrome-headless-shell-${PLATFORM}.zip"
+TMP_DIR="$(mktemp -d)"
+trap 'rm -rf "$TMP_DIR"' EXIT
+
+echo "downloading chrome-headless-shell ${CHROME_VERSION} (${PLATFORM})..."
+curl -fsSL "$URL" -o "$TMP_DIR/chrome.zip"
+unzip -q "$TMP_DIR/chrome.zip" -d "$TMP_DIR"
+
+# Move the archive into place in one step, so a partial download never looks
+# like an installed browser. The download itself stays in the temporary dir.
+# The binary needs its resources (the data files and the SwiftShader library)
+# in the same directory, so every extracted file goes to the cache. The binary
+# moves last: the cache is complete only when the binary is there.
+mkdir -p "$CACHE_DIR"
+cp -R "$TMP_DIR/chrome-headless-shell-${PLATFORM}/." "$CACHE_DIR/"
+mv -f "$CACHE_DIR/chrome-headless-shell" "$BINARY"
+echo "chrome-headless-shell ${CHROME_VERSION}: $("$BINARY" --version)"
+"""
+
+[tasks."test:browsers:firefox"]
+description = "Install Firefox for foundation_browser BiDi tests (per-distro)"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+case "$(. /etc/os-release; echo "$ID")" in
+  arch)          sudo pacman -S --needed --noconfirm firefox ;;
+  debian|ubuntu) sudo apt-get update && sudo apt-get install -y firefox-esr || sudo apt-get install -y firefox ;;
+  fedora)        sudo dnf install -y firefox ;;
+  *) echo "Install Firefox and set PRIMAL_TEST_FIREFOX_BIN" >&2; exit 1 ;;
+esac
+echo "✓ firefox installed"
+"""
+
+[tasks."test:browser"]
+alias = "test-browser"
+description = "Run the pure-Rust browser test suite against a real Chromium (spec-43)"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "$(uname -s)" == Darwin && -z "${PRIMAL_TEST_CHROMIUM_BIN:-}" ]]; then
+  for app in "/Applications/Chromium.app/Contents/MacOS/Chromium" "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"; do
+    if [[ -x "$app" ]]; then export PRIMAL_TEST_CHROMIUM_BIN="$app"; break; fi
+  done
+fi
+echo "Running the Chromium browser tests..."
+cargo test -p foundation_browser --profile uat --features browser-tests --test smoke
+cargo test -p ui_todo --profile uat --features browser-tests --test todo_browser_tests
+echo "✓ browser tests passed (PRIMAL_TEST_HEADFUL=1 to watch them live)"
+"""
+
+[tasks."test:cert:regen"]
+description = "Regenerate the localhost dev TLS cert for #[wasm_ui_server(https = true)]"
+dir = "backends/foundation_browser/src/test/fixtures"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem \
+  -days 3650 -subj "/CN=localhost" \
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1"
+echo "✓ regenerated cert.pem + key.pem (dev only; the browser trusts it via --ignore-certificate-errors)"
+"""
+
+[tasks."setup:android"]
+description = "Install the Android NDK (r27) + Rust std targets for Android cross-compilation (spec-55/62)"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+bash "{{config_root}}/scripts/setup/android-ndk.sh"
+"""
+
+[tasks."setup:windows"]
+description = "Install mingw-w64 + the x86_64-pc-windows-gnu target to cross-compile the Windows selector (spec-62 F07)"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+bash "{{config_root}}/scripts/setup/windows-cross.sh"
+"""
+
+[tasks."setup:depot-tools"]
+description = "Install Chromium depot_tools into tools/depot_tools (for Dawn/gclient)"
+run = """
+#!/usr/bin/env bash
+set -e
+if [ -d "$DEPOT_DIR/.git" ]; then
+    echo "depot_tools already present, updating..."
+    git -C "$DEPOT_DIR" pull --ff-only
+else
+    echo "Cloning depot_tools into $DEPOT_DIR..."
+    mkdir -p "$TOOLS_DIR"
+    git clone https://chromium.googlesource.com/chromium/tools/depot_tools.git "$DEPOT_DIR"
+fi
+echo "✓ depot_tools installed. Ensure tools/depot_tools is on PATH (mise handles this)."
+"""
+
+[tasks."tools:dawn:clone"]
+description = "Clone Dawn into tools/dawn and run gclient sync (requires depot_tools)"
+depends = ["setup:depot-tools"]
+run = """
+#!/usr/bin/env bash
+set -e
+if [ -d "$DAWN_DIR/.git" ]; then
+    echo "Dawn already cloned at $DAWN_DIR"
+else
+    echo "Cloning Dawn into $DAWN_DIR..."
+    mkdir -p "$TOOLS_DIR"
+    git clone https://dawn.googlesource.com/dawn "$DAWN_DIR"
+fi
+
+cd "$DAWN_DIR"
+if [ ! -f .gclient ]; then
+    echo "Bootstrapping gclient config from scripts/standalone.gclient..."
+    cp scripts/standalone.gclient .gclient
+fi
+
+echo "Running gclient sync..."
+gclient sync
+echo "✓ Dawn cloned and synced at $DAWN_DIR"
+"""
+
+[tasks."tools:llama:symlink"]
+description = "Create symlink from LLAMA_SYMLINK_DIR to ../../tools/llama.cpp"
+run = """
+#!/usr/bin/env bash
+set -e
+LINK="$LLAMA_SYMLINK_DIR"
+TARGET="../../{{env.LLAMA_SUBMODULE_PATH}}"
+if [ -L "$LINK" ]; then
+    echo "Symlink already exists: $LINK"
+else
+    if [ -d "$LINK" ]; then
+        echo "ERROR: directory exists at $LINK, cannot create symlink"
+        echo "Remove the directory first, then re-run this task"
+        exit 1
+    fi
+    ln -s "$TARGET" "$LINK"
+    echo "Created symlink: $LINK -> $TARGET"
+fi
+"""
+
+[tasks."tools:llama:init"]
+description = "Initialize and update llama.cpp submodule"
+depends = ["tools:llama:symlink"]
+run = """
+#!/usr/bin/env bash
+set -e
+echo "Initializing llama.cpp submodule..."
+git submodule update --init --recursive {{env.LLAMA_SUBMODULE_PATH}}
+echo "✓ llama.cpp submodule ready"
+"""
+
+[tasks."tools:emsdk:init"]
+description = "Initialize and update emsdk submodule"
+run = """
+#!/usr/bin/env bash
+set -e
+echo "Initializing emsdk submodule..."
+git submodule update --init --recursive tools/emsdk
+echo "✓ emsdk submodule ready"
+"""
+
+[tasks."tools:fff"]
+description = "Install fff (fast file finder + grep, replaces ripgrep) into cargo bin"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+bash "{{config_root}}/scripts/setup/fff.sh"
+"""
+
+[tasks."setup:cloudflare"]
+description = "Install Cloudflare tools (wrangler via mise)"
+depends = ["install:cloudflare"]
+run = """
+echo "✓ Cloudflare tools installed"
+echo ""
+echo "Usage:"
+echo "  mise run cf:start   - Start local wrangler dev"
+echo "  mise run test:cf    - Run R2/D1 integration tests"
+"""
+
+[tasks."install:cloudflare"]
+description = "Install wrangler (Cloudflare CLI) via pnpm"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:install"
+
+[tasks."setup:check"]
+alias = "check-tools"
+description = "Verify all installed tools and versions"
+run = """
+echo "Checking installed tools..."
+rustup --version
+cargo --version
+node --version
+echo "WASM targets:"
+rustup target list --installed | grep wasm32 || echo "⚠ No WASM targets installed"
+wasmtime --version 2>/dev/null || echo "⚠ wasmtime not installed (needed for WASI runner)"
+cargo nextest --version 2>/dev/null || echo "⚠ cargo-nextest not installed"
+cargo audit --version 2>/dev/null || echo "⚠ cargo-audit not installed"
+bacon --version 2>/dev/null || echo "⚠ bacon not installed"
+fff --version 2>/dev/null || echo "⚠ fff not installed (run 'mise run tools:fff')"
+echo "✓ Tool check complete"
+"""
+
+# =============================================================================
+# Tasks - Git / Submodules
+# =============================================================================
+
+[tasks."git:update-submodules"]
+alias = "update-submodules"
+description = "Update all git submodules to latest remote"
+run = """
+git submodule update --remote .agents
+git submodule update --remote tools/dawn
+git submodule update --remote tools/emsdk
+git submodule update --remote {{env.LLAMA_SUBMODULE_PATH}}
+"""
+
+# =============================================================================
+# Tasks - Build
+# =============================================================================
+
+[tasks."build:all"]
+alias = "build-all"
+description = "Build all packages (debug)"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:build"
+
+[tasks."build:release"]
+alias = "build-release"
+description = "Build all packages (release)"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:build-release"
+
+[tasks."build:wasm"]
+alias = "build-wasm"
+description = "Build foundation_nostd across the full wasm target matrix"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:build-wasm-matrix"
+
+[tasks."build:demos"]
+alias = "build-demos"
+description = "Show migration help for build-demos"
+run = "make build-demos"
+
+[tasks."build:test-directory"]
+description = "Show migration help for build-test-directory"
+run = "make build-test-directory"
+
+[tasks."build:tests"]
+alias = "build-tests"
+description = "Show migration help for build-tests"
+run = "make build-tests"
+
+[tasks."build:target-test"]
+alias = "build-target-test"
+description = "Show migration help for build-target-test"
+run = "make build-target-test"
+
+[tasks."ci:linux"]
+description = "Run the full CI pipeline (fmt, build, clippy, test, wasm) inside the Linux CI image, mounting the repo so it uses the latest code. Usage: mise run ci:linux -- <package> (default: all packages)."
+run = """
+cargo run --locked --profile uat -p foundation_ci -- linux "${1:-${PACKAGE:-all}}"
+"""
+
+[tasks.clean]
+description = "Clean all build artifacts"
+run = """
+echo "Cleaning build artifacts..."
+cargo clean
+echo "✓ Clean complete"
+"""
+
+# =============================================================================
+# Tasks - Testing
+# =============================================================================
+
+[tasks.test]
+description = "Run tests for all listed packages"
+run = """
+#!/usr/bin/env bash
+PACKAGES="ewe_platform foundations_ext foundations_jsnostd foundations_nostd ewe_trace ewe_async_utils ewe_channels ewe_domain ewe_devserver ewe_domain_server ewe_html ewe_html_macro ewe_mem ewe_routing ewe_spawn ewe_spawn ewe_template_macro ewe_templates ewe_temple ewe_watch_utils ewe_watchers ewe_web"
+for pkg in $PACKAGES; do
+    cargo test --package "$pkg"
+done
+"""
+
+[tasks."test:all"]
+alias = "test-all"
+description = "Run all tests (unit + integration)"
+depends = ["test:unit", "test:integration"]
+run = 'echo "✓ All tests passed"'
+
+[tasks."test:unit"]
+alias = "test-unit"
+description = "Run only unit tests (fast, in-crate tests)"
+run = """
+echo "Running unit tests..."
+cargo test --lib --all
+echo "✓ Unit tests passed"
+"""
+
+[tasks."test:integration"]
+alias = "test-integration"
+description = "Run workspace-level integration tests"
+run = """
+echo "Running integration tests..."
+cargo test --package ewe_platform_tests
+echo "✓ Integration tests passed"
+"""
+
+[tasks."test:quick"]
+alias = "test-quick"
+description = "Quick smoke test (fast feedback)"
+run = """
+echo "Running quick smoke tests..."
+cargo test --package foundation_nostd --lib
+echo "✓ Quick tests passed"
+"""
+
+[tasks.nextest]
+description = "Run all tests with cargo-nextest via bacon"
+run = "bacon -j nextest"
+
+[tasks."test:foundation-core"]
+alias = "test-foundation-core"
+description = "Run foundation_core tests via bacon + nextest"
+run = "bacon -j test_foundation_core"
+
+# =============================================================================
+# Tasks - Cloudflare Testing (R2, D1)
+# =============================================================================
+
+[tasks."cf:login"]
+description = "Authenticate with Cloudflare"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:login"
+
+[tasks."cf:whoami"]
+description = "Check Cloudflare authentication status"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:whoami"
+
+[tasks."cf:list"]
+description = "List D1 databases and R2 buckets"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:list"
+
+[tasks."cf:start"]
+description = "Start wrangler dev for local testing (background)"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:start"
+
+[tasks."cf:stop"]
+description = "Stop wrangler background process"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:stop"
+
+[tasks."test:cf"]
+description = "Run all Cloudflare integration tests (auto-starts wrangler)"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:test"
+
+[tasks."test:cf:r2"]
+description = "Run R2 blobstore tests (auto-starts wrangler)"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:test:r2"
+
+[tasks."test:cf:d1"]
+description = "Run D1 kvstore tests (auto-starts wrangler)"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:test:d1"
+
+[tasks."test:vfs:nfs"]
+description = "Run VFS NFS adapter tests via valtron"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:test-nfs"
+
+[tasks."test:vfs:cf:r2"]
+description = "Run VFS R2Delta integration tests via valtron (auto-starts wrangler)"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:test:vfs:r2"
+
+[tasks."test:vfs:cf:d1"]
+description = "Run VFS D1Delta integration tests via valtron (auto-starts wrangler)"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:test:vfs:d1"
+
+[tasks."test:vfs:cf"]
+description = "Run all VFS Cloudflare integration tests (D1 + R2 via valtron)"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:test:vfs"
+
+[tasks."cf:d1:create"]
+description = "Create a new D1 database"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:d1:create"
+
+[tasks."cf:d1:migrate"]
+description = "Run D1 migrations"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:d1:migrate"
+
+[tasks."cf:r2:create"]
+description = "Create a new R2 bucket"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:r2:create"
+
+[tasks."cf:r2:ls"]
+description = "List objects in an R2 bucket"
+run = "cargo run --locked --profile uat -p foundation_ci --features cloudflare-objects -- task run cf:r2:ls"
+
+[tasks."cf:env"]
+description = "Show Cloudflare environment configuration"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run cf:env"
+
+# --- Local AWS KMS emulator (moto) ---
+
+[tasks."kms:moto"]
+description = "Run the local AWS KMS test against moto (--keep-running leaves it up)"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+exec bash infrastructure/kms/test/run.sh "$@"
+"""
+
+# --- llama-server Testing Infrastructure ---
+
+[tasks."llama:server:build"]
+description = "Build llama-server via build.rs (places binary at support/bin/llama-server)"
+run = """
+LLAMA_SERVER_BUILD=1 cargo build --package foundation_ai --lib
+echo "llama-server built at $PROJECT_ROOT/support/bin/llama-server"
+ls -lh "$PROJECT_ROOT/support/bin/llama-server"
+"""
+
+[tasks."llama:server:clean"]
+description = "Clean llama-server build artifacts (both CMake and support/bin)"
+run = """
+#!/usr/bin/env bash
+if [ -d "$LLAMA_DIR/build" ]; then
+    echo "Cleaning llama.cpp build directory..."
+    rm -rf "$LLAMA_DIR/build"
+fi
+if [ -f "$PROJECT_ROOT/support/bin/llama-server" ]; then
+    echo "Removing support/bin/llama-server..."
+    rm -f "$PROJECT_ROOT/support/bin/llama-server"
+fi
+echo "Clean complete"
+"""
+
+[tasks."llama:server:version"]
+description = "Show llama-server version and build info"
+run = """
+#!/usr/bin/env bash
+SERVER_BIN="$PROJECT_ROOT/support/bin/llama-server"
+
+if [ ! -f "$SERVER_BIN" ]; then
+    echo "ERROR: llama-server not found at $SERVER_BIN"
+    echo "Run: mise run llama:server:build"
+    exit 1
+fi
+
+"$SERVER_BIN" --version
+"""
+
+[tasks."llama:test-model:download"]
+description = "Download a small GGUF test model ($LLAMA_TEST_MODEL_DESC)"
+run = """
+#!/usr/bin/env bash
+set -e
+
+mkdir -p "$LLAMA_TEST_MODEL_DIR"
+
+if [ -f "$LLAMA_TEST_MODEL_FILE" ]; then
+    echo "Test model already exists at: $LLAMA_TEST_MODEL_FILE"
+    ls -lh "$LLAMA_TEST_MODEL_FILE"
+    exit 0
+fi
+
+echo "Downloading $LLAMA_TEST_MODEL_DESC..."
+curl -L -o "$LLAMA_TEST_MODEL_FILE" "$LLAMA_TEST_MODEL_URL"
+
+echo "Model downloaded to: $LLAMA_TEST_MODEL_FILE"
+ls -lh "$LLAMA_TEST_MODEL_FILE"
+"""
+
+[tasks."llama:test-model:path"]
+description = "Print the path to the test model file"
+run = """
+#!/usr/bin/env bash
+echo "$LLAMA_TEST_MODEL_FILE"
+"""
+
+[tasks."llama:server:start"]
+description = "Start llama-server with test model in background"
+run = """
+#!/usr/bin/env bash
+set -e
+
+SERVER_BIN="$PROJECT_ROOT/support/bin/llama-server"
+
+PORT="${LLAMA_SERVER_PORT:-8999}"
+LOG_FILE="$PROJECT_ROOT/llama-server-test.log"
+
+# Validate prerequisites
+if [ ! -f "$SERVER_BIN" ]; then
+    echo "ERROR: llama-server not found at $SERVER_BIN"
+    echo "Run: mise run llama:server:build"
+    exit 1
+fi
+
+if [ ! -f "$LLAMA_TEST_MODEL_FILE" ]; then
+    echo "ERROR: test model not found at $LLAMA_TEST_MODEL_FILE"
+    echo "Run: mise run llama:test-model:download"
+    exit 1
+fi
+
+# Kill any existing server
+pkill -f "llama-server.*--port $PORT" 2>/dev/null || true
+sleep 1
+
+echo "Starting llama-server on port $PORT..."
+echo "Model: $LLAMA_TEST_MODEL_FILE"
+echo "Log:   $LOG_FILE"
+
+"$SERVER_BIN" \\
+    --model "$LLAMA_TEST_MODEL_FILE" \\
+    --host 127.0.0.1 \\
+    --port "$PORT" \\
+    --api-key "test-api-key-123" \\
+    --threads 4 \\
+    --ctx-size 2048 \\
+    --batch-size 512 \\
+    --ubatch-size 256 \\
+    --no-webui \\
+    --log-disable \\
+    > "$LOG_FILE" 2>&1 &
+
+SERVER_PID=$!
+echo "llama-server PID: $SERVER_PID"
+echo "$SERVER_PID" > /tmp/llama-server-test.pid
+
+# Wait for server to be ready
+echo "Waiting for llama-server to be ready..."
+for i in $(seq 1 60); do
+    if curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:$PORT/health" | grep -q "200"; then
+        echo "llama-server is ready on port $PORT (PID: $SERVER_PID)"
+        exit 0
+    fi
+    sleep 1
+done
+
+echo "ERROR: llama-server failed to start within 60 seconds"
+echo "=== Last 50 lines of log ==="
+tail -50 "$LOG_FILE"
+kill "$SERVER_PID" 2>/dev/null || true
+exit 1
+"""
+
+[tasks."llama:server:stop"]
+description = "Stop llama-server background process"
+run = """
+#!/usr/bin/env bash
+if [ -f /tmp/llama-server-test.pid ]; then
+    PID=$(cat /tmp/llama-server-test.pid)
+    if kill -0 "$PID" 2>/dev/null; then
+        echo "Stopping llama-server (PID: $PID)..."
+        kill "$PID"
+        wait "$PID" 2>/dev/null || true
+        echo "llama-server stopped"
+    else
+        echo "llama-server (PID: $PID) is not running"
+    fi
+    rm -f /tmp/llama-server-test.pid
+else
+    echo "No llama-server PID file found"
+    pkill -f "llama-server.*--port" 2>/dev/null || true
+    echo "Killed any remaining llama-server processes"
+fi
+"""
+
+[tasks."llama:server:status"]
+description = "Check if llama-server is running and healthy"
+run = """
+#!/usr/bin/env bash
+PORT="${LLAMA_SERVER_PORT:-8999}"
+
+if [ -f /tmp/llama-server-test.pid ]; then
+    PID=$(cat /tmp/llama-server-test.pid)
+    if kill -0 "$PID" 2>/dev/null; then
+        echo "llama-server is running (PID: $PID)"
+    else
+        echo "llama-server PID $PID is not running"
+    fi
+else
+    echo "No PID file found"
+fi
+
+echo "Checking health endpoint..."
+STATUS=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:$PORT/health" 2>/dev/null || echo "000")
+echo "Health status: $STATUS"
+
+if [ "$STATUS" = "200" ]; then
+    curl -s "http://127.0.0.1:$PORT/health" | head -5
+fi
+"""
+
+[tasks."test:llama-server"]
+description = "Run all llama-server integration tests (auto-starts/stops server)"
+run = """
+#!/usr/bin/env bash
+set -e
+
+echo "=== llama-server Integration Tests ==="
+echo ""
+
+# Start server
+mise run llama:server:start
+trap 'mise run llama:server:stop' EXIT
+
+# Run tests
+export LLAMA_SERVER_TEST=1
+export LLAMA_SERVER_URL="http://127.0.0.1:${LLAMA_SERVER_PORT:-8999}"
+export LLAMA_SERVER_API_KEY="test-api-key-123"
+
+echo ""
+echo "=== Running OpenAI Provider Tests ==="
+cargo test --package foundation_ai --test openai_provider -- --ignored ${NO_CAPTURE} ${TARGET_TEST}
+
+echo ""
+echo "=== Running Responses Provider Tests ==="
+cargo test --package foundation_ai --test openai_responses_provider -- --ignored ${NO_CAPTURE} ${TARGET_TEST}
+
+echo ""
+echo "All llama-server integration tests passed"
+"""
+
+[tasks."test:llama-server:chat"]
+description = "Run Chat Completions API tests against llama-server"
+run = """
+#!/usr/bin/env bash
+set -e
+
+mise run llama:server:start
+trap 'mise run llama:server:stop' EXIT
+
+export LLAMA_SERVER_TEST=1
+export LLAMA_SERVER_URL="http://127.0.0.1:${LLAMA_SERVER_PORT:-8999}"
+export LLAMA_SERVER_API_KEY="test-api-key-123"
+
+cargo test --package foundation_ai --test openai_provider -- --ignored ${NO_CAPTURE} ${TARGET_TEST}
+"""
+
+[tasks."test:llama-server:responses"]
+description = "Run Responses API tests against llama-server"
+run = """
+#!/usr/bin/env bash
+set -e
+
+mise run llama:server:start
+trap 'mise run llama:server:stop' EXIT
+
+export LLAMA_SERVER_TEST=1
+export LLAMA_SERVER_URL="http://127.0.0.1:${LLAMA_SERVER_PORT:-8999}"
+export LLAMA_SERVER_API_KEY="test-api-key-123"
+
+cargo test --package foundation_ai --test openai_responses_provider -- --ignored ${NO_CAPTURE} ${TARGET_TEST}
+"""
+
+# --- Foundation NoStd Testing ---
+
+[tasks."test:nostd"]
+alias = "test-nostd"
+description = "All foundation_nostd tests"
+depends = ["test:nostd:unit", "test:nostd:integration"]
+run = 'echo "✓ All foundation_nostd tests passed"'
+
+[tasks."test:nostd:unit"]
+alias = "test-nostd-unit"
+description = "Run foundation_nostd unit tests"
+run = """
+echo "Running foundation_nostd unit tests..."
+cargo test --package foundation_nostd --lib
+echo "✓ foundation_nostd unit tests passed"
+"""
+
+[tasks."test:nostd:integration"]
+alias = "test-nostd-integration"
+description = "Run foundation_nostd integration tests"
+run = """
+echo "Running foundation_nostd integration tests..."
+cargo test --package ewe_platform_tests --lib
+echo "✓ foundation_nostd integration tests passed"
+"""
+
+[tasks."test:nostd:std"]
+description = "Run foundation_nostd tests with std feature"
+run = """
+echo "Running tests with std feature..."
+cargo test --package foundation_nostd --features std
+cargo test --package foundation_testing
+"""
+
+[tasks."test:nostd:no-std"]
+description = "Run foundation_nostd tests in no_std mode"
+run = """
+echo "Running tests in no_std mode..."
+cargo test --package foundation_nostd --no-default-features
+"""
+
+[tasks."test:nostd:docs"]
+description = "Run foundation_nostd documentation tests"
+run = """
+echo "Running documentation tests..."
+cargo test --package foundation_nostd --doc
+cargo test --package foundation_testing --doc
+"""
+
+[tasks."test:nostd:stress"]
+description = "Run foundation_nostd stress tests"
+run = """
+echo "Running stress tests..."
+cargo test --package foundation_testing --release -- stress
+"""
+
+[tasks."test:wasm-testbed:browser"]
+alias = "test-wasm-testbed-browser"
+description = "Owned #[wasm_test] harness e2e in headless Chromium (pure-Rust CDP driver)"
+depends = ["test:browsers:chromium"]
+run = """
+echo "Owned wasm-testbed sample in the browser (headless chromium)..."
+cargo run -p foundation_testbed --no-default-features --features wasm --profile uat --bin wasm-testbed -- browser backends/foundation_testbed/integration/module --filter passes --headless
+echo "foundation_core valtron wasm tests in the browser (headless chromium)..."
+cargo run -p foundation_testbed --no-default-features --features wasm --profile uat --bin wasm-testbed -- browser backends/foundation_core/integration/wasm_tests --headless
+echo "✓ owned browser harness green"
+"""
+
+[tasks."test:wasm-testbed:wrangler"]
+alias = "test-wasm-testbed-wrangler"
+description = "Cloudflare D1/R2/KV wasm stores on the real bindings (`wrangler dev --local`, no stub) — spec 70 feature 76"
+run = """
+echo "Cloudflare wasm stores on the real D1, R2 and KV bindings..."
+cargo run -p foundation_testbed --no-default-features --features wasm --profile uat --bin wasm-testbed -- test bindgen-wrangler backends/foundation_db/integration/wasm_cf
+echo "✓ real-binding wasm stores green"
+"""
+
+[tasks."test:wasm-testbed:wrangler-netio"]
+alias = "test-wasm-testbed-wrangler-netio"
+description = "The Durable Object stub client on the real local bindings (`wrangler dev --local`) — spec 85 T5"
+run = """
+echo "Durable Object stub client on the real local bindings..."
+cargo run -p foundation_testbed --no-default-features --features wasm --profile uat --bin wasm-testbed -- test bindgen-wrangler backends/foundation_netio/integration/wasm_cf
+echo "✓ Durable Object stub client green"
+"""
+
+[tasks."test:nostd:wasm"]
+alias = "test-nostd-wasm"
+description = "WASM compilation tests for foundation_nostd"
+depends = ["test:nostd:wasm:build", "test:nostd:wasm:verify"]
+run = 'echo "✓ WASM tests complete"'
+
+[tasks."test:nostd:wasm:build"]
+alias = "test-nostd-wasm-build"
+description = "Build foundation_nostd for WASM targets"
+run = """
+# Cranelift cannot emit wasm32; the mise env sets it for fast dev builds.
+export CARGO_PROFILE_DEV_CODEGEN_BACKEND=llvm
+echo "Building foundation_nostd for WASM (no_std)..."
+cargo build --package foundation_nostd --target wasm32-unknown-unknown --no-default-features
+echo "Building foundation_nostd for WASM (with std)..."
+cargo build --package foundation_nostd --target wasm32-unknown-unknown --features std
+echo "Building foundation_nostd for WASM (release)..."
+cargo build --package foundation_nostd --target wasm32-unknown-unknown --release --no-default-features
+echo "✓ WASM builds successful"
+"""
+
+[tasks."test:nostd:wasm:verify"]
+alias = "test-nostd-wasm-verify"
+description = "Verify WASM artifacts"
+run = """
+echo "Verifying WASM artifacts..."
+ls -lh target/wasm32-unknown-unknown/debug/deps/libfoundation_nostd*.rlib | head -1
+ls -lh target/wasm32-unknown-unknown/release/deps/libfoundation_nostd*.rlib | head -1
+echo "✓ WASM artifacts verified"
+echo "See specifications/04-condvar-primitives/WASM_TESTING_REPORT.md for details"
+"""
+
+# --- WASM Testing ---
+
+[tasks."test:wasm"]
+alias = "test-wasm"
+description = "WASM compilation tests (build + verify)"
+depends = ["test:wasm:build", "test:wasm:verify"]
+run = 'echo "✓ WASM tests complete"'
+
+[tasks."test:wasm:build"]
+description = "Build foundation_nostd for all WASM configurations"
+run = """
+# Cranelift cannot emit wasm32; the mise env sets it for fast dev builds.
+export CARGO_PROFILE_DEV_CODEGEN_BACKEND=llvm
+echo "Building foundation_nostd for WASM (no_std)..."
+cargo build --package foundation_nostd --target wasm32-unknown-unknown --no-default-features
+echo "Building foundation_nostd for WASM (with std)..."
+cargo build --package foundation_nostd --target wasm32-unknown-unknown --features std
+echo "Building foundation_nostd for WASM (release)..."
+cargo build --package foundation_nostd --target wasm32-unknown-unknown --release --no-default-features
+echo "✓ WASM builds successful"
+"""
+
+[tasks."test:wasm:verify"]
+description = "Verify WASM artifacts exist"
+run = """
+echo "Verifying WASM artifacts..."
+ls -lh target/wasm32-unknown-unknown/debug/deps/libfoundation_nostd*.rlib | head -1
+ls -lh target/wasm32-unknown-unknown/release/deps/libfoundation_nostd*.rlib | head -1
+echo "✓ WASM artifacts verified"
+"""
+
+[tasks."test:wasm:matrix"]
+description = "Build agentic crates across the full wasm target matrix (uu, emscripten, wasip1, wasip2)"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+export CARGO_PROFILE_DEV_CODEGEN_BACKEND=llvm
+echo "Verifying wasm target matrix..."
+for target in wasm32-unknown-unknown wasm32-unknown-emscripten wasm32-wasip1 wasm32-wasip2; do
+  echo "  → foundation_compact ($target)"
+  cargo check --package foundation_compact --target "$target"
+done
+echo "  → foundation_wasm --features wasi (wasm32-wasip1)"
+cargo check --package foundation_wasm --features wasi --target wasm32-wasip1
+echo "  → foundation_ai (wasm32-wasip1)"
+cargo check --package foundation_ai --target wasm32-wasip1
+echo "✓ Wasm target matrix verified (4 targets)"
+"""
+
+# =============================================================================
+# Tasks - Code Quality
+# =============================================================================
+
+[tasks.check]
+description = "Check code compiles"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:check"
+
+[tasks.clippy]
+description = "Run clippy with strict lints (zero warnings)"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:clippy"
+
+[tasks.fmt]
+alias = "lint"
+description = "Format all code with rustfmt"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:fmt"
+
+[tasks."fmt:check"]
+alias = "fmt-check"
+description = "Check if code is properly formatted"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:fmt-check"
+
+[tasks.audit]
+description = "Run cargo security audit"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:audit"
+
+[tasks.quality]
+description = "Run all quality checks (fmt + clippy + unit tests)"
+depends = ["fmt:check", "clippy", "test:unit"]
+run = 'echo "✓ All quality checks passed"'
+
+[tasks.verify]
+alias = "verify-all"
+description = "Full verification (quality + all tests)"
+depends = ["quality", "test:all"]
+run = 'echo "✓ Full verification passed"'
+
+# =============================================================================
+# Tasks - Benchmarking
+# =============================================================================
+
+[tasks.bench]
+alias = "bench-all"
+description = "Run all Criterion benchmarks"
+run = """
+echo "Running Criterion benchmarks..."
+cargo bench
+echo "✓ Benchmarks complete"
+echo "Results: target/criterion/report/index.html"
+"""
+
+[tasks."bench:condvar"]
+alias = "bench-condvar"
+description = "Run CondVar-specific benchmarks"
+run = """
+echo "Running CondVar benchmarks..."
+cargo bench --bench condvar_bench
+echo "✓ CondVar benchmarks complete"
+"""
+
+[tasks."bench:nostd"]
+description = "Run foundation_testing benchmarks"
+run = """
+echo "Running foundation_testing benchmarks..."
+cargo bench --package foundation_testing
+"""
+
+# =============================================================================
+# Tasks - Documentation
+# =============================================================================
+
+[tasks.doc]
+description = "Generate Rust documentation"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:doc"
+
+[tasks."doc:open"]
+alias = "doc-open"
+description = "Generate and open documentation in browser"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:doc-open"
+
+[tasks."doc:nostd"]
+alias = "doc-nostd"
+description = "Generate and open foundation_nostd documentation"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:doc-nostd"
+
+# =============================================================================
+# Tasks - Development Helpers
+# =============================================================================
+
+[tasks.sandbox]
+description = "Run ewe_platform sandbox binary"
+run = "cargo run --profile dev --bin ewe_platform sandbox"
+
+[tasks."sandbox:krun"]
+description = "Build the sandbox command and sign the libkrun runner on macOS"
+run = """
+set -euo pipefail
+cargo build -p foundation_sandbox --profile uat --features cli,libkrun,libkrun-runner \
+  --bin agent_sandbox
+cargo_target=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
+mkdir -p target/sandbox
+cp "$cargo_target/uat/agent_sandbox" target/sandbox/agent_sandbox
+if [ "$(uname -s)" = "Darwin" ]; then
+  codesign --entitlements backends/foundation_sandbox/hvf-entitlements.plist --force -s - target/sandbox/agent_sandbox
+fi
+"""
+
+[tasks."sandbox:slave"]
+description = "Build the static sandbox slave programs for both Linux architectures"
+# The slave has the control and firecracker features, so a slave in a nested
+# host can also serve the control plane (spec 77 feature 11, section 6.1). The
+# build has no TLS provider: artifacts-remote is off.
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
+cargo_target=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
+mkdir -p target/sandbox
+for arch in x86_64 aarch64; do
+  target="$arch-unknown-linux-musl"
+  RUSTFLAGS="-C linker=rust-lld -C link-self-contained=yes" \
+    cargo build -p foundation_sandbox --bin agent_sandbox --profile agent \
+      --no-default-features --features slave,cli,control,firecracker --target "$target"
+  cp "$cargo_target/$target/agent/agent_sandbox" "target/sandbox/agent_sandbox-$arch"
+done
+"""
+
+[tasks."sandbox:worker-image"]
+description = "Build the static slave and copy the amd64 program into the Worker image context"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+mise run sandbox:slave
+# Cloudflare containers are linux/amd64.
+cp target/sandbox/agent_sandbox-x86_64 infrastructure/sandbox_worker/agent_sandbox
+"""
+
+[tasks."sandbox:slave-image"]
+description = "Build the one-file donor image from the static amd64 slave"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+mise run sandbox:slave
+version=$(python3 -c "import tomllib; print(tomllib.load(open('backends/foundation_sandbox/Cargo.toml', 'rb'))['package']['version'])")
+build_dir=$(mktemp -d)
+trap 'rm -rf "${build_dir}"' EXIT
+cp target/sandbox/agent_sandbox-x86_64 "${build_dir}/agent_sandbox"
+docker build --platform linux/amd64 \
+  -f infrastructure/sandbox_worker/images/agent-slave/Dockerfile \
+  -t "ewe/agent_sandbox:${version}" \
+  "${build_dir}"
+docker image inspect "ewe/agent_sandbox:${version}" >/dev/null
+echo "ewe/agent_sandbox:${version}"
+"""
+
+[tasks."sandbox:product-dockerfile"]
+description = "Write Dockerfile.product from the template and the two pinned images"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+tools=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['cloudflare_sandbox_tools_image'])")
+base=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['product_base_image'])")
+version=$(python3 -c "import tomllib; print(tomllib.load(open('backends/foundation_sandbox/Cargo.toml', 'rb'))['package']['version'])")
+python3 - "${tools}" "${base}" <<'PY'
+import re
+import sys
+
+for name, value in zip(
+    ("cloudflare_sandbox_tools_image", "product_base_image"), sys.argv[1:]
+):
+    if not re.search(r"@sha256:[0-9a-f]{64}$", value):
+        sys.exit(
+            f"ci/sandbox.toml: {name} has no digest; resolve it with "
+            "`docker buildx imagetools inspect`"
+        )
+PY
+sed \
+  -e "s|@SANDBOX_TOOLS_IMAGE@|${tools}|g" \
+  -e "s|@SLAVE_IMAGE@|ewe/agent_sandbox:${version}|g" \
+  -e "s|@BASE_IMAGE@|${base}|g" \
+  infrastructure/sandbox_worker/Dockerfile.product.in \
+  > infrastructure/sandbox_worker/Dockerfile.product
+echo "infrastructure/sandbox_worker/Dockerfile.product"
+"""
+
+[tasks."sandbox:nested-image"]
+description = "Build the nested host image with the versions of ci/sandbox.toml"
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+version=$(grep -E '^firecracker_version = ' backends/foundation_sandbox/specs/firecracker-release.toml | cut -d '"' -f 2)
+sha=$(grep -E '^firecracker_x86_64_sha256 = ' backends/foundation_sandbox/specs/firecracker-release.toml | cut -d '"' -f 2)
+docker build \
+  --platform linux/amd64 \
+  --build-arg "FIRECRACKER_VERSION=${version}" \
+  --build-arg "FIRECRACKER_SHA256=${sha}" \
+  -t ewe/sandbox-nested:latest \
+  infrastructure/sandbox_nested_image
+"""
+
+[tasks.bacon]
+description = "Start bacon with bacon-ls job for IDE integration"
+run = "bacon -j bacon-ls"
+
+[tasks.publish]
+description = "Publish explicitly selected packages to crates.io"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run workspace:publish"
+
+# =============================================================================
+# Tasks - Assets (from assets/public/Makefile)
+# =============================================================================
+
+[tasks."assets:wat"]
+description = "Regenerate WAT from intro WASM binary"
+dir = "assets/public"
+run = """
+rm -f intro.wat
+wasm2wat intro.wasm > intro.wat
+"""
+
+# =============================================================================
+# Tasks - Examples (from examples/todo/Makefile)
+# =============================================================================
+
+[tasks."examples:todo:serve"]
+description = "Serve todo example on localhost:8080"
+dir = "examples/todo"
+run = "localserver ./web 8080"
+
+[tasks."examples:todo:tailwind"]
+description = "Watch and rebuild Tailwind CSS for todo example"
+dir = "examples/todo"
+run = "npx tailwindcss -i ./web/css/main.tailwind -o ./web/css/main.css --watch"
+
+# =============================================================================
+# Tasks - Foundation NoStd (from backends/foundation_nostd/Makefile)
+# =============================================================================
+
+[tasks."nostd:build"]
+description = "Build foundation_nostd and foundation_testing"
+run = """
+echo "Building all packages..."
+cargo build --package foundation_nostd
+cargo build --package foundation_testing
+"""
+
+[tasks."nostd:build-wasm"]
+description = "Build foundation_nostd for WASM target (no_std)"
+run = """
+echo "Building for WASM target..."
+cargo build --package foundation_nostd --target wasm32-unknown-unknown --no-default-features
+"""
+
+[tasks."nostd:clippy"]
+description = "Run clippy on foundation_nostd and foundation_testing"
+run = """
+echo "Running clippy..."
+cargo clippy --package foundation_nostd --features std -- -D warnings
+cargo clippy --package foundation_testing -- -D warnings
+"""
+
+[tasks."nostd:fmt"]
+description = "Format foundation_nostd and foundation_testing"
+run = """
+echo "Formatting code..."
+cargo fmt --package foundation_nostd
+cargo fmt --package foundation_testing
+"""
+
+[tasks."nostd:fmt-check"]
+description = "Check formatting for foundation_nostd and foundation_testing"
+run = """
+echo "Checking code formatting..."
+cargo fmt --package foundation_nostd -- --check
+cargo fmt --package foundation_testing -- --check
+"""
+
+[tasks."nostd:quality"]
+description = "Run all quality checks for foundation_nostd"
+depends = ["nostd:fmt-check", "nostd:clippy", "test:nostd:std"]
+run = 'echo "✓ All quality checks passed"'
+
+# =============================================================================
+# Tasks - Help
+# =============================================================================
+
+[tasks."sys:install-testbed"]
+description = "Install testbed dependencies (auto-detects Debian / Ubuntu / Arch Linux)"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run toolchain:install-testbed"
+
+[tasks."sys:arch:testbed"]
+description = "Install testbed dependencies on Arch Linux (yay or sudo pacman)"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run toolchain:install-testbed --distribution arch"
+
+[tasks."sys:debian:testbed"]
+description = "Install testbed dependencies on Debian (apt)"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run toolchain:install-testbed --distribution debian"
+
+[tasks."sys:ubuntu:testbed"]
+description = "Install testbed dependencies on Ubuntu (apt)"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run toolchain:install-testbed --distribution ubuntu"
+
+[tasks."sys:arch:quickemu"]
+description = "Install quickemu (for macOS VM image creation) on Arch Linux"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run toolchain:install-quickemu --distribution arch"
+
+[tasks."sys:debian:quickemu"]
+description = "Install quickemu on Debian/Ubuntu (for macOS VM image creation)"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run toolchain:install-quickemu --distribution debian"
+
+[tasks."macos:create-image"]
+description = "Create a macOS VM image using quickget (downloads from Apple CDN)"
+run = "cargo run --locked --profile uat -p foundation_ci -- task run images:download-macos"
+
+[tasks.help]
+description = "Show help message with all available tasks"
+run = """
+echo "EWE Platform - mise Tasks"
+echo ""
+echo "Usage: mise run <task>"
+echo ""
+echo "Setup:"
+echo "  setup              Install all dev tools and WASM targets"
+echo "  setup:tools        Install rustfmt, clippy, cargo-nextest, etc."
+echo "  setup:wasm         Install WASM targets"
+echo "  setup:cloudflare   Install Cloudflare tools (wrangler, miniflare)"
+echo "  setup:android      Install Android NDK (r27) + Rust Android targets"
+echo "  setup:windows      Install mingw-w64 + Rust Windows target"
+echo "  setup:check        Verify installed tools"
+echo ""
+echo "System (Linux testbed dependencies):"
+echo "  sys:install-testbed  Auto-detect distro and install testbed deps"
+echo "  sys:arch:testbed     Arch Linux — QEMU + SPICE + OVMF (yay/pacman)"
+echo "  sys:debian:testbed   Debian — QEMU + SPICE + OVMF (apt)"
+echo "  sys:ubuntu:testbed   Ubuntu — QEMU + SPICE + OVMF (apt)"
+echo "  sys:arch:quickemu    Arch Linux — install quickemu for macOS images"
+echo "  sys:debian:quickemu  Debian/Ubuntu — install quickemu for macOS images"
+echo "  macos:create-image   Create macOS VM image (usage: macos:create-image <version>)"
+echo ""
+echo "Cloudflare (R2, D1):"
+echo "  cf:login           Authenticate with Cloudflare"
+echo "  cf:whoami          Check authentication status"
+echo "  cf:list            List D1 databases and R2 buckets"
+echo "  cf:start           Start wrangler dev for local testing"
+echo "  cf:stop            Stop wrangler background process"
+echo "  cf:env             Show Cloudflare environment config"
+echo "  cf:d1:create       Create a new D1 database"
+echo "  cf:d1:migrate      Run D1 migrations"
+echo "  cf:r2:create       Create a new R2 bucket"
+echo "  cf:r2:ls           List objects in R2 bucket"
+echo ""
+echo "Testing:"
+echo "  test:all           Run all tests (unit + integration)"
+echo "  test:unit          Run only unit tests (fast)"
+echo "  test:integration   Run only integration tests"
+echo "  test:cf            Run all Cloudflare tests (auto-starts wrangler)"
+echo "  test:cf:r2         Run R2 blobstore tests (auto-starts wrangler)"
+echo "  test:cf:d1         Run D1 kvstore tests (auto-starts wrangler)"
+echo "  test:quick         Quick smoke test"
+echo "  test:nostd         All foundation_nostd tests"
+echo "  test:wasm          WASM compilation tests"
+echo ""
+echo "llama-server Testing:"
+echo "  llama:server:build     Build llama-server via build.rs"
+echo "  llama:server:clean     Clean llama-server build artifacts"
+echo "  llama:server:version   Show llama-server version"
+echo "  llama:server:start     Start llama-server with test model"
+echo "  llama:server:stop      Stop llama-server background process"
+echo "  llama:server:status    Check llama-server health"
+echo "  llama:test-model:download  Download GGUF test model (~370MB)"
+echo "  test:llama-server      Run all llama-server integration tests"
+echo "  test:llama-server:chat Run Chat Completions tests"
+echo "  test:llama-server:responses  Run Responses API tests"
+echo ""
+echo "Benchmarking:"
+echo "  bench              Run all benchmarks"
+echo "  bench:condvar      Run CondVar benchmarks only"
+echo ""
+echo "Quality:"
+echo "  quality            Run fmt-check + clippy + unit tests"
+echo "  verify-all         Full verification (quality + all tests)"
+echo "  clippy             Run clippy (zero warnings)"
+echo "  fmt                Format code"
+echo "  fmt-check          Check if code is formatted"
+echo "  audit              Security audit"
+echo ""
+echo "Build:"
+echo "  build:all          Build all packages (debug)"
+echo "  build:release      Build all packages (release)"
+echo "  build:wasm         Build for WASM"
+echo "  clean              Clean build artifacts"
+echo ""
+echo "Documentation:"
+echo "  doc                Generate documentation"
+echo "  doc:open           Generate and open documentation"
+echo "  doc:nostd          Open foundation_nostd docs"
+echo ""
+echo "Development:"
+echo "  nextest            Run with bacon nextest"
+echo "  sandbox            Run ewe_platform sandbox"
+echo "  bacon              Start bacon language server"
+echo ""
+echo "Zed:"
+echo "  zed:rust-analyzer  Convert rust-analyzer.toml to .zed/settings.json"
+echo ""
+echo "Full task list: mise tasks"
+"""
+
+# =============================================================================
+# Tasks - Zed Editor
+# =============================================================================
+
+[tasks."zed:rust-analyzer"]
+description = "Convert rust-analyzer.toml to .zed/settings.json"
+run = """
+echo "Converting rust-analyzer.toml to Zed format..."
+python3 scripts/convert-rust-analyzer-config.py
+"""

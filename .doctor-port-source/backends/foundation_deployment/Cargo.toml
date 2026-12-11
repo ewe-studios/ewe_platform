@@ -1,0 +1,79 @@
+[package]
+description = "Foundation deployment providers for multi-cloud deployments"
+keywords = [
+    "ewe-platform",
+    "deployment",
+    "cloud",
+    "infrastructure",
+]
+name = "foundation_deployment"
+version = "0.0.8"
+
+[package.authors]
+workspace = true
+
+[package.edition]
+workspace = true
+
+[package.license]
+workspace = true
+
+[package.repository]
+workspace = true
+
+[package.rust-version]
+workspace = true
+
+[dependencies]
+base85rs = "0.1"
+bytes = "1"
+futures-core = "0.3"
+# `StreamExt` (`.next().await`) for the async body streams in providers/common/body.rs.
+futures-lite = { version = "2", default-features = false, features = ["alloc"] }
+http = "1.4.0"
+regex = "1.10"
+sha2 = { workspace = true }
+foundation_api_common = { workspace = true }
+foundation_compact = { path = "../foundation_compact", version = "0.2.7" }
+foundation_core = { path = "../foundation_core", version = "0.0.27" }
+foundation_context = { path = "../foundation_context", version = "0.0.5" }
+foundation_netio = { path = "../foundation_netio", version = "0.0.20", features = ["ssl", "multi"] }
+foundation_db = { workspace = true, features = ["turso", "d1", "r2"] }
+foundation_macros = { workspace = true }
+
+[dependencies.chrono]
+workspace = true
+
+[dependencies.derive_more]
+workspace = true
+
+
+[dependencies.serde]
+workspace = true
+
+[dependencies.serde_json]
+workspace = true
+
+[dependencies.tracing]
+workspace = true
+
+[dev-dependencies]
+tracing-subscriber = "0.3"
+tracing-test = "0.2"
+
+# `SimulatedClock` for the clock-injection test (spec 70 feature 134).
+[dev-dependencies.foundation_core]
+path = "../foundation_core"
+version = "0.0.27"
+features = ["test-clock"]
+
+[features]
+default = []
+multi = ["foundation_core/multi", "foundation_netio/multi", "foundation_db/multi"]
+aws = []
+huggingface = []
+mongodb = []
+standard = []
+
+[lints]
+workspace = true

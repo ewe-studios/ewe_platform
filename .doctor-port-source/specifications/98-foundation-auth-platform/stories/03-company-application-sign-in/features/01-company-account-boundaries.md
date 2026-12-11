@@ -1,0 +1,197 @@
+# Feature: Keep tenant accounts separate
+
+## Context
+
+A tenant groups users and access rules. A tenant can represent a product, a company, or a marketplace.
+Acme and Beta are separate tenants within one instance of the login service.
+Each tenant app recognises the member through their account in that tenant.
+The central administration app uses access to the instance.
+A linked sign-in method proves control of an existing tenant account. Two methods can report the same email address.
+
+## Scenarios
+
+```gherkin
+Feature: Keep tenant accounts separate
+
+  Background:
+    Given the apps are ready for use
+    And Alex has an Acme account
+
+  Rule: Access to a tenant app requires membership and proof for an account in that tenant
+
+    Scenario: Alex cannot use the Acme sign-in to enter Beta
+      Given Alex is signed in to Acme and has no membership in Beta
+      When Alex asks to enter the Beta app with the Acme sign-in
+      Then the Beta app denies access
+
+  Rule: A matching email address cannot prove control of an existing account
+
+    Scenario: Alex cannot enter Acme with an unlinked method
+      Given an unlinked sign-in method reports Alex's Acme email address
+      When Alex tries to sign in to Acme with that method
+      Then the app refuses access to the existing Acme account
+
+  Rule: Access to the central administration app requires access to the instance
+
+    Scenario: Alex cannot use the Acme sign-in to enter the central administration app
+      Given Alex is signed in to Acme and has no access to the instance
+      When Alex asks to enter the central administration app with the Acme sign-in
+      Then the central administration app denies access
+```
+
+## Verbs (actions)
+
+| Verb | Kind | Trigger | Effect |
+|---|---|---|---|
+| Sign in | Behaviour | A person uses a sign-in method for a tenant app. | The app recognises the confirmed account in its tenant or refuses sign-in. |
+| Enter app | Behaviour | A signed-in person asks to enter another app. | The requested app allows or denies access under its own rules. |
+
+## Scope
+
+| Entity | Meaning | Sole writer |
+|---|---|---|
+| Tenant membership | A person's membership in one tenant. | The tenant membership service. |
+| Sign-in link | The relation between a sign-in method and a tenant account. | The tenant account service. |
+| Instance access | A person's right to use the central administration app. | The instance's access management. |
+| App session | The signed-in access for the app. | The app that establishes the session. |
+
+The feature covers which account and access rules the requested app uses.
+It reads membership, sign-in links, and instance access from their owners.
+It leaves membership grants to the [membership story](../../02-company-access/STORY.md).
+
+## Laws
+
+| Law | Kind | Statement |
+|---|---|---|
+| L1 | Bound | Signed-in access to a tenant app requires membership and a linked sign-in method for that tenant. |
+| L2 | Linkage | Matching email addresses cannot establish a link or give access to an existing tenant account. |
+| L3 | Bound | Access to the central administration app requires access to the instance. |
+
+**Must have.** Each tenant app needs the account identity in its tenant.
+
+**Must do.** Each app must decide access in its own scope.
+
+**Must not.** A sign-in attempt must never link a method based on a matching email address.
+
+## Invariants
+
+| Invariant | Statement |
+|---|---|
+| I1 | An Acme sign-in gives Alex no membership in Beta. |
+| I2 | A matching email address alone adds no sign-in link to an existing account. |
+| I3 | An Acme sign-in grants no access to the instance. |
+
+## Verification
+
+**Deterministic checks.**
+
+We run these commands locally before we push:
+
+```bash
+cargo check -p <crate> --profile uat
+cargo clippy -p <crate> --profile uat --no-deps -- -D warnings
+cargo test -p <crate> --profile uat
+cargo hack check -p <crate> --profile uat --feature-powerset
+cargo hack test -p <crate> --profile uat --feature-powerset
+```
+
+`cargo hack` runs every feature combination. A combination can expose a bug that one build hides.
+
+We run the crate's CI command:
+
+```bash
+make ci-package PACKAGE=<crate>
+```
+
+CI runs `cargo hack` through `foundation_ci`. CI must not catch a bug we can catch locally.
+
+We run the executable specification tests in the Implementation section with each driver.
+We assessed Lean and Bend. We do not add a formal proof. The laws are tenant boundary rules. The executable specification checks every denial.
+
+**Agentic checks.** An agent runs each request through its app. It checks the denial shown by the Beta app, the Acme app, and the central administration app.
+
+## Code layout
+
+| Item | Where |
+| --- | --- |
+| Domain types, errors, service trait | `src/` |
+| Spec, scenarios, test values | `tests/` |
+| Protocol driver | `tests/protocol_drivers/` |
+| `IdentityProvider`, `GoogleIdentity` | `src/` |
+| `IdentityProviderStub` | `tests/stubs/` |
+
+`src/` holds production code. `tests/` holds the executable specification.
+The protocol driver lives in `tests/protocol_drivers/`.
+
+The identity provider is outside the feature. It has the `IdentityProvider` port in `src/`
+and the `IdentityProviderStub` in `tests/stubs/`.
+Run the scenarios against the real system. Stub only the systems outside its boundary.
+
+## Implementation
+
+The implementation must meet these expectations:
+
+1. Every scenario is in this feature's specification. Confirm it.
+2. Every scenario passes.
+3. Every scenario tests the verbs.
+
+The executable specification is not written yet.
+It will use protocol drivers that call the system under test.
+
+### `src/company_account_boundaries.rs`
+
+```rust
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct UserId(String);
+
+impl UserId {
+    pub fn new(id: &str) -> Self {
+        Self(id.to_owned())
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum App {
+    Beta,
+    CentralAdministration,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SignInMethod {
+    AcmeSignIn,
+    Unlinked,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Account(String);
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SignInOutcome {
+    SignedIn(Account),
+    Refused,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AccessDecision {
+    Allowed,
+    Denied,
+}
+
+pub trait AppAccessService {
+    fn sign_in(&mut self, user: UserId, method: SignInMethod) -> SignInOutcome;
+    fn enter_app(&mut self, user: UserId, app: App) -> AccessDecision;
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GoogleIdentity {
+    pub email: String,
+}
+
+/// The port for the external identity provider.
+pub trait IdentityProvider {
+    fn verify(&self, code: &str) -> Option<GoogleIdentity>;
+}
+```
+
+
+Each driver translates a step and observes the result. It does not implement the service.

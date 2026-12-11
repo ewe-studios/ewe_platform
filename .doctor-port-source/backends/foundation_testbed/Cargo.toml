@@ -1,0 +1,177 @@
+[package]
+name = "foundation_testbed"
+version = "0.0.10"
+edition = "2024"
+description = "Holistic test harness: QEMU/KVM VM testbed (vms) + wasm32 browser/Deno/Workers harness (wasm), feature-gated"
+license = "MIT"
+
+[features]
+
+# Default: wasm + cli only (vms moved to foundation_deployment_platform, spec-53 Feature 11)
+default = ["wasm", "cli"]
+
+# Docker-based cross-platform test environments (F30).
+# Uses std::process::Command for docker exec — zero new Rust deps.
+docker-tests = []
+
+# vms feature kept as alias — enables foundation_deployment_platform with vms.
+# The VM code and its tests live in foundation_deployment_platform (spec-53
+# Feature 11); `foundation_testbed::platform` re-exports it.
+vms = ["dep:foundation_deployment_platform", "foundation_deployment_platform/vms"]
+# cli kept for backward compat
+cli = ["dep:clap"]
+foundation_deployment_platform_vms = ["vms"]
+
+# wasm32 test harness: browser (pure-Rust CDP/BiDi), Deno, Cloudflare Workers.
+wasm = [
+  "dep:clap",
+  "dep:walrus",
+  "dep:foundation_codegen",
+  "dep:foundation_wasm_ui",
+  "dep:foundation_http",
+  "dep:foundation_connectrpc",
+  "dep:foundation_netio",
+  "dep:futures",
+  "dep:foundation_browser",
+  "dep:foundation_macros",
+  "dep:foundation_nostd",
+  "dep:tempfile",
+  "dep:portpicker",
+  "dep:tracing-subscriber",
+  "dep:which",
+]
+
+# F52: enable the browser-test re-exports. A consumer crate still needs
+# `wasm-bindgen-test` as its own direct dev-dependency (a proc-macro attribute
+# cannot be re-exported across crate boundaries), so this feature does not
+# depend on that crate.
+wasm-bindgen-test = [
+  "dep:wasm-bindgen",
+  "dep:wasm-bindgen-futures",
+  "dep:js-sys",
+  "dep:web-sys",
+]
+
+# spec-44: run the wasm harness JS in-process via an embedded Deno runtime. We
+# compose deno_core + the extensions we actually need (web/console/url/fetch) —
+# NOT the full deno_runtime, whose deno_crypto pins `aes =0.8.3`, conflicting with
+# turso's `aes ^0.8.4` (workspace-wide). We don't need crypto.subtle. No
+# node/deno install. Heavy (links V8), so it's a sub-feature of `wasm`.
+wasm-embedded-js = [
+  "wasm",
+  "dep:deno_core",
+  "dep:deno_web",      # TextEncoder/TextDecoder, timers, console, URL, performance
+  "dep:deno_webidl",   # WebIDL bindings deno_web depends on
+  "dep:deno_fetch",    # fetch / Request / Response / Headers
+  "dep:deno_websocket", # WebSocket global (F51 — cross-platform WebSocket client tests)
+  "dep:deno_net",      # TLS/net JS deno_fetch's http client lazy-loads (ext:deno_net/02_tls.js)
+  "dep:deno_permissions", # PermissionsContainer that op_fetch/op_net read from OpState
+  "dep:sys_traits",    # RealSys for the permission descriptor parser
+  "dep:rustls",        # install the aws-lc-rs CryptoProvider deno_tls expects
+  "dep:deno_error",    # JsErrorBox for the harness ops
+  "dep:tokio",         # current-thread executor for deno_core's event loop
+  "dep:foundation_compact", # OS entropy behind the crypto.getRandomValues shim (no deno_crypto)
+]
+
+# Unix only: kill the whole `wrangler dev` process group (npx → wrangler →
+# workerd), not only the direct child.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dependencies]
+# Shared across features.
+foundation_errstacks = { path = "../foundation_errstacks", version = "0.0.4" }
+foundation_core = { path = "../foundation_core", version = "0.0.27" }
+foundation_context = { path = "../foundation_context", version = "0.0.5" }
+foundation_compact = { path = "../foundation_compact", version = "0.2.7", optional = true }
+which = { version = "8", optional = true }
+base64 = "0.22"
+bytes = "1"
+tracing = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+derive_more = { version = "2", features = ["display", "error", "from"] }
+
+# wasm feature — the wasm32 test harness (optional, enabled by `wasm`).
+walrus = { workspace = true, optional = true }
+foundation_codegen = { path = "../foundation_codegen", version = "0.2.5", optional = true }
+foundation_wasm_ui = { path = "../foundation_wasm_ui", version = "0.1.14", optional = true, features = ["embedded-js"] }
+foundation_http = { path = "../foundation_http", version = "0.0.19", optional = true }
+# Spec 88 feature 03: the `/connect` route. `rpc` is the single-threaded
+# library surface; the default `rpc_multi` is not needed for a server route.
+foundation_connectrpc = { path = "../foundation_connectrpc", version = "0.0.20", optional = true, default-features = false, features = ["rpc"] }
+# The `/connect` route reads a chunked body's `ChunkedData` items.
+foundation_netio = { path = "../foundation_netio", version = "0.0.20", optional = true }
+futures = { version = "0.3", optional = true }
+foundation_browser = { workspace = true, optional = true }
+foundation_macros = { workspace = true, optional = true }
+foundation_nostd = { path = "../foundation_nostd", version = "0.0.10", optional = true }
+portpicker = { workspace = true, optional = true }
+tempfile = { version = "3", optional = true }
+tracing-subscriber = { workspace = true, features = ["env-filter"], optional = true }
+
+# F52: wasm-bindgen ecosystem — re-exported for consumer browser tests.
+# The workspace pins the browser ABI. Update the matching CLI:
+#   cargo install wasm-bindgen-cli --version <same as wasm-bindgen in Cargo.toml>
+# The runtime version check (>=) allows newer CLI, not older.
+wasm-bindgen = { workspace = true, optional = true }
+wasm-bindgen-test-macro = { workspace = true, optional = true }
+wasm-bindgen-futures = { workspace = true, optional = true }
+js-sys = { workspace = true, optional = true }
+web-sys = { workspace = true, optional = true, features = [
+  "Window", "console",
+  "WebSocket", "BinaryType", "MessageEvent", "CloseEvent", "ErrorEvent", "Event",
+] }
+
+# wasm-embedded-js feature — embedded Deno runtime, composed (spec-44, optional).
+# deno_core + the minimal extension set (versions coordinated with deno_core 0.404).
+# Deliberately NO deno_crypto (aes =0.8.3 vs turso aes 0.8.4 — see spec-44 §4.4).
+deno_core = { version = "0.404", optional = true }
+# No direct `deno_v8` dependency. deno_core 0.404 names the engine itself
+# (`v8` 149), and deno_v8 0.4 would link a second engine (`v8` 150) into the
+# same binary. That fails the link with duplicate `v8::internal` symbols.
+deno_web = { version = "0.282", optional = true }  # console/url/encoding folded in (those crates are now deprecated stubs)
+deno_webidl = { version = "0.251", optional = true }
+deno_fetch = { version = "0.275", optional = true }  # fetch / Request / Response / Headers
+deno_websocket = { version = "0.256", optional = true }  # WebSocket global (pairs with deno_core 0.404)
+deno_net = { version = "0.243", optional = true }    # net/TLS JS deno_fetch lazy-loads; 0.252 is the release on deno_core 0.404 (0.251 needs 0.412)
+deno_permissions = { version = "0.110", optional = true }  # op_fetch's PermissionsContainer (allow-all for tests)
+sys_traits = { version = "0.1", features = ["real", "libc"], optional = true }  # RealSys for the permission descriptor parser
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"], optional = true }  # CryptoProvider for deno_tls
+deno_error = { version = "0.7", optional = true }  # JsErrorBox for fallible ops
+tokio = { version = "1.53.1", features = ["rt", "time", "net", "io-util"], optional = true }  # drives deno_core's event loop (current-thread); net+io for deno_websocket's TCP dial
+
+# clap drives both the vms CLI (`cli`) and the wasm-testbed bin (`wasm`).
+clap = { version = "4", features = ["derive"], optional = true }
+
+# vms has moved to foundation_deployment_platform (spec-53, Feature 11). This is
+# a NATIVE dependency (VM/container orchestration), enabled by the `vms` feature
+# — it must not live under the wasm32-only target table.
+foundation_deployment_platform = { path = "../foundation_deployment_platform", version = "0.1.9", optional = true }
+
+# The multi-threaded valtron executor is native-only (its `idle_wake` module is
+# `#[cfg(not(target_family = "wasm"))]`). Enable it only for the native testbed;
+# wasm consumers (netio, wireguard browser tests) use the single-threaded or
+# JS-yield executor, so forcing `multi` there broke their `cargo check --tests
+# --target wasm32-unknown-unknown` (E0433 `idle_wake`).
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["multi"] }
+
+[dev-dependencies]
+# `test-clock` provides `SimulatedClock`, so a test can prove that the harness
+# deadlines follow the injected clock.
+foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["multi", "test-clock"] }
+# The VM e2e tests (`vms`) build `TestbedError::SshFailed`, whose `source` is
+# an `anyhow::Error` in foundation_deployment_platform's public error type.
+anyhow = "1"
+serial_test = "3"
+tempfile = "3"
+tracing-test = { version = "0.2", features = ["no-env-filter"] }
+
+[[bin]]
+name = "wasm-testbed"
+path = "src/bin/wasm-testbed.rs"
+required-features = ["wasm"]
+
+[lints]
+workspace = true

@@ -1,0 +1,1110 @@
+# Spec 92 Learnings
+
+## Why this spec exists (2026-11-27)
+
+Specs 77 and 83 merged with three kinds of debt:
+
+1. **Proof debt.** The real Cloudflare container path was red, and no live run had used the
+   owner's account. The real AWS and GCP KMS paths had never run.
+2. **Fidelity debt.** The DST harness used a scripted registry, so the production registry
+   code was not under simulation.
+3. **Small correctness debt.** Eleven findings stayed open because each feature could land
+   without them.
+
+This spec exists to pay those debts. A feature of this spec is done when its issues are
+closed, not when its code compiles.
+
+## Feature 00 tasks T5 and T6 (2026-11-28)
+
+- **A skip can look like a pass.** The Vault test started a dev container, but a Vault dev
+  server mounts no secrets engine. The key call returned 404, the test returned, and the run
+  was green. The test now enables Transit, and the job fails when the output names a skip.
+- **`up --wait` fails on a one-shot service.** The `vault-init` service exits 0 after it
+  enables Transit, and compose treats the exited container as a failed service. The job now
+  waits for `vault` only and runs `vault-init` with `run --rm`.
+- **A test filter can match no case and still pass.** The `kms_tests` target root is
+  `tests/kms/mod.rs`, so its cases are top-level modules. The filter `kms::kms_vault_transit`
+  selected nothing; the filter `kms_vault_transit` selects the test. The job now also fails
+  when the output does not name the case.
+- **A wasm test build compiles every target of the crate.** `wasm-testbed ... bindgen-web`
+  runs `cargo build --tests` for the package, so every native test target and
+  dev-dependency must also build for wasm32. The native suites now declare
+  `cfg(not(target_arch = "wasm32"))`, and their file-system and database dev-dependencies
+  use the same cfg. `socket2` (through `foundation_testing`) was the first failure.
+- **Cranelift cannot build wasm.** mise sets `CARGO_PROFILE_DEV_CODEGEN_BACKEND=cranelift`.
+  A direct `cargo build --target wasm32-unknown-unknown` then fails with "Support for this
+  target has not been implemented yet". Use `--profile uat`, or unset the variable; the
+  wasm-testbed tool removes it for its nested build.
+
+## Feature 02: sandbox follow-ups (2026-11-28)
+
+- **A plain layer body hides the decode.** The layer stream test must serve a real gzip
+  layer, so one test proves the stream bound and the gzip decode. A plain body tests only
+  the download.
+- **Two flattened generated structs shadow a field.** The Docker `HostConfig` is an `allOf`
+  of `Resources` and the other fields, so the generated `HostConfig` already holds
+  `Devices`. Flattening the generated `Resources` again wrote `Devices: null`. One generated
+  struct is enough.
+- **A missing child is not a transport error.** The nested watcher treated every `get`
+  error as a stopped child. Only `NotFound` and `SandboxStopped` mean gone; a transport
+  error is retried for the child's boot timeout. A nested stop must also respect the outer
+  grace and kill a child that outlasts it.
+- **A real socket needs the host clock.** The serve token tests ran a real server on a
+  simulated clock that no thread advanced. They now use the host clock and close the client
+  before shutdown. A 30 s watchdog exits the test binary, so a wedged stream fails the job
+  in seconds instead of after the job timeout.
+- **Two pools in one test process deadlock.** The slave tests started a second valtron
+  pool and leaked its process-wide lifecycle guard. Every later `crate::pool::pool()` call
+  then blocked on the gate, so the serve token tests and the new unpack test waited until
+  the job was cancelled. The slave tests now use the one shared test pool with
+  `block_on_future`, and the serve tests pass (issue #1104).
+- **A test timeout hides the cause.** The first Linux run of the branch showed the compile
+  error and then a hang. The hang was the leaked pool gate, not a slow test. A test that
+  waits on a shared gate needs a report that names the gate, or the log shows only
+  "running for over 60 seconds".
+- **A plain root must not change the mode of a directory it did not make.** The slave
+  tests used `/tmp` as the work directory. `mkdir_p` called `chmod` on it, and the runner
+  user does not own `/tmp`, so `Prepare` failed with `EPERM` (os error 1) in 56 tests. The
+  same call would have removed the sticky bit of `/tmp` for a root caller. `mkdir_p` now
+  sets the mode only on the directory that it creates. The harness takes its work
+  directory from `EWE_SANDBOX_WORK_ROOT`, then `RUNNER_TEMP`, then the system temporary
+  directory, and makes a directory it owns (issue #1105).
+- **A pipe write must park.** The unpack child writes to a pipe. A blocking `write_all`
+  holds a valtron worker for the whole unpack. The fix uses `FdReadiness` and a readiness
+  future, and reads the `ready` line the same way. The multi pool has at least two task
+  workers, so a one-worker engine is not available; the test fills every task worker and
+  shows that a queued task still runs.
+- **A test that needs a registry should start one.** The differential listing never ran
+  because no host set `EWE_TEST_REGISTRY`. It now starts a local `registry:2` and pushes
+  Alpine. The BusyBox forms were checked on Alpine 3.22.
+- **Bare links and empty assertions are pedantic lints.** The wasm clippy run catches
+  lints that the host run does not, such as missing `# Errors`/`# Panics` sections and
+  unchecked `Duration` subtraction. Run the crate's wasm feature sets before an override
+  is removed.
+- **The Firecracker network is a separate change.** The existing smoltcp data plane is
+  Layer 3, and virtio-net is Layer 2. It needs a TAP device in a private namespace and a
+  Linux host with KVM, so #1095 waits.
+
+## The DST turn hang is a `Wait` re-drive (2026-11-27)
+
+`Stream::Wait` is not `Pending`. It means "run the producer and check again". On a
+multi-threaded pool another worker sends the wake. On the single-threaded simulation engine
+nobody else runs, so a parked `Wait` never wakes. The layer was the stream-to-future
+adapter, not the readiness harness: `sim_honours_depends_readiness` passed, and the control
+test passed with a producer thread.
+
+The fix is a signal, not a new engine. `drives_its_producer()` is `true` for a stream whose
+`next()` runs the engine. The adapter re-polls such a stream with a bounded budget. A stream
+that never makes progress still parks after it wakes itself. The wasm budget is 1, so the
+adapter yields to the event loop at once.
+
+Two traps:
+
+1. A wrapper that forwards `wake`/`wake_send` but not `drives_its_producer` or
+   `can_make_progress` hides the fix or the regression. Every forwarding combinator now
+   forwards both.
+2. A `Wait` does not always mean "run again". The single-threaded driver also returns `Wait`
+   after it sleeps out its wait budget for a parked task. Re-driving that `Wait` 100 times
+   cost 10 s and broke `depends_on_wake_signal_parks_then_resumes`. The driver now answers
+   `can_make_progress()`, and the adapter re-drives only when the engine has runnable work.
+3. `foundation_core`'s default and `multi` CI steps were already red (#1108, #1109): the
+   `sim_tests` target imported a module gated on `testing`, and `SimRuntime::start` had no
+   `# Panics` section. Run clippy on the crate you change, not only on your own targets.
+
+## The create stream carries its engine wake (2026-11-28)
+
+`CreateStream` boxes `Box<dyn Iterator<Item = Stream<...>> + Send>`. A trait object over
+`WakeableStream` cannot keep the wake. `StreamIterator` is a supertrait with a blanket
+implementation, so the projection through the wrapper does not resolve (E0284). The type
+must name the concrete item type. `CreateSource` names
+`Stream<SandboxResult<SandboxHandle>, CreateProgress>` once, and the boxed `SendWrapper<T>`
+forwards `wake`, `wake_send`, `announce`, `drives_its_producer` and `can_make_progress`. On
+wasm the wrapper needs no `Send` bound; on a native target it needs `T: Send`.
+
+`StreamParkingFutureStream` treats `Stream::Pending` as a control state on a driving stream:
+it re-drives and never yields the progress point. A create that feeds the raw `CreateStream`
+straight into the adapter loses every progress event. A local `CreateSteps` adapter first
+turns the progress point and the result into one step type, so the adapter surfaces both and
+keeps the park on `Wait`. The stock `map_pending_and_done` combinator does this too, but its
+non-`multi` form is not `Send`, so the wasm check rejects it. `CreateSteps` holds the
+already-`Send` `CreateStream` directly.
+
+A drop hook cancels the create. The guard ignores the drop after the create finishes, so a
+consumed stream does not cancel its own sandbox.
+
+## A `Drop` that blocks a pool worker deadlocks the pool (2026-11-28)
+
+The KMS local test hang (#1169) looked like a stuck error-body read. A trace shows that the
+`400` body read ends. The hang starts one step later, when the test cleans up its keys. The
+old `KeyCleanup::drop` spawned a thread that ran `block_on_future`, then joined. The `Drop`
+runs on the pool worker that polls the test future. The join blocked that poll. The nested
+drive inside the cleanup could not schedule its request. The workers only parked and
+unparked until the watchdog fired.
+
+Two lessons:
+
+1. Run cleanup in the async body, not in `Drop`. Await the work on the same future. Wrap the
+   assertions in `catch_unwind` when a failed assertion must still clean up. A blocking wait
+   in `Drop` runs on a pool worker. A worker that never returns from a poll stops the pool.
+2. The error-body path was healthy. Read the trace before you change the layer that the
+   symptom names. The `400` response had `Content-Length: 34` and `Connection: close`. The
+   body reader returned all 34 bytes, then `None`.
+
+## Feature 05: the auth layer moves above the RPC crate (2026-11-28)
+
+- **An optional dependency still closes a package cycle.** Cargo rejects
+  `foundation_gcp_kms -> foundation_auth -> foundation_connectrpc ->
+  foundation_auth` even when the last edge is optional and its feature is off.
+  The edge must be deleted, not disabled (#1107).
+- **A feature that carries wasm glue pollutes every consumer.** The old `auth`
+  feature sat in `rpc`, so every wasm build of `foundation_connectrpc` linked
+  `foundation_auth` and its `wasm` feature. The auth code now lives in
+  `foundation_connectrpc_auth`, so `rpc` has no `foundation_auth` dependency
+  (#756).
+- **A module move must move its tests.** The two suites moved with the file and
+  changed only their import paths. The old `#![cfg(feature = "auth")]` gate went
+  away: the new crate always compiles auth.
+- **A moved module still names its old internals.** Every `crate::shared::...`
+  path became `foundation_connectrpc::shared::...`. The connectrpc modules are
+  public, so the new crate needs no new re-exports.
+- **A nested workspace pins the old edge too.** `cargo metadata --locked` fails
+  for every nested `Cargo.lock` that lists `foundation_auth` under
+  `foundation_connectrpc`. Regenerate each lockfile after the manifest change.
+- **A pipe hides the exit code of `cargo fmt --check`.** `cargo fmt ... | head`
+  reports the exit code of `head`. Run the check without a pipe, or read zsh's
+  `pipestatus`, or a formatting failure looks like a pass.
+- **A shared dependency change must refresh every nested lock.** The spec 71
+  merge changed the workspace dependencies and left 17 nested `Cargo.lock` files
+  stale. `check-lockfiles` checks every tracked nested lock, so one workspace
+  change can fail the gate repo-wide (#1239). Run the command before a merge,
+  not only after a feature change.
+- **A signature change must move every caller.** Master's `guarded_turn` lost
+  the `env` argument, but `native_shutdown_tests` still passed it, so the
+  `foundation_ai_agentrpc` test suite did not compile on master (#1236). A merge
+  that changes a public function must run the crate's tests, not only the tests
+  of the crate it adds.
+
+## macOS refuses a timeout on a peer-closed socket (2026-11-28)
+
+The focused local-server test failed before it reached the body read. The server wrote the
+whole response and closed. macOS then answered `EINVAL` to `SO_RCVTIMEO` in
+`Connection::set_read_timeout_as`, and `send_request::hand_off` turned that into a failed
+request (#1172). The Unix-domain arm already mapped this error through
+`unix_timeout_result`. The TCP and TLS arms did not.
+
+Lesson: BSD sockets reject a socket option after the peer shuts the socket down, even when
+the option cannot matter. Map `EINVAL` for every socket arm, not only the Unix-domain one.
+The response bytes and EOF are already at hand, so the missing timeout changes nothing.
+
+
+## A TAP device has one holder, so Firecracker cannot share it (2026-11-28)
+
+The issue text for #1095 proposed a stack in the control plane on the TAP side and
+Firecracker on the same TAP device. A Linux TAP device attaches to one descriptor. A
+second `TUNSETIFF` without `IFF_MULTI_QUEUE` returns `EBUSY`. Multi-queue divides the
+frames between queues, so it cannot give the same frame to both ends either.
+
+The working design is a helper process in the namespace. `agent-fc-net` creates the
+namespace and a persistent TAP device, then reads and writes the device frames with an
+`AF_PACKET` socket. A packet socket does not hold the TAP device, so Firecracker can
+open it. The helper copies frames to the control plane over a Unix datagram pair,
+where the existing smoltcp Ethernet stack and its port relays run. The helper needs no
+root: the new user namespace gives it `CAP_NET_ADMIN` and `CAP_NET_RAW`.
+
+A second trap: Firecracker has no `--tap-device` argument. The interface is
+`PUT /network-interfaces/{iface_id}` with `host_dev_name` and `guest_mac`. A failed
+device attach is a missing configuration step, not a missing command-line flag.
+
+A third trap: the guest kernel does not configure its own interface. The driver writes
+`ewe.net=<address>/<prefix>,<gateway>` to the kernel command line, and the slave sets
+the address, netmask, up flag and default route before it serves.
+
+## The create burns the Durable Object CPU (2026-11-28)
+
+The deployed Worker answered `starting` and then the Durable Object was reset
+after 66.5 s. The limit is 60 s. A direct deployed `sandbox_worker` reproduced
+it: `outcome=exceededCpu`, `cpuTime=62000`.
+
+**The readiness wait is not the burn.** A fake container that answers
+`NotListening` 40 times and then serves the slave (`tests/cloudflare/control.rs`)
+shows 42 fetches (two per attempt, because the typed `Info` client retries one
+transport error), 41 timer waits, 28 `CreateStream` pulls, 4 progress points
+and 21 ms. Each retry parks on the injected timer.
+
+**Two bridge bugs.** The stream-to-future bridges re-drove a driving stream on
+`Wait` and, when the bounded budget was spent, registered the wake and still
+called `cx.waker().wake_by_ref()`. A driving stream that yields `Ignore`
+forever also kept the host inside one poll because `Ignore` reset the budget.
+Both are fixed on `fix/create-cpu` with red/green tests.
+
+**The remaining stall is a Durable Object storage write.** Console probes on a
+preview Worker show that the create stops at
+`storage put enter sandbox bytes=795` inside `DoRecordStore::put`, awaited from
+the valtron create task. The same `Storage::put` from the Durable Object's own
+coroutine (`sandbox_id`, `idle_deadline_ms`) completes. The storage `JsFuture`'s
+waker never fires and no executor resume runs for the rest of the 60 s. #1283
+records it.
+
+**The demo cannot show the create.** Its `/api/sandboxes` forwards a bare JSON
+body to the streaming `Create` procedure, so the server decodes `"spe` as a
+frame length (`envelope length 577990757 exceeds read_max_bytes`). #1284.
+
+**A live probe needs the right tail invocation.** `wrangler tail --name X` is
+invalid in wrangler 4; the Worker is positional. The Durable Object's own
+invocation appears as a second tail event with its `outcome`, `wallTime`,
+`cpuTime` and its `console.log` lines.
+
+## A demo command line has no shell (2026-11-28)
+
+The sandbox `Exec` service takes an argument vector and runs no shell. The
+Evidence panel therefore cannot run `cat /etc/os-release | head -3`. It runs
+`head -n 3 /etc/os-release`, which shows the same three lines. A page command
+that needs a pipeline must pass the pipeline as program arguments, or the
+service must gain a shell mode. The demo does not want a shell mode.
+
+## Worker headers carry the model metadata before the body (2026-11-28)
+
+The demo page must show the model path, the service, the address and the
+protocol above each answer. It must not guess them. The Worker sets them as
+response headers on the streamed chat response. Headers arrive before the first
+body byte, so the page builds the line while the answer streams. The same
+values are JSON fields in `GET /api/sandboxes`, so a tab shows the line before
+its first turn.
+
+## `mise run deploy` ignores the preview name (2026-11-28)
+
+The `deploy` task always uses `wrangler.toml`, whose names are the persistent
+demo. A preview deploy must write its own config, as `test/live.sh` does.
+Issue #1266 tracks the fix. A user who sets `EWE_DEMO_NAME` and runs
+`mise run deploy` changes the public demo.
+
+## The container-hosted agent-rpc path (deferred, 2026-11-28)
+
+The owner discarded the deterministic echo server in the demo container. The
+slave must not have a model mode. The right third model path is the agent-rpc
+capability path. `foundation_ai_agentrpc` has `NativeHost`, `LocalCatalog`,
+`ModelSource::Gguf` (in-process llama.cpp), `GetCapabilities` with
+`ModelKind::{Api, Candle, Gguf}` and `Device::{Cpu, Gpu, Metal}`,
+`CreateInstance` and `ChatStream`. `AgentContainer` and `AGENT_RPC_PORT`
+already describe the container host. Issue #1276 tracks the work and lists the
+four gaps:
+
+1. No `serve` command starts `NativeHost` with a GGUF file. The `agent-rpc`
+   binary only runs `keys`.
+2. No container entrypoint starts that host beside `agent-slave`.
+3. No Worker or Durable Object (DO) client carries `GetCapabilities`,
+   `CreateInstance` and `ChatStream` through `ContainerService/Fetch`.
+4. No container-network auth mode fits a Worker. `InsecurePlaintext` refuses a
+   non-loopback bind, and certificate (mTLS) enrolment is not possible from a
+   Worker `ContainerFetch`.
+
+Do not build the GGUF image on this host. Kiri emulates linux/amd64 on two
+virtual CPUs (vCPUs) and compiled 26 crates in 24 minutes. Build it on native
+amd64 continuous integration (CI), or use a prebuilt image.
+
+Do not pass `--target x86_64-unknown-linux-gnu` in the CI-image Docker builder.
+It fails with "invalid metadata for crate std". The build without `--target`
+proceeds.
+
+Model research for when the path lands:
+
+- Gemma 3 270M Instruct QAT `Q4_0`: 241,410,624 bytes, SHA-256
+  `3626e245220ca4a1c5911eb4010b3ecb7bdbf5bc53c79403c21355354d1e2dc6`, under the
+  Gemma Terms of Use.
+- Apache-2.0 fallback: SmolLM2-360M-Instruct `Q4_K_M`, 270,590,880 bytes.
+- Use the `standard-1` container class (4 GiB). The `basic` class (1 GiB) is
+  too small.
+
+A slave `--model` mode is the wrong design. `foundation_ai` owns models and
+`foundation_ai_agentrpc` owns instances and turns.
+
+## The nested stop hang was a fixture, not a lost wake (2026-11-29, #1281)
+
+`control::nested::stop_parent_stops_children` hung in about 10 to 15 percent of
+runs. A `sample` stack of a hung process showed the test thread parked in
+`futures_executor` `block_on`, every `valtron-worker` idle, and no task queued.
+That looked like a lost wake in the in-memory transport. A trace of the stop
+ends the guess.
+
+The test gave the two inner sandboxes one shared `ScriptedSlave`. A `Shutdown`
+request names no sandbox, so the fixture exited the next queued substrate, in
+call order. The two child stops run in parallel, so the call order need not
+match the launch order: one sandbox's `Shutdown` exited the other sandbox's
+substrate. The watcher of the second sandbox then failed its record, its stop
+returned early and sent no `Shutdown`, and the first sandbox's substrate never
+exited. The first sandbox waited on it, and the grace timer runs on the
+simulated clock, which the test never advances. The hang needed no lost wake.
+
+The fix gives each per-launch sandbox its own substrate, slave and endpoint
+(`SimDriver::with_substrate_per_launch`), and a routed connector
+(`in_memory_routed_connector`) sends each endpoint to that sandbox's slave. A
+`Shutdown` now exits the sandbox that sent it. 300 of 300 runs of the single
+test and 80 of 80 runs of the nested filter pass.
+
+`nested_terminate_kills_after_the_outer_grace` failed for a second reason. Its
+50 ms deadline is already due (the recording timer answers short waits at
+once), but `select` polled the inner stop first, so a stop that answered in the
+same poll won. `NestedHandle::terminate` now polls the deadline first: when the
+grace has gone by, the kill is the safe answer, and the result is repeatable.
+Both tests are unignored.
+
+The `dual-container` probe also showed that `wrangler` 4.144.0 starts one
+container per Durable Object and serves each over its own transmission control
+protocol (TCP) port, locally and deployed. The second-container port theory in
+issue #1221 is therefore wrong.
+
+## The container supervisor (for review, 2026-11-28)
+
+The finished specifications 78 and 82 hold the design. Specification 78 gives
+the manifest `entries` with `probes`. Specification 82 runs an `ewe-registrar`
+sidecar that runs startup, liveness and readiness probes.
+`foundation_registrar` has `ManifestView` and `ProbeSpec`.
+
+`agent-slave` does not use any of it. The sandbox image manifest has no
+`entries` and no probes.
+
+Proposed next step, for review only: one manifest shape for the image, and
+`agent-slave` as the supervisor. It reuses the probe runner of
+`foundation_registrar` and restarts a process when a probe fails. This is not
+implemented now.
+
+## The record write belongs at the host boundary (2026-11-28)
+
+The probes of #1283 showed the last stall: the 795-byte record write, awaited
+inside the create task. The same write from the Durable Object's own async
+future settled. A valtron task parks on a queue wake. The workerd promise never
+sends that wake. No wake experiment moved the stall, because the layer was
+wrong.
+
+The record write now sits at the host boundary. The create task queues a write
+and returns at once. The host writes the queue on its own async task, before it
+reports success. The seam is the `RecordWriter` trait in the shared layer, so
+the create task never names a store, a key or the `worker` crate.
+
+Two traps:
+
+1. A native host has no foreign promise. It must keep the same observable
+   result, so the default writer writes through the manager's own store. The
+   create method flushes it at the end, and the streaming path keeps its direct
+   write.
+2. A failed flush must not resurrect a failed record on a later flush. The
+   writer keeps the failed operation and its tail, as the feature requires, so
+   the host also queues one removal after it removes the record. The next flush
+   writes the failed operation and then removes it.
+
+A fake wake must fire its callback. `StreamParkingFutureStream` returns
+`Poll::Pending` when a `wake` answers `WakeResult::Successful`, and it assumes
+the source fires the callback. A fake source that answers `Successful` and
+drops the callback parks the test for ever. The adapter also rechecks the
+stream once after a successful wake, so a ready source needs one wake for the
+run, not one for each progress point (#1296).
+
+The record seam is not the last foreign promise. On a deployed preview, the
+host prepare wrote the record and the index entry, and the create task then
+burned the DO CPU at its first slave call: `info()` from `await_slave`. The
+probe before the call printed; the probe after it did not, and the exit, cancel
+and timer probes never ran. The `ContainerPortTransport` request is a
+JavaScript promise. From the host it works (a live `Exec` passes); from the
+valtron create task it spins. The same seam that moved the record write must
+move `Info` and `Prepare`: start them on the host and hand the result back
+through a valtron-safe channel (#1301).
+
+## The slave calls belong at the host boundary (2026-11-29)
+
+The record write seam was not the last foreign promise. On a deployed preview,
+the create task wrote no record and then burned the Durable Object (DO) central
+processing unit (CPU) time at its first slave call. A temporary probe printed
+`info call` and then stopped; the exit, cancel and timer probes never ran. The
+create task awaited `SlaveClient::info` from inside valtron. That call becomes a
+`ContainerPortTransport` request: `worker::Container::get_tcp_port` and `fetch`,
+a JavaScript promise. The promise settles in the workerd event loop. A valtron
+task parks on a queue wake that the promise never sends. The same `Exec` from
+the host works, because the host coroutine drives its own promise.
+
+**Dead ends.** A second transport that parks under valtron on wasm repeats the
+wake-bridge problem of #1283. A fixed timeout hides the stall and adds a wrong
+deadline. A sleep or a busy loop burns the same CPU and needs a limit that the
+design does not have. Moving the typed `SlaveClient::info` call to the host is
+also not enough: the live probe showed `port tcp ready 1024` and then 32 s of
+CPU. The HTTP/1.1 client starts its exchange with `valtron::send(drive)`, so the
+container fetch promise is still woken through a valtron task queue even when a
+host coroutine awaits the client future.
+
+**The landed seam.** The shared layer gains `SlaveProbe` and `SlaveCaller`, next
+to `RecordWriter`. The create task calls `probe.info` or `probe.prepare` and
+waits on a plain in-process cell. The host calls `take` while it drives the
+create stream, runs the request through its `SlaveCaller` on the host coroutine,
+and calls `complete`. `ControlService::create` selects between the stream read
+and `probe.requested`, so it parks until the create task asks for a call and
+then runs it. After an answer, the loop drives the stream again, so the task
+reads the cell. No wake must cross from workerd into valtron: the host coroutine
+that fills the cell also re-polls the stream.
+
+**The direct caller.** `CloudflareHost` builds `DirectSlaveCaller`. It sends the
+`Info` and `Prepare` messages as Connect JSON unary calls with
+`ContainerApi::fetch` or `ServiceBinding::fetch`, and it awaits the JavaScript
+promise directly on the host coroutine. It uses the generated request and answer
+types. A fetch error becomes a retryable `unavailable` error, so the readiness
+wait still retries a container that is not listening. The call deadline runs on
+the injected host timer, not on a valtron timer. The create task carries the
+slave endpoint in the `AwaitSlave` and `Prepare` states, so the caller knows
+whether to use the container port or a service binding.
+
+**A shared cell needs a reset.** A cancelled create can leave an answer that no
+task reads. `create_on_host` calls `reset` before it builds the task. The probe
+also keeps `inflight`, so a second poll of the same call does not ask again.
+
+**What stays native.** `create_stream` and `create_ready` keep the direct slave
+call. Only `create_on_host` carries a probe, so a native host keeps the same
+observable result and no test needs the host loop to drive a call it does not
+make.
+
+**Live proof.** The preview Worker `ewe-sandbox-info-check` ran the fixed build.
+One enveloped `Create` answered 200 in 1.65 s with `preparing`,
+`substrate_started`, `slave_connected`, `slave_ready` and `created`. A later
+`List` returned the sandbox `13a8ac3f4b19` in the `ready` state. The Worker log
+held no `exceededCpu` event; the most CPU that the sandbox Durable Object used
+in the window was 6 ms, against the 32,000 ms limit of the failed run. The
+message reported the Linux kernel `6.18.64-cloudflare-microvm-2026.11.44`. The
+sandboxes, the Worker and its container were then deleted, and
+`wrangler containers list` held no matching entry.
+
+**Remaining host awaits in the create task.** The readiness wait also awaits
+`SubstrateHandle::exited`, which wraps `Container::wait_for_exit`. The failure
+paths await `log_tail`, `kill` and `cleanup`. The boot deadline and the retry
+back-off await the injected timer. Each is a host promise or a host timer on the
+create task. The `Info` call blocked the live create first, and `Prepare` was
+next; both now use the probe. The rest are #1308 (the exit wait), #1309 (the
+failure-path cleanup) and #1310 (the Worker timer).
+
+## The demo on the fixed create path (2026-11-29)
+
+- **The Workers AI binding turns a JSON map into a JavaScript `Map`.**
+  `worker::Ai::run` serializes its input with `serde_wasm_bindgen`. A
+  `serde_json::Value` object becomes a `Map`, and the model schema reads a plain
+  object, so it answers `5006: oneOf at '/' not met`. A typed struct serializes
+  as an object. The current models also take a chat `messages` list, not the
+  legacy `prompt` field.
+- **A deprecated model pin is a live outage.** The catalog is the source of
+  truth: `wrangler ai models` or the account `ai/models/search` call lists the
+  models that still answer. A free OpenRouter model can be rate-limited upstream
+  even when its list entry is present.
+- **Every typed slave call parks under valtron on wasm, not only `Info`.** The
+  create fix moved `Info` and `Prepare` to a direct fetch. A live `Exec` and
+  `FileWrite` showed that the same promise wake is lost for the streaming and
+  unary calls of the `SandboxService`. The host now runs `Exec`, `FileRead` and
+  every unary file call with a direct `ContainerApi::fetch`, and parses the
+  Connect frames itself. A `CallsFactory` seam wraps the record's typed client;
+  it does not replace it, so a native host keeps its behavior.
+- **`RecordState::calls` is not a general "use these calls" slot.** It marks a
+  nested child (feature 11). Setting it for a normal sandbox made `stop_record`
+  take the nested path and report `killed`. A separate `host_calls` field keeps
+  the two meanings apart.
+- **A Connect unary call takes a bare JSON body; a streaming call takes an
+  envelope.** The demo's one `forward` helper framed every request. `Stop` and
+  the file writes answered `json codec: decode failed`. The helper now frames
+  only the server-streaming calls.
+- **`wrangler tail --format json` did not show the Durable Object console
+  lines.** The Worker request event `logs` array stayed empty while the DO was
+  parked. A debug step that answered per stage isolated `open`, `restore` and
+  dispatch faster than the tail did. Remove such a route after the diagnosis.
+- **The idle stop and the container sleep race.** The sandbox idle timeout is
+  600 s and the container `sleepAfter` is about 10 minutes. When the container
+  sleeps first, `attach` returns `None`, the restore removes a `Ready` record,
+  and the index entry disappears on the next scoped call.
+
+## The idle stop, the model path and the third button (2026-11-29)
+
+- **The container sleep has no knob in this stack.** `worker` 0.8.7 exposes only
+  `entrypoint`, `enableInternet` and `env` in `ContainerStartupOptions`, and the
+  wrangler 4.144 schema has no `sleepAfter`. A proof cannot shorten the sleep.
+  Restart-on-attach is the fix that does not depend on the sleep value.
+- **A `Ready` record is the truth.** When the DO evicts and the container has
+  slept, `attach` must start the container again; deleting the record makes a
+  live sandbox vanish and removes its index entry on the next scoped call.
+  `restore_ready` must retry `Info` until the slave listens, because a restart
+  is not ready in the first call.
+- **A model-only chat does not touch the sandbox DO.** The tab chat reached the
+  model path and nothing else, so the idle alarm stopped the sandbox while the
+  page still showed it. A `Get` before the turn moves the idle deadline; a page
+  refresh after the turn removes a stopped tab.
+- **Index parity is not storage.** The model path followed the list position,
+  so a destroy moved a tab to the other path. A `labels` map on the spec, copied
+  into the index entry, stores the choice. The list and the tab read the same
+  value after any reorder.
+- **A disabled button still needs its code path.** The container model button
+  stays in the page with a note that names #1276; the handler is absent until
+  that path exists, so a click cannot create a sandbox with no model.
+## The wasm SSE promise belongs to the iterator (2026-11-29)
+
+- **A detached task owns the promise waker.** `spawn_local` gives the JavaScript
+  promise a waker for the spawned task. A valtron task that parks on the
+  iterator registers a different wake callback. On workerd the promise wake can
+  stop at the detached task, so the parked task never runs and the turn burns
+  its CPU budget (#1327). Poll the future in the iterator. Forward the promise
+  wake to the `WakeRegistry` that holds the valtron wake callback.
+- **One helper serves both host awaits.** The fetch head and the body read loop
+  have the same shape. `InlineHostFuture` covers both, so the fix does not
+  duplicate the read loop. `WasmByteStream` and `WasmSseIterator` share one
+  body read loop.
+- **An inline reader must stay cancelable.** The reader now lives in a shared
+  `Rc<RefCell<Option<ReadableStreamDefaultReader>>>`. The read loop borrows it
+  only to call `read()`, then releases the borrow before the await, so `Drop`
+  can take it and call `cancel()`. Without that, a dropped body would not stop
+  its source.
+- **Register-then-check needs a settled flag.** The promise can settle between
+  `next()` returning `Wait` and `wake` registering. The waker stores a settled
+  flag, and `register` fires the registry at once when the flag is set.
+- **The fix does not change the wait.** There is no busy loop, no fixed sleep
+  and no shorter timeout. Only the owner of the promise waker changes.
+- **A native-only test file breaks the wasm `--tests` build.** The
+  `foundation_netio` wasm suite built `tests/raw_stream_shutdown.rs` and
+  `tests/read_wake_source_tests.rs`, which use `std::net` and `RawStream`, so
+  the suite never ran. A `#![cfg(not(target_arch = "wasm32"))]` gate fixes it
+  (#1344).
+
+## The native SSE consumer needed the same failures as wasm (2026-11-29)
+
+- **A non-200 status was a silent end.** The native SSE task closed with
+  `ConnectionError`, and the reconnect loop retried a `429` five times. It now
+  returns `Pending(Failed)` once and stops. The provider maps it to one
+  `TurnFailed`.
+- **The SSE body ignored the client caps.** `ClientConfig::frame_limits` and
+  `ClientConfig::max_body_size` never reached the SSE task, and the SSE
+  extractor ignored `max_body_size`. Both now apply. A test that sets a cap sees
+  a typed `EventSourceFailure`.
+- **Only a configured cap adds the counting reader.** A second buffered layer
+  on the uncapped path would absorb a reset that arrives with the last data
+  bytes (#1252). The uncapped path keeps the direct transport chain.
+- **A cancelled native consumer keeps the socket.** Dropping the iterator drops
+  the handle, but the spawned task keeps the connection until the stream ends.
+  The wasm reader cancels its JS stream on drop; the native path needs the same
+  (#1345).
+- **The netio wasm suite has two runners.** `tests/wasm/sse.rs` uses
+  `web_sys::window`, which is browser only. `tests/wasm/body_stream.rs` needs
+  the Deno runner's echo server. No single runner runs both (#1346). The host
+  SSE wake case uses the browser runner and a filter.
+- **The InlineHostFuture waker fires a private registry.** A host-timer test and
+  a valtron-task consumer prove that a parked consumer never wakes: the promise
+  waker fires the registry that `InlineHostFuture::new` made, while the consumer
+  registered on the iterator's registry (#1358). The read loop runs only when
+  polled, so no chunk is pushed and nothing fires the consumer's registry.
+- **The host path hides the bug.** A host loop that re-polls on `Wait` reads
+  every frame. Only a parked consumer exposes the empty-registry wake: the
+  `wasm_bindgen_test` wait, or a valtron task that parks with `park_on`.
+- **A hanging wasm test has no stack.** `bindgen-web` reports "test did not
+  produce results within 30s". Bound every wait loop and race the parked task
+  against a host timer so the failure names the cause.
+- **A synchronous body collector spins on wasm and hides every other bug.**
+  `collect_strings_from_send_safe` reads a wasm body with `DataBytesIterator`,
+  which loops at once on `Data::Retry`. The body is a `WasmByteStream` that the
+  JavaScript event loop fills, so one poll never returns. The first live hit was
+  the optional model metadata lookup that `get_model` spawns: the executor
+  stuck inside that task's `iter.next()` and burned the CPU budget before the
+  SSE resume path could run (#1350, #1327). Dead end: tracing the fetch
+  promise, `request_resume` and `parked_on_readiness_only` found nothing wrong
+  on the SSE path, because the run never reached it. The `do_work start` with
+  no `do_work end` in the logs named the spinning task.
+- **An optional lookup must not run a blocking collector on wasm.** The fix
+  skips `spawn_lookup` on wasm and keeps the placeholder metadata. The general
+  synchronous collector spin is still open (#1357). The restoration plan is to
+  attach the `WasmByteStream` wake source to the response, read the body with
+  `collect_string_async`, and delete the wasm no-op.
+- **`SimpleResponse::new` drops the read wake source.** `response_from_web`
+  builds every wasm response with `SimpleResponse::new`, so `into_async_parts`
+  produces an `AsyncSendSafeBody` with no source. Without a source that stream
+  self-wakes, which is another busy loop. Attach the source before any async
+  collector is used (#1357).
+- **A blocking queue wait is wrong on wasm.** `DrivenStreamIterator::next`
+  fell through to `NotifyQueueStreamIterator::next`, a timed `CondVar` wait.
+  The only thread then cannot turn the event loop, and workerd can keep the
+  host clock fixed for the whole microtask, so the wait never ends. The driver
+  now reports `Wait` and lets the async consumer park. Test:
+  `driven_stream_reports_wait_instead_of_blocking`.
+- **A test mock must survive the consumer dropping the stream.** The SSE mock
+  called `controller.close()` from a timer. The consumer drops the reader
+  first, and a close on a cancelled controller throws. The uncaught error
+  stopped Deno before the test summary, so the run looked like a hang. Guard
+  `enqueue` and `close` in every stream mock.
+- **A `WakeableStream` wrapper must forward the driving-stream flags.** A
+  wrapper that forwards `wake` but not `drives_its_producer`,
+  `can_make_progress` and `announce` hides the inline fetch and read loop. The
+  parking adapter then treats the stream as passive and parks instead of
+  re-driving it before it parks. `LazySseIterator`, `WasmSseIterator` and
+  `OpenAIStream` now forward all four.
+- **The typed client replaces the direct callers.** A container fetch promise
+  now wakes the parked valtron task, so `SlaveClient` over
+  `ContainerPortTransport` carries every slave call. The transport's
+  `request_streaming = false` makes the generated client refuse a
+  client-streaming call before the fetch.
+**The owner rejected this proposal on 2026-11-28.** `agent-slave` stays a program
+runner. The registrar supervises the declared services (feature 09).
+
+## The plan of 2026-11-28: names, layering and supervision
+
+The owner approved three changes on 2026-11-28. Features 08 and 09 carry them.
+
+**The rename.** The names now say what each program does:
+
+| Name before | Name after |
+|---|---|
+| crate `foundation_agent_rpc` | crate `foundation_ai_agentrpc` |
+| binary `agent-rpc` | binary `ai_agentrpc` |
+| crate `foundation_agent_rpc_dst` | crate `foundation_ai_agentrpc_dst` |
+
+The three programs have three separate jobs:
+
+- `agent-sandbox` is the sandbox master (`SandboxService`).
+- `agent-slave` runs inside one sandbox (`SlaveService`). It runs programs on request. It is
+  not a supervisor and it knows no models.
+- `foundation_ai_agentrpc` (`ai_agentrpc`) is the model and agent server. It serves instances,
+  turns and `GetCapabilities`. It is the only crate that wraps `foundation_ai`.
+
+**D16 is superseded.** The useful part stays: a model runtime may be a Durable Object (DO).
+The wrong part goes: that DO is not a sandbox, and a turn does not travel on `exec`. The
+model code leaves `foundation_sandbox`: `ModelSlave`, `ModelBackend`, `ModelClient`,
+`open_router_delta` and `ModelSecrets`. The DO class hosts the agent-rpc service instead. The
+capability channel is `GetCapabilities`, and `SlaveInfo` gains no model field.
+
+**The registrar supervises.** Manifest version 2 adds a `services` list with endpoints and
+startup, readiness and liveness probes. The registrar starts each service, probes it, keeps
+it alive with exponential backoff and stops it in reverse order. This resolves the open
+question of spec 82 feature 01.
+
+Completed specs 78 and 82 keep their original names and text. Their `requirements.md` ends
+with a dated addendum that points here.
+
+
+## A binding input stays a typed struct (#1359, 2026-11-29)
+
+`worker::Ai::run` serializes its input with `serde_wasm_bindgen`. A
+`serde_json::Value` map becomes a JavaScript `Map`. The model schema reads a
+plain object, so it refuses the `Map` with a `oneOf` error. A typed struct
+becomes an object. The trait therefore takes `AiBindingInput`, not
+`serde_json::Value`.
+
+A model stream over a host promise must own the promise and expose a wake.
+`execute(from_future(future))` returns a `DrivenStreamIterator`. Its `next()`
+drives the future and its `wake` reaches the same consumer. A detached
+`spawn_local` task keeps the promise waker, so the parked consumer never wakes.
+## The no-substrate record (2026-11-29)
+
+- **A sandbox can have a record and no substrate.** `SubstrateKind::None` and
+  `DriverId::None` let the control plane write a `Ready` record without a
+  driver, a launch or a slave. The `MissingCalls` seam is the right place for
+  the typed `NoContainer` error, so `exec`, `file` and evidence agree.
+- **The restore must branch before the driver lookup.** A `None` record has no
+  driver to attach. The branch runs after the expiry check so a `Ready` record
+  is rebuilt and an expired one is removed.
+- **The host path writes the record.** `create_on_host` calls `create_none` on
+  the host coroutine, where the DO storage promise settles. The stream then
+  carries the ready handle. A valtron task would park on that promise again.
+- **The Worker-only row needs more than a record.** The host must run the agent
+  service in the Worker, and the same-isolate caller needs a path into it. The
+  HTTP host's auth interceptors stop a local call; a principal-injected local
+  dispatch is the missing seam.
+## A binding input stays a typed struct (#1359, 2026-11-29)
+
+`worker::Ai::run` serializes its input with `serde_wasm_bindgen`. A
+`serde_json::Value` map becomes a JavaScript `Map`. The model schema reads a
+plain object, so it refuses the `Map` with a `oneOf` error. A typed struct
+becomes an object. The trait therefore takes `AiBindingInput`, not
+`serde_json::Value`.
+
+A model stream over a host promise must own the promise and expose a wake.
+`execute(from_future(future))` returns a `DrivenStreamIterator`. Its `next()`
+drives the future and its `wake` reaches the same consumer. A detached
+`spawn_local` task keeps the promise waker, so the parked consumer never wakes.
+
+## The local dispatch, the DO agent route and the Worker-local substrate (2026-11-29)
+
+- **A checked identity beats a header.** The `ClientAuthInterceptor` now keeps
+  an `AuthInfo` that the request already holds. A local caller builds the
+  `Principal` itself and puts it into the request, so no header carries an
+  identity. The HTTP bridge copies only the body and the connection facts, so
+  an external request can never reach that branch.
+- **The external providers stay strict.** `SignedSecretAuth` and `CfMtlsAuth`
+  never read `EWE-FORWARDED-PRINCIPAL`, so an external request with a forged
+  forwarded header has no credential and the call fails `Unauthenticated`. The
+  test proves both paths behind the real interceptor.
+- **The path list belongs to the core.** The Worker-only `host::worker` module
+  owned `SERVICE_PATHS`. A sandbox Durable Object that is not the Worker host
+  cannot name it, so the list and `is_agent_path` moved to `core::paths`. The
+  Worker module re-exports the list, so no caller changes.
+- **The Durable Object state is not `Clone`.** `SandboxDo` and
+  `AgentInstanceObject` need the same state. The agent object owns it and
+  exposes `state()`, and the sandbox control plane borrows it. Cloning the
+  state is not possible.
+- **The router reads the request URL as a Connect path.** A request built with
+  an absolute URL misses every route and answers 404. The test builds the
+  request with `with_plain_url`, as the Cloudflare bridge does (issue #988).
+- **The Worker-local store is per manager.** `SandboxManager::worker_local`
+  owns a `MemoryRecordStore`, so a restart or a new isolate loses every record.
+  The library says so, and the test asserts the loss instead of hiding it.
+- **The agent turn needs the isolate executor.** `SandboxDo::new` calls the
+  sandbox `ctx()` before it builds the agent object, so the single-threaded
+  valtron pool is ready when a turn runs. The call is idempotent on wasm.
+
+## The six-row deployment matrix (2026-11-29)
+
+- **Two hosts built two catalogs.** `WorkerHost::new_orchestrator` used the
+  entry `build_catalog`; `AgentInstanceObject` built a `RemoteCatalog` itself.
+  The binding model appeared in the Worker host and not in the DO host. One
+  shared `build_catalog` gives both hosts the same catalog.
+- **The binding model is a catalog wrapper.** The `BindingAiProvider` needs a
+  `ProviderRouter` and a `ModelHandle`. `RoutableProviderBox` +
+  `ProviderRouter::single` + `ModelHandle::from_router` make the handle without
+  a Worker type in the core.
+- **A Worker-local record needs the shared index.** The isolate manager record
+  is invisible to the next request if it lands in another isolate. The index
+  entry is the durable part; the manager record keeps the in-isolate get and
+  command proof. The typed `NoContainer` answer comes from the manager when the
+  request lands in the same isolate and from the API deployment check otherwise.
+- **A silent create hides the cause.** `run_chat` first ignored the DO
+  `CreateInstance` error; the chat then failed with `instance not found`. The
+  create error and the chat error now both reach the page.
+- **A container start can fail once.** `the substrate exited during the start`
+  is transient. The live script retries the row once.
+
+## The text delivery of a row (2026-11-29)
+
+- **A snapshot is provider data, not a client shape.** Some HTTP providers
+  re-send the text so far; local backends send new text. The library owns the
+  rule that turns both into one shape, and the client chooses the shape.
+- **Complete needs event boundaries.** A raw byte stream cannot carry them:
+  the network may join or split events. A Complete row sends one JSON line per
+  turn event, so the page can replace on each event.
+- **Store the shape with the instance.** The create call sends it, the
+  registry keeps it, and `ChatStream` uses it for every turn. The unary `Chat`
+  reads deltas, because it collects the answer itself.
+- **Name the instance with the shape in the demo.** An existing instance keeps
+  its stored shape, so a mode change must create a new instance; the demo uses
+  `<sandbox>-<shape>`.
+- **The page reads the shape from the row.** The header and the tab metadata
+  carry it. The page never hard-codes append or replace.
+- **The DO SQL table needs a migration.** `CREATE TABLE IF NOT EXISTS` does not
+  add a column to an existing table; a best-effort `ALTER TABLE ... ADD COLUMN`
+  gives an older table the Delta default.
+- **The framing header is part of the contract.** A Complete row sends one JSON
+  line per event. The row chat route must send `x-ewe-text-framing: json-lines`
+  with the delivery header. Without it, the page reads the JSON text as the
+  answer. The live proof found the missing header on the row route; both the
+  row route and the direct DO route set it now.
+- **A Worker-only provider must not compile in the native no-thread build.**
+  The `AI` binding provider drives a `worker::Ai` future on the valtron pool.
+  On native without `multi`, the driven iterator holds a `WakeRegistry` that
+  is not `Sync`, so a `Send` stream fails. The provider is wasm-only in
+  practice and native tests use `multi`, so the gate is
+  `any(feature = "multi", target_family = "wasm")`.
+
+## The master sweep finds two netio regressions (2026-11-30)
+
+- **A cap layer above the transport can swallow a reset.** The
+  `max_body_size` cap wrapped the SSE transport in a second
+  `SharedByteBufferStream`. The inner `read_size` then filled the outer
+  buffer, read one reset past the last data byte, and dropped the error
+  because data was available. The next read looked like a clean end of
+  stream, so the reconnecting task did not retry (#1413). The iterator
+  now counts the parsed bytes, so the transport stream passes straight to
+  the parser.
+- **A global tracing dispatcher races a parallel test.** The URL trace
+  test installed a global default subscriber. A parallel test could set
+  one first, and the install then aborted before the redaction check
+  (#1414). A scoped `tracing::subscriber::with_default` subscriber with
+  an in-memory sink removes the shared state.
+- **Doc tests fail on the pinned macOS toolchain.** Every package test
+  command ends with E0463 from the doc-test process, while the
+  integration tests pass. The cause is the pinned toolchain's split
+  metadata, not the crate. This is open issue #1394 (low). It is not
+  specific to the spec 92 crates.
+- **The dev profile on Cranelift cannot build wasm.** A local `cargo build --target
+  wasm32-unknown-unknown` in the examples fails with "Support for this target has not been
+  implemented yet". The mise shell sets `CARGO_PROFILE_DEV_CODEGEN_BACKEND=cranelift`, and
+  Cranelift has no wasm backend. `cargo check` still passes because it emits metadata only.
+  The example build with `CARGO_PROFILE_DEV_CODEGEN_BACKEND=llvm` passes.
+- **A driver that resets its substrate needs a shutdown exit for each stop.**
+  The images harness builds `SimDriver::with_fresh_substrate` and registers one
+  `with_shutdown_exit(driver.substrate())`. The driver reuses one substrate and
+  resets it at each launch. The first stop popped the one queued exit. The
+  second stop found no exit, and the grace timer ran on the frozen simulated
+  clock, so the stop never returned. A test with two imports then hung with all
+  valtron workers parked (#1426). A slave used with a reused substrate registers
+  a repeating exit with `with_repeating_shutdown_exit`. A test that hangs on a
+  simulated clock gives no error stack; compare the test thread walk with the
+  parked workers and check which `await` has no wake.
+- **A one-import test can pass while a two-import test hangs.** The leak or the
+  missing signal often needs a second cycle. The shared-layer test, the blob
+  cache tests and the one-import test prove this: only the tests with two
+  imports hung.
+
+## One signer, one provider crate per cloud (2026-12-01)
+
+- **A second signer is a second defect.** `foundation_auth` and the AWS
+  deployment provider each built the canonical request and the `SigV4` key
+  chain. `foundation_infracore::signer::SigV4` now holds the one definition. It
+  takes the service, region, host, method, path, query, headers, body and
+  timestamp, and returns the `Authorization` header and the signed date. The
+  `get-vanilla` vector of the AWS documentation and a KMS-shaped vector lock it.
+- **A central crate that names a cloud is not central.** `foundation_deployment`
+  keeps the `Deployable` trait, the state store and the shared KMS types. The
+  providers live in `foundation_deployment_aws` and `foundation_deployment_gcp`.
+  A consumer depends on the platform crate, and the platform crate depends on
+  the central one.
+
+- **A test that starts its own emulator hides a deployment gap.** The old moto
+  test read `AWS_ENDPOINT_URL_KMS`, and the workflow started the container. The
+  new provider starts the service, makes the keys and removes them, so the test
+  only proves the backend.
+- **Two localgcp instances cannot run in one test binary.** localgcp binds fixed
+  ports for its other services (4443, 8085, 8088, 8090, 8092, 8093) and takes
+  only the KMS port as an option. The GCP emulator scenarios therefore run in
+  one test, and the provider takes a free KMS port.
+- **The credentials of the KMS backends came from global variables.** The
+  provider returns typed credentials, and the new `with_credentials` and
+  `with_token` builders pass them without touching the process environment.
+- **A live test needs an explicit cleanup path.** A failed assertion must not
+  leave keys in the account. The live tests catch the panic, destroy the
+  deployment, then resume the panic.
+- **The shared Cargo target serialises every worker.** A queued build waited
+  more than fifteen minutes for `foundation_sandbox` to finish. The one-target
+  rule is still correct; measure a red/green cycle with the lock in mind.
+- **A killed child that is not reaped still answers `kill -0`.** The GCP emulator teardown
+  waited 60 s and then reported "the localgcp process did not stop". The provider had dropped
+  the `Child`, so the killed localgcp stayed a zombie and `kill -0` kept succeeding. The
+  provider now keeps the `Child` in a map and reaps it in `destroy`. A `Drop` on the last
+  clone stops a process that a failed test left behind.
+
+- **A new shared crate makes every nested lockfile stale.** Adding
+  `foundation_infracore` to `foundation_auth` changed nine nested workspaces
+  that depend on it. `check-lockfiles` stops at the first stale lock, so one
+  failure hides the rest. Regenerate each one with `cargo metadata` in its
+  directory, as `scripts/ci/sync_release_tree.py` does, then run the task again.
+- **The pinned protoc checksum turns a corrupt download into a clear failure.**
+  The `Durable conformance` job downloaded the pinned `protoc-36.2` zip and its
+  sha256 did not match. The same step passed in `kms-gcp-local` in the same run,
+  and a fresh local download matches the pin. The guard failed closed on a
+  transient download; the step is unchanged.
+
+## A parked adapter must not trust a wake that no event fires (2026-12-01)
+
+- `DrivenStreamIterator::wake_send` reported `Successful` when it armed the
+  output queue, the executor wake and the sleeper timer. Runnable engine work on
+  the same thread is none of these events. The engine runs only inside
+  `DrivenStreamIterator::next`. A parked consumer runs that work never, so on the
+  single-threaded engine the task parks forever (#1475).
+- The re-drive budget is not the fix. A spent budget parked the consumer on the
+  same dead wake. #1287 correctly removed the self-wake for the queue case.
+- The boundary now reports `NotSupported` when `single::has_runnable_work()` is
+  true. The adapters already self-wake on `NotSupported`, so they re-poll and run
+  the work. Every other state still arms a real event.
+- Test shape: the simulation engine, a producer parked on a readiness, and a
+  sibling task that stays runnable. A `Pending` with runnable work and no wake is
+  the defect.
+- **A published test vector in Rust source trips the hard-coded-secret scan.** The
+  `get-vanilla` example key and the dummy moto credential are not secrets, but
+  CodeQL reports them as hard-coded cryptographic values. Keep the values in
+  `tests/fixtures/sigv4_vectors.txt` and read them with `include_str!`. The test
+  stays deterministic, and the scan is quiet.
+- **A stale pull request merge base hides failures that master already fixed.**
+  The four Python CI tests and the `sandbox-e2e` Vault test failed on the PR
+  merge ref because it was built on the old base. Both pass on current master.
+  Merge master into the branch before you diagnose a failure as yours.
+- **A test dev-dependency changes the build of every target in the crate.**
+  `foundation_auth`'s KMS tests need `foundation_deployment_gcp`, which depends
+  on `foundation_connectrpc`. Every job that builds a `foundation_auth` test,
+  including the Vault Transit test of `sandbox-e2e`, now compiles the Durable
+  Streams protos and needs protoc. Add the pinned protoc step to each such job.
+
+## Feature 15: the UI and dependency group (2026-12-01)
+
+- **The Todo lints were already fixed.** `c7ab4d38f` changed five `assert!` calls
+  that checked `is_empty`, one owned `Value` parameter and two `Default::default()`
+  arguments. The issue opened hours before that commit. Check master before you
+  reproduce an issue.
+- **The wasm-bindgen schema check is exact.** The CLI refuses a module whose schema
+  differs from its own. A 0.2.126 CLI prints both versions and exits 1. Install the
+  version that `Cargo.lock` names. The Linux job now does what the macOS and Windows
+  jobs do.
+- **Cargo keeps a second `prettyplease` version only when you force it once.** The
+  resolver reuses the locked `prettyplease` 0.2.37 for `bindgen` 0.73.2, although
+  0.3.0 fits. Add a temporary direct `prettyplease = "=0.3.0"` edge, run
+  `cargo update -p prettyplease`, then remove the edge. Cargo keeps the split: 0.3.0
+  for `bindgen` 0.73.2, and 0.2.37 for the old 0.66/0.69/0.72 edges.
+- **The remaining Rust advisories have no fixed release.** `deno_tls` 0.247 still
+  pins `rustls =0.23.40`, and `deno_fetch` 0.284 still needs `hickory ^0.25.2`. A
+  deno bump does not clear them.
+
+- **A demo can answer 404 with `error code: 1042` while its Worker and version exist.**
+  The account had disabled the script's workers.dev route: the account interface reported
+  `"enabled": false`. The wrangler OAuth login cannot change the route with the account HTTP
+  interface; it answers "Method not allowed for this authentication scheme". A deploy with
+  `workers_dev = true` enables the route again, and the Worker secret survives the deploy.
+  Check the route first when the demo URL returns 404 and `wrangler tail` shows no request
+  (#1482).
+- **The container runs the slave of the tree that deploys it.** The image copies
+  `agent-slave`. Cross-build the slave for `x86_64-unknown-linux-musl` in the fix worktree,
+  then deploy. The proof on 2026-12-01 ran `uname -a`, and the answer named
+  `6.18.64-cloudflare-microvm`.
+- **`test/live.sh` refuses the installed wrangler.** `ci/sandbox.toml` pins 4.144.0 and the
+  workspace installs 4.168.0, so the live proof exits 2 before it deploys (#1481).
+- **Linux `accept(2)` does not inherit `O_NONBLOCK` from the listener.** A server that sets
+  only the listener non-blocking leaves each accepted socket blocking. An idle keep-alive
+  connection then blocks a valtron worker (#1455). Set the mode on every accepted connection.
+- **A doc test that starts a Cargo build deadlocks the rustdoc wrapper.** The wrapper holds
+  the build inputs while rustdoc runs; the nested build waits for them; the wrapper waits for
+  rustdoc (#1463). The wrapper now watches its child and fails at once with a typed message.
+  Move such coverage to an integration test.
+- **A completed outcome needs a live caller.** A producer that stores every result keeps the
+  result of an append whose future was dropped. Register each ticket at enqueue, and remove
+  the ticket, its outcome and its waker when the caller future ends or drops (#1478).
+- **Container input/output must stay in the Durable Object that owns it.** Await the
+  container promise in the Durable Object's own async handler. That await pauses only the
+  handler; the runtime keeps the owner context on the call stack. If a valtron task is
+  needed, run it on the result (bytes, status, progress), never on the future that talks to
+  the container. Valtron is for CPU work, not for moving input/output handles. Awaiting in
+  place was always sufficient. The local runtime refused 27 cross-Durable-Object operations
+  (18 storage, 9 container running) before the create was driven in-request, and zero after.
+  The reproduction confirms the rule: the `mixed` mode, where another object first polls the
+  fetch, fails; the `started` mode, where the owner first polls it, passes (#1515).
+- **Windows refuses a directory rename while a file in it is open.** The artifact store
+  renamed the temporary directory after `Download::finish`. `finish` checked the hash but
+  left the writer open. Unix allows the rename. Windows returns `Access is denied (os error
+  5)`. Make `finish` consume the download, so the writer drops first (#1539).
+- **A guest path must not use the host path type.** `Path::push` adds `\` on Windows. A
+  guest path is a POSIX path on every host. Split the parts on `/` and join them with `/`
+  (#1540).
+- **A `cfg(unix)` constructor needs a non-Unix twin when a binary builds everywhere.** The
+  `cli` feature builds `agent-sandbox` on Windows, and the binary calls
+  `SandboxHost::native` (#1541).
+
+
+## Firecracker DNS and guest ports
+
+The existing link forwards configured ports. It does not accept an internet destination.
+The stack can accept packet destinations that use its own address as their gateway.
+This lets the host open a separate Transmission Control Protocol (TCP) connection per guest request.
+
+A Firecracker guest must use the link address as its name resolver.
+The host forwards name queries to the selected upstream server.
+The slave receives the link address when it prepares the guest root.
+
+## Firecracker command-line demo
+
+The [demo](../../examples/firecracker-sandbox-demo/README.md) checks each Python service inside its guest before it tests the published port.
+The Transmission Control Protocol (TCP) relay must wait for the guest handshake before it sends data.
+A pending connection now reports that the write must wait. A closed connection still reports a broken pipe.
+[Hosted runtime proof](https://github.com/ewe-studios/ewe_platform/actions/runs/47819503002/job/146633983907)
+[Relay issue](https://github.com/ewe-studios/ewe_platform/issues/1579)
+
+## Dependency constraints for feature 15 (2026-12-07)
+
+Deno TLS and Deno Fetch both select the same exact `rustls` release.
+A dependency update must satisfy both constraints. [Deno TLS dependencies](https://crates.io/api/v1/crates/deno_tls/0.247.0/dependencies) · [Deno Fetch dependencies](https://crates.io/api/v1/crates/deno_fetch/0.284.0/dependencies)
+
+Tauri 2.13.0 changes its Linux `gtk` dependency. The new `gtk` release permits a fixed `glib` version.
+Several packages in the current lock file still select the older `gtk` or `glib` release.
+Check those paths after a targeted update. [Tauri dependencies](https://crates.io/api/v1/crates/tauri/2.13.0/dependencies) · [GTK dependencies](https://crates.io/api/v1/crates/gtk/0.19.0/dependencies)
+
+## Producer results after detach
+
+Dropping a waiting call removes its ticket from the live set.
+When the leader drops, the detach path used to store results for the full in-flight batch.
+The old producer retained seven results with six live callers in one generated case.
+The detach path now checks the live set before it stores a result.
+
+## Feature 08: agent host separation
+
+The Cloudflare agent object already builds the shared model catalog. It uses
+Workers AI and OpenRouter through the provider stack.
+
+The mixed preview stores sandbox state and agent rows in one namespace.
+Renaming that namespace would also move the sandbox records. The new agent
+object copies its rows through a private binding before it opens a session.
+The proof Worker can rename its whole namespace because it has agent data only.
+
+The wire types also compile without a model backend. Text delivery uses a
+registry type in those builds. Inference builds share the provider type.
+
+The Worker has its own Cargo workspace. It must declare the same user
+acceptance test (UAT) profile that the continuous integration jobs use.
+
+The local runtime uses the Miniflare version that ships with Wrangler.
+The migration fixture uses its explicit module list and one persistence directory
+across each start. This keeps the source and destination databases in place.
+
+A plaintext agent listener needs an HTTP public URL when the manifest omits it.
+The service now sets the default URL from the authentication mode (#1576).
+
+## Shared native key storage
+
+The service did not open the records that the migration command wrote.
+Both commands now use the same state directory and key source resolver.
+An old key file identifier can contain a relative path.
+The selected file can open that record if the key authenticates its ciphertext.
+The host does not read a path from the record or rewrite its contents.
+The diagnostic runner needs the Protocol Buffers compiler to build the service.
+[Initial diagnostic build](https://github.com/ewe-studios/ewe_platform/actions/runs/47835258804)
+[Legacy enrollment helper](https://github.com/ewe-studios/ewe_platform/issues/1594)
+[Signing key rotation](https://github.com/ewe-studios/ewe_platform/issues/1589)
+
+## 2026-12-07 macOS migration and restart
+
+The old test stopped an in-process listener before it opened the same data directory in a new service process.
+On macOS, the second service could not open the trusted client database because the file lock was still held.
+Waiting for the first service process to exit removes this test lifecycle overlap.
+The [hosted macOS run](https://github.com/ewe-studios/ewe_platform/actions/runs/47855482614) verified the operator's process restart path.
+
+## 2026-12-08 Container model routing
+
+The demo's existing command console runs commands with the container's permissions.
+The model tab exposes chat only. This leaves the service credential and process under the sandbox controller.
+The loopback service accepts the model calls listed in its manifest.
+The preview checks the sandbox identifier on each reply and rejects public maintenance calls.
+The first Linux image loads the native program. Its top-level help exits with status 2.
+Use a real model turn as the image check. [Command help issue](https://github.com/ewe-studios/ewe_platform/issues/1643).
+Cloudflare expects startup environment variables in a JavaScript record.
+The Worker wrapper supplies a map. Its entries are absent when a record reader enumerates properties.
+Pass plain startup options through the typed container binding. [Container startup API](https://developers.cloudflare.com/containers/api/durable-object-container/).
+The nested global task stalls on a Worker request. Use the current request to forward the streamed call.
+The Cloudflare Lite container reports one processor. Valtron panics before the agent starts its listener.
+The default pool can share that processor between its task and shutdown threads.
+Use the provider memory and processor limits when checking the Linux container locally.
+[Worker request issue](https://github.com/ewe-studios/ewe_platform/issues/1646) · [Processor issue](https://github.com/ewe-studios/ewe_platform/issues/1650).
+
+A five-second wait for response headers is too short for the first model turn on a fractional processor.
+The same package streams text with one full processor.
+Raising the memory limit leaves the fractional-processor failure unchanged.
+The relay passes through the transport error and waits for the manifest's configured time.
+The first successful constrained turn takes about 29 seconds.
+[Processor comparison](https://github.com/ewe-studios/ewe_platform/actions/runs/48005295922) · [Response header issue](https://github.com/ewe-studios/ewe_platform/issues/1653).
+
+Cloudflare can reject a container allocation after it deploys the image.
+A bounded retry acquires a container from the same image.
+Check the reply sandbox identifier and text chunks after allocation.
+Verify preview Worker removal and container application removal separately.
+The shared demo check stops only the sandbox that the check creates.
+
+## Feature 09 service supervision
+
+The installer and registrar share a manifest parser.
+Each keeps its own checks for deployment fields.
+The registrar checks local processes on a separate schedule from its reports to the registration authority.
+The host starts each service in a process group so shutdown reaches its child processes.
+The Linux compiler requires explicit raw pointers for the account lookup output.
+[Unix account lookup issue](https://github.com/ewe-studios/ewe_platform/issues/1593).
+
+## Feature 07 Cloud Run ingress and streams
+
+Cloud Run checks the Google identity token in `X-Serverless-Authorization`.
+The native application checks a separate bearer token in `Authorization`.
+Use HTTP/2 without transport encryption only from the trusted Cloud Run ingress to the container.
+The application rejects missing tokens and tokens for the other service.
+The command-line identity-token mint first obtains an access token when it impersonates a service account.
+Grant the token creator role on the dedicated caller account.
+The identity-token-only role does not permit the access-token step.
+
+A permissive local model fixture accepted the native client's duplicated HTTP Host value.
+OpenRouter rejected the identical model request with status 400 when it contained the duplicate value.
+The request with a single authority returned status 200 and streamed data.
+The client preserves the prepared authority on initial and replayed requests.
+[Native server-sent events issue](https://github.com/ewe-studios/ewe_platform/issues/1682).
