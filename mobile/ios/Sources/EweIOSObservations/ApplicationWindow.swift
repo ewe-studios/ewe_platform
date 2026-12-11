@@ -1,5 +1,6 @@
 #if os(iOS)
 import Foundation
+import EweObservationSupport
 import XCTest
 
 /// The exposed text and bounds of a named element.
@@ -40,12 +41,22 @@ public enum ObservationError: Error {
     timeout: Duration,
     interval: Duration = .milliseconds(150)
   ) async throws -> WindowObservation {
-    let requested = Set(names)
-    guard !requested.isEmpty else { throw ObservationError.emptyNames }
-    guard requested.count == names.count else { throw ObservationError.duplicateNames(names) }
-    if let selection, !requested.contains(selection.name) {
-      throw ObservationError.unknownChangeName(selection.name)
+    let request = NamedTextRequest(
+      names: names,
+      changing: selection.map { NamedTextChange(name: $0.name, previous: $0.previous) }
+    )
+    do {
+      try request.validate()
+    } catch ObservationValidationError.emptyNames {
+      throw ObservationError.emptyNames
+    } catch ObservationValidationError.duplicateNames {
+      throw ObservationError.duplicateNames(names)
+    } catch let ObservationValidationError.unknownChangeName(name) {
+      throw ObservationError.unknownChangeName(name)
+    } catch {
+      throw error
     }
+    let requested = Set(request.names)
     let clock = ContinuousClock()
     let deadline = clock.now.advanced(by: timeout)
     repeat {
