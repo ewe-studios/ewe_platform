@@ -1,123 +1,20 @@
 //! Observe a test application's desktop window with the host accessibility service.
 
 use std::{
-    collections::BTreeMap,
     fmt, fs,
     io::{self, Read, Write},
-    path::PathBuf,
     process::{Child, Command, ExitStatus, Stdio},
     sync::Arc,
 };
 
-use serde::{Deserialize, Serialize};
 use tempfile::TempDir;
 
-/// An accessibility role supported by all desktop observers.
-#[derive(Clone, Copy, Debug, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ElementRole {
-    /// A visible text element.
-    Text,
-    /// An image with an accessible name.
-    Image,
-}
+use foundation_inspect::window::{
+    Bounds, Capture, CaptureScope, CoordinateSpace, ReportedElement, WindowFacts, WindowReport,
+    WindowSource,
+};
 
-/// Find an element by its application-defined identifier and role.
-#[derive(Clone, Debug, Serialize)]
-pub struct ElementSelector {
-    /// The accessibility identifier.
-    pub id: String,
-    /// The role to match.
-    pub role: ElementRole,
-    /// Require the accessibility service to report nonempty bounds.
-    pub require_bounds: bool,
-}
-
-/// Wait for a required element to show different text.
-#[derive(Debug, Serialize)]
-pub struct TextChange {
-    /// The identifier of the required element.
-    pub id: String,
-    /// The text seen in the preceding observation.
-    pub previous: String,
-}
-
-/// Compare one captured pixel with any of the accepted colors.
-#[derive(Debug, Serialize)]
-pub struct PixelSample {
-    /// Horizontal position as a percentage of the image width, from 0 to 99.
-    pub x_percent: u8,
-    /// Vertical position as a percentage of the image height, from 0 to 99.
-    pub y_percent: u8,
-    /// Accepted colors as red, green, and blue channels.
-    pub colors: Vec<[u8; 3]>,
-    /// Maximum difference in any color channel.
-    pub tolerance: u8,
-}
-
-/// Observations to collect from one window.
-#[derive(Debug, Serialize)]
-pub struct WindowRequest {
-    /// Restrict the observation to this native identifier when supplied.
-    pub window: Option<u64>,
-    /// Named elements that must have visible text or an accessible image name.
-    pub required: Vec<ElementSelector>,
-    /// Named elements that must be absent from the accessibility tree.
-    pub absent: Vec<ElementSelector>,
-    /// An optional text change to wait for on the selected window.
-    pub text_change: Option<TextChange>,
-    /// Write a Portable Network Graphics (PNG) capture to this path.
-    pub capture: Option<PathBuf>,
-    /// Conditions to check against pixels in the same window capture.
-    pub pixels: Vec<PixelSample>,
-    /// Maximum observation time in milliseconds. The default is eight seconds.
-    pub timeout_millis: u64,
-}
-
-impl Default for WindowRequest {
-    fn default() -> Self {
-        Self {
-            window: None,
-            required: Vec::new(),
-            absent: Vec::new(),
-            text_change: None,
-            capture: None,
-            pixels: Vec::new(),
-            timeout_millis: 8_000,
-        }
-    }
-}
-
-/// Element bounds as reported by the host accessibility service.
-#[derive(Clone, Copy, Debug, Deserialize)]
-pub struct ElementBounds {
-    /// Left coordinate.
-    pub x: f64,
-    /// Top coordinate.
-    pub y: f64,
-    /// Width.
-    pub width: f64,
-    /// Height.
-    pub height: f64,
-}
-
-/// Values read from the host accessibility tree.
-#[derive(Debug, Deserialize)]
-pub struct ElementObservation {
-    /// Displayed text or the accessible image name.
-    pub text: String,
-    /// Bounds when available.
-    pub bounds: Option<ElementBounds>,
-}
-
-/// Measurements from one native window.
-#[derive(Debug, Deserialize)]
-pub struct WindowObservation {
-    /// Native window identifier.
-    pub window: u64,
-    /// Measurements indexed by the requested element identifier.
-    pub elements: BTreeMap<String, ElementObservation>,
-}
+use super::{WindowObservation, WindowRequest};
 
 /// A desktop test operation failed.
 #[derive(Debug)]
@@ -279,6 +176,67 @@ impl DesktopApplication {
         .await
     }
 
+    /// Measure the requested elements and capture the selected native window.
+    ///
+    /// # Errors
+    /// The application or observer failed, or the capture is invalid.
+    pub async fn inspect(
+        &mut self,
+        target: impl Into<String>,
+        request: WindowRequest,
+    ) -> Result<WindowFacts, DesktopError> {
+        let names: Vec<_> = request
+            .required
+            .iter()
+            .map(|selector| selector.id.clone())
+            .collect();
+        let capture = request.capture.clone();
+        let observation = self.observe(request).await?;
+        let capture = blocking::unblock(move || {
+            capture
+                .map(|path| {
+                    Capture::read_png_header(fs::File::open(path)?, CaptureScope::SelectedWindow)
+                })
+                .transpose()
+        })
+        .await?;
+        let names: Vec<_> = names.iter().map(String::as_str).collect();
+        let elements = observation
+            .elements
+            .into_iter()
+            .map(|(name, element)| {
+                let bounds = element.bounds.map(|bounds| Bounds {
+                    x: bounds.x,
+                    y: bounds.y,
+                    width: bounds.width,
+                    height: bounds.height,
+                });
+                (
+                    name,
+                    ReportedElement {
+                        text: element.text,
+                        bounds,
+                    },
+                )
+            })
+            .collect();
+        #[cfg(target_os = "macos")]
+        let coordinates = CoordinateSpace::ScreenPoints;
+        #[cfg(not(target_os = "macos"))]
+        let coordinates = CoordinateSpace::ScreenPixels;
+        Ok(WindowFacts::from_report(
+            WindowSource::Gpui,
+            target,
+            coordinates,
+            WindowReport {
+                window: observation.window.to_string(),
+                elements,
+            },
+            &names,
+            capture,
+        ))
+    }
+
     /// Stop the owned process and wait for it to exit.
     ///
     /// # Errors
@@ -329,19 +287,19 @@ fn prepare_observer() -> Result<TempDir, DesktopError> {
     #[cfg(target_os = "linux")]
     fs::write(
         directory.path().join("observe.py"),
-        include_str!("desktop/linux_observe.py"),
+        include_str!("process/linux_observe.py"),
     )?;
     #[cfg(target_os = "windows")]
     fs::write(
         directory.path().join("observe.ps1"),
-        include_str!("desktop/windows_observe.ps1"),
+        include_str!("process/windows_observe.ps1"),
     )?;
     #[cfg(target_os = "macos")]
     {
         let library = directory.path().join("Observations.swift");
         let main = directory.path().join("main.swift");
-        fs::write(&library, include_str!("desktop/Observations.swift"))?;
-        fs::write(&main, include_str!("desktop/main.swift"))?;
+        fs::write(&library, include_str!("process/Observations.swift"))?;
+        fs::write(&main, include_str!("process/main.swift"))?;
         run(
             Command::new("/usr/bin/swiftc")
                 .arg(library)

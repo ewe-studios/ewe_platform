@@ -59,3 +59,9 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 - The mobile adapter reads the typed window report and capture metadata from each device observer.
 - The Android Gradle repeat provides two live reports from the same window and two 1080 by 2400 pixel images.
 - The Rust adapter reads both Android reports and confirms the text change, bounds, and full-display scope.
+
+## Desktop observer
+
+- The GPUI crate owns the desktop observer. The native fixture keeps its existing public import.
+- Both desktop window cases pass in a live macOS session.
+- Each case reads named text and bounds twice from the selected window and retains both captures.

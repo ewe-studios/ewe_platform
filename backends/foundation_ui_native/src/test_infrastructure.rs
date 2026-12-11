@@ -5,7 +5,7 @@
 //! effects and stop it before releasing the test context.
 
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
-pub mod desktop;
+pub use foundation_gpui::inspection as desktop;
 
 use std::{
     fmt::{self, Display},

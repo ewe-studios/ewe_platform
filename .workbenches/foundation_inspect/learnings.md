@@ -69,3 +69,9 @@ The direct rule serves tools that cannot load WebAssembly and improves warm resp
 - Android measures named elements in the selected window and captures the full display.
 - XCTest supplies a capture of the retained iOS window and reports bounds in points.
 - The Rust decoder reads capture dimensions from the Portable Network Graphics (PNG) header.
+
+## Desktop observer transfer
+
+- The inspection branch takes seven source files from renderer revision `90a9a1453`.
+- The copy preserves the Linux observer sources. The GPUI crate also receives the native observer launcher.
+- A cold launch can exceed the general observer deadline. The desktop fixture uses the existing Hello deadline.

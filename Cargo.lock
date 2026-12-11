@@ -1012,6 +1012,7 @@ checksum = "c77886257be21c9cd89a4ae7e64860c6f0eefca799bb79127913052bd0eefb3d"
 dependencies = [
  "atspi-common",
  "atspi-proxies",
+ "zbus",
 ]
 
 [[package]]
@@ -7112,6 +7113,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_gpui"
+version = "0.0.1"
+dependencies = [
+ "async-io",
+ "async-process",
+ "atspi",
+ "blocking",
+ "foundation_inspect",
+ "futures-lite",
+ "image",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tracing",
+]
+
+[[package]]
 name = "foundation_html"
 version = "0.0.9"
 dependencies = [
@@ -8007,6 +8025,7 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_db",
+ "foundation_gpui",
  "foundation_http",
  "foundation_netio",
  "foundation_resources",
