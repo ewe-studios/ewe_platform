@@ -147,7 +147,6 @@ async fn isolated(ctx: &TaskContext, member: &Member, target: &Path) -> TaskResu
         "LLAMA_BINDINGS_DIR",
         "LLAMA_SYMLINK_DIR",
         "LLAMA_SUBMODULE_PATH",
-        "DAWN_DIR",
         "WHISPER_DIR",
         "CMAKE_PREFIX_PATH",
         "EWE_PLATFORM",

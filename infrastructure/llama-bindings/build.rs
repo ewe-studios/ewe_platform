@@ -370,17 +370,10 @@ fn main() {
         .ok()
         .and_then(|dir| std::fs::canonicalize(Path::new(&dir)).ok());
 
-    // let dawn_directory = std::fs::canonicalize(Path::new(
-    //     &env::var("DAWN_DIR").expect("get DAWN_DIR environment"),
-    // ))
-    // .expect("failed to collect DAWN_DIR path");
-
     let mut library_search_tools = vec![
         llama_src.clone(),
-        // dawn_directory.clone(),
         llama_tools_directory.clone(),
         llama_mtmh_directory.clone(),
-        // dawn_directory.join("install/Release"),
     ];
     if let Some(sdk) = emscripten_sdk {
         library_search_tools.push(sdk.join("upstream/emscripten"));

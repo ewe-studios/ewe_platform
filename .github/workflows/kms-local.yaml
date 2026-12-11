@@ -79,8 +79,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4.4.0
         with:
-          # The auth crate needs no submodule. A recursive checkout of
-          # tools/dawn failed in another workflow.
+          # The auth crate needs no submodule.
           submodules: false
 
       - name: Check Docker
