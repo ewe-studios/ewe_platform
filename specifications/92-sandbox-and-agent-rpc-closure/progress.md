@@ -2289,3 +2289,11 @@ Dark Tower reproduced that failure with the production helper.
 Selecting the first application on the search path lets Windows PowerShell 5.1 report all eight tool versions.
 The duplicate-path and error-stream tests also pass on Windows Server 2022.
 Issue 444 still requires a fresh hosted boot.
+
+### Hosted Windows guest boot on December 11
+
+The hosted guest finished provisioning and answered through Secure Shell [SSH].
+The guest passed its Windows PowerShell 5.1 version checks.
+The following build command could not find Cargo in its process environment.
+Issue 444 is closed. Issue 1941 tracks the SSH build environment.
+[Hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/48700743259/job/149704370684)

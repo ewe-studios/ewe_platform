@@ -813,7 +813,7 @@ esac
             "windows",
             "C:/platform-images/exec.ps1",
             "pwsh -NoProfile -File",
-            "$ErrorActionPreference = 'Stop'\n$PSNativeCommandUseErrorActionPreference = $true\nSet-Location -LiteralPath 'work dir'\n",
+            "Set-Location -LiteralPath 'work dir'\n",
         ),
         (
             "macos",
@@ -829,16 +829,42 @@ esac
             "{}",
             String::from_utf8_lossy(&output.stderr)
         );
-        assert_eq!(
-            fs::read_to_string(root.join("script")).unwrap(),
-            format!("{prologue}{body}")
-        );
+        let script = fs::read_to_string(root.join("script")).unwrap();
+        if os == "windows" {
+            assert!(script.contains("$PSNativeCommandUseErrorActionPreference = $true"));
+            assert!(script.contains("[Environment]::GetEnvironmentVariable('Path', 'Machine')"));
+            assert!(script.ends_with(&format!("{prologue}{body}")));
+        } else {
+            assert_eq!(script, format!("{prologue}{body}"));
+        }
         let calls = fs::read_to_string(root.join("calls")).unwrap();
         assert!(calls.contains(remote), "{calls}");
         assert!(calls.contains(command), "{calls}");
         fs::remove_file(root.join("script")).unwrap();
         fs::remove_file(root.join("calls")).unwrap();
     }
+}
+
+#[cfg(windows)]
+#[test]
+fn vm_exec_refreshes_the_machine_path_and_keeps_process_paths() {
+    let setup = include_str!("../src/images/vm/windows-build-environment.ps1");
+    let probe = format!(
+        r#"$env:Path = 'C:\process-only'
+{setup}
+if (!(Get-Command where.exe -CommandType Application)) {{ exit 1 }}
+if ('C:\process-only' -notin ($env:Path -split ';')) {{ exit 2 }}
+"#
+    );
+    let output = std::process::Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", &probe])
+        .output()
+        .expect("start Windows PowerShell");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[cfg(unix)]

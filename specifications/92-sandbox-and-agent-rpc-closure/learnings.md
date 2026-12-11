@@ -1468,3 +1468,7 @@ The compact byte-fill helper returns errors, but the nonce helper still assumes 
 PowerShell can return multiple applications for one name when the command specifies an application type.
 A process start request needs one executable path.
 Check for duplicate executable names when testing Windows provisioning.
+
+Windows starts the Secure Shell service before provisioning installs the toolchain.
+The guest passes inventory in the installer shell. A new remote command can still inherit an old process path.
+Refresh the provisioned machine paths and tool settings before running each build script.

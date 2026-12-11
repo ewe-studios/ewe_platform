@@ -43,7 +43,8 @@ pub(super) async fn run(ctx: TaskContext, args: Exec) -> TaskResult {
     };
     let prologue = match args.connection.os {
         Guest::Windows => format!(
-            "$ErrorActionPreference = 'Stop'\n$PSNativeCommandUseErrorActionPreference = $true\nSet-Location -LiteralPath '{cwd}'\n"
+            "{}Set-Location -LiteralPath '{cwd}'\n",
+            include_str!("windows-build-environment.ps1")
         ),
         Guest::Macos => format!("set -euo pipefail\ncd '{cwd}'\n"),
     };
