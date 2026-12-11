@@ -110,6 +110,9 @@ pub fn run_linked(monitor: MonitorEntry) -> i32 {
     })
 }
 
+// Some feature profiles never read the runtime; the profiles that read it
+// move it into the context. Clippy asks for a reference in the others.
+#[allow(clippy::needless_pass_by_value)]
 fn run_with(runtime: Runtime) -> i32 {
     #[cfg(not(feature = "control"))]
     let _ = runtime;
@@ -235,12 +238,15 @@ enum HostCommand {
 }
 
 #[cfg(feature = "control")]
+// The runtime is moved into the context in profiles that read its fields.
+// Clippy sees the profiles that never read it and asks for a reference.
+#[allow(clippy::needless_pass_by_value)]
 fn host_command(command: HostCommand, runtime: Runtime) -> i32 {
-    #[cfg(not(all(feature = "firecracker", target_os = "linux")))]
-    let _ = runtime;
-
     use crate::shared::host::{HostConfig, SandboxHost};
     use foundation_context::Ctx;
+
+    #[cfg(not(all(feature = "firecracker", target_os = "linux")))]
+    let _ = runtime;
 
     let ctx = Ctx::host();
     let env = match foundation_core::env::system(&ctx) {

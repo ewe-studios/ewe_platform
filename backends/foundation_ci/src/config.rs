@@ -46,6 +46,22 @@ pub struct Settings {
     pub powerset_exclusive: Vec<String>,
     /// Feature groups where at least one member must be enabled.
     pub powerset_require: Vec<String>,
+    /// The deepest feature combination the powerset checks.
+    ///
+    /// `None` is the default. It checks every combination, which is the
+    /// cargo-hack default. Cargo Hack builds the full combination list in
+    /// memory before it runs the first check. A package with many features
+    /// therefore needs a bound, or the runner kills Cargo with signal 9
+    /// (issue #1561). `Some(1)` checks each feature alone. A bound also
+    /// excludes the all-features run, because that run enables more features
+    /// than the bound.
+    pub powerset_depth: Option<usize>,
+    /// The steps that run the feature powerset.
+    ///
+    /// The default is every step that supports a powerset: `build`, `clippy`
+    /// and `test`. A package whose test suite is expensive sets this to
+    /// `["clippy"]` and keeps its named test runs.
+    pub powerset_steps: Vec<String>,
     pub wasm_deny_warnings: bool,
     pub failure_lines: usize,
     /// Retain up to 8 KiB per diagnostic line by default.
@@ -83,6 +99,8 @@ impl Default for Settings {
             powerset_exclude: Vec::new(),
             powerset_exclusive: Vec::new(),
             powerset_require: Vec::new(),
+            powerset_depth: None,
+            powerset_steps: vec!["build".into(), "clippy".into(), "test".into()],
             wasm_deny_warnings: false,
             failure_lines: 200,
             failure_line_bytes: 8192,
@@ -142,6 +160,37 @@ impl Settings {
         Ok(())
     }
 
+    fn validate_powerset(
+        &self,
+        name: &str,
+        available: Option<&BTreeSet<String>>,
+    ) -> Result<(), TaskError> {
+        let invalid_exclusion = self.powerset_exclude.iter().find(|feature| {
+            self.skip.is_none()
+                && (feature.is_empty() || available.is_some_and(|names| !names.contains(*feature)))
+        });
+        if let Some(feature) = invalid_exclusion {
+            return Err(TaskError::operation(format!(
+                "{name}: powerset-exclude names undefined feature {feature:?}"
+            )));
+        }
+        if self.powerset_depth == Some(0) {
+            return Err(TaskError::operation(format!(
+                "{name}: powerset-depth must be a positive integer"
+            )));
+        }
+        if let Some(step) = self
+            .powerset_steps
+            .iter()
+            .find(|step| !matches!(step.as_str(), "build" | "clippy" | "test"))
+        {
+            return Err(TaskError::operation(format!(
+                "{name}: powerset-steps names unknown step {step:?}"
+            )));
+        }
+        Ok(())
+    }
+
     #[must_use]
     pub fn platform_runs(&self, platform: &str) -> Option<&[String]> {
         match platform {
@@ -158,6 +207,23 @@ impl Settings {
             _ => None,
         }
         .unwrap_or(&self.env)
+    }
+    /// Set the deepest feature combination the powerset checks.
+    ///
+    /// Pass `None` to check every combination. Pass `Some(1)` to check each
+    /// feature alone. See [`Settings::powerset_depth`].
+    #[must_use]
+    pub fn with_powerset_depth(mut self, depth: Option<usize>) -> Self {
+        self.powerset_depth = depth;
+        self
+    }
+    /// Set the steps that run the feature powerset.
+    ///
+    /// See [`Settings::powerset_steps`].
+    #[must_use]
+    pub fn with_powerset_steps(mut self, steps: Vec<String>) -> Self {
+        self.powerset_steps = steps;
+        self
     }
 }
 
@@ -262,15 +328,7 @@ impl Policy {
             .map_err(TaskError::operation)?;
         s.validate_modes(name)?;
         s.validate_desktop_tests(name, available)?;
-        let invalid_exclusion = s.powerset_exclude.iter().find(|feature| {
-            s.skip.is_none()
-                && (feature.is_empty() || available.is_some_and(|names| !names.contains(*feature)))
-        });
-        if let Some(feature) = invalid_exclusion {
-            return Err(TaskError::operation(format!(
-                "{name}: powerset-exclude names undefined feature {feature:?}"
-            )));
-        }
+        s.validate_powerset(name, available)?;
         if s.runs.is_empty() {
             s.runs.push(String::new());
         }

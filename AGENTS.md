@@ -30,15 +30,17 @@ This mandatory project rule takes precedence over conflicting instructions in `.
 
 ## Cargo storage on the local Mac
 
-Every local shell, worktree, and worker on this Mac uses `/Volumes/Outside/cargo-target`.
-Use `build.target-dir` in the user Cargo configuration so fresh shells share it.
-Do not set an alternate `CARGO_TARGET_DIR`, `CARGO_BUILD_TARGET_DIR`, or `--target-dir`.
-A fixture can use separate sources and registry configuration while it shares the build target.
-Wait for the Cargo lock. A blocked build does not authorize a second target directory.
-Local Linux containers mount this host target and select their Linux target triple.
+Each local worktree builds into its own target directory: `<worktree>/target`.
+The worktree owns that directory, so removing the worktree removes its build output.
+There is no central target directory.
+Set `CARGO_HOME=/Volumes/MacMaster/cargo-home` for every local build.
+Do not use `/Volumes/Outside`; that volume is not available.
+Do not set `CARGO_TARGET_DIR`, `CARGO_BUILD_TARGET_DIR`, or `--target-dir`.
+A fixture can use separate sources and registry configuration.
+Local Linux containers mount the worktree target and select their Linux target triple.
 This Mac rule takes precedence over conflicting shared guidance.
 Hosted jobs and other machines keep their own Cargo configuration.
-See [Cargo storage](docs/build-storage.md) for setup and enforcement limits.
+See [Cargo storage](docs/build-storage.md) for setup and limits.
 
 ## ⚠️ Important Notice
 

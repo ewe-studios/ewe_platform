@@ -535,6 +535,12 @@ pub struct ArtifactStore {
     root: PathBuf,
     limits: ArtifactLimits,
     client: DynNetClient,
+    /// The base address for published release assets. The release module reads
+    /// this. The other feature profiles only set it through the builder.
+    #[cfg_attr(
+        not(all(unix, feature = "installer-runtime", feature = "images")),
+        allow(dead_code)
+    )]
     release_root: String,
 }
 
