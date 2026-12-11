@@ -1472,3 +1472,8 @@ Check for duplicate executable names when testing Windows provisioning.
 Windows starts the Secure Shell service before provisioning installs the toolchain.
 The guest passes inventory in the installer shell. A new remote command can still inherit an old process path.
 Refresh the provisioned machine paths and tool settings before running each build script.
+
+Windows Vulkan builds exposed two independent failures in the nested shader generator.
+The Visual Studio generator started installation before configuration created the install script.
+With Ninja and a long target directory, the compiler tried to write a 262-character debug filename.
+A short shared target and Ninja passed the full native example build.

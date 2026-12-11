@@ -2297,3 +2297,7 @@ The guest passed its Windows PowerShell 5.1 version checks.
 The following build command could not find Cargo in its process environment.
 Issue 444 is closed. Issue 1941 tracks the SSH build environment.
 [Hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/48700743259/job/149704370684)
+
+Dark Tower built all Windows Vulkan examples with Ninja and a short Cargo target.
+The GitHub Windows job uses the same build settings.
+Issue 1943 tracks the fresh hosted result.

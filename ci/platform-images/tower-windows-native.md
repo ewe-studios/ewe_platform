@@ -127,3 +127,18 @@ cargo test --locked --profile uat -p foundation_sandbox --features operator-cli,
 ```
 
 The test sends six chunks over more than five seconds, then checks a stalled source and a total deadline.
+
+### Build the Windows Vulkan examples
+
+Open PowerShell in the checkout. Use the installed Ninja build tool.
+Keep one shared Cargo target near the drive root for these guest builds.
+The shader compiler creates nested paths for its debug files.
+
+```powershell
+$env:CARGO_TARGET_DIR = Join-Path ([IO.Path]::GetPathRoot($env:SystemRoot)) 'ewe-ci'
+$env:CMAKE_GENERATOR = 'Ninja'
+cargo build --profile uat -p infrastructure_llama_cpp --features vulkan --examples
+```
+
+The hosted workflow copies its checkout into a short directory first.
+Use a short checkout parent when following these steps elsewhere.
