@@ -2,6 +2,11 @@
 #[cfg(feature = "mobile-launch")]
 #[path = "launch/mod.rs"]
 pub mod launch;
+#[cfg(feature = "desktop-launch")]
+#[path = "desktop_launch.rs"]
+mod desktop_launch;
+#[cfg(feature = "desktop-launch")]
+pub use desktop_launch::DesktopLaunch;
 
 #[path = "bundler.rs"]
 mod bundler;

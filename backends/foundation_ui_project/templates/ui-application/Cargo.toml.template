@@ -7,6 +7,10 @@ publish = false
 [features]
 default = ["package-resources"]
 package-resources = []
+desktop-launch = ["foundation_resources/desktop-launch"]
+
+[dependencies]
+foundation_resources = { version = "={{ RUST_CRATES.foundation_resources }}", default-features = false }
 
 [build-dependencies]
 foundation_resources = { version = "={{ RUST_CRATES.foundation_resources }}", default-features = false, features = ["build"{% if MOBILE_LAUNCH %}, "mobile-launch"{% endif %}] }

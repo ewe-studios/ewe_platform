@@ -1,0 +1,332 @@
+//! Observe a test application's desktop window with the host accessibility service.
+
+use std::{
+    fmt, fs,
+    io::{self, Read, Write},
+    process::{Child, Command, ExitStatus, Stdio},
+    sync::Arc,
+};
+
+use tempfile::TempDir;
+
+use foundation_inspect::window::{
+    Bounds, Capture, CaptureScope, CoordinateSpace, ReportedElement, WindowFacts, WindowReport,
+    WindowSource,
+};
+
+use super::{WindowObservation, WindowRequest};
+
+/// A desktop test operation failed.
+#[derive(Debug)]
+pub enum DesktopError {
+    /// Cannot launch, read, write, or stop a process or file.
+    Io(io::Error),
+    /// Cannot encode the request or decode the observer response.
+    Json(serde_json::Error),
+    /// A compiler or observer process failed.
+    Command {
+        /// Tool that failed.
+        tool: &'static str,
+        /// Process exit status.
+        status: ExitStatus,
+        /// Diagnostic output from the tool.
+        stderr: String,
+    },
+    /// The request contains an invalid condition.
+    InvalidRequest(&'static str),
+    /// The application exited before observation.
+    ApplicationExited(ExitStatus),
+    /// The observer did not return the requested window.
+    InvalidWindow,
+    /// The capture does not have a valid PNG header and dimensions.
+    InvalidCapture,
+}
+
+impl fmt::Display for DesktopError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Io(error) => write!(f, "Desktop test input or output failed: {error}"),
+            Self::Json(error) => write!(f, "Invalid desktop observer data: {error}"),
+            Self::Command {
+                tool,
+                status,
+                stderr,
+            } => write!(f, "{tool} exited with {status}: {stderr}"),
+            Self::InvalidRequest(detail) => {
+                write!(f, "Invalid desktop observation request: {detail}")
+            }
+            Self::ApplicationExited(status) => {
+                write!(f, "The desktop application exited with {status}")
+            }
+            Self::InvalidWindow => f.write_str("The observer returned an unexpected window"),
+            Self::InvalidCapture => f.write_str("The desktop capture is not a PNG"),
+        }
+    }
+}
+
+impl std::error::Error for DesktopError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Io(error) => Some(error),
+            Self::Json(error) => Some(error),
+            _ => None,
+        }
+    }
+}
+
+impl From<io::Error> for DesktopError {
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
+}
+
+impl From<serde_json::Error> for DesktopError {
+    fn from(error: serde_json::Error) -> Self {
+        Self::Json(error)
+    }
+}
+
+/// A supervised desktop process with its native observer.
+pub struct DesktopApplication {
+    child: Child,
+    tools: Arc<TempDir>,
+}
+
+impl DesktopApplication {
+    /// Prepare the packaged observer and open the supplied application command.
+    ///
+    /// # Errors
+    /// The observer could not be prepared or the application could not start.
+    pub async fn launch(mut command: Command) -> Result<Self, DesktopError> {
+        blocking::unblock(move || {
+            let tools = Arc::new(prepare_observer()?);
+            let child = command.stdin(Stdio::null()).spawn()?;
+            Ok(Self { child, tools })
+        })
+        .await
+    }
+
+    /// Return the owned process identifier.
+    pub fn id(&self) -> u32 {
+        self.child.id()
+    }
+
+    /// Wait for the requested conditions and capture the matching window.
+    ///
+    /// # Errors
+    /// The application exited, the request was invalid, or observation failed.
+    pub async fn observe(
+        &mut self,
+        request: WindowRequest,
+    ) -> Result<WindowObservation, DesktopError> {
+        if request.timeout_millis == 0
+            || request.timeout_millis > i64::MAX as u64
+            || request.window == Some(0)
+        {
+            return Err(DesktopError::InvalidRequest(
+                "use a positive timeout and window identifier",
+            ));
+        }
+        if request.pixels.iter().any(|sample| {
+            sample.x_percent >= 100 || sample.y_percent >= 100 || sample.colors.is_empty()
+        }) {
+            return Err(DesktopError::InvalidRequest(
+                "use percentages below 100 and supply colors",
+            ));
+        }
+        if request.text_change.as_ref().is_some_and(|change| {
+            !request
+                .required
+                .iter()
+                .any(|selector| selector.id == change.id)
+        }) {
+            return Err(DesktopError::InvalidRequest(
+                "the changing element must be required",
+            ));
+        }
+        if let Some(status) = self.child.try_wait()? {
+            return Err(DesktopError::ApplicationExited(status));
+        }
+        let tools = Arc::clone(&self.tools);
+        let pid = self.id();
+        blocking::unblock(move || {
+            let mut observer = observer_command(&tools);
+            observer.arg(pid.to_string());
+            let mut config = tempfile::NamedTempFile::new_in(tools.path())?;
+            serde_json::to_writer(config.as_file_mut(), &request)?;
+            config.as_file_mut().flush()?;
+            observer.arg(config.path());
+            let output = run(&mut observer, "Native window observer")?;
+            let observed: WindowObservation = serde_json::from_slice(&output)?;
+            if observed.window == 0 || request.window.is_some_and(|id| id != observed.window) {
+                return Err(DesktopError::InvalidWindow);
+            }
+            if let Some(path) = request.capture {
+                let mut header = [0; 24];
+                fs::File::open(path)?.read_exact(&mut header)?;
+                if &header[..16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"
+                    || header[16..20] == [0; 4]
+                    || header[20..24] == [0; 4]
+                {
+                    return Err(DesktopError::InvalidCapture);
+                }
+            }
+            Ok(observed)
+        })
+        .await
+    }
+
+    /// Measure the requested elements and capture the selected native window.
+    ///
+    /// # Errors
+    /// The application or observer failed, or the capture is invalid.
+    pub async fn inspect(
+        &mut self,
+        target: impl Into<String>,
+        request: WindowRequest,
+    ) -> Result<WindowFacts, DesktopError> {
+        let names: Vec<_> = request
+            .required
+            .iter()
+            .map(|selector| selector.id.clone())
+            .collect();
+        let capture = request.capture.clone();
+        let observation = self.observe(request).await?;
+        let capture = blocking::unblock(move || {
+            capture
+                .map(|path| {
+                    Capture::read_png_header(fs::File::open(path)?, CaptureScope::SelectedWindow)
+                })
+                .transpose()
+        })
+        .await?;
+        let names: Vec<_> = names.iter().map(String::as_str).collect();
+        let elements = observation
+            .elements
+            .into_iter()
+            .map(|(name, element)| {
+                let bounds = element.bounds.map(|bounds| Bounds {
+                    x: bounds.x,
+                    y: bounds.y,
+                    width: bounds.width,
+                    height: bounds.height,
+                });
+                (
+                    name,
+                    ReportedElement {
+                        text: element.text,
+                        bounds,
+                    },
+                )
+            })
+            .collect();
+        #[cfg(target_os = "macos")]
+        let coordinates = CoordinateSpace::ScreenPoints;
+        #[cfg(not(target_os = "macos"))]
+        let coordinates = CoordinateSpace::ScreenPixels;
+        Ok(WindowFacts::from_report(
+            WindowSource::Gpui,
+            target,
+            coordinates,
+            WindowReport {
+                window: observation.window.to_string(),
+                elements,
+            },
+            &names,
+            capture,
+        ))
+    }
+
+    /// Stop the owned process and wait for it to exit.
+    ///
+    /// # Errors
+    /// Cannot signal or reap the process.
+    pub async fn shutdown(mut self) -> Result<ExitStatus, DesktopError> {
+        blocking::unblock(move || stop_child(&mut self.child)).await
+    }
+}
+
+fn stop_child(child: &mut Child) -> Result<ExitStatus, DesktopError> {
+    if let Some(status) = child.try_wait()? {
+        return Ok(status);
+    }
+    if let Err(error) = child.kill() {
+        if let Some(status) = child.try_wait()? {
+            return Ok(status);
+        }
+        return Err(error.into());
+    }
+    Ok(child.wait()?)
+}
+
+impl Drop for DesktopApplication {
+    fn drop(&mut self) {
+        if let Err(error) = stop_child(&mut self.child) {
+            tracing::error!(%error, "Stop test desktop process");
+        }
+    }
+}
+
+fn run(command: &mut Command, tool: &'static str) -> Result<Vec<u8>, DesktopError> {
+    let output = command.output()?;
+    if output.status.success() {
+        Ok(output.stdout)
+    } else {
+        Err(DesktopError::Command {
+            tool,
+            status: output.status,
+            stderr: String::from_utf8_lossy(&output.stderr).trim().to_owned(),
+        })
+    }
+}
+
+fn prepare_observer() -> Result<TempDir, DesktopError> {
+    let directory = tempfile::Builder::new()
+        .prefix("ewe-desktop-observer-")
+        .tempdir()?;
+    #[cfg(target_os = "linux")]
+    fs::write(
+        directory.path().join("observe.py"),
+        include_str!("process/linux_observe.py"),
+    )?;
+    #[cfg(target_os = "windows")]
+    fs::write(
+        directory.path().join("observe.ps1"),
+        include_str!("process/windows_observe.ps1"),
+    )?;
+    #[cfg(target_os = "macos")]
+    {
+        let library = directory.path().join("Observations.swift");
+        let main = directory.path().join("main.swift");
+        fs::write(&library, include_str!("process/Observations.swift"))?;
+        fs::write(&main, include_str!("process/main.swift"))?;
+        run(
+            Command::new("/usr/bin/swiftc")
+                .arg(library)
+                .arg(main)
+                .arg("-o")
+                .arg(directory.path().join("observe")),
+            "Swift window observer compiler",
+        )?;
+    }
+    Ok(directory)
+}
+
+fn observer_command(directory: &TempDir) -> Command {
+    #[cfg(target_os = "macos")]
+    let command = Command::new(directory.path().join("observe"));
+    #[cfg(target_os = "linux")]
+    let command = {
+        let mut command = Command::new("/usr/bin/python3");
+        command.arg(directory.path().join("observe.py"));
+        command
+    };
+    #[cfg(target_os = "windows")]
+    let command = {
+        let mut command = Command::new("powershell.exe");
+        command.args(["-NoProfile", "-STA", "-File"]);
+        command.arg(directory.path().join("observe.ps1"));
+        command
+    };
+    command
+}

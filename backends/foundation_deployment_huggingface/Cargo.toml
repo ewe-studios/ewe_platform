@@ -13,7 +13,7 @@ keywords.workspace = true
 base85rs = "0.1"
 dirs = "5.0"
 futures-lite = "2"
-http = "1.4.0"
+http.workspace = true
 regex = "1.10"
 serde = { workspace = true }
 serde_json = { workspace = true }

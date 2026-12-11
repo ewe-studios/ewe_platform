@@ -122,6 +122,7 @@ internal fun ControlText(
         node.text.orEmpty(), modifier,
         color = appearance.foreground ?: MaterialTheme.colorScheme.onSurface,
         fontSize = appearance.fontSize?.sp ?: TextUnit.Unspecified,
+        lineHeight = appearance.lineHeight?.sp ?: TextUnit.Unspecified,
         textDecoration = decoration,
         style = appearance.font ?: defaultStyle,
     )

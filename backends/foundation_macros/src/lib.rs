@@ -44,10 +44,18 @@ mod wireguard;
 /// Marks an asynchronous function as a user interface action.
 /// The host registers the generated value by its function name.
 /// Use `#[action(server)]` or `#[action(host)]` to select an origin.
-/// Add `web` or `mobile` after the origin to select a surface.
+/// Add `web`, `mobile`, or `desktop` after the origin to select a scope.
 #[proc_macro_attribute]
 pub fn action(attr: TokenStream, item: TokenStream) -> TokenStream {
     action::expand(attr.into(), item.into()).into()
+}
+
+/// Supplies missing state, input, and action name items for a `RenderPlatform` implementation.
+/// The defaults are `()`, `String`, and the type name in snake case.
+/// Use `name = "..."` or an explicit `const NAME` to select a different action name.
+#[proc_macro_attribute]
+pub fn view_defaults(attr: TokenStream, item: TokenStream) -> TokenStream {
+    action::view_defaults(attr.into(), item.into()).into()
 }
 
 // ── Migration macros ──

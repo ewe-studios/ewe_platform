@@ -1,0 +1,30 @@
+{
+  "name": "@ewe-studios/foundation-inspect",
+  "version": "0.1.0",
+  "description": "Read interface facts and run deterministic design checks.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ewe-studios/ewe_platform",
+    "directory": "backends/foundation_inspect/js"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./runner": "./runner.js",
+    "./skipped-heading": "./skipped-heading.js",
+    "./browser-facts": "./browser-facts.js",
+    "./wasm": "./wasm.js",
+    "./named-elements": "./named-elements.js"
+  },
+  "files": [
+    "index.js",
+    "runner.js",
+    "skipped-heading.js",
+    "browser-facts.js",
+    "mockup.js",
+    "wasm.js",
+    "named-elements.js",
+    "body-copy.js"
+  ]
+}

@@ -1,15 +1,21 @@
 //! Shared ownership for an application's live route table.
 
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, PoisonError, RwLock, Weak};
 
 use foundation_netio::shared::http::SimpleMethod;
 
 use super::{IntoHandler, MethodHandler, Route, RouteOp, RouteResult, Router};
 
+/// Shared ownership of the live route table for an HTTP application.
+pub type RouterHandle<S> = Arc<RwLock<Router<S>>>;
+
+/// Access to the live route table while the application owns it.
+pub type WeakRouterHandle<S> = Weak<RwLock<Router<S>>>;
+
 /// A handle to the live route table used by an HTTP application.
 ///
 /// Registration through this handle is visible to subsequent lookups.
-pub struct SharedRouter<S>(Arc<RwLock<Router<S>>>);
+pub struct SharedRouter<S>(RouterHandle<S>);
 
 impl<S> Clone for SharedRouter<S> {
     fn clone(&self) -> Self {
@@ -32,7 +38,7 @@ pub(crate) enum RouteMiss {
 impl<S> SharedRouter<S> {
     /// Get the shared table for registration of several routes under one guard.
     #[must_use]
-    pub fn handle(&self) -> Arc<RwLock<Router<S>>> {
+    pub fn handle(&self) -> RouterHandle<S> {
         Arc::clone(&self.0)
     }
 

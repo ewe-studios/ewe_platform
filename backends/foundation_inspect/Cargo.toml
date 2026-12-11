@@ -1,0 +1,52 @@
+[package]
+name = "foundation_inspect"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Deterministic checks over recorded user interface observations."
+autotests = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[features]
+browser-tests = ["dep:foundation_browser", "dep:tempfile"]
+wasm = ["dep:foundation_wasm"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+foundation_browser = { workspace = true, optional = true }
+tempfile = { workspace = true, optional = true }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+foundation_wasm = { path = "../foundation_wasm", version = "0.0.12", optional = true, features = ["web"] }
+
+[dev-dependencies]
+ewe_specs = "0.4.0"
+
+[[test]]
+name = "acceptance"
+path = "tests/acceptance/mod.rs"
+
+[[test]]
+name = "benchmark"
+path = "tests/benchmark.rs"
+required-features = ["browser-tests"]
+
+[[test]]
+name = "live_browser"
+path = "tests/live_browser/mod.rs"
+required-features = ["browser-tests"]
+
+[[test]]
+name = "window_contract"
+path = "tests/window_contract/mod.rs"
+
+[lints]
+workspace = true

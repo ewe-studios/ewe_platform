@@ -6261,6 +6261,7 @@ public enum NativePlatform: Equatable, Hashable {
     
     case ios
     case android
+    case desktop
 
 
 
@@ -6286,6 +6287,8 @@ public struct FfiConverterTypeNativePlatform: FfiConverterRustBuffer {
         
         case 2: return .android
         
+        case 3: return .desktop
+        
         default: throw UniffiInternalError.unexpectedEnumCase
         }
     }
@@ -6300,6 +6303,10 @@ public struct FfiConverterTypeNativePlatform: FfiConverterRustBuffer {
         
         case .android:
             writeInt(&buf, Int32(2))
+        
+        
+        case .desktop:
+            writeInt(&buf, Int32(3))
         
         }
     }

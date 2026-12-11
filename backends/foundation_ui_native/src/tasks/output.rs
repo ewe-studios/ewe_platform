@@ -84,6 +84,16 @@ async fn query_limit(
     Ok((result, std::mem::take(&mut *bytes)))
 }
 
+pub(super) async fn metadata_query(
+    ctx: &TaskContext,
+    command: ProcessCommand,
+) -> Result<Vec<u8>, TaskError> {
+    let env = ctx.require::<super::NativeBuildEnv>()?;
+    let (result, bytes) = query_limit(ctx, command, env.cargo_message_bytes).await?;
+    result?;
+    Ok(bytes)
+}
+
 /// Serialize staging operations that use Cargo's shared executable aliases.
 pub(super) async fn lock_cargo_artifacts(
     ctx: &TaskContext,
@@ -94,7 +104,6 @@ pub(super) async fn lock_cargo_artifacts(
         target_directory: std::path::PathBuf,
     }
 
-    let env = ctx.require::<super::NativeBuildEnv>()?;
     let command = ProcessCommand::new("cargo").current_dir(directory).args([
         "metadata",
         "--offline",
@@ -102,17 +111,22 @@ pub(super) async fn lock_cargo_artifacts(
         "--format-version",
         "1",
     ]);
-    let (result, bytes) = query_limit(ctx, command, env.cargo_message_bytes).await?;
-    result?;
+    let bytes = metadata_query(ctx, command).await?;
     let metadata: Metadata = serde_json::from_slice(&bytes).map_err(TaskError::operation)?;
+    lock_target_artifacts(metadata.target_directory).await
+}
+
+pub(super) async fn lock_target_artifacts(
+    target_directory: std::path::PathBuf,
+) -> Result<std::fs::File, TaskError> {
     blocking::unblock(move || {
-        std::fs::create_dir_all(&metadata.target_directory)?;
+        std::fs::create_dir_all(&target_directory)?;
         let file = std::fs::OpenOptions::new()
             .create(true)
             .truncate(false)
             .read(true)
             .write(true)
-            .open(metadata.target_directory.join(".ewe-native-artifacts.lock"))?;
+            .open(target_directory.join(".ewe-native-artifacts.lock"))?;
         file.lock()?;
         Ok::<_, io::Error>(file)
     })
@@ -178,6 +192,7 @@ pub(super) async fn verifies_signature(
 struct Artifact {
     lines: Mutex<ArtifactLines>,
     package: String,
+    package_id: Option<String>,
     extensions: &'static [&'static str],
     forward: Arc<dyn TaskOutput>,
     limit: usize,
@@ -189,6 +204,15 @@ struct ArtifactLines {
     found: Vec<std::path::PathBuf>,
 }
 
+impl ArtifactLines {
+    fn record(&mut self, path: &str) {
+        let path = std::path::PathBuf::from(path);
+        if !self.found.contains(&path) {
+            self.found.push(path);
+        }
+    }
+}
+
 impl Artifact {
     fn parse(&self, lines: &mut ArtifactLines) -> io::Result<Option<String>> {
         let event: serde_json::Value = serde_json::from_slice(&lines.pending)?;
@@ -196,26 +220,23 @@ impl Artifact {
         let name = event
             .pointer("/target/name")
             .and_then(serde_json::Value::as_str);
-        if reason == Some("compiler-artifact") && name == Some(self.package.as_str()) {
-            let product = if self.extensions.is_empty() {
-                event.get("executable").and_then(serde_json::Value::as_str)
-            } else {
-                event
-                    .get("filenames")
-                    .and_then(serde_json::Value::as_array)
-                    .and_then(|filenames| {
-                        filenames
-                            .iter()
-                            .filter_map(serde_json::Value::as_str)
-                            .find(|path| self.extensions.iter().any(|ext| path.ends_with(ext)))
-                    })
-            };
-            if let Some(path) = product {
-                let path = std::path::PathBuf::from(path);
-                // One build command can report the same artifact twice. A
-                // build for several triples reports one artifact per triple.
-                if !lines.found.contains(&path) {
-                    lines.found.push(path);
+        let matched_package = self.package_id.as_ref().is_none_or(|id| {
+            event.get("package_id").and_then(serde_json::Value::as_str) == Some(id.as_str())
+        });
+        if reason == Some("compiler-artifact")
+            && name == Some(self.package.as_str())
+            && matched_package
+        {
+            if self.extensions.is_empty() {
+                if let Some(path) = event.get("executable").and_then(serde_json::Value::as_str) {
+                    lines.record(path);
+                }
+            } else if let Some(files) = event.get("filenames").and_then(serde_json::Value::as_array)
+            {
+                for path in files.iter().filter_map(serde_json::Value::as_str) {
+                    if self.extensions.iter().any(|ext| path.ends_with(ext)) {
+                        lines.record(path);
+                    }
                 }
             }
         }
@@ -300,10 +321,21 @@ pub async fn artifacts(
     package: &str,
     extensions: &'static [&'static str],
 ) -> Result<Vec<std::path::PathBuf>, TaskError> {
+    package_artifacts(ctx, command, None, package, extensions).await
+}
+
+pub(super) async fn package_artifacts(
+    ctx: &TaskContext,
+    command: ProcessCommand,
+    package_id: Option<&str>,
+    package: &str,
+    extensions: &'static [&'static str],
+) -> Result<Vec<std::path::PathBuf>, TaskError> {
     let env = ctx.require::<super::NativeBuildEnv>()?;
     let output = Arc::new(Artifact {
         lines: Mutex::default(),
         package: package.to_owned(),
+        package_id: package_id.map(str::to_owned),
         extensions,
         forward: ctx.require::<TaskEnv>()?.output.clone(),
         limit: env.cargo_message_bytes,

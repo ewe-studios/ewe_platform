@@ -62,12 +62,17 @@ class BridgeSession(private val limit: Int) : AutoCloseable {
     }
 
     private fun open(input: DataInputStream): ByteArray {
-        check(device == null)
         val kind = input.field()
         val host = input.field()
         val port = input.field().toInt()
         val serial = input.field()
         val timeout = input.field().toInt()
+        connect(kind, host, port, serial, timeout)
+        return byteArrayOf()
+    }
+
+    internal fun connect(kind: String, host: String, port: Int, serial: String, timeout: Int) {
+        check(device == null)
         require(serial.matches(Regex("[A-Za-z0-9_.:-]+")))
         require(port in 1..65535 && timeout > 0)
         val connection = when (kind) {
@@ -94,7 +99,66 @@ class BridgeSession(private val limit: Int) : AutoCloseable {
             tracked.close()
             throw cause
         }
-        return byteArrayOf()
+    }
+
+    /** Read named accessibility nodes from the focused window. The optional image covers the display. */
+    fun inspectWindow(packageName: String, names: Set<String>, png: Path? = null): WindowObservation {
+        require(limit > 2)
+        require(packageName.matches(Regex("[A-Za-z0-9_.]+")))
+        require(names.none(String::isBlank))
+        val connection = idle()
+        fun shell(command: String) = localShell(connection, command)
+        val focus = "dumpsys window displays"
+        val window = focusedWindow(shell(focus), packageName)
+        val directory = shell("mktemp -d /data/local/tmp/ewe-inspection-XXXXXX").trim()
+        require(directory.matches(Regex("/data/local/tmp/ewe-inspection-[A-Za-z0-9]+"))) {
+            "Invalid Android inspection directory"
+        }
+        val report = "$directory/window.xml"
+        val image = "$directory/display.png"
+        fun removeRemoteFiles() = shell("rm -f -- '$report' '$image' && rmdir -- '$directory'")
+        var stashedReport: Path? = null
+        var stashedPng: Path? = null
+        var failure: Exception? = null
+        var remoteRemoved = false
+        try {
+            shell("uiautomator dump '$report' && test -s '$report'")
+            val reportBytes = shell("wc -c < '$report'").trim().toLong()
+            if (reportBytes > limit) throw IOException("Android accessibility report exceeds its limit")
+            val localReport = Files.createTempFile("ewe-inspection-", ".xml")
+            stashedReport = localReport
+            download(localReport, report)
+            val elements = Files.newInputStream(localReport).use { readWindowElements(it, packageName, names) }
+            Files.delete(localReport)
+            stashedReport = null
+            if (png != null) {
+                val destination = Files.createTempFile(png.toAbsolutePath().parent, ".ewe-inspection-", ".png")
+                stashedPng = destination
+                shell("screencap -p '$image'")
+                download(destination, image)
+            }
+            if (focusedWindow(shell(focus), packageName) != window) {
+                throw IOException("The focused Android window changed during inspection")
+            }
+            removeRemoteFiles()
+            remoteRemoved = true
+            if (png != null && stashedPng != null) {
+                Files.move(stashedPng, png.toAbsolutePath(), ATOMIC_MOVE, REPLACE_EXISTING)
+            }
+            return WindowObservation(window, elements)
+        } catch (cause: Exception) {
+            failure = cause
+            throw cause
+        } finally {
+            val cleanup = if (remoteRemoved) null else runCatching { removeRemoteFiles() }.exceptionOrNull()
+            val reportRemoval = runCatching { stashedReport?.let(Files::deleteIfExists) }.exceptionOrNull()
+            val pngRemoval = runCatching { stashedPng?.let(Files::deleteIfExists) }.exceptionOrNull()
+            val errors = listOfNotNull(failure, cleanup, reportRemoval, pngRemoval)
+            errors.firstOrNull()?.let { primary ->
+                errors.drop(1).forEach(primary::addSuppressed)
+                if (failure == null) throw primary
+            }
+        }
     }
 
     private fun idle(): TrackedDevice {

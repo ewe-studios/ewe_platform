@@ -4,13 +4,97 @@ use proc_macro2::TokenStream;
 use quote::quote;
 use syn::{
     ext::IdentExt, parse::Parser, punctuated::Punctuated, Error, FnArg, GenericArgument, Ident,
-    Item, ItemFn, Pat, PatType, PathArguments, ReturnType, Signature, Token, Type, TypeReference,
+    ImplItem, Item, ItemFn, ItemImpl, LitStr, Pat, PatType, PathArguments, ReturnType, Signature,
+    Token, Type, TypeReference,
 };
 
 use crate::crate_paths::foundation_ui_runtime_path;
 
 pub fn expand(attr: TokenStream, item: TokenStream) -> TokenStream {
     expand_checked(attr, item).unwrap_or_else(Error::into_compile_error)
+}
+
+pub fn view_defaults(attr: TokenStream, item: TokenStream) -> TokenStream {
+    view_defaults_checked(attr, item).unwrap_or_else(Error::into_compile_error)
+}
+
+fn view_defaults_checked(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
+    let mut name = None::<LitStr>;
+    syn::meta::parser(|meta| {
+        if !meta.path.is_ident("name") {
+            return Err(meta.error("expected name = \"...\""));
+        }
+        if name.is_some() {
+            return Err(meta.error("the view name is specified more than once"));
+        }
+        name = Some(meta.value()?.parse()?);
+        Ok(())
+    })
+    .parse2(attr)?;
+
+    let mut implementation: ItemImpl = syn::parse2(item)?;
+    let platform = implementation
+        .trait_
+        .as_ref()
+        .and_then(|(_, path, _)| path.segments.last());
+    if platform.is_none_or(|segment| segment.ident != "RenderPlatform") {
+        return Err(Error::new_spanned(
+            &implementation,
+            "#[view_defaults] requires an implementation of RenderPlatform",
+        ));
+    }
+
+    let explicit_name = implementation
+        .items
+        .iter()
+        .any(|item| matches!(item, ImplItem::Const(item) if item.ident == "NAME"));
+    if let (true, Some(name)) = (explicit_name, &name) {
+        return Err(Error::new_spanned(
+            name,
+            "specify the view name with either name or const NAME",
+        ));
+    }
+    if !explicit_name {
+        let name = match name {
+            Some(name) => name,
+            None => {
+                let Type::Path(path) = implementation.self_ty.as_ref() else {
+                    return Err(Error::new_spanned(
+                        &implementation.self_ty,
+                        "specify name for a view without a named type",
+                    ));
+                };
+                let ident = &path
+                    .path
+                    .segments
+                    .last()
+                    .expect("type path has a segment")
+                    .ident;
+                let value = crate::connectrpc_service::to_snake_case(&ident.unraw().to_string());
+                LitStr::new(&value.to_lowercase(), ident.span())
+            }
+        };
+        implementation.items.push(syn::parse_quote!(
+            const NAME: &'static str = #name;
+        ));
+    }
+
+    let has_type = |name: &str, items: &[ImplItem]| {
+        items
+            .iter()
+            .any(|item| matches!(item, ImplItem::Type(item) if item.ident == name))
+    };
+    if !has_type("State", &implementation.items) {
+        implementation.items.push(syn::parse_quote!(
+            type State = ();
+        ));
+    }
+    if !has_type("Input", &implementation.items) {
+        implementation.items.push(syn::parse_quote!(
+            type Input = ::std::string::String;
+        ));
+    }
+    Ok(quote!(#implementation))
 }
 
 fn expand_checked(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream> {
@@ -109,7 +193,7 @@ fn limits(
         Error::new_spanned(
             tokens,
             format!(
-                "unknown action limit `{tokens}`; use `server` or `host`, then `web` or `mobile`"
+                "unknown action limit `{tokens}`; use `server` or `host`, then `web`, `mobile`, or `desktop`"
             ),
         )
     };
@@ -131,6 +215,7 @@ fn limits(
         None => quote!(#runtime::action::Scope::All),
         Some(value) if value == "web" => quote!(#runtime::action::Scope::Web),
         Some(value) if value == "mobile" => quote!(#runtime::action::Scope::Mobile),
+        Some(value) if value == "desktop" => quote!(#runtime::action::Scope::Desktop),
         Some(value) => return Err(invalid(&quote!(#value))),
     };
     if let Some(extra) = args.get(2) {
@@ -147,6 +232,7 @@ fn limits(
         Some("host") => match args.get(1).map(Ident::to_string).as_deref() {
             Some("web") => "__ewe_action_browser",
             Some("mobile") => "__ewe_action_mobile",
+            Some("desktop") => "__ewe_action_desktop",
             _ => "__ewe_action_host",
         },
         _ => "__ewe_action_all",

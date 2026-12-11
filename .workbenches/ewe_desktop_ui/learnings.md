@@ -9,6 +9,23 @@
 | 03 | Story structure and executable evidence need separate checks | Story review | 2026-12-08 |
 | 04 | Desktop example evidence has limits | GPUI research | 2026-12-08 |
 | 05 | Acceptance driver research precedes implementation | Task 02 | 2026-12-08 |
+| 06 | An idle event stream blocked the desktop window | Story 01 | 2026-12-09 |
+| 07 | Test routes must share the application's route table | Story 01 | 2026-12-09 |
+| 08 | A capture must use the observed macOS window | Story 01 | 2026-12-09 |
+| 09 | Prepared responses need a separate route namespace | Story 01 | 2026-12-09 |
+| 10 | Browser view requests need explicit media types | Story 01 | 2026-12-09 |
+| 11 | Android dedicated streams need capability headers | Story 01 | 2026-12-09 |
+| 12 | Swift dedicated streams need capability headers | Story 01 | 2026-12-09 |
+| 13 | Full-size Swift views must use their parent size | Story 01 | 2026-12-09 |
+| 14 | A test service can use a public fixture | Story 01 | 2026-12-10 |
+| 17 | Embedded Hello mounts no remote stream | Story 01 | 2026-12-10 |
+| 18 | Windows acceptance needs stage-specific diagnostics | Story 01 | 2026-12-10 |
+| 19 | Cancelled tests can leave Xcode on the simulator | Story 01 | 2026-12-10 |
+| 20 | A visible greeting needs its native accessibility value | Story 01 | 2026-12-10 |
+| 21 | A sparse color sample can reject a painted window | Story 01 | 2026-12-10 |
+| 33 | Generated view names affect existing action references | Story 01 | 2026-12-11 |
+| 34 | CUDA combinations need the CUDA image | Linux package check | 2026-12-11 |
+| 35 | Swift build scripts need a running Valtron pool | Story 01 | 2026-12-11 |
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -47,10 +64,388 @@ The cookbook launch provides no measured zoom result. These records provide no a
 
 The owner discussed the evidence and specified stable receiver names and explicit command targets.
 The original discussion did not approve the recovered notes. The owner approved the five notes and three stories in a later message.
-The approval check matches the owner message in the session archive. Executable acceptance evidence remains pending.
+The approval check matches the owner message in the session archive.
 
 ## 05. Acceptance driver research precedes implementation
 
-The uncommitted acceptance driver draft is paused.
+The team pauses its first acceptance driver draft for research.
 The [research task](tasks/02-research-rendering-and-input/task.md) tracks the source trace, existing tests, and raw host observations.
-The coordinator will discuss this evidence and the open questions with the owner before choosing an acceptance driver.
+Story 01 uses real rendering hosts for its acceptance tests.
+
+## 06. An idle event stream blocked the desktop window
+
+The desktop read the initial view successfully. It then waited for the next server event in the window thread.
+A process sample showed that the asynchronous stream adapter used a blocking queue read.
+The test stopped its own child process after the accessibility probe timed out.
+
+The parking adapter now yields until a producer supplies data. It still reports connection progress and errors.
+The desktop entry point keeps the Valtron runtime alive for the duration of the window.
+The fixture and the ordinary server both push a new greeting into the same window.
+
+## 07. Test routes must share the application's route table
+
+The test server compared the raw request path to its route names.
+A stream request includes a query string. The comparison returned a not-found response for that request.
+
+The fixture now registers routes in the running application's route table.
+The dispatcher separates the query string from the path and releases its read lock before it calls the handler.
+A test registers a new route while another response remains open.
+
+
+## 08. A capture must use the observed macOS window
+
+The first onscreen window from a process can differ from the window that exposes the named Accessibility element.
+The observer matches the Accessibility window to the same process, title when available, and window bounds.
+It rejects an ambiguous match and uses the selected window number for the capture.
+The desktop test observes the splash, initial content, and pushed change in the selected window.
+A two-window test captures each selected window at its own width.
+
+
+## 09. Prepared responses need a separate route namespace
+
+A prepared response uses the same live route table as the private preparation handler.
+The test fixture accepts prepared targets only below `/app/`.
+The browser fixture reads its assets from that namespace.
+The ordinary server keeps the root asset paths.
+
+The response stores repeated header values separately.
+The Hypertext Transfer Protocol (HTTP) writer emits one Set-Cookie field per value.
+The reader keeps each cookie intact when an expiry date contains a comma.
+
+The native HTTP test client rejects custom methods before it sends a request.
+A server routing test must use a client that can send the selected method.
+
+## 10. Browser view requests need explicit media types
+
+Browser navigation requests the HTML document. A frame loader requests frame bytes from the same address.
+Without an explicit media type, the frame loader can receive HTML.
+A chunked frame stream uses its own media type.
+
+The browser tests verify request headers and preserve caller-provided values.
+Run `node --test backends/foundation_wasm_ui/integration/test/*.test.js` to check the JavaScript runtime.
+Run `ewe_ui task run wasm-bundle:runtime --check` to verify both generated browser bundles.
+
+## 11. Android dedicated streams need capability headers
+
+The Android channel factory used a capability header only on shared HTTP stream requests.
+The service also needs platform capabilities when it returns frames to a dedicated stream.
+The same factory now sends the header on both HTTP paths.
+
+Run `gradle --offline -p mobile/android :ui:compileDebugKotlin` to check the Android user interface module.
+
+## 12. Swift dedicated streams need capability headers
+
+Swift now sets the media type and capability header on shared and dedicated HTTP stream requests.
+The factory keeps a capability header supplied by the caller.
+Run `swift test --filter ConnectionManagerTests` to build the package and check connection handling.
+
+## 13. Full-size Swift views must use their parent size
+
+The upper Hello greeting was partly covered in both the on-device view and the service view.
+Accessibility exposed both labels even when some pixels were covered.
+The nested full-height view took the screen container height. Its parent assigned a smaller height.
+
+The Swift renderer now lets a full-size child fill the space its parent supplies.
+The container test checks the painted pixels inside two finite parent regions.
+The iPhone 17e simulator shows both full cards before and after a service update.
+The local observation records both element bounds in one window.
+[Renderer issue](https://github.com/ewe-studios/ewe_platform/issues/1748)
+
+## 14. Select how to write the application view
+
+The app can derive typed input and state from a request.
+`MediaHtmlRoute` accepts a request-aware renderer and receives its view.
+A browser shell wraps the Hypertext Markup Language (HTML) output.
+The native frame uses the same original view.
+
+A prepared reply can hide a mismatch between what the host requests and what the route sends.
+The Hello fixture now passes the actual request to the media route.
+It records the response used by the writer. The host still verifies the visible greeting.
+The Android run recorded two initial requests before one subscription. The cause remains open.
+
+## 15. Match generated mobile launchers to their runtime
+
+The generated counter registers one index action and a separate Increment action.
+The generated remote launcher defaults to the negotiated root route.
+An action-backed service can select its route and action names as launch options.
+The generated Rust counter uses the public index and interaction APIs of the candidate runtime.
+The generated read-only launchers require candidate mobile packages.
+[Mobile SDK release issue](https://github.com/ewe-studios/ewe_platform/issues/1731)
+
+## 16. Distinguish response selection from client observation
+
+The private test server records the selected route and response before delivery.
+A gated request stays pending until the test releases it.
+The server keeps published updates in a separate history.
+The client observation proves that the open view changes after a stream update.
+Shutdown releases pending requests and closes streams before clearing the recorded state.
+
+
+## 14. A test service can use a public fixture
+
+The test host installs its effects before it starts the stub.
+The same public stub runs the Hello route and records the selected replies for the tests.
+A pending request stays in the history until its route selects a response.
+The next stub starts with empty history after shutdown.
+The integration tests call the exported crate through the same API as another Rust crate.
+
+## 17. Embedded Hello must not mount a remote stream
+
+The Android launcher opens the shared Hello view inside a local screen.
+The shared view always mounted `/live`, so the local channel factory returned `ChannelFailed`.
+The view now receives an explicit entry mode. Embedded views omit the subscription.
+Server-backed views retain the live greeting subscription and its assertions.
+The regression checks both the embedded frame and Android visible text.
+The hosted Windows desktop run separately failed to find an observable window or greeting.
+Its observer reports only a generic timeout when UI Automation finds no matching element.
+The next Windows change must expose whether a window, named element, value, or capture failed.
+
+## 18. Windows acceptance needs stage-specific diagnostics
+
+The first hosted Windows run built both desktop acceptance cases.
+The local case timed out with a generic window-discovery message.
+The remote case completed fixture preparation, then the observation task stalled.
+The observer now records the process session, visible window handles and titles, and named UI Automation elements.
+It also reports missing label values, missing bounds, and capture errors.
+The current evidence does not prove which stage needs a functional change.
+Issue #1819 tracks the next hosted diagnosis and repair.
+
+## 19. Cancelled tests can leave Xcode on the simulator
+
+An interrupted acceptance wrapper leaves an Xcode process on its simulator.
+The next Xcode process can install the same test application while the first is active.
+During the overlap, the simulator kills one test runner before its test connection.
+An isolated retry reuses the signed test application and runner without a Swift rebuild.
+It forwards the saved loopback ports to the active fixture.
+The retry sees both greetings and checks that the update needs no extra request.
+The corrected embedded run reuses the Swift build directory after it compares the Swift sources.
+It links the new simulator bridge. XCTest and the Rust acceptance test both pass.
+[Simulator reservation issue](https://github.com/ewe-studios/ewe_platform/issues/1814)
+
+## 20. A visible greeting needs its native accessibility value
+
+The X11 and Wayland runs find both greeting identifiers, but their accessibility names contain no greeting text.
+The Linux adapter reads the value of a label for its name.
+The desktop renderer now sets that value from the text it draws.
+The Windows adapter also uses the label value.
+Both Linux sessions capture the remote startup artwork before the greeting check fails.
+[Desktop label issue](https://github.com/ewe-studios/ewe_platform/issues/1817)
+
+The corrected hosted job passes both cases on X11 and both cases on Wayland.
+The capture comparison shows the greeting update below the unchanged upper card.
+[Corrected Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48469470422/job/148892144250)
+
+## 21. A sparse color sample can reject a painted window
+
+The second Windows observer finds the two visible greeting labels.
+The capture check samples fifteen fixed pixels and requires four colors.
+The same sample finds only one or two colors in twelve valid hosted captures.
+These include macOS, X11, and Wayland startup and greeting images.
+The color test can reject an image even when the application paints it.
+The replacement grid finds two or more colors in all twelve valid images.
+It finds one color in a flat test image.
+The hosted Windows check then passes both cases and saves all four images.
+[Passing Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/48476010394/job/148918928870)
+[Windows capture issue](https://github.com/ewe-studios/ewe_platform/issues/1819)
+
+## 22. A browser update can arrive before the test waits
+
+The server can update the greeting between publication and the next browser command.
+The observation library compares the current text before it waits for a change.
+It disconnects its observer after a change or a timeout.
+The browser holds element identities with weak references, which allow it to release removed elements.
+The driver compares identities without adding attributes or changing page content.
+The statistics module remains an explicit package import.
+The development bundle adds the test helpers to the application runtime.
+The production bundle uses the application runtime by itself.
+
+The shared Cargo target reports an unknown desktop action configuration in two browser builds.
+The source helper emits a check for this role. Compare its output with a fresh build.
+[Shared build diagnostic](https://github.com/ewe-studios/ewe_platform/issues/1831)
+
+The shared test name contains the names of multiple hosts.
+Select the full test names to run only the Chromium cases.
+
+## 23. Reuse Android device observation support
+
+The Hello driver previously resolved and launched the package directly.
+The generic screen helper now resolves the standard launcher and sends its main action and launcher category.
+It also starts an explicit activity with string intent extras.
+One accessibility report supplies named element text, bounds, and visible text.
+The screen helper removes its device report after success and failure.
+The screenshot helper validates PNG data and writes the capture to a host path.
+The Kotlin theme loader reads an asset and delegates parsing to `fromManifest`.
+Instrumentation tests confirm valid, missing, and invalid asset behavior.
+The first launch test found missing launcher intent flags before device verification.
+Issue #1850 records this defect. The same change fixes the flags and will close the issue.
+The focused Rust tests, Android theme tests, and both Android Hello cases pass.
+
+## 24. Boot the app before a frame mount connects
+
+The classic runtime schedules custom element registration on a microtask.
+A separate app script can install the frame runtime after a mount connects.
+Without a frame binding, the mount sends a POST request and receives status 405.
+Hello imports its selected bundle from the app boot module.
+The module runs app boot before the registration microtask connects the mount.
+[Classic runtime mount issue](https://github.com/ewe-studios/ewe_platform/issues/1851)
+
+## 25. A package test can check the entire workspace
+
+The core package test scans workspace manifests for unused error dependencies.
+The failure names the native user interface crate.
+Remove the unused declaration from its manifest and verify the workspace check directly.
+
+## 26. Todo registers routes with the shared router
+
+The application provides a shared router after the router change.
+The Todo registration helper must accept this type.
+The Android resource configuration checks the server code used by the native examples workflow.
+
+## 27. Swift package resources keep copied folder names
+
+Swift Package Manager copies the test fixture directory as a folder inside its resource bundle.
+The first bundle test failed because the loader searched only the bundle root.
+An optional resource subdirectory lets the same loader read root resources and nested test fixtures.
+The selected XCTest window remains bound between observations, even when its identifier is empty.
+Keep the simulator fixture until the Rust scenario assertions finish so later failures retain the XCTest result bundle.
+
+## 28. Desktop suites use explicit Cargo targets
+
+A name filter can let Cargo exit successfully when no test runs.
+An explicit integration test target puts the suite registration in Cargo.
+The desktop command uses the same target on each host.
+The Linux launcher forwards its arguments without a shell rewrite.
+The application fixtures own the screenshot names and assertions.
+
+## 29. The browser driver owns its runtime assets
+
+All three desktop jobs select the dedicated Cargo target.
+The target omits the browser driver, but the shared fixture still calls that driver by module name.
+The browser fixture now registers its runtime assets through the shared fixture contract.
+Android starter fixtures must also accept the report removal after each accessibility observation.
+
+## 30. Android package fixtures need scoped cleanup
+
+`Screen` already handles device launch, accessibility reports, and screenshots.
+The Hello driver still owned package installation, uninstallation, and reverse port forwarding.
+`InstalledPackage` and `ReverseForward` now preserve those resources across Hello observations.
+Their `close` methods use uncancelled cleanup commands. Scoped helpers clean up failed installation and work.
+The Android fixture keeps APK builds, theme assets, and greeting assertions.
+`EweTheme.fromAsset` already provides the reusable Kotlin theme loader, so the fixture needs no Kotlin move.
+
+## 31. A macOS capture has two window identity checks
+
+After the observer finds the requested elements, ScreenCaptureKit must list the window for that process.
+A second Accessibility enumeration must match the selected Accessibility element and window identifier.
+The previous error gave the same message for both failures.
+Separate errors preserve the checks and help identify which inventory changed.
+An observation timeout before capture gives neither result.
+
+## 32. The Hello fixture owns failure cleanup
+
+The Hello scenarios only need the host observation and the server greeting inputs.
+The drivers keep endpoints, release timing, frame operations, and request checks private.
+The asynchronous fixture harness waits for preparation before it runs the scenario.
+It also waits for driver cleanup before it reports a preparation error or scenario panic.
+The parity check uses the registered Cargo target source and reads scenario declarations from its direct local includes.
+A forced browser capture failure confirms that the fixture waits for the browser worker and stops the service.
+The first macOS remote run captures the splash and then times out. Its retry displays both greetings and the update in the original window.
+
+## 33. Generated view names affect existing action references
+
+The `view_defaults` attribute uses the implementing type name in snake case.
+Existing action references can depend on a different name.
+The Hello and mobile starter declarations use an explicit name to preserve those references.
+The attribute rejects a name argument when the implementation also declares `NAME`.
+
+## 34. CUDA combinations need the CUDA image
+
+The feature powerset checks combinations of package features.
+The generic Linux image lacks `nvcc`, the CUDA compiler.
+Four feature names select CUDA directly or through another feature.
+An exclusion for these four names retains the CPU combinations in the same job.
+Cargo Hack lists 8,989 commands before the exclusion and 910 after it.
+The hosted CUDA 12.9 image checks `testing,cuda,candle-cuda` and `testing,cuda_static`.
+The job links the combined CUDA test binaries. Device execution needs a graphics processing unit (GPU).
+
+The CPU job reaches multimedia tokenization and bitmap code after the exclusion.
+The pinned llama.cpp headers require the input byte length and return a bitmap with an optional video decoder.
+The bitmap wrapper releases both resources for video input because it accepts images and audio.
+The CUDA job also builds provider tests. Their llama server helper borrows the test context.
+
+The attention query passes a raw chunk pointer to llama.cpp.
+Its caller must supply a valid chunk pointer or null.
+The null case selects the default image behavior.
+
+## 35. Swift build scripts need a running Valtron pool
+
+Swift compilation uses the native process service from the task context.
+A Cargo build script initializes the Valtron pool with its host context before it runs the task.
+The build script watches the Swift sources. Cargo reruns the task when a watched source changes.
+A build script can package prebuilt Rust libraries without starting a nested Cargo build.
+
+Xcode adds a suffix to each named attachment in its result bundle.
+The exact screenshot names find no files. The name prefix and file extension select each screenshot.
+[Simulator screenshot issue](https://github.com/ewe-studios/ewe_platform/issues/1920)
+
+## 36. Credential tests can use the memory provider without Turso
+
+Cargo makes the Turso constructor available only with the Turso feature.
+The storage wrapper already accepts a memory provider.
+Apply the Turso gate to its three tests so the other credential checks run without default features.
+The legacy file loader uses a lazy future to start the read only when its caller polls the future.
+
+## 33. Capture the splash while the view body waits
+
+The initial desktop request expects response headers within five seconds.
+Holding the headers until a capture completes can exhaust that time.
+The desktop error text mentions the live stream. The reproduced failure occurs before a subscription starts.
+Sending the headers can satisfy the initial request while the first view frame waits for release.
+
+## Upstream GPUI package source
+
+The 0.3.0 package archives record commit `531fd5df2f7fb9c6f8406f885c5254dfa5755ba9` in their version control metadata.
+The platform package supplies font support and the X11 and Wayland backends.
+The macOS package forwards shader selection to `gpui_platform_apple`.
+The Apple package selects the shader build path, so the macOS dependency can enable that feature directly.
+The Windows backend enables Direct3D 11 by default.
+The upstream renderer requires `wgpu` 31. The Foundation renderer uses `wgpu` 30.
+The desktop tests use the existing named accessibility elements and window captures.
+The macOS server capture keeps the greeting positions and text wrapping from the earlier capture.
+The Linux observer suites verify window selection, named text, bounds, capture, and pixel samples in both display sessions.
+[Upstream source](https://github.com/zed-industries/gpui/tree/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9)
+
+## Read the initial desktop response outside the foreground executor
+
+The Windows network client uses a blocking body read when the socket has no readiness signal.
+The desktop renderer polls that read on the foreground executor after it opens the window.
+The observer cannot capture the waiting window until the read returns.
+The fixture releases the body only after it captures the splash, so the read reaches its deadline first.
+Run the initial frame read on the background executor. Mount the completed frame on the foreground executor.
+Both Windows scenarios then pass with the existing deadlines and request order.
+[Windows splash issue](https://github.com/ewe-studios/ewe_platform/issues/1936)
+
+## Match native command arguments in task tests
+
+The process command stores each argument as `OsString`.
+The fixture used `String` for the argument that triggers a failure.
+Rust cannot compare those types directly.
+Use `OsString` for the trigger to preserve the native argument representation.
+The Android build task creates a temporary child directory inside the path supplied by the context.
+The test fixture must create that parent directory before it calls the task.
+[Android build fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1949)
+[Task integration issue](https://github.com/ewe-studios/ewe_platform/issues/1945)
+
+## Keep both desktop observation entry points
+
+The inspection branch moves the earlier observer into the GPUI crate.
+The Hello fixture uses its own process adapter, the Rust Linux observer, and the shared Apple sources.
+The merge keeps those paths and the inspection process adapter.
+
+## Resolve Swift package sources from the canonical tree
+
+The Swift package declares its observation targets under `mobile/ios/Sources`.
+The Hello fixture used a second source copy from the retired desktop path.
+An empty directory in an older checkout can hide the copy failure.
+A tracked source export reproduces the failure and verifies the corrected staging path.
+[Clean fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1958)

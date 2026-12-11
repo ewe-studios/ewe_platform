@@ -91,11 +91,11 @@ fn the_pause_survives_reload_without_blocking_a_second_tab() {
             .unwrap();
         capture(&left, "pending");
         left.eval(
-            r#"(async () => {
+            r"(async () => {
             while (!window.releaseCountdownReply) await new Promise(requestAnimationFrame);
             window.holdCountdownReply = false;
             window.releaseCountdownReply();
-        })()"#,
+        })()",
         )
         .unwrap();
         retry.expect().to_be_visible().unwrap_or_else(|error| {
@@ -124,90 +124,98 @@ fn the_pause_survives_reload_without_blocking_a_second_tab() {
         )).unwrap();
 
         let right = driver.new_page().unwrap();
-        open_document(&right, url);
-        ready(&right);
-        right
-            .eval(&format!("sessionStorage.setItem('{SESSION}', {original})"))
-            .unwrap();
-        reload(&right);
-        assert_ne!(
-            right
-                .eval(&format!("sessionStorage.getItem('{SESSION}')"))
-                .unwrap(),
-            original
-        );
-        right
-            .locator("#todo-pause-modal")
-            .expect()
-            .to_have_count(0)
-            .unwrap();
+        check_second_tab(&right, &left, url, &original);
 
-        right
-            .locator(r#"button[primal\:onclick="host:open_add_dialog"]"#)
-            .click()
-            .unwrap();
-        let draft = right.locator("dialog:modal input");
-        draft.expect().to_be_visible().unwrap_or_else(|error| {
-            panic!("{error:?} Peer state: {:?}", right.eval(
-                "[document.querySelector('#notice')?.value, document.activeElement?.outerHTML, document.body.innerText]"
-            ))
-        });
-        draft.fill("Delivered during the pause").unwrap();
-        right
-            .locator("dialog:modal .ewe-submit-button")
-            .click()
-            .unwrap();
-        left.locator("#todo-list .ewe-checklist-row .ewe-text")
-            .expect()
-            .to_have_text("Delivered during the pause")
-            .unwrap();
-        left.locator("#todo-pause-modal:modal")
-            .expect()
-            .to_be_visible()
-            .unwrap();
-
-        reload(&left);
-        left.locator("#todo-pause-modal:modal")
-            .expect()
-            .to_be_visible()
-            .unwrap();
-        let title = left.locator("#todo-pause-title");
-        title.press("Tab").unwrap();
-        left.locator("#todo-pause-title:focus")
-            .expect()
-            .to_have_count(1)
-            .unwrap();
-        title.press("Escape").unwrap();
-        left.locator("#todo-pause-modal:modal")
-            .expect()
-            .to_be_visible()
-            .unwrap();
-        drop_next_reply(&left);
-        left.locator("#todo-pause-note")
-            .expect()
-            .timeout(Duration::from_secs(65))
-            .to_have_text("Waiting for the server to confirm the release.")
-            .unwrap();
-        left.locator("#todo-pause-modal")
-            .expect()
-            .timeout(Duration::from_secs(65))
-            .to_have_count(0)
-            .unwrap();
-        assert!(started.elapsed() >= Duration::from_secs(59));
-        left.locator("#todo-pause-button:focus")
-            .expect()
-            .to_have_count(1)
-            .unwrap();
-        assert_eq!(
-            left.eval("document.querySelector('#notice').value")
-                .unwrap(),
-            ""
-        );
-        capture(&left, "resumed");
-        assert_eq!(
-            left.eval("document.querySelector('#pause-announcement').textContent")
-                .unwrap(),
-            "Input resumed"
-        );
+        check_release_after_reload(&left, started);
     });
+}
+
+fn check_second_tab(right: &Page<'_>, left: &Page<'_>, url: &str, original: &serde_json::Value) {
+    open_document(right, url);
+    ready(right);
+    right
+        .eval(&format!("sessionStorage.setItem('{SESSION}', {original})"))
+        .unwrap();
+    reload(right);
+    assert_ne!(
+        right
+            .eval(&format!("sessionStorage.getItem('{SESSION}')"))
+            .unwrap(),
+        *original
+    );
+    right
+        .locator("#todo-pause-modal")
+        .expect()
+        .to_have_count(0)
+        .unwrap();
+
+    right
+        .locator(r#"button[primal\:onclick="host:open_add_dialog"]"#)
+        .click()
+        .unwrap();
+    let draft = right.locator("dialog:modal input");
+    draft.expect().to_be_visible().unwrap_or_else(|error| {
+        panic!("{error:?} Peer state: {:?}", right.eval(
+            "[document.querySelector('#notice')?.value, document.activeElement?.outerHTML, document.body.innerText]"
+        ))
+    });
+    draft.fill("Delivered during the pause").unwrap();
+    right
+        .locator("dialog:modal .ewe-submit-button")
+        .click()
+        .unwrap();
+    left.locator("#todo-list .ewe-checklist-row .ewe-text")
+        .expect()
+        .to_have_text("Delivered during the pause")
+        .unwrap();
+    left.locator("#todo-pause-modal:modal")
+        .expect()
+        .to_be_visible()
+        .unwrap();
+}
+
+fn check_release_after_reload(left: &Page<'_>, started: Instant) {
+    reload(left);
+    left.locator("#todo-pause-modal:modal")
+        .expect()
+        .to_be_visible()
+        .unwrap();
+    let title = left.locator("#todo-pause-title");
+    title.press("Tab").unwrap();
+    left.locator("#todo-pause-title:focus")
+        .expect()
+        .to_have_count(1)
+        .unwrap();
+    title.press("Escape").unwrap();
+    left.locator("#todo-pause-modal:modal")
+        .expect()
+        .to_be_visible()
+        .unwrap();
+    drop_next_reply(left);
+    left.locator("#todo-pause-note")
+        .expect()
+        .timeout(Duration::from_secs(65))
+        .to_have_text("Waiting for the server to confirm the release.")
+        .unwrap();
+    left.locator("#todo-pause-modal")
+        .expect()
+        .timeout(Duration::from_secs(65))
+        .to_have_count(0)
+        .unwrap();
+    assert!(started.elapsed() >= Duration::from_secs(59));
+    left.locator("#todo-pause-button:focus")
+        .expect()
+        .to_have_count(1)
+        .unwrap();
+    assert_eq!(
+        left.eval("document.querySelector('#notice').value")
+            .unwrap(),
+        ""
+    );
+    capture(left, "resumed");
+    assert_eq!(
+        left.eval("document.querySelector('#pause-announcement').textContent")
+            .unwrap(),
+        "Input resumed"
+    );
 }

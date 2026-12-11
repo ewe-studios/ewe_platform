@@ -214,7 +214,10 @@ impl Dispatcher {
             && ctx.get::<SubscriptionReplay>().is_some();
         caps.schema_version = SCHEMA_VERSION;
         caps.vocabulary_version = VOCABULARY_VERSION;
-        caps.actions = Some(self.server_actions(hello.mount()));
+        caps.actions = Some(
+            self.registry
+                .server_actions_for(hello.mount(), hello.platform()),
+        );
         let connection = if accepted {
             caps.vocabulary_version = hello.vocabulary_version().min(VOCABULARY_VERSION);
             if frame.stream_id() == 0 {

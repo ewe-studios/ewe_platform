@@ -3,6 +3,22 @@ import XCTest
 @testable import EweUI
 
 final class ThemeTests: XCTestCase {
+  func testThemeLoadsNamedBundleResourceAndReportsMissingOrInvalidData() throws {
+    let theme = try EweTheme(
+      resource: "valid-theme", bundle: .module, subdirectory: "Fixtures")
+    XCTAssertEqual(theme.values("text-primary", dark: false), ["color": "#112233"])
+    XCTAssertThrowsError(try EweTheme(
+      resource: "missing-theme", bundle: .module, subdirectory: "Fixtures")) { error in
+      guard case ThemeResourceError.missing("missing-theme") = error else {
+        return XCTFail("Unexpected missing resource error: \(error)")
+      }
+    }
+    XCTAssertThrowsError(try EweTheme(
+      resource: "invalid-theme", bundle: .module, subdirectory: "Fixtures")) { error in
+      XCTAssertTrue(error is DecodingError)
+    }
+  }
+
   func testPlatformClassesOverrideSharedValuesInBothAppearances() throws {
     let json = """
       {"text-primary":{"color":["#112233","#aabbcc"]},"p-md":{"padding":["16px","16px"]},

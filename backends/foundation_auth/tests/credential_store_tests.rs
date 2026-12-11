@@ -1,4 +1,4 @@
-//! `CredentialStorage` tests — Turso backend, async (`#[valtron_test]`).
+//! Verify credential storage and its Turso backend.
 
 // The Turso backend and the temporary directory are native only.
 #![cfg(all(not(target_arch = "wasm32"), feature = "turso"))]
@@ -10,9 +10,12 @@
 
 use std::sync::Arc;
 
+#[cfg(feature = "turso")]
+use foundation_auth::shared::credential_store::OAuthTokenStore;
 use foundation_auth::shared::credential_store::{
-    CredentialStorage, CredentialStore, OAuthTokenStore, StoredCredential,
+    CredentialStorage, CredentialStore, StoredCredential,
 };
+#[cfg(feature = "turso")]
 use foundation_auth::shared::oauth_token::OAuthToken;
 use foundation_context::{Ctx, MonotonicClock};
 use foundation_core::valtron::valtron_test;
@@ -22,6 +25,7 @@ fn test_clock() -> Ctx {
     Ctx::fixed(Arc::new(MonotonicClock::new()))
 }
 
+#[cfg(feature = "turso")]
 async fn sqlite_store() -> (CredentialStorage, tempfile::TempDir) {
     let dir = tempfile::tempdir().expect("tempdir");
     let db_path = dir.path().join("auth.sqlite");
@@ -32,6 +36,7 @@ async fn sqlite_store() -> (CredentialStorage, tempfile::TempDir) {
     (store, dir)
 }
 
+#[cfg(feature = "turso")]
 #[valtron_test]
 async fn sqlite_store_basic_roundtrip() {
     let (store, _dir) = sqlite_store().await;
@@ -67,6 +72,7 @@ async fn sqlite_store_basic_roundtrip() {
         .expect("Failed to check existence"));
 }
 
+#[cfg(feature = "turso")]
 #[valtron_test]
 async fn sqlite_store_oauth_helpers() {
     let (store, _dir) = sqlite_store().await;
@@ -107,6 +113,7 @@ async fn sqlite_store_oauth_helpers() {
     assert!(!state.is_expired(&test_clock()));
 }
 
+#[cfg(feature = "turso")]
 #[valtron_test]
 async fn sqlite_store_list_keys_filters_by_prefix() {
     let (store, _dir) = sqlite_store().await;
@@ -137,15 +144,9 @@ fn stored_credential_tracks_access() {
 
 #[valtron_test]
 async fn credential_storage_wraps_arbitrary_provider() {
-    let dir = tempfile::tempdir().expect("tempdir");
-    let db_path = dir.path().join("wrap.sqlite");
-    let url = db_path.to_string_lossy().into_owned();
-    let provider = StorageProvider::new(StorageBackend::Turso {
-        url,
-        ctx: foundation_context::Ctx::host().into(),
-    })
-    .await
-    .expect("init turso provider");
+    let provider = StorageProvider::new(StorageBackend::Memory)
+        .await
+        .expect("Initialize the memory provider");
     let store = CredentialStorage::new(provider);
     store.set("k", "v").await.unwrap();
     let got: String = store.get("k").await.unwrap().unwrap();

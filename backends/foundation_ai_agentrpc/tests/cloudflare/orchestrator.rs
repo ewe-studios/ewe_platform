@@ -14,7 +14,7 @@
 ))]
 use std::sync::Arc;
 
-use foundation_ai_agentrpc::core::registry::{Scope, object_key};
+use foundation_ai_agentrpc::core::registry::{object_key, Scope};
 #[cfg(any(
     feature = "model",
     feature = "multi",
@@ -43,13 +43,6 @@ use foundation_connectrpc::{ClientOptions, H1Transport, Request, RpcCtx, Transpo
     feature = "web-client"
 ))]
 use foundation_context::Ctx;
-#[cfg(any(
-    feature = "model",
-    feature = "multi",
-    feature = "worker",
-    feature = "web-client"
-))]
-use foundation_netio::HttpClientBuilder;
 
 /// The URL of the deployed Worker, set in a CI run.
 #[cfg(any(
@@ -143,8 +136,7 @@ fn worker_url() -> Option<String> {
 fn client_for(url: &str, token: &str) -> Option<(AgentServiceClient, Ctx)> {
     let options =
         ClientOptions::new().with_header("Authorization".to_string(), format!("Bearer {token}"));
-    let transport: Arc<dyn Transport> =
-        Arc::new(H1Transport::new(HttpClientBuilder::new().build()));
+    let transport: Arc<dyn Transport> = Arc::new(H1Transport::default());
     match AgentServiceClient::new(transport, url, options) {
         Ok(client) => Some((client, Ctx::host())),
         Err(error) => {
@@ -455,7 +447,7 @@ fn workers_ai_streams_over_connect_and_grpc_web() {
         ] {
             let ctx = Ctx::host();
             let rpc = || RpcCtx::client(ctx.clone()).with_deadline(Duration::from_secs(30));
-            let transport = Arc::new(H1Transport::new(HttpClientBuilder::new().build()));
+            let transport = Arc::new(H1Transport::default());
             let client = AgentServiceClient::new(
                 transport,
                 &url,

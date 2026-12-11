@@ -1,6 +1,6 @@
 use std::sync::{
-    atomic::{AtomicUsize, Ordering},
-    Arc,
+    atomic::{AtomicBool, AtomicUsize, Ordering},
+    Arc, Mutex,
 };
 
 use foundation_context::Ctx;
@@ -18,7 +18,12 @@ const REPORT: &str = "/data/local/tmp/fixture.xml";
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
 
 #[derive(Default)]
-struct Android(AtomicUsize, AtomicUsize);
+struct Android {
+    reports: AtomicUsize,
+    removed: AtomicUsize,
+    commands: Mutex<Vec<Vec<String>>>,
+    fail_report: AtomicBool,
+}
 
 impl TaskProcess for Android {
     fn run(
@@ -33,21 +38,36 @@ impl TaskProcess for Android {
                 .iter()
                 .map(|arg| arg.to_str().unwrap())
                 .collect();
+            self.commands
+                .lock()
+                .unwrap()
+                .push(args.iter().map(|arg| (*arg).to_owned()).collect());
+            if matches!(args.as_slice(), ["-s", "selected", "shell", "cat", REPORT])
+                && self.fail_report.load(Ordering::Relaxed)
+            {
+                return Err(TaskError::operation("report read failed"));
+            }
             let bytes = match args.as_slice() {
                 ["-s", "selected", "shell", "uiautomator", "dump", REPORT] => {
                     REPORT.as_bytes().to_vec()
                 }
                 ["-s", "selected", "shell", "cat", REPORT] => {
-                    let poll = self.0.fetch_add(1, Ordering::Relaxed);
+                    let poll = self.reports.fetch_add(1, Ordering::Relaxed);
                     let text = if poll > 1 { "Updated" } else { "Initial" };
                     format!(r#"<hierarchy>
                     <node package="other" resource-id="upper" text="Ignore" bounds="[1,1][9,9]" />
-                    <node package="example" resource-id="upper" text="Same &amp; stable" bounds="[10,20][90,50]" />
-                    <node package="example" resource-id="example:id/lower" text="{text}" bounds="[10,80][90,110]" />
+                    <node package="example" class="android.widget.TextView" resource-id="upper" text="Same &amp; stable" bounds="[10,20][90,50]" />
+                    <node package="example" class="android.widget.TextView" resource-id="example:id/lower" text="{text}" bounds="[10,80][90,110]" />
                     </hierarchy>"#).into_bytes()
                 }
+                ["-s", "selected", "shell", "cmd", "package", "resolve-activity", "--brief", "-a", "android.intent.action.MAIN", "-c", "android.intent.category.LAUNCHER", "-p", "example"] => {
+                    b"priority=0\nexample/example.Main\n".to_vec()
+                }
+                ["-s", "selected", "shell", "am", "start", "-W", "-n", "example/example.Main", ..] => {
+                    b"Starting: Intent { cmp=example/example.Main }\n".to_vec()
+                }
                 ["-s", "selected", "shell", "rm", "-f", REPORT] => {
-                    self.1.fetch_add(1, Ordering::Relaxed);
+                    self.removed.fetch_add(1, Ordering::Relaxed);
                     Vec::new()
                 }
                 ["-s", "selected", "shell", "dumpsys", "window", "displays"] => {
@@ -105,7 +125,89 @@ async fn named_observation_waits_for_one_changed_element_in_the_selected_window(
     assert_eq!(initial.elements["lower"].text, "Initial");
     assert_eq!(updated.elements["lower"].text, "Updated");
     assert_eq!(updated.elements["lower"].bounds, [10, 80, 90, 110]);
+    assert_eq!(
+        updated.visible_text,
+        vec!["Same & stable".to_owned(), "Updated".to_owned()]
+    );
     assert_eq!(screen.screenshot().await.unwrap(), PNG);
-    assert_eq!(android.0.load(Ordering::Relaxed), 3);
-    assert_eq!(android.1.load(Ordering::Relaxed), 2);
+    assert_eq!(android.reports.load(Ordering::Relaxed), 3);
+    assert_eq!(android.removed.load(Ordering::Relaxed), 2);
+    let capture = tempfile::tempdir().unwrap();
+    let path = capture.path().join("captures/screen.png");
+    screen.screenshot_to(&path).await.unwrap();
+    assert_eq!(std::fs::read(path).unwrap(), PNG);
+}
+
+#[foundation_core::valtron::valtron_test]
+async fn launches_the_selected_package_through_its_launcher_and_string_extras() {
+    let ctx = Ctx::host();
+    foundation_core::env::install(&ctx, foundation_core::env::system).unwrap();
+    ctx.store(NativeBuildEnv::new(".".into()));
+    let android = Arc::new(Android::default());
+    let output = TaskEnv::native(&ctx).output;
+    ctx.store(TaskEnv {
+        process: android.clone(),
+        output,
+        cancellation: Cancellation::new(),
+    });
+    let ctx = TaskContext::new(ctx);
+    let screen = Screen::configured(
+        &ctx,
+        ProcessCommand::new("adb").args(["-s", "selected"]),
+        "example",
+        &Options::default(),
+    )
+    .unwrap();
+    screen.launch_launcher(&[]).await.unwrap();
+    screen
+        .launch_component(
+            "example/example.Main",
+            &[("server", "http://127.0.0.1:9000")],
+        )
+        .await
+        .unwrap();
+    assert!(screen
+        .launch_component("other/other.Main", &[])
+        .await
+        .is_err());
+    let commands = android.commands.lock().unwrap();
+    assert_eq!(commands.len(), 3);
+    assert!(commands[1]
+        .windows(2)
+        .any(|args| args[0] == "-n" && args[1] == "example/example.Main"));
+    assert!(commands[1].ends_with(&[
+        "android.intent.action.MAIN".into(),
+        "-c".into(),
+        "android.intent.category.LAUNCHER".into(),
+    ]));
+    assert!(commands[2].ends_with(&[
+        "--es".into(),
+        "server".into(),
+        "http://127.0.0.1:9000".into(),
+    ]));
+}
+
+#[foundation_core::valtron::valtron_test]
+async fn removes_the_device_report_when_observation_fails() {
+    let ctx = Ctx::host();
+    foundation_core::env::install(&ctx, foundation_core::env::system).unwrap();
+    ctx.store(NativeBuildEnv::new(".".into()));
+    let android = Arc::new(Android::default());
+    android.fail_report.store(true, Ordering::Relaxed);
+    let output = TaskEnv::native(&ctx).output;
+    ctx.store(TaskEnv {
+        process: android.clone(),
+        output,
+        cancellation: Cancellation::new(),
+    });
+    let ctx = TaskContext::new(ctx);
+    let screen = Screen::configured(
+        &ctx,
+        ProcessCommand::new("adb").args(["-s", "selected"]),
+        "example",
+        &Options::default(),
+    )
+    .unwrap();
+    assert!(screen.visible_text(REPORT).await.is_err());
+    assert_eq!(android.removed.load(Ordering::Relaxed), 1);
 }
