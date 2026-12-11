@@ -1511,7 +1511,6 @@ The first phase enrolls a client with the original server.
 The restarted server checks the previous credentials and issues new ones.
 Keep expiry checks with the test clock that advances them.
 The Linux package audit checks these test functions with the same strict lint settings as the library.
-
 ## Strict Clippy must lint the path dependencies too
 
 `cargo clippy -p foundation_sandbox` without `--no-deps` also lints the workspace path
@@ -1527,3 +1526,7 @@ fail the check on `-D warnings`.
   to list every warning in one pass.
 - On this Mac, the shell sets `CARGO_HOME` to an external path. Confirm that path exists before
   a local Cargo run, or set `CARGO_HOME` to the default `~/.cargo`.
+
+The strict Linux check is green after the split. The failing revision had a 153-line function and a 900-second issuer limit.
+The Linux audit also runs the GGUF profile. That profile now stops in `bindgen` before the test compiles.
+Issue #1986 tracks the `bindgen` `syn` edge. Pull request #1975 fixes it.

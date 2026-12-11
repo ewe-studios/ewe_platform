@@ -179,29 +179,47 @@ impl PersonalPolicyClient<'_> {
     /// # Errors
     /// Returns an error for an invalid email, a changed policy or a failed provider call.
     pub async fn ensure_email(&self, email: &str) -> Result<(), PersonalPolicyError> {
-        if !email.split_once('@').is_some_and(|(local, domain)| {
-            !local.is_empty()
-                && !domain.is_empty()
-                && !domain.contains('@')
-                && email.bytes().all(|c| c.is_ascii_graphic() && c != b'*')
-        }) {
+        self.ensure_emails(&[email.to_owned()]).await
+    }
+
+    /// Add every email and verify the complete policy readback before returning.
+    ///
+    /// The call keeps every existing selector and every other restriction. It
+    /// writes once when at least one email is absent. The readback must equal
+    /// the requested body. A concurrent writer that changes the policy first
+    /// makes the readback differ, and the caller retries with a fresh set.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid email, a changed policy or a failed provider call.
+    pub async fn ensure_emails(&self, emails: &[String]) -> Result<(), PersonalPolicyError> {
+        if emails.is_empty() {
+            return Ok(());
+        }
+        if emails.iter().any(|email| !is_exact_email(email)) {
             return Err(PersonalPolicyError::InvalidEmail);
         }
         self.verify_application().await?;
         let mut body = self.read().await?;
-        let selector = serde_json::to_value(AccessExactEmailSelector {
-            email: AccessExactEmail {
-                email: email.into(),
-            },
-        })
-        .map_err(|_| PersonalPolicyError::InvalidSelector)?;
-        if body.include.iter().any(|existing| {
-            serde_json::from_value::<AccessExactEmailSelector>(existing.clone())
-                .is_ok_and(|entry| entry.email.email.eq_ignore_ascii_case(email))
-        }) {
+        let mut changed = false;
+        for email in emails {
+            if body.include.iter().any(|existing| {
+                serde_json::from_value::<AccessExactEmailSelector>(existing.clone())
+                    .is_ok_and(|entry| entry.email.email.eq_ignore_ascii_case(email))
+            }) {
+                continue;
+            }
+            let selector = serde_json::to_value(AccessExactEmailSelector {
+                email: AccessExactEmail {
+                    email: email.into(),
+                },
+            })
+            .map_err(|_| PersonalPolicyError::InvalidSelector)?;
+            body.include.push(selector);
+            changed = true;
+        }
+        if !changed {
             return Ok(());
         }
-        body.include.push(selector);
         let expected =
             serde_json::to_value(&body).map_err(|_| PersonalPolicyError::InvalidPolicy)?;
         access_policies_update_an_access_policy_request(
@@ -225,6 +243,15 @@ impl PersonalPolicyClient<'_> {
         }
         Ok(())
     }
+}
+
+fn is_exact_email(email: &str) -> bool {
+    email.split_once('@').is_some_and(|(local, domain)| {
+        !local.is_empty()
+            && !domain.is_empty()
+            && !domain.contains('@')
+            && email.bytes().all(|c| c.is_ascii_graphic() && c != b'*')
+    })
 }
 
 pub(crate) fn owned_policy_id(row: &AccessAppPolicyResponse) -> Result<&str, PersonalPolicyError> {

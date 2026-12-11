@@ -51,6 +51,8 @@ fn route(host: &str, identity: HostIdentity, id: &str) -> SandboxRoute {
 }
 
 /// Run the shared checks against one host registry and credential store.
+// The contract is one ordered scenario. A split would hide the order.
+#[allow(clippy::too_many_lines)]
 pub(super) async fn host_contract(
     ctx: &Ctx,
     registry: &dyn HostRegistry,

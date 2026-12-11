@@ -107,6 +107,9 @@ pub struct NativeWireGuardEnrollment<'a> {
 ///
 /// # Errors
 /// Returns an error for invalid enrollment, failed overlay authentication, or failed storage.
+// The caller passes each enrollment field. A request struct would change the
+// host-client interface for one argument (issue #1971).
+#[allow(clippy::too_many_arguments)]
 pub async fn enroll_native_wireguard_device_with_stores(
     ctx: Ctx,
     registry: &dyn HostRegistry,

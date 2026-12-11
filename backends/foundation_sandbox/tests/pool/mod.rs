@@ -15,6 +15,8 @@ use std::sync::{Mutex, MutexGuard, PoisonError};
 use foundation_core::valtron::{initialize_pool, PoolGuard};
 
 /// The gate that lets one test thread hold a pool at a time.
+// A narrow feature set has no test that uses these shared helpers.
+#[allow(dead_code)]
 static POOL_GATE: Mutex<()> = Mutex::new(());
 
 /// The pool of one test thread.
@@ -31,6 +33,7 @@ thread_local! {
 /// Starts this test thread's pool, or keeps the one it already has.
 ///
 /// The call blocks while another test thread holds a pool.
+#[allow(dead_code)]
 pub fn pool() {
     LEASE.with(|lease| {
         if lease.borrow().is_none() {
@@ -57,6 +60,7 @@ pub fn release() {
 }
 
 /// Drives a future to its result on the test thread.
+#[allow(dead_code)]
 pub fn block_on<F: Future>(future: F) -> F::Output {
     pool();
     futures::executor::block_on(future)
