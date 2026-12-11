@@ -84,7 +84,10 @@ pub(crate) mod wireguard;
 #[cfg(all(unix, feature = "native-wireguard", feature = "cli"))]
 pub(crate) use wireguard::enroll_native_wireguard_device;
 #[cfg(all(unix, feature = "native-wireguard"))]
-pub use wireguard::{enroll_native_wireguard_device_with_stores, enroll_native_wireguard_host};
+pub use wireguard::{
+    enroll_native_wireguard_device_with_stores, enroll_native_wireguard_host,
+    NativeWireGuardEnrollment,
+};
 
 /// A name for one host registration.
 #[derive(Clone, Debug, Display, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]

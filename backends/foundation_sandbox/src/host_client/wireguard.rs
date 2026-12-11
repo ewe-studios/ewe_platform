@@ -78,29 +78,51 @@ where
         ctx,
         &registry,
         &credentials,
-        name,
-        address,
-        port,
-        invitation,
-        limits,
+        NativeWireGuardEnrollment {
+            name,
+            address,
+            port,
+            invitation,
+            limits,
+        },
     )
     .await
+}
+
+/// The target values of one native `WireGuard` enrollment.
+pub struct NativeWireGuardEnrollment<'a> {
+    /// The host name to enroll.
+    pub name: HostName,
+    /// The overlay address to bind.
+    pub address: String,
+    /// The overlay port to bind.
+    pub port: u16,
+    /// The signed enrollment invitation.
+    pub invitation: &'a str,
+    /// The limits for the error text and each wait.
+    pub limits: SandboxLimits,
 }
 
 /// Enroll a named host and save its tunnel data through the supplied stores.
 ///
 /// # Errors
 /// Returns an error for invalid enrollment, failed overlay authentication, or failed storage.
+// The caller passes each enrollment field. A request struct would change the
+// host-client interface for one argument (issue #1971).
+#[allow(clippy::too_many_arguments)]
 pub async fn enroll_native_wireguard_device_with_stores(
     ctx: Ctx,
     registry: &dyn HostRegistry,
     credentials: &dyn HostCredentialStore,
-    name: HostName,
-    address: String,
-    port: u16,
-    invitation: &str,
-    limits: SandboxLimits,
+    enrollment: NativeWireGuardEnrollment<'_>,
 ) -> Result<(RegisteredHost, PeerId), NamedHostError> {
+    let NativeWireGuardEnrollment {
+        name,
+        address,
+        port,
+        invitation,
+        limits,
+    } = enrollment;
     if invitation.len() > limits.max_error_message || address.is_empty() || port == 0 {
         return Err(NamedHostError::InvalidEnrollmentInvitation);
     }

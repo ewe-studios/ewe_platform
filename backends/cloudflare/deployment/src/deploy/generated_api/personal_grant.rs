@@ -75,32 +75,4 @@ impl GeneratedCloudflareApi {
         }
         id.ok_or_else(|| identity_error("the managed application policy is missing"))
     }
-
-    /// Grant one email while the caller holds the deployment administration lock.
-    ///
-    /// # Errors
-    /// Returns an error if the application identity, policy restrictions, or readback differs.
-    pub async fn grant_personal_email(
-        &self,
-        app: &PersonalAccessApplication,
-        id: &str,
-        email: &str,
-    ) -> Result<(), DeployError> {
-        if !Self::is_exact_personal_email(email) {
-            return Err(identity_error("an exact email address is required"));
-        }
-        crate::personal_policy::PersonalPolicyClient {
-            http: self.http.clone(),
-            account: &self.account_id,
-            application: &app.app_id,
-            audience: &app.audience,
-            worker_tag: &app.worker_tag,
-            policy: id,
-            token: &self.token,
-            base_url: &self.base_url,
-        }
-        .ensure_email(email)
-        .await
-        .map_err(|e| identity_error(e.message()))
-    }
 }
