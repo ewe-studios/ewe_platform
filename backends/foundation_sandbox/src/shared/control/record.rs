@@ -240,6 +240,13 @@ pub struct RecordState {
     pub exit: Option<ExitReport>,
 }
 
+#[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+pub(crate) enum WorkloadName {
+    Original,
+    Unnamed,
+    Selected(crate::shared::ids::SlaveName),
+}
+
 /// One sandbox, as the manager and the handles share it.
 pub struct SandboxRecord {
     /// The control plane only holds a connection to this slave.
@@ -250,6 +257,8 @@ pub struct SandboxRecord {
     pub driver: DriverId,
     /// The spec that the caller gave.
     pub spec: SandboxSpec,
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    workload_name: Mutex<WorkloadName>,
     /// The image manifest, when the root came from a named image.
     pub manifest: Option<crate::shared::images::ImageManifest>,
     /// The creation time as Unix milliseconds.
@@ -277,6 +286,8 @@ impl SandboxRecord {
             id,
             driver,
             spec,
+            #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+            workload_name: Mutex::new(WorkloadName::Original),
             manifest: None,
             created_unix_ms,
             expires_at_unix_ms,
@@ -294,6 +305,64 @@ impl SandboxRecord {
         }
     }
 
+    pub(crate) fn public_name(&self) -> SandboxResult<Option<crate::shared::ids::SlaveName>> {
+        #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+        match &*self
+            .workload_name
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        {
+            WorkloadName::Selected(name) => return Ok(Some(name.clone())),
+            WorkloadName::Unnamed => return Ok(None),
+            WorkloadName::Original => {}
+        }
+        self.spec.sandbox_name()
+    }
+
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    pub(crate) fn set_workload_name(&self, name: WorkloadName) {
+        *self
+            .workload_name
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = name;
+    }
+
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    pub(crate) fn selected_workload_name(&self) -> Option<crate::shared::ids::SlaveName> {
+        match &*self
+            .workload_name
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        {
+            WorkloadName::Selected(name) => Some(name.clone()),
+            _ => None,
+        }
+    }
+
+    fn public_labels(&self) -> std::collections::BTreeMap<String, String> {
+        let labels = self.spec.labels.clone();
+        #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+        let labels = {
+            let mut labels = labels;
+            let key = crate::shared::spec::SANDBOX_NAME_LABEL;
+            match &*self
+                .workload_name
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+            {
+                WorkloadName::Selected(name) => {
+                    labels.insert(key.to_string(), name.to_string());
+                }
+                WorkloadName::Unnamed => {
+                    labels.remove(key);
+                }
+                WorkloadName::Original => {}
+            }
+            labels
+        };
+        labels
+    }
+
     /// What the control plane knows about this sandbox.
     #[must_use]
     pub fn info(&self) -> SandboxInfo {
@@ -308,7 +377,7 @@ impl SandboxRecord {
             created_unix_ms: self.created_unix_ms,
             expires_at_unix_ms: self.expires_at_unix_ms,
             slave: state.slave.clone(),
-            labels: self.spec.labels.clone(),
+            labels: self.public_labels(),
             manifest: self.manifest.clone(),
         }
     }

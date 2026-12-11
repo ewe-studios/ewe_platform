@@ -112,6 +112,10 @@ pub struct SandboxLimits {
     /// Default 60 s: the `client_body_timeout` default of nginx.
     #[serde(with = "duration_millis")]
     pub upload_idle_timeout: Duration,
+    /// The maximum number of verified pending workload receipts per listener.
+    /// Default 100, which matches the recommended concurrent stream limit in RFC 9113.
+    #[serde(default = "default_workload_receipts")]
+    pub max_workload_receipts: usize,
     /// The time one input write retries for queue space.
     ///
     /// Default 30 s: half of the `send_timeout` default of nginx (60 s).
@@ -138,6 +142,10 @@ fn default_create_idle() -> Duration {
 
 fn default_create_silence() -> Duration {
     Duration::from_secs(30)
+}
+
+fn default_workload_receipts() -> usize {
+    100
 }
 
 fn default_create_heartbeat() -> Duration {
@@ -180,6 +188,7 @@ impl Default for SandboxLimits {
             max_error_message: 64 * 1024,
             output_drain_timeout: Duration::from_secs(2),
             upload_idle_timeout: Duration::from_secs(60),
+            max_workload_receipts: default_workload_receipts(),
             input_retry_timeout: Duration::from_secs(30),
             max_unpack_entries: 1_000_000,
             max_unpack_bytes: 16 * 1024 * 1024 * 1024,
@@ -787,6 +796,13 @@ impl SandboxLimits {
         self
     }
 
+    /// Replaces [`Self::max_workload_receipts`].
+    #[must_use]
+    pub fn with_max_workload_receipts(mut self, value: usize) -> Self {
+        self.max_workload_receipts = value;
+        self
+    }
+
     /// Replaces [`Self::upload_idle_timeout`].
     #[must_use]
     pub fn with_upload_idle_timeout(mut self, value: Duration) -> Self {
@@ -835,6 +851,7 @@ impl SandboxLimits {
             && self.max_error_message > 0
             && !self.output_drain_timeout.is_zero()
             && !self.upload_idle_timeout.is_zero()
+            && self.max_workload_receipts > 0
             && !self.input_retry_timeout.is_zero()
             && self.max_unpack_entries > 0
             && self.max_unpack_bytes > 0

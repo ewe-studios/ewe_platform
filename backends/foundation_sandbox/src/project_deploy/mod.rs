@@ -11,6 +11,12 @@ mod files;
 
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]
 pub use files::{DeploymentFileLocks, FileRegistry};
+#[cfg(all(
+    not(target_family = "wasm"),
+    feature = "deployment-registry-files",
+    feature = "deploy-cloudflare"
+))]
+pub use files::{PersonalWorkerError, PersonalWorkerRequest};
 
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]
 pub(crate) use files::RegistryFiles;

@@ -4947,7 +4947,7 @@ pub struct EmailListObject {
     pub email_list: std::collections::HashMap<String, serde_json::Value>,
 }
 
-/// A shape 2 generated types share.
+/// A shape 3 generated types share.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct EmailObject {
     /// `email` property.

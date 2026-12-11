@@ -72,6 +72,7 @@ pub struct TunnelDriver<D: DataPlane = NetStack> {
     peers: Vec<PeerLink>,
     identity: Option<(StaticSecret, PublicKey)>,
     recv_buf: Vec<u8>,
+    restrict_peer_addresses: bool,
     /// The injected context: task wake times and timer deadlines read its clock.
     ctx: Ctx,
 }
@@ -93,6 +94,7 @@ impl<D: DataPlane> TunnelDriver<D> {
             peers: Vec::new(),
             identity: None,
             recv_buf: vec![0u8; RECV_BUF],
+            restrict_peer_addresses: false,
             ctx,
         }
     }
@@ -104,6 +106,13 @@ impl<D: DataPlane> TunnelDriver<D> {
     pub fn with_identity(mut self, secret: StaticSecret) -> Self {
         let public = PublicKey::from(&secret);
         self.identity = Some((secret, public));
+        self
+    }
+
+    /// Enforce the assigned overlay addresses in both packet directions.
+    #[must_use]
+    pub fn with_restricted_peer_addresses(mut self) -> Self {
+        self.restrict_peer_addresses = true;
         self
     }
 
@@ -232,6 +241,7 @@ impl<D: DataPlane> TunnelDriver<D> {
                 &mut self.dataplane,
                 &datagram,
                 src,
+                self.restrict_peer_addresses,
             );
         }
         count
@@ -307,7 +317,7 @@ impl<D: DataPlane> TunnelDriver<D> {
                 return Some(idx);
             }
         }
-        (self.peers.len() == 1).then_some(0)
+        (!self.restrict_peer_addresses && self.peers.len() == 1).then_some(0)
     }
 }
 
@@ -318,6 +328,7 @@ fn handle_inbound<D: DataPlane>(
     dataplane: &mut D,
     datagram: &[u8],
     src: SocketAddr,
+    restrict_peer_address: bool,
 ) {
     match peer.tunnel.decapsulate(Some(src.ip()), datagram) {
         WgOutcome::WriteToNetwork(ciphertext) => {
@@ -340,8 +351,10 @@ fn handle_inbound<D: DataPlane>(
             }
         }
         WgOutcome::WriteToTunnel(ip_packet) => {
-            peer.endpoint = src;
-            dataplane.inject_inbound_ip(&ip_packet);
+            if !restrict_peer_address || parse_source_ip(&ip_packet) == Some(peer.tunnel_ip) {
+                peer.endpoint = src;
+                dataplane.inject_inbound_ip(&ip_packet);
+            }
         }
         WgOutcome::Error(err) => {
             tracing::debug!(endpoint = %peer.endpoint, error = %err, "decapsulate failed");
@@ -361,6 +374,21 @@ fn handle_inbound<D: DataPlane>(
 fn send_response(socket: &UdpSocket, address: SocketAddr, packet: &[u8]) {
     if let Err(error) = socket.send_to(packet, address) {
         tracing::debug!(%address, %error, "cannot send the tunnel response");
+    }
+}
+
+/// Read the assigned-direction source address in an IPv4 or IPv6 header.
+fn parse_source_ip(packet: &[u8]) -> Option<IpAddr> {
+    match packet.first()? >> 4 {
+        4 if packet.len() >= 20 => Some(IpAddr::V4(Ipv4Addr::new(
+            packet[12], packet[13], packet[14], packet[15],
+        ))),
+        6 if packet.len() >= 40 => {
+            let mut octets = [0u8; 16];
+            octets.copy_from_slice(&packet[8..24]);
+            Some(IpAddr::V6(Ipv6Addr::from(octets)))
+        }
+        _ => None,
     }
 }
 

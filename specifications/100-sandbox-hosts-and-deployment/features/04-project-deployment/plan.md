@@ -13,6 +13,68 @@ The general workload command and its remote acceptance test remain open.
 
 Review the wire format, manifest encoding, release catalog, and transfer retry rules before implementation.
 
+## Staged activation with progress
+
+The owner approves this two-call sequence on December 10, 2026. Keep the `ewe_sandbox deploy` command and the existing upload procedure compatible.
+Hypertext Transfer Protocol version 1.1 (HTTP/1.1) supports request streaming without simultaneous response streaming in the native Connect transport.
+Use two calls so a client does not need a full-duplex transport, which can send and receive at the same time.
+
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Host
+    Client->>Host: Stream the workload to staging
+    Host-->>Client: Return a receipt after verification
+    Note over Client,Host: The connection can reopen
+    Client->>Host: Request activation with the receipt
+    Host-->>Client: Send progress and heartbeats
+    Host-->>Client: Send one final result
+```
+
+The host verifies the upload before it issues a receipt. Activation uses a separate response stream.
+
+- Issue a short-lived, opaque receipt after the host verifies the upload. Claim it once, atomically, before activation.
+- Bind the receipt to the authenticated client credential and staged content. Require the same credential on both calls, including after reconnect.
+- Managed mutual Transport Layer Security (mTLS) exposes the trusted certificate fingerprint in the per-call principal. Display names can repeat.
+- Use a server-assigned identity for the validated bearer credential. Clients with the same configured token share that identity.
+- The Unix listener currently exposes no peer user identity in the call context. Add verified operating-system peer identity for these calls.
+- Reject a missing identity, wrong caller, expired receipt, or replay before activation. Clean abandoned stages and preserve the running workload.
+- Reuse Create progress while resolving artifacts and starting the guest. Send heartbeats while the host waits for work to advance.
+- Measure download progress with bytes received. Heartbeats keep the connection alive but do not reset the download stall timer.
+- Enforce the caller’s total deadline across both calls. Progress and heartbeats do not extend it.
+- Keep the old remote procedure for existing clients. A client must not automatically retry activation through the old procedure.
+
+Run the existing directory deployment command against a Firecracker host with an empty default kernel cache.
+Verify download progress, a heartbeat, a successful guest response, and cleanup after a download longer than the nominal idle budget.
+Then stall a download while heartbeats continue. Check the stall error. Repeat with a shorter total deadline and active download progress.
+Use a fresh connection with the same credential to activate. Check rejection with a different credential and with a replay.
+
+## Filesystem isolation fixture
+
+A virtual filesystem (VFS) gives each caller a separate view of its files.
+Inject two VFS instances with distinct roots on one machine.
+Only the client root contains the input disk and kernel.
+
+1. Confirm the host cannot open either client file through its VFS.
+2. Run the public deployment operation through the control plane.
+3. Read the staged files through the host VFS. Compare each digest with the corresponding client digest.
+4. Repeat the storage checks with a non-native backend.
+
+## Sandbox file access audit
+
+Use the filesystem types from `foundation_nativeapis` in the sandbox host context.
+Replace the sandbox-owned `HostFs` trait and its test substitute with foundation types.
+Extend `foundation_nativeapis` when a required filesystem operation is missing.
+Sandbox code uses the existing database and key-value traits and types from `foundation_db`.
+Implement sandbox-specific storage behavior in `foundation_sandbox`.
+Keep sandbox-specific operations, such as host registration, separate from general storage operations.
+
+Trace sandbox file operations through the injected foundation VFS.
+Include settings, credentials, logs, cache discovery, project inputs, archive extraction, and guest staging.
+Preserve private permissions, link checks, locks, and atomic replacement where the operation requires them.
+Record native driver and operating system operations that require a native handle.
+Test each repaired path. Add a source check for new file access outside the designated adapters.
+
 ## Acceptance on separate machines
 
 Use a registered client and a Firecracker host with separate filesystems.
@@ -25,3 +87,45 @@ Keep the source files on the client. Give the test service a distinct response.
 5. Interrupt an upload and damage a separate upload. Verify that the existing service still answers after each failure.
 
 A Mac client and Dark Tower provide one test arrangement. The public command uses the same contract on every supported client.
+
+## Replace the disk of a named guest
+
+The owner approves same-name disk replacement on December 10, 2026.
+A guest is one running virtual machine. A named deployment points to one guest on the selected host.
+The control plane preserves this point of access during transfer and verification.
+
+~~~mermaid
+sequenceDiagram
+    participant C as Client
+    participant H as Control plane
+    participant O as Running guest
+    participant N as Candidate guest
+    C->>H: Send a complete replacement archive
+    H->>H: Verify lengths and digests
+    H->>N: Start verified disk and kernel
+    N-->>H: Report readiness
+    H->>H: Publish the candidate as the named guest
+    H->>O: Retire the previous guest
+    H-->>C: Return the replacement identifier
+~~~
+
+The control plane publishes the new guest after readiness.
+
+1. Accept a replacement only for a guest owned by workload delivery. Record its current identifier.
+2. Verify the full archive in private storage. Keep the running guest reachable while this work continues.
+3. Start the candidate with a new identifier and without the public name. Wait for guest and service readiness.
+4. Publish the candidate only if the recorded previous identifier still owns the name.
+5. Update the host's durable name binding before retiring the previous guest.
+6. Update the saved client route after the client receives the result.
+7. Return the current identifier when the client retries the same archive.
+
+If upload, verification, candidate start, or publication fails, preserve the previous guest and its service.
+Clean the candidate and its private files if the control plane cannot publish the candidate.
+If retirement fails after publication, retain the new name binding and record the old identifier for cleanup.
+If the client loses the receipt, a retry with the same archive returns the committed identifier.
+
+Test a changed archive, an identical retry, a damaged archive, and an interrupted transfer.
+Test a candidate that cannot boot and one that cannot answer the service readiness request.
+Test two uploads for the same name. Verify that the losing upload cannot remove the winning guest.
+Test restore around each durable write. Verify that exactly one guest owns the public name.
+On Dark Tower, fetch a distinct service response before and after cutover. Check that failure preserves the first response.

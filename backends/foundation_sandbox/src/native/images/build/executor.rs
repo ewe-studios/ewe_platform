@@ -22,6 +22,7 @@ use foundation_errstacks::ErrorTrace;
 use futures::{SinkExt as _, Stream, StreamExt};
 
 use crate::native::artifacts::{manifest, ArtifactStore};
+use crate::native::driver_files::{files, path_exists};
 use crate::native::images::build::cache::{SnapshotName, StepCache, StepRecord};
 use crate::native::images::build::keys::{self, image_key};
 use crate::native::images::build::steps::{
@@ -33,6 +34,7 @@ use crate::native::images::import::{
 };
 use crate::native::images::sandboxfile::{BaseRef, Sandboxfile, StepKind};
 use crate::native::images::ImageStore;
+use crate::native::publication::file_error;
 use crate::shared::command::{Command, ExecEvent, StdinMode};
 use crate::shared::control::{SandboxHandle, SandboxProvider};
 use crate::shared::error::{SandboxError, SandboxResult};
@@ -302,12 +304,14 @@ impl ImageBuilder {
         }
 
         let driver = self.choose_driver(&file).await?;
+        let native_files = files(&self.ctx)?;
         let cache = StepCache::new(
             self.ctx.clone(),
-            self.host.fs.clone(),
+            native_files.clone(),
             &self.host.config.cache_dir,
             options.limits.clone(),
-        );
+        )
+        .await?;
         // Step 1: FROM. The base image is already a complete root file system.
         progress
             .step_started(1, total, first.line, &file.lines()[0])
@@ -324,11 +328,17 @@ impl ImageBuilder {
         }
         progress.step_done(1, self.elapsed(started)).await;
 
-        let excluded_dir = output_dir
-            .as_deref()
-            .filter(|path| self.host.fs.exists(path))
-            .map(|path| self.host.fs.canonicalize(path))
-            .transpose()?;
+        let excluded_dir = match output_dir.as_deref() {
+            Some(path) if path_exists(&native_files, path).await => Some(
+                native_files
+                    .canonicalize_path_async(path.to_owned())
+                    .await
+                    .map_err(|error| {
+                        file_error("resolve the build output directory", path, error)
+                    })?,
+            ),
+            _ => None,
+        };
         let mut state = BuildState {
             excluded_dir,
             metadata,
@@ -390,7 +400,7 @@ impl ImageBuilder {
                 mode,
             } => {
                 let plan = plan_add_excluding(
-                    &self.host.fs,
+                    files(&self.ctx)?.as_ref(),
                     context,
                     source,
                     destination,
@@ -398,6 +408,7 @@ impl ImageBuilder {
                     &options.limits,
                     state.excluded_dir.as_deref(),
                 )
+                .await
                 .map_err(|error| with_line(error, step.line))?;
                 let key = keys::step_key(&state.previous_key, canonical, Some(&plan.tree_hash));
                 (key, Some(Action::Add(plan)))
@@ -423,14 +434,17 @@ impl ImageBuilder {
         };
 
         if !options.no_cache {
-            if let Some(record) = cache.hit(&key, |image| {
-                self.store.has(&ImageRef::Key(image.to_string()))
-            }) {
+            if let Some(record) = cache
+                .hit(&key, |image| async move {
+                    self.store.has(&ImageRef::Key(image)).await
+                })
+                .await
+            {
                 state.metadata = record.metadata;
                 state.snapshot = record.snapshot;
                 state.previous_key = key;
                 state.protected.insert(state.previous_key.clone());
-                cache.touch(&state.previous_key);
+                cache.touch(&state.previous_key).await;
                 progress.cache_hit(index).await;
                 progress.step_done(index, self.elapsed(started)).await;
                 return Ok(());
@@ -464,10 +478,10 @@ impl ImageBuilder {
             metadata: state.metadata.clone(),
             snapshot: state.snapshot.clone(),
         };
-        cache.save_record(&key, &record)?;
+        cache.save_record(&key, &record).await?;
         state.previous_key = key;
         state.protected.insert(state.previous_key.clone());
-        cache.touch(&state.previous_key);
+        cache.touch(&state.previous_key).await;
         progress.step_done(index, self.elapsed(started)).await;
         Ok(())
     }
@@ -499,7 +513,7 @@ impl ImageBuilder {
         {
             Ok(image) => image,
             Err(error) => {
-                let _ = self.host.fs.remove_file(&work);
+                super::super::remove_work_file(files(&self.ctx)?.as_ref(), &work).await;
                 return Err(error);
             }
         };
@@ -511,7 +525,7 @@ impl ImageBuilder {
             }
         }
         state.protected.insert(state.previous_key.clone());
-        cache.evict(&state.protected);
+        cache.evict(&state.protected).await;
         Ok(image)
     }
 
@@ -534,7 +548,7 @@ impl ImageBuilder {
         }
         let key = image_key(&key, &metadata.canonical_json());
         let mut image = ImageRef::Key(key.clone());
-        if options.no_cache || !self.store.has(&image) {
+        if options.no_cache || !self.store.has(&image).await {
             let artifacts = ArtifactStore::new(
                 self.ctx.clone(),
                 self.host.fs.clone(),
@@ -557,7 +571,7 @@ impl ImageBuilder {
             {
                 Ok(reference) => image = reference,
                 Err(error) => {
-                    self.host.fs.remove_file(&work)?;
+                    super::super::remove_work_file(files(&self.ctx)?.as_ref(), &work).await;
                     return Err(error);
                 }
             }
@@ -718,7 +732,7 @@ impl ImageBuilder {
         let sandbox = match self.control.create(spec).await {
             Ok(sandbox) => sandbox,
             Err(error) => {
-                let _ = self.host.fs.remove_file(&work);
+                super::super::remove_work_file(files(&self.ctx)?.as_ref(), &work).await;
                 return Err(error);
             }
         };
@@ -730,26 +744,26 @@ impl ImageBuilder {
             .await;
         if let Err(error) = applied {
             let _ = sandbox.kill().await;
-            let _ = self.host.fs.remove_file(&work);
+            super::super::remove_work_file(files(&self.ctx)?.as_ref(), &work).await;
             return Err(error);
         }
         let report = match sandbox.stop().await {
             Ok(report) => report,
             Err(error) => {
                 let _ = sandbox.kill().await;
-                let _ = self.host.fs.remove_file(&work);
+                super::super::remove_work_file(files(&self.ctx)?.as_ref(), &work).await;
                 return Err(error);
             }
         };
         if report.killed {
-            let _ = self.host.fs.remove_file(&work);
+            super::super::remove_work_file(files(&self.ctx)?.as_ref(), &work).await;
             return Err(SandboxError::Io {
                 op: "unmount image".to_string(),
                 message: "the sandbox was killed; the image may not be clean".to_string(),
             }
             .into());
         }
-        cache.store_snapshot(key, &work)?;
+        cache.store_snapshot(key, &work).await?;
         Ok(SnapshotName::Step(key.to_string()))
     }
 
@@ -778,12 +792,15 @@ impl ImageBuilder {
             } => {
                 let context = DownloadContext {
                     ctx: &self.ctx,
-                    fs: &self.host.fs,
                     limits: &options.limits,
                 };
                 let path =
                     steps::download(&context, &self.host.config.cache_dir, &url, &sha256).await?;
-                let size = self.host.fs.file_size(&path)?;
+                let size = files(&self.ctx)?
+                    .stat_path_async(path.clone())
+                    .await
+                    .map_err(|error| file_error("inspect the downloaded build file", &path, error))?
+                    .size;
                 let plan = plan_fetch(&path, &destination, size);
                 self.unpack(sandbox, plan).await
             }
@@ -854,7 +871,7 @@ impl ImageBuilder {
 
     /// Sends one tar plan to the sandbox root.
     async fn unpack(&self, sandbox: &SandboxHandle, plan: steps::TarPlan) -> SandboxResult<()> {
-        let stream: BoxByteStream = plan.tar_stream(self.host.fs.clone());
+        let stream: BoxByteStream = plan.tar_stream(files(&self.ctx)?);
         sandbox
             .unpack(
                 "/",
@@ -883,7 +900,7 @@ impl ImageBuilder {
                     .join("images")
                     .join("steps")
                     .join(format!("{key}.ext4"));
-                if self.host.fs.exists(&path) {
+                if path_exists(files(&self.ctx)?.as_ref(), &path).await {
                     Ok(path)
                 } else {
                     Err(SandboxError::NotFound {

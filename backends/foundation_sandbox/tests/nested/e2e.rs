@@ -60,7 +60,11 @@ fn usable_host(tag: &str) -> Option<(Ctx, SandboxHost)> {
     let effects = env::system(&ctx).ok()?;
     ctx.store(effects);
     let exe_dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
-    let mut config = HostConfig::discover(|name| std::env::var(name).ok(), &exe_dir);
+    let mut config = HostConfig::discover(
+        &foundation_sandbox::native::host::host_file_system().expect("open the test filesystem"),
+        |name| std::env::var(name).ok(),
+        &exe_dir,
+    );
     config.state_dir =
         std::env::temp_dir().join(format!("ewe-nested-e2e-{}-{tag}", std::process::id()));
     let _ = std::fs::remove_dir_all(&config.state_dir);

@@ -435,20 +435,36 @@ proptest! {
     }
 }
 
-/// I3: both services register only unary and server-streaming procedures.
-///
-/// Every method of both traits takes `Request<T>`, so a streamed request would
-/// change the trait signature and this test would not compile. The counts prove
-/// that every method has a procedure.
+/// Only workload transfer procedures stream their requests.
 #[test]
-fn no_request_streaming() {
+fn only_workload_transfer_streams_requests() {
     let mut router = Router::new();
     register_slave_service(&mut router, Arc::new(UnimplementedSlaveServiceHandler));
     assert_eq!(router.len(), 15);
 
     let mut router = Router::new();
     register_sandbox_service(&mut router, Arc::new(UnimplementedSandboxServiceHandler));
-    assert_eq!(router.len(), 18);
+    assert_eq!(router.len(), 23);
+
+    let request_streams = |source: &'static str| {
+        source
+            .split("async fn ")
+            .skip(1)
+            .filter_map(|method| {
+                let (name, arguments) = method.split_once('(')?;
+                let (parameters, _) = arguments.split_once("->")?;
+                parameters.contains("Stream").then_some(name.trim())
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        request_streams(include_str!("../../src/shared/rpc/slave.rs")),
+        [] as [&str; 0],
+    );
+    assert_eq!(
+        request_streams(include_str!("../../src/shared/rpc/sandbox.rs")),
+        ["workload_upload", "workload_stage"],
+    );
 }
 
 /// A host report survives RPC.

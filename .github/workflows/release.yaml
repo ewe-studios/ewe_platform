@@ -346,6 +346,7 @@ jobs:
           path: dist/sandbox-release-catalog.json*
           if-no-files-found: error
 
+  # backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md
   sandbox-proof:
     name: Boot installed sandbox release artifacts
     needs: [sandbox-plan, sandbox-catalog]
@@ -417,11 +418,18 @@ jobs:
           leftovers=$(find "$state" -maxdepth 1 -name 'doctor-*' -print -quit)
           test -z "$leftovers"
 
-          find "$state" -mindepth 1 -maxdepth 1 -type d | sort > "$proof/state-before"
+          state_entries() {
+            find "$state" -mindepth 1 -maxdepth 1 -type d ! -name records
+            # The store can create its parent directory on the first run.
+            if [[ -d "$state/records" ]]; then
+              find "$state/records" -mindepth 1
+            fi
+          }
+          state_entries | sort > "$proof/state-before"
           reply=$(sandbox run --driver firecracker -- /bin/echo 'Hello from a Firecracker guest.' </dev/null)
           printf '%s\n' "$reply"
           test "$reply" = 'Hello from a Firecracker guest.'
-          find "$state" -mindepth 1 -maxdepth 1 -type d | sort > "$proof/state-after"
+          state_entries | sort > "$proof/state-after"
           diff -u "$proof/state-before" "$proof/state-after"
 
           reply=$(sandbox run --driver firecracker --kernel-name ewe/linux-kernel:6.1.155 \
@@ -448,6 +456,8 @@ jobs:
             --image guide-program -- /usr/local/bin/hello </dev/null)
           printf '%s\n' "$reply"
           test "$reply" = 'Hello from your program.'
+          state_entries | sort > "$proof/state-after"
+          diff -u "$proof/state-before" "$proof/state-after"
 
   publish:
     name: Attach to the GitHub release

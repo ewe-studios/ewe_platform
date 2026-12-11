@@ -1,0 +1,317 @@
+//! Proves the transfer boundary with separate virtual filesystems.
+//!
+//! The [remote deployment guide](../../docs/guides/how-to-deploy-a-remote-workload.md)
+//! describes the separate acceptance test that boots a real guest.
+
+mod transport;
+
+use std::sync::Arc;
+
+use foundation_connectrpc::{Code, ConnectError};
+use foundation_context::Ctx;
+use foundation_errstacks::ErrorTrace;
+use foundation_nativeapis::shared::vfs::{AsyncVfsFileSystem, MemoryFs};
+use foundation_sandbox::native::workload::{
+    deploy, prepare_upload, DeployFiles, DeployInput, DeployRequest,
+};
+use foundation_sandbox::native::workload_receive::stage_workload;
+use foundation_sandbox::shared::guest_deploy::{
+    GuestBundleTarget, WorkloadKind, WorkloadRequirements, WorkloadUpload,
+};
+use foundation_sandbox::shared::ids::DriverId;
+use foundation_sandbox::shared::limits::{ArtifactLimits, SandboxLimits};
+use foundation_sandbox::shared::spec::GuestArch;
+use futures::StreamExt as _;
+use sha2::{Digest as _, Sha256};
+
+#[test]
+fn guest_transfer_does_not_need_a_shared_filesystem() {
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        ctx.store(foundation_core::env::system(&ctx).expect("create host effects"));
+        let source = Arc::new(MemoryFs::new(ctx.clone()));
+        let staging = Arc::new(MemoryFs::new(ctx.clone()));
+        let execution_host = Arc::new(MemoryFs::new(ctx.clone()));
+        source.mkdir_async("/client".into()).await.unwrap();
+        let mut disk = vec![0x33; 4096];
+        disk[1080..1082].copy_from_slice(&[0x53, 0xef]);
+        let mut kernel = vec![0x55; 2048];
+        kernel[..6].copy_from_slice(b"\x7fELF\x02\x01");
+        kernel[18..20].copy_from_slice(&[62, 0]);
+        source
+            .write_file_async("/client/guest.ext4".into(), disk.clone())
+            .await
+            .unwrap();
+        source
+            .write_file_async("/client/vmlinux".into(), kernel.clone())
+            .await
+            .unwrap();
+        source
+            .write_file_async(
+                "/client/Sandboxfile".into(),
+                b"FROM image:ewe/alpine:3.22.8\nCMD [\"/bin/echo\",\"ready\"]\nEXPOSE 8080\n"
+                    .to_vec(),
+            )
+            .await
+            .unwrap();
+        assert!(!execution_host
+            .exists_async("/client/guest.ext4".into())
+            .await
+            .unwrap());
+        assert!(!execution_host
+            .exists_async("/client/vmlinux".into())
+            .await
+            .unwrap());
+
+        let limits = SandboxLimits::default().with_chunk_bytes(128);
+        check_public_deploy(
+            &ctx,
+            &source,
+            &staging,
+            &execution_host,
+            &limits,
+            (&disk, &kernel),
+        )
+        .await;
+        let plan = prepare_upload(
+            &ctx,
+            DeployFiles {
+                source,
+                staging: Arc::clone(&staging),
+            },
+            DeployInput::Guest {
+                disk: "client/guest.ext4".into(),
+                kernel: "client/vmlinux".into(),
+                recipe: Some("client/Sandboxfile".into()),
+            },
+            WorkloadRequirements {
+                expected_id: None,
+                name: "web".parse().unwrap(),
+                kind: WorkloadKind::Guest {
+                    target: GuestBundleTarget {
+                        driver: DriverId::Firecracker,
+                        arch: GuestArch::X86_64,
+                    },
+                },
+            },
+            limits.clone(),
+        )
+        .await
+        .expect("package both files through the calling client's virtual filesystem");
+        let begin = plan.metadata().clone();
+        let claimed = begin.manifest.guest.as_ref().expect("guest manifest");
+        assert_eq!(claimed.disk.sha256, format!("{:x}", Sha256::digest(&disk)));
+        assert_eq!(
+            claimed.kernel.sha256,
+            format!("{:x}", Sha256::digest(&kernel))
+        );
+
+        check_staged_files(&ctx, &plan, &execution_host, &limits, (&disk, &kernel)).await;
+        check_bad_uploads(&ctx, &plan, execution_host, &limits).await;
+        plan.close()
+            .await
+            .expect("remove the client staging archive");
+    });
+}
+
+async fn check_staged_files(
+    ctx: &Ctx,
+    plan: &foundation_sandbox::native::workload::PreparedUpload<MemoryFs>,
+    execution_host: &Arc<MemoryFs>,
+    limits: &SandboxLimits,
+    (disk, kernel): (&[u8], &[u8]),
+) {
+    let begin = plan.metadata();
+    let claimed = begin.manifest.guest.as_ref().expect("guest manifest");
+    let artifacts = ArtifactLimits::default();
+    let frames = plan.frames(Arc::new(|_| {})).await.unwrap();
+    let chunks = frames.skip(1).map(|frame| {
+        frame.map_err(|error| ErrorTrace::new(ConnectError::new(Code::Internal, error.to_string())))
+    });
+    let received = stage_workload(
+        ctx,
+        Arc::clone(execution_host),
+        begin,
+        Box::pin(chunks),
+        limits,
+        &artifacts,
+    )
+    .await
+    .expect("receive and verify the archive in the execution host's virtual filesystem");
+    let (disk_path, kernel_path) = received.guest_files();
+    for (path, expected, sha256) in [
+        (disk_path, disk, &claimed.disk.sha256),
+        (kernel_path, kernel, &claimed.kernel.sha256),
+    ] {
+        let bytes = execution_host.read_file_async(path).await.unwrap();
+        assert_eq!(&format!("{:x}", Sha256::digest(&bytes)), sha256);
+        assert_eq!(bytes, expected);
+    }
+}
+
+async fn check_bad_uploads(
+    ctx: &Ctx,
+    plan: &foundation_sandbox::native::workload::PreparedUpload<MemoryFs>,
+    execution_host: Arc<MemoryFs>,
+    limits: &SandboxLimits,
+) {
+    let begin = plan.metadata();
+    let artifacts = ArtifactLimits::default();
+    let frames = plan.frames(Arc::new(|_| {})).await.unwrap();
+    let changed = frames.skip(1).enumerate().map(|(index, frame)| {
+        let mut frame = frame.expect("read a client chunk");
+        if let (0, WorkloadUpload::Chunk(bytes)) = (index, &mut frame) {
+            bytes[0] ^= 1;
+        }
+        Ok(frame)
+    });
+    assert!(
+        stage_workload(
+            ctx,
+            Arc::clone(&execution_host),
+            begin,
+            Box::pin(changed),
+            limits,
+            &artifacts
+        )
+        .await
+        .is_err(),
+        "the receiver rejects changed bytes before activation"
+    );
+
+    let frames = plan.frames(Arc::new(|_| {})).await.unwrap();
+    let partial = frames
+        .skip(1)
+        .take(1)
+        .map(|frame| Ok(frame.expect("read a client chunk")));
+    assert!(
+        stage_workload(
+            ctx,
+            execution_host,
+            begin,
+            Box::pin(partial),
+            limits,
+            &artifacts
+        )
+        .await
+        .is_err(),
+        "a truncated upload cannot activate a workload"
+    );
+}
+
+async fn check_public_deploy(
+    ctx: &Ctx,
+    source: &Arc<MemoryFs>,
+    staging: &Arc<MemoryFs>,
+    execution_host: &Arc<MemoryFs>,
+    limits: &SandboxLimits,
+    (disk, kernel): (&[u8], &[u8]),
+) {
+    for (arch, compatible) in [(GuestArch::X86_64, true), (GuestArch::Aarch64, false)] {
+        let (client, receiver, registry) = transport::client(
+            ctx,
+            MemoryFs::new(ctx.clone()),
+            Arc::clone(execution_host),
+            limits,
+            arch,
+        );
+        let name = "web"
+            .parse::<foundation_sandbox::shared::ids::SlaveName>()
+            .unwrap();
+        let result = deploy(
+            ctx,
+            &client,
+            DeployFiles {
+                source: Arc::clone(source),
+                staging: Arc::clone(staging),
+            },
+            DeployRequest {
+                host: None,
+                name: name.clone(),
+                input: DeployInput::Guest {
+                    disk: "client/guest.ext4".into(),
+                    kernel: "client/vmlinux".into(),
+                    recipe: Some("client/Sandboxfile".into()),
+                },
+            },
+            limits.clone(),
+            Arc::new(|_| {}),
+        )
+        .await;
+        let stored = receiver.digests.lock().unwrap().clone();
+        let routes = registry.routes(&name).await.unwrap();
+        if compatible {
+            let result = result.expect("transfer to a compatible host");
+            assert_eq!(routes.len(), 1);
+            assert!(routes[0].host.is_local());
+            assert_eq!(routes[0].id, result.id);
+            assert_eq!(
+                stored,
+                Some([
+                    format!("{:x}", Sha256::digest(disk)),
+                    format!("{:x}", Sha256::digest(kernel)),
+                ])
+            );
+        } else {
+            assert!(result.is_err());
+            assert_eq!(routes, []);
+            assert!(stored.is_none());
+        }
+    }
+}
+
+#[test]
+fn project_upload_uses_paths_relative_to_the_selected_root() {
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        ctx.store(foundation_core::env::system(&ctx).expect("create host effects"));
+        let source = Arc::new(MemoryFs::new(ctx.clone()));
+        let receiver = Arc::new(MemoryFs::new(ctx.clone()));
+        source.mkdir_async("/src".into()).await.unwrap();
+        source
+            .write_file_async("/src/program".into(), b"example".to_vec())
+            .await
+            .unwrap();
+        source
+            .write_file_async(
+                "/Sandboxfile".into(),
+                b"FROM image:ewe/alpine:3.22.8\nCMD [\"/bin/sh\",\"src/program\"]\n".to_vec(),
+            )
+            .await
+            .unwrap();
+        let limits = SandboxLimits::default();
+        let plan = prepare_upload(
+            &ctx,
+            DeployFiles {
+                source,
+                staging: Arc::new(MemoryFs::new(ctx.clone())),
+            },
+            DeployInput::ProjectOrArchive(std::path::PathBuf::new()),
+            WorkloadRequirements {
+                expected_id: None,
+                name: "project".parse().unwrap(),
+                kind: WorkloadKind::Program {
+                    arch: GuestArch::X86_64,
+                },
+            },
+            limits.clone(),
+        )
+        .await
+        .expect("package a program directory at the virtual filesystem root");
+        assert_eq!(plan.metadata().manifest.startup, ["/bin/sh", "src/program"]);
+        assert!(plan.metadata().manifest.guest.is_none());
+        let frames = plan.frames(Arc::new(|_| {})).await.unwrap();
+        let chunks = frames.skip(1).map(|frame| Ok(frame.unwrap()));
+        stage_workload(
+            &ctx,
+            receiver,
+            plan.metadata(),
+            Box::pin(chunks),
+            &limits,
+            &ArtifactLimits::default(),
+        )
+        .await
+        .expect("the execution host accepts relative paths and nested directories");
+        plan.close().await.unwrap();
+    });
+}

@@ -8,6 +8,8 @@
 //! The crate holds no sandbox logic: the state checks, the retries and the
 //! container calls are in `foundation_sandbox`.
 
+#[cfg(feature = "entry")]
+mod access;
 #[cfg(feature = "agent")]
 mod agent_do;
 mod index_do;
@@ -23,7 +25,7 @@ use foundation_context::env::{Timer, TimerFuture};
 use foundation_context::Ctx;
 use foundation_core::valtron::{initialize_pool, PoolGuard};
 use foundation_sandbox::cloudflare::read_bounded_body;
-use foundation_sandbox::shared::cloudflare::{route, RouteTarget};
+use foundation_sandbox::shared::cloudflare::{is_create_path, route, RouteTarget};
 use foundation_sandbox::shared::control::authorize;
 use foundation_sandbox::shared::driver::{Capabilities, HostCheck, HostReport};
 use foundation_sandbox::shared::error::SandboxError;
@@ -124,14 +126,18 @@ pub async fn fetch(
     env: Env,
     _context: worker::Context,
 ) -> worker::Result<Response> {
-    handle_authenticated(request, env).await
+    match env.var("EWE_SANDBOX_ACCESS_MODE") {
+        Err(_) => handle_authenticated(request, env).await,
+        Ok(value) if value.to_string() == "personal" => access::handle(request, env).await,
+        Ok(_) => Response::error("unsupported Worker authentication mode", 503),
+    }
 }
 
 /// Handle a request with the Worker sandbox token.
 ///
 /// # Errors
 /// Returns an error if the Worker cannot write a response.
-pub async fn handle_authenticated(mut request: Request, env: Env) -> worker::Result<Response> {
+pub async fn handle_authenticated(request: Request, env: Env) -> worker::Result<Response> {
     console_error_panic_hook::set_once();
     let _ = ctx();
 
@@ -152,6 +158,10 @@ pub async fn handle_authenticated(mut request: Request, env: Env) -> worker::Res
     if let Err(error) = authorize(header.as_deref(), &token) {
         return connect_error_response(&request, &[], error.current_context().clone());
     }
+    handle_authorized(request, env).await
+}
+
+async fn handle_authorized(mut request: Request, env: Env) -> worker::Result<Response> {
     #[cfg(feature = "agent")]
     if is_agent_path(&request.path()) {
         let principal = env.var("AGENT_RPC_LOCAL_PRINCIPAL")?.to_string();
@@ -321,6 +331,14 @@ async fn forward(
         init.with_body(Some(worker::wasm_bindgen::JsValue::from(array)));
     }
     let url = format!("https://sandbox.rpc{}", request.path());
-    let forwarded = Request::new_with_init(&url, &init)?;
+    let forwarded = if is_create_path(&request.path()) {
+        let init = worker::web_sys::RequestInit::from(&init);
+        init.set_signal(Some(&request.inner().signal()));
+        Request::from(worker::web_sys::Request::new_with_str_and_init(
+            &url, &init,
+        )?)
+    } else {
+        Request::new_with_init(&url, &init)?
+    };
     stub.fetch_with_request(forwarded).await
 }

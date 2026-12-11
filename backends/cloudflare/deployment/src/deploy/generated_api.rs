@@ -39,6 +39,11 @@ use crate::generated::workers::{
     WorkersLimits, WorkersRouteRequest,
 };
 
+#[cfg(feature = "cloudflare_access")]
+mod personal_access;
+#[cfg(feature = "cloudflare_access")]
+pub use personal_access::PersonalAccessApplication;
+
 /// The generated calls of the Cloudflare API.
 #[derive(Clone)]
 pub struct GeneratedCloudflareApi {

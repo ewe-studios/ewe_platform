@@ -42,6 +42,7 @@ A virtual private server can run its own control plane. A cloud service can also
 5. [Register cloud deployments](features/05-cloud-hosts/feature.md)
 6. [Deploy a versioned preset](features/06-presets/feature.md)
 7. [Report a changing public address](features/07-address-reporter/feature.md)
+8. [Control a host through WireGuard from different clients](features/08-cross-platform-wireguard/feature.md) — deferred until current work closes.
 
 [Example Sandboxfiles and host planning](deployment-examples.md)
 
@@ -50,7 +51,13 @@ A virtual private server can run its own control plane. A cloud service can also
 Expose registration, lookup, creation, deployment, execution, and stop through public async Rust interfaces in `foundation_sandbox`.
 The operator binary parses commands and calls these interfaces. A Worker can call the same interfaces.
 Inject the registry, credential store, host transport, build service, and deployment provider.
-Use the existing `foundation_nativeapis` virtual filesystem and `foundation_db` storage interfaces where applicable.
+Use the `foundation_nativeapis` virtual filesystem (VFS) for sandbox file operations.
+This includes configuration files, credential files, private logs, project inputs, and staged artifacts.
+The client and host each receive their own VFS.
+Sandbox code uses the existing database and key-value traits and types from `foundation_db`.
+Implement sandbox-specific storage behavior in `foundation_sandbox`.
+Extend `foundation_nativeapis` when a required filesystem operation is missing.
+Sandbox interfaces can express domain operations, such as registering a host or reserving a sandbox name.
 Keep credentials in the credential store. Registry records hold credential references.
 Store the sandbox identifier with its name and host identity. Host adapters publish supported workloads, artifact formats, architectures, and drivers.
 Reuse the existing deployment provider and project plans for infrastructure changes.

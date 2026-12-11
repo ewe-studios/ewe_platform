@@ -180,32 +180,44 @@ fn listen_and_connect_forms() {
 
 #[test]
 fn tcp_serve_without_a_token_is_usage() {
-    let cli = SandboxCli::try_parse_from(["agent_sandbox", "serve", "--listen", "tcp:127.0.0.1:0"])
-        .expect("the serve command parses");
-    let code = crate::pool::block_on(run(foundation_context::Ctx::host(), cli));
-    assert_eq!(code, 64);
+    let root = std::env::temp_dir().join(format!("ewe-no-token-{}", std::process::id()));
+    let output = isolated_tcp_serve(&root, &[]);
+    std::fs::remove_dir_all(root).expect("remove the listener fixture");
+    assert_eq!(output.status.code(), Some(64), "{output:?}");
 }
 
 #[test]
 fn empty_token_file_is_usage() {
-    let path = std::env::temp_dir().join(format!(
-        "ewe-f06-empty-token-{}-{}",
-        std::process::id(),
-        std::line!()
-    ));
+    let root = std::env::temp_dir().join(format!("ewe-empty-token-{}", std::process::id()));
+    std::fs::create_dir(&root).expect("create the listener fixture");
+    let path = root.join("token");
     std::fs::write(&path, b"").expect("the empty token file");
-    let cli = SandboxCli::try_parse_from([
-        "agent_sandbox",
-        "serve",
-        "--listen",
-        "tcp:127.0.0.1:0",
-        "--token-file",
-        path.to_str().expect("the path is text"),
-    ])
-    .expect("the serve command parses");
-    let code = crate::pool::block_on(run(foundation_context::Ctx::host(), cli));
-    let _ = std::fs::remove_file(&path);
-    assert_eq!(code, 64);
+    let output = isolated_tcp_serve(&root, &["--token-file".as_ref(), path.as_os_str()]);
+    std::fs::remove_dir_all(root).expect("remove the listener fixture");
+    assert_eq!(output.status.code(), Some(64), "{output:?}");
+}
+
+#[test]
+fn oversized_token_file_line_is_usage() {
+    let root = std::env::temp_dir().join(format!("ewe-large-token-{}", std::process::id()));
+    std::fs::create_dir(&root).expect("create the listener fixture");
+    let path = root.join("token");
+    let limit = foundation_sandbox::shared::limits::SandboxLimits::default().max_error_message;
+    std::fs::write(&path, vec![b'a'; limit + 1]).expect("write the oversized token");
+    let output = isolated_tcp_serve(&root, &["--token-file".as_ref(), path.as_os_str()]);
+    std::fs::remove_dir_all(root).expect("remove the listener fixture");
+    assert_eq!(output.status.code(), Some(64), "{output:?}");
+    assert!(String::from_utf8_lossy(&output.stderr).contains("exceeds the credential size limit"));
+}
+
+fn isolated_tcp_serve(root: &std::path::Path, extra: &[&std::ffi::OsStr]) -> std::process::Output {
+    std::process::Command::new(env!("CARGO_BIN_EXE_agent_sandbox"))
+        .args(["serve", "--listen", "tcp:127.0.0.1:0"])
+        .args(extra)
+        .env_remove("EWE_SANDBOX_TOKEN")
+        .env("EWE_SANDBOX_CONFIG_DIR", root)
+        .output()
+        .expect("start the operator fixture")
 }
 
 #[cfg(all(feature = "slave", target_os = "linux"))]

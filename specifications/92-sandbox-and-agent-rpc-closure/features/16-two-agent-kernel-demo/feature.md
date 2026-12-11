@@ -1,6 +1,6 @@
 ---
 feature: "Two agents with portable kernels and guest disks"
-status: "three driver and architecture combinations verified; Arm64 Firecracker boot pending"
+status: "four driver and architecture combinations verified"
 ---
 
 # Two agents with portable kernels and guest disks
@@ -40,5 +40,11 @@ The test checked both guest directories after shutdown and verified the original
 [Linux runtime results](https://github.com/ewe-studios/ewe_platform/actions/runs/48001183766/job/147256418815)
 
 The Apple Silicon check exercised the same sequence with libkrun and an Arm64 guest kernel.
-Arm64 Firecracker still requires a Linux host with access to the virtualization device.
-[Native results](https://github.com/ewe-studios/ewe_platform/commit/74c179f1a) · [Remaining Arm64 check](https://github.com/ewe-studios/ewe_platform/issues/1636)
+[Native results](https://github.com/ewe-studios/ewe_platform/commit/74c179f1a)
+
+A temporary Debian 13 Arm64 host on an Apple M5 Mac ran the Firecracker test.
+Both guests booted the exported Linux 6.1.155 kernel and read the image marker.
+The guests kept distinct data at the same path. Each agent streamed its reply.
+The second agent streamed again after the first stopped. Both run directories
+were removed. The exported disk digest stayed the same.
+[Nested host guide](../../../../ci/sandbox-agent-demo/nested-arm64.md) · [Run record](https://github.com/ewe-studios/ewe_platform/issues/1636)

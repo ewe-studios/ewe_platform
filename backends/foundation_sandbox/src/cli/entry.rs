@@ -130,8 +130,18 @@ fn host_command(command: HostCommand) -> i32 {
         eprintln!("agent_sandbox: the program directory is not known");
         return 125;
     };
-    let config = HostConfig::discover(|name| std::env::var(name).ok(), directory);
+    let native_fs = match foundation_sandbox::native::host::native_host_file_system() {
+        Ok(fs) => fs,
+        Err(error) => {
+            eprintln!("agent_sandbox: {error}");
+            return 125;
+        }
+    };
+    let fs = foundation_nativeapis::shared::vfs::dynfs::DynFs::from_async(native_fs.clone());
+    ctx.store(native_fs);
+    let config = HostConfig::discover(&fs, |name| std::env::var(name).ok(), directory);
     ctx.store(SandboxHost::native(config));
+    ctx.store(fs.clone());
     #[cfg(feature = "native-lan")]
     ctx.store(
         foundation_sandbox::native::local_tls::LocalTlsRoot::discover(|name| {
@@ -140,6 +150,7 @@ fn host_command(command: HostCommand) -> i32 {
     );
     #[cfg(feature = "deploy-cloudflare-cli")]
     ctx.store(foundation_sandbox::cli::hosts::HostRegistryRoot::discover(
+        &fs,
         |name| std::env::var(name).ok(),
     ));
     #[cfg(feature = "deploy-cloudflare-cli")]
@@ -153,8 +164,17 @@ fn host_command(command: HostCommand) -> i32 {
         ctx.store(foundation_tasks::TaskEnv::native(&ctx));
     }
     #[cfg(feature = "deploy-cloudflare-cli")]
-    if matches!(&command, HostCommand::Deploy(_)) {
+    if let HostCommand::Deploy(ref args) = command {
         ctx.store(foundation_tasks::TaskEnv::native(&ctx));
+        if args.subcommand().is_none() {
+            match foundation_sandbox::cli::deploy::workload_storage(&ctx) {
+                Ok(filesystem) => ctx.store(filesystem),
+                Err(error) => {
+                    eprintln!("ewe_sandbox: {error}");
+                    return 125;
+                }
+            }
+        }
     }
     run_host(ctx, env, command)
 }

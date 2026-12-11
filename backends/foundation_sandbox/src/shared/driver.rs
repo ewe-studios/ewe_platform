@@ -425,6 +425,16 @@ pub trait SandboxDriver: Send + Sync + 'static {
         Box::pin(std::future::ready(Ok(())))
     }
 
+    /// Check the kernel and report preparation progress before the driver starts.
+    fn check_kernel_with_progress<'a>(
+        &'a self,
+        ctx: Ctx,
+        kernel: Option<KernelSource>,
+        _progress: &'a mut futures::channel::mpsc::Sender<CreateProgress>,
+    ) -> BoxFuture<'a, SandboxResult<()>> {
+        self.check_kernel(ctx, kernel)
+    }
+
     /// Starts one substrate. It emits progress, then one result.
     ///
     /// The launch gives its result before `deadline`, or fails with

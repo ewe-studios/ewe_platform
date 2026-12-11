@@ -4,7 +4,7 @@ use std::io::ErrorKind;
 
 use async_trait::async_trait;
 use foundation_context::Ctx;
-use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_nativeapis::native::vfs::{native_fs::NativeFile, NativeFs};
 use foundation_nativeapis::shared::vfs::{
     error::VfsError, AsyncVfsDirectory, AsyncVfsFile, AsyncVfsFileSystem, OpenMode, VfsFileType,
 };
@@ -17,6 +17,11 @@ use super::{
 use crate::shared::ids::SandboxId;
 
 const REGISTRY: &str = "/deploy/cf/sandboxes";
+
+#[cfg(feature = "deploy-cloudflare")]
+mod personal;
+#[cfg(feature = "deploy-cloudflare")]
+pub use personal::{PersonalWorkerError, PersonalWorkerRequest};
 
 /// An exclusive lock for an operation on a deployment file.
 ///
@@ -36,7 +41,7 @@ pub trait DeploymentFileLocks: Send + Sync {
 
 #[async_trait]
 impl DeploymentFileLocks for NativeFs {
-    type Guard = std::fs::File;
+    type Guard = NativeFile;
 
     async fn acquire_deployment_lock(&self, path: String) -> Result<Self::Guard, RegistryError> {
         self.try_exclusive_lock_async(path)
@@ -153,7 +158,10 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
         self.read_record(path, false).await
     }
 
-    #[cfg(all(feature = "native-lan", not(target_family = "wasm")))]
+    #[cfg(all(
+        not(target_family = "wasm"),
+        any(feature = "native-lan", feature = "workload-delivery")
+    ))]
     pub(crate) async fn read_private_file<T: DeserializeOwned>(
         &self,
         path: String,
@@ -172,9 +180,12 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
             Err(_) => return Err(RegistryError::Storage),
         };
         if private {
-            let metadata = file.metadata_async().await.map_err(|_| RegistryError::Storage)?;
+            let metadata = file
+                .metadata_async()
+                .await
+                .map_err(|_| RegistryError::Storage)?;
             if metadata.file_type != VfsFileType::Regular
-                || cfg!(unix) && metadata.permissions & 0o077 != 0
+                || cfg!(any(unix, windows)) && metadata.permissions & 0o077 != 0
             {
                 return Err(RegistryError::Storage);
             }
@@ -209,7 +220,10 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
         self.write_record(directory, name, record, 0o644).await
     }
 
-    #[cfg(all(feature = "native-lan", not(target_family = "wasm")))]
+    #[cfg(all(
+        not(target_family = "wasm"),
+        any(feature = "native-lan", feature = "workload-delivery")
+    ))]
     pub(crate) async fn write_private_file<T: Serialize + Sync>(
         &self,
         directory: &str,

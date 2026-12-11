@@ -10,11 +10,8 @@
 //! use foundation_conditional::debug;
 //!
 //! debug! {
-//!     // `clock` is the `Clock` injected into this code.
-//!     let start = clock.now();
-//!     tracing::debug!("processing file: {:?}", path);
-//!     let result = expensive_validation(&path);
-//!     tracing::debug!("validation took: {:?}", clock.now() - start);
+//!     let version = env!("CARGO_PKG_VERSION");
+//!     assert!(!version.is_empty());
 //! }
 //! ```
 //!
@@ -71,12 +68,11 @@ macro_rules! test_util {
 /// use foundation_conditional::cfg_block;
 ///
 /// let compiled_in = std::cell::Cell::new(false);
-/// cfg_block!("my_feature" => {
-///     // only compiled when `my_feature` is enabled
+/// cfg_block!("debug_block" => {
+///     // Compiled when `debug_block` is enabled.
 ///     compiled_in.set(true);
 /// });
-/// // Doctests are built without `my_feature`, so the block was compiled out.
-/// assert!(!compiled_in.get());
+/// assert_eq!(compiled_in.get(), cfg!(feature = "debug_block"));
 /// ```
 #[macro_export]
 macro_rules! cfg_block {

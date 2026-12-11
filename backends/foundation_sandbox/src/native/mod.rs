@@ -13,6 +13,13 @@ pub mod artifacts;
 #[cfg(feature = "firecracker")]
 pub mod firecracker;
 
+#[cfg(any(
+    feature = "docker",
+    all(any(target_os = "linux", target_os = "macos"), feature = "libkrun"),
+    all(target_os = "linux", feature = "firecracker")
+))]
+mod driver_files;
+
 /// The Firecracker guest network (spec 92, feature 02, task T11).
 ///
 /// It is a host boundary, like [`host`]: it runs the user-space stack on the frame
@@ -41,6 +48,10 @@ pub mod host;
 
 /// Select the local operator facilities supported by the host.
 pub mod operator;
+
+/// Build and transfer a client-owned workload to a registered host.
+#[cfg(feature = "workload-client")]
+pub mod workload;
 
 /// The tools for a local or remote execution host.
 #[cfg(feature = "installer-runtime")]
@@ -79,6 +90,10 @@ pub mod connect;
 /// The `SandboxService` server on a Unix domain socket or TCP (feature 06).
 #[cfg(feature = "control")]
 pub mod serve;
+
+/// Stage and verify a native workload upload.
+#[cfg(feature = "workload-delivery")]
+pub mod workload_receive;
 
 /// Private control plane diagnostics.
 #[cfg(feature = "control")]

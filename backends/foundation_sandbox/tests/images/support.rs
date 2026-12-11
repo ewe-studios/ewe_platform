@@ -103,8 +103,17 @@ pub fn host(dir: &TempDir, limits: ImageLimits) -> SandboxHost {
 pub fn store(tag: &str) -> (ImageStore, TempDir, Ctx) {
     let dir = TempDir::new(tag);
     let ctx = crate::control::support::ctx(91).0;
+    inject_files(&ctx, &dir);
     let store = ImageStore::new(ctx.clone(), host(&dir, ImageLimits::default()));
+    crate::pool::block_on(store.initialize()).expect("the image cache opens");
     (store, dir, ctx)
+}
+
+/// Injects native file access for a disposable test directory.
+pub fn inject_files(ctx: &Ctx, directory: &TempDir) {
+    use foundation_nativeapis::native::vfs::NativeFs;
+
+    ctx.store(NativeFs::for_host(directory.path()).expect("the native file scope"));
 }
 
 /// A manifest for this host with `arch`.

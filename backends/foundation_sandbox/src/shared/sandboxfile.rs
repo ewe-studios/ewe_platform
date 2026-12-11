@@ -541,7 +541,7 @@ fn parse_base(value: &str, line: u32) -> SandboxResult<BaseRef> {
         if reference.is_empty() {
             return Err(invalid(line, "the registry reference is empty"));
         }
-        crate::native::images::registry::OciReference::parse(reference)
+        crate::shared::image_reference::OciReference::parse(reference)
             .map_err(|_| invalid(line, "the registry reference is not valid"))?;
         return Ok(BaseRef::Oci(reference.to_string()));
     }

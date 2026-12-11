@@ -1640,7 +1640,7 @@ pub(crate) async fn create_none(
         state.state = SandboxState::Ready;
     }
     let record = Arc::new(record);
-    inner.insert(Arc::clone(&record));
+    inner.insert_new(Arc::clone(&record))?;
     if let Err(error) = inner.store.put(record.stored()).await {
         inner.remove(&id);
         return Err(error.current_context().clone().into());

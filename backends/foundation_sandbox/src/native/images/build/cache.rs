@@ -5,21 +5,23 @@
 //! `<cache_dir>/images/steps/<key>.ext4`; a metadata-only step names the
 //! snapshot of the step before it.
 //!
-//! A snapshot is written to `<key>.tmp-<random>` and renamed into place, so a
-//! reader never sees a half-written file. When the cache passes
+//! The cache publishes a complete snapshot with a hard link. When the cache passes
 //! [`BuildLimits::cache_max_bytes`], the builder removes snapshots by oldest
 //! use, and never one that the running build named.
 
 use std::collections::HashSet;
+use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use foundation_compact::rng::Rng as _;
 use foundation_context::Ctx;
+use foundation_nativeapis::native::vfs::NativeFs;
 use serde::{Deserialize, Serialize};
 
+use crate::native::driver_files::path_exists;
+use crate::native::publication::{file_error, write_output};
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::HostFs;
 use crate::shared::limits::BuildLimits;
 
 use super::BuildMetadata;
@@ -48,7 +50,7 @@ pub enum SnapshotName {
 #[derive(Clone)]
 pub struct StepCache {
     ctx: Ctx,
-    fs: Arc<dyn HostFs>,
+    fs: Arc<NativeFs>,
     steps_dir: PathBuf,
     fetch_dir: PathBuf,
     limits: BuildLimits,
@@ -67,19 +69,28 @@ impl std::fmt::Debug for StepCache {
 
 impl StepCache {
     /// The cache below `cache_dir`.
-    #[must_use]
-    pub fn new(ctx: Ctx, fs: Arc<dyn HostFs>, cache_dir: &Path, limits: BuildLimits) -> Self {
+    /// # Errors
+    /// Returns an error if a cache directory cannot be created.
+    pub async fn new(
+        ctx: Ctx,
+        fs: Arc<NativeFs>,
+        cache_dir: &Path,
+        limits: BuildLimits,
+    ) -> SandboxResult<Self> {
         let steps_dir = cache_dir.join("images").join("steps");
         let fetch_dir = cache_dir.join("fetch");
-        let _ = fs.create_dir_all(&steps_dir, 0o755);
-        let _ = fs.create_dir_all(&fetch_dir, 0o755);
-        Self {
+        for path in [&steps_dir, &fetch_dir] {
+            fs.create_directory_tree_async(path.clone(), 0o755)
+                .await
+                .map_err(|error| file_error("create the build cache", path, error))?;
+        }
+        Ok(Self {
             ctx,
             fs,
             steps_dir,
             fetch_dir,
             limits,
-        }
+        })
     }
 
     /// The limits of this cache.
@@ -118,9 +129,12 @@ impl StepCache {
     }
 
     /// Reads the record of `key`, when it is there and readable.
-    #[must_use]
-    pub fn load(&self, key: &str) -> Option<StepRecord> {
-        let body = self.fs.read(&self.record_path(key), 1024 * 1024).ok()?;
+    pub async fn load(&self, key: &str) -> Option<StepRecord> {
+        let body = self
+            .fs
+            .read_file_prefix_async(self.record_path(key), 1024 * 1024)
+            .await
+            .ok()?;
         serde_json::from_slice(&body).ok()
     }
 
@@ -128,12 +142,18 @@ impl StepCache {
     ///
     /// `image_exists` says whether the store holds the image of a
     /// [`SnapshotName::Image`].
-    #[must_use]
-    pub fn hit(&self, key: &str, image_exists: impl Fn(&str) -> bool) -> Option<StepRecord> {
-        let record = self.load(key)?;
+    pub async fn hit<F>(
+        &self,
+        key: &str,
+        image_exists: impl FnOnce(String) -> F,
+    ) -> Option<StepRecord>
+    where
+        F: Future<Output = bool>,
+    {
+        let record = self.load(key).await?;
         let exists = match &record.snapshot {
-            SnapshotName::Image(image) => image_exists(image),
-            SnapshotName::Step(step) => self.fs.exists(&self.snapshot_path(step)),
+            SnapshotName::Image(image) => image_exists(image.clone()).await,
+            SnapshotName::Step(step) => path_exists(&self.fs, &self.snapshot_path(step)).await,
         };
         exists.then_some(record)
     }
@@ -142,7 +162,7 @@ impl StepCache {
     ///
     /// # Errors
     /// [`SandboxError::Io`] when the record cannot be written.
-    pub fn save_record(&self, key: &str, record: &StepRecord) -> SandboxResult<()> {
+    pub async fn save_record(&self, key: &str, record: &StepRecord) -> SandboxResult<()> {
         let json = serde_json::to_vec_pretty(record).map_err(|error| SandboxError::Io {
             op: "encode a step record".to_string(),
             message: error.to_string(),
@@ -150,42 +170,51 @@ impl StepCache {
         let temporary = self
             .steps_dir
             .join(format!("{key}.json.tmp-{}", self.random_name()?));
-        self.fs.write(&temporary, &json)?;
-        self.fs.rename(&temporary, &self.record_path(key))
+        let stage = self
+            .fs
+            .create_staging_directory_async(temporary.clone(), 0o700)
+            .await
+            .map_err(|error| file_error("stage the step record", &temporary, error))?;
+        let files = self.fs.with_staging_lifetime(&stage);
+        let source = temporary.join("record");
+        write_output(&files, &source, json).await?;
+        let target = self.record_path(key);
+        files
+            .rename_entry_async(source, target.clone())
+            .await
+            .map_err(|error| file_error("publish the step record", &target, error).into())
     }
 
-    /// Moves one work image to `<key>.ext4` through a temporary name.
+    /// Publishes one complete work image at `<key>.ext4`.
     ///
     /// A snapshot that already exists keeps the first file (invariant I11).
     ///
     /// # Errors
     /// [`SandboxError::Io`] when the file cannot be renamed.
-    pub fn store_snapshot(&self, key: &str, work: &Path) -> SandboxResult<()> {
+    pub async fn store_snapshot(&self, key: &str, work: &Path) -> SandboxResult<()> {
         let target = self.snapshot_path(key);
-        if self.fs.exists(&target) {
-            let _ = self.fs.remove_file(work);
-            return Ok(());
-        }
-        let temporary = self
-            .steps_dir
-            .join(format!("{key}.tmp-{}", self.random_name()?));
-        self.fs.rename(work, &temporary)?;
-        match self.fs.rename(&temporary, &target) {
-            Ok(()) => Ok(()),
-            // Another builder stored the same key first. Its file is complete.
-            Err(_) if self.fs.exists(&target) => {
-                let _ = self.fs.remove_file(&temporary);
-                Ok(())
+        if !path_exists(&self.fs, &target).await {
+            if let Err(error) = self
+                .fs
+                .link_path_async(work.to_owned(), target.clone())
+                .await
+            {
+                if !path_exists(&self.fs, &target).await {
+                    return Err(file_error("publish the step snapshot", &target, error).into());
+                }
             }
-            Err(error) => Err(error),
         }
+        self.fs
+            .remove_file_entry_async(work.to_owned())
+            .await
+            .map_err(|error| file_error("remove the work snapshot", work, error).into())
     }
 
     /// Records that the running build used one step key.
     ///
     /// The content is the wall-clock time as Unix milliseconds, so a later
     /// eviction orders the keys by use without a second metadata call.
-    pub fn touch(&self, key: &str) {
+    pub async fn touch(&self, key: &str) {
         let millis = self
             .ctx
             .clock()
@@ -194,29 +223,41 @@ impl StepCache {
             .map_or(0, |duration| {
                 u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
             });
-        let _ = self
-            .fs
-            .write(&self.used_path(key), millis.to_string().as_bytes());
+        let path = self.used_path(key);
+        if let Err(error) = write_output(&self.fs, &path, millis.to_string().into_bytes()).await {
+            tracing::debug!(%error, path = %path.display(), "cannot record step use");
+        }
     }
 
     /// Removes the oldest snapshots until the cache fits `cache_max_bytes`.
     ///
     /// A key in `protected` is never removed: the running build named it.
-    pub fn evict(&self, protected: &HashSet<String>) {
+    pub async fn evict(&self, protected: &HashSet<String>) {
         let mut entries: Vec<(String, u64, u64)> = Vec::new();
         let mut total = 0_u64;
-        for path in self.fs.read_dir(&self.steps_dir).unwrap_or_default() {
+        let paths = match self.fs.list_paths_async(self.steps_dir.clone()).await {
+            Ok(paths) => paths,
+            Err(error) => {
+                tracing::warn!(%error, "cannot list cached build steps");
+                return;
+            }
+        };
+        for path in paths {
             let Some(name) = path.file_name().and_then(std::ffi::OsStr::to_str) else {
                 continue;
             };
             let Some(key) = name.strip_suffix(".ext4") else {
                 continue;
             };
-            let Ok(size) = self.fs.file_size(&path) else {
+            let Ok(metadata) = self.fs.inspect_path_async(path.clone()).await else {
                 continue;
             };
+            if !metadata.is_file() {
+                continue;
+            }
+            let size = metadata.len();
             total = total.saturating_add(size);
-            entries.push((key.to_string(), size, self.used_millis(key)));
+            entries.push((key.to_string(), size, self.used_millis(key).await));
         }
         if total <= self.limits.cache_max_bytes {
             return;
@@ -229,18 +270,27 @@ impl StepCache {
             if protected.contains(&key) {
                 continue;
             }
-            if self.fs.remove_file(&self.snapshot_path(&key)).is_ok() {
+            if self
+                .fs
+                .remove_file_entry_async(self.snapshot_path(&key))
+                .await
+                .is_ok()
+            {
                 total = total.saturating_sub(size);
+                for path in [self.record_path(&key), self.used_path(&key)] {
+                    if let Err(error) = self.fs.remove_file_entry_async(path.clone()).await {
+                        tracing::debug!(%error, path = %path.display(), "cannot remove the cached step record");
+                    }
+                }
             }
-            let _ = self.fs.remove_file(&self.record_path(&key));
-            let _ = self.fs.remove_file(&self.used_path(&key));
         }
     }
 
     /// The access time of one key, in Unix milliseconds.
-    fn used_millis(&self, key: &str) -> u64 {
+    async fn used_millis(&self, key: &str) -> u64 {
         self.fs
-            .read(&self.used_path(key), 64)
+            .read_file_prefix_async(self.used_path(key), 64)
+            .await
             .ok()
             .and_then(|body| String::from_utf8_lossy(&body).trim().parse().ok())
             .unwrap_or(0)

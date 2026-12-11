@@ -42,6 +42,187 @@ impl Drop for TempDir {
     }
 }
 
+// A canceled stage operation must remove even a directory created after cancellation.
+#[valtron_test]
+async fn canceled_staging_creation_releases_the_directory() {
+    use std::future::{poll_fn, Future as _};
+    use std::sync::mpsc;
+    use std::task::Poll;
+
+    let dir = TempDir::new("canceled-staging");
+    fs::write(dir.path().join("fence"), b"").expect("write the queue fence");
+    let files = NativeFs::with_config(
+        dir.path(),
+        NativeFsConfig::new().with_offload_threads(1),
+    )
+    .expect("open a filesystem with one worker");
+    let fence = files
+        .open_path_async(PathBuf::from("fence"), OpenMode::Read)
+        .await
+        .expect("open the queue fence");
+    let (release, wait) = mpsc::channel();
+    let mut blocked = Box::pin(fence.read_with_async(move |_| {
+        wait.recv().expect("release the queue fence");
+        Ok(())
+    }));
+    poll_fn(|ctx| {
+        assert!(blocked.as_mut().poll(ctx).is_pending());
+        Poll::Ready(())
+    })
+    .await;
+
+    let stage = PathBuf::from("stage");
+    let mut create = Box::pin(files.create_staging_directory_async(stage.clone(), 0o755));
+    poll_fn(|ctx| {
+        assert!(create.as_mut().poll(ctx).is_pending());
+        Poll::Ready(())
+    })
+    .await;
+    drop(create);
+    release.send(()).expect("unblock the file worker");
+    blocked.await.expect("complete the queue fence");
+    files
+        .stat_path_async(PathBuf::from("fence"))
+        .await
+        .expect("wait for all queued work");
+    assert!(!dir.path().join(&stage).exists());
+
+    fs::create_dir(dir.path().join(&stage)).expect("make another owner's directory");
+    assert!(files.create_staging_directory_async(stage.clone(), 0o755).await.is_err());
+    assert!(dir.path().join(stage).is_dir());
+}
+
+// A queued write must retain both the open file and its staging directory.
+#[valtron_test]
+async fn canceled_staging_write_closes_the_file_before_cleanup() {
+    use std::future::{poll_fn, Future as _};
+    use std::sync::mpsc;
+    use std::task::Poll;
+
+    let dir = TempDir::new("canceled-staging-write");
+    fs::write(dir.path().join("fence"), b"").expect("write the queue fence");
+    let files = NativeFs::with_config(dir.path(), NativeFsConfig::new().with_offload_threads(1))
+        .expect("open a filesystem with one worker");
+    let path = PathBuf::from("stage");
+    let stage = files
+        .create_staging_directory_async(path.clone(), 0o755)
+        .await
+        .expect("open the staging directory");
+    let writer = files
+        .replace_staged_file_async(&stage, "download", 0o666)
+        .await
+        .expect("open a staged file");
+    let fence = files
+        .open_path_async(PathBuf::from("fence"), OpenMode::Read)
+        .await
+        .expect("open the queue fence");
+    let (release, wait) = mpsc::channel();
+    let mut blocked = Box::pin(fence.read_with_async(move |_| {
+        wait.recv().expect("release the queue fence");
+        Ok(())
+    }));
+    poll_fn(|ctx| {
+        assert!(blocked.as_mut().poll(ctx).is_pending());
+        Poll::Ready(())
+    })
+    .await;
+
+    let mut write = Box::pin(writer.write_all_at_async(vec![1], 0));
+    poll_fn(|ctx| {
+        assert!(write.as_mut().poll(ctx).is_pending());
+        Poll::Ready(())
+    })
+    .await;
+    drop(write);
+    drop(writer);
+    drop(stage);
+    assert!(dir.path().join(&path).is_dir());
+
+    release.send(()).expect("unblock the file worker");
+    blocked.await.expect("complete the queue fence");
+    files
+        .stat_path_async(PathBuf::from("fence"))
+        .await
+        .expect("wait for all queued work");
+    assert!(!dir.path().join(path).exists());
+}
+
+// WHY: Credential storage must reject links and directories writable by other users.
+// WHAT: The VFS creates a private directory and rejects a link or a permissive mode.
+#[cfg(unix)]
+#[valtron_test]
+async fn owned_directory_preserves_scope_and_rejects_unsafe_entries() {
+    use std::os::unix::fs::{symlink, PermissionsExt as _};
+
+    let tmp = TempDir::new("owned_directory");
+    let host = NativeFs::for_host(tmp.path()).unwrap();
+    assert!(host
+        .open_owned_directory_async("missing".to_owned(), false, 0o077)
+        .await
+        .unwrap()
+        .is_none());
+    let scoped = host
+        .open_owned_directory_async("credentials".to_owned(), true, 0o077)
+        .await
+        .unwrap()
+        .unwrap();
+    let metadata = fs::metadata(scoped.root()).unwrap();
+    assert_eq!(metadata.permissions().mode() & 0o077, 0);
+    assert!(scoped
+        .open_owned_directory_async("/missing/child".to_owned(), false, 0o077)
+        .await
+        .unwrap()
+        .is_none());
+
+    symlink(scoped.root(), tmp.path().join("alias")).unwrap();
+    assert!(host
+        .open_owned_directory_async("alias".to_owned(), true, 0o077)
+        .await
+        .is_err());
+    fs::set_permissions(scoped.root(), fs::Permissions::from_mode(0o762)).unwrap();
+    assert!(host
+        .open_owned_directory_async("credentials".to_owned(), false, 0o077)
+        .await
+        .is_err());
+}
+
+#[cfg(unix)]
+#[valtron_test]
+async fn owned_file_and_entry_rename_preserve_permissions_and_link_targets() {
+    use std::os::unix::fs::{symlink, PermissionsExt as _};
+
+    let tmp = TempDir::new("owned_file");
+    let files = NativeFs::new(tmp.path()).unwrap();
+    let file = files
+        .open_owned_file_async("/server.log".to_owned())
+        .await
+        .unwrap();
+    assert_eq!(file.metadata_async().await.unwrap().permissions & 0o077, 0);
+    file.write_all_at_async(b"event\n".to_vec(), 0)
+        .await
+        .unwrap();
+    drop(file);
+    let target = tmp.path().join("target");
+    fs::write(&target, "untouched").unwrap();
+    fs::set_permissions(&target, fs::Permissions::from_mode(0o644)).unwrap();
+    let previous = tmp.path().join("server.log.1");
+    symlink(&target, &previous).unwrap();
+    assert!(files
+        .open_owned_file_async("/server.log.1".to_owned())
+        .await
+        .is_err());
+    assert!(files
+        .open_owned_file_async("/target".to_owned())
+        .await
+        .is_err());
+    files
+        .rename_entry_async("/server.log".to_owned(), "/server.log.1".to_owned())
+        .await
+        .unwrap();
+    assert_eq!(fs::read_to_string(previous).unwrap(), "event\n");
+    assert_eq!(fs::read_to_string(target).unwrap(), "untouched");
+}
+
 #[test]
 fn test_read_existing_file() {
     let tmp = TempDir::new("read");
@@ -50,6 +231,221 @@ fn test_read_existing_file() {
     let native_fs = SyncFs::new(NativeFs::new(tmp.path()).unwrap());
     let data = native_fs.read_file("/hello.txt").unwrap();
     assert_eq!(data, b"hello world");
+}
+
+#[valtron_test]
+async fn native_read_file_prefix_stops_at_the_bound() {
+    let tmp = TempDir::new("bounded_prefix");
+    let native = NativeFs::for_host(tmp.path()).unwrap();
+    let path = tmp.path().join("recipe");
+    fs::write(&path, b"abcdef").unwrap();
+    assert_eq!(
+        native
+            .read_file_prefix_async(path.clone(), 3)
+            .await
+            .unwrap(),
+        b"abc"
+    );
+    assert_eq!(
+        native.read_file_prefix_async(path, 8).await.unwrap(),
+        b"abcdef"
+    );
+    assert!(native
+        .read_file_prefix_async(tmp.path().to_path_buf(), 8)
+        .await
+        .is_err());
+}
+
+#[cfg(unix)]
+#[valtron_test]
+async fn native_file_stream_preserves_non_text_path_bytes() {
+    use std::io::Read as _;
+    use std::os::unix::ffi::OsStringExt as _;
+
+    let tmp = TempDir::new("native_file_stream");
+    let files = NativeFs::for_host(tmp.path()).unwrap();
+    let name = std::ffi::OsString::from_vec(vec![b'a', 0xff]);
+    fs::write(tmp.path().join(&name), b"ab").unwrap();
+    let file = files
+        .open_path_async(PathBuf::from(name), OpenMode::Read)
+        .await
+        .unwrap();
+    let mut stream = file.into_reader();
+    let mut bytes = [0; 2];
+    stream.read_exact(&mut bytes).unwrap();
+    assert_eq!(bytes, *b"ab");
+}
+
+#[cfg(target_os = "linux")]
+#[valtron_test]
+async fn native_file_stream_reads_a_nonseekable_descriptor() {
+    use std::io::Write as _;
+    use std::os::fd::AsRawFd as _;
+
+    let tmp = TempDir::new("native_file_pipe");
+    let files = NativeFs::for_host(tmp.path()).unwrap();
+    let (input, mut output) = std::io::pipe().unwrap();
+    let path = PathBuf::from(format!("/proc/self/fd/{}", input.as_raw_fd()));
+    let file = files.open_path_async(path, OpenMode::Read).await.unwrap();
+    let read = file.read_with_async(|reader| {
+        let mut bytes = [0; 5];
+        reader.read_exact(&mut bytes)?;
+        Ok(bytes)
+    });
+    let write = async move { output.write_all(b"token").unwrap() };
+    let (bytes, ()) = zip(read, write).await;
+    assert_eq!(bytes.unwrap(), *b"token");
+}
+
+#[cfg(unix)]
+#[valtron_test]
+async fn injected_host_filesystem_can_scope_an_existing_directory() {
+    use std::os::unix::fs::symlink;
+
+    let tmp = TempDir::new("scope_existing");
+    let outside = TempDir::new("scope_outside");
+    let files = NativeFs::for_host(tmp.path()).unwrap();
+    let subdir = tmp.path().join("credentials");
+    fs::create_dir(&subdir).unwrap();
+    let target = outside.path().join("private");
+    fs::write(&target, b"untouched").unwrap();
+    symlink(target, subdir.join("escape")).unwrap();
+
+    let scoped = files.scope_directory_async(subdir).await.unwrap();
+    assert!(scoped
+        .open_async("/escape".to_owned(), OpenMode::Read)
+        .await
+        .is_err());
+    assert!(scoped
+        .scope_directory_async(PathBuf::from("/escape"))
+        .await
+        .is_err());
+}
+
+#[cfg(unix)]
+#[valtron_test]
+async fn native_archive_output_cannot_replace_a_link_target() {
+    use std::os::unix::fs::symlink;
+
+    let tmp = TempDir::new("archive_output");
+    let files = NativeFs::new(tmp.path()).unwrap();
+    files
+        .create_directory_tree_async(PathBuf::from("/tree/child"), 0o750)
+        .await
+        .unwrap();
+    assert!(tmp.path().join("tree/child").is_dir());
+    let target = tmp.path().join("original");
+    fs::write(&target, b"untouched").unwrap();
+    symlink(&target, tmp.path().join("tree/file")).unwrap();
+    assert!(files
+        .replace_path_async(PathBuf::from("/tree/file"), 0o600)
+        .await
+        .is_err());
+    assert_eq!(fs::read(target).unwrap(), b"untouched");
+    symlink(tmp.path().join("tree"), tmp.path().join("alias")).unwrap();
+    assert!(files
+        .create_directory_tree_async(PathBuf::from("/alias/rejected"), 0o750)
+        .await
+        .is_err());
+    assert!(!tmp.path().join("tree/rejected").exists());
+    files
+        .remove_directory_tree_async(PathBuf::from("/alias"))
+        .await
+        .unwrap();
+    assert!(fs::symlink_metadata(tmp.path().join("alias")).is_err());
+    assert!(tmp.path().join("tree/child").is_dir());
+    assert!(files
+        .remove_directory_tree_async(PathBuf::from("/"))
+        .await
+        .is_err());
+}
+
+#[valtron_test]
+async fn exclusive_file_lock_remains_held_until_its_vfs_handle_drops() {
+    let tmp = TempDir::new("exclusive_lock");
+    let files = NativeFs::new(tmp.path()).unwrap();
+    let name = "/lease";
+    let guard = files
+        .try_exclusive_lock_async(name.to_owned())
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(files
+        .try_exclusive_lock_async(name.to_owned())
+        .await
+        .unwrap()
+        .is_none());
+    drop(guard);
+    assert!(files
+        .try_exclusive_lock_async(name.to_owned())
+        .await
+        .unwrap()
+        .is_some());
+}
+
+#[cfg(unix)]
+#[valtron_test]
+async fn file_lock_accepts_legacy_owner_mode_and_rejects_link_entries() {
+    use std::os::unix::fs::{symlink, PermissionsExt as _};
+
+    let tmp = TempDir::new("legacy_lock");
+    let files = NativeFs::new(tmp.path()).unwrap();
+    let legacy = tmp.path().join("legacy");
+    fs::write(&legacy, []).unwrap();
+    fs::set_permissions(&legacy, fs::Permissions::from_mode(0o644)).unwrap();
+    assert!(files
+        .try_exclusive_lock_async("/legacy".to_owned())
+        .await
+        .unwrap()
+        .is_some());
+    symlink(legacy, tmp.path().join("alias")).unwrap();
+    assert!(files
+        .try_exclusive_lock_async("/alias".to_owned())
+        .await
+        .is_err());
+}
+
+// WHY: A host tool must read explicit paths outside its working directory.
+// WHAT: The host-path mode reads an absolute file and lists that file by name.
+#[valtron_test]
+async fn native_host_paths_use_the_platform_path_syntax() {
+    let working_dir = TempDir::new("host_paths_working");
+    let data_dir = TempDir::new("host_paths_data");
+    let input = data_dir.path().join("settings.toml");
+    fs::write(&input, b"mode = 'test'").unwrap();
+
+    let native_fs = NativeFs::for_host(working_dir.path()).unwrap();
+    let dir = native_fs
+        .open_directory_async(data_dir.path().to_str().unwrap().to_owned())
+        .await
+        .unwrap();
+    let entries = dir.list_async().await.unwrap();
+    assert_eq!(entries.len(), 1);
+    assert_eq!(entries[0].name, "settings.toml");
+    let data = native_fs
+        .read_file_async(input.to_str().unwrap().to_owned())
+        .await
+        .unwrap();
+    assert_eq!(data, b"mode = 'test'");
+}
+
+// WHY: Private data paths must distinguish a link from the linked entry.
+// WHAT: Inspect the link itself and reject paths through a linked parent.
+#[cfg(unix)]
+#[valtron_test]
+async fn scoped_metadata_does_not_follow_the_final_link() {
+    let root = TempDir::new("no_follow_root");
+    let outside = TempDir::new("no_follow_outside");
+    fs::write(outside.path().join("private.txt"), b"outside").unwrap();
+    std::os::unix::fs::symlink(outside.path(), root.path().join("link")).unwrap();
+
+    let fs = NativeFs::new(root.path()).unwrap();
+    let metadata = fs.symlink_metadata_async("/link".to_owned()).await.unwrap();
+    assert_eq!(metadata.file_type, VfsFileType::Symlink);
+    assert!(fs
+        .symlink_metadata_async("/link/private.txt".to_owned())
+        .await
+        .is_err());
 }
 
 #[test]

@@ -18,6 +18,7 @@ use std::time::Instant;
 
 use std::net::IpAddr;
 
+use foundation_compact::rng::Rng as _;
 use foundation_context::Ctx;
 use foundation_nativeapis::dataplane::netstack::{
     NetStack, NetStackConfig, OverlayListener, OverlayStream, OverlayUdp,
@@ -66,10 +67,22 @@ impl MeshDataPlane {
                 tracing::info!(name = name, mtu = mtu, "kernel TUN data plane active");
                 Self::Tun(tun)
             }
-            DataPlaneMode::Netstack => Self::Stack(NetStack::new(
-                NetStackConfig::new(my_ip, prefix_len).with_mtu(1380),
-                ctx,
-            )),
+            DataPlaneMode::Netstack => {
+                let rng = ctx.try_rng().ok_or_else(|| {
+                    crate::shared::error::WgError::Config("missing stack entropy source".into())
+                })?;
+                let seed = rng
+                    .lock()
+                    .map_err(|_| {
+                        crate::shared::error::WgError::Config("locked stack entropy source".into())
+                    })?
+                    .next_u64();
+                Self::Stack(NetStack::new_seeded(
+                    NetStackConfig::new(my_ip, prefix_len).with_mtu(1380),
+                    ctx,
+                    seed,
+                ))
+            }
         })
     }
 

@@ -38,3 +38,29 @@ Scenario: Reject an invalid enrollment
 ```
 
 [Specification](../../requirements.md)
+
+## Production adapters and physical acceptance
+
+The existing two-peer test supplies its own transport and opens the overlay listener in the test.
+The installed command has no production path from the approved flags to these adapters.
+Use the existing WireGuard peer runtime, socket connector, and listener acceptor.
+Use the existing native control router on the overlay listener.
+Keep the overlay route separate from the saved HTTPS authority, certificate trust, and client credential.
+The client must verify the original host identity through the routed connection.
+A failed overlay connection must fail the command.
+
+The current peer runtime performs bootstrap before loading its saved member table.
+A fresh process that uses a revoked or expired bootstrap seed cannot reach this table.
+Review the persisted-peer startup path before implementation.
+A saved route must use its enrolled peer identity and refresh the transport address on reconnect.
+Use owner-only storage for the peer identity and the saved control credential.
+Do not store the usable invitation as a replacement for either identity.
+
+Use the approved `serve --wireguard`, `hosts invite`, and `hosts add wireguard` commands.
+Test on an isolated Dark Tower listener and a native Mac client with separate settings.
+Confirm that both peers establish the tunnel.
+Confirm no direct management socket accepts the same request.
+Create a named sandbox. Exit the client process.
+Start a new client process and run a command by the saved name.
+Compare the guest output, stop the sandbox, and remove test state.
+Keep the outside-network acceptance case open until that network is available.

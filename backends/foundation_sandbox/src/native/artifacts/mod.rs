@@ -31,6 +31,11 @@ use std::task::{Context as TaskContext, Poll};
 
 use foundation_context::env::Timer;
 use foundation_context::Ctx;
+use foundation_nativeapis::native::vfs::{
+    native_fs::{NativeFile, NativeStagingDirectory},
+    NativeFs,
+};
+use foundation_nativeapis::shared::vfs::VfsError;
 use foundation_netio::{DynNetClient, HttpClientBuilder};
 use futures::Stream;
 use serde::{Deserialize, Serialize};
@@ -87,7 +92,7 @@ pub(crate) async fn firecracker_default_root_with_progress(
 }
 
 #[cfg(target_os = "linux")]
-async fn prepare_firecracker_artifact(
+pub(super) async fn prepare_firecracker_artifact(
     store: &ArtifactStore,
     spec: ArtifactSpec,
     artifact: crate::shared::driver::CreateArtifact,
@@ -310,8 +315,8 @@ enum Phase {
 
 /// One build of one cache entry.
 struct Job {
-    fs: Arc<dyn HostFs>,
-    owns_tmp: bool,
+    files: Arc<NativeFs>,
+    stage: Option<NativeStagingDirectory>,
     spec: ArtifactSpec,
     entry: PathBuf,
     tmp: PathBuf,
@@ -346,15 +351,15 @@ impl Job {
         spec.validate()?;
         let paths = store.paths(&spec)?;
         let mut job = Job {
-            fs: Arc::clone(&store.fs),
-            owns_tmp: false,
+            files: store.native_files()?,
+            stage: None,
             spec,
             entry: paths.entry,
             tmp: paths.tmp,
             payload: paths.payload,
             phase: Phase::Done,
         };
-        if store.fs.exists(&job.entry.join(READY_MARKER)) {
+        if artifact_path_exists(&job.files, &job.entry.join(READY_MARKER)).await? {
             return Ok((ArtifactUpdate::Ready(job.payload.clone()), job));
         }
         let update = job.start_download(store).await?;
@@ -364,15 +369,27 @@ impl Job {
     /// Makes the temporary directory and opens the download.
     async fn start_download(&mut self, store: &ArtifactStore) -> SandboxResult<ArtifactUpdate> {
         if let Some(parent) = self.entry.parent() {
-            store.fs.create_dir_all(parent, 0o755)?;
+            self.files
+                .create_directory_tree_async(parent.to_path_buf(), 0o755)
+                .await
+                .map_err(|error| artifact_file_error("make cache directory", parent, error))?;
         }
-        store.fs.create_dir_all(&self.tmp, 0o755)?;
-        self.owns_tmp = true;
-        let download_path = match self.spec.kind {
-            ArtifactKind::File => self.tmp.join(FILE_PAYLOAD),
-            ArtifactKind::TarGzDir => self.tmp.join(TMP_ARCHIVE),
+        let stage = self
+            .files
+            .create_staging_directory_async(self.tmp.clone(), 0o755)
+            .await
+            .map_err(|error| artifact_file_error("make staging directory", &self.tmp, error))?;
+        let filename = match self.spec.kind {
+            ArtifactKind::File => FILE_PAYLOAD,
+            ArtifactKind::TarGzDir => TMP_ARCHIVE,
         };
-        let writer = store.fs.create_file(&download_path)?;
+        let path = self.tmp.join(filename);
+        let writer = self
+            .files
+            .replace_staged_file_async(&stage, filename, 0o666)
+            .await
+            .map_err(|error| artifact_file_error("open the artifact download", &path, error))?;
+        self.stage = Some(stage);
         let timer = store.timer()?;
         let download = fetch::open(
             &store.client,
@@ -417,7 +434,7 @@ impl Job {
                 match self.spec.kind {
                     ArtifactKind::File => {
                         self.phase = Phase::Commit;
-                        self.commit(store)
+                        self.commit().await
                     }
                     ArtifactKind::TarGzDir => {
                         self.phase = Phase::Unpack;
@@ -426,13 +443,13 @@ impl Job {
                 }
             }
             Phase::Unpack => {
-                self.unpack(store)?;
+                self.unpack(store).await?;
                 self.phase = Phase::Commit;
-                self.commit(store)
+                self.commit().await
             }
             Phase::Commit => {
                 self.phase = Phase::Commit;
-                self.commit(store)
+                self.commit().await
             }
             Phase::Done => Err(SandboxError::Io {
                 op: "artifact build".to_string(),
@@ -443,47 +460,70 @@ impl Job {
     }
 
     /// Unpacks the downloaded archive into the entry.
-    fn unpack(&self, store: &ArtifactStore) -> SandboxResult<()> {
+    async fn unpack(&mut self, store: &ArtifactStore) -> SandboxResult<()> {
         let archive = self.tmp.join(TMP_ARCHIVE);
         let target = self.tmp.join(TREE_PAYLOAD);
-        tarball::unpack(&store.fs, &archive, &target, &store.limits)?;
-        // The archive is not part of the entry. The tree is the entry.
-        std::fs::remove_file(&archive).map_err(|error| SandboxError::Io {
-            op: "remove the unpacked archive".to_string(),
-            message: format!("{}: {error}", archive.display()),
-        })?;
+        let stage = self.stage.as_ref().ok_or(SandboxError::HostNotConfigured)?;
+        let files = self.files.with_staging_lifetime(stage);
+        tarball::unpack(&files, &archive, &target, &store.limits).await?;
+        // The archive is not part of the published tree.
+        self.files.remove_file_entry_async(archive.clone()).await
+            .map_err(|error| artifact_file_error("remove the unpacked archive", &archive, error))?;
         Ok(())
     }
 
-    /// Writes the marker and renames the temporary entry.
-    fn commit(&mut self, store: &ArtifactStore) -> SandboxResult<ArtifactUpdate> {
-        store.fs.write(&self.tmp.join(READY_MARKER), b"")?;
-        match store.fs.rename(&self.tmp, &self.entry) {
-            Ok(()) => {
-                self.owns_tmp = false;
-                self.phase = Phase::Done;
-                Ok(ArtifactUpdate::Ready(self.payload.clone()))
+    /// Writes the marker and renames the temporary entry into the cache.
+    async fn commit(&mut self) -> SandboxResult<ArtifactUpdate> {
+        let marker = self.tmp.join(READY_MARKER);
+        let stage = self.stage.as_ref().ok_or(SandboxError::HostNotConfigured)?;
+        self.files
+            .replace_staged_file_async(stage, READY_MARKER, 0o666)
+            .await
+            .map_err(|error| artifact_file_error("create the artifact marker", &marker, error))?;
+        match self
+            .files
+            .publish_staging_directory_async(stage, self.entry.clone())
+            .await
+        {
+            Ok(()) => drop(self.stage.take()),
+            Err(error) => {
+                // A complete entry from another writer wins the race.
+                if !artifact_path_exists(&self.files, &self.entry.join(READY_MARKER)).await? {
+                    return Err(artifact_file_error("publish artifact", &self.entry, error).into());
+                }
             }
-            // Another builder renamed its entry first. Its entry is complete,
-            // because it wrote the marker before the rename.
-            Err(_) if store.fs.exists(&self.entry.join(READY_MARKER)) => {
-                self.phase = Phase::Done;
-                Ok(ArtifactUpdate::Ready(self.payload.clone()))
-            }
-            Err(error) => Err(error),
         }
+        self.phase = Phase::Done;
+        Ok(ArtifactUpdate::Ready(self.payload.clone()))
     }
 }
 
 impl Drop for Job {
     fn drop(&mut self) {
-        // Close the download file before removing this build's temporary entry.
+        // Close the download before removing this build's temporary entry.
         self.phase = Phase::Done;
-        if self.owns_tmp && self.fs.exists(&self.tmp) {
-            if let Err(error) = self.fs.remove_dir_all(&self.tmp) {
-                tracing::warn!(error = %error, "could not remove an artifact staging directory");
-            }
-        }
+    }
+}
+
+pub(crate) async fn artifact_path_exists(files: &NativeFs, path: &Path) -> SandboxResult<bool> {
+    match files.stat_path_async(path.to_path_buf()).await {
+        Ok(_) => Ok(true),
+        Err(error) => match error.current_context() {
+            VfsError::Io { source } if source.kind() == std::io::ErrorKind::NotFound => Ok(false),
+            VfsError::NotFound { .. } => Ok(false),
+            _ => Err(artifact_file_error("check the artifact path", path, error).into()),
+        },
+    }
+}
+
+pub(crate) fn artifact_file_error(
+    op: &str,
+    path: &Path,
+    error: impl std::fmt::Display,
+) -> SandboxError {
+    SandboxError::Io {
+        op: op.to_owned(),
+        message: format!("{}: {error}", path.display()),
     }
 }
 
@@ -777,6 +817,19 @@ impl ArtifactStore {
         let mut temp = std::ffi::OsString::from(name);
         temp.push(format!(".tmp-{suffix}"));
         Ok(entry.with_file_name(temp))
+    }
+
+    fn native_files(&self) -> SandboxResult<Arc<NativeFs>> {
+        self.ctx
+            .get::<NativeFs>()
+            .ok_or_else(|| SandboxError::HostNotConfigured.into())
+    }
+
+    async fn open_download_file(&self, path: &Path) -> SandboxResult<NativeFile> {
+        self.native_files()?
+            .replace_path_async(path.to_path_buf(), 0o666)
+            .await
+            .map_err(|error| artifact_file_error("open the artifact download", path, error).into())
     }
 
     /// The timer of the injected environment.

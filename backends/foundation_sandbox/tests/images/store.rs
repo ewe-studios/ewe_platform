@@ -123,11 +123,13 @@ fn remove_removes_tag() {
 fn work_files_expire() {
     let dir = support::TempDir::new("expire");
     let (ctx, clock) = crate::control::support::ctx(92);
+    support::inject_files(&ctx, &dir);
     let store = foundation_sandbox::native::images::ImageStore::new(
         ctx.clone(),
         support::host(&dir, support::tiny_age()),
     );
-    let old = dir.path().join("cache/images/work/old.ext4");
+    crate::pool::block_on(store.initialize()).expect("the image cache opens");
+    let old = dir.path().join("cache/images/work/aaaaaaaaaaaaaaaa.ext4");
     std::fs::write(&old, b"old").expect("the old work file");
     let file = std::fs::File::open(&old).expect("the old work file opens");
     let epoch = foundation_compact::SystemTime::UNIX_EPOCH;
@@ -137,16 +139,23 @@ fn work_files_expire() {
             .set_accessed(epoch),
     )
     .expect("the old time is set");
-    let fresh = dir.path().join("cache/images/work/fresh.ext4");
+    let unrelated = dir.path().join("cache/images/work/operator-notes.ext4");
+    std::fs::write(&unrelated, b"operator notes").expect("the unrelated file");
+    std::fs::File::open(&unrelated)
+        .expect("the unrelated file opens")
+        .set_times(std::fs::FileTimes::new().set_modified(epoch))
+        .expect("the unrelated file is old");
+    let fresh = dir.path().join("cache/images/work/bbbbbbbbbbbbbbbb.ext4");
     std::fs::write(&fresh, b"fresh").expect("the fresh work file");
     clock.advance_wall(std::time::Duration::from_secs(2));
-    let _reopened = foundation_sandbox::native::images::ImageStore::new(
+    let reopened = foundation_sandbox::native::images::ImageStore::new(
         ctx,
         support::host(&dir, support::tiny_age()),
     );
-    let _ = store;
+    crate::pool::block_on(reopened.initialize()).expect("the image cache reopens");
     assert!(!old.exists(), "the old work file is removed");
     assert!(fresh.exists(), "the fresh work file stays");
+    assert!(unrelated.exists(), "the unrelated file stays");
 }
 
 #[test]
@@ -249,6 +258,7 @@ fn portable_image_export_checks_the_disk_and_preserves_the_kernel() {
         cache_dir: directory.path().join("cache"),
         ..HostConfig::default()
     });
+    support::inject_files(&ctx, &directory);
     let store = ImageStore::new(ctx, host);
     let base = directory.path().join("base");
     std::fs::create_dir(&base).expect("base directory");

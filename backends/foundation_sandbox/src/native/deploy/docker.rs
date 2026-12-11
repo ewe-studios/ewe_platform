@@ -20,7 +20,8 @@ use foundation_netio::{DynNetClient, HttpClientBuilder, PreparedRequestBuilder};
 use super::{
     cloudflare, valid_token, worker_host_identity, CloudflareDeployment, CloudflareDeploymentError,
 };
-use crate::shared::{host::SandboxHost, limits::SandboxLimits, Secret};
+use crate::native::driver_files::{files, path_exists};
+use crate::shared::{limits::SandboxLimits, Secret};
 
 const REGISTRY: &str = "registry.cloudflare.com";
 const API: &str = "https://api.cloudflare.com/client/v4";
@@ -80,9 +81,10 @@ pub async fn cloudflare_with_docker(
             "select a local Docker guest image",
         ));
     };
-    let host = SandboxHost::from_ctx(ctx)
-        .map_err(|_| CloudflareDeploymentError::Input("the native sandbox host is missing"))?;
-    if !host.fs.exists(&request.worker_main) {
+    let files = files(ctx).map_err(|_| {
+        CloudflareDeploymentError::Input("the native sandbox filesystem is missing")
+    })?;
+    if !path_exists(&files, &request.worker_main).await {
         return Err(CloudflareDeploymentError::Input(
             "the Worker entry module is absent",
         ));

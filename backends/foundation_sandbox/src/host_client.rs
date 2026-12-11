@@ -45,9 +45,10 @@ pub use credentials::FileHostCredentials;
 #[cfg(feature = "deploy-cloudflare-cli")]
 pub(crate) use operations::probe_timeout;
 
+#[cfg(feature = "control")]
 pub use operations::{
     HostCredentials, HostEndpoint, HostRegistration, HostRegistry, HostSession, HostTransport,
-    NamedHostClient, NamedHostServices, RegisteredHost,
+    NamedHostClient, NamedHostServices, NativeTlsTrust, RegisteredHost, WireGuardRoute,
 };
 
 #[cfg(all(
@@ -64,6 +65,9 @@ pub(crate) mod enrollment;
 
 #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
 pub use enrollment::{connect_native_mtls_host, enroll_native_https_host};
+
+#[cfg(all(unix, feature = "native-wireguard"))]
+pub(crate) mod wireguard;
 
 /// A name for one host registration.
 #[derive(Clone, Debug, Display, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]

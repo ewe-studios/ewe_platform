@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use foundation_sandbox::native::images::ImageStore;
-use foundation_sandbox::shared::control::testing::{FakeHostFs, ScriptedSlave, SimDriver};
+use foundation_sandbox::shared::control::testing::{ScriptedSlave, SimDriver};
 use foundation_sandbox::shared::control::SandboxProvider;
 use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
@@ -21,12 +21,12 @@ use super::support;
 const BLOCK: usize = 512;
 
 /// An image store over an in-memory host with no `mkfs.ext4`.
-fn fake_store(executable: Option<&str>) -> ImageStore {
+fn fake_store(directory: &support::TempDir, executable: Option<&str>) -> ImageStore {
     let (ctx, _clock) = crate::control::support::ctx(171);
-    let fs = FakeHostFs::new();
+    support::inject_files(&ctx, directory);
     let config = HostConfig {
-        state_dir: "/state".into(),
-        cache_dir: "/cache".into(),
+        state_dir: directory.path().join("state"),
+        cache_dir: directory.path().join("cache"),
         slave_path: None,
         firecracker_path: None,
         firecracker_net_path: None,
@@ -41,7 +41,7 @@ fn fake_store(executable: Option<&str>) -> ImageStore {
         processes: Arc::new(
             foundation_sandbox::shared::control::testing::FakeProcessSpawner::new(),
         ),
-        fs: Arc::new(fs),
+        fs: Arc::new(foundation_sandbox::native::host::NativeFs),
         connector: Arc::new(support::NoConnector),
         config: Arc::new(config),
     };
@@ -51,7 +51,8 @@ fn fake_store(executable: Option<&str>) -> ImageStore {
 #[test]
 fn mkfs_fault() {
     // `mkfs.ext4` missing: no file, and `BinaryNotFound`.
-    let store = fake_store(Some("/missing/mkfs.ext4"));
+    let directory = support::TempDir::new("missing-mkfs");
+    let store = fake_store(&directory, Some("/missing/mkfs.ext4"));
     let error = crate::pool::block_on(store.create_blank(16)).expect_err("no mkfs program");
     assert!(matches!(
         error.current_context(),

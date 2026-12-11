@@ -323,6 +323,10 @@ fn saved_sandbox_credentials_work_over_wireguard_in_both_modes() {
     let _serial = crate::control::support::serial();
     let ctx = super::ctx(91);
     ctx.store(SandboxHost::native(HostConfig::default()));
+    ctx.store(
+        foundation_sandbox::native::host::native_host_file_system()
+            .expect("open fixture filesystem"),
+    );
     let directory =
         std::env::temp_dir().join(format!("ewe-sandbox-overlay-{}", SandboxId::generate(&ctx)));
     std::fs::create_dir_all(&directory).expect("fixture directory");

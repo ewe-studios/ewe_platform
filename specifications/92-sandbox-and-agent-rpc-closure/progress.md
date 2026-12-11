@@ -1676,7 +1676,7 @@ Use this inventory for the successor pull request.
 
 | Scope | Remaining check |
 | --- | --- |
-| Spec 77 named kernel and image | Boot the Arm64 Firecracker export on a Linux host with Kernel-based Virtual Machine access. Resolve the libkrun image probe and verify the full image build. Verify the portable guest disk output. [Arm64 runner](https://github.com/ewe-studios/ewe_platform/issues/1636) · [libkrun image probe](https://github.com/ewe-studios/ewe_platform/issues/1624) |
+| Spec 77 named kernel and image | The Arm64 Firecracker export booted two agents on Debian 13 with Kernel-based Virtual Machine access. Resolve the libkrun image probe and verify the full image build. Verify the portable guest disk output. [Arm64 runner](https://github.com/ewe-studios/ewe_platform/issues/1636) · [libkrun image probe](https://github.com/ewe-studios/ewe_platform/issues/1624) |
 | Specs 77 and 92 Cloudflare runtime | Resolve the intermittent response framing failure. The deployed container exposes a device node and reports `can_control=false`. Nested Firecracker stays in the separate Linux example. [Framing issue](https://github.com/ewe-studios/ewe_platform/issues/1634) |
 | Spec 92 Feature 06 | Deploy the persistent demo with the manifest-defined local model. Verify two instances, scoped streaming, unauthorized rejection, and survival of the second instance after stop. [Local model issue](https://github.com/ewe-studios/ewe_platform/issues/1276) |
 | Specs 83 and 92 operational proofs | Keep the deployed agent model path, two-service Cloud Run smoke, and version 2 registrar lifecycle separate from the local key and migration proofs. |
@@ -1821,3 +1821,12 @@ The testing feature now enables control. The test run with default features off 
 [Testing feature fix](https://github.com/ewe-studios/ewe_platform/issues/1696).
 The separate feature combination check remains open after the Linux runner ends it with signal 9.
 [Linux package job](https://github.com/ewe-studios/ewe_platform/actions/runs/48191907250/job/147923662830) · [Source lint findings](https://github.com/ewe-studios/ewe_platform/issues/1699) · [Feature combination follow-up](https://github.com/ewe-studios/ewe_platform/issues/1561).
+
+## Arm64 Firecracker acceptance
+
+The Linux host on Apple M5 passed the Kernel-based Virtual Machine (KVM) device calls.
+The unchanged two-agent test passed with Firecracker 1.15.0 and an exported Linux 6.1.155 kernel.
+The test checked writable isolation, both streams, the second stream after stop, and cleanup.
+The test disk kept SHA-256 `4a75ae5b72687ff70e8896169b1b2a8de9fedd53368abd53a73ec5e259cdd66e`.
+The Linux host powered off, and its temporary disks and Docker fixture were removed.
+[Repeat the test](../../ci/sandbox-agent-demo/nested-arm64.md) · [Issue #1636](https://github.com/ewe-studios/ewe_platform/issues/1636)

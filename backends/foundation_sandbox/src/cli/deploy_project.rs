@@ -9,8 +9,8 @@ use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_tasks::{OutputStream, TaskContext, TaskEnv, TaskError, TaskResult};
 
 use crate::project_deploy::{
-    setup_project, DeploymentDefinition, DeploymentKey, DeploymentRegistry, DeploymentUpdate,
-    DurableObjectLocationHint, FileRegistry,
+    DeploymentDefinition, DeploymentKey, DeploymentRegistry, DeploymentUpdate,
+    DurableObjectLocationHint, FileRegistry, setup_project,
 };
 
 #[derive(Debug, Args)]

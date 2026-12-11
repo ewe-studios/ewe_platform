@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use crate::driver_files::DriverFiles;
 use foundation_compact::Instant;
 use foundation_context::{Clock, Ctx};
 use foundation_core::env;
@@ -23,12 +24,12 @@ use foundation_sandbox::shared::command::Command;
 use foundation_sandbox::shared::container::{
     ContainerControl, ContainerResources, ContainerSpec, ContainerStatus,
 };
-use foundation_sandbox::shared::control::testing::{FakeHostFs, FakeProcessSpawner};
+use foundation_sandbox::shared::control::testing::FakeProcessSpawner;
 use foundation_sandbox::shared::driver::{
     CreateProgress, SandboxDriver, SlaveEndpoint, StoredRecord, Substrate, SubstrateHandle,
 };
 use foundation_sandbox::shared::error::SandboxError;
-use foundation_sandbox::shared::host::{HostConfig, HostFs as _, SandboxHost};
+use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
 use foundation_sandbox::shared::ids::{DriverId, SandboxId};
 use foundation_sandbox::shared::limits::{ArtifactLimits, ImageLimits};
 use foundation_sandbox::shared::spec::{HostMount, KernelSource, NetworkMode, RootFs, SandboxSpec};
@@ -36,23 +37,24 @@ use foundation_sandbox::shared::spec::{HostMount, KernelSource, NetworkMode, Roo
 use super::support::{Call, Failure, FakeContainer, FakeDockerApi, Op};
 
 /// A simulated context with a fake host that has the slave file.
-fn simulated(tag: &str) -> (Ctx, FakeHostFs, DockerDriverConfig) {
+fn simulated(tag: &str) -> (Ctx, DriverFiles, DockerDriverConfig) {
     crate::pool::pool();
     let clock = Arc::new(SimulatedClock::new(Duration::ZERO));
     let ctx = Ctx::with_seed(Arc::clone(&clock) as Arc<dyn Clock>, seed(tag));
     let environment = env::simulated(&ctx, seed(tag)).expect("the simulated environment builds");
     ctx.store(environment);
-    let fs = FakeHostFs::new();
+    let fs = DriverFiles::new();
     fs.insert_file("/bin/agent_sandbox-x86_64", b"slave");
     fs.insert_file("/bin/agent_sandbox-x86_64", b"slave");
     fs.insert_file("/bin/agent_sandbox-aarch64", b"slave");
     let host = SandboxHost {
         processes: Arc::new(FakeProcessSpawner::new()),
-        fs: Arc::new(fs.clone()),
+        fs: Arc::new(foundation_sandbox::shared::control::testing::FakeHostFs::new()),
         connector: Arc::new(NativeConnector),
         config: Arc::new(host_config()),
     };
     ctx.store(host);
+    ctx.store(fs.native());
     // Unix link: the default on Linux, and the one that `NetworkMode::None`
     // needs.
     (
@@ -492,15 +494,16 @@ fn launch_fault_matrix() {
     {
         let (ctx, _fs, config) = simulated("fault_prepare");
         let api = FakeDockerApi::new();
-        let fs = FakeHostFs::new();
+        let fs = DriverFiles::new();
         // Replace the host file system with one that has no slave.
         let host = SandboxHost {
             processes: Arc::new(FakeProcessSpawner::new()),
-            fs: Arc::new(fs.clone()),
+            fs: Arc::new(foundation_sandbox::shared::control::testing::FakeHostFs::new()),
             connector: Arc::new(NativeConnector),
             config: Arc::new(host_config()),
         };
         ctx.store(host);
+        ctx.store(fs.native());
         let driver = driver(&api, config);
         let deadline = ctx.clock().now() + Duration::from_secs(10);
         let Err(error) = result_of(run_launch(&driver, &ctx, spec("alpine:3.22"), deadline)) else {
@@ -621,7 +624,7 @@ fn launch_fault_matrix() {
 #[test]
 fn cleanup_idempotent() {
     let (ctx, fs, _config) = simulated("cleanup_idempotent");
-    fs.create_dir_all(&run_dir(), 0o700).expect("the run dir");
+    fs.insert_dir(run_dir());
     let api = FakeDockerApi::new();
     api.add_container(
         "ewe-sbx-000000000001",
@@ -651,7 +654,7 @@ fn cleanup_idempotent() {
 #[test]
 fn cleanup_waits_for_a_concurrent_removal() {
     let (ctx, fs, _config) = simulated("cleanup_waits_for_a_concurrent_removal");
-    fs.create_dir_all(&run_dir(), 0o700).expect("the run dir");
+    fs.insert_dir(run_dir());
     let api = FakeDockerApi::new();
     let container = "ewe-sbx-000000000001";
     api.add_container(container, FakeContainer::default());
@@ -681,7 +684,7 @@ fn cleanup_waits_for_a_concurrent_removal() {
 #[test]
 fn cleanup_reports_an_unrelated_removal_conflict() {
     let (ctx, fs, _config) = simulated("cleanup_reports_an_unrelated_removal_conflict");
-    fs.create_dir_all(&run_dir(), 0o700).expect("the run dir");
+    fs.insert_dir(run_dir());
     let api = FakeDockerApi::new();
     let container = "ewe-sbx-000000000001";
     api.add_container(container, FakeContainer::default());
@@ -709,7 +712,7 @@ fn cleanup_reports_an_unrelated_removal_conflict() {
 #[test]
 fn attach_cases() {
     let (ctx, fs, config) = simulated("attach_cases");
-    fs.create_dir_all(&run_dir(), 0o700).expect("the run dir");
+    fs.insert_dir(run_dir());
     let api = FakeDockerApi::new();
     let record = StoredRecord {
         id: sandbox_id(),

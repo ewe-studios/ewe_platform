@@ -1,0 +1,115 @@
+//! Shared file operations at the native driver boundary.
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use foundation_context::Ctx;
+use foundation_nativeapis::native::vfs::NativeFs;
+
+use crate::shared::error::{SandboxError, SandboxResult};
+
+pub(super) fn files(ctx: &Ctx) -> SandboxResult<Arc<NativeFs>> {
+    ctx.get::<NativeFs>()
+        .ok_or_else(|| SandboxError::HostNotConfigured.into())
+}
+
+pub(super) fn file_error(op: &str, error: impl std::fmt::Display) -> SandboxError {
+    SandboxError::Io {
+        op: op.into(),
+        message: error.to_string(),
+    }
+}
+
+pub(super) async fn remove_run_dir_logged(files: &NativeFs, dir: PathBuf) {
+    if let Err(error) = files.remove_directory_tree_async(dir).await {
+        tracing::warn!(%error, "cannot remove the sandbox run directory");
+    }
+}
+
+#[cfg(any(
+    all(target_os = "linux", any(feature = "control", feature = "firecracker")),
+    all(any(target_os = "linux", target_os = "macos"), feature = "libkrun")
+))]
+pub(super) async fn tail(files: &NativeFs, path: PathBuf, max: usize) -> Vec<u8> {
+    use foundation_nativeapis::shared::vfs::{AsyncVfsFile as _, OpenMode};
+
+    let Ok(file) = files.open_path_async(path, OpenMode::Read).await else {
+        return Vec::new();
+    };
+    let Ok(meta) = file.metadata_async().await else {
+        return Vec::new();
+    };
+    let offset = meta.size.saturating_sub(max as u64);
+    let length = usize::try_from(meta.size - offset).unwrap_or(max);
+    let mut bytes = Vec::with_capacity(length);
+    while bytes.len() < length {
+        let read_offset = offset + bytes.len() as u64;
+        match file.read_at_async(length - bytes.len(), read_offset).await {
+            Ok(chunk) if !chunk.is_empty() => bytes.extend_from_slice(&chunk),
+            _ => break,
+        }
+    }
+    bytes
+}
+
+#[cfg(any(
+    all(target_os = "linux", feature = "firecracker"),
+    all(any(target_os = "linux", target_os = "macos"), feature = "libkrun")
+))]
+pub(super) async fn write_run_file(
+    files: &NativeFs,
+    path: &Path,
+    bytes: Vec<u8>,
+) -> SandboxResult<()> {
+    let file = files
+        .replace_path_async(path.to_owned(), 0o644)
+        .await
+        .map_err(|error| file_error("open sandbox run file", error))?;
+    file.write_all_at_async(bytes, 0)
+        .await
+        .map_err(|error| file_error("write sandbox run file", error).into())
+}
+
+/// Check that the native process can open the Linux KVM device.
+#[cfg(all(target_os = "linux", any(feature = "firecracker", feature = "libkrun")))]
+pub(super) async fn kvm_is_openable(files: &NativeFs) -> bool {
+    let Ok(device) = files
+        .canonicalize_path_async(PathBuf::from("/dev/kvm"))
+        .await
+    else {
+        return false;
+    };
+    std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .open(device)
+        .is_ok()
+}
+
+pub(super) async fn path_exists(files: &NativeFs, path: &Path) -> bool {
+    files.stat_path_async(path.to_owned()).await.is_ok()
+}
+
+#[cfg(any(
+    all(target_os = "linux", feature = "firecracker"),
+    all(any(target_os = "linux", target_os = "macos"), feature = "libkrun")
+))]
+pub(super) async fn writable_root_lock(
+    files: &NativeFs,
+    path: &Path,
+) -> SandboxResult<Arc<foundation_nativeapis::native::vfs::native_fs::NativeFile>> {
+    let lock = files
+        .try_lock_path_async(path.to_owned())
+        .await
+        .map_err(|error| file_error("lock the writable guest root", error))?;
+    lock.map(Arc::new).ok_or_else(|| {
+        SandboxError::InvalidSpec {
+            field: "rootfs".into(),
+            reason: format!(
+                "the image {} is used by another writable sandbox",
+                path.display()
+            ),
+        }
+        .into()
+    })
+}

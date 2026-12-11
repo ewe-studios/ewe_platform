@@ -2,6 +2,7 @@
 
 use foundation_sandbox::native::artifacts::{
     sha256_hex, ArtifactKind, ArtifactLimits, ArtifactProgress, ArtifactSpec, ArtifactUpdate,
+    FILE_PAYLOAD,
 };
 use foundation_sandbox::shared::error::SandboxError;
 use futures::StreamExt;
@@ -117,18 +118,59 @@ fn fetch_streams() {
     let total = 64u64 * 1024 * 1024;
     let server = TestServer::start(move |_| Reply::repeat(total, 3));
     let limits = ArtifactLimits::default();
-    let (store, _directory, recorder) = support::recording_store("fetch-streams", limits);
+    let (store, directory) = support::store("fetch-streams", limits);
     let hash = "3".repeat(64);
-    // The test does not know the hash before the body. It reads the body once
-    // to learn it, then expects that hash.
-    let first = support::block_on(store.ensure(&file_spec(server.url("/s"), &hash)));
-    assert!(first.is_err(), "a wrong hash fails after the stream");
-    // The temporary file is removed, so the counters are from that attempt.
-    assert_eq!(recorder.written(), total);
+    let mut stream = store.ensure_with_progress(file_spec(server.url("/s"), &hash));
+    let first = support::block_on(stream.next()).expect("the download starts");
+    assert!(matches!(
+        first,
+        Ok(ArtifactUpdate::Progress(ArtifactProgress::Downloading {
+            done: 0,
+            ..
+        }))
+    ));
+    let cache = directory
+        .path()
+        .join("cache")
+        .join(ArtifactKind::File.dir_name());
+    let staged = std::fs::read_dir(cache)
+        .expect("the cache directory exists")
+        .next()
+        .expect("the staged entry exists")
+        .expect("read the staged entry")
+        .path()
+        .join(FILE_PAYLOAD);
+    let mut written = 0;
+    let mut hash_failed = false;
+    while let Some(item) = support::block_on(stream.next()) {
+        match item {
+            Ok(ArtifactUpdate::Progress(ArtifactProgress::Downloading { done, .. })) => {
+                let size = std::fs::metadata(&staged)
+                    .expect("read the staged file size")
+                    .len();
+                assert_eq!(size, done);
+                assert!(done > written);
+                assert!(
+                    done - written <= 1024 * 1024,
+                    "a download step wrote too much data"
+                );
+                written = done;
+            }
+            Err(error) => {
+                assert!(matches!(
+                    error.current_context(),
+                    SandboxError::ArtifactHashMismatch { .. }
+                ));
+                hash_failed = true;
+            }
+            Ok(_) => {}
+        }
+    }
+    assert_eq!(written, total);
+    assert!(hash_failed, "a wrong hash fails after the stream");
     assert!(
-        recorder.max_write() <= 1024 * 1024,
-        "one write held {} bytes",
-        recorder.max_write()
+        !staged.exists(),
+        "the failed download removed its staged file"
     );
 }
 

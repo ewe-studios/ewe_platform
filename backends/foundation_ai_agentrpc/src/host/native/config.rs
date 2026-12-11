@@ -140,6 +140,8 @@ pub struct NativeHostConfig {
     /// The agent listener, `host:port`. Port 0 picks a free port. Default
     /// `127.0.0.1:7443`.
     pub bind: String,
+    /// Optional private Unix socket for a loopback plaintext service.
+    pub unix_socket: Option<PathBuf>,
     /// The enrollment listener. `None`: the host of `bind`, port 0.
     pub bootstrap_bind: Option<String>,
     /// Key files and the trust database. Default [`crate::secret::default_state_dir`].
@@ -233,6 +235,7 @@ impl Default for NativeHostConfig {
         Self {
             bind: "127.0.0.1:7443".into(),
             bootstrap_bind: None,
+            unix_socket: None,
             state_dir: crate::secret::default_state_dir()
                 .unwrap_or_else(|_| PathBuf::from(".ewe").join("agent-rpc")),
             models: Vec::new(),

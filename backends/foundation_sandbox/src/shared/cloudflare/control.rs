@@ -13,7 +13,8 @@ use std::time::Duration;
 use bytes::Bytes;
 use foundation_compact::Instant;
 use foundation_connectrpc::{
-    in_memory_body, CallHooks, ConnectError, ConnectRpcHandler, EnvelopeWriter, ResponseSink,
+    in_memory_body, CallHooks, CancelSignal, ConnectError, ConnectRpcHandler, EnvelopeWriter,
+    ResponseSink,
 };
 use foundation_context::Ctx;
 use foundation_core::valtron::{Pipe, PipeReceiver, PipeSender};
@@ -140,13 +141,14 @@ pub(crate) async fn dispatch_streaming(
     mut request: HttpRequestParts,
     queue_len: usize,
     stream_max_duration: Option<Duration>,
+    cancel: CancelSignal,
 ) -> HttpResponseParts {
     let deadline = stream_max_duration.map(|limit| ctx.clock().now() + limit);
     let deadline_ctx = ctx.clone();
     let body = in_memory_body(request.body.take());
     let (sender, receiver) = Pipe::<ResponseEvent>::with_depth(queue_len);
     let sink: Box<dyn ResponseSink> = Box::new(StreamSink { sender });
-    let dispatch = handler.dispatch_to(ctx, request, body, sink, CallHooks::default());
+    let dispatch = handler.dispatch_to(ctx, request, body, sink, CallHooks::new(cancel));
     let mut state = DispatchState::Running(dispatch);
     match next_event(&mut state, &receiver).await {
         Some(ResponseEvent::Whole(response)) => {
@@ -694,6 +696,16 @@ impl DoControlPlane {
     /// [`StreamGuard`], which touches the sandbox until the stream ends, so the
     /// idle alarm does not stop a sandbox that a stream still uses.
     pub async fn handle(&self, request: HttpRequestParts) -> HttpResponseParts {
+        self.handle_with_cancel(request, CancelSignal::default())
+            .await
+    }
+
+    /// Handles one HTTP request with a host-owned cancellation signal.
+    pub(crate) async fn handle_with_cancel(
+        &self,
+        request: HttpRequestParts,
+        cancel: CancelSignal,
+    ) -> HttpResponseParts {
         self.restore().await;
         self.reap().await;
         self.touch().await;
@@ -703,6 +715,7 @@ impl DoControlPlane {
             request,
             self.inner.host.config.stream_queue_len,
             Some(self.inner.host.config.stream_max_duration),
+            cancel,
         )
         .await;
         // The create writes its record during the call, so its lifetime deadline

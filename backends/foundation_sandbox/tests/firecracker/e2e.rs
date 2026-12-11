@@ -35,6 +35,7 @@ fn usable_host() -> Option<(Ctx, SandboxHost)> {
     // outside the test binary's directory, so the sibling rule alone does not
     // find it. A value in the environment still wins.
     let config = HostConfig::discover(
+        &foundation_sandbox::native::host::host_file_system().expect("open the test filesystem"),
         |name| {
             std::env::var(name).ok().or_else(|| match name {
                 "EWE_FIRECRACKER_NET" => {
@@ -47,6 +48,10 @@ fn usable_host() -> Option<(Ctx, SandboxHost)> {
     );
     let host = SandboxHost::native(config);
     ctx.store(host.clone());
+    ctx.store(
+        foundation_sandbox::native::host::native_host_file_system()
+            .expect("open fixture filesystem"),
+    );
     let report = crate::pool::block_on(FirecrackerDriver::new().probe(ctx.clone()));
     if !report.usable {
         // In CI the environment variable turns a skip into a failure, so the

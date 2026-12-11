@@ -296,12 +296,25 @@ pub fn bind_control(
     }
 }
 
+/// The routes available on one native Transport Layer Security listener.
+#[cfg(feature = "native-lan")]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TlsSurface {
+    /// Serve management and managed certificate enrollment.
+    Combined,
+    /// Serve management only. Do not accept invitations on this listener.
+    Control,
+    /// Serve certificate enrollment only. Do not register management routes.
+    Enrollment,
+}
+
 /// The credentials and persistent identity of a native HTTPS listener.
 #[cfg(feature = "native-lan")]
 pub struct TlsControl {
     acceptor: Arc<foundation_netio::native::ssl::SSLAcceptor>,
     access: TlsAccess,
     identity: crate::host_client::HostIdentity,
+    surface: TlsSurface,
 }
 
 #[cfg(feature = "native-lan")]
@@ -339,6 +352,7 @@ impl TlsControl {
             acceptor: Arc::new(acceptor),
             access: TlsAccess::Bearer(token),
             identity,
+            surface: TlsSurface::Combined,
         })
     }
     /// Use a managed server identity and require enrolled clients on control routes.
@@ -357,7 +371,15 @@ impl TlsControl {
             )),
             identity: enrollment.identity().clone(),
             access: TlsAccess::Managed(enrollment),
+            surface: TlsSurface::Combined,
         })
+    }
+
+    /// Limit this listener to the selected set of routes.
+    #[must_use]
+    pub fn with_surface(mut self, surface: TlsSurface) -> Self {
+        self.surface = surface;
+        self
     }
 }
 
@@ -531,6 +553,19 @@ pub fn serve_bound(
         .get::<crate::host_client::HostIdentity>()
         .map(|identity| identity.as_ref().clone());
     let auth = auth.map(|token| bearer(token, limits));
+    #[cfg(all(
+        any(target_os = "linux", target_os = "macos"),
+        feature = "workload-delivery"
+    ))]
+    let ctx = if bound.socket_path.is_some() {
+        let local = ctx.fork();
+        drop(local.insert(Arc::new(
+            crate::native::workload_receive::WorkloadCaller::Local,
+        )));
+        local
+    } else {
+        ctx
+    };
     let app = control_app(ctx, control, auth, host_identity, limits);
     let mut config = ServerConfig::defaults();
     config.max_body_bytes = limits.max_message_bytes;
@@ -569,8 +604,15 @@ fn tls_app(
             MtlsAuth::new(Arc::clone(server.trust()), &ctx),
         ))),
     };
-    let mut app = control_app(ctx, control, Some(auth), Some(tls.identity.clone()), limits);
-    if let TlsAccess::Managed(server) = &tls.access {
+    let mut app = if tls.surface == TlsSurface::Enrollment {
+        HttpApp::<Arc<dyn Serve>>::with_ctx(ctx)
+    } else {
+        control_app(ctx, control, Some(auth), Some(tls.identity.clone()), limits)
+    };
+    if tls.surface != TlsSurface::Control {
+        let TlsAccess::Managed(server) = &tls.access else {
+            return app;
+        };
         let mut router = Router::new();
         register_sandbox_enrollment(&mut router, Arc::clone(server));
         let enroll: Arc<dyn Serve> = Arc::new(ConnectRpcServe::new(router.into_handler()));
@@ -587,12 +629,13 @@ fn control_app(
     host_identity: Option<crate::host_client::HostIdentity>,
     limits: &SandboxLimits,
 ) -> HttpApp<Arc<dyn Serve>> {
-    let service = Arc::new(
-        ControlService::new(control, limits.clone())
-            .with_log(&ctx)
-            .with_host_identity(host_identity)
-            .with_guest_arch(crate::shared::spec::GuestArch::host()),
-    );
+    let service = ControlService::new(control, limits.clone())
+        .with_log(&ctx)
+        .with_host_identity(host_identity)
+        .with_guest_arch(crate::shared::spec::GuestArch::host());
+    #[cfg(feature = "workload-delivery")]
+    let service = service.with_workloads(&ctx);
+    let service = Arc::new(service);
     let mut router = Router::new();
     if let Some(auth) = auth {
         router = router.with_global_interceptors(vec![auth]);
@@ -604,6 +647,11 @@ fn control_app(
     for path in [
         procedure::PROBE,
         procedure::CREATE,
+        procedure::WORKLOAD_PREFLIGHT,
+        procedure::WORKLOAD_UPLOAD,
+        procedure::WORKLOAD_STAGE,
+        procedure::WORKLOAD_ACTIVATE,
+        procedure::WORKLOAD_FETCH,
         procedure::GET,
         procedure::LIST,
         procedure::STOP,
@@ -665,6 +713,49 @@ pub fn serve_control_with(
     Ok(())
 }
 
+#[cfg(all(target_os = "linux", feature = "workload-delivery"))]
+fn unix_peer_user(stream: &std::os::unix::net::UnixStream) -> io::Result<libc::uid_t> {
+    use std::os::fd::AsRawFd as _;
+
+    let mut credentials = std::mem::MaybeUninit::<libc::ucred>::uninit();
+    let mut size = libc::socklen_t::try_from(std::mem::size_of::<libc::ucred>())
+        .expect("the peer credential record fits socklen_t");
+    // The stream owns the descriptor and the kernel writes to the supplied record.
+    let status = unsafe {
+        libc::getsockopt(
+            stream.as_raw_fd(),
+            libc::SOL_SOCKET,
+            libc::SO_PEERCRED,
+            credentials.as_mut_ptr().cast(),
+            &raw mut size,
+        )
+    };
+    if status < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    if size as usize != std::mem::size_of::<libc::ucred>() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "incomplete Unix peer credentials",
+        ));
+    }
+    // The successful call returned one complete credential record.
+    Ok(unsafe { credentials.assume_init() }.uid)
+}
+
+#[cfg(all(target_os = "macos", feature = "workload-delivery"))]
+fn unix_peer_user(stream: &std::os::unix::net::UnixStream) -> io::Result<libc::uid_t> {
+    use std::os::fd::AsRawFd as _;
+
+    let mut uid = 0;
+    let mut gid = 0;
+    // The stream owns the descriptor and the kernel writes both account numbers.
+    if unsafe { libc::getpeereid(stream.as_raw_fd(), &raw mut uid, &raw mut gid) } < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(uid)
+}
+
 /// The acceptor of a Unix domain socket.
 #[cfg(unix)]
 struct UnixAcceptor {
@@ -677,6 +768,16 @@ impl Acceptor for UnixAcceptor {
         use std::os::fd::AsRawFd as _;
         let (stream, _address) = self.listener.accept()?;
         let _ = &self.listener.as_raw_fd();
+        #[cfg(all(
+            any(target_os = "linux", target_os = "macos"),
+            feature = "workload-delivery"
+        ))]
+        if unix_peer_user(&stream)? != unsafe { libc::geteuid() } {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                "control socket requires the server account",
+            ));
+        }
         Ok((Connection::Unix(stream), placeholder_address()))
     }
 

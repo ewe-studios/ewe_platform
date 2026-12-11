@@ -458,7 +458,7 @@ pub enum ConnReadiness {
     /// The `WireGuard` overlay: no pollable fd. Probe with
     /// [`ConnReadiness::ready_now`] and register a [`ConnWaker`].
     Overlay(Box<dyn OverlayReadWrite>),
-    /// A TLS session on the WireGuard overlay. Use the TLS direction when
+    /// A TLS session on the `WireGuard` overlay. Use the TLS direction when
     /// registering the overlay wake callback.
     TlsOverlay(Box<dyn OverlayReadWrite>, std::sync::Arc<dyn TlsInterest>),
 }
@@ -662,6 +662,34 @@ impl Acceptor for std::net::TcpListener {
     #[cfg(unix)]
     fn raw_fd(&self) -> Option<std::os::fd::RawFd> {
         use std::os::fd::AsRawFd;
+        Some(self.as_raw_fd())
+    }
+}
+
+/// A Unix socket has no Internet address. Use an unspecified address for accounting.
+#[cfg(unix)]
+impl Acceptor for std::os::unix::net::UnixListener {
+    fn accept_connection(&self) -> std::io::Result<(Connection, std::net::SocketAddr)> {
+        let (stream, _) = self.accept()?;
+        Ok((
+            Connection::Unix(stream),
+            std::net::SocketAddr::from(([0, 0, 0, 0], 0)),
+        ))
+    }
+
+    fn set_nonblocking(&self, nonblocking: bool) -> std::io::Result<()> {
+        Self::set_nonblocking(self, nonblocking)
+    }
+
+    fn local_addr(&self) -> std::io::Result<std::net::SocketAddr> {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::AddrNotAvailable,
+            "a Unix listener has no Internet address",
+        ))
+    }
+
+    fn raw_fd(&self) -> Option<std::os::fd::RawFd> {
+        use std::os::fd::AsRawFd as _;
         Some(self.as_raw_fd())
     }
 }

@@ -8,7 +8,7 @@
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -272,155 +272,6 @@ fn serve(
     let _ = stream.shutdown(std::net::Shutdown::Both);
 }
 
-/// A host file system that records the largest single write and the bytes
-/// written.
-#[derive(Clone, Debug, Default)]
-pub struct RecordingFs {
-    max_write: Arc<AtomicUsize>,
-    written: Arc<AtomicU64>,
-}
-
-impl RecordingFs {
-    /// An empty recorder.
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// The largest buffer of one write call.
-    #[must_use]
-    pub fn max_write(&self) -> usize {
-        self.max_write.load(Ordering::SeqCst)
-    }
-
-    /// The bytes written.
-    #[must_use]
-    pub fn written(&self) -> u64 {
-        self.written.load(Ordering::SeqCst)
-    }
-}
-
-impl HostFs for RecordingFs {
-    fn create_dir_all(
-        &self,
-        path: &Path,
-        mode: u32,
-    ) -> foundation_sandbox::shared::error::SandboxResult<()> {
-        NativeFs.create_dir_all(path, mode)
-    }
-
-    fn remove_dir_all(&self, path: &Path) -> foundation_sandbox::shared::error::SandboxResult<()> {
-        NativeFs.remove_dir_all(path)
-    }
-
-    fn remove_file(&self, path: &Path) -> foundation_sandbox::shared::error::SandboxResult<()> {
-        NativeFs.remove_file(path)
-    }
-
-    fn open_read(
-        &self,
-        path: &Path,
-    ) -> foundation_sandbox::shared::error::SandboxResult<Box<dyn std::io::Read + Send + Sync>>
-    {
-        NativeFs.open_read(path)
-    }
-
-    fn file_size(&self, path: &Path) -> foundation_sandbox::shared::error::SandboxResult<u64> {
-        NativeFs.file_size(path)
-    }
-
-    fn write(
-        &self,
-        path: &Path,
-        data: &[u8],
-    ) -> foundation_sandbox::shared::error::SandboxResult<()> {
-        NativeFs.write(path, data)
-    }
-
-    fn read(
-        &self,
-        path: &Path,
-        max: usize,
-    ) -> foundation_sandbox::shared::error::SandboxResult<Vec<u8>> {
-        NativeFs.read(path, max)
-    }
-
-    fn tail(
-        &self,
-        path: &Path,
-        max: usize,
-    ) -> foundation_sandbox::shared::error::SandboxResult<Vec<u8>> {
-        NativeFs.tail(path, max)
-    }
-
-    fn exists(&self, path: &Path) -> bool {
-        NativeFs.exists(path)
-    }
-
-    fn rename(
-        &self,
-        from: &Path,
-        to: &Path,
-    ) -> foundation_sandbox::shared::error::SandboxResult<()> {
-        NativeFs.rename(from, to)
-    }
-
-    fn read_stream(
-        &self,
-        path: &Path,
-    ) -> foundation_sandbox::shared::error::SandboxResult<Box<dyn std::io::Read + Send>> {
-        NativeFs.read_stream(path)
-    }
-
-    fn clone_file(
-        &self,
-        from: &Path,
-        to: &Path,
-    ) -> foundation_sandbox::shared::error::SandboxResult<()> {
-        NativeFs.clone_file(from, to)
-    }
-
-    fn lock_exclusive(
-        &self,
-        path: &Path,
-    ) -> foundation_sandbox::shared::error::SandboxResult<foundation_sandbox::shared::host::FileLock>
-    {
-        NativeFs.lock_exclusive(path)
-    }
-
-    fn create_file(
-        &self,
-        path: &Path,
-    ) -> foundation_sandbox::shared::error::SandboxResult<Box<dyn Write + Send>> {
-        let inner = NativeFs.create_file(path)?;
-        Ok(Box::new(RecordingWriter {
-            inner,
-            max_write: Arc::clone(&self.max_write),
-            written: Arc::clone(&self.written),
-        }))
-    }
-}
-
-/// A writer that records its largest call and its byte count.
-struct RecordingWriter {
-    inner: Box<dyn Write + Send>,
-    max_write: Arc<AtomicUsize>,
-    written: Arc<AtomicU64>,
-}
-
-impl Write for RecordingWriter {
-    fn write(&mut self, buffer: &[u8]) -> std::io::Result<usize> {
-        self.max_write.fetch_max(buffer.len(), Ordering::SeqCst);
-        self.written
-            .fetch_add(buffer.len() as u64, Ordering::SeqCst);
-        self.inner.write(buffer)
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        self.inner.flush()
-    }
-}
-
 /// A context with a simulated clock and a simulated effect environment.
 #[must_use]
 pub fn ctx(seed: u64) -> Ctx {
@@ -430,6 +281,10 @@ pub fn ctx(seed: u64) -> Ctx {
     let env =
         foundation_core::env::simulated(&ctx, seed).expect("the simulated environment builds");
     ctx.store(env);
+    ctx.store(
+        foundation_sandbox::native::host::native_host_file_system()
+            .expect("open fixture filesystem"),
+    );
     ctx
 }
 
@@ -440,19 +295,6 @@ pub fn store(tag: &str, limits: ArtifactLimits) -> (ArtifactStore, TempDir) {
     let fs: Arc<dyn HostFs> = Arc::new(NativeFs);
     let store = ArtifactStore::new(ctx(77), fs, directory.path().join("cache")).with_limits(limits);
     (store, directory)
-}
-
-/// A store whose file system records its streamed writes.
-#[must_use]
-pub fn recording_store(
-    tag: &str,
-    limits: ArtifactLimits,
-) -> (ArtifactStore, TempDir, Arc<RecordingFs>) {
-    let directory = TempDir::new(tag);
-    let recorder = Arc::new(RecordingFs::new());
-    let fs: Arc<dyn HostFs> = Arc::new((*recorder).clone());
-    let store = ArtifactStore::new(ctx(78), fs, directory.path().join("cache")).with_limits(limits);
-    (store, directory, recorder)
 }
 
 /// The first 16 hexadecimal digits of a hash.

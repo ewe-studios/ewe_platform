@@ -9,3 +9,6 @@ mod overlay;
 mod ipc;
 
 mod exec;
+
+#[cfg(all(windows, feature = "vfs-native"))]
+mod windows_file;

@@ -93,7 +93,7 @@ foundation_connectrpc_auth = { workspace = true, optional = true }
 # The signal support of `agent_sandbox run` (feature 06) and the fd readiness of
 # the slave (feature 01). The `signal` feature is also the platform handle that
 # `agent_sandbox` parks on; `fd` is added by the `slave` feature.
-foundation_nativeapis = { path = "../foundation_nativeapis", version = "0.0.18", default-features = false, features = ["signal"], optional = true }
+foundation_nativeapis = { workspace = true, features = ["signal", "vfs-native"] }
 # The `Provider` trait and its identifier types (feature 06). The trait stays in
 # the deployment crate; only the sandbox facade lives here (decision D1).
 foundation_deployment_platform = { path = "../foundation_deployment_platform", version = "0.1.9", optional = true }
@@ -143,6 +143,7 @@ foundation_core = { path = "../foundation_core", version = "0.0.27", features = 
 foundation_wireguard = { workspace = true, features = ["native-mesh"] }
 
 [target.'cfg(unix)'.dependencies]
+foundation_wireguard = { workspace = true, optional = true, features = ["native-mesh"] }
 libc = "0.2"
 
 # The slave engine (feature 01) is a Linux guest program: process control,
@@ -178,13 +179,15 @@ artifacts-remote = [
 # feature pulls the signal handle of `agent_sandbox run` and the HTTP server of
 # `serve`; it pulls no C TLS library, so the guest stays a static musl
 # program (decision D11).
-deploy-cloudflare-cli = ["cli", "deployment-project-task"]
+deploy-cloudflare-cli = ["cli", "deployment-project-task", "workload-client"]
+workload-client = ["control", "artifacts", "deployment-registry-files"]
 cli = [
     "dep:clap",
-    "dep:foundation_nativeapis",
 ]
 # The public operator command with every supported native adapter.
-operator-cli = ["installer", "images", "firecracker", "guest-services", "deploy-cloudflare-cli", "native-lan"]
+operator-cli = ["installer", "images", "firecracker", "guest-services", "deploy-cloudflare-cli", "native-lan", "native-wireguard", "workload-delivery"]
+native-wireguard = ["native-lan", "dep:foundation_wireguard"]
+workload-delivery = ["artifacts", "control", "deployment-registry-files"]
 # The native HTTPS listener and named-host transport.
 native-lan = ["control", "deployment-registry-files", "foundation_auth/secret", "foundation_auth/mtls", "foundation_auth/turso", "foundation_http/ssl", "foundation_netio/ssl", "dep:foundation_connectrpc_auth", "dep:zeroize", "dep:url"]
 # The Cloudflare part (feature 07). It needs the control plane (`SandboxManager`)
@@ -210,7 +213,6 @@ firecracker = [
     "dep:foundation_api_common",
     "dep:foundation_codegentools",
     # The guest network uses the shared Ethernet data plane.
-    "dep:foundation_nativeapis",
     "foundation_nativeapis/netstack",
     "foundation_nativeapis/tap",
     "firecracker_actions",
@@ -221,6 +223,7 @@ firecracker = [
     "firecracker_create",
     "firecracker_default",
     "firecracker_drives",
+    "firecracker_enclave",
     "firecracker_entropy",
     "firecracker_load",
     "firecracker_logger",
@@ -249,6 +252,7 @@ firecracker_all = [
     "firecracker_create",
     "firecracker_default",
     "firecracker_drives",
+    "firecracker_enclave",
     "firecracker_entropy",
     "firecracker_load",
     "firecracker_logger",
@@ -274,6 +278,7 @@ firecracker_cpu_config = []
 firecracker_create = []
 firecracker_default = []
 firecracker_drives = []
+firecracker_enclave = []
 firecracker_entropy = []
 firecracker_load = []
 firecracker_logger = []
@@ -294,7 +299,7 @@ firecracker_vsock = []
 # The libkrun driver (feature 09). Native Unix only.
 libkrun = []
 # Named deployment storage and native project tasks.
-deployment-registry-files = ["dep:foundation_nativeapis", "foundation_nativeapis/vfs-native", "dep:toml"]
+deployment-registry-files = ["dep:toml"]
 deployment-registry-db = ["dep:foundation_db"]
 deployment-registry-db-tests = ["deployment-registry-db", "foundation_db/turso"]
 deployment-registry-do-sql = ["deployment-registry-db", "foundation_db/do-sql", "dep:worker"]
@@ -320,7 +325,6 @@ provider = ["dep:foundation_deployment_platform"]
 # The slave engine (feature 01). Native only.
 slave = [
     "dep:foundation_reactor",
-    "dep:foundation_nativeapis",
     "foundation_nativeapis/fd",
     "foundation_core/multi",
 ]

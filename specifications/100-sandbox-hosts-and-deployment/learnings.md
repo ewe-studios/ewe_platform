@@ -299,3 +299,89 @@ A cancelled download removes its own staging directory. A completed cache entry 
 ## Remote workload transfer
 
 Remote create sends a kernel path that the execution host resolves. Remote workload deploy must transfer client-owned bytes before guest boot.
+
+### Windows registry files
+
+The native file adapter returned Unsupported from offset operations on Windows.
+The sandbox mapped the underlying errors to generic storage and credential errors.
+Windows offset operations also move the operating system handle cursor.
+The adapter keeps the virtual cursor independent of that operating system cursor.
+Mode bits alone do not establish Windows privacy. Inspect the file access rule before using a credential.
+
+### Linux sandbox feature check
+
+The generated Firecracker application programming interface groups contribute to 57 named sandbox features.
+The inherited unrestricted powerset cannot complete in the observed hosted job.
+The declared profiles cover the operator, drivers, registry, installer, and guest.
+The package keeps its existing macOS, Windows, and WebAssembly profiles.
+[Failed Linux sandbox job](https://github.com/ewe-studios/ewe_platform/actions/runs/48294421613/job/148277405529)
+The Windows native application programming interface default excludes native file tests.
+The Windows matrix selects the native file feature explicitly.
+
+### Workload delivery staging
+
+The host cannot read the client input path through its own virtual filesystem.
+The host reads staged artifacts through its injected filesystem and checks their hashes before activation.
+A rejected archive never reaches the driver or the running slave.
+The slave needs an existing private directory before it applies an archive.
+The native service keeps its injected filesystem from server startup through the request.
+An unauthorized upload can affect the error of the next call through the same connection.
+[Connection error after an unauthorized upload](https://github.com/ewe-studios/ewe_platform/issues/1741)
+The guest stops a program when the caller drops its execution stream.
+The deployment service retains the stream through readiness and until the sandbox stops.
+The Firecracker driver takes the bound socket from the control plane. This removes a second bind.
+The Python server sends an HTTP version 1.0 reply without a connection-close header.
+The workload relay opens a fresh connection for each request.
+[HTTP version 1.0 connection reuse](https://github.com/ewe-studios/ewe_platform/issues/1743)
+
+### Feature 04 client transfer
+
+An unqualified new name uses the local host when no saved route exists.
+The client checks the actual kernel header before upload. This caught a bad byte literal in the first candidate.
+The staged archive retains the expected size and digest for each guest member.
+A memory filesystem fixture and a physical Firecracker boot test answer different questions.
+The first checks file isolation and byte integrity. The second checks the installed driver and guest runtime.
+A service address for a remote client requires an authenticated relay through the saved control plane.
+The first Python directory upload sent 394 bytes. The client timed out while Firecracker started.
+The workload activation receipt needs the configured activation window after the last request byte.
+[Upload activation timeout](https://github.com/ewe-studios/ewe_platform/issues/1742)
+
+### Native driver file access
+
+The same file handle holds the writable guest disk lock until the sandbox stops.
+A private lock-file operation cannot replace the lock on the guest disk.
+Docker reads the size and tar bytes from the same open file.
+The launch guard must own the Firecracker run directory before preparation starts to write files.
+The Linux Kernel-based Virtual Machine (KVM) probe opens a character device.
+The driver resolves the device through its injected filesystem before it uses the operating system call.
+[Sandbox filesystem boundary](https://github.com/ewe-studios/ewe_platform/issues/1739)
+
+### Streamed activation with an empty kernel cache
+
+The Firecracker boot timer started before the cold default-kernel download.
+Moving kernel resolution before boot exposed the 60-second wait for the upload reply.
+A diagnostic client with a longer wait finished the transfer with the preflight fix.
+The production path separates verification from activation and reports work through a response stream.
+The transport supports request streaming and response streaming in separate calls.
+A receipt belongs to the authenticated credential, which can open a new connection.
+Progress resets the download inactivity timer only when the byte count increases.
+Heartbeats show that the host can still reply during preparation.
+The explicit total deadline also applies while download bytes advance.
+A slow package build can leave the preflight connection idle until the host closes it.
+Open a new connection before upload. Reject a change in the verified host identity.
+[Connection after slow packaging](https://github.com/ewe-studios/ewe_platform/issues/1757)
+The program switch keeps a host task until it completes cleanup.
+If the caller disconnects before readiness, the task stops the candidate and restores the previous program.
+[Cold kernel timeout](https://github.com/ewe-studios/ewe_platform/issues/1753)
+
+### Selected guest authority
+
+A physical virtual machine and its public sandbox name have different lifetimes.
+The existing Firecracker launch policy does not preserve its process after the host exits.
+Recovery verifies the stored disk and kernel before it starts a new process from the selected generation.
+The host records the current generation and its prior identifiers under a private write lease.
+A digest of each exact name keeps case-distinct names apart on case-insensitive file systems.
+The manager holds a name reservation until it publishes the verified candidate.
+The client can use the prior saved identifier to recover after a lost result.
+A completed retry requires the same approved host identity and the exact saved name.
+[Same-name guest replacement](https://github.com/ewe-studios/ewe_platform/issues/1747)

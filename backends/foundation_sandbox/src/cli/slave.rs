@@ -181,24 +181,9 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
             return 64;
         }
     };
-    if let (Some(name), Some(path)) = (cli.name, cli.token_file) {
-        match crate::native::slave::SlaveIdentity::from_file(
-            &crate::native::host::NativeFs,
-            name,
-            &path,
-            &crate::shared::limits::SandboxLimits::default(),
-        ) {
-            Ok(identity) => {
-                ctx.store(identity);
-            }
-            Err(error) => {
-                eprintln!("agent_sandbox slave: {error}");
-                return 64;
-            }
-        }
-    }
+    let identity = cli.name.zip(cli.token_file);
     #[cfg(feature = "guest-services")]
-    if let Some(path) = cli
+    let services = if let Some(path) = cli
         .service_manifest
         .or_else(|| std::env::var_os("EWE_SANDBOX_SERVICE_MANIFEST").map(std::path::PathBuf::from))
     {
@@ -209,16 +194,15 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
                 return 64;
             }
         };
-        match load_guest_services(&path, credential) {
-            Ok(services) => {
-                ctx.store(services);
-            }
-            Err(error) => {
-                eprintln!("agent_sandbox slave: {error}");
-                return 64;
-            }
-        }
-    }
+        Some((path, credential))
+    } else {
+        None
+    };
+    ctx.store(crate::native::slave::SlaveInputFiles {
+        identity,
+        #[cfg(feature = "guest-services")]
+        services,
+    });
     let clock = ctx.clock();
     let started = clock.now();
     foundation_logging::trace!(target: "sandbox_slave", stage = "listen", "start serving");
@@ -233,28 +217,6 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
     );
     foundation_logging::trace!(target: "sandbox_slave", stage = "shutdown", elapsed_ms = %clock.now().duration_since(started).as_millis(), exit_code = code, "slave stopped");
     code
-}
-
-#[cfg(feature = "guest-services")]
-fn load_guest_services(
-    path: &std::path::Path,
-    credential: crate::shared::Secret,
-) -> crate::shared::error::SandboxResult<crate::native::slave::services::GuestServices> {
-    use crate::shared::error::SandboxError;
-    use crate::shared::host::HostFs;
-
-    let limits = crate::shared::limits::SandboxLimits::default();
-    let fs = crate::native::host::NativeFs;
-    let maximum = limits.max_message_bytes;
-    if fs.file_size(path)? > maximum as u64 {
-        return Err(SandboxError::ArtifactTooLarge {
-            limit: maximum as u64,
-            message: "the guest service manifest exceeds the configured size".into(),
-        }
-        .into());
-    }
-    let bytes = fs.read(path, maximum)?;
-    crate::native::slave::services::GuestServices::from_manifest(&bytes, credential, limits)
 }
 
 /// Mounts the kernel file systems before the kernel command line is read.

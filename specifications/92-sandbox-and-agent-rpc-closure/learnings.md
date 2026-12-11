@@ -1121,3 +1121,13 @@ The testing feature uses control records, so it must enable control when default
 The feature combination check ends with signal 9 independently of these source diagnostics.
 The first local Linux containers stop with status 255 before they report source results.
 [Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48191907250/job/147923662830) · [Finite lint findings](https://github.com/ewe-studios/ewe_platform/issues/1699) · [Feature combination check](https://github.com/ewe-studios/ewe_platform/issues/1561).
+
+## Arm64 Firecracker host on Apple Silicon
+
+Apple Virtualization accepted nested virtualization on M5 with macOS 27.2.1.
+The Debian 13 host reported Linux 6.12.121 and returned KVM interface version 12.
+The Kernel-based Virtual Machine (KVM) device also created a VM.
+The container host did not expose that device. A separate temporary Linux host did.
+The first firmware boot gave no console output. The matching Debian kernel and initial RAM disk gave a working console.
+The test reused the normal Linux Firecracker operator and the existing two-agent script.
+[Repeat the test](../../ci/sandbox-agent-demo/nested-arm64.md)

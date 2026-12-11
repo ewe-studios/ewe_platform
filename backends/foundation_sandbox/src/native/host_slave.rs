@@ -7,7 +7,8 @@ use std::time::Duration;
 use foundation_compact::Instant;
 use foundation_context::env::EntropySourceExt as _;
 use foundation_context::Ctx;
-use foundation_core::valtron::Stream;
+use foundation_core::valtron::{execute, from_future, Stream, TaskIteratorExt as _};
+use foundation_nativeapis::native::vfs::{native_fs::NativeStagingDirectory, NativeFs};
 
 use crate::shared::control::SlaveClient;
 use crate::shared::driver::{
@@ -15,10 +16,12 @@ use crate::shared::driver::{
     SubstrateExit, SubstrateHandle,
 };
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::{ChildProcess, HostFs, ProcessSpec, SandboxHost};
+use crate::shared::host::{ChildProcess, ProcessSpec, SandboxHost};
 use crate::shared::ids::{check_socket_path, DriverId, SandboxId};
 use crate::shared::spec::{NetworkMode, RootFs, RootMode, RootSetup, RootSource, SandboxSpec};
 use crate::shared::{BoxFuture, Secret};
+
+use super::driver_files::{file_error, files, path_exists, tail};
 
 /// Execute the native Linux agent command as a managed host slave.
 #[derive(Clone, Debug)]
@@ -33,7 +36,7 @@ impl HostSlaveDriver {
         Self { program }
     }
 
-    fn start(
+    async fn start(
         ctx: &Ctx,
         program: PathBuf,
         id: &SandboxId,
@@ -42,6 +45,7 @@ impl HostSlaveDriver {
         let name = spec.host_slave_name()?;
         validate_host_spec(&spec)?;
         let host = SandboxHost::from_ctx(ctx)?;
+        let filesystem = files(ctx)?;
         let dir = run_dir(&host, id)?;
         let socket = dir.join("slave.sock");
         check_socket_path(&socket)?;
@@ -75,43 +79,47 @@ impl HostSlaveDriver {
             &token,
             Some(&name),
         )?);
-        host.fs.create_dir_all(&dir, 0o700)?;
+        if let Some(parent) = dir.parent() {
+            filesystem
+                .create_directory_tree_async(parent.to_path_buf(), 0o700)
+                .await
+                .map_err(|error| file_error("prepare the host slave directory", error))?;
+        }
+        let stage = filesystem
+            .create_staging_directory_async(dir.clone(), 0o700)
+            .await
+            .map_err(|error| file_error("create the host slave directory", error))?;
         let token_file = dir.join("credential");
         let log = dir.join("slave.log");
-        let child = host
-            .fs
-            .write(&token_file, token.expose().as_bytes())
-            .and_then(|()| {
-                host.processes.spawn(ProcessSpec {
-                    program,
-                    args: vec![
-                        "slave".to_string(),
-                        "--log-level".to_string(),
-                        super::SlaveLogLevel::from_ctx(ctx).0.to_string(),
-                        "--name".to_string(),
-                        name.to_string(),
-                        "--listen".to_string(),
-                        format!("unix:{}", socket.display()),
-                        "--token-file".to_string(),
-                        token_file.display().to_string(),
-                    ],
-                    env: Vec::new(),
-                    cwd: dir.clone(),
-                    stdout: log.clone(),
-                    stderr: log,
-                    kill_with_parent: true,
-                    extra_fds: Vec::new(),
-                })
-            });
-        let child = match child {
-            Ok(child) => child,
-            Err(error) => {
-                if let Err(cleanup) = host.fs.remove_dir_all(&dir) {
-                    tracing::warn!(error = %cleanup, "could not remove a failed host slave run directory");
-                }
-                return Err(error);
-            }
-        };
+        let credential = filesystem
+            .replace_staged_file_async(&stage, "credential", 0o600)
+            .await
+            .map_err(|error| file_error("open the host slave credential", error))?;
+        credential
+            .write_all_at_async(token.expose().as_bytes().to_vec(), 0)
+            .await
+            .map_err(|error| file_error("write the host slave credential", error))?;
+        drop(credential);
+        let child = host.processes.spawn(ProcessSpec {
+            program,
+            args: vec![
+                "slave".to_string(),
+                "--log-level".to_string(),
+                super::SlaveLogLevel::from_ctx(ctx).0.to_string(),
+                "--name".to_string(),
+                name.to_string(),
+                "--listen".to_string(),
+                format!("unix:{}", socket.display()),
+                "--token-file".to_string(),
+                token_file.display().to_string(),
+            ],
+            env: Vec::new(),
+            cwd: dir.clone(),
+            stdout: log.clone(),
+            stderr: log,
+            kill_with_parent: true,
+            extra_fds: Vec::new(),
+        })?;
         Ok(Substrate {
             endpoint,
             root: RootSetup {
@@ -121,7 +129,8 @@ impl HostSlaveDriver {
             mounts: Vec::new(),
             handle: Box::new(HostSlaveProcess {
                 child,
-                fs: host.fs,
+                files: filesystem,
+                _stage: stage,
                 dir,
                 client,
             }),
@@ -139,7 +148,10 @@ impl SandboxDriver for HostSlaveDriver {
     fn probe(&self, ctx: Ctx) -> BoxFuture<'static, HostReport> {
         let program = self.program.clone();
         Box::pin(async move {
-            let usable = SandboxHost::from_ctx(&ctx).is_ok_and(|host| host.fs.exists(&program));
+            let usable = match (SandboxHost::from_ctx(&ctx), files(&ctx)) {
+                (Ok(_), Ok(files)) => path_exists(&files, &program).await,
+                _ => false,
+            };
             HostReport {
                 driver: DriverId::Host,
                 usable,
@@ -163,9 +175,16 @@ impl SandboxDriver for HostSlaveDriver {
         _deadline: Instant,
     ) -> LaunchStream {
         let program = self.program.clone();
-        Box::new(std::iter::once_with(move || {
-            Stream::Next(Self::start(&ctx, program, &id, spec))
-        }))
+        let launch = from_future(async move { Self::start(&ctx, program, &id, spec).await })
+            .map_pending(|()| crate::shared::driver::CreateProgress::SelectingDriver);
+        match execute(launch, None) {
+            Ok(stream) => Box::new(stream),
+            Err(error) => Box::new(std::iter::once(Stream::Next(Err(file_error(
+                "start the host slave",
+                error,
+            )
+            .into())))),
+        }
     }
 
     fn attach(
@@ -177,9 +196,11 @@ impl SandboxDriver for HostSlaveDriver {
         Box::pin(async move {
             let host = SandboxHost::from_ctx(&ctx)?;
             let dir = run_dir(&host, &id)?;
-            if host.fs.exists(&dir) {
-                host.fs.remove_dir_all(&dir)?;
-            }
+            let files = files(&ctx)?;
+            files
+                .remove_directory_tree_async(dir)
+                .await
+                .map_err(|error| file_error("remove the old host slave directory", error))?;
             // The native spawner ends the process when its control plane dies.
             Ok(None)
         })
@@ -216,7 +237,8 @@ fn run_dir(host: &SandboxHost, id: &SandboxId) -> SandboxResult<PathBuf> {
 
 struct HostSlaveProcess {
     child: Box<dyn ChildProcess>,
-    fs: Arc<dyn HostFs>,
+    files: Arc<NativeFs>,
+    _stage: NativeStagingDirectory,
     dir: PathBuf,
     client: Arc<SlaveClient>,
 }
@@ -267,19 +289,16 @@ impl SubstrateHandle for HostSlaveProcess {
     }
 
     fn log_tail(&self, max: usize) -> BoxFuture<'_, Vec<u8>> {
-        Box::pin(async move {
-            self.fs
-                .tail(&self.dir.join("slave.log"), max)
-                .unwrap_or_default()
-        })
+        Box::pin(tail(&self.files, self.dir.join("slave.log"), max))
     }
 
     fn cleanup(&self) -> BoxFuture<'_, SandboxResult<()>> {
         Box::pin(async move {
             self.kill().await?;
-            if self.fs.exists(&self.dir) {
-                self.fs.remove_dir_all(&self.dir)?;
-            }
+            self.files
+                .remove_directory_tree_async(self.dir.clone())
+                .await
+                .map_err(|error| file_error("remove the host slave directory", error))?;
             Ok(())
         })
     }

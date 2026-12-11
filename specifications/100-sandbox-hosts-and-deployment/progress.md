@@ -414,3 +414,114 @@ The response-head timeout test passes on macOS. All 16 Connect RPC socket tests 
 ## Remote workload transfer
 
 Feature 04 now specifies client-side paths and one remote guest upload. Implementation and remote boot acceptance remain open.
+
+### Windows registry files
+
+The Windows sandbox profile failed four file-backed tests with storage or credential errors.
+The repair adds native Windows offset reads and writes.
+The private file store requests a protected owner-only access rule before it writes data.
+Focused tests cover cursor isolation and rejection of an inherited credential file.
+Seven related Linux tests and strict native file system Clippy pass.
+The access-control calls type-check for Windows. The Windows runner still needs to run the tests.
+[Windows registry repair](https://github.com/ewe-studios/ewe_platform/issues/1734)
+
+### Linux sandbox feature check
+
+The hosted Linux job passes all seven explicit strict lint runs.
+Cargo Hack exits on signal 9 before it lists any feature combination.
+The sandbox package now uses its explicit feature profiles and includes the public operator profile.
+The scoped planner accepts the change. The hosted three-platform run remains open.
+[Linux sandbox feature check issue](https://github.com/ewe-studios/ewe_platform/issues/1735)
+The Windows native application programming interface job runs the native file offset test. [Windows file issue](https://github.com/ewe-studios/ewe_platform/issues/1734)
+
+### Workload delivery on the native control plane
+
+The native receiver checks the target before it reads archive bytes.
+It stages and verifies the upload in the injected virtual filesystem.
+A test uses separate client and host roots. It checks both verified guest files through the host root.
+Short uploads and a changed kernel digest preserve the pre-existing host file.
+A separate Dark Tower run transfers one 14,880,155-byte archive and boots the verified disk and kernel.
+The guest reports Linux 6.1.155 and Alpine 3.22.8. Stop leaves an empty list.
+A native Docker project deploy starts a program and updates the same sandbox on a second deploy.
+The native control plane reserves a private listener and links it to the sandbox identifier.
+A Dark Tower Firecracker run transfers 28,850,034 bytes and returns ten consecutive authenticated Python responses.
+The guest reports Linux 6.1.155 and Alpine 3.25.0. Stop leaves an empty list.
+An identical guest redeploy returns the same identifier. A changed guest disk needs a new name.
+The separate-machine acceptance remains open.
+
+### Feature 04 client transfer
+
+The public client selects a verified host and checks its capabilities before it sends an artifact.
+The deploy command reads a project, program archive, or disk and kernel from the client.
+The Linux public deployment test checks the guest disk and kernel digests on the receiver.
+Separate memory filesystem roots isolate the client inputs, archive, and host storage.
+The test rejects an incompatible target before upload. The receiver rejects damaged and incomplete uploads.
+An isolated Dark Tower Firecracker run transferred one 14,880,155-byte archive.
+A second same-machine run enrolled an independent client with a signed invitation.
+It used managed Transport Layer Security (TLS) and a saved host name.
+The guest reported Linux 6.1.155 and Alpine 3.22.8. Stop left an empty host list.
+The Python directory test uses a Linux AMD64 base from Docker Hub.
+The base digest is `sha256:fbf2c61c22a913e496b04e7cba07834d2b927f92970b5d2b68fdb1f648773474`.
+The client sends the recipe and Python source. The program runs on an independent Firecracker guest.
+Inside the guest, an HTTP request returns the expected text. Redeploy preserves the identifier.
+Stop leaves an empty host list.
+A managed TLS run uploads the Python guest and fetches `/os-release` twice with `deploy fetch`.
+Both bodies match and show Alpine 3.25.0. Stop leaves an empty host list.
+The stable managed TLS preview also serves the uploaded Python directory.
+Two named fetch requests return the exact program response. Stop leaves an empty list.
+The supported WebAssembly control and Cloudflare build check passes.
+[Optional strict WebAssembly lint](https://github.com/ewe-studios/ewe_platform/issues/1744)
+The separate Mac network run remains open.
+The public Ewe Python base remains open.
+[Remote workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md)
+
+### Native driver filesystem migration
+
+Docker, Firecracker, and libkrun use the injected native filesystem for driver file access.
+The native filesystem opens writable guest disks and gives each driver an exclusive file lock.
+Driver simulation uses private native roots for fixture files and run directories.
+Strict Linux lint passes for the operator, with all three drivers and testing enabled.
+All 58 focused driver simulation tests pass.
+Dark Tower verifies a Firecracker boot, ten authenticated fetches, and shutdown.
+It also verifies a Docker workload update, identifier reuse, and shutdown.
+The artifact store migration still owns the legacy filesystem argument used by the two virtual machine drivers.
+Firecracker resolves the default kernel before the virtual machine boot deadline begins.
+[Cold kernel timeout](https://github.com/ewe-studios/ewe_platform/issues/1753)
+[Sandbox filesystem boundary](https://github.com/ewe-studios/ewe_platform/issues/1739)
+
+### Streamed activation with an empty kernel cache
+
+The deploy command uploads and verifies all archive bytes before activation starts.
+The host gives one short-lived receipt to the authenticated client.
+A new connection with the same certificate can use the receipt.
+A different enrolled certificate and a replay both fail.
+
+Dark Tower starts a Python project from a Linux AMD64 client on the Mac.
+The client runs in OrbStack. The host starts with an empty kernel cache.
+It downloads and verifies the 44,279,576-byte pinned kernel.
+The client sees download bytes and a heartbeat after 209 seconds, with standard timeouts.
+The authenticated fetch returns the exact program response. Stop leaves an empty list.
+Separate native socket tests show that advancing bytes outlive the idle limit.
+Repeated bytes and heartbeats cannot extend the idle limit or the caller's total deadline.
+A physical Firecracker test proves rollback after the new program starts and then exceeds the caller's deadline.
+The previous program resumes and serves the expected response. Stop leaves an empty list.
+The same two-machine arrangement uploads a 28,850,034-byte guest after slow packaging.
+It starts Linux 6.1.155, serves Alpine 3.25.0, and stops cleanly.
+The stage call opens a new connection to the same verified host.
+[Connection after slow packaging](https://github.com/ewe-studios/ewe_platform/issues/1757)
+The native macOS client build remains in the shared build queue.
+[Cold kernel timeout](https://github.com/ewe-studios/ewe_platform/issues/1753)
+[Deployment commands](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md)
+
+### Same-name guest replacement
+
+The selected guest stays active while the host verifies and starts a candidate.
+The host compares the previous identifier and publishes the ready candidate under the existing name.
+The registry records the selected generation before the host retires the previous guest.
+A Dark Tower test starts two different disks under one name.
+The previous service still answers after an unready replacement fails.
+A retry from the previous saved route returns the already selected guest.
+The ordinary restart policy keeps the selection and waits for an explicit deploy.
+A focused restart test relaunches the verified selection under the recovery policy.
+A deliberate stop remains stopped under both policies.
+[Same-name guest replacement](https://github.com/ewe-studios/ewe_platform/issues/1747)

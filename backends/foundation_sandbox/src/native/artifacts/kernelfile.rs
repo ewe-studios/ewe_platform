@@ -878,7 +878,7 @@ impl ArtifactStore {
             &self.ctx,
             self.timer()?,
             url,
-            self.fs.create_file(path)?,
+            self.open_download_file(path).await?,
             expected.unwrap_or_default(),
             &self.limits,
         )

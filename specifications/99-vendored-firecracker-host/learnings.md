@@ -49,3 +49,22 @@ The demo at commit `af4e4543c` proves an older Linux guest route with `agent-sla
 The image and upload bundle sizes do not show each executable's cost.
 The lean `agent_sandbox slave` build and the linked host both need separate measurements.
 [Older hosted demo](https://github.com/ewe-studios/ewe_platform/actions/runs/47819812113)
+
+## 2026-12-10
+
+The platform workspace includes directories that match `infrastructure/*`.
+A plain Git checkout leaves a directory for the Firecracker submodule.
+Cargo tries to load its missing manifest during package discovery.
+The upstream repository also defines its own workspace.
+Exclude `infrastructure/firecracker` from the platform workspace in both checkout forms.
+[Build failure](https://github.com/ewe-studios/ewe_platform/issues/1786)
+
+The tracked Secure Shell (SSH) source and the Hypertext Transfer Protocol Secure
+(HTTPS) source resolve the stable 1.18.0 tag to the same commit.
+The credential-free checkout can override the Git address for one command.
+The drift check compares the Git index to the release manifest without downloading the submodule.
+
+The interface generator adds an Enclave feature for the stable application programming interface.
+The Linux Firecracker driver also uses the log-tail helper with its native-only feature enabled.
+The control feature previously hid this helper from that build.
+[Firecracker-only build failure](https://github.com/ewe-studios/ewe_platform/issues/1789)

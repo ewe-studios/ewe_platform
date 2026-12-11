@@ -15,7 +15,7 @@ use crate::shared::container::ContainerControl;
 use crate::shared::control::probe::{ClientSlaveCaller, ProbeCall, SlaveCaller};
 use crate::shared::control::record::{created_unix_ms, RecordStore, SandboxRecord};
 use crate::shared::control::send_box;
-use crate::shared::control::stop::{kill_record, spawn_detached, start_watcher, stop_record};
+use crate::shared::control::stop::{kill_record, spawn_detached, start_watcher};
 use crate::shared::control::wait_until;
 use crate::shared::control::{ExitReport, SandboxInfo, SandboxProvider, SandboxState};
 use crate::shared::driver::{HostReport, SandboxDriver, StoredRecord, Substrate, SubstrateHandle};
@@ -144,6 +144,22 @@ impl ManagerConfig {
     }
 }
 
+#[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+struct NameReservation<'a> {
+    names: &'a Mutex<std::collections::BTreeSet<crate::shared::ids::SlaveName>>,
+    name: crate::shared::ids::SlaveName,
+}
+
+#[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+impl Drop for NameReservation<'_> {
+    fn drop(&mut self) {
+        self.names
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&self.name);
+    }
+}
+
 /// The shared state of one manager.
 pub struct Inner {
     /// The context: clock, entropy and the injected side effects.
@@ -174,6 +190,10 @@ pub struct Inner {
     /// caller awaits it itself, as a native host does.
     host_spawn: Mutex<Option<Arc<dyn crate::shared::control::HostSpawn>>>,
     entries: Mutex<HashMap<SandboxId, Arc<SandboxRecord>>>,
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    pub(crate) name_changes: futures::lock::Mutex<()>,
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    reserved_names: Mutex<std::collections::BTreeSet<crate::shared::ids::SlaveName>>,
     stopped: Mutex<Vec<(SandboxId, ExitReport)>>,
     restored: AtomicBool,
 }
@@ -306,10 +326,22 @@ impl Inner {
             .entries
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+        if self
+            .reserved_names
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .contains(&name)
+        {
+            return Err(SandboxError::NameConflict {
+                name: name.to_string(),
+            }
+            .into());
+        }
         if entries.contains_key(&record.id)
             || entries
                 .values()
-                .any(|existing| existing.spec.sandbox_name().ok().flatten().as_ref() == Some(&name))
+                .any(|existing| existing.public_name().ok().flatten().as_ref() == Some(&name))
         {
             let error = if host_slave {
                 SandboxError::InvalidSpec {
@@ -326,6 +358,48 @@ impl Inner {
         }
         entries.insert(record.id.clone(), record);
         Ok(())
+    }
+
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    fn workload_candidate(
+        &self,
+        name: &crate::shared::ids::SlaveName,
+        expected: Option<&SandboxId>,
+        candidate: &SandboxId,
+    ) -> SandboxResult<(
+        NameReservation<'_>,
+        Option<Arc<SandboxRecord>>,
+        Arc<SandboxRecord>,
+    )> {
+        let records = self
+            .entries
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let current = records
+            .values()
+            .find(|record| record.public_name().ok().flatten().as_ref() == Some(name));
+        let conflict = || SandboxError::NameConflict {
+            name: name.to_string(),
+        };
+        if current.map(|record| &record.id) != expected {
+            return Err(conflict().into());
+        }
+        let ready = records.get(candidate).ok_or_else(conflict)?;
+        if ready.public_name()?.is_some() || ready.info().state != SandboxState::Ready {
+            return Err(conflict().into());
+        }
+        let mut names = self
+            .reserved_names
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if !names.insert(name.clone()) {
+            return Err(conflict().into());
+        }
+        let reservation = NameReservation {
+            names: &self.reserved_names,
+            name: name.clone(),
+        };
+        Ok((reservation, current.cloned(), Arc::clone(ready)))
     }
 
     /// The record of one sandbox.
@@ -466,6 +540,10 @@ impl SandboxManager {
                 calls_factory: Mutex::new(None),
                 host_spawn: Mutex::new(None),
                 entries: Mutex::new(HashMap::new()),
+                #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+                name_changes: futures::lock::Mutex::new(()),
+                #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+                reserved_names: Mutex::new(std::collections::BTreeSet::new()),
                 stopped: Mutex::new(Vec::new()),
                 restored: AtomicBool::new(false),
             }),
@@ -503,6 +581,10 @@ impl SandboxManager {
             calls_factory: Mutex::new(None),
             host_spawn: Mutex::new(None),
             entries: Mutex::new(HashMap::new()),
+            #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+            name_changes: futures::lock::Mutex::new(()),
+            #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+            reserved_names: Mutex::new(std::collections::BTreeSet::new()),
             stopped: Mutex::new(Vec::new()),
             restored: AtomicBool::new(false),
         });
@@ -525,6 +607,13 @@ impl SandboxManager {
     pub fn with_image_resolver(self, resolver: Arc<dyn ImageResolver>) -> Self {
         self.inner.set_image_resolver(resolver);
         self
+    }
+
+    /// The lifecycle policy that this manager applies when the host ends.
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    #[must_use]
+    pub fn workload_recovery_policy(&self) -> DropPolicy {
+        self.inner.config.on_drop
     }
 
     /// Loads the stored records and finds their substrates again.
@@ -971,6 +1060,59 @@ impl SandboxProvider for SandboxManager {
         })
     }
 
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    fn uses_verified_guest_storage(&self, id: &SandboxId, root: &std::path::Path) -> bool {
+        use crate::shared::spec::{KernelSource, RootFs};
+
+        let Some(record) = self.inner.record(id) else {
+            return false;
+        };
+        let (RootFs::Ext4Image(disk), Some(KernelSource::Path(kernel))) =
+            (&record.spec.rootfs, &record.spec.kernel)
+        else {
+            return false;
+        };
+        let Some(directory) = disk.parent() else {
+            return false;
+        };
+        directory.parent() == Some(root)
+            && directory.file_name().and_then(std::ffi::OsStr::to_str)
+                .and_then(|name| name.strip_prefix("upload-"))
+                .is_some_and(|suffix| suffix.parse::<SandboxId>().is_ok())
+            && disk == &directory.join("guest.ext4")
+            && kernel == &directory.join("vmlinux")
+    }
+
+    #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+    fn commit_workload_name(
+        &self,
+        name: crate::shared::ids::SlaveName,
+        expected: Option<SandboxId>,
+        candidate: SandboxId,
+        durable: BoxFuture<'static, SandboxResult<()>>,
+    ) -> BoxFuture<'static, SandboxResult<()>> {
+        let inner = Arc::clone(&self.inner);
+        send_box(async move {
+            use crate::shared::control::record::WorkloadName;
+
+            let _exclusive = inner.name_changes.lock().await;
+            let (_reservation, current, ready) =
+                inner.workload_candidate(&name, expected.as_ref(), &candidate)?;
+            durable.await?;
+
+            // Keep the name change atomic with respect to list and new named creates.
+            let _entries = inner
+                .entries
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if let Some(old) = current {
+                old.set_workload_name(WorkloadName::Unnamed);
+            }
+            ready.set_workload_name(WorkloadName::Selected(name));
+            Ok(())
+        })
+    }
+
     fn get(
         &self,
         id: SandboxId,
@@ -996,14 +1138,20 @@ impl SandboxProvider for SandboxManager {
 
     fn list(&self) -> BoxFuture<'_, SandboxResult<Vec<SandboxInfo>>> {
         let inner = Arc::clone(&self.inner);
-        send_box(async move { Ok(inner.records().iter().map(|record| record.info()).collect()) })
+        send_box(async move {
+            let records = inner
+                .entries
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            Ok(records.values().map(|record| record.info()).collect())
+        })
     }
 
     fn stop(&self, id: SandboxId) -> BoxFuture<'_, SandboxResult<ExitReport>> {
         let inner = Arc::clone(&self.inner);
         send_box(async move {
             if let Some(record) = inner.record(&id) {
-                return stop_record(inner, record).await;
+                return super::stop::explicit_stop(inner, record, false).await;
             }
             inner.exit_report(&id).ok_or_else(|| {
                 SandboxError::NotFound {
@@ -1018,7 +1166,7 @@ impl SandboxProvider for SandboxManager {
         let inner = Arc::clone(&self.inner);
         send_box(async move {
             if let Some(record) = inner.record(&id) {
-                return kill_record(inner, record).await;
+                return super::stop::explicit_stop(inner, record, true).await;
             }
             inner.exit_report(&id).ok_or_else(|| {
                 SandboxError::NotFound {
@@ -1120,10 +1268,10 @@ async fn launch_spec(
     driver: &dyn SandboxDriver,
     report: &HostReport,
     mut spec: SandboxSpec,
-    progress: Option<&mut futures::channel::mpsc::Sender<crate::shared::driver::CreateProgress>>,
+    mut progress: Option<&mut futures::channel::mpsc::Sender<crate::shared::driver::CreateProgress>>,
 ) -> SandboxResult<SandboxSpec> {
     if spec.rootfs == RootFs::HostDefault {
-        spec.rootfs = match progress {
+        spec.rootfs = match progress.as_deref_mut() {
             Some(progress) => {
                 driver
                     .default_root_with_progress(ctx.clone(), progress)
@@ -1133,9 +1281,12 @@ async fn launch_spec(
         };
     }
     spec.validate(&report.capabilities)?;
-    driver
-        .check_kernel(ctx.clone(), spec.kernel.clone())
-        .await?;
+    match progress {
+        Some(progress) => driver
+            .check_kernel_with_progress(ctx.clone(), spec.kernel.clone(), progress)
+            .await?,
+        None => driver.check_kernel(ctx.clone(), spec.kernel.clone()).await?,
+    }
     Ok(spec)
 }
 

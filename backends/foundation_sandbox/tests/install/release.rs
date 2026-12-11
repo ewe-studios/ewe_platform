@@ -122,6 +122,10 @@ fn release_install_registers_runtime_names_and_keeps_the_last_verified_assets() 
         ..HostConfig::default()
     });
     ctx.store(host.clone());
+    ctx.store(
+        foundation_sandbox::native::host::native_host_file_system()
+            .expect("open fixture filesystem"),
+    );
     let store = ArtifactStore::new(ctx.clone(), host.fs.clone(), host.config.cache_dir.clone());
     let source = ReleaseSource::Staged(catalog);
     let drivers = [KernelDriver::Firecracker];

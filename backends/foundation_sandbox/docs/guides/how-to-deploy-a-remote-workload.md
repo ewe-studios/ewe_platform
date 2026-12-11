@@ -1,0 +1,150 @@
+# Deploy a workload to a named host
+
+Use matching preview builds of `ewe_sandbox` on the client and the Linux host.
+[Enroll the Linux host](how-to-enroll-a-linux-host.md) and save it as `baremetal`.
+The client checks the host architecture before it prepares the upload.
+
+## Deploy a project directory
+
+Put a `Sandboxfile` and the files it uses in the same project directory.
+Use a base image that the host can open. Declare the startup command with
+`CMD`. Give the command an argument list in JSON format.
+
+```sh
+ewe_sandbox deploy --host baremetal --name my-app ./my-app
+ewe_sandbox exec --host baremetal --name my-app -- /bin/sh -c 'uname -m'
+ewe_sandbox stop --host baremetal --name my-app
+```
+
+Use the name again to select the same deployment. If more than one saved host
+has that name, pass `--host` to select one. A new name with no saved route
+uses the local host if you omit `--host`.
+
+The command reports verification, kernel download progress, and activation status on standard error.
+The result appears after the host makes the workload ready.
+To limit transfer and activation to a fixed time, give the limit in seconds.
+
+```sh
+ewe_sandbox deploy --host baremetal --name my-app --timeout 300 ./my-app
+```
+
+A heartbeat shows that the host is connected during preparation.
+A download that stops making progress ends with an error.
+
+For a project with a `Kernelfile`, provide compatible guest build outputs or
+run the command from a Linux client with the configured image and kernel
+builders. You can also build on another machine and transfer the prebuilt files.
+
+## Read the published service
+
+Set `EXPOSE` to the port that the program uses inside the guest.
+Start the service on an address reachable from the guest network.
+Use Firecracker on the enrolled host for this preview workflow.
+
+```sh
+ewe_sandbox deploy --host baremetal --name my-app ./my-app
+ewe_sandbox deploy fetch --host baremetal --name my-app /
+ewe_sandbox stop --host baremetal --name my-app
+```
+
+Fetch sends a Hypertext Transfer Protocol (HTTP) GET through the saved host connection.
+It writes the successful response body to standard output.
+The guest listening port remains private to the host and guest.
+
+## Deploy prebuilt files
+
+For a prebuilt program archive, place `Sandboxfile`, the program files, and
+`manifest.json` at the archive root. Set the JSON field `arch` to
+`"x86_64"` or `"aarch64"`. Use a gzip-compressed tar archive.
+
+```sh
+ewe_sandbox deploy --host baremetal --name my-app ./my-app.tar.gz
+```
+
+For a prebuilt guest, use an ext4 root disk and a matching Linux kernel.
+Use the guest's `Sandboxfile`. An adjacent portable build record supplies
+additional checks when available.
+
+```sh
+ewe_sandbox deploy --host baremetal --name my-guest \
+  --rootfs ./guest.ext4 --kernel ./vmlinux --file ./Sandboxfile
+ewe_sandbox exec --host baremetal --name my-guest -- /bin/sh -c 'uname -r; cat /etc/alpine-release'
+ewe_sandbox stop --host baremetal --name my-guest
+ewe_sandbox list --host baremetal
+```
+
+All inputs are paths on the client. The host stages and verifies the uploaded
+bytes in its own filesystem. For this workflow, a host must have a compatible
+driver and permission to start it.
+
+Rust applications can call the [async deploy operation](../../src/native/workload.rs).
+Provide the client input filesystem and private staging filesystem to this call.
+
+## Replace a named workload
+
+Run the same command with the same name and the new input.
+An identical guest upload keeps the active sandbox identifier.
+A changed guest disk creates a new identifier after the guest and its published service are ready.
+A failed activation preserves the previous service.
+
+```sh
+ewe_sandbox deploy --host baremetal --name my-app ./my-app
+ewe_sandbox deploy fetch --host baremetal --name my-app /
+```
+
+## Verification
+
+The [virtual filesystem test](../../tests/workload_client/mod.rs) checks transfer
+between separate client and host roots through the public deployment operation.
+It compares staged guest bytes with their original digests. It also checks an
+incompatible target, a corrupt upload, and an incomplete upload.
+
+A service that starts the native listener can set its upload filesystem with
+`NativeWorkloads::with_staging`. Program archives stream from that filesystem.
+A guest disk and kernel get native paths only when the driver needs them.
+
+The [native listener test](../../tests/serve/workload_staging.rs) sends an upload to an in-memory host filesystem.
+It checks the staged digests and verifies that native files appear during activation.
+It also checks cleanup after an interrupted upload and a failed driver launch.
+
+A physical Firecracker check on Dark Tower used independent client and host
+directories and a Linux release disk and kernel. It reported Linux 6.1.155
+and Alpine 3.22.8. The client used managed Transport Layer Security (TLS) and a saved host name.
+After stop, the isolated host list was empty.
+
+A separate managed TLS run uploaded a Python guest with `EXPOSE`. Run this
+command twice to repeat its service check. The response identifies Alpine 3.25.0.
+
+```sh
+ewe_sandbox deploy fetch --host f04-tower --name f04-fetch-python /os-release
+```
+
+Both response bodies matched. The guest stopped and the host list was empty.
+
+A Python project directory passed the managed TLS check on Dark Tower.
+The project sent its `Sandboxfile` and `server.py` from a separate client directory.
+Two `deploy fetch` calls returned the text from the uploaded program.
+The sandbox stopped and the host list was empty.
+
+### Two-machine preview
+
+The client ran in a Linux AMD64 Ubuntu 24.04 container on an Apple Silicon Mac.
+The Mac ran macOS 27.2.1 and OrbStack 2.2.5. The operator used the matched Arch Linux runtime.
+Dark Tower ran Firecracker on Linux AMD64. The client used a saved host over managed TLS.
+
+The directory upload sent 404 bytes. The first run timed out while preparing artifacts.
+The retry used a completed default kernel cache entry from a successful preview.
+The test verified the kernel digest before it copied that entry into the isolated cache.
+The retry returned `F04 program from the Mac filesystem` through `deploy fetch`.
+[Cold default-kernel timeout](https://github.com/ewe-studios/ewe_platform/issues/1753)
+
+The explicit guest upload sent 28,850,034 bytes. The guest reported Linux 6.1.155 and Alpine 3.25.0.
+The client rejected an incompatible Arm64 kernel before upload.
+Both sandboxes stopped cleanly. Each host returned an empty list after stop.
+
+The streamed activation retry uses the same two-machine layout with an empty kernel cache.
+Dark Tower downloads and verifies the 44,279,576-byte default kernel.
+The client receives download progress and a heartbeat after 209 seconds.
+The authenticated service returns the expected response. Stop leaves an empty list.
+
+The native macOS operator check remains open. Its build waits for the shared Cargo target lock.

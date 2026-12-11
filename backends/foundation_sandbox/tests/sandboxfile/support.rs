@@ -18,7 +18,7 @@ use foundation_sandbox::native::images::registry::RegistryOptions;
 use foundation_sandbox::native::images::sandboxfile::Sandboxfile;
 use foundation_sandbox::native::images::ImageStore;
 use foundation_sandbox::shared::control::testing::{
-    in_memory_connector, FakeHostFs, FakeProcessSpawner, ScriptedSlave, SimDriver,
+    in_memory_connector, FakeProcessSpawner, ScriptedSlave, SimDriver,
 };
 use foundation_sandbox::shared::control::{
     ManagerConfig, MemoryRecordStore, SandboxManager, SandboxProvider,
@@ -145,6 +145,10 @@ impl Harness {
     /// A harness over `directory`, with or without a guest network.
     fn in_dir(directory: &Path, network_host: bool, owned: Option<TempDir>) -> Self {
         let (ctx, _clock) = crate::control::support::ctx(0x14);
+        ctx.store(
+            foundation_nativeapis::native::vfs::NativeFs::for_host(directory)
+                .expect("the native file scope"),
+        );
         let capabilities = Capabilities {
             rootfs_directory: true,
             rootfs_ext4: true,
@@ -189,7 +193,7 @@ impl Harness {
                 // blank image. The path above is `/bin/sh`, and the fake child
                 // must exit at once.
                 let spawner = Arc::new(FakeProcessSpawner::new());
-                spawner.with_program_output(FakeHostFs::new(), "sh", "");
+                spawner.with_native_probe_output("sh", |_| Ok(()));
                 spawner
             },
             fs: Arc::new(NativeFs),

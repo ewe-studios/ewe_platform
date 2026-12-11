@@ -80,7 +80,7 @@ pub(crate) fn register(set: &mut TaskSet) -> TaskResult {
         "Validate the manifest schema, fixtures, and consumer copies",
         run,
     )?;
-    Ok(())
+    set.expose("manifest-contract", &["manifest-contract"])
 }
 
 async fn run(_ctx: TaskContext, args: ManifestContract) -> TaskResult {

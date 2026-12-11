@@ -97,22 +97,18 @@ impl RecordWriter for RecordingWriter {
     }
 }
 
-/// A DO storage whose record writes wait forever after the test arms it.
+/// A DO storage that can pause updates after the initial record is saved.
 struct SwitchStorage {
     values: MemoryDoStorage,
-    hang: AtomicBool,
+    hang_after_reservation: bool,
 }
 
 impl SwitchStorage {
     fn new() -> Self {
         Self {
             values: MemoryDoStorage::new(),
-            hang: AtomicBool::new(false),
+            hang_after_reservation: false,
         }
-    }
-
-    fn hang(&self) {
-        self.hang.store(true, Ordering::SeqCst);
     }
 }
 
@@ -123,7 +119,7 @@ impl DoStorage for SwitchStorage {
     }
 
     fn put(&self, key: &str, value: Vec<u8>) -> BoxFuture<'_, SandboxResult<()>> {
-        if key == SANDBOX_KEY && self.hang.load(Ordering::SeqCst) {
+        if key == SANDBOX_KEY && self.hang_after_reservation && self.values.value(key).is_some() {
             return Box::pin(std::future::pending());
         }
         self.values.insert(key, value);
@@ -239,7 +235,10 @@ fn planner(
 #[test]
 fn the_create_task_never_awaits_the_store() {
     let h = Harness::new(97, true, false);
-    let storage = Arc::new(SwitchStorage::new());
+    let storage = Arc::new(SwitchStorage {
+        hang_after_reservation: true,
+        ..SwitchStorage::new()
+    });
     let writer = Arc::new(RecordingWriter::hanging());
     let planner = planner(&h, &storage, Arc::clone(&writer));
     let service = ControlService::new(planner.sandboxes(), support::limits());
@@ -249,11 +248,7 @@ fn the_create_task_never_awaits_the_store() {
         Request::new(CreateRequest { spec: spec() }),
     ))
     .expect("the create stream opens");
-    // Every record write now waits forever, as a Durable Object promise does.
-    // The host writes the first record on its own async task before the stream
-    // starts; the create task must not await any later write.
-    storage.hang();
-
+    // Polling the response reserves the initial record. Later writes never finish.
     let drain = Box::pin(futures::StreamExt::collect::<Vec<_>>(response));
     let events = match block_on(select(drain, Box::pin(watchdog(Duration::from_secs(10))))) {
         Either::Left((events, _)) => events,
@@ -262,6 +257,10 @@ fn the_create_task_never_awaits_the_store() {
     assert!(
         matches!(events.last(), Some(Ok(CreateEvent::Created(_)))),
         "the create task reached the created state: {events:?}"
+    );
+    assert!(
+        storage.values.value(SANDBOX_KEY).is_some(),
+        "the host saved the reservation"
     );
     assert!(
         writer.flushed().is_empty(),

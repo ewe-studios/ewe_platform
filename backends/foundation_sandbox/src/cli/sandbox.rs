@@ -11,7 +11,7 @@
     reason = "the program entry and its helpers take ownership of the parsed arguments"
 )]
 
-use std::io::{IsTerminal as _, Read as _, Write as _};
+use std::io::{BufRead as _, BufReader, IsTerminal as _, Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::str::FromStr as _;
 use std::sync::Arc;
@@ -19,6 +19,8 @@ use std::sync::Arc;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use foundation_context::Ctx;
 use foundation_http::ShutdownSignal;
+use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_nativeapis::shared::vfs::OpenMode;
 use foundation_nativeapis::signal::{signal_task, SignalEvent, SignalKind};
 use futures::{FutureExt as _, StreamExt as _};
 
@@ -301,10 +303,20 @@ pub enum CreateTarget {
     /// Start a child of an existing nested host.
     Nested(CreateRequestArgs),
     /// Select a Cloudflare execution target.
+    #[command(args_conflicts_with_subcommands = true)]
     Cloudflare {
+        /// Name of a new personal control plane.
+        #[arg(long)]
+        name: Option<String>,
+        /// Exact initial Access email address.
+        #[arg(long)]
+        email: Option<String>,
+        /// Project root that contains the personal deployment plan.
+        #[arg(long, default_value = ".")]
+        project_root: PathBuf,
         /// The execution target of the Cloudflare control plane.
         #[command(subcommand)]
-        target: CloudflareCreateTarget,
+        target: Option<CloudflareCreateTarget>,
     },
 }
 
@@ -316,16 +328,17 @@ pub enum CloudflareCreateTarget {
 }
 
 impl CreateTarget {
-    fn into_request(self) -> (DriverId, CreateRequestArgs) {
-        match self {
+    fn into_request(self) -> Option<(DriverId, CreateRequestArgs)> {
+        Some(match self {
             Self::Firecracker(args) => (DriverId::Firecracker, args),
             Self::Libkrun(args) => (DriverId::Libkrun, args),
             Self::Docker(args) => (DriverId::Docker, args),
             Self::Nested(args) => (DriverId::Nested, args),
             Self::Cloudflare {
-                target: CloudflareCreateTarget::Container(args),
+                target: Some(CloudflareCreateTarget::Container(args)), ..
             } => (DriverId::CloudflareContainer, args),
-        }
+            Self::Cloudflare { target: None, .. } => return None,
+        })
     }
 }
 
@@ -753,6 +766,7 @@ async fn run_command(ctx: Ctx, args: RunArgs, limits: SandboxLimits) -> i32 {
     let local = local || (args.connect.host.is_none() && args.connect.uses_named_route(&ctx));
     let provider = if local {
         local_manager(&ctx, None)
+            .await
             .map(|manager| -> Arc<dyn SandboxProvider> { manager })
             .map_err(|error| failure(&error))
     } else {
@@ -834,14 +848,21 @@ fn parse_slave_registration(
 
 async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 {
     use crate::native::diagnostics::{ServerLog, ServerLogConfig};
-    let root = crate::native::host::SandboxPaths::discover(|key| std::env::var(key).ok()).root;
+    let root = crate::native::host::SandboxPaths::root_from_env(|key| std::env::var(key).ok());
+    let Some(files) = ctx.get::<NativeFs>() else {
+        eprintln!("ewe_sandbox: the host filesystem is not available");
+        return EXIT_FAILURE;
+    };
     let log = match ServerLog::open(
+        &files,
         &root,
         ServerLogConfig {
             level: args.log_level,
             ..Default::default()
         },
-    ) {
+    )
+    .await
+    {
         Ok(log) => log,
         Err(error) => {
             eprintln!(
@@ -851,16 +872,17 @@ async fn serve_command(ctx: Ctx, args: ServeArgs, limits: SandboxLimits) -> i32 
             return EXIT_FAILURE;
         }
     };
-    log.event(tracing::Level::INFO, "startup", "begin");
+    log.event(tracing::Level::INFO, "startup", "begin").await;
     ctx.store(log.clone());
     if args.slave_log_level != tracing::level_filters::LevelFilter::DEBUG {
         ctx.store(crate::native::SlaveLogLevel(args.slave_log_level));
     }
     let code = serve_with_log(ctx, args, limits, &log).await;
     if code == 0 {
-        log.event(tracing::Level::INFO, "shutdown", "complete");
+        log.event(tracing::Level::INFO, "shutdown", "complete")
+            .await;
     } else {
-        log.event(tracing::Level::ERROR, "serve", code);
+        log.event(tracing::Level::ERROR, "serve", code).await;
     }
     code
 }
@@ -878,7 +900,8 @@ async fn serve_with_log(
                 tracing::Level::ERROR,
                 "configuration",
                 "invalid listen address",
-            );
+            )
+            .await;
             return code;
         }
     };
@@ -891,17 +914,12 @@ async fn serve_with_log(
     if let Err(code) = configure_host_slave(&ctx) {
         return code;
     }
-    let manager = match serve_manager(&ctx, &args) {
+    let manager = match serve_manager(&ctx, &args).await {
         Ok(manager) => manager,
         Err(code) => return code,
     };
-    if let Err(error) = manager.restore().await {
-        log.event(
-            tracing::Level::ERROR,
-            "restore",
-            error.current_context().variant_name(),
-        );
-        eprintln!("agent_sandbox: the restore failed: {error}");
+    if let Err(code) = restore_serve_manager(&ctx, &manager, &limits, log).await {
+        return code;
     }
     for registration in args.slaves {
         if let Err(error) = registration
@@ -912,7 +930,8 @@ async fn serve_with_log(
                 tracing::Level::ERROR,
                 "slave_registration",
                 "registration failed",
-            );
+            )
+            .await;
             return failure(&error);
         }
     }
@@ -928,7 +947,8 @@ async fn serve_with_log(
     let bound = match bound {
         Ok(bound) => bound,
         Err(error) => {
-            log.event(tracing::Level::ERROR, "bind", "listener bind failed");
+            log.event(tracing::Level::ERROR, "bind", "listener bind failed")
+                .await;
             return report_bind_error(&listen, &error);
         }
     };
@@ -937,7 +957,7 @@ async fn serve_with_log(
         Ok(publication) => publication,
         Err(code) => return code,
     };
-    log.event(tracing::Level::INFO, "listener", &listen);
+    log.event(tracing::Level::INFO, "listener", &listen).await;
     match bound.local_addr() {
         Some(addr) if uses_tls => eprintln!("agent_sandbox: listening on https://{addr}"),
         Some(addr) => eprintln!("agent_sandbox: listening on tcp:{addr}"),
@@ -948,7 +968,8 @@ async fn serve_with_log(
     let served = match start_bound(ctx, control, bound, security.auth, limits) {
         Ok(done) => Some(wait_for_server(done, signals, &shutdown).await),
         Err(error) => {
-            log.event(tracing::Level::ERROR, "start", "control server failed");
+            log.event(tracing::Level::ERROR, "start", "control server failed")
+                .await;
             eprintln!("agent_sandbox: {error}");
             None
         }
@@ -963,7 +984,8 @@ async fn serve_with_log(
     let Some(served) = served else {
         return EXIT_FAILURE;
     };
-    log.event(tracing::Level::TRACE, "cleanup", "stop live sandboxes");
+    log.event(tracing::Level::TRACE, "cleanup", "stop live sandboxes")
+        .await;
     stop_live_sandboxes(manager.as_ref()).await;
     if served.is_err() {
         eprintln!("agent_sandbox: the control server exited without a result");
@@ -1004,7 +1026,7 @@ async fn serve_security(
     log: &crate::native::diagnostics::ServerLog,
 ) -> Result<ServeSecurity, i32> {
     #[cfg(not(all(feature = "native-lan", feature = "deploy-cloudflare-cli")))]
-    let _ = (ctx, limits);
+    let _ = limits;
     #[cfg(feature = "deploy-cloudflare-cli")]
     let publish_identity = args.listen.is_none() || ctx.get::<NamedRoutes>().is_some();
     #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
@@ -1015,7 +1037,8 @@ async fn serve_security(
                 tracing::Level::ERROR,
                 "tls",
                 "listener credentials or endpoint unavailable",
-            );
+            )
+            .await;
             return Err(code);
         }
     };
@@ -1026,14 +1049,22 @@ async fn serve_security(
     let auth = if uses_tls {
         None
     } else {
-        match serve_auth(listen, args.token_file.as_deref()) {
+        match serve_auth(
+            ctx,
+            listen,
+            args.token_file.as_deref(),
+            limits.max_error_message,
+        )
+        .await
+        {
             Ok(auth) => auth,
             Err(code) => {
                 log.event(
                     tracing::Level::ERROR,
                     "authentication",
                     "cannot load listener credential",
-                );
+                )
+                .await;
                 return Err(code);
             }
         }
@@ -1074,7 +1105,72 @@ async fn publish_local_listener(
     Ok(publication)
 }
 
-fn serve_manager(
+async fn restore_serve_manager(
+    ctx: &Ctx,
+    manager: &crate::shared::control::SandboxManager,
+    limits: &SandboxLimits,
+    log: &crate::native::diagnostics::ServerLog,
+) -> Result<(), i32> {
+    if let Err(error) = manager.restore().await {
+        log.event(
+            tracing::Level::ERROR,
+            "restore",
+            error.current_context().variant_name(),
+        )
+        .await;
+        eprintln!("agent_sandbox: the restore failed: {error}");
+    }
+    #[cfg(feature = "workload-delivery")]
+    if let Err(error) = restore_workload_selection(ctx, manager, limits).await {
+        log.event(
+            tracing::Level::ERROR,
+            "restore_workload",
+            error.current_context().variant_name(),
+        )
+        .await;
+        return Err(failure(&error));
+    }
+    #[cfg(not(feature = "workload-delivery"))]
+    let _ = (ctx, limits);
+    Ok(())
+}
+
+#[cfg(feature = "workload-delivery")]
+async fn restore_workload_selection(
+    ctx: &Ctx,
+    manager: &crate::shared::control::SandboxManager,
+    limits: &SandboxLimits,
+) -> crate::shared::error::SandboxResult<()> {
+    use crate::native::workload_receive::NativeWorkloads;
+
+    let host = crate::shared::host::SandboxHost::from_ctx(ctx)?;
+    let files = ctx
+        .get::<NativeFs>()
+        .ok_or(SandboxError::HostNotConfigured)?;
+    files
+        .create_directory_tree_async(host.config.cache_dir.clone(), 0o700)
+        .await
+        .map_err(|error| SandboxError::Io {
+            op: "open workload artifact storage".to_string(),
+            message: error.to_string(),
+        })?;
+    let storage = files
+        .scope_directory_async(host.config.cache_dir.clone())
+        .await
+        .map_err(|error| SandboxError::Io {
+            op: "scope workload artifact storage".to_string(),
+            message: error.to_string(),
+        })?;
+    let workloads = Arc::new(NativeWorkloads::new(
+        storage,
+        host.config.artifact_limits.clone(),
+    ));
+    workloads.restore(ctx, manager, limits).await?;
+    drop(ctx.insert(workloads));
+    Ok(())
+}
+
+async fn serve_manager(
     ctx: &Ctx,
     args: &ServeArgs,
 ) -> Result<Arc<crate::shared::control::SandboxManager>, i32> {
@@ -1093,6 +1189,7 @@ fn serve_manager(
         );
     }
     crate::native::host::local_manager_configured(ctx, order, config)
+        .await
         .map_err(|error| failure(&error))
 }
 
@@ -1196,8 +1293,8 @@ async fn prepare_tls(
     let token = crate::project_deploy::tasks::read_private_token(token, maximum)
         .await
         .map_err(|_| usage("the TLS token file must be private and contain a token"))?;
-    let certificates = read_pem_file(cert, maximum, false).await?;
-    let private_key = zeroize::Zeroizing::new(read_pem_file(key, maximum, true).await?);
+    let certificates = read_pem_file(ctx, cert, maximum, false).await?;
+    let private_key = zeroize::Zeroizing::new(read_pem_file(ctx, key, maximum, true).await?);
     let identity = load_serve_identity(ctx).await?;
     let config = TlsControl::from_pem(certificates, private_key, token, identity)
         .map_err(|error| usage(&error.to_string()))?;
@@ -1291,11 +1388,13 @@ async fn invite_command(ctx: Ctx, args: InviteArgs, limits: SandboxLimits) -> i3
 }
 
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
-async fn read_pem_file(path: &Path, maximum: usize, private: bool) -> Result<Vec<u8>, i32> {
-    use foundation_nativeapis::native::vfs::NativeFs;
-    use foundation_nativeapis::shared::vfs::{
-        AsyncVfsFile, AsyncVfsFileSystem, OpenMode, VfsFileType,
-    };
+async fn read_pem_file(
+    ctx: &Ctx,
+    path: &Path,
+    maximum: usize,
+    private: bool,
+) -> Result<Vec<u8>, i32> {
+    use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, VfsFileType};
 
     let invalid = || usage(&format!("cannot read the TLS file {}", path.display()));
     let parent = path
@@ -1306,7 +1405,13 @@ async fn read_pem_file(path: &Path, maximum: usize, private: bool) -> Result<Vec
         .file_name()
         .and_then(std::ffi::OsStr::to_str)
         .ok_or_else(invalid)?;
-    let root = NativeFs::new(parent).map_err(|_| invalid())?;
+    let filesystem = ctx
+        .get::<NativeFs>()
+        .ok_or_else(|| failure(&SandboxError::HostNotConfigured.into()))?;
+    let root = filesystem
+        .scope_directory_async(parent.to_path_buf())
+        .await
+        .map_err(|_| invalid())?;
     let file = root
         .open_async(format!("/{leaf}"), OpenMode::Read)
         .await
@@ -1368,11 +1473,28 @@ fn serve_error_text(listen: &ListenAddress, raw: &str) -> String {
 
 /// `create`: one sandbox, remote only.
 async fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i32 {
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    {
+        let mut args = args;
+        args.target = match args.target.take().map(|target| *target) {
+            Some(CreateTarget::Cloudflare { target: None, name, email, project_root }) => {
+                return super::personal_worker::create(ctx, name, email, project_root, limits)
+                    .await;
+            }
+            target => target.map(Box::new),
+        };
+        create_sandbox_command(ctx, args, limits).await
+    }
+    #[cfg(not(feature = "deploy-cloudflare-cli"))]
+    create_sandbox_command(ctx, args, limits).await
+}
+
+async fn create_sandbox_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i32 {
     let (target, request) = match args.target {
-        Some(target) => {
-            let (driver, request) = (*target).into_request();
-            (Some(driver), request)
-        }
+        Some(target) => match (*target).into_request() {
+            Some((driver, request)) => (Some(driver), request),
+            None => return usage("personal Cloudflare provisioning requires a native operator build"),
+        },
         None => (
             None,
             CreateRequestArgs {
@@ -1433,11 +1555,16 @@ async fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i3
                 }
                 Err(error) => {
                     if local {
-                        let paths = crate::native::host::SandboxPaths::discover(|key| {
+                        use foundation_nativeapis::shared::vfs::{dynfs::DynFs, VfsFileType};
+                        let root = crate::native::host::SandboxPaths::root_from_env(|key| {
                             std::env::var(key).ok()
                         });
-                        let path = crate::native::diagnostics::ServerLog::path(&paths.root);
-                        if path.is_file() {
+                        let path = crate::native::diagnostics::ServerLog::path(&root);
+                        let has_log = ctx.get::<DynFs>().is_some_and(|fs| {
+                            fs.stat(&path.to_string_lossy())
+                                .is_ok_and(|entry| entry.file_type == VfsFileType::Regular)
+                        });
+                        if has_log {
                             eprintln!("agent_sandbox: local control log {}", path.display());
                         }
                     }
@@ -1631,7 +1758,7 @@ async fn doctor_command(ctx: Ctx, args: DoctorArgs, limits: SandboxLimits) -> i3
         Some(Ok(order)) => Some(order),
         None => None,
     };
-    let manager = match local_manager(&ctx, order) {
+    let manager = match local_manager(&ctx, order).await {
         Ok(manager) => manager,
         Err(error) => return failure(&error),
     };
@@ -1757,7 +1884,7 @@ async fn image_import(ctx: &Ctx, args: ImageImportArgs, max_password_bytes: usiz
             Err(error) => return usage(&error.to_string()),
         };
         let (auth, helpers) =
-            match registry_auth(&args, &reference.registry, max_password_bytes).await {
+            match registry_auth(ctx, &args, &reference.registry, max_password_bytes).await {
                 Ok(auth) => auth,
                 Err(code) => return code,
             };
@@ -1775,7 +1902,7 @@ async fn image_import(ctx: &Ctx, args: ImageImportArgs, max_password_bytes: usiz
         Err(error) => return failure(&error),
     };
     let store = ImageStore::new(ctx.clone(), host.clone());
-    let manager = match local_manager(ctx, None) {
+    let manager = match local_manager(ctx, None).await {
         Ok(manager) => manager,
         Err(error) => return failure(&error),
     };
@@ -1841,6 +1968,7 @@ async fn import_report(
 /// names a credential helper, which this command does not run.
 #[cfg(all(unix, feature = "images"))]
 async fn registry_auth(
+    ctx: &Ctx,
     args: &ImageImportArgs,
     host: &str,
     max_password_bytes: usize,
@@ -1861,7 +1989,7 @@ async fn registry_auth(
     if args.password_stdin {
         return Err(usage("--password-stdin needs --username"));
     }
-    Ok(docker_auth(host))
+    docker_auth(ctx, host).await
 }
 
 /// The password from standard input, without its line break.
@@ -1897,14 +2025,25 @@ async fn password_from_stdin(max_bytes: usize) -> Result<Secret, i32> {
 
 /// The credentials of `host` from the Docker configuration file.
 #[cfg(all(unix, feature = "images"))]
-fn docker_auth(host: &str) -> (Option<RegistryAuth>, bool) {
+async fn docker_auth(ctx: &Ctx, host: &str) -> Result<(Option<RegistryAuth>, bool), i32> {
     let Some(path) = docker_config_path() else {
-        return (None, false);
+        return Ok((None, false));
     };
-    let Ok(text) = std::fs::read_to_string(&path) else {
-        return (None, false);
+    let files = ctx
+        .get::<NativeFs>()
+        .ok_or_else(|| failure(&SandboxError::HostNotConfigured.into()))?;
+    let Ok(file) = files.open_path_async(path, OpenMode::Read).await else {
+        return Ok((None, false));
     };
-    docker_auth_from_config(&text, host)
+    let Ok(config) = file
+        .read_with_async(|input| {
+            serde_json::from_reader(BufReader::new(input)).map_err(std::io::Error::other)
+        })
+        .await
+    else {
+        return Ok((None, false));
+    };
+    Ok(docker_auth_values(&config, host))
 }
 
 /// The path of the Docker configuration file.
@@ -1951,11 +2090,16 @@ struct DockerConfigFile {
 #[cfg(all(unix, feature = "images"))]
 #[must_use]
 pub fn docker_auth_from_config(text: &str, host: &str) -> (Option<RegistryAuth>, bool) {
-    use base64::prelude::{Engine as _, BASE64_STANDARD};
-
     let Ok(config) = serde_json::from_str::<DockerConfigFile>(text) else {
         return (None, false);
     };
+    docker_auth_values(&config, host)
+}
+
+#[cfg(all(unix, feature = "images"))]
+fn docker_auth_values(config: &DockerConfigFile, host: &str) -> (Option<RegistryAuth>, bool) {
+    use base64::prelude::{Engine as _, BASE64_STANDARD};
+
     let helper_present = config.creds_store.is_some() || !config.cred_helpers.is_empty();
     let entry = docker_host_keys(host)
         .iter()
@@ -2011,7 +2155,10 @@ async fn image_build(ctx: &Ctx, args: ImageBuildArgs) -> i32 {
         no_cache: args.no_cache,
         ..BuildOptions::default()
     };
-    let text = match read_build_file(&file_path, options.limits.max_file_bytes) {
+    let Some(files) = ctx.get::<NativeFs>() else {
+        return failure(&SandboxError::HostNotConfigured.into());
+    };
+    let text = match read_build_file(&files, &file_path, options.limits.max_file_bytes).await {
         Ok(text) => text,
         Err(code) => return code,
     };
@@ -2027,7 +2174,7 @@ async fn image_build(ctx: &Ctx, args: ImageBuildArgs) -> i32 {
         Err(error) => return failure(&error),
     };
     let store = ImageStore::new(ctx.clone(), host.clone());
-    let manager = match local_manager(ctx, None) {
+    let manager = match local_manager(ctx, None).await {
         Ok(manager) => manager,
         Err(error) => return failure(&error),
     };
@@ -2075,22 +2222,21 @@ async fn image_build(ctx: &Ctx, args: ImageBuildArgs) -> i32 {
 
 /// Reads a build file, within the configured size limit.
 #[cfg(all(unix, feature = "images"))]
-fn read_build_file(path: &Path, max_bytes: u64) -> Result<String, i32> {
-    let metadata = std::fs::metadata(path).map_err(|error| {
-        eprintln!("agent_sandbox: {}: {error}", path.display());
-        EXIT_FAILURE
-    })?;
-    if metadata.len() > max_bytes {
+async fn read_build_file(files: &NativeFs, path: &Path, max_bytes: u64) -> Result<String, i32> {
+    let bytes = files
+        .read_file_prefix_async(path.to_path_buf(), max_bytes.saturating_add(1))
+        .await
+        .map_err(|error| {
+            eprintln!("agent_sandbox: {}: {error}", path.display());
+            EXIT_FAILURE
+        })?;
+    if bytes.len() as u64 > max_bytes {
         eprintln!(
             "agent_sandbox: {} is larger than the limit {max_bytes} bytes",
             path.display()
         );
         return Err(EXIT_FAILURE);
     }
-    let bytes = std::fs::read(path).map_err(|error| {
-        eprintln!("agent_sandbox: {}: {error}", path.display());
-        EXIT_FAILURE
-    })?;
     String::from_utf8(bytes).map_err(|_| {
         eprintln!("agent_sandbox: {} is not valid UTF-8 text", path.display());
         EXIT_FAILURE
@@ -2253,7 +2399,7 @@ fn parse_cmd(value: Option<&str>) -> Result<Option<Vec<String>>, i32> {
 /// that names no local image stays a Docker container image name, so the
 /// Docker driver of feature 10 keeps working (feature 13, section 6.5).
 #[cfg(all(unix, feature = "images"))]
-fn local_image_reference(ctx: &Ctx, value: &str, local: bool) -> Option<ImageRef> {
+async fn local_image_reference(ctx: &Ctx, value: &str, local: bool) -> Option<ImageRef> {
     if !local {
         return None;
     }
@@ -2264,12 +2410,13 @@ fn local_image_reference(ctx: &Ctx, value: &str, local: bool) -> Option<ImageRef
     } else {
         ImageRef::Tag(value.to_string())
     };
-    store.has(&reference).then_some(reference)
+    store.has(&reference).await.then_some(reference)
 }
 
 /// A build without the image feature has no local image.
 #[cfg(not(all(unix, feature = "images")))]
-fn local_image_reference(
+#[allow(clippy::unused_async, reason = "matches the image-enabled entry point")]
+async fn local_image_reference(
     _ctx: &Ctx,
     _value: &str,
     _local: bool,
@@ -2284,12 +2431,12 @@ fn resolve_connect(args: &ConnectArgs) -> Option<String> {
         .or_else(|| std::env::var(CONNECT_ENV).ok())
 }
 
-#[cfg(feature = "deploy-cloudflare-cli")]
 async fn command_provider(
     ctx: &Ctx,
     args: &HostConnectArgs,
     limits: &SandboxLimits,
 ) -> Result<Arc<dyn SandboxProvider>, i32> {
+    #[cfg(feature = "deploy-cloudflare-cli")]
     if args.uses_named_route(ctx) {
         let client =
             crate::cli::hosts::client(ctx, limits).map_err(|error| named_failure(&error))?;
@@ -2299,16 +2446,7 @@ async fn command_provider(
             .await
             .map_err(|error| named_failure(&error));
     }
-    control_plane(ctx, &args.direct, limits)
-}
-
-#[cfg(not(feature = "deploy-cloudflare-cli"))]
-fn command_provider(
-    ctx: &Ctx,
-    args: &HostConnectArgs,
-    limits: &SandboxLimits,
-) -> std::future::Ready<Result<Arc<dyn SandboxProvider>, i32>> {
-    std::future::ready(control_plane(ctx, &args.direct, limits))
+    control_plane(ctx, &args.direct, limits).await
 }
 
 async fn select_sandbox(
@@ -2344,7 +2482,7 @@ async fn select_sandbox(
 }
 
 /// The control plane of a call: remote when `--connect` names one, else local.
-fn control_plane(
+async fn control_plane(
     ctx: &Ctx,
     args: &ConnectArgs,
     limits: &SandboxLimits,
@@ -2355,27 +2493,41 @@ fn control_plane(
     let addr = parse_connect(&value).map_err(|error| usage(&error))?;
     let mut client = SandboxRpcClient::connect(ctx.clone(), addr, limits.clone())
         .map_err(|error| failure(&error))?;
-    if let Some(token) = read_token(args.token_file.as_deref())? {
+    if let Some(token) =
+        read_token(ctx, args.token_file.as_deref(), limits.max_error_message).await?
+    {
         client = client.with_token(token);
     }
     Ok(Arc::new(client))
 }
 
 /// The bearer token: the file first, then the environment variable.
-fn read_token(path: Option<&Path>) -> Result<Option<Secret>, i32> {
-    let from_file = if let Some(path) = path {
-        let text = std::fs::read_to_string(path)
+async fn read_token(ctx: &Ctx, path: Option<&Path>, maximum: usize) -> Result<Option<Secret>, i32> {
+    if let Some(path) = path {
+        let files = ctx
+            .get::<NativeFs>()
+            .ok_or_else(|| failure(&SandboxError::HostNotConfigured.into()))?;
+        let file = files
+            .open_path_async(path.to_path_buf(), OpenMode::Read)
+            .await
             .map_err(|error| usage(&format!("the token file {}: {error}", path.display())))?;
-        let line = text.lines().next().unwrap_or("").trim();
+        let text = file
+            .read_with_async(move |input| {
+                let mut line = String::new();
+                let cap = (maximum as u64).saturating_add(1);
+                BufReader::new(input.take(cap)).read_line(&mut line)?;
+                Ok(line)
+            })
+            .await
+            .map_err(|error| usage(&format!("the token file {}: {error}", path.display())))?;
+        if text.len() > maximum {
+            return Err(usage("the token file exceeds the credential size limit"));
+        }
+        let line = text.trim();
         if line.is_empty() {
             return Err(usage("the token file is empty"));
         }
-        Some(Secret::new(line))
-    } else {
-        None
-    };
-    if from_file.is_some() {
-        return Ok(from_file);
+        return Ok(Some(Secret::new(line)));
     }
     match std::env::var(TOKEN_ENV) {
         Ok(value) if !value.trim().is_empty() => Ok(Some(Secret::new(value.trim()))),
@@ -2384,10 +2536,15 @@ fn read_token(path: Option<&Path>) -> Result<Option<Secret>, i32> {
 }
 
 /// The token of a listener: a Unix socket needs none; TCP needs one.
-fn serve_auth(listen: &ListenAddress, token_file: Option<&Path>) -> Result<Option<Secret>, i32> {
+async fn serve_auth(
+    ctx: &Ctx,
+    listen: &ListenAddress,
+    token_file: Option<&Path>,
+    maximum: usize,
+) -> Result<Option<Secret>, i32> {
     match listen {
         ListenAddress::Unix { .. } => Ok(None),
-        ListenAddress::Tcp { .. } => match read_token(token_file)? {
+        ListenAddress::Tcp { .. } => match read_token(ctx, token_file, maximum).await? {
             Some(token) => Ok(Some(token)),
             None => Err(usage(
                 "a TCP listener needs --token-file (or EWE_SANDBOX_TOKEN)",
@@ -2497,7 +2654,7 @@ async fn build_spec(ctx: &Ctx, args: &SpecArgs, root: RootSelection) -> Result<S
     } else if let Some(image) = &args.image {
         // A local image tag or key wins over a Docker container image name.
         let reference =
-            local_image_reference(ctx, image, matches!(root, RootSelection::LocalProcess));
+            local_image_reference(ctx, image, matches!(root, RootSelection::LocalProcess)).await;
         match reference {
             Some(reference) => RootFs::Image(reference),
             None => RootFs::ContainerImage(image.clone()),

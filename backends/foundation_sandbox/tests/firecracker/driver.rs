@@ -7,6 +7,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use crate::driver_files::DriverFiles;
 use foundation_compact::Instant;
 use foundation_context::env::{Env, Timer, TimerFuture};
 use foundation_context::{Clock, Ctx};
@@ -19,7 +20,7 @@ use foundation_sandbox::native::firecracker::driver::{
 use foundation_sandbox::native::firecracker::testing::{ApiCall, FakeFirecrackerApi};
 use foundation_sandbox::native::firecracker::GuestNetworkConfig;
 use foundation_sandbox::native::host::NativeConnector;
-use foundation_sandbox::shared::control::testing::{FakeHostFs, FakeProcessSpawner, ProcessRecord};
+use foundation_sandbox::shared::control::testing::{FakeProcessSpawner, ProcessRecord};
 use foundation_sandbox::shared::driver::{
     CreateProgress, HostReport, SandboxDriver, SlaveEndpoint, StoredRecord, Substrate,
     SubstrateHandle,
@@ -46,6 +47,7 @@ struct ThresholdTimer {
     clock: Arc<SimulatedClock>,
     below: Duration,
     waits: Mutex<Vec<Duration>>,
+    park_next: std::sync::atomic::AtomicBool,
 }
 
 impl ThresholdTimer {
@@ -54,7 +56,13 @@ impl ThresholdTimer {
             clock,
             below,
             waits: Mutex::new(Vec::new()),
+            park_next: std::sync::atomic::AtomicBool::new(false),
         })
+    }
+
+    fn park_preparation_timer(&self) {
+        self.park_next
+            .store(true, std::sync::atomic::Ordering::Relaxed);
     }
 
     fn take_waits(&self) -> Vec<Duration> {
@@ -69,7 +77,11 @@ impl Timer for ThresholdTimer {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push(wait);
-        if wait <= self.below {
+        if !self
+            .park_next
+            .swap(false, std::sync::atomic::Ordering::Relaxed)
+            && wait <= self.below
+        {
             Box::pin(async {})
         } else {
             Box::pin(std::future::pending())
@@ -92,8 +104,8 @@ fn sim_ctx(seed: u64, below: Duration) -> (Ctx, Arc<SimulatedClock>, Arc<Thresho
 }
 
 /// A host file system with the programs and files that a launch needs.
-fn seeded_fs() -> FakeHostFs {
-    let fs = FakeHostFs::new();
+fn seeded_fs() -> DriverFiles {
+    let fs = DriverFiles::new();
     fs.insert_file("/bin/firecracker", b"firecracker");
     fs.insert_file("/bin/agent_sandbox-x86_64", b"slave-bytes");
     fs.insert_file("/kernel", b"kernel");
@@ -138,17 +150,24 @@ impl SlaveConnector for FailingConnector {
 /// Stores a `SandboxHost` of the fake parts in `ctx`.
 fn install_host(
     ctx: &Ctx,
-    fs: &FakeHostFs,
+    fs: &DriverFiles,
     spawner: &FakeProcessSpawner,
     connector: Arc<dyn SlaveConnector>,
 ) {
+    // The artifact store still uses its own fixture during the migration.
+    let artifacts = foundation_sandbox::shared::control::testing::FakeHostFs::new();
+    let slave = std::path::Path::new("/bin/agent_sandbox-x86_64");
+    if let Some(bytes) = fs.file(slave) {
+        artifacts.insert_file(slave, bytes);
+    }
     let host = SandboxHost {
         processes: Arc::new(spawner.clone()),
-        fs: Arc::new(fs.clone()),
+        fs: Arc::new(artifacts),
         connector,
         config: Arc::new(host_config()),
     };
     ctx.store(host);
+    ctx.store(fs.native());
 }
 
 /// A spec with a squashfs root, an explicit kernel and no network.
@@ -387,8 +406,9 @@ fn vmm_exit_early() {
 #[test]
 fn api_never_answers() {
     let _guard = serial();
-    // The boot deadline is 10 s, so the timer answers it at once.
-    let (ctx, _clock, _timer) = sim_ctx(11, Duration::from_secs(11));
+    // Let the native filesystem finish preparation before the API timer fires.
+    let (ctx, _clock, timer) = sim_ctx(11, Duration::from_secs(11));
+    timer.park_preparation_timer();
     let fs = seeded_fs();
     let spawner = FakeProcessSpawner::new();
     install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
@@ -429,9 +449,10 @@ fn await_api_backoff() {
 #[test]
 fn launch_uses_given_deadline() {
     let _guard = serial();
-    // The deadline is 50 ms and the API answers after 100 ms. The timer answers
-    // only the 50 ms wait.
-    let (ctx, _clock, _timer) = sim_ctx(13, Duration::from_millis(60));
+    // The API answers after 100 ms. Let preparation finish, then fire
+    // its 50 ms deadline without waiting for wall time.
+    let (ctx, _clock, timer) = sim_ctx(13, Duration::from_millis(60));
+    timer.park_preparation_timer();
     let fs = seeded_fs();
     let spawner = FakeProcessSpawner::new();
     install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
@@ -615,18 +636,19 @@ fn driver_does_not_call_slave() {
 fn probe_missing_binary() {
     let _guard = serial();
     let (ctx, _clock, _timer) = sim_ctx(19, Duration::from_millis(1));
-    let fs = FakeHostFs::new();
+    let fs = DriverFiles::new();
     fs.insert_file("/bin/agent_sandbox-x86_64", b"slave");
     let spawner = FakeProcessSpawner::new();
     let mut config = host_config();
     config.firecracker_path = Some(PathBuf::from("/bin/missing-firecracker"));
     let host = SandboxHost {
         processes: Arc::new(spawner.clone()),
-        fs: Arc::new(fs.clone()),
+        fs: Arc::new(foundation_sandbox::shared::control::testing::FakeHostFs::new()),
         connector: Arc::new(NativeConnector),
         config: Arc::new(config),
     };
     ctx.store(host);
+    ctx.store(fs.native());
     let driver = FirecrackerDriver::new();
     let report: HostReport = crate::pool::block_on(driver.probe(ctx.clone()));
     assert!(!report.usable);
@@ -644,7 +666,7 @@ fn probe_no_kvm() {
     let (ctx, _clock, _timer) = sim_ctx(20, Duration::from_millis(1));
     let fs = seeded_fs();
     let spawner = FakeProcessSpawner::new();
-    spawner.with_version_output(fs.clone(), "Firecracker v1.15.0\n");
+    spawner.with_native_probe_output(fs.root(), "--version", "Firecracker v1.15.0\n");
     install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
     let driver = FirecrackerDriver::new();
     let report: HostReport = crate::pool::block_on(driver.probe(ctx.clone()));
@@ -693,7 +715,8 @@ fn sweep_removes_dead() {
     fs.insert_file("/state/000000000001/pid", b"999999");
     let spawner = FakeProcessSpawner::new();
     install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
-    sweep_stale_run_dirs(&ctx, &SandboxLimits::default()).expect("the sweep");
+    crate::pool::block_on(sweep_stale_run_dirs(&ctx, &SandboxLimits::default()))
+        .expect("the sweep");
     assert!(!fs.has_dir(std::path::Path::new("/state/000000000001")));
 }
 
@@ -722,7 +745,8 @@ fn sweep_keeps_live() {
         child.pid().to_string().as_bytes(),
     );
     install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
-    sweep_stale_run_dirs(&ctx, &SandboxLimits::default()).expect("the sweep");
+    crate::pool::block_on(sweep_stale_run_dirs(&ctx, &SandboxLimits::default()))
+        .expect("the sweep");
     assert!(
         fs.has_dir(std::path::Path::new("/state/000000000002")),
         "a live process keeps its directory"
@@ -753,7 +777,8 @@ fn sweep_removes_old_without_pid() {
     }
     let spawner = FakeProcessSpawner::new();
     install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
-    sweep_stale_run_dirs(&ctx, &SandboxLimits::default()).expect("the sweep");
+    crate::pool::block_on(sweep_stale_run_dirs(&ctx, &SandboxLimits::default()))
+        .expect("the sweep");
     assert!(!fs.has_dir(std::path::Path::new("/state/000000000003")));
     for directory in [
         "/state/records",
@@ -788,7 +813,7 @@ fn handle_model() {
     let handle = FcHandle::new(
         ctx.clone(),
         Arc::from(child),
-        Arc::new(fs.clone()),
+        Arc::new(fs.native()),
         run_dir(),
         None,
         None,
@@ -840,7 +865,7 @@ fn machine_config_body() {
 
 /// The network interface request leaves `mtu` unset.
 ///
-/// Firecracker 1.15.0, the pinned and minimum release, rejects the unknown
+/// Firecracker 1.15.0, the minimum external release, rejects the unknown
 /// `mtu` field with status 400 (issue #1446). The guest-network helper sets
 /// the TAP MTU, and the guest interface keeps its default.
 #[test]

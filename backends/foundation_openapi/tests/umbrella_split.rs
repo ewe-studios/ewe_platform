@@ -103,3 +103,27 @@ fn existing_native_entries_are_kept_and_rewrite_is_stable() {
         .expect("second rewrite");
     assert_eq!(once, twice, "a second rewrite changes nothing");
 }
+
+#[test]
+fn a_minimal_feature_can_keep_the_generated_shared_module() {
+    let manifest = OLD_MANIFEST.replace(
+        "default = [\"example\"]",
+        "default = [\"example\"]\nminimal = [\"example_shared\", \"example_dns\"]",
+    );
+    let doc = rewrite(&manifest);
+    let features = &doc["features"];
+    for name in ["example", "example_all", "minimal"] {
+        assert!(features[name]
+            .as_array()
+            .expect("feature members")
+            .iter()
+            .any(|value| value.as_str() == Some("example_shared")));
+    }
+    assert_eq!(
+        features["example_shared"]
+            .as_array()
+            .and_then(|values| values.get(0))
+            .and_then(toml_edit::Value::as_str),
+        Some("dep:foundation_cloudflare_types")
+    );
+}

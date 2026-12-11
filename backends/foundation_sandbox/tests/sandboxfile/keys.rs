@@ -2,15 +2,13 @@
 //! hash cases.
 
 use std::path::Path;
-use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use foundation_sandbox::native::host::NativeFs;
+use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_sandbox::native::images::build::keys::{
     base_key, step_key, tree_hash, TreeEntry, TreeKind,
 };
 use foundation_sandbox::native::images::build::steps::plan_add;
-use foundation_sandbox::shared::host::HostFs;
 use foundation_sandbox::shared::limits::BuildLimits;
 use foundation_sandbox::shared::spec::GuestArch;
 
@@ -18,10 +16,17 @@ use super::support::{write_file, TempDir};
 
 /// The tree hash of one context.
 fn hash_of(context: &Path, source: &str) -> String {
-    let fs: Arc<dyn HostFs> = Arc::new(NativeFs);
-    plan_add(&fs, context, source, "/app", None, &BuildLimits::default())
-        .expect("the ADD plan is built")
-        .tree_hash
+    let fs = NativeFs::for_host(".").expect("the native file scope");
+    crate::pool::block_on(plan_add(
+        &fs,
+        context,
+        source,
+        "/app",
+        None,
+        &BuildLimits::default(),
+    ))
+    .expect("the ADD plan is built")
+    .tree_hash
 }
 
 /// Sets the modification time of one file.

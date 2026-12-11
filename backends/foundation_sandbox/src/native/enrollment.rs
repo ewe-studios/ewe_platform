@@ -22,12 +22,12 @@ use foundation_compact::Duration;
 use foundation_connectrpc::{service, ConnectError, ConnectResult, Request, Response, RpcCtx};
 use foundation_context::Ctx;
 use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_nativeapis::shared::vfs::{VfsError, VfsFileType};
 use foundation_netio::native::ssl::rustls::ServerConfig;
 use serde::{Deserialize, Serialize};
 
 use crate::host_client::{FileHostRegistry, HostIdentity};
 use crate::project_deploy::RegistryFiles;
-use crate::shared::host::SandboxHost;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::Secret;
 
@@ -542,25 +542,43 @@ impl ManagedIdentity {
             .trim_start_matches('[')
             .trim_end_matches(']')
             .to_owned();
-        let filesystem = SandboxHost::from_ctx(ctx).map_err(storage)?.fs;
-        filesystem
-            .create_dir_all(state_dir, 0o700)
-            .map_err(storage)?;
-        let trust_dir = state_dir.join(DIRECTORY.trim_start_matches('/'));
-        filesystem
-            .create_dir_all(&trust_dir, 0o700)
-            .map_err(storage)?;
-        let files = NativeFs::new(state_dir).map_err(storage)?;
+        let filesystem = ctx.get::<NativeFs>().ok_or(EnrollmentError::Storage)?;
+        let files = filesystem
+            .open_owned_directory_async(state_dir.to_path_buf(), true, 0o022)
+            .await
+            .map_err(storage)?
+            .ok_or(EnrollmentError::Storage)?;
+        let trust_files = files
+            .open_owned_directory_async(DIRECTORY, true, 0o022)
+            .await
+            .map_err(storage)?
+            .ok_or(EnrollmentError::Storage)?;
+        let trust_dir = trust_files.root().to_path_buf();
         let identity = FileHostRegistry::new(ctx, files.clone())
             .local_identity(ctx)
             .await
             .map_err(storage)?;
-        let new_root = ctx.get::<super::local_tls::LocalTlsRoot>().filter(|root| {
-            root.root().join("state") == state_dir && !filesystem.exists(&trust_dir.join(RECORD))
-        });
+        let mut new_root = ctx
+            .get::<super::local_tls::LocalTlsRoot>()
+            .filter(|root| root.root().join("state") == state_dir);
+        if new_root.is_some() {
+            match trust_files
+                .symlink_metadata_async(format!("/{RECORD}"))
+                .await
+            {
+                Ok(metadata) if metadata.file_type == VfsFileType::Regular => new_root = None,
+                Ok(_) => return Err(EnrollmentError::Storage),
+                Err(error) => match error.current_context() {
+                    VfsError::Io { source } if source.kind() == std::io::ErrorKind::NotFound => {}
+                    VfsError::NotFound { .. } => {}
+                    _ => return Err(EnrollmentError::Storage),
+                },
+            }
+        }
         let (files, identity_directory) = if let Some(root) = new_root {
             let scoped = root
                 .filesystem(ctx, true)
+                .await
                 .map_err(storage)?
                 .ok_or(EnrollmentError::Endpoint)?;
             (scoped, super::local_tls::DIRECTORY)

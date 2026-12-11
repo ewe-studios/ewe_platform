@@ -571,3 +571,13 @@ So `depends_on` of this feature is 00, 01, 05, 07 and 77.
 ---
 
 _Created: 2026-10-19_
+
+### Approved authenticated container ingress
+
+The native agent accepts an explicit service manifest option for HTTP/1.1 on authenticated container ingress.
+Existing manifests retain their current protocol selection.
+Both protocol handlers verify the same bearer credential before dispatch.
+The Cloudflare container example selects the option.
+Test valid, missing, and incorrect credentials on both protocols.
+Verify a real model stream through the deployed Worker using the product build.
+Verify one completion, agent removal, and container shutdown.

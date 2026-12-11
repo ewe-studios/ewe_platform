@@ -261,15 +261,18 @@ fn tcp_needs_token() {
             Some(Secret::new("correct-token")),
         );
 
-        let client = SandboxRpcClient::connect(
-            ctx.clone(),
-            ConnectAddr::Tcp {
-                host: "127.0.0.1".to_string(),
-                port,
-            },
-            client_limits(),
-        )
-        .expect("the client connects");
+        let connect = || {
+            SandboxRpcClient::connect(
+                ctx.clone(),
+                ConnectAddr::Tcp {
+                    host: "127.0.0.1".to_string(),
+                    port,
+                },
+                client_limits(),
+            )
+            .expect("the client connects")
+        };
+        let client = connect();
         let error = crate::pool::block_on(client.list()).expect_err("no token must fail");
         assert!(matches!(
             error.current_context(),
@@ -281,6 +284,53 @@ fn tcp_needs_token() {
             error.current_context(),
             SandboxError::Unauthorized
         ));
+
+        #[cfg(feature = "workload-delivery")]
+        {
+            use foundation_sandbox::shared::guest_deploy::{WorkloadKind, WorkloadRequirements};
+            let requirements = WorkloadRequirements {
+                expected_id: None,
+                name: "auth-proof".parse().expect("sandbox name"),
+                kind: WorkloadKind::Program {
+                    arch: foundation_sandbox::shared::spec::GuestArch::host(),
+                },
+            };
+            let error = crate::pool::block_on(wrong.workload_preflight(requirements))
+                .expect_err("preflight requires control-plane authentication");
+            assert!(matches!(
+                error.current_context(),
+                SandboxError::Unauthorized
+            ));
+            let id = "aaaaaaaaaaaa".parse().expect("sandbox id");
+            let request = foundation_sandbox::shared::container::PortRequest {
+                method: "GET".to_string(),
+                path: "/".to_string(),
+                headers: vec![],
+                body: vec![],
+            };
+            let Err(error) = crate::pool::block_on(wrong.workload_fetch(id, request)) else {
+                panic!("workload fetch requires control-plane authentication");
+            };
+            assert!(matches!(
+                error.current_context(),
+                SandboxError::Unauthorized
+            ));
+            let upload = connect().with_token(Secret::new("wrong-token"));
+            let error =
+                crate::pool::block_on(upload.workload_upload(Box::pin(futures::stream::empty())))
+                    .expect_err("upload requires control-plane authentication");
+            assert!(matches!(
+                error.current_context(),
+                SandboxError::Unauthorized
+            ));
+            let stage = connect().with_token(Secret::new("wrong-token"));
+            let error = crate::pool::block_on(stage.workload_stage(
+                Box::pin(futures::stream::empty()),
+                None,
+            )).expect_err("staging requires control-plane authentication");
+            assert!(matches!(error.current_context(), SandboxError::Unauthorized));
+
+        }
 
         // Close the keep-alive connection before the drain, so the shutdown
         // does not wait for an idle connection. `with_token` moved `client`
@@ -560,6 +610,9 @@ fn https_authenticates_and_returns_identity() {
 
 mod create_progress;
 
+#[cfg(all(feature = "workload-delivery", any(target_os = "linux", target_os = "macos")))]
+mod workload_staging;
+
 #[cfg(feature = "native-lan")]
 mod enrollment;
 
@@ -574,7 +627,15 @@ fn log_records_a_rejected_create_without_request_payload() {
     let ctx = ctx(81);
     let root = SocketPath::new("log");
     std::fs::create_dir(&root.0).expect("create the fixture root");
-    ctx.store(ServerLog::open(&root.0, ServerLogConfig::default()).expect("open diagnostic log"));
+    let files = foundation_nativeapis::native::vfs::NativeFs::for_host(&root.0)
+        .expect("open fixture filesystem");
+    ctx.store(
+        crate::pool::block_on({
+            let root = root.0.clone();
+            async move { ServerLog::open(&files, &root, ServerLogConfig::default()).await }
+        })
+        .expect("open diagnostic log"),
+    );
     let socket = SocketPath::new("log-listen");
     let shutdown = Arc::new(ShutdownSignal::new());
     let listen = ListenAddress::Unix {
@@ -601,4 +662,45 @@ fn log_records_a_rejected_create_without_request_payload() {
     assert!(log.contains("NotFound"), "{log}");
     assert!(log.contains("diagnostic-fixture"), "{log}");
     assert!(!log.contains("redacted-input"), "{log}");
+}
+
+#[test]
+fn private_log_rotates_or_truncates_at_its_configured_limit() {
+    use foundation_core::valtron::block_on_future_scoped;
+    use foundation_nativeapis::native::vfs::NativeFs;
+    use foundation_sandbox::native::diagnostics::{ServerLog, ServerLogConfig};
+
+    crate::pool::pool();
+    for keep_previous in [true, false] {
+        let root = SocketPath::new("rotation");
+        std::fs::create_dir(&root.0).expect("log root");
+        let files = NativeFs::for_host(&root.0).expect("log filesystem");
+        let log = block_on_future_scoped(ServerLog::open(
+            &files,
+            &root.0,
+            ServerLogConfig {
+                max_bytes: 1,
+                keep_previous,
+                ..ServerLogConfig::default()
+            },
+        ))
+        .expect("open log");
+        block_on_future_scoped(async {
+            log.event(tracing::Level::INFO, "test", "before-rotation").await;
+            log.event(tracing::Level::INFO, "test", "after-rotation").await;
+        });
+        let path = ServerLog::path(&root.0);
+        let contents = std::fs::read_to_string(&path).expect("current log");
+        assert!(contents.contains("after-rotation"));
+        assert!(!contents.contains("before-rotation"));
+        let previous = path.with_extension("log.1");
+        if keep_previous {
+            assert!(std::fs::read_to_string(previous)
+                .expect("previous log")
+                .contains("before-rotation"));
+        } else {
+            assert!(!previous.exists());
+        }
+        std::fs::remove_dir_all(&root.0).expect("remove the log fixture");
+    }
 }

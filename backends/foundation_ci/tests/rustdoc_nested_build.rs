@@ -158,3 +158,49 @@ path = "src/lib.rs"
         "the wrapper must end before the watchdog, took {elapsed:?}"
     );
 }
+
+// Keep the harmless query alive across a process-table poll.
+#[test]
+fn a_workspace_location_query_does_not_trip_the_guard() {
+    use std::os::unix::fs::PermissionsExt as _;
+
+    let root = tempfile::tempdir().expect("temp dir");
+    let source = root.path().join("query.rs");
+    std::fs::write(
+        &source,
+        r#"fn main() {
+    assert_eq!(std::env::args().nth(1).as_deref(), Some("locate-project"));
+    std::thread::sleep(std::time::Duration::from_millis(400));
+}"#,
+    )
+    .expect("workspace query fixture");
+    let cargo = root.path().join("cargo");
+    let built = Command::new("rustc")
+        .arg(&source)
+        .arg("-o")
+        .arg(&cargo)
+        .status()
+        .expect("build the workspace query program");
+    assert!(built.success(), "the workspace query fixture builds");
+
+    let rustdoc = root.path().join("rustdoc.sh");
+    std::fs::write(
+        &rustdoc,
+        "#!/bin/sh\n\"$FIXTURE_CARGO\" locate-project --workspace\n",
+    )
+    .expect("workspace query driver");
+    std::fs::set_permissions(&rustdoc, std::fs::Permissions::from_mode(0o700))
+        .expect("make the driver executable");
+    let output = Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+        .arg("--test")
+        .env("EWE_RUSTDOC_REAL", &rustdoc)
+        .env("EWE_RUSTDOC_WATCH_POLL_MS", "10")
+        .env("FIXTURE_CARGO", cargo)
+        .output()
+        .expect("run the guarded query");
+    assert!(
+        output.status.success(),
+        "the workspace query needs no build lock: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}

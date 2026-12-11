@@ -47,6 +47,9 @@ impl SandboxRpcClient {
         let read_timeout = timeout
             .max(limits.create_silence_timeout)
             .max(limits.create_idle_timeout);
+        // Upload sends its receipt after verification and activation. Unary
+        // calls retain their shorter ConnectRPC operation deadline.
+        let reply_timeout = read_timeout.max(limits.upload_idle_timeout);
         let (client, authority): (foundation_netio::DynNetClient, String) = match addr {
             ConnectAddr::Unix(path) => {
                 check_socket_path(&path)?;
@@ -56,7 +59,7 @@ impl SandboxRpcClient {
                         .unix_socket(path)
                         .unix_read_timeout(timeout)
                         .read_timeout(read_timeout)
-                        .ttfb_timeout(timeout)
+                        .ttfb_timeout(reply_timeout)
                         .expect_continue(false)
                         .build();
                     (client, "http://localhost".to_string())
@@ -76,7 +79,7 @@ impl SandboxRpcClient {
                 let client = HttpClientBuilder::new()
                     .resolve_to(address)
                     .read_timeout(read_timeout)
-                    .ttfb_timeout(timeout)
+                    .ttfb_timeout(reply_timeout)
                     .expect_continue(false)
                     .build();
                 (client, format!("http://{host}:{port}"))
@@ -84,7 +87,7 @@ impl SandboxRpcClient {
             ConnectAddr::Url(url) => {
                 let client = HttpClientBuilder::new()
                     .read_timeout(read_timeout)
-                    .ttfb_timeout(timeout)
+                    .ttfb_timeout(reply_timeout)
                     .expect_continue(false)
                     .build();
                 (client, url)
@@ -158,12 +161,13 @@ impl SlaveRegistration {
                 .into())
             }
         };
-        let fs = crate::shared::host::SandboxHost::from_ctx(&ctx)?.fs;
+        let files = super::driver_files::files(&ctx)?;
         let token = super::rpc_auth::read_slave_token(
-            fs.as_ref(),
+            &files,
             &self.token_file,
             limits.max_message_bytes,
-        )?;
+        )
+        .await?;
         let transport: std::sync::Arc<dyn foundation_connectrpc::shared::transport::Transport> =
             std::sync::Arc::new(H1Transport::new(http));
         let discovery = SlaveClient::authenticated(

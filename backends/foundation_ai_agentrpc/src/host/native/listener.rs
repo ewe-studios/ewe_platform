@@ -131,6 +131,12 @@ pub(crate) fn serve(
                 NativeSecurityParts::IngressBearer(token) => Arc::new(StaticToken::new(token)),
                 _ => Arc::new(InsecureNoAuth::new()),
             };
+            #[cfg(unix)]
+            let socket = config
+                .unix_socket
+                .as_deref()
+                .map(PrivateSocket::bind)
+                .transpose()?;
             let thread = spawn_plain(
                 config,
                 &service,
@@ -139,6 +145,31 @@ pub(crate) fn serve(
                 &auth,
                 &shutdown,
             )?;
+            let threads = vec![thread];
+            #[cfg(unix)]
+            let mut threads = threads;
+            #[cfg(unix)]
+            if let Some((listener, path)) = socket {
+                // The socket permissions authorize local clients. Unix peers have no IP address.
+                let socket_auth: Arc<dyn ClientAuth> =
+                    Arc::new(InsecureNoAuth::new().with_allow_non_loopback(true));
+                let server =
+                    plain_server(config, &service, &socket_auth, &path.0.to_string_lossy());
+                let signal = Arc::clone(&shutdown);
+                match spawn(agent_addr, move || {
+                    let _bound_path = path;
+                    server.serve_with_acceptor(&listener, &signal);
+                }) {
+                    Ok(thread) => threads.push(thread),
+                    Err(error) => {
+                        shutdown.turn_on();
+                        for thread in threads {
+                            thread.join().map_err(|_| AgentRpcError::Shutdown)?;
+                        }
+                        return Err(error);
+                    }
+                }
+            }
             tracing::info!(addr = %agent_addr, "agent-rpc listening (plaintext)");
             Ok(RunningServer {
                 addr: agent_addr,
@@ -150,7 +181,7 @@ pub(crate) fn serve(
                 enroll_url: None,
                 models,
                 shutdown,
-                threads: vec![thread],
+                threads,
                 registry,
                 turn_grace: config.shutdown_grace,
             })
@@ -460,6 +491,17 @@ fn spawn_plain(
     auth: &Arc<dyn foundation_auth::client_auth::ClientAuth>,
     shutdown: &Arc<ShutdownSignal>,
 ) -> AgentRpcResult<JoinHandle<()>> {
+    let server = plain_server(config, service, auth, &addr.to_string());
+    let signal = Arc::clone(shutdown);
+    spawn(addr, move || server.serve_with_listener(&listener, &signal))
+}
+
+fn plain_server(
+    config: &NativeHostConfig,
+    service: &Arc<AgentRpcService>,
+    auth: &Arc<dyn ClientAuth>,
+    addr: &str,
+) -> HttpServer {
     let router = || {
         let interceptor: Arc<dyn Interceptor> =
             Arc::new(ClientAuthInterceptor::new(Arc::clone(auth)));
@@ -475,9 +517,42 @@ fn spawn_plain(
     } else {
         routed_app(&AGENT_PROCEDURES, router)
     };
-    let server = HttpServer::from_app_with_config(app, &addr.to_string(), config.http.clone());
-    let signal = Arc::clone(shutdown);
-    spawn(addr, move || server.serve_with_listener(&listener, &signal))
+    HttpServer::from_app_with_config(app, addr, config.http.clone())
+}
+
+#[cfg(unix)]
+struct PrivateSocket(std::path::PathBuf, u64, u64);
+
+#[cfg(unix)]
+impl PrivateSocket {
+    fn bind(path: &std::path::Path) -> AgentRpcResult<(std::os::unix::net::UnixListener, Self)> {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+
+        let transport = |error: std::io::Error| {
+            AgentRpcError::Transport(format!("private socket {}: {error}", path.display()))
+        };
+        let listener = std::os::unix::net::UnixListener::bind(path).map_err(transport)?;
+        let meta = std::fs::symlink_metadata(path).map_err(transport)?;
+        let bound = Self(path.to_owned(), meta.dev(), meta.ino());
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
+            .map_err(transport)?;
+        listener.set_nonblocking(true).map_err(transport)?;
+        Ok((listener, bound))
+    }
+}
+
+#[cfg(unix)]
+impl Drop for PrivateSocket {
+    fn drop(&mut self) {
+        use std::os::unix::fs::MetadataExt;
+        if std::fs::symlink_metadata(&self.0)
+            .is_ok_and(|meta| (meta.dev(), meta.ino()) == (self.1, self.2))
+        {
+            if let Err(error) = std::fs::remove_file(&self.0) {
+                tracing::warn!(%error, "could not remove private agent socket");
+            }
+        }
+    }
 }
 
 fn spawn_tls(

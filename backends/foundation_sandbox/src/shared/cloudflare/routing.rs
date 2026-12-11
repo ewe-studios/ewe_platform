@@ -71,6 +71,12 @@ pub enum RouteTarget {
     Container(SandboxId),
 }
 
+/// Checks whether the path is the streamed sandbox Create request.
+#[must_use]
+pub fn is_create_path(path: &str) -> bool {
+    path.strip_prefix(SANDBOX_SERVICE_PREFIX) == Some("Create")
+}
+
 /// Finds the target of one request.
 ///
 /// `path` is the request path. `body` is the JavaScript Object Notation (JSON)

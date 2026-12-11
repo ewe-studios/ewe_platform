@@ -57,3 +57,42 @@ when the operator installs or runs a sandbox,
 then it uses the configured path for that resource.
 
 [Driver selection and release images](drivers-and-release-images.md)
+
+## Show create progress and detect a stalled operation
+
+The client must receive progress during artifact preparation, before the guest starts.
+Show the current artifact, completed bytes, and total bytes when the total is known.
+Report meaningful later stages, including verification, guest boot, and readiness.
+Send progress to standard error. Keep the sandbox identifier on standard output.
+
+Every control plane uses the ConnectRPC server stream for create, including local socket connections.
+Open the stream and report acceptance before long preparation begins.
+The control plane host is the environment that runs the server.
+The native server can run on a machine or inside a Docker container.
+The Cloudflare Worker and its Durable Objects provide the Cloudflare control plane.
+Each host implementation delivers live progress over the same client stream.
+The selected workload driver supplies the stages and measurements it can observe.
+The control plane adds its own acceptance, routing, waiting, and terminal events to the driver events.
+Both sources belong to the same create operation. The client consumes one ConnectRPC stream.
+A test client must observe an intermediate event before the host reports readiness.
+The host uses a transport supported by both peers. Event semantics stay the same across transports.
+Verify native handling on a machine and inside Docker. Verify Cloudflare handling on a deployed Worker.
+During an opaque provider wait, send a heartbeat with the current stage and elapsed wait.
+Separate connection establishment, stream silence, and operation progress.
+A valid heartbeat resets the stream silence timer.
+Increasing byte counts or a confirmed stage transition also reset the operation progress timer.
+Use configurable stage budgets for opaque waits. A heartbeat alone cannot bypass a stage budget or explicit caller deadline.
+Emit one terminal success or failure for each completed operation on a connected stream.
+Verify native cold downloads and delayed cloud readiness through the real client stream.
+
+The Cloudflare Durable Object drives create and launch from its own request.
+The request sends each progress event to the Connect remote procedure call (RPC) response as work advances.
+Keep the response in the Durable Object that opened it.
+The Worker forwards the same response.
+Flush the record before the terminal result and cancel unfinished work when the stream closes.
+The cloud test delays container readiness and checks that the client sees progress during the delay.
+Test an active wait, a silent connection, and a responsive server with stalled work separately.
+Honor explicit caller deadlines and cancellation.
+On a stall, report the sandbox name, last stage, last byte count, and time since progress.
+Use the injected clock to test frequent progress, a stalled stream, and a fixed caller deadline.
+Verify on a cold cache that the first progress reaches the client during the download.

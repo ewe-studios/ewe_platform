@@ -66,10 +66,14 @@ fn a_new_file_registry_reopens_the_saved_route() {
             .expect("save route");
         drop(registry);
 
-        let paths = foundation_sandbox::native::host::SandboxPaths::discover(|name| match name {
-            "HOME" | "USERPROFILE" => Some(directory.0.display().to_string()),
-            _ => None,
-        });
+        let paths = foundation_sandbox::native::host::SandboxPaths::discover(
+            &foundation_sandbox::native::host::host_file_system()
+                .expect("open the test filesystem"),
+            |name| match name {
+                "HOME" | "USERPROFILE" => Some(directory.0.display().to_string()),
+                _ => None,
+            },
+        );
         assert_eq!(paths.registry, old_root);
         assert!(!paths.root.exists(), "no extra registry or credential copy");
         let files = NativeFs::new(&paths.registry).expect("reopen the existing registry");
@@ -374,4 +378,44 @@ mod routing {
             assert_eq!(transport.attempts.load(Ordering::Relaxed), attempts + 1);
         });
     }
+}
+
+#[cfg(windows)]
+#[test]
+fn the_private_store_rejects_a_file_with_inherited_permissions() {
+    use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem};
+    use foundation_sandbox::host_client::NamedHostError;
+
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        let directory = TestDirectory::new(&ctx);
+        let files = NativeFs::new(&directory.0).expect("open credential directory");
+        let limits = SandboxLimits::default();
+        let store = FileHostCredentials::new(files.clone(), &limits);
+        let reference = store
+            .store(&ctx, &Secret::new("fixture-value"))
+            .await
+            .expect("save private fixture");
+        store
+            .remove(&reference)
+            .await
+            .expect("remove private fixture");
+        let path = format!("/sandbox-host-credentials/{reference}");
+        let inherited = files
+            .create_async(path, 0o644)
+            .await
+            .expect("create an inherited file");
+        assert_eq!(
+            inherited
+                .write_at_async(b"fixture-value".to_vec(), 0)
+                .await
+                .unwrap(),
+            13
+        );
+        drop(inherited);
+        assert!(matches!(
+            store.read(&reference).await,
+            Err(NamedHostError::CredentialFailure)
+        ));
+    });
 }

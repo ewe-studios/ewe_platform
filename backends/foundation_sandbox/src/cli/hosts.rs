@@ -32,8 +32,11 @@ pub struct HostRegistryRoot(PathBuf);
 impl HostRegistryRoot {
     /// Reads the explicit override or uses the platform configuration directory.
     #[must_use]
-    pub fn discover(env: impl Fn(&str) -> Option<String>) -> Self {
-        Self(crate::native::host::SandboxPaths::discover(env).registry)
+    pub fn discover(
+        fs: &foundation_nativeapis::shared::vfs::dynfs::DynFs,
+        env: impl Fn(&str) -> Option<String>,
+    ) -> Self {
+        Self(crate::native::host::SandboxPaths::discover(fs, env).registry)
     }
 }
 
@@ -193,6 +196,12 @@ fn endpoint_label(endpoint: &HostEndpoint) -> String {
         HostEndpoint::Cloudflare { url } | HostEndpoint::Https { url, .. } => (url, "HTTPS bearer"),
         HostEndpoint::HttpsMtls { url, .. } => (url, "HTTPS mTLS"),
         HostEndpoint::WireGuard { address, port } => return format!("{address}:{port} WireGuard"),
+        HostEndpoint::WireGuardTls { route, trust } => {
+            return format!(
+                "{} over WireGuard {}:{}",
+                trust.url, route.address, route.port
+            );
+        }
     };
     if crate::host_client::https::verify_https_endpoint(url).is_err() {
         return format!("invalid endpoint {security}");
@@ -206,7 +215,7 @@ fn local_log_path(ctx: &Ctx) -> PathBuf {
         return crate::native::diagnostics::ServerLog::path(root.root());
     }
     let _ = ctx;
-    let root = crate::native::host::SandboxPaths::discover(|key| std::env::var(key).ok()).root;
+    let root = crate::native::host::SandboxPaths::root_from_env(|key| std::env::var(key).ok());
     crate::native::diagnostics::ServerLog::path(&root)
 }
 
@@ -587,6 +596,17 @@ impl HostTransport for NativeHostTransport {
                     ca_pem,
                     client_cert_pem,
                     credential.expose(),
+                    self.limits.clone(),
+                )
+                .await
+            }
+            #[cfg(all(unix, feature = "native-wireguard"))]
+            HostEndpoint::WireGuardTls { route, trust } => {
+                crate::host_client::wireguard::connect(
+                    self.ctx.clone(),
+                    route.clone(),
+                    trust,
+                    credential,
                     self.limits.clone(),
                 )
                 .await
