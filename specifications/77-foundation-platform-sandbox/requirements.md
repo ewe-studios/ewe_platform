@@ -61,7 +61,7 @@ the owner of the STE standard ASD-STE100.
 | boundary | A thin wrapper that plugs the core into a place where it runs: a `main` function, a DO class, a `Provider` implementation. |
 | `SlaveService` | The RPC interface that the slave serves. |
 | `SandboxService` | The RPC interface that the control plane serves. |
-| nested sandbox | A microVM that a slave starts inside its own container. |
+| nested sandbox | A microVM that a slave starts inside its own container. **Dropped 2026-12-12:** not supported. |
 | sandbox image | The thing that a sandbox boots: a root file system and a manifest (features 12 to 15). |
 | `Provider` | The trait in `foundation_deployment_platform/src/providers/mod.rs`. |
 | `Ctx` | The shared context of spec 76: the clock, the random number generator and typed entries. |
@@ -150,13 +150,10 @@ it what that place has.
 | A Linux or macOS host (the general case) | the program `agent-sandbox` | Firecracker (Linux), libkrun, Docker, Docker Sandboxes | HTTP on a UDS (vsock behind it) or TCP |
 | A Docker container on that host (the operator's choice) | the program `agent-sandbox` in the control-plane image, with the host's Docker socket | Docker | TCP, or a UDS in a shared directory |
 | A Cloudflare DO | a `#[durable_object]` class | Cloudflare container | `container.get_tcp_port(port).fetch(..)` |
-| Inside a Docker container (nested) | the program `agent-slave` with the control feature | Firecracker | HTTP on a UDS |
 
-The last row is the nested case: a slave in a container holds the same control-plane core
-and can start microVMs inside its container. One container then gives many sandboxes. It
-needs `/dev/kvm` in the container. Docker can give that. A Cloudflare container does not
-have it today, so there the slave reports that it cannot control, with the same code
-(feature 11, section 6.6).
+**Nested sandboxes are dropped (2026-12-12).** The owner dropped feature 11. A slave no
+longer starts microVMs inside its own container. [Feature 11](features/11-nested-sandboxes/feature.md)
+keeps its history with `status: "dropped"`.
 
 ### 2.3 The systems
 
@@ -177,8 +174,8 @@ Where the control plane runs is a different question from which system it drives
 - **By choice:** `agent-sandbox` runs in a Docker container with the host's Docker socket
   and starts sibling containers (feature 10, section 6.8).
 - **On Cloudflare:** the control plane is the DO. It runs `agent-slave` in its Cloudflare
-  container. A Cloudflare container cannot start a container or a microVM, so Cloudflare
-  has no nested case (feature 11, section 6.6).
+  container. A Cloudflare container cannot start a container or a microVM. Nested
+  sandboxes are dropped (2026-12-12).
 
 ### 2.4 Crates, modules and boundaries
 
@@ -263,7 +260,7 @@ One writer for each piece of data. A feature owns the entities in its row.
 | Cloudflare Worker | Worker entry, DO class, container image | 08 |
 | libkrun driver | Runner configuration, runner process | 09 |
 | Docker driver | Container record | 10 |
-| Nested control | The control plane inside a slave | 11 |
+| Nested control | The control plane inside a slave | 11 (dropped 2026-12-12) |
 | Images | Image manifest, image store, unpack, build cache | 12 to 15 |
 
 ## 5. Spec-level laws
@@ -446,8 +443,7 @@ cycle.
 - A Docker host takes `&DockerPlatform`.
 - A function that serves more than one part takes `&dyn Platform`. It calls `kind()` for a
   branch, or one of the `as_*` helpers when it needs the part.
-- `agent-slave` takes `&dyn Platform`. In a nested host (feature 11) its `sandboxes()` is the
-  inner control plane, so the slave creates child sandboxes without a driver of its own.
+- `agent-slave` takes `&dyn Platform`.
 
 They do not build a sandbox, a driver or a container control. Once this library lands, the
 host builds the wrapper, and that is all.
@@ -612,7 +608,6 @@ graph LR
   F08 --> F18[18 lifetime and stream cost]
   MB --> F09[09 libkrun]
   MB --> F10[10 Docker]
-  F10 --> F11[11 nested sandboxes]
   MB --> F17[17 Cloudflare Sandbox product]
   F09 --> F12[12 images] --> F13[13 container source] --> F14[14 Sandboxfile] --> F15[15 registry pull]
   F10 --> F13
@@ -633,7 +628,7 @@ _Caption: nine features give the MVP on Firecracker and on Cloudflare; the other
 | 08 | [Cloudflare Worker and deployment](features/08-cloudflare-worker/feature.md) | sonnet | **MVP-B** | A command runs in a Cloudflare container through `SandboxService` on a Worker; both deploy paths apply one plan; the Worker hosts the `foundation_ai_agentrpc` Durable Object (spec 92 feature 08). |
 | 09 | [libkrun driver](features/09-libkrun-driver/feature.md) | sonnet | 2 | A command runs in a libkrun microVM on Linux and macOS. |
 | 10 | [Docker driver](features/10-docker-driver/feature.md) | sonnet | 2 | A command runs in a Docker container that the control plane starts through the host's Docker Engine; `agent-sandbox` can also run in a container. |
-| 11 | [Nested sandboxes](features/11-nested-sandboxes/feature.md) | sonnet | 2 | A slave in a container starts Firecracker microVMs in it. |
+| 11 | [Nested sandboxes](features/11-nested-sandboxes/feature.md) | sonnet | dropped 2026-12-12 | Dropped by the owner. Nested sandboxes are not supported. |
 | 16 | [Docker Sandboxes product driver](features/16-docker-sandboxes-driver/feature.md) | — | rejected by the owner (2026-11-27) | A command runs in a Docker Sandboxes microVM through the `sbx` program. |
 | 17 | [Cloudflare Sandbox product support](features/17-cloudflare-sandbox-product/feature.md) | sonnet | 2 | An image made for the Cloudflare Sandbox product runs under the control plane; a plain HTTP caller uses `SandboxService`. |
 | 18 | [Sandbox lifetime and stream cost](features/18-sandbox-lifetime-and-stream-cost/feature.md) | sonnet | 2 | A sandbox has a lifetime limit that shares the one DO alarm with the idle deadline; an `Exec` stream stops at `stream_max_duration`. Feature 18 follows the study in `research.md`. |
@@ -752,7 +747,7 @@ out in `ci/packages.toml` with a reason (`.agents` rule 16).
 | D4 | Both program entry points are `src/bin/` of `foundation_sandbox`: `agent_sandbox.rs` and `agent_slave.rs` (revised 2026-11-25). |
 | D5 | The slave uses valtron, not threads. |
 | D6 | MVP order: Firecracker, then Cloudflare. libkrun and Docker follow. |
-| D7 | The slave can start nested microVMs with the same core. |
+| D7 | (**Dropped 2026-12-12.**) The slave can start nested microVMs with the same core. The owner dropped feature 11; nested sandboxes are not supported. |
 | D8 | Image tooling: containers as a source, an own build file, and a registry pull (features 12 to 15). |
 | D9 | The work is a specification on a branch, raised as a PR for review. No GitHub issue is filed yet. |
 | D10 | (2026-11-12) "Docker sandbox" and "Cloudflare sandbox" are the products. Both are supported: Docker Sandboxes with a driver (feature 16), Cloudflare Sandbox on the Cloudflare container driver (feature 17). |

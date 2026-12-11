@@ -2826,3 +2826,22 @@ A starting placement can spend several minutes downloading a large image. Its de
 
 Cloudflare can report the correct image before a placement becomes healthy.
 Test both conditions together. The guest can still need time to start its model process after placement.
+
+## 2026-12-12. Spec 77 acceptance and the nested-sandbox drop
+
+- The owner dropped feature 11 (nested sandboxes). The feature file, decision D7, the
+  requirement graph, the context map, the contract additions, and the feature table say
+  dropped. The create command lists no nested target. The nested-drop task removes the code
+  and tests.
+- The feature 20 named-kernel row is verified by run 47965744366. `build-named.sh` builds from
+  a quoted source address with `WITH_SHA`, checks the source checksum in the lock, and fails a
+  later build with a conflicting checksum. The lock and the tag keep their values. The Arm64
+  Firecracker boot passed on 2026-12-09; issue #1636 is closed.
+- Feature 21's live check on 2026-12-12 used the built `ewe_sandbox` on Dark Tower
+  (source `3a3720d23`). The deployed Worker created a container sandbox, `exec` returned
+  `spec77-create-ok`, and `stop` ended it. A `create firecracker` request failed with
+  `invalid spec field driver: the driver firecracker is not registered`, and the list stayed
+  empty. Cleanup removed the Worker, application, and registry image.
+- The Mac build stalled on blocking registry-index and manifest reads on the shared volume.
+  The Dark Tower build completed in about two minutes. Use Dark Tower for Linux builds when
+  the shared volume stalls.

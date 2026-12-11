@@ -1,6 +1,6 @@
 ---
 feature: "24. Manage named host slaves"
-status: "approved for implementation"
+status: "implemented and verified on Linux; example publication pending"
 ---
 
 # Manage named host slaves

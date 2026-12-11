@@ -1,6 +1,6 @@
 ---
 feature: "22. Deploy the sandbox control plane to Cloudflare"
-status: "implementation in progress"
+status: "implemented and verified"
 crates: ["foundation_sandbox", "foundation_deployment_cloudflare", "foundation_deployment_docker"]
 ---
 
@@ -115,8 +115,8 @@ It checks the repeat deployment and deletes its own resources.
 Set `EWE_DEMO_PROBE_KVM=1` to record the device and the slave's `can_control` value before stop.
 
 Keep the KVM observation in the test diagnostics.
-Use the separate Linux Docker example for the nested Firecracker proof.
-[Feature 11, Cloudflare](../11-nested-sandboxes/feature.md#66-cloudflare)
+Nested sandboxes are dropped (2026-12-12). Do not use a nested Firecracker proof.
+[Feature 11](../11-nested-sandboxes/feature.md) keeps its history.
 
 ## Project-owned deployment tasks
 

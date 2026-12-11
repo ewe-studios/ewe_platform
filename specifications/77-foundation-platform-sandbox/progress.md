@@ -803,14 +803,20 @@ Features 00 to 05 are on `master` and their tests pass in CI.
 5. Spec 83 feature 04: pull request #909, in review.
 6. Feature 10 (the Docker driver): pull request #946, in review. The real engine subset passes.
 7. Feature 17 (the Cloudflare Sandbox product): pull request #962.
-8. Feature 11 (nested sandboxes): on branch `spec77/f11-nested-sandboxes`, from feature 10.
-9. Feature 12 (sandbox images): pull request #982.
-10. Feature 13 (container image source): on branch `spec77/f13-container-image-source`, from
-    feature 12, with feature 10 merged.
-11. Feature 14 (the Sandboxfile builder): branch `spec77/f14-sandboxfile-builder`, merged
+8. Feature 12 (sandbox images): pull request #982.
+9. Feature 13 (container image source): on branch `spec77/f13-container-image-source`, from
+   feature 12, with feature 10 merged.
+10. Feature 14 (the Sandboxfile builder): branch `spec77/f14-sandboxfile-builder`, merged
     into pull request #1009.
-12. Feature 15 (registry pull): branch `spec77/f15-registry-pull`, merged into pull request
+11. Feature 15 (registry pull): branch `spec77/f15-registry-pull`, merged into pull request
     #1009. No spec 77 feature branch remains.
+
+## 2026-12-12. Feature 11 (nested sandboxes) is dropped
+
+The owner dropped [feature 11](features/11-nested-sandboxes/feature.md) on 2026-12-12.
+Nested sandboxes are not supported. The feature file stays as history with `status: "dropped"`.
+Decision D7 is dropped. The create command no longer offers the `nested` target.
+The nested-drop task removes the code and tests in the same change.
 
 ## Milestones
 
@@ -818,7 +824,7 @@ Features 00 to 05 are on `master` and their tests pass in CI.
 |---|---|---|---|
 | MVP-A: a command runs in a Firecracker microVM through `agent-sandbox`, the library, RPC and a `Provider` | 00 to 06 | 4 (00, then one of 01 to 04, then 05, then 06) | not started |
 | MVP-B: the same calls work against a Cloudflare Worker | 07, 08 | 2 more (07 can start after 01 and 02; 08 also needs 06) | not started |
-| Phase 2: libkrun, Docker, nested sandboxes, Cloudflare Sandbox product, lifetime and stream cost | 09, 10, 11, 17, 18 | 1 to 2 more each | not started |
+| Phase 2: libkrun, Docker, Cloudflare Sandbox product, lifetime and stream cost | 09, 10, 17, 18 | 1 to 2 more each | not started |
 | Draft, not scheduled: Docker Sandboxes product | 16 | 1 more after 10 | draft |
 | Phase 3: sandbox images | 12, 13, 14, 15 | 4 more | not started |
 
@@ -1756,3 +1762,35 @@ The tests cover older configuration files and both smaller deployment feature pr
 The first project deployment publishes a 14.2 GB uncompressed image with the new placement deadline.
 The application initially reports three starting placements. The deployment command continues waiting.
 The command exits successfully. Independent provider readback confirms the requested image digest and two healthy placements.
+
+## 2026-12-12. Spec 77 acceptance and the nested-sandbox drop
+
+The feature 11 drop and its specification changes are recorded above.
+The nested-drop task removes the code and tests in the same change.
+
+The hosted Linux job in [run 47965744366](https://github.com/ewe-studios/ewe_platform/actions/runs/47965744366)
+verifies the feature 20 named-kernel row.
+`build-named.sh` builds from a quoted source address with `WITH_SHA`, checks the source
+checksum in the lock, and fails a later build with a conflicting checksum. The lock and the
+tag keep their values. Two guests select the kernel by name.
+The Arm64 Firecracker boot passed on 2026-12-09 on an Apple M5 Linux host with KVM.
+[Arm64 Firecracker acceptance](../92-sandbox-and-agent-rpc-closure/progress.md#arm64-firecracker-acceptance).
+Issue #1636 is closed.
+
+Feature statuses from the recorded evidence: 19, 20, 21, 22 and 23 are implemented and verified.
+24 is implemented and verified on Linux; its example publication is pending.
+
+### Feature 21 live Cloudflare check
+
+The built `ewe_sandbox` (source `3a3720d23`, Dark Tower Linux x86-64) deployed a disposable
+control plane on 2026-12-12.
+The `create cloudflare container` command returned sandbox `60f2deca9279`.
+`exec` returned `spec77-create-ok`, and `stop` ended the sandbox.
+A `create firecracker` request against the same control plane failed with
+`invalid spec field driver: the driver firecracker is not registered`.
+The sandbox list stayed empty, so no substitute started.
+Cleanup removed the preview Worker, container application, and registry image.
+The workflow guide is
+[How to run a Cloudflare container sandbox](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
+A prior attempt also passed create, exec, and stop, then stopped at a narrower error check.
+Its cleanup removed every resource.
