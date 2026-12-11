@@ -1126,7 +1126,7 @@ def main(argv):
     args.openssl = openssl_command()
     check_openssl(args.openssl, args)
     limits = create_limits(args)
-    protected = os.geteuid() == 0
+    protected = hasattr(os, "geteuid") and os.geteuid() == 0
     if args.rollback:
         if args.tag or args.archive or args.target:
             fail("--rollback does not take --tag, --archive, or --target")
