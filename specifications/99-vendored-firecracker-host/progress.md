@@ -495,7 +495,7 @@ Remaining work:
 2. The install-time trust set and the signature check are a separate change.
    [Installer signature gap](https://github.com/ewe-studios/ewe_platform/issues/1991)
 
-## 2026-12-12
+### Installer signature verification
 
 The installer now verifies the signed release manifest before any install.
 [Issue 1991](https://github.com/ewe-studios/ewe_platform/issues/1991) is closed.
@@ -556,3 +556,71 @@ Remaining work:
    [Legacy version directory](https://github.com/ewe-studios/ewe_platform/issues/2004)
 5. The owner must approve the first public tag that uses the verified install
    path.
+
+### Branch merge and owner decisions
+
+The branch merges `origin/master`, the master-red repair branch (pull request #1975),
+and the owner decisions branch.
+The earlier work-in-progress commit repeated driver, test and package changes that
+`origin/master` already contained. The merge keeps the master versions.
+The master-red repair supplies the linked lockfile fix and the bindgen fix.
+
+The owner decisions replace the open questions in the requirements.
+Decision 1 sets Debian 13 with GNU C Library 2.41 as the Linux baseline.
+Decision 2 sets the ML-DSA-65 release signature and the installer update rules.
+Decision 3 keeps each public tag under owner authorization. No tag is authorized yet.
+
+### Linked driver verification on Dark Tower
+
+Dark Tower runs Linux kernel 7.2.3 on AMD64 and provides `/dev/kvm`.
+The checkout uses the repository toolchain `nightly-2026-09-20`.
+The test command enables the default features and the `testing` feature.
+It runs the integration test target with a Firecracker filter.
+
+| Check | Result |
+|---|---|
+| Firecracker driver tests | 31 passed |
+| Linked jailer tests | 3 passed |
+| Firecracker body tests | 9 passed |
+| Firecracker error tests | 5 passed |
+| Firecracker network test | 1 passed |
+| Firecracker source test | 1 passed |
+| Real-program test | Returned early because `firecracker` is not on the command path |
+
+The run does not start a real guest. The real-program test returns early when the
+program is absent, so its pass result does not prove a monitor test.
+
+### Build and drift checks
+
+| Check | Command | Result |
+|---|---|---|
+| Firecracker-only profile | `cargo check --locked -p foundation_sandbox --no-default-features --features firecracker` | Passed |
+| Lean guest graph | `cargo tree --locked -p foundation_sandbox --no-default-features --features cli,slave` | No `firecracker` or `foundation_deployment` crate |
+| Source preparation | `foundation_ci sandbox-prepare-firecracker` | Passed. It applied three ordered patches. |
+| Product lock | `cargo metadata --locked --manifest-path infrastructure/sandbox_firecracker_host/Cargo.toml` | Passed |
+| Nested lockfiles | `foundation_ci check-lockfiles` | All passed, including the linked product |
+
+The Firecracker-only profile printed two warnings at the verification commit.
+Pull request #1989 removed the dead-code warning for `release_root`.
+The unused `foundation_logging` dependency warning remains.
+[Warning issue](https://github.com/ewe-studios/ewe_platform/issues/2009)
+
+### Acceptance status
+
+| Acceptance row | Status in this change |
+|---|---|
+| Linked host | Previous physical evidence. The current run uses simulation only. |
+| Public interface | Previous physical evidence. Public help omits the private role. |
+| Build matrix | Passed for AMD64 compile and the lean guest graph. Arm64 boot keeps the earlier evidence. |
+| Shared stable revision | Passed. Source preparation checked the 1.18.0 commit and its digests. |
+| Drift rejection | Passed. The source check and every nested lockfile pass. |
+| Runtime and generated API | Passed for the simulated driver and the generated calls in the tests. |
+| Kernel refusal | Previous physical evidence on AMD64. |
+| Network continuity | Previous physical evidence on AMD64 and Arm64. |
+| Process lifecycle | Previous physical evidence. The cancellation test covers four launch stages. |
+| Security policy | Previous physical evidence. The release records the upstream jailer constraints. |
+| Lean guest | Passed for the dependency graph. The guest boot keeps the earlier evidence. |
+| Packaging | Previous evidence. Release 0.0.9 stages the operator and standalone slave under one tag. |
+
+The physical two-guest check still needs a staged 1.18.0 package and its guest assets.
+The private jail and the public tag remain owner decisions.

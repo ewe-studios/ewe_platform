@@ -84,7 +84,11 @@ mod cloudflare;
 
 /// The one skip rule for the local Cloudflare runtime limit (issue #1409).
 /// Both Cloudflare end-to-end suites use it.
-#[cfg(all(not(target_family = "wasm"), feature = "cloudflare", feature = "testing"))]
+#[cfg(all(
+    not(target_family = "wasm"),
+    feature = "cloudflare",
+    feature = "testing"
+))]
 mod cloudflare_limit;
 
 /// The bounded create retry of the Cloudflare end-to-end suites. It retries a
@@ -95,13 +99,21 @@ mod create_retry;
 
 /// The Cloudflare end-to-end tests (spec 77 feature 08). They need a running
 /// Worker: `infrastructure/sandbox_worker/test/run.sh` starts it.
-#[cfg(all(not(target_family = "wasm"), feature = "cloudflare", feature = "testing"))]
+#[cfg(all(
+    not(target_family = "wasm"),
+    feature = "cloudflare",
+    feature = "testing"
+))]
 mod e2e_cloudflare;
 
 /// The Cloudflare Sandbox product end-to-end tests (spec 77 feature 17). They
 /// need a running product Worker:
 /// `infrastructure/sandbox_worker/test/product.sh` starts it.
-#[cfg(all(not(target_family = "wasm"), feature = "cloudflare", feature = "testing"))]
+#[cfg(all(
+    not(target_family = "wasm"),
+    feature = "cloudflare",
+    feature = "testing"
+))]
 mod e2e_cf_product;
 
 /// The native side-effect tests of feature 05. They start real processes and
@@ -143,13 +155,6 @@ mod boundary;
 #[cfg(all(feature = "docker", feature = "testing", unix))]
 mod docker;
 
-/// The nested sandbox end-to-end tests (feature 11). They need Docker and the
-/// nested host image; the real child tests also need Linux, Kernel-based
-/// Virtual Machine (KVM) and the Firecracker program. A host without them
-/// prints the probe report and returns.
-#[cfg(all(unix, feature = "docker", feature = "testing"))]
-mod nested;
-
 /// The execution host installer.
 #[cfg(all(not(target_family = "wasm"), feature = "installer"))]
 mod install;
@@ -169,6 +174,14 @@ mod named_slaves;
     not(target_family = "wasm")
 ))]
 mod workload_client;
+
+/// The target-namespaced preset selection and Cloudflare deployer inputs.
+#[cfg(all(
+    not(target_family = "wasm"),
+    feature = "workload-client",
+    feature = "deploy-cloudflare"
+))]
+mod preset;
 
 #[cfg(all(target_os = "windows", feature = "cli", feature = "testing"))]
 mod windows_local_pipe;

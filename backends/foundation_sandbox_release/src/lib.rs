@@ -1,6 +1,6 @@
 //! File names and metadata shared by sandbox release tools and the installer.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -42,12 +42,12 @@ pub fn release_python_platform_digest(arch: GuestArch) -> &'static str {
 pub const RELEASE_FIRECRACKER_KERNEL_NAME: &str = "ewe/linux-kernel:6.1.155";
 /// Name of the first-party libkrun kernel.
 pub const RELEASE_LIBKRUN_KERNEL_NAME: &str = "ewe/linux-kernel:6.12.62";
-/// Current version of the catalog format.
+/// The last catalog version without service presets.
 pub const CATALOG_VERSION: u32 = 3;
-/// The version that carries named service presets.
-pub const PRESET_CATALOG_VERSION: u32 = 4;
-/// The format that accepts custom program recipes.
-pub const PROGRAM_CATALOG_VERSION: u32 = 5;
+/// The current format. It groups presets by target namespace.
+///
+/// Versions 4 and 5 are not accepted. A version 6 catalog always includes the agent preset.
+pub const NAMESPACED_CATALOG_VERSION: u32 = 6;
 /// Guest architectures included in a complete release.
 pub const GUEST_ARCHITECTURES: [GuestArch; 2] = [GuestArch::X86_64, GuestArch::Aarch64];
 /// Kernel variants included for each architecture.
@@ -116,7 +116,7 @@ impl KernelDriver {
 }
 
 /// Release manifest shared by the publisher and installer.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Catalog {
     /// Catalog format version.
@@ -127,13 +127,13 @@ pub struct Catalog {
     pub guests: Vec<GuestAsset>,
     /// Kernel archives.
     pub kernels: Vec<KernelAsset>,
-    /// The exact platform artifacts for each named service preset.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub presets: Vec<preset::PresetEntry>,
+    /// The exact target artifacts for each named service preset.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub presets: BTreeMap<preset::PresetTarget, Vec<preset::PresetEntry>>,
 }
 
 /// A guest filesystem archive for one processor architecture.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GuestAsset {
     /// Versioned first-party guest name. Version 1 catalogs omit this field.
@@ -148,7 +148,7 @@ pub struct GuestAsset {
 }
 
 /// A kernel archive for one driver and processor architecture.
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct KernelAsset {
     /// Versioned Linux kernel name. Version 1 catalogs omit this field.
@@ -215,17 +215,17 @@ impl Catalog {
         validate_tag(&self.release_tag, expected_tag)?;
         if !matches!(
             self.version,
-            1 | 2 | CATALOG_VERSION | PRESET_CATALOG_VERSION | PROGRAM_CATALOG_VERSION
+            1 | 2 | CATALOG_VERSION | NAMESPACED_CATALOG_VERSION
         ) {
             return Err(CatalogError::UnsupportedVersion);
         }
-        if (self.version < PRESET_CATALOG_VERSION && !self.presets.is_empty())
-            || (self.version < PROGRAM_CATALOG_VERSION
-                && self.presets.iter().any(|entry| entry.program.is_some()))
-        {
+        if self.version < NAMESPACED_CATALOG_VERSION && !self.presets.is_empty() {
             return Err(CatalogError::InvalidPreset);
         }
         preset::validate_entries(&self.presets).map_err(|_| CatalogError::InvalidPreset)?;
+        if self.version == NAMESPACED_CATALOG_VERSION {
+            self.validate_agent_presets()?;
+        }
         let mut files = HashSet::new();
         for entry in &self.guests {
             entry.logical_name(self.version)?;
@@ -277,28 +277,38 @@ impl Catalog {
         {
             return Err(CatalogError::MissingArchive);
         }
-        let includes_agent = self.presets.iter().any(|entry| entry.program.is_none());
-        if self.version == PRESET_CATALOG_VERSION || includes_agent {
-            for arch in GUEST_ARCHITECTURES {
-                for platform in [
-                    preset::PresetPlatform::Docker,
-                    preset::PresetPlatform::Firecracker,
-                    preset::PresetPlatform::Cloudflare,
-                ] {
-                    if !platform.supports_arch(arch) {
-                        continue;
-                    }
-                    preset::resolve_preset(
-                        &self.presets,
-                        preset::PresetReference::Preset(preset::AGENT_RPC_PRESET),
-                        platform,
-                        arch,
-                    )
-                    .map_err(|_| CatalogError::InvalidPreset)?;
+        Ok(())
+    }
+
+    /// Version 6 always includes the agent preset for every native target and
+    /// the Worker form. The container form is optional.
+    fn validate_agent_presets(&self) -> Result<(), CatalogError> {
+        for arch in GUEST_ARCHITECTURES {
+            for target in [
+                preset::PresetTarget::Docker,
+                preset::PresetTarget::Firecracker,
+                preset::PresetTarget::Libkrun,
+                preset::PresetTarget::CloudflareWorker,
+            ] {
+                if !target.supports_arch(arch) {
+                    continue;
                 }
+                preset::resolve_preset(
+                    self.presets_for(target),
+                    preset::PresetReference::Preset(preset::AGENT_RPC_PRESET),
+                    target,
+                    arch,
+                )
+                .map_err(|_| CatalogError::InvalidPreset)?;
             }
         }
         Ok(())
+    }
+
+    /// Return the presets for one target.
+    #[must_use]
+    pub fn presets_for(&self, target: preset::PresetTarget) -> &[preset::PresetEntry] {
+        self.presets.get(&target).map_or(&[], Vec::as_slice)
     }
 }
 

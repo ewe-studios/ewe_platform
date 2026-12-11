@@ -58,7 +58,7 @@ use crate::shared::handles::{ExecEvents, ExecHandle};
     all(feature = "native-lan", feature = "deploy-cloudflare-cli")
 ))]
 use crate::shared::host::SandboxHost;
-use crate::shared::ids::{DriverId, SandboxId};
+use crate::shared::ids::DriverId;
 use crate::shared::images::is_image_key;
 use crate::shared::limits::SandboxLimits;
 use crate::shared::listen::ListenAddress;
@@ -264,9 +264,6 @@ pub struct CreateArgs {
     /// The control plane address and credentials.
     #[command(flatten)]
     pub connect: HostConnectArgs,
-    /// The identifier of the existing nested host.
-    #[arg(long, value_name = "SANDBOX_ID")]
-    pub parent: Option<SandboxId>,
     /// Seconds without advancing create work before reporting a stall.
     #[arg(long, global = true, value_name = "SECONDS")]
     pub create_idle_timeout: Option<u64>,
@@ -293,9 +290,6 @@ pub struct CreateRequestArgs {
     /// The control plane address and credentials.
     #[command(flatten)]
     pub connect: HostConnectArgs,
-    /// The identifier of the existing nested host. Required for `nested`.
-    #[arg(long, value_name = "SANDBOX_ID")]
-    pub parent: Option<SandboxId>,
 }
 
 /// The execution driver requested from a control plane.
@@ -307,17 +301,18 @@ pub enum CreateTarget {
     Libkrun(CreateRequestArgs),
     /// Start a Linux Docker container.
     Docker(CreateRequestArgs),
-    /// Start a child of an existing nested host.
-    Nested(CreateRequestArgs),
     /// Select a Cloudflare execution target.
     #[command(args_conflicts_with_subcommands = true)]
     Cloudflare {
         /// Name of a new personal control plane.
         #[arg(long)]
         name: Option<String>,
-        /// Exact initial Access email address.
-        #[arg(long)]
+        /// Exact initial Access email address. Requires --with-cf-access.
+        #[arg(long, requires = "with_cf_access")]
         email: Option<String>,
+        /// Protect the deployment with Cloudflare Access.
+        #[arg(long)]
+        with_cf_access: bool,
         /// Project root that contains the personal deployment plan.
         #[arg(long, default_value = ".")]
         project_root: PathBuf,
@@ -340,7 +335,6 @@ impl CreateTarget {
             Self::Firecracker(args) => (DriverId::Firecracker, args),
             Self::Libkrun(args) => (DriverId::Libkrun, args),
             Self::Docker(args) => (DriverId::Docker, args),
-            Self::Nested(args) => (DriverId::Nested, args),
             Self::Cloudflare {
                 target: Some(CloudflareCreateTarget::Container(args)),
                 ..
@@ -1918,10 +1912,18 @@ async fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i3
                 target: None,
                 name,
                 email,
+                with_cf_access,
                 project_root,
             }) => {
-                return super::personal_worker::create(ctx, name, email, project_root, limits)
-                    .await;
+                return super::personal_worker::create(
+                    ctx,
+                    name,
+                    email,
+                    with_cf_access,
+                    project_root,
+                    limits,
+                )
+                .await;
             }
             target => target.map(Box::new),
         };
@@ -1945,7 +1947,6 @@ async fn create_sandbox_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimit
                 name: args.name,
                 spec: args.spec,
                 connect: args.connect,
-                parent: args.parent,
             },
         ),
     };
@@ -1969,7 +1970,6 @@ async fn create_sandbox_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimit
             Err(code) => return code,
         },
     };
-    spec.parent = request.parent;
     if let Err(error) = spec.select_creation_target(target) {
         return usage(&error.to_string());
     }
@@ -2025,9 +2025,7 @@ async fn create_sandbox_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimit
 #[cfg(feature = "deploy-cloudflare-cli")]
 fn print_local_server_log(ctx: &Ctx) {
     use foundation_nativeapis::shared::vfs::{dynfs::DynFs, VfsFileType};
-    let root = crate::native::host::SandboxPaths::root_from_env(|key| {
-        std::env::var(key).ok()
-    });
+    let root = crate::native::host::SandboxPaths::root_from_env(|key| std::env::var(key).ok());
     let path = crate::native::diagnostics::ServerLog::path(&root);
     let has_log = ctx.get::<DynFs>().is_some_and(|fs| {
         fs.stat(&path.to_string_lossy())

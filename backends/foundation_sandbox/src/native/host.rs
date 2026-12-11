@@ -111,11 +111,9 @@ pub async fn local_manager_configured(
                 #[cfg(feature = "docker")]
                 drivers.push(Arc::new(crate::native::docker::driver::DockerDriver::new()));
             }
-            // A nested child and the Cloudflare drivers are not part of a
-            // native local host.
+            // The Cloudflare drivers are not part of a native local host.
             DriverId::Host
             | DriverId::None
-            | DriverId::Nested
             | DriverId::CloudflareContainer
             | DriverId::CloudflareDo
             | DriverId::CloudflareWorker => {}
@@ -129,9 +127,6 @@ pub async fn local_manager_configured(
         .get::<FoundationNativeFs>()
         .ok_or(SandboxError::HostNotConfigured)?;
     let store = FileRecordStore::new(ctx, &files, &host.config.state_dir).await?;
-    // The nested driver serves a child sandbox in a parent container
-    // (feature 11). It is in every local control plane; the automatic driver
-    // choice never picks it, because a child names it.
     if let Some(driver) = config.only_driver {
         if !drivers.iter().any(|registered| registered.id() == driver) {
             return Err(SandboxError::DriverUnavailable {
@@ -141,7 +136,7 @@ pub async fn local_manager_configured(
             .into());
         }
     }
-    let manager = SandboxManager::with_nested_driver(
+    let manager = SandboxManager::new(
         ctx.clone(),
         drivers,
         host.connector.clone(),
@@ -712,15 +707,6 @@ impl SlaveConnector for NativeConnector {
                 return Err(SandboxError::PlatformMismatch {
                     expected: crate::shared::platform::PlatformKind::Cloudflare,
                     actual: crate::shared::platform::PlatformKind::Native,
-                }
-                .into());
-            }
-            SlaveEndpoint::Parent { .. } => {
-                // A nested child has no native transport: its calls go to the
-                // parent's inner control plane (feature 11).
-                return Err(SandboxError::InvalidSpec {
-                    field: "endpoint".to_string(),
-                    reason: "a nested child is reached through its parent".to_string(),
                 }
                 .into());
             }

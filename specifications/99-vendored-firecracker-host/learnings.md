@@ -103,6 +103,40 @@ The linked probe resolves the device with the injected filesystem.
 The Valtron background worker opens the device and makes both KVM control calls.
 The asynchronous caller waits for the result and reports a checked driver error.
 
+## 2026-12-12
+
+The branch was 339 commits behind `origin/master` and held one work-in-progress commit.
+That commit repeated linked driver, test and package changes that master already had.
+Five files conflicted. The merge kept the master version in each file.
+Sync a long-running branch before more work. An early merge removes duplicate work.
+
+A macOS checkout cannot hold both `LEARNINGS.md` and `learnings.md` in one directory.
+Git tracks both names, but the file system uses one physical file.
+A merge that deletes the duplicate stops on the shared file.
+Pull request #1975 removes the duplicate and folds its text into one file.
+Before that fix lands, build the merge commit with Git plumbing, then reset the worktree.
+
+The linked product needs the master-red repair.
+The lockfile fix refreshes the product lock after the dependency change.
+The bindgen fix removes a second incompatible `syn` version.
+
+The Firecracker-only feature tree compiled with two warnings at the verification commit.
+Pull request #1989 removed the dead-code warning.
+The unused dependency warning remains.
+CI does not test that exact tree.
+A remaining warning can hide a future regression.
+[Warning issue](https://github.com/ewe-studios/ewe_platform/issues/2009)
+
+The real-program test prints a reason and returns when `firecracker` is not on the
+command path.
+A pass result from that test does not prove a real monitor test.
+Read the test output to record a skip as a skip.
+
+Dark Tower ran 51 Firecracker tests with the `testing` feature.
+The driver and linked jailer tests pass.
+The source preparation applies three ordered patches and verifies the pinned digests.
+The linked product lock and all nested lockfiles pass.
+
 ## Keep ownership across the boot result
 
 The launch task releases its cleanup guard before it reports Booting.

@@ -1938,6 +1938,49 @@ Registration, enrollment, and WireGuard enrollment accept supplied stores.
 The native command still selects the file stores at startup.
 CI runs the `host-registry-db-tests` feature on each operating system.
 
+## Target-namespaced presets (2026-12-12)
+
+The owner approved the target-namespaced preset feature and answered its open questions.
+The catalog uses five keys: firecracker, libkrun, docker, cloudflareworker and cloudflarecontainer.
+Versions 4 and 5 are rejected. Version 6 always requires the agent preset.
+Version 6 also requires libkrun presets for both architectures. The external producer must supply them.
+The Access identity key is `(control plane, email)`.
+Access is opt-in with `--with-cf-access`. No `--no-cloudflare-access` flag exists.
+A libkrun-only install stages the libkrun preset images.
+A container preset needs no `program` recipe.
+The specification is [target-namespaces.md](features/06-presets/target-namespaces.md).
+
+Landed on the `feat/preset-catalog-access` branch:
+
+- `PresetTarget` is a distinct five-value enum with the two Cloudflare keys.
+- `PresetArtifacts::platform()` returns the exact target key, so one base can exist in both Cloudflare forms.
+- Version 6 requires the agent preset for Docker, Firecracker, Libkrun and the Worker form.
+- The container form needs no program recipe.
+- The native resolver maps `DriverId::Libkrun` and dispatches Cloudflare targets before the native upload.
+- A libkrun-only install stages the libkrun preset images.
+- The installer no longer gates preset staging on the Firecracker driver.
+- Cloudflare deployment and registration default to the control-plane token.
+- `--with-cf-access` enables the Access policy, sign-in and grant path.
+- The external producer requirement is recorded in the release workflow input and the learnings.
+
+Checks on Dark Tower, feature branch head:
+
+- `foundation_sandbox_release` `integration` tests: 13 preset tests pass.
+- `foundation_ci` `integration` tests: 4 release-tool tests pass.
+- `foundation_sandbox` `mod` tests: 8 preset tests pass with `--features operator-cli,testing`.
+- The libkrun-only staging test and the three Cloudflare Access flag tests pass.
+- Strict Clippy passes for the three crates with `--no-deps` and the preset feature profile.
+- `cargo fmt --check` reports pre-existing diffs in unrelated crates. The changed files pass.
+- The exact default-feature Clippy command fails on the baseline issues #1971, #1973, #1978 and #1979.
+
+Remaining gaps:
+
+- The Cloudflare preset deployer maps the Worker modules and container image, but the registered
+  project task does not apply them yet. Issue #1939 stays open.
+- The live Access deployment test needs a real account and owner sign-in.
+- The external preset producer must add libkrun presets for both architectures before the next rehearsal.
+- The Windows guest check did not run. Another session held the Windows platform guest on Dark Tower.
+
 ### Concurrent grants from independent client registries
 
 The grant operation stores the complete email set in the policy's one Durable Object.
@@ -1962,3 +2005,24 @@ Enrollment now verifies the invitation before it opens the registry.
 Each test uses a private configuration directory and removes it.
 The reserved alias test covers both the `https` and `cloudflare` commands.
 The four tests pass on Dark Tower. See issue #1992.
+
+### Master merge for pull request #1994 (2026-12-12)
+
+The branch merged `origin/master` at `059c7e0fa` (pull requests #1989, #1995, #1997 and #2001).
+The lowercase `specifications/83-agent-rpc-serving-system/learnings.md` index entry was removed first.
+That entry is a case duplicate of the tracked `LEARNINGS.md` file.
+
+Conflicts and their resolution:
+
+- `backends/foundation_sandbox/src/cli/hosts.rs`: kept master's shared unused-import and unused-async allowances. The token registration and `--with-cf-access` behavior are unchanged.
+- `specifications/100-sandbox-hosts-and-deployment/learnings.md`: kept both appended sections.
+- `specifications/100-sandbox-hosts-and-deployment/progress.md`: kept both appended sections.
+
+Checks on Dark Tower at merge commit `290619a17`:
+
+- `foundation_sandbox_release` `integration` preset tests: 13 passed.
+- `foundation_ci` `integration` release-tool tests: 4 passed.
+- `foundation_sandbox` `mod` preset tests, `operator-cli,testing`: 8 passed.
+- The libkrun staging test, the Access flag tests, and the token-default test pass.
+- Strict Clippy passes for the three crates in the preset feature profiles.
+- The changed files pass `rustfmt --check`.

@@ -314,7 +314,7 @@ fn create_target_help_lists_execution_targets_and_connection_options() {
     let help = invoke(UNIFIED, &["create", "--help"]);
     assert!(help.status.success(), "{help:?}");
     let text = String::from_utf8_lossy(&help.stdout);
-    for target in ["firecracker", "libkrun", "docker", "nested", "cloudflare"] {
+    for target in ["firecracker", "libkrun", "docker", "cloudflare"] {
         assert!(
             text.lines()
                 .any(|line| line.split_whitespace().next() == Some(target)),
@@ -340,10 +340,111 @@ fn create_target_help_lists_execution_targets_and_connection_options() {
 
 #[cfg(feature = "deploy-cloudflare-cli")]
 #[test]
-fn personal_cloudflare_create_requires_initial_email_before_opening_the_project() {
-    let output = invoke(UNIFIED, &["create", "cloudflare", "--name", "alice"]);
-    assert_eq!(output.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&output.stderr).contains("both --name and --email"));
+fn personal_cloudflare_create_defaults_to_the_control_plane_token() {
+    let project = std::env::temp_dir().join(format!("ewe-cf-default-{}", std::process::id()));
+    std::fs::create_dir_all(&project).expect("create the empty project root");
+    let project = project.to_str().expect("project path text");
+    let output = invoke(
+        UNIFIED,
+        &[
+            "create",
+            "cloudflare",
+            "--name",
+            "alice",
+            "--project-root",
+            project,
+        ],
+    );
+    assert!(!output.status.success());
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert!(!error.contains("--email"), "{error}");
+    assert!(!error.contains("both --name and --email"), "{error}");
+
+    let access = invoke(
+        UNIFIED,
+        &[
+            "create",
+            "cloudflare",
+            "--name",
+            "alice",
+            "--with-cf-access",
+        ],
+    );
+    assert_eq!(access.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&access.stderr).contains("--with-cf-access needs --email"));
+}
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+#[test]
+fn cloudflare_access_is_opt_in_for_create_and_registration() {
+    use clap::Parser as _;
+    use foundation_sandbox::cli::sandbox::SandboxCli;
+
+    let email_without_access = SandboxCli::try_parse_from([
+        "ewe_sandbox",
+        "create",
+        "cloudflare",
+        "--name",
+        "alice",
+        "--email",
+        "alice@example.com",
+    ])
+    .expect_err("--email needs --with-cf-access");
+    assert_eq!(
+        email_without_access.kind(),
+        clap::error::ErrorKind::MissingRequiredArgument
+    );
+    SandboxCli::try_parse_from([
+        "ewe_sandbox",
+        "create",
+        "cloudflare",
+        "--name",
+        "alice",
+        "--with-cf-access",
+        "--email",
+        "alice@example.com",
+    ])
+    .expect("the Access form");
+    SandboxCli::try_parse_from(["ewe_sandbox", "create", "cloudflare", "--name", "alice"])
+        .expect("the token form");
+
+    let missing_token = SandboxCli::try_parse_from([
+        "ewe_sandbox",
+        "hosts",
+        "add",
+        "cloudflare",
+        "personal",
+        "--endpoint",
+        "https://worker.example/",
+    ])
+    .expect_err("the token form needs --token-file");
+    assert_eq!(
+        missing_token.kind(),
+        clap::error::ErrorKind::MissingRequiredArgument
+    );
+    SandboxCli::try_parse_from([
+        "ewe_sandbox",
+        "hosts",
+        "add",
+        "cloudflare",
+        "personal",
+        "--endpoint",
+        "https://worker.example/",
+        "--token-file",
+        "token",
+    ])
+    .expect("the token form");
+    SandboxCli::try_parse_from([
+        "ewe_sandbox",
+        "hosts",
+        "add",
+        "cloudflare",
+        "personal",
+        "--endpoint",
+        "https://worker.example/",
+        "--with-cf-access",
+    ])
+    .expect("the Access form");
 }
 
 #[test]
@@ -373,7 +474,6 @@ fn create_target_and_driver_are_checked_before_connection() {
         vec!["create", "--driver", "docker"],
         vec!["create"],
         vec!["create", "cloudflare", "container"],
-        vec!["create", "nested", "--parent", "0123456789ab"],
     ] {
         let mut args = form;
         args.extend(["--connect", "not-an-address", "--image", "alpine"]);
@@ -385,47 +485,6 @@ fn create_target_and_driver_are_checked_before_connection() {
             "{args:?}: {error}"
         );
     }
-}
-
-#[test]
-fn create_nested_requires_a_parent() {
-    let missing = invoke(
-        UNIFIED,
-        &[
-            "create",
-            "nested",
-            "--connect",
-            "not-an-address",
-            "--rootfs",
-            "/guest.ext4",
-        ],
-    );
-    assert_eq!(missing.status.code(), Some(64), "{missing:?}");
-    let error = String::from_utf8_lossy(&missing.stderr);
-    assert!(
-        error.contains("parent is set exactly when driver is `nested`"),
-        "{error}"
-    );
-
-    let extra = invoke(
-        UNIFIED,
-        &[
-            "create",
-            "firecracker",
-            "--parent",
-            "0123456789ab",
-            "--connect",
-            "not-an-address",
-            "--rootfs",
-            "/guest.ext4",
-        ],
-    );
-    assert_eq!(extra.status.code(), Some(64), "{extra:?}");
-    let error = String::from_utf8_lossy(&extra.stderr);
-    assert!(
-        error.contains("parent is set exactly when driver is `nested`"),
-        "{error}"
-    );
 }
 
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
@@ -1212,13 +1271,23 @@ fn personal_cloudflare_registration_aliases_require_access_and_validate_the_same
     ] {
         let mut args = command.clone();
         args.extend(["personal", "--endpoint", "http://invalid.example/"]);
+        let missing_token = invoke(UNIFIED, &args);
+        assert!(!missing_token.status.success());
+        assert!(String::from_utf8_lossy(&missing_token.stderr).contains("--token-file"));
+        args.extend(["--token-file", "unread-legacy-token"]);
         let invalid = invoke(UNIFIED, &args);
         assert!(!invalid.status.success());
         assert!(String::from_utf8_lossy(&invalid.stderr).contains("needs an HTTPS address"));
-        args.extend(["--token-file", "unread-legacy-token"]);
-        let legacy = invoke(UNIFIED, &args);
-        assert!(!legacy.status.success());
-        assert!(String::from_utf8_lossy(&legacy.stderr).contains("--token-file"));
+        let mut access = command;
+        access.extend([
+            "personal",
+            "--endpoint",
+            "http://invalid.example/",
+            "--with-cf-access",
+        ]);
+        let invalid = invoke(UNIFIED, &access);
+        assert!(!invalid.status.success());
+        assert!(String::from_utf8_lossy(&invalid.stderr).contains("needs an HTTPS address"));
     }
 }
 

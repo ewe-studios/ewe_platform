@@ -41,7 +41,7 @@ Enable Managed Open Authorization (OAuth) and allow the loopback redirect for th
 Use the exact Hypertext Transfer Protocol Secure (HTTPS) resource address from the application.
 
 ```sh
-ewe_sandbox hosts add cloudflare personal --endpoint https://personal.example.com
+ewe_sandbox hosts add cloudflare personal --endpoint https://personal.example.com --with-cf-access
 ewe_sandbox list --host personal
 ```
 
@@ -52,7 +52,7 @@ Later named commands renew an expired grant when the provider permits it.
 If the provider revokes the grant, repeat the registration command with the same name and address.
 The operator accepts the replacement grant only if the verified host identity still matches.
 
-For a control plane that uses an explicit bearer credential, add `--token-file PATH`.
+Without `--with-cf-access`, the command uses the control-plane bearer credential from `--token-file PATH`.
 See [Cloudflare Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/).
 
 ### Update an existing container

@@ -125,7 +125,7 @@ enum AddHost {
     Cloudflare(CloudflareRegistration),
 }
 
-/// Enroll an existing personal Worker through Cloudflare Access.
+/// Enroll an existing Cloudflare control plane.
 #[derive(Debug, Clone, Args)]
 pub struct CloudflareRegistration {
     /// The local registration name for this host.
@@ -133,6 +133,12 @@ pub struct CloudflareRegistration {
     /// The HTTPS address of the control plane.
     #[arg(long)]
     endpoint: String,
+    /// Protect the deployment with Cloudflare Access.
+    #[arg(long)]
+    with_cf_access: bool,
+    /// Private file with the control-plane bearer token. Required without --with-cf-access.
+    #[arg(long, required_unless_present = "with_cf_access")]
+    token_file: Option<PathBuf>,
 }
 
 pub(super) async fn run(ctx: Ctx, args: HostsArgs, limits: SandboxLimits) -> i32 {
@@ -448,7 +454,15 @@ pub async fn register(
             Ok(host)
         }
         AddHost::Cloudflare(args) => {
-            register_cloudflare(ctx, args.name, args.endpoint, limits).await
+            register_cloudflare(
+                ctx,
+                args.name,
+                args.endpoint,
+                args.with_cf_access,
+                args.token_file,
+                limits,
+            )
+            .await
         }
         #[cfg(feature = "native-lan")]
         AddHost::Https {
@@ -544,6 +558,8 @@ pub(super) async fn register_cloudflare(
     ctx: Ctx,
     name: HostName,
     endpoint: String,
+    with_cf_access: bool,
+    token_file: Option<PathBuf>,
     limits: SandboxLimits,
 ) -> Result<RegisteredHost, NamedHostError> {
     crate::host_client::https::verify_https_endpoint(&endpoint)?;
@@ -555,6 +571,17 @@ pub(super) async fn register_cloudflare(
         use crate::host_client::managed_oauth::{
             access_client, BrowserLogin, ManagedAccessCredentials,
         };
+        if !with_cf_access {
+            let Some(token_file) = token_file else {
+                return Err(NamedHostError::CredentialFailure);
+            };
+            let token = load_token(&ctx, &token_file, &limits).await?;
+            let files = host_files(&ctx).await?;
+            return crate::host_client::https::register_cloudflare_token_host(
+                ctx, files, name, endpoint, token, limits,
+            )
+            .await;
+        }
         let files = host_files(&ctx).await?;
         let registry = FileHostRegistry::new(&ctx, files.clone());
         let client = access_client(&limits);
@@ -582,7 +609,40 @@ pub(super) async fn register_cloudflare(
     }
     #[cfg(not(feature = "native-lan"))]
     {
-        let _ = (ctx, limits);
+        let _ = (ctx, with_cf_access, token_file, limits);
+        Err(NamedHostError::AccessEnrollmentRequired)
+    }
+}
+
+/// Register a Cloudflare control plane with its bearer token.
+///
+/// This is the default path. It makes no Cloudflare Access request.
+///
+/// # Errors
+/// Returns an error when this build cannot store a host credential, or when the
+/// endpoint or token fails verification.
+#[allow(
+    clippy::unused_async,
+    reason = "the native-lan branch awaits the host registration"
+)]
+pub(super) async fn register_cloudflare_with_token(
+    ctx: Ctx,
+    name: HostName,
+    endpoint: String,
+    token: crate::shared::Secret,
+    limits: SandboxLimits,
+) -> Result<RegisteredHost, NamedHostError> {
+    #[cfg(feature = "native-lan")]
+    {
+        let files = host_files(&ctx).await?;
+        crate::host_client::https::register_cloudflare_token_host(
+            ctx, files, name, endpoint, token, limits,
+        )
+        .await
+    }
+    #[cfg(not(feature = "native-lan"))]
+    {
+        let _ = (ctx, name, endpoint, token, limits);
         Err(NamedHostError::AccessEnrollmentRequired)
     }
 }
@@ -593,7 +653,15 @@ impl CloudflareRegistration {
         ctx: Ctx,
         limits: SandboxLimits,
     ) -> Result<RegisteredHost, NamedHostError> {
-        register_cloudflare(ctx, self.name, self.endpoint, limits).await
+        register_cloudflare(
+            ctx,
+            self.name,
+            self.endpoint,
+            self.with_cf_access,
+            self.token_file,
+            limits,
+        )
+        .await
     }
 }
 

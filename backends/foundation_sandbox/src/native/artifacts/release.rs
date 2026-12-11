@@ -182,12 +182,12 @@ impl ArtifactStore {
                 .await?,
             );
         }
-        if drivers.contains(&KernelDriver::Firecracker) {
-            tags.extend(
-                self.prepare_preset_images(source, stage, files, &catalog, &images, arch)
-                    .await?,
-            );
-        }
+        // Stage the preset images for every installed guest driver. A
+        // libkrun-only install must still stage its libkrun preset images.
+        tags.extend(
+            self.prepare_preset_images(source, stage, files, &catalog, &images, drivers, arch)
+                .await?,
+        );
         let guard = publication_lease(files, &self.root.join("release.publish.guard")).await?;
         let mut publication =
             FilePublication::new(std::sync::Arc::new(files.clone()), vec![guard], |path| {
@@ -293,6 +293,10 @@ impl ArtifactStore {
         Ok(())
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the release source, stage, catalog, drivers and architecture stay explicit"
+    )]
     async fn prepare_preset_images(
         &self,
         source: &ReleaseSource,
@@ -300,21 +304,31 @@ impl ArtifactStore {
         files: &NativeFs,
         catalog: &Catalog,
         images: &ImageStore,
+        drivers: &[KernelDriver],
         arch: GuestArch,
     ) -> SandboxResult<Vec<(PathBuf, String)>> {
         let mut tags = Vec::new();
-        for entry in catalog.presets.iter().filter(|entry| entry.arch == arch) {
-            let PresetArtifacts::Firecracker {
-                disk,
-                kernel,
-                driver,
-            } = &entry.artifacts
-            else {
-                continue;
+        for entry in catalog
+            .presets
+            .values()
+            .flatten()
+            .filter(|entry| entry.arch == arch)
+        {
+            let (disk, kernel, driver) = match &entry.artifacts {
+                PresetArtifacts::Firecracker {
+                    disk,
+                    kernel,
+                    driver,
+                } => (disk, kernel, *driver),
+                PresetArtifacts::Libkrun { disk, kernel } => (disk, kernel, KernelDriver::Libkrun),
+                _ => continue,
             };
+            if !drivers.contains(&driver) {
+                continue;
+            }
             if !catalog.kernels.iter().any(|entry| {
                 entry.arch == arch
-                    && entry.driver == *driver
+                    && entry.driver == driver
                     && entry.file == kernel.location
                     && entry.sha256 == kernel.sha256
             }) {
