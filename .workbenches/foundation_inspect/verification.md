@@ -1,0 +1,39 @@
+# Runtime inspection pilot verification
+
+The pilot covers browser inspection and the named window evidence that each native observer supplies.
+A live observation records a running application state. Replay runs rules against a saved observation.
+The [approved specification](../../specifications/runtime-design-checks.md) defines both operations.
+
+## Live checks
+
+| Capability | Executable case | Tested surface and result | Evidence and change |
+| --- | --- | --- | --- |
+| Ordered headings and footer identity | `browser_heading_collection` | Chromium reports the live document order and footer identity. It preserves the agreed clipping behavior. | `.artefacts/inspect/live-current-acceptance.log` and the pilot rule commit `a34fe4db4`. |
+| Body copy and separator counts | `browser_body_copy::chromium::reads_prose_and_qualifies_list_separators` | Chromium reports the measured prose and eligible separators. | `.artefacts/inspect/live-current-acceptance.log` and `a34fe4db4`. |
+| Fresh findings after a heading edit | `browser_live_edit::chromium::observes_a_heading_edit_and_replays_the_previous_snapshot` | Chromium clears the live finding after the edit. Replay preserves the first finding. The direct path requests no WebAssembly (Wasm). | `.artefacts/inspect/live-current-acceptance.log` and `a34fe4db4`. |
+| Named browser text, bounds, and image | `named_elements::chromium::observes_named_text_bounds_and_capture_after_a_live_edit` | Chromium keeps the element identity and 240 by 48 pixel bounds through the edit. The image covers the 800 by 600 pixel viewport. | `.artefacts/inspect/live-browser-direct.log` and `.artefacts/inspect/chromium-named-elements.png`. |
+| Package delivery and evaluator fallback | `delivery`, `package_delivery`, and `browser_evaluator_fallback` | Chromium starts both application profiles. Production omits inspection tooling. The JavaScript package works without Wasm. Missing evaluators return unknown and keep the snapshot. | `.artefacts/inspect/live-current-acceptance.log` and `9940e2b0a`. |
+| Named desktop text, bounds, and image | `window::gpui` | The macOS observer keeps the same Hello window when the server greeting changes. Both native desktop scenarios pass. | `.artefacts/inspect/live-native-final-direct.log`, `.artefacts/inspect/gpui-live-edit/`, and adapter commit `3f1c456d4`. |
+| Named Android text, bounds, and image | `window::android` | The Android emulator keeps the selected window and bounds when its greeting changes. The image covers the full display. The Rust test reads the live device reports. | `.artefacts/android-inspection/kotlin/`, Kotlin commit `b4fbee2515`, and Rust decoder commit `39bd82ec3`. |
+| Named iOS text, bounds, and image | `window::ios` | The iPhone 17e simulator is available. The selected-window evidence is pending. | `.artefacts/ios-inspection/` is the expected report directory. |
+
+The [browser suites](../../backends/foundation_inspect/tests/acceptance/mod.rs) drive Chromium through Chrome DevTools Protocol (CDP).
+The [native suite](../../backends/foundation_ui_native/tests/inspection_spec/window.rs) drives the desktop directly and checks saved reports from the mobile tools.
+
+## Recorded inputs
+
+- The native contract tests distinguish an unavailable element, unavailable bounds, and unavailable heading levels.
+- The native Rust and direct JavaScript evaluators return unknown for native windows without semantic heading levels.
+- The Chromium comparison runs identical heading inputs through direct JavaScript and Rust compiled to Wasm. Both fixture sizes match.
+- The shared em-dash examples run in native Rust and Wasm. The browser case measures the input separately.
+
+See core commit `0a9fd9d79` and `.artefacts/inspect/live-wasm-parity.log`.
+The standard Cargo check passes for Foundation Inspect, GPUI inspection, and Foundation Mobile inspection.
+
+## Open verification
+
+- This run verifies GPUI on macOS. Live desktop evidence on Linux and Windows remains open.
+- Native reports cover selected text, bounds, and captures. They do not supply semantic heading levels or prose structure.
+- The other 60 catalog rules, their examples, and their surface adapters remain outside this pilot.
+- The standard browser and native test commands wait for the shared build directory. The executable scenarios pass when built directly with the repository compiler and shared artifacts.
+- The upstream GPUI dependency change has its own tracking issue. [Issue 1878](https://github.com/ewe-studios/ewe_platform/issues/1878)

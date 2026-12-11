@@ -8027,6 +8027,8 @@ dependencies = [
  "foundation_db",
  "foundation_gpui",
  "foundation_http",
+ "foundation_inspect",
+ "foundation_mobile",
  "foundation_netio",
  "foundation_resources",
  "foundation_tasks",

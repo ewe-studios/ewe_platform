@@ -78,3 +78,9 @@ The direct rule serves tools that cannot load WebAssembly and improves warm resp
 - The inspection branch takes seven source files from renderer revision `90a9a1453`.
 - The copy preserves the Linux observer sources. The GPUI crate also receives the native observer launcher.
 - A cold launch can exceed the general observer deadline. The desktop fixture uses the existing Hello deadline.
+
+## Chromium capture
+
+- The named element collector retains the element identity through a text edit.
+- The Chrome DevTools Protocol (CDP) image shows the browser viewport.
+- Use the viewport scope for this image. Native window and display captures use their own scope.

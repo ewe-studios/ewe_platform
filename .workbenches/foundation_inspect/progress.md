@@ -68,3 +68,16 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 - The GPUI crate owns the desktop observer. The native fixture keeps its existing public import.
 - Both desktop window cases pass in a live macOS session.
 - Each case reads named text and bounds twice from the selected window and retains both captures.
+
+## Chromium window evidence
+
+- The browser specification reads named text and bounds before and after an edit in the same document.
+- Chromium keeps the document and element identities and the measured 240 by 48 pixel element bounds.
+- The driver captures the 800 by 600 pixel viewport with WebAssembly disabled.
+
+## Live inspection verification
+
+- Both desktop cases open the real Hello app and read its window before and after a server-driven edit.
+- Both Android cases pass with the live Kotlin observer reports.
+- The iOS cases compile and await inspection reports from the iPhone simulator.
+- The [verification record](verification.md) maps the cases to evidence and lists the remaining checks.

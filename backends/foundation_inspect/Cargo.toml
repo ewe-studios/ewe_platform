@@ -40,6 +40,11 @@ path = "tests/benchmark.rs"
 required-features = ["browser-tests"]
 
 [[test]]
+name = "live_browser"
+path = "tests/live_browser/mod.rs"
+required-features = ["browser-tests"]
+
+[[test]]
 name = "window_contract"
 path = "tests/window_contract/mod.rs"
 
