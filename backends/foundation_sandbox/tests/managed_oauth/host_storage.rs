@@ -68,7 +68,7 @@ impl HostCredentialStore for Vault {
         new: &Secret,
     ) -> Result<(), NamedHostError> {
         let mut entries = self.0.lock().unwrap();
-        if !entries.get(key).is_some_and(|v| v.expose() == old.expose()) {
+        if entries.get(key).is_none_or(|v| v.expose() != old.expose()) {
             return Err(NamedHostError::CredentialChanged);
         }
         entries.insert(key.to_owned(), new.clone());
@@ -81,7 +81,7 @@ impl HostCredentialStore for Vault {
         old: &Secret,
     ) -> Result<(), NamedHostError> {
         let mut entries = self.0.lock().unwrap();
-        if !entries.get(key).is_some_and(|v| v.expose() == old.expose()) {
+        if entries.get(key).is_none_or(|v| v.expose() != old.expose()) {
             return Err(NamedHostError::CredentialChanged);
         }
         entries.remove(key);
