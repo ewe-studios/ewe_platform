@@ -493,6 +493,10 @@ browser-preparation = true
 # The empty run keeps the non-host server path covered.
 runs = ["", "browser-tests"]
 clippy-runs = ["", "browser-tests"]
+# `web` and `mathalley-web` compile their modules only on wasm32. On a native
+# host they change dependency features but add no module, so the powerset
+# reports shared code as dead. The native gate cannot exercise these features.
+powerset-exclude = ["web", "mathalley-web"]
 
 [packages.foundation_signals]
 # The reactive graph is `no_std + alloc` (the wasm UI crates use it that way);
