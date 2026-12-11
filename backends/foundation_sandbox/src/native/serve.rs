@@ -637,7 +637,13 @@ pub fn serve_bound(
     #[cfg(feature = "native-lan")]
     if let Some(tls) = &bound.tls {
         let app = tls_app(ctx, control, tls, limits);
-        let mut config = ServerConfig::defaults().with_tls(Arc::clone(&tls.acceptor));
+        let mut config = ServerConfig::defaults()
+            .with_tls(Arc::clone(&tls.acceptor))
+            // `Shutdown` can arrive while a server-streaming response is parked
+            // between two chunks. The default drain rule drops the response and
+            // cuts the chunked body. Let the response finish within the default
+            // 30 s grace (issue #2027). The deadline force-closes it.
+            .with_drain_async_on_shutdown(true);
         config.max_body_bytes = limits.max_message_bytes;
         let server = HttpServer::with_config(app, "ewe-sandbox-control", config);
         server.serve_tls_with_acceptor(&*bound.acceptor, &bound.shutdown);
@@ -662,7 +668,12 @@ pub fn serve_bound(
         ctx
     };
     let app = control_app(ctx, control, auth, host_identity, limits);
-    let mut config = ServerConfig::defaults();
+    let mut config = ServerConfig::defaults()
+        // `Shutdown` can arrive while a server-streaming response is parked
+        // between two chunks. The default drain rule drops the response and
+        // cuts the chunked body. Let the response finish within the default
+        // 30 s grace (issue #2027). The deadline force-closes it.
+        .with_drain_async_on_shutdown(true);
     config.max_body_bytes = limits.max_message_bytes;
     let server = HttpServer::with_config(app, "ewe-sandbox-control", config);
     server.serve_with_acceptor(&*bound.acceptor, &bound.shutdown);
