@@ -1,13 +1,10 @@
 //! Read live body copy with the exclusions used by punctuation checks.
 
+use super::protocol_drivers::{
+    browser::Browser,
+    browser_contract::{AuthoredBodyCopy, BodyCopyObservation, BodyCopyProtocol},
+};
 use ewe_specs::{scenario, specification, Fixture};
-use foundation_inspect::shared::Snapshot;
-
-use super::browser::Browser;
-
-pub(super) trait BodyCopyProtocol {
-    fn capture_body(&mut self, html: &str) -> (Snapshot, bool);
-}
 
 struct BodyCopy<'a, F> {
     fixture: &'a mut F,
@@ -32,23 +29,28 @@ where
         self.then_prose_and_list_mark_counts_are_reported(capture);
     }
 
-    fn given_a_page_with_prose_table_marks_and_list_labels(&self) -> &'static str {
-        "<!doctype html><p>Sales — the figures follow.</p>\
-        <table><tr><td>Feature</td><td>—</td></tr></table>\
-        <ul><li>Plan — Current features</li><li>Cost — Monthly price</li>\
-        <li>Limit — Daily requests</li></ul>"
+    fn given_a_page_with_prose_table_marks_and_list_labels(&self) -> AuthoredBodyCopy {
+        AuthoredBodyCopy {
+            prose: "Sales — the figures follow.",
+            table_mark: "—",
+            terms: [
+                ("Plan", "Current features"),
+                ("Cost", "Monthly price"),
+                ("Limit", "Daily requests"),
+            ],
+        }
     }
 
-    fn when_i_capture_the_live_body_copy(&mut self, page: &str) -> (Snapshot, bool) {
-        self.fixture.protocol_driver().capture_body(page)
+    fn when_i_capture_the_live_body_copy(&mut self, page: AuthoredBodyCopy) -> BodyCopyObservation {
+        self.fixture.protocol_driver().read_body_copy(page)
     }
 
-    fn then_prose_and_list_mark_counts_are_reported(
-        &self,
-        (snapshot, unchanged): (Snapshot, bool),
-    ) {
-        let copy = snapshot.body_copy.expect("Read the browser body copy");
-        assert!(unchanged);
+    fn then_prose_and_list_mark_counts_are_reported(&self, observation: BodyCopyObservation) {
+        let copy = observation
+            .snapshot
+            .body_copy
+            .expect("Read the browser body copy");
+        assert!(observation.content_preserved);
         assert_eq!(copy.separator_count, 3);
         assert_eq!(copy.text.matches('—').count(), 4);
         assert!(copy.text.contains("Sales — the figures follow."));

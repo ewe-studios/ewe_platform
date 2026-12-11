@@ -1,9 +1,12 @@
 //! Observe an edit in the same live document and replay recorded facts.
 
 use ewe_specs::{scenario, specification, Fixture};
-use foundation_inspect::shared::{evaluate, RuleSettings, Status};
+use foundation_inspect::shared::Status;
 
-use super::browser::{Browser, LiveProtocol, LiveRead};
+use super::protocol_drivers::{
+    browser::Browser,
+    browser_contract::{LiveOutlineProtocol, OutlineLevels, OutlineRevision},
+};
 
 struct LiveEdit<'a, F> {
     fixture: &'a mut F,
@@ -13,7 +16,7 @@ struct LiveEdit<'a, F> {
 impl<'a, F> LiveEdit<'a, F>
 where
     F: Fixture,
-    F::ProtocolDriver: LiveProtocol,
+    F::ProtocolDriver: LiveOutlineProtocol,
 {
     fn new(fixture: &'a mut F) -> Self {
         Self { fixture }
@@ -28,20 +31,27 @@ where
         self.then_the_edit_clears_the_live_finding_and_replay_keeps_it(observations);
     }
 
-    fn given_a_live_outline_with_a_skipped_level(&self) -> &'static str {
-        "<!doctype html><h2>Accounts</h2><h4 id='current'>Site search</h4>"
+    fn given_a_live_outline_with_a_skipped_level(&self) -> OutlineLevels {
+        OutlineLevels {
+            first: 2,
+            following: 4,
+        }
     }
 
     fn when_i_fix_the_level_in_the_open_page_and_replay_the_original(
         &mut self,
-        page: &str,
-    ) -> LiveRead {
+        outline: OutlineLevels,
+    ) -> OutlineRevision {
+        let corrected_level = outline.first + 1;
         self.fixture
             .protocol_driver()
-            .edit_heading(page, "#current")
+            .correct_the_skipped_heading_level(outline, corrected_level)
     }
 
-    fn then_the_edit_clears_the_live_finding_and_replay_keeps_it(&self, observations: LiveRead) {
+    fn then_the_edit_clears_the_live_finding_and_replay_keeps_it(
+        &self,
+        observations: OutlineRevision,
+    ) {
         assert_eq!(observations.before.document, observations.after.document);
         let before = observations
             .before
@@ -62,15 +72,8 @@ where
         );
         assert_eq!(observations.edited.status, Status::Pass);
         assert_eq!(observations.replay, observations.initial);
-        assert_eq!(
-            evaluate(
-                "skipped-heading",
-                &observations.before,
-                &RuleSettings::default()
-            ),
-            observations.initial
-        );
-        assert_eq!(observations.wasm_requests, 0);
+        assert_eq!(observations.reference_replay, observations.initial);
+        assert_eq!(observations.evaluator_requests, 0);
     }
 }
 

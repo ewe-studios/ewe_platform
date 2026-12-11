@@ -23,6 +23,13 @@ ewe_ui build --target ios --release
 ```
 
 Use `--offline` after Cargo and npm dependencies are in the local caches. The option applies to web builds.
+
+A web build emits `bundle.js` and `bundle.tools.js` from the same application entry.
+Development uses `bundle.tools.js`, which also includes the browser inspection tools.
+Release pages load `bundle.js` only.
+
+In a generated page, use `{{ewe_bundle}}` for the selected script name.
+Use `{{ewe_assets}}` before the script name when the assets use a separate directory.
 The iOS release flag selects the Xcode Release configuration for the simulator.
 For a signed Android release, set `EWE_ANDROID_KEYSTORE`, `EWE_ANDROID_STORE_PASSWORD`, `EWE_ANDROID_KEY_ALIAS`, and `EWE_ANDROID_KEY_PASSWORD`.
 Then run `ewe_ui build --target android --release`.

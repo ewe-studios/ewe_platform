@@ -3,8 +3,6 @@
 use ewe_specs::{scenario, specification, Fixture};
 use foundation_inspect::shared::{CheckResult, Snapshot};
 
-#[cfg(not(target_family = "wasm"))]
-use foundation_inspect::shared::{evaluate, RuleSettings};
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -13,33 +11,13 @@ struct Example {
     expected: CheckResult,
 }
 
-pub(super) trait EmDashProtocol {
-    fn run(&mut self, snapshot: &Snapshot) -> CheckResult;
-}
+use crate::protocol_drivers::inspection::EmDashProtocol;
 
-#[cfg(not(target_family = "wasm"))]
-struct Native;
-
-#[cfg(not(target_family = "wasm"))]
-impl EmDashProtocol for Native {
-    fn run(&mut self, snapshot: &Snapshot) -> CheckResult {
-        evaluate("em-dash-overuse", snapshot, &RuleSettings::default())
-    }
-}
-
-#[cfg(not(target_family = "wasm"))]
-impl Fixture for Native {
-    type ProtocolDriver = Self;
-
-    fn setup() -> Self {
-        Self
-    }
-
-    fn protocol_driver(&mut self) -> &mut Self {
-        self
-    }
-
-    fn shutdown(self) {}
+enum CopyFixture {
+    Dense,
+    Separators,
+    Sparse,
+    Unavailable,
 }
 
 struct EmDashOveruse<'a, F> {
@@ -61,7 +39,7 @@ where
     #[scenario]
     fn advises_on_body_copy_with_dense_em_dashes(&mut self) {
         let mut dsl = BodyCopyDsl::new(self.fixture.protocol_driver());
-        dsl.given_a_recorded_snapshot(include_str!("fixtures/em-dash-dense.json"));
+        dsl.given_a_recorded_snapshot(CopyFixture::Dense);
         dsl.when_i_check_the_copy_for_em_dash_overuse();
         dsl.then_i_see_the_expected_punctuation_result();
     }
@@ -71,7 +49,7 @@ where
     #[scenario]
     fn excludes_list_separator_marks(&mut self) {
         let mut dsl = BodyCopyDsl::new(self.fixture.protocol_driver());
-        dsl.given_a_recorded_snapshot(include_str!("fixtures/em-dash-separators.json"));
+        dsl.given_a_recorded_snapshot(CopyFixture::Separators);
         dsl.when_i_check_the_copy_for_em_dash_overuse();
         dsl.then_i_see_the_expected_punctuation_result();
     }
@@ -81,7 +59,7 @@ where
     #[scenario]
     fn accepts_low_density_body_copy(&mut self) {
         let mut dsl = BodyCopyDsl::new(self.fixture.protocol_driver());
-        dsl.given_a_recorded_snapshot(include_str!("fixtures/em-dash-sparse.json"));
+        dsl.given_a_recorded_snapshot(CopyFixture::Sparse);
         dsl.when_i_check_the_copy_for_em_dash_overuse();
         dsl.then_i_see_the_expected_punctuation_result();
     }
@@ -91,7 +69,7 @@ where
     #[scenario]
     fn reports_unknown_without_body_copy(&mut self) {
         let mut dsl = BodyCopyDsl::new(self.fixture.protocol_driver());
-        dsl.given_a_recorded_snapshot(include_str!("fixtures/em-dash-missing.json"));
+        dsl.given_a_recorded_snapshot(CopyFixture::Unavailable);
         dsl.when_i_check_the_copy_for_em_dash_overuse();
         dsl.then_i_see_the_expected_punctuation_result();
     }
@@ -112,13 +90,24 @@ impl<'a, D: EmDashProtocol> BodyCopyDsl<'a, D> {
         }
     }
 
-    fn given_a_recorded_snapshot(&mut self, record: &str) {
-        self.example = Some(serde_json::from_str(record).expect("Read the agreed example"));
+    fn given_a_recorded_snapshot(&mut self, fixture: CopyFixture) {
+        let record = match fixture {
+            CopyFixture::Dense => include_str!("fixtures/em-dash-dense.json"),
+            CopyFixture::Separators => include_str!("fixtures/em-dash-separators.json"),
+            CopyFixture::Sparse => include_str!("fixtures/em-dash-sparse.json"),
+            CopyFixture::Unavailable => include_str!("fixtures/em-dash-missing.json"),
+        };
+        let example: Example = serde_json::from_str(record).expect("Read the agreed example");
+        assert_eq!(
+            example.snapshot.body_copy.is_some(),
+            !matches!(fixture, CopyFixture::Unavailable)
+        );
+        self.example = Some(example);
     }
 
     fn when_i_check_the_copy_for_em_dash_overuse(&mut self) {
         let example = self.example.as_ref().expect("Provide the recorded facts");
-        self.report = Some(self.driver.run(&example.snapshot));
+        self.report = Some(self.driver.check_the_body_copy(&example.snapshot));
     }
 
     fn then_i_see_the_expected_punctuation_result(&self) {
@@ -132,7 +121,7 @@ impl<'a, D: EmDashProtocol> BodyCopyDsl<'a, D> {
 }
 
 #[cfg(not(target_family = "wasm"))]
-em_dash_tests!(native, Native);
+em_dash_tests!(native, crate::protocol_drivers::native::Native);
 
 #[cfg(target_family = "wasm")]
 pub(super) fn run_in_guest<F>(fixture: &mut F)

@@ -14,6 +14,11 @@ mod em_dash_overuse;
 #[path = "../../acceptance/skipped_heading.rs"]
 mod skipped_heading;
 
+#[path = "../../protocol_drivers/mod.rs"]
+mod protocol_drivers;
+
+use protocol_drivers::inspection::{EmDashProtocol, HeadingProtocol};
+
 struct Guest;
 
 impl Guest {
@@ -49,14 +54,14 @@ impl Guest {
     }
 }
 
-impl skipped_heading::HeadingProtocol for Guest {
-    fn run(&mut self, snapshot: &Snapshot) -> CheckResult {
+impl HeadingProtocol for Guest {
+    fn check_the_outline(&mut self, snapshot: &Snapshot) -> CheckResult {
         Self::evaluate("skipped-heading", snapshot)
     }
 }
 
-impl em_dash_overuse::EmDashProtocol for Guest {
-    fn run(&mut self, snapshot: &Snapshot) -> CheckResult {
+impl EmDashProtocol for Guest {
+    fn check_the_body_copy(&mut self, snapshot: &Snapshot) -> CheckResult {
         Self::evaluate("em-dash-overuse", snapshot)
     }
 }

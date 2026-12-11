@@ -3,9 +3,8 @@
 mod em_dash_overuse;
 mod skipped_heading;
 
-#[cfg(all(feature = "browser-tests", not(target_family = "wasm")))]
-#[path = "drivers/browser.rs"]
-mod browser;
+#[path = "../protocol_drivers/mod.rs"]
+mod protocol_drivers;
 
 #[cfg(all(feature = "browser-tests", not(target_family = "wasm")))]
 mod browser_heading_collection;
@@ -15,6 +14,9 @@ mod browser_live_edit;
 
 #[cfg(all(feature = "browser-tests", not(target_family = "wasm")))]
 mod delivery;
+
+#[cfg(all(feature = "browser-tests", not(target_family = "wasm")))]
+mod package_delivery;
 
 #[cfg(all(feature = "browser-tests", not(target_family = "wasm")))]
 mod browser_body_copy;

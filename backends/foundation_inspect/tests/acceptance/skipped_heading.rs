@@ -1,8 +1,6 @@
 //! Verify the same skipped-heading findings on each evaluator.
 
 use ewe_specs::{scenario, specification, Fixture};
-#[cfg(not(target_family = "wasm"))]
-use foundation_inspect::shared::{evaluate, RuleSettings};
 use foundation_inspect::shared::{CheckResult, Snapshot};
 use serde::Deserialize;
 
@@ -12,33 +10,13 @@ struct Example {
     expected: CheckResult,
 }
 
-pub(super) trait HeadingProtocol {
-    fn run(&mut self, snapshot: &Snapshot) -> CheckResult;
-}
+use crate::protocol_drivers::inspection::HeadingProtocol;
 
-#[cfg(not(target_family = "wasm"))]
-struct Native;
-
-#[cfg(not(target_family = "wasm"))]
-impl HeadingProtocol for Native {
-    fn run(&mut self, snapshot: &Snapshot) -> CheckResult {
-        evaluate("skipped-heading", snapshot, &RuleSettings::default())
-    }
-}
-
-#[cfg(not(target_family = "wasm"))]
-impl Fixture for Native {
-    type ProtocolDriver = Self;
-
-    fn setup() -> Self {
-        Self
-    }
-
-    fn protocol_driver(&mut self) -> &mut Self::ProtocolDriver {
-        self
-    }
-
-    fn shutdown(self) {}
+enum OutlineFixture {
+    SkippedLevel,
+    Unavailable,
+    FooterTransition,
+    ExcerptBoundary,
 }
 
 struct SkippedHeading<'a, F> {
@@ -60,7 +38,7 @@ where
     #[scenario]
     fn reports_a_missing_heading_level(&mut self) {
         let mut dsl = HeadingDsl::new(self.fixture.protocol_driver());
-        dsl.given_a_recorded_outline(include_str!("fixtures/heading-gap.json"));
+        dsl.given_a_recorded_outline(OutlineFixture::SkippedLevel);
         dsl.when_i_check_for_skipped_levels();
         dsl.then_i_see_the_expected_outline_findings();
     }
@@ -70,7 +48,7 @@ where
     #[scenario]
     fn reports_an_unavailable_heading_sequence(&mut self) {
         let mut dsl = HeadingDsl::new(self.fixture.protocol_driver());
-        dsl.given_a_recorded_outline(include_str!("fixtures/heading-missing.json"));
+        dsl.given_a_recorded_outline(OutlineFixture::Unavailable);
         dsl.when_i_check_for_skipped_levels();
         dsl.then_i_see_the_expected_outline_findings();
     }
@@ -80,7 +58,7 @@ where
     #[scenario]
     fn applies_the_footer_transition_exemption(&mut self) {
         let mut dsl = HeadingDsl::new(self.fixture.protocol_driver());
-        dsl.given_a_recorded_outline(include_str!("fixtures/heading-footer.json"));
+        dsl.given_a_recorded_outline(OutlineFixture::FooterTransition);
         dsl.when_i_check_for_skipped_levels();
         dsl.then_i_see_the_expected_outline_findings();
     }
@@ -90,7 +68,7 @@ where
     #[scenario]
     fn uses_equivalent_utf16_excerpt_boundaries(&mut self) {
         let mut dsl = HeadingDsl::new(self.fixture.protocol_driver());
-        dsl.given_a_recorded_outline(include_str!("fixtures/heading-utf16.json"));
+        dsl.given_a_recorded_outline(OutlineFixture::ExcerptBoundary);
         dsl.when_i_check_for_skipped_levels();
         dsl.then_i_see_the_expected_outline_findings();
     }
@@ -111,13 +89,24 @@ impl<'a, D: HeadingProtocol> HeadingDsl<'a, D> {
         }
     }
 
-    fn given_a_recorded_outline(&mut self, record: &str) {
-        self.example = Some(serde_json::from_str(record).expect("Read the agreed example"));
+    fn given_a_recorded_outline(&mut self, fixture: OutlineFixture) {
+        let record = match fixture {
+            OutlineFixture::SkippedLevel => include_str!("fixtures/heading-gap.json"),
+            OutlineFixture::Unavailable => include_str!("fixtures/heading-missing.json"),
+            OutlineFixture::FooterTransition => include_str!("fixtures/heading-footer.json"),
+            OutlineFixture::ExcerptBoundary => include_str!("fixtures/heading-utf16.json"),
+        };
+        let example: Example = serde_json::from_str(record).expect("Read the agreed example");
+        assert_eq!(
+            example.snapshot.headings.is_some(),
+            !matches!(fixture, OutlineFixture::Unavailable)
+        );
+        self.example = Some(example);
     }
 
     fn when_i_check_for_skipped_levels(&mut self) {
         let example = self.example.as_ref().expect("Provide the recorded facts");
-        self.report = Some(self.driver.run(&example.snapshot));
+        self.report = Some(self.driver.check_the_outline(&example.snapshot));
     }
 
     fn then_i_see_the_expected_outline_findings(&self) {
@@ -131,10 +120,10 @@ impl<'a, D: HeadingProtocol> HeadingDsl<'a, D> {
 }
 
 #[cfg(not(target_family = "wasm"))]
-skipped_heading_tests!(native, Native);
+skipped_heading_tests!(native, crate::protocol_drivers::native::Native);
 
 #[cfg(all(feature = "browser-tests", not(target_family = "wasm")))]
-skipped_heading_tests!(chromium, crate::browser::Browser);
+skipped_heading_tests!(chromium, crate::protocol_drivers::browser::Browser);
 
 #[cfg(target_family = "wasm")]
 pub(super) fn run_in_guest<F>(fixture: &mut F)

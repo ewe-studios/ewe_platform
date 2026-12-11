@@ -47,15 +47,13 @@ async fn prepare_browser(
 async fn browser_project(
     ctx: &TaskContext,
     manifest: &Path,
-    destination: &Path,
     release: bool,
     offline: bool,
 ) -> TaskResult {
     if manifest.with_file_name("browser.toml").is_file() {
         prepare_browser(manifest.to_owned(), release, offline).await?;
     }
-    foundation_wasm_ui::tasks::application::build(ctx, manifest, destination, release, offline)
-        .await
+    foundation_wasm_ui::tasks::application::build_generated(ctx, manifest, release, offline).await
 }
 
 #[derive(Args)]
@@ -129,14 +127,7 @@ async fn build(ctx: TaskContext, args: Build) -> TaskResult {
     let artifact = if args.target == Target::Web {
         let web = dir.0.join("web");
         let dest = web.join("dist");
-        browser_project(
-            &ctx,
-            &web.join("Cargo.toml"),
-            &dest,
-            args.release,
-            args.offline,
-        )
-        .await?;
+        browser_project(&ctx, &web.join("Cargo.toml"), args.release, args.offline).await?;
         dest
     } else {
         if args.offline {

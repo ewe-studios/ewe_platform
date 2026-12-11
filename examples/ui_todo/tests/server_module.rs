@@ -24,7 +24,7 @@ fn server_construction_rejects_duplicate_task_identifiers() {
 }
 
 #[test]
-fn only_the_application_bundle_enters_the_public_javascript_tree() {
+fn only_the_application_and_tools_bundles_enter_the_public_javascript_tree() {
     fn scripts(directory: &Path, found: &mut Vec<std::path::PathBuf>) {
         for entry in fs::read_dir(directory).unwrap() {
             let path = entry.unwrap().path();
@@ -38,7 +38,11 @@ fn only_the_application_bundle_enters_the_public_javascript_tree() {
     let root = Path::new(env!("EWE_STAGED_RESOURCES"));
     let mut found = Vec::new();
     scripts(root, &mut found);
-    assert_eq!(found, [root.join("bundle.js")]);
+    found.sort();
+    assert_eq!(
+        found,
+        [root.join("bundle.js"), root.join("bundle.tools.js")]
+    );
     for file in [
         "module.wasm",
         "mathalley/ui_todo_bg.wasm",

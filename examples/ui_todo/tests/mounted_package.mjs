@@ -8,9 +8,10 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
-const [binary, chromium, assets = "pkg", services = "/todo/"] = process.argv.slice(2);
+const [binary, chromium, assets = "pkg", services = "/todo/", script = "bundle.tools.js"] = process.argv.slice(2);
 assert(binary && chromium, "Pass the Todo executable and Chromium executable");
 assert(services.startsWith("/") && services.endsWith("/"));
+assert(["bundle.js", "bundle.tools.js"].includes(script), "Pass a packaged runtime script name");
 const scratch = await mkdtemp(join(tmpdir(), "todo-mounted-"));
 const children = [];
 let proxy;
@@ -230,7 +231,7 @@ try {
 
     const publicOrigin = await openProxy(upstream);
     const appMount = publicOrigin + "/todo/";
-    assert.equal((await fetch(publicOrigin + "/bundle.js")).status, 404);
+    assert.equal((await fetch(publicOrigin + "/" + script)).status, 404);
     const first = await tab(cdp, appMount);
     await seedLegacy(first, "Root legacy record");
     const second = await tab(cdp, appMount + "?socket");
@@ -306,7 +307,7 @@ try {
 
     for (const [path, media] of [
         ["/todo/", "text/html"], [assetRoute + "theme.css", "text/css"],
-        [assetRoute + "art/todo.svg", "image/svg+xml"], [assetRoute + "bundle.js", "text/javascript"],
+        [assetRoute + "art/todo.svg", "image/svg+xml"], [assetRoute + script, "text/javascript"],
         [assetRoute + "module.wasm", "application/wasm"],
         [assetRoute + "rpc/foundation_ui_connectrpc_bg.wasm", "application/wasm"],
         [assetRoute + "resources-wasm/foundation_resources_bg.wasm", "application/wasm"],
@@ -333,7 +334,7 @@ try {
     }
     const scriptPaths = await first.evaluate(`performance.getEntriesByType("resource")
         .map(entry => new URL(entry.name).pathname).filter(path => path.endsWith(".js"))`);
-    assert.deepEqual(scriptPaths, [assetRoute + "bundle.js"]);
+    assert.deepEqual(scriptPaths, [assetRoute + script]);
     console.log(JSON.stringify(requests));
 } finally {
     devtools?.close();

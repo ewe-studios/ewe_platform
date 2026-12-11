@@ -3,7 +3,10 @@
 use ewe_specs::{scenario, specification, Fixture};
 use foundation_inspect::shared::Snapshot;
 
-use super::browser::{Browser, LiveProtocol};
+use super::protocol_drivers::{
+    browser::Browser,
+    browser_contract::{AuthoredOutline, OutlineCaptureProtocol},
+};
 
 struct HeadingCollection<'a, F> {
     fixture: &'a mut F,
@@ -13,7 +16,7 @@ struct HeadingCollection<'a, F> {
 impl<'a, F> HeadingCollection<'a, F>
 where
     F: Fixture,
-    F::ProtocolDriver: LiveProtocol,
+    F::ProtocolDriver: OutlineCaptureProtocol,
 {
     fn new(fixture: &'a mut F) -> Self {
         Self { fixture }
@@ -46,17 +49,12 @@ where
         self.then_i_see_the_screen_reader_and_reveal_headings(outline);
     }
 
-    fn given_a_page_with_a_declared_mockup(&self) -> &'static str {
-        "<!doctype html><h2>Accounts</h2>\
-        <p>The account record shows the customer name, service plan, start date, invoice, and payment term.</p>\
-        <div aria-hidden='true' style='width:200px;height:120px'><h4>Preview</h4><p>First tile</p><p>Second tile</p></div>\
-        <h3>Settings</h3>"
+    fn given_a_page_with_a_declared_mockup(&self) -> AuthoredOutline {
+        AuthoredOutline::DeclaredMockup
     }
 
-    fn given_a_page_with_clipped_and_transparent_headings(&self) -> &'static str {
-        "<!doctype html><h2>Accounts</h2>\
-        <h3 style='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)'>Navigation</h3>\
-        <h4 style='opacity:0'>Settings</h4>"
+    fn given_a_page_with_clipped_and_transparent_headings(&self) -> AuthoredOutline {
+        AuthoredOutline::ClippedAndTransparentHeadings
     }
 
     fn then_i_see_only_the_authored_document_outline(&self, snapshot: Snapshot) {
@@ -77,13 +75,12 @@ where
         assert_eq!(text, ["Accounts", "Navigation", "Settings"]);
     }
 
-    fn given_a_page_with_headings_and_a_footer(&self) -> &'static str {
-        "<!doctype html><h2>Accounts</h2><h3 hidden>Hidden</h3>\
-        <h4>Site search</h4><footer><h5>Contact</h5><h6>Address</h6></footer>"
+    fn given_a_page_with_headings_and_a_footer(&self) -> AuthoredOutline {
+        AuthoredOutline::HeadingsAndFooter
     }
 
-    fn when_i_capture_the_live_heading_sequence(&mut self, page: &str) -> Snapshot {
-        self.fixture.protocol_driver().capture(page)
+    fn when_i_capture_the_live_heading_sequence(&mut self, page: AuthoredOutline) -> Snapshot {
+        self.fixture.protocol_driver().capture_outline(page)
     }
 
     fn then_i_see_the_visible_outline_with_footer_identity(&self, snapshot: Snapshot) {

@@ -1,11 +1,14 @@
 """Build an installed CLI's browser starter online and offline, then exercise its Rust counter."""
 import argparse
+import base64
 import functools
+import hashlib
 import http.server
 import json
 import os
 from pathlib import Path
 import subprocess
+import tarfile
 import tempfile
 import threading
 
@@ -19,17 +22,34 @@ binary = options.binary.resolve()
 chrome = options.chromium.resolve()
 
 
+class ScriptRequests(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if self.path.endswith(".js"):
+            self.server.scripts.append(self.path)
+        super().do_GET()
+
+
 def serve(directory):
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(
-        http.server.SimpleHTTPRequestHandler, directory=directory
+        ScriptRequests, directory=directory
     ))
+    server.scripts = []
     threading.Thread(target=server.serve_forever, daemon=True).start()
     return server
 
 
-def counter(project):
+def counter(project, script, inspection):
     original = (project / "index.html").read_bytes()
-    button = b'<script>setInterval(()=>{const b=document.querySelector("button");if(!b.disabled&&document.querySelector("output").value==="0") b.click();},25)</script>'
+    button = b'''<script>
+      const timer = setInterval(() => {
+        const button = document.querySelector('button');
+        if (button.disabled) return;
+        clearInterval(timer);
+        button.click();
+        const present = typeof globalThis.FoundationUiInspection?.BrowserFacts === 'function';
+        document.body.dataset.inspection = present ? 'present' : 'absent';
+      }, 25);
+    </script>'''
     (project / "test.html").write_bytes(original + button)
     server = serve(project)
     try:
@@ -39,10 +59,40 @@ def counter(project):
                                      f"http://127.0.0.1:{server.server_port}/test.html"],
                                     check=True, capture_output=True, text=True, timeout=60)
             assert "<output>1</output>" in result.stdout, result.stdout
+            assert f'data-inspection="{inspection}"' in result.stdout, result.stdout
+            assert server.scripts == [f"/{script}"], server.scripts
     finally:
         server.shutdown()
         server.server_close()
         (project / "test.html").unlink()
+
+
+def lock_runtime_archive(web, archive, registry):
+    with tarfile.open(archive) as package:
+        with package.extractfile("package/package.json") as manifest:
+            published = json.load(manifest)
+    name = "@ewe-studios/foundation-wasm-ui"
+    assert published["name"] == name
+    version = published["version"]
+    with archive.open("rb") as payload:
+        digest = hashlib.file_digest(payload, "sha512").digest()
+    integrity = "sha512-" + base64.b64encode(digest).decode("ascii")
+
+    manifest = web / "package.json"
+    data = json.loads(manifest.read_bytes())
+    data["dependencies"][name] = version
+    manifest.write_text(json.dumps(data))
+
+    lock = web / "package-lock.json"
+    data = json.loads(lock.read_bytes())
+    packages = data["packages"]
+    packages[""]["dependencies"][name] = version
+    packages[f"node_modules/{name}"].update(
+        version=version,
+        resolved=f"http://127.0.0.1:{registry.server_port}/{archive.name}",
+        integrity=integrity,
+    )
+    lock.write_text(json.dumps(data))
 
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -51,8 +101,6 @@ with tempfile.TemporaryDirectory() as tmp:
     project = root / "FieldNotes"
     web = project / "web"
     if options.workspace:
-        (project / ".cargo").mkdir(exist_ok=True)
-        (project / ".cargo/config.toml").write_text("[net]\noffline = true\n")
         meta = subprocess.check_output(["cargo", "metadata", "--format-version", "1", "--no-deps", "--offline"],
                                        cwd=options.workspace)
         sources = {p["name"]: Path(p["manifest_path"]).parent for p in json.loads(meta)["packages"]
@@ -65,11 +113,7 @@ with tempfile.TemporaryDirectory() as tmp:
     if options.archive:
         archive = options.archive.resolve(strict=True)
         registry = serve(archive.parent)
-        lock = web / "package-lock.json"
-        packages = json.loads(lock.read_bytes())
-        packages["packages"]["node_modules/@ewe-studios/foundation-wasm-ui"]["resolved"] = (
-            f"http://127.0.0.1:{registry.server_port}/{archive.name}")
-        lock.write_text(json.dumps(packages))
+        lock_runtime_archive(web, archive, registry)
     env = dict(os.environ, npm_config_cache=str(root / "npm-cache"))
     env.pop("CARGO_NET_OFFLINE", None)
     env.pop("EWE_UI_OFFLINE", None)
@@ -81,11 +125,21 @@ with tempfile.TemporaryDirectory() as tmp:
             registry.shutdown()
             registry.server_close()
     assets = web / "dist"
-    expected = {name: (assets / name).read_bytes() for name in ["bundle.js", "module.wasm", "index.html", "app/title.txt"]}
+    names = ["bundle.js", "bundle.tools.js", "module.wasm", "index.html", "app/title.txt"]
+    expected = {name: (assets / name).read_bytes() for name in names}
+    user_file = assets / "user-note.txt"
+    user_file.write_text("Keep this file across publications.")
     for name in expected:
         (assets / name).unlink()
     (web / "package-lock.json").touch()
     subprocess.run(cmd + ["--offline"], cwd=project, env=env, check=True)
     assert expected == {name: (assets / name).read_bytes() for name in expected}
-    counter(assets)
-    print("Both builds produced identical browser files. Chromium clicked the Rust counter.")
+    assert user_file.read_text() == "Keep this file across publications."
+    counter(assets, "bundle.tools.js", "present")
+    print("Both development builds produced identical files. Chromium ran the counter with tools.")
+
+    subprocess.run(cmd + ["--release", "--offline"], cwd=project, env=env, check=True)
+    assert all((assets / name).is_file() for name in names)
+    assert user_file.read_text() == "Keep this file across publications."
+    counter(assets, "bundle.js", "absent")
+    print("Chromium ran the release counter without requesting tools.")

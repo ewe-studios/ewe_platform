@@ -2,6 +2,7 @@
 
 use std::{
     cell::Cell,
+    fmt::Write as _,
     fs,
     path::{Path, PathBuf},
     process::Command,
@@ -14,57 +15,49 @@ use foundation_browser::{
 };
 use foundation_inspect::shared::{CheckResult, Snapshot};
 
-pub struct Browser;
+use super::browser_contract::{
+    ApplicationProfile, AuthoredBodyCopy, AuthoredOutline, BodyCopyObservation, BodyCopyProtocol,
+    BrowserScript, DeferredCheck, FallbackProtocol, LiveOutlineProtocol, OutlineCaptureProtocol,
+    OutlineLevels, OutlineRevision, PackageDeliveryProtocol, PackageObservation,
+    RuntimeDeliveryProtocol, RuntimeStartup,
+};
+use super::inspection::HeadingProtocol;
+use super::native::Native;
 
-pub struct LiveRead {
-    pub before: Snapshot,
-    pub after: Snapshot,
-    pub initial: CheckResult,
-    pub edited: CheckResult,
-    pub replay: CheckResult,
-    pub wasm_requests: usize,
-}
+pub(crate) struct Browser;
 
-pub trait LiveProtocol {
-    fn capture(&mut self, html: &str) -> Snapshot;
-    fn edit_heading(&mut self, html: &str, selector: &str) -> LiveRead;
-}
-
-#[derive(serde::Deserialize)]
-pub struct RuntimeDelivery {
-    pub application_runtime: bool,
-    pub inspection: bool,
-    pub requests: Vec<String>,
+pub(crate) struct BrowserConsumer {
+    scratch: tempfile::TempDir,
 }
 
 #[derive(serde::Deserialize)]
-pub struct PackageDelivery {
-    pub application_runtime: bool,
-    pub snapshot: Snapshot,
-    pub wasm_requests: usize,
+struct RawRuntimeStartup {
+    application_text: String,
+    inspection: bool,
+    inspected_heading: Option<String>,
+    requests: Vec<String>,
 }
 
-pub trait DeliveryProtocol {
-    type Consumer;
-    fn empty_consumer(&mut self) -> Self::Consumer;
-    fn load_runtime(&mut self, bundle: &str) -> RuntimeDelivery;
-    fn load_package(&mut self, consumer: Self::Consumer) -> PackageDelivery;
+fn runtime_assets() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../foundation_wasm_ui/runtimes")
 }
 
-impl DeliveryProtocol for Browser {
-    type Consumer = tempfile::TempDir;
+fn bundle_name(profile: ApplicationProfile) -> &'static str {
+    match profile {
+        ApplicationProfile::Production => "bundle.js",
+        ApplicationProfile::Development => "bundle.tools.js",
+    }
+}
 
-    fn empty_consumer(&mut self) -> Self::Consumer {
-        let evidence = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.artefacts/inspect");
-        fs::create_dir_all(&evidence).expect("Create an inspection output directory");
-        tempfile::tempdir_in(evidence).expect("Create an independent npm consumer")
+impl RuntimeDeliveryProtocol for Browser {
+    fn application_is_packaged(&self, profile: ApplicationProfile) -> bool {
+        runtime_assets().join(bundle_name(profile)).is_file()
     }
 
-    fn load_runtime(&mut self, bundle: &str) -> RuntimeDelivery {
-        let assets = Path::new(env!("CARGO_MANIFEST_DIR")).join("../foundation_wasm_ui/runtimes");
+    fn open_application(&mut self, profile: ApplicationProfile) -> RuntimeStartup {
         let html = "<!doctype html><main id=application><h2>Accounts</h2></main>";
-        with_assets(html, assets, |page, mount| {
-            let script = json_path(mount, bundle);
+        with_assets(html, runtime_assets(), |page, mount| {
+            let script = json_path(mount, bundle_name(profile));
             let data = page.eval(&format!(
                 "new Promise((resolve, reject) => {{
                     const script = document.createElement('script');
@@ -80,8 +73,9 @@ impl DeliveryProtocol for Browser {
                             const snapshot = tools && new tools.BrowserFacts(document)
                                 .capture({{target: 'accounts', facts: ['headings']}});
                             const delivery = {{
-                                application_runtime: mount.textContent === 'Accounts',
-                                inspection: snapshot?.headings[0]?.text === 'Accounts',
+                                application_text: mount.textContent,
+                                inspection: Boolean(tools),
+                                inspected_heading: snapshot?.headings[0]?.text ?? null,
                                 requests: performance.getEntriesByType('resource').map(resource => new URL(resource.name).pathname),
                             }};
                             await app.close();
@@ -94,11 +88,47 @@ impl DeliveryProtocol for Browser {
                     document.head.append(script);
                 }})"
             ))?;
-            Ok(serde_json::from_value(data).expect("Read the runtime delivery result"))
+            let loaded: RawRuntimeStartup =
+                serde_json::from_value(data).expect("Read the runtime delivery result");
+            let application = format!("{mount}/{}", bundle_name(ApplicationProfile::Production));
+            let with_tools = format!("{mount}/{}", bundle_name(ApplicationProfile::Development));
+            let loaded_scripts = loaded
+                .requests
+                .into_iter()
+                .map(|request| match request.as_str() {
+                    path if path == application.as_str() => BrowserScript::Application,
+                    path if path == with_tools.as_str() => BrowserScript::ApplicationWithTools,
+                    _ => {
+                        eprintln!("Unexpected startup request: {request}");
+                        BrowserScript::Unrecognized
+                    }
+                })
+                .collect();
+            Ok(RuntimeStartup {
+                application_text: loaded.application_text,
+                inspection_available: loaded.inspection,
+                inspected_heading: loaded.inspected_heading,
+                loaded_scripts,
+            })
         })
     }
+}
 
-    fn load_package(&mut self, scratch: Self::Consumer) -> PackageDelivery {
+impl BrowserConsumer {
+    fn installed_package(&self) -> PathBuf {
+        self.scratch
+            .path()
+            .join("node_modules/@ewe-studios/foundation-inspect")
+    }
+}
+
+impl PackageDeliveryProtocol for BrowserConsumer {
+    fn has_installed_inspection(&self) -> bool {
+        self.installed_package().is_dir()
+    }
+
+    fn install_inspection_and_capture_headings(&mut self) -> PackageObservation {
+        let scratch = self.scratch.path();
         let crate_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let source = crate_path.join("js");
         let npm = if cfg!(windows) { "npm.cmd" } else { "npm" };
@@ -109,7 +139,7 @@ impl DeliveryProtocol for Browser {
                 "--offline",
                 "--pack-destination",
             ])
-            .arg(scratch.path())
+            .arg(scratch)
             .current_dir(source)
             .output()
             .expect("Build the npm archive");
@@ -119,8 +149,8 @@ impl DeliveryProtocol for Browser {
             String::from_utf8_lossy(&pack.stderr)
         );
         let filename = std::str::from_utf8(&pack.stdout).expect("Read the npm archive filename");
-        let archive = scratch.path().join(filename.trim());
-        fs::write(scratch.path().join("package.json"), r#"{"private":true}"#)
+        let archive = scratch.join(filename.trim());
+        fs::write(scratch.join("package.json"), r#"{"private":true}"#)
             .expect("Create a fresh npm manifest");
         let install = Command::new(npm)
             .args([
@@ -131,7 +161,7 @@ impl DeliveryProtocol for Browser {
                 "--no-fund",
             ])
             .arg(&archive)
-            .current_dir(scratch.path())
+            .current_dir(scratch)
             .output()
             .expect("Install the npm archive");
         assert!(
@@ -139,13 +169,12 @@ impl DeliveryProtocol for Browser {
             "{}",
             String::from_utf8_lossy(&install.stderr)
         );
-        let assets = scratch
-            .path()
-            .join("node_modules/@ewe-studios/foundation-inspect");
-
-        with_assets("<!doctype html><h2>Accounts</h2>", assets, |page, mount| {
-            let module = json_path(mount, "index.js");
-            let data = page.eval(&format!(
+        with_assets(
+            "<!doctype html><h2>Accounts</h2>",
+            self.installed_package(),
+            |page, mount| {
+                let module = json_path(mount, "index.js");
+                let data = page.eval(&format!(
                 "import({module}).then(module => ({{
                     application_runtime: typeof globalThis.FoundationUiBootstrap?.createApp === 'function',
                     snapshot: new module.BrowserFacts(document).capture({{target:'installed',facts:['headings']}}),
@@ -153,13 +182,18 @@ impl DeliveryProtocol for Browser {
                         .filter(resource => new URL(resource.name).pathname.endsWith('.wasm')).length,
                 }}))"
             ))?;
-            Ok(serde_json::from_value(data).expect("Read measurements from the installed package"))
-        })
+                Ok(PackageObservation {
+                    application_runtime: read(&data, "application_runtime"),
+                    snapshot: read(&data, "snapshot"),
+                    evaluator_requests: read(&data, "wasm_requests"),
+                })
+            },
+        )
     }
 }
 
-impl super::skipped_heading::HeadingProtocol for Browser {
-    fn run(&mut self, snapshot: &Snapshot) -> CheckResult {
+impl HeadingProtocol for Browser {
+    fn check_the_outline(&mut self, snapshot: &Snapshot) -> CheckResult {
         with_page("<!doctype html><title>Replay</title>", |page| {
             let snapshot =
                 serde_json::to_string(snapshot).expect("Serialize the recorded snapshot");
@@ -171,9 +205,17 @@ impl super::skipped_heading::HeadingProtocol for Browser {
     }
 }
 
-impl super::browser_body_copy::BodyCopyProtocol for Browser {
-    fn capture_body(&mut self, html: &str) -> (Snapshot, bool) {
-        with_page(html, |page| {
+impl BodyCopyProtocol for Browser {
+    fn read_body_copy(&mut self, copy: AuthoredBodyCopy) -> BodyCopyObservation {
+        let mut html = format!(
+            "<!doctype html><p>{}</p><table><tr><td>Feature</td><td>{}</td></tr></table><ul>",
+            copy.prose, copy.table_mark
+        );
+        for (term, description) in copy.terms {
+            write!(html, "<li>{term} — {description}</li>").expect("Render a definition");
+        }
+        html.push_str("</ul>");
+        with_page(&html, |page| {
             let data = page.eval(
                 "(() => {
                     const before = document.body.innerHTML;
@@ -181,14 +223,21 @@ impl super::browser_body_copy::BodyCopyProtocol for Browser {
                     return {snapshot, unchanged: before === document.body.innerHTML};
                 })()",
             )?;
-            Ok((read(&data, "snapshot"), read(&data, "unchanged")))
+            Ok(BodyCopyObservation {
+                snapshot: read(&data, "snapshot"),
+                content_preserved: read(&data, "unchanged"),
+            })
         })
     }
 }
 
-impl super::browser_evaluator_fallback::FallbackProtocol for Browser {
-    fn run_without_an_evaluator(&mut self, html: &str) -> (Snapshot, CheckResult) {
-        with_page(html, |page| {
+impl FallbackProtocol for Browser {
+    fn check_an_outline_without_an_evaluator(&mut self, levels: OutlineLevels) -> DeferredCheck {
+        let OutlineLevels { first, following } = levels;
+        let html = format!(
+            "<!doctype html><h{first}>Accounts</h{first}><h{following}>Search</h{following}>"
+        );
+        with_page(&html, |page| {
             let data = page.eval(
                 "(() => {
                     const snapshot = inspectionFacts.capture({target:'fallback.html',facts:['headings']});
@@ -196,30 +245,51 @@ impl super::browser_evaluator_fallback::FallbackProtocol for Browser {
                     return {snapshot, report: runner.run('skipped-heading', snapshot)};
                 })()",
             )?;
-            Ok((read(&data, "snapshot"), read(&data, "report")))
+            Ok(DeferredCheck {
+                snapshot: read(&data, "snapshot"),
+                report: read(&data, "report"),
+            })
         })
     }
 }
 
-impl LiveProtocol for Browser {
-    fn capture(&mut self, html: &str) -> Snapshot {
+impl OutlineCaptureProtocol for Browser {
+    fn capture_outline(&mut self, example: AuthoredOutline) -> Snapshot {
+        let html = match example {
+            AuthoredOutline::HeadingsAndFooter => "<!doctype html><h2>Accounts</h2><h3 hidden>Hidden</h3>\
+                <h4>Site search</h4><footer><h5>Contact</h5><h6>Address</h6></footer>",
+            AuthoredOutline::DeclaredMockup => "<!doctype html><h2>Accounts</h2>\
+                <p>The account record shows the customer name, service plan, start date, invoice, and payment term.</p>\
+                <div aria-hidden='true' style='width:200px;height:120px'><h4>Preview</h4><p>First tile</p><p>Second tile</p></div>\
+                <h3>Settings</h3>",
+            AuthoredOutline::ClippedAndTransparentHeadings => "<!doctype html><h2>Accounts</h2>\
+                <h3 style='position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)'>Navigation</h3>\
+                <h4 style='opacity:0'>Settings</h4>",
+        };
         with_page(html, |page| {
             let value =
                 page.eval("inspectionFacts.capture({target:'capture.html',facts:['headings']})")?;
             Ok(serde_json::from_value(value).expect("Read the live heading snapshot"))
         })
     }
+}
 
-    fn edit_heading(&mut self, html: &str, selector: &str) -> LiveRead {
-        with_page(html, |page| {
-            let selector = serde_json::to_string(selector).expect("Serialize the fixture selector");
+impl LiveOutlineProtocol for Browser {
+    fn correct_the_skipped_heading_level(
+        &mut self,
+        outline: OutlineLevels,
+        corrected_level: u8,
+    ) -> OutlineRevision {
+        let OutlineLevels { first, following } = outline;
+        let html = format!("<!doctype html><h{first}>Accounts</h{first}><h{following} id='current'>Site search</h{following}>");
+        with_page(&html, |page| {
             let result = page.eval(&format!(
                 "(() => {{
                     const request = {{target:'edit.html', facts:['headings']}};
                     const before = inspectionFacts.capture(request);
                     const initial = inspectionRunner.run('skipped-heading', before);
-                    const original = document.querySelector({selector});
-                    const updated = document.createElement('h3');
+                    const original = document.querySelector('#current');
+                    const updated = document.createElement('h{corrected_level}');
                     updated.textContent = original.textContent;
                     original.replaceWith(updated);
                     const after = inspectionFacts.capture(request);
@@ -231,13 +301,16 @@ impl LiveProtocol for Browser {
                 }})()"
             ))?;
 
-            Ok(LiveRead {
-                before: read(&result, "before"),
+            let before = read(&result, "before");
+            let reference_replay = Native.check_the_outline(&before);
+            Ok(OutlineRevision {
+                before,
                 after: read(&result, "after"),
                 initial: read(&result, "initial"),
                 edited: read(&result, "edited"),
                 replay: read(&result, "replay"),
-                wasm_requests: read(&result, "wasm_requests"),
+                reference_replay,
+                evaluator_requests: read(&result, "wasm_requests"),
             })
         })
     }
@@ -252,6 +325,23 @@ impl Fixture for Browser {
 
     fn setup() -> Self {
         Self
+    }
+
+    fn protocol_driver(&mut self) -> &mut Self::ProtocolDriver {
+        self
+    }
+
+    fn shutdown(self) {}
+}
+
+impl Fixture for BrowserConsumer {
+    type ProtocolDriver = Self;
+
+    fn setup() -> Self {
+        let evidence = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../.artefacts/inspect");
+        fs::create_dir_all(&evidence).expect("Create an inspection output directory");
+        let scratch = tempfile::tempdir_in(evidence).expect("Create an independent npm consumer");
+        Self { scratch }
     }
 
     fn protocol_driver(&mut self) -> &mut Self::ProtocolDriver {

@@ -134,7 +134,8 @@ The package selects one entry point for each host.
 The server is the default Cargo feature. The browser script selects `web`. The mobile scripts select `mobile`.
 
 The browser loads assets from `pkg/` relative to the application mount.
-For a site mounted at `/todo/`, the script address is `/todo/pkg/bundle.js`.
+For a site mounted at `/todo/`, development loads `/todo/pkg/bundle.tools.js`.
+Release loads `/todo/pkg/bundle.js`.
 The development files remain in `public/ui_todo/` beside the server.
 Set the asset directory or a separate service address on `BrowserPackage` in `build.rs`.
 The configured service address must end with a slash.
@@ -147,6 +148,7 @@ node examples/ui_todo/tests/mounted_package.mjs ./target/uat/ui_todo /path/to/ch
 ```
 
 Pass the configured asset directory and proxy service path after the Chromium executable to check an override.
+For a release server, pass `bundle.js` after the asset directory and proxy service path.
 Swift imports `EweTodoCore`. Kotlin imports the actions from `io.github.ewe_studios.ewe.todo`.
 
 ## Ordinary data and UI actions over Connect

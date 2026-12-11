@@ -15,6 +15,16 @@ use std::{
 };
 
 const RECEIPT: &str = "EWE_BROWSER_RECEIPT";
+const PRODUCTION_BUNDLE: &str = "bundle.js";
+const TOOLS_BUNDLE: &str = "bundle.tools.js";
+
+fn selected_bundle(compact: bool) -> &'static str {
+    if compact {
+        PRODUCTION_BUNDLE
+    } else {
+        TOOLS_BUNDLE
+    }
+}
 
 #[derive(Serialize, Deserialize)]
 struct Receipt {
@@ -65,8 +75,17 @@ fn config_digest(config: &BrowserPackage<'_>) -> io::Result<[u8; 32]> {
         config.page,
         config.asset_directory,
         config.service_base,
+        [PRODUCTION_BUNDLE, TOOLS_BUNDLE],
     ))?;
-    Ok(Sha256::digest(bytes).into())
+    let mut hash = Sha256::new();
+    hash.update(bytes);
+    for (name, contents) in foundation_wasm_ui::build_hook::application_tool_sources() {
+        hash.update(name);
+        hash.update([0]);
+        hash.update(contents);
+        hash.update([0]);
+    }
+    Ok(hash.finalize().into())
 }
 
 fn version(tool: &Path) -> io::Result<String> {
@@ -127,6 +146,11 @@ pub(super) fn build(
     {
         return Err(invalid("Browser preparation settings changed"));
     }
+    for bundle in [PRODUCTION_BUNDLE, TOOLS_BUNDLE] {
+        if !data.outputs.iter().any(|(name, _, _)| name == bundle) {
+            return Err(invalid("Prepared browser scripts are incomplete"));
+        }
+    }
     for (path, checksum) in data.inputs {
         println!("cargo:rerun-if-changed={}", path.display());
         if digest(&path).ok().as_ref() != Some(&checksum) {
@@ -168,7 +192,12 @@ pub(super) fn build(
             fs::copy(path, destination)?;
         }
     }
-    stage_artifacts(artifacts, &output, stage, validate_layout(options)?)
+    let staged = stage_artifacts(artifacts, &output, stage, validate_layout(options)?)?;
+    println!(
+        "cargo:rustc-env=EWE_BROWSER_BUNDLE={}",
+        selected_bundle(compact)
+    );
+    Ok(staged)
 }
 
 fn receipt_path(package: &Path, compact: bool) -> PathBuf {
@@ -240,6 +269,7 @@ pub(super) fn prepare(
             private.path(),
             template,
             directory,
+            selected_bundle(compact),
             &inputs,
         )?);
     }
@@ -262,7 +292,21 @@ pub(super) fn prepare(
         &tree,
     )?);
     let host_bindings = &tools.private_bindings;
-    artifacts.push(write_bundle(&entry, &tree, private.path(), compact)?);
+    artifacts.push(write_bundle(
+        &entry,
+        &tree,
+        private.path(),
+        PRODUCTION_BUNDLE,
+        compact,
+    )?);
+    let tools_entry = foundation_wasm_ui::build_hook::application_tools(&entry, &tree)?;
+    artifacts.push(write_bundle(
+        &tools_entry,
+        &tree,
+        private.path(),
+        TOOLS_BUNDLE,
+        false,
+    )?);
     let generated = tempfile::Builder::new()
         .prefix("bundle-")
         .tempdir_in(output)?;
@@ -300,13 +344,14 @@ fn write_bundle(
     entry: &Path,
     tree: &Path,
     directory: &Path,
+    name: &str,
     compact: bool,
 ) -> io::Result<(String, PathBuf)> {
     let script = foundation_codegen::javascript::application(entry, tree, compact)
         .map_err(|e| io::Error::other(format!("{}: {e:#}", entry.display())))?;
-    let script_file = directory.join("bundle.js");
+    let script_file = directory.join(name);
     fs::write(&script_file, script.bytes)?;
-    Ok(("bundle.js".to_owned(), script_file))
+    Ok((name.to_owned(), script_file))
 }
 
 fn record_files(
@@ -492,7 +537,7 @@ fn binding_files(directory: &Path, origin: &Path) -> io::Result<Vec<(String, Pat
 
 fn validate_layout<'a>(options: &BrowserPackage<'a>) -> io::Result<Option<&'a str>> {
     let asset_directory = options.page.map(|_| options.asset_directory);
-    if let Some(directory) = asset_directory {
+    if let Some(directory) = asset_directory.filter(|directory| *directory != ".") {
         crate::ResourceName::new(directory).map_err(io::Error::other)?;
         if !directory
             .bytes()
@@ -527,18 +572,22 @@ fn write_page(
     private: &Path,
     template: &Path,
     directory: &str,
+    script: &str,
     inputs: &RefCell<BTreeSet<PathBuf>>,
 ) -> io::Result<(String, PathBuf)> {
     let source = crate::build::checked_source(package, template)?;
     inputs.borrow_mut().insert(source.clone());
     let page = fs::read_to_string(&source)?;
-    if !page.contains("{{ewe_assets}}") {
+    if !(page.contains("{{ewe_assets}}") || directory == "." && page.contains("{{ewe_bundle}}")) {
         return Err(io::Error::other(
-            "Page template needs a {{ewe_assets}} marker",
+            "Page template needs an asset directory or root bundle marker",
         ));
     }
     let index = private.join("index.html");
-    fs::write(&index, page.replace("{{ewe_assets}}", directory))?;
+    let page = page
+        .replace("{{ewe_assets}}", directory)
+        .replace("{{ewe_bundle}}", script);
+    fs::write(&index, page)?;
     Ok(("index.html".to_owned(), index))
 }
 
@@ -589,16 +638,19 @@ fn write_config(
         "export const moduleUrl = new URL({}.split(\"/\").map(encodeURIComponent).join(\"/\"), import.meta.url).href;",
         serde_json::to_string(options.module_path)?
     )?;
+    let mount = asset_directory
+        .filter(|directory| *directory != ".")
+        .map_or_else(
+            || "./".to_owned(),
+            |directory| "../".repeat(directory.split('/').count()),
+        );
     writeln!(
         config,
         "export const assetBase = new URL('./', import.meta.url).href;
 const mount = new URL({}, assetBase);
 export const serviceBase = new URL({}, mount).href;
 export const serviceUrl = route => new URL(route.startsWith('/') && !route.startsWith('//') ? route.slice(1) : route, serviceBase).href;",
-        serde_json::to_string(&asset_directory.map_or_else(
-            || "./".to_owned(),
-            |directory| "../".repeat(directory.split('/').count()),
-        ))?,
+        serde_json::to_string(&mount)?,
         serde_json::to_string(options.service_base)?,
     )?;
     Ok(())

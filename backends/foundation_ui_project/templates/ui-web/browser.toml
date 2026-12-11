@@ -1,2 +1,4 @@
 entry = "client/app.js"
 npm_lock = "package-lock.json"
+page = "public/index.html"
+asset_directory = "."

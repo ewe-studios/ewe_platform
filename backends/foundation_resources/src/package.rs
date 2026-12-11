@@ -59,6 +59,7 @@ impl<'a> BrowserPackage<'a> {
     /// Serve a generated page at the application mount.
     ///
     /// Replace each `{{ewe_assets}}` marker in the template with the relative asset directory.
+    /// Replace `{{ewe_bundle}}` with the development or release script name.
     /// The `packaged_resources!` provider serves that directory under the application mount.
     #[must_use]
     pub fn with_page(mut self, template: &'a Path) -> Self {
@@ -68,7 +69,7 @@ impl<'a> BrowserPackage<'a> {
 
     /// Set the relative browser asset directory for a generated page. The default is `pkg`.
     ///
-    /// Use a relative path without a trailing slash.
+    /// Use `.` for the application mount, or a relative path without a trailing slash.
     #[must_use]
     pub fn with_asset_directory(mut self, directory: &'a str) -> Self {
         self.asset_directory = directory;
@@ -197,7 +198,7 @@ impl<'a> BrowserPackage<'a> {
 
     fn validate_browser(&self) -> io::Result<()> {
         ResourceName::new(self.module_path).map_err(io::Error::other)?;
-        for script in ["bundle.js", "bundle.min.js"] {
+        for script in ["bundle.js", "bundle.min.js", "bundle.tools.js"] {
             if self
                 .module_path
                 .split('/')

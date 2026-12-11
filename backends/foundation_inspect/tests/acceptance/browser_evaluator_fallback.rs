@@ -1,13 +1,12 @@
 //! Report a missing evaluator and retain the facts for another caller.
 
 use ewe_specs::{scenario, specification, Fixture};
-use foundation_inspect::shared::{CheckResult, Snapshot, Status};
+use foundation_inspect::shared::Status;
 
-use super::browser::Browser;
-
-pub(super) trait FallbackProtocol {
-    fn run_without_an_evaluator(&mut self, html: &str) -> (Snapshot, CheckResult);
-}
+use super::protocol_drivers::{
+    browser::Browser,
+    browser_contract::{DeferredCheck, FallbackProtocol, OutlineLevels},
+};
 
 struct EvaluatorFallback<'a, F> {
     fixture: &'a mut F,
@@ -32,22 +31,25 @@ where
         self.then_the_report_is_unknown_and_keeps_the_outline(replay);
     }
 
-    fn given_a_page_with_an_outline(&self) -> &'static str {
-        "<!doctype html><h2>Accounts</h2><h4>Search</h4>"
+    fn given_a_page_with_an_outline(&self) -> OutlineLevels {
+        OutlineLevels {
+            first: 2,
+            following: 4,
+        }
     }
 
     fn when_i_request_the_check_without_an_evaluator(
         &mut self,
-        page: &str,
-    ) -> (Snapshot, CheckResult) {
+        page: OutlineLevels,
+    ) -> DeferredCheck {
         self.fixture
             .protocol_driver()
-            .run_without_an_evaluator(page)
+            .check_an_outline_without_an_evaluator(page)
     }
 
     fn then_the_report_is_unknown_and_keeps_the_outline(
         &self,
-        (snapshot, report): (Snapshot, CheckResult),
+        DeferredCheck { snapshot, report }: DeferredCheck,
     ) {
         assert_eq!(report.check, "skipped-heading");
         assert_eq!(report.status, Status::Unknown);

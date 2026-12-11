@@ -1,8 +1,13 @@
-//! Check published inspection entry points and browser bundle isolation.
+//! Verify inspection availability on an application's two runtime profiles.
 
 use ewe_specs::{scenario, specification, Fixture};
 
-use super::browser::{Browser, DeliveryProtocol, PackageDelivery, RuntimeDelivery};
+use super::protocol_drivers::{
+    browser::Browser,
+    browser_contract::{
+        ApplicationProfile, BrowserScript, RuntimeDeliveryProtocol, RuntimeStartup,
+    },
+};
 
 struct Delivery<'a, F> {
     fixture: &'a mut F,
@@ -12,88 +17,60 @@ struct Delivery<'a, F> {
 impl<'a, F> Delivery<'a, F>
 where
     F: Fixture,
-    F::ProtocolDriver: DeliveryProtocol,
+    F::ProtocolDriver: RuntimeDeliveryProtocol,
 {
     fn new(fixture: &'a mut F) -> Self {
         Self { fixture }
     }
 
-    // WHY: A normal production page must avoid the tools and their requests.
-    // WHAT: The production script exposes the app runtime and does not load an inspection module.
+    // WHY: The production application starts without requesting browser tools.
+    // WHAT: One application script opens the page and inspection stays unavailable.
     #[scenario]
     fn ordinary_browser_startup_omits_inspection(&mut self) {
-        let bundle = self.given_the_production_runtime();
-        let delivery = self.when_i_start_the_application_with(bundle);
-        self.then_only_the_application_runtime_is_available(delivery);
+        let release = self.given_an_application_packaged_for(ApplicationProfile::Production);
+        let startup = self.when_i_open_the_application(release);
+        self.then_the_application_opens_without_tools(startup);
     }
 
-    fn given_the_production_runtime(&self) -> &'static str {
-        "bundle.js"
-    }
-
-    fn when_i_start_the_application_with(&mut self, bundle: &str) -> RuntimeDelivery {
-        self.fixture.protocol_driver().load_runtime(bundle)
-    }
-
-    fn then_only_the_application_runtime_is_available(&self, delivery: RuntimeDelivery) {
-        assert!(delivery.application_runtime);
-        assert!(!delivery.inspection);
-        assert_eq!(delivery.requests, ["/runtimes/bundle.js"]);
-    }
-
-    // WHY: Developers can use the tools bundle with a single script.
-    // WHAT: The tools script exposes the app runtime and inspection classes.
+    // WHY: Developers can inspect an application that starts with one script.
+    // WHAT: One development script opens the page and provides actual observations.
     #[scenario]
     fn tools_browser_startup_exposes_both_capabilities(&mut self) {
-        let bundle = self.given_the_development_runtime();
-        let delivery = self.when_i_start_the_application_with(bundle);
-        self.then_both_runtime_capabilities_are_available(delivery);
+        let development = self.given_an_application_packaged_for(ApplicationProfile::Development);
+        let startup = self.when_i_open_the_application(development);
+        self.then_the_application_opens_with_inspection(startup);
     }
 
-    fn given_the_development_runtime(&self) -> &'static str {
-        "bundle.tools.js"
-    }
-
-    fn then_both_runtime_capabilities_are_available(&self, delivery: RuntimeDelivery) {
-        assert!(delivery.application_runtime);
-        assert!(delivery.inspection);
-        assert_eq!(delivery.requests, ["/runtimes/bundle.tools.js"]);
-    }
-
-    // WHY: An npm consumer can use inspection without the application runtime.
-    // WHAT: The installed package collects headings with WebAssembly disabled.
-    #[scenario]
-    fn installed_package_imports_independently(&mut self) {
-        let consumer = self.given_an_empty_consumer();
-        let delivery = self.when_i_install_and_import_the_inspection_package(consumer);
-        self.then_the_package_collects_facts_without_the_application_runtime(delivery);
-    }
-
-    fn given_an_empty_consumer(&mut self) -> <F::ProtocolDriver as DeliveryProtocol>::Consumer {
-        self.fixture.protocol_driver().empty_consumer()
-    }
-
-    fn when_i_install_and_import_the_inspection_package(
+    fn given_an_application_packaged_for(
         &mut self,
-        consumer: <F::ProtocolDriver as DeliveryProtocol>::Consumer,
-    ) -> PackageDelivery {
-        self.fixture.protocol_driver().load_package(consumer)
+        profile: ApplicationProfile,
+    ) -> ApplicationProfile {
+        assert!(self
+            .fixture
+            .protocol_driver()
+            .application_is_packaged(profile));
+        profile
     }
 
-    fn then_the_package_collects_facts_without_the_application_runtime(
-        &self,
-        delivery: PackageDelivery,
-    ) {
-        assert!(!delivery.application_runtime);
+    fn when_i_open_the_application(&mut self, profile: ApplicationProfile) -> RuntimeStartup {
+        self.fixture.protocol_driver().open_application(profile)
+    }
+
+    fn then_the_application_opens_without_tools(&self, startup: RuntimeStartup) {
+        assert_eq!(startup.application_text, "Accounts");
+        assert!(!startup.inspection_available);
+        assert_eq!(startup.inspected_heading, None);
+        assert_eq!(startup.loaded_scripts, [BrowserScript::Application]);
+    }
+
+    fn then_the_application_opens_with_inspection(&self, startup: RuntimeStartup) {
+        assert_eq!(startup.application_text, "Accounts");
+        assert!(startup.inspection_available);
+        assert_eq!(startup.inspected_heading.as_deref(), Some("Accounts"));
         assert_eq!(
-            delivery
-                .snapshot
-                .headings
-                .expect("Read package measurements")[0]
-                .text,
-            "Accounts"
+            startup.loaded_scripts,
+            [BrowserScript::ApplicationWithTools]
         );
-        assert_eq!(delivery.wasm_requests, 0);
     }
 }
 
