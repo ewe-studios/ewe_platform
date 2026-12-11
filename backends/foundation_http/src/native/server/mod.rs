@@ -181,6 +181,16 @@ pub struct ServerConfig {
     /// up to this long for active connections to finish before force-closing
     /// whatever remains. Default: 30s.
     pub shutdown_grace: Duration,
+    /// Whether an in-flight [`ConnectionResult::Async`] response may finish
+    /// after the shutdown signal, within [`Self::shutdown_grace`], instead of
+    /// being dropped at the drain checkpoint.
+    ///
+    /// Default `false`: the feature-08 drain rule drops a parked async handler
+    /// so the server stops at once. Set it to `true` for a server that sends
+    /// streamed bodies: a shutdown must not cut a chunked response between two
+    /// chunks. A response that does not finish before `shutdown_grace` is
+    /// dropped, as nginx's `worker_shutdown_timeout` does.
+    pub drain_async_on_shutdown: bool,
     /// Upper bound on how long the idle accept loop stays asleep before it
     /// checks shutdown again (Feature 05). On unix the loop parks on listener
     /// readiness and wakes at once on a new connection. It also wakes at once on
@@ -217,6 +227,7 @@ impl ServerConfig {
             keep_alive: KeepAliveConfig::defaults(),
             max_body_bytes: 10 * 1024 * 1024, // 10 MB
             shutdown_grace: Duration::from_secs(30),
+            drain_async_on_shutdown: false,
             accept_shutdown_poll: Duration::from_millis(10),
             alt_svc_h3_port: None,
             io_mode: ServerIo::Std,
@@ -341,6 +352,14 @@ impl ServerConfig {
     #[must_use]
     pub fn with_shutdown_grace(mut self, dur: Duration) -> Self {
         self.shutdown_grace = dur;
+        self
+    }
+
+    /// Set whether an in-flight async response may finish during the shutdown
+    /// grace. See [`Self::drain_async_on_shutdown`].
+    #[must_use]
+    pub fn with_drain_async_on_shutdown(mut self, drain: bool) -> Self {
+        self.drain_async_on_shutdown = drain;
         self
     }
 
@@ -732,6 +751,7 @@ impl HttpServer {
         let accept_shutdown_poll = self.config.accept_shutdown_poll;
         let keep_alive_config = self.config.keep_alive.clone();
         let shutdown_grace = self.config.shutdown_grace;
+        let drain_async_on_shutdown = self.config.drain_async_on_shutdown;
 
         // On unix, register the listener fd with the shared reactor so the
         // accept loop can park on readiness instead of sleeping (Feature 05).
@@ -835,6 +855,8 @@ impl HttpServer {
                         guard,
                         keep_alive_config.clone(),
                         self.config.alt_svc_h3_port,
+                        drain_async_on_shutdown,
+                        shutdown_grace,
                         // The server app holds the host `Ctx`. The accept loop
                         // passes it on, so the connection reads the host clock.
                         self.app.context().clone(),

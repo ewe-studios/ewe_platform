@@ -138,6 +138,14 @@ pub struct ConnectionHandler {
     timeout_calculator: TimeoutCalculator,
     /// How long this idle keep-alive connection waits for its next request.
     idle_timeout: Duration,
+    /// Whether an in-flight `Async` response may finish during the shutdown
+    /// grace instead of being dropped at the drain checkpoint.
+    drain_async_on_shutdown: bool,
+    /// The drain grace window, measured from the first shutdown observation.
+    shutdown_grace: Duration,
+    /// The instant when this connection first saw the shutdown signal while an
+    /// `Async` response was in flight. Set only in drain mode.
+    drain_deadline: Option<Instant>,
     max_expect_attempts: usize,
     max_continue_retries: usize,
     escalation_threshold: u32,
@@ -185,6 +193,8 @@ impl ConnectionHandler {
         drain_guard: WaitGroupGuard,
         config: &super::KeepAliveConfig,
         alt_svc_h3_port: Option<u16>,
+        drain_async_on_shutdown: bool,
+        shutdown_grace: Duration,
         ctx: Ctx,
     ) -> Self {
         let max_expect_attempts = config
@@ -202,6 +212,9 @@ impl ConnectionHandler {
             _drain_guard: drain_guard,
             timeout_calculator: config.timeout_calculator.clone(),
             idle_timeout: config.idle_timeout,
+            drain_async_on_shutdown,
+            shutdown_grace,
+            drain_deadline: None,
             max_expect_attempts,
             max_continue_retries: 3,
             escalation_threshold: config.escalation_threshold,
@@ -1071,11 +1084,39 @@ impl ConnectionHandler {
             // truncates it.
             Poll::Ready(result) => self.apply_async_result(result, should_close),
             Poll::Pending => {
-                // A future that is still waiting when the server drains is
-                // dropped, and its drop flags run (the shutdown test checks this).
+                // Drain checkpoint (Decision 12 §10). The default rule drops a
+                // future that is still waiting, so the server stops at once. A
+                // server that streams response bodies sets
+                // `drain_async_on_shutdown`: then the future may finish within
+                // `shutdown_grace`, because a drop here would cut a chunked
+                // response between two chunks. The deadline still force-closes.
                 if self.shutdown.probe() {
-                    tracing::trace!(client_ip = %self.client_ip, "Awaiting: server draining, dropping the handler future");
-                    return None;
+                    if !self.drain_async_on_shutdown {
+                        tracing::trace!(client_ip = %self.client_ip, "Awaiting: server draining, dropping the handler future");
+                        return None;
+                    }
+                    let now = self.ctx.clock().now();
+                    let deadline = *self.drain_deadline.get_or_insert(now + self.shutdown_grace);
+                    if now >= deadline {
+                        tracing::trace!(client_ip = %self.client_ip, "Awaiting: drain grace elapsed, dropping the handler future");
+                        return None;
+                    }
+                    self.state = Some(HandlerState::Awaiting {
+                        future,
+                        should_close,
+                    });
+                    if self.wake_queue.is_empty() {
+                        // Park on the future's progress and on the deadline.
+                        // The shutdown flag stays set, so watching it here
+                        // would report ready at every poll and spin.
+                        let progress: EventReadinessPtr = Arc::new(self.wake_queue.readiness());
+                        let grace_end: EventReadinessPtr =
+                            Arc::new(DeadlinePassed(deadline, self.ctx.clone()));
+                        return Some(TaskStatus::Depends(Arc::new(AnyReadiness::either(
+                            progress, grace_end,
+                        ))));
+                    }
+                    return Some(TaskStatus::Ignore);
                 }
                 self.state = Some(HandlerState::Awaiting {
                     future,

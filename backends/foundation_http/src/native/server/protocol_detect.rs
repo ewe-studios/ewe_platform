@@ -56,6 +56,10 @@ pub struct ProtocolDetectHandler {
     keep_alive: KeepAliveConfig,
     /// When set, every H1 response carries `Alt-Svc: h3=":<port>"` (F53).
     alt_svc_h3_port: Option<u16>,
+    /// Whether an in-flight async response may finish during the drain grace.
+    drain_async_on_shutdown: bool,
+    /// The server's drain grace window for an in-flight async response.
+    shutdown_grace: Duration,
     /// When this detector first polled, on the engine clock.
     started: Option<Instant>,
     /// The context the spawned handlers take. It holds the clock they read.
@@ -77,6 +81,8 @@ impl ProtocolDetectHandler {
         drain_guard: WaitGroupGuard,
         keep_alive: KeepAliveConfig,
         alt_svc_h3_port: Option<u16>,
+        drain_async_on_shutdown: bool,
+        shutdown_grace: Duration,
         ctx: Ctx,
     ) -> Self {
         Self {
@@ -88,6 +94,8 @@ impl ProtocolDetectHandler {
             drain_guard: Some(drain_guard),
             keep_alive,
             alt_svc_h3_port,
+            drain_async_on_shutdown,
+            shutdown_grace,
             started: None,
             ctx,
         }
@@ -237,6 +245,8 @@ impl ProtocolDetectHandler {
             guard,
             &self.keep_alive,
             self.alt_svc_h3_port,
+            self.drain_async_on_shutdown,
+            self.shutdown_grace,
             self.ctx.clone(),
         );
 

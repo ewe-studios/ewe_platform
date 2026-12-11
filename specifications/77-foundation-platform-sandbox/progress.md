@@ -1829,3 +1829,38 @@ Issue #2022: `boundary::managed_storage_uses_native_vfs` failed on master after 
 Master fixed the same boundary in #2012 (#2019): `stage_preset_upload` scopes the
 archive and the staging directory through `NativeFs`. The merge keeps that fix.
 The preset task tests store a host `NativeFs`.
+
+### Issue #2005: a shutdown cut a chunked `Exec` stream
+
+The parallel `operator-cli,testing` run on Dark Tower failed
+`slave::lifecycle::shutdown_grace` with a transport error.
+The client read the end of the socket between two chunks.
+The cause was the shutdown drain checkpoint: the server dropped a parked async response.
+The response pipeline is parked between polls on purpose, so the drop cut the stream.
+
+`ServerConfig` now has `drain_async_on_shutdown`.
+The slave server sets it.
+An in-flight async response may finish within `shutdown_grace`.
+The default is `false`; the existing prompt-stop rule and its test do not change.
+
+Evidence:
+- New test `slave::lifecycle::shutdown_does_not_cut_a_stream_the_caller_reads_later`: red
+  in 0.9 s before the fix ("connection closed with 21894 bytes of the chunk unread"), green
+  in 1.0 s after it.
+- The new test passed 20 repeated runs.
+- The `slave::` module passed 6 parallel runs.
+- `foundation_http` with `multi` passed; `async_result_shutdown_drops_future` still passes.
+- Before the rebase, the older base reached 671 passed and 4 failed in each profile. The 4
+  failures were the operator tests of issues #1992 and #2022.
+- The branch rebased onto master `35c9acc95`, which contains the operator test fixes
+  (#2012), the Clippy split (#2025) and the slave control role removal (#2018).
+- The four named operator tests pass.
+- The default parallel `operator-cli,testing` profile reached 673 passed and 0 failed in
+  588.24 s.
+- The serial `operator-cli,testing` profile reached 673 passed and 0 failed in 607.20 s.
+- Both shutdown tests pass in both profiles.
+- `cargo clippy --all-targets -- -D warnings` passes for `foundation_http`
+  (`multi quic ssl`) and `foundation_sandbox` (`operator-cli testing`).
+- An earlier default parallel attempt on the older base hit the shared-pool hang in issue
+  #867 after 196 tests. The rebased profiles did not reproduce it, and the slave group
+  passes in parallel, so the hang is outside this change.
