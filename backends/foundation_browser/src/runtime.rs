@@ -12,22 +12,24 @@
 //!
 //! HOW: A `OnceLock<PoolGuard>` holds the guard for the lifetime of the test
 //! process (never dropped → the pool stays up across all parallel tests). The
-//! first driver/engine to connect initializes it; because the pool is
-//! process-global, the FIRST call's `seed` wins — later calls are no-ops.
+//! first driver to connect starts the pool when the host has no pool.
+//! A host that starts its own pool keeps its guard alive while the browser uses it.
 
 use std::sync::OnceLock;
 use std::thread::available_parallelism;
 
-use foundation_core::valtron::PoolGuard;
+use foundation_core::valtron::{multi::is_pool_initialized, PoolGuard};
 
 static POOL: OnceLock<PoolGuard> = OnceLock::new();
 
-/// Ensure the valtron multi-threaded pool is running on all CPU threads.
+/// Start the browser pool on all available CPU threads if the host has no active pool.
 ///
-/// `seed` is the RNG seed handed to `initialize_pool` (`None` → `0`). One day we
-/// will want deterministic scheduling/RNG; threading the seed now means that's a
-/// value change, not an API change. Idempotent + process-global: first-call-wins.
+/// If the host already owns a pool, keep that pool alive until the browser closes.
+/// The first call that starts a browser-owned pool uses `seed`. The default seed is zero.
 pub fn ensure_runtime(seed: Option<u64>) {
+    if is_pool_initialized() {
+        return;
+    }
     POOL.get_or_init(|| {
         let threads = available_parallelism().map_or(4, std::num::NonZeroUsize::get);
         tracing::debug!(

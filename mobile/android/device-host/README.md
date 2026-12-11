@@ -40,6 +40,24 @@ Explicit close disables all handles to the session.
 The final owning handle also closes the session. In helper mode it terminates and reaps the child.
 An active shell reader does not own the helper process.
 
+## Inspect a focused window
+
+Use the standalone host to read named accessibility nodes from the selected device.
+Launch the application first. Keep its window focused on the primary display.
+Set `EWE_DEVICE_JAR` to the standalone archive from the build step.
+
+```sh
+java -jar "$EWE_DEVICE_JAR" inspect-window \
+  1048576 localhost 5037 emulator-5564 15000 ewe.android.host.fixture \
+  display.png greeting refresh_greeting
+```
+
+Set the report limit in bytes and the socket timeout in milliseconds.
+The response is a JavaScript Object Notation (JSON) object with the window identity, text, and bounds in screen pixels.
+The report omits missing names. More than one node with a requested name causes an error.
+Use a dash in place of `display.png` to skip the full-display Portable Network Graphics (PNG) capture.
+The screenshot covers the primary display. The accessibility report describes the selected application.
+
 ## Verify on a test device
 
 Supply paths to the Java executable, JVM library, standalone JAR, and fixture APK.

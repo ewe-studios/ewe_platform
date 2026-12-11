@@ -33,11 +33,19 @@ pub struct MethodHandler<H> {
     handler: H,
 }
 
+impl<H> MethodHandler<H> {
+    /// Pair a handler with a method chosen at runtime.
+    #[must_use]
+    pub fn new(method: SimpleMethod, handler: H) -> Self {
+        Self { method, handler }
+    }
+}
+
 macro_rules! methods {
     ($($name:ident => $method:ident),* $(,)?) => {$(
         #[doc = concat!("Pairs a handler with the ", stringify!($method), " method.")]
         pub fn $name<H>(handler: H) -> MethodHandler<H> {
-            MethodHandler { method: SimpleMethod::$method, handler }
+            MethodHandler::new(SimpleMethod::$method, handler)
         }
     )*};
 }

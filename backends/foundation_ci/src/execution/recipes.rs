@@ -1,6 +1,6 @@
 //! Construct native tool arguments from package settings.
 use super::{CommandStep, Settings};
-use crate::{CiEnvironment, GateRecipe, GroupRecipe, Package};
+use crate::{config::DesktopTest, CiEnvironment, GateRecipe, GroupRecipe, Package};
 use foundation_tasks::TaskError;
 use std::path::Path;
 
@@ -64,6 +64,24 @@ fn test(name: &str, profile: &str, run: &str, args: &[String]) -> Result<Command
         .args(["--", "--nocapture"])
         .args(args.iter().cloned());
     Ok(cmd)
+}
+
+fn desktop_test(name: &str, profile: &str, suite: &DesktopTest) -> CommandStep {
+    let mut command = cargo(&[
+        "test",
+        "--locked",
+        "--profile",
+        profile,
+        "-p",
+        name,
+        "--test",
+        &suite.target,
+    ]);
+    if !suite.features.is_empty() {
+        command.cmd = command.cmd.arg("--features").arg(suite.features.join(","));
+    }
+    command.cmd = command.cmd.args(["--", "--nocapture", "--test-threads=1"]);
+    command
 }
 fn wasm_runner(
     profile: &str,
@@ -680,6 +698,10 @@ fn powerset_commands(
     if let Some(target) = target {
         args.extend(["--target", target]);
     }
+    let excluded = s.powerset_exclude.join(",");
+    if !excluded.is_empty() {
+        args.extend(["--exclude-features", &excluded]);
+    }
     for group in &s.powerset_exclusive {
         args.extend(["--mutually-exclusive-features", group.as_str()]);
     }
@@ -740,6 +762,13 @@ pub(super) fn commands(
 ) -> Result<Vec<CommandStep>, TaskError> {
     let name = &pkg.name;
     let mut out = Vec::new();
+    if step == "desktop-test" {
+        return Ok(s
+            .desktop_tests
+            .iter()
+            .map(|suite| desktop_test(name, profile, suite))
+            .collect());
+    }
     if let Some(recipe) = pkg.gate {
         return gate_commands(recipe, profile, step, group);
     }

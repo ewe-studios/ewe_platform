@@ -1,10 +1,40 @@
 # Progress
 
-Updated 2026-12-08.
+Updated 2026-12-10.
 
 ## Active unit
 
 [Story 01: Render hello](stories/01-render-hello/hello-test-plan.md). The owner approves implementation in `foundation_ui_native`.
+
+## Linux package check for foundation_ai
+
+The generic Linux job retains all 910 feature combinations that do not enable CUDA.
+The selected `foundation_ai` package also uses the existing CUDA 12.9 image on a standard GitHub runner.
+The hosted job lints and links tests with `testing,cuda,candle-cuda`.
+It checks all targets with `testing,cuda_static`.
+The first hosted run finds the CUDA compiler and reaches Rust compilation on both paths.
+The multimedia wrapper now uses the pinned llama.cpp signatures.
+Provider tests borrow the context when they start the llama server.
+The CPU rerun passes the multimedia signature checks and reaches a Clippy pointer check.
+The raw pointer query now requires an unsafe call and documents its null input.
+The final CPU and CUDA results are pending.
+[CUDA compiler issue](https://github.com/ewe-studios/ewe_platform/issues/1670)
+[Multimedia wrapper issue](https://github.com/ewe-studios/ewe_platform/issues/1918)
+[Provider test issue](https://github.com/ewe-studios/ewe_platform/issues/1917)
+[Multimedia pointer issue](https://github.com/ewe-studios/ewe_platform/issues/1931)
+
+## Reusable Swift build tasks
+
+A Cargo build script compiles standalone Swift sources with `SwiftBuild`.
+The external consumer runs the executable from a different working directory.
+An unchanged build keeps the executable. A Swift source change rebuilds it and changes its output.
+Xcode packages two Swift bindings with an existing Rust archive. The Swift compiler accepts the combined module.
+The clean Hello test prepares the simulator framework and Swift sources from Cargo.
+The embedded case passes on the iPhone 17e simulator.
+The remote XCTest case records both greetings and the live update.
+The Rust test fails when it exports the remote screenshots.
+Both corrected filters export one image from the saved result. The full rerun waits for Cargo.
+[Simulator screenshot issue](https://github.com/ewe-studios/ewe_platform/issues/1920)
 
 ## Done
 
@@ -21,26 +51,36 @@ Updated 2026-12-08.
 - Moved Gherkin scenarios into feature records. Each story links to its feature.
 - Recovered four GPUI research notes under the three stories. Each feature links to its related notes.
 
-- The owner approved the five research notes and the three stories. Executable acceptance evidence remains pending.
+- The owner approved the five research notes and the three stories.
+- The eight Story 01 cases pass on macOS, Chromium, Android, and iOS.
+- The desktop reads the initial view and listens for server updates. An update changes the lower greeting in the same window.
+- The ordinary desktop demo shows the same behavior with the ordinary server.
+- The macOS observer matches Accessibility and capture windows. Both migrated desktop cases pass.
+- All eight cases pass with the reusable observers. The Swift and Android observer changes are on the feature branch.
+- The shared Hypertext Transfer Protocol (HTTP) route table accepts new routes while an earlier response is open.
+- The framework exports connection and router handles and sends typed buffered responses.
+- The updated HTTP suite passed 256 tests and ignored one doctest. The WebAssembly check also passed.
+- The browser sends explicit media types for index frames and mounted content. The JavaScript suite passed 189 tests and skipped one.
+- The browser runtime bundle check passed. The negotiated index still needs a full host acceptance run.
+- The Android user interface module compiles with capability headers on dedicated HTTP streams.
+- The Swift user interface module builds with dedicated stream headers. Three connection manager tests pass on macOS.
+- The iPhone 17e simulator paints both Hello cards in full. The lower greeting updates in the same remote app.
 
 ## Next
 
-- Review the rendering and input evidence with the owner before choosing an acceptance driver.
-- Reproduce the available browser and mobile observations. Record missing desktop translation and host checks.
-
+- Review the rendering and input evidence for Stories 02 and 03 before choosing acceptance drivers.
 - Continue reviewing target conditions and trace the desktop entry points.
 - Map direct GPUI coverage on macOS, Linux, and Windows.
 - Confirm negative examples for hello and the gallery with the owner. Confirm the gallery rules for the first and last images.
-- Register each feature's Rust acceptance source, Cargo package, and test target. Map each scenario to its test.
+- Register the Rust test targets for Stories 02 and 03. Map each scenario to its test.
 - Obtain an independent syntax review when the feature documents and acceptance sources are ready.
 - Run the registered Rust acceptance tests after implementation.
 
 ## Blockers
 
-The three stories have feature records. They still need registered Rust acceptance tests and consumer demonstrations.
+The Hello host cases pass. The aggregate check still has two build failures.
+Stories 02 and 03 still need Rust acceptance results and consumer demonstrations.
 The specification lock remains pending until the executable scenarios are ready.
-The uncommitted driver draft and its registrations are paused while the research task runs.
-Compilation and acceptance results for the draft remain unverified.
 
 ## Last check report
 
@@ -49,9 +89,13 @@ The initial metadata and documentation checks ran successfully. Independent veri
 The syntax gate rejects a missing report, missing findings, and changes to source content or scope.
 It rejects review findings for Python in an executable specification, Rust code fence, and Rust source file.
 The combined lock and handoff command fails when the syntax report is missing.
-The current stories do not have a syntax review receipt or executable acceptance results.
+Story 01 has acceptance results for all eight registered tests.
+The default HTTP suite passed 253 tests. The multi and QUIC suite passed 256 tests. Each ignored one doctest.
+The WebAssembly build checks and 16 writer and routing tests passed.
+Both configured HTTP Clippy runs passed.
+All 22 Valtron stream adapter tests passed.
 
-The documentation check passed for 24 files with zero problems.
+The documentation check passed for 36 files with zero problems.
 A text review found the examples and ordered events in the stories and Gherkin in their feature records.
 The story prose and Gherkin contain no references to markup, the desktop toolkit, or technical routes.
 Scenario parity returned status 1 for each story because the feature lacks acceptance source, package, and target registration.
@@ -60,3 +104,548 @@ The same check rejected a wrong target, partial registration, missing source, an
 
 The documentation check passed for 28 files with zero problems after the research recovery.
 The approval check matches the owner message for all five notes and three stories.
+
+### Mobile starter draft
+
+The Android launcher opens the embedded greeting on the visible emulator.
+The remote Android application receives a greeting update through its open stream.
+The Swift compiler accepts the iOS launcher and generated bindings. The simulator acceptance run remains pending.
+The native HTTP suite passes 256 tests. It skips one documentation test.
+The embedded browser case passes. The remote browser case fails when the test client sends a custom method.
+
+### Shared index route
+
+The owner approves one index action for the browser and native hosts.
+Implementation starts in the runtime, the rendered route, and the application starters.
+Verification must use the same route for a browser document and a native frame.
+
+The owner approves media selection for request-aware rendered routes.
+`MediaHtmlRoute` selects the response and uses the framework body writer.
+The Hello application supplies its browser document shell.
+The workbench documentation check passes for 36 files.
+The HTTP test placement check and targeted Rust formatting pass.
+The first strict Clippy check compiles the route and finds five test style issues.
+The fixes are in place. The HTTP integration suite passes all 16 tests.
+The typed album test checks two request identifiers and their selected state.
+It checks plain HTML, a browser document, a native frame, and an empty response for an unsupported type.
+The strict Clippy retry waits for the shared build lock.
+
+The runtime integration tests pass five checks. Strict runtime Clippy passes.
+The earlier negotiated Hello build passes both browser cases and the iOS and desktop stream cases.
+The Android stream case displays the update in the same window. Its request check finds two initial requests.
+The shared fixture now selects the representation from the real request and checks the response media type.
+A separate test requests both representations and an unsupported type on the same route.
+The current fixture passes both Chromium cases and both cases on the iPhone 17e simulator.
+The iPhone stream case records one index request and one stream request. The same window shows the update.
+The ordinary Hello service returns both representations and status 406 on the same index path.
+The ordinary service delivers a new greeting to the open stream.
+The desktop run cannot observe its windows while the macOS session is locked.
+Later Android reruns record one index request and one stream request.
+The earlier duplicate request cause remains open.
+[Prior duplicate request issue](https://github.com/ewe-studios/ewe_platform/issues/1755)
+
+### Generate a mobile index starter
+
+The generator produces separate on-device and server-backed projects.
+The generated Rust counter builds with local workspace dependency patches.
+The first frame shows 0. The bound Increment action shows 1 with iOS and Android capabilities.
+Both remote launchers default to the negotiated root route. The Todo sample keeps its route and action options.
+Verification runs the Rust interaction with the candidate runtime. Mobile package release is tracked separately.
+
+### Record private test server exchanges
+
+Commit `f6129b737` records selected responses and pending gated requests.
+The earlier private preparation test passes. The history and reset tests wait for the shared build lock.
+The earlier Chromium client opens the prepared index and receives a live update.
+The current request-aware route now passes its separate HTTP integration suite.
+
+### Integrate the main branch
+
+The shared build helper continues to emit the browser, mobile, server, and host roles.
+It also emits the desktop role for enabled hosts on Linux, macOS, and Windows.
+The real runtime build script passes nine role cases. The existing resolver tests pass all six cases.
+The simulator and HTTP results above use the feature build from before this merge.
+
+The merged lock lists two versions of `spin`. One package refers to `spin` without a version.
+Locked Cargo runs stop before compilation.
+The offline workspace resolver qualifies that dependency as `spin 0.9.9`.
+The resolver keeps every package version. [Lock issue](https://github.com/ewe-studios/ewe_platform/issues/1760)
+
+The Plan job also checks standalone lockfiles.
+Twenty-two of those locks lack the new NetIO dependency on `http`.
+The refresh uses the existing workspace version. It updates the older HTTP version in the Android Tauri example.
+[Standalone lock issue](https://github.com/ewe-studios/ewe_platform/issues/1764)
+
+The standalone agent simulation manifest uses the same local authentication dependency as the main workspace.
+Cargo reads its manifest and confirms version 0.0.2 with default features disabled.
+The existing lock already records that package. [Manifest issue](https://github.com/ewe-studios/ewe_platform/issues/1769)
+
+
+### Share the native server stub
+
+The Hello fixture and its route tests use the public `ServerStub` API.
+The `test-infrastructure` feature exposes the stub on native targets.
+The fixture uses the normal route and response writer.
+
+Both stub integration tests pass. They cover live preparation, overlapping responses, and shutdown.
+The negotiated Hello route test passes for a browser document, a native frame, and an unsupported media type.
+A separate Rust crate passes its test with only `test-infrastructure` enabled on the development dependency.
+The test checks asset preparation, the selected response, and shutdown.
+[Remote view testing guide](../../backends/foundation_ui_native/docs/usage/testing.md)
+
+### Embedded Android Hello
+
+Issue #1818 tracks the embedded Hello screen mounting a server-only live stream.
+The shared view now selects its subscription from the entry mode.
+Embedded Android and desktop views omit the remote mount. Server-backed views keep it.
+The acceptance test checks the embedded frame has no live mount.
+The Android driver also checks that the visible launcher has no `ChannelFailed` message.
+Static formatting, whitespace, and device checks pass. The device results follow below.
+
+### Windows Hello observer
+
+Issue #1819 tracks the Windows desktop observer failure from run 48461142909.
+The observer now reports window enumeration, process session, UI Automation elements, and capture errors separately.
+The hosted run exposed the failure but did not identify its cause.
+The capture repair passes both Windows desktop cases. The hosted evidence follows below.
+
+### Run Hello with the public server stub
+
+The local acceptance build uses the migration in `0f954f5ed`.
+The build predates the unused import removal in `298e79da9` and the cross-platform desktop driver.
+Both registered scenarios pass on macOS, Chromium, the iPhone 17e simulator, and the Pixel emulator.
+Each remote case records one `GET /` and one `GET /live`.
+Each remote case observes the changed lower greeting in the same window.
+
+The ordinary macOS example shows the embedded greeting and the remote update.
+The remote desktop test captures the startup artwork before the two greetings.
+The first cold local observation times out. The exact local case passes on retry.
+[Cold observation issue](https://github.com/ewe-studios/ewe_platform/issues/1806)
+
+The first remote iOS attempt stops after the initial greeting.
+A retry starts while an earlier Xcode child still uses the simulator.
+An isolated retry reuses the signed test build and forwards its saved ports to the active local fixture.
+Both XCTest and the Rust acceptance test pass on that retry.
+[Simulator reservation issue](https://github.com/ewe-studios/ewe_platform/issues/1814)
+
+Android launcher discovery starts the application with its package and launcher category.
+The application displays both embedded greetings and a channel error.
+The remote Android test shows both server greetings and passes the exact request count.
+Commit `2fc74e604` removes the embedded stream mount. The corrected device results follow below.
+[Android embedded stream issue](https://github.com/ewe-studios/ewe_platform/issues/1818)
+
+Local logs and captures are in `.artefacts/hello/resume-PMhjXG`.
+The iOS retry keeps its result bundle and captures in `ios-compiled-retry` under that directory.
+
+### Run the desktop cases on hosted runners
+
+On `8e341687f`, macOS passes both registered cases and uploads four images.
+Both Linux sessions run both cases and fail both. X11 and Wayland each capture the startup artwork.
+The Linux observer finds the label identifiers. The Linux accessibility adapter supplies empty label text.
+Windows runs both cases and fails both. The observer reports no matching window on the local case.
+[First hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/48461142909)
+
+Commit `7b8781886` exposes the displayed text through the native accessibility value.
+Commit `f7ec3f4c2` adds Windows diagnostics for the window, accessibility, and capture stages.
+The next check uses both changes.
+[Corrected hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/48469553663)
+
+The pull request check on `f7ec3f4c2` passes two X11 cases and two Wayland cases.
+The job saves eight Portable Network Graphics (PNG) images.
+The update changes pixels in the lower part of each window.
+[Corrected Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48469470422/job/148892144250)
+[Linux captures](https://github.com/ewe-studios/ewe_platform/actions/runs/48469470422/artifacts/16366027088)
+
+The corrected full Linux job also passes two cases per display session with zero ignored.
+[Full Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48469553663/job/148900913215)
+[Full Linux captures](https://github.com/ewe-studios/ewe_platform/actions/runs/48469553663/artifacts/16365239904)
+
+The corrected full macOS job passes two cases with zero ignored.
+The local macOS run also passes both cases and records one `GET /` and one `GET /live`.
+The corrected Chromium run passes both cases and records the same request count.
+[Full macOS job](https://github.com/ewe-studios/ewe_platform/actions/runs/48469553663/job/148900913269)
+[Full macOS captures](https://github.com/ewe-studios/ewe_platform/actions/runs/48469553663/artifacts/16366877256)
+
+The corrected Windows shard runs both desktop cases. Both fail and neither is ignored.
+The local observer finds both visible greetings in one window.
+The capture check rejects the image. The remote failure produces no image.
+[Second Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/48469553663/job/148900913209)
+[Second Windows log artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/48469553663/artifacts/16367213622)
+
+The capture fix samples a 19-by-19 grid in a 24-bit red, green, and blue (RGB) bitmap.
+The new grid accepts all twelve valid captures and rejects a flat test image.
+The combined hosted run also logs the remote observer output.
+[Windows capture validation](https://github.com/ewe-studios/ewe_platform/actions/runs/48476010394)
+
+The hosted Windows job on `82fe7bc3` passes both cases with zero ignored in 8.50 seconds.
+It records one `GET /` and one `GET /live` and saves four window images.
+The two greeting images measure 586 by 639 pixels. The update changes 2,923 pixels below the upper card.
+The same run also passes both macOS cases and both cases in each Linux display session.
+[Windows job](https://github.com/ewe-studios/ewe_platform/actions/runs/48476010394/job/148918928870)
+[Windows captures](https://github.com/ewe-studios/ewe_platform/actions/runs/48476010394/artifacts/16370553486)
+
+
+
+### Verify the corrected embedded Android launcher
+
+The registered embedded Android case passes with commit `2fc74e604`.
+Android also starts the app from the package and launcher category with no server address.
+The screen shows two `hello` cards and no channel error.
+The capture is `android-corrected/captures/ordinary-android-launcher.png` under the local evidence directory.
+
+The registered server-backed Android case also passes on the corrected build.
+The same window shows the lower greeting update and keeps the upper greeting.
+The fixture records one `GET /` and one `GET /live`.
+The corrected Android run saves four images in the same capture directory.
+The remote images are 1080 by 2400 pixels. The update changes 19,037 pixels in the lower half.
+
+### Verify the corrected embedded iOS launcher
+
+The corrected embedded iOS case passes on the iPhone 17e simulator.
+The Rust acceptance test and XCTest each report one passed case and zero failures.
+The run checks the `f7ec3f4c2` harness and its freshly linked simulator bridge.
+The selected window shows two full `hello` cards.
+The result bundle and capture are in `cross-ios` under the local evidence directory.
+The earlier iOS server-backed result uses the public server stub migration in `0f954f5ed`.
+
+The aggregate hosted run fails the strict native build script check and the broad macOS Todo build.
+[Native build script issue](https://github.com/ewe-studios/ewe_platform/issues/1833)
+[Todo build issue](https://github.com/ewe-studios/ewe_platform/issues/1718)
+
+The native build script passes strict Clippy with and without desktop launch.
+The desktop run stages the exact splash image in the launch bundle.
+The next hosted package run must confirm the full native lint check.
+The desktop resource builder passes strict Clippy and stages both the default and override inputs.
+[Desktop resource issue](https://github.com/ewe-studios/ewe_platform/issues/1852)
+
+The response header formatter passes strict Clippy.
+Response tests confirm separate cookie lines and comma-separated values in other repeated fields.
+[Response header issue](https://github.com/ewe-studios/ewe_platform/issues/1857)
+
+### Share browser observations
+
+The browser runtime exports text, viewport bounds, and identity measurements from its JavaScript package.
+The Rust browser driver calls the same functions. Hello supplies the selectors and checks both greetings.
+The generated bundle check passes for both classic scripts.
+A fresh installation of the packed npm archive passes on Chromium through all three package entries.
+The package checks verify a missing element, an early update, a later update, a timeout, and observer cleanup.
+The local evidence is in `.artefacts/hello/web-observation`.
+Both exact Chromium Hello cases pass with zero ignored.
+The server case verifies one index request and one stream request.
+The three browser captures measure 756 by 469 pixels.
+Pixels change within a 202-by-34 rectangle below the upper greeting.
+The browser build tools pass all twelve tests, including the Cargo build hook.
+
+### Select the browser runtime by environment
+
+The production browser entry uses `bundle.js`.
+Development and acceptance use `bundle.tools.js` for the same runtime and test helpers.
+Both scripts come from the same application entry and each page loads one runtime script.
+The package also exports `foundation-ui-stats.js` for an explicit import.
+The updated browser evidence is in `.artefacts/hello/web-stats`.
+Thirteen build-tool tests pass, including artifact selection for development and release.
+The official npm archive passes seven Chromium checks.
+The tests cover production startup, explicit module import, and startup with the tools bundle alone.
+The ordinary Hello service renders its greeting in Chromium with only `/bundle.js` as JavaScript.
+Both acceptance cases pass with the tools bundle. The local case also passes with the production bundle.
+Each case checks its single runtime request. The production case checks that neither tooling global appears.
+The development and production local captures match. The update changes pixels below the upper greeting.
+
+### Extract Android screen support
+
+The Android screen helper resolves and launches the package's normal activity.
+It also launches explicit activities with string intent extras.
+Named observations return element text, bounds, and visible text from one accessibility report.
+The helper removes that report after successful and failed observations.
+Screenshot capture writes a validated PNG file to the host.
+The Kotlin theme loader reads an Android asset and uses the existing manifest parser.
+The Rust screen tests pass three cases. The Android theme tests pass two cases.
+Both registered Android Hello cases pass on emulator-5564.
+The embedded launcher shows two `hello` cards without a channel error.
+The server case shows the update in the same window and records `GET /` and `GET /live`.
+The three Android screenshots are in `.artefacts/hello/android-extraction`.
+Commit `4d87c47ed` pushes the Android changes.
+
+### Repair the native dependency check
+
+The workspace error dependency check fails when the native crate declares an unused dependency.
+The native manifest and lockfile remove this dependency.
+The workspace check fails before the change and passes after it.
+[Native dependency issue](https://github.com/ewe-studios/ewe_platform/issues/1853)
+
+### Verify Android starter report cleanup
+
+The native tasks integration binary passes both Android starter tests.
+The fixture checks the dump, read, and removal order for all three screen observations.
+[Android starter fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1869)
+
+### Repair Todo server registration
+
+The Todo registration helper accepts the shared router provided by the application.
+The Android resource configuration compiles the Todo library with its default server feature.
+The locked Cargo check exits successfully.
+The hosted Android examples pass at `2a360e1ad`.
+[Android examples job](https://github.com/ewe-studios/ewe_platform/actions/runs/48527216406/job/149085010845)
+[Todo route issue](https://github.com/ewe-studios/ewe_platform/issues/1718)
+
+### Extract iOS theme and simulator support
+
+The iOS theme loader reads a named JavaScript Object Notation (JSON) resource from a bundle.
+The XCTest observer attaches named text and screenshots from its selected application window.
+The reusable simulator task runs and supervises Xcode tests with a result bundle path.
+The Hello driver keeps each fixture until its scenario assertions finish.
+Two Swift resource tests and two Rust lifecycle tests pass.
+The source-current iPhone 17e cases await verification.
+
+### Select desktop acceptance by package
+
+The package runner selects a Cargo test target from its package settings.
+The display launcher runs that command in X11 and Wayland sessions.
+The Windows and macOS tests use their existing package shards.
+The Rust fixtures check the visible window, application state, and captures.
+The package runner integration test passes one case.
+Live Linux display probes pass in both sessions. A failed child command returns its exit code.
+The workflow and shell syntax checks pass.
+The hosted desktop suites await verification through this route.
+
+### Checkpoint the current branch
+
+The checkpoint includes the shared native host helpers and their Hello tests.
+The desktop process lifecycle test passes. The Swift observer type and Python probe syntax checks pass.
+The source-current desktop cases and the external desktop consumer await verification.
+The HTTP response lint repair and the Todo route fix have separate commits with verification.
+The application generator test and the shared Rust documentation runner checks await verification.
+[Hosted registry issue](https://github.com/ewe-studios/ewe_platform/issues/1863)
+[Rust documentation runner issue](https://github.com/ewe-studios/ewe_platform/issues/1864)
+
+### Check the Linux epoll wake value
+
+The Linux feature combination check rejects the legacy expression for the maximum unsigned 64-bit integer.
+The associated constant produces the same native byte sequence and passes a focused Clippy check.
+The hosted Linux package passes strict Clippy and tests across its feature combinations.
+[Passing Linux package job](https://github.com/ewe-studios/ewe_platform/actions/runs/48588997162/job/149309088056)
+[Linux epoll lint issue](https://github.com/ewe-studios/ewe_platform/issues/1886)
+
+### Check the continuous integration failure report
+
+The continuous integration package passes strict Clippy for all targets on macOS.
+A focused executable checks package order, report details, and the returned error text.
+The hosted Linux package passes strict Clippy and its tests.
+Both feature runs pass the regression that starts Rust documentation after removing the runner file.
+[Passing Linux package job](https://github.com/ewe-studios/ewe_platform/actions/runs/48588997162/job/149309091443)
+[Linux documentation runner issue](https://github.com/ewe-studios/ewe_platform/issues/1864)
+
+### Check host asset registration
+
+The dedicated desktop target omits the browser driver.
+The shared scenario registers assets through the host interface.
+A focused executable checks the empty desktop registration and the browser override.
+The dedicated target compiles on the corrected revision.
+Both registered cases pass on X11 and on Sway Wayland. Each session runs two cases with no skips.
+This revision uses the Python Linux observer from the checkpoint.
+The aggregate acceptance target still awaits the local build.
+[Passing desktop job](https://github.com/ewe-studios/ewe_platform/actions/runs/48599873637/job/149354053491)
+[Failing desktop job](https://github.com/ewe-studios/ewe_platform/actions/runs/48588997162/job/149309083077)
+[Desktop fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1867)
+
+### Verify the desktop checkpoint
+
+The feature-only desktop consumer passes its process lifecycle test.
+The application generator passes the test that checks all selections and shared native inputs.
+The continuous integration package passes the Cargo check for all targets.
+The checkpoint Sandbox workflow passes. The Cloudflare job passes its stream cap and both end-to-end test steps.
+[Sandbox workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/48540127641/job/149129923714)
+[Application generator issue](https://github.com/ewe-studios/ewe_platform/issues/1856)
+
+The checkpoint workflow selects the desktop test on Linux, macOS, and Windows.
+The obsolete browser module reference stops compilation in all three jobs.
+The macOS and Windows package runs also reject Android report cleanup in two starter test fixtures.
+The Linux package run stops at twelve strict lints in the desktop host, fixture, and simulator interfaces.
+The revised starter fixture passes both exact cases locally. The corrected desktop tests await execution.
+[Checkpoint workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/48540346965)
+[Desktop fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1867)
+[Android starter fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1869)
+[Native package lint issue](https://github.com/ewe-studios/ewe_platform/issues/1870)
+
+### Check the shared macOS observer on a live window
+
+The standalone Swift Package Manager observer selects a window from the existing GPUI demo.
+The capture checks reject that window before the observer writes a screenshot.
+A separate launch reports two offscreen Window Server windows and no Accessibility windows.
+The main display is asleep. A temporary display assertion wakes it and confirms the console is locked.
+The local desktop cases need an unlocked console.
+With the console unlocked, the standalone observer captures the greeting in window 12299.
+It also captures both greetings before and after a server update in window 12312.
+The upper greeting stays identical. The lower greeting and top window controls change pixels.
+The captures use the existing native demo binaries and the shared Swift observer.
+The three native compiler commands link both Apple libraries and start the observer.
+An unlocked run also reproduces the capture guard rejection in window 12371.
+A gated server run captures the startup artwork in window 12393 with both identity checks enabled.
+After release, the same window does not expose both required greetings within 45 seconds.
+The timeout occurs before the observer requests a second screenshot.
+The macOS observer reports the two capture checks separately with the selected process and window.
+Both error descriptions pass their checks. The rebuilt observer captures the greeting in window 12416.
+The rebuilt observer captures the server update in window 12427. All 3,293 changed pixels are in the lower greeting.
+The dedicated Rust target passes both registered cases on the unlocked Mac.
+It retains four 1141 by 1399 pixel images for the local view, startup artwork, and two remote states.
+The remote scenario uses the same window and receives the initial view and live update.
+The two remote images differ at 3,293 pixels, all in the lower greeting.
+The dedicated target emitted during a worktree build with concurrent fixture edits.
+The aggregate target waits for a retry after those edits finish.
+[macOS capture identity issue](https://github.com/ewe-studios/ewe_platform/issues/1874)
+[Desktop startup observation issue](https://github.com/ewe-studios/ewe_platform/issues/1806)
+
+### Move Linux desktop observation into Rust
+
+The optional `foundation_gpui` inspection feature implements the Linux observer.
+It matches the selected display window to its accessibility window.
+Five capability suites cover window selection, named text, bounds, capture, and pixel matching.
+The capability drivers own their observer requests, capture paths, and time limits.
+The scenario module passes a focused compiler check with its real specification macros.
+The X11 and Sway sessions start with accessibility enabled in the Linux test container.
+The Linux inspection crate passes strict Clippy on the Linux target.
+The live Hello and observation suites await the current test build.
+[Linux window selection issue](https://github.com/ewe-studios/ewe_platform/issues/1865)
+
+Track the upstream GPUI dependency migration as a separate task.
+[Upstream GPUI migration](https://github.com/ewe-studios/ewe_platform/issues/1878)
+
+### Verify browser bundle task inputs
+
+The platform fixture supplies the application, tooling, and inspection module inputs.
+The browser bundle executable builds and checks both outputs.
+The direct runtime command and the registered task check the same fixture inputs.
+The application script omits inspection code. The tools script includes the application and inspection code.
+The exact test that runs both platform executables awaits a new run.
+The local build stopped during the llama.cpp checkout to let desktop verification proceed.
+[Platform bundle fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1882)
+
+### Check the browser smoke test lints
+
+The browser package check reports five strict lints in its smoke tests.
+The correction keeps the page fixture bytes and both browser greeting scenarios.
+The source passes the Rust formatting check. The browser package check remains pending.
+[Browser smoke lint issue](https://github.com/ewe-studios/ewe_platform/issues/1887)
+
+### Check the AgentRPC package failures
+
+The strict Linux audit reports three failures in the native fixture, command usage, and feature free test.
+The migration fixture keeps its assertions and uses separate setup and wrong-key steps.
+The command usage check confirms the diagnostic and exit code 2.
+The Cloudflare test uses the existing HTTP transport default.
+The hosted package check remains pending.
+[AgentRPC package issue](https://github.com/ewe-studios/ewe_platform/issues/1906)
+
+### Extract Android package lifecycle support
+
+The Hello driver builds the APK and keeps its theme and greeting checks.
+Reusable task support now owns package install, uninstall, and reverse forwarding.
+The embedded case uses scoped package cleanup. The remote case retains package and forwarding sessions.
+Public task tests cover work failure, partial install failure, reverse setup failure, and explicit cleanup.
+Rust formatting and diff checks pass. Cargo tests and both Android Hello cases await the shared build lock.
+
+### Use the Hello protocol drivers in the scenarios
+
+The local fixture selects the driver. The driver opens and observes the application.
+The server scenario supplies the initial greeting and the update. The driver owns service setup, request checks, and shutdown.
+The asynchronous fixture prepares each selected host before its scenario.
+The fixture waits for remote application and service cleanup after a failed scenario.
+The native integration suite checks both named greetings and the absence of a live mount in the embedded frame.
+The locked build resolves the published fixture dependency. Both Hello test targets compile.
+The aggregate harness lists all eight feature examples. The dedicated desktop target lists both desktop cases on macOS.
+Both Chromium cases pass. A forced capture failure stops the server and removes the temporary Chromium profile.
+The local macOS case passes. The remote case passes on retry with three captures and two requests.
+The local iOS case passes. XCTest reports success for the remote case before the Rust attachment export fails.
+The parity check entry point now follows its local included files. Full parity still needs all eight cases to pass.
+[Issue 1904](https://github.com/ewe-studios/ewe_platform/issues/1904)
+
+### Supply defaults for view implementations
+
+Hello keeps the registered action name `show_hello`. The mobile starter keeps `show`.
+All 89 runtime integration tests pass. They include five platform dispatch tests.
+A separate test compiles the Hello application module and checks the registered name and both greetings.
+The Hello server binary passes the Cargo check with the `hello-server` feature.
+The standard Trybuild suite passes all 16 action diagnostic cases.
+
+### Verify authentication with and without Turso
+
+The legacy key loader uses the same boxed future as the main branch.
+Seven focused key source tests pass. They cover deferred file reads and an existing record with a relative key name.
+The two Clippy checks for unused asynchronous declarations pass in the focused build.
+The default Cargo credential suite passes five tests. Three use Turso.
+Two tests pass against the Cargo-built authentication library with no default features.
+The standard no-default and strict lint runs continue in the shared Cargo queue.
+[Authentication package issue](https://github.com/ewe-studios/ewe_platform/issues/1907)
+
+### Send the held Hello view headers before the splash capture
+
+A delayed initial response reproduces the desktop timeout banner in a real window.
+The ordinary desktop app receives an update in the same window after 64 seconds of silence.
+The fixture sends headers before the splash capture. It releases the view body after the capture.
+The regression check receives the headers before release, then reads the body after release.
+A separate desktop probe delays the view body for ten seconds after it sends the headers.
+The app displays the initial greetings and the later update in the original window.
+The probe records one initial request and one subscription.
+The focused build has the shared Cargo lock. The native compiler is still writing to the external target directory.
+The final desktop regression and the iOS attachment rerun remain in progress.
+The Android case prepares the application with the shared registry and target.
+[Issue 1922](https://github.com/ewe-studios/ewe_platform/issues/1922)
+
+## Migrate to the upstream GPUI release
+
+Issue 1878 uses the published `gpui`, `gpui_platform`, and `gpui_platform_apple` packages at version 0.3.0.
+The desktop feature enables the platform defaults and selects runtime shaders on macOS through `gpui_platform_apple`.
+The matrix task records the migration steps and the Hello design references.
+Cargo resolves the upstream packages in the shared lockfile.
+The local Cargo tree confirms the upstream 0.3.0 packages.
+The lockfile contains no packages from the old distribution.
+The macOS desktop suite passes both Hello cases.
+The server case checks the startup artwork, the greeting order, and the same window identifier after the update.
+It sends one request for the index and one request for the stream.
+The macOS run retains four window captures in `.artefacts/gpui-upstream-1878/`.
+The Linux X11 and Wayland runs each pass both Hello cases and five window observation cases on Dark Tower.
+Both Linux sessions use commit `e4e4939b1` and retain their captures.
+The Windows guest runs both Hello cases in its interactive desktop session.
+The first server-backed runs stay on the splash until the observer reports a timeout.
+Moving the initial network read to the background executor lets the observer release the held body.
+Both Windows cases then pass. The server case sends one index request and one stream request.
+The Windows run retains four captures. The Linux X11 and Wayland reruns each pass seven tests.
+The Dark Tower results and captures are in `.artefacts/hello/tower-gpui-e4e4939b/`.
+Both macOS Hello cases also pass with the background read change in commit `01bf1ffa0`.
+The server scenario records one `GET /` and one `GET /live`.
+The four macOS captures are 1141 by 1399 pixels. They are in `.artefacts/gpui-upstream-1878/01bf1ffa-macos/run.EHEg4l/`.
+[Windows splash issue](https://github.com/ewe-studios/ewe_platform/issues/1936)
+
+The hosted job for `e4e4939b1` passes both macOS Hello cases and the Linux X11 and Wayland cases.
+Its macOS and Windows task-enabled integrations fail to compile at the command comparison.
+The older Windows desktop case also fails while it observes the server splash.
+[Hosted desktop checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48700890473)
+[GPUI migration](https://github.com/ewe-studios/ewe_platform/issues/1878)
+
+### Match native command arguments in task tests
+
+The device fixture stores the failure trigger as an operating system string.
+It compares the trigger with the command arguments without a text conversion.
+The first `tasks` run compiles and passes 51 of 53 cases.
+Two Android build fixtures need their configured temporary directory before the native task starts.
+The fixture creates that directory. Its name still contains a space.
+The `android-device-host,tasks` run passes all 53 cases with both fixes.
+The `tasks` rerun waits for the shared Cargo build directory.
+[Android build fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1949)
+[Task integration issue](https://github.com/ewe-studios/ewe_platform/issues/1945)
+
+## Consolidate native window inspection
+
+The renderer branch includes the current master integration and the inspection branch.
+The Hello cases retain their desktop adapter. The inspection cases keep their separate entry point.
+Cargo resolves both sets of dependencies with upstream GPUI 0.3.0.
+The combined source still needs the hosted acceptance run.
+
+## Stage the iOS Hello fixture from the Swift package sources
+
+The old source copy fails in an export that contains only tracked files.
+The corrected fixture stages the Swift package and the prepared simulator framework.
+Swift Package Manager finds all nine source and test target directories in the staged package.
+It reports the expected source files for the four observation targets.
+The simulator run with the current source still needs to finish.
+[Clean fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1958)

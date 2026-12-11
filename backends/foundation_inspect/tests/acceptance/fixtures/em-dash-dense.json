@@ -1,0 +1,46 @@
+{
+  "snapshot": {
+    "version": 1,
+    "surface": "browser",
+    "target": "body-copy",
+    "document": "copy-document",
+    "headings": null,
+    "body_copy": {
+      "text": "One — Two —— Three--four Five---six Seven — Eight — Nine — Ten — End",
+      "separator_count": 0
+    },
+    "notes": []
+  },
+  "expected": {
+    "check": "em-dash-overuse",
+    "surface": "browser",
+    "target": "body-copy",
+    "status": "advisory",
+    "severity": "advisory",
+    "findings": [
+      {
+        "check": "em-dash-overuse",
+        "severity": "advisory",
+        "message": "Body copy saturates with em dashes.",
+        "selector": null,
+        "target_identity": "copy-document",
+        "file": null,
+        "line": 0,
+        "snippet": "8 em-dashes in body text",
+        "values": {
+          "count": 8,
+          "textLengthUtf16": 68,
+          "densityCharsPerDash": 8
+        },
+        "advisory": true
+      }
+    ],
+    "inputs": {
+      "separator_count": 0
+    },
+    "evidence": {
+      "document": "copy-document"
+    },
+    "notes": []
+  }
+}

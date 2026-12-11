@@ -102,11 +102,19 @@ fn existing_leaves_and_generic_names_share_argument_help() {
 #[test]
 fn both_executables_run_the_exported_browser_bundle_task() {
     let dir = tempfile::tempdir().unwrap();
-    std::fs::write(
-        dir.path().join("runtime-entry.js"),
-        "globalThis.ready = true;",
-    )
-    .unwrap();
+    for (entry, source) in [
+        ("runtime-entry.js", "globalThis.ready = true;"),
+        (
+            "tools-entry.js",
+            "import './runtime-entry.js'; import './foundation-ui-stats.js';",
+        ),
+        (
+            "foundation-ui-stats.js",
+            "globalThis.inspectionReady = true;",
+        ),
+    ] {
+        std::fs::write(dir.path().join(entry), source).unwrap();
+    }
     for (exe, args) in [
         (
             env!("CARGO_BIN_EXE_platform"),
@@ -129,6 +137,12 @@ fn both_executables_run_the_exported_browser_bundle_task() {
             String::from_utf8_lossy(&result.stderr)
         );
     }
+    let application = std::fs::read_to_string(dir.path().join("bundle.js")).unwrap();
+    let tools = std::fs::read_to_string(dir.path().join("bundle.tools.js")).unwrap();
+    assert!(application.contains("globalThis.ready"));
+    assert!(!application.contains("globalThis.inspectionReady"));
+    assert!(tools.contains("globalThis.ready"));
+    assert!(tools.contains("globalThis.inspectionReady"));
 }
 
 #[test]

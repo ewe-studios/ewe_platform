@@ -40,11 +40,6 @@ Chrome/Firefox, mise tools, rustup; see the
 
 Not baked in, on purpose:
 
-- `tools/dawn`: no crate builds it (`DAWN_DIR` is commented out in
-  `infrastructure/llama-bindings/build.rs`), and with its gclient
-  dependencies it's several GB. The old `ci-test.Dockerfile` prebuilt it
-  for nothing.
-- `tools/depot_tools`: it has no URL in `.gitmodules`.
 - `.agents`: agent docs, not a build input.
 - `artefacts/models/whisper.cpp`: Hugging Face model weights (LFS), not a
   build input.

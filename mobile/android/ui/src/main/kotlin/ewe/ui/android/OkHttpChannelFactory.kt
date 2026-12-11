@@ -81,7 +81,7 @@ class OkHttpChannelFactory(
                 .apply {
                     if (transport != LiveTransport.WebSocket) {
                         header("Accept", if (transport == LiveTransport.Sse) "text/event-stream" else "application/primal-frame")
-                        if (managed) header("X-Ewe-Hello", Base64.encodeToString(SubscriptionFrames.hello(0u), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP))
+                        header("X-Ewe-Hello", Base64.encodeToString(SubscriptionFrames.hello(0u), Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP))
                     }
                 }
                 .build()

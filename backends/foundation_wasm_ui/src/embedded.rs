@@ -75,3 +75,57 @@ pub const STACK_VIEWPORT_JS: &str = include_str!("../runtimes/stack-viewport.js"
 /// Shared browser connection manager.
 pub const FOUNDATION_UI_CONNECTIONS_JS: &str =
     include_str!("../runtimes/foundation-ui-connections.js");
+
+/// The browser measurements for text, bounds, and element identity.
+pub const FOUNDATION_UI_OBSERVATION_JS: &str = include_str!("../runtimes/foundation-ui-stats.js");
+
+/// The optional inspection modules used by the browser tooling bundle.
+pub const INSPECTION_TOOL_MODULES: &[(&str, &str)] = &[
+    (
+        "inspection/body-copy.js",
+        include_str!("../runtimes/inspection/body-copy.js"),
+    ),
+    (
+        "foundation-inspect-tools.js",
+        include_str!("../runtimes/foundation-inspect-tools.js"),
+    ),
+    (
+        "inspection/browser-facts.js",
+        include_str!("../runtimes/inspection/browser-facts.js"),
+    ),
+    (
+        "inspection/mockup.js",
+        include_str!("../runtimes/inspection/mockup.js"),
+    ),
+    (
+        "inspection/runner.js",
+        include_str!("../runtimes/inspection/runner.js"),
+    ),
+    (
+        "inspection/skipped-heading.js",
+        include_str!("../runtimes/inspection/skipped-heading.js"),
+    ),
+];
+
+/// The bootstrap module that loads and installs the user interface runtime.
+pub const FOUNDATION_UI_BOOTSTRAP_JS: &str = include_str!("../runtimes/foundation-ui-bootstrap.js");
+
+/// The browser user interface runtime files and their contents.
+///
+/// Serve these files at one path so their relative imports resolve.
+pub const BROWSER_MODULES: &[(&str, &str)] = &[
+    ("foundation-wasm-ui.js", FOUNDATION_WASM_UI_JS),
+    ("foundation-ui-actions.js", FOUNDATION_UI_ACTIONS_JS),
+    ("foundation-ui-behaviours.js", FOUNDATION_UI_BEHAVIOURS_JS),
+    ("foundation-ui-bootstrap.js", FOUNDATION_UI_BOOTSTRAP_JS),
+    ("foundation-ui-connections.js", FOUNDATION_UI_CONNECTIONS_JS),
+    ("foundation-ui-frames.js", FOUNDATION_UI_FRAMES_JS),
+    ("foundation-ui-live.js", FOUNDATION_UI_LIVE_JS),
+    ("foundation-ui-recovery.js", FOUNDATION_UI_RECOVERY_JS),
+    ("foundation-ui-vocab.js", FOUNDATION_UI_VOCAB_JS),
+    ("foundation-ui-wire.js", FOUNDATION_UI_WIRE_JS),
+    (
+        "platform-scheme-interceptor.js",
+        PLATFORM_SCHEME_INTERCEPTOR_JS,
+    ),
+];

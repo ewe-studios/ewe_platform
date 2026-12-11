@@ -60,3 +60,19 @@ Record unsupported hosts and missing prerequisites with their evidence.
 
 - A feature can compile on one host and fail on another. Keep each result tied to its platform and command.
 - This task prepares evidence for discussion. To reverse it, remove the task record and its entries from the workbench and progress files.
+
+## Upstream GPUI migration
+
+Track this work in [issue 1878](https://github.com/ewe-studios/ewe_platform/issues/1878).
+
+1. Select the published `gpui`, `gpui_platform`, and `gpui_platform_apple` packages at version 0.3.0.
+2. Check the package archives against upstream revision `531fd5df2f7fb9c6f8406f885c5254dfa5755ba9`.
+3. Update all declarations for the old distribution and resolve their lockfiles.
+4. Enable the default features for GPUI and its platform crate. Enable `font-kit`, `x11`, and `wayland` on the platform crate.
+5. Enable `runtime_shaders` through `gpui_platform_apple` on macOS when the consumer selects desktop support.
+6. Check the resolved features on macOS, Windows, and Linux. Use the existing [Hello test plan](../../stories/01-render-hello/hello-test-plan.md).
+7. Run the desktop cases and observer suites on macOS, Windows, Linux X11, and Linux Wayland.
+8. Record window identity, accessibility values, position measurements, and screenshot results for each platform.
+
+Use the [desktop reference image](../../stories/01-render-hello/design/hello-desktop.png) and [design preview](../../stories/01-render-hello/design/hello-desktop.html) for comparison.
+Capture new images during the platform checks.

@@ -47,7 +47,7 @@ fn scan(
     }
     Ok(())
 }
-pub(super) fn replace(stage: &Path, dest: &Path, locks: &Path) -> io::Result<()> {
+pub(super) fn lock(dest: &Path, locks: &Path) -> io::Result<fs::File> {
     use sha2::{Digest, Sha256};
     let parent = dest
         .parent()
@@ -72,6 +72,14 @@ pub(super) fn replace(stage: &Path, dest: &Path, locks: &Path) -> io::Result<()>
         .truncate(false)
         .open(locks.join(key))?;
     lock.lock()?;
+    Ok(lock)
+}
+
+pub(super) fn replace(stage: &Path, dest: &Path, locks: &Path) -> io::Result<()> {
+    let _lock = lock(dest, locks)?;
+    let parent = dest
+        .parent()
+        .ok_or_else(|| io::Error::other("Missing generated directory"))?;
     let scratch = tempfile::tempdir_in(parent)?;
     let old = scratch.path().join("previous");
     let previous = match fs::rename(dest, &old) {

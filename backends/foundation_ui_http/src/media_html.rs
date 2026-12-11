@@ -1,0 +1,102 @@
+//! Select HTML or native frames for a request-aware rendered view.
+
+use crate::{
+    accept::{representation, IndexRepresentation},
+    delivery,
+    http::{self, Connection, ConnectionResult, Serve, SimpleHeader, Status},
+    Html, Response, ViewBody, ViewError, ViewRequest,
+};
+use foundation_netio::shared::http::SimpleResponse;
+use std::{future::Future, sync::Arc};
+
+const INDEX_VARY: &str = "Accept, X-Ewe-Hello";
+
+/// Selects the representation of content supplied by an application renderer.
+pub struct MediaHtmlRoute<F> {
+    render: Arc<F>,
+    wrap_html: Option<fn(Html) -> Html>,
+}
+
+impl<F, Fut> MediaHtmlRoute<F>
+where
+    F: Fn(ViewRequest) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = Result<Html, ViewError>> + Send,
+{
+    /// Creates a route that writes the rendered view as HTML or an Ewe frame.
+    #[must_use]
+    pub fn new(render: F) -> Self {
+        Self {
+            render: Arc::new(render),
+            wrap_html: None,
+        }
+    }
+
+    /// Applies the application's wrapper to the HTML representation.
+    #[must_use]
+    pub fn with_document(mut self, wrap_html: fn(Html) -> Html) -> Self {
+        self.wrap_html = Some(wrap_html);
+        self
+    }
+
+    /// Runs the renderer for this request and returns its status, headers, and body.
+    ///
+    /// The caller can stream the body to a writer. An unacceptable request has
+    /// status 406 and no body. Connection framing is set by the HTTP writer.
+    ///
+    /// # Errors
+    /// Returns a capability or rendering error.
+    pub async fn respond(
+        &self,
+        ctx: &http::Ctx,
+        request: http::SimpleIncomingRequest,
+    ) -> Result<SimpleResponse<Option<ViewBody>>, ViewError> {
+        let mut headers =
+            http::SimpleHeaders::from([(SimpleHeader::VARY, vec![INDEX_VARY.into()])]);
+        let Some(representation) = representation(&request.headers) else {
+            return Ok(SimpleResponse::new(Status::NotAcceptable, headers, None));
+        };
+        let request = ViewRequest::new(ctx, request)?;
+        let session = request.session();
+        let content = (self.render)(request).await?;
+        let response = match representation {
+            IndexRepresentation::Html => Response::html(match self.wrap_html {
+                Some(wrap) => wrap(content),
+                None => content,
+            }),
+            IndexRepresentation::Frame => Response::frame(content),
+        };
+        let document = matches!(&response, Response::Html(tree) if
+            tree.tag.as_ref().and_then(|tag| tag.name()).is_some_and(|name| name.eq_ignore_ascii_case("html")));
+        headers.insert(
+            SimpleHeader::CONTENT_TYPE,
+            vec![response.media_type().to_owned()],
+        );
+        let body = session.body(response);
+        let body = if document { body.for_document() } else { body };
+        Ok(SimpleResponse::new(Status::OK, headers, Some(body)))
+    }
+}
+
+impl<F, Fut> Serve for MediaHtmlRoute<F>
+where
+    F: Fn(ViewRequest) -> Fut + Send + Sync + 'static,
+    Fut: Future<Output = Result<Html, ViewError>> + Send + 'static,
+{
+    fn serve(
+        &self,
+        ctx: http::Ctx,
+        request: http::SimpleIncomingRequest,
+        connection: Connection,
+    ) -> ConnectionResult {
+        let route = Self {
+            render: Arc::clone(&self.render),
+            wrap_html: self.wrap_html,
+        };
+        ConnectionResult::Async(Box::pin(async move {
+            match route.respond(&ctx, request).await {
+                Ok(response) => delivery::send_prepared_view(ctx, connection, response).await,
+                Err(error) => delivery::error_response(&ctx, connection, error).await,
+            }
+        }))
+    }
+}

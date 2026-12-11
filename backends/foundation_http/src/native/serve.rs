@@ -45,6 +45,9 @@ use foundation_netio::shared::http::SimpleIncomingRequest;
 use crate::shared::context::Ctx;
 use crate::shared::serve::ConnectionResult;
 
+/// The buffered stream for a native HTTP connection.
+pub type Connection = SharedByteBufferStream<RawStream>;
+
 /// A boxed, sendable future — the unit of work the connection handler spawns.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
@@ -54,12 +57,7 @@ pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 /// Core handler trait — executed at request time (native TCP connections).
 pub trait Serve: Send + Sync + 'static {
     /// Handle an incoming request.
-    fn serve(
-        &self,
-        ctx: Ctx,
-        req: SimpleIncomingRequest,
-        conn: SharedByteBufferStream<RawStream>,
-    ) -> ConnectionResult;
+    fn serve(&self, ctx: Ctx, req: SimpleIncomingRequest, conn: Connection) -> ConnectionResult;
 }
 
 /// Factory trait for creating handler instances.

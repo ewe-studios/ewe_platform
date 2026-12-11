@@ -30,7 +30,7 @@ bytes = "1"
 futures-core = "0.3"
 # `StreamExt` (`.next().await`) for the async body streams in providers/common/body.rs.
 futures-lite = { version = "2", default-features = false, features = ["alloc"] }
-http = "1.4.0"
+http.workspace = true
 regex = "1.10"
 sha2 = { workspace = true }
 foundation_api_common = { workspace = true }

@@ -23,7 +23,7 @@ jobs:
     runs-on: macos-26
     env:
       EWE_RELEASE_STARTER_PLATFORM: ios
-      # The Swift package uses the signed framework. Its checkout does not need Dawn.
+      # The checkout uses the pinned 0.1.2 ref, which still lists tools/dawn.
       GIT_CONFIG_COUNT: "1"
       GIT_CONFIG_KEY_0: submodule.tools/dawn.update
       GIT_CONFIG_VALUE_0: none

@@ -47,6 +47,26 @@ fn response_headers_part_ends_with_crlf() {
 }
 
 #[test]
+fn response_headers_keep_separate_set_cookie_values() {
+    let mut cookies = SimpleHeaders::new();
+    cookies.insert(
+        SimpleHeader::SET_COOKIE,
+        vec!["first=one".into(), "second=two".into()],
+    );
+    assert_eq!(
+        render(Http11::response_headers(cookies)),
+        "set-cookie: first=one\r\nset-cookie: second=two\r\n\r\n"
+    );
+    assert_eq!(
+        render(Http11::response_headers(headers(&[
+            ("accept", "text/plain"),
+            ("accept", "text/html"),
+        ]))),
+        "accept: text/plain, text/html\r\n\r\n"
+    );
+}
+
+#[test]
 fn response_head_part_is_status_line_plus_headers() {
     let head =
         SimpleResponse::<()>::no_body(Status::OK, headers(&[("content-type", "text/plain")]));

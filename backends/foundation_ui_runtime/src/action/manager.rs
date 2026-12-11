@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use foundation_ui_wire::{
     finish_frame, ActionInputT, ActionRequestT, CapsStatus, FrameKindT, FrameRequestT, FrameT,
-    ServerCapsT, WireError, WireLimits, SCHEMA_VERSION,
+    Platform, ServerCapsT, WireError, WireLimits, SCHEMA_VERSION,
 };
 
 use super::{ActionRef, ActionRegistry, LookupError, Origin, Surface};
@@ -98,6 +98,7 @@ struct ServerActions {
 pub struct ActionManager {
     registry: Arc<ActionRegistry>,
     surface: Surface,
+    platform: Option<Platform>,
     stream_id: u64,
     last_sequence: Mutex<u64>,
     limits: WireLimits,
@@ -117,6 +118,7 @@ impl ActionManager {
         Self {
             registry,
             surface,
+            platform: None,
             stream_id,
             limits,
             last_sequence: Mutex::new(0),
@@ -124,6 +126,13 @@ impl ActionManager {
             host: None,
             server: None,
         }
+    }
+
+    /// Use the platform negotiated by this receiver when selecting an action.
+    #[must_use]
+    pub fn with_platform(mut self, platform: Platform) -> Self {
+        self.platform = Some(platform);
+        self
     }
 
     #[must_use]
@@ -171,9 +180,12 @@ impl ActionManager {
         let available = advertised
             .as_ref()
             .map(|caps| caps.names.contains(reference.name));
-        let declaration = self
-            .registry
-            .lookup(reference.origin, reference.name, self.surface);
+        let declaration = self.registry.lookup_on(
+            reference.origin,
+            reference.name,
+            self.surface,
+            self.platform,
+        );
         let origin = match (reference.origin, declaration) {
             (Origin::Host, Ok(entry)) => {
                 if entry.local {

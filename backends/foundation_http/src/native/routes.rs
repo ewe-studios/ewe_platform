@@ -7,10 +7,8 @@ use crate::{
         router::IntoHandler,
         serve::{ConnectionResult, ServeOutcome},
     },
-    Ctx, RawStream, SharedByteBufferStream, SimpleIncomingRequest,
+    Connection, Ctx, SimpleIncomingRequest,
 };
-
-type Connection = SharedByteBufferStream<RawStream>;
 
 /// Identifies an existing Serve handler during type inference.
 pub struct Existing;

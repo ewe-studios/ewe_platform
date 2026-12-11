@@ -1,0 +1,55 @@
+{
+  "snapshot": {
+    "version": 1,
+    "surface": "browser",
+    "target": "heading-utf16.html",
+    "document": "fixture-document",
+    "headings": [
+      {
+        "identity": "before-unicode",
+        "level": 2,
+        "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx🦆",
+        "footer": null
+      },
+      {
+        "identity": "after-unicode",
+        "level": 4,
+        "text": "Queries",
+        "footer": null
+      }
+    ],
+    "notes": []
+  },
+  "expected": {
+    "check": "skipped-heading",
+    "surface": "browser",
+    "target": "heading-utf16.html",
+    "status": "fail",
+    "severity": "warning",
+    "findings": [
+      {
+        "check": "skipped-heading",
+        "severity": "warning",
+        "message": "<h2> \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx�\" followed by <h4> \"Queries\" (missing h3)",
+        "selector": "h4",
+        "target_identity": "after-unicode",
+        "file": null,
+        "line": 0,
+        "snippet": "Queries",
+        "values": {
+          "prevLevel": 2,
+          "level": 4,
+          "missingLevel": 3
+        },
+        "advisory": false
+      }
+    ],
+    "inputs": {
+      "heading_count": 2
+    },
+    "evidence": {
+      "document": "fixture-document"
+    },
+    "notes": []
+  }
+}

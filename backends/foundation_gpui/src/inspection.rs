@@ -1,0 +1,121 @@
+//! Requests and measurements for native desktop window inspection.
+
+use std::{collections::BTreeMap, path::PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+#[cfg(target_os = "linux")]
+pub mod linux;
+
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+mod process;
+
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+pub use process::{DesktopApplication, DesktopError};
+
+/// An accessibility role supported by all desktop observers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ElementRole {
+    /// A visible text element.
+    Text,
+    /// An image with an accessible name.
+    Image,
+}
+
+/// Find an element by its application-defined identifier and role.
+#[derive(Clone, Debug, Serialize)]
+pub struct ElementSelector {
+    /// The accessibility identifier.
+    pub id: String,
+    /// The role to match.
+    pub role: ElementRole,
+    /// Require the accessibility service to report nonempty bounds.
+    pub require_bounds: bool,
+}
+
+/// Wait for a required element to show different text.
+#[derive(Debug, Serialize)]
+pub struct TextChange {
+    /// The identifier of the required element.
+    pub id: String,
+    /// The text seen in the preceding observation.
+    pub previous: String,
+}
+
+/// Compare one captured pixel with any of the accepted colors.
+#[derive(Debug, Serialize)]
+pub struct PixelSample {
+    /// Horizontal position as a percentage of the image width, from 0 to 99.
+    pub x_percent: u8,
+    /// Vertical position as a percentage of the image height, from 0 to 99.
+    pub y_percent: u8,
+    /// Accepted colors as red, green, and blue channels.
+    pub colors: Vec<[u8; 3]>,
+    /// Maximum difference in any color channel.
+    pub tolerance: u8,
+}
+
+/// Observations to collect from one window.
+#[derive(Debug, Serialize)]
+pub struct WindowRequest {
+    /// Restrict the observation to this native identifier when supplied.
+    pub window: Option<u64>,
+    /// Named elements that must have visible text or an accessible image name.
+    pub required: Vec<ElementSelector>,
+    /// Named elements that must be absent from the accessibility tree.
+    pub absent: Vec<ElementSelector>,
+    /// An optional text change to wait for on the selected window.
+    pub text_change: Option<TextChange>,
+    /// Write a Portable Network Graphics (PNG) capture to this path.
+    pub capture: Option<PathBuf>,
+    /// Conditions to check against pixels in the same window capture.
+    pub pixels: Vec<PixelSample>,
+    /// Maximum observation time in milliseconds. The default is eight seconds.
+    pub timeout_millis: u64,
+}
+
+impl Default for WindowRequest {
+    fn default() -> Self {
+        Self {
+            window: None,
+            required: Vec::new(),
+            absent: Vec::new(),
+            text_change: None,
+            capture: None,
+            pixels: Vec::new(),
+            timeout_millis: 8_000,
+        }
+    }
+}
+
+/// Element bounds as reported by the host accessibility service.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct ElementBounds {
+    /// Left coordinate.
+    pub x: f64,
+    /// Top coordinate.
+    pub y: f64,
+    /// Width.
+    pub width: f64,
+    /// Height.
+    pub height: f64,
+}
+
+/// Values read from the host accessibility tree.
+#[derive(Clone, Debug, Deserialize)]
+pub struct ElementObservation {
+    /// Displayed text or the accessible image name.
+    pub text: String,
+    /// Bounds when available.
+    pub bounds: Option<ElementBounds>,
+}
+
+/// Measurements from one native window.
+#[derive(Debug, Deserialize)]
+pub struct WindowObservation {
+    /// Native window identifier.
+    pub window: u64,
+    /// Measurements indexed by the requested element identifier.
+    pub elements: BTreeMap<String, ElementObservation>,
+}

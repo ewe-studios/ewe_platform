@@ -64,10 +64,10 @@ impl TaskProcess for Tools {
                     .args
                     .windows(2)
                     .any(|args| args == ["-scmProvider", "system"]));
-                assert_eq!(env("GIT_CONFIG_COUNT"), Some(OsStr::new("5")));
+                assert_eq!(env("GIT_CONFIG_COUNT"), Some(OsStr::new("4")));
                 assert_eq!(
                     env("GIT_CONFIG_KEY_0"),
-                    Some(OsStr::new("submodule.tools/dawn.update"))
+                    Some(OsStr::new("submodule.tools/emsdk.update"))
                 );
                 assert_eq!(env("GIT_CONFIG_VALUE_0"), Some(OsStr::new("none")));
                 let path = env("EWE_PREPARED_RESOURCE_DIRECTORY");

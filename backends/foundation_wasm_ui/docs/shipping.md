@@ -31,6 +31,10 @@ The output has the `.wasm`, a JS wrapper per entrypoint (with a
 `__EWE_WASM_LOAD__` seam), optional single-file bundles (wasm as base64), and
 runtime assets.
 
+A browser build writes `bundle.js`, `bundle.tools.js`, and the separate `foundation-ui-stats.js` module.
+The development wrapper imports `bundle.tools.js`. The release wrapper imports `bundle.js`.
+Check the repository runtime artifacts with `ewe-wasm-bundle task run wasm-bundle:runtime --check`.
+
 ## Serving without a bundler
 
 Enable `embedded-js` to embed the runtime modules as string constants. Serve each module at its import path and use a JavaScript media type.
@@ -60,3 +64,30 @@ Serve the frame module and its imports together. Use the names and constants in 
 Design history and per-feature verification live in
 [`specifications/39-foundation-wasm-ui/`](../../../specifications/completed/39-foundation-wasm-ui/)
 and [`specifications/42-ui-component/`](../../../specifications/completed/42-ui-component/).
+
+## Read the current browser document
+
+Load the separate `foundation-ui-stats.js` module to measure the current document.
+A page that loads either classic runtime bundle can import the module by its served URL.
+During development and testing, load `bundle.tools.js` for the application runtime and browser test helpers.
+In production, load `bundle.js` or `bundle.min.js`. The package entry and production scripts start without a statistics request.
+Load one runtime bundle per page.
+
+```javascript
+import { observeElements, waitForTextChange } from "@ewe-studios/foundation-wasm-ui/foundation-ui-stats.js";
+
+const selector = "#result";
+const before = observeElements([selector]);
+const previous = before.elements[0]?.text ?? "";
+const changed = await waitForTextChange(selector, previous, { timeoutMs: 2000 });
+if (changed !== null) {
+  const after = observeElements([selector]);
+  console.log(after.elements[0]?.bounds);
+}
+```
+
+The measurement returns one entry per selector. A missing element returns
+`null`. The bounds use browser viewport pixels. Compare the document and element
+identities to detect a navigation or a replacement. The text wait also checks
+for a change that arrived before it started. It returns `null` at the deadline.
+Neither function writes to the page.

@@ -237,6 +237,19 @@ The Linux WireGuard test closes the direct connection and reopens the saved sand
 Both authentication modes run the expected guest command and stop that sandbox.
 [WireGuard named lookup issue](https://github.com/ewe-studios/ewe_platform/issues/1708)
 
+## Enrollment command boundary
+
+Issue [#1765](https://github.com/ewe-studios/ewe_platform/issues/1765) tracks the failed command boundary check.
+Native enrollment now converts the invitation lifetime from seconds.
+The operator feature set passes all three boundary checks on macOS.
+The managed enrollment test passes. The operator issues one-use invitations for 600 default seconds and 73 configured seconds.
+
+## Vault Transit workflow check
+
+Issue [#1773](https://github.com/ewe-studios/ewe_platform/issues/1773) tracks a false failure after the Vault Transit test passes.
+The workflow accepts the successful test and rejects a failure, a skip, or a missing case.
+The shell regression passes. The hosted Sandbox E2E job passes Vault Transit and the full sandbox run.
+[Hosted result](https://github.com/ewe-studios/ewe_platform/actions/jobs/148544900150)
 ## Driver selection and staged release images
 
 A Linux preview installs the recipe-built guest and Firecracker kernel into a clean home.

@@ -1,0 +1,21 @@
+[package]
+name = "foundation_mobile"
+version = "0.0.1"
+description = "Mobile host integration for Foundation applications."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+
+[features]
+default = []
+inspection = ["dep:foundation_inspect", "dep:serde_json"]
+
+[dependencies]
+foundation_inspect = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+
+[lints]
+workspace = true

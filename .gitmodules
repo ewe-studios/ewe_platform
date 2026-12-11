@@ -4,11 +4,6 @@
 [submodule "tools/emsdk"]
 	path = tools/emsdk
 	url = https://github.com/emscripten-core/emsdk.git
-[submodule "tools/dawn"]
-	path = tools/dawn
-	depth = 1
-	url = https://github.com/google/dawn.git
-	ignore = dirty
 [submodule "tools/whisper.cpp"]
 	path = tools/whisper.cpp
 	url = https://github.com/ggml-org/whisper.cpp.git

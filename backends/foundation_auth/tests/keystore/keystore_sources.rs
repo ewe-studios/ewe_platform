@@ -33,6 +33,27 @@ async fn a_secret_file_source_refuses_a_value_that_is_not_32_bytes() {
 }
 
 #[valtron_test]
+async fn the_legacy_secret_file_loader_reads_the_file_when_awaited() {
+    let (_ctx, env) = test_ctx();
+    let dir = TempDir::new().expect("create a temporary directory");
+    let path = dir.path().join("agent-rpc-kek");
+    let key = [9u8; 32];
+    let source = SecretFileKek::new(&path);
+
+    let loading = source.load_with_relative_ids(&env);
+    std::fs::write(&path, key).expect("write the key file");
+    let sealer = loading.await.expect("load the key file");
+
+    let legacy = FixedKek::new("secret-file:old/agent-rpc-kek", key)
+        .load(&env)
+        .await
+        .expect("load the legacy key");
+    let sealed = legacy.seal(b"record", b"key data").await.expect("seal");
+    let opened = sealer.open(b"record", &sealed).await.expect("open");
+    assert_eq!(opened.as_slice(), b"key data");
+}
+
+#[valtron_test]
 async fn an_environment_variable_needs_explicit_permission() {
     let (_ctx, env) = test_ctx();
     let source = EnvironmentVariableKek::new("EWE_TEST_KEK_NOT_ALLOWED", false);

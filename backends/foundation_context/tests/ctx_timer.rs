@@ -4,7 +4,7 @@
 
 #![cfg(not(target_family = "wasm"))]
 
-use std::future::Future;
+use std::future::{pending, ready, Future};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Wake, Waker};
@@ -12,7 +12,9 @@ use std::thread;
 use std::time::Duration;
 
 use foundation_context::env::{CounterSource, Env, SeededEntropy, Timer, TimerFuture};
-use foundation_context::timer::{notify_clock_advanced, pending_deadline_count, sleep_until};
+use foundation_context::timer::{
+    notify_clock_advanced, pending_deadline_count, sleep_until, with_timeout, TimeoutError,
+};
 use foundation_context::{Clock, Ctx, Instant, SystemTime};
 
 /// A clock that a test moves by hand.
@@ -195,4 +197,40 @@ fn dropped_sleep_leaves_no_entry() {
         0,
         "a dropped sleep must remove its deadline"
     );
+}
+
+#[test]
+fn timeout_returns_a_ready_value_without_a_pending_deadline() {
+    let clock = ManualClock::new();
+    let ctx = Ctx::fixed(as_clock(&clock));
+    let mut cx = Context::from_waker(Waker::noop());
+    let mut operation = std::pin::pin!(with_timeout(ready(7), Duration::ZERO, &ctx));
+
+    assert_eq!(operation.as_mut().poll(&mut cx), Poll::Ready(Ok(7)));
+    assert_eq!(pending_deadline_count(&as_clock(&clock)), 0);
+}
+
+#[test]
+fn timeout_wakes_a_pending_operation_when_injected_time_expires() {
+    let clock = ManualClock::new();
+    let ctx = Ctx::fixed(as_clock(&clock));
+    let wake = Arc::new(CountingWake {
+        woken: AtomicBool::new(false),
+    });
+    let waker = Waker::from(Arc::clone(&wake));
+    let mut cx = Context::from_waker(&waker);
+    let mut operation = std::pin::pin!(with_timeout(pending::<()>(), Duration::from_secs(2), &ctx));
+    assert_eq!(operation.as_mut().poll(&mut cx), Poll::Pending);
+
+    clock.advance(Duration::from_secs(1));
+    assert_eq!(operation.as_mut().poll(&mut cx), Poll::Pending);
+    clock.advance(Duration::from_secs(1));
+    notify_clock_advanced();
+    wait_for_wake(&wake);
+
+    assert_eq!(
+        operation.as_mut().poll(&mut cx),
+        Poll::Ready(Err(TimeoutError))
+    );
+    assert_eq!(pending_deadline_count(&as_clock(&clock)), 0);
 }

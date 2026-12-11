@@ -1822,6 +1822,21 @@ The testing feature now enables control. The test run with default features off 
 The separate feature combination check remains open after the Linux runner ends it with signal 9.
 [Linux package job](https://github.com/ewe-studios/ewe_platform/actions/runs/48191907250/job/147923662830) · [Source lint findings](https://github.com/ewe-studios/ewe_platform/issues/1699) · [Feature combination follow-up](https://github.com/ewe-studios/ewe_platform/issues/1561).
 
+## Start Firefox in the Linux browser container
+
+Apply the Firefox launch change from main branch commit `a7480b82a`.
+That revision passes all 17 smoke tests with the same Firefox test image.
+A local check with Firefox 161.0.1 reproduces the launch refusal when the root process inherits a home owned by user 1001.
+The same command opens its WebDriver Bidirectional Protocol (BiDi) port when its home is the private profile directory.
+The browser package passes the formatting check.
+[Browser issue](https://github.com/ewe-studios/ewe_platform/issues/1894) · [Hosted failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48615709404/job/149429314757)
+
+## Check the turn shutdown wake test
+
+The branch uses the wake counter name from main branch commit `3fc8f2444`.
+The source matches the main branch fix. That fix passes the focused Loom test and strict Clippy for the failing feature combination.
+[Shutdown wake issue](https://github.com/ewe-studios/ewe_platform/issues/1893) · [Hosted failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48615709404/job/149429314831)
+
 ## Native event stream reconnect fixture
 
 The native fixture waits for the first server-sent event before it resets the connection.
@@ -2316,3 +2331,13 @@ The hosted Windows guest boots from its published image. It runs the native Rust
 The job collects its logs and shuts down. [Hosted Windows run](https://github.com/ewe-studios/ewe_platform/actions/runs/48711484001/job/149741022286).
 
 The Linux operator image tests compile with the operator feature alone. Their temporary directory needs no simulated control plane.
+
+## Verify the signing rotation fixture
+
+The test separates enrollment before rotation from the checks after server restart.
+The test still checks the archived credentials, the operator override, the new credentials, and expiry.
+Use a 15-minute issuer limit. The compiler confirms that this limit equals the previous 900-second value.
+The changed test files pass formatting and whitespace checks.
+The earlier strict check stops while the operating system creates a directory.
+The consolidated revision keeps the new enrollment expiry check. Its strict check remains pending.
+[Signing rotation lint issue](https://github.com/ewe-studios/ewe_platform/issues/1919)
