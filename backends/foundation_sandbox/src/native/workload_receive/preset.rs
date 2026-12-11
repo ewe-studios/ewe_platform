@@ -3,9 +3,8 @@
 use std::{collections::BTreeSet, sync::Arc};
 
 use foundation_context::Ctx;
-use foundation_sandbox_release::preset::{
-    resolve_preset, KernelDriver, PresetArtifacts, PresetReference,
-};
+use foundation_sandbox_release::preset::{resolve_preset, PresetArtifacts, PresetReference};
+use foundation_sandbox_release::KernelDriver;
 
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::guest_deploy::{WorkloadKind, WorkloadRequirements};

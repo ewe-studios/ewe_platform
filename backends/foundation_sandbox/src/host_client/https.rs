@@ -271,7 +271,7 @@ where
     let session =
         connect_https_host(ctx.clone(), http, &endpoint, token.clone(), limits.clone()).await?;
     save_host(
-        ctx,
+        &ctx,
         &registry,
         &credentials,
         name,

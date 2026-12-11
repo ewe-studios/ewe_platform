@@ -324,7 +324,7 @@ impl ArtifactStore {
             }
             if !catalog.kernels.iter().any(|entry| {
                 entry.arch == arch
-                    && entry.driver == *driver
+                    && entry.driver == driver
                     && entry.file == kernel.location
                     && entry.sha256 == kernel.sha256
             }) {

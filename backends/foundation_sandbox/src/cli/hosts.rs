@@ -14,6 +14,8 @@ use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, OpenM
 use foundation_netio::HttpClientBuilder;
 
 #[cfg(feature = "native-lan")]
+use crate::host_client::HostRegistry;
+#[cfg(feature = "native-lan")]
 use crate::host_client::{
     connect_native_https_host, connect_native_mtls_host, register_native_https_host,
     NativeHttpsRegistration,
