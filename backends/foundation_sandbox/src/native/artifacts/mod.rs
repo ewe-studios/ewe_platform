@@ -535,16 +535,14 @@ pub struct ArtifactStore {
     root: PathBuf,
     limits: ArtifactLimits,
     client: DynNetClient,
-    /// The base address for published release assets. The release module reads
-    /// this. The other feature profiles only set it through the builder.
-    #[cfg_attr(
-        not(all(unix, feature = "installer-runtime", feature = "images")),
-        allow(dead_code)
-    )]
+    /// The base address of the release catalog. Only the release installer and
+    /// the tests read it.
+    #[cfg(any(feature = "testing", all(unix, feature = "installer-runtime", feature = "images")))]
     release_root: String,
 }
 
 /// The default base address for published release assets.
+#[cfg(any(feature = "testing", all(unix, feature = "installer-runtime", feature = "images")))]
 pub(crate) const RELEASE_DOWNLOAD_ROOT: &str =
     "https://github.com/ewe-studios/ewe_platform/releases/download";
 
@@ -578,6 +576,7 @@ impl ArtifactStore {
             root: cache_dir,
             limits,
             client,
+            #[cfg(any(feature = "testing", all(unix, feature = "installer-runtime", feature = "images")))]
             release_root: RELEASE_DOWNLOAD_ROOT.to_owned(),
         }
     }

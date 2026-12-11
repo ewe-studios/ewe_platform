@@ -58,6 +58,13 @@ pub(super) async fn host_contract(
     registry: &dyn HostRegistry,
     credentials: &dyn HostCredentialStore,
 ) {
+    credential_contract(ctx, credentials).await;
+    host_selection_contract(registry).await;
+    migration_contract(registry).await;
+}
+
+/// Check insertion, replacement and removal of credentials.
+async fn credential_contract(ctx: &Ctx, credentials: &dyn HostCredentialStore) {
     let first = Secret::new("first-secret");
     let reference = credentials
         .insert(ctx, &first)
@@ -102,7 +109,10 @@ pub(super) async fn host_contract(
         credentials.read(&reference).await,
         Err(NamedHostError::CredentialFailure)
     ));
+}
 
+/// Check host insertion and personal host selection.
+async fn host_selection_contract(registry: &dyn HostRegistry) {
     let name: HostName = "darktower".parse().expect("valid host name");
     let saved = host("darktower", 7, "darktower-credential");
     registry
@@ -162,7 +172,10 @@ pub(super) async fn host_contract(
         Err(NamedHostError::HostConflict { .. })
     ));
     assert_eq!(registry.hosts().await.expect("read the hosts").len(), 4);
+}
 
+/// Check personal host migration.
+async fn migration_contract(registry: &dyn HostRegistry) {
     let legacy: HostName = "legacy".parse().expect("valid host name");
     let legacy_identity = HostIdentity::new([9; 32]);
     let previous = RegisteredHost {
@@ -223,7 +236,11 @@ pub(super) async fn host_contract(
             .expect("read the route"),
         vec![saved_route.clone()]
     );
+    route_contract(registry, &saved_route).await;
+}
 
+/// Check route insertion, replacement and removal.
+async fn route_contract(registry: &dyn HostRegistry, saved_route: &SandboxRoute) {
     assert!(matches!(
         registry.insert_route(saved_route.clone()).await,
         Err(NamedHostError::DuplicateRoute { .. })
@@ -231,7 +248,7 @@ pub(super) async fn host_contract(
     let mut replacement = saved_route.clone();
     replacement.id = "000000000002".parse().expect("valid identifier");
     registry
-        .replace_route(&saved_route, replacement.clone())
+        .replace_route(saved_route, replacement.clone())
         .await
         .expect("replace the route");
     assert_eq!(
@@ -257,13 +274,11 @@ pub(super) async fn host_contract(
         .remove_route(&replacement)
         .await
         .expect("remove the route again");
-    assert_eq!(
-        registry
-            .routes(&saved_route.name)
-            .await
-            .expect("read the routes"),
-        Vec::<SandboxRoute>::new()
-    );
+    let remaining = registry
+        .routes(&saved_route.name)
+        .await
+        .expect("read the routes");
+    assert_eq!(remaining, Vec::new());
     assert!(matches!(
         registry
             .insert_route(route("unknown", HostIdentity::new([1; 32]), "000000000005"))
