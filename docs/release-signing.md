@@ -147,6 +147,15 @@ Do these steps one time.
    Give it the `read_items` permission on the `ewe-platform-release` vault.
    Do not give it access to any other vault.
 
+   ```sh
+   op service-account create ewe-platform-release-signer \
+     --vault ewe-platform-release:read_items --raw
+   ```
+
+   The command returns the token once.
+   Save it directly as the GitHub secret in the next step.
+   Do not print it and do not write it to a file.
+
 8. Add the service account token as the GitHub secret `OP_SERVICE_ACCOUNT_TOKEN`.
 
 9. Add the item reference as the GitHub repository variable
