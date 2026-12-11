@@ -553,6 +553,8 @@ The `attach-binaries` task requires and uploads the key with the release.
 The test suite has 23 tests. It passes on macOS 27.2.1 (Arm64) with OpenSSL
 4.1.1. It also passes on Dark Tower (Linux kernel 7.2.3, AMD64) with OpenSSL
 3.6.4 and Python 3.14.7.
+The `release_tools::attach_binaries_checks_both_standalone_slaves_before_upload`
+integration test passes with the key in the attachment allowlist.
 
 Remaining work:
 
