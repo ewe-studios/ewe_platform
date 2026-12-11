@@ -1207,7 +1207,7 @@ fn format_files(paths: &[PathBuf], formatter: Formatter) -> Result<Formatting, G
         return Ok(Formatting::Rustfmt);
     }
     if formatter == Formatter::InProcess {
-        return Ok(format_in_process(paths, false)?);
+        return format_in_process(paths, false);
     }
     let config_dir = std::env::temp_dir().join(format!(
         "ewe-openapi-rustfmt-{}-{:?}",
