@@ -17,9 +17,11 @@ enum IndexInstance {
 impl worker::DurableObject for SandboxIndexDo {
     fn new(state: worker::State, env: worker::Env) -> Self {
         #[cfg(feature = "entry")]
-        if let Some(grants) =
-            foundation_sandbox::cloudflare::grants::PersonalGrantObject::for_state(&state, &env)
-        {
+        if let Some(grants) = foundation_sandbox::cloudflare::grants::PersonalGrantObject::for_state(
+            &state,
+            &env,
+            crate::limits().max_grant_attempts,
+        ) {
             return Self {
                 instance: IndexInstance::Grants(grants),
             };

@@ -1676,12 +1676,12 @@ Use this inventory for the successor pull request.
 
 | Scope | Remaining check |
 | --- | --- |
-| Spec 77 named kernel and image | The Arm64 Firecracker export booted two agents on Debian 13 with Kernel-based Virtual Machine access. Resolve the libkrun image probe and verify the full image build. Verify the portable guest disk output. [Arm64 runner](https://github.com/ewe-studios/ewe_platform/issues/1636) · [libkrun image probe](https://github.com/ewe-studios/ewe_platform/issues/1624) |
-| Specs 77 and 92 Cloudflare runtime | Resolve the intermittent response framing failure. The deployed container exposes a device node and reports `can_control=false`. Nested Firecracker stays in the separate Linux example. [Framing issue](https://github.com/ewe-studios/ewe_platform/issues/1634) |
-| Spec 92 Feature 06 | Deploy the persistent demo with the manifest-defined local model. Verify two instances, scoped streaming, unauthorized rejection, and survival of the second instance after stop. [Local model issue](https://github.com/ewe-studios/ewe_platform/issues/1276) |
+| Spec 77 named kernel and image | Closed. The Arm64 Firecracker export booted two agents on Debian 13. The libkrun image probe (#1624) and the Arm64 built-kernel runner (#1636) are closed. |
+| Specs 77 and 92 Cloudflare runtime | Closed. The framing failure (#1634) is closed. The deployed container exposes a device node and reports `can_control=false`. Nested Firecracker leaves the scope with the nested drop. |
+| Spec 92 Feature 06 | Closed. The local model issue (#1276) is closed. The container model stream and the personal Worker grants are verified. The named preset activation remains #1939. |
 | Specs 83 and 92 operational proofs | Keep the deployed agent model path, two-service Cloud Run smoke, and version 2 registrar lifecycle separate from the local key and migration proofs. |
-| Spec 92 Feature 16 | The approved two-agent portable-disk walkthrough needs a full acceptance run. The kernel exports and earlier two-guest boot are inputs to that run. |
-| Spec 92 Feature 15 | The dependency resolver and workspace entropy audits remain open. [Dependency updates](https://github.com/ewe-studios/ewe_platform/issues/447) · [Entropy audit](https://github.com/ewe-studios/ewe_platform/issues/453) |
+| Spec 92 Feature 16 | Verified. The feature file records the Linux AMD64, Apple Silicon and nested Arm64 runs. Each boots two agents from one portable disk. |
+| Spec 92 Feature 15 | The dependency resolver (#447) and workspace entropy (#453) audits remain open. |
 
 The successor sandbox run at `a47d9c81` passes its Cloudflare harness and downloaded Firecracker example.
 Its native suite passes 408 tests and fails the command boundary check on the deployment boot deadline.
@@ -2339,5 +2339,58 @@ The test still checks the archived credentials, the operator override, the new c
 Use a 15-minute issuer limit. The compiler confirms that this limit equals the previous 900-second value.
 The changed test files pass formatting and whitespace checks.
 The earlier strict check stops while the operating system creates a directory.
-The consolidated revision keeps the new enrollment expiry check. Its strict check remains pending.
-[Signing rotation lint issue](https://github.com/ewe-studios/ewe_platform/issues/1919)
+The strict check is now green on Linux. Dark Tower reproduced the two errors at revision `509bdcb9`.
+The first error is `duration_suboptimal_units` at line 144. The second error is `too_many_lines` at line 195, for a 153-line function.
+The fixed revision passes the default and no-default strict profiles.
+The GGUF profile stops at a separate dependency error, issue #1986. Pull request #1975 fixes it.
+The fix merged in pull request #1956. Issue #1919 is closed.
+[Signing rotation lint issue](https://github.com/ewe-studios/ewe_platform/issues/1919) · [GGUF dependency issue](https://github.com/ewe-studios/ewe_platform/issues/1986)
+
+## Gate closure (2026-12-12)
+
+Pull request #1975 fixes the bindgen and syn mismatch (#1986), removes the duplicate learnings record (#1891), and drains the toolchain JSON stream (#1977). It is merged on master.
+Pull request #1981 bounds the sandbox feature powerset (#1561 closed).
+Pull request #1982 restores the shared audit gate (#1954 closed).
+Pull request #1985 serializes the personal Worker grants (#1935 closed).
+Pull request #1987 verifies the signing rotation strict lint (#1919 closed).
+Pull request #1989 clears the strict Clippy warnings for the two sandbox profiles (#1933 and #1953 closed).
+Pull request #1988 drops the nested sandboxes and records the spec 77 acceptance.
+The dependency resolver (#447) and the workspace entropy audit (#453) remain open.
+
+## Strict Clippy closure for issues 1933 and 1953 (2026-12-12)
+
+The change is on branch `fix/sandbox-strict-lint`.
+
+The operator profile passes strict Clippy on Dark Tower with warnings denied. It passes with
+`--no-deps` and with dependencies:
+
+```bash
+cargo clippy -p foundation_sandbox --features operator-cli,testing --all-targets --no-deps -- -D warnings
+cargo clippy -p foundation_sandbox --features operator-cli,testing --all-targets -- -D warnings
+```
+
+The narrow profile passes the same two checks:
+
+```bash
+cargo clippy -p foundation_sandbox --no-default-features --features deployment-project-task,workload-client --all-targets --no-deps -- -D warnings
+cargo clippy -p foundation_sandbox --no-default-features --features deployment-project-task,workload-client --all-targets -- -D warnings
+```
+
+The change does these repairs:
+
+- It groups the WireGuard enrollment target into `NativeWireGuardEnrollment`.
+- It gates `release_root` on the features that read it.
+- It fixes the doc, cast and item-order lints in `foundation_nativeapis` and `foundation_iogate`.
+- It splits the host contract test into four helpers.
+- It rewrites one match in `foundation_macros` as an if-let.
+
+The items named in the issues were already fixed on `master`. The runs above report no warning
+for `manager.rs`, `kernelfile.rs`, `cli/sandbox.rs`, `create.rs`, `host_client/files.rs`,
+`personal.rs` or `preset.rs`.
+
+The Linux tests pass for the `testing` profile and the narrow profile. The operator profile
+passes 678 tests and fails 4 tests on environment conditions. Issue #1992 records those four
+failures. The `foundation_macros`, `foundation_nativeapis` completion-seam and `foundation_iogate`
+tests pass.
+
+The macOS suite did not run on this Mac. The pull request CI runs the macOS jobs.

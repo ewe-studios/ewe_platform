@@ -1,11 +1,14 @@
 use foundation_context::Ctx;
 use foundation_core::valtron::valtron_test;
+use foundation_db::KeyValueStore;
 use foundation_ui_native::{
     CoreConfig, CoreError, EventInput, HostTransport, NativeCore, NativePlatform,
 };
 use foundation_ui_wire::{
-    read_frame, writer::WriterConfig, EventId, NodeKind, OperationT, UiOperationT, WebOperationT,
-    WireLimits,
+    read_frame,
+    writer::{write_caps, FrameHeader, WriterConfig},
+    EventId, NodeKind, OperationT, ServerActionT, ServerCapsT, UiOperationT, WebOperationT,
+    WireLimits, SCHEMA_VERSION,
 };
 use std::sync::{
     atomic::{AtomicUsize, Ordering},
@@ -25,6 +28,29 @@ impl HostTransport for FailTransport {
             detail: "Unexpected request".into(),
         })
     }
+}
+
+#[derive(Default)]
+struct Preview(std::sync::Mutex<Vec<Vec<u8>>>);
+
+impl foundation_ui_native::FrameListener for Preview {
+    fn on_frame(&self, frame: Vec<u8>) {
+        self.0.lock().unwrap().push(frame);
+    }
+}
+
+async fn deliver(core: &NativeCore, data: serde_json::Value) -> Vec<UiOperationT> {
+    let bytes = rmp_serde::to_vec_named(&("ewe.todo.v1", data)).unwrap();
+    let frame = core
+        .trigger_structured(
+            "host:apply_todo_delivery".into(),
+            EventInput::receiving_view(),
+            serde_json::to_vec(&bytes).unwrap(),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    operations(&frame)
 }
 
 fn operations(frame: &[u8]) -> Vec<UiOperationT> {
@@ -200,13 +226,6 @@ async fn a_failed_addition_survives_restart_and_reuses_its_id() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("pending.json");
     let transport = Arc::new(Offline::default());
-    #[derive(Default)]
-    struct Preview(std::sync::Mutex<Vec<Vec<u8>>>);
-    impl foundation_ui_native::FrameListener for Preview {
-        fn on_frame(&self, frame: Vec<u8>) {
-            self.0.lock().unwrap().push(frame);
-        }
-    }
     let preview = Arc::new(Preview::default());
     let open = || {
         let core = ui_todo::create_persistent_todo_core(
@@ -215,10 +234,6 @@ async fn a_failed_addition_survives_restart_and_reuses_its_id() {
             path.to_str().unwrap().into(),
         )
         .unwrap();
-        use foundation_ui_wire::{
-            writer::{write_caps, FrameHeader},
-            ServerActionT, ServerCapsT, SCHEMA_VERSION,
-        };
         let mut caps = ServerCapsT::default();
         caps.schema_version = SCHEMA_VERSION;
         caps.vocabulary_version = foundation_ui_wire::vocab::VOCABULARY_VERSION;
@@ -319,7 +334,6 @@ async fn a_failed_addition_survives_restart_and_reuses_its_id() {
         assert_ne!(requests[2]["id"], payload["id"]);
         format!("pending/add:{}", requests[2]["id"].as_str().unwrap())
     };
-    use foundation_db::KeyValueStore;
     let database = pending_database(&path).await;
     let keys = database
         .list_keys(Some("pending/"))
@@ -359,19 +373,6 @@ async fn confirming_our_deletion_removes_only_its_frozen_search_row() {
         path.to_str().unwrap().into(),
     )
     .unwrap();
-    async fn deliver(core: &NativeCore, data: serde_json::Value) -> Vec<UiOperationT> {
-        let bytes = rmp_serde::to_vec_named(&("ewe.todo.v1", data)).unwrap();
-        let frame = core
-            .trigger_structured(
-                "host:apply_todo_delivery".into(),
-                EventInput::receiving_view(),
-                serde_json::to_vec(&bytes).unwrap(),
-            )
-            .await
-            .unwrap()
-            .unwrap();
-        operations(&frame)
-    }
     let rows = serde_json::json!([
         {"id": first, "text": "Task one", "done": false},
         {"id": second, "text": "Task two", "done": false}
@@ -405,7 +406,6 @@ async fn confirming_our_deletion_removes_only_its_frozen_search_row() {
     assert!(!shows(&confirmed, "Task one"));
     assert!(shows(&confirmed, "Task two"));
     assert!(shows(&confirmed, "0 open todos"));
-    use foundation_db::KeyValueStore;
     assert!(path.is_file());
     let database = pending_database(&path).await;
     assert!(!database
@@ -593,7 +593,6 @@ async fn concurrent_mobile_cores_keep_independent_pending_keys() {
 
 #[valtron_test]
 async fn mobile_storage_uses_the_full_legacy_filename_for_each_namespace() {
-    use foundation_db::KeyValueStore;
     let dir = tempfile::tempdir().unwrap();
     for (index, name) in ["records.json", "records.bak", "records.sqlite3"]
         .into_iter()
