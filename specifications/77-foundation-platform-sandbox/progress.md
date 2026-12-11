@@ -1812,7 +1812,7 @@ It keeps the guest runtime, the normal `SlaveService` and the Docker container
 workload path. The `DisabledControl` helper moves to `shared::control::testing`
 for the diagnostics test. A source scan in `tests/boundary` fails when the role returns.
 
-Checks on Dark Tower (Linux x86-64, commit `b0ddff21b`):
+Checks on Dark Tower (Linux x86-64):
 
 | Check | Result |
 |---|---|
