@@ -1134,3 +1134,10 @@ The launch keeps Chromium and the parent environment independent of this setting
 The Loom test checks that a shutdown signal wakes a task when registration and shutdown occur at the same time.
 Strict Clippy requires distinct local names for the wake counter and the waker.
 The wake counter name keeps the same count assertion.
+
+## Split the signing rotation test at the server restart
+
+The first phase enrolls a client with the original server.
+The restarted server checks the previous credentials and issues new ones.
+Keep expiry checks with the test clock that advances them.
+The Linux package audit checks these test functions with the same strict lint settings as the library.

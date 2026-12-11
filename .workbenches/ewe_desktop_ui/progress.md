@@ -15,10 +15,13 @@ It checks all targets with `testing,cuda_static`.
 The first hosted run finds the CUDA compiler and reaches Rust compilation on both paths.
 The multimedia wrapper now uses the pinned llama.cpp signatures.
 Provider tests borrow the context when they start the llama server.
-The corrected source awaits the hosted package checks.
+The CPU rerun passes the multimedia signature checks and reaches a Clippy pointer check.
+The raw pointer query now requires an unsafe call and documents its null input.
+The final CPU and CUDA results are pending.
 [CUDA compiler issue](https://github.com/ewe-studios/ewe_platform/issues/1670)
 [Multimedia wrapper issue](https://github.com/ewe-studios/ewe_platform/issues/1918)
 [Provider test issue](https://github.com/ewe-studios/ewe_platform/issues/1917)
+[Multimedia pointer issue](https://github.com/ewe-studios/ewe_platform/issues/1931)
 
 ## Reusable Swift build tasks
 

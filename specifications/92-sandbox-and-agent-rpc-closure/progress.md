@@ -1836,3 +1836,13 @@ The browser package passes the formatting check.
 The branch uses the wake counter name from main branch commit `3fc8f2444`.
 The source matches the main branch fix. That fix passes the focused Loom test and strict Clippy for the failing feature combination.
 [Shutdown wake issue](https://github.com/ewe-studios/ewe_platform/issues/1893) · [Hosted failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48615709404/job/149429314831)
+
+## Verify the signing rotation fixture
+
+The test separates enrollment before rotation from the checks after server restart.
+The test still checks the archived credentials, the operator override, the new credentials, and expiry.
+Use a 15-minute issuer limit. The compiler confirms that this limit equals the previous 900-second value.
+The changed test files pass formatting and whitespace checks.
+The strict check for the native access secret target waits for the shared Cargo build directory to open.
+The build process stops making progress while the operating system creates a directory.
+[Signing rotation lint issue](https://github.com/ewe-studios/ewe_platform/issues/1919)

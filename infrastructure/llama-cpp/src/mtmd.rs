@@ -184,12 +184,17 @@ impl MtmdContext {
     }
 
     /// Check whether non-causal attention mask is needed before `llama_decode`.
+    ///
+    /// # Safety
+    ///
+    /// A non-null `chunk` must point to a valid input chunk for this call.
+    /// A null `chunk` selects the default image case.
     #[must_use]
-    pub fn decode_use_non_causal(
+    pub unsafe fn decode_use_non_causal(
         &self,
         chunk: *const infrastructure_llama_bindings::mtmd_input_chunk,
     ) -> bool {
-        // SAFETY: caller must ensure chunk is valid
+        // SAFETY: The caller guarantees the chunk is valid or null.
         unsafe {
             infrastructure_llama_bindings::mtmd_decode_use_non_causal(self.context.as_ptr(), chunk)
         }

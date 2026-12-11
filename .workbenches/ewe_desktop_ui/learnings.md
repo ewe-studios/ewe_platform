@@ -373,6 +373,10 @@ The pinned llama.cpp headers require the input byte length and return a bitmap w
 The bitmap wrapper releases both resources for video input because it accepts images and audio.
 The CUDA job also builds provider tests. Their llama server helper borrows the test context.
 
+The attention query passes a raw chunk pointer to llama.cpp.
+Its caller must supply a valid chunk pointer or null.
+The null case selects the default image behavior.
+
 ## 35. Swift build scripts need a running Valtron pool
 
 Swift compilation uses the native process service from the task context.

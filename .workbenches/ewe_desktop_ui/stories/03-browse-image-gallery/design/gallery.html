@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Image gallery design</title>
+  <style>
+    :root { font-family: system-ui, sans-serif; color: #352347; background: #f1eaf0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 24px; }
+    main { display: grid; grid-template-columns: 2fr minmax(290px, 1fr); gap: 20px; }
+    figure { min-inline-size: 0; margin: 0; }
+    figcaption { margin-block-end: 10px; font-size: 14px; font-weight: 650; }
+
+    .screen {
+      display: grid;
+      place-items: center;
+      min-block-size: 435px;
+      padding: 14px;
+      border: 1px solid #ddd1df;
+      border-radius: 15px;
+      background: #faf6f9;
+    }
+
+    .gallery { display: grid; gap: 14px; inline-size: min(100%, 560px); }
+    .row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+    .stage { display: flex; flex-wrap: nowrap; aspect-ratio: 3 / 2; overflow: hidden; border-radius: 14px; }
+    .stage img { flex: 0 0 100%; inline-size: 100%; object-fit: cover; }
+    .sliding img { translate: -44% 0; }
+
+    button { border: 0; cursor: pointer; }
+    .arrow {
+      display: grid;
+      place-items: center;
+      inline-size: 36px;
+      block-size: 36px;
+      border-radius: 50%;
+      color: #352347;
+      background: #e8dcfb;
+      font: 600 20px/1 system-ui, sans-serif;
+    }
+
+    .thumbnails { display: flex; justify-content: center; gap: 8px; }
+    .thumbnail { padding: 0; overflow: hidden; border-radius: 7px; background: transparent; }
+    .thumbnail img { display: block; inline-size: 66px; aspect-ratio: 3 / 2; object-fit: cover; opacity: 0.54; }
+    .thumbnail[aria-current="true"] { outline: 2px solid #5c4179; outline-offset: 2px; }
+
+    @media (max-width: 760px) {
+      body { padding: 16px; }
+      main { grid-template-columns: 1fr; }
+      .screen { min-block-size: 270px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <figure>
+      <figcaption>Gallery at an interior image</figcaption>
+      <div class="screen">
+        <div class="gallery">
+          <div class="row">
+            <button class="arrow" type="button" aria-label="Previous image">←</button>
+            <div class="stage"><img src="dunes.jpg" alt="Desert dunes"></div>
+            <button class="arrow" type="button" aria-label="Next image">→</button>
+          </div>
+          <div class="thumbnails">
+            <button class="thumbnail" type="button" aria-label="Show Atlantic coast"><img src="coast.jpg" alt=""></button>
+            <button class="thumbnail" type="button" aria-label="Show desert dunes" aria-current="true"><img src="dunes.jpg" alt=""></button>
+            <button class="thumbnail" type="button" aria-label="Show forest creek"><img src="forest.jpg" alt=""></button>
+          </div>
+        </div>
+      </div>
+    </figure>
+    <figure>
+      <figcaption>Next image during the slide</figcaption>
+      <div class="screen">
+        <div class="gallery">
+          <div class="row">
+            <button class="arrow" type="button" aria-label="Previous image">←</button>
+            <div class="stage sliding"><img src="dunes.jpg" alt="Desert dunes"><img src="forest.jpg" alt="Forest creek"></div>
+            <button class="arrow" type="button" aria-label="Next image">→</button>
+          </div>
+          <div class="thumbnails">
+            <button class="thumbnail" type="button" aria-label="Show Atlantic coast"><img src="coast.jpg" alt=""></button>
+            <button class="thumbnail" type="button" aria-label="Show desert dunes"><img src="dunes.jpg" alt=""></button>
+            <button class="thumbnail" type="button" aria-label="Show forest creek" aria-current="true"><img src="forest.jpg" alt=""></button>
+          </div>
+        </div>
+      </div>
+    </figure>
+  </main>
+</body>
+</html>
