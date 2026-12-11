@@ -655,3 +655,34 @@ Swift Package Manager finds all nine source and test target directories in the s
 It reports the expected source files for the four observation targets.
 The simulator run with the current source still needs to finish.
 [Clean fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1958)
+
+## Remove the shared Cargo lock deadlock
+
+Issue 1968 blocked a macOS desktop build.
+The `gpui_platform_apple` build script ran `cargo metadata` while the parent Cargo process held the package-cache lock.
+The nested command waited for the same lock, so the build stopped and other local Cargo commands waited.
+Crates.io has no newer stable release that removes the call.
+
+Landed:
+- `patches/gpui_platform_apple` vendors version 0.3.0. Its build script reads the `gpui` source path from Cargo's environment and the registry layout. It starts no Cargo command.
+- The root `Cargo.toml` has the `[patch.crates-io]` entry.
+- `Cargo.lock` records the path package in place of the registry package. `serde_json` leaves the build dependencies.
+- `cargo check -p foundation_ui_native --features desktop` passes on macOS in 4 minutes 21 seconds.
+- The build log names the local patch path for `gpui_platform_apple`.
+- A process sample during the build shows no `cargo metadata` child.
+- The patched build script starts no process on the `runtime_shaders` path. Only the non-shader branch starts `xcrun`.
+
+Pending:
+- The macOS non-GUI test run is pending. The shared `/Volumes/Outside` target volume returned I/O errors, then unmounted during the build. The device `/dev/disk4s1` no longer exists.
+- The Linux X11, Linux Wayland, and Windows desktop runs on Dark Tower.
+- Close issue 1968 after the consolidated pull request merges.
+
+## Close the upstream GPUI migration
+
+Issue 1878 is complete and closed.
+The workspace pins the upstream `gpui`, `gpui_platform`, and `gpui_platform_apple` packages at 0.3.0.
+`Cargo.toml` and `Cargo.lock` contain no `gpui-pre` package.
+Commits `e4e4939b1`, `02ec20fa8`, and `01bf1ffa0` record the migration and the acceptance results.
+The Hello and observation suites pass on macOS, Windows, Linux X11, and Linux Wayland.
+Issues #1936 and #1945 are closed.
+Issue 1968 was the last local build blocker.
