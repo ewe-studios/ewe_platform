@@ -20,6 +20,8 @@ use release_name::{ReleaseGuestName, ReleaseKernelName};
 pub const CATALOG_FILE: &str = "sandbox-release-catalog.json";
 /// Checksum sidecar for the catalog file.
 pub const CATALOG_SUMS: &str = "sandbox-release-catalog.json.sha256";
+/// Directory in the operator cache that holds the installed catalog.
+pub const VERIFIED_CATALOG_DIRECTORY: &str = "verified-release";
 /// Name of the installed first-party guest image.
 pub const RELEASE_GUEST_NAME: &str = "ewe/alpine:3.22.8";
 /// The verified multi-platform index for the release Python recipe.

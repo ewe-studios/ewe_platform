@@ -1,17 +1,23 @@
 //! Map a resolved Cloudflare preset to the inputs of the project deployer.
 //!
-//! The release catalog selects the exact artifacts. The Cloudflare project
-//! deployer applies them with the registered deployment authority. The native
-//! workload archive is not part of this path.
+//! The release catalog selects the exact artifacts. The registered project
+//! deployment task applies them with the project's deployment authority. The
+//! native workload archive is not part of this path.
 
-use foundation_deployment_cloudflare::deploy::ContainerImage;
+use foundation_deployment_cloudflare::deploy::{ContainerImage, DeploymentPlan};
 use foundation_sandbox_release::preset::{
     PresetArtifact, PresetArtifacts, PresetEntry, PresetTarget,
 };
 
 use crate::host_client::NamedHostError;
+use crate::shared::error::SandboxError;
 
-use super::io_failure;
+fn io_failure(error: impl std::fmt::Display) -> NamedHostError {
+    NamedHostError::Sandbox(SandboxError::Io {
+        op: "prepare the Cloudflare preset deployment".to_owned(),
+        message: error.to_string(),
+    })
+}
 
 /// The deployer inputs for one Cloudflare preset.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -74,5 +80,28 @@ impl CloudflarePresetDeployment {
     #[must_use]
     pub const fn uses_native_archive(&self) -> bool {
         false
+    }
+
+    /// Apply the pinned image to the one container of a project plan.
+    ///
+    /// The project plan keeps its bindings, migrations, routes and secret
+    /// references. The preset replaces only the container image.
+    ///
+    /// # Errors
+    /// Returns an error when the target changed, the image has no repository,
+    /// or the plan does not name exactly one container.
+    pub fn apply_image(
+        &self,
+        plan: &mut DeploymentPlan,
+        target: PresetTarget,
+    ) -> Result<(), NamedHostError> {
+        let image = self.container_image(target)?;
+        let [container] = plan.containers.as_mut_slice() else {
+            return Err(io_failure(
+                "the project plan must name exactly one container for a preset",
+            ));
+        };
+        container.image = image;
+        Ok(())
     }
 }
