@@ -464,7 +464,7 @@ where
 }
 
 #[cfg(feature = "deploy-cloudflare")]
-async fn deploy_cloudflare_preset(
+fn deploy_cloudflare_preset(
     _ctx: &Ctx,
     request: &DeployRequest,
     selected: preset::CloudflarePresetSelection,
@@ -486,7 +486,7 @@ async fn deploy_cloudflare_preset(
 }
 
 #[cfg(not(feature = "deploy-cloudflare"))]
-async fn deploy_cloudflare_preset(
+fn deploy_cloudflare_preset(
     _ctx: &Ctx,
     _request: &DeployRequest,
     _selected: preset::CloudflarePresetSelection,
@@ -520,7 +520,7 @@ where
         match preset::resolve(ctx, &files.source, project, selector, &route.session.probe).await? {
             preset::PresetSelection::Native(preset) => Some(preset),
             preset::PresetSelection::Cloudflare(selected) => {
-                return deploy_cloudflare_preset(ctx, &request, selected, &limits, progress).await;
+                return deploy_cloudflare_preset(ctx, &request, selected, &limits, progress);
             }
         }
     } else {

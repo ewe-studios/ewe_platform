@@ -563,6 +563,9 @@ pub(super) async fn register_cloudflare(
     }
     #[cfg(feature = "native-lan")]
     {
+        use crate::host_client::managed_oauth::{
+            access_client, BrowserLogin, ManagedAccessCredentials,
+        };
         if !with_cf_access {
             let Some(token_file) = token_file else {
                 return Err(NamedHostError::CredentialFailure);
@@ -574,9 +577,6 @@ pub(super) async fn register_cloudflare(
             )
             .await;
         }
-        use crate::host_client::managed_oauth::{
-            access_client, BrowserLogin, ManagedAccessCredentials,
-        };
         let files = host_files(&ctx).await?;
         let registry = FileHostRegistry::new(&ctx, files.clone());
         let client = access_client(&limits);

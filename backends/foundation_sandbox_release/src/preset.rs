@@ -154,7 +154,7 @@ impl PresetArtifacts {
 
     fn verified(&self) -> bool {
         match self {
-            Self::Docker { image } => image.verified_image(),
+            Self::Docker { image } | Self::CloudflareContainer { image } => image.verified_image(),
             Self::Firecracker {
                 disk,
                 kernel,
@@ -168,7 +168,6 @@ impl PresetArtifacts {
             Self::CloudflareWorker { modules, image } => {
                 modules.verified_archive() && image.verified_image()
             }
-            Self::CloudflareContainer { image } => image.verified_image(),
         }
     }
 }
