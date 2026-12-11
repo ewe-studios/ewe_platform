@@ -129,6 +129,7 @@ ash = { version = "0.38", default-features = false, features = ["std","loaded"] 
 objc2 = { version = "0.6.4", default-features = false, features = ["std"] }
 objc2-metal = { version = "0.3.2", default-features = false, features = ["std"] }
 rand_core = { version = "0.10.1", default-features = false }
+# GPUI requires wgpu 31. The Foundation renderer still uses wgpu 30.
 wgpu = { version = "30.0.2", default-features = false, features = ["std", "wgsl"] }
 foundation_ui_http = { path = "backends/foundation_ui_http", version = "0.1.2" }
 foundation_ui_gpu = { path = "backends/foundation_ui_gpu", version = "0.1.4" }

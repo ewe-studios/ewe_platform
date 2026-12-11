@@ -405,5 +405,8 @@ The platform package supplies font support and the X11 and Wayland backends.
 The macOS package forwards shader selection to `gpui_platform_apple`.
 The Apple package selects the shader build path, so the macOS dependency can enable that feature directly.
 The Windows backend enables Direct3D 11 by default.
+The upstream renderer requires `wgpu` 31. The Foundation renderer uses `wgpu` 30.
 The desktop tests use the existing named accessibility elements and window captures.
+The macOS server capture keeps the greeting positions and text wrapping from the earlier capture.
+The Linux observer suites verify window selection, named text, bounds, capture, and pixel samples in both display sessions.
 [Upstream source](https://github.com/zed-industries/gpui/tree/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9)

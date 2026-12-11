@@ -89,7 +89,8 @@ Record the test name, host, and result for each case. Record any host that canno
 ## Approved desktop crate layout
 
 Move the GPUI renderer into the existing desktop module of `foundation_ui_native`.
-Enable the optional registry packages `gpui-pre` and `gpui-pre-platform` through the desktop feature on supported targets.
+Enable the optional registry packages `gpui` and `gpui_platform` through the desktop feature on supported targets.
+Enable runtime shader compilation through `gpui_platform_apple` on macOS.
 Use workspace dependency versions and keep the existing Rust import names.
 Build the desktop fixture from the main workspace. Remove the private companion manifest and lock file.
 Verify default and desktop builds, packaging, and the real window acceptance test.

@@ -594,5 +594,14 @@ Issue 1878 uses the published `gpui`, `gpui_platform`, and `gpui_platform_apple`
 The desktop feature enables the platform defaults and selects runtime shaders on macOS through `gpui_platform_apple`.
 The matrix task records the migration steps and the Hello design references.
 Cargo resolves the upstream packages in the shared lockfile.
-The final dependency tree and live desktop verification remain pending.
+The local Cargo tree confirms the upstream 0.3.0 packages.
+The lockfile contains no packages from the old distribution.
+The macOS desktop suite passes both Hello cases.
+The server case checks the startup artwork, the greeting order, and the same window identifier after the update.
+It sends one request for the index and one request for the stream.
+The macOS run retains four window captures in `.artefacts/gpui-upstream-1878/`.
+The Linux X11 and Wayland runs each pass both Hello cases and five window observation cases on Dark Tower.
+Both Linux sessions use commit `e4e4939b1` and retain their captures.
+Windows desktop verification and the GitHub checks remain pending.
+[Hosted desktop checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48700890473)
 [GPUI migration](https://github.com/ewe-studios/ewe_platform/issues/1878)
