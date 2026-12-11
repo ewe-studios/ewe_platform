@@ -1,6 +1,12 @@
 #![doc = include_str!("../README.md")]
 uniffi::setup_scaffolding!();
 
+#[cfg(all(
+    feature = "android-device-host",
+    any(target_os = "linux", target_os = "macos", target_os = "windows")
+))]
+pub mod android_device_host;
+
 pub mod command;
 mod core;
 pub mod graphics;

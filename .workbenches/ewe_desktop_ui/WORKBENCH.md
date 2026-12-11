@@ -17,8 +17,12 @@ Keep shared rendering across desktop, web, and mobile. Let applications select p
 | Step | Unit | Kind | Depends on | Checks |
 | --- | --- | --- | --- | --- |
 | 01 | [Map the desktop platform and feature matrix](tasks/01-map-the-feature-matrix/task.md) | task | None | 01-feature-map |
-
 | 02 | [Research rendering and input](tasks/02-research-rendering-and-input/task.md) | task | 01 | 02-docs |
+| 03 | [Render hello](stories/01-render-hello/STORY.md) | story | 02 | 01–10 |
+| 04 | [Submit a greeting](stories/02-submit-greeting/STORY.md) | story | 03 | 01–10 |
+| 05 | [Browse an image gallery](stories/03-browse-image-gallery/STORY.md) | story | 03 | 01–10 |
+
+See [the goal](GOAL.md) and [release order](RELEASE.md).
 
 ## Skills
 
@@ -39,6 +43,8 @@ Skill paths are relative to `.agents/ewe-skills/skills/`.
 - Obtain the owner's approval before recording a research note.
 - Close the story questions before starting a feature.
 - Obtain the owner's approval of the feature plan and its design assets before implementation.
+- Run [check 01](checks/01-stack-syntax/check.md) during specification writing and before specification lock and handoff.
+- Use the [combined syntax and lock command](checks/06-spec-lock/check.md) for specification lock and handoff.
 - Run the applicable checks after each feature and story. Use a fresh agent for each check.
 
 ## Research
@@ -52,9 +58,7 @@ Skill paths are relative to `.agents/ewe-skills/skills/`.
 ## Notes
 
 - The desktop scope uses Zed’s Rust user interface framework (GPUI) directly, subject to the `gpui-pre` fixes.
-- The GPUI desktop host uses the existing native core in `foundation_ui_native`.
-- Add `NativePlatform::Desktop` and map it to the existing wire value `Platform::Desktop`.
 - Tauri desktop work is deferred.
-- An application type implements the proposed `RenderPlatform` trait with the methods `web()`, `mobile()`, and `desktop()`.
+- An application type implements the proposed `RenderPlatform` trait with a render method for web, mobile, and desktop.
 - The caller passes a value of that type to a wrapper. The wrapper selects the method for the active rendering platform.
 - Shared rendering remains available. The rendering platform and the host or server origin of an action are separate.

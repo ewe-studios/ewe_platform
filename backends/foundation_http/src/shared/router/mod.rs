@@ -8,6 +8,9 @@ mod declared;
 pub use declared::*;
 pub mod method;
 pub mod segments;
+mod shared;
+pub(crate) use shared::RouteMiss;
+pub use shared::{RouterHandle, SharedRouter, WeakRouterHandle};
 
 use foundation_netio::shared::http::SimpleMethod;
 

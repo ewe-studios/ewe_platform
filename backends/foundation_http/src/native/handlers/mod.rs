@@ -1,5 +1,6 @@
 //! Native-only built-in handlers.
 
+pub mod buffered;
 pub mod health;
 mod packaged;
 pub mod static_asset;

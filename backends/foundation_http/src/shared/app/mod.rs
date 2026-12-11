@@ -16,13 +16,13 @@ use foundation_context::Ctx;
 use foundation_netio::shared::http::SimpleMethod;
 
 use crate::shared::middleware::RequestMiddleware;
-use crate::shared::router::Router;
+use crate::shared::router::{RouterHandle, SharedRouter};
 use crate::shared::serve::ServeWriterFactory;
 
 /// Top-level HTTP application builder, generic over handler type `S`.
 pub struct HttpApp<S> {
     pub ctx: Ctx,
-    pub router: Router<S>,
+    pub router: SharedRouter<S>,
     pub middleware: Vec<Box<dyn RequestMiddleware>>,
     /// The largest request body the wasm bridges read, in bytes.
     ///
@@ -108,7 +108,7 @@ impl<S> HttpApp<S> {
     pub fn with_context(ctx: Ctx) -> Self {
         Self {
             ctx,
-            router: Router::new(),
+            router: SharedRouter::default(),
             middleware: Vec::new(),
             max_request_bytes: 8 * 1024 * 1024,
             max_writer_body_bytes: 1024 * 1024,
@@ -163,12 +163,14 @@ impl<S> HttpApp<S> {
         self
     }
 
-    /// Get a reference to the router.
-    pub fn router(&self) -> &Router<S> {
-        &self.router
+    /// Clone the live route table used for request dispatch.
+    #[must_use]
+    pub fn router(&self) -> RouterHandle<S> {
+        self.router.handle()
     }
 
     /// Get a reference to the middleware chain.
+    #[must_use]
     pub fn middleware_chain(&self) -> &[Box<dyn RequestMiddleware>] {
         &self.middleware
     }

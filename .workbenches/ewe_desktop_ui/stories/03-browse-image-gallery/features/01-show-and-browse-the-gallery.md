@@ -26,7 +26,6 @@ Feature: Show and browse the gallery
       Given there is an image after the current image
       When I select the right arrow
       Then the next image slides into view as the current image
-      AND the image thumbnail for the current is highlight and slides the thumbnail forward
 
   Rule: Selecting the left arrow shows the previous image when it exists
 
@@ -34,7 +33,6 @@ Feature: Show and browse the gallery
       Given there is an image before the current image
       When I select the left arrow
       Then the previous image becomes the current image
-      AND the image thumbnail for the previous is highlight and slides the thumbnail back
 
   Rule: Selecting any thumbnail shows the image it represents
 

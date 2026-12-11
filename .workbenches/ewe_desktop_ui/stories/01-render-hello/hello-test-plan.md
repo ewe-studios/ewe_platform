@@ -15,14 +15,14 @@ Each scenario creates a local `HelloDsl` that borrows the fixture's protocol dri
 The DSL holds the observation for that scenario. Each step call corresponds to one Gherkin step.
 The outline fixture supplies its example row. Read the target before borrowing the driver.
 
-The Tokio test entry awaits each scenario. The fixture starts the Valtron services once for the test process.
-The browser uses that same pool. A Valtron test guard would keep the browser pool from starting.
+The Valtron test entry owns the pool while each scenario runs. The browser uses this pool.
+A browser that runs without a host pool starts its own pool.
 Host driver calls that wait use async functions. Synchronous host tools run on blocking workers.
 [Browser pool](../../../../backends/foundation_browser/src/runtime.rs#L23) · [Pool guard](../../../../backends/foundation_core/src/valtron/executors/multi/mod.rs#L482) · [Valtron test entry](../../../../backends/foundation_macros/src/valtron_entry.rs#L552)
 
 ```rust
 #[scenario]
-#[tokio::test]
+#[valtron::test]
 pub async fn open_the_shared_view_in_a_real_desktop_window(&mut self) {
     let mut dsl = HelloDsl::new(self.fixture.protocol_driver());
     dsl.given_i_define_one_view_that_says("hello").await;
@@ -31,7 +31,7 @@ pub async fn open_the_shared_view_in_a_real_desktop_window(&mut self) {
 }
 
 #[scenario]
-#[tokio::test]
+#[valtron::test]
 pub async fn open_the_same_view_on_web_ios_and_android(&mut self) {
     let target = self.fixture.target();
     let mut dsl = HelloDsl::new(self.fixture.protocol_driver());
@@ -88,3 +88,12 @@ An empty window, an inaccessible host, or a view that displays different text ca
 Record the test name, host, and result for each case. Record any host that cannot run.
 
 [Host research](../../tasks/02-research-rendering-and-input/observations.md) · [Browser fixture](../../../../examples/ui_todo/tests/support/browser_server.rs#L15) · [iOS test](../../../../examples/ui_todo/ios/todo_server/UITests/TodoTests.swift#L275)
+
+## Approved desktop crate layout
+
+Move the GPUI renderer into the existing desktop module of `foundation_ui_native`.
+Enable the optional registry packages `gpui-pre` and `gpui-pre-platform` through the desktop feature on supported targets.
+Use workspace dependency versions and keep the existing Rust import names.
+Build the desktop fixture from the main workspace. Remove the private companion manifest and lock file.
+Verify default and desktop builds, packaging, and the real window acceptance test.
+Use the approved [desktop design](design/desktop-plan.md) for visual verification.

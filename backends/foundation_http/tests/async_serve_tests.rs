@@ -31,10 +31,14 @@ use serial_test::serial;
 
 use foundation_http::{
     native::serve::{Serve, ServeFactory},
-    native::server::{HttpServer, KeepAliveConfig, ServerConfig},
+    native::{
+        server::{HttpServer, KeepAliveConfig, ServerConfig},
+        upgrade::SseStream,
+    },
     shared::{
         app::HttpApp,
         context::Ctx,
+        router::Router,
         serve::{ConnectionResult, ServeError, ServeOutcome},
     },
 };
@@ -349,7 +353,16 @@ fn start_server<H: ServeFactory + 'static>() -> (
     app.route::<H>(SimpleMethod::GET, "/async");
     app.route::<H>(SimpleMethod::GET, "/take");
     app.route::<H>(SimpleMethod::GET, "/close");
+    start_app(app)
+}
 
+fn start_app(
+    app: HttpApp<Arc<dyn Serve>>,
+) -> (
+    std::net::SocketAddr,
+    Arc<ShutdownSignal>,
+    std::sync::mpsc::Receiver<()>,
+) {
     let shutdown = Arc::new(ShutdownSignal::new());
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
     let addr = listener.local_addr().expect("local_addr");
@@ -584,4 +597,117 @@ fn a_long_rpc_does_not_block_a_short_request() {
     }
 
     stop(&shutdown, &done_rx);
+}
+
+type LiveRouter = std::sync::RwLock<Router<Arc<dyn Serve>>>;
+
+struct RegisterWhileStreaming {
+    router: std::sync::Weak<LiveRouter>,
+    gate: Arc<Gate>,
+}
+
+impl Serve for RegisterWhileStreaming {
+    fn serve(
+        &self,
+        ctx: Ctx,
+        _req: SimpleIncomingRequest,
+        conn: SharedByteBufferStream<RawStream>,
+    ) -> ConnectionResult {
+        let router = self.router.upgrade().expect("application owns the router");
+        let Ok(mut guard) = router.try_write() else {
+            return send_text(conn, 500, "route lookup retained its read guard", &ctx);
+        };
+        guard.add_route(
+            SimpleMethod::GET,
+            "/registered-by-handler",
+            Arc::new(ShortHandler),
+        );
+        drop(guard);
+
+        let gate = Arc::clone(&self.gate);
+        ConnectionResult::Async(Box::pin(async move {
+            let Ok(mut stream) = SseStream::new(&conn, &ctx).await else {
+                return ServeOutcome::Close(None);
+            };
+            stream
+                .message("stream ready")
+                .await
+                .expect("write the first event");
+            GateWait(gate).await;
+            stream
+                .message("stream complete")
+                .await
+                .expect("write the final event");
+            ServeOutcome::Close(None)
+        }))
+    }
+}
+
+#[test]
+#[foundation_macros::timeout(60000)]
+#[serial(http_test)]
+fn live_router_accepts_registration_while_a_response_stream_is_open() {
+    let _pool = initialize_pool(42, Some(5));
+    let mut app = HttpApp::new_serve();
+    let router = app.router();
+    assert!(Arc::ptr_eq(&router, &app.router()));
+    let gate = Arc::new(Gate::default());
+    app.router.add_route(
+        SimpleMethod::GET,
+        "/stream",
+        Arc::new(RegisterWhileStreaming {
+            router: Arc::downgrade(&router),
+            gate: Arc::clone(&gate),
+        }),
+    );
+    let (addr, shutdown, done) = start_app(app);
+    let request = |method: &str, path: &str, expected: &str| {
+        let mut client = TcpStream::connect(addr).expect("connect to the test server");
+        write!(
+            client,
+            "{method} {path} HTTP/1.1\r\nHost: t\r\nConnection: close\r\n\r\n"
+        )
+        .expect("send request");
+        read_until(&mut client, expected)
+    };
+
+    let missing = request("GET", "/registered-while-streaming", "\r\n\r\n");
+    assert!(missing.starts_with("HTTP/1.1 404"), "{missing}");
+
+    let mut client = TcpStream::connect(addr).expect("open the streaming request");
+    client
+        .write_all(b"GET /stream HTTP/1.1\r\nHost: t\r\n\r\n")
+        .expect("request the stream");
+    let first = read_until(&mut client, "stream ready");
+    assert!(
+        first.starts_with("HTTP/1.1 200") && first.contains("stream ready"),
+        "{first}"
+    );
+    assert!(!first.contains("stream complete"));
+    assert!(request("GET", "/registered-by-handler", "short").ends_with("short"));
+
+    router
+        .try_write()
+        .expect("a pending stream does not lock the router")
+        .add_route(
+            SimpleMethod::GET,
+            "/registered-while-streaming",
+            Arc::new(ShortHandler),
+        );
+    let wrong_method = request("POST", "/registered-while-streaming", "\r\n\r\n");
+    assert!(wrong_method.starts_with("HTTP/1.1 405"), "{wrong_method}");
+    assert!(
+        wrong_method.to_ascii_lowercase().contains("\r\nallow: get"),
+        "{wrong_method}"
+    );
+    let latest = request("GET", "/registered-while-streaming", "short");
+    assert!(
+        latest.starts_with("HTTP/1.1 200") && latest.ends_with("short"),
+        "{latest}"
+    );
+
+    gate.open();
+    let final_event = read_until(&mut client, "stream complete");
+    assert!(final_event.contains("stream complete"), "{final_event}");
+    stop(&shutdown, &done);
 }

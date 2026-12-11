@@ -6,45 +6,48 @@ scope: every feature in the story
 severity: high
 ---
 
-# Check 03: Every scenario has a test
+# Check 03. Every scenario passes a Rust test
 
-## Purpose
+Each feature document gives the complete Gherkin scenario titles in its executable specification table.
+Use the columns `Scenario` and `Rust test`.
+Put each full test name in backticks, including the module name.
+Use a different test for each scenario or outline example.
+For a scenario outline, add a mapping for each data row in every `Examples` table.
+Write the complete outline title and then the row values in brackets.
+List the values in column order, separated by a comma and a space.
+For example, use `Open the same view on web and iOS [web]` for the row that contains `web`.
 
-Fail when a Gherkin `Scenario:` has no test, or a test has no scenario.
-A scenario without a test is a claim with no evidence.
+Register a Rust integration test in each feature's metadata.
+Set `acceptance-source` to the repository-relative Rust file path.
+Set `acceptance-package` to the Cargo package name and `acceptance-target` to its integration test target name.
+The check verifies the registration against Cargo and runs each feature's target.
+The file declares an `ewe_specs` specification and the scenario methods.
+A test name in the table must match its method name and the name that the test harness reports.
+Each mapped test must pass.
+Each feature needs a dedicated target. A test in that target without a mapping fails the check.
 
-## Falsifies
+## Command
 
-The claim that every scenario in the story runs as a test.
-
-## Prerequisites
-
-- The feature documents and their executable specifications exist.
-- Each test is a Rust `#[scenario]` function or a Python `test_*` function in the same file.
-
-## Commands
+Run from the repository root.
 
 ```bash
-python3 .workbenches/ewe_desktop_ui/checks/03-scenario-parity/check.py \
-  .workbenches/ewe_desktop_ui/stories/<xx-story>
+bash .workbenches/ewe_desktop_ui/checks/03-scenario-parity/check.sh \
+  .workbenches/ewe_desktop_ui/stories/<story-directory>
 ```
 
-## Expected observation
+## Expected result
 
-- exit code `0`
-- `checked <n> feature files; 0 problems`
+The Rust test result shows one pass for each scenario or example and zero failures, ignored tests, or filtered tests.
+The check prints the number of verified feature documents and exits with status `0`.
 
-## Failure meaning
+## Failure conditions
 
-- `scenario has no test`: add the test or remove the scenario.
-- `test has no scenario`: add the scenario or remove the test.
-- `scenario has no steps`: the scenario body is empty. Remove the scenario or add steps that assert.
-- `scenario matches more than one test`: the names are too close. Rename one.
-- `scenario and test names differ too much`: the names describe different things. Rename the test to the scenario.
+- The story has no feature documents, or a feature document has no Gherkin scenarios.
+- A scenario has no steps, or its Rust test mapping is absent, invalid, or repeated.
+- An executable specification contains a code block in a language other than Rust.
+- The acceptance registration is missing or differs from the Cargo target.
+- Cargo cannot build or run the target, or the target has no passing tests.
+- A mapped test is absent, ignored, filtered, or fails.
+- A successful test has no mapping.
 
-The matcher compares tokens after it removes stop words, splits CamelCase, and stems common suffixes.
-A score below `0.7` fails. The scenario and test names must be recognisably the same.
-
-## Evidence for the fresh agent
-
-Return the command, the exit code, the full output, and the count of feature files.
+Record the command, its exit status, and the full output.

@@ -21,7 +21,7 @@ Feature: Validate and submit a greeting
 
     Scenario: Submit an empty input
       Given I see the empty text input
-      When I click submit
+      When I click the submit button
       Then I see a red border around the input
 
   Rule: Entering a value with the keyboard clears the red border and allows submission
@@ -36,7 +36,7 @@ Feature: Validate and submit a greeting
 
     Scenario: Submit the entered value
       Given I entered a nonempty value with the keyboard
-      When I click submit
+      When I click the submit button
       Then I see a modal with exactly "hello stranger, {value}", with my entered text in place of {value}
 ```
 
