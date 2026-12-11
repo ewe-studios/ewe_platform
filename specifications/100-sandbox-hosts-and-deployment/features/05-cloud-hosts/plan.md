@@ -261,3 +261,15 @@ Keep credentials, callback addresses with query parameters, and authorization he
 - Given a missing or incorrect control-plane token, the Worker rejects the request.
 - Given an existing protected deployment, a failed update preserves its policy and its working route.
 - Given an existing host, registration uses only its endpoint and client credential.
+
+### Renew a Cloudflare Access credential
+
+Use `ewe_sandbox cloudflare refresh --host NAME` to renew the saved sign-in for one registered host.
+The public library loads the host registration and exchanges its saved refresh token with the registered issuer.
+Store the new credentials together after a successful exchange. Keep the existing registration on failure.
+If the issuer requires a new sign-in, explain how to sign in again.
+For a host with a private bearer token, explain how to replace that token.
+The command must never print a credential or change an account deployment token.
+
+Verify that renewal allows the next sandbox list request.
+Verify that a failed renewal preserves the saved host and leaves other hosts unchanged.
