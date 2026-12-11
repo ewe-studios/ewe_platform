@@ -1490,3 +1490,10 @@ Windows Vulkan builds exposed two independent failures in the nested shader gene
 The Visual Studio generator started installation before configuration created the install script.
 With Ninja and a long target directory, the compiler tried to write a 262-character debug filename.
 A short shared target and Ninja passed the full native example build.
+
+## Split the signing rotation test at the server restart
+
+The first phase enrolls a client with the original server.
+The restarted server checks the previous credentials and issues new ones.
+Keep expiry checks with the test clock that advances them.
+The Linux package audit checks these test functions with the same strict lint settings as the library.

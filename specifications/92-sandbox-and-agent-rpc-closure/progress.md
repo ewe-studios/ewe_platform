@@ -2316,3 +2316,13 @@ Issue 444 is closed. Issue 1941 tracks the SSH build environment.
 Dark Tower built all Windows Vulkan examples with Ninja and a short Cargo target.
 The GitHub Windows job uses the same build settings.
 Issue 1943 tracks the fresh hosted result.
+
+## Verify the signing rotation fixture
+
+The test separates enrollment before rotation from the checks after server restart.
+The test still checks the archived credentials, the operator override, the new credentials, and expiry.
+Use a 15-minute issuer limit. The compiler confirms that this limit equals the previous 900-second value.
+The changed test files pass formatting and whitespace checks.
+The earlier strict check stops while the operating system creates a directory.
+The consolidated revision keeps the new enrollment expiry check. Its strict check remains pending.
+[Signing rotation lint issue](https://github.com/ewe-studios/ewe_platform/issues/1919)
