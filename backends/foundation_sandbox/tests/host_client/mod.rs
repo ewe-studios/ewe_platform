@@ -42,6 +42,22 @@ fn ambiguous_name_reports_the_known_hosts() {
 ))]
 mod files;
 
+#[cfg(all(
+    feature = "control",
+    any(
+        all(not(target_family = "wasm"), feature = "deployment-registry-files"),
+        feature = "host-registry-db-tests"
+    )
+))]
+mod contract;
+
+#[cfg(all(
+    not(target_family = "wasm"),
+    feature = "control",
+    feature = "host-registry-db-tests"
+))]
+mod database;
+
 #[test]
 fn personal_identity_hashes_versioned_fields_and_checks_persisted_values() {
     use foundation_sandbox::shared::personal_host::PersonalHostKey;

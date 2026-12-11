@@ -1344,3 +1344,10 @@ A release operator can resolve a named preset before its first installation.
 The package build embeds the exact catalog file that it publishes.
 The installed catalog stays authoritative after installation.
 The archive source still uses the release tag, so the embedded catalog verifies the same files.
+
+### Database host storage
+
+The file registry keeps personal hosts in one record for each host name and owner digest.
+The database schema uses the same fields in its primary key. Two owners can share one host name.
+A non-personal host and a personal host cannot share a name. The insert checks enforce this rule.
+A conditional SQL update preserves the route revision check and the personal host migration.

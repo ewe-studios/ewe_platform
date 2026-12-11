@@ -1928,3 +1928,12 @@ Preset resolution reads the installed catalog first and the embedded catalog bef
 The install command uses the embedded catalog and downloads each archive from the same release tag.
 The package script checks that the tagged binary contains the release tag.
 Install tests cover the catalog cache, the archive download, archive corruption, preset resolution before installation, wrong-tag rejection, invalid bytes, the catalog content tag, and the installed catalog preference.
+
+### Database host storage
+
+The client host registry and credential store now have a database adapter.
+`DatabaseHostRegistry` and `DatabaseHostCredentials` use `foundation_db::DoSql`.
+One contract test runs against the file adapter and the database adapter.
+Registration, enrollment, and WireGuard enrollment accept supplied stores.
+The native command still selects the file stores at startup.
+CI runs the `host-registry-db-tests` feature on each operating system.

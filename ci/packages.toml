@@ -993,7 +993,7 @@ runs = [""]
 # Test the supported combinations on their execution targets.
 powerset = false
 wasm = "enforce"
-wasm-runs = ["", "--no-default-features", "--no-default-features --features control,cloudflare", "--no-default-features --features deployment-registry-do-sql"]
+wasm-runs = ["", "--no-default-features", "--no-default-features --features control,cloudflare", "--no-default-features --features deployment-registry-do-sql", "--no-default-features --features control,host-registry-do-sql"]
 runs = [
     "",
     "slave",
@@ -1002,7 +1002,7 @@ runs = [
     "cli provider testing",
     "operator-cli testing",
     "installer",
-    "deployment-registry-files deployment-registry-db-tests",
+    "control managed-oauth deployment-registry-files deployment-registry-db-tests host-registry-db-tests",
     "cloudflare testing",
     "libkrun libkrun-runner testing",
     # The Docker driver and the nested driver tests (features 10 and 11): the
