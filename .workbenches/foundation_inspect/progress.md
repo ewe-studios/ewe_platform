@@ -44,9 +44,34 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 - Give source capture its own acceptance suite with source offsets and authored footer identity.
 - Use the existing heading scenarios for evaluation across the supported engines.
 
+## Browser runtime profiles (issue 1879)
+
+- The browser packager writes `bundle.js` and `bundle.tools.js` from one application entry.
+- The tools bundle imports the application entry and the shared inspection tools.
+- The page template accepts `{{ewe_bundle}}`. The packager replaces it with the script for the profile.
+- A development or test build selects `bundle.tools.js`. A release build selects `bundle.js`.
+- The build hook now requires both scripts in the preparation receipt. It also records the tool sources in the configuration digest.
+- The clean starter check builds the development profile, then the release profile. It checks the requested script list and the inspection classes.
+- The `{{ewe_bundle}}` marker also works with the application mount as the asset directory (`.`).
+- This change removes an unused environment variable (`EWE_RESOURCE_OFFLINE_OUTPUT`). No code read it.
+- The formatter found one import-order drift in `examples/ui_todo/src/shared/countdown.rs`. This change applies the formatter order.
+- The local checks did not run. The host detached `/Volumes/Outside` during the first test build. That volume held the assigned target and the Cargo home. The run paused before compile.
+- Next checks: run the commands in the "Remaining verification" section on a host with both volumes.
+
+## Remaining verification
+
+- `cargo test -p foundation_resources --features browser-package,server`.
+- `cargo test -p foundation_wasm_ui --features tasks,build-hook`.
+- `cargo test -p foundation_inspect --features browser-tests`.
+- `python3 backends/foundation_resources/tests/browser_module_path.py --chrome "$CHROME"`.
+- `python3 bin/ewe_ui/tests/web.py <ewe_ui> "$CHROME" --archive <runtime.tgz> --workspace .`.
+- Prepare `examples/ui_todo/Cargo.toml`. Then run the `browser_resources` and `todo_browser_tests` targets.
+- Run `cargo fmt --check` and clippy for the touched crates.
+- Run the Linux (X11 and Wayland) and Windows commands in the task report.
+
 ## Related work
 
-- The application packager stages both scripts and selects one in the generated page. The clean starter test is queued. [Issue 1879](https://github.com/ewe-studios/ewe_platform/issues/1879)
+- The application packager stages both scripts and selects one in the generated page. [Issue 1879](https://github.com/ewe-studios/ewe_platform/issues/1879)
 - The Cargo build hook copies nested inspection modules. Both Cargo build-hook tests pass. [Issue 1899](https://github.com/ewe-studios/ewe_platform/issues/1899)
 - Body copy capture needs to report partial separator evidence when an observation limit applies. [Issue 1885](https://github.com/ewe-studios/ewe_platform/issues/1885)
 - This pilot owns host inspection. The renderer branch tracks the GPUI dependency migration. [Issue 1878](https://github.com/ewe-studios/ewe_platform/issues/1878)
