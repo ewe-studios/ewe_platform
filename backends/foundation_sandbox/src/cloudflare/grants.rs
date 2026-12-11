@@ -2,7 +2,9 @@
 
 use std::sync::Arc;
 
-use foundation_deployment_cloudflare::personal_policy::PersonalPolicyClient;
+use foundation_deployment_cloudflare::personal_policy::{
+    PersonalPolicyClient, PersonalPolicyError,
+};
 use foundation_netio::HttpClientBuilder;
 use worker::{Env, Method, Request, RequestInit, Response, State};
 
@@ -78,16 +80,17 @@ pub struct PersonalGrantObject {
 impl PersonalGrantObject {
     /// Select this handler only for the private instance assigned to the configured policy.
     #[must_use]
-    pub fn for_state(state: &State, env: &Env) -> Option<Self> {
+    pub fn for_state(state: &State, env: &Env, max_reconcile_rounds: usize) -> Option<Self> {
         let namespace = env.durable_object(super::INDEX_BINDING).ok()?;
         let id = namespace.id_from_name(&object_name(env).ok()?).ok()?;
         if id.to_string() != state.id().to_string() {
             return None;
         }
         Some(Self {
-            coordinator: GrantCoordinator::new(Arc::new(super::WorkerStorage::new(
-                state.storage(),
-            ))),
+            coordinator: GrantCoordinator::new(
+                Arc::new(super::WorkerStorage::new(state.storage())),
+                max_reconcile_rounds,
+            ),
             env: env.clone(),
         })
     }
@@ -131,7 +134,7 @@ impl PersonalGrantObject {
             Ok(()) => Response::from_json(&grant),
             Err(GrantError::Forbidden) => Response::error("grant denied", 403),
             Err(GrantError::InvalidEmail) => Response::error("invalid email", 400),
-            Err(GrantError::Storage | GrantError::Provider) => {
+            Err(GrantError::Storage | GrantError::Provider | GrantError::Conflict) => {
                 Response::error("grant verification failed", 503)
             }
         }
@@ -139,9 +142,14 @@ impl PersonalGrantObject {
 }
 
 impl GrantPolicy for PersonalPolicyClient<'_> {
-    async fn ensure_email(&self, email: &str) -> Result<(), GrantError> {
-        PersonalPolicyClient::ensure_email(self, email)
+    async fn ensure_emails(&self, emails: &[String]) -> Result<(), GrantError> {
+        PersonalPolicyClient::ensure_emails(self, emails)
             .await
-            .map_err(|_| GrantError::Provider)
+            .map_err(|error| match error {
+                PersonalPolicyError::Verification | PersonalPolicyError::PolicyChanged => {
+                    GrantError::Conflict
+                }
+                _ => GrantError::Provider,
+            })
     }
 }

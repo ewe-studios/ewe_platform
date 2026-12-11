@@ -457,6 +457,106 @@ The test confirmed cleanup of the private jail and control group.
 
 ## 2026-12-12
 
+### Release manifest signing
+
+The `scripts/sandbox/sign-release.sh` script builds `operator-release.json`.
+It hashes each release asset as a stream and sorts the entries by name.
+It signs the manifest with ML-DSA-65.
+It verifies the signature with the public key in the same run.
+It uploads only the manifest and the signature with `gh release upload`.
+The script fails closed. It publishes nothing when a check fails.
+The limits are options. `--max-asset-bytes` defaults to 268435456 bytes.
+`--max-manifest-bytes` defaults to 1048576 bytes.
+
+The public key is `scripts/sandbox/release-key.pub`.
+The key ID is `58299b457800e7e0a3a6b696b5c5f2fa09f1fbef28d334ffc1058c16108f14cc`.
+The private key is the document item `ewe-platform-release-signing-key`
+in the `ewe-platform-release` vault.
+The read-only service account `ewe-platform-release-signer` has `read_items`
+access to that vault.
+The release workflow uses the `OP_SERVICE_ACCOUNT_TOKEN` secret and the
+`RELEASE_SIGNING_KEY_OP_REF` repository variable.
+
+The `ci/test_sign_release.py` test generates a throwaway ML-DSA-65 key.
+It checks the manifest, the signature, and these failures: an absent key, a bad
+public key, a changed asset, an asset above the limit, and an upload without a
+verified signature.
+All seven tests pass.
+
+The `release.yaml` publish job installs OpenSSL 3.5, runs the script test, and
+signs the tagged release. It fails with a clear error when the secret or the
+variable is absent. It does not publish an unsigned release silently.
+The `docs/release-signing.md` guide records both signing tracks.
+The `docs/releasing.md` file names the secret, the variable, and the guide.
+
+Remaining work:
+
+1. The owner must add the GitHub secret and the repository variable.
+2. The install-time trust set and the signature check are a separate change.
+   [Installer signature gap](https://github.com/ewe-studios/ewe_platform/issues/1991)
+
+### Installer signature verification
+
+The installer now verifies the signed release manifest before any install.
+[Issue 1991](https://github.com/ewe-studios/ewe_platform/issues/1991) is closed.
+The code is `scripts/sandbox/install-release.sh`.
+The tests are `ci/test_sandbox_package_install.py`.
+
+The installer does these steps in order:
+
+1. It checks for OpenSSL 3.5 or later and stops on an older version or LibreSSL.
+2. It checks the protected prefix. A protected prefix is root owned, mode `0755`,
+   has no group or other write, and has no symbolic link in a parent.
+3. It takes an install lock. The default wait is 60 seconds.
+4. It downloads `operator-release.json` and its signature first.
+5. It verifies the ML-DSA-65 signature and the key identifier with the committed
+   public key at `scripts/sandbox/release-key.pub`.
+6. It checks the tag, the architecture, the asset names, and the limits.
+7. It verifies the archive SHA-256 against the manifest.
+8. It verifies every member against `SHA256SUMS`.
+9. It stages the version on the same file system as the version directory.
+10. It moves one `current` link with an atomic replace and a directory sync.
+11. It records `install.json` with the member digests and the source manifest.
+12. It keeps the verified package when the runtime setup fails.
+
+The installer also adds these options:
+
+- `--rollback` re-verifies the previous version and then activates it.
+- `--allow-downgrade` accepts a lower version.
+- `--prune --keep N` removes the oldest versions after activation. The default N
+  is 5.
+- Limit options cover the archive, the member, the manifest, the lock, the
+  download, the retries, the GitHub API response, and the OpenSSL check.
+
+The test suite has 19 tests. The tests use a throwaway ML-DSA-65 key, a fake
+`gh`, and local files. They never contact 1Password or GitHub.
+The tests pass on macOS 27.2.1 (Arm64) with OpenSSL 4.1.1.
+The tests also pass on Linux amd64 in the CI image with OpenSSL 3.6.4 built
+from source.
+The Linux fail-closed check passes in the same image with OpenSSL 3.0.13.
+The CI image refuses the install before any download.
+
+The release workflow `sandbox-proof` job installs OpenSSL 3.5.9, runs the
+installer tests, and signs a proof manifest with a throwaway key.
+It passes `--manifest` and `--public-key` to the two installer checks.
+
+Remaining work:
+
+1. Run the installer tests on the named Dark Tower host. This session could not
+   resolve or reach it. The Linux amd64 path passes in the CI image with
+   OpenSSL 3.6.4.
+2. The release job does not attach `release-key.pub` to the release. The
+   installer and the key come from the repository checkout or tag.
+   [Public installer key gap](https://github.com/ewe-studios/ewe_platform/issues/2002)
+3. The installer trust set accepts one key. A rollback after a key rotation
+   needs the previous key.
+   [Single-key trust set](https://github.com/ewe-studios/ewe_platform/issues/2003)
+4. The installer cannot repeat a version directory that the old installer made,
+   because that directory has no `install.json`.
+   [Legacy version directory](https://github.com/ewe-studios/ewe_platform/issues/2004)
+5. The owner must approve the first public tag that uses the verified install
+   path.
+
 ### Branch merge and owner decisions
 
 The branch merges `origin/master`, the master-red repair branch (pull request #1975),

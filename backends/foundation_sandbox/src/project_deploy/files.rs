@@ -140,6 +140,9 @@ impl<F> RegistryFiles<F> {
 }
 
 impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
+    // The control plane, the local transport and the WireGuard host use this.
+    // A profile with only the file registry does not compile them.
+    #[allow(dead_code)]
     pub(crate) async fn lock(
         &self,
         directory: &str,

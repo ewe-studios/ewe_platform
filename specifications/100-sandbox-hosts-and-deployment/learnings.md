@@ -1351,3 +1351,13 @@ The file registry keeps personal hosts in one record for each host name and owne
 The database schema uses the same fields in its primary key. Two owners can share one host name.
 A non-personal host and a personal host cannot share a name. The insert checks enforce this rule.
 A conditional SQL update preserves the route revision check and the personal host migration.
+
+### One authoritative grant set for each Access policy
+
+A provider read-modify-write from independent client registries loses a concurrent grant.
+A client-local lock does not exclude another process, and the provider can accept the stale write.
+Store the complete requested email set in the policy's Durable Object before the provider call.
+Apply the complete set, then re-read the set and repeat when another grant changed it.
+New emails only grow the set, so the repeat always finishes.
+A failed provider call recovers on the next grant because the email is already in the durable set.
+Do not expose a separate client-side policy writer; it bypasses the one serialization point.
