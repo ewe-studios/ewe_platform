@@ -1802,3 +1802,15 @@ Two authenticated deployments and the ordinary workload lifecycle still need hos
 Provider readback confirms that the Worker, Access application, container, and registry image are absent.
 The test removes its local private files. It saves no browser grant.
 The exact source passes strict Linux lint and all three Managed OAuth tests.
+
+### Personal Worker browser sign-in retry
+
+The operator on Dark Tower opened Cloudflare Access in the Mac browser.
+The operator completed sign-in and saved the host as `personal-test`.
+A new operator process ran `ewe_sandbox list --host personal-test` and returned an empty list.
+An anonymous request to the same List operation received status 401 and an Access challenge.
+Cloudflare reported one email policy for the selected Worker.
+After cleanup, Cloudflare returned status 404 for that Worker.
+The test found zero matching Access applications, containers, or registry images.
+The test removed its saved host credential and browser callback request.
+This run covered one identity and one Worker. Two-Worker isolation and the workload lifecycle remain open.

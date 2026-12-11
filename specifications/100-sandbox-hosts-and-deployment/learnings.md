@@ -1234,3 +1234,11 @@ The same application returns status 401 and its resource metadata with a product
 The operator sends that identity during discovery, grant renewal, and authenticated Worker requests.
 The application and its Access policy do not change.
 [Cloudflare error 1010](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/error-1010/)
+
+### Verify the saved personal Worker credential
+
+Start a fresh operator process after browser sign-in to test the saved credential.
+Send an anonymous request to the same List operation to confirm the access policy.
+The registered client received an empty list. The anonymous client received status 401.
+The browser can run on the Mac while the operator runs on Dark Tower.
+Forward only the browser callback port to the operator during sign-in.
