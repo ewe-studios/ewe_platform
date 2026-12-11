@@ -449,7 +449,7 @@ dependencies = [
  "toml",
  "toml_datetime 0.7.5+spec-1.1.0",
  "tracing",
- "webpki-roots 0.26.11",
+ "webpki-roots",
  "zeroize",
 ]
 
@@ -1325,15 +1325,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f1d5749fdf69bb9400562eba50f8f25f5cd800ef4b74300038b6f99ae7409674"
 dependencies = [
  "wit-bindgen 0.62.0",
-]
-
-[[package]]
-name = "webpki-roots"
-version = "0.26.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "521bc38abb08001b01866da9f51eb7c5d647a19260e00054a8c7fd5f9e57f7a9"
-dependencies = [
- "webpki-roots 1.0.11",
 ]
 
 [[package]]
