@@ -535,7 +535,12 @@ pub struct ArtifactStore {
     root: PathBuf,
     limits: ArtifactLimits,
     client: DynNetClient,
+    release_root: String,
 }
+
+/// The default base address for published release assets.
+pub(crate) const RELEASE_DOWNLOAD_ROOT: &str =
+    "https://github.com/ewe-studios/ewe_platform/releases/download";
 
 impl std::fmt::Debug for ArtifactStore {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -567,6 +572,7 @@ impl ArtifactStore {
             root: cache_dir,
             limits,
             client,
+            release_root: RELEASE_DOWNLOAD_ROOT.to_owned(),
         }
     }
 
@@ -577,6 +583,14 @@ impl ArtifactStore {
             .connect_timeout(limits.connect_timeout)
             .build();
         self.limits = limits;
+        self
+    }
+
+    /// Serve release assets from a test address.
+    #[cfg(feature = "testing")]
+    #[must_use]
+    pub fn with_release_root(mut self, root: String) -> Self {
+        self.release_root = root;
         self
     }
 

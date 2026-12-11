@@ -96,8 +96,12 @@ pub(super) async fn check(ctx: &Ctx, request: &WorkloadRequirements) -> SandboxR
 #[cfg(all(unix, feature = "installer-runtime", feature = "images"))]
 async fn installed_catalog(ctx: &Ctx) -> SandboxResult<foundation_sandbox_release::Catalog> {
     let host = crate::shared::host::SandboxHost::from_ctx(ctx)?;
+    let embedded = crate::native::artifacts::release::embedded_catalog();
     crate::native::artifacts::ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone())
-        .release_catalog(option_env!("FOUNDATION_SANDBOX_RELEASE_TAG"))
+        .release_catalog(
+            option_env!("FOUNDATION_SANDBOX_RELEASE_TAG"),
+            embedded.as_deref(),
+        )
         .await
 }
 

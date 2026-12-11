@@ -334,7 +334,10 @@ async fn install_release_artifacts(
         ReleaseSource::Staged(path)
     } else if let Some(tag) = release_tag {
         match crate::native::artifacts::release::embedded_catalog() {
-            Some(bytes) => ReleaseSource::EmbeddedCatalog { tag, bytes },
+            Some(bytes) => ReleaseSource::EmbeddedCatalog {
+                tag: tag.to_owned(),
+                bytes,
+            },
             None => ReleaseSource::Published(tag.to_owned()),
         }
     } else {

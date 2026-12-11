@@ -1,12 +1,11 @@
 use std::path::{Path, PathBuf};
 
-use flate2::{Compression, write::GzEncoder};
+use flate2::{write::GzEncoder, Compression};
 use foundation_context::Ctx;
 use foundation_sandbox::native::artifacts::{
-    ArtifactStore,
     kernelfile::{KernelDriver, KernelProfile},
     release::ReleaseSource,
-    sha256_hex,
+    sha256_hex, ArtifactStore,
 };
 use foundation_sandbox::native::images::ImageStore;
 use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
@@ -180,14 +179,12 @@ fn release_install_registers_runtime_names_and_keeps_the_last_verified_assets() 
                 .is_none()
         );
     }
-    assert!(
-        crate::pool::block_on(store.named_kernel(
-            "ewe/linux-kernel:../6.1.155",
-            KernelDriver::Firecracker,
-            GuestArch::host()
-        ))
-        .is_err()
-    );
+    assert!(crate::pool::block_on(store.named_kernel(
+        "ewe/linux-kernel:../6.1.155",
+        KernelDriver::Firecracker,
+        GuestArch::host()
+    ))
+    .is_err());
 
     crate::pool::block_on(install()).expect("reuse the verified release");
     assert_eq!(resolve_kernel(), kernel);
@@ -218,7 +215,7 @@ fn release_install_registers_runtime_names_and_keeps_the_last_verified_assets() 
 #[cfg(feature = "testing")]
 fn verify_named_create(images: &ImageStore, disk: &Path) {
     use foundation_sandbox::shared::control::testing::{
-        ScriptedSlave, SimDriver, full_capabilities,
+        full_capabilities, ScriptedSlave, SimDriver,
     };
     use foundation_sandbox::shared::control::{ManagerConfig, MemoryRecordStore, SandboxProvider};
     use foundation_sandbox::shared::driver::HostReport;
@@ -261,4 +258,180 @@ fn verify_named_create(images: &ImageStore, disk: &Path) {
         Some(KernelSource::Named(RELEASE_FIRECRACKER_KERNEL_NAME.into()))
     );
     drop(support);
+}
+
+#[cfg(feature = "testing")]
+mod embedded_catalog {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::path::PathBuf;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use std::thread;
+    use std::time::Duration;
+
+    const TAG: &str = "agent_sandbox-v99.0.0";
+
+    struct Server {
+        address: std::net::SocketAddr,
+        stop: Arc<AtomicBool>,
+        handle: Option<thread::JoinHandle<()>>,
+    }
+
+    impl Server {
+        fn start(directory: PathBuf, tag: &str) -> Self {
+            let listener = TcpListener::bind("127.0.0.1:0").expect("bind the release server");
+            listener
+                .set_nonblocking(true)
+                .expect("set the listener non-blocking");
+            let address = listener.local_addr().expect("read the server address");
+            let stop = Arc::new(AtomicBool::new(false));
+            let running = Arc::clone(&stop);
+            let prefix = format!("/{tag}/");
+            let handle = thread::spawn(move || {
+                while !running.load(Ordering::SeqCst) {
+                    match listener.accept() {
+                        Ok((mut stream, _)) => {
+                            let mut request = [0u8; 2048];
+                            let Ok(read) = stream.read(&mut request) else {
+                                continue;
+                            };
+                            let text = String::from_utf8_lossy(&request[..read]);
+                            let path = text.split_whitespace().nth(1).unwrap_or("/");
+                            let body = if path.starts_with(&prefix) {
+                                let name = path.rsplit('/').next().unwrap_or_default();
+                                std::fs::read(directory.join(name)).unwrap_or_default()
+                            } else {
+                                Vec::new()
+                            };
+                            let status = if body.is_empty() {
+                                "404 Not Found"
+                            } else {
+                                "200 OK"
+                            };
+                            let head = format!(
+                                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                                body.len()
+                            );
+                            let _ = stream.write_all(head.as_bytes());
+                            let _ = stream.write_all(&body);
+                            let _ = stream.flush();
+                        }
+                        Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {
+                            thread::sleep(Duration::from_millis(2));
+                        }
+                        Err(_) => break,
+                    }
+                }
+            });
+            Self {
+                address,
+                stop,
+                handle: Some(handle),
+            }
+        }
+
+        fn root(&self) -> String {
+            format!("http://{}", self.address)
+        }
+    }
+
+    impl Drop for Server {
+        fn drop(&mut self) {
+            self.stop.store(true, Ordering::SeqCst);
+            if let Some(handle) = self.handle.take() {
+                let _ = handle.join();
+            }
+        }
+    }
+
+    fn fixture() -> (Directory, Vec<u8>, SandboxHost, Ctx) {
+        let ctx = Ctx::host();
+        let directory = Directory(
+            std::env::temp_dir().join(format!("ewe-embedded-{}", SandboxId::generate(&ctx))),
+        );
+        std::fs::create_dir(&directory.0).expect("create the embedded fixture directory");
+        let (catalog, _) = release_fixture(&directory.0, b"embedded kernel", "6.1.155");
+        let bytes = std::fs::read(catalog).expect("read the embedded catalog");
+        let host = SandboxHost::native(HostConfig {
+            cache_dir: directory.0.join("cache"),
+            ..HostConfig::default()
+        });
+        ctx.store(host.clone());
+        ctx.store(
+            foundation_sandbox::native::host::native_host_file_system()
+                .expect("open fixture filesystem"),
+        );
+        (directory, bytes, host, ctx)
+    }
+
+    #[test]
+    fn embedded_catalog_caches_and_installs_the_matching_archives() {
+        let (directory, bytes, host, ctx) = fixture();
+        let images = ImageStore::new(ctx.clone(), host.clone());
+        crate::pool::block_on(images.initialize()).expect("the image store opens");
+        let server = Server::start(directory.0.clone(), TAG);
+        let store =
+            ArtifactStore::new(ctx, host.config.cache_dir.clone()).with_release_root(server.root());
+        let source = ReleaseSource::EmbeddedCatalog {
+            tag: TAG.into(),
+            bytes: bytes.clone(),
+        };
+        crate::pool::block_on(store.cache_release_catalog(&source, Some(TAG)))
+            .expect("cache the embedded catalog");
+        let cached = std::fs::read(
+            host.config
+                .cache_dir
+                .join("verified-release/sandbox-release-catalog.json"),
+        )
+        .expect("read the cached catalog");
+        assert_eq!(cached, bytes);
+        crate::pool::block_on(store.install_release(
+            &source,
+            Some(TAG),
+            &[KernelDriver::Firecracker],
+        ))
+        .expect("install the embedded release");
+        let kernel = crate::pool::block_on(store.named_kernel(
+            RELEASE_FIRECRACKER_KERNEL_NAME,
+            KernelDriver::Firecracker,
+            GuestArch::host(),
+        ))
+        .expect("read the named kernel")
+        .expect("the kernel name is present")
+        .0;
+        assert_eq!(
+            std::fs::read(kernel).expect("read the installed kernel"),
+            b"embedded kernel"
+        );
+        assert!(
+            crate::pool::block_on(
+                store.release_catalog(Some("agent_sandbox-v0.0.1"), Some(bytes.as_slice()))
+            )
+            .is_err(),
+            "a wrong expected tag must fail"
+        );
+    }
+
+    #[test]
+    fn release_catalog_uses_embedded_bytes_before_the_first_installation() {
+        let (_directory, bytes, host, ctx) = fixture();
+        let store = ArtifactStore::new(ctx, host.config.cache_dir.clone());
+        let catalog =
+            crate::pool::block_on(store.release_catalog(Some(TAG), Some(bytes.as_slice())))
+                .expect("read the embedded catalog");
+        assert_eq!(catalog.release_tag, TAG);
+        assert!(
+            crate::pool::block_on(
+                store.release_catalog(Some("agent_sandbox-v0.0.1"), Some(bytes.as_slice()))
+            )
+            .is_err(),
+            "a wrong expected tag must fail"
+        );
+        assert!(
+            crate::pool::block_on(store.release_catalog(Some(TAG), None)).is_err(),
+            "a missing catalog must fail"
+        );
+    }
 }
