@@ -1907,3 +1907,12 @@ These live requests used the existing email entries. The test fixture covers con
 ## Sandbox Cargo features
 
 The Cargo feature audit removes 28 unused switches and 44 implied conditions. Seven representative build profiles pass on Linux. See [the feature inventory](feature-gates.md).
+
+### Database host storage
+
+The client host registry and credential store now have a database adapter.
+`DatabaseHostRegistry` and `DatabaseHostCredentials` use `foundation_db::DoSql`.
+One contract test runs against the file adapter and the database adapter.
+Registration, enrollment, and WireGuard enrollment accept supplied stores.
+The native command still selects the file stores at startup.
+CI runs the `host-registry-db-tests` feature on each operating system.
