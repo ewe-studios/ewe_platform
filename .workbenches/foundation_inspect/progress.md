@@ -2,6 +2,13 @@
 
 The [approved specification](../../specifications/runtime-design-checks.md) defines the inspection contracts.
 
+## Android device evidence
+
+- The device host fixture exposes named controls for the greeting and refresh button.
+- The Android emulator reports `hello` and then `hello after refresh` in the same focused window.
+- Both reports preserve the measured greeting bounds. Both full-display captures use 1080 by 2400 pixels.
+- The local evidence directory `.artefacts/android-inspection/` holds the reports, screenshots, and raw accessibility data.
+
 ## Implemented and checked locally
 
 - Four shared skipped-heading examples pass through the direct JavaScript evaluator.

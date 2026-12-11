@@ -1,5 +1,13 @@
 # Foundation Inspect learnings
 
+## Android device evidence
+
+- The Android accessibility report supplies named control text and bounds in screen pixels.
+- Read the focused window identity before and after capture to detect a window change.
+- A full-width text control keeps its measured bounds when the greeting text changes.
+- The display capture includes system content outside the selected application window.
+- The accessibility dump can temporarily return no root node after a tap. A new dump can recover.
+
 ## Skipped heading
 
 - The source rule uses an ordered heading list and each heading's nearest footer identity.
