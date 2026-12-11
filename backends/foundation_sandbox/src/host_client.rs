@@ -49,8 +49,9 @@ pub(crate) use operations::probe_timeout;
 
 #[cfg(feature = "control")]
 pub use operations::{
-    HostCredentials, HostEndpoint, HostRegistration, HostRegistry, HostSession, HostTransport,
-    NamedHostClient, NamedHostServices, NativeTlsTrust, RegisteredHost, WireGuardRoute,
+    HostCredentialStore, HostCredentials, HostEndpoint, HostRegistration, HostRegistry,
+    HostSession, HostTransport, NamedHostClient, NamedHostServices, NativeTlsTrust,
+    PersonalHostSelection, RegisteredHost, WireGuardRoute,
 };
 
 #[cfg(all(
@@ -60,7 +61,7 @@ pub use operations::{
 pub(crate) mod https;
 
 #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
-pub use https::{NativeHttpsRegistration, connect_native_https_host, register_native_https_host};
+pub use https::{connect_native_https_host, register_native_https_host, NativeHttpsRegistration};
 
 #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
 pub(crate) mod enrollment;
@@ -219,6 +220,12 @@ pub enum NamedHostError {
         /// The requested host name.
         name: HostName,
     },
+    /// More than one personal host or sign-in matches the selection.
+    #[display("host {name} has multiple registrations; select its owner and signed-in email")]
+    AmbiguousHost {
+        /// The ambiguous registration name.
+        name: HostName,
+    },
     /// A registered host already uses this name.
     #[display("host {name} is already registered")]
     HostConflict {
@@ -234,6 +241,19 @@ pub enum NamedHostError {
     /// A credential could not be read.
     #[display("the host credential could not be read")]
     CredentialFailure,
+    /// Another caller replaced the selected credential during this operation.
+    #[display("the saved host credential changed; retry with the current registration")]
+    CredentialChanged,
+    /// The saved sign-in lacks a usable refresh credential for the verified identity.
+    #[display(
+        "the Cloudflare Access sign-in cannot be renewed; register this host again to sign in"
+    )]
+    PersonalSignInRequired,
+    /// The legacy bearer registration must complete Access enrollment.
+    #[display(
+        "this Cloudflare host uses a legacy bearer; register its endpoint with Cloudflare Access"
+    )]
+    AccessEnrollmentRequired,
     /// The enrollment invitation is malformed, expired, or untrusted.
     #[display("the enrollment invitation is invalid or expired")]
     InvalidEnrollmentInvitation,
@@ -320,3 +340,13 @@ pub fn resolve_sandbox_route<'a>(
 
 #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
 pub mod managed_oauth;
+
+#[cfg(all(feature = "control", feature = "managed-oauth"))]
+pub mod personal_access;
+
+#[cfg(all(
+    not(target_family = "wasm"),
+    any(feature = "deploy-cloudflare-cli", feature = "native-lan")
+))]
+/// Identify native requests to the Cloudflare Worker edge.
+pub(crate) const CLOUDFLARE_USER_AGENT: &str = concat!("ewe_sandbox/", env!("CARGO_PKG_VERSION"));

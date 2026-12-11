@@ -1415,3 +1415,65 @@ Several Linux profiles run the real Firecracker artifact test in fresh processes
 A fast prefix does not guarantee that a complete transfer fits the command budget.
 Reuse the verified bytes across profiles in a private test directory.
 Check the pinned length and digest each time a test reads the reused file.
+
+### A feature dependency can make the Rustls default ambiguous
+
+A downstream application can enable two providers through feature unification.
+A constructor without an explicit provider can panic before it handles certificate data.
+Keep the caller's installed provider, or select the repository's configured provider.
+The linked release uses a separate lock and has its own Rustls feature edges.
+
+### Windows Worker cleanup timeout
+
+The complete operator profile passed the publication and cleanup test.
+The same unchanged test timed out when it ran alone.
+The wrong-project request can time out, so a general error assertion does not prove the intended permission check.
+The instrumented authorized request reached the provider and issued the expected delete operation.
+The client still timed out before it received the response.
+
+### Repeat the Linux package profiles with a verified fixture cache
+
+The test-only cache avoids download delays between profiles.
+The first fetch took 13.93 seconds. A second process reused the bytes in 1.20 seconds.
+The required network check used a separate cache and verified a fresh download in 9.42 seconds.
+The complete Linux runner returned success.
+Hosted jobs still supply native macOS and Windows tests and installed release archive boot.
+See [issue #1897](https://github.com/ewe-studios/ewe_platform/issues/1897).
+
+### Private header tracing
+
+A redacted header summary cannot protect raw lines logged during parsing.
+The parser now logs the validated field name. The server reader logs the number of headers.
+A captured trace test covers parsing in both directions.
+
+### Windows publication transport
+
+The old cleanup assertion accepted any error, including a timeout.
+A completed chunked response left four delimiter bytes on the connection.
+The next request read them as an empty status line.
+Draining the socket masked those bytes and waited three seconds on a complete response.
+The chunk reader now consumes the delimiters, and a complete response can return directly to the pool.
+The client drives streaming request input while the transport sends it.
+The server uses elapsed time when it waits for the first body byte.
+
+The Windows launcher called an undefined disk check when it found existing storage.
+The launcher moved the original guest disk to backup and started a fresh installation.
+The QEMU image provides `hasDisk`. All three checks now use this function.
+
+The entropy guard matches four dependency names and their import paths.
+It misses identifiers that allocate entropy internally, such as `Uuid::new_v4`.
+It also misses `fastrand` in a crate that it scans.
+The compact byte-fill helper returns errors, but the nonce helper still assumes success.
+
+PowerShell can return multiple applications for one name when the command specifies an application type.
+A process start request needs one executable path.
+Check for duplicate executable names when testing Windows provisioning.
+
+Windows starts the Secure Shell service before provisioning installs the toolchain.
+The guest passes inventory in the installer shell. A new remote command can still inherit an old process path.
+Refresh the provisioned machine paths and tool settings before running each build script.
+
+Windows Vulkan builds exposed two independent failures in the nested shader generator.
+The Visual Studio generator started installation before configuration created the install script.
+With Ninja and a long target directory, the compiler tried to write a 262-character debug filename.
+A short shared target and Ninja passed the full native example build.

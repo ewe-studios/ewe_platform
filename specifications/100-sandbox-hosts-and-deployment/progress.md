@@ -1743,3 +1743,131 @@ Strict Auth lint accepts the assertion type binding.
 The Cloudflare demo lock records the Worker's direct Auth dependency.
 The Linux installer profile passes its boundary scan and all 172 profile tests.
 [#1903](https://github.com/ewe-studios/ewe_platform/issues/1903)
+
+### Native Windows Managed OAuth and sandbox checks
+
+Dark Tower booted a disposable Windows Server 2022 guest with the published platform launcher.
+Rust reported the native `x86_64-pc-windows-msvc` host at revision `dc2425b8b3769b9cada00c7d293f8a0e5200fca9`.
+All seven Windows sandbox test profiles passed.
+
+| Features | Passed tests in the main integration target |
+|---|---:|
+| Defaults | 70 |
+| `testing` | 182 |
+| `cli,testing` | 205 |
+| `operator-cli,testing` | 288 |
+| `installer` | 100 |
+| `cloudflare,testing` | 314 |
+| `deployment-registry-files,deployment-registry-db-tests` | 78 |
+
+The separate native Managed Open Authorization (OAuth) run passed all three contract tests.
+The loopback case rejected the wrong host and state before it accepted the expected callback.
+The test used an injected browser and provider.
+An actual Cloudflare Access browser sign-in remains open.
+The guest did not use the hosted account-provisioning precondition.
+The [published launcher tag](https://hub.docker.com/r/ewestudios/ewe-platform-ci-windows/tags?name=hash-ead932daaece8b88c323) matches the exact Tower manifest.
+
+### Preset execution architectures
+
+The version 4 catalog requires both Linux architectures for Docker and Firecracker.
+Cloudflare Containers requires Linux x86-64.
+Catalog validation rejects a missing supported row and a Cloudflare Arm64 row.
+The eight release tests and two producer task tests pass.
+The version 3 operator release continues to use its guest and kernel catalog.
+The version 4 preset assets remain staged.
+See [issue #1884](https://github.com/ewe-studios/ewe_platform/issues/1884).
+
+### Attach the preset release archives
+
+The attachment task reads the validated version 4 catalog.
+It checks each guest disk, kernel and Worker module archive and its checksum file.
+The release tools tests cover missing checksums, digest mismatches and unlisted files.
+A local publication simulation attached all 38 files for five preset rows.
+The files included four previously built operator packages and the prepared preset archives.
+The version 3 operator release uses its existing attachment set.
+The public preset registry references and publication remain pending.
+See [issue #1889](https://github.com/ewe-studios/ewe_platform/issues/1889).
+
+### Personal Worker live provisioning and client discovery
+
+The ordinary command creates a disposable Worker, container, and Access application.
+Provider readback confirms the immutable Worker destination and one exact initial email policy.
+The original client receives HTTP status 403 and Cloudflare error 1010 before Access discovery.
+The operator now identifies its Cloudflare requests with its product name and version.
+The same endpoint returns the Managed OAuth challenge and matching protected-resource metadata.
+The repaired client completes dynamic registration and opens the system browser.
+The first callback window expires before the client can save a credential.
+Two authenticated deployments and the ordinary workload lifecycle still need hosted verification.
+[#1909](https://github.com/ewe-studios/ewe_platform/issues/1909)
+Provider readback confirms that the Worker, Access application, container, and registry image are absent.
+The test removes its local private files. It saves no browser grant.
+The exact source passes strict Linux lint and all three Managed OAuth tests.
+
+### Personal Worker browser sign-in retry
+
+The operator on Dark Tower opened Cloudflare Access in the Mac browser.
+The operator completed sign-in and saved the host as `personal-test`.
+A new operator process ran `ewe_sandbox list --host personal-test` and returned an empty list.
+An anonymous request to the same List operation received status 401 and an Access challenge.
+Cloudflare reported one email policy for the selected Worker.
+After cleanup, Cloudflare returned status 404 for that Worker.
+The test found zero matching Access applications, containers, or registry images.
+The test removed its saved host credential and browser callback request.
+This run covered one identity and one Worker. Two-Worker isolation and the workload lifecycle remain open.
+
+### Windows Worker module uploads
+
+Native Windows passed a module upload that continued for more than six seconds.
+A stalled source returned its idle error. An active source also stopped at its configured total deadline.
+See [issue 1926](https://github.com/ewe-studios/ewe_platform/issues/1926).
+
+### Feature 06 second program preset
+
+The version 5 catalog declares a project file, command arguments, and a port.
+The preview client and host check the same program recipe before activation.
+Dark Tower used the existing Python identity service and a digest-pinned Docker image.
+Both the command selector and the versioned Sandboxfile returned `service-preset` through the saved service route.
+The second deployment retained the first sandbox identifier. The operator removed the sandbox after verification.
+The public 0.0.9 catalog contains the standard guest images and kernels.
+The prepared preset catalog remains separate.
+[Program guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-program-preset.md)
+
+### Personal Worker email grant
+
+The operator added a second exact email to one live personal Worker. A repeated grant left the complete policy unchanged.
+The application kept its original user and restrictions. Cloudflare recorded separate allowed logins under both users.
+The second user completed browser sign-in with an empty client registry. A fresh client process listed sandboxes on the protected Worker.
+The shared project registry serializes administrative writes. Independently copied registries still require coordination.
+Both users created a container sandbox, ran a command, and received their own expected output.
+Both users stopped their sandbox. The protected list then returned zero entries.
+The deployment allowed one running container, so the checks ran in sequence.
+Issue #1935 tracks concurrent writes from independently copied registries.
+
+### Personal Cloudflare grants and credential storage
+
+The library verifies the signed caller email and computes the personal host key.
+On Linux, two concurrent grant requests retained both emails.
+After an interrupted provider update, a new coordinator recovered the pending grant.
+A native credential store rejected stale replacements and removals.
+The hosted grant route and independent client sign-ins still need a live test.
+
+### Personal host registration and renewal
+
+An independent memory registry and credential store completed sign-in and renewal on Linux.
+A failed second renewal preserved the last sign-in and the host record.
+The native registry separated two owners with the same name and a guest with access to both hosts.
+Both command forms rejected an insecure endpoint and an obsolete bearer-token option.
+The runtime check built the Worker for WebAssembly. Hosted provisioning, legacy receipt recovery, and coordinated remote policy edits still need verification.
+
+### Legacy registration and the grant provider
+
+A native migration test verified the original Worker identity before adopting the new registration. The sandbox route remained available.
+The Access policy client builds for WebAssembly. Three Linux tests confirmed policy preservation, application ownership, and repeat grants.
+The generated client also builds for WebAssembly after the repair in issue #1944.
+
+### Select an owner for a named host
+
+The operator accepts `--host-owner` and `--host-user` for named sandbox operations.
+Two Linux routing tests pass on Dark Tower.
+Two simulated control planes each create a sandbox named `build` under the same host name.
+Stopping one sandbox preserves the other route. The test uses separate host credentials.

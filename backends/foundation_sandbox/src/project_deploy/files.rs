@@ -280,7 +280,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
             .await
     }
 
-    async fn write_record_bytes(
+    pub(crate) async fn write_record_bytes(
         &self,
         directory: &str,
         name: &str,

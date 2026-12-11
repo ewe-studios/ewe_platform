@@ -1211,3 +1211,85 @@ The initial policy address stays with Access. It is absent from the Worker confi
 The Cloudflare deployment adapters use the same configured boot budget for provider requests.
 Reusing its native setup keeps the command interface and the provider budget separate.
 A standalone demo lock needs the same direct dependency edges as its Worker manifest.
+
+### Select preset artifacts for the execution platform
+
+The catalog must match the architecture that runs the preset.
+Cloudflare uses Linux x86-64 regardless of the client platform.
+Docker and Firecracker still require an exact architecture match.
+See [Cloudflare image requirements](https://developers.cloudflare.com/containers/get-started/#the-container-image).
+
+### Use one archive list for the catalog and attachment tasks
+
+Firecracker preset rows reference their disk and kernel archives.
+Cloudflare rows reference the Worker module archive and a registry image.
+The archive checks use the same artifact list in catalog generation and attachment.
+The local simulation checked uploaded digests for each file and its checksum file.
+
+### Identify the native Cloudflare client
+
+The Workers edge applies Browser Integrity Check before it sends a Managed OAuth challenge.
+A default client receives HTTP status 403 with error 1010.
+The same application returns status 401 and its resource metadata with a product user agent.
+The operator sends that identity during discovery, grant renewal, and authenticated Worker requests.
+The application and its Access policy do not change.
+[Cloudflare error 1010](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/error-1010/)
+
+### Verify the saved personal Worker credential
+
+Start a fresh operator process after browser sign-in to test the saved credential.
+Send an anonymous request to the same List operation to confirm the access policy.
+The registered client received an empty list. The anonymous client received status 401.
+The browser can run on the Mac while the operator runs on Dark Tower.
+Forward only the browser callback port to the operator during sign-in.
+
+### Windows module upload readiness
+
+Windows sockets can report that a read would block between module chunks.
+The native server now waits on its configured asynchronous timer before the next socket read.
+The sender checks source inactivity before it sends another chunk.
+This preserves the idle error when the authority closes a stalled request.
+The whole publication still has a separate deadline.
+
+### Select a program preset from the installed release
+
+The original resolver accepted one service name and one agent manifest.
+A plain Python program exposed that restriction.
+A trusted catalog row now supplies the startup arguments and the allowed project file.
+The host compares the client row with its own catalog.
+The host also verifies the file checksum, port, and arguments before starting the program.
+The client selects a usable driver that has a compatible catalog row.
+An explicit image tag remains available for projects that use their own base image.
+
+### Verify the enrolled user
+
+A successful sandbox list proves that Access accepted a credential. It does not identify the browser account.
+Match the allowed login against the exact Access application, intended email, and callback time.
+An isolated browser profile and separate client directory allowed the second user to choose their own account.
+Cloudflare accepted a policy update with a stale conditional request header. Use one authoritative registry for grants.
+
+### Recover after the provider accepts a grant
+
+A provider can accept an email before its response reaches the Worker.
+Persist the email before the request. On restart, verify or repeat that update before accepting the next grant.
+A private sign-in can also change while a client waits for a renewal response.
+The credential store compares the saved value before replacing or removing it. A stale request preserves the latest sign-in.
+
+### Distinguish an owner from a signed-in guest
+
+Cloudflare verifies a user's email for one Access application.
+The protected Worker supplies the owner binding. Both emails differ when a guest accepts an invitation.
+Compare the host key, signed-in email, application identifier, and audience before saving a renewed credential.
+The same test can inject a memory credential store. A file path in the OAuth exchange would prevent that substitution.
+
+### Upgrade a legacy host record
+
+A new sign-in must prove the same Worker endpoint and control-plane identity before migrating a name-only record.
+Publish the verified registration index after saving the scoped record. A failed identity check preserves the original route.
+The Worker can reuse the native policy client after its generated dependencies build for WebAssembly.
+
+### Select saved routes by host identity
+
+Two owners can use the same host name and sandbox name.
+Select the saved routes by both host name and verified host identity before resolving the sandbox.
+A host name alone cannot distinguish these routes.

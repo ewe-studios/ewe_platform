@@ -295,3 +295,11 @@ The package build can use Cargo to build release artifacts.
 The installed runtime check uses the packaged binary and the verified catalog.
 An isolated host check masks Cargo and rustup before it installs either runtime.
 Both drivers and a sandbox image build work with staged release artifacts in that environment.
+
+## Public release catalog and jailed startup
+
+The stable Linux package linked Firecracker from source.
+Its matching jailer started the monitor from an administrator-owned install directory.
+The public catalog checksum was `fd9f6e749db32ff93c2fc848a50f5abd6c6a4b842c15cb9f9ec6bccc0287eb89`.
+The catalog contained four guest images and four kernel entries. It contained no workload presets.
+[Release assets](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.9)

@@ -430,9 +430,13 @@ pub(super) fn package<F: VfsFileSystem, T: VfsFileSystem>(
                 .preset
                 .as_ref()
                 .ok_or_else(|| invalid("a preset archive requires a verified catalog selection"))?;
-            let configuration = preset_manifest(fs, project)?;
-            if crate::shared::preset_startup::PresetStartup::read(&configuration)
-                .map_err(io::Error::other)?
+            let member = crate::shared::preset_startup::project_member(&preset.entry);
+            let configuration = preset_manifest(fs, project, member)?;
+            if crate::shared::preset_startup::PresetStartup::for_entry(
+                &preset.entry,
+                &configuration,
+            )
+            .map_err(io::Error::other)?
                 != preset.startup
             {
                 return Err(invalid("the preset configuration changed after preflight"));
@@ -446,7 +450,7 @@ pub(super) fn package<F: VfsFileSystem, T: VfsFileSystem>(
             )?;
             append(
                 &mut tar,
-                crate::shared::preset_startup::MANIFEST_NAME,
+                member,
                 configuration.len() as u64,
                 configuration.as_slice(),
             )?;
@@ -644,8 +648,12 @@ pub(super) fn program_arch<F: VfsFileSystem>(
     ))
 }
 
-pub(super) fn preset_manifest<F: VfsFileSystem>(fs: &F, project: &Path) -> io::Result<Vec<u8>> {
-    let file = source_path(&project.join(crate::shared::preset_startup::MANIFEST_NAME))?;
+pub(super) fn preset_manifest<F: VfsFileSystem>(
+    fs: &F,
+    project: &Path,
+    member: &str,
+) -> io::Result<Vec<u8>> {
+    let file = source_path(&project.join(member))?;
     read_text(fs, &file, BuildLimits::default().max_file_bytes)
 }
 
@@ -664,14 +672,15 @@ pub(super) fn preset_base<F: VfsFileSystem>(fs: &F, project: &Path) -> io::Resul
     let bytes = read_text(fs, &file, BuildLimits::default().max_file_bytes)?;
     let content = std::str::from_utf8(&bytes).map_err(io::Error::other)?;
     let recipe = Sandboxfile::parse(content).map_err(io::Error::other)?;
-    let Some(StepKind::From(BaseRef::Image(ImageRef::Tag(base)))) =
-        recipe.steps.first().map(|step| &step.kind)
-    else {
-        return Ok(None);
+    let base = match recipe.steps.first().map(|step| &step.kind) {
+        Some(StepKind::From(BaseRef::Preset(base))) => base,
+        Some(StepKind::From(BaseRef::Image(ImageRef::Tag(base))))
+            if base.starts_with("ewe/agent-rpc:") =>
+        {
+            base
+        }
+        _ => return Ok(None),
     };
-    if foundation_sandbox_release::preset::PresetReference::versioned_base(base).is_none() {
-        return Ok(None);
-    }
     if recipe.steps.len() != 1 {
         return Err(invalid(
             "a preset service recipe uses its catalog startup and authored manifest",

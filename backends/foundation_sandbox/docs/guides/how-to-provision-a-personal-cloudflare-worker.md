@@ -75,3 +75,55 @@ The email on the provision command seeds the initial exact allow policy.
 Repeat the command from the same project to reuse the recorded deployment.
 Change who can connect in the Cloudflare Access dashboard.
 Redeploy preserves the dashboard policy.
+
+## Give another user access
+
+From the project that owns the personal Worker, run the following command with its administrator credentials.
+
+```sh
+ewe_sandbox cloudflare grant --host personal-test --email teammate@example.com
+```
+
+The command checks the registered Worker and its Access application before updating the application policy.
+It keeps the existing allowed users and restrictions. Repeating the command for the same email leaves the policy unchanged.
+Use one project registry for administrative changes. Separate registry copies do not share its write lock.
+
+The invited user signs in from their device using the same Worker endpoint.
+
+```sh
+ewe_sandbox hosts add cloudflare personal-test --endpoint https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev
+ewe_sandbox list --host personal-test
+```
+
+Select the invited email in the browser.
+
+## Register the Worker from another device
+
+Use the registered name and the Worker's HTTPS address. The command opens Cloudflare Access in your browser.
+
+```sh
+ewe_sandbox cloudflare add personal-test --endpoint https://YOUR-WORKER.YOUR-SUBDOMAIN.workers.dev
+ewe_sandbox cloudflare refresh --host personal-test
+ewe_sandbox list --host personal-test
+```
+
+The client stores your private sign-in separately from the host record.
+If the name matches several registrations, specify the owner and your signed-in email.
+
+```sh
+ewe_sandbox cloudflare refresh --host personal-test --owner owner@example.com --signed-in teammate@example.com
+```
+
+A failed renewal preserves the saved credential. If Access asks you to sign in again, repeat the registration command.
+
+Two owners can both register a Worker named `lab` in one client registry.
+Select the owner when you create, list, or stop sandboxes in that registry.
+
+```sh
+ewe_sandbox --host-owner alice@example.com create --host lab --name build
+ewe_sandbox --host-owner bob@example.com create --host lab --name build
+ewe_sandbox --host-owner alice@example.com list --host lab
+ewe_sandbox --host-owner bob@example.com stop --host lab --name build
+```
+
+Add `--host-user EMAIL` if you have several sign-ins to one owner's Worker.

@@ -234,3 +234,169 @@ Scenario: Another client supplies a redirect adapter
 Run the portable contract test on each supported build profile.
 Check the native adapters on all three operating systems.
 Record live sign-in evidence for each platform that completes the provider flow.
+
+## Proposed Cloudflare Access options
+
+Cloudflare Access remains the default for personal Worker deployments.
+Add `--no-cloudflare-access` to Cloudflare provisioning and registration.
+Direct mode uses the existing control-plane bearer token over a secure connection.
+Provisioning installs the secret before it exposes management operations.
+Registration accepts the matching private token file.
+Keep the account deployment token separate from the control-plane token.
+Direct mode needs neither an Access team nor an email address.
+Repeat deployment preserves the selected mode. Reject a mode change that could remove an existing policy.
+An Access error must never select direct mode automatically.
+
+The public library returns typed errors. The command prints the failed operation and a recovery step.
+Distinguish missing credentials, rejected credentials, account mismatch, and missing Access permissions when the provider identifies the cause.
+For an ambiguous denial, name the rejected operation and account selection check.
+Registration distinguishes an unreachable Worker, a sign-in timeout, an Access policy denial, and a rejected control-plane token.
+Keep credentials, callback addresses with query parameters, and authorization headers out of messages.
+
+### Acceptance examples
+
+- Given insufficient Access permissions, provisioning identifies the rejected Access operation and explains how to update the account token.
+- Given a restricted account token, direct deployment makes zero Access management requests.
+- Given a direct deployment, the registered client can list sandboxes with the correct control-plane token.
+- Given a missing or incorrect control-plane token, the Worker rejects the request.
+- Given an existing protected deployment, a failed update preserves its policy and its working route.
+- Given an existing host, registration uses only its endpoint and client credential.
+
+### Renew a Cloudflare Access credential
+
+Use `ewe_sandbox cloudflare refresh --host NAME` to renew the saved sign-in for one registered host.
+The public library loads the host registration and exchanges its saved refresh token with the registered issuer.
+Store the new credentials together after a successful exchange. Keep the existing registration on failure.
+If the issuer requires a new sign-in, explain how to sign in again.
+For a host with a private bearer token, explain how to replace that token.
+The command must never print a credential or change an account deployment token.
+
+Verify that renewal allows the next sandbox list request.
+Verify that a failed renewal preserves the saved host and leaves other hosts unchanged.
+
+### Grant access to one registered Worker
+
+Use `ewe_sandbox cloudflare grant --host NAME --email EMAIL`.
+Resolve the registered host to its account, Access application, and managed allow policy.
+Require an administrator credential for that account. A sandbox user's session alone cannot grant access.
+Fail before mutation if the host uses direct authentication or the application ownership is unclear.
+Add the exact email to the managed allow policy. Preserve existing users, restrictions, and other policies.
+Repeat grants succeed without duplicate entries. Prevent concurrent grants from discarding existing entries.
+Read back the policy after mutation. Report success only when the selected policy includes the email.
+The command calls the public library operation. It never requests or prints the invited user's sign-in token.
+
+Verify that the new user can sign in to the selected Worker through an independent client profile.
+Verify that the original user retains access and another Worker's policy remains unchanged.
+
+## Approved Cloudflare Access and grant coordination
+
+Require Cloudflare Access for personal Worker provisioning and registration.
+Remove the proposed direct mode. Existing direct registrations must enroll through Access before use.
+Keep account deployment credentials separate from client sign-in credentials.
+
+The public library returns typed errors. The command prints the failed operation and a recovery step.
+Distinguish missing credentials, rejected credentials, account mismatch, and missing Access permissions when the provider identifies the cause.
+For an ambiguous denial, name the rejected operation and account selection check.
+Registration distinguishes an unreachable Worker, a sign-in timeout, an Access policy denial, and an expired sign-in credential.
+Keep credentials, callback addresses with query parameters, and authorization headers out of messages.
+
+### Acceptance examples
+
+- Given insufficient Access permissions, provisioning identifies the rejected Access operation and explains how to update the account token.
+- Given an existing protected deployment, a failed update preserves its policy and its working route.
+- Given an existing host, registration uses only its endpoint and client credential.
+
+### Register a Cloudflare host
+
+Use `ewe_sandbox cloudflare add NAME --endpoint URL` as a short form of `ewe_sandbox hosts add cloudflare NAME --endpoint URL`.
+Both commands accept the same registration options and call the same public library operation.
+Both commands save the same host record and return the same errors.
+Test both forms against the same registration fixture.
+
+### Renew a Cloudflare Access credential
+
+Use `ewe_sandbox cloudflare refresh --host NAME` to renew the saved sign-in for one registered host.
+The public library loads the host registration and exchanges its saved refresh token with the registered issuer.
+Store the new credentials together after a successful exchange. Keep the existing registration on failure.
+If the issuer requires a new sign-in, explain how to sign in again.
+If a legacy registration uses a private bearer token, explain how to enroll through Access.
+If the host uses Access but has no saved refresh credential, return an error that asks the user to sign in again.
+Verify that both failures return a nonzero exit status and preserve stored credentials.
+The command must never print a credential or change an account deployment token.
+
+Verify that renewal allows the next sandbox list request.
+Verify that a failed renewal preserves the saved host and leaves other hosts unchanged.
+
+### Grant access to one registered Worker
+
+Use `ewe_sandbox cloudflare grant --host NAME --email EMAIL`.
+Resolve the registered host to its account, Access application, and managed allow policy.
+Require an administrator credential for that account. A sandbox user's session alone cannot grant access.
+Fail before mutation if the host uses direct authentication or the application ownership is unclear.
+Add the exact email to the managed allow policy. Preserve existing users, restrictions, and other policies.
+Repeat grants succeed without duplicate entries. Prevent concurrent grants from discarding existing entries.
+Read back the policy after mutation. Report success only when the selected policy includes the email.
+The command calls the public library operation. It never requests or prints the invited user's sign-in token.
+
+Verify that the new user can sign in to the selected Worker through an independent client profile.
+Verify that the original user retains access and another Worker's policy remains unchanged.
+
+### Personal host identity on the client and Cloudflare
+
+A personal host key contains the registered host name and the verified owner email.
+Here, the host name is the registration name, such as `personal`.
+Both sides use the same versioned encoding with a byte length for each field.
+Use Secure Hash Algorithm 256 (SHA-256) on that encoding.
+The native client stores each personal host record and credential reference under a directory named for the digest.
+Within the selected Cloudflare account, bind that key to one Worker and its sandbox resources.
+Store the full key with the record. Compare it before reuse, update, or deletion.
+Reject an occupied path or provider name if ownership differs. Preserve the existing record.
+Reserve each key atomically. Repeated provisioning of the same key returns the same owned Worker.
+An existing name-only record needs verified ownership before migration.
+An explicit guest grant does not transfer deployment ownership.
+
+Verify two owners using the same host name, account, and client configuration directory.
+Each owner creates a sandbox with the same name and receives only their own sandbox from their personal host.
+Verify that concurrent provisioning cannot overwrite either registration.
+Inject a digest collision and verify that neither side changes the other owner's resources.
+
+### Explicit invitations and credential renewal
+
+An owner can explicitly invite another email to their Worker.
+The invitation keeps the original owner and Worker identity.
+Under that host's grant directory, store a map keyed by grantee email.
+Each grant updates only the selected entry. Repeat grants preserve other entries.
+Store permission records separately from private client tokens.
+Each client profile scopes its credential reference to the verified sign-in identity and the immutable Access application identity.
+Renewal resolves the selected host and signed-in email to exactly one credential.
+Replace that credential atomically after checking the issuer and application.
+If the host selection is ambiguous, ask the caller to select the intended registration before renewal.
+Route grant requests from every client through the selected Worker.
+Use one durable coordinator per managed Access policy within that Worker.
+Verify the caller has grant authority for this Worker before accepting a change.
+An invitation alone does not authorize the grantee to change permissions.
+Serialize the complete read, update, and verification sequence for requests to the same policy.
+Keep unrelated Workers independent. Never expose provider credentials to a grantee.
+Persist pending operations and reconcile the provider state after an interrupted update.
+A retry must preserve other grants and restrictions.
+Report success only after provider readback confirms the change.
+This guarantee covers grant requests routed through the coordinator.
+Independent dashboard edits bypass the coordinator.
+
+Verify that Alex can own one Worker and accept an invitation to another.
+Refresh Alex's session for the invited Worker. Verify that Alex's personal session and the owner's session still work.
+Verify that simultaneous invitations retain both new entries in storage and in the remote policy.
+
+### Supply host storage and credential storage independently
+
+Each host application supplies its host registry and its credential store.
+The native command selects the virtual filesystem implementations at startup.
+A database-backed application can select a database registry and a separate protected credential store.
+Host records contain opaque credential references. Only the credential store handles private credential data.
+Registration, sign-in, renewal, and credential removal use the supplied interfaces throughout.
+The credential interface supports storage, lookup, conditional replacement, and removal.
+Renewal preserves the credential scope for the signed-in identity and the Access application.
+A failed or stale update must preserve the last valid credential.
+Keep provider sign-in and token exchange separate from persistence.
+Verify sign-in and renewal with a replacement credential backend and no native filesystem.
+Run the same credential lifecycle checks with native file storage.

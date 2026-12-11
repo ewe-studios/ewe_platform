@@ -22,10 +22,12 @@ pub mod image_reference;
 pub mod images;
 pub mod krun_config;
 pub mod limits;
+pub mod listen;
 /// Shared Cloudflare Access OAuth protocol.
 #[cfg(feature = "managed-oauth")]
 pub mod managed_oauth;
-pub mod listen;
+/// Identity of a personal Cloudflare host and its authenticated client.
+pub mod personal_host;
 pub mod platform;
 pub use foundation_sandbox_release as release_catalog;
 pub use foundation_sandbox_release::release_name;

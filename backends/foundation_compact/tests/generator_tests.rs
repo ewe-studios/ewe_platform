@@ -2,23 +2,22 @@
 
 use std::cell;
 
-use foundation_compact::ids::{Generator, Id, RandSource, StdSystemTime, TimeSource};
-use foundation_compact::rng::Rng;
+use foundation_compact::ids::{Generator, Id, RandSource, TimeSource};
+use foundation_compact::rng::{Rng, SeedableRng, SmallRng};
 
 fn new_rand_source() -> impl RandSource {
-    struct MockRandSource;
+    struct MockRandSource(SmallRng);
     impl RandSource for MockRandSource {
         fn next_u32(&mut self) -> u32 {
-            use Rng;
-            foundation_compact::rng::rng().next_u32()
+            self.0.next_u32()
         }
     }
-    MockRandSource
+    MockRandSource(SmallRng::seed_from_u64(0))
 }
 
 fn new_time_source() -> impl TimeSource {
     #[cfg(feature = "std")]
-    return StdSystemTime;
+    return foundation_compact::ids::StdSystemTime;
 
     #[cfg(not(feature = "std"))]
     {

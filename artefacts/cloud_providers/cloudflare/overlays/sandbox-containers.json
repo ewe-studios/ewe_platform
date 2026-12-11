@@ -107,6 +107,154 @@
             }
           }
         }
+      },
+      "/accounts/{account_id}/containers/applications/{application_id}/rollouts": {
+        "post": {
+          "operationId": "publicCreateSandboxRollout",
+          "summary": "Start an application rollout.",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "account_id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "in": "path",
+              "name": "application_id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "tags": [
+            "Containers"
+          ],
+          "security": [
+            {
+              "api_token": []
+            }
+          ],
+          "responses": {
+            "201": {
+              "description": "Rollout state.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/cc_SandboxRolloutResponse"
+                  }
+                }
+              }
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/cc_SandboxRolloutRequest"
+                }
+              }
+            }
+          }
+        },
+        "get": {
+          "operationId": "publicListSandboxRollouts",
+          "summary": "Read application rollout state.",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "account_id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "in": "path",
+              "name": "application_id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "tags": [
+            "Containers"
+          ],
+          "security": [
+            {
+              "api_token": []
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Rollout state.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/cc_SandboxRolloutListResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/accounts/{account_id}/containers/applications/{application_id}/rollouts/{rollout_id}": {
+        "get": {
+          "operationId": "publicGetSandboxRollout",
+          "summary": "Read application rollout state.",
+          "parameters": [
+            {
+              "in": "path",
+              "name": "account_id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "in": "path",
+              "name": "application_id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            },
+            {
+              "in": "path",
+              "name": "rollout_id",
+              "required": true,
+              "schema": {
+                "type": "string"
+              }
+            }
+          ],
+          "tags": [
+            "Containers"
+          ],
+          "security": [
+            {
+              "api_token": []
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "Rollout state.",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/cc_SandboxRolloutResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
     "components": {
@@ -227,13 +375,16 @@
             "instance_type": null,
             "durable_object": null,
             "configuration": {
-              "$ref": "#/components/schemas/cc_SandboxApplicationConfiguration"
+              "$ref": "#/components/schemas/cc_SandboxStoredConfiguration"
             },
             "durable_objects": {
               "$ref": "#/components/schemas/cc_DurableObjectsConfigurationNamespaceId"
             },
             "health": {
               "$ref": "#/components/schemas/cc_ApplicationHealth"
+            },
+            "scheduling_policy": {
+              "type": "string"
             }
           },
           "required": [
@@ -308,6 +459,106 @@
             },
             "percentage": {
               "type": "number"
+            }
+          }
+        },
+        "cc_SandboxRolloutRequest": {
+          "type": "object",
+          "properties": {
+            "description": {
+              "type": "string"
+            },
+            "strategy": {
+              "type": "string",
+              "enum": [
+                "rolling",
+                "new_instances"
+              ]
+            },
+            "step_percentage": {
+              "type": "integer"
+            },
+            "target_configuration": {
+              "$ref": "#/components/schemas/cc_SandboxApplicationConfiguration"
+            }
+          },
+          "required": [
+            "description",
+            "strategy",
+            "target_configuration"
+          ]
+        },
+        "cc_SandboxRollout": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "status": {
+              "type": "string"
+            },
+            "target_configuration": {
+              "$ref": "#/components/schemas/cc_SandboxApplicationConfiguration"
+            }
+          },
+          "required": [
+            "id",
+            "status"
+          ]
+        },
+        "cc_SandboxRolloutResponse": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "$ref": "#/components/schemas/cc_SandboxRollout"
+            }
+          },
+          "required": [
+            "result"
+          ]
+        },
+        "cc_SandboxRolloutListResponse": {
+          "type": "object",
+          "properties": {
+            "result": {
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/cc_SandboxRollout"
+              }
+            }
+          },
+          "required": [
+            "result"
+          ]
+        },
+        "cc_SandboxStoredConfiguration": {
+          "type": "object",
+          "required": [
+            "image"
+          ],
+          "properties": {
+            "image": {
+              "$ref": "#/components/schemas/cc_Image"
+            },
+            "instance_type": {
+              "$ref": "#/components/schemas/cc_InstanceType"
+            },
+            "memory_mib": {
+              "type": "integer"
+            },
+            "vcpu": {
+              "type": "number"
+            },
+            "disk": {
+              "$ref": "#/components/schemas/cc_SandboxStoredDisk"
+            }
+          }
+        },
+        "cc_SandboxStoredDisk": {
+          "type": "object",
+          "properties": {
+            "size_mb": {
+              "type": "integer"
             }
           }
         }

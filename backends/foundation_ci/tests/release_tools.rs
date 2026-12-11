@@ -172,10 +172,9 @@ esac
     let args = fs::read_to_string(&upload).unwrap();
     for name in [amd, arm, "operator.tar.gz"] {
         assert!(args.lines().any(|arg| Path::new(arg) == dist.join(name)));
-        assert!(
-            args.lines()
-                .any(|arg| Path::new(arg) == dist.join(format!("{name}.sha256")))
-        );
+        assert!(args
+            .lines()
+            .any(|arg| Path::new(arg) == dist.join(format!("{name}.sha256"))));
     }
 
     verify_sandbox_publication(tools, &dist, &upload, write_asset, run);
@@ -283,16 +282,110 @@ fn verify_sandbox_publication(
     assert_eq!(fs::read_to_string(&state).unwrap(), complete);
     let args = fs::read_to_string(upload).unwrap();
     let already_uploaded = assets[0].split('"').nth(3).unwrap();
-    assert!(
-        !args
-            .lines()
-            .any(|arg| Path::new(arg) == dist.join(already_uploaded))
-    );
+    assert!(!args
+        .lines()
+        .any(|arg| Path::new(arg) == dist.join(already_uploaded)));
 
     fs::remove_file(upload).unwrap();
     let idempotent = run(true, true);
     assert!(idempotent.status.success(), "{idempotent:?}");
     assert!(!upload.exists());
+
+    verify_preset_publication(tools, dist, upload, run);
+}
+
+#[cfg(unix)]
+fn verify_preset_publication(
+    tools: &std::path::Path,
+    dist: &std::path::Path,
+    upload: &std::path::Path,
+    run: impl Fn(bool, bool) -> std::process::Output,
+) {
+    use foundation_sandbox_release::{Catalog, CATALOG_FILE};
+    use sha2::{Digest, Sha256};
+    use std::{fs, path::Path, process::Command};
+
+    let tag = "agent_sandbox-v9.9.9";
+    let manifest = tools.join("presets.json");
+    let records = preset_fixture_records(dist, tag);
+    fs::write(&manifest, serde_json::to_vec(&records).unwrap()).unwrap();
+    let generated = Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+        .args(["sandbox-release-catalog", "--tag", tag, "--dir"])
+        .arg(dist)
+        .arg("--preset-manifest")
+        .arg(&manifest)
+        .output()
+        .unwrap();
+    assert!(generated.status.success(), "{generated:?}");
+
+    let worker = dist.join("worker-x86_64.tar.gz");
+    let checksum = worker.with_extension("gz.sha256");
+    let sidecar = fs::read(&checksum).unwrap();
+    fs::remove_file(&checksum).unwrap();
+    assert!(!run(true, false).status.success());
+    assert!(!upload.exists());
+    fs::write(&checksum, sidecar).unwrap();
+
+    let catalog_path = dist.join(CATALOG_FILE);
+    let original = fs::read(&catalog_path).unwrap();
+    let mut changed: Catalog = serde_json::from_slice(&original).unwrap();
+    let foundation_sandbox_release::preset::PresetArtifacts::Cloudflare { modules, .. } =
+        &mut changed.presets[2].artifacts
+    else {
+        panic!("the third row must contain the Worker modules");
+    };
+    modules.sha256 = "0".repeat(64);
+    let replace_catalog = |bytes: &[u8]| {
+        let digest = hex::encode(Sha256::digest(bytes));
+        fs::write(&catalog_path, bytes).unwrap();
+        fs::write(
+            dist.join(format!("{CATALOG_FILE}.sha256")),
+            format!("{digest}  {CATALOG_FILE}\n"),
+        )
+        .unwrap();
+    };
+    replace_catalog(&serde_json::to_vec(&changed).unwrap());
+    assert!(!run(true, false).status.success());
+    assert!(!upload.exists());
+    replace_catalog(&original);
+
+    let extra = write_preset_fixture(dist, "unlisted.tar.gz");
+    assert!(!run(true, false).status.success());
+    assert!(!upload.exists());
+    fs::remove_file(dist.join(&extra.location)).unwrap();
+    fs::remove_file(dist.join(format!("{}.sha256", extra.location))).unwrap();
+
+    let assets = fs::read_dir(dist)
+        .unwrap()
+        .map(|file| {
+            let file = file.unwrap();
+            let name = file.file_name().into_string().unwrap();
+            let digest = hex::encode(Sha256::digest(fs::read(file.path()).unwrap()));
+            serde_json::json!({"name": name, "digest": format!("sha256:{digest}"), "state": "uploaded"})
+        })
+        .collect::<Vec<_>>();
+    for (name, draft, list) in [
+        ("state.json", true, &[][..]),
+        ("draft.json", true, assets.as_slice()),
+        ("public.json", false, assets.as_slice()),
+    ] {
+        let response = serde_json::json!({"isDraft": draft, "isPrerelease": false, "assets": list});
+        fs::write(tools.join(name), serde_json::to_vec(&response).unwrap()).unwrap();
+    }
+    let valid = run(true, false);
+    assert!(valid.status.success(), "{valid:?}");
+    let args = fs::read_to_string(upload).unwrap();
+    for archive in records
+        .iter()
+        .flat_map(|entry| entry.artifacts.release_archives())
+    {
+        for name in [
+            archive.location.clone(),
+            format!("{}.sha256", archive.location),
+        ] {
+            assert!(args.lines().any(|arg| Path::new(arg) == dist.join(&name)));
+        }
+    }
 }
 
 // WHY: Release installers need a catalog that names only verified assets.
@@ -401,7 +494,7 @@ fn sandbox_catalog_task_writes_verified_recipe_assets() {
 #[test]
 fn sandbox_catalog_task_verifies_preset_archives_before_replacement() {
     use foundation_sandbox_release::{
-        CATALOG_FILE, GUEST_ARCHITECTURES, KERNEL_DRIVERS, RELEASE_GUESTS, kernel_archive,
+        kernel_archive, CATALOG_FILE, GUEST_ARCHITECTURES, KERNEL_DRIVERS, RELEASE_GUESTS,
     };
     use std::{fs, process::Command};
 
@@ -475,9 +568,9 @@ fn preset_fixture_records(
     tag: &str,
 ) -> Vec<foundation_sandbox_release::preset::PresetEntry> {
     use foundation_sandbox_release::preset::{
-        AGENT_RPC_BASE, PresetArtifact, PresetArtifacts, PresetEntry,
+        PresetArtifact, PresetArtifacts, PresetEntry, AGENT_RPC_BASE,
     };
-    use foundation_sandbox_release::{GUEST_ARCHITECTURES, KernelDriver, kernel_archive};
+    use foundation_sandbox_release::{kernel_archive, KernelDriver, GUEST_ARCHITECTURES};
 
     GUEST_ARCHITECTURES
         .into_iter()
@@ -487,7 +580,7 @@ fn preset_fixture_records(
                 location: format!("docker.io/ewe/agent-rpc@sha256:{}", "a".repeat(64)),
                 sha256: "a".repeat(64),
             };
-            let artifacts = [
+            let mut artifacts = vec![
                 PresetArtifacts::Docker {
                     image: image.clone(),
                 },
@@ -496,12 +589,15 @@ fn preset_fixture_records(
                     kernel: write_preset_fixture(dir, &kernel_file),
                     driver: KernelDriver::Firecracker,
                 },
-                PresetArtifacts::Cloudflare {
-                    modules: write_preset_fixture(dir, &format!("worker-{}.tar.gz", arch.as_str())),
-                    image,
-                },
             ];
+            if arch == foundation_sandbox_release::GuestArch::X86_64 {
+                artifacts.push(PresetArtifacts::Cloudflare {
+                    modules: write_preset_fixture(dir, "worker-x86_64.tar.gz"),
+                    image,
+                });
+            }
             artifacts.into_iter().map(move |artifacts| PresetEntry {
+                program: None,
                 base: AGENT_RPC_BASE.into(),
                 arch,
                 artifacts,

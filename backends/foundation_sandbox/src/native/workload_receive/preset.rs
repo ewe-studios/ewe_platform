@@ -78,6 +78,17 @@ pub(super) async fn check(ctx: &Ctx, request: &WorkloadRequirements) -> SandboxR
             "the selected artifacts differ from the host catalog",
         ));
     }
+    if let Some(program) = &expected.program {
+        if preset.startup.port != program.port
+            || preset.startup.model.is_some()
+            || preset.startup.ingress_secret.is_some()
+        {
+            return Err(invalid_preset(
+                "the program requests startup settings outside its recipe",
+            ));
+        }
+        return Ok(());
+    }
     environment(ctx, request.name.clone(), Some(&preset.startup)).await?;
     Ok(())
 }

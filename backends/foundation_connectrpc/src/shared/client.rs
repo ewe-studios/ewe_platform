@@ -744,20 +744,16 @@ impl<Req: Send + 'static, Res: Send + 'static> Client<Req, Res> {
         let (sender, receiver) = exchange.conn.split();
         let result = self.finish_client_stream(reqs, sender, receiver);
         let cancel = call_ctx.cancel_signal();
-        if self.transport.streams_in_request() {
-            let io = futures::future::join(
-                until_cancelled(exchange.reader_task, cancel.clone()),
-                until_cancelled(exchange.writer_task, cancel.clone()),
-            );
-            futures::pin_mut!(result, io);
-            return match futures::future::select(result, io).await {
-                futures::future::Either::Left((response, _)) => response,
-                // The protocol tasks publish terminal status before closing their pipes.
-                futures::future::Either::Right((_, response)) => response.await,
-            };
+        let io = futures::future::join(
+            until_cancelled(exchange.reader_task, cancel.clone()),
+            until_cancelled(exchange.writer_task, cancel.clone()),
+        );
+        futures::pin_mut!(result, io);
+        match futures::future::select(result, io).await {
+            futures::future::Either::Left((response, _)) => response,
+            // The protocol tasks publish terminal status before closing their pipes.
+            futures::future::Either::Right((_, response)) => response.await,
         }
-        spawn_reader_writer(exchange.reader_task, exchange.writer_task, cancel)?;
-        result.await
     }
 
     async fn finish_client_stream(

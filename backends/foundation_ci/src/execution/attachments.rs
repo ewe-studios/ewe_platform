@@ -51,12 +51,20 @@ fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<Pat
         RELEASE_GUESTS.map(|guest| GUEST_ARCHITECTURES.map(|arch| guest.archive(tag, arch)));
     let kernel_archives = KERNEL_DRIVERS
         .map(|driver| GUEST_ARCHITECTURES.map(|arch| kernel_archive(tag, driver, arch)));
+    let catalog = publish_sandbox
+        .then(|| read_sandbox_catalog(dir, tag))
+        .transpose()?;
+    let preset_archives = catalog
+        .iter()
+        .flat_map(|catalog| &catalog.presets)
+        .flat_map(|entry| entry.artifacts.release_archives());
     let stable_assets = hosts
         .iter()
         .chain(guest_archives.iter().flatten())
         .chain(kernel_archives.iter().flatten())
         .map(String::as_str)
-        .chain(["install-release.sh", CATALOG_FILE]);
+        .chain(["install-release.sh", CATALOG_FILE])
+        .chain(preset_archives.clone().map(|entry| entry.location.as_str()));
     let mut archives = BTreeMap::<String, (Option<PathBuf>, Option<PathBuf>)>::new();
     for item in fs::read_dir(dir).map_err(TaskError::operation)? {
         let item = item.map_err(TaskError::operation)?;
@@ -73,8 +81,7 @@ fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<Pat
                 "Expected a regular release file: {name}"
             )));
         }
-        let asset = name.strip_suffix(".sha256");
-        let binary = asset.unwrap_or(&name);
+        let binary = name.strip_suffix(".sha256").unwrap_or(&name);
         let matches_slave = sandbox && slave_names.iter().any(|slave| slave == binary);
         let allowed = if publish_sandbox {
             matches_slave || stable_assets.clone().any(|asset| asset == binary)
@@ -87,10 +94,10 @@ fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<Pat
             )));
         }
         let entry = archives.entry(binary.to_owned()).or_default();
-        if asset.is_some() {
-            entry.1 = Some(item.path());
-        } else {
+        if binary == name {
             entry.0 = Some(item.path());
+        } else {
+            entry.1 = Some(item.path());
         }
     }
     if sandbox {
@@ -126,8 +133,8 @@ fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<Pat
         digests.insert(name, digest);
         files.extend([archive, checksum]);
     }
-    if publish_sandbox {
-        verify_sandbox_catalog(dir, tag, &digests)?;
+    if let Some(catalog) = &catalog {
+        verify_sandbox_catalog(catalog, &digests)?;
     }
     Ok(files)
 }
@@ -155,13 +162,23 @@ fn verify_checksum(name: &str, archive: &Path, checksum: &Path) -> Result<String
     Ok(hash.to_owned())
 }
 
-fn verify_sandbox_catalog(dir: &Path, tag: &str, digests: &BTreeMap<String, String>) -> TaskResult {
-    let file = fs::File::open(dir.join(CATALOG_FILE)).map_err(TaskError::operation)?;
+fn read_sandbox_catalog(dir: &Path, tag: &str) -> Result<Catalog, TaskError> {
+    let path = dir.join(CATALOG_FILE);
+    if !fs::symlink_metadata(&path).is_ok_and(|metadata| metadata.is_file()) {
+        return Err(TaskError::operation(format!(
+            "Missing or invalid sandbox release file {CATALOG_FILE}"
+        )));
+    }
+    let file = fs::File::open(path).map_err(TaskError::operation)?;
     let catalog: Catalog =
         serde_json::from_reader(BufReader::new(file)).map_err(TaskError::operation)?;
     catalog
         .validate_complete(tag)
         .map_err(TaskError::operation)?;
+    Ok(catalog)
+}
+
+fn verify_sandbox_catalog(catalog: &Catalog, digests: &BTreeMap<String, String>) -> TaskResult {
     let guests = catalog
         .guests
         .iter()
@@ -170,7 +187,12 @@ fn verify_sandbox_catalog(dir: &Path, tag: &str, digests: &BTreeMap<String, Stri
         .kernels
         .iter()
         .map(|entry| (&entry.file, &entry.sha256));
-    for (file, digest) in guests.chain(kernels) {
+    let preset_archives = catalog
+        .presets
+        .iter()
+        .flat_map(|entry| entry.artifacts.release_archives())
+        .map(|entry| (&entry.location, &entry.sha256));
+    for (file, digest) in guests.chain(kernels).chain(preset_archives) {
         if digests.get(file) != Some(digest) {
             return Err(TaskError::operation(format!(
                 "Invalid sandbox catalog entry {file}"

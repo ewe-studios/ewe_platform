@@ -57,10 +57,8 @@ enum HandlerState {
         req: SimpleIncomingRequest,
         should_close: bool,
         attempt: usize,
-        /// Absolute time after which a parked readiness wait gives up with 408.
-        /// `None` until the connection read waker is armed; a blocking transport
-        /// leaves it `None` and uses the `attempt` countdown instead.
-        deadline: Option<Instant>,
+        /// Time at which the wait for the first body byte expires.
+        deadline: Instant,
     },
     /// Send the `100 Continue` interim response, then wait for the body.
     ContinueWrite {
@@ -231,9 +229,7 @@ impl ConnectionHandler {
         self.idle_timeout
     }
 
-    /// Total time to wait for the body after 100 Continue when the transport can
-    /// report readiness (the `WireGuard` overlay). A blocking transport uses the
-    /// `base_delay` / `max_attempts` polling scheme instead.
+    /// Total time to wait for the first body byte after 100 Continue.
     fn body_wait_timeout(&self) -> Duration {
         self.timeout_calculator
             .config()
@@ -704,9 +700,9 @@ impl ConnectionHandler {
         req: SimpleIncomingRequest,
         should_close: bool,
         attempt: usize,
-        deadline: Option<Instant>,
+        deadline: Instant,
     ) -> Option<TaskStatus<(), ()>> {
-        let next_attempt = attempt + 1;
+        let next_attempt = attempt.saturating_add(1);
 
         tracing::trace!(
             client_ip = %self.client_ip,
@@ -794,7 +790,7 @@ impl ConnectionHandler {
         should_close: bool,
         attempt: usize,
         next_attempt: usize,
-        deadline: Option<Instant>,
+        deadline: Instant,
         armed: Option<ResumeSignal>,
     ) -> Option<TaskStatus<(), ()>> {
         tracing::trace!(
@@ -803,22 +799,11 @@ impl ConnectionHandler {
             "WaitingForBody: no body data yet"
         );
 
-        // If a parked overlay wait already ran past its deadline, give up now.
         let now = self.ctx.clock().now();
-        if let Some(deadline) = deadline {
-            if now >= deadline {
-                return self.send_408(attempt);
-            }
+        if now >= deadline {
+            return self.send_408(attempt);
         }
-
-        // A transport that can report readiness (the WireGuard overlay) parks on
-        // its read waker, bounded by `body_timeout`, instead of polling on fixed
-        // delays. Blocking transports fall through to the countdown below.
         if let Some(signal) = armed {
-            let deadline = deadline.unwrap_or_else(|| now + self.body_wait_timeout());
-            if now >= deadline {
-                return self.send_408(attempt);
-            }
             tracing::trace!(
                 client_ip = %self.client_ip,
                 attempt = attempt,
@@ -829,7 +814,7 @@ impl ConnectionHandler {
                 req,
                 should_close,
                 attempt,
-                deadline: Some(deadline),
+                deadline,
             });
             let readiness: EventReadinessPtr = Arc::new(AnyReadiness::either(
                 Arc::new(signal),
@@ -838,37 +823,17 @@ impl ConnectionHandler {
             return Some(TaskStatus::Depends(readiness));
         }
 
-        // Blocking transport: the fixed-delay countdown, 408 after max attempts.
-        let prev = self.timeout_calculator.calculate_expect_continue_delay(
-            &TimeoutContext::default(),
-            attempt,
-            self.max_expect_attempts,
-        );
-        let ctx = match prev {
-            Some(d) => TimeoutContext::default().with_previous_timeout(d),
-            None => TimeoutContext::default(),
-        };
-        if let Some(delay) = self.timeout_calculator.calculate_expect_continue_delay(
-            &ctx,
-            next_attempt,
-            self.max_expect_attempts,
-        ) {
-            tracing::trace!(
-                client_ip = %self.client_ip,
-                attempt = attempt,
-                delay_ms = delay.as_millis(),
-                "WaitingForBody: delaying before next retry"
-            );
-            self.state = Some(HandlerState::WaitingForBody {
-                req,
-                should_close,
-                attempt: next_attempt,
-                deadline: None,
-            });
-            Some(TaskStatus::Delayed(delay))
-        } else {
-            self.send_408(attempt)
-        }
+        // A socket without a read waker polls until the same elapsed deadline.
+        let delay = self.timeout_calculator.config().expect_continue.base_delay;
+        self.state = Some(HandlerState::WaitingForBody {
+            req,
+            should_close,
+            attempt: next_attempt,
+            deadline,
+        });
+        Some(TaskStatus::Delayed(
+            delay.min(deadline.saturating_duration_since(now)),
+        ))
     }
 
     /// Send 408 Request Timeout: the body never arrived after 100 Continue.
@@ -1264,17 +1229,9 @@ impl ConnectionHandler {
                     req,
                     should_close,
                     attempt: 0,
-                    deadline: None,
+                    deadline: self.ctx.clock().now() + self.body_wait_timeout(),
                 });
-                let delay = self
-                    .timeout_calculator
-                    .calculate_expect_continue_delay(
-                        &TimeoutContext::default(),
-                        0,
-                        self.max_expect_attempts,
-                    )
-                    .expect("first attempt must yield a delay");
-                Some(TaskStatus::Delayed(delay))
+                Some(TaskStatus::Pending(()))
             }
             ServeOutcome::Close(err) => {
                 let next = continue_retries + 1;

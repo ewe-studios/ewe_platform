@@ -25,7 +25,7 @@ name=ewe-ci-$(basename "$proof" | tr '[:upper:]' '[:lower:]')
 ssh-keygen -q -t ed25519 -N '' -f "$proof/key"
 export PI_SSH_AUTHORIZED_KEY
 PI_SSH_AUTHORIZED_KEY=$(cat "$proof/key.pub")
-image=ewestudios/ewe-platform-ci-windows@sha256:7bdcd8f9894ba76c7c7f634cda581ceee8ae86a1f21282f508061c765b496f62
+image=ewestudios/ewe-platform-ci-windows@sha256:1530b43300538eb400742162ac86bbcb07446f5ef5c2bde9f7c2ae9f307af528
 docker run --pull never --detach --name "$name" \
   --device /dev/kvm --device /dev/net/tun --cap-add NET_ADMIN \
   --stop-timeout 90 --publish 127.0.0.1::22 --publish 127.0.0.1::8006 \
@@ -108,3 +108,37 @@ The repository-wide mise step reports GitHub API limits and temporary download e
 The scoped sandbox trial uses the verified native tools already installed in the guest.
 The trial removed its container, disk, and SSH key.
 The preexisting Windows container stayed stopped.
+
+## Verify Cloudflare publication cleanup
+
+Run this command in the Windows guest from the repository root.
+
+```powershell
+cargo test --locked --profile uat -p foundation_sandbox --features operator-cli,testing --test mod -- deploy::workload_authority::project_publisher_enables_the_scoped_workers_dev_route --exact
+```
+
+The fixture starts a local publication service. It uses a synthetic credential and a simulated provider.
+It publishes the program, checks the wrong project receives permission denied, then removes the program through the same service.
+
+To check slow and stalled program sources, run the timing test in the same guest.
+
+```powershell
+cargo test --locked --profile uat -p foundation_sandbox --features operator-cli,testing --test mod -- deploy::workload_authority::worker_publication_distinguishes_idle_from_total_time --exact
+```
+
+The test sends six chunks over more than five seconds, then checks a stalled source and a total deadline.
+
+### Build the Windows Vulkan examples
+
+Open PowerShell in the checkout. Use the installed Ninja build tool.
+Keep one shared Cargo target near the drive root for these guest builds.
+The shader compiler creates nested paths for its debug files.
+
+```powershell
+$env:CARGO_TARGET_DIR = Join-Path ([IO.Path]::GetPathRoot($env:SystemRoot)) 'ewe-ci'
+$env:CMAKE_GENERATOR = 'Ninja'
+cargo build --profile uat -p infrastructure_llama_cpp --features vulkan --examples
+```
+
+The hosted workflow copies its checkout into a short directory first.
+Use a short checkout parent when following these steps elsewhere.

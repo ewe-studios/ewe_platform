@@ -2208,3 +2208,96 @@ A second process reused the same file in 1.20 seconds and checked its full diges
 The loopback test also detects a changed cache entry with the same size.
 The required network test still uses a fresh temporary directory.
 [#1897](https://github.com/ewe-studios/ewe_platform/issues/1897)
+
+### Select the native TLS providers explicitly
+
+The updated Rustls library deprecates the ring factory used by the Auth package.
+Auth now supplies the AWS LC provider through its native mutual TLS builder.
+The network HTTPS and QUIC constructors also select their provider explicitly.
+A caller can still supply its process provider before creating a connection.
+The existing ring-only profile stays available.
+
+Both native HTTPS and QUIC tests reproduced Rustls provider ambiguity with two providers.
+The corrected HTTPS connection and both ten-test QUIC profiles pass.
+The 23 mutual TLS cases pass with AWS LC.
+Locked metadata passes for all 15 affected Rustls graphs.
+The trusted build tools link the AMD64 Firecracker operator against musl.
+The static executable reports the operator and doctor command interfaces.
+[#1896](https://github.com/ewe-studios/ewe_platform/issues/1896)
+
+The static Linux operator also accepts a signed invitation through its ordinary host command.
+Two separate invocations reconnect to the saved host and list its sandboxes.
+The control plane stops and removes its private listener record.
+
+### Windows Worker cleanup replay
+
+All seven sandbox profiles passed on the native Windows Server 2022 guest at `dc2425b8b`.
+A later run of only the Worker publication route test reproduced the hosted cleanup timeout.
+See [issue #1902](https://github.com/ewe-studios/ewe_platform/issues/1902).
+
+### Full Linux sandbox package replay
+
+The official Linux test image ran the repository package runner on Dark Tower.
+The source at `e9197137c` matches master merge `31f1bb5c6` with zero file differences.
+The build, eight strict lint profiles and four WebAssembly profiles passed.
+All 13 Linux runtime profiles passed, with 4,661 tests and 13 source guard checks.
+The operator profile passed 666 tests, including the tampered discovery test.
+The installer profile passed 172 tests in the configured matrix.
+
+### Private HTTP parser traces
+
+The Windows parser test reads a request and response with a synthetic credential.
+Its captured trace contains parser activity and zero matches for the credential.
+The native publication test also emits 241 network trace events without the synthetic credential.
+See [issue 1923](https://github.com/ewe-studios/ewe_platform/issues/1923).
+
+### Windows publication cleanup
+
+A native Windows guest passed the permission rejection and the next authorized cleanup on the same service.
+Twelve repeated runs passed with the original five-second call deadline.
+The consolidated source also passed the lifecycle check and 82 chunked transfer tests.
+See [issue 1902](https://github.com/ewe-studios/ewe_platform/issues/1902).
+
+A separate test of delayed module uploads remains open in [issue 1926](https://github.com/ewe-studios/ewe_platform/issues/1926).
+
+The Windows base image uses the disk check from its pinned QEMU image.
+The published repair has digest `sha256:083fb8867a78bed2663940d6f9f69b7975326a6be3a734b1e6157a645119f9e0`.
+Dark Tower kept its provisioned guest and Secure Shell identity across two restarts with the repaired launcher.
+
+### Entropy source audit for issue 453
+
+Dark Tower passed the existing entropy source check against four crates.
+The check scans `foundation_core`, `foundation_http`, `foundation_ci`, and `foundation_event_stream`.
+Only the first is among the eight crates in issue 453.
+Its retry code still creates a random generator directly through `fastrand`.
+
+| Crate | Current operation outside the guard |
+|---|---|
+| `foundation_netio` | WebSocket masks read four bytes from `fastrand`. |
+| `foundation_auth` | Services generate version 4 identifiers and password salts from global sources. |
+| `foundation_wireguard` | Key generation calls `getrandom` directly. |
+| `foundation_proxy` | Certificate account key generation uses the operating system random generator directly. |
+| `foundation_keychain` | Secure Shell key generation uses `ssh_key::getrandom::SysRng` directly. |
+| `foundation_nativeapis` | Two interprocess communication paths generate version 4 identifiers directly. |
+| `foundation_compact` | Nonce generation still panics when platform entropy fails. |
+
+The production paths for security keys, password salts, and reset codes require cryptographically secure entropy.
+Issue 453 remains open. The existing guard does not cover all these operations.
+
+Windows Git installs two executable paths. The old version probe failed at Git after provisioning.
+Dark Tower reproduced that failure with the production helper.
+Selecting the first application on the search path lets Windows PowerShell 5.1 report all eight tool versions.
+The duplicate-path and error-stream tests also pass on Windows Server 2022.
+Issue 444 still requires a fresh hosted boot.
+
+### Hosted Windows guest boot on December 11
+
+The hosted guest finished provisioning and answered through Secure Shell [SSH].
+The guest passed its Windows PowerShell 5.1 version checks.
+The following build command could not find Cargo in its process environment.
+Issue 444 is closed. Issue 1941 tracks the SSH build environment.
+[Hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/48700743259/job/149704370684)
+
+Dark Tower built all Windows Vulkan examples with Ninja and a short Cargo target.
+The GitHub Windows job uses the same build settings.
+Issue 1943 tracks the fresh hosted result.

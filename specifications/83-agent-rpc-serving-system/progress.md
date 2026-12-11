@@ -435,3 +435,48 @@ The client destroys the instance and verifies the empty list.
 The registrar exits with code zero, and the test removes its container.
 Task T6 still needs a hosted deployment and a typed call through the Spec 77 container handle.
 The image publication also remains open.
+
+### Container-local agent listeners
+
+One registrar entry starts one agent process on Dark Tower.
+The process listens on its private Unix socket and its container loopback port.
+The isolated container publishes no network ports.
+The client creates an instance through the socket. The network listener lists and destroys that same instance.
+The socket client then receives an empty list. Registrar shutdown removes the socket and exits successfully.
+The library regression confirms that the network port closes after shutdown.
+The five service-manifest tests and focused strict lint pass on Linux.
+[Listener issue](https://github.com/ewe-studios/ewe_platform/issues/1924)
+
+### Four-image Cloudflare verification
+
+The base image supplied the Linux tools. The next image added llama.cpp and the pinned SmolLM2 model.
+The third image added the native agent. The final image started the registrar as process 1.
+The model file had SHA-256 digest `ed5fa30c487b282ec156c29062f1222e5c20875a944ac98289dbd242e947f747`.
+
+The candidate on Dark Tower returned real model text over authenticated HTTP/2.
+The same candidate returned HTTP 505 through the hosted Cloudflare container port.
+A private prototype used the existing dual-protocol router with the same bearer authentication.
+Locally, each protocol returned 200 for the correct token and 401 for missing and incorrect tokens.
+
+The example's Rust task deployed the prototype image. Cloudflare reported the expected image tag and a healthy placement.
+The protected test Worker sent a typed start request. The container handle fetched the agent's capabilities.
+The model streamed 16 text events, one completion, and a successful terminal frame.
+After the client destroyed the agent instance, the list was empty. Container stop returned 200.
+The prototype does not change the released agent. Issue #1938 tracks product support and its regression tests.
+
+The same deployment name also exposed a separate problem. The update reported success with the previous image still active.
+Issue #1940 tracks the required image rollout and verification.
+
+The Cloudflare rollout endpoint returned HTTP 201 for a controlled return to the original image.
+The rollout completed on the same application. The application reported the expected image and two healthy placements.
+A new container request returned the original HTTP 505. Container stop returned 200.
+The test removed the temporary Worker, container application, and both registry image tags.
+Provider readback confirmed all four removals.
+
+### Stream the model after an image update
+
+The Rust project deployment command updates the existing four-image container application in place.
+A provider request confirms the new image and two healthy placements.
+The typed container request receives 19 model text events and one completion.
+The test destroys the agent, verifies an empty agent list, and stops the container.
+This run uses the private authenticated HTTP/1.1 prototype from issue #1938.

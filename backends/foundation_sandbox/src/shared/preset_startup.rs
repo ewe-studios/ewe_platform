@@ -8,7 +8,7 @@ use crate::shared::{
     error::{SandboxError, SandboxResult},
     guest_deploy::WorkloadPreset,
 };
-use foundation_sandbox_release::preset::PresetArtifacts;
+use foundation_sandbox_release::preset::{PresetArtifacts, PresetEntry};
 
 /// Relative member name of the service manifest supplied by a client.
 pub const MANIFEST_NAME: &str = "agent-serve.json";
@@ -58,7 +58,33 @@ struct ModelDeclaration {
     api_key_secret: Option<String>,
 }
 
+/// Return the file that the trusted recipe accepts from the client.
+#[must_use]
+pub fn project_member(entry: &PresetEntry) -> &str {
+    entry
+        .program
+        .as_ref()
+        .map_or(MANIFEST_NAME, |program| &program.file)
+}
+
 impl PresetStartup {
+    /// Bind the selected program and the project file to the upload.
+    /// # Errors
+    /// Returns an error when the agent manifest cannot start the service.
+    #[cfg(feature = "artifacts")]
+    pub fn for_entry(entry: &PresetEntry, bytes: &[u8]) -> SandboxResult<Self> {
+        use sha2::{Digest, Sha256};
+        match &entry.program {
+            Some(program) => Ok(Self {
+                sha256: format!("{:x}", Sha256::digest(bytes)),
+                port: program.port,
+                model: None,
+                ingress_secret: None,
+            }),
+            None => Self::read(bytes),
+        }
+    }
+
     /// Read only the fields that determine preset admission and separate secret scope.
     /// # Errors
     /// Returns an error for invalid or incomplete service declarations.
@@ -113,6 +139,15 @@ impl PresetStartup {
 }
 
 impl WorkloadPreset {
+    /// Return the argument vector from the selected release.
+    #[must_use]
+    pub fn command(&self) -> Vec<&str> {
+        self.entry.program.as_ref().map_or_else(
+            || vec![EXECUTABLE, "serve", "--manifest", MANIFEST_NAME],
+            |program| program.command.iter().map(String::as_str).collect(),
+        )
+    }
+
     /// Render the same standard program recipe for both native preset selectors.
     /// # Errors
     /// Returns an error for a target without a native program image.
@@ -124,9 +159,11 @@ impl WorkloadPreset {
                 return Err(invalid("select the project Worker recipe"));
             }
         };
+        let command = serde_json::to_string(&self.command())
+            .map_err(|_| invalid("cannot encode the preset command"))?;
         Ok(format!(
-            "FROM {base}\nEXPOSE {}\nCMD [\"{EXECUTABLE}\",\"serve\",\"--manifest\",\"{MANIFEST_NAME}\"]\n",
-            self.startup.port,
+            "FROM {base}\nEXPOSE {}\nCMD {command}\n",
+            self.startup.port
         ))
     }
 }
