@@ -266,7 +266,7 @@ mod embedded_catalog {
     use std::io::{Read, Write};
     use std::net::TcpListener;
     use std::path::PathBuf;
-    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::sync::Arc;
     use std::thread;
     use std::time::Duration;
@@ -275,6 +275,7 @@ mod embedded_catalog {
 
     struct Server {
         address: std::net::SocketAddr,
+        requests: Arc<AtomicUsize>,
         stop: Arc<AtomicBool>,
         handle: Option<thread::JoinHandle<()>>,
     }
@@ -287,12 +288,15 @@ mod embedded_catalog {
                 .expect("set the listener non-blocking");
             let address = listener.local_addr().expect("read the server address");
             let stop = Arc::new(AtomicBool::new(false));
+            let requests = Arc::new(AtomicUsize::new(0));
             let running = Arc::clone(&stop);
+            let received = Arc::clone(&requests);
             let prefix = format!("/{tag}/");
             let handle = thread::spawn(move || {
                 while !running.load(Ordering::SeqCst) {
                     match listener.accept() {
                         Ok((mut stream, _)) => {
+                            received.fetch_add(1, Ordering::SeqCst);
                             let mut request = [0u8; 2048];
                             let Ok(read) = stream.read(&mut request) else {
                                 continue;
@@ -327,6 +331,7 @@ mod embedded_catalog {
             });
             Self {
                 address,
+                requests,
                 stop,
                 handle: Some(handle),
             }
@@ -334,6 +339,10 @@ mod embedded_catalog {
 
         fn root(&self) -> String {
             format!("http://{}", self.address)
+        }
+
+        fn requests(&self) -> usize {
+            self.requests.load(Ordering::SeqCst)
         }
     }
 
@@ -378,6 +387,21 @@ mod embedded_catalog {
             tag: TAG.into(),
             bytes: bytes.clone(),
         };
+        assert!(
+            crate::pool::block_on(
+                store.cache_release_catalog(&source, Some("agent_sandbox-v0.0.1"))
+            )
+            .is_err(),
+            "a wrong expected tag must fail before the cache"
+        );
+        let invalid = ReleaseSource::EmbeddedCatalog {
+            tag: TAG.into(),
+            bytes: b"not a release catalog".to_vec(),
+        };
+        assert!(
+            crate::pool::block_on(store.cache_release_catalog(&invalid, Some(TAG))).is_err(),
+            "invalid embedded bytes must fail"
+        );
         crate::pool::block_on(store.cache_release_catalog(&source, Some(TAG)))
             .expect("cache the embedded catalog");
         let cached = std::fs::read(
@@ -387,12 +411,30 @@ mod embedded_catalog {
         )
         .expect("read the cached catalog");
         assert_eq!(cached, bytes);
+        assert!(
+            crate::pool::block_on(store.install_release(
+                &source,
+                Some("agent_sandbox-v0.0.1"),
+                &[KernelDriver::Firecracker],
+            ))
+            .is_err(),
+            "a wrong expected tag must fail before any download"
+        );
+        assert_eq!(
+            server.requests(),
+            0,
+            "a rejected tag must not reach the archive server"
+        );
         crate::pool::block_on(store.install_release(
             &source,
             Some(TAG),
             &[KernelDriver::Firecracker],
         ))
         .expect("install the embedded release");
+        assert!(
+            server.requests() >= 2,
+            "the guest and kernel archives must come from the release server"
+        );
         let kernel = crate::pool::block_on(store.named_kernel(
             RELEASE_FIRECRACKER_KERNEL_NAME,
             KernelDriver::Firecracker,
@@ -433,5 +475,15 @@ mod embedded_catalog {
             crate::pool::block_on(store.release_catalog(Some(TAG), None)).is_err(),
             "a missing catalog must fail"
         );
+        let source = ReleaseSource::EmbeddedCatalog {
+            tag: TAG.into(),
+            bytes: bytes.clone(),
+        };
+        crate::pool::block_on(store.cache_release_catalog(&source, Some(TAG)))
+            .expect("cache the embedded catalog");
+        let installed =
+            crate::pool::block_on(store.release_catalog(Some(TAG), Some(b"not used".as_slice())))
+                .expect("the installed catalog wins");
+        assert_eq!(installed.release_tag, TAG);
     }
 }
