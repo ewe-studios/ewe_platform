@@ -8,6 +8,10 @@
 //! Durable Objects, WebSocket, Env bindings for crates targeting
 //! the Cloudflare Workers platform.
 
+/// Update one application-owned Cloudflare Access policy through an injected client.
+#[cfg(feature = "cloudflare_access")]
+pub mod personal_policy;
+
 // Native-only: REST API client + generated API functions.
 // The workers module uses `worker::Fetch` / `wasm-fetch` instead.
 #[cfg(not(target_family = "wasm"))]

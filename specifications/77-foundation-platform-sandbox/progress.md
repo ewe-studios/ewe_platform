@@ -1727,3 +1727,20 @@ All three named Create cases passed each time, and no process reached the hang s
 The macOS source boundary scan also passed on the corrected `288ce397e` files in 8.34 seconds.
 The scan used the existing native test executable to read the corrected source files.
 The full rebuilt macOS profile waits for the shared Cargo target.
+
+### Verify container image updates
+
+Issue #1940 tracks image updates on existing Cloudflare container applications.
+The provider uses application rollouts and checks the active image and instance size.
+The tests cover a conflicting update, a matching retry, and an old healthy image.
+They also cover repeated requests when Cloudflare reports resource dimensions.
+
+### Repeat the Rust container deployment on Cloudflare
+
+The project deploys the original four-image container and then deploys a changed image through the Rust provider.
+Both commands target the same named Worker. Provider readback confirms that the container application keeps its identifier.
+The update command exits successfully when the application reports the new image and two healthy placements.
+A third deployment requests the same image. The provider then reports one rollout, with status completed.
+The test removes the Worker, application, and both registry tags. Independent provider requests confirm removal.
+
+The initial placement took longer than the guest boot timeout. Issue #1948 tracks the first-placement deadline.

@@ -28,8 +28,7 @@ pub(super) fn check_begin(begin: &WorkloadBegin, limits: &ArtifactLimits) -> San
         return Err(super::worker_publication_unsupported());
     }
     if let Some(preset) = &begin.requirements.preset {
-        use crate::shared::preset_startup::{EXECUTABLE, MANIFEST_NAME};
-        if manifest.startup != [EXECUTABLE, "serve", "--manifest", MANIFEST_NAME]
+        if manifest.startup != preset.command()
             || manifest.service_port != Some(preset.startup.port)
         {
             return Err(
@@ -82,9 +81,11 @@ fn verify_preset_manifest(
     size: u64,
     limits: &ArtifactLimits,
 ) -> SandboxResult<()> {
-    let expected = &requirements.preset.as_ref().expect("preset branch").startup;
+    let preset = requirements.preset.as_ref().expect("preset branch");
     let bytes = small_member(data, size, limits)?;
-    if &crate::shared::preset_startup::PresetStartup::read(&bytes)? != expected {
+    if crate::shared::preset_startup::PresetStartup::for_entry(&preset.entry, &bytes)?
+        != preset.startup
+    {
         return Err(invalid("the preset service manifest differs from preflight").into());
     }
     Ok(())
@@ -178,8 +179,10 @@ pub(super) fn archive(
                 let data = small_member(&mut entry, size, limits)?;
                 recipe = Some(check_recipe(&data, &begin.manifest)?);
             }
-            Some(crate::shared::preset_startup::MANIFEST_NAME)
-                if begin.requirements.preset.is_some() =>
+            Some(member)
+                if begin.requirements.preset.as_ref().is_some_and(|preset| {
+                    member == crate::shared::preset_startup::project_member(&preset.entry)
+                }) =>
             {
                 verify_preset_manifest(&begin.requirements, &mut entry, size, limits)?;
                 preset_manifest = true;

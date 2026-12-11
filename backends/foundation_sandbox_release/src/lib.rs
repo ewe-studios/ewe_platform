@@ -43,6 +43,8 @@ pub const RELEASE_LIBKRUN_KERNEL_NAME: &str = "ewe/linux-kernel:6.12.62";
 pub const CATALOG_VERSION: u32 = 3;
 /// The version that carries named service presets.
 pub const PRESET_CATALOG_VERSION: u32 = 4;
+/// The format that accepts custom program recipes.
+pub const PROGRAM_CATALOG_VERSION: u32 = 5;
 /// Guest architectures included in a complete release.
 pub const GUEST_ARCHITECTURES: [GuestArch; 2] = [GuestArch::X86_64, GuestArch::Aarch64];
 /// Kernel variants included for each architecture.
@@ -210,11 +212,14 @@ impl Catalog {
         validate_tag(&self.release_tag, expected_tag)?;
         if !matches!(
             self.version,
-            1 | 2 | CATALOG_VERSION | PRESET_CATALOG_VERSION
+            1 | 2 | CATALOG_VERSION | PRESET_CATALOG_VERSION | PROGRAM_CATALOG_VERSION
         ) {
             return Err(CatalogError::UnsupportedVersion);
         }
-        if self.version < PRESET_CATALOG_VERSION && !self.presets.is_empty() {
+        if (self.version < PRESET_CATALOG_VERSION && !self.presets.is_empty())
+            || (self.version < PROGRAM_CATALOG_VERSION
+                && self.presets.iter().any(|entry| entry.program.is_some()))
+        {
             return Err(CatalogError::InvalidPreset);
         }
         preset::validate_entries(&self.presets).map_err(|_| CatalogError::InvalidPreset)?;
@@ -269,13 +274,17 @@ impl Catalog {
         {
             return Err(CatalogError::MissingArchive);
         }
-        if self.version >= PRESET_CATALOG_VERSION {
+        let includes_agent = self.presets.iter().any(|entry| entry.program.is_none());
+        if self.version == PRESET_CATALOG_VERSION || includes_agent {
             for arch in GUEST_ARCHITECTURES {
                 for platform in [
                     preset::PresetPlatform::Docker,
                     preset::PresetPlatform::Firecracker,
                     preset::PresetPlatform::Cloudflare,
                 ] {
+                    if !platform.supports_arch(arch) {
+                        continue;
+                    }
                     preset::resolve_preset(
                         &self.presets,
                         preset::PresetReference::Preset(preset::AGENT_RPC_PRESET),

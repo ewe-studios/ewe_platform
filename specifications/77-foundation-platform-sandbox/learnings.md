@@ -2806,3 +2806,16 @@ The launch-mode field belongs to the shared sandbox specification. The command d
 The original hosted source also passes repeated runs on the local Mac.
 The original runner timeout remains a historical observation with no captured first stalled operation.
 The local results support current test availability. They do not establish a cause for the intermittent timeout.
+
+### Read the deployed image after a Cloudflare update
+
+Cloudflare can report instance resources in place of the requested instance name.
+Compare the image, processor allocation, memory, and disk before accepting a repeated request.
+Check the rollout identifier and the application identifier when reusing an active rollout.
+
+### Read the image after the first placement
+
+The first deployment of the large image returned a placement timeout.
+The provider later reported one healthy placement on the same application.
+The repeat deployment uses its own rollout deadline.
+A provider read confirmed the new image and two healthy placements when the repeat command returned.

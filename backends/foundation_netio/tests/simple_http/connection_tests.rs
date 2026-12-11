@@ -212,8 +212,6 @@ fn test_connection_http_local() {
 fn test_connection_https_local() {
     use foundation_netio::netcap::connection::Connection;
     use foundation_netio::netcap::ssl::rustls::{RustlsAcceptor, RustlsConnector};
-    use rustls::pki_types::pem::PemObject;
-    use std::sync::Arc;
     use zeroize::Zeroizing;
 
     let fixture = |name: &str| {
@@ -239,14 +237,7 @@ fn test_connection_https_local() {
         tls.drive_handshake().expect("server-side handshake");
     });
 
-    let mut roots = rustls::RootCertStore::empty();
-    roots
-        .add(rustls::pki_types::CertificateDer::from_pem_slice(&cert).expect("cert der"))
-        .expect("trust fixture");
-    let client_tls = rustls::ClientConfig::builder()
-        .with_root_certificates(roots)
-        .with_no_client_auth();
-    let connector = RustlsConnector::with_config(Arc::new(client_tls));
+    let connector = RustlsConnector::from_ca_pem(&cert).expect("trust fixture");
 
     let url = Uri::parse(&format!("https://localhost:{}", addr.port())).unwrap();
     let result = HttpClientConnection::connect_with_tls_config(

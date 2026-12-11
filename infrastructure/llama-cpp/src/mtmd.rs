@@ -7,6 +7,7 @@
 //! This API is experimental and subject to breaking changes.
 use std::ffi::{CStr, CString};
 use std::ptr::NonNull;
+use std::rc::Rc;
 use std::slice;
 
 use crate::context::LlamaModelContext;
@@ -270,6 +271,7 @@ impl MtmdContext {
         let text_cstring = CString::new(text.text)?;
         let input_text = infrastructure_llama_bindings::mtmd_input_text {
             text: text_cstring.as_ptr(),
+            text_len: text_cstring.as_bytes().len(),
             add_special: text.add_special,
             parse_special: text.parse_special,
         };
@@ -343,11 +345,28 @@ impl Drop for MtmdContext {
 /// by the multimodal system. For images, data is stored in RGB format.
 /// For audio, data is stored as PCM F32 samples.
 #[derive(Debug, Clone)]
-pub struct MtmdBitmap {
+pub struct MtmdBitmap(Rc<MtmdBitmapHandle>);
+
+/// The native handle remains valid while at least one bitmap references it.
+#[derive(Debug)]
+pub struct MtmdBitmapHandle {
+    /// The native bitmap pointer for foreign function calls.
     pub bitmap: NonNull<infrastructure_llama_bindings::mtmd_bitmap>,
 }
 
+impl std::ops::Deref for MtmdBitmap {
+    type Target = MtmdBitmapHandle;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
 impl MtmdBitmap {
+    fn from_handle(bitmap: NonNull<infrastructure_llama_bindings::mtmd_bitmap>) -> Self {
+        Self(Rc::new(MtmdBitmapHandle { bitmap }))
+    }
+
     /// Create a bitmap from image data in RGB format.
     ///
     /// # Arguments
@@ -386,7 +405,7 @@ impl MtmdBitmap {
             unsafe { infrastructure_llama_bindings::mtmd_bitmap_init(nx, ny, data.as_ptr()) };
 
         let bitmap = NonNull::new(bitmap).ok_or(MtmdBitmapError::NullResult)?;
-        Ok(Self { bitmap })
+        Ok(Self::from_handle(bitmap))
     }
 
     /// Create a bitmap from audio data in PCM F32 format.
@@ -422,7 +441,7 @@ impl MtmdBitmap {
         };
 
         let bitmap = NonNull::new(bitmap).ok_or(MtmdBitmapError::NullResult)?;
-        Ok(Self { bitmap })
+        Ok(Self::from_handle(bitmap))
     }
 
     /// Create a bitmap from a file.
@@ -446,6 +465,7 @@ impl MtmdBitmap {
     ///
     /// * `CStringError` - Path contains null bytes
     /// * `NullResult` - File could not be loaded or processed
+    /// * `UnsupportedVideo` - The file contains video
     ///
     /// This function is thread-safe.
     pub fn from_file(ctx: &MtmdContext, path: &str) -> Result<Self, MtmdBitmapError> {
@@ -454,11 +474,12 @@ impl MtmdBitmap {
             infrastructure_llama_bindings::mtmd_helper_bitmap_init_from_file(
                 ctx.context.as_ptr(),
                 path_cstr.as_ptr(),
+                false,
+                infrastructure_llama_bindings::mtmd_helper_init_opt_default(),
             )
         };
 
-        let bitmap = NonNull::new(bitmap).ok_or(MtmdBitmapError::NullResult)?;
-        Ok(Self { bitmap })
+        Self::from_media_wrapper(bitmap)
     }
 
     /// Create a bitmap from a buffer containing file data.
@@ -481,6 +502,7 @@ impl MtmdBitmap {
     /// # Errors
     ///
     /// * `NullResult` - Buffer could not be processed
+    /// * `UnsupportedVideo` - The buffer contains video
     ///
     /// This function is thread-safe.
     pub fn from_buffer(ctx: &MtmdContext, data: &[u8]) -> Result<Self, MtmdBitmapError> {
@@ -489,11 +511,25 @@ impl MtmdBitmap {
                 ctx.context.as_ptr(),
                 data.as_ptr(),
                 data.len(),
+                false,
+                infrastructure_llama_bindings::mtmd_helper_init_opt_default(),
             )
         };
 
-        let bitmap = NonNull::new(bitmap).ok_or(MtmdBitmapError::NullResult)?;
-        Ok(Self { bitmap })
+        Self::from_media_wrapper(bitmap)
+    }
+
+    fn from_media_wrapper(
+        media: infrastructure_llama_bindings::mtmd_helper_bitmap_wrapper,
+    ) -> Result<Self, MtmdBitmapError> {
+        let bitmap = NonNull::new(media.bitmap).map(Self::from_handle);
+        if let Some(video) = NonNull::new(media.video_ctx) {
+            // The video bitmap uses the decoder. Release the bitmap first.
+            drop(bitmap);
+            unsafe { infrastructure_llama_bindings::mtmd_helper_video_free(video.as_ptr()) };
+            return Err(MtmdBitmapError::UnsupportedVideo);
+        }
+        bitmap.ok_or(MtmdBitmapError::NullResult)
     }
 
     /// Get bitmap width in pixels.
@@ -580,7 +616,7 @@ impl MtmdBitmap {
     }
 }
 
-impl Drop for MtmdBitmap {
+impl Drop for MtmdBitmapHandle {
     fn drop(&mut self) {
         unsafe { infrastructure_llama_bindings::mtmd_bitmap_free(self.bitmap.as_ptr()) }
     }
@@ -900,6 +936,9 @@ pub enum MtmdBitmapError {
     /// Invalid data size for bitmap
     #[error("Invalid data size for bitmap")]
     InvalidDataSize,
+    /// The bitmap wrapper accepts images and audio.
+    #[error("Video input is unsupported")]
+    UnsupportedVideo,
     /// Bitmap creation returned null
     #[error("Bitmap creation returned null")]
     NullResult,

@@ -54,3 +54,11 @@ The operator accepts the replacement grant only if the verified host identity st
 
 For a control plane that uses an explicit bearer credential, add `--token-file PATH`.
 See [Cloudflare Managed OAuth](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/managed-oauth/).
+
+### Update an existing container
+
+Build the changed guest image and run the same project deployment command with its new tag.
+The provider starts a rolling update on the existing container application.
+It waits for Cloudflare to report the requested image, instance size, and a healthy instance.
+If the command stops, run it again with the same image.
+It resumes a matching update. A conflicting update returns an error and keeps its current owner.

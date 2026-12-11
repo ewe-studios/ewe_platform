@@ -124,18 +124,17 @@ impl<R: DnsResolver + Send + 'static> HttpExchangeTask<R> {
 
     /// Return a finished connection to the pool.
     ///
-    /// Leftover bytes are drained first (a non-blocking drain stops at
-    /// `WouldBlock` instead of sitting out a read timeout). The socket is then put
+    /// The reader has consumed the complete framed response. Reading again can
+    /// wait for the next request on a persistent connection. The socket is put
     /// back into blocking mode, because pooled connections are handed to callers
     /// that may read synchronously. A connection whose mode cannot be restored is
     /// dropped, not pooled.
     fn release(
         pool: &HttpConnectionPool<R>,
-        mut conn: HttpClientConnection,
+        conn: HttpClientConnection,
         nonblocking: bool,
         ctx: &Ctx,
     ) {
-        conn.drain_stream();
         if nonblocking {
             if let Err(err) = conn.set_nonblocking(false) {
                 tracing::warn!(?err, "dropping connection: cannot restore blocking mode");

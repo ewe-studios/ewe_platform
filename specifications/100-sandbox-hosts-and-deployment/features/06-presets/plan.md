@@ -46,3 +46,15 @@ Resolve the declared references again before service activation.
 Missing references must leave the current service available.
 Do not place a resolved secret in the archive, status, or persistent service record.
 Use the same startup operation for the fixture that declares no secret.
+
+### Register another program
+
+The version 5 catalog identifies a program file, an argument vector, and one service port.
+The provider supplies the same immutable image or guest references as an agent preset.
+The client selects a compatible host driver before upload.
+The host verifies the selected row and the project file against the transfer request.
+An ordinary program declares no credential destinations.
+
+Use the existing Python identity service to check both selectors on Docker.
+Request its identity before and after the second deployment.
+Verify that both deployments use the same sandbox identifier.

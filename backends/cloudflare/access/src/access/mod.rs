@@ -899,6 +899,8 @@ pub struct AccessAppPolicyResponse {
     pub purpose_justification_required: Option<bool>,
     /// `require` property.
     pub require: Option<Vec<serde_json::Value>>,
+    /// `reusable` property.
+    pub reusable: Option<bool>,
     /// `session_duration` property.
     pub session_duration: Option<String>,
     /// `updated_at` property.

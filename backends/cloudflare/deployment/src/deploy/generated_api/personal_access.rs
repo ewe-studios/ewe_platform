@@ -334,7 +334,7 @@ fn confirmed_application(
     ))
 }
 
-fn identity_error(reason: &str) -> DeployError {
+pub(super) fn identity_error(reason: &str) -> DeployError {
     DeployError::Conflict {
         message: reason.into(),
     }

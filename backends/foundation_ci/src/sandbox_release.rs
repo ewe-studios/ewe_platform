@@ -1,12 +1,11 @@
 //! Generate the staged catalog for a complete sandbox release.
 
-use crate::{CiEnvironment, staging};
+use crate::{staging, CiEnvironment};
 use clap::Args;
 use foundation_sandbox_release::{
-    CATALOG_FILE, CATALOG_SUMS, CATALOG_VERSION, Catalog, GUEST_ARCHITECTURES, GuestAsset,
-    KERNEL_DRIVERS, KernelAsset, PRESET_CATALOG_VERSION, RELEASE_GUESTS, kernel_archive,
-    preset::{PresetArtifacts, PresetEntry},
-    validate_tag,
+    kernel_archive, preset::PresetEntry, validate_tag, Catalog, GuestAsset, KernelAsset,
+    CATALOG_FILE, CATALOG_SUMS, CATALOG_VERSION, GUEST_ARCHITECTURES, KERNEL_DRIVERS,
+    PRESET_CATALOG_VERSION, PROGRAM_CATALOG_VERSION, RELEASE_GUESTS,
 };
 use foundation_tasks::{TaskContext, TaskError, TaskResult, TaskSet};
 use std::{
@@ -119,7 +118,12 @@ fn write_catalog(
             });
         }
     }
-    let version = if presets.is_some() {
+    let version = if presets
+        .as_ref()
+        .is_some_and(|rows| rows.iter().any(|entry| entry.program.is_some()))
+    {
+        PROGRAM_CATALOG_VERSION
+    } else if presets.is_some() {
         PRESET_CATALOG_VERSION
     } else {
         CATALOG_VERSION
@@ -184,12 +188,7 @@ fn recipe_checksum(dir: &Path, name: &str) -> Result<String, TaskError> {
 
 fn verify_preset_archives(dir: &Path, presets: &[PresetEntry]) -> TaskResult {
     for entry in presets {
-        let archives = match &entry.artifacts {
-            PresetArtifacts::Docker { .. } => continue,
-            PresetArtifacts::Firecracker { disk, kernel, .. } => &[disk, kernel][..],
-            PresetArtifacts::Cloudflare { modules, .. } => &[modules][..],
-        };
-        for archive in archives {
+        for archive in entry.artifacts.release_archives() {
             let digest = recipe_checksum(dir, &archive.location)?;
             if digest != archive.sha256 {
                 return Err(TaskError::operation(format!(

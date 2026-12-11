@@ -17,8 +17,34 @@ pub(super) async fn handle(request: Request, env: Env) -> worker::Result<Respons
     let Some(verifier) = VERIFIER.get_or_init(|| verifier(&env)) else {
         return Response::error("personal Worker Access is not configured", 503);
     };
-    if verifier.lock().await.verify(&assertion).await.is_err() {
+    let Ok(user) = verifier.lock().await.verify_user(&assertion).await else {
         return super::connect_error_response(&request, &[], SandboxError::Unauthorized);
+    };
+
+    if request.path() == foundation_sandbox::shared::personal_host::SESSION_PATH {
+        use foundation_sandbox::shared::personal_host::{PersonalHostKey, PersonalHostSession};
+        if request.method() != worker::Method::Get {
+            return Response::error("use GET to read the session identity", 405);
+        }
+        let (Ok(name), Ok(owner), Ok(application), Ok(audience)) = (
+            env.var("EWE_SANDBOX_HOST_NAME"),
+            env.var("EWE_SANDBOX_OWNER_EMAIL"),
+            env.var("EWE_SANDBOX_ACCESS_APPLICATION"),
+            env.var("EWE_SANDBOX_ACCESS_AUDIENCE"),
+        ) else {
+            return Response::error("the deployment has no verified owner binding", 503);
+        };
+        let Ok(host) = PersonalHostKey::new(&name.to_string(), &owner.to_string()) else {
+            return Response::error("the deployment has an invalid owner binding", 503);
+        };
+        let mut response = Response::from_json(&PersonalHostSession {
+            host,
+            signed_in_email: user.email.to_ascii_lowercase(),
+            application: application.to_string(),
+            audience: audience.to_string(),
+        })?;
+        response.headers_mut().set("Cache-Control", "no-store")?;
+        return Ok(response);
     }
 
     let mut request = request.clone_mut()?;

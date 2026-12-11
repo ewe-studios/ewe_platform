@@ -66,6 +66,14 @@ impl NativeHost {
             )));
         }
 
+        if config.unix_socket.is_some()
+            && (!cfg!(unix) || config.security != NativeSecurity::InsecurePlaintext)
+        {
+            return Err(state_error(
+                "the private Unix socket requires a Unix host and loopback_plaintext",
+            ));
+        }
+
         if let NativeSecurity::IngressBearer { token } = &config.security {
             if token.is_empty() || !token.expose().bytes().all(|byte| byte.is_ascii_graphic()) {
                 return Err(state_error(

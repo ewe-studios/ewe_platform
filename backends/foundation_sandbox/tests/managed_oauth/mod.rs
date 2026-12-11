@@ -71,6 +71,13 @@ impl HttpClient for Authority {
             ));
         }
         let reply = match url.as_str() {
+            "https://alice.example/ewe-sandbox/personal/v1/session" => {
+                let authorization = request.headers.get(&SimpleHeader::AUTHORIZATION).unwrap();
+                assert!(authorization
+                    .iter()
+                    .any(|value| value == "Bearer oauth:first" || value == "Bearer oauth:second"));
+                r#"{"host":{"name":"personal","owner":"owner@example.test"},"signed_in_email":"member@example.test","application":"stable-app","audience":"audience"}"#
+            }
             "https://alice.example/.well-known/cloudflare-access-protected-resource/" => {
                 r#"{"resource":"https://alice.example","authorization_servers":["https://ewe.cloudflareaccess.com"]}"#
             }
@@ -287,3 +294,6 @@ fn callback_http(redirect: &Url, host: &str, state: &str) -> String {
     stream.read_to_string(&mut response).unwrap();
     response
 }
+
+#[cfg(feature = "control")]
+mod host_storage;

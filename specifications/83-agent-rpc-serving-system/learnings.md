@@ -78,3 +78,18 @@ The final executable digest is `815c23db6349e1ce08d8ca40c2789a06533f8dbd76994678
 The model file digest is `ed5fa30c487b282ec156c29062f1222e5c20875a944ac98289dbd242e947f747`.
 The model-enabled agent digest is `5954b0cebf911ee0caa383158d0f12d496d27460f33955be0237fc4463f40f0d`.
 The agent artifact comes from the verified AMD64 job in workflow run 47992915759.
+
+### Cloudflare container protocol and image updates
+
+Build the native agent inside a system with compatible runtime libraries.
+A Dark Tower build required GNU C Library 2.44. The product image supplied version 2.39.
+Building inside the product base fixed the loader error.
+
+A healthy placement can belong to a previous image.
+Check the container application image and the instance image before using a successful request as release evidence.
+The deployed container port forwarded HTTP/1.1. The original authenticated agent accepted only HTTP/2.
+Testing inside the container over HTTP/2 alone could not reveal this mismatch.
+
+For a scheduler-backed application, submit a rollout with the target image and instance size.
+Wait for completion and match the application's reported image to the requested digest.
+The test verified this process with two distinct binaries and the same application identifier.

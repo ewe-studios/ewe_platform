@@ -72,11 +72,8 @@ pub struct ExpectContinueConfig {
     /// Delay = `base_delay` - (attempt * `penalty_reduction`), clamped to min.
     pub penalty_reduction: Duration,
 
-    /// Total time the server waits for the body after it sends 100 Continue
-    /// (default: 3s). A transport that reports readiness (the `WireGuard` overlay)
-    /// parks on the connection read waker and sends 408 Request Timeout only when
-    /// this window ends with no body. A blocking transport keeps the
-    /// `base_delay` / `max_attempts` polling scheme instead.
+    /// Time to wait for the first body byte after 100 Continue.
+    /// The default is three seconds. All transports use the elapsed deadline.
     pub body_timeout: Duration,
 }
 

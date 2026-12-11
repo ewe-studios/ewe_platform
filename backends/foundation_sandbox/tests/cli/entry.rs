@@ -511,11 +511,9 @@ fn hosts_add_rejects_invalid_input_before_creating_the_registry() {
             "native-host",
             "--endpoint",
             "http://127.0.0.1:65535",
-            "--token-file",
-            "missing-token",
         ];
         if mode == "https" {
-            args.extend(["--ca-file", "missing-ca"]);
+            args.extend(["--token-file", "missing-token", "--ca-file", "missing-ca"]);
         }
         let output = Command::new(UNIFIED)
             .args(args)
@@ -644,7 +642,10 @@ fn implicit_network_discovery_rejects_a_tampered_record_without_socket_fallback(
         for _ in 0..50 {
             if !directory.join(".server.json").exists() {
                 let exited = unix_server.try_wait().expect("poll the local listener");
-                assert!(exited.is_none(), "serve exited before discovery: {exited:?}");
+                assert!(
+                    exited.is_none(),
+                    "serve exited before discovery: {exited:?}"
+                );
                 std::thread::sleep(std::time::Duration::from_millis(100));
                 continue;
             }
@@ -1186,4 +1187,104 @@ fn windows_operator_discovers_its_private_pipe_and_preserves_network_auth() {
         .list(&["--local-transport", "socket"])
         .status
         .success());
+}
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+#[test]
+fn personal_cloudflare_registration_aliases_require_access_and_validate_the_same_endpoint() {
+    for command in [
+        vec!["cloudflare", "add"],
+        vec!["hosts", "add", "cloudflare"],
+    ] {
+        let mut args = command.clone();
+        args.extend(["personal", "--endpoint", "http://invalid.example/"]);
+        let invalid = invoke(UNIFIED, &args);
+        assert!(!invalid.status.success());
+        assert!(String::from_utf8_lossy(&invalid.stderr).contains("needs an HTTPS address"));
+        args.extend(["--token-file", "unread-legacy-token"]);
+        let legacy = invoke(UNIFIED, &args);
+        assert!(!legacy.status.success());
+        assert!(String::from_utf8_lossy(&legacy.stderr).contains("--token-file"));
+    }
+}
+
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
+#[test]
+fn cloudflare_refresh_refuses_legacy_and_missing_refresh_credentials() {
+    use foundation_context::Ctx;
+    use foundation_nativeapis::native::vfs::NativeFs;
+    use foundation_sandbox::host_client::{
+        FileHostCredentials, FileHostRegistry, HostCredentials, HostEndpoint, HostIdentity,
+        HostRegistration, HostRegistry, RegisteredHost,
+    };
+    use foundation_sandbox::shared::{
+        limits::SandboxLimits,
+        personal_host::{PersonalHostKey, PersonalHostSession},
+        Secret,
+    };
+    let ctx = Ctx::host();
+    let fixture = std::env::temp_dir().join(format!(
+        "sandbox-refresh-{}",
+        foundation_sandbox::shared::ids::SandboxId::generate(&ctx)
+    ));
+    std::fs::create_dir(&fixture).unwrap();
+    let fs = NativeFs::new(&fixture).unwrap();
+    let registry = FileHostRegistry::new(&ctx, fs.clone());
+    let credentials = FileHostCredentials::new(fs, &SandboxLimits::default());
+    let url = String::from("https://worker.example.test/");
+    for (name, endpoint, reason) in [
+        (
+            "old",
+            HostEndpoint::Cloudflare { url: url.clone() },
+            "legacy bearer",
+        ),
+        (
+            "personal",
+            HostEndpoint::CloudflarePersonal {
+                url: url.clone(),
+                session: PersonalHostSession {
+                    host: PersonalHostKey::new("personal", "owner@example.test").unwrap(),
+                    signed_in_email: "owner@example.test".into(),
+                    application: "application".into(),
+                    audience: "audience".into(),
+                },
+            },
+            "sign-in cannot be renewed",
+        ),
+    ] {
+        let secret = Secret::new("private-test-value-to-preserve");
+        let reference = crate::pool::block_on(credentials.store(&ctx, &secret)).unwrap();
+        let host = RegisteredHost {
+            registration: HostRegistration {
+                name: name.parse().unwrap(),
+                endpoint,
+                credential: reference.clone(),
+            },
+            identity: HostIdentity::new([7; 32]),
+        };
+        crate::pool::block_on(registry.insert_host(host.clone())).unwrap();
+        let output = Command::new(UNIFIED)
+            .args(["cloudflare", "refresh", "--host", name])
+            .env("EWE_SANDBOX_CONFIG_DIR", &fixture)
+            .env("EWE_SANDBOX_REGISTRY_DIR", &fixture)
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains(reason),
+            "{output:?}"
+        );
+        assert!(!String::from_utf8_lossy(&output.stderr).contains(secret.expose()));
+        assert_eq!(
+            crate::pool::block_on(credentials.read(&reference))
+                .unwrap()
+                .expose(),
+            secret.expose()
+        );
+        assert_eq!(
+            crate::pool::block_on(registry.host(&host.registration.name)).unwrap(),
+            host
+        );
+    }
+    std::fs::remove_dir_all(fixture).unwrap();
 }

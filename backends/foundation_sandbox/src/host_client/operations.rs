@@ -57,6 +57,13 @@ pub enum HostEndpoint {
         /// The verified service address.
         url: String,
     },
+    /// A personal Worker and the verified user who signs in to its Access application.
+    CloudflarePersonal {
+        /// The verified service address.
+        url: String,
+        /// The identity returned by that authenticated personal Worker.
+        session: crate::shared::personal_host::PersonalHostSession,
+    },
     /// A native control plane that uses a private certificate authority.
     Https {
         /// The verified service address.
@@ -109,6 +116,28 @@ pub struct RegisteredHost {
     pub identity: HostIdentity,
 }
 
+/// Select one personal Worker and user across operations on a shared registry.
+#[derive(Clone, Default)]
+pub struct PersonalHostSelection {
+    /// Verified email of the Worker's owner.
+    pub owner: Option<String>,
+    /// Verified email of the user who enrolled this client.
+    pub signed_in: Option<String>,
+}
+
+impl RegisteredHost {
+    fn matches_personal(&self, owner: Option<&str>, signed_in: Option<&str>) -> bool {
+        match &self.registration.endpoint {
+            HostEndpoint::CloudflarePersonal { session, .. } => {
+                owner.is_none_or(|owner| session.host.owner().eq_ignore_ascii_case(owner))
+                    && signed_in
+                        .is_none_or(|user| session.signed_in_email.eq_ignore_ascii_case(user))
+            }
+            _ => owner.is_none() && signed_in.is_none(),
+        }
+    }
+}
+
 /// Store host registrations and routes for one client or central control plane.
 #[async_trait]
 pub trait HostRegistry: Send + Sync {
@@ -118,11 +147,46 @@ pub trait HostRegistry: Send + Sync {
     /// Returns a registry failure or an error when the name is already in use.
     async fn insert_host(&self, host: RegisteredHost) -> Result<(), NamedHostError>;
 
+    /// Replace one legacy host record after enrollment verifies its control-plane identity.
+    ///
+    /// # Errors
+    /// Returns an error if the store cannot perform a conditional migration or the previous value changed.
+    async fn migrate_personal_host(
+        &self,
+        previous: &RegisteredHost,
+        replacement: RegisteredHost,
+    ) -> Result<(), NamedHostError> {
+        let _ = (previous, replacement);
+        Err(NamedHostError::RegistryFailure)
+    }
+
     /// Read the verified host with this name.
     ///
     /// # Errors
     /// Returns a registry failure or an error when the host is unknown.
     async fn host(&self, name: &HostName) -> Result<RegisteredHost, NamedHostError>;
+
+    /// Select one registered host by name and optional verified identities.
+    ///
+    /// # Errors
+    /// Returns an error when no host matches or the selection is ambiguous.
+    async fn select_host(
+        &self,
+        name: &HostName,
+        owner: Option<&str>,
+        signed_in: Option<&str>,
+    ) -> Result<RegisteredHost, NamedHostError> {
+        let mut matches = self.hosts().await?.into_iter().filter(|host| {
+            &host.registration.name == name && host.matches_personal(owner, signed_in)
+        });
+        let first = matches
+            .next()
+            .ok_or_else(|| NamedHostError::UnknownHost { name: name.clone() })?;
+        if matches.next().is_some() {
+            return Err(NamedHostError::AmbiguousHost { name: name.clone() });
+        }
+        Ok(first)
+    }
 
     /// Read all saved host registrations.
     ///
@@ -182,11 +246,47 @@ pub trait HostCredentials: Send + Sync {
         endpoint: &HostEndpoint,
         reference: &str,
     ) -> Result<Secret, NamedHostError> {
-        if matches!(endpoint, HostEndpoint::CloudflareAccess { .. }) {
+        if matches!(
+            endpoint,
+            HostEndpoint::CloudflareAccess { .. } | HostEndpoint::CloudflarePersonal { .. }
+        ) {
             return Err(NamedHostError::CredentialFailure);
         }
         self.read(reference).await
     }
+}
+
+/// Store private host credentials independently of route and deployment records.
+#[async_trait]
+pub trait HostCredentialStore: HostCredentials {
+    /// Save a new private value and return its opaque reference.
+    ///
+    /// # Errors
+    /// Returns an error when the store cannot create the value.
+    async fn insert(&self, ctx: &Ctx, value: &Secret) -> Result<String, NamedHostError>;
+
+    /// Replace a value only if the caller still holds the current revision.
+    ///
+    /// # Errors
+    /// Returns an error for stale credentials, a missing reference, or a storage failure.
+    async fn replace_if_current(
+        &self,
+        ctx: &Ctx,
+        reference: &str,
+        expected: &Secret,
+        next: &Secret,
+    ) -> Result<(), NamedHostError>;
+
+    /// Remove one value only if it still equals the expected revision.
+    ///
+    /// # Errors
+    /// Returns an error for stale credentials, a missing reference, or a storage failure.
+    async fn remove_if_current(
+        &self,
+        ctx: &Ctx,
+        reference: &str,
+        expected: &Secret,
+    ) -> Result<(), NamedHostError>;
 }
 
 /// An authenticated connection to a control plane.
@@ -238,7 +338,7 @@ pub(crate) struct WorkloadRoute {
 
 /// Resolve names and send sandbox requests to verified control planes.
 #[derive(Clone)]
-pub struct NamedHostClient(Arc<NamedHostServices>);
+pub struct NamedHostClient(Arc<NamedHostServices>, Option<Arc<PersonalHostSelection>>);
 
 impl NamedHostClient {
     /// Open the client with the services installed by the host application.
@@ -246,7 +346,10 @@ impl NamedHostClient {
     /// # Errors
     /// Returns an error when the context has no named host services.
     pub fn from_ctx(ctx: &Ctx) -> Result<Self, NamedHostError> {
-        ctx.get().map(Self).ok_or(NamedHostError::ServicesMissing)
+        Ok(Self(
+            ctx.get().ok_or(NamedHostError::ServicesMissing)?,
+            ctx.get(),
+        ))
     }
 
     /// Verify and save one registration.
@@ -379,7 +482,26 @@ impl NamedHostClient {
     /// # Errors
     /// Returns a registry failure.
     pub async fn hosts(&self) -> Result<Vec<RegisteredHost>, NamedHostError> {
-        self.0.registry.hosts().await
+        let mut hosts = self.0.registry.hosts().await?;
+        if let Some(selection) = &self.1 {
+            hosts.retain(|record| {
+                record.matches_personal(selection.owner.as_deref(), selection.signed_in.as_deref())
+            });
+        }
+        Ok(hosts)
+    }
+
+    async fn matching_routes(&self, name: &SlaveName) -> Result<Vec<SandboxRoute>, NamedHostError> {
+        let mut routes = self.0.registry.routes(name).await?;
+        if self.1.is_some() {
+            let hosts = self.hosts().await?;
+            routes.retain(|route| {
+                hosts.iter().any(|host| {
+                    host.registration.name == route.host && host.identity == route.identity
+                })
+            });
+        }
+        Ok(routes)
     }
 
     /// Read the capabilities of a verified host before deployment.
@@ -443,7 +565,7 @@ impl NamedHostClient {
         host: Option<&HostName>,
         name: &SlaveName,
     ) -> Result<(HostSession, SandboxRoute), NamedHostError> {
-        let routes = self.0.registry.routes(name).await?;
+        let routes = self.matching_routes(name).await?;
         let route = resolve_sandbox_route(&routes, name, host)?.clone();
         let session = self.connect(&route.host).await?;
         if session.identity != route.identity {
@@ -480,7 +602,7 @@ impl NamedHostClient {
         host: Option<&HostName>,
         name: &SlaveName,
     ) -> Result<WorkloadRoute, NamedHostError> {
-        let routes = self.0.registry.routes(name).await?;
+        let routes = self.matching_routes(name).await?;
         let saved = match resolve_sandbox_route(&routes, name, host) {
             Ok(route) => Some(route.clone()),
             Err(NamedHostError::UnknownSandbox { .. }) => None,
@@ -543,7 +665,19 @@ impl NamedHostClient {
         if host.is_local() {
             return self.0.transport.local().await;
         }
-        let record = self.0.registry.host(host).await?;
+        let record = match &self.1 {
+            Some(selected) => {
+                self.0
+                    .registry
+                    .select_host(
+                        host,
+                        selected.owner.as_deref(),
+                        selected.signed_in.as_deref(),
+                    )
+                    .await?
+            }
+            None => self.0.registry.host(host).await?,
+        };
         if &record.registration.name != host {
             return Err(NamedHostError::RegistryFailure);
         }

@@ -440,3 +440,17 @@ It repeated both driver checks and the Sandboxfile check.
 The local test removed its private jail and control group.
 The staged macOS install passed signature verification and opened `ewe_sandbox` from a new Zsh session.
 This workflow did not publish a release.
+
+## Published release 0.0.9
+
+The signed tag names master commit `31f1bb5c64c015f09e31ee09ab961ab1f303700c`.
+The four platform packages, catalog, installed guest test, and release attachment passed.
+The public release has 32 assets.
+[Release workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/48689960928) ·
+[Public release](https://github.com/ewe-studios/ewe_platform/releases/tag/agent_sandbox-v0.0.9)
+
+A fresh macOS home installed the public operator and opened its command help.
+Dark Tower installed the public catalog and fetched the runtime assets.
+The jailed Firecracker guest returned Linux `6.1.155` and Alpine `3.22.8`.
+The libkrun guest returned `libkrun-release`.
+The test confirmed cleanup of the private jail and control group.

@@ -91,6 +91,10 @@ pub struct SandboxCli {
 /// The sub-commands.
 #[derive(Debug, Subcommand)]
 pub enum SandboxCommand {
+    /// Administer a registered Cloudflare deployment.
+    #[cfg(feature = "deploy-cloudflare-cli")]
+    #[command(subcommand)]
+    Cloudflare(crate::cli::personal_worker::CloudflareCommand),
     /// Deploy a sandbox control plane.
     #[cfg(feature = "deploy-cloudflare-cli")]
     Deploy(crate::cli::deploy::DeployArgs),
@@ -338,7 +342,8 @@ impl CreateTarget {
             Self::Docker(args) => (DriverId::Docker, args),
             Self::Nested(args) => (DriverId::Nested, args),
             Self::Cloudflare {
-                target: Some(CloudflareCreateTarget::Container(args)), ..
+                target: Some(CloudflareCreateTarget::Container(args)),
+                ..
             } => (DriverId::CloudflareContainer, args),
             Self::Cloudflare { target: None, .. } => return None,
         })
@@ -729,6 +734,10 @@ pub async fn run(ctx: Ctx, cli: SandboxCli) -> i32 {
                     i32::from(error.exit_code())
                 }
             }
+        }
+        #[cfg(feature = "deploy-cloudflare-cli")]
+        SandboxCommand::Cloudflare(args) => {
+            crate::cli::personal_worker::administration(ctx, args, limits).await
         }
         #[cfg(feature = "deploy-cloudflare-cli")]
         SandboxCommand::Hosts(args) => crate::cli::hosts::run(ctx, args, limits).await,
@@ -1905,7 +1914,12 @@ async fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i3
     {
         let mut args = args;
         args.target = match args.target.take().map(|target| *target) {
-            Some(CreateTarget::Cloudflare { target: None, name, email, project_root }) => {
+            Some(CreateTarget::Cloudflare {
+                target: None,
+                name,
+                email,
+                project_root,
+            }) => {
                 return super::personal_worker::create(ctx, name, email, project_root, limits)
                     .await;
             }
@@ -1921,7 +1935,9 @@ async fn create_sandbox_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimit
     let (target, request) = match args.target {
         Some(target) => match (*target).into_request() {
             Some((driver, request)) => (Some(driver), request),
-            None => return usage("personal Cloudflare provisioning requires a native operator build"),
+            None => {
+                return usage("personal Cloudflare provisioning requires a native operator build")
+            }
         },
         None => (
             None,

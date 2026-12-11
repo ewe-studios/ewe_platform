@@ -7,15 +7,15 @@ use std::path::Path;
 
 use foundation_context::Ctx;
 
-use crate::deploy::host::{CommandSpec, StagedWorker, require};
+use crate::deploy::host::{require, CommandSpec, StagedWorker};
 use crate::deploy::plan::{
-    Binding, ContainerDeployment, ContainerImage, DeploymentId, DeploymentOutcome, DeploymentPlan,
-    DeploymentStatus, DoMigration, WorkerDeployment, validate,
+    validate, Binding, ContainerDeployment, ContainerImage, DeploymentId, DeploymentOutcome,
+    DeploymentPlan, DeploymentStatus, DoMigration, WorkerDeployment,
 };
 
 use crate::deploy::{
-    CloudflareDeployer, DeployError, DeployFuture, PreparedWorkerBundle, deployed_unix_ms,
-    host_from,
+    deployed_unix_ms, host_from, CloudflareDeployer, DeployError, DeployFuture,
+    PreparedWorkerBundle,
 };
 
 /// The primary deploy adapter.
@@ -147,7 +147,7 @@ impl FoundationCloudflareDeployer {
         let update_after_promotion = matches!(version, StagedWorker::ExistingDeployment(_));
         if !update_after_promotion {
             for (container, tag) in plan.containers.iter().zip(&container_tags) {
-                api.ensure_container(&plan.worker.name, container, tag)
+                api.ensure_container_in(&ctx, &plan.worker.name, container, tag)
                     .await?;
             }
         }
@@ -165,7 +165,7 @@ impl FoundationCloudflareDeployer {
 
         if update_after_promotion {
             for (container, tag) in plan.containers.iter().zip(&container_tags) {
-                api.ensure_container(&plan.worker.name, container, tag)
+                api.ensure_container_in(&ctx, &plan.worker.name, container, tag)
                     .await
                     .map_err(|source| DeployError::PostPromotion {
                         deployment: promotion.deployment_id.clone(),

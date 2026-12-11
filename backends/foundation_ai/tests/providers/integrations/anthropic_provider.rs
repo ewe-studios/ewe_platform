@@ -81,7 +81,7 @@ fn test_clock() -> foundation_context::Ctx {
 
 #[valtron_test]
 fn test_llama_server_anthropic_generate() {
-    let _llama_server_guard = start_llama_server(test_clock());
+    let _llama_server_guard = start_llama_server(&test_clock());
     let model = setup_llama_server_provider();
 
     let interaction = ModelInteraction {
@@ -137,7 +137,7 @@ fn test_llama_server_anthropic_generate() {
 /// Test: streaming text generation against the real llama-server.
 #[valtron_test]
 fn test_llama_server_anthropic_streaming() {
-    let _llama_server_guard = start_llama_server(test_clock());
+    let _llama_server_guard = start_llama_server(&test_clock());
     let model = setup_llama_server_provider();
 
     let interaction = ModelInteraction {
@@ -195,7 +195,7 @@ fn test_llama_server_anthropic_streaming() {
 /// Test: multi-turn conversation with conversation history.
 #[valtron_test]
 fn test_llama_server_anthropic_multi_turn() {
-    let _llama_server_guard = start_llama_server(test_clock());
+    let _llama_server_guard = start_llama_server(&test_clock());
     let model = setup_llama_server_provider();
 
     let interaction = ModelInteraction {
@@ -275,7 +275,7 @@ fn test_llama_server_anthropic_multi_turn() {
 /// Test: max_tokens constraint truncates output.
 #[valtron_test]
 fn test_llama_server_anthropic_max_tokens() {
-    let _llama_server_guard = start_llama_server(test_clock());
+    let _llama_server_guard = start_llama_server(&test_clock());
     let model = setup_llama_server_provider();
 
     let interaction = ModelInteraction {
@@ -313,7 +313,7 @@ fn test_llama_server_anthropic_max_tokens() {
 /// Test: provider can resolve and connect to the running llama-server.
 #[valtron_test]
 fn test_llama_server_anthropic_resolve_model() {
-    let _llama_server_guard = start_llama_server(test_clock());
+    let _llama_server_guard = start_llama_server(&test_clock());
     let model = setup_llama_server_provider();
 
     let interaction = ModelInteraction {

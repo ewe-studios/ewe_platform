@@ -51,7 +51,7 @@ function Get-NativeVersionLine {
         [Parameter(Mandatory)][string]$FilePath,
         [string[]]$ArgumentList = @('--version')
     )
-    $command = Get-Command -Name $FilePath -CommandType Application -ErrorAction Stop
+    $command = Get-Command -Name $FilePath -CommandType Application -ErrorAction Stop | Select-Object -First 1
     $start = New-Object System.Diagnostics.ProcessStartInfo
     $start.FileName = $command.Source
     $start.Arguments = ($ArgumentList | ForEach-Object { ConvertTo-PiArgument $_ }) -join ' '

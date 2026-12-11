@@ -48,6 +48,8 @@ pub fn parse(mut args: impl Iterator<Item = String>) -> Result<ServeArgs, CliErr
 pub struct ServeManifest {
     /// The address where the agent service listens.
     pub bind: String,
+    /// Optional private Unix socket for a loopback plaintext service.
+    pub unix_socket: Option<PathBuf>,
     /// The address where enrollment listens, if set.
     pub bootstrap_bind: Option<String>,
     /// The public URL of the agent service, if set.
@@ -178,6 +180,7 @@ impl ServeManifest {
         };
         let mut config = NativeHostConfig {
             bind: self.bind,
+            unix_socket: self.unix_socket,
             bootstrap_bind: self.bootstrap_bind,
             state_dir: self.state_dir,
             kek: self

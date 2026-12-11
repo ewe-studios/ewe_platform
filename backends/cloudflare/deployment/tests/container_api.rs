@@ -142,31 +142,96 @@ fn ensure_container_creates_a_missing_application() {
         .contains("authorization: bearer token"));
 }
 
-/// An update call reaches the generated update function.
-#[test]
-fn ensure_container_updates_an_existing_application() {
-    let (address, server) = mock_server(vec![
-        (200, list_with_application("ewe-sandbox", "tag-1")),
-        (200, one_application("ewe-sandbox", "tag-2")),
-    ]);
+fn rollout(state: &str, image: &str) -> String {
+    format!(
+        r#"{{"id":"roll-1","status":"{state}","target_configuration":{{"image":"{image}","instance_type":"lite"}}}}"#
+    )
+}
+
+fn update_image(responses: Vec<(u16, String)>) -> (bool, Vec<String>) {
+    let (address, server) = mock_server(responses);
     let api = GeneratedCloudflareApi::new(
         HttpClientBuilder::new().build(),
         "account",
         "ewe-sandbox",
         format!("http://{address}"),
         Secret::new("token"),
-    );
+    )
+    .with_rollout_timing(std::time::Duration::ZERO, std::time::Duration::from_secs(1));
     let _pool = initialize_pool(18, Some(3));
-    let application = container();
-    block_on_future(async move {
-        api.ensure_container("ewe-sandbox", &application, "tag-2")
+    let result = block_on_future(async move {
+        let ctx = Ctx::fixed(std::sync::Arc::new(SimulatedClock::new(
+            std::time::Duration::ZERO,
+        )));
+        api.ensure_container_in(&ctx, "ewe-sandbox", &container(), "tag-2")
             .await
-    })
-    .expect("the update");
+    });
+    (result.is_ok(), server.join().expect("the server thread"))
+}
 
-    let requests = server.join().expect("the server thread");
-    assert!(requests[1].starts_with("PATCH /accounts/account/containers/applications/app-1 "));
-    assert!(requests[1].contains(r#""image":"tag-2""#));
+#[test]
+fn ensure_container_updates_an_existing_application() {
+    let (ok, requests) = update_image(vec![
+        (200, list_with_application("ewe-sandbox", "tag-1")),
+        (200, envelope("[]")),
+        (201, envelope(&rollout("pending", "tag-2"))),
+        (200, envelope(&rollout("completed", "tag-2"))),
+        (
+            200,
+            list_with_application("ewe-sandbox", "tag-2")
+                .replace(r#""healthy":0"#, r#""healthy":1"#),
+        ),
+    ]);
+    assert!(ok);
+    assert!(
+        requests[2].starts_with("POST /accounts/account/containers/applications/app-1/rollouts ")
+    );
+    assert!(requests[2].contains(r#""image":"tag-2""#));
+    assert!(requests[3]
+        .starts_with("GET /accounts/account/containers/applications/app-1/rollouts/roll-1 "));
+}
+
+#[test]
+fn retry_joins_the_same_rollout_and_rejects_a_healthy_old_image() {
+    let (ok, requests) = update_image(vec![
+        (200, list_with_application("ewe-sandbox", "tag-1")),
+        (
+            200,
+            envelope(&format!("[{}]", rollout("progressing", "tag-2"))),
+        ),
+        (200, envelope(&rollout("completed", "tag-2"))),
+        (
+            200,
+            list_with_application("ewe-sandbox", "tag-1")
+                .replace(r#""healthy":0"#, r#""healthy":1"#),
+        ),
+    ]);
+    assert!(!ok);
+    assert!(requests.iter().all(|r| r.starts_with("GET ")));
+}
+
+#[test]
+fn a_conflicting_active_rollout_preserves_the_other_deployment() {
+    let (ok, requests) = update_image(vec![
+        (200, list_with_application("ewe-sandbox", "tag-1")),
+        (
+            200,
+            envelope(&format!("[{}]", rollout("pending", "another"))),
+        ),
+    ]);
+    assert!(!ok);
+    assert!(requests.iter().all(|r| r.starts_with("GET ")));
+}
+
+#[test]
+fn repeated_image_with_provider_resource_dimensions_needs_no_rollout() {
+    let unchanged = list_with_application("ewe-sandbox", "tag-2").replace(
+        r#""instance_type":"lite""#,
+        r#""vcpu":0.0625,"memory_mib":256,"disk":{"size_mb":2000}"#,
+    );
+    let (ok, requests) = update_image(vec![(200, unchanged), (200, envelope("[]"))]);
+    assert!(ok);
+    assert!(requests.iter().all(|r| r.starts_with("GET ")));
 }
 
 /// A new application only permits create after a healthy placement exists.

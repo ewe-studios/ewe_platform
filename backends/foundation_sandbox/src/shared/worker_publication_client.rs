@@ -20,6 +20,7 @@ pub struct WorkerPublisher {
     context: Ctx,
     client: WorkerPublicationServiceClient,
     timeout: Duration,
+    upload_idle_timeout: Duration,
 }
 
 impl WorkerPublisher {
@@ -47,7 +48,15 @@ impl WorkerPublisher {
             context,
             client,
             timeout,
+            upload_idle_timeout: super::limits::SandboxLimits::default().upload_idle_timeout,
         })
+    }
+
+    /// Set the longest wait for the program source to produce another module chunk.
+    #[must_use]
+    pub fn with_upload_idle_timeout(mut self, timeout: Duration) -> Self {
+        self.upload_idle_timeout = timeout;
+        self
     }
 
     fn call_context(&self) -> RpcCtx {
@@ -76,10 +85,16 @@ impl WorkerPublisher {
         bytes: BoxByteStream,
     ) -> SandboxResult<WorkerPublication> {
         let failure = Arc::new(Mutex::new(None));
-        let chunks = futures::stream::unfold(Some((bytes, Arc::clone(&failure))), |state| async {
-            let (mut bytes, failure) = state?;
-            match bytes.next().await? {
-                Ok(chunk) => Some((WorkerPublicationInput::Chunk(chunk), Some((bytes, failure)))),
+        let state = Some((bytes, Arc::clone(&failure), self.context.clone()));
+        let idle = self.upload_idle_timeout;
+        let chunks = futures::stream::unfold(state, move |state| async move {
+            let (mut bytes, failure, ctx) = state?;
+            let next = next_module_chunk(&mut bytes, &ctx, idle).await?;
+            match next {
+                Ok(chunk) => Some((
+                    WorkerPublicationInput::Chunk(chunk),
+                    Some((bytes, failure, ctx)),
+                )),
                 Err(error) => {
                     *failure
                         .lock()
@@ -113,5 +128,26 @@ impl WorkerPublisher {
             .await
             .map(|_| ())
             .map_err(|error| SandboxError::from_connect(error.current_context()).into())
+    }
+}
+
+async fn next_module_chunk(
+    source: &mut BoxByteStream,
+    ctx: &Ctx,
+    idle: Duration,
+) -> Option<SandboxResult<Vec<u8>>> {
+    let deadline = crate::shared::control::wait_until(ctx.clock().now() + idle, ctx);
+    futures::pin_mut!(deadline);
+    match futures::future::select(source.next(), deadline).await {
+        futures::future::Either::Left((chunk, _)) => chunk,
+        futures::future::Either::Right((timer, _)) => Some(timer.and_then(|()| {
+            Err(SandboxError::Rpc {
+                code: foundation_connectrpc::Code::DeadlineExceeded
+                    .as_str()
+                    .into(),
+                message: "the prepared module source stopped sending bytes".into(),
+            }
+            .into())
+        })),
     }
 }

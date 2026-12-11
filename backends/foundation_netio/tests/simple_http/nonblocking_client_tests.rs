@@ -995,7 +995,6 @@ mod tls {
     use super::*;
     use foundation_netio::netcap::connection::Connection;
     use foundation_netio::netcap::ssl::rustls::{RustlsAcceptor, RustlsConnector};
-    use rustls::pki_types::pem::PemObject;
     use zeroize::Zeroizing;
 
     fn fixture(name: &str) -> Vec<u8> {
@@ -1033,16 +1032,10 @@ mod tls {
                 .expect("report");
         });
 
-        let mut roots = rustls::RootCertStore::empty();
-        roots
-            .add(rustls::pki_types::CertificateDer::from_pem_slice(&cert).expect("cert der"))
-            .expect("trust fixture");
-        let client_tls = rustls::ClientConfig::builder()
-            .with_root_certificates(roots)
-            .with_no_client_auth();
+        let connector = RustlsConnector::from_ca_pem(&cert).expect("trust fixture");
         let pool = Arc::new(
             HttpConnectionPool::<SystemDnsResolver>::default()
-                .with_tls_connector(RustlsConnector::with_config(Arc::new(client_tls))),
+                .with_tls_connector(connector),
         );
 
         let url = format!("https://localhost:{}/tls", addr.port());
