@@ -1464,3 +1464,7 @@ The entropy guard matches four dependency names and their import paths.
 It misses identifiers that allocate entropy internally, such as `Uuid::new_v4`.
 It also misses `fastrand` in a crate that it scans.
 The compact byte-fill helper returns errors, but the nonce helper still assumes success.
+
+PowerShell can return multiple applications for one name when the command specifies an application type.
+A process start request needs one executable path.
+Check for duplicate executable names when testing Windows provisioning.

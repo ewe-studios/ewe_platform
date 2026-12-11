@@ -2283,3 +2283,9 @@ Its retry code still creates a random generator directly through `fastrand`.
 
 The production paths for security keys, password salts, and reset codes require cryptographically secure entropy.
 Issue 453 remains open. The existing guard does not cover all these operations.
+
+Windows Git installs two executable paths. The old version probe failed at Git after provisioning.
+Dark Tower reproduced that failure with the production helper.
+Selecting the first application on the search path lets Windows PowerShell 5.1 report all eight tool versions.
+The duplicate-path and error-stream tests also pass on Windows Server 2022.
+Issue 444 still requires a fresh hosted boot.
