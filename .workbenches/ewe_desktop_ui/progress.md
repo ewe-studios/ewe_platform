@@ -429,7 +429,11 @@ The Linux executable replacement regression awaits execution.
 The dedicated desktop target omits the browser driver.
 The shared scenario registers assets through the host interface.
 A focused executable checks the empty desktop registration and the browser override.
-The hosted desktop cases await the corrected revision.
+The dedicated target compiles on the corrected revision.
+Both registered cases pass on X11 and on Sway Wayland. Each session runs two cases with no skips.
+This revision uses the Python Linux observer from the checkpoint.
+The aggregate acceptance target still awaits the local build.
+[Passing desktop job](https://github.com/ewe-studios/ewe_platform/actions/runs/48599873637/job/149354053491)
 [Failing desktop job](https://github.com/ewe-studios/ewe_platform/actions/runs/48588997162/job/149309083077)
 [Desktop fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1867)
 

@@ -317,6 +317,12 @@ The desktop command uses the same target on each host.
 The Linux launcher forwards its arguments without a shell rewrite.
 The application fixtures own the screenshot names and assertions.
 
+## 29. The browser driver owns its runtime assets
+
+All three desktop jobs select the dedicated Cargo target.
+The target omits the browser driver, but the shared fixture still calls that driver by module name.
+The browser fixture now registers its runtime assets through the shared fixture contract.
+
 ## 33. Generated view names affect existing action references
 
 The `view_defaults` attribute uses the implementing type name in snake case.
