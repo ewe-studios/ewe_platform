@@ -5,18 +5,45 @@ use foundation_sandbox::cloudflare::SandboxIndexObject;
 /// The one index Durable Object.
 #[worker::durable_object]
 pub struct SandboxIndexDo {
-    index: SandboxIndexObject,
+    instance: IndexInstance,
+}
+
+enum IndexInstance {
+    Index(SandboxIndexObject),
+    #[cfg(feature = "entry")]
+    Grants(foundation_sandbox::cloudflare::grants::PersonalGrantObject),
 }
 
 impl worker::DurableObject for SandboxIndexDo {
     fn new(state: worker::State, env: worker::Env) -> Self {
+        #[cfg(feature = "entry")]
+        if let Some(grants) =
+            foundation_sandbox::cloudflare::grants::PersonalGrantObject::for_state(&state, &env)
+        {
+            return Self {
+                instance: IndexInstance::Grants(grants),
+            };
+        }
         Self {
-            index: SandboxIndexObject::new(state, crate::limits(), crate::ctx(), env),
+            instance: IndexInstance::Index(SandboxIndexObject::new(
+                state,
+                crate::limits(),
+                crate::ctx(),
+                env,
+            )),
         }
     }
 
     async fn fetch(&self, request: worker::Request) -> worker::Result<worker::Response> {
-        self.index.fetch(request).await
+        match &self.instance {
+            IndexInstance::Index(index) => index.fetch(request).await,
+            #[cfg(feature = "entry")]
+            IndexInstance::Grants(grants) => {
+                grants
+                    .fetch(request, crate::limits().max_error_message)
+                    .await
+            }
+        }
     }
 
     async fn alarm(&self) -> worker::Result<worker::Response> {

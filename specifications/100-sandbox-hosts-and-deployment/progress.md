@@ -1894,3 +1894,12 @@ Named deployment through the project publisher remains open in #1939.
 The Firecracker artifact job builds the publication client without the control feature.
 The client now uses its injected idle timer in that feature profile.
 [Artifact job](https://github.com/ewe-studios/ewe_platform/actions/runs/48713130847/job/149741088710)
+
+### Personal Worker grant verification
+
+Two signed-in users reached the held Worker and received their distinct session identities.
+Two separate owner clients concurrently requested the two existing email grants over HTTPS. Both requests succeeded.
+The invited user's grant request returned HTTP 403. Provider readback confirmed both emails and the existing restrictions.
+The test revoked the temporary policy credential. Its next application read returned HTTP 401.
+The test restored the original Worker version.
+These live requests used the existing email entries. The test fixture covers concurrent additions and restart recovery.

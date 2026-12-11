@@ -98,3 +98,14 @@ pub struct PersonalHostSession {
 
 /// Read the verified caller and owner identities from the personal Worker.
 pub const SESSION_PATH: &str = "/ewe-sandbox/personal/v1/session";
+
+/// Submit a grant to the coordinator for this Worker.
+pub const GRANT_PATH: &str = "/ewe-sandbox/personal/v1/grants";
+
+/// The exact email submitted to the coordinator and confirmed by provider readback.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PersonalGrant {
+    /// Email that is allowed to sign in to this application.
+    pub email: String,
+}

@@ -460,6 +460,38 @@ impl AccessClient {
         Ok(session)
     }
 
+    pub(crate) async fn grant_email(
+        &self,
+        endpoint: &str,
+        bearer: &Secret,
+        email: &str,
+    ) -> Result<(), AccessOAuthError> {
+        use super::personal_host::{valid_email, PersonalGrant, GRANT_PATH};
+        if !valid_email(email) {
+            return Err(AccessOAuthError::Metadata);
+        }
+        let url = secure_url(endpoint)?
+            .join(GRANT_PATH)
+            .map_err(|_| AccessOAuthError::Metadata)?;
+        let target = PersonalGrant {
+            email: email.to_ascii_lowercase(),
+        };
+        let request = PreparedRequestBuilder::post(url.as_str())
+            .map_err(|_| AccessOAuthError::Metadata)?
+            .header(
+                SimpleHeader::AUTHORIZATION,
+                foundation_auth::bearer_header(bearer),
+            )
+            .header(SimpleHeader::CONTENT_TYPE, "application/json")
+            .body_text(serde_json::to_string(&target).map_err(|_| AccessOAuthError::Metadata)?);
+        let reply: PersonalGrant = serde_json::from_slice(&self.request(request).await?)
+            .map_err(|_| AccessOAuthError::Exchange)?;
+        if reply != target {
+            return Err(AccessOAuthError::Exchange);
+        }
+        Ok(())
+    }
+
     async fn discover(&self, endpoint: &str) -> Result<AccessResource, AccessOAuthError> {
         let origin = secure_url(endpoint)?;
         let challenge = self

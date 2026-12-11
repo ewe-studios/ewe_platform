@@ -102,6 +102,7 @@ foundation_deployment_platform = { path = "../foundation_deployment_platform", v
 foundation_deployment_docker = { path = "../foundation_deployment_docker", version = "0.1.9", default-features = false, features = ["docker"], optional = true }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
+foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.2.5", default-features = false, features = ["cloudflare_access"], optional = true }
 # The Connect client transport (`H1Transport`) and the shared HTTP types.
 # `wasm-fetch` adds the browser/Worker fetch client that `H1Transport` needs on
 # wasm; the Cloudflare build is the only wasm consumer of this crate.
@@ -192,6 +193,7 @@ native-lan = ["control", "managed-oauth", "deployment-registry-files", "foundati
 # The Cloudflare part (feature 07). It needs the control plane (`SandboxManager`)
 # and the `NetClient` seam of the shared container transport.
 managed-oauth = ["dep:foundation_netio", "dep:url", "dep:zeroize"]
+cloudflare-grants = ["cloudflare", "dep:foundation_deployment_cloudflare"]
 cloudflare = ["control", "dep:foundation_db", "dep:foundation_netio", "dep:serde-wasm-bindgen", "dep:worker"]
 # `SandboxManager` (feature 02).
 control = []

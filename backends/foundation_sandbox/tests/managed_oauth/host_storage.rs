@@ -135,3 +135,43 @@ fn sign_in_and_renewal_use_the_supplied_host_registry_and_private_store() {
         assert_eq!(registry.host(&name).await.unwrap(), record);
     });
 }
+
+#[test]
+fn only_an_owner_uses_the_saved_access_grant_at_the_workers_grant_endpoint() {
+    futures::executor::block_on(async {
+        for is_owner in [false, true] {
+            let authority = Arc::new(Authority {
+                owner_session: is_owner,
+                ..Authority::default()
+            });
+            let http = AccessClient::new(authority.clone(), 16 * 1024);
+            let ctx = Ctx::with_seed(Arc::new(MonotonicClock::new()), 18);
+            let grant = http
+                .authorize(
+                    &ctx,
+                    ENDPOINT,
+                    Url::parse("https://client.example/callback").unwrap(),
+                    &Browser(authority.clone()),
+                )
+                .await
+                .unwrap();
+            let private = ManagedAccessCredentials::new(ctx, Arc::new(Vault::default()), http);
+            let registry = Registry::default();
+            let name = "personal".parse::<HostName>().unwrap();
+            private
+                .register(
+                    &registry,
+                    name.clone(),
+                    ENDPOINT.to_owned(),
+                    HostIdentity::new([6; 32]),
+                    grant,
+                )
+                .await
+                .unwrap();
+            let result = private
+                .grant_selected(&registry, &name, None, None, "New@example.test")
+                .await;
+            assert_eq!(result.is_ok(), is_owner, "{result:?}");
+        }
+    });
+}

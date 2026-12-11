@@ -220,6 +220,40 @@ impl ManagedAccessCredentials {
         }
     }
 
+    /// Grant one email through the coordinator of the selected personal Worker.
+    ///
+    /// # Errors
+    /// Returns an error for ambiguous hosts, invalid sign-ins, denied grants, or failed readback.
+    pub async fn grant_selected(
+        &self,
+        registry: &dyn super::HostRegistry,
+        name: &super::HostName,
+        owner: Option<&str>,
+        signed_in: Option<&str>,
+        email: &str,
+    ) -> Result<(), NamedHostError> {
+        let host = registry.select_host(name, owner, signed_in).await?;
+        let HostEndpoint::CloudflarePersonal { url, session } = &host.registration.endpoint else {
+            return Err(NamedHostError::PersonalSignInRequired);
+        };
+        if !session
+            .host
+            .owner()
+            .eq_ignore_ascii_case(&session.signed_in_email)
+        {
+            return Err(NamedHostError::TransportFailure {
+                reason: "sign in as the personal Worker's owner to grant access".into(),
+            });
+        }
+        let bearer = self
+            .read_for(&host.registration.endpoint, &host.registration.credential)
+            .await?;
+        self.oauth
+            .grant_email(url, &bearer, email)
+            .await
+            .map_err(named_oauth_error)
+    }
+
     /// Renew the sign-in for a host from the application's registry.
     ///
     /// # Errors

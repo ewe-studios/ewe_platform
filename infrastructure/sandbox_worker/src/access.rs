@@ -21,6 +21,15 @@ pub(super) async fn handle(request: Request, env: Env) -> worker::Result<Respons
         return super::connect_error_response(&request, &[], SandboxError::Unauthorized);
     };
 
+    if request.path() == foundation_sandbox::shared::personal_host::GRANT_PATH {
+        return foundation_sandbox::cloudflare::grants::forward(
+            &env,
+            request,
+            &user.email,
+            super::limits().max_error_message,
+        )
+        .await;
+    }
     if request.path() == foundation_sandbox::shared::personal_host::SESSION_PATH {
         use foundation_sandbox::shared::personal_host::{PersonalHostKey, PersonalHostSession};
         if request.method() != worker::Method::Get {

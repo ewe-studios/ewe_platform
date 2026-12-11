@@ -1316,3 +1316,10 @@ The project publisher must also validate the module bindings against its own dep
 The public module publisher compiles in each feature profile.
 Its injected timer requires no control-plane implementation.
 The full operator tests enabled the control feature and missed the narrower build failure.
+
+### Share personal grants across client devices
+
+Use one Durable Object for each application and policy. All owner clients send grant requests to that object.
+Bind its credential to the individual Access application and managed policy.
+A successful client response follows provider readback. Keep existing restrictions when an owner repeats a grant.
+During live deployment, the identity route briefly returned HTTP 500 before both sessions reached the new version.
