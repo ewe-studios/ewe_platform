@@ -61,7 +61,7 @@ jobs:
             cd "$signed"
             jq -r '.sha256 | to_entries[] | "\(.value)  \(.key)"' native-ui.json | sha256sum -c -
           )
-      - uses: jdx/mise-action@v5.4.0
+      - uses: jdx/mise-action@v5.6.0
         with:
           install: false
       - name: Install the pinned Protocol Buffers compiler

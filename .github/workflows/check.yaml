@@ -779,7 +779,7 @@ jobs:
       - &todo-test-tool-manager
         name: Set up the Todo test tool manager
         if: contains(format(' {0} ', matrix.packages), ' ui_todo ')
-        uses: jdx/mise-action@v5.4.0
+        uses: jdx/mise-action@v5.6.0
         with:
           install: false
 
