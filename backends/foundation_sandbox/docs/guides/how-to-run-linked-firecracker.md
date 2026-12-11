@@ -54,6 +54,8 @@ The libkrun runner uses the libraries from its own version directory.
 Debian 13 with GNU C library version 2.41 is the verified baseline for libkrun.
 
 The downloader verifies the ML-DSA-65 release signature first.
+It uses `release-key.pub` beside the installer. Download the installer, the key,
+and their `.sha256` files from one release into one directory.
 It then checks the archive digest and every member against its manifest.
 An ordinary user can install into the default command and package directories.
 The administrator can install a protected version.

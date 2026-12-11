@@ -194,6 +194,7 @@ fn verify_sandbox_publication(
     fs::remove_file(dist.join("operator.tar.gz")).unwrap();
     fs::remove_file(dist.join("operator.tar.gz.sha256")).unwrap();
     write_asset("install-release.sh");
+    write_asset("release-key.pub");
     for target in [
         "x86_64-unknown-linux-gnu",
         "aarch64-unknown-linux-gnu",

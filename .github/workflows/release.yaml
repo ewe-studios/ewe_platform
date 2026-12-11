@@ -330,8 +330,10 @@ jobs:
             test "$?" -eq 2
           fi
           cp scripts/sandbox/install-release.sh dist/
+          cp scripts/sandbox/release-key.pub dist/
           cd dist
           sha256sum install-release.sh > install-release.sh.sha256
+          sha256sum release-key.pub > release-key.pub.sha256
 
       - name: Upload the public installer
         if: >-
@@ -343,6 +345,8 @@ jobs:
           path: |
             dist/install-release.sh
             dist/install-release.sh.sha256
+            dist/release-key.pub
+            dist/release-key.pub.sha256
           if-no-files-found: error
 
       - name: Upload the sandbox package
@@ -489,6 +493,17 @@ jobs:
             --assets-dir dist --assets "$package.tar.gz" \
             --key-file "$proof/test-key.pem" --public-key "$proof_public" \
             --manifest "$proof_manifest"
+          # Install with the key beside the installer, as the release attaches it.
+          adjacent="$proof/adjacent-installer"
+          mkdir "$adjacent"
+          cp "$PWD/dist/install-release.sh" "$adjacent/"
+          cp "$proof_public" "$adjacent/release-key.pub"
+          env HOME="$proof/home" SHELL=/bin/bash bash "$adjacent/install-release.sh" \
+            --tag "$SANDBOX_TAG" --archive "$archive" \
+            --manifest "$proof_manifest" \
+            --package-dir "$proof/adjacent-versions" \
+            --bin-dir "$proof/adjacent-bin" --download-only
+          test -L "$proof/adjacent-bin/ewe_sandbox"
           launch=()
           if [[ "$SANDBOX_LINKED_PREVIEW" == true ]]; then
             (cd dist && sha256sum -c "$package.tar.gz.sha256")
@@ -498,7 +513,7 @@ jobs:
             export EWE_SANDBOX_ALLOW_UNJAILED=1
             launch=(--unjailed)
           else
-            (cd dist && sha256sum -c install-release.sh.sha256)
+            (cd dist && sha256sum -c install-release.sh.sha256 release-key.pub.sha256)
             if sudo env HOME="$proof/home" SHELL=/bin/bash bash dist/install-release.sh \
                 --tag "$SANDBOX_TAG" --archive "$archive" \
                 --manifest "$proof_manifest" --public-key "$proof_public" \

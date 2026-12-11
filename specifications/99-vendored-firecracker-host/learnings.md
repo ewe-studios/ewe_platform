@@ -421,7 +421,11 @@ A new tag installs normally. A later fix should verify the old directory
 against the new signed stage and add `install.json`.
 [Legacy version directory](https://github.com/ewe-studios/ewe_platform/issues/2004)
 
-The public installer artifact does not hold `release-key.pub`.
-A user who downloads only the installer cannot verify a manifest.
-The repository checkout or tag supplies the key.
-[Public installer key gap](https://github.com/ewe-studios/ewe_platform/issues/2002)
+The public installer artifact must hold `release-key.pub` and its checksum.
+A user who downloads only the installer cannot verify a manifest without it.
+The installer reads the key beside itself and checks it before the first download.
+A missing key or a non-ML-DSA-65 key stops the install before network work.
+The release attaches the key, so the user needs no repository checkout.
+Every attached release asset needs a `.sha256` companion.
+The `attach-binaries` task rejects an asset without one.
+[Public installer key](https://github.com/ewe-studios/ewe_platform/issues/2002)

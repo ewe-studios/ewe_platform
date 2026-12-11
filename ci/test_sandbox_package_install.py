@@ -4,7 +4,8 @@ Run: python3 ci/test_sandbox_package_install.py
 
 The tests generate a throwaway ML-DSA-65 key. They use local files only.
 They never contact 1Password or GitHub. A fake `gh` proves that the installer
-does not call GitHub.
+does not call GitHub. A fake `curl` proves that a key check stops the install
+before the first download.
 """
 
 import hashlib
@@ -119,6 +120,14 @@ class SignedInstall(unittest.TestCase):
         gh.chmod(0o755)
         self.env["PATH"] = str(gh.parent) + os.pathsep + self.env["PATH"]
         self.env["GH_CALL_LOG"] = str(self.gh_log)
+        # A fake curl records any download attempt. No test may reach it.
+        self.curl_log = self.root / "curl-calls"
+        curl = gh.parent / "curl"
+        curl.write_text('#!/usr/bin/env bash\n'
+                        'printf "%s\\n" "$*" >> "$CURL_CALL_LOG"\n'
+                        'exit 22\n', encoding="ascii")
+        curl.chmod(0o755)
+        self.env["CURL_CALL_LOG"] = str(self.curl_log)
 
     def tearDown(self):
         self.scratch.cleanup()
@@ -219,23 +228,48 @@ class SignedInstall(unittest.TestCase):
             self.manifest_document(tag, archive))
         return archive, manifest, signature
 
+    def alternate_key(self):
+        key = self.root / "other-key.pem"
+        public = self.root / "other-key.pub"
+        subprocess.run(
+            [OPENSSL, "genpkey", "-algorithm", "ML-DSA-65", "-out", str(key)],
+            check=True, capture_output=True,
+        )
+        subprocess.run(
+            [OPENSSL, "pkey", "-in", str(key), "-pubout", "-out", str(public)],
+            check=True, capture_output=True,
+        )
+        return public
+
+    def installer_copy(self, *, key=None):
+        """Copy the installer and an optional adjacent key to a new directory."""
+        directory = Path(tempfile.mkdtemp(dir=self.root))
+        installer = directory / "install-release.sh"
+        shutil.copy2(INSTALLER, installer)
+        if key is not None:
+            shutil.copy2(key, directory / "release-key.pub")
+        return installer
+
     def run_install(self, tag, archive, manifest, signature, *extra, env=None,
-            download_only=True):
+            download_only=True, public_key=True, installer=INSTALLER,
+            key_path=None):
         arguments = [
+            "bash", str(installer),
             "--tag", tag,
             "--archive", str(archive),
             "--manifest", str(manifest),
             "--signature", str(signature),
-            "--public-key", str(self.public),
             "--bin-dir", str(self.bin_dir),
             "--package-dir", str(self.versions),
             "--target", TARGET,
         ]
+        if public_key:
+            arguments.extend(["--public-key", str(key_path or self.public)])
         if download_only:
             arguments.append("--download-only")
         arguments.extend(extra)
         return subprocess.run(
-            ["bash", str(INSTALLER), *arguments],
+            arguments,
             capture_output=True, text=True, check=False,
             env=env or self.env,
         )
@@ -262,6 +296,60 @@ class SignedInstall(unittest.TestCase):
         self.assertEqual(resolved, expected)
         self.assertTrue((self.versions / "agent_sandbox-v0.0.1/install.json").is_file())
         self.assertFalse(self.gh_log.exists(), "the installer must not call gh")
+
+    def test_adjacent_public_key_is_used_by_default(self):
+        archive, manifest, signature = self.signed_archive("agent_sandbox-v0.0.1")
+        installer = self.installer_copy(key=self.public)
+        result = self.run_install("agent_sandbox-v0.0.1", archive, manifest,
+                                  signature, installer=installer, public_key=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.current(), Path("agent_sandbox-v0.0.1"))
+
+    def test_missing_public_key_is_rejected_before_download(self):
+        installer = self.installer_copy()
+        result = subprocess.run(
+            ["bash", str(installer), "--tag", "agent_sandbox-v0.0.1",
+             "--bin-dir", str(self.bin_dir),
+             "--package-dir", str(self.versions)],
+            capture_output=True, text=True, check=False, env=self.env,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Public key not found", result.stderr)
+        self.assertIn("release-key.pub", result.stderr)
+        self.assertFalse(self.curl_log.exists(),
+                         "the installer must not download without a key")
+
+    def test_non_ml_dsa_public_key_is_rejected(self):
+        private = self.root / "rsa-key.pem"
+        public = self.root / "rsa-key.pub"
+        subprocess.run(
+            [OPENSSL, "genpkey", "-algorithm", "RSA",
+             "-pkeyopt", "rsa_keygen_bits:2048", "-out", str(private)],
+            check=True, capture_output=True,
+        )
+        subprocess.run(
+            [OPENSSL, "pkey", "-in", str(private), "-pubout", "-out", str(public)],
+            check=True, capture_output=True,
+        )
+        result = subprocess.run(
+            ["bash", str(INSTALLER), "--tag", "agent_sandbox-v0.0.1",
+             "--bin-dir", str(self.bin_dir),
+             "--package-dir", str(self.versions),
+             "--public-key", str(public)],
+            capture_output=True, text=True, check=False, env=self.env,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("not ML-DSA-65", result.stderr)
+        self.assertFalse(self.curl_log.exists(),
+                         "the installer must not download with a wrong key type")
+
+    def test_explicit_public_key_overrides_the_adjacent_key(self):
+        installer = self.installer_copy(key=self.alternate_key())
+        archive, manifest, signature = self.signed_archive("agent_sandbox-v0.0.1")
+        result = self.run_install("agent_sandbox-v0.0.1", archive, manifest,
+                                  signature, installer=installer)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.current(), Path("agent_sandbox-v0.0.1"))
 
     def test_missing_signature_is_rejected(self):
         archive = self.make_archive("agent_sandbox-v0.0.1")
@@ -430,15 +518,15 @@ class SignedInstall(unittest.TestCase):
             holder.wait(timeout=10)
 
     def test_install_without_cargo_or_rustup(self):
-        path_entries = []
-        for entry in self.env["PATH"].split(os.pathsep):
-            if not entry or not Path(entry).is_dir():
-                continue
-            if any((Path(entry) / tool).exists() for tool in ("cargo", "rustup")):
-                continue
-            path_entries.append(entry)
+        # Keep only the tools that the installer needs. This PATH has no
+        # cargo or rustup, and it is the same on every host.
         env = dict(self.env)
-        env["PATH"] = os.pathsep.join(path_entries)
+        shell_dir = Path(tempfile.mkdtemp(dir=self.root))
+        for tool in ("bash", "dirname", "python3", "openssl"):
+            found = shutil.which(tool, path=self.env["PATH"])
+            self.assertIsNotNone(found, tool)
+            (shell_dir / tool).symlink_to(found)
+        env["PATH"] = str(shell_dir)
         self.assertIsNone(shutil.which("cargo", path=env["PATH"]))
         self.assertIsNone(shutil.which("rustup", path=env["PATH"]))
         result = self.run_signed("agent_sandbox-v0.0.1", download_only=False,
