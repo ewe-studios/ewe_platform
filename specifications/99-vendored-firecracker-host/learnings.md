@@ -120,9 +120,11 @@ The linked product needs the master-red repair.
 The lockfile fix refreshes the product lock after the dependency change.
 The bindgen fix removes a second incompatible `syn` version.
 
-The Firecracker-only feature tree compiles with two warnings.
+The Firecracker-only feature tree compiled with two warnings at the verification commit.
+Pull request #1989 removed the dead-code warning.
+The unused dependency warning remains.
 CI does not test that exact tree.
-A dead field and an unused dependency can hide a real warning.
+A remaining warning can hide a future regression.
 [Warning issue](https://github.com/ewe-studios/ewe_platform/issues/2009)
 
 The real-program test prints a reason and returns when `firecracker` is not on the

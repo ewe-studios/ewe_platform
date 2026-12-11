@@ -600,9 +600,9 @@ program is absent, so its pass result does not prove a monitor test.
 | Product lock | `cargo metadata --locked --manifest-path infrastructure/sandbox_firecracker_host/Cargo.toml` | Passed |
 | Nested lockfiles | `foundation_ci check-lockfiles` | All passed, including the linked product |
 
-The Firecracker-only profile prints two warnings.
-The `release_root` field is unread when `artifacts-remote` is off.
-The `foundation_logging` dependency is unused in that tree.
+The Firecracker-only profile printed two warnings at the verification commit.
+Pull request #1989 removed the dead-code warning for `release_root`.
+The unused `foundation_logging` dependency warning remains.
 [Warning issue](https://github.com/ewe-studios/ewe_platform/issues/2009)
 
 ### Acceptance status
