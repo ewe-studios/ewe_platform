@@ -303,7 +303,7 @@ fn create_target_help_lists_execution_targets_and_connection_options() {
     let help = invoke(UNIFIED, &["create", "--help"]);
     assert!(help.status.success(), "{help:?}");
     let text = String::from_utf8_lossy(&help.stdout);
-    for target in ["firecracker", "libkrun", "docker", "nested", "cloudflare"] {
+    for target in ["firecracker", "libkrun", "docker", "cloudflare"] {
         assert!(
             text.lines()
                 .any(|line| line.split_whitespace().next() == Some(target)),
@@ -362,7 +362,6 @@ fn create_target_and_driver_are_checked_before_connection() {
         vec!["create", "--driver", "docker"],
         vec!["create"],
         vec!["create", "cloudflare", "container"],
-        vec!["create", "nested", "--parent", "0123456789ab"],
     ] {
         let mut args = form;
         args.extend(["--connect", "not-an-address", "--image", "alpine"]);
@@ -374,47 +373,6 @@ fn create_target_and_driver_are_checked_before_connection() {
             "{args:?}: {error}"
         );
     }
-}
-
-#[test]
-fn create_nested_requires_a_parent() {
-    let missing = invoke(
-        UNIFIED,
-        &[
-            "create",
-            "nested",
-            "--connect",
-            "not-an-address",
-            "--rootfs",
-            "/guest.ext4",
-        ],
-    );
-    assert_eq!(missing.status.code(), Some(64), "{missing:?}");
-    let error = String::from_utf8_lossy(&missing.stderr);
-    assert!(
-        error.contains("parent is set exactly when driver is `nested`"),
-        "{error}"
-    );
-
-    let extra = invoke(
-        UNIFIED,
-        &[
-            "create",
-            "firecracker",
-            "--parent",
-            "0123456789ab",
-            "--connect",
-            "not-an-address",
-            "--rootfs",
-            "/guest.ext4",
-        ],
-    );
-    assert_eq!(extra.status.code(), Some(64), "{extra:?}");
-    let error = String::from_utf8_lossy(&extra.stderr);
-    assert!(
-        error.contains("parent is set exactly when driver is `nested`"),
-        "{error}"
-    );
 }
 
 #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]

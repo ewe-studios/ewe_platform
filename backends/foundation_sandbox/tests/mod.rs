@@ -143,13 +143,6 @@ mod boundary;
 #[cfg(all(feature = "docker", feature = "testing", unix))]
 mod docker;
 
-/// The nested sandbox end-to-end tests (feature 11). They need Docker and the
-/// nested host image; the real child tests also need Linux, Kernel-based
-/// Virtual Machine (KVM) and the Firecracker program. A host without them
-/// prints the probe report and returns.
-#[cfg(all(unix, feature = "docker", feature = "testing"))]
-mod nested;
-
 /// The execution host installer.
 #[cfg(all(not(target_family = "wasm"), feature = "installer"))]
 mod install;

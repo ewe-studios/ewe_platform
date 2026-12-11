@@ -1,6 +1,6 @@
 ---
 feature: "Nested sandboxes"
-status: "pending"
+status: "dropped"
 priority: "medium"
 model: "sonnet"
 phase: "2"
@@ -9,6 +9,9 @@ crates: ["foundation_sandbox", "foundation_deployment", "foundation_api_common"]
 ---
 
 # Feature 11: Nested sandboxes (a slave that is also a control plane)
+
+**Dropped by the owner on 2026-12-12.** Nested sandboxes are not supported.
+The nested-drop change removes the code and tests. This file stays as history.
 
 _Written in ASD-STE100 Simplified Technical English (STE). Code and identifiers stay as they
 are._

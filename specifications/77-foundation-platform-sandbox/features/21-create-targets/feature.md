@@ -1,6 +1,6 @@
 ---
 feature: "21. Select a sandbox target at creation"
-status: "approved for existing execution drivers"
+status: "implemented and verified"
 ---
 
 # Select the execution target
@@ -19,7 +19,6 @@ Add these target forms for existing execution drivers.
 agent_sandbox create firecracker [options]
 agent_sandbox create libkrun [options]
 agent_sandbox create docker [options]
-agent_sandbox create nested --parent <SANDBOX_ID> [options]
 agent_sandbox create cloudflare container [options]
 ```
 
@@ -27,7 +26,7 @@ Use the same connection, authentication, image, kernel, and network options as t
 Use the existing control plane and return the sandbox identifier after successful creation.
 Reject a conflicting target and driver before sending the request.
 Require the selected driver. Report an unavailable driver without starting another driver.
-The nested target requires the identifier of an existing nested host.
+Nested sandboxes are not supported. The owner dropped feature 11 on 2026-12-12.
 Help must distinguish the control plane address from the requested execution target.
 
 ## Cloudflare

@@ -1,6 +1,6 @@
 ---
 feature: "One sandbox command for host and guest"
-status: "in-progress"
+status: "implemented and verified"
 priority: "high"
 depends_on: ["06-programs-rpc-provider", "09-libkrun-driver"]
 crates: ["foundation_sandbox"]

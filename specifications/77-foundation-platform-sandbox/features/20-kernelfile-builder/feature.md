@@ -1,6 +1,6 @@
 ---
 feature: "20. Build a named Firecracker kernel from a Kernelfile"
-status: "approved"
+status: "implemented and verified"
 crates: ["foundation_sandbox"]
 ---
 
@@ -213,3 +213,20 @@ Scenario: Boot the kernel through the image manifest
 - Run the real boot scenario on a Linux host with Kernel-based Virtual Machine (KVM) access.
 - Record the build and boot results. Include the exact revision, checksum, and test logs.
 - Document the released command, build prerequisites, example recipe, output files, and image reference.
+
+### Acceptance record (2026-12-12)
+
+The hosted Linux job in
+[run 47965744366](https://github.com/ewe-studios/ewe_platform/actions/runs/47965744366)
+verifies the named-kernel acceptance row.
+The job runs `examples/firecracker-sandbox-demo/kernel/build-named.sh` with `EWE_DEMO_NAMED_KERNEL=1`.
+The recipe uses a quoted full source address with `WITH_SHA`.
+The script builds the kernel, then checks the source checksum in the lock file.
+The lock record holds the source address and the checksum.
+A later build with a conflicting checksum fails against the lock.
+The lock and the kernel tag keep their values.
+The script also rejects a recipe that disables a required disk driver.
+Two guests select the kernel by name and report Linux 6.1.155.
+The Arm64 Firecracker boot passed on 2026-12-09 on an Apple M5 Linux host with KVM.
+[Arm64 Firecracker acceptance](../../../92-sandbox-and-agent-rpc-closure/progress.md#arm64-firecracker-acceptance).
+Issue #1636 is closed.
