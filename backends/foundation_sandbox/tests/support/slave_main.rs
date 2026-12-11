@@ -29,12 +29,10 @@ fn main() {
         .and_then(|value| u32::from_str_radix(value.trim_start_matches("0o"), 8).ok())
         .unwrap_or(0o600);
     ctx.store(SlaveRuntimeConfig::default().with_pool_threads(threads));
-    let control = std::env::var("EWE_SLAVE_CONTROL").is_ok_and(|value| value == "1");
     let args = SlaveArgs {
         listen: ListenAddr::Unix {
             path: socket.into(),
         },
-        control,
         plain_root: plain_root.into(),
         socket_mode,
     };

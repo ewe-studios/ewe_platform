@@ -2,8 +2,6 @@
 //! process on a Unix socket and calls it with the generated client.
 
 mod container;
-#[cfg(feature = "control")]
-mod control;
 mod exec;
 mod files;
 mod info;

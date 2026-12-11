@@ -340,7 +340,6 @@ fn info_body() -> Vec<u8> {
         kernel: "test".to_string(),
         is_pid1: false,
         prepared: false,
-        can_control: false,
     })
     .expect("the info message serializes")
 }

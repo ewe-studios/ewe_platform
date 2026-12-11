@@ -32,7 +32,6 @@ fn packaged_slave_runs_commands_and_declared_services() {
     let mut slave = SlaveProcess::start_packaged(&program, &manifest);
     let info = slave.caller.info().expect("read the guest information");
     assert!(!info.prepared);
-    assert!(!info.can_control);
     slave.prepare(&plain_prepare(
         work.path().to_str().expect("UTF-8 work directory"),
     ));

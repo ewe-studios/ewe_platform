@@ -645,7 +645,7 @@ fn log_records_a_rejected_create_without_request_payload() {
     };
     let bound = bind_control(&listen, Arc::clone(&shutdown), &ServeConfig::default())
         .expect("bind a test listener");
-    let control = Arc::new(foundation_sandbox::shared::control::DisabledControl);
+    let control = Arc::new(foundation_sandbox::shared::control::testing::DisabledControl);
     let server = serve(ctx.clone(), control, bound, None);
     let client =
         SandboxRpcClient::connect(ctx, ConnectAddr::Unix(socket.0.clone()), client_limits())
