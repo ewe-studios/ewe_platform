@@ -39,5 +39,9 @@ name = "benchmark"
 path = "tests/benchmark.rs"
 required-features = ["browser-tests"]
 
+[[test]]
+name = "window_contract"
+path = "tests/window_contract/mod.rs"
+
 [lints]
 workspace = true

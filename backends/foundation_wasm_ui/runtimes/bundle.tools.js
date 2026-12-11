@@ -16195,6 +16195,15 @@
                     "Unsupported snapshot version."
                 ]);
             }
+            if ([
+                "gpui",
+                "android",
+                "ios"
+            ].includes(snapshot.surface)) {
+                return checkResult(this.id, snapshot, "unknown", severity, [], inputs, [
+                    "The ordered heading list is unavailable."
+                ]);
+            }
             if (![
                 "browser",
                 "server",

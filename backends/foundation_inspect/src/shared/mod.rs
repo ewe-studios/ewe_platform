@@ -40,7 +40,7 @@ pub struct Snapshot {
     pub surface: String,
     /// The application state or file that the caller checks.
     pub target: String,
-    /// The live document identity, when the source supplies it.
+    /// The live document or window identity, when the source supplies it.
     pub document: Option<String>,
     /// The complete heading sequence, when the adapter supplies it.
     pub headings: Option<Vec<Heading>>,
@@ -183,4 +183,8 @@ fn javascript_space(character: char) -> bool {
             | '\u{3000}'
             | '\u{feff}'
     )
+}
+
+fn native_window_surface(surface: &str) -> bool {
+    matches!(surface, "gpui" | "android" | "ios")
 }

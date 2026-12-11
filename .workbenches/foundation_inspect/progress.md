@@ -46,3 +46,10 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 - Body copy capture needs to report partial separator evidence when an observation limit applies. [Issue 1885](https://github.com/ewe-studios/ewe_platform/issues/1885)
 - The desktop worktree owns host collection and the GPUI dependency migration. [Issue 1878](https://github.com/ewe-studios/ewe_platform/issues/1878)
 - The specification tracks the remaining catalog checks and platform observations. [Runtime design checks](../../specifications/runtime-design-checks.md)
+
+## Native window contract
+
+- The shared contract records named text, bounds, the selected window, and the image scope.
+- The contract distinguishes missing elements, missing bounds, and unavailable heading levels.
+- Both contract tests pass with a native Rust build and the shared dependency cache.
+- Native window evidence without an outline returns an unknown skipped-heading result.

@@ -17,6 +17,13 @@ pub(super) fn evaluate(snapshot: &Snapshot, settings: &RuleSettings) -> CheckRes
         Severity::Warning,
         json!({"heading_count": snapshot.headings.as_ref().map(Vec::len)}),
     );
+    if super::native_window_surface(&snapshot.surface) {
+        result.status = Status::Unknown;
+        result
+            .notes
+            .push("The ordered heading list is unavailable.".into());
+        return result;
+    }
     if !matches!(snapshot.surface.as_str(), "browser" | "server" | "html") {
         result.status = Status::NotApplicable;
         result

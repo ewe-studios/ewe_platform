@@ -17,6 +17,11 @@ pub(super) fn evaluate(snapshot: &Snapshot, settings: &RuleSettings) -> CheckRes
         Severity::Advisory,
         json!({"separator_count": snapshot.body_copy.as_ref().map(|copy| copy.separator_count)}),
     );
+    if super::native_window_surface(&snapshot.surface) {
+        result.status = Status::Unknown;
+        result.notes.push("The body copy is unavailable.".into());
+        return result;
+    }
     if !matches!(
         snapshot.surface.as_str(),
         "browser" | "server" | "html" | "svg"

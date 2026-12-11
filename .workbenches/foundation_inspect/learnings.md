@@ -57,3 +57,9 @@ Each sample set contains 30 warm evaluations.
 The result matches across both evaluators. The direct rule adds 1,149 compressed bytes as an independent module.
 The direct startup takes 18.1 milliseconds. The WebAssembly startup takes 16.3 milliseconds.
 The direct rule serves tools that cannot load WebAssembly and improves warm response on the larger fixture.
+
+## Native rule inputs
+
+- Visible text and bounds do not supply semantic heading levels.
+- Native window reports preserve the window identity in rule evidence.
+- A native window without prose structure cannot supply separator counts for the em-dash rule.

@@ -26,6 +26,9 @@ export class SkippedHeadingCheck {
     if (snapshot.version !== this.snapshotVersion) {
       return checkResult(this.id, snapshot, "unknown", severity, [], inputs, ["Unsupported snapshot version."]);
     }
+    if (["gpui", "android", "ios"].includes(snapshot.surface)) {
+      return checkResult(this.id, snapshot, "unknown", severity, [], inputs, ["The ordered heading list is unavailable."]);
+    }
     if (!["browser", "server", "html"].includes(snapshot.surface)) {
       return checkResult(this.id, snapshot, "not-applicable", severity, [], inputs,
         ["This surface has no numbered document outline."]);
