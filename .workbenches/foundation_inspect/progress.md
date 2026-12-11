@@ -35,6 +35,8 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 - The em-dash suite registers native Rust and compiled guest drivers.
 - Separate browser suites cover heading collection, body copy, live edits, evaluator fallback, and package delivery.
 - The other 60 catalog checks and their platform evidence suites remain pending.
+- Scenario steps now describe authored content and observed findings. Both compiled guest suites pass. Native and direct JavaScript verification is pending.
+- The pilot is open for review against the renderer branch. [Draft pull request 1910](https://github.com/ewe-studios/ewe_platform/pull/1910)
 
 ## Next catalog unit
 
@@ -44,8 +46,8 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 
 ## Related work
 
+- The application packager stages both scripts and selects one in the generated page. The clean starter test is queued. [Issue 1879](https://github.com/ewe-studios/ewe_platform/issues/1879)
 - The Cargo build hook copies nested inspection modules. Both Cargo build-hook tests pass. [Issue 1899](https://github.com/ewe-studios/ewe_platform/issues/1899)
-- The independent application packager needs both runtime profiles and a clean starter test. [Issue 1879](https://github.com/ewe-studios/ewe_platform/issues/1879)
 - Body copy capture needs to report partial separator evidence when an observation limit applies. [Issue 1885](https://github.com/ewe-studios/ewe_platform/issues/1885)
 - This pilot owns host inspection. The renderer branch tracks the GPUI dependency migration. [Issue 1878](https://github.com/ewe-studios/ewe_platform/issues/1878)
 - The specification tracks the remaining catalog checks and platform observations. [Runtime design checks](../../specifications/runtime-design-checks.md)
@@ -79,5 +81,8 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 
 - Both desktop cases open the real Hello app and read its window before and after a server-driven edit.
 - Both Android cases pass with the live Kotlin observer reports.
-- The iOS cases compile and await inspection reports from the iPhone simulator.
+- The iPhone 17e passes the XCTest case with the prepared Hello app and the current observer.
+- The shared greeting changes from `hello from the server` to `hello from the live stream`.
+- The local greeting stays `hello`. Both reports use the same selected window.
+- The local evidence directory `.artefacts/ios-inspection/` holds two named text reports and two selected-window images.
 - The [verification record](verification.md) maps the cases to evidence and lists the remaining checks.

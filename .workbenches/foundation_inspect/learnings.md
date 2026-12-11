@@ -11,6 +11,15 @@
 - It transfers the Android accessibility report to a temporary file and reads the file as a stream.
 - It replaces the requested screenshot file only after the focus check and remote cleanup succeed.
 
+## iOS window evidence
+
+- The observer keeps the same XCTest window element for all observations after the first selection.
+- The report uses the application identifier and the window index at selection time.
+- XCTest can expose an empty application identifier. In that case, the report uses the application label.
+- The observer checks the retained window reference before it attaches the report and its image.
+- The test result exporter adds a suffix to each attachment name. Match the name prefix in the export manifest.
+- The first test bundle build spent time writing compiler index records. The test-scoped retry disables indexing.
+
 ## Skipped heading
 
 - The source rule uses an ordered heading list and each heading's nearest footer identity.
@@ -42,9 +51,12 @@ These details come from the [heading evaluator](https://github.com/pbakaus/impec
 - A static mount routes requests. The file server resolves the full request path below its root.
 - Node waited on compile-cache writes after it installed the runtime archive.
 - A test-scoped `NODE_DISABLE_COMPILE_CACHE=1` bypasses those writes.
-
 - The Cargo build hook needs the nested inspection modules in its private staging tree.
 - Adding those files restores both canonical script outputs byte for byte. [Issue 1899](https://github.com/ewe-studios/ewe_platform/issues/1899)
+- The clean starter test must lock the local archive version and its exact integrity when it tests an unreleased checkout.
+- The clean starter needs registry access on its first build to cache the resolved Rust dependencies for the offline rebuilds.
+- Browser protocols exchange authored content, application profiles, and observed results. Drivers own document markup, selectors, script paths, and package setup.
+- The runtime delivery suite compares rendered text and measured headings in its Then steps. Drivers return both observations.
 
 ## Heading benchmark
 

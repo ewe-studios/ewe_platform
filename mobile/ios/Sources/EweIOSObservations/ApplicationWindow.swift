@@ -13,12 +13,16 @@ public struct WindowObservation {
   public let elements: [String: VisibleElement]
   public let windowIdentifier: String?
   public let windowBounds: CGRect
+  fileprivate let selectionID: String
+  fileprivate let windowReference: ObjectIdentifier
 }
 
 public enum ObservationError: Error {
   case emptyNames
   case duplicateNames([String])
   case unknownChangeName(String)
+  case differentWindow
+  case screenshotUnavailable
   case timedOut([String], application: String)
 }
 
@@ -27,7 +31,7 @@ public enum ObservationError: Error {
 /// element and does not select another window if that reference disappears.
 @MainActor public final class ApplicationWindow {
   private let application: XCUIApplication
-  private var selectedWindow: XCUIElement?
+  private var selectedWindow: (element: XCUIElement, id: String)?
 
   public init(application: XCUIApplication) {
     self.application = application
@@ -64,13 +68,24 @@ public enum ObservationError: Error {
 
   /// Captures the selected window independently of a text observation.
   public func screenshot() -> XCUIScreenshot? {
-    guard let selectedWindow, selectedWindow.exists else { return nil }
-    return selectedWindow.screenshot()
+    guard let window = selectedWindow?.element, window.exists else { return nil }
+    return window.screenshot()
   }
 
-  /// Attach named text and a screenshot of the selected application window.
+  /// Attach named text, screen point bounds, and a screenshot of the selected window.
+  /// The report uses the same identifier for each capture from this observer.
   public func attach(_ observation: WindowObservation, named name: String,
     to testCase: XCTestCase) throws {
+    guard let window = selectedWindow?.element,
+      observation.windowReference == ObjectIdentifier(window)
+    else { throw ObservationError.differentWindow }
+    guard let image = screenshot() else { throw ObservationError.screenshotUnavailable }
+    let report = XCTAttachment(data: try Self.encode(observation), uniformTypeIdentifier: "public.json")
+    // Keep this prefix separate from the names of the text and screen attachments.
+    report.name = "EweInspection\(name)"
+    report.lifetime = .keepAlways
+    testCase.add(report)
+
     let keys = observation.elements.keys.sorted()
     let values: String
     if keys.count == 1, let element = observation.elements[keys[0]] {
@@ -84,25 +99,59 @@ public enum ObservationError: Error {
     attachment.name = name
     attachment.lifetime = .keepAlways
     testCase.add(attachment)
-    let image = try XCTUnwrap(screenshot(), "The selected window screenshot is unavailable")
     let screen = XCTAttachment(screenshot: image)
     screen.name = name == "EweRenderedText" ? "EweRenderedScreen" : "\(name)Screen"
     screen.lifetime = .keepAlways
     testCase.add(screen)
   }
 
+  private struct InspectionElement: Encodable {
+    let text: String
+    let bounds: InspectionBounds
+  }
+
+  private struct InspectionBounds: Encodable {
+    let x: Double
+    let y: Double
+    let width: Double
+    let height: Double
+  }
+
+  private struct InspectionReport: Encodable {
+    let window: String
+    let elements: [String: InspectionElement]
+  }
+
+  private static func encode(_ observation: WindowObservation) throws -> Data {
+    let elements = observation.elements.mapValues { element in
+      let frame = element.bounds
+      let bounds = InspectionBounds(x: Double(frame.minX), y: Double(frame.minY),
+        width: Double(frame.width), height: Double(frame.height))
+      return InspectionElement(text: element.text, bounds: bounds)
+    }
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys]
+    return try encoder.encode(InspectionReport(window: observation.selectionID, elements: elements))
+  }
+
   private func observe(_ requested: Set<String>) -> WindowObservation? {
     guard application.state == .runningForeground else { return nil }
-    let windows = selectedWindow.map { [$0] } ?? application.windows.allElementsBoundByAccessibilityElement
-    for window in windows {
-      guard let observation = observe(window, requested: requested) else { continue }
-      selectedWindow = window
+    if let selectedWindow {
+      return observe(selectedWindow.element, requested: requested, id: selectedWindow.id)
+    }
+    let identifier = application.identifier
+    let appName = identifier.isEmpty ? application.label : identifier
+    let windows = application.windows.allElementsBoundByAccessibilityElement
+    for (index, window) in windows.enumerated() {
+      let id = "\(appName):\(index)"
+      guard let observation = observe(window, requested: requested, id: id) else { continue }
+      selectedWindow = (window, id)
       return observation
     }
     return nil
   }
 
-  private func observe(_ window: XCUIElement, requested: Set<String>) -> WindowObservation? {
+  private func observe(_ window: XCUIElement, requested: Set<String>, id: String) -> WindowObservation? {
     guard window.exists else { return nil }
     let windowBounds = window.frame
     guard !windowBounds.isEmpty else { return nil }
@@ -119,7 +168,8 @@ public enum ObservationError: Error {
     guard elements.count == requested.count, window.exists else { return nil }
     let identifier = window.identifier
     return WindowObservation(elements: elements,
-      windowIdentifier: identifier.isEmpty ? nil : identifier, windowBounds: windowBounds)
+      windowIdentifier: identifier.isEmpty ? nil : identifier, windowBounds: windowBounds,
+      selectionID: id, windowReference: ObjectIdentifier(window))
   }
 }
 #endif
