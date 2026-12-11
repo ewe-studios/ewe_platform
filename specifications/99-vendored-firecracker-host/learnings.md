@@ -345,3 +345,49 @@ The nearest script-test convention is `ci/test_sandbox_package_install.py`.
 The new `ci/test_sign_release.py` follows it: Python `unittest`, a temporary
 directory, and a subprocess call to the shell script.
 The test uses a fake `gh` and never contacts GitHub or 1Password.
+
+## 2026-12-12
+
+The installer must check the protected prefix before the manifest download.
+A protected install under `/tmp` must fail before the network work starts.
+The check walks every existing parent with `lstat`. A symbolic link, a
+non-directory, a non-root owner, or a mode other than `0755` stops the install.
+
+A signed manifest changes the local archive contract.
+An unpublished package now needs `--manifest` and `--signature`.
+The adjacent `.sha256` file is no longer the trust source.
+The signed manifest is the only source for the archive digest.
+
+The archive kind comes from its contents, not the target name.
+A `<directory>/SHA256SUMS` member marks a versioned Linux package.
+Without that member, the installer uses the single-executable path.
+The macOS archive keeps that path and its code-signature check.
+
+A gzip archive is not byte-identical across runs because the header holds a
+time stamp.
+An installed version is therefore immutable by the signed archive digest.
+A second install of the same tag with a different archive stops.
+Use the same archive and manifest for a deliberate repeat install.
+
+The runner libraries load from the version directory.
+The installer rejects an unexpected file or directory in that version.
+An unexpected library could change a later execution.
+
+The install lock is an advisory `flock` on `<package-dir>/.install.lock`.
+Two concurrent installs serialize. A held lock reports a timeout after
+`--lock-seconds`.
+
+The CI image has OpenSSL 3.0.13. It cannot check ML-DSA-65.
+The installer therefore stops before it reads a manifest in that image.
+The release proof job installs OpenSSL 3.5.9 to exercise the signed path.
+
+The old installer made version directories without `install.json`.
+The new installer stops on such a directory when the operator repeats the tag.
+A new tag installs normally. A later fix should verify the old directory
+against the new signed stage and add `install.json`.
+[Legacy version directory](https://github.com/ewe-studios/ewe_platform/issues/2004)
+
+The public installer artifact does not hold `release-key.pub`.
+A user who downloads only the installer cannot verify a manifest.
+The repository checkout or tag supplies the key.
+[Public installer key gap](https://github.com/ewe-studios/ewe_platform/issues/2002)

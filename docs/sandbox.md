@@ -37,12 +37,22 @@ You can also use `~/.local/bin/ewe_sandbox install` in the current shell.
 Pass `--tag RELEASE_TAG` or `--bin-dir DIRECTORY` to select a release or installation directory.
 The published installer follows the command names and options of the [project site](https://ewe-studios.github.io/agent-sandbox/).
 
-The installer verifies the archive checksum and the macOS signature.
+The installer downloads `operator-release.json` and its signature first.
+It verifies the ML-DSA-65 signature with the committed public key.
+It then verifies the archive SHA-256 and every archive member.
+It stops when a check fails. It needs OpenSSL 3.5 or later.
 It adds the binary directory to the Bash, Zsh, or Fish search path.
 It makes the same verified executable available as `ewe_sandbox` and `agent_sandbox`.
 Without `--download-only`, it also runs local runtime setup on Linux and Apple Silicon macOS.
 On Windows, run the download command locally. Run the install command on the remote execution host.
 If no stable release has the required assets, use the source build or continuous integration artifact path below.
+
+On Linux, the installer keeps each version in a separate directory.
+It records `install.json` in each version. It moves one `current` link with an
+atomic replace. Use `--rollback` to return to the previous verified version.
+Use `--prune --keep N` to remove old versions.
+See [Release signing](release-signing.md#install-order) for the check order and
+the limit options.
 
 
 Get the archive and its `.sha256` file from the same trusted
