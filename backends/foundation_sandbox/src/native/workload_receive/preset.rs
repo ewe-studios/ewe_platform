@@ -97,7 +97,7 @@ pub(super) async fn check(ctx: &Ctx, request: &WorkloadRequirements) -> SandboxR
 async fn installed_catalog(ctx: &Ctx) -> SandboxResult<foundation_sandbox_release::Catalog> {
     let host = crate::shared::host::SandboxHost::from_ctx(ctx)?;
     crate::native::artifacts::ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone())
-        .installed_release_catalog(option_env!("FOUNDATION_SANDBOX_RELEASE_TAG"))
+        .release_catalog(option_env!("FOUNDATION_SANDBOX_RELEASE_TAG"))
         .await
 }
 

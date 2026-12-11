@@ -1907,3 +1907,10 @@ These live requests used the existing email entries. The test fixture covers con
 ## Sandbox Cargo features
 
 The Cargo feature audit removes 28 unused switches and 44 implied conditions. Seven representative build profiles pass on Linux. See [the feature inventory](feature-gates.md).
+
+## Embedded release catalog
+
+The tagged operator embeds the verified release catalog from the same package file.
+Preset resolution reads the installed catalog first and the embedded catalog before the first installation.
+The install command uses the embedded catalog and downloads each archive from the same release tag.
+The package script checks that the tagged binary contains the release tag.

@@ -82,7 +82,7 @@ async fn catalog(ctx: &Ctx) -> Result<foundation_sandbox_release::Catalog, Named
     let host = crate::shared::host::SandboxHost::from_ctx(ctx)?;
     Ok(
         crate::native::artifacts::ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone())
-            .installed_release_catalog(option_env!("FOUNDATION_SANDBOX_RELEASE_TAG"))
+            .release_catalog(option_env!("FOUNDATION_SANDBOX_RELEASE_TAG"))
             .await?,
     )
 }
@@ -91,5 +91,7 @@ async fn catalog(ctx: &Ctx) -> Result<foundation_sandbox_release::Catalog, Named
 fn catalog(
     _ctx: &Ctx,
 ) -> std::future::Ready<Result<foundation_sandbox_release::Catalog, NamedHostError>> {
-    std::future::ready(Err(io_failure("this operator has no preset catalog adapter")))
+    std::future::ready(Err(io_failure(
+        "this operator has no preset catalog adapter",
+    )))
 }
