@@ -6,6 +6,8 @@
 //! tests run the real [`ReplRenderer`] against ratatui's `TestBackend` — no
 //! terminal, no raw mode, no pty — and read the resulting glyphs back.
 
+#![cfg(any(feature = "native", feature = "ratzilla"))]
+
 use std::cell::RefCell;
 use std::io;
 use std::rc::Rc;
