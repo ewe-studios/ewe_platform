@@ -40,7 +40,9 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use foundation_openapi::{AnalysisOptions, Pipeline, PipelineError, Selection, UnifiedGenerator};
+use foundation_openapi::{
+    AnalysisOptions, Formatter, Formatting, Pipeline, PipelineError, Selection, UnifiedGenerator,
+};
 
 /// Why a codegen run failed.
 #[derive(Debug)]
@@ -268,6 +270,8 @@ pub struct Codegen {
     group_feature: GroupFeature,
     /// The import path of the common API types in the generated shared module.
     common_import_path: Option<String>,
+    /// How the generated Rust source is formatted.
+    formatter: Formatter,
 }
 
 impl Default for Codegen {
@@ -298,6 +302,7 @@ impl Default for Codegen {
             error_types: false,
             group_feature: GroupFeature::Individual,
             common_import_path: None,
+            formatter: Formatter::Auto,
         }
     }
 }
@@ -523,6 +528,18 @@ impl Codegen {
         self
     }
 
+    /// Choose how the generated Rust source is formatted.
+    ///
+    /// The default, [`Formatter::Auto`], runs `rustfmt` and falls back to the
+    /// in-process formatter when `rustfmt` is absent. A build script keeps the
+    /// default. [`Formatter::InProcess`] forces the fallback, so a test runs
+    /// without `rustfmt`.
+    #[must_use]
+    pub fn with_formatter(mut self, formatter: Formatter) -> Self {
+        self.formatter = formatter;
+        self
+    }
+
     /// Split the generated groups into one crate per group (feature 22 E3).
     ///
     /// `groups_dir` names the workspace root the group crates are created under
@@ -719,6 +736,7 @@ impl Codegen {
 
         let mut fresh = BTreeMap::new();
         let mut committed = BTreeMap::new();
+        let formatting;
 
         if let (Some(groups_dir), Some(shared_crate_dir)) =
             (&self.groups_dir, &self.shared_crate_dir)
@@ -730,7 +748,7 @@ impl Codegen {
             // so only its single generated file is compared.
             let scratch_groups = scratch.path().join("groups");
             let scratch_shared = scratch.path().join("shared_crate");
-            self.run_generator(
+            formatting = self.run_generator(
                 &resolved,
                 &GeneratorTargets {
                     output: scratch.path().to_path_buf(),
@@ -800,7 +818,7 @@ impl Codegen {
                 }
             }
         } else {
-            self.run_generator(
+            formatting = self.run_generator(
                 &resolved,
                 &GeneratorTargets {
                     output: scratch.path().to_path_buf(),
@@ -816,6 +834,19 @@ impl Codegen {
                 .join("generated");
             fresh = read_tree(&fresh_dir)?;
             committed = read_tree(&generated_dir)?;
+        }
+
+        // `rustfmt` is absent only in a toolchain that installs no formatting
+        // component, for example the `--profile minimal` release toolchain. The
+        // in-process formatter writes different bytes for the same code, so a
+        // byte comparison would report every file as stale. The committed files
+        // were checked with `rustfmt` in the normal build, so skip the drift
+        // check here and say so.
+        if formatting == Formatting::Fallback {
+            println!(
+                "cargo:warning=rustfmt is not installed for the active toolchain; skipped the generated-code drift check"
+            );
+            return Ok(());
         }
 
         let added: Vec<String> = fresh
@@ -873,7 +904,7 @@ impl Codegen {
             source,
         })?;
         let scratch_shared = scratch.path().join("shared_crate");
-        self.run_generator(
+        let formatting = self.run_generator(
             &resolved,
             &GeneratorTargets {
                 output: scratch.path().to_path_buf(),
@@ -884,6 +915,13 @@ impl Codegen {
                 shared_only: true,
             },
         )?;
+
+        if formatting == Formatting::Fallback {
+            println!(
+                "cargo:warning=rustfmt is not installed for the active toolchain; skipped the generated-code drift check"
+            );
+            return Ok(());
+        }
 
         let fresh = read_file_tree(&scratch_shared.join(REL), REL)?;
         let committed = read_file_tree(&shared_crate_dir.join(REL), REL)?;
@@ -916,12 +954,13 @@ impl Codegen {
         &self,
         resolved: &serde_json::Value,
         targets: &GeneratorTargets,
-    ) -> Result<(), CodegenError> {
+    ) -> Result<Formatting, CodegenError> {
         let provider = self.provider.as_deref().ok_or(CodegenError::Incomplete {
             missing: "provider",
         })?;
 
         let mut generator = UnifiedGenerator::new(targets.output.clone())
+            .with_formatter(self.formatter)
             .with_typed_unions(self.typed_unions.iter())
             .with_inline_enums(self.inline_enums)
             .with_skip_optional_none(self.skip_optional_none)

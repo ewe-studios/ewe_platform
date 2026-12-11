@@ -23,6 +23,13 @@ regex = "1.10"
 # -- for normalized spec output
 indexmap = { version = "2.0", features = ["serde"] }
 
+# -- in-process fallback formatter. The release toolchain installs with
+# `--profile minimal`, so it has no `rustfmt` binary. `prettyplease` formats the
+# generated code without an external process. Keep 0.2: 0.3 uses syn 3, and the
+# workspace comment in the root `Cargo.toml` explains that edge.
+prettyplease = "0.2.37"
+syn = { version = "2", features = ["full"] }
+
 # -- dev dependencies
 [dev-dependencies]
 serde_json = { workspace = true }

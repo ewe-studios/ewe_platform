@@ -9,6 +9,7 @@
 
 use foundation_codegentools::codegen::BuildScriptOutcome;
 use foundation_codegentools::{generate, CodegenError};
+use foundation_openapi::Formatter;
 use serde_json::json;
 
 fn tmpdir(name: &str) -> std::path::PathBuf {
@@ -864,6 +865,36 @@ fn openapi_31_nullable_syntax_reaches_the_generated_type() {
         generated_source(&krate).contains("pub next_page: Option<i64>"),
         "…and the generator honours it"
     );
+
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn check_does_not_report_stale_when_rustfmt_is_absent() {
+    // The release toolchain installs with `--profile minimal`, so it has no
+    // `rustfmt`. Its in-process output differs from `rustfmt`'s for the same
+    // code. check() must skip the byte comparison there, not report a false
+    // drift and regenerate the committed files (issue #2021).
+    let dir = tmpdir("check-no-rustfmt");
+    let spec = write_spec(&dir, "1.0.0");
+    let krate = dir.join("crate");
+
+    // Write with the default formatter, which uses `rustfmt` when it is there.
+    generate()
+        .provider("testprov")
+        .spec(&spec)
+        .crate_dir(&krate)
+        .write()
+        .expect("writes");
+
+    // Check with the formatter that a minimal toolchain uses.
+    generate()
+        .provider("testprov")
+        .spec(&spec)
+        .crate_dir(&krate)
+        .with_formatter(Formatter::InProcess)
+        .check()
+        .expect("no false stale report without rustfmt");
 
     let _ = std::fs::remove_dir_all(&dir);
 }

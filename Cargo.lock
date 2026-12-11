@@ -7699,9 +7699,11 @@ version = "0.0.10"
 dependencies = [
  "derive_more",
  "indexmap 2.14.2",
+ "prettyplease",
  "regex",
  "serde",
  "serde_json",
+ "syn 2.0.119",
  "toml_edit 0.22.27",
  "tracing",
 ]
