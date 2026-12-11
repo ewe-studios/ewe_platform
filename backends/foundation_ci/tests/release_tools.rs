@@ -303,7 +303,7 @@ fn verify_preset_publication(
 ) {
     use foundation_sandbox_release::{Catalog, CATALOG_FILE};
     use sha2::{Digest, Sha256};
-    use std::{fs, path::Path, process::Command};
+    use std::{fs, process::Command};
 
     let tag = "agent_sandbox-v9.9.9";
     let manifest = tools.join("presets.json");
@@ -367,6 +367,20 @@ fn verify_preset_publication(
     fs::remove_file(dist.join(&extra.location)).unwrap();
     fs::remove_file(dist.join(format!("{}.sha256", extra.location))).unwrap();
 
+    verify_release_asset_list(tools, dist, upload, run, &records);
+}
+
+#[cfg(unix)]
+fn verify_release_asset_list(
+    tools: &std::path::Path,
+    dist: &std::path::Path,
+    upload: &std::path::Path,
+    run: impl Fn(bool, bool) -> std::process::Output,
+    records: &[foundation_sandbox_release::preset::PresetEntry],
+) {
+    use sha2::{Digest, Sha256};
+    use std::{fs, path::Path};
+
     let assets = fs::read_dir(dist)
         .unwrap()
         .map(|file| {
@@ -394,8 +408,8 @@ fn verify_preset_publication(
         serde_json::to_vec(&state).unwrap(),
     )
     .unwrap();
-    let stale = run(true, false);
-    assert!(!stale.status.success(), "{stale:?}");
+    let rejected = run(true, false);
+    assert!(!rejected.status.success(), "{rejected:?}");
     let args = fs::read_to_string(upload).unwrap();
     for archive in records
         .iter()
@@ -515,9 +529,11 @@ fn sandbox_catalog_task_writes_verified_recipe_assets() {
 
 #[test]
 fn sandbox_catalog_task_verifies_preset_archives_before_replacement() {
+    use foundation_sandbox_release::preset::PresetArtifacts;
     use foundation_sandbox_release::{
         kernel_archive, CATALOG_FILE, GUEST_ARCHITECTURES, KERNEL_DRIVERS, RELEASE_GUESTS,
     };
+    use sha2::{Digest, Sha256};
     use std::{fs, process::Command};
 
     let root = tempfile::tempdir().unwrap();
@@ -554,8 +570,6 @@ fn sandbox_catalog_task_verifies_preset_archives_before_replacement() {
     assert_eq!(decoded.presets, records);
 
     // A matching checksum cannot make an invalid Worker upload publishable.
-    use foundation_sandbox_release::preset::PresetArtifacts;
-    use sha2::{Digest, Sha256};
     let mut malformed = records.clone();
     let modules = malformed
         .iter_mut()
