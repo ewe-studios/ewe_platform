@@ -89,3 +89,7 @@ A healthy placement can belong to a previous image.
 Check the container application image and the instance image before using a successful request as release evidence.
 The deployed container port forwarded HTTP/1.1. The original authenticated agent accepted only HTTP/2.
 Testing inside the container over HTTP/2 alone could not reveal this mismatch.
+
+For a scheduler-backed application, submit a rollout with the target image and instance size.
+Wait for completion and match the application's reported image to the requested digest.
+The test verified this process with two distinct binaries and the same application identifier.

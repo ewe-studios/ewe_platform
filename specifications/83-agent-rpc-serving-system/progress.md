@@ -466,3 +466,9 @@ The prototype does not change the released agent. Issue #1938 tracks product sup
 
 The same deployment name also exposed a separate problem. The update reported success with the previous image still active.
 Issue #1940 tracks the required image rollout and verification.
+
+The Cloudflare rollout endpoint returned HTTP 201 for a controlled return to the original image.
+The rollout completed on the same application. The application reported the expected image and two healthy placements.
+A new container request returned the original HTTP 505. Container stop returned 200.
+The test removed the temporary Worker, container application, and both registry image tags.
+Provider readback confirmed all four removals.
