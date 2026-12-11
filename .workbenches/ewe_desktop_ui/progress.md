@@ -587,3 +587,12 @@ The focused build has the shared Cargo lock. The native compiler is still writin
 The final desktop regression and the iOS attachment rerun remain in progress.
 The Android case prepares the application with the shared registry and target.
 [Issue 1922](https://github.com/ewe-studios/ewe_platform/issues/1922)
+
+## Migrate to the upstream GPUI release
+
+Issue 1878 uses the published `gpui`, `gpui_platform`, and `gpui_platform_apple` packages at version 0.3.0.
+The desktop feature enables the platform defaults and selects runtime shaders on macOS through `gpui_platform_apple`.
+The matrix task records the migration steps and the Hello design references.
+Cargo resolves the upstream packages in the shared lockfile.
+The final dependency tree and live desktop verification remain pending.
+[GPUI migration](https://github.com/ewe-studios/ewe_platform/issues/1878)

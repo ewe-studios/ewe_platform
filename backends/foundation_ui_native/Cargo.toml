@@ -20,7 +20,7 @@ tasks = ["dep:foundation_ui_project", "dep:foundation_tasks", "dep:clap", "dep:t
 bindgen = ["bindgen-cli", "uniffi/cargo-metadata"]
 bindgen-cli = ["uniffi/cli"]
 app = ["dep:foundation_wasm_ui", "dep:foundation_wasm"]
-desktop = ["dep:gpui", "dep:gpui_platform", "dep:foundation_theme", "dep:base64", "dep:foundation_core", "dep:url", "foundation_netio/multi"]
+desktop = ["dep:gpui", "dep:gpui_platform", "dep:gpui_platform_apple", "dep:foundation_theme", "dep:base64", "dep:foundation_core", "dep:url", "foundation_netio/multi"]
 desktop-hello = ["desktop", "dep:foundation_resources", "foundation_resources/desktop-launch"]
 desktop-test = ["dep:image", "desktop-hello", "tasks", "test-infrastructure", "foundation_wasm_ui/embedded-js"]
 test-infrastructure = ["dep:ewe_apple_observer_sources", "dep:foundation_core", "dep:foundation_gpui", "dep:foundation_http", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json", "dep:tempfile"]
@@ -70,11 +70,12 @@ foundation_wasm = { path = "../foundation_wasm", optional = true, version = "0.0
 [target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
 foundation_gpui = { workspace = true, features = ["inspection"], optional = true }
 gpui = { workspace = true, optional = true }
-gpui_platform = { workspace = true, optional = true, features = ["font-kit", "runtime_shaders", "wayland", "x11"] }
+gpui_platform = { workspace = true, optional = true, features = ["font-kit", "wayland", "x11"] }
 foundation_theme = { workspace = true, optional = true, features = ["native-manifest"] }
 jni = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+gpui_platform_apple = { workspace = true, optional = true, features = ["runtime_shaders"] }
 ewe_apple_observer_sources = { workspace = true, optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]

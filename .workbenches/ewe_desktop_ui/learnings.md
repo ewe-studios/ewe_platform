@@ -397,3 +397,13 @@ The initial desktop request expects response headers within five seconds.
 Holding the headers until a capture completes can exhaust that time.
 The desktop error text mentions the live stream. The reproduced failure occurs before a subscription starts.
 Sending the headers can satisfy the initial request while the first view frame waits for release.
+
+## Upstream GPUI package source
+
+The 0.3.0 package archives record commit `531fd5df2f7fb9c6f8406f885c5254dfa5755ba9` in their version control metadata.
+The platform package supplies font support and the X11 and Wayland backends.
+The macOS package forwards shader selection to `gpui_platform_apple`.
+The Apple package selects the shader build path, so the macOS dependency can enable that feature directly.
+The Windows backend enables Direct3D 11 by default.
+The desktop tests use the existing named accessibility elements and window captures.
+[Upstream source](https://github.com/zed-industries/gpui/tree/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9)

@@ -75,8 +75,9 @@ keywords = ["ewe_platform", "ewestudios-platform", "ewestudios_platform"]
 [workspace.dependencies]
 ewe_specs = "0.4.2"
 foundation_gpui = { path = "backends/foundation_gpui", version = "0.0.1", default-features = false }
-gpui = { package = "gpui-pre", version = "=0.3.16", default-features = false }
-gpui_platform = { package = "gpui-pre-platform", version = "=0.3.16", default-features = false }
+gpui = "=0.3.0"
+gpui_platform = "=0.3.0"
+gpui_platform_apple = "=0.3.0"
 foundation_theme = { path = "backends/foundation_theme", version = "0.0.6" }
 # BoringTun uses JNI 0.19. Wry and the platform TLS verifier require JNI 0.21.
 jni = { version = "0.22.4", features = ["invocation"] }
