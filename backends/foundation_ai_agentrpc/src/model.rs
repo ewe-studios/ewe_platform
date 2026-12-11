@@ -22,15 +22,20 @@ use std::path::PathBuf;
 use foundation_ai::backends::candle::CandleBackend;
 #[cfg(feature = "gguf")]
 use foundation_ai::backends::llamacpp::{LlamaBackendConfig, LlamaBackends};
+use foundation_ai::types::Model;
+#[cfg(any(feature = "candle", feature = "gguf"))]
+use foundation_ai::types::ModelId;
 #[cfg(feature = "candle")]
 use foundation_ai::types::ModelProvider;
 #[cfg(any(feature = "candle", feature = "gguf"))]
 use foundation_ai::types::ModelSpec;
-use foundation_ai::types::{Model, ModelId};
+#[cfg(any(feature = "candle", feature = "gguf"))]
 use foundation_context::Ctx;
 
 use crate::core::model::{Device, ModelKind};
-use crate::error::{AgentRpcError, AgentRpcResult};
+#[cfg(any(feature = "candle", feature = "gguf"))]
+use crate::error::AgentRpcError;
+use crate::error::AgentRpcResult;
 
 pub use crate::core::model::handle::ModelHandle;
 
@@ -117,6 +122,10 @@ impl ModelHandle {
     ///
     /// # Errors
     /// [`AgentRpcError::ModelLoad`] when the backend cannot load the model.
+    ///
+    /// This method exists only when the build has a local backend. Without
+    /// `candle` or `gguf`, [`ModelSource`] has no values.
+    #[cfg(any(feature = "candle", feature = "gguf"))]
     pub fn load(source: &ModelSource, ctx: Ctx) -> AgentRpcResult<Self> {
         match source {
             #[cfg(feature = "candle")]
@@ -137,11 +146,6 @@ impl ModelHandle {
                     load_gguf(&name, &path, loader_device, ctx)
                 })
             }
-            #[cfg(not(any(feature = "candle", feature = "gguf")))]
-            _ => Err(AgentRpcError::Config(
-                "build foundation_ai_agentrpc with the `candle` or `gguf` feature".into(),
-            )
-            .into()),
         }
     }
 
