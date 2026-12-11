@@ -457,6 +457,31 @@ mod embedded_catalog {
     }
 
     #[test]
+    fn embedded_catalog_rejects_a_corrupted_archive() {
+        let (directory, bytes, host, ctx) = fixture();
+        let images = ImageStore::new(ctx.clone(), host.clone());
+        crate::pool::block_on(images.initialize()).expect("the image store opens");
+        let server = Server::start(directory.0.clone(), TAG);
+        let store =
+            ArtifactStore::new(ctx, host.config.cache_dir.clone()).with_release_root(server.root());
+        let guest = format!("linux-build-{TAG}-{}.tar.gz", GuestArch::host().as_str());
+        std::fs::write(directory.0.join(guest), b"corrupted").expect("corrupt the guest archive");
+        let source = ReleaseSource::EmbeddedCatalog {
+            tag: TAG.into(),
+            bytes,
+        };
+        assert!(
+            crate::pool::block_on(store.install_release(
+                &source,
+                Some(TAG),
+                &[KernelDriver::Firecracker],
+            ))
+            .is_err(),
+            "a corrupted archive must fail"
+        );
+    }
+
+    #[test]
     fn release_catalog_uses_embedded_bytes_before_the_first_installation() {
         let (_directory, bytes, host, ctx) = fixture();
         let store = ArtifactStore::new(ctx, host.config.cache_dir.clone());
