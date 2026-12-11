@@ -608,8 +608,25 @@ Moving the initial network read to the background executor lets the observer rel
 Both Windows cases then pass. The server case sends one index request and one stream request.
 The Windows run retains four captures. The Linux X11 and Wayland reruns each pass seven tests.
 The Dark Tower results and captures are in `.artefacts/hello/tower-gpui-e4e4939b/`.
+Both macOS Hello cases also pass with the background read change in commit `01bf1ffa0`.
+The server scenario records one `GET /` and one `GET /live`.
+The four macOS captures are 1141 by 1399 pixels. They are in `.artefacts/gpui-upstream-1878/01bf1ffa-macos/run.EHEg4l/`.
 [Windows splash issue](https://github.com/ewe-studios/ewe_platform/issues/1936)
 
-The GitHub checks remain pending.
+The hosted job for `e4e4939b1` passes both macOS Hello cases and the Linux X11 and Wayland cases.
+Its macOS and Windows task-enabled integrations fail to compile at the command comparison.
+The older Windows desktop case also fails while it observes the server splash.
 [Hosted desktop checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48700890473)
 [GPUI migration](https://github.com/ewe-studios/ewe_platform/issues/1878)
+
+### Match native command arguments in task tests
+
+The device fixture stores the failure trigger as an operating system string.
+It compares the trigger with the command arguments without a text conversion.
+The first `tasks` run compiles and passes 51 of 53 cases.
+Two Android build fixtures need their configured temporary directory before the native task starts.
+The fixture creates that directory. Its name still contains a space.
+The `android-device-host,tasks` run passes all 53 cases with both fixes.
+The `tasks` rerun waits for the shared Cargo build directory.
+[Android build fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1949)
+[Task integration issue](https://github.com/ewe-studios/ewe_platform/issues/1945)

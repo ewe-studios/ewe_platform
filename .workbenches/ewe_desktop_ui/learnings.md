@@ -420,3 +420,14 @@ The fixture releases the body only after it captures the splash, so the read rea
 Run the initial frame read on the background executor. Mount the completed frame on the foreground executor.
 Both Windows scenarios then pass with the existing deadlines and request order.
 [Windows splash issue](https://github.com/ewe-studios/ewe_platform/issues/1936)
+
+## Match native command arguments in task tests
+
+The process command stores each argument as `OsString`.
+The fixture used `String` for the argument that triggers a failure.
+Rust cannot compare those types directly.
+Use `OsString` for the trigger to preserve the native argument representation.
+The Android build task creates a temporary child directory inside the path supplied by the context.
+The test fixture must create that parent directory before it calls the task.
+[Android build fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1949)
+[Task integration issue](https://github.com/ewe-studios/ewe_platform/issues/1945)

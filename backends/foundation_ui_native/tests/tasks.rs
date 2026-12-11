@@ -8,6 +8,7 @@ use futures_util::future::BoxFuture;
 use sha2::{Digest, Sha256};
 use std::fmt::Write as _;
 use std::{
+    ffi::OsString,
     io,
     path::Path,
     sync::{Arc, Mutex},
@@ -16,7 +17,7 @@ use std::{
 #[derive(Default)]
 struct DeviceCommands {
     commands: Mutex<Vec<ProcessCommand>>,
-    fail_on: Mutex<Option<String>>,
+    fail_on: Mutex<Option<OsString>>,
 }
 
 impl TaskProcess for DeviceCommands {
@@ -33,7 +34,7 @@ impl TaskProcess for DeviceCommands {
                 .lock()
                 .unwrap()
                 .as_ref()
-                .is_some_and(|argument| command.args.iter().any(|item| item == argument))
+                .is_some_and(|argument| command.args.contains(argument))
             {
                 return Err(TaskError::Exit {
                     program: command.program,
@@ -345,9 +346,11 @@ fn command(
     output: Arc<Capture>,
 ) -> TaskResult {
     let ctx = Ctx::host();
+    let temporary = root.join("temporary files");
+    std::fs::create_dir_all(&temporary).map_err(TaskError::operation)?;
     ctx.store(
         NativeBuildEnv::new(root.into())
-            .with_host_directories(root.as_os_str().to_owned(), root.join("temporary files")),
+            .with_host_directories(root.as_os_str().to_owned(), temporary),
     );
     ctx.store(TaskEnv {
         process,
