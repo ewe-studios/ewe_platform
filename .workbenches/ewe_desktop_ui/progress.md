@@ -686,3 +686,10 @@ Commits `e4e4939b1`, `02ec20fa8`, and `01bf1ffa0` record the migration and the a
 The Hello and observation suites pass on macOS, Windows, Linux X11, and Linux Wayland.
 Issues #1936 and #1945 are closed.
 Issue 1968 was the last local build blocker.
+
+## Store local builds in each worktree
+
+The central Cargo target is gone. The Outside volume is no longer available.
+Each worktree builds into its own `target` directory.
+`CARGO_HOME` is `/Volumes/MacMaster/cargo-home`.
+`foundation_ci` no longer rejects a target directory that differs from the old shared path.
