@@ -87,3 +87,10 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 - The local evidence directory `.artefacts/ios-inspection/` holds two named text reports and two selected-window images.
 - Both Rust iOS cases pass with the exported reports. All six native window cases pass.
 - The [verification record](verification.md) maps the cases to evidence and lists the remaining checks.
+
+## Dark Tower desktop inspection
+
+- The Linux X11, Wayland, and Windows sessions each pass both native inspection cases from commit `2060dec80`.
+- The tests keep the selected window identity and measure the greeting before and after the edit.
+- Each session retains two selected-window capture pairs under `.artefacts/inspect/tower-2060dec8/`.
+- The locked build uses `gpui-pre` 0.3.16. The verification record contains the lock digest.

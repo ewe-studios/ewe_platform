@@ -13,13 +13,33 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 | Fresh findings after a heading edit | `browser_live_edit::chromium::observes_a_heading_edit_and_replays_the_previous_snapshot` | Chromium clears the live finding after the edit. Replay preserves the first finding. The direct path requests no WebAssembly (Wasm). | `.artefacts/inspect/live-current-acceptance.log` and `a34fe4db4`. |
 | Named browser text, bounds, and image | `named_elements::chromium::observes_named_text_bounds_and_capture_after_a_live_edit` | Chromium keeps the element identity and 240 by 48 pixel bounds through the edit. The image covers the 800 by 600 pixel viewport. | `.artefacts/inspect/live-browser-direct.log` and `.artefacts/inspect/chromium-named-elements.png`. |
 | Package delivery and evaluator fallback | `delivery::chromium::installed_package_imports_independently`, `delivery`, and `browser_evaluator_fallback` | Chromium starts both application profiles. Production omits inspection tooling. The JavaScript package works without Wasm. Missing evaluators return unknown and keep the snapshot. | `.artefacts/inspect/cdp-acceptance-and-benchmark.log` and `9940e2b0a`. |
-| Named desktop text, bounds, and image | `window::gpui` | The macOS observer keeps the same Hello window when the server greeting changes. Both native desktop scenarios pass. | `.artefacts/inspect/live-native-final-direct.log`, `.artefacts/inspect/gpui-live-edit/`, and adapter commit `3f1c456d4`. |
+| Named desktop text, bounds, and image | `window::gpui` | Both scenarios pass on macOS, Linux X11, Linux Wayland, and Windows. The observer keeps the same window while the greeting changes. | `.artefacts/inspect/live-native-final-direct.log`, `.artefacts/inspect/gpui-live-edit/`, and `.artefacts/inspect/tower-2060dec8/`. |
 | Named Android text, bounds, and image | `window::android` | The Android emulator keeps the selected window and bounds when its greeting changes. The image covers the full display. The Rust tests read the device reports. The packaged Gradle observer repeats the same measurements. | `.artefacts/inspect/android-packaged-rust-report.log`, `.artefacts/android-inspection/kotlin/`, Kotlin commit `b4fbee2515`, and Rust decoder commit `39bd82ec3`. |
 | Named iOS text, bounds, and image | iPhone 17e XCTest and `window::ios` | Both Rust cases and the live XCTest pass. The shared greeting changes in `FrameHost:0`. Both images cover the selected 1170 by 2532 pixel window. | `.artefacts/ios-inspection/`, `.artefacts/inspect/live-ios-rust-direct.log`, and Swift commit `80c96e5f`. |
 
 The [browser suites](../../backends/foundation_inspect/tests/acceptance/mod.rs) drive Chromium through Chrome DevTools Protocol (CDP).
 The [native suite](../../backends/foundation_ui_native/tests/inspection_spec/window.rs) drives the desktop directly and checks saved reports from the mobile tools.
 The local protocol-only refactor also passes all 21 cases. Its module layout remains outside these commits.
+
+## Dark Tower inspection build
+
+The Linux and Windows checks use source commit `2060dec803c74d7cfe7fe63403a313fcbe56f6f7` from pull request 1910.
+The locked build uses `gpui-pre` and its platform packages at version 0.3.16.
+The registry archives match the Cargo lock checksums. The archives supply no source revision metadata.
+The Cargo lock Secure Hash Algorithm (SHA-256) digest is `a030c3b0b50c1b74fe529403e6478d187a12d2d472f6495462d5a2b68b854eec`.
+
+Build both Hello binaries and the `inspection_spec` target with `desktop-test,hello-server,window-inspection-tests`.
+Set `FOUNDATION_INSPECT_GPUI_APP` and `FOUNDATION_INSPECT_HELLO_SERVER` to those binaries.
+Run the linked test target with the filter `window::gpui::` in each display session.
+
+| Display session | Result | Selected window capture size |
+| --- | --- | --- |
+| X11 with Openbox | Two cases pass. | 570 by 600 pixels |
+| Wayland with Sway | Two cases pass. | 1278 by 958 pixels |
+| Windows interactive console | Two cases pass. | 586 by 639 pixels |
+
+Each session retains two before and after capture pairs. The images in each pair have the same dimensions.
+The run logs and image hashes are in `.artefacts/inspect/tower-2060dec8/`.
 
 ## Recorded inputs
 
@@ -38,7 +58,6 @@ The standard Cargo check passes for Foundation Inspect, GPUI inspection, and Fou
 
 ## Open verification
 
-- This run verifies GPUI on macOS. Live desktop evidence on Linux and Windows remains open.
 - Semantic heading levels and prose structure remain unavailable from these native observers.
 - The other 60 catalog rules, their examples, and their surface adapters remain outside this pilot.
 - The standard test and lint reruns stopped while they waited for shared locks. The direct scenarios use the repository compiler and shared build artifacts.
