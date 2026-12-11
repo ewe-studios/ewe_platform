@@ -16,12 +16,12 @@ use crate::shared::host::SandboxHost;
 use crate::shared::images::ImageManifest;
 use crate::shared::release_catalog::{
     valid_digest, validate_tag, Catalog, KernelDriver, CATALOG_FILE, CATALOG_SUMS, CATALOG_VERSION,
-    RELEASE_GUESTS,
+    RELEASE_GUESTS, VERIFIED_CATALOG_DIRECTORY,
 };
 use crate::shared::spec::GuestArch;
 use foundation_sandbox_release::preset::PresetArtifacts;
 
-const VERIFIED_CATALOG: &str = "verified-release";
+const VERIFIED_CATALOG: &str = VERIFIED_CATALOG_DIRECTORY;
 
 /// The matching operator release or a staged copy of its assets.
 #[derive(Clone, Debug)]

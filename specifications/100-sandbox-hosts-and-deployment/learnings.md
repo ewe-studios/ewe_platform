@@ -1377,7 +1377,7 @@ The implementation confirmed these points.
   in the workflow input; do not edit that producer run here.
 - The Cloudflare preset deployer inputs are the Worker modules and the registry image with its
   digest. The native workload archive is never used for this path.
-- The registered project task that applies those inputs remains open in issue #1939.
+- The registered project task now applies those inputs. The next section records the details.
 
 ### One authoritative grant set for each Access policy
 
@@ -1405,3 +1405,29 @@ The registry and its `.server.lock` are process-wide shared state.
 An artifact download test needs the host effect bundle.
 Install `foundation_core::env::system` in the test context before the store downloads an archive.
 Without it, the timer lookup returns "the sandbox host is not configured".
+
+## Cloudflare preset project deployment
+
+The registered project task applies the preset artifacts. These facts shaped it.
+
+- The release modules archive holds one prepared Worker upload named `worker.multipart`.
+  The catalog digest covers the compressed archive. `extract_worker_upload` checks the digest
+  and writes the upload to private staging storage.
+- The upload is the same Wrangler dry-run multipart artifact that `prepare_wrangler_output`
+  reads. A release upload has no approved plan when the task reads it. The deployment crate
+  therefore adds `prepare_release_worker`, which returns the bundle without a plan. The task
+  then sets `plan.worker.main` from the returned entry module.
+- The pinned image is a registry reference. `cloudflare_project_host` required a local Docker
+  image and rejected every registry image. The deployer already supported
+  `ContainerImage::Registry`. The new `cloudflare_project_host_for_image` accepts both forms and
+  skips the Docker inspect for a registry image.
+- The project task needs the installed catalog. `run_native_tasks` now stores a `SandboxHost`
+  built by `HostConfig::discover`. The cache path then follows the operator settings.
+- The task keeps the plan bindings, migrations, routes and secret references. Model credentials
+  stay Worker secret references. The credential source reads their values at execution.
+- The native workload archive is not read in this path. The client workload path still rejects a
+  Cloudflare preset and names the project task command.
+
+The new tests use a stub authority. They check the pinned image, the verified modules, the
+secret reference, the digest rejection before the authority runs, the wrong project and the
+missing credential.
