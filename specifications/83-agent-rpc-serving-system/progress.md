@@ -480,3 +480,8 @@ A provider request confirms the new image and two healthy placements.
 The typed container request receives 19 model text events and one completion.
 The test destroys the agent, verifies an empty agent list, and stops the container.
 This run uses the private authenticated HTTP/1.1 prototype from issue #1938.
+
+### Allow authenticated HTTP/1.1 container ingress
+
+The native host and service manifest now support an explicit HTTP/1.1 option for bearer-authenticated ingress.
+The product image returns 401 for missing and wrong credentials on both protocols. A valid credential returns 200.

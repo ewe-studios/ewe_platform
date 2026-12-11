@@ -156,6 +156,8 @@ pub struct NativeHostConfig {
     pub preload: bool,
     /// How the host authenticates a call.
     pub security: NativeSecurity,
+    /// Accept HTTP/1.1 and HTTP/2 with the ingress bearer. The default accepts only HTTP/2.
+    pub ingress_http1: bool,
     /// The public `AgentService` URL. `None`:
     /// `https://` and the bound agent address. Set it when clients reach the
     /// host by another name.
@@ -201,6 +203,7 @@ impl std::fmt::Debug for NativeHostConfig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("NativeHostConfig")
             .field("bind", &self.bind)
+            .field("ingress_http1", &self.ingress_http1)
             .field("bootstrap_bind", &self.bootstrap_bind)
             .field("state_dir", &self.state_dir)
             .field("models", &self.models)
@@ -242,6 +245,7 @@ impl Default for NativeHostConfig {
             catalog: None,
             preload: true,
             security: NativeSecurity::default(),
+            ingress_http1: false,
             public_url: None,
             public_enroll_url: None,
             http: ServerConfig::defaults(),
@@ -287,6 +291,13 @@ impl NativeHostConfig {
     #[must_use]
     pub fn with_security(mut self, security: NativeSecurity) -> Self {
         self.security = security;
+        self
+    }
+
+    /// Enable HTTP/1.1 for an ingress that checks the configured bearer credential.
+    #[must_use]
+    pub fn with_ingress_http1(mut self, enabled: bool) -> Self {
+        self.ingress_http1 = enabled;
         self
     }
 

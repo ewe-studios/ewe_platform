@@ -385,3 +385,23 @@ for the count and the three tabs.
   the `AI` binding. Check the model id in `WORKERS_AI_MODEL`.
 - **The count does not rise by two.** The maximum is `MAX_SANDBOXES` (default
   3). Destroy a sandbox first.
+
+### Serve agent RPC behind authenticated Cloudflare container ingress
+
+Use the [product container manifests](product-container/) when a Worker calls the native model service through `ContainerHandle::fetch`.
+The registrar starts the model service on port 8080 inside the container.
+The service manifest enables `ingress_http1` and selects `ingress_bearer`.
+The default ingress protocol for other manifests is HTTP/2.
+
+The third image in the four-image build contains the native `ai_agentrpc` binary and the declared GGUF model.
+Place the Linux AMD64 registrar binary in the product build context as `ewe-registrar`.
+For example, build the fourth image from your local agent image.
+
+```sh
+docker build --build-arg AGENT_IMAGE=local/model-agent:1 \
+  --tag local/model-container:1 product-container
+```
+
+Configure the project Worker to inject the `EWE_AGENT_UPSTREAM_TOKEN` secret when it starts the container.
+The Worker sends that same secret as a bearer credential on each private agent request.
+Keep the secret in the execution project. The image contains only its environment variable name.
