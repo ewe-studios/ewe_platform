@@ -13,9 +13,9 @@ use foundation_theme::NativeUtilities;
 use foundation_ui_wire::{Axis, NodeKind, OwnedFrame, Platform, WireLimits};
 use futures_util::StreamExt as _;
 use gpui::{
-    div, img, relative, AnyElement, AppContext as _, Context, Entity, Image, ImageFormat,
-    InteractiveElement, IntoElement, ParentElement, QuitMode, Render, RenderImage, Rgba, Role,
-    StatefulInteractiveElement, Styled, Task, Window, WindowAppearance,
+    div, img, relative, AnyElement, AppContext as _, BackgroundExecutor, Context, Entity, Image,
+    ImageFormat, InteractiveElement, IntoElement, ParentElement, QuitMode, Render, RenderImage,
+    Rgba, Role, StatefulInteractiveElement, Styled, Task, Window, WindowAppearance,
 };
 
 pub use gpui::{point, px, size, Bounds, TitlebarOptions, WindowBounds, WindowOptions};
@@ -60,7 +60,7 @@ pub fn run_action(
     theme: GeneratedTheme,
     launch: LaunchAssets,
 ) -> Result<(), DesktopError> {
-    run_window(options, theme, launch, async move {
+    run_window(options, theme, launch, move |_| async move {
         let view = DesktopView::from_action(&core, reference).await?;
         Ok(Content {
             view,
@@ -82,7 +82,7 @@ pub fn run_index<V: foundation_ui_runtime::view::RenderPlatform<State = (), Inpu
     theme: GeneratedTheme,
     launch: LaunchAssets,
 ) -> Result<(), DesktopError> {
-    run_window(options, theme, launch, async move {
+    run_window(options, theme, launch, move |_| async move {
         if core.platform() != Platform::Desktop {
             return Err(DesktopError::WrongPlatform);
         }
@@ -110,8 +110,14 @@ pub fn run_remote_view(
     launch: LaunchAssets,
 ) -> Result<(), DesktopError> {
     let endpoint = endpoint.to_owned();
-    run_window(options, theme, launch, async move {
-        let frame = streams.initial_view(&endpoint).await?;
+    run_window(options, theme, launch, move |background| async move {
+        // The HTTP body can block when the socket has no readiness source.
+        let (streams, frame) = background
+            .spawn(async move {
+                let frame = streams.initial_view(&endpoint).await?;
+                Ok::<_, DesktopError>((streams, frame))
+            })
+            .await?;
         let view = DesktopView::from_frame(&frame, streams.limits())?;
         Ok(Content {
             view,
@@ -161,7 +167,7 @@ fn open_remote(
     theme: GeneratedTheme,
     launch: LaunchAssets,
 ) -> Result<(), DesktopError> {
-    run_window(options, theme, launch, async move {
+    run_window(options, theme, launch, move |_| async move {
         let reference = format!("server:{action}");
         let core = connect_remote(transport, action).await?;
         let view = DesktopView::from_action(&core, reference).await?;
@@ -216,7 +222,7 @@ pub fn run_combined_action(
     theme: GeneratedTheme,
     launch: LaunchAssets,
 ) -> Result<(), DesktopError> {
-    run_window(options, theme, launch, async move {
+    run_window(options, theme, launch, move |_| async move {
         let view = DesktopView::from_action(&core, reference).await?;
         let mut remote = BTreeMap::new();
         for region in regions {
@@ -267,25 +273,25 @@ pub fn run_frame(
     launch: LaunchAssets,
 ) -> Result<(), DesktopError> {
     let view = DesktopView::from_frame(frame, limits)?;
-    run_window(
-        options,
-        theme,
-        launch,
+    run_window(options, theme, launch, move |_| {
         std::future::ready(Ok(Content {
             view,
             core: None,
             remote: BTreeMap::new(),
             streams: None,
-        })),
-    )
+        }))
+    })
 }
 
-fn run_window(
+fn run_window<F>(
     options: WindowOptions,
     theme: GeneratedTheme,
     launch: LaunchAssets,
-    pending: impl Future<Output = Result<Content, DesktopError>> + 'static,
-) -> Result<(), DesktopError> {
+    pending: impl FnOnce(BackgroundExecutor) -> F + 'static,
+) -> Result<(), DesktopError>
+where
+    F: Future<Output = Result<Content, DesktopError>>,
+{
     let result = Rc::new(Cell::new(None));
     let open_result = Rc::clone(&result);
     let utilities = theme.native_utilities();
@@ -333,7 +339,7 @@ fn run_window(
                 };
                 open_result.set(Some(Ok(())));
                 cx.update(|cx| cx.activate(true));
-                let content = pending.await;
+                let content = pending(cx.background_executor().clone()).await;
                 let outcome = match content {
                     Ok(content) => {
                         let _closed_window = window.update(cx, |view, window, cx| {

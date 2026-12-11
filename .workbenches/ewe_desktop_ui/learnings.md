@@ -410,3 +410,13 @@ The desktop tests use the existing named accessibility elements and window captu
 The macOS server capture keeps the greeting positions and text wrapping from the earlier capture.
 The Linux observer suites verify window selection, named text, bounds, capture, and pixel samples in both display sessions.
 [Upstream source](https://github.com/zed-industries/gpui/tree/531fd5df2f7fb9c6f8406f885c5254dfa5755ba9)
+
+## Read the initial desktop response outside the foreground executor
+
+The Windows network client uses a blocking body read when the socket has no readiness signal.
+The desktop renderer polls that read on the foreground executor after it opens the window.
+The observer cannot capture the waiting window until the read returns.
+The fixture releases the body only after it captures the splash, so the read reaches its deadline first.
+Run the initial frame read on the background executor. Mount the completed frame on the foreground executor.
+Both Windows scenarios then pass with the existing deadlines and request order.
+[Windows splash issue](https://github.com/ewe-studios/ewe_platform/issues/1936)

@@ -602,6 +602,14 @@ It sends one request for the index and one request for the stream.
 The macOS run retains four window captures in `.artefacts/gpui-upstream-1878/`.
 The Linux X11 and Wayland runs each pass both Hello cases and five window observation cases on Dark Tower.
 Both Linux sessions use commit `e4e4939b1` and retain their captures.
-Windows desktop verification and the GitHub checks remain pending.
+The Windows guest runs both Hello cases in its interactive desktop session.
+The first server-backed runs stay on the splash until the observer reports a timeout.
+Moving the initial network read to the background executor lets the observer release the held body.
+Both Windows cases then pass. The server case sends one index request and one stream request.
+The Windows run retains four captures. The Linux X11 and Wayland reruns each pass seven tests.
+The Dark Tower results and captures are in `.artefacts/hello/tower-gpui-e4e4939b/`.
+[Windows splash issue](https://github.com/ewe-studios/ewe_platform/issues/1936)
+
+The GitHub checks remain pending.
 [Hosted desktop checks](https://github.com/ewe-studios/ewe_platform/actions/runs/48700890473)
 [GPUI migration](https://github.com/ewe-studios/ewe_platform/issues/1878)
