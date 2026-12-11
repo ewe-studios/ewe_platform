@@ -105,6 +105,8 @@ impl SlaveProcess {
     ///
     /// # Panics
     /// When the process does not start or does not answer.
+    // The slave control test uses this. Builds without that test compile it.
+    #[allow(dead_code)]
     pub fn start_with_control(tag: &str) -> Self {
         Self::start_full(tag, None, 4, 0o600, true)
     }

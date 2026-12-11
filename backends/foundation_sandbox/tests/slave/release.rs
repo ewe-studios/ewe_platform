@@ -9,9 +9,10 @@ use super::support::{
 
 #[test]
 fn packaged_slave_runs_commands_and_declared_services() {
-    let program = std::env::var_os("EWE_STANDALONE_SLAVE")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(env!("CARGO_BIN_EXE_agent-sandbox-slave")));
+    let program = std::env::var_os("EWE_STANDALONE_SLAVE").map_or_else(
+        || PathBuf::from(env!("CARGO_BIN_EXE_agent-sandbox-slave")),
+        PathBuf::from,
+    );
     let work = TempDir::new("release-service");
     let manifest = work.join("services.json");
     std::fs::write(
