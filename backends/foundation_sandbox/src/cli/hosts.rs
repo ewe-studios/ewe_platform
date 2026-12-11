@@ -549,6 +549,10 @@ async fn read_enrollment_stdin(
         .map_err(|_| NamedHostError::InvalidEnrollmentInvitation)?
 }
 
+#[allow(
+    clippy::unused_async,
+    reason = "the Access branch awaits the sign-in and provider calls"
+)]
 pub(super) async fn register_cloudflare(
     ctx: Ctx,
     name: HostName,
@@ -616,6 +620,10 @@ pub(super) async fn register_cloudflare(
 /// # Errors
 /// Returns an error when this build cannot store a host credential, or when the
 /// endpoint or token fails verification.
+#[allow(
+    clippy::unused_async,
+    reason = "the native-lan branch awaits the host registration"
+)]
 pub(super) async fn register_cloudflare_with_token(
     ctx: Ctx,
     name: HostName,
