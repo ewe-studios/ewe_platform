@@ -1949,3 +1949,16 @@ The direct client-side policy writer is removed, so administration has one route
 A test runs two independent coordinators over one store with two new emails.
 It reads back both emails and every original restriction.
 Checks: the grant tests and the deployment personal-access tests pass on Dark Tower. The pre-fix algorithm loses one email in the same test.
+
+### Operator profile test isolation (#1992)
+
+The Linux `operator-cli,testing` profile failed four tests on Dark Tower.
+Signed enrollment awaited the host files future, which creates the registry directory, before it verified the invitation.
+The file registry was shared with the running operator service, so the named slave test saw "the host registry is busy".
+The installer test lacked the host effect bundle that the archive download needs.
+The reserved alias test used a `--token-file` argument that the Cloudflare command no longer accepts.
+
+Enrollment now verifies the invitation before it opens the registry.
+Each test uses a private configuration directory and removes it.
+The reserved alias test covers both the `https` and `cloudflare` commands.
+The four tests pass on Dark Tower. See issue #1992.
