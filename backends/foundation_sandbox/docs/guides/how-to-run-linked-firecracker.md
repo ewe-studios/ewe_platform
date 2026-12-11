@@ -53,16 +53,19 @@ Keep older versions while their operators or guests are active.
 The libkrun runner uses the libraries from its own version directory.
 Debian 13 with GNU C library version 2.41 is the verified baseline for libkrun.
 
-The downloader verifies the archive and then checks every member against its manifest.
+The downloader verifies the ML-DSA-65 release signature first.
+It then checks the archive digest and every member against its manifest.
 An ordinary user can install into the default command and package directories.
-The administrator can install a protected version:
+The administrator can install a protected version.
+Each parent of the prefix must be owned by root with mode `0755`.
 
 ```sh
 sudo bash ./install-release.sh --tag RELEASE_TAG \
   --package-dir /opt/ewe-sandbox/versions --bin-dir /usr/local/bin --download-only
 ```
 
-Supply `--archive /path/to/archive.tar.gz` and its adjacent `.sha256` file for an unpublished package.
+For an unpublished package, supply `--archive /path/to/archive.tar.gz`,
+`--manifest operator-release.json`, and `--signature operator-release.json.sig`.
 Use the host setup from the preceding section.
 Keep the verified Firecracker jailer and the guest assets in their normal cache.
 

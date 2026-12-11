@@ -494,3 +494,55 @@ Remaining work:
 1. The owner must add the GitHub secret and the repository variable.
 2. The install-time trust set and the signature check are a separate change.
    [Installer signature gap](https://github.com/ewe-studios/ewe_platform/issues/1991)
+
+## 2026-12-12
+
+The installer now verifies the signed release manifest before any install.
+[Issue 1991](https://github.com/ewe-studios/ewe_platform/issues/1991) is closed.
+The code is `scripts/sandbox/install-release.sh`.
+The tests are `ci/test_sandbox_package_install.py`.
+
+The installer does these steps in order:
+
+1. It checks for OpenSSL 3.5 or later and stops on an older version or LibreSSL.
+2. It checks the protected prefix. A protected prefix is root owned, mode `0755`,
+   has no group or other write, and has no symbolic link in a parent.
+3. It takes an install lock. The default wait is 60 seconds.
+4. It downloads `operator-release.json` and its signature first.
+5. It verifies the ML-DSA-65 signature and the key identifier with the committed
+   public key at `scripts/sandbox/release-key.pub`.
+6. It checks the tag, the architecture, the asset names, and the limits.
+7. It verifies the archive SHA-256 against the manifest.
+8. It verifies every member against `SHA256SUMS`.
+9. It stages the version on the same file system as the version directory.
+10. It moves one `current` link with an atomic replace and a directory sync.
+11. It records `install.json` with the member digests and the source manifest.
+12. It keeps the verified package when the runtime setup fails.
+
+The installer also adds these options:
+
+- `--rollback` re-verifies the previous version and then activates it.
+- `--allow-downgrade` accepts a lower version.
+- `--prune --keep N` removes the oldest versions after activation. The default N
+  is 5.
+- Limit options cover the archive, the member, the manifest, the lock, the
+  download, the retries, the GitHub API response, and the OpenSSL check.
+
+The test suite has 19 tests. The tests use a throwaway ML-DSA-65 key, a fake
+`gh`, and local files. They never contact 1Password or GitHub.
+The tests pass on macOS 27.2.1 (Arm64) with OpenSSL 4.1.1.
+The Linux fail-closed check passes in the CI image with OpenSSL 3.0.13.
+The CI image refuses the install before any download.
+
+The release workflow `sandbox-proof` job installs OpenSSL 3.5.9, runs the
+installer tests, and signs a proof manifest with a throwaway key.
+It passes `--manifest` and `--public-key` to the two installer checks.
+
+Remaining work:
+
+1. Run the installer tests on Dark Tower with OpenSSL 3.6.4. This session could
+   not resolve or reach the Dark Tower host.
+2. The release job does not attach `release-key.pub` to the release. The
+   installer and the key come from the repository checkout or tag.
+3. The owner must approve the first public tag that uses the verified install
+   path.

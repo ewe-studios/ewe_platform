@@ -22,7 +22,7 @@ macOS and Windows keep their existing operator archives and installation methods
 ## Installation and update
 
 1. Select the asset for the expected tag and architecture.
-2. Verify the downloaded archive checksum before extraction.
+2. Verify the signed release manifest, then the archive digest before extraction.
 3. Check the exact regular files and directory names. Refuse links and unexpected entries.
 4. Verify every installed file against the manifest before publication.
 5. Stage files on the same filesystem as the version directory.

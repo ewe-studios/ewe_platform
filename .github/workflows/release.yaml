@@ -321,7 +321,7 @@ jobs:
           set -euo pipefail
           installer=scripts/sandbox/install-release.sh
           bash -n "$installer"
-          expected='Usage: install-release.sh [--tag RELEASE_TAG] [--bin-dir DIRECTORY] [--package-dir DIRECTORY] [--archive FILE] [--download-only]'
+          expected='Usage: install-release.sh [--tag RELEASE_TAG] [--bin-dir DIRECTORY] [--package-dir DIRECTORY] [--archive FILE] [--manifest FILE] [--signature FILE] [--public-key FILE] [--target TARGET] [--download-only] [--allow-downgrade] [--rollback] [--prune] [--keep N] [--lock-seconds N] [--download-seconds N] [--download-retries N] [--max-archive-bytes N] [--max-member-bytes N] [--max-manifest-bytes N]'
           test "$(bash "$installer" --help)" = "$expected"
           if bash "$installer" --run-firecracker-sample > "$RUNNER_TEMP/installer-unsupported.log" 2>&1; then
             echo 'The installer accepted the unavailable sample option.' >&2
@@ -329,7 +329,6 @@ jobs:
           else
             test "$?" -eq 2
           fi
-          python3 ci/test_sandbox_package_install.py
           cp scripts/sandbox/install-release.sh dist/
           cd dist
           sha256sum install-release.sh > install-release.sh.sha256
@@ -417,6 +416,32 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      - uses: actions/checkout@v4.4.0
+        with:
+          submodules: false
+      - name: Install OpenSSL 3.5
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=3.5.9
+          prefix="$RUNNER_TEMP/openssl"
+          source_dir="$RUNNER_TEMP/openssl-$version"
+          archive="$RUNNER_TEMP/openssl-$version.tar.gz"
+          curl --fail --silent --show-error --location --retry 2 \
+            --output "$archive" \
+            "https://github.com/openssl/openssl/releases/download/openssl-$version/openssl-$version.tar.gz"
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          (
+            cd "$source_dir"
+            ./Configure --prefix="$prefix" no-shared no-tests
+            make -j"$(nproc)"
+            make install_sw
+          )
+          "$prefix/bin/openssl" version
+          printf '%s\n' "$prefix/bin" >> "$GITHUB_PATH"
+      - name: Test the sandbox installer
+        shell: bash
+        run: python3 ci/test_sandbox_package_install.py
       - uses: actions/download-artifact@v8
         with:
           path: dist
@@ -456,6 +481,14 @@ jobs:
           package="agent_sandbox-$SANDBOX_TAG-x86_64-unknown-linux-gnu"
           archive="$PWD/dist/$package.tar.gz"
           catalog="$PWD/dist/sandbox-release-catalog.json"
+          proof_public="$proof/release-key.pub"
+          proof_manifest="$proof/operator-release.json"
+          openssl genpkey -algorithm ML-DSA-65 -out "$proof/test-key.pem"
+          openssl pkey -in "$proof/test-key.pem" -pubout -out "$proof_public"
+          bash scripts/sandbox/sign-release.sh --tag "$SANDBOX_TAG" \
+            --assets-dir dist --assets "$package.tar.gz" \
+            --key-file "$proof/test-key.pem" --public-key "$proof_public" \
+            --manifest "$proof_manifest"
           launch=()
           if [[ "$SANDBOX_LINKED_PREVIEW" == true ]]; then
             (cd dist && sha256sum -c "$package.tar.gz.sha256")
@@ -467,7 +500,9 @@ jobs:
           else
             (cd dist && sha256sum -c install-release.sh.sha256)
             if sudo env HOME="$proof/home" SHELL=/bin/bash bash dist/install-release.sh \
-                --tag "$SANDBOX_TAG" --archive "$archive" --package-dir "$proof/unsafe-versions" \
+                --tag "$SANDBOX_TAG" --archive "$archive" \
+                --manifest "$proof_manifest" --public-key "$proof_public" \
+                --package-dir "$proof/unsafe-versions" \
                 --bin-dir "$proof/unsafe-bin" --download-only >"$proof/unsafe-install.log" 2>&1; then
               echo "Expected rejection of a package path below the shared temporary directory." >&2
               exit 1
@@ -482,6 +517,7 @@ jobs:
             printf '+cpu +memory +pids\n' | sudo tee "/sys/fs/cgroup/$jail_group/cgroup.subtree_control"
             sudo env HOME="$proof/home" SHELL=/bin/bash bash dist/install-release.sh \
               --tag "$SANDBOX_TAG" --archive "$archive" \
+              --manifest "$proof_manifest" --public-key "$proof_public" \
               --package-dir "$jail_proof/versions" --bin-dir "$jail_proof/bin" --download-only
             operator="$jail_proof/bin/ewe_sandbox"
           fi

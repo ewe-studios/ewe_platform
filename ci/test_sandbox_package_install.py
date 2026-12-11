@@ -1,11 +1,21 @@
-"""Verify local package install, update and preservation after an invalid package."""
+"""Verify the signed release install path.
+
+Run: python3 ci/test_sandbox_package_install.py
+
+The tests generate a throwaway ML-DSA-65 key. They use local files only.
+They never contact 1Password or GitHub. A fake `gh` proves that the installer
+does not call GitHub.
+"""
 
 import hashlib
 import io
+import json
 import os
 from pathlib import Path
-import platform
+import re
+import shutil
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -13,6 +23,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 INSTALLER = ROOT / "scripts/sandbox/install-release.sh"
+TARGET = "x86_64-unknown-linux-gnu"
 NAMES = (
     "bin/ewe_sandbox",
     "bin/agent-sandbox-krun",
@@ -25,108 +36,446 @@ NAMES = (
     "LICENSE.libkrun",
     "COPYRIGHT.libkrunfw",
 )
+MODES = {
+    "bin/ewe_sandbox": 0o755,
+    "bin/agent-sandbox-krun": 0o755,
+}
 
 
-def write_archive(folder, tag, target, *, invalid_member=False):
-    name = f"agent_sandbox-{tag}-{target}"
-    archive = folder / f"{name}.tar.gz"
-    with tarfile.open(archive, "w:gz") as tar:
-        manifest = []
-        for member in NAMES:
-            data = f"{tag} {member}\n".encode()
-            manifest.append(f"{hashlib.sha256(data).hexdigest()}  {member}\n")
-            entry = tarfile.TarInfo(f"{name}/{member}")
-            entry.size = len(data)
-            tar.addfile(entry, io.BytesIO(data))
-        data = "".join(manifest).encode()
-        entry = tarfile.TarInfo(f"{name}/SHA256SUMS")
-        entry.size = len(data)
-        tar.addfile(entry, io.BytesIO(data))
-        if invalid_member:
-            entry = tarfile.TarInfo(f"{name}/unexpected")
-            entry.type = tarfile.SYMTYPE
-            entry.linkname = "../bin/ewe_sandbox"
-            tar.addfile(entry)
-    with archive.open("rb") as source:
-        digest = hashlib.file_digest(source, "sha256").hexdigest()
-    archive.with_suffix(".gz.sha256").write_text(f"{digest}  {archive.name}\n", encoding="ascii")
-    return archive
+def usable_openssl():
+    path = shutil.which("openssl")
+    if not path:
+        return None
+    result = subprocess.run([path, "version"], capture_output=True, text=True,
+                            check=False)
+    match = re.search(r"OpenSSL (\d+)\.(\d+)", result.stdout)
+    if not match:
+        return None
+    if (int(match.group(1)), int(match.group(2))) < (3, 5):
+        return None
+    probe = subprocess.run(
+        [path, "genpkey", "-algorithm", "ML-DSA-65", "-out", os.devnull],
+        capture_output=True, text=True, check=False,
+    )
+    if probe.returncode != 0:
+        return None
+    return path
 
 
-@unittest.skipUnless(platform.system() == "Linux" and os.geteuid() != 0,
-                     "the fixture tests an ordinary Linux account")
-class PackageInstall(unittest.TestCase):
-    def test_single_executable_archive_keeps_the_legacy_install(self):
-        with tempfile.TemporaryDirectory() as scratch:
-            folder = Path(scratch)
-            bin_dir = folder / "bin"
-            target = f"{platform.machine()}-unknown-linux-gnu"
-            tag = "agent_sandbox-v0.0.8"
-            name = f"agent_sandbox-{tag}-{target}"
-            archive = folder / f"{name}.tar.gz"
-            data = b"legacy binary"
-            with tarfile.open(archive, "w:gz") as tar:
-                member = tarfile.TarInfo(f"{name}/agent_sandbox")
-                member.size = len(data)
-                tar.addfile(member, io.BytesIO(data))
-            with archive.open("rb") as source:
-                digest = hashlib.file_digest(source, "sha256").hexdigest()
-            archive.with_suffix(".gz.sha256").write_text(
-                f"{digest}  {archive.name}\n", encoding="ascii",
-            )
-            result = subprocess.run(
-                ["bash", str(INSTALLER), "--tag", tag, "--archive", str(archive),
-                 "--bin-dir", str(bin_dir), "--download-only"],
-                env={**os.environ, "HOME": scratch, "SHELL": "/bin/bash"},
-                capture_output=True, text=True, check=False,
-            )
-            self.assertEqual(result.returncode, 0, result.stderr)
-            command = bin_dir / "ewe_sandbox"
-            self.assertFalse(command.is_symlink())
-            self.assertEqual(command.read_bytes(), data)
+OPENSSL = usable_openssl()
 
-    def test_version_update_keeps_old_executable_and_rejects_damaged_packages(self):
-        with tempfile.TemporaryDirectory() as scratch:
-            folder = Path(scratch)
-            bin_dir = folder / "bin"
-            versions = folder / "versions"
-            target = f"{platform.machine()}-unknown-linux-gnu"
 
-            def install(version, **kwargs):
-                tag = f"agent_sandbox-v0.0.{version}"
-                archive = write_archive(folder, tag, target, **kwargs)
-                return tag, archive
+def digest_bytes(data):
+    return hashlib.sha256(data).hexdigest()
 
-            def run(tag, archive):
-                return subprocess.run(
-                    ["bash", str(INSTALLER), "--tag", tag, "--archive", str(archive),
-                     "--bin-dir", str(bin_dir), "--package-dir", str(versions), "--download-only"],
-                    env={**os.environ, "HOME": scratch, "SHELL": "/bin/bash"},
-                    capture_output=True, text=True, check=False,
-                )
 
-            command = bin_dir / "ewe_sandbox"
-            first = install(1)
-            result = run(*first)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            before = command.resolve(strict=True)
-            self.assertEqual(before, versions / first[0] / "bin/ewe_sandbox")
-            self.assertEqual(run(*first).returncode, 0)
-            second = install(2)
-            result = run(*second)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            current = command.resolve(strict=True)
-            self.assertEqual(current, versions / second[0] / "bin/ewe_sandbox")
-            self.assertTrue(before.is_file())
-            result = run(*install(3, invalid_member=True))
-            self.assertIn("Unexpected member", result.stderr)
-            broken = install(4)
-            with broken[1].open("ab") as archive:
-                archive.write(b"changed")
-            result = run(*broken)
-            self.assertIn("checksum mismatch", result.stderr)
-            self.assertEqual(command.resolve(strict=True), current)
-            self.assertEqual(len(list(versions.iterdir())), 2)
+def digest_file(path):
+    with path.open("rb") as source:
+        return hashlib.file_digest(source, "sha256").hexdigest()
+
+
+def runtime_script(marker):
+    return (
+        "#!/bin/sh\n"
+        f'marker="{marker}"\n'
+        'if [ -n "$marker" ]; then printf "%s\\n" "$@" >> "$marker"; fi\n'
+        'exit "${EWE_TEST_EXIT:-0}"\n'
+    ).encode()
+
+
+@unittest.skipUnless(OPENSSL, "OpenSSL 3.5 or later with ML-DSA-65 is required")
+@unittest.skipUnless(os.name != "nt", "the installer uses a POSIX shell")
+class SignedInstall(unittest.TestCase):
+    def setUp(self):
+        self.scratch = tempfile.TemporaryDirectory()
+        self.root = Path(self.scratch.name)
+        self.assets = self.root / "assets"
+        self.assets.mkdir()
+        self.bin_dir = self.root / "bin"
+        self.versions = self.root / "versions"
+        self.key = self.root / "release-key.pem"
+        self.public = self.root / "release-key.pub"
+        self.marker = self.root / "runtime-calls"
+        self.env = os.environ.copy()
+        self.env["HOME"] = str(self.root)
+        self.env["SHELL"] = "/bin/bash"
+        self.env["EWE_TEST_MARKER"] = str(self.marker)
+        openssl_dir = str(Path(OPENSSL).parent)
+        self.env["PATH"] = openssl_dir + os.pathsep + self.env["PATH"]
+        subprocess.run(
+            [OPENSSL, "genpkey", "-algorithm", "ML-DSA-65", "-out", str(self.key)],
+            check=True, capture_output=True,
+        )
+        subprocess.run(
+            [OPENSSL, "pkey", "-in", str(self.key), "-pubout", "-out", str(self.public)],
+            check=True, capture_output=True,
+        )
+        # A fake gh must never run. The installer has no network path here.
+        self.gh_log = self.root / "gh-calls"
+        gh = self.root / "fake-bin" / "gh"
+        gh.parent.mkdir()
+        gh.write_text('#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "$GH_CALL_LOG"\n',
+                      encoding="ascii")
+        gh.chmod(0o755)
+        self.env["PATH"] = str(gh.parent) + os.pathsep + self.env["PATH"]
+        self.env["GH_CALL_LOG"] = str(self.gh_log)
+
+    def tearDown(self):
+        self.scratch.cleanup()
+
+    def key_id(self, public=None):
+        der = subprocess.run(
+            [OPENSSL, "pkey", "-pubin", "-in", str(public or self.public),
+             "-outform", "DER"],
+            check=True, capture_output=True,
+        ).stdout
+        return hashlib.sha256(der).hexdigest()
+
+    def make_archive(self, tag, *, target=TARGET, bad_digest=None,
+                     extra_member=False, single=False, exit_code=None,
+                     member_override=None, traversal_member=False):
+        name = f"agent_sandbox-{tag}-{target}"
+        archive = self.assets / f"{name}.tar.gz"
+        contents = {}
+        if single:
+            data = runtime_script(self.marker)
+            if member_override is not None:
+                data = member_override
+            contents["agent_sandbox"] = data
+        else:
+            data = runtime_script(self.marker)
+            if member_override is not None:
+                data = member_override
+            contents["bin/ewe_sandbox"] = data
+            for member in NAMES[1:]:
+                contents[member] = f"{tag} {member}\n".encode()
+        if exit_code is not None:
+            contents["bin/ewe_sandbox"] = (
+                "#!/bin/sh\n"
+                f'marker="{self.marker}"\n'
+                'if [ -n "$marker" ]; then printf "%s\\n" "$@" >> "$marker"; fi\n'
+                f"exit {exit_code}\n"
+            ).encode()
+        with tarfile.open(archive, "w:gz") as tar:
+            if not single:
+                sums = []
+                for member in NAMES:
+                    digest = digest_bytes(contents[member])
+                    if bad_digest == member:
+                        digest = "0" * 64
+                    sums.append(f"{digest}  {member}\n")
+                checksums = "".join(sums).encode()
+                contents["SHA256SUMS"] = checksums
+            for member, data in contents.items():
+                entry = tarfile.TarInfo(f"{name}/{member}")
+                entry.size = len(data)
+                entry.mode = 0o755 if member in MODES else 0o644
+                tar.addfile(entry, io.BytesIO(data))
+            if extra_member:
+                entry = tarfile.TarInfo(f"{name}/unexpected")
+                entry.type = tarfile.SYMTYPE
+                entry.linkname = "../bin/ewe_sandbox"
+                tar.addfile(entry)
+            if traversal_member:
+                data = b"outside"
+                entry = tarfile.TarInfo(f"{name}/../outside")
+                entry.size = len(data)
+                tar.addfile(entry, io.BytesIO(data))
+        return archive
+
+    def manifest_document(self, tag, archive, *, asset_name=None, digest=None,
+                          size=None, key_id=None, schema=1, algorithm="ML-DSA-65",
+                          tag_override=None):
+        name = asset_name or archive.name
+        return {
+            "schema_version": schema,
+            "tag": tag_override if tag_override is not None else tag,
+            "key_id": key_id or self.key_id(),
+            "signature_algorithm": algorithm,
+            "assets": [{
+                "name": name,
+                "size": archive.stat().st_size if size is None else size,
+                "sha256": digest if digest is not None else digest_file(archive),
+            }],
+        }
+
+    def write_manifest(self, document, *, key=None, corrupt=False):
+        manifest = self.assets / "operator-release.json"
+        manifest.write_text(json.dumps(document, indent=2) + "\n", encoding="ascii")
+        signature = Path(str(manifest) + ".sig")
+        subprocess.run(
+            [OPENSSL, "pkeyutl", "-sign", "-rawin",
+             "-inkey", str(key or self.key), "-in", str(manifest),
+             "-out", str(signature)],
+            check=True, capture_output=True,
+        )
+        if corrupt:
+            signature.write_bytes(b"not a signature")
+        return manifest, signature
+
+    def signed_archive(self, tag, **kwargs):
+        archive = self.make_archive(tag, **kwargs)
+        manifest, signature = self.write_manifest(
+            self.manifest_document(tag, archive))
+        return archive, manifest, signature
+
+    def run_install(self, tag, archive, manifest, signature, *extra, env=None,
+            download_only=True):
+        arguments = [
+            "--tag", tag,
+            "--archive", str(archive),
+            "--manifest", str(manifest),
+            "--signature", str(signature),
+            "--public-key", str(self.public),
+            "--bin-dir", str(self.bin_dir),
+            "--package-dir", str(self.versions),
+            "--target", TARGET,
+        ]
+        if download_only:
+            arguments.append("--download-only")
+        arguments.extend(extra)
+        return subprocess.run(
+            ["bash", str(INSTALLER), *arguments],
+            capture_output=True, text=True, check=False,
+            env=env or self.env,
+        )
+
+    def run_signed(self, tag, *extra, **kwargs):
+        archive, manifest, signature = self.signed_archive(tag)
+        return self.run_install(tag, archive, manifest, signature, *extra, **kwargs)
+
+    def current(self):
+        link = self.versions / "current"
+        if not link.is_symlink():
+            return None
+        return Path(os.readlink(link))
+
+    def test_signed_versioned_install_activates_current(self):
+        result = self.run_signed("agent_sandbox-v0.0.1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.current(), Path("agent_sandbox-v0.0.1"))
+        command = self.bin_dir / "ewe_sandbox"
+        self.assertTrue(command.is_symlink())
+        resolved = Path(os.path.realpath(command))
+        expected = Path(os.path.realpath(
+            self.versions / "agent_sandbox-v0.0.1/bin/ewe_sandbox"))
+        self.assertEqual(resolved, expected)
+        self.assertTrue((self.versions / "agent_sandbox-v0.0.1/install.json").is_file())
+        self.assertFalse(self.gh_log.exists(), "the installer must not call gh")
+
+    def test_missing_signature_is_rejected(self):
+        archive = self.make_archive("agent_sandbox-v0.0.1")
+        manifest, signature = self.write_manifest(
+            self.manifest_document("agent_sandbox-v0.0.1", archive))
+        signature.unlink()
+        result = self.run_install("agent_sandbox-v0.0.1", archive, manifest, signature)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("signature is missing", result.stderr)
+        self.assertFalse((self.versions / "current").exists())
+
+    def test_bad_signature_is_rejected(self):
+        archive = self.make_archive("agent_sandbox-v0.0.1")
+        manifest, signature = self.write_manifest(
+            self.manifest_document("agent_sandbox-v0.0.1", archive), corrupt=True)
+        result = self.run_install("agent_sandbox-v0.0.1", archive, manifest, signature)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("signature did not verify", result.stderr)
+
+    def test_tag_mismatch_is_rejected(self):
+        archive = self.make_archive("agent_sandbox-v0.0.1")
+        manifest, signature = self.write_manifest(
+            self.manifest_document("agent_sandbox-v0.0.1", archive,
+                                   tag_override="agent_sandbox-v9.9.9"))
+        result = self.run_install("agent_sandbox-v0.0.1", archive, manifest, signature)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("does not match", result.stderr)
+
+    def test_architecture_mismatch_is_rejected(self):
+        archive = self.make_archive("agent_sandbox-v0.0.1")
+        manifest, signature = self.write_manifest(
+            self.manifest_document(
+                "agent_sandbox-v0.0.1", archive,
+                asset_name="agent_sandbox-agent_sandbox-v0.0.1-aarch64-unknown-linux-gnu.tar.gz"))
+        result = self.run_install("agent_sandbox-v0.0.1", archive, manifest, signature)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("does not list", result.stderr)
+
+    def test_archive_digest_mismatch_is_rejected(self):
+        archive = self.make_archive("agent_sandbox-v0.0.1")
+        manifest, signature = self.write_manifest(
+            self.manifest_document("agent_sandbox-v0.0.1", archive,
+                                   digest="0" * 64))
+        result = self.run_install("agent_sandbox-v0.0.1", archive, manifest, signature)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("archive digest does not match", result.stderr)
+
+    def test_member_digest_mismatch_is_rejected(self):
+        archive, manifest, signature = self.signed_archive(
+            "agent_sandbox-v0.0.1", bad_digest="bin/ewe_sandbox")
+        result = self.run_install("agent_sandbox-v0.0.1", archive, manifest, signature)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("checksum mismatch", result.stderr)
+
+    def test_unexpected_member_is_rejected(self):
+        archive, manifest, signature = self.signed_archive(
+            "agent_sandbox-v0.0.1", extra_member=True)
+        result = self.run_install("agent_sandbox-v0.0.1", archive, manifest, signature)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Unexpected member", result.stderr)
+
+    def test_path_traversal_member_is_rejected(self):
+        archive, manifest, signature = self.signed_archive(
+            "agent_sandbox-v0.0.1", traversal_member=True)
+        result = self.run_install("agent_sandbox-v0.0.1", archive, manifest, signature)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Unsafe member", result.stderr)
+        self.assertFalse((self.root / "outside").exists())
+
+    def test_reinstall_keeps_the_version(self):
+        archive, manifest, signature = self.signed_archive("agent_sandbox-v0.0.1")
+        first = self.run_install("agent_sandbox-v0.0.1", archive, manifest, signature)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        second = self.run_install("agent_sandbox-v0.0.1", archive, manifest, signature)
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(len(list(self.versions.glob("agent_sandbox-v*"))), 1)
+
+    def test_downgrade_is_refused_and_allowed_on_request(self):
+        self.assertEqual(self.run_signed("agent_sandbox-v0.0.2").returncode, 0)
+        refused = self.run_signed("agent_sandbox-v0.0.1")
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertIn("Refusing to downgrade", refused.stderr)
+        self.assertEqual(self.current(), Path("agent_sandbox-v0.0.2"))
+        allowed = self.run_signed("agent_sandbox-v0.0.1", "--allow-downgrade")
+        self.assertEqual(allowed.returncode, 0, allowed.stderr)
+        self.assertEqual(self.current(), Path("agent_sandbox-v0.0.1"))
+
+    def test_rollback_restores_the_previous_version(self):
+        self.assertEqual(self.run_signed("agent_sandbox-v0.0.1").returncode, 0)
+        self.assertEqual(self.run_signed("agent_sandbox-v0.0.2").returncode, 0)
+        result = subprocess.run(
+            ["bash", str(INSTALLER), "--rollback",
+             "--public-key", str(self.public),
+             "--bin-dir", str(self.bin_dir),
+             "--package-dir", str(self.versions)],
+            capture_output=True, text=True, check=False, env=self.env,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Rolled back to agent_sandbox-v0.0.1", result.stdout)
+        self.assertEqual(self.current(), Path("agent_sandbox-v0.0.1"))
+
+    def test_rollback_refuses_a_changed_member(self):
+        self.assertEqual(self.run_signed("agent_sandbox-v0.0.1").returncode, 0)
+        self.assertEqual(self.run_signed("agent_sandbox-v0.0.2").returncode, 0)
+        changed = self.versions / "agent_sandbox-v0.0.1/bin/ewe_sandbox"
+        with changed.open("ab") as handle:
+            handle.write(b"changed")
+        result = subprocess.run(
+            ["bash", str(INSTALLER), "--rollback",
+             "--public-key", str(self.public),
+             "--bin-dir", str(self.bin_dir),
+             "--package-dir", str(self.versions)],
+            capture_output=True, text=True, check=False, env=self.env,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("changed after installation", result.stderr)
+        self.assertEqual(self.current(), Path("agent_sandbox-v0.0.2"))
+
+    def test_two_concurrent_installs_serialize(self):
+        archive, manifest, signature = self.signed_archive("agent_sandbox-v0.0.1")
+        arguments = [
+            "bash", str(INSTALLER),
+            "--tag", "agent_sandbox-v0.0.1",
+            "--archive", str(archive),
+            "--manifest", str(manifest),
+            "--signature", str(signature),
+            "--public-key", str(self.public),
+            "--bin-dir", str(self.bin_dir),
+            "--package-dir", str(self.versions),
+            "--target", TARGET,
+            "--download-only",
+        ]
+        first = subprocess.Popen(arguments, stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE, text=True, env=self.env)
+        second = subprocess.Popen(arguments, stdout=subprocess.PIPE,
+                                  stderr=subprocess.PIPE, text=True, env=self.env)
+        first_out, first_err = first.communicate(timeout=120)
+        second_out, second_err = second.communicate(timeout=120)
+        self.assertEqual(first.returncode, 0, first_err)
+        self.assertEqual(second.returncode, 0, second_err)
+        self.assertEqual(len(list(self.versions.glob("agent_sandbox-v*"))), 1)
+        self.assertEqual(self.current(), Path("agent_sandbox-v0.0.1"))
+        self.assertTrue((self.versions / "agent_sandbox-v0.0.1/install.json").is_file())
+
+    def test_lock_timeout_is_reported(self):
+        self.versions.mkdir(parents=True)
+        lock = self.versions / ".install.lock"
+        holder = subprocess.Popen(
+            [sys.executable, "-c",
+             "import fcntl, os, sys, time\n"
+             "fd = os.open(sys.argv[1], os.O_RDWR | os.O_CREAT, 0o600)\n"
+             "fcntl.flock(fd, fcntl.LOCK_EX)\n"
+             "print('ready', flush=True)\n"
+             "time.sleep(30)\n",
+             str(lock)],
+            stdout=subprocess.PIPE, text=True,
+        )
+        try:
+            self.assertEqual(holder.stdout.readline().strip(), "ready")
+            result = self.run_signed("agent_sandbox-v0.0.1", "--lock-seconds", "1")
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("Could not lock the package directory", result.stderr)
+        finally:
+            holder.stdout.close()
+            holder.terminate()
+            holder.wait(timeout=10)
+
+    def test_install_without_cargo_or_rustup(self):
+        path_entries = []
+        for entry in self.env["PATH"].split(os.pathsep):
+            if not entry or not Path(entry).is_dir():
+                continue
+            if any((Path(entry) / tool).exists() for tool in ("cargo", "rustup")):
+                continue
+            path_entries.append(entry)
+        env = dict(self.env)
+        env["PATH"] = os.pathsep.join(path_entries)
+        self.assertIsNone(shutil.which("cargo", path=env["PATH"]))
+        self.assertIsNone(shutil.which("rustup", path=env["PATH"]))
+        result = self.run_signed("agent_sandbox-v0.0.1", download_only=False,
+                                 env=env)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.marker.read_text(encoding="ascii").strip(), "install")
+        self.assertEqual(self.current(), Path("agent_sandbox-v0.0.1"))
+
+    def test_runtime_failure_keeps_the_verified_package(self):
+        archive, manifest, signature = self.signed_archive(
+            "agent_sandbox-v0.0.1", exit_code=7)
+        result = self.run_install("agent_sandbox-v0.0.1", archive, manifest, signature,
+                          download_only=False)
+        self.assertEqual(result.returncode, 7)
+        self.assertIn("verified package is kept", result.stderr)
+        self.assertEqual(self.current(), Path("agent_sandbox-v0.0.1"))
+        self.assertTrue((self.versions / "agent_sandbox-v0.0.1/install.json").is_file())
+        self.assertTrue((self.bin_dir / "ewe_sandbox").is_symlink())
+
+    def test_prune_keeps_the_requested_number(self):
+        for patch in (1, 2, 3):
+            self.assertEqual(self.run_signed(f"agent_sandbox-v0.0.{patch}").returncode, 0)
+        result = self.run_signed("agent_sandbox-v0.0.4", "--prune", "--keep", "2")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        remaining = sorted(entry.name for entry in self.versions.glob("agent_sandbox-v*"))
+        self.assertEqual(remaining, ["agent_sandbox-v0.0.3", "agent_sandbox-v0.0.4"])
+        self.assertEqual(self.current(), Path("agent_sandbox-v0.0.4"))
+
+    def test_single_executable_archive_is_installed(self):
+        archive = self.make_archive("agent_sandbox-v0.0.1", single=True)
+        manifest, signature = self.write_manifest(
+            self.manifest_document("agent_sandbox-v0.0.1", archive))
+        result = self.run_install("agent_sandbox-v0.0.1", archive, manifest, signature)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        command = self.bin_dir / "ewe_sandbox"
+        self.assertFalse(command.is_symlink())
+        self.assertEqual(command.read_bytes(), runtime_script(self.marker))
 
 
 if __name__ == "__main__":

@@ -19,6 +19,9 @@ The signing script is `scripts/sandbox/sign-release.sh`.
 | 1Password CLI (`op`) | The command-line tool that reads the private key from the 1Password vault. |
 | GitHub CLI (`gh`) | The command-line tool that uploads the manifest and the signature. |
 | Trust set | The key IDs that an installation accepts. |
+| Install lock | An advisory file lock that serializes installers on one package directory. |
+| Version directory | The directory that holds one installed release. |
+| Current link | The symbolic link named `current` that selects the active version. |
 | Fail closed | The script stops and publishes nothing when a check fails. |
 
 ## What the signature covers
@@ -82,6 +85,130 @@ The manifest and the signature in each release let the installer apply these
 rules. The trust set lists the key IDs that the installer accepts.
 The verified package stays usable after a runtime setup failure.
 The operator can retry the runtime setup without a new download.
+
+The trust set is the committed public key at `scripts/sandbox/release-key.pub`.
+The installer computes the key identifier from that key. It rejects a manifest
+whose `key_id` value differs.
+
+Run the installer from a trusted repository checkout or a trusted release tag.
+Keep the installer and `release-key.pub` in the same directory.
+
+### Install order
+
+The installer does these steps in order:
+
+1. Check that OpenSSL is 3.5 or later. Stop when it is older or is LibreSSL.
+2. Check the protected prefix permissions. Stop when a parent is unsafe.
+3. Take the install lock.
+4. Download `operator-release.json` and `operator-release.json.sig` first.
+5. Verify the ML-DSA-65 signature with the trusted public key.
+6. Check the manifest tag, the architecture, the asset names, and the limits.
+7. Download the archive. Stop when the size differs from the manifest.
+8. Verify the archive SHA-256 against the manifest.
+9. Verify every archive member against the signed member list (`SHA256SUMS`).
+10. Stage the version directory on the same file system as the installed
+    versions.
+11. Publish the version directory. Replace the single `current` link with an
+    atomic rename. Sync the parent directory.
+12. Record `install.json` with the member digests and the source manifest.
+
+A failed check before step 11 keeps the prior installation.
+
+### Options and limits
+
+```text
+bash scripts/sandbox/install-release.sh --tag RELEASE_TAG
+```
+
+| Option | Default | Meaning |
+|---|---:|---|
+| `--bin-dir` | `$HOME/.local/bin` | Directory of the public commands. |
+| `--package-dir` | `$HOME/.local/lib/ewe-sandbox/versions` | Directory of the version directories. It holds `current`. |
+| `--archive FILE` | none | Install a local archive instead of a GitHub release. |
+| `--manifest FILE` | the archive directory | Local signed manifest. Default: `operator-release.json`. |
+| `--signature FILE` | the manifest path plus `.sig` | Local signature. |
+| `--public-key FILE` | `scripts/sandbox/release-key.pub` | Trusted public key. |
+| `--target TARGET` | the host target | Test or cross-stage a local archive. It requires `--archive`. |
+| `--download-only` | off | Do not run the runtime setup. |
+| `--allow-downgrade` | off | Accept a lower version. |
+| `--rollback` | off | Re-verify the previous version and activate it. |
+| `--prune` | off | Remove old versions after activation. |
+| `--keep N` | 5 | Number of versions that `--prune` keeps. |
+| `--lock-seconds N` | 60 | Time to wait for the install lock. |
+| `--download-seconds N` | 300 | Maximum time for one download. |
+| `--download-retries N` | 3 | Retry count for one download. |
+| `--max-archive-bytes N` | 268435456 (256 MiB) | Largest accepted archive. |
+| `--max-member-bytes N` | 268435456 (256 MiB) | Largest accepted archive member. |
+| `--max-manifest-bytes N` | 1048576 (1 MiB) | Largest accepted manifest, signature, or public key. |
+| `--max-api-bytes N` | 16777216 (16 MiB) | Largest accepted GitHub application programming interface (API) response. |
+| `--verify-seconds N` | 120 | Maximum time for one OpenSSL check. |
+
+The owner selected the defaults in decision 2 of
+[specification 99](../specifications/99-vendored-firecracker-host/requirements.md).
+
+### Install a local signed archive
+
+An unpublished package needs its signed manifest. Pass all three files.
+
+```sh
+bash scripts/sandbox/install-release.sh \
+  --tag "$TAG" \
+  --archive "dist/agent_sandbox-$TAG-x86_64-unknown-linux-gnu.tar.gz" \
+  --manifest dist/operator-release.json \
+  --signature dist/operator-release.json.sig
+```
+
+### Roll back a version
+
+`--rollback` reads the active `install.json`. It verifies the stored signature,
+the manifest digest, and every installed member of the previous version.
+It moves `current` only after every check passes. It stops when a member
+changed after installation.
+
+```sh
+bash scripts/sandbox/install-release.sh --rollback
+```
+
+### Keep old versions
+
+An install keeps every old version. Use `--prune --keep N` to remove the
+oldest versions after a successful activation. The installer never removes the
+active version.
+
+```sh
+bash scripts/sandbox/install-release.sh --tag "$TAG" --prune --keep 3
+```
+
+### Protected installs
+
+A protected install runs as root and uses a protected prefix.
+Each existing parent must be a real directory, owned by root, with mode `0755`
+and no group or other write permission.
+The installer stops on a symbolic link in the prefix.
+The version directories, files, and the `current` link are owned by root.
+
+```sh
+sudo bash scripts/sandbox/install-release.sh --tag "$TAG" \
+  --package-dir /opt/ewe-sandbox/versions --bin-dir /usr/local/bin
+```
+
+Do not use a shared temporary directory such as `/tmp` as a protected prefix.
+
+### Fail-closed cases
+
+| Condition | Result |
+|---|---|
+| OpenSSL is absent, is older than 3.5, or is LibreSSL | Stop before the download. |
+| The release has no `operator-release.json` or `.sig` | Stop before the archive download. |
+| The signature is invalid | Stop before the archive download. |
+| The manifest `key_id` is not the trusted key | Stop. |
+| The manifest tag differs from the requested tag | Stop. |
+| The manifest does not list the expected archive | Stop. |
+| The archive size or SHA-256 differs from the manifest | Stop. |
+| An archive member digest differs from `SHA256SUMS` | Stop. |
+| The prefix of a protected install is unsafe | Stop. |
+| A rollback member changed after installation | Stop. |
+| Runtime setup fails | Keep the verified package and return the error. |
 
 ## Track A: Sign with 1Password
 
@@ -402,6 +529,15 @@ release assets. The user gets the public key from the same tag.
    The script rebuilds the manifest from the files, compares it byte for byte,
    and verifies the signature. An extra file or a changed file makes it fail.
 
+6. Or let the installer do the checks. It verifies the signature and the
+   archive digests before it installs.
+
+   ```sh
+   bash scripts/sandbox/install-release.sh --tag "$TAG"
+   ```
+
+   See [Install order](#install-order) for the complete check list.
+
 ## Key rotation
 
 Use these steps when the private key must change.
@@ -421,7 +557,7 @@ This rule prevents a release signed by an unknown key from installing.
 
 ## Limits
 
-The script enforces two byte limits.
+The signing script enforces two byte limits.
 Both are command options.
 
 | Option | Default | Meaning |
@@ -431,6 +567,7 @@ Both are command options.
 
 The defaults cover the largest current sandbox archive.
 A release that needs a larger file sets the option on purpose.
+The installer limits are in the [options and limits](#options-and-limits) table.
 
 ## Troubleshooting
 
