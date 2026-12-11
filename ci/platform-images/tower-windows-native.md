@@ -25,7 +25,7 @@ name=ewe-ci-$(basename "$proof" | tr '[:upper:]' '[:lower:]')
 ssh-keygen -q -t ed25519 -N '' -f "$proof/key"
 export PI_SSH_AUTHORIZED_KEY
 PI_SSH_AUTHORIZED_KEY=$(cat "$proof/key.pub")
-image=ewestudios/ewe-platform-ci-windows@sha256:7bdcd8f9894ba76c7c7f634cda581ceee8ae86a1f21282f508061c765b496f62
+image=ewestudios/ewe-platform-ci-windows@sha256:1530b43300538eb400742162ac86bbcb07446f5ef5c2bde9f7c2ae9f307af528
 docker run --pull never --detach --name "$name" \
   --device /dev/kvm --device /dev/net/tun --cap-add NET_ADMIN \
   --stop-timeout 90 --publish 127.0.0.1::22 --publish 127.0.0.1::8006 \
