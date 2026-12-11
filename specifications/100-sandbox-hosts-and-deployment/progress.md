@@ -1914,4 +1914,4 @@ The tagged operator embeds the verified release catalog from the same package fi
 Preset resolution reads the installed catalog first and the embedded catalog before the first installation.
 The install command uses the embedded catalog and downloads each archive from the same release tag.
 The package script checks that the tagged binary contains the release tag.
-Install tests cover the catalog cache, the archive download, preset resolution before installation, wrong-tag rejection, invalid bytes, and the installed catalog preference.
+Install tests cover the catalog cache, the archive download, preset resolution before installation, wrong-tag rejection, invalid bytes, the catalog content tag, and the installed catalog preference.

@@ -475,6 +475,13 @@ mod embedded_catalog {
             crate::pool::block_on(store.release_catalog(Some(TAG), None)).is_err(),
             "a missing catalog must fail"
         );
+        let text = String::from_utf8(bytes.clone()).expect("the catalog is text");
+        let changed = text.replace(TAG, "agent_sandbox-v98.0.0").into_bytes();
+        assert!(
+            crate::pool::block_on(store.release_catalog(Some(TAG), Some(changed.as_slice())))
+                .is_err(),
+            "the catalog release tag must match the expected tag"
+        );
         let source = ReleaseSource::EmbeddedCatalog {
             tag: TAG.into(),
             bytes: bytes.clone(),
