@@ -1864,3 +1864,10 @@ The runtime check built the Worker for WebAssembly. Hosted provisioning, legacy 
 A native migration test verified the original Worker identity before adopting the new registration. The sandbox route remained available.
 The Access policy client builds for WebAssembly. Three Linux tests confirmed policy preservation, application ownership, and repeat grants.
 The generated client also builds for WebAssembly after the repair in issue #1944.
+
+### Select an owner for a named host
+
+The operator accepts `--host-owner` and `--host-user` for named sandbox operations.
+Two Linux routing tests pass on Dark Tower.
+Two simulated control planes each create a sandbox named `build` under the same host name.
+Stopping one sandbox preserves the other route. The test uses separate host credentials.

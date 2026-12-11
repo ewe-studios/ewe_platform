@@ -115,3 +115,15 @@ ewe_sandbox cloudflare refresh --host personal-test --owner owner@example.com --
 ```
 
 A failed renewal preserves the saved credential. If Access asks you to sign in again, repeat the registration command.
+
+Two owners can both register a Worker named `lab` in one client registry.
+Select the owner when you create, list, or stop sandboxes in that registry.
+
+```sh
+ewe_sandbox --host-owner alice@example.com create --host lab --name build
+ewe_sandbox --host-owner bob@example.com create --host lab --name build
+ewe_sandbox --host-owner alice@example.com list --host lab
+ewe_sandbox --host-owner bob@example.com stop --host lab --name build
+```
+
+Add `--host-user EMAIL` if you have several sign-ins to one owner's Worker.

@@ -1287,3 +1287,9 @@ The same test can inject a memory credential store. A file path in the OAuth exc
 A new sign-in must prove the same Worker endpoint and control-plane identity before migrating a name-only record.
 Publish the verified registration index after saving the scoped record. A failed identity check preserves the original route.
 The Worker can reuse the native policy client after its generated dependencies build for WebAssembly.
+
+### Select saved routes by host identity
+
+Two owners can use the same host name and sandbox name.
+Select the saved routes by both host name and verified host identity before resolving the sandbox.
+A host name alone cannot distinguish these routes.

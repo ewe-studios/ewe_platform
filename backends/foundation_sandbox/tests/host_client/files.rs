@@ -269,8 +269,11 @@ mod routing {
             token: Secret,
         ) -> Result<HostSession, NamedHostError> {
             self.attempts.fetch_add(1, Ordering::Relaxed);
-            let HostEndpoint::Cloudflare { url } = endpoint else {
-                panic!("the registered hosts use HTTPS");
+            let url = match endpoint {
+                HostEndpoint::Cloudflare { url } | HostEndpoint::CloudflarePersonal { url, .. } => {
+                    url
+                }
+                _ => panic!("the registered hosts use HTTPS"),
             };
             let (expected_token, session) = &self.hosts[url];
             assert_eq!(token.expose(), expected_token.as_str());
@@ -376,6 +379,130 @@ mod routing {
                 .expect("find the lab sandbox");
             assert_eq!(selected.id(), second);
             assert_eq!(transport.attempts.load(Ordering::Relaxed), attempts + 1);
+        });
+    }
+    struct SessionTokens;
+    #[async_trait::async_trait]
+    impl foundation_sandbox::host_client::HostCredentials for SessionTokens {
+        async fn read(&self, _: &str) -> Result<Secret, NamedHostError> {
+            panic!("select the verified endpoint before resolving the token")
+        }
+        async fn read_for(
+            &self,
+            endpoint: &HostEndpoint,
+            reference: &str,
+        ) -> Result<Secret, NamedHostError> {
+            let HostEndpoint::CloudflarePersonal { session, .. } = endpoint else {
+                panic!("expected a personal host")
+            };
+            assert_eq!(reference, session.signed_in_email);
+            Ok(Secret::new(reference))
+        }
+    }
+
+    #[test]
+    fn owner_selection_routes_equal_sandbox_names_to_independent_workers() {
+        use foundation_sandbox::host_client::{
+            HostRegistry, PersonalHostSelection, RegisteredHost,
+        };
+        use foundation_sandbox::shared::personal_host::{PersonalHostKey, PersonalHostSession};
+        let _serial = support::serial();
+        support::block_on(async {
+            let ctx = Ctx::host();
+            let directory = TestDirectory::new(&ctx);
+            let registry = Arc::new(FileHostRegistry::new(
+                &ctx,
+                NativeFs::new(&directory.0).unwrap(),
+            ));
+            let mut transport = Transport::default();
+            let alias = "lab"
+                .parse::<foundation_sandbox::host_client::HostName>()
+                .unwrap();
+            let sandbox = "build".parse::<SlaveName>().unwrap();
+            for (owner, seed) in [("alice@example.test", 41u8), ("bob@example.test", 42)] {
+                let (host_ctx, _clock) = support::ctx(seed.into());
+                let driver = Arc::new(SimDriver::new(DriverId::Docker));
+                let slave = Arc::new(ScriptedSlave::new());
+                slave.with_shutdown_exit(driver.substrate());
+                let (manager, _store) = support::simple_manager(host_ctx, driver, slave);
+                let url = format!("https://lab-{seed}.example");
+                let identity = HostIdentity::new([seed; 32]);
+                let endpoint = HostEndpoint::CloudflarePersonal {
+                    url: url.clone(),
+                    session: PersonalHostSession {
+                        host: PersonalHostKey::new("lab", owner).unwrap(),
+                        signed_in_email: owner.into(),
+                        audience: format!("aud-{seed}"),
+                        application: format!("app-{seed}"),
+                    },
+                };
+                registry
+                    .insert_host(RegisteredHost {
+                        registration: HostRegistration {
+                            name: alias.clone(),
+                            endpoint,
+                            credential: owner.into(),
+                        },
+                        identity: identity.clone(),
+                    })
+                    .await
+                    .unwrap();
+                transport.hosts.insert(
+                    url,
+                    (
+                        owner.into(),
+                        HostSession {
+                            identity: identity.clone(),
+                            probe: ProbeResponse {
+                                reports: vec![],
+                                host_identity: Some(identity),
+                                guest_arch: None,
+                            },
+                            provider: Arc::new(manager),
+                        },
+                    ),
+                );
+            }
+            ctx.store(NamedHostServices {
+                registry,
+                transport: Arc::new(transport),
+                credentials: Arc::new(SessionTokens),
+            });
+            let unscoped = NamedHostClient::from_ctx(&ctx).unwrap();
+            assert!(matches!(
+                unscoped.inspect(&alias).await,
+                Err(NamedHostError::AmbiguousHost { .. })
+            ));
+            let scoped = |email: &str| {
+                let child = ctx.fork();
+                child.store(PersonalHostSelection {
+                    owner: Some(email.to_owned()),
+                    signed_in: Some(email.to_owned()),
+                });
+                NamedHostClient::from_ctx(&child).unwrap()
+            };
+            let alice = scoped("alice@example.test");
+            let bob = scoped("bob@example.test");
+            let first = alice
+                .create(alias.clone(), sandbox.clone(), spec())
+                .await
+                .unwrap();
+            let second = bob
+                .create(alias.clone(), sandbox.clone(), spec())
+                .await
+                .unwrap();
+            assert_ne!(first.id(), second.id());
+            assert_eq!(alice.list(&alias).await.unwrap().len(), 1);
+            assert_eq!(bob.list(&alias).await.unwrap().len(), 1);
+            assert_eq!(alice.lookup(None, &sandbox).await.unwrap().id(), first.id());
+            assert_eq!(bob.lookup(None, &sandbox).await.unwrap().id(), second.id());
+            alice.stop(Some(&alias), &sandbox).await.unwrap();
+            assert_eq!(bob.list(&alias).await.unwrap().len(), 1);
+            assert!(matches!(
+                alice.lookup(None, &sandbox).await,
+                Err(NamedHostError::UnknownSandbox { .. })
+            ));
+            assert_eq!(bob.lookup(None, &sandbox).await.unwrap().id(), second.id());
         });
     }
 }

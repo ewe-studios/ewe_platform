@@ -50,8 +50,8 @@ pub(crate) use operations::probe_timeout;
 #[cfg(feature = "control")]
 pub use operations::{
     HostCredentialStore, HostCredentials, HostEndpoint, HostRegistration, HostRegistry,
-    HostSession, HostTransport, NamedHostClient, NamedHostServices, NativeTlsTrust, RegisteredHost,
-    WireGuardRoute,
+    HostSession, HostTransport, NamedHostClient, NamedHostServices, NativeTlsTrust,
+    PersonalHostSelection, RegisteredHost, WireGuardRoute,
 };
 
 #[cfg(all(
@@ -346,7 +346,7 @@ pub mod personal_access;
 
 #[cfg(all(
     not(target_family = "wasm"),
-    any(feature = "cli", feature = "native-lan")
+    any(feature = "deploy-cloudflare-cli", feature = "native-lan")
 ))]
 /// Identify native requests to the Cloudflare Worker edge.
 pub(crate) const CLOUDFLARE_USER_AGENT: &str = concat!("ewe_sandbox/", env!("CARGO_PKG_VERSION"));

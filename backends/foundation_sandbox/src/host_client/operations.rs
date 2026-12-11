@@ -116,6 +116,28 @@ pub struct RegisteredHost {
     pub identity: HostIdentity,
 }
 
+/// Select one personal Worker and user across operations on a shared registry.
+#[derive(Clone, Default)]
+pub struct PersonalHostSelection {
+    /// Verified email of the Worker's owner.
+    pub owner: Option<String>,
+    /// Verified email of the user who enrolled this client.
+    pub signed_in: Option<String>,
+}
+
+impl RegisteredHost {
+    fn matches_personal(&self, owner: Option<&str>, signed_in: Option<&str>) -> bool {
+        match &self.registration.endpoint {
+            HostEndpoint::CloudflarePersonal { session, .. } => {
+                owner.is_none_or(|owner| session.host.owner().eq_ignore_ascii_case(owner))
+                    && signed_in
+                        .is_none_or(|user| session.signed_in_email.eq_ignore_ascii_case(user))
+            }
+            _ => owner.is_none() && signed_in.is_none(),
+        }
+    }
+}
+
 /// Store host registrations and routes for one client or central control plane.
 #[async_trait]
 pub trait HostRegistry: Send + Sync {
@@ -155,17 +177,7 @@ pub trait HostRegistry: Send + Sync {
         signed_in: Option<&str>,
     ) -> Result<RegisteredHost, NamedHostError> {
         let mut matches = self.hosts().await?.into_iter().filter(|host| {
-            if &host.registration.name != name {
-                return false;
-            }
-            match &host.registration.endpoint {
-                HostEndpoint::CloudflarePersonal { session, .. } => {
-                    owner.is_none_or(|owner| session.host.owner().eq_ignore_ascii_case(owner))
-                        && signed_in
-                            .is_none_or(|email| session.signed_in_email.eq_ignore_ascii_case(email))
-                }
-                _ => owner.is_none() && signed_in.is_none(),
-            }
+            &host.registration.name == name && host.matches_personal(owner, signed_in)
         });
         let first = matches
             .next()
@@ -326,7 +338,7 @@ pub(crate) struct WorkloadRoute {
 
 /// Resolve names and send sandbox requests to verified control planes.
 #[derive(Clone)]
-pub struct NamedHostClient(Arc<NamedHostServices>);
+pub struct NamedHostClient(Arc<NamedHostServices>, Option<Arc<PersonalHostSelection>>);
 
 impl NamedHostClient {
     /// Open the client with the services installed by the host application.
@@ -334,7 +346,10 @@ impl NamedHostClient {
     /// # Errors
     /// Returns an error when the context has no named host services.
     pub fn from_ctx(ctx: &Ctx) -> Result<Self, NamedHostError> {
-        ctx.get().map(Self).ok_or(NamedHostError::ServicesMissing)
+        Ok(Self(
+            ctx.get().ok_or(NamedHostError::ServicesMissing)?,
+            ctx.get(),
+        ))
     }
 
     /// Verify and save one registration.
@@ -467,7 +482,26 @@ impl NamedHostClient {
     /// # Errors
     /// Returns a registry failure.
     pub async fn hosts(&self) -> Result<Vec<RegisteredHost>, NamedHostError> {
-        self.0.registry.hosts().await
+        let mut hosts = self.0.registry.hosts().await?;
+        if let Some(selection) = &self.1 {
+            hosts.retain(|record| {
+                record.matches_personal(selection.owner.as_deref(), selection.signed_in.as_deref())
+            });
+        }
+        Ok(hosts)
+    }
+
+    async fn matching_routes(&self, name: &SlaveName) -> Result<Vec<SandboxRoute>, NamedHostError> {
+        let mut routes = self.0.registry.routes(name).await?;
+        if self.1.is_some() {
+            let hosts = self.hosts().await?;
+            routes.retain(|route| {
+                hosts.iter().any(|host| {
+                    host.registration.name == route.host && host.identity == route.identity
+                })
+            });
+        }
+        Ok(routes)
     }
 
     /// Read the capabilities of a verified host before deployment.
@@ -531,7 +565,7 @@ impl NamedHostClient {
         host: Option<&HostName>,
         name: &SlaveName,
     ) -> Result<(HostSession, SandboxRoute), NamedHostError> {
-        let routes = self.0.registry.routes(name).await?;
+        let routes = self.matching_routes(name).await?;
         let route = resolve_sandbox_route(&routes, name, host)?.clone();
         let session = self.connect(&route.host).await?;
         if session.identity != route.identity {
@@ -568,7 +602,7 @@ impl NamedHostClient {
         host: Option<&HostName>,
         name: &SlaveName,
     ) -> Result<WorkloadRoute, NamedHostError> {
-        let routes = self.0.registry.routes(name).await?;
+        let routes = self.matching_routes(name).await?;
         let saved = match resolve_sandbox_route(&routes, name, host) {
             Ok(route) => Some(route.clone()),
             Err(NamedHostError::UnknownSandbox { .. }) => None,
@@ -631,7 +665,19 @@ impl NamedHostClient {
         if host.is_local() {
             return self.0.transport.local().await;
         }
-        let record = self.0.registry.host(host).await?;
+        let record = match &self.1 {
+            Some(selected) => {
+                self.0
+                    .registry
+                    .select_host(
+                        host,
+                        selected.owner.as_deref(),
+                        selected.signed_in.as_deref(),
+                    )
+                    .await?
+            }
+            None => self.0.registry.host(host).await?,
+        };
         if &record.registration.name != host {
             return Err(NamedHostError::RegistryFailure);
         }
