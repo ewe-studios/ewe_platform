@@ -335,9 +335,10 @@ fn cargo_hook_generates_both_distributions() {
         "inspection/browser-facts.js",
     ] {
         assert!(
-            tracked
-                .lines()
-                .any(|line| line.starts_with("cargo:rerun-if-changed=") && line.ends_with(name)),
+            tracked.lines().any(|line| {
+                let line = line.replace('\\', "/");
+                line.starts_with("cargo:rerun-if-changed=") && line.ends_with(name)
+            }),
             "{tracked}"
         );
     }

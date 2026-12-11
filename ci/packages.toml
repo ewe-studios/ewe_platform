@@ -685,6 +685,8 @@ wasm-runs = [
 
 [packages.foundation_inspect]
 runs = ["", "browser-tests"]
+# The browser tests need the Unix-only foundation_browser::test module (#1999).
+windows-runs = [""]
 wasm = "enforce"
 wasm-runs = ["", "wasm"]
 
