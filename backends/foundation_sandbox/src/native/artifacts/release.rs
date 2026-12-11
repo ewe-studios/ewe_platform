@@ -23,8 +23,6 @@ use foundation_sandbox_release::preset::PresetArtifacts;
 
 const VERIFIED_CATALOG: &str = "verified-release";
 
-const DOWNLOAD_ROOT: &str = "https://github.com/ewe-studios/ewe_platform/releases/download";
-
 /// The matching operator release or a staged copy of its assets.
 #[derive(Clone, Debug)]
 pub enum ReleaseSource {
@@ -32,6 +30,26 @@ pub enum ReleaseSource {
     Published(String),
     /// The local catalog file. Keep its checksum and archives beside it.
     Staged(PathBuf),
+    /// Catalog bytes built into this operator. The archives use the same tag.
+    EmbeddedCatalog {
+        /// Release tag shared with the published archives.
+        tag: String,
+        /// Exact catalog bytes from the release asset.
+        bytes: Vec<u8>,
+    },
+}
+
+/// Return the release catalog built into this operator, when the package supplies one.
+#[must_use]
+pub fn embedded_catalog() -> Option<Vec<u8>> {
+    #[cfg(sandbox_embedded_catalog)]
+    {
+        Some(include_bytes!(env!("FOUNDATION_SANDBOX_EMBED_CATALOG")).to_vec())
+    }
+    #[cfg(not(sandbox_embedded_catalog))]
+    {
+        None
+    }
 }
 
 impl ArtifactStore {
@@ -217,6 +235,36 @@ impl ArtifactStore {
         Ok(catalog)
     }
 
+    /// Read the release catalog for preset resolution.
+    ///
+    /// The installed catalog wins. Before the first installation, a release
+    /// operator uses the catalog bytes built into its package. A caller without
+    /// an installed catalog passes those bytes in `embedded`.
+    ///
+    /// # Errors
+    /// Returns an error when neither catalog exists or the selected catalog is invalid.
+    pub async fn release_catalog(
+        &self,
+        expected_tag: Option<&str>,
+        embedded: Option<&[u8]>,
+    ) -> SandboxResult<Catalog> {
+        let files = self.native_files()?;
+        let installed = self.root.join(VERIFIED_CATALOG).join(CATALOG_FILE);
+        if files
+            .inspect_path_async(installed)
+            .await
+            .is_ok_and(|metadata| metadata.is_file())
+        {
+            return self.installed_release_catalog(expected_tag).await;
+        }
+        let bytes = embedded
+            .ok_or_else(|| invalid("release catalog", "install the matching release package"))?;
+        let digest = format!("{:x}", Sha256::digest(bytes));
+        let expected: Option<&str> = expected_tag.or(option_env!("FOUNDATION_SANDBOX_RELEASE_TAG"));
+        let (catalog, _) = Self::verified_catalog_bytes(bytes, &digest, expected)?;
+        Ok(catalog)
+    }
+
     async fn prepare_catalog<G>(
         &self,
         publication: &mut FilePublication<G>,
@@ -351,6 +399,12 @@ impl ArtifactStore {
                 )?;
                 (path.clone(), digest, expected_tag)
             }
+            ReleaseSource::EmbeddedCatalog { tag, bytes } => {
+                validate_tag(tag, expected_tag)
+                    .map_err(|error| invalid("release tag", &error.to_string()))?;
+                let digest = format!("{:x}", Sha256::digest(bytes));
+                return Self::verified_catalog_bytes(bytes, &digest, Some(tag.as_str()));
+            }
         };
         self.verified_catalog(files, &path, &digest, tag).await
     }
@@ -363,18 +417,26 @@ impl ArtifactStore {
         expected_tag: Option<&str>,
     ) -> SandboxResult<(Catalog, Vec<u8>)> {
         let bytes = self.read_release_metadata(files, path).await?;
-        if format!("{:x}", Sha256::digest(&bytes)) != digest {
+        Self::verified_catalog_bytes(&bytes, digest, expected_tag)
+    }
+
+    fn verified_catalog_bytes(
+        bytes: &[u8],
+        digest: &str,
+        expected_tag: Option<&str>,
+    ) -> SandboxResult<(Catalog, Vec<u8>)> {
+        if format!("{:x}", Sha256::digest(bytes)) != digest {
             return Err(invalid(
                 "release catalog",
                 "the checksum differs from the catalog",
             ));
         }
-        let catalog: Catalog = serde_json::from_slice(&bytes)
+        let catalog: Catalog = serde_json::from_slice(bytes)
             .map_err(|error| invalid("release catalog", &error.to_string()))?;
         catalog
             .validate(expected_tag)
             .map_err(|error| invalid("release catalog", &error.to_string()))?;
-        Ok((catalog, bytes))
+        Ok((catalog, bytes.to_vec()))
     }
 
     async fn download_release_checksum(
@@ -391,7 +453,7 @@ impl ArtifactStore {
             &self.client,
             &self.ctx,
             self.timer()?,
-            &format!("{DOWNLOAD_ROOT}/{tag}/{CATALOG_SUMS}"),
+            &format!("{}/{tag}/{CATALOG_SUMS}", self.release_root),
             files
                 .replace_path_async(path.to_path_buf(), 0o666)
                 .await
@@ -412,7 +474,7 @@ impl ArtifactStore {
     ) -> SandboxResult<PathBuf> {
         self.ensure(&ArtifactSpec {
             name: file.to_owned(),
-            url: format!("{DOWNLOAD_ROOT}/{tag}/{file}"),
+            url: format!("{}/{tag}/{file}", self.release_root),
             sha256: digest.to_owned(),
             kind: ArtifactKind::File,
         })
@@ -430,6 +492,9 @@ impl ArtifactStore {
         let archive = match source {
             ReleaseSource::Staged(path) => path.with_file_name(name),
             ReleaseSource::Published(tag) => self.release_download(tag, name, digest).await?,
+            ReleaseSource::EmbeddedCatalog { tag, .. } => {
+                self.release_download(tag, name, digest).await?
+            }
         };
         Self::verify_release_file(files, &archive, digest, self.limits.max_download_bytes).await?;
         let directory = stage.join(name);
