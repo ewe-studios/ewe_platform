@@ -613,3 +613,53 @@ jobs:
           fi
           cargo run --locked --profile uat -p foundation_ci -- attach-binaries \
             --tag "$TAG" "${publication[@]}"
+
+      - name: Install OpenSSL 3.5
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=3.5.9
+          prefix="$RUNNER_TEMP/openssl"
+          source_dir="$RUNNER_TEMP/openssl-$version"
+          archive="$RUNNER_TEMP/openssl-$version.tar.gz"
+          curl --fail --silent --show-error --location --retry 2 \
+            --output "$archive" \
+            "https://github.com/openssl/openssl/releases/download/openssl-$version/openssl-$version.tar.gz"
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          (
+            cd "$source_dir"
+            ./Configure --prefix="$prefix" no-shared no-tests
+            make -j"$(nproc)"
+            make install_sw
+          )
+          "$prefix/bin/openssl" version
+          printf '%s\n' "$prefix/bin" >> "$GITHUB_PATH"
+
+      - name: Test the release signing script
+        shell: bash
+        run: python3 ci/test_sign_release.py
+
+      - name: Install 1Password CLI
+        uses: 1password/install-cli-action@v4.1.0
+
+      - name: Sign the release manifest
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
+          RELEASE_SIGNING_KEY_OP_REF: ${{ vars.RELEASE_SIGNING_KEY_OP_REF }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${OP_SERVICE_ACCOUNT_TOKEN:-}" ]]; then
+            printf '::error::The OP_SERVICE_ACCOUNT_TOKEN secret is not set. The release is not signed.\n'
+            exit 1
+          fi
+          if [[ -z "${RELEASE_SIGNING_KEY_OP_REF:-}" ]]; then
+            printf '::error::The RELEASE_SIGNING_KEY_OP_REF repository variable is not set. The release is not signed.\n'
+            exit 1
+          fi
+          bash scripts/sandbox/sign-release.sh \
+            --tag "$GITHUB_REF_NAME" \
+            --assets-dir dist \
+            --key-ref "$RELEASE_SIGNING_KEY_OP_REF" \
+            --upload
