@@ -224,6 +224,10 @@ deployment-registry-files = ["dep:toml"]
 deployment-registry-db = ["dep:foundation_db"]
 deployment-registry-db-tests = ["deployment-registry-db", "foundation_db/turso"]
 deployment-registry-do-sql = ["deployment-registry-db", "foundation_db/do-sql", "dep:worker"]
+# Host records and credentials in the application's SQL database.
+host-registry-db = ["dep:foundation_db"]
+host-registry-db-tests = ["host-registry-db", "foundation_db/turso"]
+host-registry-do-sql = ["host-registry-db", "foundation_db/do-sql", "dep:worker"]
 deployment-project-task = ["deployment-registry-files", "deploy-cloudflare", "dep:clap", "dep:foundation_tasks"]
 
 # Cloudflare deployment is a native host tool.
