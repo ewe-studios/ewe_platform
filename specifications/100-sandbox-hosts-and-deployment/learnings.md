@@ -1293,3 +1293,9 @@ The Worker can reuse the native policy client after its generated dependencies b
 Two owners can use the same host name and sandbox name.
 Select the saved routes by both host name and verified host identity before resolving the sandbox.
 A host name alone cannot distinguish these routes.
+
+### Verify the candidate before publication
+
+A verified catalog can refer to a private test registry.
+Checking its archive inventory proves local file integrity. Public installation also requires a reachable image registry.
+A draft release can retain a file from a previous upload. Check the complete remote inventory before publication.
