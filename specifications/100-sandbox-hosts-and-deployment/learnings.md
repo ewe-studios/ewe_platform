@@ -1351,3 +1351,11 @@ The file registry keeps personal hosts in one record for each host name and owne
 The database schema uses the same fields in its primary key. Two owners can share one host name.
 A non-personal host and a personal host cannot share a name. The insert checks enforce this rule.
 A conditional SQL update preserves the route revision check and the personal host migration.
+
+## Target-namespaced presets
+
+Two Cloudflare forms need separate catalog keys. A Worker and a container have different deploy paths.
+One key with two variants cannot hold both forms for one base name.
+Version 6 requires the agent preset and both libkrun presets. The external preset producer owns those artifacts.
+A libkrun-only install must stage preset images. A Firecracker driver condition hid that path.
+Rejecting versions 4 and 5 requires a version 6 catalog with the client upgrade.

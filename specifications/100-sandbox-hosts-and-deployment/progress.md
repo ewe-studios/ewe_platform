@@ -1937,3 +1937,18 @@ One contract test runs against the file adapter and the database adapter.
 Registration, enrollment, and WireGuard enrollment accept supplied stores.
 The native command still selects the file stores at startup.
 CI runs the `host-registry-db-tests` feature on each operating system.
+
+## Target-namespaced presets (2026-12-12)
+
+The owner approved the target-namespaced preset feature and answered its open questions.
+The catalog uses five keys: firecracker, libkrun, docker, cloudflareworker and cloudflarecontainer.
+Versions 4 and 5 are rejected. Version 6 always requires the agent preset.
+Version 6 also requires libkrun presets for both architectures. The external producer must supply them.
+The Access identity key is `(control plane, email)`.
+Access is opt-in with `--with-cf-access`. No `--no-cloudflare-access` flag exists.
+A libkrun-only install stages the libkrun preset images.
+A container preset needs no `program` recipe.
+The specification is [target-namespaces.md](features/06-presets/target-namespaces.md).
+Implementation is in progress on the `feat/preset-catalog-access` branch.
+The branch does not build yet: three call sites still use the old shapes.
+The next step is to apply the decisions to the implementation and finish tasks T5 to T14.
