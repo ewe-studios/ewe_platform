@@ -1,6 +1,6 @@
 # Target-namespaced presets and Cloudflare activation
 
-**Status:** Approved for implementation. Acceptance is pending.
+**Status:** Approved for implementation on 2026-12-12. The owner answered the open questions.
 **Issues:** #1939, #1881 (state machine is separate).
 
 ## Glossary
@@ -54,7 +54,7 @@ The measured cause is two facts:
 
 The tests that must fail on the old code:
 
-- A test resolves a Cloudflare preset from the `cloudflare` map. The old flat list has no key, so the test fails.
+- A test resolves a Cloudflare preset from the `cloudflareworker` map. The old flat list has no key, so the test fails.
 - A default Cloudflare deployment test asserts zero Access management requests. The old mandatory path makes Access requests, so the test fails.
 
 ## Goals
@@ -78,15 +78,17 @@ The tests that must fail on the old code:
 
 ### Target enum
 
-Add a target enum with four values:
+Add a target enum with five values:
 
 | Value | JSON name |
 | --- | --- |
 | `Firecracker` | `firecracker` |
 | `Libkrun` | `libkrun` |
 | `Docker` | `docker` |
-| `Cloudflare` | `cloudflare` |
+| `CloudflareWorker` | `cloudflareworker` |
+| `CloudflareContainer` | `cloudflarecontainer` |
 
+`PresetTarget` is a distinct enum. Do not alias `PresetPlatform`.
 The current `PresetPlatform` lacks `Libkrun`.
 The current `KernelDriver` already knows `Libkrun`.
 
@@ -104,14 +106,16 @@ Lookup is the same as a hashmap.
 
 ```json
 "presets": {
-  "firecracker": [ ... ],
-  "libkrun":     [ ... ],
-  "cloudflare":  [ ... ],
-  "docker":      [ ... ]
+  "firecracker":         [ ... ],
+  "libkrun":             [ ... ],
+  "docker":              [ ... ],
+  "cloudflareworker":    [ ... ],
+  "cloudflarecontainer": [ ... ]
 }
 ```
 
-The `cloudflare` list holds both forms: Worker and container.
+Each Cloudflare form has its own key.
+One base name can exist as a Worker and as a container.
 
 ### Artifact variants
 
@@ -120,8 +124,8 @@ The `cloudflare` list holds both forms: Worker and container.
 | `Firecracker` | disk, kernel | `firecracker` |
 | `Libkrun` | disk, kernel | `libkrun` |
 | `Docker` | image | `docker` |
-| `CloudflareWorker` | modules, image | `cloudflare` |
-| `CloudflareContainer` | image | `cloudflare` |
+| `CloudflareWorker` | modules, image | `cloudflareworker` |
+| `CloudflareContainer` | image | `cloudflarecontainer` |
 
 The variant selects the deployment form.
 The list key selects the deployment path.
@@ -140,13 +144,19 @@ The resolver never reads another target's list.
 
 The native path handles `firecracker`, `libkrun`, and `docker`.
 It builds the native startup from the guest manifest.
-It does not read the `cloudflare` list.
+It does not read the Cloudflare lists.
 The guard is removed. The target dispatch happens before the resolver.
+`deploy --preset` selects a libkrun preset on a libkrun host.
+A libkrun-only install stages the libkrun preset images.
+The Firecracker driver condition must not gate libkrun staging.
 
 ### Cloudflare path
 
-The Cloudflare path handles `cloudflare`.
-It reads the `cloudflare` list.
+The Cloudflare path handles `cloudflareworker` and `cloudflarecontainer`.
+It reads the list for the selected form.
+A container preset does not need a `program` recipe.
+The container image carries the program.
+The registered project's deployment authority applies the preset.
 `CloudflareWorker` uses the Worker modules and the compatible image.
 `CloudflareContainer` uses the container image.
 Both use the registered project's deployment authority.
@@ -170,7 +180,7 @@ With `--with-cf-access`:
 
 - The deployer creates or updates the Access application and policy.
 - The deployment binds an individual email to the deployment.
-- The identity key is `(account, email)` or `(control plane, email)`.
+- The identity key is `(control plane, email)`.
 - The owner can selectively allow users.
 - The existing Access code and tests apply.
 
@@ -186,7 +196,12 @@ The live test has two forms:
 
 Bump the catalog version.
 The generator groups entries by target.
-Old flat catalogs are not accepted.
+Versions 4 and 5 are rejected. The reader accepts version 6.
+An installed client needs a version 6 catalog after the upgrade.
+Version 6 always requires the agent preset. A program-only catalog is invalid.
+Version 6 also requires libkrun presets for both architectures.
+The external preset producer must supply them.
+The `sandbox_preset_run` selector in `.github/workflows/release.yaml` selects that producer.
 
 ## Diagrams
 
@@ -228,7 +243,7 @@ _Caption: Access runs only when the flag is on. The deployer uses the project au
 
 ```gherkin
 Scenario: Resolve each target from its own list
-  Given a catalog with firecracker, libkrun, docker, and cloudflare lists
+  Given a catalog with firecracker, libkrun, docker, cloudflareworker, and cloudflarecontainer lists
   When the client selects a preset for one target
   Then the resolver reads only that target's list
   And the selected artifact matches the target key
@@ -239,16 +254,37 @@ Scenario: Reject a target mismatch
   Then the resolver rejects it before upload
 
 Scenario: Resolve a Cloudflare Worker preset
-  Given a cloudflare entry with Worker modules and an image
+  Given a cloudflareworker entry with Worker modules and an image
   When the client selects it
   Then the deployer receives the modules and the image
   And the native workload archive is not used
 
 Scenario: Resolve a Cloudflare container preset
-  Given a cloudflare entry with a container image
+  Given a cloudflarecontainer entry with a container image
   When the client selects it
   Then the deployer receives the image
   And the native workload archive is not used
+
+Scenario: One base name in both Cloudflare forms
+  Given a cloudflareworker entry and a cloudflarecontainer entry with the same base
+  When the client resolves each form
+  Then each form resolves without ambiguity
+
+Scenario: Resolve a libkrun preset and stage its images
+  Given a libkrun-only installation and a libkrun preset
+  When the client deploys the preset
+  Then the resolver selects the libkrun list
+  And the install stages the libkrun preset images
+
+Scenario: Reject an old flat catalog
+  Given a version 4 or version 5 catalog
+  When the client reads it
+  Then it reports an unsupported version
+
+Scenario: Reject a catalog without the agent preset
+  Given a version 6 catalog with program presets only
+  When the validator checks it
+  Then it reports an invalid preset
 
 Scenario: Default Cloudflare deployment uses no Access
   Given a Cloudflare preset and no --with-cf-access flag
@@ -273,7 +309,9 @@ Scenario: Live preset on a hosted Worker
 
 ## Verify
 
-Run these commands with `/Volumes/Outside/cargo-target`. Wait on the lock.
+Set `CARGO_TARGET_DIR` to a worker-owned directory under `/Volumes/MacMaster/cargo-targets`.
+Keep `CARGO_HOME` shared at its default.
+Run Linux checks on Dark Tower.
 
 ```text
 cargo test -p foundation_sandbox_release --test mod preset
@@ -287,17 +325,20 @@ The worker adds the exact test names. The new tests must fail before the fix.
 
 ## Tasks
 
-- [ ] T1: Add the target enum and the `libkrun` name.
+- [ ] T1: Add the five-value target enum with `libkrun` and the two Cloudflare names.
 - [ ] T2: Change `Catalog.presets` to `BTreeMap<PresetTarget, Vec<PresetEntry>>`.
 - [ ] T3: Split `PresetArtifacts` into the five variants.
 - [ ] T4: Change `resolve_preset` to take the target list and the architecture.
 - [ ] T5: Remove the native Cloudflare guard. Dispatch the target before the resolver.
-- [ ] T6: Add the Cloudflare preset path for the Worker and container forms.
+- [ ] T6: Add the Cloudflare preset path for the `cloudflareworker` and `cloudflarecontainer` lists.
 - [ ] T7: Add `--with-cf-access`. Default the deployment to no Access.
 - [ ] T8: Update the specification 100 plan and requirement text. Remove the mandatory Access rule.
 - [ ] T9: Update the catalog generator, fixtures, and tests to the map shape.
-- [ ] T10: Bump the catalog version and regroup the entries.
+- [ ] T10: Bump the catalog version to 6 and regroup the entries. Reject versions 4 and 5.
 - [ ] T11: Add the live acceptance test. The default form needs the account token. The Access form needs the owner sign-in.
+- [ ] T12: Dispatch `DriverId::Libkrun` and stage libkrun preset images on a libkrun-only install.
+- [ ] T13: Make the external preset producer supply libkrun presets for both architectures.
+- [ ] T14: Replace the program-only catalog test with the agent-preset requirement test.
 
 ## Test-first order
 
@@ -313,16 +354,22 @@ The worker adds the exact test names. The new tests must fail before the fix.
 ## Risks
 
 - The catalog version change affects the installer and the embedded catalog.
+- Versions 4 and 5 stop working. Ship a version 6 catalog with the client upgrade.
+- The version 6 rule requires the agent preset and both libkrun presets. The external producer must meet it.
 - The Cloudflare container image must be Linux x86-64.
 - The live Access test needs a valid owner session.
 - Existing Access deployments keep Access. New deployments default to no Access.
 - The project deployer must accept the preset's modules and image.
 
-## Open questions
+## Decisions (owner, 2026-12-12)
 
-- Keep one `cloudflare` key with two variants, or use `cloudflare/worker` and `cloudflare/container`?
-  - Recommendation: one key, two artifact variants.
-- Accept old flat catalogs?
-  - Recommendation: reject them. The version check is enough.
-- Keep the old `--no-cloudflare-access` flag?
-  - Recommendation: remove it. The default is off. `--with-cf-access` turns Access on.
+| Question | Decision |
+| --- | --- |
+| Catalog compatibility | Reject versions 4 and 5. Write version 6 only. |
+| Cloudflare preset keys | Use `cloudflareworker` and `cloudflarecontainer`. One base name can exist as both. |
+| Agent preset | Every version 6 catalog includes the agent preset. |
+| Access identity | The key is `(control plane, email)`. |
+| Access flag | Use `--with-cf-access`. No `--no-cloudflare-access` flag exists, and none is added. |
+| Libkrun | `deploy --preset` selects libkrun on a libkrun host. A libkrun-only install stages its preset images. |
+| Container program | A container preset does not need a `program` recipe. The image carries the program. |
+| Plan change | The `05-cloud-hosts` text change is part of this feature (T8). |
