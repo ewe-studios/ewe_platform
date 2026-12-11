@@ -12,8 +12,13 @@ The generic Linux job retains all 910 feature combinations that do not enable CU
 The selected `foundation_ai` package also uses the existing CUDA 12.9 image on a standard GitHub runner.
 The hosted job lints and links tests with `testing,cuda,candle-cuda`.
 It checks all targets with `testing,cuda_static`.
-Workflow syntax and the job command paths pass local checks. The hosted CUDA build awaits the pull request run.
+The first hosted run finds the CUDA compiler and reaches Rust compilation on both paths.
+The multimedia wrapper now uses the pinned llama.cpp signatures.
+Provider tests borrow the context when they start the llama server.
+The corrected source awaits the hosted package checks.
 [CUDA compiler issue](https://github.com/ewe-studios/ewe_platform/issues/1670)
+[Multimedia wrapper issue](https://github.com/ewe-studios/ewe_platform/issues/1918)
+[Provider test issue](https://github.com/ewe-studios/ewe_platform/issues/1917)
 
 ## Reusable Swift build tasks
 

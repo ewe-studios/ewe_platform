@@ -334,6 +334,11 @@ Cargo Hack lists 8,989 commands before the exclusion and 910 after it.
 The hosted CUDA 12.9 image checks `testing,cuda,candle-cuda` and `testing,cuda_static`.
 The job links the combined CUDA test binaries. Device execution needs a graphics processing unit (GPU).
 
+The CPU job reaches multimedia tokenization and bitmap code after the exclusion.
+The pinned llama.cpp headers require the input byte length and return a bitmap with an optional video decoder.
+The bitmap wrapper releases both resources for video input because it accepts images and audio.
+The CUDA job also builds provider tests. Their llama server helper borrows the test context.
+
 ## 35. Swift build scripts need a running Valtron pool
 
 Swift compilation uses the native process service from the task context.

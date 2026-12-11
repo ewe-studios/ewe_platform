@@ -61,7 +61,7 @@ fn test_clock() -> foundation_context::Ctx {
 
 #[valtron_test]
 fn test_llama_server_responses_generate() {
-    let llama_server_guard = start_llama_server(test_clock());
+    let llama_server_guard = start_llama_server(&test_clock());
     let model = setup_responses_provider(&llama_server_guard);
 
     let interaction = ModelInteraction {
@@ -105,7 +105,7 @@ fn test_llama_server_responses_generate() {
 /// Test: streaming via the Responses API.
 #[valtron_test]
 fn test_llama_server_responses_stream() {
-    let llama_server_guard = start_llama_server(test_clock());
+    let llama_server_guard = start_llama_server(&test_clock());
     let model = setup_responses_provider(&llama_server_guard);
 
     let interaction = ModelInteraction {

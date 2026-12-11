@@ -270,6 +270,7 @@ impl MtmdContext {
         let text_cstring = CString::new(text.text)?;
         let input_text = infrastructure_llama_bindings::mtmd_input_text {
             text: text_cstring.as_ptr(),
+            text_len: text_cstring.as_bytes().len(),
             add_special: text.add_special,
             parse_special: text.parse_special,
         };
@@ -446,6 +447,7 @@ impl MtmdBitmap {
     ///
     /// * `CStringError` - Path contains null bytes
     /// * `NullResult` - File could not be loaded or processed
+    /// * `UnsupportedVideo` - The file contains video
     ///
     /// This function is thread-safe.
     pub fn from_file(ctx: &MtmdContext, path: &str) -> Result<Self, MtmdBitmapError> {
@@ -454,11 +456,12 @@ impl MtmdBitmap {
             infrastructure_llama_bindings::mtmd_helper_bitmap_init_from_file(
                 ctx.context.as_ptr(),
                 path_cstr.as_ptr(),
+                false,
+                infrastructure_llama_bindings::mtmd_helper_init_opt_default(),
             )
         };
 
-        let bitmap = NonNull::new(bitmap).ok_or(MtmdBitmapError::NullResult)?;
-        Ok(Self { bitmap })
+        Self::from_media_wrapper(bitmap)
     }
 
     /// Create a bitmap from a buffer containing file data.
@@ -481,6 +484,7 @@ impl MtmdBitmap {
     /// # Errors
     ///
     /// * `NullResult` - Buffer could not be processed
+    /// * `UnsupportedVideo` - The buffer contains video
     ///
     /// This function is thread-safe.
     pub fn from_buffer(ctx: &MtmdContext, data: &[u8]) -> Result<Self, MtmdBitmapError> {
@@ -489,11 +493,25 @@ impl MtmdBitmap {
                 ctx.context.as_ptr(),
                 data.as_ptr(),
                 data.len(),
+                false,
+                infrastructure_llama_bindings::mtmd_helper_init_opt_default(),
             )
         };
 
-        let bitmap = NonNull::new(bitmap).ok_or(MtmdBitmapError::NullResult)?;
-        Ok(Self { bitmap })
+        Self::from_media_wrapper(bitmap)
+    }
+
+    fn from_media_wrapper(
+        media: infrastructure_llama_bindings::mtmd_helper_bitmap_wrapper,
+    ) -> Result<Self, MtmdBitmapError> {
+        let bitmap = NonNull::new(media.bitmap).map(|bitmap| Self { bitmap });
+        if let Some(video) = NonNull::new(media.video_ctx) {
+            // The video bitmap uses the decoder. Release the bitmap first.
+            drop(bitmap);
+            unsafe { infrastructure_llama_bindings::mtmd_helper_video_free(video.as_ptr()) };
+            return Err(MtmdBitmapError::UnsupportedVideo);
+        }
+        bitmap.ok_or(MtmdBitmapError::NullResult)
     }
 
     /// Get bitmap width in pixels.
@@ -900,6 +918,9 @@ pub enum MtmdBitmapError {
     /// Invalid data size for bitmap
     #[error("Invalid data size for bitmap")]
     InvalidDataSize,
+    /// The bitmap wrapper accepts images and audio.
+    #[error("Video input is unsupported")]
+    UnsupportedVideo,
     /// Bitmap creation returned null
     #[error("Bitmap creation returned null")]
     NullResult,
