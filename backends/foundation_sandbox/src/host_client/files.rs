@@ -238,6 +238,62 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> HostRegistry for FileHostRegis
         self.write(&records).await
     }
 
+    async fn migrate_personal_host(
+        &self,
+        previous: &RegisteredHost,
+        replacement: RegisteredHost,
+    ) -> Result<(), NamedHostError> {
+        let name = &previous.registration.name;
+        if replacement.identity != previous.identity || replacement.registration.name != *name {
+            return Err(NamedHostError::HostIdentityChanged { name: name.clone() });
+        }
+        let old_url = match &previous.registration.endpoint {
+            HostEndpoint::Cloudflare { url } | HostEndpoint::CloudflareAccess { url } => url,
+            _ => return Err(NamedHostError::HostConflict { name: name.clone() }),
+        };
+        let HostEndpoint::CloudflarePersonal { session, url } = &replacement.registration.endpoint
+        else {
+            return Err(NamedHostError::RegistryFailure);
+        };
+        if old_url != url || session.host.name() != name.to_string() {
+            return Err(NamedHostError::HostConflict { name: name.clone() });
+        }
+        let _guard = self.lock().await?;
+        let mut records = self.read().await?;
+        let Some(index) = records.hosts.iter().position(|entry| entry == previous) else {
+            return Err(NamedHostError::HostConflict { name: name.clone() });
+        };
+        let digest = session.host.digest();
+        if records.personal.contains(&digest) {
+            return Err(NamedHostError::HostConflict { name: name.clone() });
+        }
+        let directory = format!("{DIRECTORY}/{digest}");
+        let _scope_guard = self
+            .0
+            .lock(&directory, ".lock")
+            .await
+            .map_err(|e| registry_error(&e))?;
+        let orphan = self.personal(&digest).await?;
+        if !orphan.is_empty()
+            && !matches!(orphan.as_slice(), [old] if old.identity == replacement.identity && old.registration.endpoint == replacement.registration.endpoint)
+        {
+            return Err(NamedHostError::HostConflict { name: name.clone() });
+        }
+        self.0
+            .write_file(
+                &directory,
+                "registrations.toml",
+                &PersonalRecords {
+                    registrations: vec![replacement],
+                },
+            )
+            .await
+            .map_err(|e| registry_error(&e))?;
+        records.hosts.remove(index);
+        records.personal.push(digest);
+        self.write(&records).await
+    }
+
     async fn host(&self, name: &HostName) -> Result<RegisteredHost, NamedHostError> {
         self.select_host(name, None, None).await
     }

@@ -76,7 +76,10 @@ impl ManagedAccessCredentials {
         reference: &str,
     ) -> Result<(), NamedHostError> {
         let HostEndpoint::CloudflarePersonal { url, session } = endpoint else {
-            return Err(NamedHostError::AccessEnrollmentRequired);
+            return Err(match endpoint {
+                HostEndpoint::CloudflareAccess { .. } => NamedHostError::PersonalSignInRequired,
+                _ => NamedHostError::AccessEnrollmentRequired,
+            });
         };
         self.access_for(url, session, reference, true)
             .await
@@ -92,9 +95,9 @@ impl ManagedAccessCredentials {
     ) -> Result<Secret, NamedHostError> {
         let stored = self.private.read(reference).await?;
         let SavedGrant { session, grant } = serde_json::from_str(stored.expose())
-            .map_err(|_| NamedHostError::AccessEnrollmentRequired)?;
+            .map_err(|_| NamedHostError::PersonalSignInRequired)?;
         if &session != expected {
-            return Err(NamedHostError::AccessEnrollmentRequired);
+            return Err(NamedHostError::PersonalSignInRequired);
         }
         grant.verify_resource(url).map_err(named_oauth_error)?;
         if !force && !grant.expires(&self.ctx).map_err(named_oauth_error)? {
@@ -111,7 +114,7 @@ impl ManagedAccessCredentials {
             .await
             .map_err(named_oauth_error)?;
         if refreshed != session {
-            return Err(NamedHostError::AccessEnrollmentRequired);
+            return Err(NamedHostError::PersonalSignInRequired);
         }
         let access = renewed.access();
         let serialized = Self::encode(&SavedGrant {
@@ -161,6 +164,19 @@ impl ManagedAccessCredentials {
                 Ok(previous)
             }
             Err(NamedHostError::UnknownHost { .. }) => {
+                let legacy = registry.hosts().await?.into_iter().find(|host| {
+                    host.registration.name == name
+                        && matches!(
+                            host.registration.endpoint,
+                            HostEndpoint::Cloudflare { .. } | HostEndpoint::CloudflareAccess { .. }
+                        )
+                });
+                let old_credential = match &legacy {
+                    Some(previous) => {
+                        Some(self.private.read(&previous.registration.credential).await?)
+                    }
+                    None => None,
+                };
                 let credential = self.private.insert(&self.ctx, &saved).await?;
                 let registered = super::RegisteredHost {
                     registration: super::HostRegistration {
@@ -170,11 +186,33 @@ impl ManagedAccessCredentials {
                     },
                     identity,
                 };
-                if let Err(error) = registry.insert_host(registered.clone()).await {
+                let result = match legacy.as_ref() {
+                    Some(previous) => {
+                        if previous.identity == registered.identity
+                            && matches!(&previous.registration.endpoint,
+                                HostEndpoint::Cloudflare { url: old_url } | HostEndpoint::CloudflareAccess { url: old_url } if old_url == &url)
+                        {
+                            registry
+                                .migrate_personal_host(previous, registered.clone())
+                                .await
+                        } else {
+                            Err(NamedHostError::HostIdentityChanged {
+                                name: registered.registration.name.clone(),
+                            })
+                        }
+                    }
+                    None => registry.insert_host(registered.clone()).await,
+                };
+                if let Err(error) = result {
                     self.private
                         .remove_if_current(&self.ctx, &registered.registration.credential, &saved)
                         .await?;
                     return Err(error);
+                }
+                if let (Some(previous), Some(old)) = (legacy, old_credential) {
+                    self.private
+                        .remove_if_current(&self.ctx, &previous.registration.credential, &old)
+                        .await?;
                 }
                 Ok(registered)
             }
@@ -227,7 +265,7 @@ impl ManagedAccessCredentials {
             Ok(scoped) => scoped.session,
             Err(_) => {
                 let old_grant: AccessGrant = serde_json::from_str(old.expose())
-                    .map_err(|_| NamedHostError::AccessEnrollmentRequired)?;
+                    .map_err(|_| NamedHostError::PersonalSignInRequired)?;
                 self.oauth
                     .personal_session(url, &old_grant)
                     .await
@@ -235,7 +273,7 @@ impl ManagedAccessCredentials {
             }
         };
         if previous != new.session {
-            return Err(NamedHostError::AccessEnrollmentRequired);
+            return Err(NamedHostError::PersonalSignInRequired);
         }
         self.private
             .replace_if_current(&self.ctx, reference, &old, saved)
@@ -258,7 +296,7 @@ impl HostCredentials for ManagedAccessCredentials {
             HostEndpoint::CloudflarePersonal { url, session } => {
                 self.access_for(url, session, reference, false).await
             }
-            HostEndpoint::CloudflareAccess { .. } => Err(NamedHostError::AccessEnrollmentRequired),
+            HostEndpoint::CloudflareAccess { .. } => Err(NamedHostError::PersonalSignInRequired),
             HostEndpoint::Cloudflare { .. } => Err(NamedHostError::AccessEnrollmentRequired),
             _ => self.read(reference).await,
         }

@@ -244,6 +244,11 @@ pub enum NamedHostError {
     /// Another caller replaced the selected credential during this operation.
     #[display("the saved host credential changed; retry with the current registration")]
     CredentialChanged,
+    /// The saved sign-in lacks a usable refresh credential for the verified identity.
+    #[display(
+        "the Cloudflare Access sign-in cannot be renewed; register this host again to sign in"
+    )]
+    PersonalSignInRequired,
     /// The legacy bearer registration must complete Access enrollment.
     #[display(
         "this Cloudflare host uses a legacy bearer; register its endpoint with Cloudflare Access"

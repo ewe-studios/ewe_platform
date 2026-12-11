@@ -906,7 +906,7 @@ impl HostTransport for NativeHostTransport {
     ) -> Result<HostSession, NamedHostError> {
         match endpoint {
             HostEndpoint::Cloudflare { .. } => Err(NamedHostError::AccessEnrollmentRequired),
-            HostEndpoint::CloudflareAccess { .. } => Err(NamedHostError::AccessEnrollmentRequired),
+            HostEndpoint::CloudflareAccess { .. } => Err(NamedHostError::PersonalSignInRequired),
             HostEndpoint::CloudflarePersonal { url, .. } => {
                 let http = HttpClientBuilder::new()
                     .expect_continue(false)

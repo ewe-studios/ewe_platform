@@ -1859,7 +1859,8 @@ The native registry separated two owners with the same name and a guest with acc
 Both command forms rejected an insecure endpoint and an obsolete bearer-token option.
 The runtime check built the Worker for WebAssembly. Hosted provisioning, legacy receipt recovery, and coordinated remote policy edits still need verification.
 
-### Personal grant feature selection
+### Legacy registration and the grant provider
 
-The zones-only provider failed to compile because its personal grant module imported optional Access types.
-The repair gates the module and tests the provider with and without Access. Issue #1942 tracks the defect.
+A native migration test verified the original Worker identity before adopting the new registration. The sandbox route remained available.
+The Access policy client builds for WebAssembly. Three Linux tests confirmed policy preservation, application ownership, and repeat grants.
+The generated client also builds for WebAssembly after the repair in issue #1944.

@@ -525,3 +525,50 @@ fn two_personal_owners_and_an_invited_identity_share_one_registry() {
         assert_eq!(registry.hosts().await.unwrap().len(), 3);
     });
 }
+
+#[test]
+fn migration_checks_the_old_worker_and_preserves_the_route() {
+    use foundation_sandbox::host_client::{HostIdentity, NamedHostError};
+    use foundation_sandbox::shared::personal_host::{PersonalHostKey, PersonalHostSession};
+    crate::pool::block_on(async {
+        let ctx = Ctx::host();
+        let directory = TestDirectory::new(&ctx);
+        let registry = FileHostRegistry::new(&ctx, NativeFs::new(&directory.0).unwrap());
+        let route = super::route("legacy", "000000000001");
+        let url = String::from("https://original.example/");
+        let previous = RegisteredHost {
+            registration: HostRegistration {
+                name: route.host.clone(),
+                endpoint: HostEndpoint::Cloudflare { url: url.clone() },
+                credential: "old-reference".into(),
+            },
+            identity: route.identity.clone(),
+        };
+        registry.insert_host(previous.clone()).await.unwrap();
+        registry.insert_route(route.clone()).await.unwrap();
+        let mut enrolled = previous.clone();
+        enrolled.registration.credential = "new-reference".into();
+        enrolled.registration.endpoint = HostEndpoint::CloudflarePersonal {
+            url,
+            session: PersonalHostSession {
+                host: PersonalHostKey::new("legacy", "owner@example.test").unwrap(),
+                signed_in_email: "owner@example.test".into(),
+                application: "immutable-app".into(),
+                audience: "verified-audience".into(),
+            },
+        };
+        let mut other = enrolled.clone();
+        other.identity = HostIdentity::new([199; 32]);
+        assert!(matches!(
+            registry.migrate_personal_host(&previous, other).await,
+            Err(NamedHostError::HostIdentityChanged { .. })
+        ));
+        assert_eq!(registry.host(&route.host).await.unwrap(), previous);
+        registry
+            .migrate_personal_host(&previous, enrolled.clone())
+            .await
+            .unwrap();
+        assert_eq!(registry.host(&route.host).await.unwrap(), enrolled);
+        assert_eq!(registry.routes(&route.name).await.unwrap(), vec![route]);
+    });
+}

@@ -1282,6 +1282,8 @@ The protected Worker supplies the owner binding. Both emails differ when a guest
 Compare the host key, signed-in email, application identifier, and audience before saving a renewed credential.
 The same test can inject a memory credential store. A file path in the OAuth exchange would prevent that substitution.
 
-### Personal grant feature selection
+### Upgrade a legacy host record
 
-The personal grant tests enable Access. Include a provider build with Access disabled when adding an optional provider module.
+A new sign-in must prove the same Worker endpoint and control-plane identity before migrating a name-only record.
+Publish the verified registration index after saving the scoped record. A failed identity check preserves the original route.
+The Worker can reuse the native policy client after its generated dependencies build for WebAssembly.

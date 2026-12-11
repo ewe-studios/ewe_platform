@@ -125,6 +125,19 @@ pub trait HostRegistry: Send + Sync {
     /// Returns a registry failure or an error when the name is already in use.
     async fn insert_host(&self, host: RegisteredHost) -> Result<(), NamedHostError>;
 
+    /// Replace one legacy host record after enrollment verifies its control-plane identity.
+    ///
+    /// # Errors
+    /// Returns an error if the store cannot perform a conditional migration or the previous value changed.
+    async fn migrate_personal_host(
+        &self,
+        previous: &RegisteredHost,
+        replacement: RegisteredHost,
+    ) -> Result<(), NamedHostError> {
+        let _ = (previous, replacement);
+        Err(NamedHostError::RegistryFailure)
+    }
+
     /// Read the verified host with this name.
     ///
     /// # Errors
