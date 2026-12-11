@@ -386,3 +386,17 @@ Independent dashboard edits bypass the coordinator.
 Verify that Alex can own one Worker and accept an invitation to another.
 Refresh Alex's session for the invited Worker. Verify that Alex's personal session and the owner's session still work.
 Verify that simultaneous invitations retain both new entries in storage and in the remote policy.
+
+### Supply host storage and credential storage independently
+
+Each host application supplies its host registry and its credential store.
+The native command selects the virtual filesystem implementations at startup.
+A database-backed application can select a database registry and a separate protected credential store.
+Host records contain opaque credential references. Only the credential store handles private credential data.
+Registration, sign-in, renewal, and credential removal use the supplied interfaces throughout.
+The credential interface supports storage, lookup, conditional replacement, and removal.
+Renewal preserves the credential scope for the signed-in identity and the Access application.
+A failed or stale update must preserve the last valid credential.
+Keep provider sign-in and token exchange separate from persistence.
+Verify sign-in and renewal with a replacement credential backend and no native filesystem.
+Run the same credential lifecycle checks with native file storage.
