@@ -26,7 +26,12 @@ A Cargo build script compiles standalone Swift sources with `SwiftBuild`.
 The external consumer runs the executable from a different working directory.
 An unchanged build keeps the executable. A Swift source change rebuilds it and changes its output.
 Xcode packages two Swift bindings with an existing Rust archive. The Swift compiler accepts the combined module.
-The clean Hello simulator test remains queued.
+The clean Hello test prepares the simulator framework and Swift sources from Cargo.
+The embedded case passes on the iPhone 17e simulator.
+The remote XCTest case records both greetings and the live update.
+The Rust test fails when it exports the remote screenshots.
+Both corrected filters export one image from the saved result. The full rerun waits for Cargo.
+[Simulator screenshot issue](https://github.com/ewe-studios/ewe_platform/issues/1920)
 
 ## Done
 
@@ -414,14 +419,17 @@ The application generator test and the shared Rust documentation runner checks a
 
 The Linux feature combination check rejects the legacy expression for the maximum unsigned 64-bit integer.
 The associated constant produces the same native byte sequence and passes a focused Clippy check.
-The hosted package check remains pending.
+The hosted Linux package passes strict Clippy and tests across its feature combinations.
+[Passing Linux package job](https://github.com/ewe-studios/ewe_platform/actions/runs/48588997162/job/149309088056)
 [Linux epoll lint issue](https://github.com/ewe-studios/ewe_platform/issues/1886)
 
 ### Check the continuous integration failure report
 
 The continuous integration package passes strict Clippy for all targets on macOS.
 A focused executable checks package order, report details, and the returned error text.
-The Linux executable replacement regression awaits execution.
+The hosted Linux package passes strict Clippy and its tests.
+Both feature runs pass the regression that starts Rust documentation after removing the runner file.
+[Passing Linux package job](https://github.com/ewe-studios/ewe_platform/actions/runs/48588997162/job/149309091443)
 [Linux documentation runner issue](https://github.com/ewe-studios/ewe_platform/issues/1864)
 
 ### Check host asset registration
@@ -436,6 +444,78 @@ The aggregate acceptance target still awaits the local build.
 [Passing desktop job](https://github.com/ewe-studios/ewe_platform/actions/runs/48599873637/job/149354053491)
 [Failing desktop job](https://github.com/ewe-studios/ewe_platform/actions/runs/48588997162/job/149309083077)
 [Desktop fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1867)
+
+### Verify the desktop checkpoint
+
+The feature-only desktop consumer passes its process lifecycle test.
+The application generator passes the test that checks all selections and shared native inputs.
+The continuous integration package passes the Cargo check for all targets.
+The checkpoint Sandbox workflow passes. The Cloudflare job passes its stream cap and both end-to-end test steps.
+[Sandbox workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/48540127641/job/149129923714)
+[Application generator issue](https://github.com/ewe-studios/ewe_platform/issues/1856)
+
+The checkpoint workflow selects the desktop test on Linux, macOS, and Windows.
+The obsolete browser module reference stops compilation in all three jobs.
+The macOS and Windows package runs also reject Android report cleanup in two starter test fixtures.
+The Linux package run stops at twelve strict lints in the desktop host, fixture, and simulator interfaces.
+The revised starter fixture passes both exact cases locally. The corrected desktop tests await execution.
+[Checkpoint workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/48540346965)
+[Desktop fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1867)
+[Android starter fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1869)
+[Native package lint issue](https://github.com/ewe-studios/ewe_platform/issues/1870)
+
+### Check the shared macOS observer on a live window
+
+The standalone Swift Package Manager observer selects a window from the existing GPUI demo.
+The capture checks reject that window before the observer writes a screenshot.
+A separate launch reports two offscreen Window Server windows and no Accessibility windows.
+The main display is asleep. A temporary display assertion wakes it and confirms the console is locked.
+The local desktop cases need an unlocked console.
+With the console unlocked, the standalone observer captures the greeting in window 12299.
+It also captures both greetings before and after a server update in window 12312.
+The upper greeting stays identical. The lower greeting and top window controls change pixels.
+The captures use the existing native demo binaries and the shared Swift observer.
+The three native compiler commands link both Apple libraries and start the observer.
+An unlocked run also reproduces the capture guard rejection in window 12371.
+A gated server run captures the startup artwork in window 12393 with both identity checks enabled.
+After release, the same window does not expose both required greetings within 45 seconds.
+The timeout occurs before the observer requests a second screenshot.
+The macOS observer reports the two capture checks separately with the selected process and window.
+Both error descriptions pass their checks. The rebuilt observer captures the greeting in window 12416.
+The rebuilt observer captures the server update in window 12427. All 3,293 changed pixels are in the lower greeting.
+The dedicated Rust target passes both registered cases on the unlocked Mac.
+It retains four 1141 by 1399 pixel images for the local view, startup artwork, and two remote states.
+The remote scenario uses the same window and receives the initial view and live update.
+The two remote images differ at 3,293 pixels, all in the lower greeting.
+The dedicated target emitted during a worktree build with concurrent fixture edits.
+The aggregate target waits for a retry after those edits finish.
+[macOS capture identity issue](https://github.com/ewe-studios/ewe_platform/issues/1874)
+[Desktop startup observation issue](https://github.com/ewe-studios/ewe_platform/issues/1806)
+
+### Move Linux desktop observation into Rust
+
+The optional `foundation_gpui` inspection feature implements the Linux observer.
+It matches the selected display window to its accessibility window.
+Five capability suites cover window selection, named text, bounds, capture, and pixel matching.
+The capability drivers own their observer requests, capture paths, and time limits.
+The scenario module passes a focused compiler check with its real specification macros.
+The X11 and Sway sessions start with accessibility enabled in the Linux test container.
+The Linux inspection crate passes strict Clippy on the Linux target.
+The live Hello and observation suites await the current test build.
+[Linux window selection issue](https://github.com/ewe-studios/ewe_platform/issues/1865)
+
+Track the upstream GPUI dependency migration as a separate task.
+[Upstream GPUI migration](https://github.com/ewe-studios/ewe_platform/issues/1878)
+
+### Verify browser bundle task inputs
+
+The platform fixture supplies the application, tooling, and inspection module inputs.
+The browser bundle executable builds and checks both outputs.
+The direct runtime command and the registered task check the same fixture inputs.
+The application script omits inspection code. The tools script includes the application and inspection code.
+The exact test that runs both platform executables awaits a new run.
+The local build stopped during the llama.cpp checkout to let desktop verification proceed.
+[Platform bundle fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1882)
 
 ### Check the browser smoke test lints
 
@@ -453,15 +533,28 @@ The Cloudflare test uses the existing HTTP transport default.
 The hosted package check remains pending.
 [AgentRPC package issue](https://github.com/ewe-studios/ewe_platform/issues/1906)
 
-### Verify browser bundle task inputs
+### Extract Android package lifecycle support
 
-The platform fixture supplies the application, tooling, and inspection module inputs.
-The browser bundle executable builds and checks both outputs.
-The direct runtime command and the registered task check the same fixture inputs.
-The application script omits inspection code. The tools script includes the application and inspection code.
-The exact test that runs both platform executables awaits a new run.
-The local build stopped during the llama.cpp checkout to let desktop verification proceed.
-[Platform bundle fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1882)
+The Hello driver builds the APK and keeps its theme and greeting checks.
+Reusable task support now owns package install, uninstall, and reverse forwarding.
+The embedded case uses scoped package cleanup. The remote case retains package and forwarding sessions.
+Public task tests cover work failure, partial install failure, reverse setup failure, and explicit cleanup.
+Rust formatting and diff checks pass. Cargo tests and both Android Hello cases await the shared build lock.
+
+### Use the Hello protocol drivers in the scenarios
+
+The local fixture selects the driver. The driver opens and observes the application.
+The server scenario supplies the initial greeting and the update. The driver owns service setup, request checks, and shutdown.
+The asynchronous fixture prepares each selected host before its scenario.
+The fixture waits for remote application and service cleanup after a failed scenario.
+The native integration suite checks both named greetings and the absence of a live mount in the embedded frame.
+The locked build resolves the published fixture dependency. Both Hello test targets compile.
+The aggregate harness lists all eight feature examples. The dedicated desktop target lists both desktop cases on macOS.
+Both Chromium cases pass. A forced capture failure stops the server and removes the temporary Chromium profile.
+The local macOS case passes. The remote case passes on retry with three captures and two requests.
+The local iOS case passes. XCTest reports success for the remote case before the Rust attachment export fails.
+The parity check entry point now follows its local included files. Full parity still needs all eight cases to pass.
+[Issue 1904](https://github.com/ewe-studios/ewe_platform/issues/1904)
 
 ### Supply defaults for view implementations
 
@@ -480,3 +573,17 @@ The default Cargo credential suite passes five tests. Three use Turso.
 Two tests pass against the Cargo-built authentication library with no default features.
 The standard no-default and strict lint runs continue in the shared Cargo queue.
 [Authentication package issue](https://github.com/ewe-studios/ewe_platform/issues/1907)
+
+### Send the held Hello view headers before the splash capture
+
+A delayed initial response reproduces the desktop timeout banner in a real window.
+The ordinary desktop app receives an update in the same window after 64 seconds of silence.
+The fixture sends headers before the splash capture. It releases the view body after the capture.
+The regression check receives the headers before release, then reads the body after release.
+A separate desktop probe delays the view body for ten seconds after it sends the headers.
+The app displays the initial greetings and the later update in the original window.
+The probe records one initial request and one subscription.
+The focused build has the shared Cargo lock. The native compiler is still writing to the external target directory.
+The final desktop regression and the iOS attachment rerun remain in progress.
+The Android case prepares the application with the shared registry and target.
+[Issue 1922](https://github.com/ewe-studios/ewe_platform/issues/1922)

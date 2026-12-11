@@ -1,40 +1,43 @@
 //! Observe the shared frame through Android's accessibility tree.
 
-use std::{
-    env, fs,
-    path::{Path, PathBuf},
-};
+use std::{env, fs, path::PathBuf};
 
 use foundation_context::Ctx;
 use foundation_core::env as host_env;
-use foundation_tasks::{ProcessCommand, TaskContext, TaskEnv};
+use foundation_tasks::{ProcessCommand, TaskContext, TaskEnv, TaskError, TaskResult};
+use foundation_ui_native::tasks::device::android as android_device;
 use foundation_ui_native::tasks::{
-    android::{build_at, Library},
     device::{android::Screen, Options},
-    output::artifact,
+    fixture::{copy_prepared, FixtureTarget},
     NativeBuildEnv,
 };
 
-use super::{shared, HelloObservation, HelloProtocol, RemoteHelloProtocol, RemoteObservation};
+use foundation_ui_native::test_infrastructure::ServerStub;
+
+use super::{
+    prepared_mobile,
+    server_driver::{IndexRepresentation, RemoteApplication},
+    shared::{self, application::IndexView},
+    HelloObservation, HelloProtocol, PreparationError, PrepareHello, RemoteObservation,
+};
 
 const PACKAGE: &str = "ewe.fixture.framehost";
 const ACTIVITY: &str = "ewe.fixture.framehost.MainActivity";
-const CORE: &str = "hello_android_app";
 const LOCAL_GREETING: &str = "local-hello";
 const SHARED_GREETING: &str = "shared-hello";
 
 pub(super) struct AndroidDriver {
     fixture: tempfile::TempDir,
-    workspace: PathBuf,
     ctx: TaskContext,
     adb: ProcessCommand,
     options: Options,
     suffix: String,
+    apk: Option<PathBuf>,
 }
 
 impl AndroidDriver {
     pub(super) fn new() -> Self {
-        let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let workspace = PathBuf::from(env!("EWE_HELLO_WORKSPACE"));
         let runs = workspace.join(".artefacts/hello/android");
         fs::create_dir_all(&runs).expect("create the Android fixture output directory");
         let fixture = tempfile::Builder::new()
@@ -81,12 +84,10 @@ impl AndroidDriver {
         let root_ctx = Ctx::host();
         host_env::install(&root_ctx, host_env::system).expect("install native effects");
         root_ctx.store(TaskEnv::native(&root_ctx));
-        root_ctx.store(
-            NativeBuildEnv::new(workspace.clone()).with_host_directories(
-                env::var_os("HOME").expect("find the Android toolchain home"),
-                runs,
-            ),
-        );
+        root_ctx.store(NativeBuildEnv::from_workspace().with_host_directories(
+            env::var_os("HOME").expect("find the Android toolchain home"),
+            runs,
+        ));
 
         let adb = env::var_os("ANDROID_HOME")
             .or_else(|| env::var_os("ANDROID_SDK_ROOT"))
@@ -102,11 +103,11 @@ impl AndroidDriver {
         options.extend_from_host(&["EWE_ANDROID_VIEW_TIMEOUT", "EWE_ANDROID_VIEW_POLL_MS"]);
         Self {
             fixture,
-            workspace,
             ctx: TaskContext::new(root_ctx),
             adb,
             options,
             suffix,
+            apk: None,
         }
     }
 }
@@ -125,70 +126,15 @@ impl AndroidDriver {
             .expect("configure the Android screen observer")
     }
 
-    async fn package_core(&self) {
-        let root = self.fixture.path().join("src/main");
-        let libraries = root.join("jniLibs");
-        let arguments: &[&str] =
-            if env::var_os("CARGO_NET_OFFLINE").is_some_and(|value| value == "true") {
-                &["--offline"]
-            } else {
-                &[]
-            };
-        build_at(
-            &self.ctx,
-            &self.workspace,
-            &[Library {
-                package: CORE,
-                library: CORE,
-                arguments,
-                destinations: vec![libraries.clone()],
-            }],
-        )
-        .await
-        .expect("build and stage the ordinary Android Hello core");
-        let bindgen = artifact(
-            &self.ctx,
-            ProcessCommand::new("cargo")
-                .current_dir(&self.workspace)
-                .args([
-                    "build",
-                    "--locked",
-                    "--release",
-                    "-p",
-                    "foundation_ui_native",
-                    "--features",
-                    "bindgen",
-                    "--bin",
-                    "uniffi-bindgen",
-                    "--message-format=json-render-diagnostics",
-                ]),
-            "uniffi-bindgen",
-            &[],
-        )
-        .await
-        .expect("build the workspace binding generator");
-        self.ctx
-            .exec(
-                ProcessCommand::new(bindgen)
-                    .current_dir(&self.workspace)
-                    .args(["generate", "--library"])
-                    .arg(libraries.join("arm64-v8a").join(format!("lib{CORE}.so")))
-                    .args(["--crate", CORE, "--language", "kotlin", "--out-dir"])
-                    .arg(root.join("kotlin"))
-                    .args(["--no-format", "--metadata-no-deps"]),
-            )
-            .await
-            .expect("generate the Android Hello application bindings");
-    }
-
-    async fn build_and_install(&self) -> PathBuf {
-        self.package_core().await;
+    async fn build_apk(&self) -> Result<PathBuf, TaskError> {
+        let output = prepared_mobile::prepare(&self.ctx, FixtureTarget::Android).await?;
+        copy_prepared(&output, &self.fixture.path().join("src/main")).await?;
         let root = self.fixture.path();
         let manifest = root.join("src/main/assets/theme.json");
-        let theme = shared::hello_theme().native_manifest();
+        let theme = shared::application::hello_theme().native_manifest();
         blocking::unblock(move || fs::write(manifest, theme))
             .await
-            .expect("write the shared theme resource");
+            .map_err(TaskError::operation)?;
         let apk = root.join("build/outputs/apk/debug/FrameHost-debug.apk");
 
         self.ctx
@@ -199,55 +145,67 @@ impl AndroidDriver {
                     .arg(format!("-PeweFixtureSuffix={}", self.suffix))
                     .arg("assembleDebug"),
             )
-            .await
-            .expect("build the Android fixture");
+            .await?;
+        Ok(apk)
+    }
 
-        self.ctx
-            .exec(self.adb.clone().arg("install").arg(&apk))
-            .await
-            .expect("install the test-owned application");
-        apk
+    fn prepared_apk(&self) -> &PathBuf {
+        self.apk.as_ref().expect("prepare the Android package")
+    }
+}
+
+impl PrepareHello for AndroidDriver {
+    async fn prepare(&mut self) -> Result<(), PreparationError> {
+        self.apk = Some(self.build_apk().await?);
+        Ok(())
     }
 }
 
 impl HelloProtocol for AndroidDriver {
-    async fn open_and_observe(&mut self, _frames: &[u8]) -> HelloObservation {
-        let apk = self.build_and_install().await;
+    async fn open_and_observe(&mut self) -> HelloObservation {
+        let apk = self.prepared_apk().clone();
         let package = self.package();
         let report = self.report();
         let screen = self.screen(&package);
-        let observation = async {
-            screen.launch_launcher(&[]).await?;
-            let mut observed = screen
-                .observe_named(&report, &[SHARED_GREETING], None)
-                .await?;
-            assert!(
-                observed
+        let mut label = None;
+        foundation_ui_native::tasks::device::android::with_installed_package(
+            &self.ctx,
+            self.adb.clone(),
+            apk.clone(),
+            &package,
+            || async {
+                screen.launch_launcher(&[]).await?;
+                let mut observed = screen
+                    .observe_named(&report, &[SHARED_GREETING], None)
+                    .await?;
+                if observed
                     .visible_text
                     .iter()
-                    .all(|text| !text.contains("ChannelFailed")),
-                "the embedded Hello launcher has no remote channel error: {:?}",
-                observed.visible_text
-            );
-            if let Some(output) = env::var_os("EWE_HELLO_CAPTURES") {
-                screen
-                    .screenshot_to(PathBuf::from(output).join("hello-android.png"))
-                    .await?;
-            }
-            Ok::<_, foundation_tasks::TaskError>(
-                observed
-                    .elements
-                    .remove(SHARED_GREETING)
-                    .expect("observe the greeting")
-                    .text,
-            )
-        }
-        .await;
-        self.ctx
-            .exec(self.adb.clone().args(["uninstall", &package]))
-            .await
-            .expect("remove the test-owned Android application");
-        let label = observation.expect("observe the Android screen");
+                    .any(|text| text.contains("ChannelFailed"))
+                {
+                    return Err(TaskError::operation(format!(
+                        "The embedded Hello launcher displays a channel error: {:?}",
+                        observed.visible_text
+                    )));
+                }
+                if let Some(output) = env::var_os("EWE_HELLO_CAPTURES") {
+                    screen
+                        .screenshot_to(PathBuf::from(output).join("hello-android.png"))
+                        .await?;
+                }
+                label = Some(
+                    observed
+                        .elements
+                        .remove(SHARED_GREETING)
+                        .ok_or_else(|| TaskError::operation("The named greeting is missing"))?
+                        .text,
+                );
+                Ok(())
+            },
+        )
+        .await
+        .expect("run and clean up the Android Hello application");
+        let label = label.expect("observe the Android greeting");
         if let Some(output) = env::var_os("EWE_HELLO_DEMO_APPS") {
             let package = package.clone();
             blocking::unblock(move || {
@@ -268,6 +226,7 @@ impl HelloProtocol for AndroidDriver {
 
 #[derive(Default)]
 pub(super) struct RemoteAndroidDriver {
+    prepared: Option<AndroidDriver>,
     session: Option<AndroidSession>,
 }
 
@@ -275,33 +234,71 @@ struct AndroidSession {
     driver: AndroidDriver,
     package: String,
     report: String,
-    forwarded: String,
+    installed: android_device::InstalledPackage,
+    reverse: android_device::ReverseForward,
     previous: Option<String>,
 }
 
-impl RemoteHelloProtocol for RemoteAndroidDriver {
-    async fn open(&mut self, endpoint: &str) -> RemoteObservation {
-        let driver = blocking::unblock(AndroidDriver::new).await;
-        driver.build_and_install().await;
+impl PrepareHello for RemoteAndroidDriver {
+    async fn prepare(&mut self) -> Result<(), PreparationError> {
+        let mut driver = blocking::unblock(AndroidDriver::new).await;
+        driver.prepare().await?;
+        self.prepared = Some(driver);
+        Ok(())
+    }
+}
+
+impl RemoteApplication for RemoteAndroidDriver {
+    async fn configure(server: &ServerStub, index: IndexView) -> IndexRepresentation {
+        shared::register_index(server, index, false);
+        IndexRepresentation::NativeFrame
+    }
+
+    async fn open(&mut self, server: &ServerStub) -> RemoteObservation {
+        let endpoint = server.endpoint();
+        let driver = self.prepared.take().expect("prepare the Android fixture");
         let package = driver.package();
         let report = driver.report();
-        let port = endpoint.rsplit(':').next().expect("read the server port");
-        let forwarded = format!("tcp:{port}");
-        driver
-            .ctx
-            .exec(driver.adb.clone().args(["reverse", &forwarded, &forwarded]))
-            .await
-            .expect("forward the isolated server endpoint to Android");
-        driver
+        let installed = android_device::InstalledPackage::open(
+            &driver.ctx,
+            driver.adb.clone(),
+            driver.prepared_apk(),
+            package.clone(),
+        )
+        .await
+        .expect("install the Android remote client");
+        let reverse =
+            match android_device::ReverseForward::open(&driver.ctx, driver.adb.clone(), endpoint)
+                .await
+            {
+                Ok(reverse) => reverse,
+                Err(error) => {
+                    let result = foundation_ui_native::tasks::device::cleanup(
+                        Err(error),
+                        installed.close().await,
+                    );
+                    result.expect("forward the Android remote client connection");
+                    unreachable!("the Android forwarding error was reported")
+                }
+            };
+        if let Err(error) = driver
             .screen(&package)
             .launch_component(&format!("{package}/{ACTIVITY}"), &[("server", endpoint)])
             .await
-            .expect("open the Android remote client");
+        {
+            let result =
+                foundation_ui_native::tasks::device::cleanup(Err(error), reverse.close().await);
+            let result =
+                foundation_ui_native::tasks::device::cleanup(result, installed.close().await);
+            result.expect("launch the Android remote client");
+            unreachable!("the Android launch error was reported")
+        }
         let session = self.session.insert(AndroidSession {
             driver,
             package,
             report,
-            forwarded,
+            installed,
+            reverse,
             previous: None,
         });
         let observation = session.observe("initial").await;
@@ -322,33 +319,25 @@ impl RemoteHelloProtocol for RemoteAndroidDriver {
     async fn finish(&mut self) {
         let session = self.session.take().expect("open Android before finishing");
         session
-            .driver
-            .ctx
-            .exec(
-                session
-                    .driver
-                    .adb
-                    .clone()
-                    .args(["reverse", "--remove", &session.forwarded]),
-            )
+            .close()
             .await
-            .expect("remove the Android server port forwarding");
-        session
-            .driver
-            .ctx
-            .exec(
-                session
-                    .driver
-                    .adb
-                    .clone()
-                    .args(["uninstall", &session.package]),
-            )
-            .await
-            .expect("remove the Android remote client");
+            .expect("remove the Android client and server port forwarding");
+    }
+
+    async fn abort(mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        if let Some(session) = self.session.take() {
+            session.close().await?;
+        }
+        Ok(())
     }
 }
 
 impl AndroidSession {
+    async fn close(self) -> TaskResult {
+        let cleanup = self.reverse.close().await;
+        foundation_ui_native::tasks::device::cleanup(cleanup, self.installed.close().await)
+    }
+
     fn screen(&self) -> Screen<'_> {
         self.driver.screen(&self.package)
     }

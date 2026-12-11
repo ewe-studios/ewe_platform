@@ -1,8 +1,8 @@
 # Observe Hello on Linux
 
 Run both desktop Hello scenarios in an X11 session and a Wayland session.
-Each session needs the Python GObject bindings, the Assistive Technology Service Provider Interface (AT-SPI), and Pillow.
-On Ubuntu, install `python3-gi`, `gir1.2-atspi-2.0`, `python3-pil`, `at-spi2-core`, and `dbus-x11`.
+The Rust observer uses the Assistive Technology Service Provider Interface (AT-SPI) through D-Bus.
+On Ubuntu, install `at-spi2-core` and `dbus-x11`.
 
 ## Prepare the display
 
@@ -24,8 +24,8 @@ gdbus call --session \
   org.a11y.Status IsEnabled '<true>'
 
 cargo test --locked --profile uat -p foundation_ui_native \
-  --features desktop-test,hello-server --test hello_spec -- \
-  --test-threads=1 --nocapture desktop
+  --features desktop-test,hello-server --test desktop_hello_spec -- \
+  --test-threads=1 --nocapture
 ```
 
 Set `EWE_DESKTOP_HELLO_SCREENSHOT` to a new path for the local capture.

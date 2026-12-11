@@ -125,6 +125,78 @@ pub(super) fn framework_command<'a>(
     command.arg("-output").arg(output)
 }
 
+pub(super) struct FixtureLibrary<'a> {
+    pub manifest: &'a Path,
+    pub package: &'a str,
+    pub library: &'a str,
+    pub target: &'a str,
+    pub deployment: &'a str,
+    pub profile: &'a str,
+    pub offline: bool,
+}
+
+pub(super) async fn fixture_libraries(
+    ctx: &TaskContext,
+    build: FixtureLibrary<'_>,
+) -> Result<(PathBuf, PathBuf), TaskError> {
+    let FixtureLibrary {
+        manifest,
+        package,
+        library,
+        target,
+        deployment,
+        profile,
+        offline,
+    } = build;
+    let root = manifest
+        .parent()
+        .ok_or_else(|| TaskError::operation("Specify an iOS Cargo manifest"))?;
+    let env = ctx.require::<NativeBuildEnv>()?;
+    let cmd = |program| env.apple_command(root, program);
+    let sdk = crate::tasks::device::text(
+        ctx,
+        cmd("xcrun").args(["--sdk", "iphonesimulator", "--show-sdk-path"]),
+    )
+    .await?;
+    let command = cmd("cargo")
+        .env("SDKROOT", sdk)
+        .env("IPHONEOS_DEPLOYMENT_TARGET", deployment)
+        .args(["rustc", "--locked", "--manifest-path"])
+        .arg(manifest)
+        .args([
+            "-p",
+            package,
+            "--lib",
+            "--target",
+            target,
+            "--profile",
+            profile,
+            "--crate-type",
+            "staticlib,cdylib",
+            "--message-format=json-render-diagnostics",
+        ])
+        .args(offline.then_some("--offline"));
+    let mut archive = None;
+    let mut metadata = None;
+    for path in
+        super::output::package_artifacts(ctx, command, Some(package), library, &[".a", ".dylib"])
+            .await?
+    {
+        match path.extension().and_then(std::ffi::OsStr::to_str) {
+            Some("a") => archive = Some(path),
+            Some("dylib") => metadata = Some(path),
+            _ => {}
+        }
+    }
+    Ok((
+        archive
+            .ok_or_else(|| TaskError::operation("Cargo did not produce an Apple static library"))?,
+        metadata.ok_or_else(|| {
+            TaskError::operation("Cargo did not produce a UniFFI dynamic library")
+        })?,
+    ))
+}
+
 async fn build_slices(
     ctx: &TaskContext,
     root: &Path,

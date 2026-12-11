@@ -1012,6 +1012,7 @@ checksum = "c77886257be21c9cd89a4ae7e64860c6f0eefca799bb79127913052bd0eefb3d"
 dependencies = [
  "atspi-common",
  "atspi-proxies",
+ "zbus",
 ]
 
 [[package]]
@@ -5019,18 +5020,18 @@ dependencies = [
 
 [[package]]
 name = "ewe_specs"
-version = "0.4.0"
+version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "613dadfd1e6c63bc2511ea8452ca8977346d97c282b825d1276467d4280462ea"
+checksum = "5984b81bc069ad682e8269cc8dedcce0cc54e253183a843d04ba8eaee9ef2acb"
 dependencies = [
  "ewe_specs_macros",
 ]
 
 [[package]]
 name = "ewe_specs_macros"
-version = "0.4.0"
+version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "23aa674c856580a7cb54ae302c3c37fde79070dedcb13827b7f418d7794d15b8"
+checksum = "6e0155525cc64460150ff6bda796bd877baade4401ff71edcdfe0ce6665e569b"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -7116,6 +7117,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_gpui"
+version = "0.0.1"
+dependencies = [
+ "async-io",
+ "async-process",
+ "atspi",
+ "blocking",
+ "futures-lite",
+ "image",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "foundation_html"
 version = "0.0.9"
 dependencies = [
@@ -7985,12 +8000,14 @@ dependencies = [
  "blocking",
  "clap",
  "derive_more",
+ "ewe_apple_observer_sources",
  "ewe_specs",
  "foundation_browser",
  "foundation_connectrpc",
  "foundation_context",
  "foundation_core",
  "foundation_db",
+ "foundation_gpui",
  "foundation_http",
  "foundation_netio",
  "foundation_resources",
@@ -8010,6 +8027,7 @@ dependencies = [
  "gpui-pre",
  "gpui-pre-platform",
  "hex",
+ "image",
  "jni 0.22.4",
  "libc",
  "ndk",

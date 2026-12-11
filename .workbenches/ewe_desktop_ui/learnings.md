@@ -322,6 +322,34 @@ The application fixtures own the screenshot names and assertions.
 All three desktop jobs select the dedicated Cargo target.
 The target omits the browser driver, but the shared fixture still calls that driver by module name.
 The browser fixture now registers its runtime assets through the shared fixture contract.
+Android starter fixtures must also accept the report removal after each accessibility observation.
+
+## 30. Android package fixtures need scoped cleanup
+
+`Screen` already handles device launch, accessibility reports, and screenshots.
+The Hello driver still owned package installation, uninstallation, and reverse port forwarding.
+`InstalledPackage` and `ReverseForward` now preserve those resources across Hello observations.
+Their `close` methods use uncancelled cleanup commands. Scoped helpers clean up failed installation and work.
+The Android fixture keeps APK builds, theme assets, and greeting assertions.
+`EweTheme.fromAsset` already provides the reusable Kotlin theme loader, so the fixture needs no Kotlin move.
+
+## 31. A macOS capture has two window identity checks
+
+After the observer finds the requested elements, ScreenCaptureKit must list the window for that process.
+A second Accessibility enumeration must match the selected Accessibility element and window identifier.
+The previous error gave the same message for both failures.
+Separate errors preserve the checks and help identify which inventory changed.
+An observation timeout before capture gives neither result.
+
+## 32. The Hello fixture owns failure cleanup
+
+The Hello scenarios only need the host observation and the server greeting inputs.
+The drivers keep endpoints, release timing, frame operations, and request checks private.
+The asynchronous fixture harness waits for preparation before it runs the scenario.
+It also waits for driver cleanup before it reports a preparation error or scenario panic.
+The parity check uses the registered Cargo target source and reads scenario declarations from its direct local includes.
+A forced browser capture failure confirms that the fixture waits for the browser worker and stops the service.
+The first macOS remote run captures the splash and then times out. Its retry displays both greetings and the update in the original window.
 
 ## 33. Generated view names affect existing action references
 
@@ -352,9 +380,20 @@ A Cargo build script initializes the Valtron pool with its host context before i
 The build script watches the Swift sources. Cargo reruns the task when a watched source changes.
 A build script can package prebuilt Rust libraries without starting a nested Cargo build.
 
+Xcode adds a suffix to each named attachment in its result bundle.
+The exact screenshot names find no files. The name prefix and file extension select each screenshot.
+[Simulator screenshot issue](https://github.com/ewe-studios/ewe_platform/issues/1920)
+
 ## 36. Credential tests can use the memory provider without Turso
 
 Cargo makes the Turso constructor available only with the Turso feature.
 The storage wrapper already accepts a memory provider.
 Apply the Turso gate to its three tests so the other credential checks run without default features.
 The legacy file loader uses a lazy future to start the read only when its caller polls the future.
+
+## 33. Capture the splash while the view body waits
+
+The initial desktop request expects response headers within five seconds.
+Holding the headers until a capture completes can exhaust that time.
+The desktop error text mentions the live stream. The reproduced failure occurs before a subscription starts.
+Sending the headers can satisfy the initial request while the first view frame waits for release.

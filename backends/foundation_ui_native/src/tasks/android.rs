@@ -39,10 +39,7 @@ pub(super) async fn build(ctx: TaskContext, _: BuildAndroid) -> TaskResult {
 /// Returns a tool or artifact staging error.
 pub async fn build_at(ctx: &TaskContext, root: &Path, packages: &[Library<'_>]) -> TaskResult {
     let environment = read_environment(ctx, root).await?;
-    ctx.exec(ProcessCommand::new("mise").current_dir(root).args([
-        "exec",
-        "--",
-        "rustup",
+    ctx.exec(build_command(root, "rustup", &environment).args([
         "target",
         "add",
         "aarch64-linux-android",
@@ -50,7 +47,8 @@ pub async fn build_at(ctx: &TaskContext, root: &Path, packages: &[Library<'_>]) 
     ]))
     .await?;
     let _lock = super::output::lock_cargo_artifacts(ctx, root).await?;
-    let stage = blocking::unblock(tempfile::tempdir)
+    let temporary = ctx.require::<NativeBuildEnv>()?.temporary_dir.clone();
+    let stage = blocking::unblock(move || tempfile::tempdir_in(temporary))
         .await
         .map_err(TaskError::operation)?;
     for (index, library) in packages.iter().enumerate() {
@@ -79,37 +77,42 @@ async fn read_environment(
     ctx: &TaskContext,
     root: &Path,
 ) -> Result<Vec<(OsString, OsString)>, TaskError> {
-    let bytes = query(
-        ctx,
-        ProcessCommand::new("mise")
-            .current_dir(root)
-            .args(["env", "--json"]),
-    )
-    .await?;
-    let variables: BTreeMap<String, String> =
-        serde_json::from_slice(&bytes).map_err(TaskError::operation)?;
-    let require = |key| {
-        variables
-            .get(key)
-            .cloned()
-            .ok_or_else(|| TaskError::operation(format!("mise did not provide {key}")))
-    };
     let env = ctx.require::<NativeBuildEnv>()?;
     let home = env.home.clone().ok_or(TaskError::MissingService("HOME"))?;
-    let path = require("PATH")?;
-    let android = require("ANDROID_HOME")?;
-    let ndk = Path::new(&android)
-        .join("ndk")
-        .join(require("ANDROID_NDK")?);
+    let (android, ndk, path) = if let Some(sdk) = &env.android_sdk {
+        sdk.clone()
+    } else {
+        let bytes = query(
+            ctx,
+            ProcessCommand::new("mise")
+                .current_dir(root)
+                .args(["env", "--json"]),
+        )
+        .await?;
+        let variables: BTreeMap<String, String> =
+            serde_json::from_slice(&bytes).map_err(TaskError::operation)?;
+        let require = |key| {
+            variables
+                .get(key)
+                .cloned()
+                .ok_or_else(|| TaskError::operation(format!("mise did not provide {key}")))
+        };
+        let path = require("PATH")?;
+        let android = require("ANDROID_HOME")?;
+        let ndk = Path::new(&android)
+            .join("ndk")
+            .join(require("ANDROID_NDK")?);
+        (android.into(), ndk.into_os_string(), path.into())
+    };
     let temp = env.temporary_dir.as_os_str().to_owned();
     let mut environment = vec![
         ("HOME".into(), home),
-        ("PATH".into(), path.into()),
+        ("PATH".into(), path),
         ("TMPDIR".into(), temp),
-        ("ANDROID_HOME".into(), android.into()),
-        ("ANDROID_NDK_HOME".into(), ndk.into_os_string()),
+        ("ANDROID_HOME".into(), android),
+        ("ANDROID_NDK_HOME".into(), ndk),
     ];
-    environment.extend(env.cargo_target_environment.iter().cloned());
+    environment.extend(env.cargo_environment.iter().cloned());
     Ok(environment)
 }
 
@@ -164,6 +167,18 @@ pub(super) async fn cargo_for_abi(
     Ok(command)
 }
 
+fn build_command(
+    root: &Path,
+    program: &str,
+    environment: &[(OsString, OsString)],
+) -> ProcessCommand {
+    let mut command = ProcessCommand::new(program).current_dir(root).env_clear();
+    for (name, value) in environment {
+        command = command.env(name, value);
+    }
+    command
+}
+
 async fn compile(
     ctx: &TaskContext,
     root: &Path,
@@ -172,13 +187,7 @@ async fn compile(
     environment: &[(OsString, OsString)],
 ) -> TaskResult {
     for abi in ["arm64-v8a", "x86_64"] {
-        let mut base = ProcessCommand::new("cargo")
-            .current_dir(root)
-            .env_clear()
-            .env_remove("CARGO_NDK_OUTPUT_PATH");
-        for (name, value) in environment {
-            base = base.env(name, value);
-        }
+        let base = build_command(root, "cargo", environment).env_remove("CARGO_NDK_OUTPUT_PATH");
         let command = cargo_for_abi(ctx, base, abi)
             .await?
             .args(["--locked", "-p", library.package, "--release"])

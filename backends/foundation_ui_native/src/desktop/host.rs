@@ -289,6 +289,7 @@ fn run_window(
     let result = Rc::new(Cell::new(None));
     let open_result = Rc::clone(&result);
     let utilities = theme.native_utilities();
+    drop(theme);
     gpui_platform::application()
         .with_quit_mode(QuitMode::LastWindowClosed)
         .run(move |cx| {

@@ -20,7 +20,10 @@ use std::{
 pub use foundation_context::Ctx;
 use foundation_core::valtron::{Pipe, PipeReceiver, PipeSender};
 use foundation_http::{
-    native::handlers::buffered::BufferedResponse,
+    native::{
+        handlers::buffered::BufferedResponse,
+        writer::{render_message, ResponseWriter, WriterConfig as ResponseWriterConfig},
+    },
     shared::{
         app::HttpApp,
         router::{MethodHandler, RouteOp, Router},
@@ -29,7 +32,7 @@ use foundation_http::{
     SimpleIncomingRequest, WeakRouterHandle,
 };
 use foundation_netio::{
-    shared::http::{is_valid_header_value, HttpClientError},
+    shared::http::{is_valid_header_value, HttpClientError, SimpleOutgoingResponse},
     PreparedRequestBuilder,
 };
 use foundation_ui_http::live_stream::StreamHandler;
@@ -417,19 +420,58 @@ where
         let respond = Arc::clone(&self.respond);
         let release = self.release.clone();
         ConnectionResult::Async(Box::pin(async move {
-            if let Some(release) = release {
-                if release.receive().await.is_none() {
-                    return ServeOutcome::Close(None);
-                }
-            }
             let response = match respond(ctx.clone(), request).await {
                 Ok(response) => response,
                 Err(error) => text_response(Status::InternalServerError, &error.to_string()),
             };
+            if let Some(release) = release {
+                return send_held_view(ctx, conn, response, release).await;
+            }
             let handler = SelectedRoute::new(response, None).expect("encode the fixture view");
             await_response(handler.send(ctx, conn)).await
         }))
     }
+}
+
+async fn send_held_view(
+    ctx: Ctx,
+    conn: Connection,
+    response: TypedResponse,
+    release: PipeReceiver<()>,
+) -> ServeOutcome {
+    let (status, mut headers, body) = response.into_parts();
+    headers.insert(SimpleHeader::CONTENT_LENGTH, vec![body.len().to_string()]);
+    let head = SimpleOutgoingResponse::builder()
+        .with_status(status.clone())
+        .with_headers(headers.clone())
+        .build()
+        .map_err(|error| error.to_string())
+        .and_then(render_message);
+    let result = async {
+        let head = head.map_err(io::Error::other)?;
+        let mut writer = ResponseWriter::new(conn, ResponseWriterConfig::default(), ctx.clone());
+        writer.write_all(&head).await?;
+        writer.flush().await?;
+        if release.receive().await.is_none() {
+            return Ok(ServeOutcome::Close(None));
+        }
+        select(
+            &ctx,
+            Selection::Response(Arc::new(TypedResponse::new(
+                status,
+                headers,
+                Arc::clone(&body),
+            ))),
+        );
+        writer.write_all(&body).await?;
+        writer.flush().await?;
+        Ok(ServeOutcome::Keep)
+    }
+    .await;
+    result.unwrap_or_else(|error: io::Error| {
+        tracing::debug!(%error, "The held view response could not reach the client");
+        ServeOutcome::Close(None)
+    })
 }
 
 struct LiveRoute {
@@ -478,6 +520,9 @@ impl ServerStub {
     ///
     /// # Errors
     /// Returns a host effect, bind, route, or worker error.
+    ///
+    /// # Panics
+    /// Panics if the fixture route table lock is poisoned.
     pub fn start(ctx: Ctx, live: Option<(u64, &str)>) -> Result<Self, StubError> {
         if ctx.get::<foundation_core::env::Env>().is_none() {
             return Err(StubError::MissingEffects);
@@ -568,6 +613,7 @@ impl ServerStub {
     /// Register a responder that selects a typed reply from the real request.
     ///
     /// The stub uses the selected status, headers, and bytes for its reply.
+    /// A held view sends its headers first. The release signal allows the body.
     ///
     /// # Errors
     /// Returns an error if the path is invalid or the stub stopped.
@@ -652,7 +698,6 @@ impl ServerStub {
     }
 
     /// Takes a release function that can move to a client observation task.
-    #[must_use]
     pub fn initial_release_callback(
         &self,
     ) -> impl FnOnce() -> Result<(), StubError> + Send + Sync + 'static {
@@ -672,6 +717,9 @@ impl ServerStub {
     ///
     /// # Errors
     /// Returns a writer or fixture state error.
+    ///
+    /// # Panics
+    /// Panics if the publication history lock is poisoned.
     pub fn publish(&self, messages: Vec<MessageT>) -> Result<u64, StubError> {
         self.ensure_open()?;
         let mut publications = self
@@ -690,6 +738,9 @@ impl ServerStub {
     }
 
     /// Returns updates submitted to the live channel.
+    ///
+    /// # Panics
+    /// Panics if the publication history lock is poisoned.
     #[must_use]
     pub fn publications(&self) -> Vec<PublishedUpdate> {
         self.publications
@@ -715,6 +766,9 @@ impl ServerStub {
     }
 
     /// Returns a snapshot in arrival order, including control requests.
+    ///
+    /// # Panics
+    /// Panics if a request history or response selection lock is poisoned.
     #[must_use]
     pub fn exchanges(&self) -> Vec<Exchange> {
         self.history
@@ -726,6 +780,9 @@ impl ServerStub {
     }
 
     /// Removes exchanges that have a route selection. Pending requests stay in the history.
+    ///
+    /// # Panics
+    /// Panics if a request history or response selection lock is poisoned.
     #[must_use]
     pub fn drain_selected(&self) -> Vec<Exchange> {
         self.history
@@ -742,6 +799,9 @@ impl ServerStub {
     }
 
     /// Returns application request descriptors in arrival order.
+    ///
+    /// # Panics
+    /// Panics if a request history or response selection lock is poisoned.
     #[must_use]
     pub fn requests(&self) -> Vec<RequestDescriptor> {
         self.exchanges()
@@ -755,6 +815,9 @@ impl ServerStub {
     ///
     /// # Errors
     /// Returns an error if the server worker panicked.
+    ///
+    /// # Panics
+    /// Panics if a route table, request history, or publication history lock is poisoned.
     pub async fn shutdown(&mut self) -> Result<(), StubError> {
         self.signal_shutdown();
         let result = if let Some(worker) = self.worker.take() {

@@ -1,129 +1,34 @@
 //! Observe a test application's desktop window with the host accessibility service.
 
 use std::{
-    collections::BTreeMap,
-    fmt, fs,
-    io::{self, Read, Write},
-    path::PathBuf,
+    fmt, io,
     process::{Child, Command, ExitStatus, Stdio},
+};
+
+#[cfg(not(target_os = "linux"))]
+use std::{
+    fs,
+    io::{Read, Write},
     sync::Arc,
 };
 
-use serde::{Deserialize, Serialize};
+#[cfg(target_os = "linux")]
+use foundation_gpui::inspection::linux::{self, LinuxInspectionError, LinuxInspectionTiming};
+pub use foundation_gpui::inspection::{
+    ElementBounds, ElementObservation, ElementRole, ElementSelector, PixelSample, TextChange,
+    WindowObservation, WindowRequest,
+};
+#[cfg(not(target_os = "linux"))]
 use tempfile::TempDir;
-
-/// An accessibility role supported by all desktop observers.
-#[derive(Clone, Copy, Debug, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ElementRole {
-    /// A visible text element.
-    Text,
-    /// An image with an accessible name.
-    Image,
-}
-
-/// Find an element by its application-defined identifier and role.
-#[derive(Clone, Debug, Serialize)]
-pub struct ElementSelector {
-    /// The accessibility identifier.
-    pub id: String,
-    /// The role to match.
-    pub role: ElementRole,
-    /// Require the accessibility service to report nonempty bounds.
-    pub require_bounds: bool,
-}
-
-/// Wait for a required element to show different text.
-#[derive(Debug, Serialize)]
-pub struct TextChange {
-    /// The identifier of the required element.
-    pub id: String,
-    /// The text seen in the preceding observation.
-    pub previous: String,
-}
-
-/// Compare one captured pixel with any of the accepted colors.
-#[derive(Debug, Serialize)]
-pub struct PixelSample {
-    /// Horizontal position as a percentage of the image width, from 0 to 99.
-    pub x_percent: u8,
-    /// Vertical position as a percentage of the image height, from 0 to 99.
-    pub y_percent: u8,
-    /// Accepted colors as red, green, and blue channels.
-    pub colors: Vec<[u8; 3]>,
-    /// Maximum difference in any color channel.
-    pub tolerance: u8,
-}
-
-/// Observations to collect from one window.
-#[derive(Debug, Serialize)]
-pub struct WindowRequest {
-    /// Restrict the observation to this native identifier when supplied.
-    pub window: Option<u64>,
-    /// Named elements that must have visible text or an accessible image name.
-    pub required: Vec<ElementSelector>,
-    /// Named elements that must be absent from the accessibility tree.
-    pub absent: Vec<ElementSelector>,
-    /// An optional text change to wait for on the selected window.
-    pub text_change: Option<TextChange>,
-    /// Write a Portable Network Graphics (PNG) capture to this path.
-    pub capture: Option<PathBuf>,
-    /// Conditions to check against pixels in the same window capture.
-    pub pixels: Vec<PixelSample>,
-    /// Maximum observation time in milliseconds. The default is eight seconds.
-    pub timeout_millis: u64,
-}
-
-impl Default for WindowRequest {
-    fn default() -> Self {
-        Self {
-            window: None,
-            required: Vec::new(),
-            absent: Vec::new(),
-            text_change: None,
-            capture: None,
-            pixels: Vec::new(),
-            timeout_millis: 8_000,
-        }
-    }
-}
-
-/// Element bounds as reported by the host accessibility service.
-#[derive(Clone, Copy, Debug, Deserialize)]
-pub struct ElementBounds {
-    /// Left coordinate.
-    pub x: f64,
-    /// Top coordinate.
-    pub y: f64,
-    /// Width.
-    pub width: f64,
-    /// Height.
-    pub height: f64,
-}
-
-/// Values read from the host accessibility tree.
-#[derive(Debug, Deserialize)]
-pub struct ElementObservation {
-    /// Displayed text or the accessible image name.
-    pub text: String,
-    /// Bounds when available.
-    pub bounds: Option<ElementBounds>,
-}
-
-/// Measurements from one native window.
-#[derive(Debug, Deserialize)]
-pub struct WindowObservation {
-    /// Native window identifier.
-    pub window: u64,
-    /// Measurements indexed by the requested element identifier.
-    pub elements: BTreeMap<String, ElementObservation>,
-}
 
 /// A desktop test operation failed.
 #[derive(Debug)]
 pub enum DesktopError {
     /// Cannot launch, read, write, or stop a process or file.
     Io(io::Error),
+    /// The Linux display or accessibility service could not complete the request.
+    #[cfg(target_os = "linux")]
+    Linux(LinuxInspectionError),
     /// Cannot encode the request or decode the observer response.
     Json(serde_json::Error),
     /// A compiler or observer process failed.
@@ -148,6 +53,8 @@ pub enum DesktopError {
 impl fmt::Display for DesktopError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            #[cfg(target_os = "linux")]
+            Self::Linux(error) => fmt::Display::fmt(error, f),
             Self::Io(error) => write!(f, "Desktop test input or output failed: {error}"),
             Self::Json(error) => write!(f, "Invalid desktop observer data: {error}"),
             Self::Command {
@@ -170,6 +77,8 @@ impl fmt::Display for DesktopError {
 impl std::error::Error for DesktopError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            #[cfg(target_os = "linux")]
+            Self::Linux(error) => Some(error),
             Self::Io(error) => Some(error),
             Self::Json(error) => Some(error),
             _ => None,
@@ -192,6 +101,7 @@ impl From<serde_json::Error> for DesktopError {
 /// A supervised desktop process with its native observer.
 pub struct DesktopApplication {
     child: Child,
+    #[cfg(not(target_os = "linux"))]
     tools: Arc<TempDir>,
 }
 
@@ -202,14 +112,20 @@ impl DesktopApplication {
     /// The observer could not be prepared or the application could not start.
     pub async fn launch(mut command: Command) -> Result<Self, DesktopError> {
         blocking::unblock(move || {
+            #[cfg(not(target_os = "linux"))]
             let tools = Arc::new(prepare_observer()?);
             let child = command.stdin(Stdio::null()).spawn()?;
-            Ok(Self { child, tools })
+            Ok(Self {
+                child,
+                #[cfg(not(target_os = "linux"))]
+                tools,
+            })
         })
         .await
     }
 
     /// Return the owned process identifier.
+    #[must_use]
     pub fn id(&self) -> u32 {
         self.child.id()
     }
@@ -250,33 +166,42 @@ impl DesktopApplication {
         if let Some(status) = self.child.try_wait()? {
             return Err(DesktopError::ApplicationExited(status));
         }
-        let tools = Arc::clone(&self.tools);
         let pid = self.id();
-        blocking::unblock(move || {
-            let mut observer = observer_command(&tools);
-            observer.arg(pid.to_string());
-            let mut config = tempfile::NamedTempFile::new_in(tools.path())?;
-            serde_json::to_writer(config.as_file_mut(), &request)?;
-            config.as_file_mut().flush()?;
-            observer.arg(config.path());
-            let output = run(&mut observer, "Native window observer")?;
-            let observed: WindowObservation = serde_json::from_slice(&output)?;
-            if observed.window == 0 || request.window.is_some_and(|id| id != observed.window) {
-                return Err(DesktopError::InvalidWindow);
-            }
-            if let Some(path) = request.capture {
-                let mut header = [0; 24];
-                fs::File::open(path)?.read_exact(&mut header)?;
-                if &header[..16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"
-                    || header[16..20] == [0; 4]
-                    || header[20..24] == [0; 4]
-                {
-                    return Err(DesktopError::InvalidCapture);
+        #[cfg(target_os = "linux")]
+        {
+            linux::observe(pid, &request, LinuxInspectionTiming::default())
+                .await
+                .map_err(DesktopError::Linux)
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let tools = Arc::clone(&self.tools);
+            blocking::unblock(move || {
+                let mut command = observer_command(&tools);
+                command.arg(pid.to_string());
+                let mut config = tempfile::NamedTempFile::new_in(tools.path())?;
+                serde_json::to_writer(config.as_file_mut(), &request)?;
+                config.as_file_mut().flush()?;
+                command.arg(config.path());
+                let output = run(&mut command, "Native window observer")?;
+                let observed: WindowObservation = serde_json::from_slice(&output)?;
+                if observed.window == 0 || request.window.is_some_and(|id| id != observed.window) {
+                    return Err(DesktopError::InvalidWindow);
                 }
-            }
-            Ok(observed)
-        })
-        .await
+                if let Some(path) = request.capture {
+                    let mut header = [0; 24];
+                    fs::File::open(path)?.read_exact(&mut header)?;
+                    if &header[..16] != b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR"
+                        || header[16..20] == [0; 4]
+                        || header[20..24] == [0; 4]
+                    {
+                        return Err(DesktopError::InvalidCapture);
+                    }
+                }
+                Ok(observed)
+            })
+            .await
+        }
     }
 
     /// Stop the owned process and wait for it to exit.
@@ -309,6 +234,7 @@ impl Drop for DesktopApplication {
     }
 }
 
+#[cfg(not(target_os = "linux"))]
 fn run(command: &mut Command, tool: &'static str) -> Result<Vec<u8>, DesktopError> {
     let output = command.output()?;
     if output.status.success() {
@@ -322,15 +248,11 @@ fn run(command: &mut Command, tool: &'static str) -> Result<Vec<u8>, DesktopErro
     }
 }
 
+#[cfg(not(target_os = "linux"))]
 fn prepare_observer() -> Result<TempDir, DesktopError> {
     let directory = tempfile::Builder::new()
         .prefix("ewe-desktop-observer-")
         .tempdir()?;
-    #[cfg(target_os = "linux")]
-    fs::write(
-        directory.path().join("observe.py"),
-        include_str!("desktop/linux_observe.py"),
-    )?;
     #[cfg(target_os = "windows")]
     fs::write(
         directory.path().join("observe.ps1"),
@@ -338,31 +260,81 @@ fn prepare_observer() -> Result<TempDir, DesktopError> {
     )?;
     #[cfg(target_os = "macos")]
     {
+        let shared = directory.path().join("ObservationModels.swift");
         let library = directory.path().join("Observations.swift");
         let main = directory.path().join("main.swift");
-        fs::write(&library, include_str!("desktop/Observations.swift"))?;
-        fs::write(&main, include_str!("desktop/main.swift"))?;
+        fs::write(
+            &shared,
+            ewe_apple_observer_sources::OBSERVATION_MODELS_SOURCE,
+        )?;
+        fs::write(
+            &library,
+            ewe_apple_observer_sources::MACOS_OBSERVATIONS_SOURCE,
+        )?;
+        fs::write(
+            &main,
+            ewe_apple_observer_sources::DESKTOP_OBSERVER_MAIN_SOURCE,
+        )?;
         run(
             Command::new("/usr/bin/swiftc")
-                .arg(library)
-                .arg(main)
+                .args([
+                    "-emit-library",
+                    "-emit-module",
+                    "-module-name",
+                    "EweObservationSupport",
+                ])
+                .arg("-emit-module-path")
+                .arg(directory.path().join("EweObservationSupport.swiftmodule"))
+                .arg(&shared)
                 .arg("-o")
-                .arg(directory.path().join("observe")),
-            "Swift window observer compiler",
+                .arg(directory.path().join("libEweObservationSupport.dylib"))
+                .args(["-Xlinker", "-rpath", "-Xlinker"])
+                .arg(directory.path()),
+            "Swift observation support compiler",
+        )?;
+        run(
+            Command::new("/usr/bin/swiftc")
+                .args([
+                    "-emit-library",
+                    "-emit-module",
+                    "-module-name",
+                    "EweMacOSObservations",
+                ])
+                .arg("-emit-module-path")
+                .arg(directory.path().join("EweMacOSObservations.swiftmodule"))
+                .arg("-I")
+                .arg(directory.path())
+                .arg("-L")
+                .arg(directory.path())
+                .arg("-lEweObservationSupport")
+                .arg(&library)
+                .arg("-o")
+                .arg(directory.path().join("libEweMacOSObservations.dylib"))
+                .args(["-Xlinker", "-rpath", "-Xlinker"])
+                .arg(directory.path()),
+            "Swift macOS observer library compiler",
+        )?;
+        run(
+            Command::new("/usr/bin/swiftc")
+                .arg("-I")
+                .arg(directory.path())
+                .arg("-L")
+                .arg(directory.path())
+                .arg(&main)
+                .args(["-lEweMacOSObservations", "-lEweObservationSupport", "-o"])
+                .arg(directory.path().join("observe"))
+                .args(["-Xlinker", "-rpath", "-Xlinker"])
+                .arg(directory.path()),
+            "Swift desktop observer executable compiler",
         )?;
     }
     Ok(directory)
 }
 
+#[cfg(not(target_os = "linux"))]
 fn observer_command(directory: &TempDir) -> Command {
     #[cfg(target_os = "macos")]
     let command = Command::new(directory.path().join("observe"));
-    #[cfg(target_os = "linux")]
-    let command = {
-        let mut command = Command::new("/usr/bin/python3");
-        command.arg(directory.path().join("observe.py"));
-        command
-    };
     #[cfg(target_os = "windows")]
     let command = {
         let mut command = Command::new("powershell.exe");

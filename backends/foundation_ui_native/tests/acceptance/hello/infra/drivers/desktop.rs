@@ -7,14 +7,22 @@ use std::{
 
 use foundation_ui_native::{
     desktop::{DesktopNode, DesktopView},
-    test_infrastructure::desktop::{
-        DesktopApplication, ElementRole, ElementSelector, PixelSample, TextChange,
-        WindowObservation, WindowRequest,
+    test_infrastructure::{
+        desktop::{
+            DesktopApplication, ElementRole, ElementSelector, PixelSample, TextChange,
+            WindowObservation, WindowRequest,
+        },
+        ServerStub,
     },
+    NativePlatform,
 };
 use foundation_ui_wire::{OwnedFrame, WireLimits};
 
-use super::{HelloObservation, HelloProtocol, RemoteHelloProtocol, RemoteObservation};
+use super::{
+    server_driver::{IndexRepresentation, RemoteApplication},
+    shared::{self, application::IndexView},
+    HelloObservation, HelloProtocol, PrepareHello, RemoteObservation,
+};
 
 const LOCAL_GREETING: &str = "local-hello";
 const SHARED_GREETING: &str = "shared-hello";
@@ -29,19 +37,8 @@ impl DesktopDriver {
 }
 
 impl HelloProtocol for DesktopDriver {
-    async fn open_and_observe(&mut self, frames: &[u8]) -> HelloObservation {
-        let frame_text = {
-            let limits = WireLimits::default();
-            let frame =
-                OwnedFrame::new(frames.to_vec(), &limits).expect("Read the shared view frame");
-            let view = DesktopView::from_frame(&frame, &limits).expect("Decode the desktop view");
-            find_named(view.root(), SHARED_GREETING)
-                .and_then(DesktopNode::text)
-                .expect("The shared view is a text element")
-                .to_owned()
-        };
-
-        // Open the registered action in the real host. The frame only checks the Given step.
+    async fn open_and_observe(&mut self) -> HelloObservation {
+        let frame_text = embedded_frame_greeting().await;
         let mut app = launch([]).await;
         let local = capture_directory();
         let capture = local.path().join("window.png");
@@ -74,6 +71,17 @@ impl HelloProtocol for DesktopDriver {
             native_window: true,
         }
     }
+}
+
+async fn embedded_frame_greeting() -> String {
+    let frames = shared::embedded_frame(NativePlatform::Desktop).await;
+    let limits = WireLimits::default();
+    let frame = OwnedFrame::new(frames, &limits).expect("Read the shared view frame");
+    let view = DesktopView::from_frame(&frame, &limits).expect("Decode the desktop view");
+    find_named(view.root(), SHARED_GREETING)
+        .and_then(DesktopNode::text)
+        .expect("The shared view is a text element")
+        .to_owned()
 }
 
 fn find_named<'a>(node: &'a DesktopNode, name: &str) -> Option<&'a DesktopNode> {
@@ -197,38 +205,31 @@ pub(crate) struct RemoteDesktopDriver {
     captures: Option<tempfile::TempDir>,
     previous_text: String,
     window: Option<u64>,
-    release: Option<Box<dyn FnOnce() + Send + Sync>>,
 }
 
-impl RemoteDesktopDriver {
-    pub(super) fn with_release(release: impl FnOnce() + Send + Sync + 'static) -> Self {
-        Self {
-            release: Some(Box::new(release)),
-            ..Self::default()
-        }
+impl PrepareHello for RemoteDesktopDriver {}
+
+impl RemoteApplication for RemoteDesktopDriver {
+    async fn configure(server: &ServerStub, index: IndexView) -> IndexRepresentation {
+        shared::register_index(server, index, true);
+        IndexRepresentation::NativeFrame
     }
-}
 
-impl RemoteHelloProtocol for RemoteDesktopDriver {
-    async fn open(&mut self, endpoint: &str) -> RemoteObservation {
+    async fn open(&mut self, server: &ServerStub) -> RemoteObservation {
+        let endpoint = server.endpoint();
         let mut app = launch([OsStr::new("--server"), OsStr::new(endpoint)]).await;
         let captures = capture_directory();
-        let splash_window = if let Some(release) = self.release.take() {
-            let splash = observe_splash(&mut app, captures.path()).await;
-            assert_eq!(
-                splash.elements[STARTUP_ARTWORK].text,
-                "Hello startup artwork"
-            );
-            release();
-            Some(splash.window)
-        } else {
-            None
-        };
+        let splash = observe_splash(&mut app, captures.path()).await;
+        assert_eq!(
+            splash.elements[STARTUP_ARTWORK].text,
+            "Hello startup artwork"
+        );
+        server
+            .release_initial_response()
+            .expect("release the initial response after the splash");
         let (window, observation) =
-            observe_greetings(&mut app, captures.path(), splash_window, None).await;
-        if let Some(splash_window) = splash_window {
-            assert_eq!(window, splash_window, "Keep the splash window");
-        }
+            observe_greetings(&mut app, captures.path(), Some(splash.window), None).await;
+        assert_eq!(window, splash.window, "Keep the splash window");
         self.previous_text.clone_from(&observation.server_text);
         self.window = Some(window);
         self.app = Some(app);

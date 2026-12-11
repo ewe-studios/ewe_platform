@@ -1,29 +1,37 @@
 //! Observe the shared view through the production runtime in Chromium.
 
-use super::shared::{application::IndexView, register_index_with_runtime};
-use super::{HelloObservation, HelloProtocol, RemoteHelloProtocol, RemoteObservation};
-use std::time::Duration;
+use super::{
+    server_driver::{IndexRepresentation, RemoteApplication},
+    shared::{
+        self,
+        application::{hello_theme, IndexView},
+        register_index_with_runtime,
+    },
+    HelloObservation, HelloProtocol, PreparationError, PrepareHello, RemoteObservation,
+};
+use std::{panic::AssertUnwindSafe, time::Duration};
 
 use foundation_browser::{BrowserDriver, BrowserError, LaunchConfig, Page};
 use foundation_context::Ctx;
 use foundation_ui_native::test_infrastructure::ServerStub;
+use futures_util::FutureExt;
 
+#[derive(Default)]
 pub(super) struct BrowserHelloDriver {
-    browser: Option<blocking::Task<BrowserDriver<'static>>>,
+    browser: Option<BrowserDriver<'static>>,
 }
 
-impl Default for BrowserHelloDriver {
-    fn default() -> Self {
-        Self {
-            browser: Some(blocking::unblock(launch_browser)),
-        }
+impl PrepareHello for BrowserHelloDriver {
+    async fn prepare(&mut self) -> Result<(), PreparationError> {
+        let browser = blocking::unblock(try_launch_browser).await?;
+        self.browser = Some(browser);
+        Ok(())
     }
 }
 
 impl HelloProtocol for BrowserHelloDriver {
-    async fn open_and_observe(&mut self, frames: &[u8]) -> HelloObservation {
-        let browser = self.browser.take().expect("open this fixture once").await;
-        let _ = frames;
+    async fn open_and_observe(&mut self) -> HelloObservation {
+        let browser = self.browser.take().expect("prepare the browser fixture");
         let ctx = Ctx::host();
         foundation_core::env::install(&ctx, foundation_core::env::system)
             .expect("install the fixture effects");
@@ -54,10 +62,6 @@ impl HelloProtocol for BrowserHelloDriver {
     }
 }
 
-pub(super) async fn register_assets(server: &ServerStub) {
-    register_assets_with_runtime(server, "bundle.tools.js").await;
-}
-
 async fn register_assets_with_runtime(server: &ServerStub, runtime: &str) {
     let source: &[u8] = if runtime == "bundle.js" {
         include_bytes!("../../../../../../foundation_wasm_ui/runtimes/bundle.js")
@@ -71,7 +75,7 @@ async fn register_assets_with_runtime(server: &ServerStub, runtime: &str) {
         .register_asset(
             "theme.json",
             "application/json",
-            super::hello_theme().native_manifest().into_bytes(),
+            hello_theme().native_manifest().into_bytes(),
         )
         .expect("register the fixture route");
     let status = server
@@ -85,7 +89,7 @@ async fn register_assets_with_runtime(server: &ServerStub, runtime: &str) {
 }
 
 pub(super) fn stylesheet() -> String {
-    let theme = super::hello_theme();
+    let theme = hello_theme();
     format!(
         "html,body,#application{{height:100%;margin:0;font-family:system-ui,sans-serif}}
 *,*::before,*::after{{box-sizing:border-box}}
@@ -96,9 +100,8 @@ pub(super) fn stylesheet() -> String {
     )
 }
 
-fn launch_browser() -> BrowserDriver<'static> {
+fn try_launch_browser() -> Result<BrowserDriver<'static>, BrowserError> {
     BrowserDriver::launch(LaunchConfig::default().ctx(Ctx::host()))
-        .expect("launch Chromium for the Hello fixture")
 }
 
 fn observe_local(browser: &BrowserDriver<'_>, endpoint: &str, runtime: &str) -> HelloObservation {
@@ -143,13 +146,34 @@ struct BrowserSession {
     worker: blocking::Task<()>,
 }
 
-impl RemoteHelloProtocol for RemoteBrowserDriver {
-    async fn open(&mut self, endpoint: &str) -> RemoteObservation {
+impl BrowserSession {
+    async fn close(self) {
+        let Self {
+            requests,
+            observations,
+            worker,
+        } = self;
+        drop(requests);
+        worker.await;
+        drop(observations);
+    }
+}
+
+impl PrepareHello for RemoteBrowserDriver {}
+
+impl RemoteApplication for RemoteBrowserDriver {
+    async fn configure(server: &ServerStub, index: IndexView) -> IndexRepresentation {
+        shared::register_index(server, index, false);
+        register_assets_with_runtime(server, "bundle.tools.js").await;
+        IndexRepresentation::WebDocument
+    }
+
+    async fn open(&mut self, server: &ServerStub) -> RemoteObservation {
         let (requests, commands) = async_channel::bounded(1);
         let (replies, observations) = async_channel::bounded(1);
-        let endpoint = endpoint.to_owned();
+        let endpoint = server.endpoint().to_owned();
         let worker = blocking::unblock(move || {
-            let browser = launch_browser();
+            let browser = try_launch_browser().expect("launch Chromium for the remote fixture");
             let page = browser.new_page().expect("open the browser tab");
             page.goto(&format!("{}/", endpoint.trim_end_matches('/')))
                 .expect("open the server page");
@@ -206,8 +230,21 @@ impl RemoteHelloProtocol for RemoteBrowserDriver {
             .session
             .take()
             .expect("open the browser before finishing");
-        drop(session.requests);
-        session.worker.await;
+        session.close().await;
+    }
+
+    async fn abort(mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        if let Some(session) = self.session.take() {
+            if let Err(panic) = AssertUnwindSafe(session.close()).catch_unwind().await {
+                let message = panic
+                    .downcast_ref::<String>()
+                    .map(String::as_str)
+                    .or_else(|| panic.downcast_ref::<&str>().copied())
+                    .unwrap_or("The browser worker panicked");
+                return Err(std::io::Error::other(message.to_owned()).into());
+            }
+        }
+        Ok(())
     }
 }
 

@@ -94,6 +94,45 @@ pub(super) async fn generate(
         .map_err(TaskError::operation)
 }
 
+pub(super) async fn fixture_generator(
+    ctx: &TaskContext,
+    manifest: &Path,
+    offline: bool,
+    stage: &Path,
+) -> Result<PathBuf, TaskError> {
+    let project = manifest
+        .parent()
+        .ok_or_else(|| TaskError::operation("Specify the generator Cargo manifest"))?;
+    let _lock = super::output::lock_cargo_artifacts(ctx, project).await?;
+    let generator = artifact(
+        ctx,
+        ProcessCommand::new("cargo")
+            .current_dir(project)
+            .args(["build", "--locked", "--release", "--manifest-path"])
+            .arg(manifest)
+            .args([
+                "--features",
+                "bindgen-cli",
+                "--bin",
+                "uniffi-bindgen",
+                "--message-format=json-render-diagnostics",
+            ])
+            .args(offline.then_some("--offline")),
+        "uniffi-bindgen",
+        &[],
+    )
+    .await?;
+    let filename = generator
+        .file_name()
+        .ok_or_else(|| TaskError::operation("Missing generator file name"))?;
+    let path = stage.join(filename);
+    let copy = path.clone();
+    blocking::unblock(move || std::fs::copy(generator, copy))
+        .await
+        .map_err(TaskError::operation)?;
+    Ok(path)
+}
+
 pub(super) fn generate_command(
     root: &Path,
     generator: &Path,
@@ -110,7 +149,7 @@ pub(super) fn generate_command(
         .arg("--no-format")
 }
 
-fn copy_directory(source: &Path, dest: &Path) -> std::io::Result<()> {
+pub(super) fn copy_directory(source: &Path, dest: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(dest)?;
     for entry in std::fs::read_dir(source)? {
         let entry = entry?;

@@ -814,6 +814,60 @@ async fn create_avd(
     file.flush().map_err(TaskError::operation)
 }
 
+/// Keep an Android reverse mapping active across a device session.
+#[doc(hidden)]
+pub struct ReverseForward {
+    ctx: TaskContext,
+    adb: ProcessCommand,
+    endpoint: String,
+}
+
+impl ReverseForward {
+    /// Create a mapping from device loopback to a local server.
+    ///
+    /// # Errors
+    /// Returns an invalid URL or bridge error.
+    pub async fn open(
+        ctx: &TaskContext,
+        adb: ProcessCommand,
+        url: &str,
+    ) -> Result<Self, TaskError> {
+        let port = url
+            .strip_prefix("http://127.0.0.1:")
+            .and_then(|value| value.parse::<u16>().ok())
+            .filter(|port| *port != 0)
+            .ok_or_else(|| TaskError::operation("Missing loopback server port"))?;
+        let endpoint = format!("tcp:{port}");
+        if let Err(error) = ctx
+            .exec(adb.clone().args(["reverse", &endpoint, &endpoint]))
+            .await
+        {
+            let result = cleanup(
+                Err(error),
+                cleanup_command(ctx, adb.clone().args(["reverse", "--remove", &endpoint])).await,
+            );
+            return Err(result.expect_err("a failed reverse setup must return an error"));
+        }
+        Ok(Self {
+            ctx: ctx.clone(),
+            adb,
+            endpoint,
+        })
+    }
+
+    /// Remove the device mapping.
+    ///
+    /// # Errors
+    /// Returns the bridge cleanup error.
+    pub async fn close(self) -> TaskResult {
+        cleanup_command(
+            &self.ctx,
+            self.adb.args(["reverse", "--remove", &self.endpoint]),
+        )
+        .await
+    }
+}
+
 /// Route a device connection to the loopback server during the work.
 ///
 /// # Errors
@@ -829,16 +883,97 @@ where
     F: FnOnce(String) -> Fut,
     Fut: Future<Output = TaskResult>,
 {
-    let port = url
-        .strip_prefix("http://127.0.0.1:")
-        .and_then(|v| v.parse::<u16>().ok())
-        .ok_or_else(|| TaskError::operation("Missing loopback server port"))?;
-    let endpoint = format!("tcp:{port}");
-    ctx.exec(adb.clone().args(["reverse", &endpoint, &endpoint]))
-        .await?;
-    let result = work(url).await;
-    cleanup(
-        result,
-        cleanup_command(ctx, adb.clone().args(["reverse", "--remove", &endpoint])).await,
-    )
+    let forward = ReverseForward::open(ctx, adb, &url).await?;
+    cleanup(work(url).await, forward.close().await)
+}
+
+/// Install an Android application package on the selected device.
+///
+/// # Errors
+/// Returns the device command error.
+#[doc(hidden)]
+pub async fn install_package(
+    ctx: &TaskContext,
+    adb: ProcessCommand,
+    apk: impl Into<PathBuf>,
+) -> TaskResult {
+    ctx.exec(adb.args(["install", "-r"]).arg(apk.into())).await
+}
+
+/// Keep an installed package available across a device session.
+#[doc(hidden)]
+pub struct InstalledPackage {
+    ctx: TaskContext,
+    adb: ProcessCommand,
+    package: String,
+}
+
+impl InstalledPackage {
+    /// Install the package and prepare cleanup for every later outcome.
+    ///
+    /// # Errors
+    /// Returns installation or cleanup errors.
+    pub async fn open(
+        ctx: &TaskContext,
+        adb: ProcessCommand,
+        apk: impl Into<PathBuf>,
+        package: impl Into<String>,
+    ) -> Result<Self, TaskError> {
+        let package = package.into();
+        if let Err(error) = install_package(ctx, adb.clone(), apk).await {
+            let result = cleanup(
+                Err(error),
+                uninstall_package(ctx, adb.clone(), &package).await,
+            );
+            return Err(result.expect_err("a failed install must return an error"));
+        }
+        Ok(Self {
+            ctx: ctx.clone(),
+            adb,
+            package,
+        })
+    }
+
+    /// Remove the package from the selected device.
+    ///
+    /// # Errors
+    /// Returns the device cleanup error.
+    pub async fn close(self) -> TaskResult {
+        uninstall_package(&self.ctx, self.adb, &self.package).await
+    }
+}
+
+/// Remove an Android application package even when the task is cancelled.
+///
+/// # Errors
+/// Returns the device command error.
+#[doc(hidden)]
+pub async fn uninstall_package(
+    ctx: &TaskContext,
+    adb: ProcessCommand,
+    package: &str,
+) -> TaskResult {
+    cleanup_command(ctx, adb.args(["uninstall", package])).await
+}
+
+/// Install a package for the work and remove it after every outcome.
+///
+/// Cleanup also runs when installation fails because the command can leave a partial package.
+///
+/// # Errors
+/// Returns installation, work, or cleanup errors.
+#[doc(hidden)]
+pub async fn with_installed_package<F, Fut>(
+    ctx: &TaskContext,
+    adb: ProcessCommand,
+    apk: impl Into<PathBuf>,
+    package: &str,
+    work: F,
+) -> TaskResult
+where
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = TaskResult>,
+{
+    let installed = InstalledPackage::open(ctx, adb, apk, package).await?;
+    cleanup(work().await, installed.close().await)
 }

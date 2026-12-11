@@ -1,7 +1,7 @@
 use foundation_context::Ctx;
 use foundation_tasks::{
-    Cancellation, OutputStream, ProcessCommand, TaskEnv, TaskError, TaskOutput, TaskProcess,
-    TaskResult, TaskRunner,
+    Cancellation, OutputStream, ProcessCommand, TaskContext, TaskEnv, TaskError, TaskOutput,
+    TaskProcess, TaskResult, TaskRunner,
 };
 use foundation_ui_native::tasks::{self, NativeBuildEnv};
 use futures_util::future::BoxFuture;
@@ -12,6 +12,164 @@ use std::{
     path::Path,
     sync::{Arc, Mutex},
 };
+
+#[derive(Default)]
+struct DeviceCommands {
+    commands: Mutex<Vec<ProcessCommand>>,
+    fail_on: Mutex<Option<String>>,
+}
+
+impl TaskProcess for DeviceCommands {
+    fn run(
+        &self,
+        command: ProcessCommand,
+        _: Arc<dyn TaskOutput>,
+        _: Cancellation,
+    ) -> BoxFuture<'_, TaskResult> {
+        Box::pin(async move {
+            self.commands.lock().unwrap().push(command.clone());
+            if self
+                .fail_on
+                .lock()
+                .unwrap()
+                .as_ref()
+                .is_some_and(|argument| command.args.iter().any(|item| item == argument))
+            {
+                return Err(TaskError::Exit {
+                    program: command.program,
+                    code: 1,
+                });
+            }
+            Ok(())
+        })
+    }
+}
+
+fn device_context(process: Arc<DeviceCommands>) -> TaskContext {
+    let root = Ctx::host();
+    root.store(TaskEnv {
+        process,
+        output: Arc::new(Capture::default()),
+        cancellation: Cancellation::new(),
+    });
+    TaskContext::new(root)
+}
+
+#[test]
+fn android_package_scope_uninstalls_after_work_failure() {
+    let process = Arc::new(DeviceCommands::default());
+    let ctx = device_context(process.clone());
+    let result = futures_lite::future::block_on(
+        foundation_ui_native::tasks::device::android::with_installed_package(
+            &ctx,
+            ProcessCommand::new("adb"),
+            Path::new("app.apk"),
+            "example.app",
+            || async { Err(TaskError::operation("fixture work failed")) },
+        ),
+    );
+    assert!(result.is_err());
+    let commands = process.commands.lock().unwrap();
+    assert_eq!(commands.len(), 2);
+    assert_eq!(commands[0].args[0], "install");
+    assert_eq!(commands[1].args, ["uninstall", "example.app"]);
+}
+
+#[test]
+fn android_package_scope_uninstalls_after_partial_install_failure() {
+    let process = Arc::new(DeviceCommands::default());
+    *process.fail_on.lock().unwrap() = Some("install".into());
+    let ctx = device_context(process.clone());
+    let result = futures_lite::future::block_on(
+        foundation_ui_native::tasks::device::android::with_installed_package(
+            &ctx,
+            ProcessCommand::new("adb"),
+            Path::new("app.apk"),
+            "example.app",
+            || async { Ok(()) },
+        ),
+    );
+    assert!(result.is_err());
+    let commands = process.commands.lock().unwrap();
+    assert_eq!(commands.len(), 2);
+    assert_eq!(commands[0].args[0], "install");
+    assert_eq!(commands[1].args, ["uninstall", "example.app"]);
+}
+
+#[test]
+fn android_package_session_stays_installed_until_close() {
+    let process = Arc::new(DeviceCommands::default());
+    let ctx = device_context(process.clone());
+    let installed = futures_lite::future::block_on(
+        foundation_ui_native::tasks::device::android::InstalledPackage::open(
+            &ctx,
+            ProcessCommand::new("adb"),
+            Path::new("app.apk"),
+            "example.app",
+        ),
+    )
+    .unwrap();
+    assert_eq!(process.commands.lock().unwrap().len(), 1);
+    futures_lite::future::block_on(installed.close()).unwrap();
+    let commands = process.commands.lock().unwrap();
+    assert_eq!(commands.len(), 2);
+    assert_eq!(commands[1].args, ["uninstall", "example.app"]);
+}
+
+#[test]
+fn android_reverse_scope_removes_mapping_after_work_failure() {
+    let process = Arc::new(DeviceCommands::default());
+    let ctx = device_context(process.clone());
+    let result =
+        futures_lite::future::block_on(foundation_ui_native::tasks::device::android::with_reverse(
+            &ctx,
+            ProcessCommand::new("adb"),
+            "http://127.0.0.1:4567".into(),
+            |_| async { Err(TaskError::operation("fixture work failed")) },
+        ));
+    assert!(result.is_err());
+    let commands = process.commands.lock().unwrap();
+    assert_eq!(commands.len(), 2);
+    assert_eq!(commands[0].args, ["reverse", "tcp:4567", "tcp:4567"]);
+    assert_eq!(commands[1].args, ["reverse", "--remove", "tcp:4567"]);
+}
+
+#[test]
+fn android_reverse_session_keeps_mapping_until_close() {
+    let process = Arc::new(DeviceCommands::default());
+    let ctx = device_context(process.clone());
+    let forward = futures_lite::future::block_on(
+        foundation_ui_native::tasks::device::android::ReverseForward::open(
+            &ctx,
+            ProcessCommand::new("adb"),
+            "http://127.0.0.1:4567",
+        ),
+    )
+    .unwrap();
+    assert_eq!(process.commands.lock().unwrap().len(), 1);
+    futures_lite::future::block_on(forward.close()).unwrap();
+    let commands = process.commands.lock().unwrap();
+    assert_eq!(commands.len(), 2);
+    assert_eq!(commands[1].args, ["reverse", "--remove", "tcp:4567"]);
+}
+
+#[test]
+fn android_reverse_open_cleans_a_failed_partial_mapping() {
+    let process = Arc::new(DeviceCommands::default());
+    *process.fail_on.lock().unwrap() = Some("reverse".into());
+    let ctx = device_context(process.clone());
+    let result = futures_lite::future::block_on(
+        foundation_ui_native::tasks::device::android::ReverseForward::open(
+            &ctx,
+            ProcessCommand::new("adb"),
+            "http://127.0.0.1:4567",
+        ),
+    );
+    assert!(matches!(result, Err(TaskError::Cleanup { .. })));
+    let commands = process.commands.lock().unwrap();
+    assert_eq!(commands.len(), 2);
+    assert_eq!(commands[1].args, ["reverse", "--remove", "tcp:4567"]);
+}
 
 #[derive(Default)]
 struct Capture(Mutex<Vec<u8>>);

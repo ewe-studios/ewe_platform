@@ -5,5 +5,8 @@
 
 include!("hello_tests.rs");
 
+#[cfg(target_os = "linux")]
+mod inspection_capabilities;
+
 desktop_hello_tests!(desktop, DesktopHelloFixture);
 server_hello_tests!(desktop_example, CombinedDesktopFixture);

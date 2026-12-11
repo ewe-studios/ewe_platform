@@ -88,7 +88,8 @@ If a manual build cannot find the native preparation tool, set `EWE_UI_BIN` to t
 
 ### Use checkout resources on iOS
 
-Point the generated Xcode project's EweUI package reference at the same checkout as the Rust library and prepare the native bindings first. [Hello iOS preparation script](../../tests/acceptance/hello/app/ios/prepare.sh)
+Point the generated Xcode project's EweUI package reference at the checkout that contains the Rust library.
+Use the Swift build task to prepare the native bindings. [Swift build tasks](../usage/testing.md#build-swift-sources-from-cargo)
 
 ### Build the on-device iOS starter from a checkout
 

@@ -73,6 +73,8 @@ keywords = ["ewe_platform", "ewestudios-platform", "ewestudios_platform"]
 
 
 [workspace.dependencies]
+ewe_specs = "0.4.2"
+foundation_gpui = { path = "backends/foundation_gpui", version = "0.0.1", default-features = false }
 gpui = { package = "gpui-pre", version = "=0.3.16", default-features = false }
 gpui_platform = { package = "gpui-pre-platform", version = "=0.3.16", default-features = false }
 foundation_theme = { path = "backends/foundation_theme", version = "0.0.6" }

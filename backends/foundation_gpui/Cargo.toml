@@ -1,0 +1,29 @@
+[package]
+name = "foundation_gpui"
+version = "0.0.1"
+description = "Native GPUI host integration"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+
+[features]
+default = []
+inspection = ["dep:async-io", "dep:async-process", "dep:atspi", "dep:blocking", "dep:futures-lite", "dep:image", "dep:serde", "dep:serde_json"]
+
+[dependencies]
+serde = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+async-io = { version = "2.6.0", optional = true }
+async-process = { version = "2.5.0", optional = true }
+atspi = { version = "0.29.0", default-features = false, features = ["proxies", "zbus"], optional = true }
+blocking = { workspace = true, optional = true }
+futures-lite = { workspace = true, optional = true }
+image = { workspace = true, features = ["png"], optional = true }
+serde_json = { workspace = true, optional = true }
+
+[lints]
+workspace = true

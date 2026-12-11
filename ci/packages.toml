@@ -312,6 +312,9 @@ reason = "4 pedantic warnings; clear them and delete this override (#441)"
 [packages.foundation_theme]
 runs = ["", "native-manifest"]
 
+[packages.foundation_gpui]
+runs = ["", "inspection"]
+
 [packages.foundation_ui_gpu]
 wasm = "enforce"
 

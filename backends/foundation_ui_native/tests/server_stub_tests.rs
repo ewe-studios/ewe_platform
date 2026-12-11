@@ -372,6 +372,64 @@ async fn retains_the_selected_response_for_each_overlapping_request() {
     assert!(next.exchanges().is_empty());
 }
 
+#[valtron_test]
+async fn held_view_sends_headers_before_releasing_the_body() {
+    use foundation_netio::shared::http::{SimpleHeaders, SimpleResponse};
+    use std::sync::Arc;
+
+    let ctx = Ctx::host();
+    foundation_core::env::install(&ctx, foundation_core::env::system)
+        .expect("install the fixture effects");
+    let mut stub = ServerStub::start(ctx.clone(), None).expect("start the fixture server");
+    stub.register_view(
+        SimpleMethod::GET,
+        "/",
+        |_, _| async {
+            Ok::<_, std::io::Error>(SimpleResponse::new(
+                Status::OK,
+                SimpleHeaders::from([(SimpleHeader::CONTENT_TYPE, vec!["text/plain".into()])]),
+                Arc::from(&b"view payload"[..]),
+            ))
+        },
+        true,
+    )
+    .expect("register the held view");
+
+    let request = PreparedRequestBuilder::get(&format!("{}/", stub.endpoint()))
+        .expect("build the held view request")
+        .build();
+    let client = default_http_client();
+    let mut response = foundation_context::timer::with_timeout(
+        client.send_async(request),
+        Duration::from_secs(3),
+        &ctx,
+    )
+    .await
+    .expect("receive the headers before releasing the view")
+    .expect("read the selected response");
+    assert_eq!(response.get_status(), Status::OK);
+    assert_eq!(
+        response.get_headers_ref().get(&SimpleHeader::CONTENT_TYPE),
+        Some(&vec!["text/plain".to_owned()]),
+    );
+    assert!(matches!(
+        stub.exchanges()[0].selection(),
+        Selection::Pending
+    ));
+
+    let mut body = response.take_async_body();
+    assert!(futures_lite::future::poll_once(body.next()).await.is_none());
+    stub.release_initial_response()
+        .expect("release the held view");
+    let mut received = Vec::new();
+    while let Some(chunk) = body.next().await {
+        received.extend(chunk.expect("read the view body"));
+    }
+    assert_eq!(received, b"view payload");
+    assert_response(&stub.exchanges()[0], "/", 200, b"view payload");
+    stub.shutdown().await.expect("stop the fixture server");
+}
+
 async fn request_body(stub: &ServerStub, path: &str) -> (usize, Vec<u8>) {
     let url = format!("{}{path}", stub.endpoint());
     let response = default_http_client()

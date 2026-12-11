@@ -11,19 +11,27 @@ use std::{
     },
 };
 
-use super::{HelloObservation, HelloProtocol, RemoteHelloProtocol, RemoteObservation};
+use super::{
+    prepared_mobile,
+    server_driver::{IndexRepresentation, RemoteApplication},
+    shared::{self, application::IndexView},
+    HelloObservation, HelloProtocol, PreparationError, PrepareHello, RemoteObservation,
+};
 use foundation_context::Ctx;
 use foundation_core::env as host_env;
 use foundation_tasks::{TaskContext, TaskEnv, TaskError, TaskResult};
 use foundation_testing::http::{HttpResponse, TestHttpServer};
 use foundation_ui_native::tasks::{
     device::ios::{destination_id, Simulator},
+    fixture::{lock_prepared, FixtureTarget},
     NativeBuildEnv,
 };
+use foundation_ui_native::test_infrastructure::ServerStub;
 
 pub(super) struct IosDriver {
     destination: String,
     ctx: TaskContext,
+    artifacts: Option<SimulatorArtifacts>,
     _fixture: Option<SimulatorFixture>,
 }
 
@@ -34,15 +42,28 @@ impl IosDriver {
         Self {
             destination,
             ctx: task_context(),
+            artifacts: None,
             _fixture: None,
         }
     }
 }
 
+impl PrepareHello for IosDriver {
+    async fn prepare(&mut self) -> Result<(), PreparationError> {
+        self.artifacts = Some(SimulatorArtifacts::prepare(&self.ctx).await?);
+        Ok(())
+    }
+}
+
 impl HelloProtocol for IosDriver {
-    async fn open_and_observe(&mut self, _frames: &[u8]) -> HelloObservation {
+    async fn open_and_observe(&mut self) -> HelloObservation {
         let destination = self.destination.clone();
-        let fixture = blocking::unblock(|| prepare_fixture("", "http://127.0.0.1:0/")).await;
+        let fixture = self
+            .artifacts
+            .as_ref()
+            .expect("prepare the iOS fixture")
+            .stage(String::new(), "http://127.0.0.1:0/".into())
+            .await;
         let observation = observe_simulator(&self.ctx, &fixture, &destination)
             .await
             .unwrap_or_else(|error| panic!("{error}"));
@@ -57,21 +78,71 @@ impl SimulatorFixture {
     fn path(&self) -> &Path {
         self.0.as_ref().expect("fixture remains open").path()
     }
+
+    fn preserve(&mut self) {
+        if let Some(fixture) = self.0.take() {
+            let preserved = fixture.keep();
+            eprintln!("Preserved iOS simulator fixture at {}", preserved.display());
+        }
+    }
 }
 
 impl Drop for SimulatorFixture {
     fn drop(&mut self) {
         if std::thread::panicking() {
-            if let Some(fixture) = self.0.take() {
-                let preserved = fixture.keep();
-                eprintln!("Preserved iOS simulator fixture at {}", preserved.display());
-            }
+            self.preserve();
         }
     }
 }
 
-fn prepare_fixture(endpoint: &str, mailbox: &str) -> SimulatorFixture {
-    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+struct SimulatorArtifacts {
+    path: PathBuf,
+    managed: bool,
+}
+
+impl SimulatorArtifacts {
+    async fn prepare(ctx: &TaskContext) -> Result<Self, TaskError> {
+        if let Some(path) = std::env::var_os("EWE_HELLO_IOS_ARTIFACTS").map(PathBuf::from) {
+            return blocking::unblock(move || {
+                if !path.join("EweHelloCore.swift").is_file()
+                    || !path.join("EweCoreFFI.xcframework").is_dir()
+                {
+                    return Err(TaskError::operation(format!(
+                        "Missing EweHelloCore.swift or EweCoreFFI.xcframework in {}",
+                        path.display()
+                    )));
+                }
+                Ok(Self {
+                    path,
+                    managed: false,
+                })
+            })
+            .await;
+        }
+        let path = prepared_mobile::prepare(ctx, FixtureTarget::Ios).await?;
+        Ok(Self {
+            path,
+            managed: true,
+        })
+    }
+
+    async fn stage(&self, endpoint: String, mailbox: String) -> SimulatorFixture {
+        let _lock = if self.managed {
+            Some(
+                lock_prepared(&self.path)
+                    .await
+                    .expect("lock the prepared iOS artifacts"),
+            )
+        } else {
+            None
+        };
+        let path = self.path.clone();
+        blocking::unblock(move || stage_fixture(&path, &endpoint, &mailbox)).await
+    }
+}
+
+fn stage_fixture(artifacts: &Path, endpoint: &str, mailbox: &str) -> SimulatorFixture {
+    let workspace = Path::new(env!("EWE_HELLO_WORKSPACE"));
     let artefacts = workspace.join(".artefacts/hello");
     fs::create_dir_all(&artefacts).expect("create the Hello artefact directory");
     let fixture = tempfile::Builder::new()
@@ -79,7 +150,7 @@ fn prepare_fixture(endpoint: &str, mailbox: &str) -> SimulatorFixture {
         .tempdir_in(artefacts)
         .expect("create the iOS fixture in the worktree");
     let root = fixture.path();
-    prepare_application(&workspace, root);
+    prepare_application(workspace, artifacts, root);
     let project = root.join("FrameHost.xcodeproj");
     let schemes = project.join("xcshareddata/xcschemes");
     fs::create_dir_all(&schemes).expect("create the project schemes directory");
@@ -105,10 +176,12 @@ fn prepare_fixture(endpoint: &str, mailbox: &str) -> SimulatorFixture {
     SimulatorFixture(Some(fixture))
 }
 
-fn prepare_application(workspace: &Path, root: &Path) {
-    let artifacts = std::env::var_os("EWE_HELLO_IOS_ARTIFACTS").map_or_else(
-        || workspace.join(".artefacts/hello/ios-application"),
-        PathBuf::from,
+fn prepare_application(workspace: &Path, artifacts: &Path, root: &Path) {
+    assert!(
+        artifacts.join("EweHelloCore.swift").is_file()
+            && artifacts.join("EweCoreFFI.xcframework").is_dir(),
+        "Missing EweHelloCore.swift or EweCoreFFI.xcframework in {}.",
+        artifacts.display(),
     );
     let package = root.join("EwePackage");
     fs::create_dir_all(package.join(".build-inputs")).expect("create the iOS package staging area");
@@ -121,7 +194,7 @@ fn prepare_application(workspace: &Path, root: &Path) {
         artifacts.join("EweHelloCore.swift"),
         root.join("EweHelloCore.swift"),
     )
-    .expect("prepare the application bindings with app/ios/prepare.sh");
+    .expect("read EweHelloCore.swift from the selected iOS artifact directory");
     for (source, target) in [
         (workspace.join("mobile/ios"), package.join("mobile/ios")),
         (
@@ -139,20 +212,19 @@ fn prepare_application(workspace: &Path, root: &Path) {
     let framework = artifacts
         .join("EweCoreFFI.xcframework")
         .canonicalize()
-        .expect("prepare the simulator framework with app/ios/prepare.sh");
-    let status = Command::new("/bin/ln")
-        .arg("-s")
+        .expect("read EweCoreFFI.xcframework from the selected iOS artifact directory");
+    let status = Command::new("/usr/bin/ditto")
         .arg(framework)
         .arg(package.join(".build-inputs/EweCoreFFI.xcframework"))
         .status()
-        .expect("link the prepared simulator framework");
+        .expect("copy the prepared simulator framework");
     assert!(
         status.success(),
-        "link the prepared simulator framework: {status}"
+        "copy the prepared simulator framework: {status}"
     );
     fs::write(
         root.join("theme.json"),
-        super::shared::hello_theme().native_manifest(),
+        shared::application::hello_theme().native_manifest(),
     )
     .expect("write the shared native theme");
 }
@@ -222,7 +294,7 @@ fn export_attachment(directory: &Path, result: &Path, filter: &str) -> PathBuf {
         .filter(|path| path.file_name().is_some_and(|name| name != "manifest.json"))
         .collect();
     let [observation] = exported.as_slice() else {
-        panic!("expected one rendered text attachment, got {exported:?}");
+        panic!("expected one attachment matching {filter}, got {exported:?}");
     };
     observation.clone()
 }
@@ -240,6 +312,7 @@ struct Greetings {
 
 pub(super) struct RemoteIosDriver {
     ctx: TaskContext,
+    prepared: Option<(String, SimulatorArtifacts)>,
     session: Option<SimulatorSession>,
     _finished_fixture: Option<SimulatorFixture>,
 }
@@ -248,17 +321,20 @@ impl Default for RemoteIosDriver {
     fn default() -> Self {
         Self {
             ctx: task_context(),
+            prepared: None,
             session: None,
             _finished_fixture: None,
         }
     }
 }
 
+type SimulatorRunner = Pin<Box<dyn std::future::Future<Output = TaskResult> + Send>>;
+
 struct SimulatorSession {
     _mailbox: TestHttpServer,
     observations: async_channel::Receiver<Greetings>,
     finished: Arc<AtomicBool>,
-    runner: Pin<Box<dyn std::future::Future<Output = TaskResult> + Send>>,
+    runner: Option<SimulatorRunner>,
     done: Option<async_channel::Sender<()>>,
     fixture: Option<SimulatorFixture>,
 }
@@ -272,11 +348,26 @@ impl Drop for SimulatorSession {
     }
 }
 
-impl RemoteHelloProtocol for RemoteIosDriver {
-    async fn open(&mut self, endpoint: &str) -> RemoteObservation {
-        let destination = std::env::var("EWE_IOS_DESTINATION")
-            .expect("set EWE_IOS_DESTINATION to a simulator destination with an id");
-        destination_id(&destination).expect("include the selected simulator id");
+impl PrepareHello for RemoteIosDriver {
+    async fn prepare(&mut self) -> Result<(), PreparationError> {
+        let destination = std::env::var("EWE_IOS_DESTINATION").map_err(|_| {
+            TaskError::operation("Set EWE_IOS_DESTINATION to a simulator destination with an id")
+        })?;
+        destination_id(&destination)?;
+        let artifacts = SimulatorArtifacts::prepare(&self.ctx).await?;
+        self.prepared = Some((destination, artifacts));
+        Ok(())
+    }
+}
+
+impl RemoteApplication for RemoteIosDriver {
+    async fn configure(server: &ServerStub, index: IndexView) -> IndexRepresentation {
+        shared::register_index(server, index, false);
+        IndexRepresentation::NativeFrame
+    }
+
+    async fn open(&mut self, server: &ServerStub) -> RemoteObservation {
+        let (destination, artifacts) = self.prepared.take().expect("prepare the iOS fixture");
         let finished = Arc::new(AtomicBool::new(false));
         let state = Arc::clone(&finished);
         let (reports, observations) = async_channel::bounded(2);
@@ -308,8 +399,8 @@ impl RemoteHelloProtocol for RemoteIosDriver {
             response
         });
         let address = mailbox.url("");
-        let endpoint = endpoint.to_owned();
-        let fixture = blocking::unblock(move || prepare_fixture(&endpoint, &address)).await;
+        let endpoint = server.endpoint().to_owned();
+        let fixture = artifacts.stage(endpoint, address).await;
         let root = fixture.path();
         let result = root.join("Render.xcresult");
         let simulator = Simulator::new(self.ctx.clone(), destination.clone());
@@ -329,7 +420,7 @@ impl RemoteHelloProtocol for RemoteIosDriver {
             _mailbox: mailbox,
             observations,
             finished,
-            runner,
+            runner: Some(runner),
             done: Some(done),
             fixture: Some(fixture),
         });
@@ -352,7 +443,8 @@ impl RemoteHelloProtocol for RemoteIosDriver {
         }
         session
             .runner
-            .as_mut()
+            .take()
+            .expect("keep the simulator test running after the observation")
             .await
             .expect("complete the iOS simulator test");
         if let Some(output) = std::env::var_os("EWE_HELLO_SERVER_CAPTURES") {
@@ -365,8 +457,8 @@ impl RemoteHelloProtocol for RemoteIosDriver {
                 .path();
             let result = root.join("Render.xcresult");
             for (name, filter) in [
-                ("server-ios-initial.png", "EweServerInitialScreen"),
-                ("server-ios-updated.png", "EweServerUpdatedScreen"),
+                ("server-ios-initial.png", "EweServerInitialScreen_*.png"),
+                ("server-ios-updated.png", "EweServerUpdatedScreen_*.png"),
             ] {
                 let directory = root.join(format!("export-{name}"));
                 let attachment = export_attachment(&directory, &result, filter);
@@ -375,23 +467,41 @@ impl RemoteHelloProtocol for RemoteIosDriver {
         }
         self._finished_fixture = session.fixture.take();
     }
+
+    async fn abort(mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        let Some(mut session) = self.session.take() else {
+            return Ok(());
+        };
+        if let Some(fixture) = session.fixture.as_mut() {
+            fixture.preserve();
+        }
+        if let Some(runner) = session.runner.take() {
+            self.ctx.cancellation().cancel();
+            match runner.await {
+                Ok(()) | Err(TaskError::Cancelled) => {}
+                Err(error) => return Err(error.into()),
+            }
+        }
+        Ok(())
+    }
 }
 
 impl SimulatorSession {
     async fn observe(&mut self) -> RemoteObservation {
-        let runner = &mut self.runner;
+        let runner = self.runner.as_mut().expect("run the iOS simulator test");
         let observations = &self.observations;
-        let observed = futures_lite::future::race(
-            async { observations.recv().await.expect("receive the iOS greeting") },
-            async {
-                runner
-                    .as_mut()
-                    .await
-                    .expect("complete the iOS simulator test");
-                panic!("the iOS runner exited before observing the greeting");
-            },
-        )
+        let outcome = futures_lite::future::race(async { Ok(observations.recv().await) }, async {
+            Err(runner.as_mut().await)
+        })
         .await;
+        let observed = match outcome {
+            Ok(observed) => observed.expect("receive the iOS greeting"),
+            Err(status) => {
+                self.runner = None;
+                status.expect("complete the iOS simulator test");
+                panic!("the iOS runner exited before observing the greeting");
+            }
+        };
         // XCTest keeps a concrete window element. Its identifier can be absent.
         let session = format!(
             "{:?}:{:?}",
@@ -408,10 +518,9 @@ impl SimulatorSession {
 }
 
 fn task_context() -> TaskContext {
-    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let root = Ctx::host();
     host_env::install(&root, host_env::system).expect("install native task effects");
     root.store(TaskEnv::native(&root));
-    root.store(NativeBuildEnv::new(workspace));
+    root.store(NativeBuildEnv::from_workspace());
     TaskContext::new(root)
 }

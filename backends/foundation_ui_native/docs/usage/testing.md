@@ -11,7 +11,12 @@ Call `observe_named` with the accessibility report path and application element 
 The result contains the focused window identifier, named text and bounds, and visible text.
 The screen removes the temporary report after success and failure.
 Call `screenshot_to` with a host path to save a display capture as a PNG file.
-Keep package building, installation, and cleanup in the test driver.
+Keep package building and fixture content in the test driver.
+Use `install_package` and `uninstall_package` for direct package control.
+Use `InstalledPackage::open` and `close` when a package spans several observations.
+Use `with_installed_package` when the package should be removed after the work, including failed installation.
+Use `ReverseForward` when a server-backed app needs a host port mapping across several observations.
+Call `close` to remove that mapping. Use `with_reverse` for a mapping limited to one operation.
 
 The Android Hello acceptance driver uses the normal launcher for embedded content.
 It uses the explicit activity and a `server` extra for server-backed content.
@@ -36,6 +41,27 @@ If the project uses nightly Cargo, it can declare the libraries as artifact depe
 The build script can then generate bindings and package the library after Cargo finishes those dependencies.
 Use a dedicated output directory. The task replaces it with the generated Swift sources and XCFramework.
 
+Use `tasks::fixture::FixtureBuild` to prepare Rust-backed iOS or Android fixtures.
+Pass the Cargo package manifests, an output directory, and the platforms to prepare.
+The task reads package identities from Cargo and module settings from the packages' `uniffi.toml` files.
+Use `--binding-dependency` for each additional package that supplies types to the generated bindings.
+The command prints the generated artifact directories as JavaScript Object Notation (JSON).
+Use `native-task task run native:fixture:prepare --help` for the command options.
+
+Run the iOS Hello cases from the checkout on macOS with Xcode and the simulator runtime installed.
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer
+export EWE_IOS_DESTINATION="platform=iOS Simulator,id=<simulator-id>"
+cargo test --locked --profile uat -p foundation_ui_native --features desktop-test,hello-server \
+  --test hello_spec -- --test-threads=1 ios:: ios_example::
+```
+
+The first applicable Hello case prepares its platform after Cargo builds the test executable.
+Later cases in the same process reuse the generated files.
+The iOS library depends on `foundation_ui_native`. Its build script locates the workspace for fixture preparation.
+Set `EWE_HELLO_IOS_ARTIFACTS` to use a directory with a prepared Swift binding and framework.
+
 ## Observe an iOS application
 
 Use `foundation_ui_native::tasks::device::ios::Simulator` with an injected task context and an Xcode destination.
@@ -49,6 +75,11 @@ It throws when the resource is missing and returns JSON decoding errors to the c
 Use `ApplicationWindow.waitForText` to bind named text and bounds to one application window.
 Use `ApplicationWindow.attach` to save those values with a screenshot of that same window.
 Use a simulator display screenshot only when the test needs the full display, and label it as a display capture.
+
+Both Apple observers use `EweObservationSupport` for shared request types and validation.
+The `ewe_apple_observer_sources` Cargo package exposes the canonical Swift sources to Rust.
+It lets standalone Cargo consumers build the macOS observer without an `ewe_platform` checkout.
+Publish `ewe_apple_observer_sources` before `foundation_ui_native`.
 
 Use `foundation_ui_native::test_infrastructure::ServerStub` as the remote service for an acceptance test.
 Enable the `test-infrastructure` feature on your development dependency. Set the path to your local platform checkout.
