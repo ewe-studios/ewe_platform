@@ -12,13 +12,14 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 | Body copy and separator counts | `browser_body_copy::chromium::reads_prose_and_qualifies_list_separators` | Chromium reports the measured prose and eligible separators. | `.artefacts/inspect/live-current-acceptance.log` and `a34fe4db4`. |
 | Fresh findings after a heading edit | `browser_live_edit::chromium::observes_a_heading_edit_and_replays_the_previous_snapshot` | Chromium clears the live finding after the edit. Replay preserves the first finding. The direct path requests no WebAssembly (Wasm). | `.artefacts/inspect/live-current-acceptance.log` and `a34fe4db4`. |
 | Named browser text, bounds, and image | `named_elements::chromium::observes_named_text_bounds_and_capture_after_a_live_edit` | Chromium keeps the element identity and 240 by 48 pixel bounds through the edit. The image covers the 800 by 600 pixel viewport. | `.artefacts/inspect/live-browser-direct.log` and `.artefacts/inspect/chromium-named-elements.png`. |
-| Package delivery and evaluator fallback | `delivery`, `package_delivery`, and `browser_evaluator_fallback` | Chromium starts both application profiles. Production omits inspection tooling. The JavaScript package works without Wasm. Missing evaluators return unknown and keep the snapshot. | `.artefacts/inspect/live-current-acceptance.log` and `9940e2b0a`. |
+| Package delivery and evaluator fallback | `delivery::chromium::installed_package_imports_independently`, `delivery`, and `browser_evaluator_fallback` | Chromium starts both application profiles. Production omits inspection tooling. The JavaScript package works without Wasm. Missing evaluators return unknown and keep the snapshot. | `.artefacts/inspect/cdp-acceptance-and-benchmark.log` and `9940e2b0a`. |
 | Named desktop text, bounds, and image | `window::gpui` | The macOS observer keeps the same Hello window when the server greeting changes. Both native desktop scenarios pass. | `.artefacts/inspect/live-native-final-direct.log`, `.artefacts/inspect/gpui-live-edit/`, and adapter commit `3f1c456d4`. |
-| Named Android text, bounds, and image | `window::android` | The Android emulator keeps the selected window and bounds when its greeting changes. The image covers the full display. The Rust test reads the live device reports. | `.artefacts/android-inspection/kotlin/`, Kotlin commit `b4fbee2515`, and Rust decoder commit `39bd82ec3`. |
+| Named Android text, bounds, and image | `window::android` | The Android emulator keeps the selected window and bounds when its greeting changes. The image covers the full display. The Rust tests read the device reports. The packaged Gradle observer repeats the same measurements. | `.artefacts/inspect/android-packaged-rust-report.log`, `.artefacts/android-inspection/kotlin/`, Kotlin commit `b4fbee2515`, and Rust decoder commit `39bd82ec3`. |
 | Named iOS text, bounds, and image | `window::ios` | The iPhone 17e simulator is available. The selected-window evidence is pending. | `.artefacts/ios-inspection/` is the expected report directory. |
 
 The [browser suites](../../backends/foundation_inspect/tests/acceptance/mod.rs) drive Chromium through Chrome DevTools Protocol (CDP).
 The [native suite](../../backends/foundation_ui_native/tests/inspection_spec/window.rs) drives the desktop directly and checks saved reports from the mobile tools.
+The local protocol-only refactor also passes all 21 cases. Its module layout remains outside these commits.
 
 ## Recorded inputs
 
@@ -27,8 +28,14 @@ The [native suite](../../backends/foundation_ui_native/tests/inspection_spec/win
 - The Chromium comparison runs identical heading inputs through direct JavaScript and Rust compiled to Wasm. Both fixture sizes match.
 - The shared em-dash examples run in native Rust and Wasm. The browser case measures the input separately.
 
-See core commit `0a9fd9d79` and `.artefacts/inspect/live-wasm-parity.log`.
+See core commit `0a9fd9d79`, acceptance commit `70519d0bb`, and `.artefacts/inspect/live-wasm-parity.log`.
 The standard Cargo check passes for Foundation Inspect, GPUI inspection, and Foundation Mobile inspection.
+
+## Pilot criteria
+
+- Browser capture, edit, and evaluator delivery meet their examples on Chromium.
+- Named native text, bounds, and image capture meet their examples on macOS and the Android emulator.
+- iOS awaits a live report from the retained XCTest window.
 
 ## Open verification
 
