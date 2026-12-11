@@ -17,7 +17,9 @@ use foundation_deployment_cloudflare::deploy::{
 };
 use foundation_deployment_docker::client::DockerClient;
 use foundation_nativeapis::native::vfs::NativeFs;
-use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, OpenMode, VfsFileType};
+use foundation_nativeapis::shared::vfs::{
+    AsyncVfsFile, AsyncVfsFileSystem, OpenMode, SyncFs, VfsFile, VfsFileSystem, VfsFileType,
+};
 use foundation_sandbox_release::preset::{
     resolve_preset, PresetReference, PresetResolutionError, PresetTarget,
 };
@@ -282,10 +284,16 @@ where
     if preset.target != target {
         return Err(PresetDeploymentError::WrongForm);
     }
+    let files = ctx.get::<NativeFs>().ok_or_else(|| {
+        PresetDeploymentError::Artifact(std::io::Error::other(
+            "the native file system is unavailable",
+        ))
+    })?;
     let bundle = match &preset.modules {
         Some(modules) => {
             let archive = modules_archive.ok_or(PresetDeploymentError::MissingModules)?;
             let upload = stage_preset_upload(
+                &files,
                 archive,
                 staging,
                 modules.sha256.clone(),
@@ -310,24 +318,33 @@ where
 }
 
 async fn stage_preset_upload(
+    files: &NativeFs,
     archive: &Path,
     staging: &Path,
     expected_sha256: String,
     maximum: u64,
 ) -> Result<PathBuf, PresetDeploymentError> {
+    let metadata = files
+        .inspect_path_async(archive.to_path_buf())
+        .await
+        .map_err(|error| PresetDeploymentError::Artifact(std::io::Error::other(error.to_string())))?;
+    if !metadata.is_file() {
+        return Err(PresetDeploymentError::Artifact(std::io::Error::other(
+            "the preset modules archive must be a regular file",
+        )));
+    }
     let archive = archive.to_path_buf();
     let upload = staging.join("worker.multipart");
     let output = upload.clone();
+    let files = files.clone();
     let (source, target) = blocking::unblock(move || {
-        if !std::fs::symlink_metadata(&archive)?.is_file() {
-            return Err(std::io::Error::other(
-                "the preset modules archive must be a regular file",
-            ));
-        }
-        Ok::<_, std::io::Error>((
-            std::fs::File::open(&archive)?,
-            std::fs::File::create(&output)?,
-        ))
+        let fs = SyncFs::new(files);
+        let archive = archive.to_string_lossy().into_owned();
+        let output = output.to_string_lossy().into_owned();
+        let _ = fs.remove(&output);
+        let source = fs.open(&archive, OpenMode::Read).map_err(vfs_io_error)?;
+        let target = fs.create(&output, 0o600).map_err(vfs_io_error)?;
+        Ok::<_, std::io::Error>((VfsReader::new(source), VfsWriter::new(target)))
     })
     .await
     .map_err(PresetDeploymentError::Artifact)?;
@@ -335,6 +352,55 @@ async fn stage_preset_upload(
         .await
         .map_err(PresetDeploymentError::Artifact)?;
     Ok(upload)
+}
+
+/// Converts a virtual file system error to an input/output error.
+fn vfs_io_error(error: impl std::fmt::Display) -> std::io::Error {
+    std::io::Error::other(error.to_string())
+}
+
+/// A synchronous reader over a virtual file system file.
+struct VfsReader<F: VfsFile> {
+    file: F,
+    offset: u64,
+}
+
+impl<F: VfsFile> VfsReader<F> {
+    fn new(file: F) -> Self {
+        Self { file, offset: 0 }
+    }
+}
+
+impl<F: VfsFile> std::io::Read for VfsReader<F> {
+    fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+        let read = self.file.read_at(buffer, self.offset).map_err(vfs_io_error)?;
+        self.offset = self.offset.saturating_add(read as u64);
+        Ok(read)
+    }
+}
+
+/// A synchronous writer over a virtual file system file.
+struct VfsWriter<F: VfsFile> {
+    file: F,
+    offset: u64,
+}
+
+impl<F: VfsFile> VfsWriter<F> {
+    fn new(file: F) -> Self {
+        Self { file, offset: 0 }
+    }
+}
+
+impl<F: VfsFile> std::io::Write for VfsWriter<F> {
+    fn write(&mut self, buffer: &[u8]) -> std::io::Result<usize> {
+        let written = self.file.write_at(buffer, self.offset).map_err(vfs_io_error)?;
+        self.offset = self.offset.saturating_add(written as u64);
+        Ok(written)
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.file.sync_data().map_err(vfs_io_error)
+    }
 }
 
 struct CloudflareProjectAuthority<'a> {
