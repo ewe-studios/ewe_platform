@@ -276,10 +276,8 @@ async fn provision(
             .ok_or_else(|| {
                 std::io::Error::other("SANDBOX_TOKEN is required without --with-cf-access")
             })?;
-        let files = super::hosts::host_files(ctx).await?;
-        crate::host_client::https::register_cloudflare_token_host(
+        super::hosts::register_cloudflare_with_token(
             ctx.clone(),
-            files,
             name,
             endpoint.clone(),
             token,

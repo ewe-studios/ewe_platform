@@ -19,8 +19,8 @@ use crate::host_client::{
     NativeHttpsRegistration,
 };
 use crate::host_client::{
-    FileHostCredentials, FileHostRegistry, HostEndpoint, HostName, HostRegistry, HostSession,
-    HostTransport, NamedHostClient, NamedHostError, NamedHostServices, RegisteredHost,
+    FileHostCredentials, FileHostRegistry, HostEndpoint, HostName, HostSession, HostTransport,
+    NamedHostClient, NamedHostError, NamedHostServices, RegisteredHost,
 };
 use crate::project_deploy::{connect_cloudflare_host, tasks::read_private_token};
 use crate::shared::host::SandboxHost;
@@ -601,6 +601,35 @@ pub(super) async fn register_cloudflare(
     #[cfg(not(feature = "native-lan"))]
     {
         let _ = (ctx, with_cf_access, token_file, limits);
+        Err(NamedHostError::AccessEnrollmentRequired)
+    }
+}
+
+/// Register a Cloudflare control plane with its bearer token.
+///
+/// This is the default path. It makes no Cloudflare Access request.
+///
+/// # Errors
+/// Returns an error when this build cannot store a host credential, or when the
+/// endpoint or token fails verification.
+pub(super) async fn register_cloudflare_with_token(
+    ctx: Ctx,
+    name: HostName,
+    endpoint: String,
+    token: crate::shared::Secret,
+    limits: SandboxLimits,
+) -> Result<RegisteredHost, NamedHostError> {
+    #[cfg(feature = "native-lan")]
+    {
+        let files = host_files(&ctx).await?;
+        crate::host_client::https::register_cloudflare_token_host(
+            ctx, files, name, endpoint, token, limits,
+        )
+        .await
+    }
+    #[cfg(not(feature = "native-lan"))]
+    {
+        let _ = (ctx, name, endpoint, token, limits);
         Err(NamedHostError::AccessEnrollmentRequired)
     }
 }
