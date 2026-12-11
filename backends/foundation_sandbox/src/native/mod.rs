@@ -13,6 +13,14 @@ pub mod artifacts;
 #[cfg(feature = "firecracker")]
 pub mod firecracker;
 
+#[cfg(any(
+    all(unix, feature = "control"),
+    feature = "docker",
+    all(any(target_os = "linux", target_os = "macos"), feature = "libkrun"),
+    all(target_os = "linux", feature = "firecracker")
+))]
+mod driver_files;
+
 /// The Firecracker guest network (spec 92, feature 02, task T11).
 ///
 /// It is a host boundary, like [`host`]: it runs the user-space stack on the frame
@@ -36,11 +44,15 @@ pub mod deploy;
 #[cfg(any(feature = "artifacts", all(unix, feature = "control")))]
 mod publication;
 
-/// The real host file system behind `HostFs`.
+/// Native host configuration, process and socket access.
 pub mod host;
 
 /// Select the local operator facilities supported by the host.
 pub mod operator;
+
+/// Build and transfer a client-owned workload to a registered host.
+#[cfg(feature = "workload-client")]
+pub mod workload;
 
 /// The tools for a local or remote execution host.
 #[cfg(feature = "installer-runtime")]
@@ -76,13 +88,31 @@ pub mod platform;
 #[cfg(feature = "control")]
 pub mod connect;
 
+#[cfg(all(
+    unix,
+    any(feature = "control", all(target_os = "linux", feature = "slave"))
+))]
+mod unix_socket;
+
 /// The `SandboxService` server on a Unix domain socket or TCP (feature 06).
 #[cfg(feature = "control")]
 pub mod serve;
 
+/// Stage and verify a native workload upload.
+#[cfg(feature = "workload-delivery")]
+pub mod workload_receive;
+
+/// Private control plane diagnostics.
+#[cfg(feature = "control")]
+pub mod diagnostics;
+
 /// Managed identity and client enrollment for native HTTPS.
 #[cfg(feature = "native-lan")]
 pub mod enrollment;
+
+/// Same-account discovery and credentials for managed network listeners.
+#[cfg(feature = "native-lan")]
+pub mod local_tls;
 
 /// The slave: the engine that serves `SlaveService` in the guest. It is a Linux
 /// program: process control, signals and the PID 1 duties have no meaning on
@@ -96,3 +126,32 @@ mod rpc_auth;
 /// The named Linux host slave driver.
 #[cfg(all(target_os = "linux", feature = "control"))]
 pub mod host_slave;
+
+/// An optional guest setting which older slave executables can ignore.
+pub const SLAVE_LOG_LEVEL_ENV: &str = "EWE_SANDBOX_SLAVE_LOG_LEVEL";
+
+/// The log level passed to a newly launched slave.
+#[derive(Clone, Copy, Debug)]
+pub struct SlaveLogLevel(pub tracing::level_filters::LevelFilter);
+
+impl Default for SlaveLogLevel {
+    fn default() -> Self {
+        Self(tracing::level_filters::LevelFilter::DEBUG)
+    }
+}
+
+impl SlaveLogLevel {
+    /// Read the requested launch setting from the host context.
+    #[must_use]
+    pub fn from_ctx(ctx: &foundation_context::Ctx) -> Self {
+        ctx.get::<Self>().map_or_else(Self::default, |level| *level)
+    }
+}
+
+/// The native `WireGuard` host adapter.
+#[cfg(all(unix, feature = "native-wireguard"))]
+pub mod wireguard;
+
+/// The account-scoped control endpoint on Windows.
+#[cfg(all(windows, feature = "control"))]
+pub mod windows_pipe;

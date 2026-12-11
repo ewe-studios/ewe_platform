@@ -77,7 +77,7 @@ pub struct BufRing {
     entries: u16,
     /// `entries - 1`; `entries` is always a power of two.
     mask: u16,
-    buf_size: usize,
+    buf_size: u32,
     bgid: u16,
     /// Producer-side tail. The kernel reads the published tail from the ring;
     /// this mutex serialises the read-modify-write of (entry, tail) across the
@@ -113,7 +113,7 @@ impl std::fmt::Debug for BufRing {
             .field("bgid", &self.bgid)
             .field("entries", &self.entries)
             .field("buf_size", &self.buf_size)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -150,24 +150,25 @@ impl BufRing {
         let ring_bytes = entries as usize * std::mem::size_of::<IoUringBuf>();
         let ring_layout = Layout::from_size_align(ring_bytes.max(PAGE), PAGE)
             .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
+        let buffers_bytes = usize::from(entries).checked_mul(buf_size).ok_or_else(|| {
+            io::Error::new(io::ErrorKind::InvalidInput, "buffer space is too large")
+        })?;
+        let kernel_buf_size =
+            u32::try_from(buf_size).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
+        let buffers_layout = Layout::from_size_align(buffers_bytes, PAGE)
+            .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
         // SAFETY: `ring_layout` has non-zero size.
         let ring = NonNull::new(unsafe { alloc_zeroed(ring_layout) })
             .ok_or_else(|| io::Error::new(io::ErrorKind::OutOfMemory, "buffer ring allocation"))?;
 
-        let buffers_bytes = entries as usize * buf_size;
-        let buffers_layout = Layout::from_size_align(buffers_bytes, PAGE)
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
         // SAFETY: `buffers_layout` has non-zero size.
-        let buffers = match NonNull::new(unsafe { alloc_zeroed(buffers_layout) }) {
-            Some(p) => p,
-            None => {
-                // SAFETY: `ring` came from `alloc_zeroed` with `ring_layout`.
-                unsafe { dealloc(ring.as_ptr(), ring_layout) };
-                return Err(io::Error::new(
-                    io::ErrorKind::OutOfMemory,
-                    "buffer space allocation",
-                ));
-            }
+        let Some(buffers) = NonNull::new(unsafe { alloc_zeroed(buffers_layout) }) else {
+            // SAFETY: `ring` came from `alloc_zeroed` with `ring_layout`.
+            unsafe { dealloc(ring.as_ptr(), ring_layout) };
+            return Err(io::Error::new(
+                io::ErrorKind::OutOfMemory,
+                "buffer space allocation",
+            ));
         };
 
         Ok(Self {
@@ -177,7 +178,7 @@ impl BufRing {
             buffers_layout,
             entries,
             mask: entries - 1,
-            buf_size,
+            buf_size: kernel_buf_size,
             bgid,
             tail: Mutex::new(0),
             recycles: AtomicU64::new(0),
@@ -197,12 +198,12 @@ impl BufRing {
 
     /// The size of each buffer.
     pub fn buf_size(&self) -> usize {
-        self.buf_size
+        self.buf_size as usize
     }
 
     /// WHY: the kernel can only select from a ring it knows about.
     ///
-    /// WHAT: register this ring with `submitter`'s io_uring instance and publish
+    /// WHAT: register this ring with `submitter`'s `io_uring` instance and publish
     /// every buffer into it.
     ///
     /// HOW: `IORING_REGISTER_PBUF_RING`, then publish all `entries` buffer ids.
@@ -305,7 +306,7 @@ impl BufRing {
     /// `bid` must be less than `entries`, and the caller must hold exclusive
     /// rights to that buffer id (i.e. it is not currently published).
     unsafe fn buf_ptr(&self, bid: u16) -> *const u8 {
-        self.buffers.as_ptr().add(bid as usize * self.buf_size)
+        self.buffers.as_ptr().add(bid as usize * self.buf_size())
     }
 
     /// Write the ring entry at slot `tail & mask` describing buffer `bid`.
@@ -314,11 +315,13 @@ impl BufRing {
     /// The caller must hold the tail mutex, and `bid` must be in range. Only
     /// `addr`/`len`/`bid` are written: entry 0's `resv` field aliases the ring's
     /// `tail`, and writing it would corrupt the ring.
+    // The ring allocation is page-aligned and the kernel layout aligns this field.
+    #[allow(clippy::cast_ptr_alignment)]
     unsafe fn write_entry(&self, tail: u16, bid: u16) {
         let slot = (tail & self.mask) as usize;
         let entry = self.ring.as_ptr().cast::<IoUringBuf>().add(slot);
         (&raw mut (*entry).addr).write(self.buf_ptr(bid) as u64);
-        (&raw mut (*entry).len).write(self.buf_size as u32);
+        (&raw mut (*entry).len).write(self.buf_size);
         (&raw mut (*entry).bid).write(bid);
     }
 
@@ -327,6 +330,8 @@ impl BufRing {
     /// # Safety
     /// The caller must hold the tail mutex and have written every entry up to
     /// `tail` first; the `Release` store is what makes those writes visible.
+    // The ring allocation is page-aligned and the kernel layout aligns this field.
+    #[allow(clippy::cast_ptr_alignment)]
     unsafe fn store_tail(&self, tail: u16) {
         let ptr = self.ring.as_ptr().add(TAIL_OFFSET).cast::<AtomicU16>();
         (*ptr).store(tail, Ordering::Release);
@@ -336,6 +341,8 @@ impl BufRing {
     ///
     /// # Panics
     /// Never panics.
+    // The ring allocation is page-aligned and the kernel layout aligns this field.
+    #[allow(clippy::cast_ptr_alignment)]
     pub fn published_tail(&self) -> u16 {
         // SAFETY: `TAIL_OFFSET` is within the ring allocation and the field is
         // only ever accessed atomically.
@@ -386,7 +393,7 @@ impl ProvidedBuf {
     ) -> Self {
         debug_assert!(bid < ring.entries, "buffer id {bid} out of range");
         debug_assert!(
-            len <= ring.buf_size,
+            len <= ring.buf_size(),
             "completion length {len} exceeds buffer size"
         );
         ring.held.fetch_add(1, Ordering::AcqRel);
@@ -394,6 +401,7 @@ impl ProvidedBuf {
     }
 
     /// The buffer id, for diagnostics.
+    #[must_use]
     pub fn id(&self) -> u16 {
         self.bid
     }
@@ -421,7 +429,7 @@ impl std::fmt::Debug for ProvidedBuf {
         f.debug_struct("ProvidedBuf")
             .field("bid", &self.bid)
             .field("len", &self.len)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 

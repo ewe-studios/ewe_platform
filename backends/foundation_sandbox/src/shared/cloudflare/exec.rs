@@ -13,10 +13,11 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::task::{Context, Poll};
 
+use foundation_connectrpc::{Code, ConnectError, EndStreamResponse};
 use foundation_errstacks::ErrorTrace;
 use futures::{Stream, StreamExt};
 
-use crate::shared::cloudflare::{port_fetch_error, ContainerApi, PortRequest, ServiceBinding};
+use crate::shared::cloudflare::{ContainerApi, PortRequest, ServiceBinding, port_fetch_error};
 use crate::shared::container::PortResponse;
 use crate::shared::driver::SlaveEndpoint;
 use crate::shared::error::{SandboxError, SandboxResult};
@@ -194,7 +195,7 @@ impl DirectExecFileCalls {
                     return Err(ErrorTrace::new(SandboxError::InvalidSpec {
                         field: "endpoint".to_string(),
                         reason: format!("the direct caller does not reach {other:?}"),
-                    }))
+                    }));
                 }
             };
             if response.status != 200 {
@@ -282,7 +283,7 @@ impl ExecFileCalls for DirectExecFileCalls {
                         op: "exec request".to_string(),
                         message: error.to_string(),
                     }))
-                })
+                });
             }
         };
         let stream = self.stream::<ExecEventMsg>(EXEC_PATH, &body);
@@ -301,13 +302,25 @@ impl ExecFileCalls for DirectExecFileCalls {
                         op: "file read request".to_string(),
                         message: error.to_string(),
                     }))
-                })
+                });
             }
         };
         let stream = self.stream::<FileChunk>(FILE_READ_PATH, &body);
         Box::pin(async move {
             let stream = stream.await?;
             Ok(stream as FileChunkStream)
+        })
+    }
+
+    fn start_workload_program(&self, request: ExecRequest) -> BoxFuture<'_, SandboxResult<()>> {
+        Box::pin(async move {
+            let _: crate::shared::rpc::messages::Empty = self
+                .unary(
+                    crate::shared::rpc::slave::procedure::START_WORKLOAD_PROGRAM,
+                    &request,
+                )
+                .await?;
+            Ok(())
         })
     }
 
@@ -463,24 +476,7 @@ impl Stream for ConnectFrames {
                     }
                     if flags & 0x02 != 0 {
                         this.ended = true;
-                        let error = serde_json::from_slice::<serde_json::Value>(&payload)
-                            .ok()
-                            .and_then(|value| {
-                                value
-                                    .get("error")
-                                    .and_then(|error| error.get("message"))
-                                    .and_then(serde_json::Value::as_str)
-                                    .map(str::to_string)
-                            });
-                        return match error {
-                            Some(message) => {
-                                Poll::Ready(Some(Err(ErrorTrace::new(SandboxError::Rpc {
-                                    code: "unknown".to_string(),
-                                    message,
-                                }))))
-                            }
-                            None => Poll::Ready(None),
-                        };
+                        return Poll::Ready(decode_terminal_error(&payload).map(Err));
                     }
                     return match serde_json::from_slice::<serde_json::Value>(&payload) {
                         Ok(value) => Poll::Ready(Some(Ok(value))),
@@ -502,4 +498,24 @@ impl Stream for ConnectFrames {
             }
         }
     }
+}
+
+/// Restores the status and structured sandbox detail from a Connect terminal frame.
+fn decode_terminal_error(payload: &[u8]) -> Option<ErrorTrace<SandboxError>> {
+    let response = match serde_json::from_slice::<EndStreamResponse>(payload) {
+        Ok(response) => response,
+        Err(error) => {
+            return Some(ErrorTrace::new(SandboxError::Io {
+                op: "connect end stream".to_string(),
+                message: error.to_string(),
+            }));
+        }
+    };
+    let wire = response.error?;
+    let code = Code::from_str(&wire.code).unwrap_or(Code::Unknown);
+    let mut error = ConnectError::wire(code, wire.message.unwrap_or_default());
+    for detail in wire.details.unwrap_or_default() {
+        error.add_detail(detail.to_detail());
+    }
+    Some(SandboxError::from_connect(&error).into())
 }

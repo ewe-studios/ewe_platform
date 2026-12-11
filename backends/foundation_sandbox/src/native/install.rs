@@ -6,7 +6,13 @@ pub mod artifact;
 mod system;
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(any(
+    target_os = "linux",
+    target_os = "macos",
+    all(unix, feature = "images")
+))]
+use std::path::PathBuf;
 
 use foundation_tasks::{OutputStream, TaskContext, TaskEnv};
 
@@ -35,7 +41,7 @@ pub enum InstallDriver {
 }
 
 /// Options for installing tools on the current host.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LocalInstall {
     /// Driver to prepare. The default uses the current host.
     pub driver: Option<InstallDriver>,
@@ -43,6 +49,9 @@ pub struct LocalInstall {
     pub check: bool,
     /// Include the AMD64 Ubuntu Firecracker build tools.
     pub build_tools: bool,
+    /// A staged release catalog and its adjacent artifacts.
+    #[cfg(all(unix, feature = "images"))]
+    pub release_catalog: Option<PathBuf>,
 }
 
 /// Install on the current host or check an existing execution host.
@@ -77,7 +86,14 @@ pub async fn run(task: &TaskContext, request: InstallRequest) -> InstallResult {
         InstallRequest::Local(args) => {
             #[cfg(any(target_os = "linux", target_os = "macos"))]
             {
-                local(task, &args).await
+                local(task, &args).await?;
+                #[cfg(feature = "native-lan")]
+                if !args.check {
+                    super::local_tls::provision(task.context())
+                        .await
+                        .map_err(|error| failure(error.to_string()))?;
+                }
+                Ok(())
             }
             #[cfg(not(any(target_os = "linux", target_os = "macos")))]
             {
@@ -130,43 +146,42 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
 
     let ctx = task.context();
 
-    let (arch, selected, driver) = install_driver(*args)?;
+    let (arch, selected, driver) = install_driver(args.driver, args.build_tools)?;
     message(
         task,
         format!("Execution host {} {}", std::env::consts::OS, arch.as_str()),
     )
     .await?;
     let mut host = SandboxHost::from_ctx(ctx)?;
-    let tools_dir = host.config.cache_dir.join("tools");
-    host.fs.create_dir_all(&tools_dir, 0o700)?;
-    let lock_path = tools_dir.join(".lock");
-    if !host.fs.exists(&lock_path) {
-        host.fs.write(&lock_path, b"")?;
-    }
-    let lock = host.fs.lock_exclusive(&lock_path)?;
-    let stage = host.fs.canonicalize(&tools_dir)?.join(".install");
-    host.fs.remove_dir_all(&stage)?;
-    host.fs.create_dir_all(&stage, 0o700)?;
+    let (files, _lock, stage) = stage_install(ctx, host.config.cache_dir.join("tools")).await?;
     let tools = system::SystemTools::discover();
 
-    let result = async {
+    async {
         let scoped = ctx.fork();
+        scoped.store(files.clone());
         let mut config = (*host.config).clone();
         let mut errors = Vec::new();
         #[cfg(target_os = "linux")]
         if selected == InstallDriver::Firecracker {
-            if !args.check {
-                match install_firecracker(task, &host, &stage, arch).await {
-                    Ok(path) => config.firecracker_path = Some(path),
-                    Err(error) => errors.push(error.to_string()),
-                }
-            }
-            if let Err(error) = system::linux_dependencies(task, &host, &stage, &tools, args.build_tools, args.check).await {
+            errors.extend(
+                prepare_firecracker(task, &scoped, &host, &stage, arch, args.check, &mut config)
+                    .await?,
+            );
+            if let Err(error) = system::linux_dependencies(
+                task,
+                &host,
+                &stage,
+                &tools,
+                args.build_tools,
+                args.check,
+            )
+            .await
+            {
                 errors.push(error.to_string());
             }
         }
         if !args.check {
-            match install_guest(task, &host, &stage, arch).await {
+            match install_guest(task, &files, &host, &stage, arch).await {
                 Ok(Some(path)) if config.slave_path.is_none() => config.slave_path = Some(path),
                 Ok(_) => {}
                 Err(error) => errors.push(error.to_string()),
@@ -175,51 +190,183 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
         host.config = Arc::new(config);
         scoped.store(host.clone());
         #[cfg(target_os = "macos")]
-        if selected == InstallDriver::Krun && !args.check {
-            let before = driver.probe(scoped.clone()).await;
-            if before.checks.iter().any(|check| check.name == "libkrun" && !check.ok) {
-                let result = if let Some(brew) = tools.find("brew") {
-                    tools.run(task, &host, &stage, brew, vec!["install".into(), "libkrun".into()]).await.map(|_| ())
-                } else {
-                    Err(failure("install Homebrew, then retry to install its libkrun package"))
-                };
-                if let Err(error) = result {
-                    errors.push(error.to_string());
-                }
-            }
-        }
-        #[cfg(target_os = "macos")]
-        if let Some(path) = host.config.krun_runner_path.as_ref().filter(|_| selected == InstallDriver::Krun) {
-            let args = vec!["--verify".into(), "--strict".into(), path.display().to_string()];
-            if let Err(error) = tools.run(task, &host, &stage, "/usr/bin/codesign".into(), args).await {
-                errors.push(format!("the libkrun runner signature is invalid. Install the signed package. {error}"));
-            }
+        if selected == InstallDriver::Krun {
+            errors.extend(
+                prepare_krun(
+                    task,
+                    &host,
+                    &stage,
+                    &tools,
+                    args.check,
+                    driver.as_ref(),
+                    &scoped,
+                )
+                .await,
+            );
         }
         let report = driver.probe(scoped).await;
         print_report(task, &report).await?;
         #[cfg(target_os = "linux")]
         if selected == InstallDriver::Firecracker {
-            probe_firecracker_network(task, &host, &stage, &tools, &mut errors).await?;
+            probe_firecracker_network(task, &files, &host, &stage, &tools, &mut errors).await?;
+        }
+        #[cfg(feature = "images")]
+        if !args.check && (selected != InstallDriver::Docker || args.release_catalog.is_some()) {
+            if let Err(error) = install_release_artifacts(task, &host, args, selected).await {
+                errors.push(error.to_string());
+            }
         }
         if !report.usable {
-            errors.push(format!("the {} driver has missing requirements", report.driver));
+            errors.push(format!(
+                "the {} driver has missing requirements",
+                report.driver
+            ));
         }
         if errors.is_empty() {
             return Ok(());
         }
         Err(failure(errors.join("\n")))
-    }.await;
-    let cleanup = host.fs.remove_dir_all(&stage);
-    drop(lock);
-    result?;
-    cleanup?;
-    Ok(())
+    }
+    .await
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+async fn stage_install(
+    ctx: &foundation_context::Ctx,
+    tools_dir: PathBuf,
+) -> InstallResult<(
+    foundation_nativeapis::native::vfs::NativeFs,
+    foundation_nativeapis::native::vfs::native_fs::NativeFileLock,
+    PathBuf,
+)> {
+    use foundation_context::env::EntropySourceExt as _;
+
+    let files = super::driver_files::files(ctx)?;
+    files
+        .create_directory_tree_async(tools_dir.clone(), 0o700)
+        .await?;
+    let lock = files
+        .try_owned_lock_path_async(tools_dir.join(".lock"))
+        .await?
+        .ok_or_else(|| failure("another installer holds the tools lock"))?;
+    let suffix: [u8; 16] = ctx.require_env()?.entropy().fill_new()?;
+    let stage = files
+        .canonicalize_path_async(tools_dir)
+        .await?
+        .join(format!(".install-{:032x}", u128::from_be_bytes(suffix)));
+    let staging = files
+        .create_staging_directory_async(stage.clone(), 0o700)
+        .await?;
+    let files = files.with_staging_lifetime(&staging);
+    Ok((files, lock, stage))
+}
+
+#[cfg(target_os = "macos")]
+async fn prepare_krun(
+    task: &TaskContext,
+    host: &SandboxHost,
+    stage: &Path,
+    tools: &system::SystemTools,
+    check: bool,
+    driver: &dyn crate::shared::driver::SandboxDriver,
+    ctx: &foundation_context::Ctx,
+) -> Vec<String> {
+    let mut errors = Vec::new();
+    if !check {
+        let before = driver.probe(ctx.clone()).await;
+        if before
+            .checks
+            .iter()
+            .any(|check| check.name == "libkrun" && !check.ok)
+        {
+            let result = if let Some(brew) = tools.find("brew") {
+                tools
+                    .run(
+                        task,
+                        host,
+                        stage,
+                        brew,
+                        vec!["install".into(), "libkrun".into()],
+                    )
+                    .await
+                    .map(|_| ())
+            } else {
+                Err(failure(
+                    "install Homebrew, then retry to install its libkrun package",
+                ))
+            };
+            if let Err(error) = result {
+                errors.push(error.to_string());
+            }
+        }
+    }
+    if let Some(path) = &host.config.krun_runner_path {
+        let args = vec![
+            "--verify".into(),
+            "--strict".into(),
+            path.display().to_string(),
+        ];
+        if let Err(error) = tools
+            .run(task, host, stage, "/usr/bin/codesign".into(), args)
+            .await
+        {
+            errors.push(format!(
+                "the libkrun runner signature is invalid. Install the signed package. {error}"
+            ));
+        }
+    }
+    errors
+}
+
+#[cfg(all(feature = "images", any(target_os = "linux", target_os = "macos")))]
+async fn install_release_artifacts(
+    task: &TaskContext,
+    host: &SandboxHost,
+    args: &LocalInstall,
+    selected: InstallDriver,
+) -> InstallResult {
+    use crate::native::artifacts::{
+        kernelfile::KernelDriver, release::ReleaseSource, ArtifactStore,
+    };
+
+    let release_tag = option_env!("FOUNDATION_SANDBOX_RELEASE_TAG");
+    let Some(source) = args
+        .release_catalog
+        .clone()
+        .map(ReleaseSource::Staged)
+        .or_else(|| release_tag.map(|tag| ReleaseSource::Published(tag.to_owned())))
+    else {
+        return Ok(());
+    };
+    let store = ArtifactStore::new(task.context().clone(), host.config.cache_dir.clone());
+    let drivers = match (selected, args.driver) {
+        (InstallDriver::Firecracker, None) if cfg!(feature = "libkrun") => {
+            &[KernelDriver::Firecracker, KernelDriver::Libkrun][..]
+        }
+        (InstallDriver::Firecracker, _) => &[KernelDriver::Firecracker][..],
+        (InstallDriver::Krun, _) => &[KernelDriver::Libkrun][..],
+        (InstallDriver::Docker, _) => {
+            store.cache_release_catalog(&source, release_tag).await?;
+            return message(task, "ok: verified and cached the sandbox release catalog").await;
+        }
+    };
+    store.install_release(&source, release_tag, drivers).await?;
+    message(
+        task,
+        "ok: verified and installed the released guest and kernel assets",
+    )
+    .await
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn install_driver(
-    args: LocalInstall,
-) -> InstallResult<(GuestArch, InstallDriver, Box<dyn crate::shared::driver::SandboxDriver>)> {
+    driver: Option<InstallDriver>,
+    build_tools: bool,
+) -> InstallResult<(
+    GuestArch,
+    InstallDriver,
+    Box<dyn crate::shared::driver::SandboxDriver>,
+)> {
     let arch = match std::env::consts::ARCH {
         "aarch64" => GuestArch::Aarch64,
         "x86_64" if cfg!(target_os = "linux") => GuestArch::X86_64,
@@ -230,12 +377,12 @@ fn install_driver(
             )));
         }
     };
-    let selected = args.driver.unwrap_or(if cfg!(target_os = "macos") {
+    let selected = driver.unwrap_or(if cfg!(target_os = "macos") {
         InstallDriver::Krun
     } else {
         InstallDriver::Firecracker
     });
-    if args.build_tools && (selected != InstallDriver::Firecracker || arch != GuestArch::X86_64) {
+    if build_tools && (selected != InstallDriver::Firecracker || arch != GuestArch::X86_64) {
         return Err(failure("Firecracker build tools require AMD64 Linux"));
     }
     let driver: Box<dyn crate::shared::driver::SandboxDriver> = match selected {
@@ -264,12 +411,13 @@ fn install_driver(
 #[cfg(target_os = "linux")]
 async fn probe_firecracker_network(
     task: &TaskContext,
+    files: &foundation_nativeapis::native::vfs::NativeFs,
     host: &SandboxHost,
     stage: &Path,
     tools: &system::SystemTools,
     errors: &mut Vec<String>,
 ) -> InstallResult {
-    let tun = host.fs.is_openable_read_write(Path::new("/dev/net/tun"));
+    let tun = super::driver_files::device_is_openable(files, "/dev/net/tun").await;
     if tun {
         message(task, "ok: can open /dev/net/tun").await?;
     } else {
@@ -283,50 +431,139 @@ async fn probe_firecracker_network(
         {
             errors.push(format!("private user and network namespace check failed. Check the host namespace policy. {error}"));
         } else {
-            message(task, "ok: can create a private network and attach a TAP device").await?;
+            message(
+                task,
+                "ok: can create a private network and attach a TAP device",
+            )
+            .await?;
         }
     } else {
-        errors.push("cannot find the Firecracker network helper. Install the matching Linux host package.".to_string());
+        errors.push(
+            "cannot find the Firecracker network helper. Install the matching Linux host package."
+                .to_string(),
+        );
     }
     Ok(())
 }
 
 #[cfg(target_os = "linux")]
-async fn install_firecracker(
+async fn prepare_firecracker(
     task: &TaskContext,
+    ctx: &foundation_context::Ctx,
     host: &SandboxHost,
     stage: &Path,
     arch: GuestArch,
+    check: bool,
+    config: &mut crate::shared::host::HostConfig,
+) -> InstallResult<Vec<String>> {
+    let mut errors = Vec::new();
+    #[cfg(feature = "firecracker")]
+    let linked = ctx.get::<crate::native::firecracker::linked::LinkedRuntime>();
+    #[cfg(not(feature = "firecracker"))]
+    let linked: Option<()> = None;
+    if !check && linked.is_none() {
+        match install_firecracker(task, ctx, host, stage, arch, FirecrackerExecutable::Monitor)
+            .await
+        {
+            Ok(path) => config.firecracker_path = Some(path),
+            Err(error) => errors.push(error.to_string()),
+        }
+    }
+    #[cfg(feature = "firecracker")]
+    if let Some(linked) = linked {
+        message(task, format!("ok: linked Firecracker {}", linked.version)).await?;
+        if let Err(error) = install_linked_jailer(task, ctx, host, stage, arch, check).await {
+            errors.push(error.to_string());
+        }
+    }
+    Ok(errors)
+}
+
+#[cfg(all(target_os = "linux", feature = "firecracker"))]
+async fn install_linked_jailer(
+    task: &TaskContext,
+    ctx: &foundation_context::Ctx,
+    host: &SandboxHost,
+    stage: &Path,
+    arch: GuestArch,
+    check: bool,
+) -> InstallResult {
+    if !check {
+        install_firecracker(task, ctx, host, stage, arch, FirecrackerExecutable::Jailer).await?;
+        return Ok(());
+    }
+    let files = super::driver_files::files(ctx)?;
+    let path = host.config.cache_dir.join("tools/jailer");
+    let release = artifact::firecracker_release(arch);
+    if !artifact::matches_executable(&files, &path, release.jailer_sha256).await? {
+        return Err(
+            std::io::Error::other("the matching Firecracker jailer is missing or invalid").into(),
+        );
+    }
+    message(
+        task,
+        format!("ok: verified Firecracker jailer at {}", path.display()),
+    )
+    .await
+}
+
+#[cfg(target_os = "linux")]
+enum FirecrackerExecutable {
+    Monitor,
+    #[cfg(feature = "firecracker")]
+    Jailer,
+}
+
+#[cfg(target_os = "linux")]
+async fn install_firecracker(
+    task: &TaskContext,
+    ctx: &foundation_context::Ctx,
+    host: &SandboxHost,
+    stage: &Path,
+    arch: GuestArch,
+    executable: FirecrackerExecutable,
 ) -> InstallResult<PathBuf> {
     use crate::native::artifacts::{ArtifactKind, ArtifactSpec, ArtifactStore};
-    use flate2::read::GzDecoder;
+    let files = super::driver_files::files(ctx)?;
 
     let selected = artifact::firecracker_release(arch);
-    let path = managed_firecracker(&host.config.cache_dir);
-    if artifact::matches_executable(host.fs.as_ref(), &path, selected.executable_sha256)? {
+    let (program, description, path, checksum) = match executable {
+        FirecrackerExecutable::Monitor => (
+            "firecracker",
+            "Firecracker",
+            managed_firecracker(&host.config.cache_dir),
+            selected.executable_sha256,
+        ),
+        #[cfg(feature = "firecracker")]
+        FirecrackerExecutable::Jailer => (
+            "jailer",
+            "Firecracker jailer",
+            host.config.cache_dir.join("tools/jailer"),
+            selected.jailer_sha256,
+        ),
+    };
+    if artifact::matches_executable(&files, &path, checksum).await? {
         message(
             task,
-            format!("ok: verified Firecracker at {}", path.display()),
+            format!("ok: verified {description} at {}", path.display()),
         )
         .await?;
         return Ok(path);
     }
     let version = selected.version;
-    let binary = format!("firecracker-v{version}-{}", arch.as_str());
-    let member = PathBuf::from(format!("release-v{version}-{}", arch.as_str())).join(&binary);
+    let arch = arch.as_str();
+    let archive_name = format!("firecracker-v{version}-{arch}");
+    let member = PathBuf::from(format!("release-v{version}-{arch}"))
+        .join(format!("{program}-v{version}-{arch}"));
     let spec = ArtifactSpec {
-        name: binary.clone(),
+        name: archive_name.clone(),
         url: format!(
-            "https://github.com/firecracker-microvm/firecracker/releases/download/v{version}/{binary}.tgz"
+            "https://github.com/firecracker-microvm/firecracker/releases/download/v{version}/{archive_name}.tgz"
         ),
         sha256: selected.archive_sha256.to_string(),
         kind: ArtifactKind::File,
     };
-    let store = ArtifactStore::new(
-        task.context().clone(),
-        host.fs.clone(),
-        stage.join("downloads"),
-    );
+    let store = ArtifactStore::new(ctx.clone(), stage.join("downloads"));
     let archive = match futures::future::select(
         Box::pin(store.ensure(&spec)),
         Box::pin(task.cancellation().cancelled()),
@@ -335,45 +572,26 @@ async fn install_firecracker(
     {
         futures::future::Either::Left((result, _)) => result?,
         futures::future::Either::Right(_) => {
-            return Err(foundation_tasks::TaskError::Cancelled.into())
+            return Err(foundation_tasks::TaskError::Cancelled.into());
         }
     };
-    let installed = {
-        let mut archive = tar::Archive::new(GzDecoder::new(host.fs.open_read(&archive)?));
-        let mut installed = false;
-        for entry in archive.entries()? {
-            let mut entry = entry?;
-            if entry.path()?.as_ref() == member.as_path() && entry.header().entry_type().is_file() {
-                artifact::activate_executable(
-                    host.fs.as_ref(),
-                    &mut entry,
-                    &stage.join("firecracker"),
-                    &path,
-                    selected.executable_sha256,
-                )?;
-                installed = true;
-                break;
-            }
-        }
-        installed
-    };
-    if installed {
-        message(
-            task,
-            format!("ok: installed Firecracker at {}", path.display()),
-        )
+    let extracted = stage.join("extracted");
+    super::artifacts::tarball::unpack(&files, &archive, &extracted, &host.config.artifact_limits)
         .await?;
-        return Ok(path);
-    }
-    Err(failure(format!(
-        "the pinned archive contains no {}",
-        member.display()
-    )))
+    let binary = extracted.join(member);
+    artifact::activate_executable(&files, &binary, &path, checksum).await?;
+    message(
+        task,
+        format!("ok: installed {description} at {}", path.display()),
+    )
+    .await?;
+    Ok(path)
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 async fn install_guest(
     task: &TaskContext,
+    files: &foundation_nativeapis::native::vfs::NativeFs,
     host: &SandboxHost,
     stage: &Path,
     arch: GuestArch,
@@ -386,21 +604,18 @@ async fn install_guest(
     #[cfg(not(sandbox_embedded_guest))]
     let packaged: Option<(&[u8], &str)> = None;
 
-    let Some((mut bytes, digest)) = packaged else {
-        if host
-            .config
-            .slave_path
-            .as_ref()
-            .is_some_and(|path| host.fs.exists(path))
-        {
-            return Ok(None);
+    let Some((bytes, digest)) = packaged else {
+        if let Some(path) = &host.config.slave_path {
+            if super::driver_files::path_exists(files, path).await {
+                return Ok(None);
+            }
         }
         return Err(failure(
             "this build has no bundled Linux guest. Install the matching release package.",
         ));
     };
     let path = managed_guest(&host.config.cache_dir, arch);
-    if artifact::matches_executable(host.fs.as_ref(), &path, digest)? {
+    if artifact::matches_executable(files, &path, digest).await? {
         message(
             task,
             format!(
@@ -412,15 +627,23 @@ async fn install_guest(
         .await?;
         return Ok(Some(path));
     }
-    host.fs
-        .create_dir_all(path.parent().expect("managed guest has a parent"), 0o700)?;
-    artifact::activate_executable(
-        host.fs.as_ref(),
-        &mut bytes,
-        &stage.join("guest"),
-        &path,
-        digest,
-    )?;
+    files
+        .create_directory_tree_async(
+            path.parent()
+                .expect("managed guest has a parent")
+                .to_path_buf(),
+            0o700,
+        )
+        .await?;
+    let temporary = stage.join("guest");
+    let file = files.replace_path_async(temporary.clone(), 0o600).await?;
+    let mut offset = 0;
+    for chunk in bytes.chunks(host.config.artifact_limits.chunk_bytes.max(1)) {
+        file.write_all_at_async(chunk.to_vec(), offset).await?;
+        offset += chunk.len() as u64;
+    }
+    drop(file);
+    artifact::activate_executable(files, &temporary, &path, digest).await?;
     message(
         task,
         format!(

@@ -157,6 +157,9 @@ jobs:
       # check a lockfile without dependency resolution, so this reads full
       # metadata, not `--no-deps`. The root `Cargo.lock` is covered by the
       # package jobs and is skipped here.
+      - name: Prepare the linked Firecracker workspace
+        run: cargo run --locked --profile uat -p foundation_ci -- sandbox-prepare-firecracker
+
       - name: Check the nested lockfiles
         run: cargo run --locked --profile uat -p foundation_ci -- check-lockfiles
 
@@ -469,7 +472,16 @@ jobs:
             test bindgen-web backends/foundation_auth \
             --features secret,wasm-kek --headless
 
+      - name: Install a separate runner for its own tests
+        if: matrix.package == 'foundation_ci'
+        uses: ./ci/actions/install-task-runner
+
       - name: test
+        if: matrix.package == 'foundation_ci'
+        run: foundation-ci run foundation_ci --step test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
+
+      - name: test
+        if: matrix.package != 'foundation_ci'
         env:
           # The CDP wire trace only on a manual run (spec 88 T8).
           PRIMAL_CDP_TRACE: ${{ matrix.package == 'wasm-tests' && github.event_name == 'workflow_dispatch' && '1' || '' }}
@@ -597,7 +609,16 @@ jobs:
         if: matrix.package == 'foundation_nativeapis'
         run: docker exec --env EWE_REQUIRE_PTRACE=1 ci cargo test --profile "$CI_PROFILE" -p foundation_nativeapis --features vfs-native,vfs-ptrace --test ptrace_probe -- --nocapture
 
+      - name: Install a separate runner for its own tests
+        if: matrix.package == 'foundation_ci'
+        run: docker exec ci cargo install --locked --profile uat --path backends/foundation_ci --root /tmp/foundation-ci
+
       - name: test
+        if: matrix.package == 'foundation_ci'
+        run: docker exec --env CI_BASE_SHA --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' ci /tmp/foundation-ci/bin/foundation-ci run foundation_ci --step test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
+
+      - name: test
+        if: matrix.package != 'foundation_ci'
         run: docker exec --env CI_BASE_SHA --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' ci cargo run --locked --profile uat -p foundation_ci -- run ${{ matrix.package }} --step test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
 
       - name: wasm

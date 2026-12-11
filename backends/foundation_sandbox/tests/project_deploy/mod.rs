@@ -116,6 +116,21 @@ fn validates_documented_location_hints() {
     assert!(serde_json::from_value::<DeploymentDefinition>(document).is_err());
 }
 
+async fn register_targets(
+    service: &ProjectDeploymentService<'_, Provider<'_>>,
+    registry: &dyn DeploymentRegistry,
+) {
+    for name in ["production", "preview"] {
+        let registered = service.register(definition(name)).await.unwrap();
+        assert_eq!(registered.revision, 1);
+        assert!(registered.confirmed.is_none());
+        assert_eq!(
+            registry.read(&key(name)).await.unwrap().definition,
+            definition(name)
+        );
+    }
+}
+
 async fn registry_contract(ctx: &Ctx, registry: &dyn DeploymentRegistry) {
     let provider = Provider {
         registry,
@@ -129,15 +144,7 @@ async fn registry_contract(ctx: &Ctx, registry: &dyn DeploymentRegistry) {
         service.read(&preview).await.unwrap_err(),
         RegistryError::Missing
     );
-    for name in ["production", "preview"] {
-        let registered = service.register(definition(name)).await.unwrap();
-        assert_eq!(registered.revision, 1);
-        assert!(registered.confirmed.is_none());
-        assert_eq!(
-            registry.read(&key(name)).await.unwrap().definition,
-            definition(name)
-        );
-    }
+    register_targets(&service, registry).await;
     assert_eq!(provider.calls.load(Ordering::SeqCst), 0);
     assert_eq!(
         service.confirmed_address(&preview).await.unwrap_err(),
@@ -147,7 +154,7 @@ async fn registry_contract(ctx: &Ctx, registry: &dyn DeploymentRegistry) {
         service.register(definition("preview")).await.unwrap_err(),
         RegistryError::Duplicate
     );
-    assert!(service.list("other-project").await.unwrap().is_empty());
+    assert_eq!(service.list("other-project").await.unwrap().len(), 0);
     let listed = service.list("project").await.unwrap();
     assert_eq!(listed[0].definition.key, preview);
     assert_eq!(listed[1].definition.key, production);
@@ -265,7 +272,7 @@ mod files {
             let edited = format!("{original}\n// Project edit.\n");
             std::fs::write(&task, &edited).unwrap();
             let repeat = setup_project(&filesystem, "project", None).await.unwrap();
-            assert!(repeat.created.is_empty());
+            assert_eq!(repeat.created.len(), 0);
             assert_eq!(std::fs::read_to_string(task).unwrap(), edited);
             registry_contract(&ctx, &registry).await;
 

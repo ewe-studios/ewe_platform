@@ -39,7 +39,6 @@ use crate::shared::driver::{
     SlaveEndpoint, StoredRecord, Substrate, SubstrateExit, SubstrateHandle,
 };
 use crate::shared::error::{SandboxError, SandboxResult};
-use crate::shared::host::HostFs as _;
 use crate::shared::host::SlaveConnector;
 use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::limits::SandboxLimits;
@@ -827,6 +826,13 @@ pub enum SlaveCall {
         /// Whether an existing directory keeps its mode.
         keep_existing_dirs: bool,
     },
+    /// `UnpackChunk`.
+    UnpackChunk {
+        /// The start offset.
+        offset: u64,
+        /// The bytes in this request.
+        data: Vec<u8>,
+    },
     /// `Shutdown`.
     Shutdown {
         /// The grace in milliseconds.
@@ -850,6 +856,7 @@ impl SlaveCall {
             Self::FileWriteAbort { .. } => "file_write_abort",
             Self::FileRead { .. } => "file_read",
             Self::UnpackBegin { .. } => "unpack_begin",
+            Self::UnpackChunk { .. } => "unpack_chunk",
             Self::Shutdown { .. } => "shutdown",
         }
     }
@@ -957,8 +964,7 @@ struct ScriptedInner {
     shutdown_exit_always: Mutex<Option<Arc<SimSubstrate>>>,
     shutdown_count: Mutex<usize>,
     info_pending: AtomicBool,
-    /// How many `Info` calls stay pending before the default answer.
-    info_pending_calls: AtomicUsize,
+    info_pending_until_restarts: Mutex<Option<(Arc<SimSubstrate>, usize)>>,
     shutdown_error: Mutex<Option<SandboxError>>,
     unpack_error: Mutex<Option<SandboxError>>,
 }
@@ -1000,7 +1006,7 @@ impl ScriptedSlave {
                 shutdown_exit_always: Mutex::new(None),
                 shutdown_count: Mutex::new(0),
                 info_pending: AtomicBool::new(false),
-                info_pending_calls: AtomicUsize::new(0),
+                info_pending_until_restarts: Mutex::new(None),
                 shutdown_error: Mutex::new(None),
                 unpack_error: Mutex::new(None),
             }),
@@ -1030,13 +1036,15 @@ impl ScriptedSlave {
         self.inner.info_pending.store(true, Ordering::SeqCst);
     }
 
-    /// Makes the next `count` `Info` calls wait forever, then answers.
+    /// Makes `Info` wait until the substrate starts again the specified number of times.
     ///
-    /// A test for the start retry of issue #1361 uses this so the early exit
-    /// wins the readiness race on the first attempts and the slave then
-    /// answers.
-    pub fn with_info_pending_calls(&self, count: usize) {
-        self.inner.info_pending_calls.store(count, Ordering::SeqCst);
+    /// An early exit can cancel a readiness call before the slave receives it.
+    pub fn with_info_pending_until_restarts(&self, substrate: Arc<SimSubstrate>, count: usize) {
+        *self
+            .inner
+            .info_pending_until_restarts
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner) = Some((substrate, count));
     }
 
     /// Refuses the next `count` `Info` calls with an input or output error.
@@ -1319,17 +1327,14 @@ impl SlaveService for ScriptedSlave {
         _request: Request<InfoRequest>,
     ) -> ConnectResult<Response<SlaveInfo>> {
         self.record(SlaveCall::Info);
-        if self.inner.info_pending.load(Ordering::SeqCst) {
-            std::future::pending::<()>().await;
-        }
-        if self
+        let waiting_for_restart = self
             .inner
-            .info_pending_calls
-            .try_update(Ordering::SeqCst, Ordering::SeqCst, |left| {
-                left.checked_sub(1)
-            })
-            .is_ok()
-        {
+            .info_pending_until_restarts
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .is_some_and(|(substrate, count)| substrate.restarts() < *count);
+        if self.inner.info_pending.load(Ordering::SeqCst) || waiting_for_restart {
             std::future::pending::<()>().await;
         }
         let next = self
@@ -1699,9 +1704,13 @@ impl SlaveService for ScriptedSlave {
         _ctx: RpcCtx,
         request: Request<UnpackChunkRequest>,
     ) -> ConnectResult<Response<UnpackChunkResponse>> {
-        Ok(Response::new(UnpackChunkResponse {
-            next_offset: request.msg.offset + request.msg.data.len() as u64,
-        }))
+        let offset = request.msg.offset;
+        let next_offset = offset + request.msg.data.len() as u64;
+        self.record(SlaveCall::UnpackChunk {
+            offset,
+            data: request.msg.data,
+        });
+        Ok(Response::new(UnpackChunkResponse { next_offset }))
     }
 
     async fn unpack_commit(
@@ -2145,392 +2154,6 @@ pub fn spec() -> SandboxSpec {
     ))
 }
 
-/// An in-memory [`HostFs`](crate::shared::host::HostFs).
-///
-/// The fake keeps files, directories, modification times and the
-/// read-and-write flag in one map. A test seeds it with the files that the
-/// driver must find.
-#[derive(Clone, Default)]
-pub struct FakeHostFs {
-    state: Arc<Mutex<FsState>>,
-}
-
-#[derive(Default)]
-struct FsState {
-    files: HashMap<PathBuf, Vec<u8>>,
-    dirs: std::collections::HashSet<PathBuf>,
-    modified: HashMap<PathBuf, foundation_compact::SystemTime>,
-    read_write: HashMap<PathBuf, bool>,
-    locked: std::collections::HashSet<PathBuf>,
-}
-
-impl FakeHostFs {
-    /// An empty host file system.
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Adds a file with its contents.
-    pub fn insert_file(&self, path: impl Into<PathBuf>, data: impl Into<Vec<u8>>) {
-        let path = path.into();
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(parent) = path.parent() {
-            state.dirs.insert(parent.to_path_buf());
-        }
-        state.files.insert(path, data.into());
-    }
-
-    /// Adds a directory.
-    pub fn insert_dir(&self, path: impl Into<PathBuf>) {
-        self.state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .dirs
-            .insert(path.into());
-    }
-
-    /// Sets the modification time of a path.
-    pub fn set_modified(&self, path: impl Into<PathBuf>, time: foundation_compact::SystemTime) {
-        self.state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .modified
-            .insert(path.into(), time);
-    }
-
-    /// Sets whether a path can be opened for reading and writing.
-    pub fn set_read_write(&self, path: impl Into<PathBuf>, ok: bool) {
-        self.state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .read_write
-            .insert(path.into(), ok);
-    }
-
-    /// The contents of a file.
-    #[must_use]
-    pub fn file(&self, path: &Path) -> Option<Vec<u8>> {
-        self.state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .files
-            .get(path)
-            .cloned()
-    }
-
-    /// Whether a file exists.
-    #[must_use]
-    pub fn has_file(&self, path: &Path) -> bool {
-        self.state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .files
-            .contains_key(path)
-    }
-
-    /// Whether a directory exists.
-    #[must_use]
-    pub fn has_dir(&self, path: &Path) -> bool {
-        self.state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .dirs
-            .contains(path)
-    }
-}
-
-impl crate::shared::host::HostFs for FakeHostFs {
-    fn create_dir_all(&self, path: &Path, _mode: u32) -> SandboxResult<()> {
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut current = Some(path);
-        while let Some(directory) = current {
-            state.dirs.insert(directory.to_path_buf());
-            current = directory.parent();
-        }
-        Ok(())
-    }
-
-    fn remove_dir_all(&self, path: &Path) -> SandboxResult<()> {
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        state.dirs.remove(path);
-        state.files.retain(|file, _| !file.starts_with(path));
-        state
-            .dirs
-            .retain(|dir| !dir.starts_with(path) || dir == path);
-        Ok(())
-    }
-
-    fn remove_file(&self, path: &Path) -> SandboxResult<()> {
-        self.state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .files
-            .remove(path);
-        Ok(())
-    }
-
-    fn write(&self, path: &Path, data: &[u8]) -> SandboxResult<()> {
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(parent) = path.parent() {
-            state.dirs.insert(parent.to_path_buf());
-        }
-        state.files.insert(path.to_path_buf(), data.to_vec());
-        Ok(())
-    }
-
-    fn read(&self, path: &Path, max: usize) -> SandboxResult<Vec<u8>> {
-        let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        let data = state
-            .files
-            .get(path)
-            .cloned()
-            .ok_or_else(|| SandboxError::Io {
-                op: "read".to_string(),
-                message: format!("{}: not found", path.display()),
-            })?;
-        Ok(data[..data.len().min(max)].to_vec())
-    }
-
-    fn open_read(&self, path: &Path) -> SandboxResult<Box<dyn std::io::Read + Send + Sync>> {
-        let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        let data = state
-            .files
-            .get(path)
-            .cloned()
-            .ok_or_else(|| SandboxError::Io {
-                op: "open_read".to_string(),
-                message: format!("{}: not found", path.display()),
-            })?;
-        Ok(Box::new(std::io::Cursor::new(data)))
-    }
-
-    fn file_size(&self, path: &Path) -> SandboxResult<u64> {
-        let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        state.files.get(path).map_or_else(
-            || {
-                Err(SandboxError::Io {
-                    op: "file_size".to_string(),
-                    message: format!("{}: not found", path.display()),
-                }
-                .into())
-            },
-            |data| Ok(u64::try_from(data.len()).unwrap_or(u64::MAX)),
-        )
-    }
-
-    fn tail(&self, path: &Path, max: usize) -> SandboxResult<Vec<u8>> {
-        let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        let data = state
-            .files
-            .get(path)
-            .cloned()
-            .ok_or_else(|| SandboxError::Io {
-                op: "tail".to_string(),
-                message: format!("{}: not found", path.display()),
-            })?;
-        let start = data.len().saturating_sub(max);
-        Ok(data[start..].to_vec())
-    }
-
-    fn exists(&self, path: &Path) -> bool {
-        let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        state.files.contains_key(path) || state.dirs.contains(path)
-    }
-
-    fn rename(&self, from: &Path, to: &Path) -> SandboxResult<()> {
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(data) = state.files.remove(from) {
-            state.files.insert(to.to_path_buf(), data);
-            return Ok(());
-        }
-        if state.dirs.remove(from) {
-            // A directory keeps its children: move each path below it.
-            let prefix = from.to_path_buf();
-            let moved_files: Vec<(PathBuf, Vec<u8>)> = state
-                .files
-                .iter()
-                .filter(|(path, _)| path.starts_with(&prefix))
-                .map(|(path, data)| (path.clone(), data.clone()))
-                .collect();
-            for (path, data) in moved_files {
-                state.files.remove(&path);
-                let suffix = path.strip_prefix(&prefix).unwrap_or(&path);
-                state.files.insert(to.join(suffix), data);
-            }
-            let moved_dirs: Vec<PathBuf> = state
-                .dirs
-                .iter()
-                .filter(|path| path.starts_with(&prefix))
-                .cloned()
-                .collect();
-            for path in moved_dirs {
-                state.dirs.remove(&path);
-                let suffix = path.strip_prefix(&prefix).unwrap_or(&path);
-                state.dirs.insert(to.join(suffix));
-            }
-            state.dirs.insert(to.to_path_buf());
-            return Ok(());
-        }
-        Err(SandboxError::Io {
-            op: "rename".to_string(),
-            message: format!("{}: not found", from.display()),
-        }
-        .into())
-    }
-
-    fn create_file(&self, path: &Path) -> SandboxResult<Box<dyn std::io::Write + Send>> {
-        Ok(Box::new(FakeFileWriter {
-            fs: self.clone(),
-            path: path.to_path_buf(),
-            buffer: Vec::new(),
-        }))
-    }
-
-    fn modified(&self, path: &Path) -> Option<foundation_compact::SystemTime> {
-        self.state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .modified
-            .get(path)
-            .copied()
-    }
-
-    fn read_dir(&self, path: &Path) -> SandboxResult<Vec<PathBuf>> {
-        let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        let mut entries: Vec<PathBuf> = state
-            .dirs
-            .iter()
-            .chain(state.files.keys())
-            .filter(|entry| entry.parent() == Some(path))
-            .cloned()
-            .collect();
-        entries.sort();
-        entries.dedup();
-        Ok(entries)
-    }
-
-    fn is_openable_read_write(&self, path: &Path) -> bool {
-        let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        state
-            .read_write
-            .get(path)
-            .copied()
-            .unwrap_or_else(|| state.files.contains_key(path) || state.dirs.contains(path))
-    }
-
-    fn entry_meta(&self, path: &Path) -> SandboxResult<crate::shared::host::EntryMeta> {
-        let state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(data) = state.files.get(path) {
-            return Ok(crate::shared::host::EntryMeta {
-                kind: crate::shared::host::EntryKind::File,
-                mode: 0o644,
-                size: u64::try_from(data.len()).unwrap_or(u64::MAX),
-            });
-        }
-        if state.dirs.contains(path) {
-            return Ok(crate::shared::host::EntryMeta {
-                kind: crate::shared::host::EntryKind::Directory,
-                mode: 0o755,
-                size: 0,
-            });
-        }
-        Err(SandboxError::Io {
-            op: "entry_meta".to_string(),
-            message: format!("{}: not found", path.display()),
-        }
-        .into())
-    }
-
-    fn canonicalize(&self, path: &Path) -> SandboxResult<PathBuf> {
-        if self.exists(path) {
-            Ok(path.to_path_buf())
-        } else {
-            Err(SandboxError::Io {
-                op: "canonicalize".to_string(),
-                message: format!("{}: not found", path.display()),
-            }
-            .into())
-        }
-    }
-
-    fn read_stream(&self, path: &Path) -> SandboxResult<Box<dyn std::io::Read + Send>> {
-        let data = self.file(path).ok_or_else(|| SandboxError::Io {
-            op: "read_stream".to_string(),
-            message: format!("{}: not found", path.display()),
-        })?;
-        Ok(Box::new(std::io::Cursor::new(data)))
-    }
-
-    fn clone_file(&self, from: &Path, to: &Path) -> SandboxResult<()> {
-        let data = self.file(from).ok_or_else(|| SandboxError::Io {
-            op: "clone_file".to_string(),
-            message: format!("{}: not found", from.display()),
-        })?;
-        self.write(to, &data)
-    }
-
-    fn lock_exclusive(&self, path: &Path) -> SandboxResult<crate::shared::host::FileLock> {
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        if !state.locked.insert(path.to_path_buf()) {
-            return Err(SandboxError::Io {
-                op: "lock_exclusive".to_string(),
-                message: format!("{}: the lock is held", path.display()),
-            }
-            .into());
-        }
-        drop(state);
-        Ok(crate::shared::host::FileLock::new(FakeLock {
-            state: Arc::clone(&self.state),
-            path: path.to_path_buf(),
-        }))
-    }
-}
-
-/// The token of one [`FakeHostFs`] lock. Its drop releases the lock.
-struct FakeLock {
-    state: Arc<Mutex<FsState>>,
-    path: PathBuf,
-}
-
-impl Drop for FakeLock {
-    fn drop(&mut self) {
-        self.state
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .locked
-            .remove(&self.path);
-    }
-}
-
-/// A writer over one [`FakeHostFs`] file.
-struct FakeFileWriter {
-    fs: FakeHostFs,
-    path: PathBuf,
-    buffer: Vec<u8>,
-}
-
-impl std::io::Write for FakeFileWriter {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.buffer.extend_from_slice(bytes);
-        let _ = self.fs.write(&self.path, &self.buffer);
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
-impl Drop for FakeFileWriter {
-    fn drop(&mut self) {
-        // `create_file` replaces the file contents, so an empty writer still
-        // makes an empty file. A caller that drops the writer without a write
-        // relies on it (the image store makes the work file this way).
-        let _ = self.fs.write(&self.path, &self.buffer);
-    }
-}
-
 /// One signal that a fake child received.
 #[cfg(unix)]
 struct FakeChildState {
@@ -2713,10 +2336,38 @@ struct SpawnerState {
     children: Vec<FakeChildControl>,
     next_pid: u32,
     fail_with: Option<String>,
-    version_output: Option<String>,
-    fs: Option<FakeHostFs>,
     exit_next_with: Option<NextExit>,
-    program_outputs: HashMap<String, (String, FakeHostFs)>,
+    native_probe_outputs: HashMap<String, ProbeOutput>,
+}
+
+#[cfg(unix)]
+type ProbeOutput = Box<dyn Fn(&std::path::Path) -> SandboxResult<()> + Send + Sync>;
+
+#[cfg(unix)]
+impl SpawnerState {
+    fn write_native_probe_output(
+        &self,
+        spec: &crate::shared::host::ProcessSpec,
+    ) -> SandboxResult<bool> {
+        let program = spec
+            .program
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or("");
+        let version = spec.args == ["--version"];
+        let is_runner = spec.args.first().is_some_and(|arg| arg == "krun");
+        let is_probe = spec.args.get(1).is_some_and(|arg| arg == "--probe");
+        let probe_key = if version { "--version" } else { program };
+        let Some(output) = self
+            .native_probe_outputs
+            .get(probe_key)
+            .filter(|_| version || is_probe || !is_runner)
+        else {
+            return Ok(false);
+        };
+        output(&spec.stdout)?;
+        Ok(true)
+    }
 }
 
 /// How the next fake child ends at once.
@@ -2744,27 +2395,17 @@ impl FakeProcessSpawner {
             .fail_with = Some(message.to_string());
     }
 
-    /// Makes a `--version` child write `text` and exit at once.
-    ///
-    /// The output goes to the fake file system, which must be the same one that
-    /// the driver reads.
-    pub fn with_version_output(&self, fs: FakeHostFs, text: &str) {
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        state.version_output = Some(text.to_string());
-        state.fs = Some(fs);
-    }
-
-    /// Makes a child of `program` write `text` and exit with code 0 at once.
-    ///
-    /// The host probe runs `codesign`, `sysctl` and `agent_sandbox krun --probe`.
-    /// The runner itself has a different argument list, so this rule does not
-    /// hide a scripted runner exit.
-    pub fn with_program_output(&self, fs: FakeHostFs, program: &str, text: &str) {
+    /// Sets the fixture writer for a probe response.
+    pub fn with_native_probe_output(
+        &self,
+        program: &str,
+        output: impl Fn(&std::path::Path) -> SandboxResult<()> + Send + Sync + 'static,
+    ) {
         self.state
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
-            .program_outputs
-            .insert(program.to_string(), (text.to_string(), fs));
+            .native_probe_outputs
+            .insert(program.to_string(), Box::new(output));
     }
 
     /// Makes the next non-`--version` child exit at once with `code`.
@@ -2810,90 +2451,78 @@ impl crate::shared::host::ProcessSpawner for FakeProcessSpawner {
     fn spawn(
         &self,
         spec: crate::shared::host::ProcessSpec,
-    ) -> SandboxResult<Box<dyn crate::shared::host::ChildProcess>> {
-        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(message) = state.fail_with.take() {
-            return Err(SandboxError::Io {
-                op: "spawn process".to_string(),
-                message,
+    ) -> crate::shared::BoxFuture<'_, SandboxResult<Box<dyn crate::shared::host::ChildProcess>>>
+    {
+        Box::pin(async move {
+            let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+            if let Some(message) = state.fail_with.take() {
+                return Err(SandboxError::Io {
+                    op: "spawn process".to_string(),
+                    message,
+                }
+                .into());
             }
-            .into());
-        }
-        state.specs.push(ProcessRecord::of(&spec));
-        state.next_pid += 1;
-        let pid = state.next_pid;
-        let child_state = Arc::new(FakeChildState {
-            exit: Mutex::new(None),
-            signals: Mutex::new(Vec::new()),
-            wakers: Mutex::new(Vec::new()),
-        });
-        let live = Arc::new(Mutex::new(true));
-        let control = FakeChildControl {
-            pid,
-            state: Arc::clone(&child_state),
-            live: Arc::clone(&live),
-        };
-        state.children.push(control.clone());
-        // A `--version` probe exits at once with its output.
-        if spec.args == ["--version"] {
-            if let (Some(text), Some(fs)) = (state.version_output.clone(), state.fs.clone()) {
-                let _ = fs.write(&spec.stdout, text.as_bytes());
-            }
-            drop(state);
-            control.record(crate::shared::host::ProcessExit {
-                code: Some(0),
-                signal: None,
+            state.specs.push(ProcessRecord::of(&spec));
+            state.next_pid += 1;
+            let pid = state.next_pid;
+            let child_state = Arc::new(FakeChildState {
+                exit: Mutex::new(None),
+                signals: Mutex::new(Vec::new()),
+                wakers: Mutex::new(Vec::new()),
             });
-            return Ok(Box::new(FakeChildProcess {
+            let live = Arc::new(Mutex::new(true));
+            let control = FakeChildControl {
+                pid,
+                state: Arc::clone(&child_state),
+                live: Arc::clone(&live),
+            };
+            state.children.push(control.clone());
+            if state.write_native_probe_output(&spec)? {
+                drop(state);
+                control.record(crate::shared::host::ProcessExit {
+                    code: Some(0),
+                    signal: None,
+                });
+                return Ok(Box::new(FakeChildProcess {
+                    pid,
+                    state: child_state,
+                    live,
+                })
+                    as Box<dyn crate::shared::host::ChildProcess>);
+            }
+            // A `--version` probe exits at once with its output.
+            if spec.args == ["--version"] {
+                drop(state);
+                control.record(crate::shared::host::ProcessExit {
+                    code: Some(0),
+                    signal: None,
+                });
+                return Ok(Box::new(FakeChildProcess {
+                    pid,
+                    state: child_state,
+                    live,
+                })
+                    as Box<dyn crate::shared::host::ChildProcess>);
+            }
+            let exit_code = state.exit_next_with.take();
+            drop(state);
+            match exit_code {
+                Some(NextExit::Code(code)) => control.record(crate::shared::host::ProcessExit {
+                    code: Some(code),
+                    signal: None,
+                }),
+                Some(NextExit::Signal) => control.record(crate::shared::host::ProcessExit {
+                    code: None,
+                    signal: Some(libc::SIGKILL),
+                }),
+                None => {}
+            }
+            Ok(Box::new(FakeChildProcess {
                 pid,
                 state: child_state,
                 live,
-            }));
-        }
-        // A scripted probe command exits at once with its output.
-        let program = spec
-            .program
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or("");
-        let is_runner = spec.args.first().is_some_and(|arg| arg == "krun");
-        let is_probe = spec.args.get(1).is_some_and(|arg| arg == "--probe");
-        let scripted = state
-            .program_outputs
-            .get(program)
-            .filter(|_| is_probe || !is_runner)
-            .cloned();
-        if let Some((text, fs)) = scripted {
-            let _ = fs.write(&spec.stdout, text.as_bytes());
-            drop(state);
-            control.record(crate::shared::host::ProcessExit {
-                code: Some(0),
-                signal: None,
-            });
-            return Ok(Box::new(FakeChildProcess {
-                pid,
-                state: child_state,
-                live,
-            }));
-        }
-        let exit_code = state.exit_next_with.take();
-        drop(state);
-        match exit_code {
-            Some(NextExit::Code(code)) => control.record(crate::shared::host::ProcessExit {
-                code: Some(code),
-                signal: None,
-            }),
-            Some(NextExit::Signal) => control.record(crate::shared::host::ProcessExit {
-                code: None,
-                signal: Some(libc::SIGKILL),
-            }),
-            None => {}
-        }
-        Ok(Box::new(FakeChildProcess {
-            pid,
-            state: child_state,
-            live,
-        }))
+            }) as Box<dyn crate::shared::host::ChildProcess>)
+        })
     }
 
     fn is_running(&self, pid: u32) -> bool {

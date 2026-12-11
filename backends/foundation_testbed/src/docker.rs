@@ -441,6 +441,9 @@ impl TestEnvironment {
     // Android uses ADB, others use docker exec or docker exec + SSH.
 
     /// Run a command on the guest OS (platform-aware).
+    ///
+    /// # Errors
+    /// Returns an error when the command fails.
     pub fn guest_exec(&self, cmd: &str) -> Result<String, TestEnvError> {
         if self.is_android() {
             // ADB shell
@@ -456,6 +459,9 @@ impl TestEnvironment {
     }
 
     /// Copy a file from the Docker host into the guest filesystem.
+    ///
+    /// # Errors
+    /// Returns an error when the file copy fails.
     pub fn push_file(&self, host: &Path, guest_path: &str) -> Result<(), TestEnvError> {
         self.docker_exec.copy_in(host, guest_path)
     }
@@ -466,6 +472,9 @@ impl TestEnvironment {
     /// QEMU-backed (unix): delegates to QMP/HMP monitor socket.
     /// Android: uses `adb shell input keyevent`.
     /// Other platforms return a typed error.
+    ///
+    /// # Errors
+    /// Returns an error when the key is unknown or cannot be sent.
     pub fn key_press(&self, key: &str) -> Result<(), TestEnvError> {
         if self.is_android() {
             self.docker_exec
@@ -506,6 +515,9 @@ impl TestEnvironment {
     }
 
     /// Type text into the guest.
+    ///
+    /// # Errors
+    /// Returns an error when the guest does not accept the input.
     pub fn type_text(&self, text: &str) -> Result<(), TestEnvError> {
         if self.is_android() {
             self.docker_exec
@@ -538,11 +550,15 @@ impl TestEnvironment {
     }
 
     /// Send a key combo (e.g. ctrl+alt+delete).
+    ///
+    /// # Errors
+    /// Returns an error when the guest does not accept the keys.
     pub fn key_combo(&self, modifier: &str, keys: &[&str]) -> Result<(), TestEnvError> {
         if self.is_android() {
             let mut combo = format!("KEYCODE_{}", modifier.to_uppercase());
             for k in keys {
-                combo.push_str(&format!(" KEYCODE_{}", k.to_uppercase()));
+                combo.push_str(" KEYCODE_");
+                combo.push_str(&k.to_uppercase());
             }
             self.docker_exec
                 .exec(&format!("adb -e shell input keyevent --longpress {combo}"))?;
@@ -575,12 +591,21 @@ impl TestEnvironment {
 
     // ── Agentic: mouse ──────────────────────────────────────────────────
 
+    /// Convert a normal coordinate to a pixel. Fractions truncate and values saturate.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    fn android_pixel(coordinate: f64, dimension: f64) -> u16 {
+        (coordinate * dimension) as u16
+    }
+
     /// Move mouse to absolute coordinates (0.0-1.0 range).
+    ///
+    /// # Errors
+    /// Returns an error when the guest does not accept the coordinates.
     pub fn mouse_move(&self, x: f64, y: f64) -> Result<(), TestEnvError> {
         if self.is_android() {
             // Convert to pixel coords (assume 1080p)
-            let px = (x * 1080.0) as u16;
-            let py = (y * 1920.0) as u16;
+            let px = Self::android_pixel(x, 1080.0);
+            let py = Self::android_pixel(y, 1920.0);
             self.docker_exec
                 .exec(&format!("adb -e shell input tap {px} {py}"))?;
             return Ok(());
@@ -611,6 +636,9 @@ impl TestEnvironment {
     }
 
     /// Click at current mouse position.
+    ///
+    /// # Errors
+    /// Returns an error when the guest does not accept the input.
     pub fn mouse_click(&self) -> Result<(), TestEnvError> {
         self.key_press("enter")
     }
@@ -618,6 +646,9 @@ impl TestEnvironment {
     // ── Agentic: display ────────────────────────────────────────────────
 
     /// Capture a PNG screenshot of the guest display.
+    ///
+    /// # Errors
+    /// Returns an error when the screenshot capture fails.
     pub fn screenshot_png(&self) -> Result<Vec<u8>, TestEnvError> {
         if self.is_android() {
             let output = std::process::Command::new("docker")
@@ -665,6 +696,9 @@ impl TestEnvironment {
 
     /// Launch an app on the guest by name.
     /// macOS: `open -a {app}`; Windows: `start {app}`; Android: `am start {pkg}`.
+    ///
+    /// # Errors
+    /// Returns an error when the app launch fails.
     pub fn launch_app(&self, app: &str) -> Result<(), TestEnvError> {
         let cmd = if self.is_android() {
             format!("adb -e shell monkey -p {app} -c android.intent.category.LAUNCHER 1")
@@ -681,6 +715,9 @@ impl TestEnvironment {
 /// Whether a TCP connect to `host:port` succeeds within two seconds.
 ///
 /// Public so an integration test can pin the reachability probe.
+///
+/// # Panics
+/// Panics if the address does not parse as a socket address.
 #[must_use]
 pub fn port_is_open(host: &str, port: u16) -> bool {
     std::net::TcpStream::connect_timeout(

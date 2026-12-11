@@ -192,6 +192,7 @@ impl Poll {
     /// # Panics
     /// Never panics.
     #[cfg(all(target_os = "linux", feature = "uring"))]
+    #[must_use]
     pub fn take_completions(
         &self,
         token: Token,
@@ -204,6 +205,7 @@ impl Poll {
     /// # Panics
     /// Never panics.
     #[cfg(all(target_os = "linux", feature = "uring"))]
+    #[must_use]
     pub fn has_completions(&self, token: Token) -> bool {
         self.selector.has_completions(token)
     }
@@ -213,6 +215,7 @@ impl Poll {
     /// # Panics
     /// Never panics.
     #[cfg(all(target_os = "linux", feature = "uring"))]
+    #[must_use]
     pub fn is_recv_token(&self, token: Token) -> bool {
         self.selector.is_recv_token(token)
     }
@@ -257,6 +260,7 @@ impl Poll {
     /// # Panics
     /// Never panics.
     #[cfg(all(target_os = "linux", feature = "uring"))]
+    #[must_use]
     pub fn take_send_completions(
         &self,
         token: Token,
@@ -269,6 +273,7 @@ impl Poll {
     /// # Panics
     /// Never panics.
     #[cfg(all(target_os = "linux", feature = "uring"))]
+    #[must_use]
     pub fn has_send_completions(&self, token: Token) -> bool {
         self.selector.has_send_completions(token)
     }
@@ -278,6 +283,7 @@ impl Poll {
     /// # Panics
     /// Never panics.
     #[cfg(all(target_os = "linux", feature = "uring"))]
+    #[must_use]
     pub fn has_pending_sends(&self, token: Token) -> bool {
         self.selector.has_pending_sends(token)
     }

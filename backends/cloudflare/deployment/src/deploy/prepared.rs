@@ -23,7 +23,9 @@ pub enum WorkerModuleKind {
 }
 
 impl WorkerModuleKind {
-    pub(crate) fn content_type(self) -> &'static str {
+    /// The media type used for this module in the publication request.
+    #[must_use]
+    pub fn content_type(self) -> &'static str {
         match self {
             Self::EsModule => "application/javascript+module",
             Self::CommonJs => "application/javascript",

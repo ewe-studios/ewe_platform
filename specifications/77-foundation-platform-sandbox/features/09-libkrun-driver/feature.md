@@ -114,7 +114,7 @@ Links to other entities: shared as virtio-fs tag "ewe-root", read-only
 | I6 | The port map is an empty list, so no guest port is open on the host. |
 | I7 | A failed `launch` leaves no runner process and no run directory. |
 | I8 | When the host process dies, the runner dies in less than 2 s. |
-| I9 | `probe` starts no VM and does not wait longer than `rpc_timeout`. |
+| I9 | `probe` starts no VM. Its host programs share the configured libkrun probe deadline. |
 | I10 | The progress values come in the order `Preparing`, `SubstrateStarted`, then one result. |
 
 ### Must have
@@ -473,7 +473,27 @@ so the root directory must hold aarch64 Linux programs, and the slave is the
 `sandbox-krun --probe [--libkrun <path>]` loads the library, resolves each symbol of
 section 3.2, prints one JSON line (`{"library": "<path>", "max_vcpus": <n>}` from
 `krun_get_max_vcpus`) and exits 0. On a failure it exits 71. The check runs it through
-`host.processes` with a time-out of `limits.rpc_timeout`.
+`host.processes` with one shared startup deadline.
+
+### Cold host probe repair
+
+A cold signed Apple Silicon runner takes 13.194 seconds to load and probe the library.
+The five-second remote procedure call limit expires before that child replies.
+Direct repeats confirm the library has block-device support.
+
+Configure the startup deadline in `HostConfig.libkrun_probe_timeout`.
+The native host accepts positive seconds in `EWE_SANDBOX_LIBKRUN_PROBE_TIMEOUT_SECONDS`.
+The default is 30 seconds. It covers the measured cold child and the other host checks.
+The deadline applies to all host programs in one probe.
+The remote procedure call and guest readiness deadlines remain unchanged.
+
+A timed-out library probe reports unknown block-device capability.
+Only a successful probe can report that the library lacks block-device support.
+The driver remains unusable when the library probe fails.
+A controlled check verifies timeout, late success, and a successful response without block support.
+The physical check uses a signed Apple Silicon runner and builds an image with a network step.
+
+[Cold libkrun probe issue](https://github.com/ewe-studios/ewe_platform/issues/1624)
 
 ## 6. Root mode and file ownership on libkrun
 

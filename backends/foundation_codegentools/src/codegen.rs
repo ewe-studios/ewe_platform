@@ -204,7 +204,14 @@ pub const CLOUDFLARE_HOISTED_SCHEMAS: &[&str] = &[
 ];
 
 /// Cloudflare `oneOf` schemas generated as untagged enums.
-pub const CLOUDFLARE_TYPED_UNIONS: &[&str] = &["d1_batch_query", "dns_records_dns_record_patch"];
+pub const CLOUDFLARE_TYPED_UNIONS: &[&str] = &[
+    "access_app_request",
+    "access_app_response",
+    "access_policy_selector",
+    "access_destination",
+    "d1_batch_query",
+    "dns_records_dns_record_patch",
+];
 
 /// Apply the Cloudflare wire-type settings to `codegen`: the overlays, the
 /// hoisted schemas and the typed unions above. One function, so the CLI and the

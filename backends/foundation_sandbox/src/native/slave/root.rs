@@ -319,13 +319,11 @@ fn write_name_servers(
         RootMode::Writable => {
             // The file is in the image itself. Make it only when it is missing:
             // an image that has its own name servers keeps them, and the bind
-            // mount below hides them for this run. `symlink_metadata` does not
-            // follow a link, so a link in the image cannot name another file.
-            if std::fs::symlink_metadata(&target).is_err() {
-                host.mounts
-                    .write_file(&target, b"")
-                    .map_err(|error| root_setup_failure("name server target", &target, &error))?;
-            }
+            // mount below hides them for this run. Creation leaves existing
+            // entries, including symbolic links, unchanged.
+            host.mounts
+                .ensure_file(&target)
+                .map_err(|error| root_setup_failure("name server target", &target, &error))?;
         }
         RootMode::ReadOnly => {
             // The read-only root must already hold the file. The bind mount

@@ -69,6 +69,31 @@ pub use self::openssl::SplitOpenSslStream as ServerSSLStream;
 ))]
 pub use self::openssl::SplitOpenSslStream as ClientSSLStream;
 
+/// Select the Rustls provider for a native profile without installing it.
+#[cfg(any(feature = "ssl-rustls", feature = "quic"))]
+pub(crate) fn configured_rustls_provider() -> ::rustls::crypto::CryptoProvider {
+    #[cfg(feature = "ssl-provider-awsrc")]
+    {
+        ::rustls::crypto::aws_lc_rs::default_provider()
+    }
+
+    #[cfg(not(feature = "ssl-provider-awsrc"))]
+    {
+        // Keep the supported ring-only profile until its provider changes.
+        #[allow(deprecated, reason = "the ring backend remains selectable across supported Rustls versions")]
+        let provider = ::rustls::crypto::ring::default_provider();
+        provider
+    }
+}
+
+/// Use a provider installed by the caller or select one for this connection.
+#[cfg(any(feature = "ssl-rustls", feature = "quic"))]
+pub(crate) fn rustls_connection_provider() -> std::sync::Arc<::rustls::crypto::CryptoProvider> {
+    ::rustls::crypto::CryptoProvider::get_default()
+        .cloned()
+        .unwrap_or_else(|| std::sync::Arc::new(configured_rustls_provider()))
+}
+
 #[cfg(feature = "ssl-rustls")]
 pub mod rustls;
 

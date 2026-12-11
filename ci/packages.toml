@@ -43,7 +43,7 @@
 #                             together. Each entry skips those combinations.
 #                             Only used with powerset = true.
 #   powerset-require = ["a,b"]  feature groups where at least one must be
-#                             enabled. Each entry adds `--at-least-one-of`.
+#                             enabled. A single feature is always enabled.
 #                             Only used with powerset = true.
 #   linux-only-features (in [defaults]) = [...]  feature names that build only on
 #                             Linux. macOS and Windows test every package with
@@ -392,6 +392,7 @@ reason = "67 pedantic warnings; clear them and delete this override (#441)"
 # `sse_provider_tests` needs no local backend, so both runs execute the
 # provider and catalog SSE turn suite.
 runs = ["testing", "--no-default-features --features testing"]
+clippy-runs = ["testing", "--no-default-features --features testing"]
 # The generic image has no CUDA compiler. The CUDA job checks those features.
 powerset-exclude = ["cuda", "cuda_static", "candle-cuda", "candle-gpu"]
 timeout-minutes = 90
@@ -545,9 +546,9 @@ windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows 
 # `docker buildkit` also builds the generated BuildKit client (buffa-build
 # codegen must match the buffa runtime; a skew went unnoticed).
 runs = ["", "docker", "docker buildkit", "--no-run --features docker,integration-tests"]
-# Lint every feature set and fail on a warning, so the docker clippy debt
-# cannot return (spec 70 feature 49 E3).
-clippy-runs = ["", "--all-features"]
+# Check the empty crate, Docker API, BuildKit, and every generated endpoint together.
+clippy-runs = ["", "docker", "docker buildkit", "--all-features"]
+powerset = false
 clippy-deny-warnings = true
 # ---------------------------------------------------------------------------
 # Packages that need more memory than the runner has to spare.
@@ -561,6 +562,10 @@ clippy-deny-warnings = true
 # at a time. Splitting the generated groups into their own crates is what
 # would remove this.
 env = { CARGO_BUILD_JOBS = "1" }
+# The native default enables every generated group. The Worker profile runs below.
+runs = ["", "--no-default-features --features zones"]
+clippy-runs = ["", "--no-default-features --features zones"]
+powerset = false
 # The default-feature wasm32 build (Workers consumers get default features). It
 # broke unnoticed when the generated group crates pulled `foundation_core/multi`
 # into wasm32 (fixed 2026-11-03: group crates are native-only dependencies).
@@ -660,18 +665,23 @@ windows-reason = "Known bug on Windows: #521: socket timeouts and DNS block a wo
 # `sse_coverage_host_consumer` filter; the `wasm-tests` build step compiles the
 # whole `tests/wasm` target. The parked-consumer wake cases are held out until
 # #1358 lands.
-runs = ["", "quic"]
+runs = ["", "quic", "--no-default-features --features quic"]
 # Clippy must cover the quic-gated code, not only the default features.
-clippy-runs = ["", "quic"]
-# Both runs are at zero clippy warnings under `--all-targets`: a new one fails CI.
+clippy-runs = ["", "quic", "--no-default-features --features quic"]
+# Each profile treats a lint warning as an error.
 clippy-deny-warnings = true
-# The JS event loop backends are mutually exclusive.
-powerset-exclusive = ["js-event-loop,js-foundation-wasm"]
+# The named native and WebAssembly profiles cover the supported entry points.
+powerset = false
 wasm = "enforce"
 # The default feature set (which includes `multi`) plus the wasm-only minimal
 # set. The default run is the regression guard for issue #1030: a consumer that
 # adds `wasm-fetch` to the default features must build for wasm32.
-wasm-runs = ["", "--no-default-features --features wasm-fetch"]
+# Compile the two mutually exclusive JavaScript event loop backends separately.
+wasm-runs = [
+    "",
+    "--no-default-features --features wasm-fetch",
+    "--no-default-features --features js-foundation-wasm",
+]
 
 [packages.foundation_browser]
 # At zero clippy warnings under `--all-targets` (spec 70 feature 109): a new one
@@ -720,10 +730,10 @@ wasm-runs = [""]
 # `TcpListener` tests; its live tests skip without `EWE_S3_ENDPOINT` and run in
 # the `durable-conformance` gate, which starts MinIO.
 runs = ["", "fd", "fd,uring", "vfs-native,vfs-d1,vfs-r2", "netstack", "netstack,tap", "vfs-fuse", "vfs-preload", "vfs-native,vfs-ptrace", "vfs-native,vfs-search-fff,vfs-sqlite,vfs-ipc,vfs-fjall,vfs-nfs,vfs-ptrace,vfs-d1,vfs-r2,vfs-arrow", "vfs-object-http", "vfs-object-netio"]
-# At zero clippy warnings in the default build, the `vfs-preload` shim tree
-# (spec 70 feature 113) and the `ipc` message bus (issue #487): a new one fails CI.
-clippy-runs = ["", "vfs-object-http", "vfs-object-netio", "vfs-preload", "ipc"]
+# Check named feature profiles. The hosted runner cannot enumerate the full powerset.
+clippy-runs = ["", "vfs-native", "vfs-object-http", "vfs-object-netio", "vfs-preload", "ipc"]
 clippy-deny-warnings = true
+powerset = false
 # The crate builds for wasm32 (issue #411): the native and signal modules are
 # gated at the crate root, and only the shared VFS tree compiles. The default
 # set, the `vfs,vfs-search` set that foundation_ai's wasm build enables, and the
@@ -745,9 +755,10 @@ container-options = "--security-opt seccomp=unconfined"
 # `tun` (needs root), `uring`, `ptrace`, FUSE and preload sets are Linux-only.
 macos-runs = ["", "fd", "watcher-macos", "netstack", "netstack,tap", "vfs-native,vfs-ipc", "vfs-object-http"]
 # Windows runs (job `windows-test`): the Windows signal handler (default
-# `signal`), the polling watcher (`watcher-windows`) and the named-pipe IPC
-# transport (`ipc`). `fd`, `uring`, `ptrace`, FUSE and preload are Unix-only.
-windows-runs = ["", "watcher-windows", "ipc", "vfs-object-http"]
+# `signal`), the polling watcher (`watcher-windows`), the named-pipe IPC
+# transport (`ipc`) and native file offsets (`vfs-native`, #1734).
+# `fd`, `uring`, `ptrace`, FUSE and preload are Unix-only.
+windows-runs = ["", "watcher-windows", "ipc", "vfs-object-http", "vfs-native"]
 
 [packages.foundation_iogate]
 # Known-failure opt-outs (CLAUDE.md rule 15). The fix of each issue removes its lines.
@@ -963,6 +974,9 @@ windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows 
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #529: Unix-only fd and socket code does not compile. Remove this opt-out when the issue is fixed."
 
+[packages.foundation_sandbox_release]
+runs = [""]
+
 [packages.foundation_sandbox]
 # The contract compiles on every target. `control` and `firecracker` are the
 # default features. The control-plane tests need the `testing` helpers and run
@@ -970,6 +984,9 @@ windows-reason = "Known bug on Windows: #529: Unix-only fd and socket code does 
 # they run on Linux with the `slave` feature. The `cli` run parses the two
 # programs and serves the control plane; the `provider` run proves the
 # `Provider` facade (spec 77 feature 06).
+# The generated Firecracker API groups make the unrestricted powerset too
+# large for a hosted runner (#1735). Check the supported feature profiles.
+powerset = false
 wasm = "enforce"
 wasm-runs = ["", "--no-default-features", "--no-default-features --features control,cloudflare", "--no-default-features --features deployment-registry-do-sql"]
 runs = [
@@ -978,6 +995,7 @@ runs = [
     "testing",
     "slave cli testing",
     "cli provider testing",
+    "operator-cli testing",
     "installer",
     "deployment-registry-files deployment-registry-db-tests",
     "cloudflare testing",
@@ -992,7 +1010,7 @@ runs = [
 # Lint each feature tree of this phase: a warning in the CLI, the slave, the
 # provider, the Cloudflare part, the libkrun driver or the Docker driver must
 # fail CI too.
-clippy-runs = ["", "slave cli testing", "cli provider testing", "installer", "cloudflare testing", "libkrun libkrun-runner testing", "docker testing"]
+clippy-runs = ["", "slave cli testing", "cli provider testing", "operator-cli testing", "installer", "cloudflare testing", "libkrun libkrun-runner testing", "docker testing"]
 clippy-deny-warnings = true
 # The slave tests are Linux only: "the slave is a Linux guest program". It calls
 # fork, signalfd, mount and the process identifier 1 duties, which no other
@@ -1005,7 +1023,7 @@ clippy-deny-warnings = true
 # the contract, control and CLI runs: the import needs Docker and the image store
 # is Unix only.
 macos-runs = ["", "testing", "cli testing", "installer", "cloudflare testing", "libkrun libkrun-runner testing", "images docker testing slave", "images docker testing slave cli", "deployment-registry-files deployment-registry-db-tests"]
-windows-runs = ["", "testing", "cli testing", "installer", "cloudflare testing", "deployment-registry-files deployment-registry-db-tests"]
+windows-runs = ["", "testing", "cli testing", "operator-cli testing", "installer", "cloudflare testing", "deployment-registry-files deployment-registry-db-tests"]
 
 [packages.foundation_event_stream]
 # The shared subscription core is the Cloudflare Worker surface, so it must

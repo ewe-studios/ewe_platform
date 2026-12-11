@@ -468,6 +468,54 @@ fn h1_transport_capabilities_are_correct() {
 // spawns the network I/O, and the caller reads response bytes from `recv_body`.
 // Proves the client connection-owner end-to-end (not a compile-time assertion).
 
+/// A server that accepts a connection but sends no head causes a deadline error.
+#[valtron_test(seed = 1730, threads = 4)]
+async fn h1_response_head_timeout_maps_to_deadline_exceeded() {
+    use foundation_connectrpc::shared::transport::{Transport, TransportError};
+    use foundation_connectrpc::{Code, H1Transport};
+    use foundation_core::url::Uri;
+    use foundation_netio::shared::http::{
+        Proto, RequestDescriptor, SimpleHeaders, SimpleMethod, SimpleUrl,
+    };
+
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+    let address = listener.local_addr().expect("listener address");
+    let (done, finished) = std::sync::mpsc::channel::<()>();
+    let server = std::thread::spawn(move || {
+        let (_socket, _) = listener.accept().expect("accept the request");
+        finished
+            .recv_timeout(Duration::from_secs(15))
+            .expect("client reported a response timeout");
+    });
+
+    let transport = H1Transport::new(
+        HttpClientBuilder::new()
+            .read_timeout(Duration::from_millis(150))
+            .build(),
+    );
+    let url = format!("http://{address}{PROCEDURE}");
+    let mut stream = transport
+        .open_with_body(
+            RequestDescriptor {
+                proto: Proto::HTTP11,
+                request_uri: Uri::parse(&url).expect("parse URL"),
+                request_url: SimpleUrl::url_only(url),
+                headers: SimpleHeaders::new(),
+                method: SimpleMethod::GET,
+            },
+            Bytes::new(),
+        )
+        .expect("open transport");
+    let result = stream.head.next().await.expect("response head result");
+    done.send(()).expect("notify server");
+    server.join().expect("join server");
+    let Err(error) = result else {
+        panic!("a silent peer returned a response head");
+    };
+    assert!(matches!(error, TransportError::Timeout), "{error:?}");
+    assert_eq!(error.code(), Code::DeadlineExceeded);
+}
+
 /// Prove the **client** connection owner over a real loopback TCP socket:
 ///
 /// 1. Server: `ConnectRpcServe` handles an echo unary RPC.

@@ -172,10 +172,9 @@ esac
     let args = fs::read_to_string(&upload).unwrap();
     for name in [amd, arm, "operator.tar.gz"] {
         assert!(args.lines().any(|arg| Path::new(arg) == dist.join(name)));
-        assert!(
-            args.lines()
-                .any(|arg| Path::new(arg) == dist.join(format!("{name}.sha256")))
-        );
+        assert!(args
+            .lines()
+            .any(|arg| Path::new(arg) == dist.join(format!("{name}.sha256"))));
     }
 
     verify_sandbox_publication(tools, &dist, &upload, write_asset, run);
@@ -205,6 +204,54 @@ fn verify_sandbox_publication(
             "agent_sandbox-agent_sandbox-v9.9.9-{target}.tar.gz"
         ));
     }
+    let tag = "agent_sandbox-v9.9.9";
+    let digest = hex::encode(Sha256::digest(b"hello"));
+    let mut guests = Vec::new();
+    let mut kernels = Vec::new();
+    for arch in ["x86_64", "aarch64"] {
+        let file = format!("linux-build-{tag}-{arch}.tar.gz");
+        write_asset(&file);
+        guests.push(serde_json::json!({"arch": arch, "file": file, "sha256": digest}));
+        write_asset(&format!("python-build-{tag}-{arch}.tar.gz"));
+        for driver in ["firecracker", "libkrun"] {
+            let file = format!("build-kernel-{tag}-{driver}-{arch}.tar.gz");
+            write_asset(&file);
+            kernels.push(serde_json::json!({
+                "driver": driver, "arch": arch, "file": file, "sha256": digest
+            }));
+        }
+    }
+    let mut catalog = serde_json::json!({
+        "version": 1, "release_tag": tag, "guests": guests, "kernels": kernels
+    });
+    let write_catalog = |catalog: &serde_json::Value| {
+        let name = "sandbox-release-catalog.json";
+        let payload = serde_json::to_vec(catalog).unwrap();
+        let digest = hex::encode(Sha256::digest(&payload));
+        fs::write(dist.join(name), payload).unwrap();
+        fs::write(
+            dist.join(format!("{name}.sha256")),
+            format!("{digest}  {name}\n"),
+        )
+        .unwrap();
+    };
+    fs::remove_file(upload).unwrap();
+    let absent = run(true, false);
+    assert!(!absent.status.success());
+    assert!(!upload.exists());
+
+    catalog["guests"][0]["sha256"] = serde_json::json!("0".repeat(64));
+    write_catalog(&catalog);
+    let invalid = run(true, false);
+    assert!(!invalid.status.success());
+    assert!(!upload.exists());
+
+    let generated = std::process::Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+        .args(["sandbox-release-catalog", "--tag", tag, "--dir"])
+        .arg(dist)
+        .output()
+        .unwrap();
+    assert!(generated.status.success(), "{generated:?}");
     let assets = fs::read_dir(dist)
         .unwrap()
         .map(|file| {
@@ -235,14 +282,326 @@ fn verify_sandbox_publication(
     assert_eq!(fs::read_to_string(&state).unwrap(), complete);
     let args = fs::read_to_string(upload).unwrap();
     let already_uploaded = assets[0].split('"').nth(3).unwrap();
-    assert!(
-        !args
-            .lines()
-            .any(|arg| Path::new(arg) == dist.join(already_uploaded))
-    );
+    assert!(!args
+        .lines()
+        .any(|arg| Path::new(arg) == dist.join(already_uploaded)));
 
     fs::remove_file(upload).unwrap();
     let idempotent = run(true, true);
     assert!(idempotent.status.success(), "{idempotent:?}");
     assert!(!upload.exists());
+
+    verify_preset_publication(tools, dist, upload, run);
+}
+
+#[cfg(unix)]
+fn verify_preset_publication(
+    tools: &std::path::Path,
+    dist: &std::path::Path,
+    upload: &std::path::Path,
+    run: impl Fn(bool, bool) -> std::process::Output,
+) {
+    use foundation_sandbox_release::{Catalog, CATALOG_FILE};
+    use sha2::{Digest, Sha256};
+    use std::{fs, path::Path, process::Command};
+
+    let tag = "agent_sandbox-v9.9.9";
+    let manifest = tools.join("presets.json");
+    let records = preset_fixture_records(dist, tag);
+    fs::write(&manifest, serde_json::to_vec(&records).unwrap()).unwrap();
+    let generated = Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+        .args(["sandbox-release-catalog", "--tag", tag, "--dir"])
+        .arg(dist)
+        .arg("--preset-manifest")
+        .arg(&manifest)
+        .output()
+        .unwrap();
+    assert!(generated.status.success(), "{generated:?}");
+
+    let worker = dist.join("worker-x86_64.tar.gz");
+    let checksum = worker.with_extension("gz.sha256");
+    let sidecar = fs::read(&checksum).unwrap();
+    fs::remove_file(&checksum).unwrap();
+    assert!(!run(true, false).status.success());
+    assert!(!upload.exists());
+    fs::write(&checksum, sidecar).unwrap();
+
+    let catalog_path = dist.join(CATALOG_FILE);
+    let original = fs::read(&catalog_path).unwrap();
+    let mut changed: Catalog = serde_json::from_slice(&original).unwrap();
+    let foundation_sandbox_release::preset::PresetArtifacts::Cloudflare { modules, .. } =
+        &mut changed.presets[2].artifacts
+    else {
+        panic!("the third row must contain the Worker modules");
+    };
+    modules.sha256 = "0".repeat(64);
+    let replace_catalog = |bytes: &[u8]| {
+        let digest = hex::encode(Sha256::digest(bytes));
+        fs::write(&catalog_path, bytes).unwrap();
+        fs::write(
+            dist.join(format!("{CATALOG_FILE}.sha256")),
+            format!("{digest}  {CATALOG_FILE}\n"),
+        )
+        .unwrap();
+    };
+    replace_catalog(&serde_json::to_vec(&changed).unwrap());
+    assert!(!run(true, false).status.success());
+    assert!(!upload.exists());
+    replace_catalog(&original);
+
+    let extra = write_preset_fixture(dist, "unlisted.tar.gz");
+    assert!(!run(true, false).status.success());
+    assert!(!upload.exists());
+    fs::remove_file(dist.join(&extra.location)).unwrap();
+    fs::remove_file(dist.join(format!("{}.sha256", extra.location))).unwrap();
+
+    let assets = fs::read_dir(dist)
+        .unwrap()
+        .map(|file| {
+            let file = file.unwrap();
+            let name = file.file_name().into_string().unwrap();
+            let digest = hex::encode(Sha256::digest(fs::read(file.path()).unwrap()));
+            serde_json::json!({"name": name, "digest": format!("sha256:{digest}"), "state": "uploaded"})
+        })
+        .collect::<Vec<_>>();
+    for (name, draft, list) in [
+        ("state.json", true, &[][..]),
+        ("draft.json", true, assets.as_slice()),
+        ("public.json", false, assets.as_slice()),
+    ] {
+        let response = serde_json::json!({"isDraft": draft, "isPrerelease": false, "assets": list});
+        fs::write(tools.join(name), serde_json::to_vec(&response).unwrap()).unwrap();
+    }
+    let valid = run(true, false);
+    assert!(valid.status.success(), "{valid:?}");
+    let args = fs::read_to_string(upload).unwrap();
+    for archive in records
+        .iter()
+        .flat_map(|entry| entry.artifacts.release_archives())
+    {
+        for name in [
+            archive.location.clone(),
+            format!("{}.sha256", archive.location),
+        ] {
+            assert!(args.lines().any(|arg| Path::new(arg) == dist.join(&name)));
+        }
+    }
+}
+
+// WHY: Release installers need a catalog that names only verified assets.
+// WHAT: A complete matrix generates a matching catalog and invalid inputs preserve it.
+#[test]
+fn sandbox_catalog_task_writes_verified_recipe_assets() {
+    use sha2::{Digest, Sha256};
+    use std::{fs, process::Command};
+
+    let dir = tempfile::tempdir().unwrap();
+    let tag = "agent_sandbox-v9.9.9";
+    let files = [
+        format!("linux-build-{tag}-x86_64.tar.gz"),
+        format!("linux-build-{tag}-aarch64.tar.gz"),
+        format!("python-build-{tag}-x86_64.tar.gz"),
+        format!("python-build-{tag}-aarch64.tar.gz"),
+        format!("build-kernel-{tag}-firecracker-x86_64.tar.gz"),
+        format!("build-kernel-{tag}-firecracker-aarch64.tar.gz"),
+        format!("build-kernel-{tag}-libkrun-x86_64.tar.gz"),
+        format!("build-kernel-{tag}-libkrun-aarch64.tar.gz"),
+    ];
+    for name in &files {
+        fs::write(dir.path().join(name), name.as_bytes()).unwrap();
+        let digest = hex::encode(Sha256::digest(name.as_bytes()));
+        fs::write(
+            dir.path().join(format!("{name}.sha256")),
+            format!("{digest}  {name}\n"),
+        )
+        .unwrap();
+    }
+    let run = |release_tag: &str| {
+        Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+            .args(["sandbox-release-catalog", "--tag", release_tag, "--dir"])
+            .arg(dir.path())
+            .output()
+            .unwrap()
+    };
+    let catalog = dir.path().join("sandbox-release-catalog.json");
+    let sidecar = dir.path().join("sandbox-release-catalog.json.sha256");
+    let result = run(tag);
+    assert!(result.status.success(), "{result:?}");
+    let body = fs::read(&catalog).unwrap();
+    let expected_checksum = format!(
+        "{}  sandbox-release-catalog.json\n",
+        hex::encode(Sha256::digest(&body))
+    );
+    assert_eq!(fs::read_to_string(&sidecar).unwrap(), expected_checksum);
+    let document: serde_json::Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(document["release_tag"], tag);
+    assert_eq!(document["version"], 3);
+    let recipe = include_str!("../../../ci/sandbox-release/guest/Sandboxfile");
+    let base = recipe
+        .lines()
+        .next()
+        .unwrap()
+        .strip_prefix("FROM ")
+        .unwrap();
+    let guests = document["guests"].as_array().unwrap();
+    assert_eq!(guests.len(), 4);
+    for guest in &guests[..2] {
+        assert_eq!(guest["name"], format!("ewe/{base}"));
+    }
+    for guest in &guests[2..] {
+        assert_eq!(guest["name"], "ewe/python:3.12.16");
+    }
+    let recipes = [
+        include_str!("../../../ci/sandbox-release/firecracker/Kernelfile"),
+        include_str!("../../../ci/sandbox-release/libkrun/Kernelfile"),
+    ];
+    let kernels = document["kernels"].as_array().unwrap();
+    assert_eq!(kernels.len(), 4);
+    for (kernel, recipe) in kernels
+        .iter()
+        .zip([recipes[0], recipes[0], recipes[1], recipes[1]])
+    {
+        let version = recipe
+            .lines()
+            .next()
+            .unwrap()
+            .strip_prefix("FROM linux:")
+            .unwrap();
+        assert_eq!(kernel["name"], format!("ewe/linux-kernel:{version}"));
+    }
+    for (entry, name) in guests.iter().chain(kernels).zip(&files) {
+        assert_eq!(entry["file"], *name);
+        assert_eq!(
+            entry["sha256"],
+            hex::encode(Sha256::digest(name.as_bytes()))
+        );
+    }
+    assert!(!run("agent_sandbox-v9.9.9-preview").status.success());
+    let checksum_path = dir.path().join(format!("{}.sha256", files[0]));
+    let checksum = fs::read(&checksum_path).unwrap();
+    fs::remove_file(&checksum_path).unwrap();
+    assert!(!run(tag).status.success());
+    fs::write(checksum_path, checksum).unwrap();
+    let archive = dir.path().join(&files[0]);
+    fs::write(&archive, b"corrupt").unwrap();
+    assert!(!run(tag).status.success());
+    fs::remove_file(&archive).unwrap();
+    assert!(!run(tag).status.success());
+    assert_eq!(fs::read(&catalog).unwrap(), body);
+    assert_eq!(fs::read_to_string(sidecar).unwrap(), expected_checksum);
+}
+
+#[test]
+fn sandbox_catalog_task_verifies_preset_archives_before_replacement() {
+    use foundation_sandbox_release::{
+        kernel_archive, CATALOG_FILE, GUEST_ARCHITECTURES, KERNEL_DRIVERS, RELEASE_GUESTS,
+    };
+    use std::{fs, process::Command};
+
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    let tag = "agent_sandbox-v9.9.9";
+    for arch in GUEST_ARCHITECTURES {
+        for guest in RELEASE_GUESTS {
+            write_preset_fixture(dir, &guest.archive(tag, arch));
+        }
+        for driver in KERNEL_DRIVERS {
+            write_preset_fixture(dir, &kernel_archive(tag, driver, arch));
+        }
+    }
+    let manifest = dir.join("presets.json");
+    let records = preset_fixture_records(dir, tag);
+    fs::write(&manifest, serde_json::to_vec(&records).unwrap()).unwrap();
+    let run = || {
+        Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+            .args(["sandbox-release-catalog", "--tag", tag, "--dir"])
+            .arg(dir)
+            .arg("--preset-manifest")
+            .arg(&manifest)
+            .output()
+            .unwrap()
+    };
+    let first = run();
+    assert!(
+        first.status.success(),
+        "{}",
+        String::from_utf8_lossy(&first.stderr)
+    );
+    let catalog = fs::read(dir.join(CATALOG_FILE)).unwrap();
+    let decoded: foundation_sandbox_release::Catalog = serde_json::from_slice(&catalog).unwrap();
+    assert_eq!(decoded.presets, records);
+
+    let mut changed = records.clone();
+    let foundation_sandbox_release::preset::PresetArtifacts::Firecracker { disk, .. } =
+        &mut changed[1].artifacts
+    else {
+        panic!("the second preset fixture must be a guest disk");
+    };
+    disk.sha256 = "0".repeat(64);
+    fs::write(&manifest, serde_json::to_vec(&changed).unwrap()).unwrap();
+    assert!(!run().status.success());
+    assert_eq!(fs::read(dir.join(CATALOG_FILE)).unwrap(), catalog);
+}
+
+fn write_preset_fixture(
+    dir: &std::path::Path,
+    name: &str,
+) -> foundation_sandbox_release::preset::PresetArtifact {
+    use sha2::{Digest, Sha256};
+    use std::fs;
+
+    fs::write(dir.join(name), name.as_bytes()).unwrap();
+    let sha256 = hex::encode(Sha256::digest(name.as_bytes()));
+    fs::write(
+        dir.join(format!("{name}.sha256")),
+        format!("{sha256}  {name}\n"),
+    )
+    .unwrap();
+    foundation_sandbox_release::preset::PresetArtifact {
+        location: name.to_owned(),
+        sha256,
+    }
+}
+
+fn preset_fixture_records(
+    dir: &std::path::Path,
+    tag: &str,
+) -> Vec<foundation_sandbox_release::preset::PresetEntry> {
+    use foundation_sandbox_release::preset::{
+        PresetArtifact, PresetArtifacts, PresetEntry, AGENT_RPC_BASE,
+    };
+    use foundation_sandbox_release::{kernel_archive, KernelDriver, GUEST_ARCHITECTURES};
+
+    GUEST_ARCHITECTURES
+        .into_iter()
+        .flat_map(|arch| {
+            let kernel_file = kernel_archive(tag, KernelDriver::Firecracker, arch);
+            let image = PresetArtifact {
+                location: format!("docker.io/ewe/agent-rpc@sha256:{}", "a".repeat(64)),
+                sha256: "a".repeat(64),
+            };
+            let mut artifacts = vec![
+                PresetArtifacts::Docker {
+                    image: image.clone(),
+                },
+                PresetArtifacts::Firecracker {
+                    disk: write_preset_fixture(dir, &format!("disk-{}.tar.gz", arch.as_str())),
+                    kernel: write_preset_fixture(dir, &kernel_file),
+                    driver: KernelDriver::Firecracker,
+                },
+            ];
+            if arch == foundation_sandbox_release::GuestArch::X86_64 {
+                artifacts.push(PresetArtifacts::Cloudflare {
+                    modules: write_preset_fixture(dir, "worker-x86_64.tar.gz"),
+                    image,
+                });
+            }
+            artifacts.into_iter().map(move |artifacts| PresetEntry {
+                program: None,
+                base: AGENT_RPC_BASE.into(),
+                arch,
+                artifacts,
+            })
+        })
+        .collect()
 }

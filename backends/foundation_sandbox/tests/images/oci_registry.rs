@@ -6,8 +6,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_sandbox::native::artifacts::sha256_hex;
-use foundation_sandbox::native::host::NativeFs;
 use foundation_sandbox::native::images::registry::{
     check_image_arch, layer_kind, OciDescriptor, OciImageConfigDocument, OciReference,
     RegistryClient, RegistryOptions,
@@ -40,7 +40,7 @@ fn client(registry: &FakeRegistry, options: RegistryOptions) -> (RegistryClient,
     };
     let client = RegistryClient::new(
         ctx,
-        Arc::new(NativeFs),
+        Arc::new(NativeFs::for_host(directory.path()).expect("the native file scope")),
         directory.path().join("cache"),
         options,
     );
@@ -358,7 +358,7 @@ fn blob_path_is_below_the_cache() {
     let ctx = crate::control::support::ctx(0x0c2).0;
     let client = RegistryClient::new(
         ctx,
-        Arc::new(NativeFs),
+        Arc::new(NativeFs::for_host(".").expect("the native file scope")),
         directory,
         RegistryOptions::default(),
     );

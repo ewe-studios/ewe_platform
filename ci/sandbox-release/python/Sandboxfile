@@ -1,0 +1,2 @@
+FROM oci:docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419
+CMD ["/usr/local/bin/python3"]

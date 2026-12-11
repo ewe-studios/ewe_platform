@@ -8,12 +8,13 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use crate::driver_files::DriverFiles;
 use foundation_compact::Instant;
 use foundation_context::env::{Env, Timer, TimerFuture};
 use foundation_context::{Clock, Ctx};
 use foundation_core::env;
 use foundation_core::valtron::{SimulatedClock, Stream};
-use foundation_sandbox::shared::control::testing::{FakeHostFs, FakeProcessSpawner};
+use foundation_sandbox::shared::control::testing::FakeProcessSpawner;
 use foundation_sandbox::shared::driver::{CreateProgress, SandboxDriver, Substrate};
 use foundation_sandbox::shared::error::SandboxResult;
 use foundation_sandbox::shared::host::{HostConfig, SandboxHost, SlaveConnector};
@@ -71,8 +72,8 @@ pub fn sim_ctx(seed: u64, below: Duration) -> (Ctx, Arc<SimulatedClock>) {
 }
 
 /// A host file system with the programs and files that a launch needs.
-pub fn seeded_fs() -> FakeHostFs {
-    let fs = FakeHostFs::new();
+pub fn seeded_fs() -> DriverFiles {
+    let fs = DriverFiles::new();
     fs.insert_file("/bin/agent_sandbox", b"runner");
     fs.insert_file("/bin/agent_sandbox-x86_64", b"slave-bytes");
     fs.insert_dir("/root");
@@ -89,6 +90,7 @@ pub fn host_config() -> HostConfig {
         firecracker_net_path: None,
         krun_runner_path: Some(PathBuf::from("/bin/agent_sandbox")),
         libkrun_path: None,
+        libkrun_probe_timeout: HostConfig::default().libkrun_probe_timeout,
         mkfs_ext4_path: None,
         driver_order: vec![DriverId::Libkrun],
         artifact_limits: ArtifactLimits::default(),
@@ -99,7 +101,7 @@ pub fn host_config() -> HostConfig {
 /// Stores a `SandboxHost` of the fake parts in `ctx`.
 pub fn install_host(
     ctx: &Ctx,
-    fs: &FakeHostFs,
+    fs: &DriverFiles,
     spawner: &FakeProcessSpawner,
     connector: Arc<dyn SlaveConnector>,
 ) {
@@ -109,18 +111,18 @@ pub fn install_host(
 /// Stores a `SandboxHost` with an exact configuration in `ctx`.
 pub fn install_host_with(
     ctx: &Ctx,
-    fs: &FakeHostFs,
+    fs: &DriverFiles,
     spawner: &FakeProcessSpawner,
     connector: Arc<dyn SlaveConnector>,
     config: HostConfig,
 ) {
     let host = SandboxHost {
         processes: Arc::new(spawner.clone()),
-        fs: Arc::new(fs.clone()),
         connector,
         config: Arc::new(config),
     };
     ctx.store(host);
+    ctx.store(fs.native());
 }
 
 /// A spec with a directory root.

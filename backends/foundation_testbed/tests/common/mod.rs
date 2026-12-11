@@ -304,16 +304,6 @@ impl TestVm {
         ssh::exec_ps_windows(&mut session, script)
     }
 
-    /// Get a reference to the `QemuVm` for advanced operations.
-    pub fn qemu(&self) -> Option<&QemuVm> {
-        self.qemu.as_ref()
-    }
-
-    /// Get the profile name.
-    pub fn profile_name(&self) -> &str {
-        &self.profile_name
-    }
-
     /// Get the resolved SSH port.
     pub fn ssh_port(&self) -> u16 {
         self.ssh_port
@@ -330,12 +320,6 @@ impl Drop for TestVm {
         let _ = state::delete(&self.profile_name);
         println!("[{}] VM stopped", self.profile_name);
     }
-}
-
-/// Ensure a VM image is cached (downloads if needed).
-pub fn ensure_image(profile_name: &str) -> Result<PathBuf> {
-    let profile = get_profile(profile_name).cloned()?;
-    foundation_testbed::platform::import::ensure_image(&profile)
 }
 
 /// Assert that a build completed successfully (exit code 0, artifact exists).

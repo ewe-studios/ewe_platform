@@ -172,8 +172,11 @@ impl Serve for ConnectRpcServe {
             drained: Arc::clone(&drained),
             ctx: ctx.clone(),
         });
+        let closing = Arc::new(AtomicBool::new(false));
         let sink = H1Sink {
             conn,
+            request_drained: Arc::clone(&drained),
+            closing: Arc::clone(&closing),
             io: Arc::clone(&io),
             timeout: self.timeouts.write,
             ctx: ctx.clone(),
@@ -204,11 +207,13 @@ impl Serve for ConnectRpcServe {
                     // The next request starts where this body ends, so the
                     // connection can only be reused once the body was read to
                     // its end.
-                    Ok(()) if drained.load(Ordering::Acquire) => ServeOutcome::Keep,
+                    Ok(())
+                        if drained.load(Ordering::Acquire) && !closing.load(Ordering::Acquire) =>
+                    {
+                        ServeOutcome::Keep
+                    }
                     Ok(()) => {
-                        tracing::debug!(
-                            "the request body was not read to its end; closing the connection"
-                        );
+                        tracing::debug!("the response ends the connection");
                         ServeOutcome::Close(None)
                     }
                     Err(e) => {
@@ -278,6 +283,8 @@ impl futures::Stream for H1Body {
 /// socket when the peer is slow to read.
 struct H1Sink {
     conn: SharedByteBufferStream<RawStream>,
+    request_drained: Arc<AtomicBool>,
+    closing: Arc<AtomicBool>,
     io: Arc<ConnIo>,
     timeout: Duration,
     /// The context whose clock bounds each readiness wait.
@@ -342,26 +349,37 @@ impl H1Sink {
         self.write_all(b"\r\n").await
     }
 
+    async fn write_head(&mut self, mut head: SimpleOutgoingResponse) -> io::Result<()> {
+        // An early response can abandon the rest of the request body.
+        // Tell the client that this socket cannot carry another request.
+        if !self.request_drained.load(Ordering::Acquire) {
+            head.headers
+                .insert(SimpleHeader::CONNECTION, vec!["close".to_string()]);
+            self.closing.store(true, Ordering::Release);
+        }
+        self.write_all(&render_head(head)?).await
+    }
+
     async fn write_whole(&mut self, mut response: SimpleOutgoingResponse) -> io::Result<()> {
         match response.body.take() {
             None | Some(SendSafeBody::None) => {
                 set_content_length(&mut response, 0);
-                self.write_all(&render_head(response)?).await?;
+                self.write_head(response).await?;
             }
             Some(SendSafeBody::Bytes(bytes)) => {
                 set_content_length(&mut response, bytes.len());
-                self.write_all(&render_head(response)?).await?;
+                self.write_head(response).await?;
                 self.write_all(&bytes).await?;
             }
             Some(SendSafeBody::Text(text)) => {
                 set_content_length(&mut response, text.len());
-                self.write_all(&render_head(response)?).await?;
+                self.write_head(response).await?;
                 self.write_all(text.as_bytes()).await?;
             }
             // A streamed body has no length up front: send it chunked.
             Some(streamed) => {
                 ensure_chunked_transfer_encoding(&mut response.headers);
-                self.write_all(&render_head(response)?).await?;
+                self.write_head(response).await?;
                 let mut reader = BodyReader::new(Some(streamed));
                 loop {
                     match reader.step() {
@@ -396,7 +414,7 @@ impl ResponseSink for H1Sink {
             // instead of a length.
             ensure_chunked_transfer_encoding(&mut head.headers);
             head.body = None;
-            self.write_all(&render_head(head)?).await?;
+            self.write_head(head).await?;
             self.flush().await
         })
     }

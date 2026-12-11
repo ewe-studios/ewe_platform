@@ -15,12 +15,13 @@ use foundation_deployment_cloudflare::generated::workers::{
 };
 use foundation_deployment_docker::client::DockerClient;
 use foundation_deployment_docker::generated::auth::AuthConfig;
-use foundation_netio::{DynNetClient, HttpClientBuilder, PreparedRequestBuilder};
+use foundation_netio::{DynNetClient, PreparedRequestBuilder};
 
 use super::{
     cloudflare, valid_token, worker_host_identity, CloudflareDeployment, CloudflareDeploymentError,
 };
-use crate::shared::{host::SandboxHost, limits::SandboxLimits, Secret};
+use crate::native::driver_files::{files, path_exists};
+use crate::shared::{limits::SandboxLimits, Secret};
 
 const REGISTRY: &str = "registry.cloudflare.com";
 const API: &str = "https://api.cloudflare.com/client/v4";
@@ -38,15 +39,17 @@ pub struct CloudflareAccount {
 ///
 /// # Errors
 /// Returns an error when the Engine, deployment, or readiness check fails.
+#[expect(
+    clippy::result_large_err,
+    reason = "the public error keeps the deployment outcome and the provider error"
+)]
 pub async fn cloudflare_on_native_host(
     ctx: &Ctx,
     account: CloudflareAccount,
     request: CloudflareDeployment,
 ) -> Result<DeploymentOutcome, CloudflareDeploymentError> {
     let limits = SandboxLimits::default().for_cloudflare();
-    let http = HttpClientBuilder::new()
-        .read_timeout(limits.boot_timeout)
-        .build();
+    let http = crate::native::deploy::deployment_http_client(&limits);
     let engine = DockerClient::connect_with_defaults()
         .map_err(|_| CloudflareDeploymentError::Input("cannot connect to Docker Engine"))?;
     cloudflare_with_docker(ctx, engine, http, account, request, limits).await
@@ -59,6 +62,10 @@ pub async fn cloudflare_on_native_host(
 ///
 /// # Errors
 /// Returns invalid input, a registry or deployment failure, or a failed service check.
+#[expect(
+    clippy::result_large_err,
+    reason = "the public error keeps the deployment outcome and the provider error"
+)]
 pub async fn cloudflare_with_docker(
     ctx: &Ctx,
     engine: DockerClient,
@@ -72,9 +79,10 @@ pub async fn cloudflare_with_docker(
             "select a local Docker guest image",
         ));
     };
-    let host = SandboxHost::from_ctx(ctx)
-        .map_err(|_| CloudflareDeploymentError::Input("the native sandbox host is missing"))?;
-    if !host.fs.exists(&request.worker_main) {
+    let files = files(ctx).map_err(|_| {
+        CloudflareDeploymentError::Input("the native sandbox filesystem is missing")
+    })?;
+    if !path_exists(&files, &request.worker_main).await {
         return Err(CloudflareDeploymentError::Input(
             "the Worker entry module is absent",
         ));
@@ -111,6 +119,10 @@ impl CloudflareProjectHost {
     ///
     /// # Errors
     /// Returns the deployment identity when no healthy placement can be verified.
+    #[expect(
+        clippy::result_large_err,
+        reason = "the public error keeps the deployment outcome and the provider error"
+    )]
     pub async fn wait_for_placement(
         &self,
         ctx: &Ctx,
@@ -143,6 +155,10 @@ impl CloudflareProjectHost {
 ///
 /// # Errors
 /// Returns an invalid input, a Docker Engine error, or a Cloudflare access error.
+#[expect(
+    clippy::result_large_err,
+    reason = "the public error keeps the deployment outcome and the provider error"
+)]
 pub async fn cloudflare_project_host(
     engine: DockerClient,
     http: DynNetClient,

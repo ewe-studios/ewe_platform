@@ -62,7 +62,11 @@ fn usable_host(tag: &str, mode: SlaveMode) -> Option<(Ctx, SandboxHost)> {
     let effects = env::system(&ctx).ok()?;
     ctx.store(effects);
     let exe_dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
-    let mut config = HostConfig::discover(|name| std::env::var(name).ok(), &exe_dir);
+    let mut config = HostConfig::discover(
+        &foundation_sandbox::native::host::host_file_system().expect("open the test filesystem"),
+        |name| std::env::var(name).ok(),
+        &exe_dir,
+    );
     // A directory of this test alone, so a stale run directory never mixes
     // with another test.
     config.state_dir =
@@ -70,6 +74,10 @@ fn usable_host(tag: &str, mode: SlaveMode) -> Option<(Ctx, SandboxHost)> {
     let _ = std::fs::remove_dir_all(&config.state_dir);
     let host = SandboxHost::native(config);
     ctx.store(host.clone());
+    ctx.store(
+        foundation_sandbox::native::host::native_host_file_system()
+            .expect("open the test filesystem"),
+    );
     let driver = DockerDriver::with_config(driver_config(mode));
     let report = crate::pool::block_on(driver.probe(ctx.clone()));
     if !report.usable {
@@ -380,8 +388,12 @@ fn e2e_docker_restore() {
         return;
     }
     let store = Arc::new(
-        FileRecordStore::new(Arc::clone(&host.fs), host.config.state_dir.clone())
-            .expect("the record store"),
+        foundation_core::valtron::block_on_future_scoped(FileRecordStore::new(
+            &ctx,
+            &foundation_sandbox::native::host::native_host_file_system().unwrap(),
+            &host.config.state_dir,
+        ))
+        .expect("the record store"),
     );
     let first: Arc<dyn foundation_sandbox::shared::control::RecordStore> = store.clone();
     let manager_one = manager(&ctx, &host, SlaveMode::Main, first, DropPolicy::Detach);

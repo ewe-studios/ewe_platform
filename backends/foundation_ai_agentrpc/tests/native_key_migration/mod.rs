@@ -196,15 +196,14 @@ fn write_manifest(
     std::fs::write(manifest, bytes).expect("write the manifest");
 }
 
-async fn migrate_keys(
+fn migrate_keys(
     command_dir: &Path,
     manifest: &Path,
-    state_dir: &Path,
     key_file: &Path,
-    addresses: (SocketAddr, SocketAddr),
+    agent_addr: SocketAddr,
+    enroll_addr: SocketAddr,
     use_legacy_identifier: bool,
-) -> (PathBuf, Vec<u8>) {
-    let (agent_addr, enroll_addr) = addresses;
+) {
     std::fs::write(key_file, [7; 32]).expect("test key encryption key");
     let mut migration = Command::new(env!("CARGO_BIN_EXE_ai_agentrpc"));
     migration
@@ -231,33 +230,9 @@ async fn migrate_keys(
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
-    for name in [SIGNING_KEY_FILE, "ca-key.pem", "server-key.pem"] {
-        assert!(
-            !state_dir.join(name).exists(),
-            "legacy private key remains: {name}"
-        );
-    }
-    let store = FsKeyStore::new(state_dir);
-    let id = KeyId::new(KeyId::SECRET_SIGNING).expect("signing key identifier");
-    let record_path = store.record_path(&id);
-    let sealed_before = std::fs::read(&record_path).expect("sealed signing record");
-    if use_legacy_identifier {
-        let record = store
-            .stored_record(&id)
-            .await
-            .expect("read the signing record")
-            .expect("the signing record exists");
-        let StoredPrivateKey::Sealed(blob) = record.private else {
-            panic!("the signing key must be sealed");
-        };
-        assert_eq!(blob.kek_id, "secret-file:../service/fixture-kek");
-        assert!(!manifest.with_file_name("unused-state").exists());
-        write_manifest(manifest, agent_addr, enroll_addr, "state", "fixture-kek");
-    }
-    (record_path, sealed_before)
 }
 
-fn verify_wrong_key_stops_service(command_dir: &Path, manifest: &Path, key_file: &Path) {
+fn reject_wrong_key(command_dir: &Path, manifest: &Path, key_file: &Path) {
     std::fs::write(key_file, [8; 32]).expect("wrong test key");
     let mut wrong = ServiceProcess::start(command_dir, manifest, "wrong-key");
     assert!(wrong.ready_line().is_empty(), "wrong key must stop startup");
@@ -271,17 +246,8 @@ fn verify_wrong_key_stops_service(command_dir: &Path, manifest: &Path, key_file:
     std::fs::write(key_file, [7; 32]).expect("restore the test key");
 }
 
-async fn verify_upgrade(use_legacy_identifier: bool) {
-    let root = tempfile::tempdir().expect("test directory");
-    let service_dir = root.path().join("service");
-    let command_dir = root.path().join("command");
-    let state_dir = service_dir.join("state");
-    std::fs::create_dir_all(&state_dir).expect("agent state directory");
-    std::fs::create_dir(&command_dir).expect("command directory");
-    let manifest = service_dir.join("serve.json");
-    let key_file = service_dir.join("fixture-kek");
-    let ctx = ctx();
-    write_operator_keys(&state_dir, &ctx);
+fn migration_fixture_tokens(state_dir: &Path, ctx: &Ctx) -> (SignedSecret, SignedSecret) {
+    write_operator_keys(state_dir, ctx);
     let mut request = SecretRequest::enroll(Duration::from_secs(300));
     request.audience = Some(AGENT_AUDIENCE.into());
     let signing_pem =
@@ -295,6 +261,29 @@ async fn verify_upgrade(use_legacy_identifier: bool) {
     );
     let spent = issuer.issue(&request).expect("enrollment token");
     let unused = issuer.issue(&request).expect("unused enrollment token");
+    (spent, unused)
+}
+
+fn verify_legacy_keys_removed(state_dir: &Path) {
+    for name in [SIGNING_KEY_FILE, "ca-key.pem", "server-key.pem"] {
+        assert!(
+            !state_dir.join(name).exists(),
+            "legacy private key remains: {name}"
+        );
+    }
+}
+
+async fn verify_upgrade(use_legacy_identifier: bool) {
+    let root = tempfile::tempdir().expect("test directory");
+    let service_dir = root.path().join("service");
+    let command_dir = root.path().join("command");
+    let state_dir = service_dir.join("state");
+    std::fs::create_dir_all(&state_dir).expect("agent state directory");
+    std::fs::create_dir(&command_dir).expect("command directory");
+    let manifest = service_dir.join("serve.json");
+    let key_file = service_dir.join("fixture-kek");
+    let ctx = ctx();
+    let (spent, unused) = migration_fixture_tokens(&state_dir, &ctx);
     let (agent_addr, enroll_addr) = service_ports();
     let endpoint = format!("https://{enroll_addr}");
     write_manifest(&manifest, agent_addr, enroll_addr, "state", "fixture-kek");
@@ -320,17 +309,34 @@ async fn verify_upgrade(use_legacy_identifier: bool) {
     .expect("enroll the client before migration");
     before.stop();
 
-    let (record_path, sealed_before) = migrate_keys(
+    migrate_keys(
         &command_dir,
         &manifest,
-        &state_dir,
         &key_file,
-        (agent_addr, enroll_addr),
+        agent_addr,
+        enroll_addr,
         use_legacy_identifier,
-    )
-    .await;
+    );
+    verify_legacy_keys_removed(&state_dir);
+    let store = FsKeyStore::new(&state_dir);
+    let id = KeyId::new(KeyId::SECRET_SIGNING).expect("signing key identifier");
+    let record_path = store.record_path(&id);
+    let sealed_before = std::fs::read(&record_path).expect("sealed signing record");
+    if use_legacy_identifier {
+        let record = store
+            .stored_record(&id)
+            .await
+            .expect("read the signing record")
+            .expect("the signing record exists");
+        let StoredPrivateKey::Sealed(blob) = record.private else {
+            panic!("the signing key must be sealed");
+        };
+        assert_eq!(blob.kek_id, "secret-file:../service/fixture-kek");
+        assert!(!service_dir.join("unused-state").exists());
+        write_manifest(&manifest, agent_addr, enroll_addr, "state", "fixture-kek");
+    }
 
-    verify_wrong_key_stops_service(&command_dir, &manifest, &key_file);
+    reject_wrong_key(&command_dir, &manifest, &key_file);
 
     let mut restarted = ServiceProcess::start(&command_dir, &manifest, "restart");
     assert_eq!(

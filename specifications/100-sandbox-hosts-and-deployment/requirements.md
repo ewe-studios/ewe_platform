@@ -19,7 +19,7 @@
 
 ```mermaid
 flowchart LR
-    C[Mac client] --> L[foundation_sandbox]
+    C[Sandbox client] --> L[foundation_sandbox]
     W[Central Cloudflare Worker] --> L
     L --> R[Injected host registry and credential store]
     L --> T[Control plane client]
@@ -30,7 +30,7 @@ flowchart LR
 ```
 
 A client selects a host. The host selects a compatible driver and manages each sandbox.
-A Mac needs a local control plane only when it manages local sandboxes.
+A client needs a local control plane only when it manages local sandboxes.
 A virtual private server can run its own control plane. A cloud service can also call another control plane.
 
 ## Features
@@ -42,6 +42,7 @@ A virtual private server can run its own control plane. A cloud service can also
 5. [Register cloud deployments](features/05-cloud-hosts/feature.md)
 6. [Deploy a versioned preset](features/06-presets/feature.md)
 7. [Report a changing public address](features/07-address-reporter/feature.md)
+8. [Control a host through WireGuard from different clients](features/08-cross-platform-wireguard/feature.md) — deferred until current work closes.
 
 [Example Sandboxfiles and host planning](deployment-examples.md)
 
@@ -50,14 +51,24 @@ A virtual private server can run its own control plane. A cloud service can also
 Expose registration, lookup, creation, deployment, execution, and stop through public async Rust interfaces in `foundation_sandbox`.
 The operator binary parses commands and calls these interfaces. A Worker can call the same interfaces.
 Inject the registry, credential store, host transport, build service, and deployment provider.
-Use the existing `foundation_nativeapis` virtual filesystem and `foundation_db` storage interfaces where applicable.
+Use the `foundation_nativeapis` virtual filesystem (VFS) for sandbox file operations.
+This includes configuration files, credential files, private logs, project inputs, and staged artifacts.
+The client and host each receive their own VFS.
+Sandbox code uses the existing database and key-value traits and types from `foundation_db`.
+Implement sandbox-specific storage behavior in `foundation_sandbox`.
+Extend `foundation_nativeapis` when a required filesystem operation is missing.
+Sandbox interfaces can express domain operations, such as registering a host or reserving a sandbox name.
 Keep credentials in the credential store. Registry records hold credential references.
 Store the sandbox identifier with its name and host identity. Host adapters publish supported workloads, artifact formats, architectures, and drivers.
 Reuse the existing deployment provider and project plans for infrastructure changes.
 
 ## Example session
 
-These proposed commands run on the Mac after release installation and host enrollment.
+Any supported client can run these proposed commands after installation and enrollment.
+The workload form of `deploy` reads project and artifact paths on the client.
+It streams the workload to the registered control plane through the public library.
+The client and host can have separate filesystems and different processor architectures.
+The selected driver determines which guest artifacts the host can boot.
 
 ```bash
 ewe_sandbox install
@@ -72,7 +83,7 @@ ewe_sandbox deploy --host edge --name assistant --preset agent_rpc
 ## Delivery order
 
 First expose host registration and named routing through the library and operator.
-Next verify project and artifact deployment on Dark Tower, including the outside-network test.
+Follow the [remote workload delivery plan](features/04-project-deployment/plan.md). Use Dark Tower for the first remote guest test.
 Then verify the same library contract against Cloudflare and the versioned preset.
 Keep driver-specific checks for Docker, Firecracker, libkrun, and the supported cloud workload types.
 

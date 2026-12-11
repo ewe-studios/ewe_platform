@@ -1016,7 +1016,7 @@ fn s256(verifier: &str) -> String {
 
 fn hex_sha256(value: &str) -> String {
     use sha2::{Digest, Sha256};
-    format!("{:x}", Sha256::digest(value.as_bytes()))
+    hex::encode(Sha256::digest(value.as_bytes()))
 }
 
 fn now_seconds(ctx: &Ctx) -> i64 {

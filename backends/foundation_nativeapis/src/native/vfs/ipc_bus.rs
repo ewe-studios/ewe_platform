@@ -150,13 +150,17 @@ fn spawn_client_reader(
 impl ClientTransport {
     /// Connect to an existing VFS daemon on the default bus.
     ///
-    /// Returns `Err` if no daemon is running within the join timeout.
+    /// # Errors
+    /// Returns a backend error if the client cannot join the bus before the timeout.
     pub fn connect(timeout: Option<Duration>, ctx: Ctx) -> VfsResult<Self> {
         Self::connect_with_config(VfsIpcConfig::default(), timeout, ctx)
     }
 
     /// Connect with a config. `timeout`, when given, overrides the config join
     /// timeout for this one connect.
+    ///
+    /// # Errors
+    /// Returns a backend error if the client cannot join the configured bus.
     pub fn connect_with_config(
         config: VfsIpcConfig,
         timeout: Option<Duration>,
@@ -247,11 +251,17 @@ pub struct DaemonTransport {
 
 impl DaemonTransport {
     /// Register as the VFS daemon server on the default bus.
+    ///
+    /// # Errors
+    /// Returns a backend error if the daemon cannot join the default bus.
     pub fn serve(ctx: Ctx) -> VfsResult<Self> {
         Self::serve_with_config(VfsIpcConfig::default(), ctx)
     }
 
     /// Register as the VFS daemon server with a config.
+    ///
+    /// # Errors
+    /// Returns a backend error if the daemon cannot join the configured bus.
     pub fn serve_with_config(config: VfsIpcConfig, ctx: Ctx) -> VfsResult<Self> {
         let opts =
             Options::new(config.identifier(), Label::new("vfs-daemon")).controller_affinity(true);
@@ -277,6 +287,9 @@ impl DaemonTransport {
     }
 
     /// Receive a single request from the bus. Blocks until a request arrives.
+    ///
+    /// # Errors
+    /// Returns a backend error if the bus fails to receive a request.
     pub fn recv_request(&mut self) -> VfsResult<Message<VfsRequest>> {
         self.receiver.recv(None).map_err(|e| {
             ErrorTrace::new(VfsError::Backend {
@@ -286,6 +299,9 @@ impl DaemonTransport {
     }
 
     /// Receive a request with a timeout. Returns `None` on timeout.
+    ///
+    /// # Errors
+    /// Returns a backend error if the bus fails before the timeout.
     pub fn recv_request_timeout(
         &mut self,
         timeout: Duration,
@@ -300,6 +316,9 @@ impl DaemonTransport {
     }
 
     /// Send a response back through the bus.
+    ///
+    /// # Errors
+    /// Returns a backend error if the bus fails to send the response.
     pub fn send_response(&self, response: VfsResponse, selector: Selector) -> VfsResult<()> {
         let msg = Message::new(selector, response);
         self.sender.send(msg).map_err(|e| {
@@ -313,6 +332,9 @@ impl DaemonTransport {
 /// Run the daemon listen loop: receive requests, dispatch to filesystem, send
 /// responses with the request id. The poll timeout comes from the transport
 /// config. It blocks until `running` is set to `false` or the bus disconnects.
+///
+/// # Errors
+/// Returns an error if the transport fails or the runtime cannot dispatch a request.
 pub fn run_daemon_loop<F>(
     transport: &mut DaemonTransport,
     daemon: &Arc<VfsDaemon<F>>,

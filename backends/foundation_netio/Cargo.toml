@@ -155,7 +155,7 @@ socks5 = []
 # rustls, which is what made `--no-default-features --features quic` fail to build.
 quic = ["std", "dep:quinn-proto", "dep:rustls", "rustls/std", "rustls/ring", "ssl-provider-ring", "dep:rustls-pemfile"]
 ssl-provider-ring = ["dep:ring"]
-ssl-provider-awsrc = ["dep:aws-lc-rs"]
+ssl-provider-awsrc = ["dep:aws-lc-rs", "rustls?/aws-lc-rs"]
 ssl-openssl = ["std", "dep:openssl"]
 # Only the `quic` module reads PEM files, so `rustls-pemfile` stays in `quic`.
 ssl-rustls = ["std", "dep:rustls", "dep:webpki-roots", "rustls/std", "rustls/tls12", "rustls/logging"]

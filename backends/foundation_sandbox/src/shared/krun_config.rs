@@ -85,6 +85,9 @@ pub struct KrunRunnerConfig {
     pub disks: Vec<KrunDisk>,
     /// The libkrun log level, one of the `KRUN_LOG_LEVEL_*` values.
     pub log_level: u32,
+    /// The diagnostic level of the guest slave.
+    #[serde(default)]
+    pub slave_log_level: Option<String>,
     /// The macOS lifeline descriptor. The driver sets 3 on macOS and `None` on
     /// Linux.
     pub lifeline_fd: Option<i32>,

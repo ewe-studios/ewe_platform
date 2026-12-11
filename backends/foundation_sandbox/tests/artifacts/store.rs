@@ -83,6 +83,39 @@ fn store_is_atomic() {
 }
 
 #[test]
+fn canceled_stream_removes_only_its_staging_entry() {
+    use foundation_sandbox::native::artifacts::{ArtifactProgress, ArtifactUpdate};
+    use futures::StreamExt;
+
+    let actual = vec![7; 4096];
+    let hash = sha256_hex(&actual);
+    let server = TestServer::start(move |_| Reply::ok(actual.clone()));
+    let (store, directory) = default_store("cancel");
+    let ready = file_spec(server.url("/ready"), &hash);
+    let retained = support::block_on(store.ensure(&ready)).expect("build retained artifact");
+    let another = vec![8; 4096];
+    let canceled = file_spec(server.url("/cancel"), &sha256_hex(&another));
+    let mut download = store.ensure_with_progress(canceled);
+    let first = support::block_on(download.next())
+        .expect("first progress")
+        .expect("open download");
+    assert!(matches!(
+        first,
+        ArtifactUpdate::Progress(ArtifactProgress::Downloading { .. })
+    ));
+    let cache = directory.path().join("cache");
+    let before = support::entries(&cache);
+    assert!(before.iter().any(|path| path.contains(".tmp-")));
+    drop(download);
+    let after = support::entries(&cache);
+    assert!(
+        after.iter().all(|path| !path.contains(".tmp-")),
+        "{after:?}"
+    );
+    assert!(retained.is_file(), "the verified artifact remains");
+}
+
+#[test]
 fn store_concurrent_ensure() {
     let body = vec![8u8; 1024 * 1024];
     let payload = body.clone();
@@ -133,16 +166,21 @@ fn store_rejects_an_invalid_spec() {
 fn slave_initramfs_is_deterministic() {
     let directory = support::TempDir::new("initramfs");
     let slave = directory.path().join("agent_sandbox");
-    let bytes = vec![0x53u8; 4096];
+    let bytes = vec![0x53u8; 130_009];
     std::fs::write(&slave, &bytes).expect("the slave file is written");
     let (store, _cache) = default_store("initramfs-store");
     let first = support::block_on(store.slave_initramfs(&slave)).expect("the first build");
     let second = support::block_on(store.slave_initramfs(&slave)).expect("the second build");
     assert_eq!(first, second);
     let archive = std::fs::read(&first).expect("the archive is there");
+    use foundation_sandbox::native::artifacts::cpio;
+    let mut expected = Vec::new();
+    cpio::write_newc(&cpio::initramfs_entries(&bytes), &mut expected)
+        .expect("encode the reference archive");
+    assert_eq!(archive, expected);
     assert_eq!(archive.len() % 512, 0);
     let other = directory.path().join("other-slave");
-    std::fs::write(&other, [0x54u8; 4096]).expect("the other slave is written");
+    std::fs::write(&other, vec![0x54u8; 130_009]).expect("the other slave is written");
     let third = support::block_on(store.slave_initramfs(&other)).expect("the other build");
     assert_ne!(first, third, "a different slave gives a different entry");
     assert_eq!(

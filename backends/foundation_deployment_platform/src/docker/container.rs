@@ -164,6 +164,10 @@ impl ContainerHandle {
     /// Returns an error if the image cannot be pulled, the container cannot be
     /// created or started, or its readiness check fails.
     pub async fn start_async(config: ContainerConfig) -> DockerResult<Self> {
+        Box::pin(Self::start_container(config)).await
+    }
+
+    async fn start_container(config: ContainerConfig) -> DockerResult<Self> {
         // The caller injects the context (root rule 11). Resolve it before any
         // I/O, so a config without one is a typed error and not a panic deep in
         // the readiness wait.

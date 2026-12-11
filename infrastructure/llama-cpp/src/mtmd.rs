@@ -7,6 +7,7 @@
 //! This API is experimental and subject to breaking changes.
 use std::ffi::{CStr, CString};
 use std::ptr::NonNull;
+use std::rc::Rc;
 use std::slice;
 
 use crate::context::LlamaModelContext;
@@ -344,11 +345,28 @@ impl Drop for MtmdContext {
 /// by the multimodal system. For images, data is stored in RGB format.
 /// For audio, data is stored as PCM F32 samples.
 #[derive(Debug, Clone)]
-pub struct MtmdBitmap {
+pub struct MtmdBitmap(Rc<MtmdBitmapHandle>);
+
+/// The native handle remains valid while at least one bitmap references it.
+#[derive(Debug)]
+pub struct MtmdBitmapHandle {
+    /// The native bitmap pointer for foreign function calls.
     pub bitmap: NonNull<infrastructure_llama_bindings::mtmd_bitmap>,
 }
 
+impl std::ops::Deref for MtmdBitmap {
+    type Target = MtmdBitmapHandle;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
 impl MtmdBitmap {
+    fn from_handle(bitmap: NonNull<infrastructure_llama_bindings::mtmd_bitmap>) -> Self {
+        Self(Rc::new(MtmdBitmapHandle { bitmap }))
+    }
+
     /// Create a bitmap from image data in RGB format.
     ///
     /// # Arguments
@@ -387,7 +405,7 @@ impl MtmdBitmap {
             unsafe { infrastructure_llama_bindings::mtmd_bitmap_init(nx, ny, data.as_ptr()) };
 
         let bitmap = NonNull::new(bitmap).ok_or(MtmdBitmapError::NullResult)?;
-        Ok(Self { bitmap })
+        Ok(Self::from_handle(bitmap))
     }
 
     /// Create a bitmap from audio data in PCM F32 format.
@@ -423,7 +441,7 @@ impl MtmdBitmap {
         };
 
         let bitmap = NonNull::new(bitmap).ok_or(MtmdBitmapError::NullResult)?;
-        Ok(Self { bitmap })
+        Ok(Self::from_handle(bitmap))
     }
 
     /// Create a bitmap from a file.
@@ -504,7 +522,7 @@ impl MtmdBitmap {
     fn from_media_wrapper(
         media: infrastructure_llama_bindings::mtmd_helper_bitmap_wrapper,
     ) -> Result<Self, MtmdBitmapError> {
-        let bitmap = NonNull::new(media.bitmap).map(|bitmap| Self { bitmap });
+        let bitmap = NonNull::new(media.bitmap).map(Self::from_handle);
         if let Some(video) = NonNull::new(media.video_ctx) {
             // The video bitmap uses the decoder. Release the bitmap first.
             drop(bitmap);
@@ -598,7 +616,7 @@ impl MtmdBitmap {
     }
 }
 
-impl Drop for MtmdBitmap {
+impl Drop for MtmdBitmapHandle {
     fn drop(&mut self) {
         unsafe { infrastructure_llama_bindings::mtmd_bitmap_free(self.bitmap.as_ptr()) }
     }

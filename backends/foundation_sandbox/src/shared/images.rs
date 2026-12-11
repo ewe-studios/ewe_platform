@@ -50,6 +50,9 @@ pub struct ImageManifest {
     /// The TCP service ports declared by the build recipe.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ports: Vec<std::num::NonZeroU16>,
+    /// The verified SHA-256 of a release base used by this build.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base_rootfs_sha256: Option<String>,
     /// The SHA-256 of `rootfs.ext4`, as 64 lower-case hexadecimal characters.
     pub rootfs_sha256: String,
     /// The size of `rootfs.ext4` in bytes.
@@ -75,6 +78,7 @@ impl ImageManifest {
             user: None,
             kernel: None,
             ports: Vec::new(),
+            base_rootfs_sha256: None,
             rootfs_sha256,
             rootfs_size,
             source: String::new(),

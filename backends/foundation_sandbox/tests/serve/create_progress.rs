@@ -1,0 +1,395 @@
+//! Create progress and deadlines over a native control socket.
+
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::Duration;
+
+use foundation_context::Ctx;
+use foundation_http::ShutdownSignal;
+use foundation_sandbox::shared::control::testing::{
+    in_memory_connector, spec, ScriptedSlave, SimDriver,
+};
+use foundation_sandbox::shared::control::{
+    ManagerConfig, MemoryRecordStore, SandboxManager, SandboxProvider, SandboxRpcClient,
+};
+use foundation_sandbox::shared::driver::{
+    CreateArtifact, CreateArtifactStage, CreateProgress, HostReport, LaunchStream, SandboxDriver,
+    StoredRecord, Substrate,
+};
+use foundation_sandbox::shared::error::{SandboxError, SandboxResult};
+use foundation_sandbox::shared::ids::{DriverId, SandboxId};
+use foundation_sandbox::shared::limits::SandboxLimits;
+use foundation_sandbox::shared::listen::ListenAddress;
+use foundation_sandbox::shared::spec::{RootFs, SandboxSpec};
+use foundation_sandbox::shared::BoxFuture;
+use futures::SinkExt;
+
+use super::{bind_control, serve_bound, ConnectAddr, ServeConfig, SocketPath};
+
+struct PreparationDriver {
+    inner: SimDriver,
+    work: Work,
+    done: Arc<AtomicBool>,
+}
+
+#[derive(Clone, Copy)]
+enum Work {
+    Advancing,
+    Repeated,
+    Silent,
+    Deadline,
+}
+
+impl PreparationDriver {
+    async fn report_download(
+        &self,
+        ctx: Ctx,
+        progress: &mut futures::channel::mpsc::Sender<CreateProgress>,
+        artifact: CreateArtifact,
+    ) {
+        let timer = ctx.timer();
+        let clock = ctx.clock();
+        for part in 0..8 {
+            if part == 0 || !matches!(self.work, Work::Silent) {
+                progress
+                    .send(CreateProgress::Artifact {
+                        artifact,
+                        stage: CreateArtifactStage::Downloading,
+                        done: if matches!(self.work, Work::Repeated) {
+                            1
+                        } else {
+                            part + 1
+                        },
+                        total: Some(8),
+                    })
+                    .await
+                    .expect("send progress before cancellation");
+            }
+            timer
+                .sleep_until(ctx.clone(), clock.now() + Duration::from_millis(85))
+                .await;
+        }
+        self.done.store(true, Ordering::SeqCst);
+    }
+}
+
+impl SandboxDriver for PreparationDriver {
+    fn id(&self) -> DriverId {
+        self.inner.id()
+    }
+
+    fn probe(&self, ctx: Ctx) -> BoxFuture<'static, HostReport> {
+        self.inner.probe(ctx)
+    }
+
+    fn default_root_with_progress<'a>(
+        &'a self,
+        ctx: Ctx,
+        progress: &'a mut futures::channel::mpsc::Sender<CreateProgress>,
+    ) -> BoxFuture<'a, SandboxResult<RootFs>> {
+        Box::pin(async move {
+            self.report_download(ctx, progress, CreateArtifact::RootFileSystem)
+                .await;
+            Ok(spec().rootfs)
+        })
+    }
+
+    #[cfg(feature = "workload-delivery")]
+    fn check_kernel_with_progress<'a>(
+        &'a self,
+        ctx: Ctx,
+        _: Option<foundation_sandbox::shared::spec::KernelSource>,
+        progress: &'a mut futures::channel::mpsc::Sender<CreateProgress>,
+    ) -> BoxFuture<'a, SandboxResult<()>> {
+        Box::pin(async move {
+            self.report_download(ctx, progress, CreateArtifact::Kernel)
+                .await;
+            Ok(())
+        })
+    }
+
+    fn launch(
+        &self,
+        ctx: Ctx,
+        id: SandboxId,
+        spec: SandboxSpec,
+        deadline: foundation_compact::Instant,
+    ) -> LaunchStream {
+        self.inner.launch(ctx, id, spec, deadline)
+    }
+
+    fn attach(
+        &self,
+        ctx: Ctx,
+        record: &StoredRecord,
+    ) -> BoxFuture<'_, SandboxResult<Option<Substrate>>> {
+        self.inner.attach(ctx, record)
+    }
+}
+
+#[test]
+fn create_progress_resets_work_idle_but_duplicates_and_heartbeats_do_not() {
+    let _serial = crate::control::support::serial();
+    super::with_watchdog(|| {
+        for work in [
+            Work::Advancing,
+            Work::Repeated,
+            Work::Silent,
+            Work::Deadline,
+        ] {
+            check_create(work);
+        }
+    });
+}
+
+fn create_limits(work: Work) -> SandboxLimits {
+    let heartbeat = if matches!(work, Work::Silent) {
+        Duration::from_secs(5)
+    } else {
+        Duration::from_millis(65)
+    };
+    let mut limits = SandboxLimits::default()
+        .with_rpc_timeout(Duration::from_millis(300))
+        .with_create_heartbeat_interval(heartbeat)
+        .with_create_idle_timeout(Duration::from_millis(440))
+        .with_create_silence_timeout(Duration::from_millis(350));
+    if matches!(work, Work::Deadline) {
+        limits = limits.with_create_timeout(Duration::from_millis(330));
+    }
+    limits
+}
+
+fn check_create(work: Work) {
+    let ctx = super::ctx(1730);
+    let slave = Arc::new(ScriptedSlave::new());
+    let driver = SimDriver::new(DriverId::Firecracker);
+    slave.with_shutdown_exit(driver.substrate());
+    let finished = Arc::new(AtomicBool::new(false));
+    let control: Arc<dyn SandboxProvider> = Arc::new(SandboxManager::new(
+        ctx.clone(),
+        vec![Arc::new(PreparationDriver {
+            inner: driver,
+            work,
+            done: Arc::clone(&finished),
+        })],
+        in_memory_connector(slave),
+        Arc::new(MemoryRecordStore::default()),
+        ManagerConfig::default(),
+    ));
+    let socket = SocketPath::new("create-progress");
+    let shutdown = Arc::new(ShutdownSignal::new());
+    let bound = bind_control(
+        &ListenAddress::Unix {
+            path: socket.0.clone(),
+        },
+        Arc::clone(&shutdown),
+        &ServeConfig::default(),
+    )
+    .expect("bind test socket");
+    let limits = create_limits(work);
+    let server_limits = limits.clone();
+    let server_ctx = ctx.clone();
+    let server =
+        std::thread::spawn(move || serve_bound(server_ctx, control, &bound, None, &server_limits));
+    let client = SandboxRpcClient::connect(ctx, ConnectAddr::Unix(socket.0.clone()), limits)
+        .expect("connect");
+    let mut request = spec().with_name("create-progress-proof".parse().expect("name"));
+    request.rootfs = RootFs::HostDefault;
+    let first_during_preparation = Arc::new(AtomicBool::new(false));
+    let kernel_progress_seen = Arc::new(AtomicBool::new(false));
+    let root_seen = Arc::clone(&first_during_preparation);
+    let kernel_seen = Arc::clone(&kernel_progress_seen);
+    let result =
+        crate::pool::block_on(client.create_with_progress(request).finish(
+            move |event| match event {
+                CreateProgress::Artifact {
+                    artifact: CreateArtifact::RootFileSystem,
+                    done: 1,
+                    ..
+                } if !finished.load(Ordering::SeqCst) => root_seen.store(true, Ordering::SeqCst),
+                CreateProgress::Artifact {
+                    artifact: CreateArtifact::Kernel,
+                    done: 1,
+                    ..
+                } => kernel_seen.store(true, Ordering::SeqCst),
+                _ => {}
+            },
+        ));
+    if let Ok(sandbox) = &result {
+        crate::pool::block_on(sandbox.stop()).expect("stop only this sandbox");
+    }
+    shutdown.turn_on();
+    server.join().expect("join test server");
+    assert!(
+        first_during_preparation.load(Ordering::SeqCst),
+        "observe first progress before work finishes"
+    );
+    match work {
+        Work::Advancing => {
+            result.expect("longer advancing create succeeds");
+            if cfg!(feature = "workload-delivery") {
+                assert!(
+                    kernel_progress_seen.load(Ordering::SeqCst),
+                    "observe the kernel download start after root preparation"
+                );
+            }
+        }
+        Work::Repeated | Work::Silent => {
+            let error = result.err().expect("the create stalls");
+            assert!(
+                matches!(
+                    error.current_context(),
+                    SandboxError::CreateStalled { name, done: 1, silence, .. }
+                        if name == "create-progress-proof" && *silence == matches!(work, Work::Silent)
+                ),
+                "{error:?}"
+            );
+        }
+        Work::Deadline => {
+            let error = result
+                .err()
+                .expect("fixed deadline expires despite advancing bytes");
+            assert!(
+                matches!(error.current_context(), SandboxError::Rpc { code, .. } if code == "deadline_exceeded"),
+                "{error:?}"
+            );
+        }
+    }
+}
+
+#[cfg(feature = "workload-delivery")]
+#[test]
+fn workload_activation_enforces_idle_and_total_deadlines() {
+    let _serial = crate::control::support::serial();
+    super::with_watchdog(|| {
+        for work in [Work::Advancing, Work::Repeated, Work::Deadline] {
+            check_workload_activation(work);
+        }
+    });
+}
+
+#[cfg(feature = "workload-delivery")]
+fn check_workload_activation(work: Work) {
+    use foundation_sandbox::native::{
+        host::native_host_file_system, serve::start_bound, workload_receive::NativeWorkloads,
+    };
+    use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
+    use foundation_sandbox::shared::limits::ArtifactLimits;
+
+    let ctx = super::ctx(1753);
+    let root = WorkloadTestDirectory(
+        std::env::temp_dir().join(format!("ewe-activation-{}", SandboxId::generate(&ctx))),
+    );
+    std::fs::create_dir_all(&root.0).unwrap();
+    let config = HostConfig {
+        state_dir: root.0.clone(),
+        ..HostConfig::default()
+    };
+    ctx.store(SandboxHost::native(config));
+    ctx.store(native_host_file_system().unwrap());
+    ctx.store(NativeWorkloads::open(&root.0, ArtifactLimits::default()).unwrap());
+    let driver = SimDriver::new(DriverId::Firecracker);
+    let slave = Arc::new(ScriptedSlave::new());
+    slave.with_shutdown_exit(driver.substrate());
+    let finished = Arc::new(AtomicBool::new(false));
+    let control: Arc<dyn SandboxProvider> = Arc::new(SandboxManager::new(
+        ctx.clone(),
+        vec![Arc::new(PreparationDriver {
+            inner: driver,
+            work,
+            done: Arc::clone(&finished),
+        })],
+        in_memory_connector(slave),
+        Arc::new(MemoryRecordStore::default()),
+        ManagerConfig::default(),
+    ));
+    let socket = SocketPath::new("activation-progress");
+    let shutdown = Arc::new(ShutdownSignal::new());
+    let bound = bind_control(
+        &ListenAddress::Unix {
+            path: socket.0.clone(),
+        },
+        Arc::clone(&shutdown),
+        &ServeConfig::default(),
+    )
+    .unwrap();
+    let limits = super::client_limits()
+        .with_create_heartbeat_interval(Duration::from_millis(65))
+        .with_create_idle_timeout(Duration::from_millis(440));
+    let client = SandboxRpcClient::connect(
+        ctx.clone(),
+        ConnectAddr::Unix(socket.0.clone()),
+        limits.clone(),
+    )
+    .unwrap();
+    let done = start_bound(ctx, control, bound, None, limits).unwrap();
+    crate::pool::block_on(async move {
+        check_activation_events(&client, work, &finished).await;
+        assert!(client.list().await.unwrap().is_empty());
+        drop(client);
+        shutdown.turn_on();
+        done.await.unwrap();
+    });
+}
+
+#[cfg(feature = "workload-delivery")]
+async fn check_activation_events(client: &SandboxRpcClient, work: Work, finished: &AtomicBool) {
+    use foundation_sandbox::shared::guest_deploy::WorkloadActivationEvent;
+    use futures::StreamExt as _;
+
+    let receipt = client
+        .workload_stage(crate::workload_receive::guest_upload(), None)
+        .await
+        .unwrap();
+    let timeout = matches!(work, Work::Deadline).then(|| Duration::from_millis(330));
+    let mut progress = client.workload_activate(receipt, timeout).await.unwrap();
+    let mut heartbeat = false;
+    let result = loop {
+        match progress.next().await.expect("one terminal event") {
+            Ok(WorkloadActivationEvent::Progress(CreateProgress::Heartbeat { .. })) => {
+                heartbeat = true;
+            }
+            Ok(WorkloadActivationEvent::Progress(_)) => {}
+            Ok(WorkloadActivationEvent::Ready(result)) => break Ok(result),
+            Err(error) => break Err(error),
+        }
+    };
+    drop(progress);
+    assert!(heartbeat, "report heartbeats during slow activation");
+    match work {
+        Work::Advancing => {
+            let result = result.expect("work longer than an idle budget succeeds");
+            client.stop(result.id).await.unwrap();
+        }
+        Work::Repeated | Work::Deadline => {
+            let error = result.expect_err("heartbeat does not extend the deadline");
+            assert!(
+                matches!(
+                    error.current_context(),
+                    SandboxError::CreateStalled {
+                        done: 1,
+                        silence: false,
+                        ..
+                    }
+                ) || matches!(error.current_context(), SandboxError::Rpc { code, .. }
+                    if code == "deadline_exceeded"),
+                "{error:?}"
+            );
+            assert!(
+                !finished.load(Ordering::SeqCst),
+                "cancel the artifact operation"
+            );
+        }
+        Work::Silent => unreachable!(),
+    }
+}
+
+#[cfg(feature = "workload-delivery")]
+struct WorkloadTestDirectory(std::path::PathBuf);
+
+#[cfg(feature = "workload-delivery")]
+impl Drop for WorkloadTestDirectory {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}

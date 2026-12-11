@@ -109,7 +109,7 @@ tracing-subscriber = "0.3"
 # The `Provider` facade tests of spec 77 feature 06. The facade is in
 # `foundation_sandbox::providers`; this crate keeps the trait. The dev cycle is
 # allowed: a dev-dependency does not enter the normal build of either crate.
-foundation_sandbox = { path = "../foundation_sandbox", version = "0.0.8", features = ["provider", "cli", "testing"] }
+foundation_sandbox = { path = "../foundation_sandbox", version = "0.0.9", features = ["provider", "cli", "testing"] }
 # `SimulatedClock` for the clock-injection tests. The feature is additive, so
 # the normal dependency above stays as it is.
 foundation_core = { path = "../foundation_core", version = "0.0.27", features = ["test-clock"] }

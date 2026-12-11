@@ -5,7 +5,7 @@
     reason = "the service macro generates default bodies that ignore their parameters"
 )]
 
-use foundation_connectrpc::{service, ConnectResult, Request, Response, RpcCtx};
+use foundation_connectrpc::{ConnectResult, Request, Response, RpcCtx, service};
 
 use super::messages::{
     Empty, ExecEventMsg, ExecInputRequest, ExecInputResponse, ExecRequest, ExecSignalRequest,
@@ -39,6 +39,13 @@ pub trait SlaveService {
         ctx: RpcCtx,
         req: Request<ExecRequest>,
     ) -> ConnectResult<impl futures::Stream<Item = ConnectResult<ExecEventMsg>>>;
+
+    /// Start a workload program whose lifetime belongs to the guest.
+    async fn start_workload_program(
+        &self,
+        ctx: RpcCtx,
+        req: Request<ExecRequest>,
+    ) -> ConnectResult<Response<Empty>>;
 
     /// Writes one chunk of input to a running program.
     async fn exec_input(

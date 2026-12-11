@@ -71,7 +71,7 @@ fn unavailable(driver: DriverId, reason: &str) -> HostReport {
         driver,
         usable: false,
         checks: vec![check("platform", false, reason)],
-        capabilities: Default::default(),
+        capabilities: crate::shared::driver::Capabilities::default(),
     }
 }
 

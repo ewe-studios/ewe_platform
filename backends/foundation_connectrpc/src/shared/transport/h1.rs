@@ -35,8 +35,8 @@ use foundation_netio::shared::http::{
 };
 use foundation_netio::{DynNetClient, HttpClientBuilder, PreparedRequest, PreparedRequestBuilder};
 
-#[cfg(target_family = "wasm")]
-use super::SendBodyFuture;
+#[cfg(all(target_family = "wasm", not(feature = "wasm-fetch")))]
+use super::base::ClosedSendBody;
 use super::{
     BodyStream, ByteSink, HeadStream, SendBody, Transport, TransportCapabilities, TransportError,
     TransportStream,
@@ -177,10 +177,10 @@ impl H1Transport {
     #[cfg(target_family = "wasm")]
     fn open_fixed(
         &self,
-        request: RequestDescriptor,
-        body: Bytes,
+        request: &RequestDescriptor,
+        body: &Bytes,
     ) -> Result<TransportStream, TransportError> {
-        let (url_str, method, headers) = Self::request_parts(&request);
+        let (url_str, method, headers) = Self::request_parts(request);
         let body = if body.is_empty() {
             SendSafeBody::None
         } else {
@@ -193,31 +193,34 @@ impl H1Transport {
             .headers(headers)
             .body(body)
             .build();
-        self.start(prepared, Arc::new(ClosedSendBody))
-    }
-}
-
-/// A request-body sink for an exchange whose body was sent at open time.
-///
-/// It is closed from the start, so a later push fails instead of sending a
-/// second body (issue #753).
-#[cfg(target_family = "wasm")]
-struct ClosedSendBody;
-
-#[cfg(target_family = "wasm")]
-impl SendBody for ClosedSendBody {
-    fn try_send(&self, _item: Bytes) -> Result<(), ()> {
-        Err(())
+        #[cfg(feature = "wasm-fetch")]
+        {
+            Ok(self.fetch_in_request(prepared))
+        }
+        #[cfg(not(feature = "wasm-fetch"))]
+        {
+            self.start(prepared, Arc::new(ClosedSendBody))
+        }
     }
 
-    fn send_async(&self, _item: Bytes) -> SendBodyFuture<'_> {
-        Box::pin(async { Err(()) })
-    }
+    /// Let the response consumers drive Fetch in the current Worker request.
+    #[cfg(all(target_family = "wasm", feature = "wasm-fetch"))]
+    fn fetch_in_request(&self, request: PreparedRequest) -> TransportStream {
+        use futures::TryStreamExt;
 
-    fn close(&self) {}
-
-    fn is_closed(&self) -> bool {
-        true
+        let client = Arc::clone(&self.client);
+        TransportStream::from_fixed_response(async move {
+            let response = client
+                .send_async(request)
+                .await
+                .map_err(http_to_transport_error)?;
+            let (status, headers, body) = response.into_async_parts();
+            let body: BodyStream = Box::pin(
+                body.map_ok(Bytes::from)
+                    .map_err(|error| TransportError::Connect(Arc::from(error))),
+            );
+            Ok((status, headers, body))
+        })
     }
 }
 
@@ -259,7 +262,17 @@ impl Transport for H1Transport {
             .with_body_readiness(readiness)
             .build();
 
+        #[cfg(all(target_family = "wasm", feature = "wasm-fetch"))]
+        if self.streams_in_request() {
+            let mut stream = self.fetch_in_request(prepared);
+            stream.send_body = Arc::new(send_body);
+            return Ok(stream);
+        }
         self.start(prepared, Arc::new(send_body))
+    }
+
+    fn streams_in_request(&self) -> bool {
+        cfg!(all(target_family = "wasm", feature = "wasm-fetch"))
     }
 
     /// A browser cannot stream a request body to an HTTP/1.1 origin (#753), so
@@ -274,7 +287,7 @@ impl Transport for H1Transport {
         request: RequestDescriptor,
         body: Bytes,
     ) -> Result<TransportStream, TransportError> {
-        self.open_fixed(request, body)
+        self.open_fixed(&request, &body)
     }
 
     #[cfg(not(target_family = "wasm"))]
@@ -298,19 +311,24 @@ impl Transport for H1Transport {
     }
 }
 
-/// Map an `HttpExchange::Failed` payload into a [`TransportError`] (F45 Part D).
-///
-/// WHY: a request/response failure carries an arbitrary `dyn Error`; `Connect` is
-/// the only `TransportError` variant that preserves an arbitrary error object, and
-/// it maps to `Code::Unavailable` — the correct code for a transport-level failure.
-/// HOW: shares the `Arc` (no stringification, no detail lost).
-///
-/// # Panics
-/// Never panics.
+/// Preserve a transport deadline and keep the original cause for other failures.
 fn failed_to_transport_error(
     err: &Arc<dyn std::error::Error + Send + Sync + 'static>,
 ) -> TransportError {
+    if err
+        .downcast_ref::<HttpClientError>()
+        .is_some_and(is_timeout)
+    {
+        return TransportError::Timeout;
+    }
     TransportError::Connect(Arc::clone(err))
+}
+
+fn is_timeout(error: &HttpClientError) -> bool {
+    matches!(
+        error,
+        HttpClientError::Timeout | HttpClientError::ConnectionTimeout(_)
+    )
 }
 
 fn request_url_string(req: &RequestDescriptor) -> String {
@@ -334,6 +352,9 @@ fn request_url_string(req: &RequestDescriptor) -> String {
 }
 
 fn http_to_transport_error(e: HttpClientError) -> TransportError {
+    if is_timeout(&e) {
+        return TransportError::Timeout;
+    }
     TransportError::Connect(Arc::new(e))
 }
 

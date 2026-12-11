@@ -48,3 +48,66 @@ The full result table is in the pull request.
 
 1. The coordinator merges `fix/ws-sandbox` through its pull request after the full run is green.
 2. Report #1409 to cloudflare/workers-sdk with a two-container-Durable-Object reproduction.
+
+## Windows audit checks
+
+The rustdoc test imports the Unix helper only on Unix.
+The Amazon Web Services (AWS) Key Management Service (KMS) emulator test requires a Linux Docker engine.
+Linux passes nine rustdoc tests and the real emulator key creation and cleanup test.
+The next Windows audit checks both fixes.
+[Windows rustdoc test build](https://github.com/ewe-studios/ewe_platform/issues/1719)
+[Windows Docker engine selection](https://github.com/ewe-studios/ewe_platform/issues/1720)
+
+## Optional features in examples
+
+The ConnectRPC codecs, boxed Repl, and WireGuard mesh examples declare their required features.
+Linux checks all three example sets with default features off.
+Linux also checks each affected example with its required features on.
+[Example feature issue](https://github.com/ewe-studios/ewe_platform/issues/1724)
+
+## Stable runner for its own tests
+
+Both Linux audit paths install the runner outside Cargo's build directory for its own test package.
+Workflow lint passes. The Linux profile with no default features passes 56 tests and starts its documentation check.
+The full hosted audit remains open.
+[Stable runner issue](https://github.com/ewe-studios/ewe_platform/issues/1725)
+
+## Required features in the audit
+
+The audit supplies a single required feature through the feature selection option.
+The package run test checks both single features and groups with several alternatives.
+A Linux Cargo Hack run accepts the corrected option and checks the core package with std.
+[Required feature issue](https://github.com/ewe-studios/ewe_platform/issues/1727)
+
+### Workspace queries during documentation tests
+
+- Allow the Cargo workspace location query during a documentation test.
+- Linux passed 11 lock tests and strict Clippy. The broad native application interface documentation test command passed.
+- A nested Cargo build still returns the lock conflict before it can wait on its parent.
+
+## Core feature checks
+
+The strict Linux audit compiles all targets with only the standard library feature (std).
+All 282 integration tests pass in this mode.
+Both producer outcome cases pass with the executor enabled.
+
+## Audit command and test fixtures
+
+The manifest contract command validates the schema and consumer copies.
+Both conditional examples pass with all features and without default features.
+Six header cases and the overlay case pass without default features in ConnectRPC.
+[Issue 1780](https://github.com/ewe-studios/ewe_platform/issues/1780) tracks these failures.
+
+## Check release catalog archives in one pass
+
+The strict lint passes for the release catalog fixture.
+All three release tool tests pass on Linux.
+[Catalog test lint](https://github.com/ewe-studios/ewe_platform/issues/1809)
+
+## Keep the documentation test runner executable
+
+A package test uses a private copy of the running executable for rustdoc.
+The regression replaces the original executable during Cargo metadata.
+The documentation test passes and the private copy is removed.
+Linux passes strict lint, six unit tests and all 60 integration tests with one and four test threads.
+[Runner executable defect](https://github.com/ewe-studios/ewe_platform/issues/1804)

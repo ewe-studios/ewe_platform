@@ -57,7 +57,7 @@ url = { workspace = true }
 # The spec 77 container surface: `ContainerControl`, `ContainerHandle` and the
 # Cloudflare platform wrapper that the native agent-rpc container runs on
 # (spec 83 feature 06, T6). Only the `sandbox` feature pulls it.
-foundation_sandbox = { path = "../foundation_sandbox", version = "0.0.8", default-features = false, features = ["control", "cloudflare"], optional = true }
+foundation_sandbox = { path = "../foundation_sandbox", version = "0.0.9", default-features = false, features = ["control", "cloudflare"], optional = true }
 # The spec 77 deployment plan and deployers (spec 83 feature 06, T6). Native
 # only: the deploy adapters never build for wasm.
 foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.2.5", optional = true }

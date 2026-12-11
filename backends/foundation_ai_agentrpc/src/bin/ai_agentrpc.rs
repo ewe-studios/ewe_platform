@@ -25,7 +25,7 @@ fn main() {
     }
 }
 
-fn usage(error: &cli::CliError) -> ! {
+fn usage<T>(error: &cli::CliError) -> T {
     eprintln!("{error}");
     std::process::exit(2);
 }

@@ -706,7 +706,13 @@ fn powerset_commands(
         args.extend(["--mutually-exclusive-features", group.as_str()]);
     }
     for group in &s.powerset_require {
-        args.extend(["--at-least-one-of", group.as_str()]);
+        let mut features = group
+            .split(|character: char| character == ',' || character.is_ascii_whitespace())
+            .filter(|feature| !feature.is_empty());
+        match (features.next(), features.next()) {
+            (Some(feature), None) => args.extend(["--features", feature]),
+            _ => args.extend(["--at-least-one-of", group.as_str()]),
+        }
     }
     let mut c = cargo(&args);
     match step {

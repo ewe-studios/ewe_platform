@@ -1,5 +1,6 @@
 //! Create the source of a deploy task while preserving project files.
 
+use std::fmt::Write as _;
 use std::io::ErrorKind;
 use std::path::Path;
 
@@ -65,7 +66,7 @@ fn cargo_manifest(project: &str, platform_root: Option<&Path>) -> String {
     if let Some(platform) = platform_root {
         let root = platform.join("backends/foundation_sandbox");
         let path = toml::Value::String(root.to_string_lossy().into_owned());
-        manifest.push_str(&format!("path = {path}\n"));
+        writeln!(manifest, "path = {path}").expect("writing to a string cannot fail");
     } else {
         manifest.push_str("git = \"https://github.com/ewe-studios/ewe_platform.git\"\n");
     }

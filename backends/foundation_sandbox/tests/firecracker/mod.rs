@@ -11,6 +11,8 @@ mod driver;
 #[cfg(all(target_os = "linux", feature = "control", feature = "artifacts"))]
 mod e2e;
 mod errors;
+#[cfg(target_os = "linux")]
+mod linked_jailer;
 mod mock_socket;
 /// The guest-network helper tests (issue #1433).
 #[cfg(target_os = "linux")]

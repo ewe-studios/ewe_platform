@@ -6,6 +6,7 @@
 //! in sequence so an older check cannot overwrite a newer one.
 
 mod manifest;
+mod router_wan;
 
 #[cfg(all(not(target_family = "wasm"), feature = "address-reporter-cloudflare"))]
 mod cloudflare_dns;
@@ -32,6 +33,7 @@ pub use cloudflare_dns::CloudflareDnsDestination;
 #[cfg(not(target_family = "wasm"))]
 pub use gateway_https::GatewayHttpsDiscovery;
 pub use manifest::{AddressFamily, Destination, Discovery, Manifest, ManifestError};
+pub use router_wan::{RouterDatagram, RouterWanDiscovery, RouterWanNetwork};
 
 /// Discovery, storage, credentials or publication could not complete.
 ///
@@ -42,6 +44,12 @@ pub enum EffectError {
     /// The adapter cannot serve this request now.
     #[display("unavailable")]
     Unavailable,
+    /// The configured gateway did not answer the address-only request.
+    #[display("the gateway does not provide a NAT-PMP IPv4 address; use gateway-https")]
+    RouterUnavailable,
+    /// The source only supports IPv4.
+    #[display("router-wan requires ipv4; use gateway-https for ipv6")]
+    RouterIpv4Only,
     /// The configured source or required value does not exist.
     #[display("missing")]
     Missing,

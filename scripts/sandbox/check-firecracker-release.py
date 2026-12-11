@@ -20,6 +20,13 @@ resolved = subprocess.check_output(
 if resolved != f"{commit}\t{tag}":
     raise SystemExit(f"Firecracker v{version} does not point to {commit}")
 
+vendor_path = "infrastructure/firecracker"
+entry = subprocess.check_output(
+    ["git", "-C", repo, "ls-files", "--stage", "--", vendor_path], text=True
+).strip()
+if entry != f"160000 {commit} 0\t{vendor_path}":
+    raise SystemExit(f"The Firecracker submodule does not select {commit}")
+
 with (specs / "firecracker.yaml").open("rb") as swagger:
     digest = hashlib.file_digest(swagger, "sha256").hexdigest()
 if digest != pin["firecracker_swagger_sha256"]:

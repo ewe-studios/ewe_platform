@@ -2,11 +2,13 @@
 //!
 //! Each test takes its own pool lease through [`super::support::block_on`].
 
-use std::sync::Arc;
+use std::sync::{mpsc, Arc};
 use std::time::Duration;
 
 use bytes::Bytes;
+use foundation_compact::Instant;
 use foundation_connectrpc::{EndStreamResponse, Envelope};
+use foundation_context::env::{Env, Timer, TimerFuture};
 use foundation_context::{Clock, Ctx};
 use foundation_sandbox::shared::cloudflare::control::IDLE_DEADLINE_KEY;
 use foundation_sandbox::shared::cloudflare::testing::control_exec_request;
@@ -17,6 +19,24 @@ use super::support::{self, block_on, spec, Harness};
 
 /// The idle timeout of the test configuration, in whole milliseconds.
 const IDLE_MS: u64 = 600_000;
+
+/// Signals when the guard has set the first keepalive deadline.
+struct GuardTimer {
+    timer: Arc<dyn Timer>,
+    first_keepalive: Instant,
+    ready: mpsc::SyncSender<()>,
+}
+
+impl Timer for GuardTimer {
+    fn sleep_until(&self, ctx: Ctx, deadline: Instant) -> TimerFuture {
+        if deadline == self.first_keepalive {
+            self.ready
+                .try_send(())
+                .expect("the test observes one first keepalive deadline");
+        }
+        self.timer.sleep_until(ctx, deadline)
+    }
+}
 
 /// Waits until the stored idle deadline is at least `at_least`.
 ///
@@ -88,6 +108,17 @@ fn stream_cap_ends_with_deadline() {
 #[test]
 fn an_open_stream_holds_the_sandbox_alive() {
     let h = Harness::new_simulated(123);
+    let (ready, guard_started) = mpsc::sync_channel(1);
+    let env = h
+        .ctx
+        .get::<Env>()
+        .expect("the simulated environment exists");
+    let first_keepalive = h.clock.now() + h.host.config.idle_timeout / 2;
+    h.ctx.store((*env).clone().with_timer(Arc::new(GuardTimer {
+        timer: env.timer(),
+        first_keepalive,
+        ready,
+    })));
     let planner = support::planner(&h, Some(h.id()));
     block_on(planner.sandboxes().create(spec())).expect("create");
     h.scripted.with_gated_exec(
@@ -112,6 +143,9 @@ fn an_open_stream_holds_the_sandbox_alive() {
 
     // Hold the stream for three idle periods. The guard touches the sandbox,
     // so its idle deadline stays ahead of the clock.
+    guard_started
+        .recv_timeout(Duration::from_secs(5))
+        .expect("the guard sets its first deadline before time moves");
     h.clock.advance_wall(Duration::from_mins(30));
     h.clock.advance(Duration::from_mins(30));
     wait_for_idle_deadline(&h, 4 * IDLE_MS);

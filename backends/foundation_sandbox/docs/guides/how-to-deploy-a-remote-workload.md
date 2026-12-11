@@ -1,0 +1,298 @@
+# Deploy a workload to a named host
+
+Use matching preview builds of `ewe_sandbox` on the client and the Linux host.
+[Enroll the Linux host](how-to-enroll-a-linux-host.md) and save it as `baremetal`.
+The client checks the host architecture before it prepares the upload.
+
+
+## Deploy a program to a registered Cloudflare project
+
+Use matching preview builds of the client, Worker, and Linux guest command.
+Public release v0.0.8 does not include the named program deploy or runtime manifest options.
+The project administrator builds and publishes the container image once.
+The client uploads program files to that prepared runtime.
+A program deployment does not build or select a new container image.
+
+### Prepare the project runtime
+
+Follow the [control plane provisioning guide](../../../../docs/sandbox.md#deploy-a-cloudflare-control-plane).
+Build the [sandbox Worker and Linux guest command](../../../../infrastructure/sandbox_worker/README.md)
+from the same preview revision as the client. In a provisioning directory, put
+the Linux AMD64 guest command at `agent_sandbox` and write this `Dockerfile`.
+
+```dockerfile
+FROM docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419
+RUN command -v python3 && python3 --version
+COPY agent_sandbox /usr/local/bin/agent_sandbox
+RUN chmod 0755 /usr/local/bin/agent_sandbox && mkdir -p /workspace
+EXPOSE 1024
+CMD ["/usr/local/bin/agent_sandbox", "slave", "--listen", "tcp:0.0.0.0:1024"]
+```
+
+Write `program-runtime.json` in the same provisioning directory.
+
+```json
+{
+  "base": {
+    "Oci": "docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419"
+  },
+  "entries": ["python3"]
+}
+```
+
+Use the deployment credentials described in the provisioning guide.
+Build the image and give the runtime manifest to the project provisioning command.
+
+```sh
+docker build --platform linux/amd64 -t ewe-python-project:local .
+ewe_sandbox deploy cloudflare --name ewe-python-project \
+  --worker-main /path/to/sandbox_worker/build/index.js \
+  --guest-image ewe-python-project:local \
+  --token-file /path/to/private/control-token \
+  --program-runtime ./program-runtime.json
+```
+
+The deployment command publishes the prepared container and records its base and approved commands.
+
+### Deploy from the client
+
+On the client, register the existing project with its private control-plane token file.
+
+```sh
+ewe_sandbox hosts add cloudflare edge \
+  --endpoint https://edge.example.com \
+  --token-file /path/to/private/control-token
+```
+
+Create `my-app/` separately from the provisioning directory. Put this `Sandboxfile` in it.
+
+```dockerfile
+FROM oci:docker.io/library/python@sha256:5d6f524024bca435ef0e1202bdc601fa883718491fc0a53bd139d08aeef2d419
+CMD ["python3", "service.py"]
+EXPOSE 8021
+```
+
+Put this content in `my-app/service.py`.
+
+```python
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+class App(BaseHTTPRequestHandler):
+    def do_HEAD(self):
+        self.send_response(204)
+        self.end_headers()
+
+    def do_GET(self):
+        if self.path == "/version":
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(b"cloudflare-project-a-python")
+        else:
+            self.send_response(404)
+            self.end_headers()
+            self.wfile.write(b"not found")
+
+HTTPServer(("0.0.0.0", 8021), App).serve_forever()
+```
+
+The program listens on `0.0.0.0:8021` inside the container.
+It returns a Hypertext Transfer Protocol (HTTP) response before deployment selects the name.
+
+```sh
+ewe_sandbox deploy --host edge --name verified --timeout 180 ./my-app
+ewe_sandbox deploy fetch --host edge --name verified /version
+ewe_sandbox deploy --host edge --name verified --timeout 180 ./my-app
+ewe_sandbox stop --host edge --name verified
+ewe_sandbox list --host edge
+```
+
+Both deploy commands return the same sandbox identifier when the project files stay the same.
+The fetch command uses the saved control-plane session and returns `cloudflare-project-a-python`.
+The last list has no row for the stopped sandbox.
+Keep the token file private. Remove local credentials for a disposable endpoint after the test.
+The preflight rejects a different base digest or an unapproved startup command before upload.
+The active name continues to serve its previous program after a rejection.
+Worker module publication through a configured project authority remains pending.
+
+## Deploy a project directory
+
+Put a `Sandboxfile` and the files it uses in the same project directory.
+Use a base image that the host can open. Declare the startup command with
+`CMD`. Give the command an argument list in JSON format.
+
+```sh
+ewe_sandbox deploy --host baremetal --name my-app ./my-app
+ewe_sandbox exec --host baremetal --name my-app -- /bin/sh -c 'uname -m'
+ewe_sandbox stop --host baremetal --name my-app
+```
+
+Use the name again to select the same deployment. If more than one saved host
+has that name, pass `--host` to select one. A new name with no saved route
+uses the local host if you omit `--host`.
+
+The command reports verification, kernel download progress, and activation status on standard error.
+The result appears after the host makes the workload ready.
+To limit transfer and activation to a fixed time, give the limit in seconds.
+
+```sh
+ewe_sandbox deploy --host baremetal --name my-app --timeout 300 ./my-app
+```
+
+A heartbeat shows that the host is connected during preparation.
+A download that stops making progress ends with an error.
+
+For a project with a `Kernelfile`, provide compatible guest build outputs or
+run the command from a Linux client with the configured image and kernel
+builders. You can also build on another machine and transfer the prebuilt files.
+
+### Deploy after a local image build
+
+You can deploy the same project directory after `ewe_sandbox image build` writes its output.
+For a program deployment, the client skips the portable export in the root `builds/` directory.
+It includes your other files in that directory. Use the explicit disk and kernel options to send a guest.
+
+### Use the staged Python base
+
+For the release preview, install the staged catalog on a Linux Firecracker builder.
+[Install the staged release artifacts](how-to-install-staged-release-artifacts.md)
+Use this line in the project's `Sandboxfile`.
+
+```Dockerfile
+FROM image:ewe/python:3.12.16
+```
+
+The image supplies Python 3.12.16 on AMD64 and Arm64.
+An image build records the selected base disk checksum in `builds/guest.json`.
+Use the program deployment command with the same project directory and a compatible named host.
+
+## Read the published service
+
+Set `EXPOSE` to the port that the program uses inside the guest.
+Start the service on an address reachable from the guest network.
+Use Firecracker on the enrolled host for this preview workflow.
+
+```sh
+ewe_sandbox deploy --host baremetal --name my-app ./my-app
+ewe_sandbox deploy fetch --host baremetal --name my-app /
+ewe_sandbox stop --host baremetal --name my-app
+```
+
+Fetch sends a Hypertext Transfer Protocol (HTTP) GET through the saved host connection.
+It writes the successful response body to standard output.
+The guest listening port remains private to the host and guest.
+
+## Deploy prebuilt files
+
+For a prebuilt program archive, place `Sandboxfile`, the program files, and
+`manifest.json` at the archive root. Set the JSON field `arch` to
+`"x86_64"` or `"aarch64"`. Use a gzip-compressed tar archive.
+
+```sh
+ewe_sandbox deploy --host baremetal --name my-app ./my-app.tar.gz
+```
+
+For a prebuilt guest, use an ext4 root disk and a matching Linux kernel.
+Use the guest's `Sandboxfile`. An adjacent portable build record supplies
+additional checks when available.
+
+```sh
+ewe_sandbox deploy --host baremetal --name my-guest \
+  --rootfs ./guest.ext4 --kernel ./vmlinux --file ./Sandboxfile
+ewe_sandbox exec --host baremetal --name my-guest -- /bin/sh -c 'uname -r; cat /etc/alpine-release'
+ewe_sandbox stop --host baremetal --name my-guest
+ewe_sandbox list --host baremetal
+```
+
+All inputs are paths on the client. The host stages and verifies the uploaded
+bytes in its own filesystem. For this workflow, a host must have a compatible
+driver and permission to start it.
+
+Rust applications can call the [async deploy operation](../../src/native/workload.rs).
+Provide the client input filesystem and private staging filesystem to this call.
+
+## Replace a named workload
+
+Run the same command with the same name and the new input.
+An identical guest upload keeps the active sandbox identifier.
+A changed guest disk creates a new identifier after the guest and its published service are ready.
+A failed activation preserves the previous service.
+
+```sh
+ewe_sandbox deploy --host baremetal --name my-app ./my-app
+ewe_sandbox deploy fetch --host baremetal --name my-app /
+```
+
+## Verification
+
+The [virtual filesystem test](../../tests/workload_client/mod.rs) checks transfer
+between separate client and host roots through the public deployment operation.
+It compares staged guest bytes with their original digests. It also checks an
+incompatible target, a corrupt upload, and an incomplete upload.
+
+A service that starts the native listener can set its upload filesystem with
+`NativeWorkloads::with_staging`. Program archives stream from that filesystem.
+A guest disk and kernel get native paths only when the driver needs them.
+
+The [native listener test](../../tests/serve/workload_staging.rs) sends an upload to an in-memory host filesystem.
+It checks the staged digests and verifies that native files appear during activation.
+It also checks cleanup after an interrupted upload and a failed driver launch.
+
+A physical Firecracker check on Dark Tower used independent client and host
+directories and a Linux release disk and kernel. It reported Linux 6.1.155
+and Alpine 3.22.8. The client used managed Transport Layer Security (TLS) and a saved host name.
+After stop, the isolated host list was empty.
+
+A separate managed TLS run uploaded a Python guest with `EXPOSE`. Run this
+command twice to repeat its service check. The response identifies Alpine 3.25.0.
+
+```sh
+ewe_sandbox deploy fetch --host f04-tower --name f04-fetch-python /os-release
+```
+
+Both response bodies matched. The guest stopped and the host list was empty.
+
+A Python project directory passed the managed TLS check on Dark Tower.
+The project sent its `Sandboxfile` and `server.py` from a separate client directory.
+Two `deploy fetch` calls returned the text from the uploaded program.
+The sandbox stopped and the host list was empty.
+
+A separate physical preview used Firecracker 1.18.0 and the staged Python 3.12.16 base.
+The client builds a local image and deploys that same directory twice to one name.
+It deploys once more to a second name. Each upload contains 549 bytes.
+Every service response includes text from an authored file under `builds/`.
+The exported disk remains local. Both named guests stop, and the host list is empty.
+The virtual filesystem test also checks complete and partial exports.
+
+### Two-machine preview
+
+The client ran in a Linux AMD64 Ubuntu 24.04 container on an Apple Silicon Mac.
+The Mac ran macOS 27.2.1 and OrbStack 2.2.5. The operator used the matched Arch Linux runtime.
+Dark Tower ran Firecracker on Linux AMD64. The client used a saved host over managed TLS.
+
+The directory upload sent 404 bytes. The first run timed out while preparing artifacts.
+The retry used a completed default kernel cache entry from a successful preview.
+The test verified the kernel digest before it copied that entry into the isolated cache.
+The retry returned `F04 program from the Mac filesystem` through `deploy fetch`.
+[Cold default-kernel timeout](https://github.com/ewe-studios/ewe_platform/issues/1753)
+
+The explicit guest upload sent 28,850,034 bytes. The guest reported Linux 6.1.155 and Alpine 3.25.0.
+The client rejected an incompatible Arm64 kernel before upload.
+Both sandboxes stopped cleanly. Each host returned an empty list after stop.
+
+The streamed activation retry uses the same two-machine layout with an empty kernel cache.
+Dark Tower downloads and verifies the 44,279,576-byte default kernel.
+The client receives download progress and a heartbeat after 209 seconds.
+The authenticated service returns the expected response. Stop leaves an empty list.
+
+### Native Apple Silicon package
+
+The signed macOS package sends the same project and guest from the Mac filesystem.
+Dark Tower uses an isolated host directory with the verified default kernel already cached.
+The managed connection returns the expected project text and rejects an incompatible Arm64 kernel before upload.
+The 28,850,034-byte guest reports Linux 6.1.155 and Alpine 3.25.0.
+Both sandboxes stop. The host list is empty and the test listener closes.
+A second native run starts with an empty default kernel cache.
+Dark Tower downloads and verifies all 44,279,576 bytes of the pinned kernel.
+The native client reports 624 download updates and a heartbeat at 199 seconds.
+Both workloads pass again with the default deadlines. The list is empty and the test listener closes.
+[Signed Apple Silicon package](https://github.com/ewe-studios/ewe_platform/actions/runs/48351773132/artifacts/16312461958)

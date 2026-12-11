@@ -6,7 +6,7 @@ use foundation_core::valtron::Stream;
 use foundation_sandbox::shared::cloudflare::driver::CloudflareContainerDriver;
 use foundation_sandbox::shared::cloudflare::transport::PortConnector;
 use foundation_sandbox::shared::cloudflare::{
-    port_error_from_text, port_fetch_error, CloudflareConfig, ContainerApi, PortError,
+    CloudflareConfig, ContainerApi, PortError, port_error_from_text, port_fetch_error,
 };
 use foundation_sandbox::shared::command::Command;
 use foundation_sandbox::shared::control::SandboxState;
@@ -16,9 +16,9 @@ use foundation_sandbox::shared::driver::{
 use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::ids::DriverId;
 use foundation_sandbox::shared::rpc::messages::ExecEventKind;
-use foundation_sandbox::shared::spec::{HostMount, NetworkMode, RootFs, RootMode, RootSource};
+use foundation_sandbox::shared::spec::{HostMount, NetworkMode, RootFs, RootMode};
 
-use super::support::{self, block_on, spec, Harness};
+use super::support::{self, Harness, block_on, spec};
 
 /// The connector of a harness.
 fn connector(h: &Harness) -> Arc<PortConnector> {
@@ -213,6 +213,26 @@ fn not_listening_text_match() {
         port_error_from_text("internal error", 64 * 1024),
         PortError::Other(_)
     ));
+}
+
+// WHY: An operator can set a byte limit smaller than one error string.
+// WHAT: Keep valid text and classify provider errors before truncation.
+#[test]
+fn port_errors_preserve_utf8_under_the_configured_byte_limit() {
+    let config = CloudflareConfig::default().with_max_error_message(4);
+    let max = config.max_error_message;
+    assert_eq!(
+        port_error_from_text("aé☃ detail", max),
+        PortError::Other("aé".to_owned())
+    );
+    assert_eq!(
+        port_error_from_text("aé☃ error: TcpPortState", max),
+        PortError::PortOwnerMismatch("aé".to_owned())
+    );
+    assert_eq!(
+        port_error_from_text("☃ the container is not listening", max),
+        PortError::NotListening
+    );
 }
 
 /// The local `wrangler dev` runtime rejects a port of another Durable Object.
@@ -526,5 +546,58 @@ fn launch_accepts_an_already_running_container() {
         h.container.start_attempts(),
         1,
         "the launch makes no second start"
+    );
+}
+
+#[test]
+fn provider_exit_wait_refusal_reports_the_provider_error() {
+    let h = Harness::new(74, true, false);
+    let driver = CloudflareContainerDriver::new(h.host.clone(), connector(&h));
+    let (_, result) = launch_result(&driver, &h, spec());
+    let substrate = result
+        .expect("a launch result")
+        .expect("the container starts");
+
+    let provider_error = SandboxError::Io {
+        op: "cloudflare container wait".to_string(),
+        message: "no container instance is available".to_string(),
+    };
+    h.container.fail_next_exit_wait(provider_error.clone());
+    let wait = block_on(substrate.handle.exited());
+    assert_eq!(
+        substrate.handle.exit_error(&wait, Vec::new()),
+        provider_error
+    );
+
+    assert!(block_on(substrate.handle.restart()).expect("the retry stays available"));
+    assert_eq!(h.container.start_count(), 2);
+    h.container.stop_running();
+    let exit = block_on(substrate.handle.exited());
+    assert_eq!(
+        substrate.handle.exit_error(&exit, Vec::new()),
+        SandboxError::SubstrateExited {
+            code: None,
+            log_tail: Vec::new(),
+        }
+    );
+}
+
+#[test]
+fn a_resolved_guest_exit_retains_the_process_exit_diagnostic() {
+    let h = Harness::new(75, true, false);
+    let driver = CloudflareContainerDriver::new(h.host.clone(), connector(&h));
+    let (_, result) = launch_result(&driver, &h, spec());
+    let substrate = result
+        .expect("a launch result")
+        .expect("the container starts");
+
+    h.container.stop_running();
+    let exit = block_on(substrate.handle.exited());
+    assert_eq!(
+        substrate.handle.exit_error(&exit, b"guest log".to_vec()),
+        SandboxError::SubstrateExited {
+            code: None,
+            log_tail: b"guest log".to_vec(),
+        }
     );
 }

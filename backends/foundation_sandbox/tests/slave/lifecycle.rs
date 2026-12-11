@@ -27,6 +27,29 @@ fn slave_socket_mode() {
     assert_eq!(mode, 0o666);
 }
 
+#[test]
+fn guest_shutdown_removes_its_original_socket() {
+    let mut slave = SlaveProcess::start("socket-cleanup", None, 4);
+    slave.caller.shutdown(200).expect("shutdown answers");
+    assert_eq!(slave.wait(), 0);
+    assert!(!slave.socket_path().exists());
+}
+
+#[test]
+fn guest_shutdown_preserves_a_replacement_at_its_socket_path() {
+    let mut slave = SlaveProcess::start("socket-replacement", None, 4);
+    let original = slave.socket_path().with_file_name("live.sock");
+    std::fs::rename(slave.socket_path(), &original).expect("move the live socket");
+    std::fs::write(slave.socket_path(), b"replacement").expect("replace the socket path");
+
+    let caller = super::support::Caller::connect(&original);
+    caller
+        .shutdown(200)
+        .expect("shutdown answers at the moved socket");
+    assert_eq!(slave.wait(), 0);
+    assert_eq!(std::fs::read(slave.socket_path()).unwrap(), b"replacement");
+}
+
 /// `Shutdown` gives programs time to stop.
 #[test]
 fn shutdown_grace() {

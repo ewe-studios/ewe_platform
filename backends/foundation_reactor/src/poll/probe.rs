@@ -47,8 +47,10 @@ struct IoUringBuf {
     resv: u16,
 }
 
-/// What this kernel can actually do with io_uring.
+/// What this kernel can actually do with `io_uring`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+// The independent flags describe which kernel operations work.
+#[allow(clippy::struct_excessive_bools)]
 pub struct UringCapabilities {
     /// `IORING_OP_POLL_ADD` is a supported opcode.
     pub poll_add: bool,
@@ -69,6 +71,7 @@ impl UringCapabilities {
     ///
     /// # Panics
     /// Never panics.
+    #[must_use]
     pub fn supports_readiness(self) -> bool {
         self.poll_add && self.poll_add_multi
     }
@@ -82,6 +85,7 @@ impl UringCapabilities {
     ///
     /// # Panics
     /// Never panics.
+    #[must_use]
     pub fn supports_completion(self) -> bool {
         self.supports_readiness() && self.buffer_ring && self.recv_multishot
     }
@@ -101,7 +105,7 @@ impl std::fmt::Display for UringCapabilities {
     }
 }
 
-/// Why io_uring cannot be used on this host.
+/// Why `io_uring` cannot be used on this host.
 ///
 /// Carried verbatim into the hard error an explicit `NativeAPI::IOUring`
 /// produces, so operators see the cause rather than a silent demotion to epoll.
@@ -154,7 +158,7 @@ impl std::error::Error for ProbeError {
 /// reactor init; the result is cached by the caller.
 ///
 /// # Errors
-/// [`ProbeError::Setup`] if io_uring is absent or administratively disabled;
+/// [`ProbeError::Setup`] if `io_uring` is absent or administratively disabled;
 /// [`ProbeError::RegisterProbe`] if the opcode bitmap cannot be read;
 /// [`ProbeError::NoMultishotPoll`] if the ring works but cannot drive the
 /// readiness selector.
@@ -237,15 +241,8 @@ fn probe_multishot_poll(ring: &IoUring) -> bool {
         sq.sync();
     }
 
-    match await_one_cqe(ring, Duration::from_millis(50)) {
-        // Positive result: the poll completed with a revents mask.
-        Some(result) if result >= 0 => true,
-        // -EINVAL / -EOPNOTSUPP: the multishot flag was rejected.
-        Some(_) => false,
-        // Accepted but no completion — cannot happen for an already-readable
-        // eventfd, so treat as unsupported rather than guessing.
-        None => false,
-    }
+    // An already-readable descriptor must complete with a nonnegative mask.
+    await_one_cqe(ring, Duration::from_millis(50)).is_some_and(|result| result >= 0)
 }
 
 /// Does a provided-buffer ring register? (`IORING_REGISTER_PBUF_RING`, ≥ 5.19)
@@ -331,15 +328,9 @@ fn probe_recv_multishot_inner(ring: &IoUring) -> bool {
         sq.sync();
     }
 
-    match await_one_cqe(ring, Duration::from_millis(50)) {
-        // Rejected: the multishot flag is not understood.
-        Some(result) if result == -libc::EINVAL || result == -libc::EOPNOTSUPP => false,
-        // Any other completion (e.g. -ENOBUFS, the group is empty) means the
-        // flag was accepted and the op ran.
-        Some(_) => true,
-        // No completion: accepted and waiting for data.
-        None => true,
-    }
+    // Only these two kernel errors reject the flag. No completion means it waits for data.
+    await_one_cqe(ring, Duration::from_millis(50))
+        .is_none_or(|result| result != -libc::EINVAL && result != -libc::EOPNOTSUPP)
 }
 
 // ── Small fixtures ──────────────────────────────────────────────────────────

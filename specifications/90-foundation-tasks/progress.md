@@ -841,3 +841,10 @@ The hosted Durable gate passes at `d0769beb45` with the configured Cargo target.
 It passes 53 live object-store tests, 338 reference server cases, and 267 reference client cases.
 The two upstream client skips remain. The local encoding coverage and both cross-direction tests pass.
 [Hosted Durable conformance](https://github.com/ewe-studios/ewe_platform/actions/runs/46349270553/job/141618947518)
+
+## Windows image version checks
+
+The Windows guest waits for each version command to exit before it checks the result.
+A PowerShell fixture confirms success and a real command failure after the first output line.
+The hosted Windows virtual machine boot remains open.
+[Windows version check issue](https://github.com/ewe-studios/ewe_platform/issues/1721)

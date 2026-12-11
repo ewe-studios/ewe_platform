@@ -7,6 +7,17 @@ mod address_reporter;
 
 mod pool;
 
+#[cfg(all(
+    unix,
+    feature = "testing",
+    any(
+        feature = "docker",
+        feature = "libkrun",
+        all(target_os = "linux", feature = "firecracker")
+    )
+))]
+mod driver_files;
+
 mod contract;
 
 mod host_client;
@@ -66,7 +77,7 @@ mod cloudflare;
 
 /// The one skip rule for the local Cloudflare runtime limit (issue #1409).
 /// Both Cloudflare end-to-end suites use it.
-#[cfg(all(not(target_family = "wasm"), feature = "testing"))]
+#[cfg(all(not(target_family = "wasm"), feature = "cloudflare", feature = "testing"))]
 mod cloudflare_limit;
 
 /// The bounded create retry of the Cloudflare end-to-end suites. It retries a
@@ -80,7 +91,8 @@ mod create_retry;
 #[cfg(all(
     not(target_family = "wasm"),
     feature = "control",
-    feature = "cloudflare"
+    feature = "cloudflare",
+    feature = "testing"
 ))]
 mod e2e_cloudflare;
 
@@ -118,6 +130,9 @@ mod libkrun_runner;
 #[cfg(all(unix, feature = "control", feature = "testing"))]
 mod serve;
 
+#[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
+mod workload_receive;
+
 /// The command-line tests of feature 06.
 #[cfg(all(not(target_family = "wasm"), feature = "cli", feature = "control"))]
 mod cli;
@@ -150,3 +165,16 @@ mod install;
     feature = "slave"
 ))]
 mod named_slaves;
+
+#[cfg(all(
+    feature = "workload-client",
+    feature = "workload-delivery",
+    not(target_family = "wasm")
+))]
+mod workload_client;
+
+#[cfg(all(target_os = "windows", feature = "cli", feature = "testing"))]
+mod windows_local_pipe;
+
+#[cfg(feature = "managed-oauth")]
+mod managed_oauth;

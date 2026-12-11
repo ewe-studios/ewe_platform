@@ -229,6 +229,11 @@ EOF
 fi
 
 export EWE_SANDBOX_WORKER_URL="${DEPLOYED_URL}"
+if [ "${LOCAL}" = "0" ]; then
+    export EWE_SANDBOX_E2E_HOSTED=1
+else
+    unset EWE_SANDBOX_E2E_HOSTED
+fi
 cd "${REPO_ROOT}"
 
 if [ "${STREAM_CAP}" = "1" ]; then
@@ -281,7 +286,7 @@ if [ "${LOCAL}" = "1" ]; then
     }
 
     deterministic_tests="e2e_cloudflare::e2e_cloudflare_bad_id e2e_cloudflare::e2e_cloudflare_not_found e2e_cloudflare::e2e_cloudflare_token e2e_cloudflare::index_put_delete_list"
-    container_tests="e2e_cloudflare::e2e_cloudflare_acceptance e2e_cloudflare::e2e_cloudflare_container_route e2e_cloudflare::e2e_cloudflare_large_stream e2e_cloudflare::e2e_cloudflare_list e2e_cloudflare::e2e_cloudflare_no_internet e2e_cloudflare::e2e_cloudflare_stale_index e2e_cloudflare::e2e_cloudflare_stop e2e_cloudflare::e2e_cloudflare_two_sandboxes e2e_cloudflare::e2e_cloudflare_versions"
+    container_tests="e2e_cloudflare::e2e_cloudflare_acceptance e2e_cloudflare::e2e_cloudflare_create_streams_before_ready e2e_cloudflare::e2e_cloudflare_container_route e2e_cloudflare::e2e_cloudflare_large_stream e2e_cloudflare::e2e_cloudflare_list e2e_cloudflare::e2e_cloudflare_no_internet e2e_cloudflare::e2e_cloudflare_stale_index e2e_cloudflare::e2e_cloudflare_stop e2e_cloudflare::e2e_cloudflare_two_sandboxes e2e_cloudflare::e2e_cloudflare_versions"
 
     # Hard reset once before the suite, then start a fresh Worker for the
     # deterministic tests.
@@ -317,8 +322,8 @@ else
 fi
 
 # The restart scenario: create a sandbox, restart `wrangler dev` with the same
-# state directory, then check the exact outcome of the surviving or lost
-# sandbox (#917). It needs the local Worker, so a deploy run skips it.
+# state directory, then check that the persisted Ready sandbox can run a command.
+# This harness step needs the local Worker.
 if [ "${LOCAL}" = "1" ] && [ "${KEEP_RUNNING}" = "0" ]; then
     # The create must be the first container Durable Object of its isolate
     # (#1409), so start a fresh Worker first.
@@ -345,13 +350,8 @@ if [ "${LOCAL}" = "1" ] && [ "${KEEP_RUNNING}" = "0" ]; then
     kill "${WRANGLER_PID}" 2>/dev/null || true
     wait "${WRANGLER_PID}" 2>/dev/null || true
     start_wrangler
-    if docker ps --format '{{.Names}}' 2>/dev/null | grep -q 'ewe-sandbox'; then
-        restart_state="ready"
-    else
-        restart_state="absent"
-    fi
     EWE_SANDBOX_RESTART_ID="${restart_id}" \
-        EWE_SANDBOX_RESTART_STATE="${restart_state}" \
+        EWE_SANDBOX_RESTART_STATE="ready" \
         cargo test -p foundation_sandbox --features "testing cloudflare" --profile uat \
         e2e_cloudflare::e2e_cloudflare_restart -- --nocapture --test-threads=1
 fi

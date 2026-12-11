@@ -4,10 +4,12 @@ pub mod cloudflare;
 mod config;
 pub mod development;
 mod execution;
+mod firecracker_release;
 pub mod images;
 mod manifest_contract;
 mod plan;
 pub mod rustdoc_lock;
+pub mod sandbox_release;
 pub mod services;
 mod staging;
 pub mod toolchain;
@@ -26,6 +28,8 @@ pub fn set() -> Result<TaskSet, TaskError> {
     let mut set = TaskSet::new("foundation_ci").with_namespace("ci");
     plan::register(&mut set)?;
     execution::register(&mut set)?;
+    firecracker_release::register(&mut set)?;
+    sandbox_release::register(&mut set)?;
     manifest_contract::register(&mut set)?;
     Ok(set)
 }

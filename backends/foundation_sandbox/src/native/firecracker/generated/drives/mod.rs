@@ -30,12 +30,29 @@ use super::shared::ApiResponse;
 // TYPE DECLARATIONS
 // =============================================================================
 
+/// `BlockTopology` type.
+///
+/// Same shape as `super::shared::BlockTopologyShape`.
+pub type BlockTopology = super::shared::BlockTopologyShape;
+
+/// `DmbSizeMib` type.
+pub type DmbSizeMib = i64;
+
 /// `Drive` type.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct Drive {
+    /// `blk_size` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blk_size: Option<i64>,
     /// `cache_type` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cache_type: Option<DriveCacheType>,
+    /// `discard` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub discard: Option<bool>,
+    /// `dmb_size_mib` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dmb_size_mib: Option<i64>,
     /// `drive_id` property.
     pub drive_id: String,
     /// `io_engine` property.
@@ -58,6 +75,9 @@ pub struct Drive {
     /// `socket` property.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub socket: Option<String>,
+    /// `topology` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub topology: Option<BlockTopology>,
 }
 
 /// `cache_type` enum.

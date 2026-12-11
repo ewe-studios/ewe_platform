@@ -1,5 +1,7 @@
 # cf-sandbox-demo
 
+See the [operator how-to](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md) for direct commands and expected results.
+
 The Cloudflare demo of spec 92 feature 06 is a persistent interactive control plane.
 An operator can use the page to create another sandbox instance.
 Each container-backed sandbox has its own selected Durable Object and container.

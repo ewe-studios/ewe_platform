@@ -206,6 +206,45 @@ fn command_user_wins() {
 }
 
 #[test]
+fn unpack_combines_small_reads_and_flushes_the_last_chunk() {
+    use foundation_sandbox::shared::limits::SandboxLimits;
+    use foundation_sandbox::shared::unpack::UnpackOptions;
+
+    let _serial = crate::control::support::serial();
+    let manifest = support::manifest(foundation_sandbox::shared::spec::GuestArch::host());
+    let created = create_image(100, resolver_with(manifest));
+    let chunk_bytes = SandboxLimits::default().chunk_bytes;
+    let tar = futures::stream::iter([
+        Ok(vec![1; chunk_bytes / 2]),
+        Ok(Vec::new()),
+        Ok(vec![2; chunk_bytes]),
+        Ok(vec![3; chunk_bytes / 2 + 1]),
+    ]);
+    crate::pool::block_on(created.handle.unpack("/", tar, UnpackOptions::default()))
+        .expect("the archive uploads");
+
+    let chunks: Vec<_> = created
+        .slave
+        .calls()
+        .into_iter()
+        .filter_map(|call| match call {
+            SlaveCall::UnpackChunk { offset, data } => Some((offset, data)),
+            _ => None,
+        })
+        .collect();
+    let first = [vec![1; chunk_bytes / 2], vec![2; chunk_bytes / 2]].concat();
+    let second = [vec![2; chunk_bytes / 2], vec![3; chunk_bytes / 2]].concat();
+    assert_eq!(
+        chunks,
+        vec![
+            (0, first),
+            (chunk_bytes as u64, second),
+            (2 * chunk_bytes as u64, vec![3])
+        ],
+    );
+}
+
+#[test]
 fn unpack_limit_becomes_artifact_too_large() {
     let _serial = crate::control::support::serial();
     let manifest = support::manifest(foundation_sandbox::shared::spec::GuestArch::host());

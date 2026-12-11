@@ -266,3 +266,14 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn forwarded_activation_keeps_the_client_abort_signal() {
+    use foundation_sandbox::shared::cloudflare::routing::forwards_request_abort;
+
+    assert!(forwards_request_abort(&path("Create")));
+    assert!(forwards_request_abort(&path("WorkloadActivate")));
+    assert!(!forwards_request_abort(&path("WorkloadStage")));
+    assert!(!forwards_request_abort(&path("WorkloadActivateExtra")));
+    assert!(!forwards_request_abort(&container_path("WorkloadActivate")));
+}

@@ -37,8 +37,8 @@ pub type Error = super::shared::FaultMessageObject;
 
 /// `Metrics` type.
 ///
-/// Same shape as `super::shared::MetricsPathObject`.
-pub type Metrics = super::shared::MetricsPathObject;
+/// Same shape as `super::shared::EmitIdMetricsPathPropertiesObject`.
+pub type Metrics = super::shared::EmitIdMetricsPathPropertiesObject;
 
 // =============================================================================
 // ARGS TYPES (per-endpoint)

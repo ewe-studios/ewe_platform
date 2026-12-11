@@ -294,15 +294,41 @@ fn selected_steps(steps: Vec<String>) -> Vec<String> {
     }
 }
 
+async fn stage_rustdoc(
+    runner: std::path::PathBuf,
+    steps: &[String],
+) -> Result<Option<(tempfile::TempDir, std::path::PathBuf)>, TaskError> {
+    if !steps.iter().any(|step| step == "test") {
+        return Ok(None);
+    }
+    blocking::unblock(move || {
+        let stage = tempfile::Builder::new()
+            .prefix("foundation-ci-rustdoc-")
+            .tempdir()
+            .map_err(|error| {
+                TaskError::operation(format!("Cannot create rustdoc wrapper directory: {error}"))
+            })?;
+        let wrapper = stage
+            .path()
+            .join(format!("foundation-ci{}", std::env::consts::EXE_SUFFIX));
+        // Cargo can replace the path of the running executable on Linux.
+        let source = if cfg!(target_os = "linux") {
+            std::path::Path::new("/proc/self/exe")
+        } else {
+            runner.as_path()
+        };
+        std::fs::copy(source, &wrapper).map_err(|error| {
+            TaskError::operation(format!("Cannot copy rustdoc wrapper: {error}"))
+        })?;
+        Ok(Some((stage, wrapper)))
+    })
+    .await
+}
+
 async fn execute(ctx: TaskContext, names: Vec<String>, options: Options, many: bool) -> TaskResult {
     let env = ctx.require::<CiEnvironment>()?;
     let steps = selected_steps(options.step);
-    let rustdoc = steps
-        .iter()
-        .any(|step| step == "test")
-        .then(|| crate::rustdoc_lock::pin_wrapper(&env.binary))
-        .transpose()
-        .map_err(TaskError::operation)?;
+    let rustdoc = stage_rustdoc(env.binary.clone(), &steps).await?;
     let ws = Workspace::load(&ctx).await?;
     let names = selected_packages(&ws, names, many);
     let profile = options
@@ -351,6 +377,7 @@ async fn execute(ctx: TaskContext, names: Vec<String>, options: Options, many: b
             ctx: &ctx,
             ws: &ws,
             env: &env,
+            rustdoc: rustdoc.as_ref().map(|(_, wrapper)| wrapper.as_path()),
             settings,
             name,
             os,
@@ -408,6 +435,7 @@ struct PackageRun<'a> {
     ctx: &'a TaskContext,
     ws: &'a Workspace,
     env: &'a CiEnvironment,
+    rustdoc: Option<&'a std::path::Path>,
     settings: &'a Settings,
     name: &'a str,
     os: &'a str,
@@ -531,7 +559,7 @@ impl PackageRun<'_> {
         use crate::rustdoc_lock::{LOCK_TIMEOUT, REAL_RUSTDOC};
         let wrapper = self
             .rustdoc
-            .ok_or_else(|| TaskError::operation("The test step needs a Rustdoc wrapper"))?;
+            .ok_or_else(|| TaskError::operation("Missing rustdoc wrapper for the test step"))?;
         Ok(cmd
             .env("RUSTDOC", wrapper)
             .env(REAL_RUSTDOC, self.real_rustdoc())

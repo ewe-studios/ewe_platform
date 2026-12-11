@@ -2690,3 +2690,132 @@ The GitHub runner token can contain characters outside the base64url alphabet.
 Accept the bearer token grammar before passing the credential through curl configuration input.
 Keep authentication on GitHub metadata requests and disable redirects for those requests.
 [Installer token defect](https://github.com/ewe-studios/ewe_platform/issues/1676)
+
+### WebAssembly Create lint
+
+Pin the Create driver future once at the request boundary.
+The outer control futures remain small and keep the same Durable Object request ownership.
+The Worker software development kit converts alarm timestamps without a separate conversion in the sandbox.
+[WebAssembly lint issue](https://github.com/ewe-studios/ewe_platform/issues/1744)
+
+### Hosted container isolation and restart
+
+The local container-binding skip also ran against deployed Workers.
+The hosted test now checks separate guest work directories and stops both sandbox identifiers. [Issue #1526](https://github.com/ewe-studios/ewe_platform/issues/1526)
+
+The local restart harness used Docker process lists to predict the storage result.
+The persisted Ready record can restore the same sandbox identifier after container loss.
+An explicit Stop removes the record and index entry.
+The local harness now checks the record and runs a guest command. [Issue #1528](https://github.com/ewe-studios/ewe_platform/issues/1528)
+
+The direct Cloudflare stream parser discarded the terminal error code and structured detail.
+The parser now reads the standard Connect terminal response.
+A missing file produces a typed guest error with a NotFound status. [Issue #1770](https://github.com/ewe-studios/ewe_platform/issues/1770)
+
+### Closing HTTP connections after a response
+
+Connect Remote Procedure Call (RPC) can reject a request before it reads all body data.
+The server closes that socket. It now sends the close option in the response.
+The same client opens another connection and gets the authentication error. [Issue #1741](https://github.com/ewe-studios/ewe_platform/issues/1741)
+
+A Hypertext Transfer Protocol (HTTP) 1.0 response requires a keep-alive option for socket reuse.
+The HTTP client reads comma-separated options and gives the close option priority. [Issue #1743](https://github.com/ewe-studios/ewe_platform/issues/1743) [HTTP persistence](https://www.rfc-editor.org/rfc/rfc9112.html#section-9.3)
+
+A separate hosted fixture reproduced a rejection from the Cloudflare container exit wait.
+The provider reported that it could not provide an instance and asked to try again later.
+The current adapter reports the rejection as a process exit without an exit code.
+One startup recovered inside the retry budget. Two exhausted it.
+A single-guest run passed after a pause. The exact placement limit is unknown. [Issue #1774](https://github.com/ewe-studios/ewe_platform/issues/1774)
+
+## Distinguish a slow probe from missing block support
+
+The driver used a five-second remote procedure call deadline for every host check.
+A cold signed runner needed 13.194 seconds to load libkrun and answer its direct probe.
+The timer expired before the driver could read the block capability.
+A later direct probe confirmed that the block feature was available.
+The repair gives host startup its own deadline and preserves ordinary request deadlines.
+Only a completed library probe can report that the block feature is absent.
+A scope filter retained the obsolete deadline when it removed unrelated formatting.
+Rebuild the staged tree and compare exact source bytes to catch that difference.
+[Cold libkrun probe issue](https://github.com/ewe-studios/ewe_platform/issues/1624)
+
+### Create tracks root and kernel work in preparation order
+
+The host prepares the root file system before the kernel.
+Derived ordering treated kernel events that followed root events as regressions.
+The client discarded those events and could report that the download stalled.
+The progress order now follows the host operations and keeps the same serialized names.
+The fixture emits a separate byte sequence for each artifact. [Issue #1776](https://github.com/ewe-studios/ewe_platform/issues/1776)
+
+### Cloudflare provider wait errors
+
+A rejected container exit wait indicates a provider error.
+A completed wait indicates that the guest exited.
+The driver preserves the last wait error when Create reports a failure.
+A completed wait after a retry clears the previous provider error.
+The existing start retry budget applies in both cases. [Issue #1774](https://github.com/ewe-studios/ewe_platform/issues/1774)
+
+## Bound Cloudflare errors before forwarding them
+
+Container port conversion already used the configured limit.
+Request construction and errors after the response stream opened could still forward raw text.
+The same UTF-8 boundary rule now applies to each path.
+Keep error classification before truncation to preserve the type.
+[Issue #889](https://github.com/ewe-studios/ewe_platform/issues/889)
+
+### Mac image commit on an external volume
+
+The host capability probe passed before image building began.
+The kernel copied a 4 GiB image when the file clone fell back to copying on an external HFS Plus volume.
+The copy finished and the image registered successfully.
+Track the image commit time separately in [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799).
+The signed package reports total doctor time. It does not report elapsed time for each individual check.
+
+## Feature 19 package scope
+
+Verify an example with the package named in the guide.
+The direct release smoke and the named preview sequence have separate receipts.
+
+### Apple Silicon probe deadline
+
+The hypervisor, entitlement, and library stages consume a shared startup budget.
+A slow hypervisor check reduces the time available to start the runner.
+The report distinguishes startup failure, expiration, and a completed capability check.
+A failed or timed-out runner leaves block support unknown.
+The existing limit override gives a slow host more time without changing remote procedure call (RPC) limits.
+
+### Native startup state ownership
+
+The invitation process reads the persisted issuer identity and signing key.
+The managed listener owns the trust database while it serves both requests.
+A list from each enrolled client shows that issuance leaves the listener available.
+
+The Firecracker sweep requires a valid sandbox identifier and a Firecracker log before checking a directory's age.
+An old sibling directory can have a valid sandbox identifier without belonging to Firecracker.
+The sweep fixture keeps that directory as well as the record and enrollment directories.
+
+### Isolate the macOS Create stall
+
+The three named Create fixtures enter the same serial test lock.
+Three overdue test lines can report one stalled lock holder and two waiting cases.
+The current readiness fixture waits on the actual restart count instead of the number of probe calls.
+The restart-count repair verified the separate Linux scheduling failure in [#1550](https://github.com/ewe-studios/ewe_platform/issues/1550).
+The later macOS hosted pass predates that repair, so it cannot establish the original macOS cause.
+The launch-mode field belongs to the shared sandbox specification. The command delegates mode selection to that specification.
+
+The original hosted source also passes repeated runs on the local Mac.
+The original runner timeout remains a historical observation with no captured first stalled operation.
+The local results support current test availability. They do not establish a cause for the intermittent timeout.
+
+### Read the deployed image after a Cloudflare update
+
+Cloudflare can report instance resources in place of the requested instance name.
+Compare the image, processor allocation, memory, and disk before accepting a repeated request.
+Check the rollout identifier and the application identifier when reusing an active rollout.
+
+### Read the image after the first placement
+
+The first deployment of the large image returned a placement timeout.
+The provider later reported one healthy placement on the same application.
+The repeat deployment uses its own rollout deadline.
+A provider read confirmed the new image and two healthy placements when the repeat command returned.

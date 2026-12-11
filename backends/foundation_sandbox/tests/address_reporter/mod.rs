@@ -6,6 +6,7 @@ mod gateway_https;
 mod http_fixture;
 #[cfg(all(not(target_family = "wasm"), feature = "address-reporter-service"))]
 mod native_service;
+mod router_wan;
 #[cfg(all(not(target_family = "wasm"), feature = "address-reporter-cloudflare"))]
 mod zone_types;
 
@@ -479,7 +480,7 @@ fn reconciles_a_lost_acknowledgement_after_restart() {
         block_on(reconcile(&first.ctx, &manifest)),
         Err(ReporterError::Publish(EffectError::Unavailable))
     );
-    assert!(first.saved().is_empty());
+    assert_eq!(first.saved(), [] as [IpAddr; 0]);
 
     let restarted = Ctx::fixed(first.timer.clock.clone());
     restarted.store(ReporterEnv::new(
@@ -515,7 +516,7 @@ fn requires_the_destination_to_confirm_unproxied_mode() {
         block_on(reconcile(&fixture.ctx, &manifest)),
         Err(ReporterError::Acknowledgement)
     );
-    assert!(fixture.saved().is_empty());
+    assert_eq!(fixture.saved(), [] as [IpAddr; 0]);
     assert_eq!(
         block_on(reconcile(&fixture.ctx, &manifest)),
         Ok(Outcome::Published(ADDRESS_B))
@@ -571,9 +572,12 @@ fn filters_nonpublic_addresses_before_credentials_or_publication() {
                 "{address}"
             );
         }
-        assert!(fixture.saved().is_empty());
+        assert_eq!(fixture.saved(), [] as [IpAddr; 0]);
         assert!(fixture.secrets.0.lock().unwrap().is_empty());
-        assert!(fixture.external.0.lock().unwrap().attempts.is_empty());
+        assert_eq!(
+            fixture.external.0.lock().unwrap().attempts,
+            [] as [(Destination, Publication); 0]
+        );
     }
 }
 
@@ -609,8 +613,11 @@ fn returns_typed_errors_for_missing_effects_family_and_credentials() {
             Err(ReporterError::Credential(error))
         );
     }
-    assert!(fixture.saved().is_empty());
-    assert!(fixture.external.0.lock().unwrap().attempts.is_empty());
+    assert_eq!(fixture.saved(), [] as [IpAddr; 0]);
+    assert_eq!(
+        fixture.external.0.lock().unwrap().attempts,
+        [] as [(Destination, Publication); 0]
+    );
 }
 
 #[test]
@@ -622,7 +629,7 @@ fn repairs_state_after_an_acknowledged_write_without_republishing() {
         block_on(reconcile(&fixture.ctx, &manifest)),
         Err(ReporterError::WriteState(EffectError::Unavailable))
     );
-    assert!(fixture.saved().is_empty());
+    assert_eq!(fixture.saved(), [] as [IpAddr; 0]);
 
     fixture.state.fail_write.store(false, Ordering::Relaxed);
     assert_eq!(

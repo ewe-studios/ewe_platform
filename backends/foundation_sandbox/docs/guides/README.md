@@ -1,0 +1,81 @@
+# Sandbox operator guides
+
+Use these guides to repeat a sandbox workflow from a terminal. The operator
+downloads, driver requirements, and supported platforms are in the
+[operator reference](../../../../docs/sandbox.md).
+
+## Named Linux hosts
+
+| Guide | Verification |
+| --- | --- |
+| [Run Docker and Firecracker from one Mac](how-to-run-two-drivers-from-macos.md) | A Mac enrolled once and ran both drivers on the same Linux host. The staged Firecracker guest reported Linux 6.1.155. Both named sandboxes stopped. |
+| [Enroll a Linux host](how-to-enroll-a-linux-host.md) | The same Mac enrollment accepted a signed invitation. [Enrollment tests](../../tests/serve/enrollment.rs) cover reuse, expiration, and invalid signatures. |
+| [Connect to a host over WireGuard](how-to-connect-over-wireguard.md) | Linux commands on a Mac enrolled and reconnected to the same native Dark Tower service. Docker create, execute, stop, and device revocation passed. |
+| [Register a Linux host with a bearer token](how-to-register-a-host-with-a-bearer-token.md) | A fresh Mac registration used an explicit certificate and token to run and stop a named Docker sandbox on Linux. [Server tests](../../tests/serve/mod.rs) check certificate trust and token rejection. |
+| [Forward a private control socket](how-to-forward-a-private-control-socket.md) | A Mac client used a private Secure Shell (SSH) forward to run and stop a Docker sandbox on Linux. |
+| [Deploy a workload to a named host](how-to-deploy-a-remote-workload.md) | Separate virtual filesystem roots check staged file digests. A physical Firecracker check used independent client and host directories on Linux. |
+| [Deploy the versioned agent preset](how-to-deploy-agent-rpc-preset.md) | Staged Docker and Firecracker images stream three model events through the authenticated service route. Both selectors and failed startup credential checks preserve the named service. |
+| [Report a changing router address](how-to-report-a-router-address.md) | The native Linux adapter queried Dark Tower’s gateway and validated the result against a controlled destination. |
+
+## Local operations
+
+| Guide | Verification |
+| --- | --- |
+| [Run local sandboxes](how-to-run-local-sandboxes.md) | A fresh Linux home ran a named Docker create, execute, and stop. [Native host tests](../../tests/native_host/) and [named lifecycle tests](../../tests/named_slaves/) cover local driver and routing behavior. |
+| [Run guests with a selected kernel](how-to-run-guests-with-a-selected-kernel.md) | The [Firecracker demo](../../../../examples/firecracker-sandbox-demo/README.md) checks two guests, guest identity, published services, and clean stop. The [agent demo](../../../../examples/sandbox-agent-demo/README.md) checks two-guest workloads on Firecracker and libkrun. [libkrun tests](../../tests/libkrun/e2e.rs) cover the runtime directly. |
+
+## Release and builds
+
+| Guide | Verification |
+| --- | --- |
+| [Run the linked Firecracker host](how-to-run-linked-firecracker.md) | Build a staged Linux package and check the linked monitor and production filters. |
+| [Install staged release artifacts](how-to-install-staged-release-artifacts.md) | The AMD64 guest and Firecracker kernel installed into a clean Linux home. A named guest using both versioned references reported Linux 6.1.155 and Alpine 3.22.8. [Install tests](../../tests/install/) cover catalog acceptance and verification failures. |
+
+## Cloudflare
+
+Use the [Cloudflare container guide](how-to-run-a-cloudflare-sandbox.md).
+The [container example](../../../../examples/cf-sandbox-demo/README.md) and
+[project example](../../../../examples/cf-sandbox-project/README.md) cover related
+workflows. [Worker tests](../../tests/e2e_cloudflare/) and
+[product tests](../../tests/e2e_cf_product/) exercise the corresponding paths.
+A local Worker test and a hosted Cloudflare container run are separate checks.
+The [local Create stream check](../../tests/e2e_cloudflare/mod.rs) uses a real container.
+It checks acceptance, a heartbeat during preparation, one ready result, and stop.
+A hosted check for the same progress sequence remains open.
+
+## Usage checks
+
+| Check | Guide and scope |
+| --- | --- |
+| [Docker integration tests](../../tests/docker/) | [Local Docker](how-to-run-local-sandboxes.md#docker-on-linux). The tests exercise container execution. |
+| [Firecracker integration tests](../../tests/firecracker/) | [Local Firecracker](how-to-run-local-sandboxes.md#firecracker-on-amd64-linux). Live microVM checks require Linux with KVM. |
+| [Guest image tests](../../tests/e2e_images/) | [Selected kernels](how-to-run-guests-with-a-selected-kernel.md). The tests exercise the image build path. |
+| [Release guest tests](../../tests/slave/release.rs) | [Staged installation](how-to-install-staged-release-artifacts.md). The tests exercise the release guest path. |
+| [Host client tests](../../tests/host_client/) | [Managed enrollment](how-to-enroll-a-linux-host.md). The tests cover saved host records and credentials. |
+| [Control image example](../../../../infrastructure/sandbox_control_image/README.md) | [Managed enrollment](how-to-enroll-a-linux-host.md). The image example documents its own deployment and storage setup. |
+| [Worker example](../../../../infrastructure/sandbox_worker/README.md) | [Cloudflare container](how-to-run-a-cloudflare-sandbox.md). Account provisioning and Worker deployment also need the example's setup. |
+
+## Evidence gaps
+
+- The staged proof covers AMD64. Real Arm64 Firecracker boot and the public
+  release catalog download remain pending.
+- The saved WireGuard credentials have [integration coverage](../../tests/serve/wireguard.rs).
+  A manual network switch with the same enrolled host remains pending.
+- The [nested tests](../../tests/nested/) cover nested driver behavior.
+  A standalone operator walkthrough with a matching run remains pending.
+- Windows remote operation and Intel Mac runtime packaging have no matching
+  operator proof in this index. The deployment guide records its tested clients.
+- The [Cloud Run agent example](../../../../examples/cloud-run-agent/README.md)
+  runs an agent on Cloud Run. It uses a separate mechanism.
+
+## Record a usage check
+
+Give each sandbox demo, check, or manual usage test a linked how-to. Reuse a
+guide when the commands exercise the same workflow. Link the proof from this
+index or the guide. Include the machines, prerequisites, direct commands,
+expected output, and cleanup. State which commands ran and which configuration
+they used. Identify staged assets, simulated checks, and pending live evidence.
+
+[Deploy a Worker to a Cloudflare project](how-to-deploy-worker-to-project.md).
+This preview covers the prepared Worker format and the project publication authority.
+Hosted named publication still needs its acceptance checks.

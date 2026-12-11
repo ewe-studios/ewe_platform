@@ -1,5 +1,6 @@
 //! Argument and output adapter for project deployment registration.
 
+use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use clap::{Args, Subcommand};
@@ -93,24 +94,7 @@ pub(super) async fn run(task: TaskContext, command: ProjectCommand) -> TaskResul
         ProjectCommand::Setup {
             scope,
             platform_root,
-        } => {
-            let directory = filesystem(&scope)?;
-            let platform_root = platform_root
-                .map(std::fs::canonicalize)
-                .transpose()
-                .map_err(|_| input("open the platform source checkout"))?;
-            let setup = setup_project(&directory, &scope.project, platform_root.as_deref())
-                .await
-                .map_err(TaskError::operation)?;
-            let mut output = String::new();
-            for path in setup.created {
-                output.push_str(&format!("Created {path}\n"));
-            }
-            for path in setup.existing {
-                output.push_str(&format!("Existing {path}\n"));
-            }
-            output
-        }
+        } => setup(&task, &scope, platform_root).await?,
         ProjectCommand::Register {
             deployment,
             account_id,
@@ -119,7 +103,7 @@ pub(super) async fn run(task: TaskContext, command: ProjectCommand) -> TaskResul
             plan_ref,
             durable_object_location_hint,
         } => {
-            let (registry, key) = named_registry(task.context(), &deployment)?;
+            let (registry, key) = named_registry(task.context(), &deployment).await?;
             let worker_name = worker.unwrap_or_else(|| format!("{}-{}", key.project(), key.name()));
             let container_name = container.unwrap_or_else(|| worker_name.clone());
             let record = registry
@@ -136,7 +120,7 @@ pub(super) async fn run(task: TaskContext, command: ProjectCommand) -> TaskResul
             json(&record)?
         }
         ProjectCommand::List { scope } => {
-            let registry = registry(task.context(), &scope)?;
+            let registry = registry(task.context(), &scope).await?;
             json(
                 &registry
                     .list(&scope.project)
@@ -145,11 +129,11 @@ pub(super) async fn run(task: TaskContext, command: ProjectCommand) -> TaskResul
             )?
         }
         ProjectCommand::Show(deployment) => {
-            let (registry, key) = named_registry(task.context(), &deployment)?;
+            let (registry, key) = named_registry(task.context(), &deployment).await?;
             json(&registry.read(&key).await.map_err(TaskError::operation)?)?
         }
         ProjectCommand::Address(deployment) => {
-            let (registry, key) = named_registry(task.context(), &deployment)?;
+            let (registry, key) = named_registry(task.context(), &deployment).await?;
             let address = registry
                 .confirmed_address(&key)
                 .await
@@ -163,7 +147,7 @@ pub(super) async fn run(task: TaskContext, command: ProjectCommand) -> TaskResul
             durable_object_location_hint,
             clear_durable_object_location_hint,
         } => {
-            let (registry, key) = named_registry(task.context(), &deployment)?;
+            let (registry, key) = named_registry(task.context(), &deployment).await?;
             let mut definition = registry
                 .read(&key)
                 .await
@@ -189,20 +173,55 @@ pub(super) async fn run(task: TaskContext, command: ProjectCommand) -> TaskResul
         .map_err(TaskError::operation)
 }
 
-fn filesystem(scope: &ProjectScope) -> Result<NativeFs, TaskError> {
-    NativeFs::new(&scope.project_root).map_err(|_| input("open the project root"))
+async fn setup(
+    task: &TaskContext,
+    scope: &ProjectScope,
+    platform_root: Option<PathBuf>,
+) -> Result<String, TaskError> {
+    let directory = filesystem(task.context(), scope).await?;
+    let platform_root = match platform_root {
+        Some(path) => Some(
+            task.require::<NativeFs>()?
+                .canonicalize_path_async(path)
+                .await
+                .map_err(|_| input("open the platform source checkout"))?,
+        ),
+        None => None,
+    };
+    let setup = setup_project(&directory, &scope.project, platform_root.as_deref())
+        .await
+        .map_err(TaskError::operation)?;
+    let mut output = String::new();
+    for path in setup.created {
+        writeln!(output, "Created {path}").map_err(TaskError::operation)?;
+    }
+    for path in setup.existing {
+        writeln!(output, "Existing {path}").map_err(TaskError::operation)?;
+    }
+    Ok(output)
 }
 
-fn registry(ctx: &Ctx, scope: &ProjectScope) -> Result<FileRegistry<NativeFs>, TaskError> {
-    FileRegistry::new(ctx, &scope.project, filesystem(scope)?).map_err(TaskError::operation)
+async fn filesystem(ctx: &Ctx, scope: &ProjectScope) -> Result<NativeFs, TaskError> {
+    let files = ctx
+        .get::<NativeFs>()
+        .ok_or_else(|| input("open the host file system"))?;
+    files
+        .scope_directory_async(scope.project_root.clone())
+        .await
+        .map_err(|_| input("open the project root"))
 }
 
-fn named_registry(
+async fn registry(ctx: &Ctx, scope: &ProjectScope) -> Result<FileRegistry<NativeFs>, TaskError> {
+    FileRegistry::new(ctx, &scope.project, filesystem(ctx, scope).await?)
+        .map_err(TaskError::operation)
+}
+
+async fn named_registry(
     ctx: &Ctx,
     args: &NamedDeployment,
 ) -> Result<(FileRegistry<NativeFs>, DeploymentKey), TaskError> {
     let key = DeploymentKey::new(&args.scope.project, &args.name).map_err(TaskError::operation)?;
-    Ok((registry(ctx, &args.scope)?, key))
+    Ok((registry(ctx, &args.scope).await?, key))
 }
 
 fn json(value: &impl serde::Serialize) -> Result<String, TaskError> {

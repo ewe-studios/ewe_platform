@@ -18,6 +18,7 @@ use super::body::{read_error_body, BodyLimits, ByteStream, JsonLinesStream};
 
 // Re-export types from foundation_core for convenience
 pub use foundation_core::valtron::BoxedSendExecutionAction;
+#[cfg(not(target_family = "wasm"))]
 #[deprecated(
     note = "RequestIntro is native-only; use HttpClient::open_exchange() + HttpExchange \
             (or body_reader::split_exchange/send_and_split) instead"

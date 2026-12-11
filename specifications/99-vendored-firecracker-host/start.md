@@ -1,10 +1,15 @@
-# Start Specification 99
+# Start specification 99
 
-Status is under review. The owner has scheduled the design for later.
+The owner approves direct source integration on 2026-12-10.
 
-Review the [requirements](requirements.md) and their open decisions.
-Record reviewed decisions in [progress](progress.md).
-Record source evidence and new findings in [learnings](learnings.md).
+1. Read the [requirements](requirements.md) and [source findings](learnings.md).
+2. Select one stable upstream revision for the submodule, installer, and generated driver interface.
+3. Link upstream startup into a private child of the Linux host executable.
+4. Check the release security filters and the child lifecycle.
+5. Boot two guests on each supported Linux architecture.
+6. Record network checks, package sizes, and lean guest results in [progress](progress.md).
+7. Verify [versioned package installation](full-operator-package.md) and both Linux drivers before publishing.
 
-The existing installer continues to supply Firecracker.
-Implementation starts after the owner approves the design.
+Use Linux Docker or Dark Tower for Linux builds.
+Use Dark Tower for the AMD64 guest tests.
+Use an Arm64 Linux host with virtualization for the Arm64 guest tests.

@@ -24,6 +24,61 @@ impl TaskOutput for BuildTools {
         Box::pin(async { Ok(()) })
     }
 }
+async fn report_native_artifact(
+    fail_native: bool,
+    cmd: &ProcessCommand,
+    args: &[&str],
+    triple: &Path,
+    release: bool,
+    output: &dyn TaskOutput,
+) -> TaskResult {
+    if fail_native {
+        return Err(TaskError::operation("Android fixture build failed"));
+    }
+    assert!(!args.contains(&"--target-dir"));
+    assert!(cmd
+        .env
+        .iter()
+        .any(|(key, value)| key == "CARGO_NDK_OUTPUT_PATH" && value.is_none()));
+    assert!(!args.contains(&"-o"));
+    assert!(cmd.env.iter().any(|(key, value)| {
+        key == "CARGO_NDK_SYSROOT_TARGET"
+            && value.as_deref() == Some(std::ffi::OsStr::new("fixture"))
+    }));
+    let triple = triple.to_str().unwrap();
+    let abi = match triple {
+        "armv7-linux-androideabi" => "armeabi-v7a",
+        "aarch64-linux-android" => "arm64-v8a",
+        "i686-linux-android" => "x86",
+        "x86_64-linux-android" => "x86_64",
+        _ => panic!("unexpected Android architecture"),
+    };
+    let profile = if release { "release" } else { "debug" };
+    let dir = cmd
+        .cwd
+        .as_ref()
+        .unwrap()
+        .join("fixture-reported")
+        .join(abi)
+        .join(profile);
+    fs::create_dir_all(&dir).map_err(TaskError::operation)?;
+    let library = dir.join("libcounter_app.so");
+    fs::write(&library, format!("{triple}/{profile}")).map_err(TaskError::operation)?;
+    fs::write(dir.join("libdependency.rlib"), b"dependency").map_err(TaskError::operation)?;
+    let report = serde_json::json!({
+        "reason": "compiler-artifact", "target": {"name": "counter_app"},
+        "filenames": [library]
+    });
+    output
+        .write(
+            foundation_tasks::OutputStream::Stdout,
+            format!("{report}\n").as_bytes(),
+        )
+        .await
+        .map_err(TaskError::operation)?;
+    Ok(())
+}
+
 impl TaskProcess for BuildTools {
     fn run(
         &self,
@@ -69,51 +124,15 @@ impl TaskProcess for BuildTools {
                     .await
                     .map_err(TaskError::operation)?;
             } else if let Some(triple) = after("--target") {
-                if self.fail_native {
-                    return Err(TaskError::operation("Android fixture build failed"));
-                }
-                assert!(!args.contains(&"--target-dir"));
-                assert!(cmd
-                    .env
-                    .iter()
-                    .any(|(key, value)| key == "CARGO_NDK_OUTPUT_PATH" && value.is_none()));
-                assert!(!args.contains(&"-o"));
-                assert!(cmd.env.iter().any(|(key, value)| {
-                    key == "CARGO_NDK_SYSROOT_TARGET"
-                        && value.as_deref() == Some(std::ffi::OsStr::new("fixture"))
-                }));
-                let triple = triple.to_str().unwrap();
-                let abi = match triple {
-                    "armv7-linux-androideabi" => "armeabi-v7a",
-                    "aarch64-linux-android" => "arm64-v8a",
-                    "i686-linux-android" => "x86",
-                    "x86_64-linux-android" => "x86_64",
-                    _ => panic!("unexpected Android architecture"),
-                };
-                let profile = if release { "release" } else { "debug" };
-                let dir = cmd
-                    .cwd
-                    .as_ref()
-                    .unwrap()
-                    .join("fixture-reported")
-                    .join(abi)
-                    .join(profile);
-                fs::create_dir_all(&dir).map_err(TaskError::operation)?;
-                let library = dir.join("libcounter_app.so");
-                fs::write(&library, format!("{triple}/{profile}")).map_err(TaskError::operation)?;
-                fs::write(dir.join("libdependency.rlib"), b"dependency")
-                    .map_err(TaskError::operation)?;
-                let report = serde_json::json!({
-                    "reason": "compiler-artifact", "target": {"name": "counter_app"},
-                    "filenames": [library]
-                });
-                output
-                    .write(
-                        foundation_tasks::OutputStream::Stdout,
-                        format!("{report}\n").as_bytes(),
-                    )
-                    .await
-                    .map_err(TaskError::operation)?;
+                report_native_artifact(
+                    self.fail_native,
+                    &cmd,
+                    &args,
+                    &triple,
+                    release,
+                    output.as_ref(),
+                )
+                .await?;
             } else if let Some(generated) = after("--out-dir") {
                 fs::create_dir_all(&generated).map_err(TaskError::operation)?;
                 fs::write(generated.join("Counter.kt"), b"binding")

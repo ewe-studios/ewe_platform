@@ -1,5 +1,7 @@
 # The sandbox Cloudflare Worker
 
+See the [operator how-to](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md) for direct commands and expected results.
+
 The Worker of the foundation sandbox platform (spec 77 feature 08). It holds
 three Durable Object (DO) classes.
 

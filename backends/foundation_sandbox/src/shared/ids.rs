@@ -176,6 +176,8 @@ pub enum DriverId {
     Nested,
     /// A Cloudflare container.
     CloudflareContainer,
+    /// A published Cloudflare Worker module.
+    CloudflareWorker,
     /// The identifier of a remote slave in a Durable Object.
     CloudflareDo,
     /// A record without a running substrate or a slave.
@@ -191,6 +193,7 @@ impl fmt::Display for DriverId {
             Self::Docker => "docker",
             Self::Nested => "nested",
             Self::CloudflareContainer => "cloudflare-container",
+            Self::CloudflareWorker => "cloudflare-worker",
             Self::CloudflareDo => "cloudflare-do",
             Self::None => "none",
         };
@@ -209,6 +212,7 @@ impl FromStr for DriverId {
             "docker" => Ok(Self::Docker),
             "nested" => Ok(Self::Nested),
             "cloudflare-container" => Ok(Self::CloudflareContainer),
+            "cloudflare-worker" => Ok(Self::CloudflareWorker),
             "cloudflare-do" => Ok(Self::CloudflareDo),
             "none" => Ok(Self::None),
             other => Err(SandboxError::InvalidSpec {

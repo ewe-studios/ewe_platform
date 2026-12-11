@@ -53,19 +53,14 @@ pub const ETHERNET_HEADER_LEN: usize = 14;
 ///
 /// A `WireGuard` tunnel carries Layer 3 (L3) IP packets. A microVM's virtio-net device
 /// carries Layer 2 (L2) Ethernet frames, so its host-side stack must speak Ethernet.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum LinkMedium {
     /// Layer 3: the queue carries raw IP packets, as the `Tunn` plaintext side does.
+    #[default]
     Ip,
     /// Layer 2: the queue carries Ethernet frames, as a TAP device does. The value is
     /// the media access control (MAC) address of the stack's own interface.
     Ethernet([u8; 6]),
-}
-
-impl Default for LinkMedium {
-    fn default() -> Self {
-        Self::Ip
-    }
 }
 
 /// Per-socket send/receive buffer size (bytes) for overlay TCP sockets.
@@ -491,13 +486,23 @@ impl NetStack {
     /// Never panics.
     #[must_use]
     pub fn new(config: NetStackConfig, ctx: &Ctx) -> Self {
+        Self::new_seeded(config, ctx, 0)
+    }
+
+    /// Build a stack with an injected seed for TCP connection state.
+    ///
+    /// Use a new seed when the same overlay address starts in a new process.
+    /// Use the same seed to replay a test.
+    #[must_use]
+    pub fn new_seeded(config: NetStackConfig, ctx: &Ctx, seed: u64) -> Self {
         let header = match config.link {
             LinkMedium::Ip => 0,
             LinkMedium::Ethernet(_) => ETHERNET_HEADER_LEN,
         };
         let mut device = TunnDevice::new(config.mtu + header, config.link);
         let base = ctx.clock().now();
-        let iface_config = Config::new(hardware_address(config.link));
+        let mut iface_config = Config::new(hardware_address(config.link));
+        iface_config.random_seed = seed;
         let mut iface = Interface::new(iface_config, &mut device, SmolInstant::ZERO);
 
         let cidr = IpCidr::new(to_smol_address(config.address), config.prefix_len);
@@ -513,12 +518,15 @@ impl NetStack {
 
         iface.set_any_ip(config.accept_routed_ipv4);
 
+        let seed_bytes = seed.to_le_bytes();
+        let port_offset = u16::from_le_bytes([seed_bytes[6], seed_bytes[7]])
+            % (u16::MAX - EPHEMERAL_PORT_START + 1);
         let inner = Inner {
             device,
             iface,
             sockets: SocketSet::new(Vec::new()),
             base,
-            next_port: EPHEMERAL_PORT_START,
+            next_port: EPHEMERAL_PORT_START + port_offset,
             read_wakers: BTreeMap::new(),
             write_wakers: BTreeMap::new(),
             listeners: BTreeMap::new(),

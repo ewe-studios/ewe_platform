@@ -6,8 +6,8 @@
 //! passes its tests on a native host with fakes. Only [`crate::cloudflare`]
 //! names a `worker` type.
 //!
-//! The trait set: [`ContainerApi`] (the DO's container), [`DoStorage`] (the DO
-//! key-value store), [`DoAlarm`] (the DO's one timer) and [`SandboxIndex`] (the
+//! The trait set: [`ContainerApi`] (the DO's container), [`BlobStore`] (the DO
+//! byte records), [`DoAlarm`] (the DO's one timer) and [`SandboxIndex`] (the
 //! Worker-wide list of sandboxes).
 //!
 //! # Nested sandboxes (feature 11, section 6.6)
@@ -22,6 +22,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use foundation_db::core::storage_provider::{BlobStore, StorageError};
+
 use crate::shared::control::RecordWriter;
 use crate::shared::error::SandboxResult;
 use crate::shared::spec::{NetworkMode, SandboxSpec};
@@ -33,10 +35,13 @@ pub mod control;
 pub mod do_slave;
 pub mod driver;
 pub mod exec;
+/// Serialize and recover email grants for one managed Access policy.
+pub mod personal_grants;
 pub mod platform;
 pub mod routing;
 pub mod store;
 pub mod transport;
+pub mod workload;
 
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -48,7 +53,7 @@ pub use do_slave::{DoSlaveConnector, ServiceBinding};
 pub use driver::CloudflareContainerDriver;
 pub use exec::{DirectCallsFactory, DirectExecFileCalls};
 pub use platform::{as_cloudflare, CloudflarePlatform};
-pub use routing::{route, RouteTarget};
+pub use routing::{is_create_path, route, RouteTarget};
 pub use store::DoRecordStore;
 pub use transport::{ContainerPortTransport, PortConnector, PortSource};
 
@@ -192,25 +197,11 @@ impl PartialEq for GuestServiceLaunch {
 
 impl Eq for GuestServiceLaunch {}
 
-/// The key-value store of one DO.
-pub trait DoStorage: Send + Sync + 'static {
-    /// The value under `key`, or `None`.
-    ///
-    /// # Errors
-    /// The error of the store.
-    fn get(&self, key: &str) -> BoxFuture<'_, SandboxResult<Option<Vec<u8>>>>;
-
-    /// Writes `value` under `key`.
-    ///
-    /// # Errors
-    /// The error of the store.
-    fn put(&self, key: &str, value: Vec<u8>) -> BoxFuture<'_, SandboxResult<()>>;
-
-    /// Removes `key`. A missing key is not an error.
-    ///
-    /// # Errors
-    /// The error of the store.
-    fn delete(&self, key: &str) -> BoxFuture<'_, SandboxResult<()>>;
+fn blob_error(error: &StorageError) -> crate::shared::error::SandboxError {
+    crate::shared::error::SandboxError::Io {
+        op: "access Durable Object storage".into(),
+        message: error.to_string(),
+    }
 }
 
 /// The one timer of a DO.
@@ -254,7 +245,7 @@ pub struct CloudflareHost {
     /// The container of this DO.
     pub container: Arc<dyn ContainerApi>,
     /// The key-value store of this DO.
-    pub storage: Arc<dyn DoStorage>,
+    pub storage: Arc<dyn BlobStore>,
     /// The one timer of this DO.
     pub alarm: Arc<dyn DoAlarm>,
     /// The Worker-wide list of sandboxes.
@@ -501,25 +492,24 @@ impl CloudflareConfig {
 /// native host.
 #[must_use]
 pub fn port_error_from_text(text: &str, max_error_message: usize) -> PortError {
-    let max = max_error_message;
     if text.contains("the container is not listening") {
         PortError::NotListening
     } else if crate::shared::error::is_local_container_port_limit(text) {
         // The local container runtime refused the port of a container that
         // another Durable Object made (issue #1221).
-        PortError::PortOwnerMismatch(text[..char_boundary(text, max)].to_string())
+        PortError::PortOwnerMismatch(bounded_port_error_message(text, max_error_message))
     } else {
-        PortError::Other(text[..char_boundary(text, max)].to_string())
+        PortError::Other(bounded_port_error_message(text, max_error_message))
     }
 }
 
-/// The largest byte index at or below `max` that is a character boundary.
-fn char_boundary(text: &str, max: usize) -> usize {
+/// Copy at most the configured byte limit without cutting a character.
+pub(crate) fn bounded_port_error_message(text: &str, max: usize) -> String {
     let mut end = text.len().min(max);
     while end > 0 && !text.is_char_boundary(end) {
         end -= 1;
     }
-    end
+    text[..end].to_owned()
 }
 
 /// One failed port fetch as a sandbox error.

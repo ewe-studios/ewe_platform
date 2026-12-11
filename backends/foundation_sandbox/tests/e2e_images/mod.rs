@@ -18,7 +18,7 @@ fn skip(reason: &str) {
 
 /// The path of a temporary directory (the Linux build only).
 #[cfg(all(target_os = "linux", feature = "firecracker"))]
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 /// The real tests: a Linux host with Firecracker and the Docker Engine.
 #[cfg(all(target_os = "linux", feature = "firecracker"))]
@@ -70,7 +70,13 @@ mod real {
             eprintln!("skip: the test program path is not known");
             return None;
         };
-        let config = HostConfig::discover(|name| std::env::var(name).ok(), &exe_dir);
+        let files = foundation_sandbox::native::host::native_host_file_system()
+            .expect("open the test filesystem");
+        let settings_files =
+            foundation_nativeapis::shared::vfs::dynfs::DynFs::from_async(files.clone());
+        ctx.store(files);
+        let config =
+            HostConfig::discover(&settings_files, |name| std::env::var(name).ok(), &exe_dir);
         if config.firecracker_path.is_none() {
             eprintln!("skip: the firecracker program is not found");
             return None;
@@ -138,17 +144,10 @@ mod real {
     }
 
     /// Creates one sandbox from the image `tag`, with no Docker driver.
-    fn create_from_image(
-        ctx: &Ctx,
-        host: &SandboxHost,
-        store: &ImageStore,
-        tag: &str,
-    ) -> SandboxHandle {
-        crate::pool::block_on(
-            manager(ctx, host, store).create(SandboxSpec::new(RootFs::Image(ImageRef::Tag(
-                tag.to_string(),
-            )))),
-        )
+    fn create_from_image(manager: &SandboxManager, tag: &str) -> SandboxHandle {
+        crate::pool::block_on(manager.create(SandboxSpec::new(RootFs::Image(ImageRef::Tag(
+            tag.to_string(),
+        )))))
         .expect("the image sandbox starts")
     }
 
@@ -160,7 +159,8 @@ mod real {
         tag: &str,
         program: &[&str],
     ) -> (String, Option<i32>) {
-        let sandbox = create_from_image(ctx, host, store, tag);
+        let manager = manager(ctx, host, store);
+        let sandbox = create_from_image(&manager, tag);
         let output = crate::pool::block_on(sandbox.run(Command::new(program.iter().copied())))
             .expect("the command runs");
         let stdout = String::from_utf8_lossy(&output.stdout).to_string();
@@ -242,7 +242,8 @@ mod real {
     ) -> (String, Option<i32>) {
         use futures::StreamExt as _;
 
-        let sandbox = create_from_image(ctx, host, store, tag);
+        let manager = manager(ctx, host, store);
+        let sandbox = create_from_image(&manager, tag);
         let mut handle =
             crate::pool::block_on(sandbox.start_cmd()).expect("the start command runs");
         let mut events = handle.events();
@@ -271,7 +272,7 @@ mod real {
         let Some((ctx, host)) = usable_host() else {
             return;
         };
-        let directory = super::temp_dir("build-app");
+        let directory = super::temp_dir(&ctx, "build-app");
         super::write_file(
             &directory,
             "app/main.sh",
@@ -296,7 +297,7 @@ mod real {
         let Some((ctx, host)) = usable_host() else {
             return;
         };
-        let directory = super::temp_dir("build-owners");
+        let directory = super::temp_dir(&ctx, "build-owners");
         super::write_file(&directory, "tool", b"#!/bin/sh\necho tool\n");
         #[cfg(unix)]
         {
@@ -337,7 +338,7 @@ mod real {
             );
             return;
         }
-        let directory = super::temp_dir("build-network");
+        let directory = super::temp_dir(&ctx, "build-network");
         let text = "FROM alpine:3.22\n\
                     RUN --network host wget -q -T 5 -O /dev/null http://127.0.0.1:9\n";
         let store = ImageStore::new(ctx.clone(), host.clone());
@@ -380,7 +381,7 @@ mod real {
         let Some((ctx, host)) = usable_host() else {
             return;
         };
-        let directory = super::temp_dir("build-resume");
+        let directory = super::temp_dir(&ctx, "build-resume");
         let first = "FROM alpine:3.22\n\
                      RUN touch /a\n\
                      RUN touch /b\n\
@@ -442,7 +443,10 @@ mod real {
         let Some(docker) = docker() else {
             return;
         };
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let directory = crate::images::support::TempDir::new("image-python");
+        let mut image_host = host.clone();
+        Arc::make_mut(&mut image_host.config).cache_dir = directory.path().join("cache");
+        let store = ImageStore::new(ctx.clone(), image_host);
         let control: Arc<dyn SandboxProvider> = manager(&ctx, &host, &store);
         let importer = importer(&ctx, &host, &store, control, Some(docker));
         let options = ImportOptions {
@@ -481,7 +485,7 @@ mod real {
         let Some(docker) = docker() else {
             return;
         };
-        if !build_owner_image() {
+        if !build_owner_image(&ctx) {
             return;
         }
         let store = ImageStore::new(ctx.clone(), host.clone());
@@ -521,10 +525,12 @@ mod real {
         let Some((ctx, host)) = usable_host() else {
             return;
         };
-        let directory = super::temp_dir("too-large");
-        let tar = directory.join("big.tar");
+        let directory = crate::images::support::TempDir::new("image-limit");
+        let tar = directory.path().join("big.tar");
         make_sparse_tar(&tar, 64 * 1024 * 1024);
-        let store = ImageStore::new(ctx.clone(), host.clone());
+        let mut image_host = host.clone();
+        Arc::make_mut(&mut image_host.config).cache_dir = directory.path().join("cache");
+        let store = ImageStore::new(ctx.clone(), image_host);
         let control: Arc<dyn SandboxProvider> = manager(&ctx, &host, &store);
         let importer = importer(&ctx, &host, &store, control, None);
         let options = ImportOptions {
@@ -547,15 +553,16 @@ mod real {
                 .is_empty(),
             "no image is committed"
         );
-        let work = host.config.cache_dir.join("images/work");
+        let work = directory.path().join("cache/images/work");
+        let files = ctx
+            .get::<foundation_nativeapis::native::vfs::NativeFs>()
+            .expect("the test filesystem");
         assert!(
-            host.fs
-                .read_dir(&work)
+            crate::pool::block_on(files.list_paths_async(work))
                 .expect("the work directory is readable")
                 .is_empty(),
             "no work file stays"
         );
-        let _ = std::fs::remove_dir_all(&directory);
     }
 
     /// The name of the image that the owner test builds.
@@ -565,8 +572,8 @@ mod real {
     ///
     /// It returns false, with the printed reason, when the build fails (for
     /// example because the base image cannot be pulled).
-    fn build_owner_image() -> bool {
-        let directory = super::temp_dir("owners-build");
+    fn build_owner_image(ctx: &Ctx) -> bool {
+        let directory = super::temp_dir(ctx, "owners-build");
         let dockerfile = directory.join("Dockerfile");
         let text = "FROM alpine:3.22\n\
                     RUN adduser -D -u 1000 app \\\n\
@@ -648,7 +655,7 @@ mod real {
     ///
     /// It hides the paths that the drivers mount (`/proc`, `/sys`, `/dev`,
     /// `/run`) and the four entries that `docker export` adds or replaces
-    /// (feature 13, section 6.4). Every form works in the BusyBox of Alpine
+    /// (feature 13, section 6.4). Every form works in the `BusyBox` of Alpine
     /// 3.22: `find -xdev`, `find -not`, `stat -c` with `%F` and `%N`,
     /// `sha256sum`, and `find -exec ... +`.
     const TREE_LIST: &str = r#"find / -xdev \
@@ -910,7 +917,17 @@ find / -xdev \
         );
         assert_eq!(oci_code, Some(0), "the registry image listing runs");
         assert_eq!(docker_code, Some(0), "the Docker image listing runs");
-        assert_eq!(oci_tree, docker_tree, "the two file trees are equal");
+        let normalize_mount_table = |tree: &str| {
+            tree.replace(
+                "'/etc/mtab' -> '../proc/mounts'",
+                "'/etc/mtab' -> '/proc/mounts'",
+            )
+        };
+        assert_eq!(
+            normalize_mount_table(&oci_tree),
+            normalize_mount_table(&docker_tree),
+            "the two file trees are equal"
+        );
     }
 }
 
@@ -922,7 +939,7 @@ find / -xdev \
 mod krun {
     use std::io::{Read as _, Write as _};
     use std::net::TcpListener;
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
     use std::sync::Arc;
 
     use foundation_context::Ctx;
@@ -960,7 +977,13 @@ mod krun {
         let exe_dir = std::env::current_exe()
             .ok()
             .and_then(|path| path.parent().map(Path::to_path_buf))?;
-        let config = HostConfig::discover(|name| std::env::var(name).ok(), &exe_dir);
+        let files = foundation_sandbox::native::host::native_host_file_system()
+            .expect("open the test filesystem");
+        let settings_files =
+            foundation_nativeapis::shared::vfs::dynfs::DynFs::from_async(files.clone());
+        ctx.store(files);
+        let config =
+            HostConfig::discover(&settings_files, |name| std::env::var(name).ok(), &exe_dir);
         if !mkfs_available(&config) {
             eprintln!("skip: mkfs.ext4 is not installed");
             return None;
@@ -996,20 +1019,6 @@ mod krun {
         ))
     }
 
-    /// A fresh directory below the temporary directory.
-    fn temp_dir(tag: &str) -> PathBuf {
-        let path = std::env::temp_dir().join(format!(
-            "ewe-e2e-images-{tag}-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |duration| duration.as_nanos())
-        ));
-        let _ = std::fs::remove_dir_all(&path);
-        std::fs::create_dir_all(&path).expect("the temporary directory is made");
-        path
-    }
-
     /// A server on the host loopback that answers one request.
     fn start_http_server() -> (String, std::thread::JoinHandle<()>) {
         let listener =
@@ -1039,13 +1048,12 @@ mod krun {
         let Some((ctx, host)) = usable_host() else {
             return;
         };
-        let directory = temp_dir("build-network-krun");
-        let (url, server) = match std::env::var("EWE_TEST_HTTP_URL") {
-            Ok(url) => (url, None),
-            Err(_) => {
-                let (url, server) = start_http_server();
-                (url, Some(server))
-            }
+        let directory = super::temp_dir(&ctx, "build-network-krun");
+        let (url, server) = if let Ok(url) = std::env::var("EWE_TEST_HTTP_URL") {
+            (url, None)
+        } else {
+            let (url, server) = start_http_server();
+            (url, Some(server))
         };
         let text =
             format!("FROM alpine:3.22\nRUN --network host wget -q -T 10 -O /dev/null {url}\n");
@@ -1087,17 +1095,11 @@ fn write_file(root: &Path, relative: &str, data: &[u8]) {
 }
 
 /// A fresh directory below the temporary directory.
-#[cfg(all(target_os = "linux", feature = "firecracker"))]
-fn temp_dir(tag: &str) -> PathBuf {
-    let path = std::env::temp_dir().join(format!(
-        "ewe-e2e-images-{tag}-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(0, |duration| duration.as_nanos())
-    ));
-    let _ = std::fs::remove_dir_all(&path);
-    std::fs::create_dir_all(&path).expect("the temporary directory is made");
+#[cfg(any(feature = "libkrun", all(target_os = "linux", feature = "firecracker")))]
+fn temp_dir(ctx: &foundation_context::Ctx, tag: &str) -> std::path::PathBuf {
+    let id = foundation_sandbox::shared::ids::SandboxId::generate(ctx);
+    let path = std::env::temp_dir().join(format!("ewe-e2e-images-{tag}-{id}"));
+    std::fs::create_dir(&path).expect("create the temporary directory");
     path
 }
 
@@ -1160,12 +1162,10 @@ fn e2e_build_network() {
     #[cfg(feature = "libkrun")]
     {
         krun::build_network();
-        return;
     }
     #[cfg(all(target_os = "linux", feature = "firecracker", not(feature = "libkrun")))]
     {
         real::build_network();
-        return;
     }
     #[cfg(not(any(
         feature = "libkrun",

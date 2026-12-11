@@ -16,7 +16,7 @@ use crate::deploy::DeployError;
 
 /// The one description of a Worker, its bindings, migrations, containers,
 /// routes and secrets.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DeploymentPlan {
     /// The Worker itself.
     pub worker: WorkerDeployment,
@@ -73,7 +73,7 @@ impl SandboxWorkerBuild {
 }
 
 /// One Worker.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct WorkerDeployment {
     /// The Worker name, for example `ewe-sandbox`.
     pub name: String,
@@ -87,7 +87,8 @@ pub struct WorkerDeployment {
 }
 
 /// One binding of the Worker.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Binding {
     /// A Durable Object class.
     DurableObject {
@@ -164,7 +165,7 @@ impl Binding {
 }
 
 /// One Durable Object migration.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DoMigration {
     /// The migration tag.
     pub tag: String,
@@ -176,7 +177,7 @@ pub struct DoMigration {
 }
 
 /// One container of the Worker.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContainerDeployment {
     /// The Durable Object class that owns the container.
     pub class_name: String,
@@ -191,7 +192,8 @@ pub struct ContainerDeployment {
 }
 
 /// Where a container image comes from.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ContainerImage {
     /// Build and push the image from this `Dockerfile`.
     Dockerfile(PathBuf),
@@ -207,7 +209,7 @@ pub enum ContainerImage {
 }
 
 /// One route of the Worker.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Route {
     /// The route pattern.
     pub pattern: String,
@@ -229,7 +231,7 @@ impl Route {
 }
 
 /// One secret of the Worker. It holds a name and a source, never a value.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SecretRef {
     /// The secret name.
     pub name: String,
@@ -238,7 +240,8 @@ pub struct SecretRef {
 }
 
 /// Where a secret value comes from.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SecretSource {
     /// A Worker secret.
     WorkerSecret,

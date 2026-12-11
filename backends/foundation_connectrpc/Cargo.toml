@@ -81,6 +81,13 @@ futures-lite = "2"
 # tests run one at a time.
 serial_test = { workspace = true }
 
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+# Real client fixtures use the native transport in every tested feature set.
+foundation_netio = { workspace = true, features = ["multi"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+foundation_http = { path = "../foundation_http", version = "0.0.19", default-features = false, features = ["ssl-rustls-ring"] }
+
 [build-dependencies]
 # Durable Streams messages from `proto/` (buffa-build, needs `protoc`) and the
 # service stubs (foundation_connectrpc_codegen) — the
@@ -126,6 +133,10 @@ h3 = ["foundation_netio/quic", "foundation_http/quic"]
 # (`integration/wasm_owned`) leaves it off and runs the pure-Rust paths only.
 # Every wasm build that uses `H1Transport` must enable it (spec 88 feature 03).
 wasm-fetch = ["foundation_netio/wasm-fetch", "foundation_http/wasm-fetch", "dep:web-sys"]
+
+[[example]]
+name = "codecs"
+required-features = ["arrow", "rpc_multi"]
 
 # Tests that use the valtron pool need the multi-threaded executor (`rpc_multi`).
 # HTTP/3 transport capabilities (F35).

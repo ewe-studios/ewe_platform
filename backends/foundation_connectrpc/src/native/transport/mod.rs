@@ -7,6 +7,11 @@
 
 pub mod h2;
 
+#[cfg(feature = "netio-defaults")]
+mod h2_tls;
+#[cfg(feature = "netio-defaults")]
+pub use h2_tls::H2TlsEndpoint;
+
 /// Test hook: the number of `H2Pump` poll turns since process start. See the
 /// no-busy-poll regression test (`tests/h2_pump_parking_tests.rs`).
 #[doc(hidden)]

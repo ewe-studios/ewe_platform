@@ -1,6 +1,7 @@
 //! Wasm request dispatch — routes `SimpleIncomingRequest` through
 //! middleware and handler, returning a structured `WasmResponse`.
 
+use std::borrow::Borrow;
 use std::sync::Arc;
 
 use foundation_errstacks::ErrorTrace;
@@ -15,7 +16,7 @@ use crate::wasm::response::WasmResponse;
 use crate::wasm::stream::WasmStream;
 
 /// The declared length of a sized request body, or `None` for a stream.
-fn declared_body_len(body: &Option<SendSafeBody>) -> Option<usize> {
+fn declared_body_len(body: Option<&SendSafeBody>) -> Option<usize> {
     match body {
         Some(SendSafeBody::Bytes(bytes)) => Some(bytes.len()),
         Some(SendSafeBody::Text(text)) => Some(text.len()),
@@ -32,16 +33,22 @@ fn status_response(status: u16, text: &str) -> WasmResponse {
 
 /// Dispatch a request through the app's middleware and router,
 /// returning a structured `WasmResponse` (status, body, headers).
+///
+/// # Errors
+/// Returns a handler error or an error for an unsupported continuation.
 pub fn handle_request(
     app: &HttpApp<Arc<dyn ServeWriter>>,
     req: SimpleIncomingRequest,
 ) -> Result<WasmResponse, ErrorTrace<ServeError>> {
-    handle_request_with_bag(app.context().clone(), app, req)
+    handle_request_with_bag(app.context(), app, req)
 }
 
-/// Dispatch a request with a custom context ctx.
+/// Dispatch a request with a custom context.
+///
+/// # Errors
+/// Returns a handler error or an error for an unsupported continuation.
 pub fn handle_request_with_bag(
-    ctx: Ctx,
+    ctx: impl Borrow<Ctx>,
     app: &HttpApp<Arc<dyn ServeWriter>>,
     req: SimpleIncomingRequest,
 ) -> Result<WasmResponse, ErrorTrace<ServeError>> {
@@ -54,14 +61,14 @@ pub fn handle_request_with_bag(
     // The in-memory writer path refuses a sized body above its configured
     // limit. A stream keeps the wasm bridge's own bound (spec 88 feature 02,
     // case 18).
-    if let Some(len) = declared_body_len(&req.body) {
+    if let Some(len) = declared_body_len(req.body.as_ref()) {
         if len > app.max_writer_body_bytes {
             return Ok(status_response(413, "Payload Too Large"));
         }
     }
 
     // Run middleware chain
-    let (req, short_circuit) = run_middleware_writer(app, ctx.clone(), req);
+    let (req, short_circuit) = run_middleware_writer(app, ctx.borrow(), req);
     if let Some(response) = short_circuit {
         return Ok(response);
     }
@@ -80,7 +87,7 @@ pub fn handle_request_with_bag(
 
     // Execute handler via serve_writer
     let mut stream = WasmStream::new();
-    let result = handler.serve_writer(&ctx, req, &mut stream);
+    let result = handler.serve_writer(ctx.borrow(), req, &mut stream);
 
     match result {
         ConnectionResult::Keep | ConnectionResult::Take => Ok(stream.into_wasm_response()),
@@ -100,14 +107,15 @@ pub fn handle_request_with_bag(
 
 /// Run the middleware chain, returning the (possibly modified) request and an optional
 /// short-circuit response. If `Some(WasmResponse)`, the caller should return it immediately.
+#[must_use]
 pub fn run_middleware_writer(
     app: &HttpApp<Arc<dyn ServeWriter>>,
-    ctx: Ctx,
+    ctx: impl Borrow<Ctx>,
     mut req: SimpleIncomingRequest,
 ) -> (SimpleIncomingRequest, Option<WasmResponse>) {
     for mw in app.middleware_chain() {
-        match mw.handle(&ctx, &mut req) {
-            MiddlewareResult::Continue => {}
+        match mw.handle(ctx.borrow(), &mut req) {
+            MiddlewareResult::Continue | MiddlewareResult::InterimResponse(_) => {}
             MiddlewareResult::Response(response) => {
                 let status_code: usize = response.status.clone().into();
                 let body_bytes = match &response.body {
@@ -118,7 +126,7 @@ pub fn run_middleware_writer(
                 return (
                     req,
                     Some(WasmResponse {
-                        status: status_code as u16,
+                        status: u16::try_from(status_code).unwrap_or(500),
                         body: Some(body_bytes),
                         headers: response
                             .headers
@@ -128,7 +136,6 @@ pub fn run_middleware_writer(
                     }),
                 );
             }
-            MiddlewareResult::InterimResponse(_) => {}
         }
     }
 

@@ -15,12 +15,12 @@ use foundation_netio::HttpClientBuilder;
 
 #[cfg(feature = "native-lan")]
 use crate::host_client::{
-    connect_native_https_host, connect_native_mtls_host, enroll_native_https_host,
-    register_native_https_host, NativeHttpsRegistration,
+    connect_native_https_host, connect_native_mtls_host, register_native_https_host,
+    NativeHttpsRegistration,
 };
 use crate::host_client::{
-    FileHostCredentials, FileHostRegistry, HostEndpoint, HostName, HostRegistration, HostRegistry,
-    HostSession, HostTransport, NamedHostClient, NamedHostError, NamedHostServices, RegisteredHost,
+    FileHostCredentials, FileHostRegistry, HostEndpoint, HostName, HostRegistry, HostSession,
+    HostTransport, NamedHostClient, NamedHostError, NamedHostServices, RegisteredHost,
 };
 use crate::project_deploy::{connect_cloudflare_host, tasks::read_private_token};
 use crate::shared::host::SandboxHost;
@@ -32,8 +32,11 @@ pub struct HostRegistryRoot(PathBuf);
 impl HostRegistryRoot {
     /// Reads the explicit override or uses the platform configuration directory.
     #[must_use]
-    pub fn discover(env: impl Fn(&str) -> Option<String>) -> Self {
-        Self(crate::native::host::SandboxPaths::discover(env).registry)
+    pub fn discover(
+        fs: &foundation_nativeapis::shared::vfs::dynfs::DynFs,
+        env: impl Fn(&str) -> Option<String>,
+    ) -> Self {
+        Self(crate::native::host::SandboxPaths::discover(fs, env).registry)
     }
 }
 
@@ -41,20 +44,62 @@ impl HostRegistryRoot {
 #[derive(Debug, Args)]
 pub struct HostsArgs {
     #[command(subcommand)]
-    command: HostsCommand,
+    command: Option<HostsCommand>,
+    /// The total time in seconds for authenticated host checks.
+    #[arg(long, default_value_t = 5, value_parser = clap::value_parser!(u64).range(1..))]
+    probe_timeout_seconds: u64,
+    /// The most authenticated host checks to run at the same time.
+    #[arg(long, default_value_t = 8, value_parser = clap::value_parser!(u16).range(1..))]
+    probe_parallelism: u16,
 }
 
 #[derive(Debug, Subcommand)]
 enum HostsCommand {
+    /// Issue a signed invitation from the saved `WireGuard` host identity.
+    #[cfg(all(unix, feature = "native-wireguard"))]
+    Invite {
+        /// The lifetime of the invitation in seconds.
+        #[arg(long, default_value_t = 600)]
+        valid_for_seconds: u64,
+    },
+    /// Revoke a device previously paired with this `WireGuard` host.
+    #[cfg(all(unix, feature = "native-wireguard"))]
+    Revoke {
+        /// The device name used at enrollment, when unique.
+        #[arg(required_unless_present = "peer_key", conflicts_with = "peer_key")]
+        device: Option<HostName>,
+        /// The public `WireGuard` key of one enrolled device.
+        #[arg(long)]
+        peer_key: Option<String>,
+    },
     /// Add an existing control plane.
+    #[command(args_conflicts_with_subcommands = true, arg_required_else_help = true)]
     Add {
+        /// Enroll this name from a signed invitation on standard input.
+        #[cfg(feature = "native-lan")]
+        name: Option<HostName>,
         #[command(subcommand)]
-        host: AddHost,
+        host: Option<AddHost>,
     },
 }
 
 #[derive(Debug, Subcommand)]
 enum AddHost {
+    /// Enroll a host reached through the `WireGuard` overlay.
+    #[cfg(all(unix, feature = "native-wireguard"))]
+    Wireguard {
+        /// The name for this host.
+        name: HostName,
+        /// The host address or name to resolve on each connection.
+        #[arg(long)]
+        addr: String,
+        /// The host `WireGuard` User Datagram Protocol port.
+        #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
+        port: u16,
+        /// Read one signed invitation from standard input.
+        #[arg(long, required = true)]
+        invitation_stdin: bool,
+    },
     /// Enroll a native HTTPS host from an invitation on standard input.
     #[cfg(feature = "native-lan")]
     Https {
@@ -71,16 +116,267 @@ enum AddHost {
         ca_file: Option<PathBuf>,
     },
     /// Register an existing Cloudflare deployment.
-    Cloudflare {
-        /// The local registration name for this host.
-        name: HostName,
-        /// The HTTPS address of the control plane.
-        #[arg(long)]
-        endpoint: String,
-        /// A private file with the control plane token.
-        #[arg(long)]
-        token_file: PathBuf,
-    },
+    Cloudflare(CloudflareRegistration),
+}
+
+/// Enroll an existing personal Worker through Cloudflare Access.
+#[derive(Debug, Clone, Args)]
+pub struct CloudflareRegistration {
+    /// The local registration name for this host.
+    name: HostName,
+    /// The HTTPS address of the control plane.
+    #[arg(long)]
+    endpoint: String,
+}
+
+pub(super) async fn run(ctx: Ctx, args: HostsArgs, limits: SandboxLimits) -> i32 {
+    #[cfg(all(unix, feature = "native-wireguard"))]
+    if let Some(HostsCommand::Invite { valid_for_seconds }) = &args.command {
+        match wireguard_invitation_origin(&ctx).await {
+            Ok(endpoint) => {
+                let args = super::sandbox::InviteArgs {
+                    endpoint,
+                    valid_for_seconds: *valid_for_seconds,
+                };
+                return super::sandbox::invite_command(ctx, args, limits).await;
+            }
+            Err(error) => {
+                eprintln!("sandbox hosts: {error}");
+                return super::sandbox::EXIT_FAILURE;
+            }
+        }
+    }
+    #[cfg(all(unix, feature = "native-wireguard"))]
+    if let Some(HostsCommand::Revoke { device, peer_key }) = &args.command {
+        match revoke_wireguard_device(&ctx, device.as_ref(), peer_key.as_deref()).await {
+            Ok(()) => return 0,
+            Err(error) => {
+                eprintln!("sandbox hosts: {error}");
+                return super::sandbox::EXIT_FAILURE;
+            }
+        }
+    }
+    if args.command.is_none() {
+        match list_hosts(
+            &ctx,
+            &limits,
+            crate::host_client::probe_timeout(args.probe_timeout_seconds),
+            usize::from(args.probe_parallelism),
+        )
+        .await
+        {
+            Ok(()) => 0,
+            Err(error) => {
+                eprintln!("sandbox hosts: {error}");
+                super::sandbox::EXIT_FAILURE
+            }
+        }
+    } else {
+        match register(ctx, args, limits).await {
+            Ok(host) => {
+                println!("{} {}", host.registration.name, host.identity);
+                0
+            }
+            Err(error) => {
+                eprintln!("sandbox hosts: {error}");
+                super::sandbox::EXIT_FAILURE
+            }
+        }
+    }
+}
+
+#[cfg(all(unix, feature = "native-wireguard"))]
+async fn wireguard_state_files(ctx: &Ctx) -> Result<NativeFs, NamedHostError> {
+    let host = SandboxHost::from_ctx(ctx)?;
+    let files = ctx
+        .get::<NativeFs>()
+        .ok_or(NamedHostError::ServicesMissing)?;
+    files
+        .scope_directory_async(host.config.state_dir.clone())
+        .await
+        .map_err(|_| NamedHostError::RegistryFailure)
+}
+
+#[cfg(all(unix, feature = "native-wireguard"))]
+async fn wireguard_invitation_origin(ctx: &Ctx) -> Result<String, NamedHostError> {
+    let state = wireguard_state_files(ctx).await?;
+    crate::native::wireguard::WireGuardHost::invitation_endpoint(ctx, state)
+        .await
+        .map_err(|_| NamedHostError::RegistryFailure)
+}
+
+#[cfg(all(unix, feature = "native-wireguard"))]
+async fn revoke_wireguard_device(
+    ctx: &Ctx,
+    device: Option<&HostName>,
+    peer_key: Option<&str>,
+) -> Result<(), NamedHostError> {
+    use crate::native::wireguard::WireGuardHost;
+
+    let state = wireguard_state_files(ctx).await?;
+    let result = match (device, peer_key) {
+        (Some(name), None) => WireGuardHost::revoke_device(ctx, state, &name.to_string()).await,
+        (None, Some(key)) => WireGuardHost::revoke_peer(ctx, state, key).await,
+        _ => return Err(NamedHostError::RegistryFailure),
+    };
+    result.map_err(|error| NamedHostError::TransportFailure {
+        reason: error.to_string(),
+    })
+}
+
+async fn list_hosts(
+    ctx: &Ctx,
+    limits: &SandboxLimits,
+    budget: std::time::Duration,
+    parallelism: usize,
+) -> Result<(), NamedHostError> {
+    use futures::{FutureExt as _, StreamExt as _};
+    let client = client(ctx, limits).await?;
+    let mut hosts = client.hosts().await?;
+    hosts.sort_by(|a, b| a.registration.name.cmp(&b.registration.name));
+    let local = HostName::local();
+    let names = std::iter::once(local.clone())
+        .chain(hosts.iter().map(|host| host.registration.name.clone()))
+        .collect::<Vec<_>>();
+    let mut probes = futures::stream::iter(names)
+        .map(|name| {
+            let client = client.clone();
+            async move {
+                let result = client.inspect(&name).await;
+                (name, result)
+            }
+        })
+        .buffer_unordered(parallelism);
+    let deadline = foundation_context::timer::sleep_for(budget, ctx).fuse();
+    futures::pin_mut!(deadline);
+    let mut results = std::collections::BTreeMap::new();
+    loop {
+        let next = probes.next().fuse();
+        futures::pin_mut!(next);
+        futures::select_biased! {
+            () = deadline => break,
+            result = next => match result {
+                Some((name, result)) => { results.insert(name, result.map(|_| ())); }
+                None => break,
+            }
+        }
+    }
+    if matches!(results.get(&local), Some(Ok(()))) {
+        match local_endpoint(ctx).await {
+            Ok(endpoint) => println!("local {endpoint} running"),
+            Err(error) => eprintln!("sandbox hosts: local: {error}"),
+        }
+    }
+    for host in &hosts {
+        let name = &host.registration.name;
+        let status = match results.get(name) {
+            Some(Ok(())) => "registered (running)",
+            Some(Err(error)) => {
+                eprintln!("sandbox hosts: {name}: {error}");
+                "registered (ping failed)"
+            }
+            None => {
+                eprintln!("sandbox hosts: {name}: probe deadline elapsed");
+                "registered (ping failed)"
+            }
+        };
+        println!(
+            "{} {} {status}",
+            host.registration.name,
+            endpoint_label(&host.registration.endpoint)
+        );
+    }
+    Ok(())
+}
+
+fn endpoint_label(endpoint: &HostEndpoint) -> String {
+    let (url, security) = match endpoint {
+        HostEndpoint::CloudflareAccess { url } | HostEndpoint::CloudflarePersonal { url, .. } => {
+            (url, "Access Managed OAuth")
+        }
+        HostEndpoint::Cloudflare { url } | HostEndpoint::Https { url, .. } => (url, "HTTPS bearer"),
+        HostEndpoint::HttpsMtls { url, .. } => (url, "HTTPS mTLS"),
+        HostEndpoint::WireGuard { address, port } => return format!("{address}:{port} WireGuard"),
+        HostEndpoint::WireGuardTls { route, trust } => {
+            return format!(
+                "{} over WireGuard {}:{}",
+                trust.url, route.address, route.port
+            );
+        }
+    };
+    if crate::host_client::https::verify_https_endpoint(url).is_err() {
+        return format!("invalid endpoint {security}");
+    }
+    format!("{url} {security}")
+}
+
+fn local_log_path(ctx: &Ctx) -> PathBuf {
+    #[cfg(feature = "native-lan")]
+    if let Some(root) = ctx.get::<crate::native::local_tls::LocalTlsRoot>() {
+        return crate::native::diagnostics::ServerLog::path(root.root());
+    }
+    let _ = ctx;
+    let root = crate::native::host::SandboxPaths::root_from_env(|key| std::env::var(key).ok());
+    crate::native::diagnostics::ServerLog::path(&root)
+}
+
+#[cfg(all(windows, feature = "native-lan"))]
+async fn local_named_pipe(
+    ctx: &Ctx,
+    expected: &str,
+) -> Result<crate::native::windows_pipe::WindowsPipeName, NamedHostError> {
+    let root = ctx
+        .get::<crate::native::local_tls::LocalTlsRoot>()
+        .ok_or(NamedHostError::ServicesMissing)?;
+    let pipe = crate::native::windows_pipe::for_config_root(ctx, root.root())
+        .await
+        .map_err(|error| NamedHostError::TransportFailure {
+            reason: format!("cannot resolve the local named pipe: {error}"),
+        })?;
+    if pipe.as_str() != expected {
+        return Err(NamedHostError::TransportFailure {
+            reason: "the named pipe in local discovery does not match this account and configuration directory".to_owned(),
+        });
+    }
+    Ok(pipe)
+}
+
+async fn local_endpoint(ctx: &Ctx) -> Result<String, NamedHostError> {
+    #[cfg(feature = "native-lan")]
+    if let Some(record) = crate::native::local_tls::discover(ctx).await? {
+        use crate::native::local_tls::{HttpsCredential, LocalEndpoint};
+        return Ok(match record {
+            LocalEndpoint::Unix { path, .. } => format!("unix:{} HTTP", path.display()),
+            #[cfg(windows)]
+            LocalEndpoint::NamedPipe { name, .. } => {
+                let pipe = local_named_pipe(ctx, &name).await?;
+                format!("pipe:{} HTTP same-account", pipe.as_str())
+            }
+            #[cfg(not(windows))]
+            LocalEndpoint::NamedPipe { .. } => {
+                return Err(NamedHostError::TransportFailure {
+                    reason: "local named pipes require Windows".to_owned(),
+                })
+            }
+            LocalEndpoint::Tcp { .. } | LocalEndpoint::WireGuardTls { .. } => {
+                return Err(NamedHostError::TransportFailure {
+                    reason: "the management endpoint requires explicit authorization".to_owned(),
+                });
+            }
+            LocalEndpoint::Https {
+                address,
+                credential,
+                ..
+            } => {
+                let label = match credential {
+                    HttpsCredential::LocalCertificate => "mTLS",
+                    HttpsCredential::AuthorizedSavedProfile => "bearer",
+                };
+                format!("{address} HTTPS {label}")
+            }
+        });
+    }
+    Ok(format!("unix:{} HTTP", local_socket(ctx).await?.display()))
 }
 
 /// Verify the endpoint and save its identity and credential.
@@ -92,41 +388,109 @@ pub async fn register(
     args: HostsArgs,
     limits: SandboxLimits,
 ) -> Result<RegisteredHost, NamedHostError> {
-    let HostsCommand::Add { host } = args.command;
-    match host {
-        AddHost::Cloudflare {
+    let command = args.command.ok_or(NamedHostError::CredentialFailure)?;
+    let args = match command {
+        HostsCommand::Add {
+            #[cfg(feature = "native-lan")]
             name,
-            endpoint,
-            token_file,
-        } => register_cloudflare(ctx, name, endpoint, token_file, limits).await,
+            host,
+        } => (
+            #[cfg(feature = "native-lan")]
+            name,
+            host,
+        ),
+        #[cfg(all(unix, feature = "native-wireguard"))]
+        HostsCommand::Invite { .. } | HostsCommand::Revoke { .. } => {
+            return Err(NamedHostError::InvalidEnrollmentInvitation);
+        }
+    };
+    #[cfg(feature = "native-lan")]
+    let (name, host) = args;
+    #[cfg(not(feature = "native-lan"))]
+    let (host,) = args;
+    #[cfg(feature = "native-lan")]
+    if let Some(name) = name {
+        return enroll_from_stdin(ctx, name, limits).await;
+    }
+    match host.ok_or(NamedHostError::CredentialFailure)? {
+        #[cfg(all(unix, feature = "native-wireguard"))]
+        AddHost::Wireguard {
+            name,
+            addr,
+            port,
+            invitation_stdin,
+        } => {
+            if name.is_local() {
+                return Err(NamedHostError::ReservedName);
+            }
+            if !invitation_stdin {
+                return Err(NamedHostError::InvalidEnrollmentInvitation);
+            }
+            let invitation = read_enrollment_stdin(limits.max_error_message).await?;
+            let files = host_files(&ctx).await?;
+            let (host, peer_key) = crate::host_client::enroll_native_wireguard_device(
+                ctx,
+                files,
+                name,
+                addr,
+                port,
+                invitation.expose(),
+                limits,
+            )
+            .await?;
+            eprintln!("WireGuard device public key: {peer_key}");
+            Ok(host)
+        }
+        AddHost::Cloudflare(args) => {
+            register_cloudflare(ctx, args.name, args.endpoint, limits).await
+        }
         #[cfg(feature = "native-lan")]
         AddHost::Https {
             name,
             endpoint,
             token_file,
             ca_file,
-        } => {
-            let files = host_files(&ctx)?;
-            match (endpoint, token_file, ca_file) {
-                (None, None, None) => {
-                    let invitation = read_enrollment_stdin(limits.max_error_message).await?;
-                    enroll_native_https_host(ctx, files, name, invitation.expose(), limits).await
+        } => match (endpoint, token_file, ca_file) {
+            (None, None, None) => enroll_from_stdin(ctx, name, limits).await,
+            (Some(endpoint), Some(token_file), Some(ca_file)) => {
+                if name.is_local() {
+                    return Err(NamedHostError::ReservedName);
                 }
-                (Some(endpoint), Some(token_file), Some(ca_file)) => {
-                    let token = load_token(&token_file, &limits).await?;
-                    let ca_pem = read_ca_file(&ca_file, limits.max_error_message).await?;
-                    let request = NativeHttpsRegistration {
-                        name,
-                        endpoint,
-                        ca_pem,
-                        token,
-                    };
-                    register_native_https_host(ctx, files, request, limits).await
-                }
-                _ => Err(NamedHostError::CredentialFailure),
+                crate::host_client::https::verify_https_endpoint(&endpoint)?;
+                let files = host_files(&ctx).await?;
+                let token = load_token(&ctx, &token_file, &limits).await?;
+                let ca_pem = read_ca_file(&ctx, &ca_file, limits.max_error_message).await?;
+                let request = NativeHttpsRegistration {
+                    name,
+                    endpoint,
+                    ca_pem,
+                    token,
+                };
+                register_native_https_host(ctx, files, request, limits).await
             }
-        }
+            _ => Err(NamedHostError::CredentialFailure),
+        },
     }
+}
+
+#[cfg(feature = "native-lan")]
+async fn enroll_from_stdin(
+    ctx: Ctx,
+    name: HostName,
+    limits: SandboxLimits,
+) -> Result<RegisteredHost, NamedHostError> {
+    if name.is_local() {
+        return Err(NamedHostError::ReservedName);
+    }
+    let invitation = read_enrollment_stdin(limits.max_error_message).await?;
+    crate::host_client::enrollment::enroll_with_files(
+        ctx.clone(),
+        host_files(&ctx),
+        name,
+        invitation.expose(),
+        limits,
+    )
+    .await
 }
 
 #[cfg(feature = "native-lan")]
@@ -167,61 +531,97 @@ async fn read_enrollment_stdin(
         .map_err(|_| NamedHostError::InvalidEnrollmentInvitation)?
 }
 
-async fn register_cloudflare(
+pub(super) async fn register_cloudflare(
     ctx: Ctx,
     name: HostName,
     endpoint: String,
-    token_file: PathBuf,
     limits: SandboxLimits,
 ) -> Result<RegisteredHost, NamedHostError> {
+    crate::host_client::https::verify_https_endpoint(&endpoint)?;
     if name.is_local() {
         return Err(NamedHostError::ReservedName);
     }
-    let files = host_files(&ctx)?;
-    let registry = FileHostRegistry::new(&ctx, files.clone());
-    match registry.host(&name).await {
-        Ok(_) => return Err(NamedHostError::HostConflict { name }),
-        Err(NamedHostError::UnknownHost { .. }) => {}
-        Err(error) => return Err(error),
+    #[cfg(feature = "native-lan")]
+    {
+        use crate::host_client::managed_oauth::{
+            access_client, BrowserLogin, ManagedAccessCredentials,
+        };
+        let files = host_files(&ctx).await?;
+        let registry = FileHostRegistry::new(&ctx, files.clone());
+        let client = access_client(&limits);
+        let login = BrowserLogin {
+            request_limit: limits.max_error_message,
+            request_timeout: limits.rpc_timeout,
+            ..BrowserLogin::default()
+        };
+        let grant = login
+            .start(&ctx, &client, &endpoint)
+            .await
+            .map_err(crate::host_client::managed_oauth::named_oauth_error)?;
+        let http = HttpClientBuilder::new()
+            .expect_continue(false)
+            .default_header("User-Agent", crate::host_client::CLOUDFLARE_USER_AGENT)
+            .max_redirects(0)
+            .read_timeout(limits.rpc_timeout)
+            .build();
+        let session =
+            connect_cloudflare_host(ctx.clone(), http, &endpoint, grant.access(), limits.clone())
+                .await?;
+        ManagedAccessCredentials::native(&ctx, files, &limits)
+            .register(&registry, name, endpoint, session.identity, grant)
+            .await
     }
+    #[cfg(not(feature = "native-lan"))]
+    {
+        let _ = (ctx, limits);
+        Err(NamedHostError::AccessEnrollmentRequired)
+    }
+}
 
-    let token = load_token(&token_file, &limits).await?;
-    let http = HttpClientBuilder::new()
-        .expect_continue(false)
-        .max_redirects(0)
-        .read_timeout(limits.rpc_timeout)
-        .build();
-    let session =
-        connect_cloudflare_host(ctx.clone(), http, &endpoint, token.clone(), limits.clone())
-            .await?;
-    let credentials = FileHostCredentials::new(files, &limits);
-    let credential = credentials.store(&ctx, &token).await?;
-    let record = RegisteredHost {
-        registration: HostRegistration {
-            name,
-            endpoint: HostEndpoint::Cloudflare { url: endpoint },
-            credential,
-        },
-        identity: session.identity,
-    };
-    if let Err(error) = registry.insert_host(record.clone()).await {
-        credentials.remove(&record.registration.credential).await?;
-        return Err(error);
+impl CloudflareRegistration {
+    pub(super) async fn run(
+        self,
+        ctx: Ctx,
+        limits: SandboxLimits,
+    ) -> Result<RegisteredHost, NamedHostError> {
+        register_cloudflare(ctx, self.name, self.endpoint, limits).await
     }
-    Ok(record)
+}
+
+#[cfg(feature = "native-lan")]
+pub(super) async fn refresh_cloudflare(
+    ctx: &Ctx,
+    name: &HostName,
+    owner: Option<&str>,
+    signed_in: Option<&str>,
+    limits: &SandboxLimits,
+) -> Result<(), NamedHostError> {
+    let files = host_files(ctx).await?;
+    let registry = FileHostRegistry::new(ctx, files.clone());
+    crate::host_client::managed_oauth::ManagedAccessCredentials::native(ctx, files, limits)
+        .refresh_selected(&registry, name, owner, signed_in)
+        .await
 }
 
 async fn load_token(
+    ctx: &Ctx,
     path: &std::path::Path,
     limits: &SandboxLimits,
 ) -> Result<crate::shared::Secret, NamedHostError> {
-    read_private_token(path, limits.max_error_message)
+    let files = ctx
+        .get::<NativeFs>()
+        .ok_or(NamedHostError::ServicesMissing)?;
+    read_private_token(&files, path, limits.max_error_message)
         .await
         .map_err(|_| NamedHostError::CredentialFailure)
 }
 
 #[cfg(feature = "native-lan")]
-async fn read_ca_file(path: &Path, maximum_bytes: usize) -> Result<String, NamedHostError> {
+async fn read_ca_file(
+    ctx: &Ctx,
+    path: &Path,
+    maximum_bytes: usize,
+) -> Result<String, NamedHostError> {
     let invalid = || NamedHostError::TransportFailure {
         reason: "the host certificate authority file cannot be read".to_string(),
     };
@@ -233,7 +633,13 @@ async fn read_ca_file(path: &Path, maximum_bytes: usize) -> Result<String, Named
         .file_name()
         .and_then(std::ffi::OsStr::to_str)
         .ok_or_else(invalid)?;
-    let filesystem = NativeFs::new(directory).map_err(|_| invalid())?;
+    let files = ctx
+        .get::<NativeFs>()
+        .ok_or(NamedHostError::ServicesMissing)?;
+    let filesystem = files
+        .scope_directory_async(directory.to_path_buf())
+        .await
+        .map_err(|_| invalid())?;
     let file = filesystem
         .open_async(format!("/{name}"), OpenMode::Read)
         .await
@@ -250,29 +656,45 @@ async fn read_ca_file(path: &Path, maximum_bytes: usize) -> Result<String, Named
     String::from_utf8(bytes).map_err(|_| invalid())
 }
 
-pub(super) fn host_files(ctx: &Ctx) -> Result<NativeFs, NamedHostError> {
-    let host = SandboxHost::from_ctx(ctx)?;
+pub(super) async fn host_files(ctx: &Ctx) -> Result<NativeFs, NamedHostError> {
+    let files = ctx
+        .get::<NativeFs>()
+        .ok_or(NamedHostError::ServicesMissing)?;
     let root = ctx
         .get::<HostRegistryRoot>()
         .ok_or(NamedHostError::ServicesMissing)?;
-    host.fs.create_dir_all(&root.0, 0o700)?;
-    NativeFs::new(&root.0).map_err(|_| NamedHostError::RegistryFailure)
+    files
+        .create_directory_tree_async(root.0.clone(), 0o700)
+        .await
+        .map_err(|_| NamedHostError::RegistryFailure)?;
+    files
+        .scope_directory_async(root.0.clone())
+        .await
+        .map_err(|_| NamedHostError::RegistryFailure)
 }
 
-pub(super) fn local_socket(ctx: &Ctx) -> Result<PathBuf, NamedHostError> {
+pub(super) async fn local_socket(ctx: &Ctx) -> Result<PathBuf, NamedHostError> {
     let host = SandboxHost::from_ctx(ctx)?;
     let socket = std::path::Path::new("control.sock");
-    Ok(host.run_root_for(socket)?.join(socket))
+    Ok(host.run_root_for(ctx, socket).await?.join(socket))
 }
 
-pub(super) fn client(ctx: &Ctx, limits: &SandboxLimits) -> Result<NamedHostClient, NamedHostError> {
-    let files = host_files(ctx)?;
+pub(super) async fn client(
+    ctx: &Ctx,
+    limits: &SandboxLimits,
+) -> Result<NamedHostClient, NamedHostError> {
+    let files = host_files(ctx).await?;
     let transport = NativeHostTransport {
         ctx: ctx.clone(),
         limits: limits.clone(),
     };
     let services = NamedHostServices {
         registry: Arc::new(FileHostRegistry::new(ctx, files.clone())),
+        #[cfg(feature = "native-lan")]
+        credentials: Arc::new(
+            crate::host_client::managed_oauth::ManagedAccessCredentials::native(ctx, files, limits),
+        ),
+        #[cfg(not(feature = "native-lan"))]
         credentials: Arc::new(FileHostCredentials::new(files, limits)),
         transport: Arc::new(transport),
     };
@@ -287,36 +709,194 @@ struct NativeHostTransport {
     limits: SandboxLimits,
 }
 
-#[async_trait]
-impl HostTransport for NativeHostTransport {
-    async fn local(&self) -> Result<HostSession, NamedHostError> {
-        use crate::native::connect::ConnectAddr;
-        use crate::shared::control::SandboxRpcClient;
+#[cfg(feature = "native-lan")]
+impl NativeHostTransport {
+    async fn authenticated_https(
+        &self,
+        address: &str,
+        identity: &crate::host_client::HostIdentity,
+        mode: crate::native::local_tls::HttpsCredential,
+    ) -> Result<HostSession, NamedHostError> {
+        use crate::native::local_tls::{read_credentials, HttpsCredential};
+        let files = host_files(&self.ctx).await?;
+        let registry = FileHostRegistry::new(&self.ctx, files.clone());
+        let mut session = match mode {
+            HttpsCredential::LocalCertificate => {
+                let credentials = read_credentials(&self.ctx).await?;
+                let cert = credentials
+                    .certificate
+                    .ok_or(NamedHostError::CredentialFailure)?;
+                connect_native_mtls_host(
+                    self.ctx.clone(),
+                    address,
+                    &cert.ca_pem,
+                    &cert.client_pem,
+                    credentials.key.expose(),
+                    self.limits.clone(),
+                )
+                .await
+            }
+            HttpsCredential::AuthorizedSavedProfile => {
+                self.authorized_https(address, identity, &registry, files)
+                    .await
+            }
+        }
+        .map_err(|error| NamedHostError::TransportFailure {
+            reason: format!(
+                "cannot authenticate the local listener at {address}: {error}. See {}",
+                local_log_path(&self.ctx).display()
+            ),
+        })?;
+        if &session.identity != identity {
+            return Err(NamedHostError::HostIdentityChanged {
+                name: HostName::local(),
+            });
+        }
+        session.identity = registry.local_identity(&self.ctx).await?;
+        Ok(session)
+    }
 
-        let client = SandboxRpcClient::connect(
-            self.ctx.clone(),
-            ConnectAddr::Unix(local_socket(&self.ctx)?),
-            self.limits.clone(),
-        )?;
-        let probe = client.probe_info().await?;
+    async fn authorized_https(
+        &self,
+        address: &str,
+        identity: &crate::host_client::HostIdentity,
+        registry: &FileHostRegistry<NativeFs>,
+        files: NativeFs,
+    ) -> Result<HostSession, NamedHostError> {
+        use crate::host_client::HostCredentials as _;
+        let hosts = registry.hosts().await?;
+        let mut matching = hosts.iter().filter(|host| {
+            &host.identity == identity
+                && matches!(&host.registration.endpoint,
+                HostEndpoint::Https { url, .. } if url == address)
+        });
+        let host = matching
+            .next()
+            .filter(|_| matching.next().is_none())
+            .ok_or_else(|| NamedHostError::TransportFailure {
+                reason: "register exactly one authorized HTTPS profile for the local listener"
+                    .to_owned(),
+            })?;
+        let credential = FileHostCredentials::new(files, &self.limits)
+            .read(&host.registration.credential)
+            .await?;
+        self.connect(&host.registration.endpoint, credential).await
+    }
+}
+
+impl NativeHostTransport {
+    async fn private_socket(
+        &self,
+        socket: PathBuf,
+        expected: Option<crate::host_client::HostIdentity>,
+    ) -> Result<HostSession, NamedHostError> {
+        let display = format!("unix:{}", socket.display());
+        self.private_endpoint(
+            crate::native::connect::ConnectAddr::Unix(socket),
+            &display,
+            expected,
+        )
+        .await
+    }
+
+    async fn private_endpoint(
+        &self,
+        address: crate::native::connect::ConnectAddr,
+        display: &str,
+        expected: Option<crate::host_client::HostIdentity>,
+    ) -> Result<HostSession, NamedHostError> {
+        use crate::shared::control::SandboxRpcClient;
+        let error_at_socket = |error: &dyn std::fmt::Display| NamedHostError::TransportFailure {
+            reason: format!(
+                "cannot reach the local listener at {display}: {error}. See {}",
+                local_log_path(&self.ctx).display()
+            ),
+        };
+        let client = SandboxRpcClient::connect(self.ctx.clone(), address, self.limits.clone())
+            .map_err(|error| error_at_socket(&error))?;
+        let probe = client
+            .probe_info()
+            .await
+            .map_err(|error| error_at_socket(&error))?;
         let identity = probe
             .host_identity
             .clone()
             .ok_or(NamedHostError::HostIdentityMissing)?;
-        let files = host_files(&self.ctx)?;
-        let expected = FileHostRegistry::new(&self.ctx, files)
+        let files = host_files(&self.ctx).await?;
+        let local_identity = FileHostRegistry::new(&self.ctx, files)
             .local_identity(&self.ctx)
             .await?;
-        if identity != expected {
+        if &identity != expected.as_ref().unwrap_or(&local_identity) {
             return Err(NamedHostError::HostIdentityChanged {
                 name: HostName::local(),
             });
         }
         Ok(HostSession {
-            identity,
+            identity: local_identity,
             probe,
             provider: Arc::new(client),
         })
+    }
+}
+
+#[async_trait]
+impl HostTransport for NativeHostTransport {
+    async fn local(&self) -> Result<HostSession, NamedHostError> {
+        #[cfg(feature = "native-lan")]
+        if let Some(endpoint) = crate::native::local_tls::discover(&self.ctx).await? {
+            use crate::native::local_tls::LocalEndpoint;
+            return match endpoint {
+                LocalEndpoint::Unix { path, identity } => {
+                    self.private_socket(path, Some(identity)).await
+                }
+                #[cfg(windows)]
+                LocalEndpoint::NamedPipe {
+                    name,
+                    identity,
+                    credential: crate::native::local_tls::NamedPipeCredential::SameWindowsAccount,
+                } => {
+                    use crate::native::connect::ConnectAddr;
+                    let pipe = local_named_pipe(&self.ctx, &name).await?;
+                    self.private_endpoint(
+                        ConnectAddr::NamedPipe(pipe),
+                        "named pipe",
+                        Some(identity),
+                    )
+                    .await
+                }
+                #[cfg(not(windows))]
+                LocalEndpoint::NamedPipe { .. } => Err(NamedHostError::TransportFailure {
+                    reason: "local named pipes require Windows".to_owned(),
+                }),
+                LocalEndpoint::Tcp { .. } | LocalEndpoint::WireGuardTls { .. } => {
+                    Err(NamedHostError::TransportFailure {
+                        reason: "the management endpoint requires explicit authorization"
+                            .to_owned(),
+                    })
+                }
+                LocalEndpoint::Https {
+                    address,
+                    identity,
+                    credential,
+                    ..
+                } => {
+                    self.authenticated_https(&address, &identity, credential)
+                        .await
+                }
+            };
+        }
+        #[cfg(feature = "native-lan")]
+        if self
+            .ctx
+            .get::<crate::native::local_tls::LocalTransport>()
+            .is_some()
+        {
+            return Err(NamedHostError::TransportFailure {
+                reason: "no local management endpoint is published".to_owned(),
+            });
+        }
+        self.private_socket(local_socket(&self.ctx).await?, None)
+            .await
     }
 
     async fn connect(
@@ -325,9 +905,12 @@ impl HostTransport for NativeHostTransport {
         credential: crate::shared::Secret,
     ) -> Result<HostSession, NamedHostError> {
         match endpoint {
-            HostEndpoint::Cloudflare { url } => {
+            HostEndpoint::Cloudflare { .. } => Err(NamedHostError::AccessEnrollmentRequired),
+            HostEndpoint::CloudflareAccess { .. } => Err(NamedHostError::PersonalSignInRequired),
+            HostEndpoint::CloudflarePersonal { url, .. } => {
                 let http = HttpClientBuilder::new()
                     .expect_continue(false)
+                    .default_header("User-Agent", crate::host_client::CLOUDFLARE_USER_AGENT)
                     .max_redirects(0)
                     .read_timeout(self.limits.rpc_timeout)
                     .build();
@@ -363,6 +946,17 @@ impl HostTransport for NativeHostTransport {
                     ca_pem,
                     client_cert_pem,
                     credential.expose(),
+                    self.limits.clone(),
+                )
+                .await
+            }
+            #[cfg(all(unix, feature = "native-wireguard"))]
+            HostEndpoint::WireGuardTls { route, trust } => {
+                crate::host_client::wireguard::connect(
+                    self.ctx.clone(),
+                    route.clone(),
+                    trust,
+                    credential,
                     self.limits.clone(),
                 )
                 .await

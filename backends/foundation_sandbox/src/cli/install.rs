@@ -1,6 +1,9 @@
 //! Arguments for the native sandbox installer.
 
+use std::io::Read as _;
+
 use clap::{Args, ValueEnum};
+use foundation_nativeapis::shared::vfs::OpenMode;
 
 use crate::cli::sandbox::ConnectArgs;
 use crate::native::install::{InstallDriver as NativeDriver, InstallRequest, LocalInstall};
@@ -30,6 +33,10 @@ pub struct InstallArgs {
     /// Include the AMD64 Ubuntu Firecracker build tools.
     #[arg(long, conflicts_with = "connect")]
     pub build_tools: bool,
+    /// Install the guest and kernel from a staged release catalog.
+    #[cfg(all(unix, feature = "images"))]
+    #[arg(long, conflicts_with_all = ["connect", "check"])]
+    pub release_catalog: Option<std::path::PathBuf>,
     /// Connect to a sandbox service and check its host.
     #[command(flatten)]
     pub remote: ConnectArgs,
@@ -63,7 +70,9 @@ pub async fn install(
     if task.cancellation().is_cancelled() {
         return Err(TaskError::Cancelled);
     }
-    let request = prepare_request(task.context(), args).map_err(TaskError::operation)?;
+    let request = prepare_request(task.context(), args)
+        .await
+        .map_err(TaskError::operation)?;
     let result = crate::native::install::run(&task, request).await;
     if task.cancellation().is_cancelled() {
         return Err(TaskError::Cancelled);
@@ -71,7 +80,7 @@ pub async fn install(
     result.map_err(TaskError::operation)
 }
 
-fn prepare_request(
+async fn prepare_request(
     ctx: &foundation_context::Ctx,
     args: InstallArgs,
 ) -> Result<InstallRequest, Box<dyn std::error::Error + Send + Sync>> {
@@ -88,6 +97,8 @@ fn prepare_request(
             }),
             check: args.check,
             build_tools: args.build_tools,
+            #[cfg(all(unix, feature = "images"))]
+            release_catalog: args.release_catalog,
         }));
     };
     if args.driver.is_some() || args.build_tools {
@@ -99,9 +110,19 @@ fn prepare_request(
     let address = crate::cli::parse_connect(&label).map_err(std::io::Error::other)?;
     let token = if let Some(path) = args.remote.token_file {
         let host = SandboxHost::from_ctx(ctx)?;
-        let bytes = host
-            .fs
-            .read(&path, host.config.artifact_limits.max_error_message)?;
+
+        let maximum = host.config.artifact_limits.max_error_message;
+        let files = ctx
+            .get::<foundation_nativeapis::native::vfs::NativeFs>()
+            .ok_or(crate::shared::error::SandboxError::HostNotConfigured)?;
+        let file = files.open_path_async(path, OpenMode::Read).await?;
+        let bytes = file
+            .read_with_async(move |source| {
+                let mut bytes = Vec::new();
+                source.take(maximum as u64).read_to_end(&mut bytes)?;
+                Ok(bytes)
+            })
+            .await?;
         let first = std::str::from_utf8(&bytes)?
             .lines()
             .next()

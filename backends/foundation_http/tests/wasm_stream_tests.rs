@@ -2,7 +2,7 @@
 
 #![cfg(feature = "wasm-test")]
 
-//! Tests for WasmStream — memory-backed HTTP wire format collector and parser.
+//! Tests for `WasmStream` — memory-backed HTTP wire format collector and parser.
 
 use foundation_http::wasm::stream::{parse_raw, WasmStream};
 use std::io::Write;
@@ -13,7 +13,7 @@ fn test_wasm_stream_new() {
     let response = stream.into_wasm_response();
     assert_eq!(response.status, 200);
     assert_eq!(response.body, Some(Vec::new()));
-    assert!(response.headers.is_empty());
+    assert_eq!(response.headers, []);
 }
 
 #[test]
@@ -176,10 +176,10 @@ fn test_wasm_stream_flush_triggers_parse() {
 #[test]
 fn test_wasm_stream_multiple_writes() {
     let mut stream = WasmStream::new();
-    stream.write(b"HTTP/1.1 ").unwrap();
-    stream.write(b"200 OK\r\n").unwrap();
-    stream.write(b"\r\n").unwrap();
-    stream.write(b"done").unwrap();
+    stream.write_all(b"HTTP/1.1 ").unwrap();
+    stream.write_all(b"200 OK\r\n").unwrap();
+    stream.write_all(b"\r\n").unwrap();
+    stream.write_all(b"done").unwrap();
     let response = stream.into_wasm_response();
     assert_eq!(response.status, 200);
     assert_eq!(response.body, Some(b"done".to_vec()));

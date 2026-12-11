@@ -79,6 +79,70 @@ fn fetch_data_url_round_trips_in_process() {
     run_module(&dir.path().join("entry.mjs")).expect("fetch ran to completion");
 }
 
+#[test]
+fn fetch_over_http_sends_no_telemetry_headers() {
+    use std::io::{BufRead as _, BufReader, Write as _};
+    use std::net::{TcpListener, TcpStream};
+    use std::time::Duration;
+
+    let listener = TcpListener::bind("127.0.0.1:0").expect("listen for fetch");
+    let address = listener.local_addr().expect("HTTP fixture address");
+    let dir = tempfile::tempdir().expect("tempdir");
+    let module = dir.path().join("entry.mjs");
+    std::fs::write(
+        &module,
+        format!(
+            r#"
+            let timer;
+            try {{
+                const deadline = new Promise((_, reject) => {{
+                    timer = setTimeout(() => reject(new Error("HTTP fixture timeout")), 5000);
+                }});
+                const response = await Promise.race([fetch("http://{address}/"), deadline]);
+                if (await response.text() !== "ok") throw new Error("unexpected fetch body");
+            }} finally {{
+                clearTimeout(timer);
+            }}
+            "#
+        ),
+    )
+    .expect("write fetch module");
+    let server = std::thread::spawn(move || {
+        let (mut socket, _) = listener.accept().expect("accept fetch request");
+        socket
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .expect("set HTTP fixture timeout");
+        let mut header_lines = BufReader::new(&socket).lines();
+        let Some(request) = header_lines.next() else {
+            return;
+        };
+        assert_eq!(request.expect("read request"), "GET / HTTP/1.1");
+        for line in header_lines {
+            let line = line.expect("read request header");
+            if line.is_empty() {
+                break;
+            }
+            let (key, _) = line.split_once(':').expect("header has a field name");
+            assert!(!matches!(
+                key.to_ascii_lowercase().as_str(),
+                "traceparent" | "tracestate" | "baggage"
+            ));
+        }
+        socket
+            .write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok",
+            )
+            .expect("write fixture response");
+    });
+    let result = run_module(&module);
+    if result.is_err() {
+        // Release the fixture if the runtime fails before it connects.
+        drop(TcpStream::connect(address));
+    }
+    server.join().expect("HTTP fixture accepted the request");
+    result.expect("HTTP fetch completed");
+}
+
 /// F51: the `WebSocket` global is wired into the embedded runtime — it exists as a
 /// constructor and a fresh instance reports `CONNECTING` (0). This is the enabler
 /// for testing the cross-platform WebSocket client's wasm path under deno.

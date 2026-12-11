@@ -12,6 +12,8 @@ use crate::shared::ids::{SandboxId, SlaveName};
 
 #[cfg(feature = "control")]
 mod operations;
+#[cfg(feature = "workload-client")]
+pub(crate) use operations::WorkloadRoute;
 
 #[cfg(all(
     not(target_family = "wasm"),
@@ -42,9 +44,14 @@ mod credentials;
 pub use credentials::FileHostCredentials;
 
 #[cfg(feature = "control")]
+#[cfg(feature = "deploy-cloudflare-cli")]
+pub(crate) use operations::probe_timeout;
+
+#[cfg(feature = "control")]
 pub use operations::{
-    HostCredentials, HostEndpoint, HostRegistration, HostRegistry, HostSession, HostTransport,
-    NamedHostClient, NamedHostServices, RegisteredHost,
+    HostCredentialStore, HostCredentials, HostEndpoint, HostRegistration, HostRegistry,
+    HostSession, HostTransport, NamedHostClient, NamedHostServices, NativeTlsTrust,
+    PersonalHostSelection, RegisteredHost, WireGuardRoute,
 };
 
 #[cfg(all(
@@ -57,10 +64,18 @@ pub(crate) mod https;
 pub use https::{connect_native_https_host, register_native_https_host, NativeHttpsRegistration};
 
 #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
-mod enrollment;
+pub(crate) mod enrollment;
 
 #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
 pub use enrollment::{connect_native_mtls_host, enroll_native_https_host};
+
+#[cfg(all(unix, feature = "native-wireguard"))]
+pub(crate) mod wireguard;
+
+#[cfg(all(unix, feature = "native-wireguard", feature = "cli"))]
+pub(crate) use wireguard::enroll_native_wireguard_device;
+#[cfg(all(unix, feature = "native-wireguard"))]
+pub use wireguard::enroll_native_wireguard_host;
 
 /// A name for one host registration.
 #[derive(Clone, Debug, Display, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
@@ -205,6 +220,12 @@ pub enum NamedHostError {
         /// The requested host name.
         name: HostName,
     },
+    /// More than one personal host or sign-in matches the selection.
+    #[display("host {name} has multiple registrations; select its owner and signed-in email")]
+    AmbiguousHost {
+        /// The ambiguous registration name.
+        name: HostName,
+    },
     /// A registered host already uses this name.
     #[display("host {name} is already registered")]
     HostConflict {
@@ -220,6 +241,19 @@ pub enum NamedHostError {
     /// A credential could not be read.
     #[display("the host credential could not be read")]
     CredentialFailure,
+    /// Another caller replaced the selected credential during this operation.
+    #[display("the saved host credential changed; retry with the current registration")]
+    CredentialChanged,
+    /// The saved sign-in lacks a usable refresh credential for the verified identity.
+    #[display(
+        "the Cloudflare Access sign-in cannot be renewed; register this host again to sign in"
+    )]
+    PersonalSignInRequired,
+    /// The legacy bearer registration must complete Access enrollment.
+    #[display(
+        "this Cloudflare host uses a legacy bearer; register its endpoint with Cloudflare Access"
+    )]
+    AccessEnrollmentRequired,
     /// The enrollment invitation is malformed, expired, or untrusted.
     #[display("the enrollment invitation is invalid or expired")]
     InvalidEnrollmentInvitation,
@@ -303,3 +337,16 @@ pub fn resolve_sandbox_route<'a>(
         }
     }
 }
+
+#[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
+pub mod managed_oauth;
+
+#[cfg(all(feature = "control", feature = "managed-oauth"))]
+pub mod personal_access;
+
+#[cfg(all(
+    not(target_family = "wasm"),
+    any(feature = "deploy-cloudflare-cli", feature = "native-lan")
+))]
+/// Identify native requests to the Cloudflare Worker edge.
+pub(crate) const CLOUDFLARE_USER_AGENT: &str = concat!("ewe_sandbox/", env!("CARGO_PKG_VERSION"));

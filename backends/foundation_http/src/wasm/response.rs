@@ -10,6 +10,7 @@ pub struct WasmResponse {
 
 impl WasmResponse {
     /// Create a new response with the given status code.
+    #[must_use]
     pub fn new(status: u16) -> Self {
         Self {
             status,
@@ -19,12 +20,14 @@ impl WasmResponse {
     }
 
     /// Set the response body.
+    #[must_use]
     pub fn with_body(mut self, body: impl Into<Vec<u8>>) -> Self {
         self.body = Some(body.into());
         self
     }
 
     /// Add a header.
+    #[must_use]
     pub fn with_header(mut self, name: impl Into<String>, value: impl Into<String>) -> Self {
         self.headers.push((name.into(), value.into()));
         self
@@ -32,10 +35,10 @@ impl WasmResponse {
 }
 
 /// Build a `web_sys::Response` from a status code, body, and optional headers.
-#[cfg(feature = "wasm-bindgen-http")]
+#[cfg(all(target_family = "wasm", feature = "wasm-bindgen-http"))]
 pub use wasm_helpers::{build_response, from_bytes, from_wasm};
 
-#[cfg(feature = "wasm-bindgen-http")]
+#[cfg(all(target_family = "wasm", feature = "wasm-bindgen-http"))]
 mod wasm_helpers {
     use wasm_bindgen::prelude::*;
     use web_sys::{Response, ResponseInit};

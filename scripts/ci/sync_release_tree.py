@@ -229,6 +229,10 @@ def main() -> int:
             changed.append(manifest.relative_to(root))
     changed.extend(path.relative_to(root) for path in sync_templates(root, versions))
 
+    run(
+        ["cargo", "run", "--profile", "uat", "-p", "foundation_ci", "--", "sandbox-prepare-firecracker"],
+        root,
+    )
     dirs = nested_lockdirs(root)
     failed = refresh_locks(root, dirs)
     if failed:

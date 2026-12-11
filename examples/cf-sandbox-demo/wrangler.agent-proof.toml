@@ -10,6 +10,7 @@
 name = "ewe-agent-host-proof"
 main = "build/index.js"
 compatibility_date = "2026-05-12"
+compatibility_flags = ["enable_request_signal"]
 workers_dev = true
 
 # The proof script runs `worker-build --release` before it deploys, so no

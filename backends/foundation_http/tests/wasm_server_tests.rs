@@ -93,7 +93,7 @@ fn test_run_middleware_short_circuit_401() {
     let response = short_circuit.expect("should have short-circuited");
     assert_eq!(response.status, 401);
     assert_eq!(response.body, Some(b"Unauthorized".to_vec()));
-    assert!(response.headers.is_empty());
+    assert_eq!(response.headers, []);
 }
 
 #[test]
@@ -125,7 +125,7 @@ fn test_run_middleware_multiple_continue() {
     let (returned_req, short_circuit) = run_middleware_writer(&app, bag, req);
     assert!(short_circuit.is_none());
     let header_key = SimpleHeader::from("X-Middleware".to_string());
-    assert!(returned_req.headers.get(&header_key).is_some());
+    assert!(returned_req.headers.contains_key(&header_key));
 }
 
 #[test]

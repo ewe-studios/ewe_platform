@@ -42,7 +42,7 @@ pub fn emit_action_roles() {
 /// when no explicit role is set.
 ///
 /// # Panics
-/// Panics if Cargo does not supply the target operating system or family.
+/// Panics outside a Cargo build if the target environment is absent or invalid.
 pub fn emit_action_roles_with(explicit: [bool; 3]) {
     let os = std::env::var("CARGO_CFG_TARGET_OS").expect("Cargo supplies the target OS");
     let families =

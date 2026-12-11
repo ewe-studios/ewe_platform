@@ -33,6 +33,22 @@ impl FoundationCloudflareDeployer {
         Self
     }
 
+    /// The exact version of the Rust deployment tool.
+    pub const VERSION: &'static str = env!("CARGO_PKG_VERSION");
+
+    /// Build the configured entry without publishing any assets.
+    ///
+    /// # Errors
+    /// Reports the build error or missing entry module.
+    pub async fn prepare_worker(
+        &self,
+        commands: &dyn crate::deploy::CommandRunner,
+        worker: &WorkerDeployment,
+        project: &Path,
+    ) -> Result<(), DeployError> {
+        build_worker(commands, worker, Some(project)).await
+    }
+
     /// Publish modules from a completed build with the approved deployment plan.
     ///
     /// Set `plan.worker.main` to the entry's upload name. Use verified bindings in `plan`.
@@ -70,7 +86,7 @@ impl FoundationCloudflareDeployer {
         // Step 2: build the Worker, or use the wasm module that the plan names.
         if bundle.is_none() {
             if let Some(commands) = &host.commands {
-                build_worker(&**commands, &plan.worker).await?;
+                build_worker(&**commands, &plan.worker, None).await?;
             } else if !plan.worker.main.is_file() {
                 return Err(DeployError::Build {
                     step: "worker module".to_string(),
@@ -131,7 +147,7 @@ impl FoundationCloudflareDeployer {
         let update_after_promotion = matches!(version, StagedWorker::ExistingDeployment(_));
         if !update_after_promotion {
             for (container, tag) in plan.containers.iter().zip(&container_tags) {
-                api.ensure_container(&plan.worker.name, container, tag)
+                api.ensure_container_in(&ctx, &plan.worker.name, container, tag)
                     .await?;
             }
         }
@@ -149,7 +165,7 @@ impl FoundationCloudflareDeployer {
 
         if update_after_promotion {
             for (container, tag) in plan.containers.iter().zip(&container_tags) {
-                api.ensure_container(&plan.worker.name, container, tag)
+                api.ensure_container_in(&ctx, &plan.worker.name, container, tag)
                     .await
                     .map_err(|source| DeployError::PostPromotion {
                         deployment: promotion.deployment_id.clone(),
@@ -214,6 +230,7 @@ pub fn container_tag(worker_name: &str, container: &ContainerDeployment) -> Stri
 async fn build_worker(
     commands: &dyn crate::deploy::CommandRunner,
     worker: &WorkerDeployment,
+    project: Option<&Path>,
 ) -> Result<(), DeployError> {
     if is_wasm_module(&worker.main) {
         if !worker.main.is_file() {
@@ -225,11 +242,15 @@ async fn build_worker(
         }
         return Ok(());
     }
-    let cwd = worker_dir(&worker.main);
+    let cwd = project.map_or_else(|| worker_dir(&worker.main), Path::to_path_buf);
+    let mut args = vec!["--release".to_string()];
+    if project.is_some() {
+        args.extend([".", "--", "--locked"].map(str::to_owned));
+    }
     let output = commands
         .run(CommandSpec {
             program: "worker-build".to_string(),
-            args: vec!["--release".to_string()],
+            args,
             cwd: Some(cwd),
             stdin: None,
         })

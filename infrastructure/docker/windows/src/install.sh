@@ -89,7 +89,7 @@ skipInstall() {
         else
           method="your custom .iso file was removed"
 
-          if [ -f "$boot" ] && hasData; then
+          if [ -f "$boot" ] && hasDisk; then
             info "Detected that $method, will be ignored."
             return 0
           fi
@@ -108,7 +108,7 @@ skipInstall() {
     fi
   fi
 
-  [ -f "$boot" ] && hasData && return 0
+  [ -f "$boot" ] && hasDisk && return 0
 
   [ ! -f "$iso" ] && return 1
   [ ! -s "$iso" ] && return 1
@@ -340,7 +340,7 @@ findFile() {
   [ ! -d "$dir" ] && dir=$(find "$STORAGE" -maxdepth 1 -type d -iname "$fname" -print -quit)
 
   if [ -d "$dir" ]; then
-    if ! hasData || [ ! -f "$boot" ]; then
+    if ! hasDisk || [ ! -f "$boot" ]; then
       error "The bind $dir maps to a file that does not exist!" && return 1
     fi
   fi
