@@ -2848,4 +2848,24 @@ Test both conditions together. The guest can still need time to start its model 
 - On 2026-12-12 the nested code and tests are removed. The `NestedDriver`, the `DriverId::Nested`
   variant, the `parent` and `nested_host` spec fields, the `Parent` endpoint, the Docker KVM
   options, the `create nested` target and the nested tests are gone. The nested host image and
-  its `mise` task are also gone. The slave control role stays in place.
+  its `mise` task are also gone. The slave control role stayed in place in that change;
+  issue #2013 removes it in the next section.
+
+## 2026-12-12. The slave control role leaves the crate
+
+- The nested-sandbox drop removed the nested driver. It did not remove the slave
+  control role. The role served the inner `SandboxService` for nested micro virtual
+  machines (VMs).
+- No other feature used the role. The removal deletes its flag, its capability, its
+  module, its service registration and its tests. The normal `SlaveService` and the
+  container workload path stay.
+- `SlaveInfo.can_control` was part of the wire protocol. The current client does not read
+  it. The change removes the field and leaves no compatibility stub. Serde ignores unknown
+  fields, so an old client still reads a new slave.
+- The `DisabledControl` provider was a test fixture for a control plane with no sandbox.
+  It moved to the testing module. The diagnostics test that uses it stays.
+- A source scan is the regression guard. It fails when `can_control`, `--control`,
+  `ewe.control`, `set_control` or `control_from_cmdline` returns to the crate source.
+- Do not run `cargo fmt -p` for a narrow change. It reformatted unrelated files, and the
+  change was reverted. CI reports formatting but does not enforce it for this crate.
+  Keep the diff small.

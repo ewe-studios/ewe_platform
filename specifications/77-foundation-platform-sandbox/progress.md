@@ -1798,3 +1798,27 @@ The workflow guide is
 [How to run a Cloudflare container sandbox](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
 A prior attempt also passed create, exec, and stop, then stopped at a narrower error check.
 Its cleanup removed every resource.
+
+## 2026-12-12. Remove the slave control role
+
+Issue #2013 removes the slave control role that the nested-sandbox drop left behind.
+The role existed only so a slave in a container could run nested micro virtual
+machines (VMs). No other feature uses it.
+
+The change removes the `--control` flag and the kernel key `ewe.control=1`.
+It removes the `can_control` field of `SlaveInfo` and the inner `SandboxService`
+registration. It deletes `src/native/slave/control.rs` and `tests/slave/control.rs`.
+It keeps the guest runtime, the normal `SlaveService` and the Docker container
+workload path. The `DisabledControl` helper moves to `shared::control::testing`
+for the diagnostics test. A source scan in `tests/boundary` fails when the role returns.
+
+Checks on Dark Tower (Linux x86-64, commit `b0ddff21b`):
+
+| Check | Result |
+|---|---|
+| `cargo test --features "slave cli testing"` | 412 passed, 0 failed |
+| `cargo test` (default features) | 134 passed, 0 failed |
+| `cargo test --features "docker testing"` | 340 passed, 0 failed |
+| `cargo clippy --all-targets -- -D warnings` for `""`, `slave cli testing` and `docker testing` | pass |
+
+The pull request runs the macOS and Windows jobs for the crate.
