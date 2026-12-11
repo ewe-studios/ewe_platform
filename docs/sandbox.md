@@ -322,10 +322,9 @@ agent_sandbox create firecracker --connect "$address" \
   --rootfs /srv/sandbox/rootfs.ext4 --kernel /srv/sandbox/vmlinux
 ```
 
-Other forms are `create libkrun`, `create docker`, `create nested`, and
-`create cloudflare container`. Use `--parent <SANDBOX_ID>` with `create nested`
-to name an existing nested host. The paths for that child refer to the parent
-container. A request for a missing driver fails without starting a substitute.
+Other forms are `create libkrun`, `create docker`, and
+`create cloudflare container`. A request for a missing driver fails without
+starting a substitute.
 The existing `create --driver ...` form continues to work.
 
 Save the returned identifier so you can stop the sandbox after a failed

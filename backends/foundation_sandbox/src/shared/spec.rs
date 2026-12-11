@@ -172,17 +172,6 @@ pub struct SandboxSpec {
     ))]
     #[serde(skip)]
     pub(crate) build_snapshot: Option<crate::native::firecracker::jailer::BuildSnapshot>,
-    /// The parent sandbox of a nested child (feature 11).
-    ///
-    /// It is `Some` exactly when `driver` is `Some(Nested)`. Each path of the
-    /// spec is a path in the parent container, because the inner control plane
-    /// runs there.
-    #[serde(default)]
-    pub parent: Option<crate::shared::ids::SandboxId>,
-    /// Whether this sandbox is a nested host: a container whose slave also
-    /// serves the control plane (feature 11). Default `false`.
-    #[serde(default)]
-    pub nested_host: bool,
     /// The root file system. Required.
     pub rootfs: RootFs,
     /// How writes to the root are handled. Default [`RootMode::Overlay`].
@@ -301,8 +290,8 @@ impl SandboxSpec {
     /// A request with no driver uses the control plane's configured order.
     ///
     /// # Errors
-    /// Returns an invalid specification error for conflicting drivers or
-    /// a parent that is missing or given for the wrong driver.
+    /// Returns an invalid specification error for conflicting drivers or a
+    /// driver that does not support the requested Firecracker launch mode.
     pub fn select_creation_target(
         &mut self,
         target: Option<crate::shared::ids::DriverId>,
@@ -319,7 +308,6 @@ impl SandboxSpec {
             }
         }
         let driver = target.or(self.driver);
-        self.validate_parent(driver)?;
         self.firecracker_launch.validate(driver)?;
         self.driver = driver;
         Ok(())
@@ -332,17 +320,6 @@ impl SandboxSpec {
     pub fn select_firecracker_launch(&mut self, launch: FirecrackerLaunch) -> SandboxResult<()> {
         launch.validate(self.driver)?;
         self.firecracker_launch = launch;
-        Ok(())
-    }
-
-    fn validate_parent(&self, driver: Option<crate::shared::ids::DriverId>) -> SandboxResult<()> {
-        let nested = driver == Some(crate::shared::ids::DriverId::Nested);
-        if self.parent.is_some() != nested {
-            return Err(invalid(
-                "parent",
-                "parent is set exactly when driver is `nested`",
-            ));
-        }
         Ok(())
     }
 
@@ -359,8 +336,6 @@ impl SandboxSpec {
                 feature = "images"
             ))]
             build_snapshot: None,
-            parent: None,
-            nested_host: false,
             rootfs,
             root_mode: RootMode::Overlay,
             vcpus: 1,
@@ -411,7 +386,6 @@ impl SandboxSpec {
             return Err(invalid("memory_mib", "memory_mib must be at least 64"));
         }
 
-        self.validate_parent(self.driver)?;
         self.firecracker_launch.validate(self.driver)?;
 
         // An empty workdir means the default (issue #1031); a value that the

@@ -682,7 +682,7 @@ fn default_spec_uses_directory_root() {
 }
 
 #[test]
-fn typed_create_target_rejects_conflicts_and_requires_nested_parent() {
+fn typed_create_target_rejects_conflicts() {
     let mut request = spec();
     request.driver = Some(DriverId::Docker);
     let conflict = request
@@ -692,20 +692,6 @@ fn typed_create_target_rejects_conflicts_and_requires_nested_parent() {
         matches!(conflict.current_context(), SandboxError::InvalidSpec { field, .. } if field == "driver")
     );
     assert_eq!(request.driver, Some(DriverId::Docker));
-
-    request.driver = None;
-    assert!(request
-        .select_creation_target(Some(DriverId::Nested))
-        .is_err());
-    request.parent = Some(
-        "0123456789ab"
-            .parse()
-            .expect("the parent identifier is valid"),
-    );
-    request
-        .select_creation_target(Some(DriverId::Nested))
-        .expect("the child has a parent");
-    assert_eq!(request.driver, Some(DriverId::Nested));
 
     let mut cloudflare = spec();
     cloudflare

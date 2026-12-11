@@ -1,9 +1,8 @@
-# Sandbox end-to-end tests (spec 77 features 06 and 11)
+# Sandbox end-to-end tests (spec 77 feature 06)
 #
 # Runs the real Firecracker tests on a GitHub-hosted `ubuntu-latest` runner.
 # The job builds the static `agent_sandbox` guest program for the target architecture,
-# downloads the pinned Firecracker release, builds the nested host image
-# (feature 11), and runs the `foundation_sandbox` tests.
+# downloads the pinned Firecracker release, and runs the `foundation_sandbox` tests.
 #
 # The job makes `/dev/kvm` and `/dev/net/tun` usable, so every microVM test must
 # run. The test step sets `EWE_SANDBOX_E2E_REQUIRED=1`, so a skipped test fails
@@ -93,7 +92,7 @@ jobs:
   sandbox-e2e:
     if: ${{ !inputs.agent_demo_only && !inputs.demo_only && !inputs.stream_cap_only }}
     runs-on: ubuntu-latest
-    # The job builds the static slave, builds the nested host image and runs
+    # The job builds the static slave and runs
     # the real microVM tests. It reached 90 minutes and was cancelled, not
     # failed, so allow 150 minutes.
     timeout-minutes: 150
@@ -262,16 +261,6 @@ jobs:
           # one tool; the other tools in mise.toml are not used here.
           mise install protoc
           mise run sandbox:slave
-
-      - name: Build the nested host image
-        if: ${{ !inputs.krun_only }}
-        # Feature 11: one container that holds many micro virtual machines
-        # (VMs). The image pins Firecracker, the kernel and the CI root image.
-        env:
-          MISE_AUTO_INSTALL: "0"
-        run: |
-          mise trust --yes mise.toml
-          mise run sandbox:nested-image
 
       - name: Load the Docker acceptance images
         if: ${{ !inputs.krun_only }}

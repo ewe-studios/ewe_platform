@@ -3,13 +3,11 @@
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
-
-use crate::shared::drivers::nested::NestedDriver;
 
 use crate::shared::container::ContainerControl;
 use crate::shared::control::probe::{ClientSlaveCaller, ProbeCall, SlaveCaller};
@@ -550,48 +548,6 @@ impl SandboxManager {
         }
     }
 
-    /// A manager with the nested driver over its own registry (feature 11).
-    ///
-    /// The nested driver finds the parent of a child in this manager. The
-    /// manager fills the driver's registry slot after it exists, because the
-    /// manager holds the driver.
-    #[must_use]
-    pub fn with_nested_driver(
-        ctx: Ctx,
-        mut drivers: Vec<Arc<dyn SandboxDriver>>,
-        connector: Arc<dyn SlaveConnector>,
-        store: Arc<dyn RecordStore>,
-        config: ManagerConfig,
-    ) -> Self {
-        let slot = Arc::new(OnceLock::new());
-        drivers.push(Arc::new(NestedDriver::with_slot(Arc::clone(&slot))));
-        let record_writer: Arc<dyn crate::shared::control::RecordWriter> = Arc::new(
-            crate::shared::control::StoreRecordWriter::new(Arc::clone(&store)),
-        );
-        let inner = Arc::new(Inner {
-            ctx,
-            drivers,
-            connector,
-            store,
-            config,
-            image_resolver: Mutex::new(None),
-            record_writer: Mutex::new(Some(record_writer)),
-            slave_probe: Mutex::new(None),
-            slave_caller: Mutex::new(None),
-            calls_factory: Mutex::new(None),
-            host_spawn: Mutex::new(None),
-            entries: Mutex::new(HashMap::new()),
-            #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
-            name_changes: futures::lock::Mutex::new(()),
-            #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
-            reserved_names: Mutex::new(std::collections::BTreeSet::new()),
-            stopped: Mutex::new(Vec::new()),
-            restored: AtomicBool::new(false),
-        });
-        let _ = slot.set(Arc::clone(&inner));
-        Self { inner }
-    }
-
     /// The shared state, for the create task and the handles.
     #[must_use]
     pub fn inner(&self) -> Arc<Inner> {
@@ -1076,7 +1032,9 @@ impl SandboxProvider for SandboxManager {
             return false;
         };
         directory.parent() == Some(root)
-            && directory.file_name().and_then(std::ffi::OsStr::to_str)
+            && directory
+                .file_name()
+                .and_then(std::ffi::OsStr::to_str)
                 .and_then(|name| name.strip_prefix("upload-"))
                 .is_some_and(|suffix| suffix.parse::<SandboxId>().is_ok())
             && disk == &directory.join("guest.ext4")
@@ -1225,10 +1183,8 @@ pub(crate) async fn choose_launch_driver(
     let mut first_error = None;
     let mut chosen = None;
     for (driver, report) in inner.drivers.iter().zip(reports.iter()) {
-        // A nested child names its driver and its parent: the validate rule
-        // requires `driver: Nested` exactly when `parent` is set. So the
-        // automatic choice never picks the nested driver (feature 11).
-        if matches!(driver.id(), DriverId::Nested | DriverId::Host) {
+        // The host driver needs a name, so the automatic choice never picks it.
+        if driver.id() == DriverId::Host {
             continue;
         }
         if !report.usable {
@@ -1268,7 +1224,9 @@ async fn launch_spec(
     driver: &dyn SandboxDriver,
     report: &HostReport,
     mut spec: SandboxSpec,
-    mut progress: Option<&mut futures::channel::mpsc::Sender<crate::shared::driver::CreateProgress>>,
+    mut progress: Option<
+        &mut futures::channel::mpsc::Sender<crate::shared::driver::CreateProgress>,
+    >,
 ) -> SandboxResult<SandboxSpec> {
     if spec.rootfs == RootFs::HostDefault {
         spec.rootfs = match progress.as_deref_mut() {
@@ -1282,10 +1240,16 @@ async fn launch_spec(
     }
     spec.validate(&report.capabilities)?;
     match progress {
-        Some(progress) => driver
-            .check_kernel_with_progress(ctx.clone(), spec.kernel.clone(), progress)
-            .await?,
-        None => driver.check_kernel(ctx.clone(), spec.kernel.clone()).await?,
+        Some(progress) => {
+            driver
+                .check_kernel_with_progress(ctx.clone(), spec.kernel.clone(), progress)
+                .await?
+        }
+        None => {
+            driver
+                .check_kernel(ctx.clone(), spec.kernel.clone())
+                .await?
+        }
     }
     Ok(spec)
 }

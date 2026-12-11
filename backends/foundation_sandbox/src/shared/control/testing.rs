@@ -689,8 +689,6 @@ impl SandboxDriver for SimDriver {
                 root,
                 mounts,
                 handle: Box::new(SimHandle(substrate)),
-                calls: None,
-                slave: None,
             };
             items.push(ValtronStream::Next(Ok(substrate)));
         }
@@ -747,8 +745,6 @@ impl SandboxDriver for SimDriver {
                     root,
                     mounts,
                     handle: Box::new(SimHandle(substrate)),
-                    calls: None,
-                    slave: None,
                 })),
             }
         })
@@ -1945,29 +1941,6 @@ impl SlaveConnector for RoutedConnector {
 #[must_use]
 pub fn in_memory_routed_connector(driver: Arc<SimDriver>) -> Arc<dyn SlaveConnector> {
     Arc::new(RoutedConnector { driver })
-}
-
-/// A connector to a slave that serves both services, as a nested host does
-/// (feature 11).
-///
-/// The `SlaveService` calls go to `slave`; the `SandboxService` calls go to
-/// `control`. A nested child reaches the second service through this
-/// connector.
-#[must_use]
-pub fn in_memory_dual_connector<S>(
-    _ctx: Ctx,
-    slave: Arc<ScriptedSlave>,
-    control: Arc<S>,
-) -> Arc<dyn SlaveConnector>
-where
-    S: SandboxService + 'static,
-{
-    let mut router = Router::new();
-    register_slave_service(&mut router, slave);
-    register_sandbox_service(&mut router, control);
-    Arc::new(InMemoryConnector {
-        handler: Arc::new(router.into_handler()),
-    })
 }
 
 /// A transport to a `SandboxService` router in the same process.

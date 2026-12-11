@@ -1157,9 +1157,8 @@ fi
 
 [tasks."sandbox:slave"]
 description = "Build the static sandbox slave programs for both Linux architectures"
-# The slave has the control and firecracker features, so a slave in a nested
-# host can also serve the control plane (spec 77 feature 11, section 6.1). The
-# build has no TLS provider: artifacts-remote is off.
+# The slave has the control and firecracker features, so it can also serve the
+# control plane. The build has no TLS provider: artifacts-remote is off.
 run = """
 #!/usr/bin/env bash
 set -euo pipefail
@@ -1231,21 +1230,6 @@ sed \
   infrastructure/sandbox_worker/Dockerfile.product.in \
   > infrastructure/sandbox_worker/Dockerfile.product
 echo "infrastructure/sandbox_worker/Dockerfile.product"
-"""
-
-[tasks."sandbox:nested-image"]
-description = "Build the nested host image with the versions of ci/sandbox.toml"
-run = """
-#!/usr/bin/env bash
-set -euo pipefail
-version=$(grep -E '^firecracker_version = ' backends/foundation_sandbox/specs/firecracker-release.toml | cut -d '"' -f 2)
-sha=$(grep -E '^firecracker_x86_64_sha256 = ' backends/foundation_sandbox/specs/firecracker-release.toml | cut -d '"' -f 2)
-docker build \
-  --platform linux/amd64 \
-  --build-arg "FIRECRACKER_VERSION=${version}" \
-  --build-arg "FIRECRACKER_SHA256=${sha}" \
-  -t ewe/sandbox-nested:latest \
-  infrastructure/sandbox_nested_image
 """
 
 [tasks.bacon]

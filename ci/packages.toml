@@ -1005,8 +1005,7 @@ runs = [
     "control managed-oauth deployment-registry-files deployment-registry-db-tests host-registry-db-tests",
     "cloudflare testing",
     "libkrun libkrun-runner testing",
-    # The Docker driver and the nested driver tests (features 10 and 11): the
-    # fake Engine starts no container.
+    # The Docker driver tests (feature 10): the fake Engine starts no container.
     "docker testing",
     # The image import (feature 13): the fake Engine starts no container.
     "images docker testing slave",

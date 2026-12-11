@@ -172,8 +172,6 @@ pub enum DriverId {
     Libkrun,
     /// The Docker Engine.
     Docker,
-    /// A micro virtual machine (VM) inside a parent sandbox (feature 11).
-    Nested,
     /// A Cloudflare container.
     CloudflareContainer,
     /// A published Cloudflare Worker module.
@@ -191,7 +189,6 @@ impl fmt::Display for DriverId {
             Self::Firecracker => "firecracker",
             Self::Libkrun => "libkrun",
             Self::Docker => "docker",
-            Self::Nested => "nested",
             Self::CloudflareContainer => "cloudflare-container",
             Self::CloudflareWorker => "cloudflare-worker",
             Self::CloudflareDo => "cloudflare-do",
@@ -210,7 +207,6 @@ impl FromStr for DriverId {
             "firecracker" => Ok(Self::Firecracker),
             "krun" | "libkrun" => Ok(Self::Libkrun),
             "docker" => Ok(Self::Docker),
-            "nested" => Ok(Self::Nested),
             "cloudflare-container" => Ok(Self::CloudflareContainer),
             "cloudflare-worker" => Ok(Self::CloudflareWorker),
             "cloudflare-do" => Ok(Self::CloudflareDo),

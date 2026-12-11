@@ -1767,6 +1767,10 @@ The command exits successfully. Independent provider readback confirms the reque
 
 The feature 11 drop and its specification changes are recorded above.
 The nested-drop task removes the code and tests in the same change.
+On 2026-12-12 the code and tests are removed. The `DriverId::Nested` variant, the
+`NestedDriver`, the `parent` and `nested_host` spec fields, the `Parent` endpoint, the
+Docker KVM options, the `create nested` target and the nested tests are gone. The nested
+host image and its `mise` task are also gone.
 
 The hosted Linux job in [run 47965744366](https://github.com/ewe-studios/ewe_platform/actions/runs/47965744366)
 verifies the feature 20 named-kernel row.

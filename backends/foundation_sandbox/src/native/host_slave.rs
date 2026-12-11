@@ -137,8 +137,6 @@ impl HostSlaveDriver {
                 dir,
                 client,
             }),
-            calls: None,
-            slave: None,
         })
     }
 }
@@ -219,7 +217,6 @@ fn validate_host_spec(spec: &SandboxSpec) -> SandboxResult<()> {
         || !spec.dns.is_empty()
         || spec.memory_mib != 512
         || spec.kernel.is_some()
-        || spec.nested_host
     {
         return Err(SandboxError::InvalidSpec {
             field: "driver".to_string(),

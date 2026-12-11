@@ -169,8 +169,8 @@ artifacts = [
 ]
 # The HTTPS download of an artifact. It enables the TLS provider of
 # `foundation_netio`, which links `ring` and its C code. The static guest slave
-# leaves it off (spec 77 feature 11, section 6.5): the nested host image
-# already holds the artifacts in its cache, so the slave never downloads.
+# leaves it off: the host provides the artifacts, so the slave never downloads
+# them.
 artifacts-remote = [
     "artifacts",
     "foundation_netio/ssl",

@@ -18,26 +18,25 @@ use std::time::Duration;
 use foundation_compact::Instant;
 use foundation_context::Ctx;
 use foundation_core::valtron::{
-    Stream as ValtronStream, TaskStatus, execute, from_future, send, task,
+    execute, from_future, send, task, Stream as ValtronStream, TaskStatus,
 };
-use foundation_deployment_docker::client::ContainerCreateBody;
 use foundation_deployment_docker::client::body::ProgressStream;
+use foundation_deployment_docker::client::ContainerCreateBody;
 use foundation_deployment_docker::error::DockerError;
 use foundation_deployment_docker::generated::create::{ContainerCreateResponse, CreateImageInfo};
 use foundation_deployment_docker::generated::json::{
     ContainerConfig, ContainerInspectResponse, HostConfig,
 };
 use foundation_errstacks::ErrorTrace;
-use futures::future::{Either, select};
-use serde_json::{Map, Value, json};
+use futures::future::{select, Either};
+use serde_json::{json, Map, Value};
 
 use crate::native::docker::api::{
-    DockerApi, LABEL_SANDBOX_DRIVER, LABEL_SANDBOX_ID, create_body, is_not_found, map_error,
-    slave_tar,
+    create_body, is_not_found, map_error, slave_tar, DockerApi, LABEL_SANDBOX_DRIVER,
+    LABEL_SANDBOX_ID,
 };
-use crate::native::docker::control::{self, DockerContainerControl, exit_of, read_log_tail};
+use crate::native::docker::control::{self, exit_of, read_log_tail, DockerContainerControl};
 use crate::native::driver_files::{file_error, files, remove_run_dir_logged};
-use crate::shared::BoxFuture;
 use crate::shared::container::{
     ContainerControl, ContainerHandle, ContainerId, ContainerInfo, ContainerResources,
     ContainerStatus,
@@ -53,6 +52,7 @@ use crate::shared::limits::SandboxLimits;
 use crate::shared::spec::{
     GuestArch, NetworkMode, RootFs, RootMode, RootSetup, RootSource, SandboxSpec,
 };
+use crate::shared::BoxFuture;
 use foundation_nativeapis::native::vfs::NativeFs;
 
 /// The port that the slave listens on with the Transmission Control Protocol
@@ -108,13 +108,6 @@ pub struct DockerDriverConfig {
     /// Default 4096: the default of Podman is 2048; a build tool chain needs
     /// more.
     pub pids_limit: i64,
-    /// Whether a nested host maps `/dev/kvm` into its container.
-    ///
-    /// Default true. The driver maps the device only when this is true and the
-    /// daemon's host has `/dev/kvm`. A test or a host without the device sets
-    /// it false, so the container starts and its inner probe reports the
-    /// missing Kernel-based Virtual Machine (KVM).
-    pub map_kvm_device: bool,
 }
 
 impl Default for DockerDriverConfig {
@@ -129,7 +122,6 @@ impl Default for DockerDriverConfig {
             publish_address: "127.0.0.1".to_string(),
             pull_timeout: Duration::from_secs(600),
             pids_limit: 4096,
-            map_kvm_device: true,
         }
     }
 }
@@ -169,13 +161,6 @@ impl DockerDriverConfig {
         self.pids_limit = limit;
         self
     }
-
-    /// Replaces [`Self::map_kvm_device`].
-    #[must_use]
-    pub fn with_map_kvm_device(mut self, map: bool) -> Self {
-        self.map_kvm_device = map;
-        self
-    }
 }
 
 /// The container name of one sandbox.
@@ -187,16 +172,7 @@ pub fn container_name(id: &SandboxId) -> String {
 /// The slave command of one link (section 6.3).
 #[must_use]
 pub fn slave_command(link: DockerLink) -> Vec<String> {
-    slave_command_for(link, false)
-}
-
-/// The slave command of one link, with the control role when `control` holds.
-///
-/// A nested host adds `--control`, so its slave also serves the control plane
-/// (feature 11, section 6.3).
-#[must_use]
-pub fn slave_command_for(link: DockerLink, control: bool) -> Vec<String> {
-    let mut command = match link {
+    match link {
         DockerLink::Unix => vec![
             SLAVE_FILE.to_string(),
             "slave".to_string(),
@@ -213,11 +189,7 @@ pub fn slave_command_for(link: DockerLink, control: bool) -> Vec<String> {
             "--listen".to_string(),
             format!("tcp:0.0.0.0:{SLAVE_PORT}"),
         ],
-    };
-    if control {
-        command.push("--control".to_string());
     }
-    command
 }
 
 /// The Docker driver.
@@ -412,19 +384,6 @@ impl SandboxDriver for DockerDriver {
                 ok: slave_ok,
                 message: slave_message,
             });
-            // A nested host needs `/dev/kvm` on the daemon's host. The check is
-            // a report only: it is not part of `usable` (feature 11, section
-            // 6.3).
-            let kvm_for_nested = kvm_device_present(&ctx).await;
-            checks.push(HostCheck {
-                name: "kvm_for_nested".to_string(),
-                ok: kvm_for_nested,
-                message: if kvm_for_nested {
-                    "/dev/kvm exists on the daemon's host".to_string()
-                } else {
-                    "no /dev/kvm on the daemon's host: a nested sandbox cannot start".to_string()
-                },
-            });
             HostReport {
                 driver: DriverId::Docker,
                 usable: daemon_ok && slave_ok,
@@ -549,11 +508,6 @@ pub struct DockerPlan {
     pub config: DockerDriverConfig,
     /// The caller's spec.
     pub spec: SandboxSpec,
-    /// Whether this container maps `/dev/kvm`.
-    ///
-    /// A nested host maps it only when the configuration allows it and the
-    /// daemon's host has the device.
-    pub kvm_device: bool,
 }
 
 /// One step of the launch.
@@ -794,8 +748,6 @@ async fn prepare(
         None
     };
     state.guard.arm_api(Arc::clone(&state.api));
-    let kvm_device =
-        spec.nested_host && state.config.map_kvm_device && kvm_device_present(ctx).await;
     let plan = Box::new(DockerPlan {
         id: id.clone(),
         image,
@@ -804,7 +756,6 @@ async fn prepare(
         slave_path,
         config: state.config.clone(),
         spec,
-        kvm_device,
     });
     (
         DockerState::new(
@@ -1110,7 +1061,7 @@ async fn sidecar(
     container: String,
     substrate: Substrate,
 ) -> (DockerState, Status) {
-    let command = slave_command_for(plan.config.link, plan.spec.nested_host);
+    let command = slave_command(plan.config.link);
     let argv: Vec<&str> = command.iter().map(String::as_str).collect();
     let created = match call_with_timeout(
         ctx,
@@ -1250,16 +1201,6 @@ async fn remove_run_dir(ctx: &Ctx, id: &SandboxId) -> SandboxResult<()> {
         .map_err(|error| file_error("remove Docker run directory", error).into())
 }
 
-async fn kvm_device_present(ctx: &Ctx) -> bool {
-    let Some(files) = ctx.get::<NativeFs>() else {
-        return false;
-    };
-    files
-        .stat_path_async(PathBuf::from("/dev/kvm"))
-        .await
-        .is_ok()
-}
-
 /// Whether an inspected container runs.
 fn container_runs(inspected: &ContainerInspectResponse) -> bool {
     inspected
@@ -1327,12 +1268,8 @@ pub fn sandbox_body(plan: &DockerPlan) -> ContainerCreateBody {
     let mut labels = BTreeMap::new();
     labels.insert(LABEL_SANDBOX_ID, plan.id.to_string());
     labels.insert(LABEL_SANDBOX_DRIVER, "docker".to_string());
-    let nested = plan.spec.nested_host;
     let (entrypoint, cmd) = match plan.config.slave_mode {
-        SlaveMode::Main => (
-            Some(slave_command_for(plan.config.link, plan.spec.nested_host)),
-            Some(Vec::new()),
-        ),
+        SlaveMode::Main => (Some(slave_command(plan.config.link)), Some(Vec::new())),
         // Sidecar: the image keeps its own entry point and command.
         SlaveMode::Sidecar => (None, None),
     };
@@ -1340,22 +1277,10 @@ pub fn sandbox_body(plan: &DockerPlan) -> ContainerCreateBody {
     let exposed_ports = port_bindings
         .as_ref()
         .map(|ports| Value::Object(ports.keys().map(|name| (name.clone(), json!({}))).collect()));
-    // A nested host gets the paths of its artifacts and its run directory
-    // (feature 11, section 6.3). A normal container gets no environment
-    // variable (invariant I2).
-    let env = nested.then(|| {
-        vec![
-            "EWE_FIRECRACKER=/usr/local/bin/firecracker".to_string(),
-            format!("EWE_SANDBOX_SLAVE={SLAVE_FILE}"),
-            "EWE_SANDBOX_STATE_DIR=/run/ewe-sbx".to_string(),
-            "EWE_SANDBOX_CACHE_DIR=/var/cache/ewe-sandbox".to_string(),
-        ]
-    });
     let config = ContainerConfig {
         image: Some(plan.image.clone()),
         entrypoint,
         cmd,
-        env,
         labels: Some(json!(labels)),
         exposed_ports,
         ..ContainerConfig::default()
@@ -1371,21 +1296,9 @@ pub fn sandbox_body(plan: &DockerPlan) -> ContainerCreateBody {
         }
         binds.push(bind);
     }
-    // A nested host gets `/dev/kvm` when the daemon's host has it, and still no
-    // privilege (invariant I6).
-    let devices = plan.kvm_device.then(|| {
-        vec![
-            foundation_deployment_docker::generated::json::DeviceMapping {
-                cgroup_permissions: Some("rwm".to_string()),
-                path_in_container: Some("/dev/kvm".to_string()),
-                path_on_host: Some("/dev/kvm".to_string()),
-            },
-        ]
-    });
     let host = HostConfig {
         auto_remove: Some(false),
         binds: (!binds.is_empty()).then_some(binds),
-        devices,
         memory: Some(i64::from(plan.spec.memory_mib) * 1_048_576),
         nano_cpus: Some(i64::from(plan.spec.vcpus) * 1_000_000_000),
         network_mode: Some(

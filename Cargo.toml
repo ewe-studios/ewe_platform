@@ -42,9 +42,6 @@ exclude = [
   # The control-plane image holds a Dockerfile, not a Rust crate (spec 77
   # feature 10).
   "infrastructure/sandbox_control_image",
-  # The nested host image holds a Dockerfile, not a Rust crate (spec 77
-  # feature 11).
-  "infrastructure/sandbox_nested_image",
   # The local AWS KMS emulator runner holds a shell script, not a Rust crate
   # (spec 92 feature 00, task T3).
   "infrastructure/kms",

@@ -2845,3 +2845,7 @@ Test both conditions together. The guest can still need time to start its model 
 - The Mac build stalled on blocking registry-index and manifest reads on the shared volume.
   The Dark Tower build completed in about two minutes. Use Dark Tower for Linux builds when
   the shared volume stalls.
+- On 2026-12-12 the nested code and tests are removed. The `NestedDriver`, the `DriverId::Nested`
+  variant, the `parent` and `nested_host` spec fields, the `Parent` endpoint, the Docker KVM
+  options, the `create nested` target and the nested tests are gone. The nested host image and
+  its `mise` task are also gone. The slave control role stays in place.
