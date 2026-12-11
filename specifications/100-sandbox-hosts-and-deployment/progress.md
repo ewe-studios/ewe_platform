@@ -1890,3 +1890,7 @@ Five generator tests and three native provider tests pass. See issue #1952.
 The release task verifies the compressed digest and parses the prepared Worker upload before it replaces the catalog.
 Four release task tests pass on Linux. One test gives invalid bytes their correct checksum and verifies that the previous catalog survives.
 Named deployment through the project publisher remains open in #1939.
+
+The Firecracker artifact job builds the publication client without the control feature.
+The client now uses its injected idle timer in that feature profile.
+[Artifact job](https://github.com/ewe-studios/ewe_platform/actions/runs/48713130847/job/149741088710)

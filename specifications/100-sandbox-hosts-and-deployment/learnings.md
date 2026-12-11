@@ -1312,3 +1312,7 @@ A matching checksum identifies bytes but cannot prove that a Worker can use them
 The release reader expects one regular file named `worker.multipart` in a compressed tar archive.
 The release task checks the main module and archive members before publication.
 The project publisher must also validate the module bindings against its own deployment plan.
+
+The public module publisher compiles in each feature profile.
+Its injected timer requires no control-plane implementation.
+The full operator tests enabled the control feature and missed the narrower build failure.
