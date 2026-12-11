@@ -2372,3 +2372,12 @@ The change does these repairs:
 The items named in the issues were already fixed on `master`. The runs above report no warning
 for `manager.rs`, `kernelfile.rs`, `cli/sandbox.rs`, `create.rs`, `host_client/files.rs`,
 `personal.rs` or `preset.rs`.
+
+The Linux tests pass for the `testing` profile and the narrow profile. The operator profile
+passes 678 tests and fails 4 tests on environment conditions. Issue #1992 records those four
+failures. The `foundation_macros`, `foundation_nativeapis` completion-seam and `foundation_iogate`
+tests pass.
+
+The macOS suite did not run. The shared Cargo home `/Volumes/MacMaster/cargo-home` was still
+being populated, and the inherited `CARGO_TARGET_DIR` pointed at the retired
+`/Volumes/Outside` path. The pull request CI runs the macOS jobs.
