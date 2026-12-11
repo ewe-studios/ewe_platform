@@ -531,7 +531,9 @@ The installer also adds these options:
 The test suite has 19 tests. The tests use a throwaway ML-DSA-65 key, a fake
 `gh`, and local files. They never contact 1Password or GitHub.
 The tests pass on macOS 27.2.1 (Arm64) with OpenSSL 4.1.1.
-The Linux fail-closed check passes in the CI image with OpenSSL 3.0.13.
+The tests also pass on Linux amd64 in the CI image with OpenSSL 3.6.4 built
+from source.
+The Linux fail-closed check passes in the same image with OpenSSL 3.0.13.
 The CI image refuses the install before any download.
 
 The release workflow `sandbox-proof` job installs OpenSSL 3.5.9, runs the
@@ -540,8 +542,9 @@ It passes `--manifest` and `--public-key` to the two installer checks.
 
 Remaining work:
 
-1. Run the installer tests on Dark Tower with OpenSSL 3.6.4. This session could
-   not resolve or reach the Dark Tower host.
+1. Run the installer tests on the named Dark Tower host. This session could not
+   resolve or reach it. The Linux amd64 path passes in the CI image with
+   OpenSSL 3.6.4.
 2. The release job does not attach `release-key.pub` to the release. The
    installer and the key come from the repository checkout or tag.
    [Public installer key gap](https://github.com/ewe-studios/ewe_platform/issues/2002)
