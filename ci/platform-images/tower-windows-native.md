@@ -45,11 +45,8 @@ If `C:/OEM/status/provision.failed` exists, inspect the end of `C:/OEM/status/pr
 Transfer the archive with the Secure File Transfer Protocol (SFTP) to the guest user's home.
 Verify its SHA-256 inside the guest before extraction.
 Extract into `C:/work/ewe-ci-native` with the native `tar.exe`.
-Exclude `source/specifications/83-agent-rpc-serving-system/LEARNINGS.md` and
-`source/infrastructure/llama-bindings/llama.cpp` from this narrow test extraction.
-The first archive path collides with the lowercase record on a default Windows volume.
-The selected build does not use the second path, a link to the llama.cpp submodule.
-See [issue #1891](https://github.com/ewe-studios/ewe_platform/issues/1891) for the case collision.
+Exclude `source/infrastructure/llama-bindings/llama.cpp` from this narrow test extraction.
+The selected build does not use this path, a link to the llama.cpp submodule.
 Run from the extracted `source` directory.
 
 A full provision on a new image also installs Java, pnpm, and other tools.

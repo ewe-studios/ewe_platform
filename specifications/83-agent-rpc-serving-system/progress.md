@@ -2,7 +2,7 @@
 
 _Renamed from spec 65 to spec 83 on 2026-11-14, after specs 80 and 81 became its prerequisites._
 
-_Last updated: 2026-12-01 (the fetch transport moved to spec 85; the container control and the
+_Last updated: 2026-12-12 (the fetch transport moved to spec 85; the container control and the
 deployment stay in spec 77; feature 06 takes spec 77's `CloudflarePlatform` wrapper, and
 `foundation_context` gets no change). Read this
 first, then `LEARNINGS.md` (the handoff guide at the top) before touching code._
@@ -500,3 +500,14 @@ The first private capabilities request precedes readiness. A retry reaches the m
 The typed container request receives 15 real text events and one completion.
 The agent is removed, the list is empty, and container stop returns 200.
 Provider checks confirm removal of the disposable Worker, container application, and registry image.
+
+### Repair master after the Dependabot merges (2026-12-12)
+
+The tree held `LEARNINGS.md` and `learnings.md`.
+The names differ only by case, so they collided on Windows and macOS.
+The lowercase file is removed. Its unique entries now live in `LEARNINGS.md` (#1891).
+The Windows native trial guide no longer excludes the uppercase file.
+A Windows extraction of the repair commit keeps one `LEARNINGS.md` record.
+The workspace also disables bindgen's unused `prettyplease` default feature.
+The lock had paired bindgen's syn 2 with `prettyplease` 0.3 (syn 3), so bindgen failed to compile.
+The Linux check of `infrastructure_llama_bindings` passes on Dark Tower.
