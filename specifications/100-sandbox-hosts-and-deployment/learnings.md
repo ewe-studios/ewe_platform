@@ -1281,3 +1281,7 @@ Cloudflare verifies a user's email for one Access application.
 The protected Worker supplies the owner binding. Both emails differ when a guest accepts an invitation.
 Compare the host key, signed-in email, application identifier, and audience before saving a renewed credential.
 The same test can inject a memory credential store. A file path in the OAuth exchange would prevent that substitution.
+
+### Personal grant feature selection
+
+The personal grant tests enable Access. Include a provider build with Access disabled when adding an optional provider module.

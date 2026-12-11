@@ -1858,3 +1858,8 @@ A failed second renewal preserved the last sign-in and the host record.
 The native registry separated two owners with the same name and a guest with access to both hosts.
 Both command forms rejected an insecure endpoint and an obsolete bearer-token option.
 The runtime check built the Worker for WebAssembly. Hosted provisioning, legacy receipt recovery, and coordinated remote policy edits still need verification.
+
+### Personal grant feature selection
+
+The zones-only provider failed to compile because its personal grant module imported optional Access types.
+The repair gates the module and tests the provider with and without Access. Issue #1942 tracks the defect.
