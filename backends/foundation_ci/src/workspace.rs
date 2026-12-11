@@ -1,7 +1,7 @@
 //! Build the workspace dependency graph from Cargo metadata.
 use crate::{config::Policy, CiEnvironment, Settings};
 use foundation_tasks::{
-    OutputStream, ProcessCommand, TaskContext, TaskEnv, TaskError, TaskOutput, TaskResult,
+    OutputStream, ProcessCommand, TaskContext, TaskEnv, TaskError, TaskOutput,
 };
 use futures_util::future::BoxFuture;
 use serde::Deserialize;
@@ -103,29 +103,6 @@ pub(crate) async fn capture(ctx: &TaskContext, cmd: ProcessCommand) -> Result<Fi
     .await?;
     file.rewind().map_err(TaskError::operation)?;
     Ok(file)
-}
-pub(crate) fn local_mac_target(root: &Path) -> Option<&'static Path> {
-    let target = Path::new("/Volumes/Outside/cargo-target");
-    (cfg!(target_os = "macos") && (root.starts_with("/Volumes/Outside") || target.is_dir()))
-        .then_some(target)
-}
-
-pub(crate) fn verify_local_target(root: &Path, resolved: &Path) -> TaskResult {
-    if let Some(expected) = local_mac_target(root) {
-        if !expected.is_dir() {
-            return Err(TaskError::operation(
-                "The shared local Cargo target is unavailable",
-            ));
-        }
-        if resolved != expected {
-            return Err(TaskError::operation(format!(
-                "Local Cargo builds use {}. Cargo resolves {}. Remove target overrides.",
-                expected.display(),
-                resolved.display(),
-            )));
-        }
-    }
-    Ok(())
 }
 
 /// Read Cargo's effective target directory without resolving dependencies.
@@ -420,7 +397,6 @@ impl Workspace {
         let meta: Metadata =
             serde_json::from_reader(BufReader::new(file)).map_err(TaskError::operation)?;
         let target_directory = meta.target_directory.clone();
-        verify_local_target(&root, &target_directory)?;
         let mut packages = meta.workspace_packages()?;
         let policy: Policy = toml::from_str(
             &std::fs::read_to_string(root.join("ci/packages.toml"))

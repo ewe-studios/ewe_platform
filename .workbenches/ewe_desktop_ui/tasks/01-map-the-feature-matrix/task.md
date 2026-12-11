@@ -46,7 +46,7 @@ Shared rendering remains available. The rendering platform and the host or serve
 | 10-stack-rust | `.workbenches/ewe_desktop_ui/checks/10-stack-rust/run.sh ewe_ui` | Exit 0 where the host supports the mapped features. Record any required feature arguments and their sources. |
 
 Run the Rust stack check for each relevant workspace package that the matrix identifies.
-Use the assigned checkout and the shared Cargo target.
+Use the assigned checkout. Build into that worktree's `target` directory and set `CARGO_HOME=/Volumes/MacMaster/cargo-home`.
 Record unsupported hosts and missing prerequisites with their evidence.
 
 ## Done when

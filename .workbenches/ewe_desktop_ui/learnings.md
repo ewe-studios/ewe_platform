@@ -459,3 +459,40 @@ A separate target directory plus the shared Cargo cache and `CARGO_NET_OFFLINE=t
 The build script completes, and the two iOS Hello cases pass.
 The shared target still deadlocks. The root cause stays in [issue #1968](https://github.com/ewe-studios/ewe_platform/issues/1968).
 The older Apple file system (HFS+) volume can unmount during a build. A stuck `mount_hfs` cannot be killed. Remount or reboot, then verify the volume.
+
+## Remove the nested Cargo command from the Apple platform build script
+
+The earlier workaround (a separate target directory, the shared Cargo cache, and `CARGO_NET_OFFLINE=true`) only hid the deadlock.
+The root cause stayed: the `gpui_platform_apple` 0.3.0 build script runs `cargo metadata` when no sibling `gpui` checkout exists.
+The parent Cargo process holds the package-cache lock during the build.
+The nested command waits for the same lock, so the build stops and other local Cargo commands wait.
+
+Crates.io has no newer stable release.
+`gpui` 0.3.0 is the latest stable version.
+Version 0.3.0 is the only release of `gpui_platform` and `gpui_platform_apple`.
+A version bump cannot remove the nested call.
+
+The fix vendors the crate in `patches/gpui_platform_apple`.
+The patched build script starts no Cargo command.
+It reads the `gpui` source path from Cargo's environment and the registry layout:
+1. `../gpui` for a source checkout.
+2. `../gpui-<version>` for the registry source of the crate.
+3. `<cargo-home>/registry/src/*/gpui-<version>` for a vendored crate, with `CARGO_HOME` and `HOME/.cargo` as roots.
+
+The build script prints a clear error when it cannot find the source.
+`serde_json` is no longer a build dependency, because the patch does not parse metadata.
+The root `[patch.crates-io]` entry applies the crate only inside this workspace.
+
+The macOS desktop check completes without a lock wait.
+The build log names the local patch path for `gpui_platform_apple`.
+A process sample during the build shows no `cargo metadata` child.
+Remove the patch when upstream publishes a release without the nested call.
+[Issue #1968](https://github.com/ewe-studios/ewe_platform/issues/1968)
+
+The build also needs a trusted mise configuration in this environment.
+Without `MISE_TRUSTED_CONFIG_PATHS` (or `mise trust`), the `protoc` shim fails for `foundation_connectrpc`.
+That failure is separate from issue 1968.
+
+The issue 1968 test build hit the target volume failure.
+The volume returned `SIGBUS` and input/output errors, then `/Volumes/Outside` and `/dev/disk4s1` disappeared.
+Run the non-GUI tests after the owner reconnects the volume or reboots.
