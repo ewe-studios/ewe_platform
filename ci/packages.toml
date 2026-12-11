@@ -987,7 +987,7 @@ runs = [
     "cli provider testing",
     "operator-cli testing",
     "installer",
-    "control deployment-registry-files deployment-registry-db-tests host-registry-db-tests",
+    "control managed-oauth deployment-registry-files deployment-registry-db-tests host-registry-db-tests",
     "cloudflare testing",
     "libkrun libkrun-runner testing",
     # The Docker driver and the nested driver tests (features 10 and 11): the
