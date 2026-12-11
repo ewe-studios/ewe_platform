@@ -233,3 +233,49 @@ async fn ingress_host_requires_its_own_bearer_on_http2() {
     }
     server.graceful_shutdown().expect("clean shutdown");
 }
+
+#[cfg(unix)]
+#[valtron_test(threads = 8)]
+async fn a_private_socket_and_tcp_serve_one_agent() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let dir = tempfile::tempdir().expect("state directory");
+    let socket = dir.path().join("agent.sock");
+    let mut settings = manifest(dir.path());
+    settings["unix_socket"] = json!(socket);
+    let manifest: ServeManifest = serde_json::from_value(settings).expect("service manifest");
+    let ctx = context();
+    let config = manifest
+        .host_config(&|_| Some("fixture".into()), &ctx)
+        .expect("host configuration");
+    let server = NativeHost::start(config, ctx)
+        .await
+        .expect("dual listeners");
+    let addr = server.local_addr();
+    let mode = socket
+        .metadata()
+        .expect("socket metadata")
+        .permissions()
+        .mode();
+    assert_eq!(mode & 0o777, 0o600);
+    let tcp = capabilities(&server).await;
+    let client = pb::agent_service::AgentServiceClient::new(
+        Arc::new(H1Transport::new(
+            HttpClientBuilder::new().unix_socket(&socket).build(),
+        )),
+        server.base_url(),
+        ClientOptions::new().with_connect(),
+    )
+    .expect("Unix socket client");
+    let unix = client
+        .get_capabilities(
+            RpcCtx::background().with_deadline(Duration::from_secs(10)),
+            Request::new(pb::GetCapabilitiesRequest::default()),
+        )
+        .await
+        .expect("Unix capabilities");
+    assert_eq!(unix.msg.models[0].name, tcp.models[0].name);
+    server.graceful_shutdown().expect("clean shutdown");
+    assert!(!socket.exists());
+    assert!(std::net::TcpStream::connect(addr).is_err());
+}

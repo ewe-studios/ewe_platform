@@ -435,3 +435,14 @@ The client destroys the instance and verifies the empty list.
 The registrar exits with code zero, and the test removes its container.
 Task T6 still needs a hosted deployment and a typed call through the Spec 77 container handle.
 The image publication also remains open.
+
+### Container-local agent listeners
+
+One registrar entry starts one agent process on Dark Tower.
+The process listens on its private Unix socket and its container loopback port.
+The isolated container publishes no network ports.
+The client creates an instance through the socket. The network listener lists and destroys that same instance.
+The socket client then receives an empty list. Registrar shutdown removes the socket and exits successfully.
+The library regression confirms that the network port closes after shutdown.
+The five service-manifest tests and focused strict lint pass on Linux.
+[Listener issue](https://github.com/ewe-studios/ewe_platform/issues/1924)
