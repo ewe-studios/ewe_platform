@@ -286,6 +286,7 @@ where
         Some(modules) => {
             let archive = modules_archive.ok_or(PresetDeploymentError::MissingModules)?;
             let upload = stage_preset_upload(
+                ctx,
                 archive,
                 staging,
                 modules.sha256.clone(),
@@ -309,32 +310,79 @@ where
         .map_err(|error| PresetDeploymentError::Deployment(Box::new(error)))
 }
 
+/// Turn the preset modules archive into the prepared Worker upload.
+///
+/// The archive and the staging directory use the injected native filesystem.
+/// The extraction target is a bounded staging artifact, so it can hold the
+/// verified upload in memory up to the configured limit.
 async fn stage_preset_upload(
+    ctx: &Ctx,
     archive: &Path,
     staging: &Path,
     expected_sha256: String,
     maximum: u64,
 ) -> Result<PathBuf, PresetDeploymentError> {
-    let archive = archive.to_path_buf();
-    let upload = staging.join("worker.multipart");
-    let output = upload.clone();
-    let (source, target) = blocking::unblock(move || {
-        if !std::fs::symlink_metadata(&archive)?.is_file() {
-            return Err(std::io::Error::other(
-                "the preset modules archive must be a regular file",
-            ));
-        }
-        Ok::<_, std::io::Error>((
-            std::fs::File::open(&archive)?,
-            std::fs::File::create(&output)?,
-        ))
-    })
-    .await
-    .map_err(PresetDeploymentError::Artifact)?;
-    extract_worker_upload(source, target, maximum, expected_sha256)
+    let files = ctx
+        .get::<NativeFs>()
+        .ok_or_else(|| artifact_error("the sandbox host is not configured"))?;
+    let parent = archive
+        .parent()
+        .filter(|path| !path.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let leaf = archive
+        .file_name()
+        .and_then(std::ffi::OsStr::to_str)
+        .ok_or_else(|| artifact_error("the preset modules archive has no file name"))?;
+    let source_root = files
+        .scope_directory_async(parent.to_path_buf())
+        .await
+        .map_err(artifact_error)?;
+    let source = source_root
+        .open_async(format!("/{leaf}"), OpenMode::Read)
+        .await
+        .map_err(artifact_error)?;
+    if source
+        .metadata_async()
+        .await
+        .map_err(artifact_error)?
+        .file_type
+        != VfsFileType::Regular
+    {
+        return Err(artifact_error(
+            "the preset modules archive must be a regular file",
+        ));
+    }
+    let upload = extract_worker_upload(source.into_reader(), Vec::new(), maximum, expected_sha256)
         .await
         .map_err(PresetDeploymentError::Artifact)?;
-    Ok(upload)
+    let staging_root = files
+        .scope_directory_async(staging.to_path_buf())
+        .await
+        .map_err(artifact_error)?;
+    let output = staging_root
+        .create_async("/worker.multipart".to_string(), 0o600)
+        .await
+        .map_err(artifact_error)?;
+    let mut offset = 0;
+    while offset < upload.len() {
+        let written = output
+            .write_at_async(upload[offset..].to_vec(), offset as u64)
+            .await
+            .map_err(artifact_error)?;
+        if written == 0 || written > upload.len() - offset {
+            return Err(artifact_error(
+                "the preset modules upload stopped before its end",
+            ));
+        }
+        offset += written;
+    }
+    output.sync_data_async().await.map_err(artifact_error)?;
+    drop(output);
+    Ok(staging.join("worker.multipart"))
+}
+
+fn artifact_error(error: impl std::fmt::Display) -> PresetDeploymentError {
+    PresetDeploymentError::Artifact(std::io::Error::other(error.to_string()))
 }
 
 struct CloudflareProjectAuthority<'a> {
