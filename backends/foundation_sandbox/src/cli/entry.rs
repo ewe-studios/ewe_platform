@@ -141,11 +141,11 @@ fn run_with(runtime: Runtime) -> i32 {
     };
     #[cfg(feature = "installer")]
     if let Some(args) = matches.subcommand_matches("install") {
-        return host_command(HostCommand::Install(args.clone()), runtime);
+        return host_command(HostCommand::Install(args.clone()), &runtime);
     }
     #[cfg(feature = "deploy-cloudflare-cli")]
     if let Some(args) = matches.subcommand_matches("deploy") {
-        return host_command(HostCommand::Deploy(args.clone()), runtime);
+        return host_command(HostCommand::Deploy(args.clone()), &runtime);
     }
     let cli = Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
     #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
@@ -159,7 +159,7 @@ fn run_with(runtime: Runtime) -> i32 {
             i32::from(crate::cli::address_reporter::run(args) != std::process::ExitCode::SUCCESS)
         }
         #[cfg(feature = "control")]
-        Role::Host(command) => host_command(HostCommand::Sandbox(command), runtime),
+        Role::Host(command) => host_command(HostCommand::Sandbox(command), &runtime),
         #[cfg(all(feature = "slave", target_os = "linux"))]
         Role::Slave(args) => run_process(args),
         #[cfg(all(
@@ -235,7 +235,7 @@ enum HostCommand {
 }
 
 #[cfg(feature = "control")]
-fn host_command(command: HostCommand, runtime: Runtime) -> i32 {
+fn host_command(command: HostCommand, runtime: &Runtime) -> i32 {
     #[cfg(not(all(feature = "firecracker", target_os = "linux")))]
     let _ = runtime;
 
@@ -269,7 +269,7 @@ fn host_command(command: HostCommand, runtime: Runtime) -> i32 {
     ctx.store(native_fs);
     let config = HostConfig::discover(&fs, |name| std::env::var(name).ok(), directory);
     #[cfg(all(feature = "firecracker", target_os = "linux"))]
-    let config = if let Some(entry) = runtime.monitor {
+    let config = if let Some(entry) = runtime.monitor.clone() {
         let mut config = config;
         #[cfg(feature = "libkrun-runner")]
         if cfg!(target_feature = "crt-static") {
@@ -298,11 +298,11 @@ fn host_command(command: HostCommand, runtime: Runtime) -> i32 {
         config
     };
     #[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
-    if let Some(transport) = runtime.local_transport {
+    if let Some(transport) = runtime.local_transport.clone() {
         ctx.store(transport);
     }
     #[cfg(feature = "deploy-cloudflare-cli")]
-    if let Some(selection) = runtime.personal_selection {
+    if let Some(selection) = runtime.personal_selection.clone() {
         ctx.store(selection);
     }
     ctx.store(SandboxHost::native(config));
