@@ -160,6 +160,37 @@ impl Settings {
         Ok(())
     }
 
+    fn validate_powerset(
+        &self,
+        name: &str,
+        available: Option<&BTreeSet<String>>,
+    ) -> Result<(), TaskError> {
+        let invalid_exclusion = self.powerset_exclude.iter().find(|feature| {
+            self.skip.is_none()
+                && (feature.is_empty() || available.is_some_and(|names| !names.contains(*feature)))
+        });
+        if let Some(feature) = invalid_exclusion {
+            return Err(TaskError::operation(format!(
+                "{name}: powerset-exclude names undefined feature {feature:?}"
+            )));
+        }
+        if self.powerset_depth == Some(0) {
+            return Err(TaskError::operation(format!(
+                "{name}: powerset-depth must be a positive integer"
+            )));
+        }
+        if let Some(step) = self
+            .powerset_steps
+            .iter()
+            .find(|step| !matches!(step.as_str(), "build" | "clippy" | "test"))
+        {
+            return Err(TaskError::operation(format!(
+                "{name}: powerset-steps names unknown step {step:?}"
+            )));
+        }
+        Ok(())
+    }
+
     #[must_use]
     pub fn platform_runs(&self, platform: &str) -> Option<&[String]> {
         match platform {
@@ -297,29 +328,7 @@ impl Policy {
             .map_err(TaskError::operation)?;
         s.validate_modes(name)?;
         s.validate_desktop_tests(name, available)?;
-        let invalid_exclusion = s.powerset_exclude.iter().find(|feature| {
-            s.skip.is_none()
-                && (feature.is_empty() || available.is_some_and(|names| !names.contains(*feature)))
-        });
-        if let Some(feature) = invalid_exclusion {
-            return Err(TaskError::operation(format!(
-                "{name}: powerset-exclude names undefined feature {feature:?}"
-            )));
-        }
-        if s.powerset_depth == Some(0) {
-            return Err(TaskError::operation(format!(
-                "{name}: powerset-depth must be a positive integer"
-            )));
-        }
-        if let Some(step) = s
-            .powerset_steps
-            .iter()
-            .find(|step| !matches!(step.as_str(), "build" | "clippy" | "test"))
-        {
-            return Err(TaskError::operation(format!(
-                "{name}: powerset-steps names unknown step {step:?}"
-            )));
-        }
+        s.validate_powerset(name, available)?;
         if s.runs.is_empty() {
             s.runs.push(String::new());
         }

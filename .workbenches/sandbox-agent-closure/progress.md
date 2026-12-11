@@ -167,6 +167,8 @@ Live Google Cloud verification of this candidate remains pending.
 
 The `powerset-depth` setting bounds the Cargo Hack combination list.
 `foundation_sandbox` uses `powerset = true` with depth one and keeps its named profiles.
+The depth-one powerset applies to the Clippy step only; the named runs keep the test coverage.
 The sandbox Clippy step passes in the CI image with a 16 GB memory cap on Dark Tower.
-The plan and the two powerset depth tests pass on Dark Tower.
+The plan and the four powerset tests pass on Dark Tower.
+[Pull request 1981](https://github.com/ewe-studios/ewe_platform/pull/1981)
 The hosted Linux package job remains the final proof.
