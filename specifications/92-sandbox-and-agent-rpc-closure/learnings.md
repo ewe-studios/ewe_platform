@@ -1455,3 +1455,7 @@ Draining the socket masked those bytes and waited three seconds on a complete re
 The chunk reader now consumes the delimiters, and a complete response can return directly to the pool.
 The client drives streaming request input while the transport sends it.
 The server uses elapsed time when it waits for the first body byte.
+
+The Windows launcher called an undefined disk check when it found existing storage.
+The launcher moved the original guest disk to backup and started a fresh installation.
+The QEMU image provides `hasDisk`. All three checks now use this function.

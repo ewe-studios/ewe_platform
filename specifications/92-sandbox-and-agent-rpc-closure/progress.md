@@ -2259,3 +2259,7 @@ The consolidated source also passed the lifecycle check and 82 chunked transfer 
 See [issue 1902](https://github.com/ewe-studios/ewe_platform/issues/1902).
 
 A separate test of delayed module uploads remains open in [issue 1926](https://github.com/ewe-studios/ewe_platform/issues/1926).
+
+The Windows base image uses the disk check from its pinned QEMU image.
+The published repair has digest `sha256:083fb8867a78bed2663940d6f9f69b7975326a6be3a734b1e6157a645119f9e0`.
+Dark Tower kept its provisioned guest and Secure Shell identity across two restarts with the repaired launcher.
