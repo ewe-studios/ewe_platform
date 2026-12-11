@@ -289,7 +289,9 @@ proptest = { version = "1.12" }
 # Cargo can then pair bindgen's syn 2 with prettyplease 0.3, which uses syn 3.
 # The `prettyplease::unparse` call then receives a syn 3 `File` from a syn 2
 # `parse_quote!`. The crate fails to compile (`syn::File: ParseQuote`).
-# The default formatter is rustfmt. We do not use the prettyplease formatter.
+# The default formatter is rustfmt. The generated-code fallback uses
+# prettyplease through the `foundation_openapi` dependency, but bindgen's
+# `prettyplease` default feature stays off.
 # Disable the `prettyplease` default feature, so bindgen compiles with syn 2.
 # Older bindgen edges (0.66/0.69/0.72, through libsql-ffi, turso and v8) still
 # use prettyplease 0.2. Cargo.lock holds that one version.
