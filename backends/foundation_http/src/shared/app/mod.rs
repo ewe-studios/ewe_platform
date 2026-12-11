@@ -10,13 +10,13 @@
 //! `ServerApp` protocol selector and the `H1App`/`H2App`/`H3App` aliases live
 //! in [`crate::native::app`], because their handler traits use native-only I/O.
 
-use std::sync::{Arc, RwLock};
+use std::sync::Arc;
 
 use foundation_context::Ctx;
 use foundation_netio::shared::http::SimpleMethod;
 
 use crate::shared::middleware::RequestMiddleware;
-use crate::shared::router::{Router, SharedRouter};
+use crate::shared::router::{RouterHandle, SharedRouter};
 use crate::shared::serve::ServeWriterFactory;
 
 /// Top-level HTTP application builder, generic over handler type `S`.
@@ -165,7 +165,7 @@ impl<S> HttpApp<S> {
 
     /// Clone the live route table used for request dispatch.
     #[must_use]
-    pub fn router(&self) -> Arc<RwLock<Router<S>>> {
+    pub fn router(&self) -> RouterHandle<S> {
         self.router.handle()
     }
 

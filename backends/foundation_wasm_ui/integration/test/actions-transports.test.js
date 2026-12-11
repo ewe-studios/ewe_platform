@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {ChunkedTransport, FetchTransport} from "../../runtimes/foundation-wasm-ui.js";
 import {FetchActionTransport, WasmActionTransport, WebSocketActionTransport} from "../../runtimes/foundation-ui-actions.js";
 
 test("fetch reads split prefixes and frames, including multiple frames per chunk", async () => {
@@ -73,4 +74,38 @@ test("wasm calls complete in reverse order, free late replies and support slot z
   await assert.rejects(pending, /closed/);
   finish(calls.at(-1), 2n, 7);
   assert.equal(slots.size, 0);
+});
+
+test("mount-data requests its view format and labels JSON bodies", async () => {
+  const requests = [];
+  const fetchFn = (url, init) => {
+    requests.push({url, ...init});
+    return new Response("<p>ready</p>", {headers: {"content-type": "text/html"}});
+  };
+  await new FetchTransport({fetchFn, protocol: "html"}).send("/data", "POST", {page: 2});
+  assert.equal(requests[0].headers.get("accept"), "text/html");
+  assert.equal(requests[0].headers.get("content-type"), "application/json");
+  assert.equal(requests[0].body, '{"page":2}');
+  await new FetchTransport({
+    fetchFn, protocol: "html", headers: {"Accept": "application/vnd.ewe.frame"}
+  }).send("/data", "GET");
+  assert.equal(requests[1].headers.get("accept"), "application/vnd.ewe.frame");
+  assert.equal(requests[1].headers.get("content-type"), null);
+  assert.equal(requests[1].body, undefined);
+});
+
+test("a chunked frame stream requests the stream media type", async () => {
+  let expired = false;
+  const transport = new ChunkedTransport({
+    protocol: "frame",
+    onExpired: () => { expired = true; },
+    fetchFn(_url, {headers, body}) {
+      assert.equal(headers.get("accept"), "application/primal-frame");
+      assert.equal(headers.get("content-type"), "application/json");
+      assert.equal(body, '{"stream":2}');
+      return new Response(null, {status: 410});
+    },
+  });
+  await transport.connect("/live", {stream: 2}, () => assert.fail("an expired stream sent data"));
+  assert.equal(expired, true);
 });

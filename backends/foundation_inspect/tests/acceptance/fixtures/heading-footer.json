@@ -1,0 +1,107 @@
+{
+  "snapshot": {
+    "version": 1,
+    "surface": "browser",
+    "target": "heading-footer.html",
+    "document": "fixture-document",
+    "headings": [
+      {
+        "identity": "first",
+        "level": 2,
+        "text": "Product",
+        "footer": null
+      },
+      {
+        "identity": "footer-first",
+        "level": 4,
+        "text": "Entrance",
+        "footer": "footer-one"
+      },
+      {
+        "identity": "footer-second",
+        "level": 6,
+        "text": "Details",
+        "footer": "footer-one"
+      },
+      {
+        "identity": "content",
+        "level": 2,
+        "text": "Plans",
+        "footer": null
+      },
+      {
+        "identity": "footer-two-first",
+        "level": 3,
+        "text": "Other entrance",
+        "footer": "footer-two"
+      },
+      {
+        "identity": "footer-two-second",
+        "level": 5,
+        "text": "Other details",
+        "footer": "footer-two"
+      },
+      {
+        "identity": "content-two",
+        "level": 3,
+        "text": "Policies",
+        "footer": null
+      },
+      {
+        "identity": "content-last",
+        "level": 5,
+        "text": "Terms",
+        "footer": null
+      }
+    ],
+    "notes": []
+  },
+  "expected": {
+    "check": "skipped-heading",
+    "surface": "browser",
+    "target": "heading-footer.html",
+    "status": "fail",
+    "severity": "warning",
+    "findings": [
+      {
+        "check": "skipped-heading",
+        "severity": "warning",
+        "message": "<h4> \"Entrance\" followed by <h6> \"Details\" (missing h5)",
+        "selector": "h6",
+        "target_identity": "footer-second",
+        "file": null,
+        "line": 0,
+        "snippet": "Details",
+        "values": {
+          "prevLevel": 4,
+          "level": 6,
+          "missingLevel": 5
+        },
+        "advisory": false
+      },
+      {
+        "check": "skipped-heading",
+        "severity": "warning",
+        "message": "<h3> \"Policies\" followed by <h5> \"Terms\" (missing h4)",
+        "selector": "h5",
+        "target_identity": "content-last",
+        "file": null,
+        "line": 0,
+        "snippet": "Terms",
+        "values": {
+          "prevLevel": 3,
+          "level": 5,
+          "missingLevel": 4
+        },
+        "advisory": false
+      }
+    ],
+    "inputs": {
+      "heading_count": 8
+    },
+    "evidence": {
+      "document": "fixture-document"
+    },
+    "notes": []
+  }
+}

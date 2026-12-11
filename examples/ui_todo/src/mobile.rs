@@ -7,6 +7,7 @@ use foundation_ui_runtime::action::Origin;
 use std::sync::Arc;
 
 /// Returns the optional native theme from the shared Rust application.
+#[must_use]
 #[uniffi::export]
 pub fn todo_theme_manifest() -> String {
     crate::todo_theme().native_manifest()

@@ -1,9 +1,10 @@
 //! Geometry types (spec-43 phase-1).
 
+use serde::Deserialize;
 use serde_json::Value;
 
 /// An axis-aligned rectangle in CSS pixels (viewport coordinates).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 pub struct Rect {
     /// Left edge.
     pub x: f64,

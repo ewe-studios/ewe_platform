@@ -29,7 +29,7 @@ mod vm_host;
 
 #[derive(Args)]
 struct Options {
-    #[arg(long,value_parser=["fmt","build","clippy","test","wasm"])]
+    #[arg(long,value_parser=["fmt","build","clippy","test","desktop-test","wasm"])]
     step: Vec<String>,
     #[arg(long)]
     profile: Option<String>,
@@ -393,7 +393,7 @@ async fn execute(ctx: TaskContext, names: Vec<String>, options: Options, many: b
             }
         }
         if !reports.is_empty() {
-            failures.push((name, reports));
+            failures.push((name.as_str(), reports));
         }
     }
     if many {
@@ -403,12 +403,16 @@ async fn execute(ctx: TaskContext, names: Vec<String>, options: Options, many: b
             failures.len()
         );
     }
+    report_failures(failures, many)
+}
+
+fn report_failures(failures: Vec<(&str, Vec<Report>)>, many: bool) -> TaskResult {
     if failures.is_empty() {
         return Ok(());
     }
     let mut names = Vec::new();
     for (name, reports) in failures {
-        names.push(name.as_str());
+        names.push(name);
         if many {
             for (note, lines) in reports {
                 eprintln!("{note}");
@@ -484,7 +488,7 @@ impl PackageRun<'_> {
             )?;
             if prepare_browser
                 && !commands.is_empty()
-                && matches!(step.as_str(), "build" | "clippy" | "test")
+                && matches!(step.as_str(), "build" | "clippy" | "test" | "desktop-test")
             {
                 let pkg = &self.ws.packages[self.name];
                 let entry = recipes::prepare_browser(

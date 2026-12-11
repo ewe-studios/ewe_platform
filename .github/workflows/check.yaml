@@ -99,6 +99,7 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       count: ${{ steps.plan.outputs.count }}
+      desktop-packages: ${{ steps.plan.outputs.desktop-packages }}
       # Every selected package that is not opted out of macOS in ci/packages.toml.
       macos-matrix: ${{ steps.plan.outputs.macos-matrix }}
       macos-count: ${{ steps.plan.outputs.macos-count }}
@@ -161,6 +162,92 @@ jobs:
 
       - name: Check the nested lockfiles
         run: cargo run --locked --profile uat -p foundation_ci -- check-lockfiles
+
+  image-cuda:
+    name: CI image (CUDA)
+    needs: plan
+    if: contains(fromJSON(needs.plan.outputs.matrix).include.*.package, 'foundation_ai')
+    uses: ./.github/workflows/platform-images.yaml
+    with:
+      config: ci/ewe-platform-image/config.toml
+      flavor: cuda
+      free-disk: true
+    secrets:
+      registry-password: ${{ secrets.DOCKERHUB_EWESTUDIO_TOKEN }}
+
+  foundation-ai-cuda:
+    name: foundation_ai (CUDA)
+    needs: image-cuda
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      IMAGE: ${{ needs.image-cuda.outputs.image-ref }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.4.0
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      - name: Fetch the pull request base
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags --depth=1 origin "$CI_BASE_SHA"
+
+      - name: Free runner disk
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo docker image prune --all --force
+
+      - name: Log in to Docker Hub
+        if: needs.image-cuda.outputs.registry-username != ''
+        uses: docker/login-action@v4.8.0
+        with:
+          username: ${{ needs.image-cuda.outputs.registry-username }}
+          password: ${{ secrets.DOCKERHUB_EWESTUDIO_TOKEN }}
+
+      - name: Download the image artifact
+        if: needs.image-cuda.outputs.image-source == 'artifact'
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.image-cuda.outputs.artifact-name }}
+          path: ${{ runner.temp }}/cuda-image
+
+      - name: Load the image
+        env:
+          IMAGE_SOURCE: ${{ needs.image-cuda.outputs.image-source }}
+        run: |
+          if [ "$IMAGE_SOURCE" = artifact ]; then
+            docker load --input "$RUNNER_TEMP/cuda-image/image.tar"
+            rm "$RUNNER_TEMP/cuda-image/image.tar"
+          else
+            docker pull "$IMAGE"
+          fi
+
+      - name: Build and lint the CUDA profiles
+        # The hosted runner has no GPU. Link the test binaries to check both
+        # backends. Pin one CUDA architecture so the build needs no device probe.
+        run: |
+          docker run --rm --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" --workdir "$GITHUB_WORKSPACE" \
+            --env CI_BASE_SHA --env GITHUB_ACTIONS --env CARGO_TERM_COLOR --env CARGO_INCREMENTAL \
+            --env CARGO_PROFILE_UAT_DEBUG --env CI_PROFILE \
+            --env CUDA_COMPUTE_CAP=89 --env CMAKE_CUDA_ARCHITECTURES=89-real \
+            "$IMAGE" bash -euo pipefail -c '
+              git config --global --add safe.directory "$PWD"
+              cargo run --locked --profile "$CI_PROFILE" -p foundation_ci -- link-submodules
+              if [ -n "${CI_BASE_SHA:-}" ]; then
+                affected=$(cargo run --locked --profile "$CI_PROFILE" -p foundation_ci -- affected --base "$CI_BASE_SHA" --json)
+                selected=$(printf "%s\n" "$affected" | python3 -c "import json, sys; print(int(\"foundation_ai\" in json.load(sys.stdin)[\"affected\"]))")
+                if [ "$selected" = 0 ]; then
+                  echo "The pull request does not affect foundation_ai"
+                  exit 0
+                fi
+              fi
+              nvcc --version
+              cargo clippy --locked --profile "$CI_PROFILE" -p foundation_ai --all-targets --features testing,cuda,candle-cuda
+              cargo test --locked --profile "$CI_PROFILE" -p foundation_ai --no-run --features testing,cuda,candle-cuda
+              cargo check --locked --profile "$CI_PROFILE" -p foundation_ai --all-targets --features testing,cuda_static
+            '
 
   package:
     name: ${{ matrix.package }}
@@ -660,42 +747,8 @@ jobs:
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
 
       - name: Install the pinned protoc
-        # The build script of foundation_ai_agentrpc runs protoc. The Linux CI
-        # image pins 36.2 (ci/platform-images/mise/mise.toml). The hosted
-        # macOS and Windows runners have no protoc, so the build failed there
-        # (#599). The asset and the checksum are the same as in mise.lock.
         shell: bash
-        run: |
-          version=36.2
-          case "$(uname -s)-$(uname -m)" in
-            Darwin-arm64)  asset="osx-aarch_64"; sha="9cd98a532c5c5e0c4161314de0225de27e4c8a323917b6ea7b1b714d3ae23466" ;;
-            Darwin-x86_64) asset="osx-x86_64"; sha="228cc7add4616cc14ca5e80dee83209d44449a7aee95a914ae748fa374efb078" ;;
-            MINGW*-x86_64) asset="win64"; sha="f0c128dc0d8492eceece83bb459a4c0e316764b929ffbf1aa416357fd644edd3" ;;
-            *)
-              echo "::error::no pinned protoc $version asset for $(uname -s)-$(uname -m)"
-              exit 1
-              ;;
-          esac
-          # cygpath -m gives a path that both bash and the native Windows
-          # Python read.
-          if command -v cygpath >/dev/null 2>&1; then
-            dir="$(cygpath -m "$RUNNER_TEMP")/protoc-$version"
-          else
-            dir="$RUNNER_TEMP/protoc-$version"
-          fi
-          mkdir -p "$dir"
-          curl -sSL -o "$dir/protoc.zip" "https://github.com/protocolbuffers/protobuf/releases/download/v$version/protoc-$version-$asset.zip"
-          if command -v sha256sum >/dev/null 2>&1; then
-            echo "$sha  $dir/protoc.zip" | sha256sum -c -
-          else
-            echo "$sha  $dir/protoc.zip" | shasum -a 256 -c -
-          fi
-          python=$(command -v python3 || command -v python)
-          "$python" -I -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$dir/protoc.zip" "$dir"
-          # A zip file does not record the executable bit.
-          chmod +x "$dir"/bin/protoc*
-          "$dir/bin/protoc" --version
-          echo "$dir/bin" >> "$GITHUB_PATH"
+        run: bash ci/install-pinned-protoc.sh
 
       - name: Install the wasm32 target
         # The owned browser suite builds a wasm module (spec 88 T8). The
@@ -759,8 +812,8 @@ jobs:
           cargo check --locked --profile uat -p foundation_ui_native --lib --target aarch64-apple-ios
 
       - name: test
-        # On a macOS host, ci.py runs only the test step, with the macOS runs.
-        run: cargo run --locked --profile uat -p foundation_ci -- run-many --step test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }} ${{ matrix.packages }}
+        # Run the package's macOS tests and its registered desktop suites.
+        run: cargo run --locked --profile uat -p foundation_ci -- run-many --step test --step desktop-test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }} ${{ matrix.packages }}
 
       - name: Install the wasm group tools
         # The `examples` and `sandbox_worker` shards run their recipe build and
@@ -883,42 +936,8 @@ jobs:
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
 
       - name: Install the pinned protoc
-        # The build script of foundation_ai_agentrpc runs protoc. The Linux CI
-        # image pins 36.2 (ci/platform-images/mise/mise.toml). The hosted
-        # macOS and Windows runners have no protoc, so the build failed there
-        # (#599). The asset and the checksum are the same as in mise.lock.
         shell: bash
-        run: |
-          version=36.2
-          case "$(uname -s)-$(uname -m)" in
-            Darwin-arm64)  asset="osx-aarch_64"; sha="9cd98a532c5c5e0c4161314de0225de27e4c8a323917b6ea7b1b714d3ae23466" ;;
-            Darwin-x86_64) asset="osx-x86_64"; sha="228cc7add4616cc14ca5e80dee83209d44449a7aee95a914ae748fa374efb078" ;;
-            MINGW*-x86_64) asset="win64"; sha="f0c128dc0d8492eceece83bb459a4c0e316764b929ffbf1aa416357fd644edd3" ;;
-            *)
-              echo "::error::no pinned protoc $version asset for $(uname -s)-$(uname -m)"
-              exit 1
-              ;;
-          esac
-          # cygpath -m gives a path that both bash and the native Windows
-          # Python read.
-          if command -v cygpath >/dev/null 2>&1; then
-            dir="$(cygpath -m "$RUNNER_TEMP")/protoc-$version"
-          else
-            dir="$RUNNER_TEMP/protoc-$version"
-          fi
-          mkdir -p "$dir"
-          curl -sSL -o "$dir/protoc.zip" "https://github.com/protocolbuffers/protobuf/releases/download/v$version/protoc-$version-$asset.zip"
-          if command -v sha256sum >/dev/null 2>&1; then
-            echo "$sha  $dir/protoc.zip" | sha256sum -c -
-          else
-            echo "$sha  $dir/protoc.zip" | shasum -a 256 -c -
-          fi
-          python=$(command -v python3 || command -v python)
-          "$python" -I -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$dir/protoc.zip" "$dir"
-          # A zip file does not record the executable bit.
-          chmod +x "$dir"/bin/protoc*
-          "$dir/bin/protoc" --version
-          echo "$dir/bin" >> "$GITHUB_PATH"
+        run: bash ci/install-pinned-protoc.sh
 
       - name: Install the Todo WebAssembly target
         if: contains(format(' {0} ', matrix.packages), ' ui_todo ')
@@ -937,8 +956,74 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: test
-        # On a Windows host, ci.py runs only the test step, with the Windows runs.
-        run: cargo run --locked --profile uat -p foundation_ci -- run-many --step test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }} ${{ matrix.packages }}
+        # Run the package's Windows tests and its registered desktop suites.
+        run: cargo run --locked --profile uat -p foundation_ci -- run-many --step test --step desktop-test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }} ${{ matrix.packages }}
+
+  desktop-linux:
+    name: Desktop tests (Linux X11 and Wayland)
+    needs: plan
+    if: needs.plan.outputs.desktop-packages != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4.4.0
+        with:
+          fetch-depth: 1
+          submodules: false
+
+      - name: Fetch the pull request base
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags --depth=1 origin "$CI_BASE_SHA"
+
+      - name: Install the pinned toolchain
+        run: |
+          toolchain=$(python3 -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])")
+          if ! rustup toolchain list | grep -q "^${toolchain}"; then
+            rustup toolchain install "$toolchain" --profile minimal --no-self-update
+          fi
+          echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
+
+      - name: Install the pinned protoc
+        shell: bash
+        run: bash ci/install-pinned-protoc.sh
+
+      - name: Install the display and observation tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            at-spi2-core clang cmake dbus-x11 fonts-dejavu-core grim imagemagick \
+            libasound2-dev libclang-dev libfontconfig-dev libglib2.0-bin libglib2.0-dev libssl-dev libudev-dev \
+            libva-dev libvulkan-dev libwayland-dev libx11-xcb-dev libxcb1-dev libxcb-cursor-dev \
+            libxcb-randr0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-x11-dev \
+            lld mesa-vulkan-drivers openbox pkg-config sway x11-utils xauth xvfb
+
+      - name: Cache cargo registry and target dir
+        uses: Swatinem/rust-cache@v2.9.2
+        with:
+          key: desktop-linux
+          cache-bin: "false"
+          save-if: ${{ github.ref == 'refs/heads/master' }}
+
+      - name: Run desktop tests in both display sessions
+        shell: bash
+        env:
+          DESKTOP_PACKAGES: ${{ needs.plan.outputs.desktop-packages }}
+        run: |
+          read -r -a packages <<< "$DESKTOP_PACKAGES"
+          options=()
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            options+=(--if-affected)
+          fi
+          result=0
+          for display in x11 wayland; do
+            echo "::group::$display desktop tests"
+            bash ci/run-desktop-linux.sh "$display" \
+              cargo run --locked --profile "$CI_PROFILE" -p foundation_ci -- \
+              run-many --step desktop-test "${options[@]}" "${packages[@]}" || result=1
+            echo "::endgroup::"
+          done
+          exit "$result"
 
   durable-conformance:
     name: Durable conformance
@@ -1143,7 +1228,7 @@ jobs:
   # every selected package passed, or when no package needed testing.
   checks-passed:
     name: Checks passed
-    needs: [image, plan, package, package-artifact, windows, macos-test, windows-test, durable-conformance, durable-valtron]
+    needs: [image, plan, image-cuda, foundation-ai-cuda, package, package-artifact, windows, macos-test, windows-test, desktop-linux, durable-conformance, durable-valtron]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -1151,17 +1236,21 @@ jobs:
         env:
           IMAGE: ${{ needs.image.result }}
           PLAN: ${{ needs.plan.result }}
+          IMAGE_CUDA: ${{ needs.image-cuda.result }}
+          FOUNDATION_AI_CUDA: ${{ needs.foundation-ai-cuda.result }}
           PACKAGES: ${{ needs.package.result }}
           PACKAGES_ARTIFACT: ${{ needs.package-artifact.result }}
           WINDOWS: ${{ needs.windows.result }}
           MACOS_TESTS: ${{ needs.macos-test.result }}
           WINDOWS_TESTS: ${{ needs.windows-test.result }}
+          DESKTOP_LINUX: ${{ needs.desktop-linux.result }}
           DURABLE: ${{ needs.durable-conformance.result }}
           DURABLE_VALTRON: ${{ needs.durable-valtron.result }}
         run: |
-          echo "image: $IMAGE, plan: $PLAN, packages: $PACKAGES, packages (image artifact): $PACKAGES_ARTIFACT, windows: $WINDOWS, macOS tests: $MACOS_TESTS, Windows tests: $WINDOWS_TESTS, durable conformance: $DURABLE, durable valtron: $DURABLE_VALTRON"
+          echo "image: $IMAGE, plan: $PLAN, packages: $PACKAGES, packages (image artifact): $PACKAGES_ARTIFACT, windows: $WINDOWS, macOS tests: $MACOS_TESTS, Windows tests: $WINDOWS_TESTS, Linux desktop tests: $DESKTOP_LINUX, durable conformance: $DURABLE, durable valtron: $DURABLE_VALTRON"
+          echo "CUDA image: $IMAGE_CUDA, foundation_ai CUDA checks: $FOUNDATION_AI_CUDA"
           if [ "$IMAGE" != "success" ] || [ "$PLAN" != "success" ]; then exit 1; fi
-          for result in "$PACKAGES" "$PACKAGES_ARTIFACT" "$WINDOWS" "$MACOS_TESTS" "$WINDOWS_TESTS" "$DURABLE" "$DURABLE_VALTRON"; do
+          for result in "$IMAGE_CUDA" "$FOUNDATION_AI_CUDA" "$PACKAGES" "$PACKAGES_ARTIFACT" "$WINDOWS" "$MACOS_TESTS" "$WINDOWS_TESTS" "$DESKTOP_LINUX" "$DURABLE" "$DURABLE_VALTRON"; do
             case "$result" in
               success|skipped) ;;
               *) exit 1 ;;
@@ -1297,42 +1386,8 @@ jobs:
           mise run toolchain:android-build
 
       - name: Install the pinned protoc
-        # The build script of foundation_ai_agentrpc runs protoc. The Linux CI
-        # image pins 36.2 (ci/platform-images/mise/mise.toml). The hosted
-        # macOS and Windows runners have no protoc, so the build failed there
-        # (#599). The asset and the checksum are the same as in mise.lock.
         shell: bash
-        run: |
-          version=36.2
-          case "$(uname -s)-$(uname -m)" in
-            Darwin-arm64)  asset="osx-aarch_64"; sha="9cd98a532c5c5e0c4161314de0225de27e4c8a323917b6ea7b1b714d3ae23466" ;;
-            Darwin-x86_64) asset="osx-x86_64"; sha="228cc7add4616cc14ca5e80dee83209d44449a7aee95a914ae748fa374efb078" ;;
-            MINGW*-x86_64) asset="win64"; sha="f0c128dc0d8492eceece83bb459a4c0e316764b929ffbf1aa416357fd644edd3" ;;
-            *)
-              echo "::error::no pinned protoc $version asset for $(uname -s)-$(uname -m)"
-              exit 1
-              ;;
-          esac
-          # cygpath -m gives a path that both bash and the native Windows
-          # Python read.
-          if command -v cygpath >/dev/null 2>&1; then
-            dir="$(cygpath -m "$RUNNER_TEMP")/protoc-$version"
-          else
-            dir="$RUNNER_TEMP/protoc-$version"
-          fi
-          mkdir -p "$dir"
-          curl -sSL -o "$dir/protoc.zip" "https://github.com/protocolbuffers/protobuf/releases/download/v$version/protoc-$version-$asset.zip"
-          if command -v sha256sum >/dev/null 2>&1; then
-            echo "$sha  $dir/protoc.zip" | sha256sum -c -
-          else
-            echo "$sha  $dir/protoc.zip" | shasum -a 256 -c -
-          fi
-          python=$(command -v python3 || command -v python)
-          "$python" -I -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" "$dir/protoc.zip" "$dir"
-          # A zip file does not record the executable bit.
-          chmod +x "$dir"/bin/protoc*
-          "$dir/bin/protoc" --version
-          echo "$dir/bin" >> "$GITHUB_PATH"
+        run: bash ci/install-pinned-protoc.sh
 
       - name: Cache
         uses: Swatinem/rust-cache@v2

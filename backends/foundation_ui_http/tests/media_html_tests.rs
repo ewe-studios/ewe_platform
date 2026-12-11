@@ -1,0 +1,390 @@
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
+use foundation_netio::shared::http::{HttpRequestReader, IncomingRequestParts};
+use foundation_ui_http::{http, Html, MediaHtmlRoute, ViewError, ViewRequest};
+use foundation_ui_runtime::{
+    action::{ActionResult, Context, Interaction},
+    html,
+    network::client_hello,
+    view::{index_content, render_index, RenderPlatform},
+};
+use foundation_ui_wire::{read_frame, writer::ClientCaps, PlacementKind, Platform, WireLimits};
+use futures_lite::future::block_on;
+use std::{
+    fmt::Write as _,
+    io::{Cursor, Read},
+    net::{TcpListener, TcpStream},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
+    },
+    time::Duration,
+};
+
+struct Home;
+
+impl RenderPlatform for Home {
+    type State = ();
+    type Input = String;
+    const NAME: &'static str = "home";
+
+    async fn web(&self, ctx: &Context, _: Interaction<()>) -> ActionResult {
+        index_content(ctx, html! { <Text>Common content</Text> }).await
+    }
+
+    async fn desktop(&self, ctx: &Context, _: Interaction<()>) -> ActionResult {
+        index_content(ctx, html! { <Text>Desktop content</Text> }).await
+    }
+}
+
+struct ResultBytes {
+    head: String,
+    body: Vec<u8>,
+}
+
+fn tag(name: &'static str, attrs: &[(&'static str, &'static str)], children: Vec<Html>) -> Html {
+    Html {
+        tag: Some(name.into()),
+        attributes: attrs
+            .iter()
+            .map(|&(key, value)| (key.into(), value.into()))
+            .collect(),
+        children,
+        ..Html::new()
+    }
+}
+
+fn document(view: Html) -> Html {
+    tag(
+        "html",
+        &[("lang", "en-GB")],
+        vec![
+            tag(
+                "head",
+                &[],
+                vec![
+                    tag("title", &[], vec![Html::text("Home & office")]),
+                    tag(
+                        "link",
+                        &[("rel", "stylesheet"), ("href", "/app/main.css?x=1&y=2")],
+                        Vec::new(),
+                    ),
+                ],
+            ),
+            tag(
+                "body",
+                &[],
+                vec![
+                    tag("main", &[("id", "root-view")], vec![view]),
+                    tag(
+                        "script",
+                        &[("type", "module"), ("src", "/app/bootstrap.js")],
+                        Vec::new(),
+                    ),
+                ],
+            ),
+        ],
+    )
+}
+
+fn result(accept: &[&str], platform: Option<Platform>) -> ResultBytes {
+    let route = MediaHtmlRoute::new(|request: ViewRequest| async move {
+        render_index(&Home, &request.render_context())
+            .await
+            .map_err(|error| ViewError::Render(error.to_string()))
+    })
+    .with_document(document);
+    request_route(route, "/", accept, platform)
+}
+
+fn request_route(
+    route: impl http::Serve,
+    target: &str,
+    accept: &[&str],
+    platform: Option<Platform>,
+) -> ResultBytes {
+    let ctx = http::Ctx::host();
+    let mut app: http::shared::app::HttpApp<Arc<dyn http::Serve>> =
+        http::shared::app::HttpApp::with_context(ctx.clone());
+    app.router.at("/", http::get(route)).unwrap();
+    let mut raw_request = format!("GET {target} HTTP/1.1\r\nHost: localhost\r\n");
+    for value in accept {
+        write!(raw_request, "Accept: {value}\r\n").unwrap();
+    }
+    if let Some(platform) = platform {
+        let caps = if platform == Platform::Web {
+            ClientCaps::web_current()
+        } else {
+            ClientCaps::native_current(platform)
+        };
+        let hello = URL_SAFE_NO_PAD.encode(client_hello(&caps));
+        write!(raw_request, "X-Ewe-Hello: {hello}\r\n").unwrap();
+    }
+    raw_request.push_str("\r\n");
+    let reader = HttpRequestReader::simple_tcp_stream(http::SharedByteBufferStream::rwrite(
+        Cursor::new(raw_request.into_bytes()),
+    ));
+    let headers = reader
+        .map(Result::unwrap)
+        .find_map(|part| match part {
+            IncomingRequestParts::Headers(headers) => Some(headers),
+            _ => None,
+        })
+        .unwrap();
+    let request = http::SimpleIncomingRequest::builder()
+        .with_parsed_url(target)
+        .with_preserved_headers()
+        .with_headers(headers)
+        .build()
+        .unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let mut client = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+    client
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    let connection = http::SharedByteBufferStream::rwrite(
+        http::RawStream::from_tcp(listener.accept().unwrap().0).unwrap(),
+    );
+    let handler = app
+        .router()
+        .read()
+        .unwrap()
+        .dispatch(&http::SimpleMethod::GET, "/")
+        .unwrap();
+    assert!(matches!(
+        block_on(
+            handler
+                .serve(ctx, request, connection)
+                .split()
+                .ok()
+                .unwrap()
+        ),
+        http::ServeOutcome::Keep
+    ));
+    let mut bytes = Vec::new();
+    client.read_to_end(&mut bytes).unwrap();
+    let boundary = separator(&bytes, b"\r\n\r\n");
+    let head = String::from_utf8(bytes[..boundary].to_vec()).unwrap();
+    let body = &bytes[boundary + 4..];
+    let body = if head
+        .to_ascii_lowercase()
+        .contains("transfer-encoding: chunked")
+    {
+        chunks(body)
+    } else {
+        body.to_vec()
+    };
+    ResultBytes { head, body }
+}
+
+fn separator(bytes: &[u8], pattern: &[u8]) -> usize {
+    bytes
+        .windows(pattern.len())
+        .position(|window| window == pattern)
+        .unwrap()
+}
+
+fn chunks(mut body: &[u8]) -> Vec<u8> {
+    let mut result = Vec::new();
+    loop {
+        let end = separator(body, b"\r\n");
+        let count = usize::from_str_radix(std::str::from_utf8(&body[..end]).unwrap(), 16).unwrap();
+        if count == 0 {
+            assert_eq!(&body[end + 2..], b"\r\n");
+            return result;
+        }
+        let start = end + 2;
+        result.extend_from_slice(&body[start..start + count]);
+        assert_eq!(&body[start + count..start + count + 2], b"\r\n");
+        body = &body[start + count + 2..];
+    }
+}
+
+#[test]
+fn the_index_selects_one_representation_from_accept() {
+    let frame = "application/vnd.ewe.frame";
+    let html = "text/html";
+    for (accept, expected) in [
+        (vec![], Some(html)),
+        (vec![""], None),
+        (vec!["text/html"], Some(html)),
+        (
+            vec!["text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"],
+            Some(html),
+        ),
+        (vec!["APPLICATION/VND.EWE.FRAME"], Some(frame)),
+        (
+            vec!["text/html;q=0.3, application/vnd.ewe.frame;q=0.8"],
+            Some(frame),
+        ),
+        (vec!["application/*;q=0.2, text/html;q=0.7"], Some(html)),
+        (vec!["*/*"], Some(html)),
+        (vec!["application/*"], Some(frame)),
+        (vec!["application/vnd.ewe.frame, text/html"], Some(html)),
+        (vec!["text/html;q=0", "*/*;q=0.5"], Some(frame)),
+        (vec!["text/html;q=0, application/*;q=0"], None),
+        (vec!["application/json"], None),
+        (vec!["text/html;q=invalid"], None),
+        (vec!["text/html; charset=\"UTF-8\""], Some(html)),
+        (vec!["text/html; charset=iso-8859-1"], None),
+        (
+            vec!["text/html;level=\"other, application/vnd.ewe.frame\""],
+            None,
+        ),
+    ] {
+        let response = result(&accept, None);
+        let headers = response.head.to_ascii_lowercase();
+        assert!(
+            headers.contains("vary: accept, x-ewe-hello"),
+            "{accept:?} {headers}"
+        );
+        let Some(expected) = expected else {
+            assert!(headers.starts_with("http/1.1 406"), "{accept:?} {headers}");
+            assert!(headers.contains("content-length: 0"));
+            assert_eq!(response.body, [] as [u8; 0]);
+            continue;
+        };
+        assert!(headers.starts_with("http/1.1 200"), "{accept:?} {headers}");
+        assert!(
+            headers.contains(&format!("content-type: {expected}")),
+            "{accept:?} {headers}"
+        );
+        if expected == frame {
+            let decoded = read_frame(&response.body, &WireLimits::default()).unwrap();
+            let messages = decoded.kind_as_frame_message().unwrap().messages().unwrap();
+            let place = messages.get(0).operation().unwrap().ui_as_place().unwrap();
+            assert_eq!(place.kind(), PlacementKind::FullView);
+        } else {
+            let document = String::from_utf8(response.body).unwrap();
+            assert!(document.starts_with("<!DOCTYPE html><html lang=\"en-GB\">"));
+            assert!(document.contains("<title>Home &amp; office</title>"));
+            assert!(document.contains("href=\"/app/main.css?x=1&amp;y=2\""));
+            assert!(document.contains("src=\"/app/bootstrap.js\""));
+            assert!(document.contains("<main id=\"root-view\">"));
+            assert!(document.contains("Common content"));
+        }
+    }
+}
+
+#[test]
+fn requested_capabilities_select_the_platform_presentation() {
+    for (platform, expected) in [
+        (Platform::Web, "Common content"),
+        (Platform::Ios, "Common content"),
+        (Platform::Android, "Common content"),
+        (Platform::Desktop, "Desktop content"),
+    ] {
+        let response = result(&["application/vnd.ewe.frame"], Some(platform));
+        let decoded = read_frame(&response.body, &WireLimits::default()).unwrap();
+        let messages = decoded.kind_as_frame_message().unwrap().messages().unwrap();
+        let place = messages.get(0).operation().unwrap().ui_as_place().unwrap();
+        let text = place
+            .operations()
+            .unwrap()
+            .iter()
+            .find_map(|op| op.ui_as_set_text())
+            .unwrap();
+        assert_eq!(text.text(), Some(expected));
+    }
+    let response = result(&["text/html"], Some(Platform::Desktop));
+    let document = String::from_utf8(response.body).unwrap();
+    assert!(document.contains("Desktop content"));
+}
+
+struct AlbumId(u32);
+
+struct AlbumState {
+    title: &'static str,
+}
+
+async fn render_album(request: ViewRequest) -> Result<Html, ViewError> {
+    let album = request
+        .request
+        .request_url
+        .queries
+        .as_ref()
+        .and_then(|query| query.get("album"))
+        .and_then(|value| value.parse::<u32>().ok())
+        .map(AlbumId)
+        .ok_or_else(|| ViewError::BadRequest("Missing album identifier".into()))?;
+    let state = match album.0 {
+        7 => AlbumState {
+            title: "Field recordings",
+        },
+        31 => AlbumState {
+            title: "Concert archive",
+        },
+        _ => return Err(ViewError::BadRequest("Unknown album".into())),
+    };
+    Ok(album_view(&album, &state))
+}
+
+fn album_view(album: &AlbumId, state: &AlbumState) -> Html {
+    let caption = format!("Album {}: {}", album.0, state.title);
+    html! { <Text>{caption}</Text> }
+}
+
+#[test]
+fn media_selection_preserves_typed_request_content_with_or_without_a_wrapper() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let render_calls = Arc::clone(&calls);
+    let rejected = request_route(
+        MediaHtmlRoute::new(move |request| {
+            render_calls.fetch_add(1, Ordering::Relaxed);
+            render_album(request)
+        })
+        .with_document(document),
+        "/?album=7",
+        &["application/json"],
+        Some(Platform::Ios),
+    );
+    assert!(rejected.head.starts_with("HTTP/1.1 406"));
+    assert_eq!(rejected.body, [] as [u8; 0]);
+    assert_eq!(calls.load(Ordering::Relaxed), 0);
+
+    for (target, expected) in [
+        ("/?album=7", "Album 7: Field recordings"),
+        ("/?album=31", "Album 31: Concert archive"),
+    ] {
+        let plain = request_route(
+            MediaHtmlRoute::new(render_album),
+            target,
+            &["text/html"],
+            None,
+        );
+        let body = String::from_utf8(plain.body).unwrap();
+        assert!(body.starts_with('<'), "{body}");
+        assert!(
+            !body.contains("<!DOCTYPE") && !body.contains("<main"),
+            "{body}"
+        );
+        assert!(body.contains(expected), "{body}");
+
+        let wrapped = request_route(
+            MediaHtmlRoute::new(render_album).with_document(document),
+            target,
+            &["text/html"],
+            None,
+        );
+        let body = String::from_utf8(wrapped.body).unwrap();
+        assert!(body.starts_with("<!DOCTYPE html><html"));
+        assert!(body.contains("<main id=\"root-view\">"));
+        assert!(body.contains(expected), "{body}");
+
+        let frame = request_route(
+            MediaHtmlRoute::new(render_album).with_document(document),
+            target,
+            &["application/vnd.ewe.frame"],
+            Some(Platform::Ios),
+        );
+        let decoded = read_frame(&frame.body, &WireLimits::default()).unwrap();
+        let messages = decoded.kind_as_frame_message().unwrap().messages().unwrap();
+        let place = messages.get(0).operation().unwrap().ui_as_place().unwrap();
+        let labels: Vec<_> = place
+            .operations()
+            .unwrap()
+            .iter()
+            .filter_map(|operation| operation.ui_as_set_text()?.text())
+            .collect();
+        assert_eq!(labels, [expected]);
+    }
+}

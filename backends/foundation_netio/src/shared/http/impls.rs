@@ -25,6 +25,7 @@ use foundation_core::valtron::{
 };
 use regex::{self, Regex};
 use std::collections::HashSet;
+use std::fmt::Write as _;
 use std::io::Cursor;
 use std::ops::{Deref, DerefMut};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -676,6 +677,34 @@ impl core::fmt::Display for Proto {
 }
 
 pub type SimpleHeaders = BTreeMap<SimpleHeader, Vec<String>>;
+
+/// Splits a header value at separators outside HTTP quoted strings.
+pub fn split_header_values(input: &str, separator: char) -> impl Iterator<Item = &str> {
+    let mut quoted = false;
+    let mut escaped = false;
+    input.split(move |character| {
+        if escaped {
+            escaped = false;
+        } else if quoted && character == '\\' {
+            escaped = true;
+        } else if character == '"' {
+            quoted = !quoted;
+        } else {
+            return !quoted && character == separator;
+        }
+        false
+    })
+}
+
+fn split_header_list<'a>(key: &SimpleHeader, value: &'a str) -> impl Iterator<Item = String> + 'a {
+    let quoted = *key == SimpleHeader::ACCEPT;
+    let mut raw = value.split(',');
+    let mut list = split_header_values(value, ',');
+    std::iter::from_fn(move || {
+        let part = if quoted { list.next() } else { raw.next() };
+        part.map(|part| part.trim().to_owned())
+    })
+}
 
 /// A logging-safe view of [`SimpleHeaders`] with sensitive values redacted.
 ///
@@ -2219,10 +2248,8 @@ impl SimpleIncomingRequestBuilder {
 
         let actual_key = key.into();
         let actual_value: String = value.into();
-        let actual_value_parts: Vec<String> = actual_value
-            .split(',')
-            .map(|item| item.trim().into())
-            .collect();
+        let actual_value_parts: Vec<String> =
+            split_header_list(&actual_key, &actual_value).collect();
 
         if let Some(values) = headers.get_mut(&actual_key) {
             values.extend(actual_value_parts);
@@ -2806,16 +2833,20 @@ fn render_status_line(status: &Status) -> Vec<u8> {
 /// Render a header block followed by the terminating CRLF. Multi-value headers
 /// join with `, ` (RFC 9110 field-combining).
 fn render_header_block(headers: &SimpleHeaders) -> Vec<u8> {
-    let mut encoded_headers: Vec<String> = headers
-        .iter()
-        .map(|(key, value)| {
-            let joined_value = value.join(", ");
-            format!("{key}: {joined_value}\r\n")
-        })
-        .collect();
-    // Terminating CRLF that ends the header block.
-    encoded_headers.push("\r\n".into());
-    encoded_headers.join("").into_bytes()
+    let mut encoded_headers = String::new();
+    for (key, values) in headers {
+        if *key == SimpleHeader::SET_COOKIE {
+            for value in values {
+                write!(encoded_headers, "{key}: {value}\r\n")
+                    .expect("format the header into a string");
+            }
+        } else {
+            write!(encoded_headers, "{key}: {}\r\n", values.join(", "))
+                .expect("format the header into a string");
+        }
+    }
+    encoded_headers.push_str("\r\n");
+    encoded_headers.into_bytes()
 }
 
 /// Render the last-chunk marker + trailer block + final CRLF for a chunked stream.
@@ -3575,6 +3606,7 @@ static ALLOWED_HEADER_NAME_CHARS: &[char] = &[
 static TRANSFER_ENCODING_VALUES: &[&str] = &["chunked", "compress", "deflate", "gzip"];
 
 static NO_SPLIT_HEADERS: &[SimpleHeader] = &[
+    SimpleHeader::SET_COOKIE,
     SimpleHeader::DATE,
     SimpleHeader::ETAG,
     SimpleHeader::SERVER,
@@ -3784,7 +3816,7 @@ where
                 if NO_SPLIT_HEADERS.iter().any(|n| n == &actual_key) {
                     values.push(header_value);
                 } else {
-                    values.extend(header_value.split(',').map(|t| t.trim().into()));
+                    values.extend(split_header_list(&actual_key, &header_value));
                 }
 
                 if let Some(allowed_max_value_count) = self.max_header_values_count {
@@ -3808,7 +3840,7 @@ where
                 headers.insert(actual_key, vec![header_value]);
             } else {
                 let header_values: Vec<String> =
-                    header_value.split(',').map(|t| t.trim().into()).collect();
+                    split_header_list(&actual_key, &header_value).collect();
 
                 if let Some(allowed_max_value_count) = self.max_header_values_count {
                     if header_values.len() > allowed_max_value_count {

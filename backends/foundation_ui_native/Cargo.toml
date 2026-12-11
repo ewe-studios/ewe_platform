@@ -8,6 +8,7 @@ repository.workspace = true
 license.workspace = true
 description = "Native UI actions, local frames, and mobile commands."
 autotests = false
+autoexamples = false
 
 [lib]
 crate-type = ["lib", "staticlib", "cdylib"]
@@ -16,10 +17,22 @@ crate-type = ["lib", "staticlib", "cdylib"]
 android-device-host = ["dep:jni"]
 storage = ["dep:foundation_db", "dep:serde", "dep:serde_json"]
 tasks = ["dep:foundation_ui_project", "dep:foundation_tasks", "dep:clap", "dep:tempfile", "dep:serde_json", "dep:sha2", "dep:hex", "dep:zip", "dep:plist", "dep:regex", "dep:serde", "dep:toml", "dep:quick-xml", "dep:sha1", "dep:base64", "dep:uuid"]
-bindgen = ["uniffi/cli", "uniffi/cargo-metadata"]
+bindgen = ["bindgen-cli", "uniffi/cargo-metadata"]
+bindgen-cli = ["uniffi/cli"]
 app = ["dep:foundation_wasm_ui", "dep:foundation_wasm"]
+desktop = ["dep:gpui", "dep:gpui_platform", "dep:gpui_platform_apple", "dep:foundation_theme", "dep:base64", "dep:foundation_core", "dep:url", "foundation_netio/multi"]
+desktop-hello = ["desktop", "dep:foundation_resources", "foundation_resources/desktop-launch"]
+desktop-test = ["dep:image", "desktop-hello", "tasks", "test-infrastructure", "foundation_wasm_ui/embedded-js"]
+test-infrastructure = ["dep:ewe_apple_observer_sources", "dep:foundation_core", "dep:foundation_gpui", "dep:foundation_http", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json", "dep:tempfile"]
+window-inspection-tests = ["dep:foundation_gpui", "dep:foundation_inspect", "dep:foundation_mobile"]
+hello-server = ["dep:base64", "dep:foundation_core", "dep:foundation_http", "dep:foundation_theme", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json"]
 
 [dependencies]
+foundation_core = { workspace = true, optional = true }
+foundation_inspect = { workspace = true, optional = true }
+foundation_mobile = { workspace = true, features = ["inspection"], optional = true }
+foundation_http = { path = "../foundation_http", version = "0.0.19", optional = true }
+foundation_ui_http = { workspace = true, optional = true, features = ["live-stream"] }
 foundation_db = { workspace = true, features = ["libsql-local"], optional = true }
 futures-lite.workspace = true
 async-channel.workspace = true
@@ -36,6 +49,7 @@ sha2 = { workspace = true, optional = true }
 hex = { workspace = true, optional = true }
 zip = { version = "9.4.1", default-features = false, features = ["deflate-flate2-zlib"], optional = true }
 base64 = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
 uuid = { version = "1", optional = true }
 sha1 = { workspace = true, optional = true }
 quick-xml = { workspace = true, features = ["serialize"], optional = true }
@@ -56,8 +70,19 @@ foundation_ui_wire.workspace = true
 foundation_wasm_ui = { path = "../foundation_wasm_ui", optional = true, version = "0.1.14" }
 foundation_wasm = { path = "../foundation_wasm", optional = true, version = "0.0.12" }
 
-[target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
+[target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
+foundation_gpui = { workspace = true, features = ["inspection"], optional = true }
+gpui = { workspace = true, optional = true }
+gpui_platform = { workspace = true, optional = true, features = ["font-kit", "wayland", "x11"] }
+foundation_theme = { workspace = true, optional = true, features = ["native-manifest"] }
 jni = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+gpui_platform_apple = { workspace = true, optional = true, features = ["runtime_shaders"] }
+ewe_apple_observer_sources = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+image = { workspace = true, features = ["png"], optional = true }
 
 [target.'cfg(target_os = "android")'.dependencies]
 ash.workspace = true
@@ -68,7 +93,15 @@ ndk = { version = "0.9", default-features = false, features = ["rwh_06", "native
 objc2.workspace = true
 objc2-metal = { workspace = true, features = ["MTLCommandQueue", "MTLDevice", "MTLTexture"] }
 
+[build-dependencies]
+foundation_resources = { workspace = true, optional = true }
+
 [dev-dependencies]
+ewe_specs = { workspace = true }
+foundation_browser.workspace = true
+foundation_testing.workspace = true
+foundation_theme = { workspace = true, features = ["native-manifest"] }
+serde_json.workspace = true
 tempfile.workspace = true
 futures-lite.workspace = true
 foundation_core = { workspace = true, features = ["test-clock"] }
@@ -76,12 +109,40 @@ foundation_core = { workspace = true, features = ["test-clock"] }
 [[bin]]
 name = "uniffi-bindgen"
 path = "src/bin/uniffi_bindgen.rs"
-required-features = ["bindgen"]
+required-features = ["bindgen-cli"]
 
 [[bin]]
 name = "native-task"
 path = "src/bin/native_task.rs"
 required-features = ["tasks"]
+
+[[bin]]
+name = "hello-demo-server"
+path = "tests/acceptance/hello/app/server.rs"
+required-features = ["hello-server"]
+
+[[bin]]
+name = "foundation-desktop-hello"
+path = "tests/acceptance/hello/app/desktop/app.rs"
+required-features = ["desktop-hello"]
+
+[[test]]
+name = "hello_spec"
+path = "tests/acceptance/hello/hello_spec.rs"
+test = false
+required-features = ["desktop-test", "hello-server"]
+
+[[test]]
+name = "inspection_spec"
+path = "tests/inspection_spec/mod.rs"
+test = false
+required-features = ["window-inspection-tests"]
+
+[[test]]
+name = "desktop_hello_spec"
+path = "tests/acceptance/hello/desktop_hello_spec.rs"
+test = false
+required-features = ["desktop-test", "hello-server"]
 
 [[test]]
 name = "integration"

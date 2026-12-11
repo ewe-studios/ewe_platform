@@ -31,7 +31,7 @@ See the [public project methods](../../src/application.rs) or run the [complete 
 
 To build for Android or iOS, include its `Target` and give `Application::new` a mobile application identifier.
 Choose `Host::Server` to send actions to a server. Choose `Host::OnDevice` to run actions in the native app.
-Follow both options in the [native starter guide](../../../../backends/foundation_ui_native/doc/getting-started/index.md).
+Follow both options in the [native starter guide](../../../../backends/foundation_ui_native/docs/getting-started/index.md).
 
 Call `LocalTasks::discover(root)` to read the commands for an existing project.
 If the project does not declare commands, the function returns `Ok(None)`.

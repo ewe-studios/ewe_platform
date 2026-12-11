@@ -1,8 +1,11 @@
 //! Connect a synchronous serializer to the asynchronous HTTP writer.
 use crate::{http, Response, ViewBody, ViewError, ViewRequest};
-use http::native::writer::{render_message, send_text, ResponseWriter, WriterConfig};
+use foundation_netio::shared::http::SimpleResponse;
+use http::native::writer::{
+    render_message, send_text, write_response, ResponseWriter, WriterConfig,
+};
 use http::shared::serve::ServeError;
-use http::{ConnectionResult, ServeOutcome, SimpleHeader};
+use http::{ConnectionResult, ServeOutcome, SimpleHeader, SimpleHeaders, Status};
 use std::future::Future;
 use std::io::{self, BufWriter, Write};
 use std::num::NonZeroUsize;
@@ -77,10 +80,27 @@ fn start_body(
 }
 
 pub(crate) fn response_head(media_type: &str) -> Result<Vec<u8>, ViewError> {
+    prepared_head(Status::OK, content_headers(media_type), true)
+}
+
+fn content_headers(media_type: &str) -> SimpleHeaders {
+    SimpleHeaders::from([(SimpleHeader::CONTENT_TYPE, vec![media_type.to_owned()])])
+}
+
+fn prepared_head(
+    status: Status,
+    mut headers: SimpleHeaders,
+    chunked: bool,
+) -> Result<Vec<u8>, ViewError> {
+    let (key, value) = if chunked {
+        (SimpleHeader::TRANSFER_ENCODING, "chunked")
+    } else {
+        (SimpleHeader::CONTENT_LENGTH, "0")
+    };
+    headers.insert(key, vec![value.to_owned()]);
     let response = http::SimpleOutgoingResponse::builder()
-        .with_status(http::Status::OK)
-        .add_header(SimpleHeader::CONTENT_TYPE, media_type.to_owned())
-        .add_header(SimpleHeader::TRANSFER_ENCODING, "chunked")
+        .with_status(status)
+        .with_headers(headers)
         .with_body(http::SendSafeBody::None)
         .build()
         .map_err(|e| ViewError::Render(e.to_string()))?;
@@ -125,15 +145,31 @@ pub(crate) async fn send_body(
     conn: http::SharedByteBufferStream<http::RawStream>,
     body: ViewBody,
 ) -> ServeOutcome {
+    let headers = content_headers(body.response().media_type());
+    let response = SimpleResponse::new(Status::OK, headers, Some(body));
+    send_prepared_view(ctx, conn, response).await
+}
+
+pub(crate) async fn send_prepared_view(
+    ctx: http::Ctx,
+    conn: http::SharedByteBufferStream<http::RawStream>,
+    response: SimpleResponse<Option<ViewBody>>,
+) -> ServeOutcome {
+    let (status, headers, body) = response.into_parts();
+    let head = match prepared_head(status, headers, body.is_some()) {
+        Ok(head) => head,
+        Err(error) => return error_response(&ctx, conn, error).await,
+    };
+    let config = ctx.get_cloned::<WriterConfig>().unwrap_or_default();
+    let Some(body) = body else {
+        let writer = ResponseWriter::new(conn, config, ctx);
+        return write_response(writer, head, []).await;
+    };
     let size = ctx
         .get_cloned::<BodyWriterConfig>()
         .unwrap_or_default()
         .chunk_bytes
         .get();
-    let head = match response_head(body.response().media_type()) {
-        Ok(head) => head,
-        Err(error) => return error_response(&ctx, conn, error).await,
-    };
     let (chunks, producer) = start_body(body, size);
     let mut next = chunks.recv().await.ok();
     let mut producer = Some(producer);
@@ -142,7 +178,6 @@ pub(crate) async fn send_body(
             return error_response(&ctx, conn, error).await;
         }
     }
-    let config = ctx.get_cloned::<WriterConfig>().unwrap_or_default();
     let mut writer = ResponseWriter::new(conn, config, ctx);
     let result = async {
         writer.write_all(&head).await?;
