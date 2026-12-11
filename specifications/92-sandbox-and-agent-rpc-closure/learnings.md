@@ -1511,3 +1511,19 @@ The first phase enrolls a client with the original server.
 The restarted server checks the previous credentials and issues new ones.
 Keep expiry checks with the test clock that advances them.
 The Linux package audit checks these test functions with the same strict lint settings as the library.
+
+## Strict Clippy must lint the path dependencies too
+
+`cargo clippy -p foundation_sandbox` without `--no-deps` also lints the workspace path
+dependencies. Warnings in `foundation_macros`, `foundation_nativeapis` and `foundation_iogate`
+fail the check on `-D warnings`.
+
+- Run the `--no-deps` command and the with-dependencies command. They find different causes.
+- A `dead_code` field can appear in one feature profile only. Gate the field on the features
+  that read it.
+- A function with eight arguments fails `too_many_arguments`. Group the related values in one
+  struct.
+- Clippy reports the first error of a crate and stops. Run the command without `-D warnings`
+  to list every warning in one pass.
+- On this Mac, the shell sets `CARGO_HOME` to an external path. Confirm that path exists before
+  a local Cargo run, or set `CARGO_HOME` to the default `~/.cargo`.

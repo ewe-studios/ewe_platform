@@ -2341,3 +2341,34 @@ The changed test files pass formatting and whitespace checks.
 The earlier strict check stops while the operating system creates a directory.
 The consolidated revision keeps the new enrollment expiry check. Its strict check remains pending.
 [Signing rotation lint issue](https://github.com/ewe-studios/ewe_platform/issues/1919)
+
+## Strict Clippy closure for issues 1933 and 1953 (2026-12-12)
+
+The change is on branch `fix/sandbox-strict-lint`.
+
+The operator profile passes strict Clippy on Dark Tower with warnings denied. It passes with
+`--no-deps` and with dependencies:
+
+```bash
+cargo clippy -p foundation_sandbox --features operator-cli,testing --all-targets --no-deps -- -D warnings
+cargo clippy -p foundation_sandbox --features operator-cli,testing --all-targets -- -D warnings
+```
+
+The narrow profile passes the same two checks:
+
+```bash
+cargo clippy -p foundation_sandbox --no-default-features --features deployment-project-task,workload-client --all-targets --no-deps -- -D warnings
+cargo clippy -p foundation_sandbox --no-default-features --features deployment-project-task,workload-client --all-targets -- -D warnings
+```
+
+The change does these repairs:
+
+- It groups the WireGuard enrollment target into `NativeWireGuardEnrollment`.
+- It gates `release_root` on the features that read it.
+- It fixes the doc, cast and item-order lints in `foundation_nativeapis` and `foundation_iogate`.
+- It splits the host contract test into four helpers.
+- It rewrites one match in `foundation_macros` as an if-let.
+
+The items named in the issues were already fixed on `master`. The runs above report no warning
+for `manager.rs`, `kernelfile.rs`, `cli/sandbox.rs`, `create.rs`, `host_client/files.rs`,
+`personal.rs` or `preset.rs`.
