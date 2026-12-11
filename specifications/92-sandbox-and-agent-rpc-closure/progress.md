@@ -2339,10 +2339,49 @@ The test still checks the archived credentials, the operator override, the new c
 Use a 15-minute issuer limit. The compiler confirms that this limit equals the previous 900-second value.
 The changed test files pass formatting and whitespace checks.
 The earlier strict check stops while the operating system creates a directory.
-
 The strict check is now green on Linux. Dark Tower reproduced the two errors at revision `509bdcb9`.
 The first error is `duration_suboptimal_units` at line 144. The second error is `too_many_lines` at line 195, for a 153-line function.
 The fixed revision passes the default and no-default strict profiles.
-The GGUF profile stops at a separate dependency error, issue #1986.
+The GGUF profile stops at a separate dependency error, issue #1986. Pull request #1975 fixes it.
 The fix merged in pull request #1956. Issue #1919 is closed.
 [Signing rotation lint issue](https://github.com/ewe-studios/ewe_platform/issues/1919) · [GGUF dependency issue](https://github.com/ewe-studios/ewe_platform/issues/1986)
+
+## Strict Clippy closure for issues 1933 and 1953 (2026-12-12)
+
+The change is on branch `fix/sandbox-strict-lint`.
+
+The operator profile passes strict Clippy on Dark Tower with warnings denied. It passes with
+`--no-deps` and with dependencies:
+
+```bash
+cargo clippy -p foundation_sandbox --features operator-cli,testing --all-targets --no-deps -- -D warnings
+cargo clippy -p foundation_sandbox --features operator-cli,testing --all-targets -- -D warnings
+```
+
+The narrow profile passes the same two checks:
+
+```bash
+cargo clippy -p foundation_sandbox --no-default-features --features deployment-project-task,workload-client --all-targets --no-deps -- -D warnings
+cargo clippy -p foundation_sandbox --no-default-features --features deployment-project-task,workload-client --all-targets -- -D warnings
+```
+
+The change does these repairs:
+
+- It groups the WireGuard enrollment target into `NativeWireGuardEnrollment`.
+- It gates `release_root` on the features that read it.
+- It fixes the doc, cast and item-order lints in `foundation_nativeapis` and `foundation_iogate`.
+- It splits the host contract test into four helpers.
+- It rewrites one match in `foundation_macros` as an if-let.
+
+The items named in the issues were already fixed on `master`. The runs above report no warning
+for `manager.rs`, `kernelfile.rs`, `cli/sandbox.rs`, `create.rs`, `host_client/files.rs`,
+`personal.rs` or `preset.rs`.
+
+The Linux tests pass for the `testing` profile and the narrow profile. The operator profile
+passes 678 tests and fails 4 tests on environment conditions. Issue #1992 records those four
+failures. The `foundation_macros`, `foundation_nativeapis` completion-seam and `foundation_iogate`
+tests pass.
+
+The macOS suite did not run. The shared Cargo home `/Volumes/MacMaster/cargo-home` was still
+being populated, and the inherited `CARGO_TARGET_DIR` pointed at the retired
+`/Volumes/Outside` path. The pull request CI runs the macOS jobs.
