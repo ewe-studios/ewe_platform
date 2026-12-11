@@ -91,6 +91,16 @@ The direct rule serves tools that cannot load WebAssembly and improves warm resp
 - The copy preserves the Linux observer sources. The GPUI crate also receives the native observer launcher.
 - A cold launch can exceed the general observer deadline. The desktop fixture uses the existing Hello deadline.
 
+## Dark Tower desktop sessions
+
+- Sway checks the host graphics driver even when its test session uses software rendering.
+- The test wrapper passes `--unsupported-gpu` to the isolated headless Sway process on this host.
+- The Wayland observer uses the system Python GObject bindings. Install them and the accessibility bindings in the test container.
+- Refresh regular file times after extracting an older source archive into a warm Windows build.
+- The earlier file times permitted Cargo to reuse a macro artifact that lacked `index_view`.
+- After the refresh, the macro compiles from the same source bytes and the two desktop executables build.
+- The Windows application and observer must run in the same interactive console session.
+
 ## Chromium capture
 
 - The named element collector retains the element identity through a text edit.
