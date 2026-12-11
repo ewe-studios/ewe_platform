@@ -7,6 +7,13 @@ mod address_reporter;
 
 mod pool;
 
+#[cfg(any(
+    all(unix, feature = "testing"),
+    all(target_os = "linux", feature = "firecracker", feature = "images")
+))]
+#[path = "support/image_directory.rs"]
+mod image_directory;
+
 #[cfg(all(
     unix,
     feature = "testing",

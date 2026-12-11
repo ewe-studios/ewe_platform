@@ -2309,3 +2309,10 @@ Its later status check found modified content inside Dawn. Git could stage no de
 The Dawn status setting excludes uncommitted nested files from the parent status check.
 A local test verified that a new Dawn commit still appears and can be staged.
 A hosted Cargo updater run after merge remains required.
+
+## Hosted Windows build and Linux operator image checks
+
+The hosted Windows guest boots from its published image. It runs the native Rust tests and builds the Vulkan examples.
+The job collects its logs and shuts down. [Hosted Windows run](https://github.com/ewe-studios/ewe_platform/actions/runs/48711484001/job/149741022286).
+
+The Linux operator image tests compile with the operator feature alone. Their temporary directory needs no simulated control plane.

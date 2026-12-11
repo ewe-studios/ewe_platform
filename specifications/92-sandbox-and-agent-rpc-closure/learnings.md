@@ -1484,3 +1484,10 @@ GitHub run 48715440876 continued after the nested test checkout failed.
 The updater tried to commit an update to rand. The only reported change was uncommitted work inside the Dawn submodule.
 A submodule stores its own files. The parent repository can stage only its commit identifier.
 Use `git -C tools/dawn status` to inspect uncommitted vendor work.
+
+## Hosted Windows tools and image fixtures
+
+A fresh Windows Secure Shell (SSH) session can retain its earlier environment after tool installation.
+Refresh the configured paths before starting Cargo. A short build directory and Ninja let the Vulkan generator finish.
+
+Image import tests share a temporary directory with simulated image tests. Keep that fixture independent of simulation features.
