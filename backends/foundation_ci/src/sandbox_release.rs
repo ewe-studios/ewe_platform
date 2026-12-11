@@ -66,9 +66,60 @@ pub async fn generate_catalog_with_presets(
     presets: Option<Vec<PresetEntry>>,
 ) -> Result<Catalog, TaskError> {
     validate_tag(tag, None).map_err(TaskError::operation)?;
+    if let Some(entries) = &presets {
+        for entry in entries {
+            if let foundation_sandbox_release::preset::PresetArtifacts::Cloudflare {
+                modules, ..
+            } = &entry.artifacts
+            {
+                verify_worker_archive(dir, modules).await?;
+            }
+        }
+    }
     let dir = dir.to_owned();
     let tag = tag.to_owned();
     blocking::unblock(move || write_catalog(&dir, tag, presets)).await
+}
+
+async fn verify_worker_archive(
+    directory: &Path,
+    artifact: &foundation_sandbox_release::preset::PresetArtifact,
+) -> TaskResult {
+    use foundation_deployment_cloudflare::deploy::wrangler::{
+        verify_wrangler_output, WranglerOutputLimits,
+    };
+    use foundation_sandbox_release::worker_archive::extract_worker_upload;
+    let name = &artifact.location;
+    if Path::new(name).file_name().and_then(|p| p.to_str()) != Some(name.as_str()) {
+        return Err(TaskError::operation("invalid Worker archive name"));
+    }
+    let archive = directory.join(name);
+    let (staging, source, output) = blocking::unblock(move || {
+        let staging = tempfile::tempdir()?;
+        if !std::fs::symlink_metadata(&archive)?.is_file() {
+            return Err(std::io::Error::other(
+                "expected a regular Worker archive file",
+            ));
+        }
+        let source = std::fs::File::open(archive)?;
+        let output = std::fs::File::create(staging.path().join("upload"))?;
+        Ok::<_, std::io::Error>((staging, source, output))
+    })
+    .await
+    .map_err(TaskError::operation)?;
+    let limits = WranglerOutputLimits::default();
+    extract_worker_upload(
+        source,
+        output,
+        limits.max_artifact_bytes,
+        artifact.sha256.clone(),
+    )
+    .await
+    .map_err(TaskError::operation)?;
+    verify_wrangler_output(&staging.path().join("upload"), staging.path(), limits)
+        .await
+        .map_err(TaskError::operation)?;
+    Ok(())
 }
 
 fn read_presets(path: &Path, limit: u64) -> Result<Vec<PresetEntry>, TaskError> {

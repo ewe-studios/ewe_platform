@@ -5601,6 +5601,7 @@ dependencies = [
  "flate2",
  "foundation_cloudflare_storage",
  "foundation_core",
+ "foundation_deployment_cloudflare",
  "foundation_netio",
  "foundation_sandbox_release",
  "foundation_tasks",
@@ -7433,8 +7434,13 @@ dependencies = [
 name = "foundation_sandbox_release"
 version = "0.1.0"
 dependencies = [
+ "blocking",
+ "flate2",
+ "hex",
  "serde",
  "serde_json",
+ "sha2 0.11.1",
+ "tar",
 ]
 
 [[package]]

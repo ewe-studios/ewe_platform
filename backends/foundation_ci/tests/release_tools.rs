@@ -553,6 +553,35 @@ fn sandbox_catalog_task_verifies_preset_archives_before_replacement() {
     let decoded: foundation_sandbox_release::Catalog = serde_json::from_slice(&catalog).unwrap();
     assert_eq!(decoded.presets, records);
 
+    // A matching checksum cannot make an invalid Worker upload publishable.
+    use foundation_sandbox_release::preset::PresetArtifacts;
+    use sha2::{Digest, Sha256};
+    let mut malformed = records.clone();
+    let modules = malformed
+        .iter_mut()
+        .find_map(|record| match &mut record.artifacts {
+            PresetArtifacts::Cloudflare { modules, .. } => Some(modules),
+            _ => None,
+        })
+        .unwrap();
+    let path = dir.join(&modules.location);
+    let original = fs::read(&path).unwrap();
+    let checksum = dir.join(format!("{}.sha256", modules.location));
+    let original_checksum = fs::read(&checksum).unwrap();
+    let invalid = b"not a Worker upload";
+    modules.sha256 = hex::encode(Sha256::digest(invalid));
+    fs::write(&path, invalid).unwrap();
+    fs::write(
+        &checksum,
+        format!("{}  {}\n", modules.sha256, modules.location),
+    )
+    .unwrap();
+    fs::write(&manifest, serde_json::to_vec(&malformed).unwrap()).unwrap();
+    assert!(!run().status.success());
+    assert_eq!(fs::read(dir.join(CATALOG_FILE)).unwrap(), catalog);
+    fs::write(&path, original).unwrap();
+    fs::write(&checksum, original_checksum).unwrap();
+
     let mut changed = records.clone();
     let foundation_sandbox_release::preset::PresetArtifacts::Firecracker { disk, .. } =
         &mut changed[1].artifacts
@@ -565,6 +594,29 @@ fn sandbox_catalog_task_verifies_preset_archives_before_replacement() {
     assert_eq!(fs::read(dir.join(CATALOG_FILE)).unwrap(), catalog);
 }
 
+fn worker_preset_archive() -> Vec<u8> {
+    use flate2::{write::GzEncoder, Compression};
+    let upload = concat!(
+        "--worker\r\nContent-Disposition: form-data; name=\"metadata\"\r\n\r\n",
+        "{\"main_module\":\"index.js\",\"compatibility_date\":\"2026-01-01\",\"bindings\":[]}\r\n",
+        "--worker\r\nContent-Disposition: form-data; name=\"index.js\"; filename=\"index.js\"\r\n",
+        "Content-Type: application/javascript+module\r\n\r\nexport default {};\r\n--worker--\r\n",
+    );
+    let mut archive = tar::Builder::new(GzEncoder::new(Vec::new(), Compression::default()));
+    let mut header = tar::Header::new_gnu();
+    header.set_size(upload.len() as u64);
+    header.set_mode(0o644);
+    header.set_cksum();
+    archive
+        .append_data(
+            &mut header,
+            foundation_sandbox_release::worker_archive::UPLOAD_MEMBER,
+            upload.as_bytes(),
+        )
+        .unwrap();
+    archive.into_inner().unwrap().finish().unwrap()
+}
+
 fn write_preset_fixture(
     dir: &std::path::Path,
     name: &str,
@@ -572,8 +624,13 @@ fn write_preset_fixture(
     use sha2::{Digest, Sha256};
     use std::fs;
 
-    fs::write(dir.join(name), name.as_bytes()).unwrap();
-    let sha256 = hex::encode(Sha256::digest(name.as_bytes()));
+    let bytes = if name == "worker-x86_64.tar.gz" {
+        worker_preset_archive()
+    } else {
+        name.as_bytes().to_vec()
+    };
+    fs::write(dir.join(name), &bytes).unwrap();
+    let sha256 = hex::encode(Sha256::digest(&bytes));
     fs::write(
         dir.join(format!("{name}.sha256")),
         format!("{sha256}  {name}\n"),

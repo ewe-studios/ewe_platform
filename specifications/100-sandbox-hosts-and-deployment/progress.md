@@ -1884,3 +1884,9 @@ Four release tool tests pass. Public preset image references and the hosted prod
 The generated Cloudflare clients use the Worker fetch transport on WebAssembly. Native hosts keep their threaded transport.
 The complete sandbox Worker compiles with the typed Cloudflare Access client.
 Five generator tests and three native provider tests pass. See issue #1952.
+
+### Hosted preset release archive validation
+
+The release task verifies the compressed digest and parses the prepared Worker upload before it replaces the catalog.
+Four release task tests pass on Linux. One test gives invalid bytes their correct checksum and verifies that the previous catalog survives.
+Named deployment through the project publisher remains open in #1939.

@@ -1305,3 +1305,10 @@ A draft release can retain a file from a previous upload. Check the complete rem
 Cargo combines dependency features across the application. Native networking in one provider selected a threaded executor throughout the Worker.
 A standalone provider build missed this conflict. The combined agent Worker exposed it.
 Preserve each group's optional adapters when the generator rewrites its feature list.
+
+### Prepared Worker release archives
+
+A matching checksum identifies bytes but cannot prove that a Worker can use them.
+The release reader expects one regular file named `worker.multipart` in a compressed tar archive.
+The release task checks the main module and archive members before publication.
+The project publisher must also validate the module bindings against its own deployment plan.
