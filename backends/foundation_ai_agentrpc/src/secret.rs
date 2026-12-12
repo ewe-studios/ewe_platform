@@ -28,7 +28,6 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use base64::Engine;
-use foundation_context::env::EntropySource as _;
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use ring::signature::{self, KeyPair as _};

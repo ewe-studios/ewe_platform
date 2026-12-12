@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
-use foundation_context::env::{EntropySource, IdSource as _};
+use foundation_context::env::EntropySource;
 use foundation_context::Ctx;
 use serde::{Deserialize, Serialize};
 

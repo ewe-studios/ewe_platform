@@ -15,7 +15,6 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use foundation_context::env::EntropySource as _;
 use foundation_context::Ctx;
 use foundation_netio::netcap::ssl::SSLAcceptor;
 use foundation_netio::DynNetClient;

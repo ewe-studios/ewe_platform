@@ -4,7 +4,6 @@ use argon2::{
     password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
     Argon2,
 };
-use foundation_context::env::EntropySource as _;
 use foundation_context::Ctx;
 
 #[derive(Debug)]
