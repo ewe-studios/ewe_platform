@@ -8259,6 +8259,7 @@ dependencies = [
  "foundation_ui_runtime",
  "foundation_ui_wire",
  "foundation_wasm",
+ "foundation_wasm_jsruntime",
  "foundation_wasm_ui",
  "futures-lite",
  "futures-util",
@@ -9693,6 +9694,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "greeting_android_app"
+version = "0.0.0"
+dependencies = [
+ "foundation_context",
+ "foundation_theme",
+ "foundation_ui_native",
+ "foundation_ui_runtime",
+ "foundation_ui_wire",
+ "uniffi",
+]
+
+[[package]]
 name = "group"
 version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -10001,18 +10014,6 @@ dependencies = [
  "heed-traits",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "greeting_android_app"
-version = "0.0.0"
-dependencies = [
- "foundation_context",
- "foundation_theme",
- "foundation_ui_native",
- "foundation_ui_runtime",
- "foundation_ui_wire",
- "uniffi",
 ]
 
 [[package]]
