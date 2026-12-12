@@ -130,6 +130,15 @@ The Unix staging mode and shutdown helper still compile on Apple Silicon.
 The Windows operator graph drops the libkrun loader. Linux and macOS keep it.
 The full Windows WireGuard cross-check needs the MinGW compiler. Native guest verification remains open.
 
+## Checked Firecracker import disk lease
+
+The linked preview imports tar and Docker sources, boots both images, reads each marker, and removes both images.
+Dark Tower observes the monitor as non-root with a mode-0600 work disk.
+The startup fault, cancellation, replacement, symlink, hard link, mode, and identity checks pass.
+The work disk, control group, and identity reservation disappear during cleanup.
+The protected Sandboxfile build and readback pass. Apple Silicon passes 12 importer tests.
+[Linux import guide](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#import-on-a-linked-firecracker-host)
+
 ## Evidence log
 
 Record the issue, machine, revision, check, result and next action after each batch.
@@ -209,7 +218,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) | high | Draft Clippy passed | Initialize the retained libkrun firmware handle |
 | [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) | high | Gap reproduced | Restore strict lint checks for two sandbox CLI profiles |
 | [#2134](https://github.com/ewe-studios/ewe_platform/issues/2134) | high | Draft profile checks passed | Gate the guest download fixture by the image installer |
-| [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135) | high | Reproduced on Tower | Lease the private writable disk for a jailed Firecracker image import |
+| [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135) | high | Draft physical verification passed | Lease the private writable disk for a jailed Firecracker image import |
 | [#2137](https://github.com/ewe-studios/ewe_platform/issues/2137) | high | Draft boundary check passed | Keep Cloudflare browser timeout construction out of the CLI boundary |
 | [#2138](https://github.com/ewe-studios/ewe_platform/issues/2138) | low | Draft Windows cross-check passed | Keep the reactor out of the native VFS-only dependency graph |
 | [#2139](https://github.com/ewe-studios/ewe_platform/issues/2139) | medium | Published issue reproduced | Published Linux Firecracker installer can stay running after success |

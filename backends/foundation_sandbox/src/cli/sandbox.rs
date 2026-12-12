@@ -2373,7 +2373,8 @@ async fn image_import(ctx: &Ctx, args: ImageImportArgs, max_password_bytes: usiz
     if let Some(registry) = registry {
         importer = importer.with_registry(registry);
     }
-    let report = import_report(importer.import_with_progress(source, options)).await;
+    let signals = start_signal_task(ctx);
+    let report = import_report(importer.import_with_progress(source, options), signals).await;
     match report {
         Ok(report) => {
             println!("{}", image_ref_text(&report.image));
@@ -2402,8 +2403,29 @@ async fn image_import(ctx: &Ctx, args: ImageImportArgs, max_password_bytes: usiz
 #[cfg(all(unix, feature = "images"))]
 async fn import_report(
     mut stream: ImportStream,
+    mut signals: Option<foundation_core::valtron::EventQueue<SignalEvent>>,
 ) -> crate::shared::error::SandboxResult<ImportReport> {
-    while let Some(event) = stream.next().await {
+    loop {
+        let event = if let Some(queue) = &signals {
+            let event = stream.next().fuse();
+            let signal = next_signal(queue.clone()).fuse();
+            futures::pin_mut!(event, signal);
+            futures::select! {
+                item = event => Some(item),
+                _ = signal => None,
+            }
+        } else {
+            Some(stream.next().await)
+        };
+        let event = match event {
+            Some(Some(event)) => event,
+            Some(None) => break,
+            None => {
+                stream.cancel();
+                signals = None;
+                continue;
+            }
+        };
         match event {
             ImportEvent::Progress(progress) => {
                 eprintln!("agent_sandbox: {}", progress_text(&progress));

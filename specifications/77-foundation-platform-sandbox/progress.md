@@ -2200,3 +2200,14 @@ Dark Tower passes all eight Linux kernel recipe tests, including named kernel ve
 The checksum-verified Linux AMD64 v0.0.9 package builds and boots a Sandboxfile with ADD on Dark Tower.
 The guest prints the added file in the local Firecracker mode. The default jailed Docker import remains open.
 See the [package proof](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#published-package-check).
+
+## Private writable disk for jailed import
+
+The linked GNU operator imports tar and Docker images on Dark Tower. Both guests boot and pass readback.
+The monitor uses the reserved non-root user and group. The private disk remains mode 0600.
+The supervisor restores ownership through its open descriptor before the importer commits the disk.
+The fixture verifies startup failure, cancellation, substituted files, links, and invalid access settings.
+The failed paths leave no image, work disk, control group, or identity reservation.
+The operator digest is `8685825f9461c071e8341d861c6ea22c8fdcf54c94633ba668421fd4d16089e1`.
+The jailed Sandboxfile build and file readback pass. Apple Silicon passes all 12 importer tests.
+[Import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#import-on-a-linked-firecracker-host) · [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135)

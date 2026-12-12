@@ -3165,3 +3165,11 @@ Gate its guest download location with the image installer that reads it.
 
 The test can create the base from a prepared directory before the Sandboxfile adds a file.
 The default jailed Docker import must lease its writable disk to the jail identity before the guest unpacks it.
+
+## Private writable disk for jailed import
+
+The importer creates a private work disk before it starts the fill guest.
+The linked jail grants the reserved identity access to that disk through the same checked lease as the Sandboxfile builder.
+The supervisor restores ownership on its open file descriptor after it stops the guest.
+The importer validates the restored file identity, owner, mode, and link count before publication.
+When cleanup fails, the supervisor retains the identity reservation.

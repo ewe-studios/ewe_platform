@@ -1,4 +1,4 @@
-# Import a tar archive as a sandbox image on Apple Silicon
+# Import a sandbox image
 
 ## Prerequisites
 
@@ -32,6 +32,26 @@ ewe_sandbox image list
 
 The list omits the removed image. The import stops its temporary guest when it ends.
 
+## Import on a linked Firecracker host
+
+Use a Linux execution host with KVM and a staged operator that includes the linked Firecracker jail.
+Ask the host administrator to configure the protected jail and reserve its non-root identity range.
+See the [staged package guide](how-to-install-staged-release-artifacts.md).
+For the Docker example, keep an Alpine 3.22 image in the host's Docker image cache.
+
+Run these commands on the Linux execution host.
+
+```sh
+ewe_sandbox install --driver firecracker
+ewe_sandbox image import docker:alpine:3.22 --no-pull --size-mib 64 --tag imported-alpine
+ewe_sandbox image list
+ewe_sandbox run --driver firecracker --network none --image imported-alpine -- /bin/cat /etc/alpine-release
+ewe_sandbox image rm imported-alpine
+```
+
+The guest prints the Alpine version, then stops. The final command removes the imported image.
+Press Ctrl-C during import to request cancellation. The command waits for the temporary guest and disk cleanup.
+
 ## Verification
 
 An Apple M5 on macOS 27.2.1 uses the signed operator package and its embedded Arm64 guest.
@@ -39,3 +59,10 @@ The 150,026,240-byte replay archive imports successfully in three fresh image st
 The check compares all 143 file hashes, modes, and owners against the archive.
 It also checks the file system, lists the image, and removes it.
 The two- and sixteen-mebibyte controls also pass. A truncated archive returns an error and leaves no work image. [Import proof record](../../../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md)
+
+The linked preview passes on Dark Tower with Linux AMD64 and Firecracker 1.18.0.
+The archive import boots and returns the exact marker file. The Docker import boots and reports Alpine 3.22.8.
+The monitor runs with the reserved non-root identity while it fills its private mode-0600 disk.
+A startup failure and an interrupted import restore the disk owner and release the guest resources.
+The protected Sandboxfile build still adds and reads its test file.
+[Verification record](../../../../specifications/77-foundation-platform-sandbox/progress.md#private-writable-disk-for-jailed-import)

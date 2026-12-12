@@ -137,5 +137,5 @@ The test uses the host's local developer policy and passes `--unjailed` to build
 The guest prints the marker text and stops. The test removes both image tags.
 [Released ADD issue](https://github.com/ewe-studios/ewe_platform/issues/1666)
 
-The separate default jailed Docker import path still needs a writable disk lease.
-[Writable import disk issue](https://github.com/ewe-studios/ewe_platform/issues/2135)
+The linked preview uses a private writable disk lease for the default jail.
+See [how to import on a linked Firecracker host](how-to-import-a-sandbox-image.md#import-on-a-linked-firecracker-host).

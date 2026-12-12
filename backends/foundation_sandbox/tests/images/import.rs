@@ -360,6 +360,45 @@ fn import_sim_ok() {
 }
 
 #[test]
+fn cancelled_import_never_publishes_the_work_image() {
+    let _serial = crate::control::support::serial();
+    let harness = Harness::new(320);
+    harness.docker.add_image(IMAGE);
+    harness.docker.set_export(ExportBody::Bytes(vec![0_u8; 1024]));
+    crate::pool::block_on(async {
+        let mut stream = harness.importer.import_with_progress(
+            ImageSource::Docker(IMAGE.to_owned()),
+            Harness::options(),
+        );
+        stream.cancel();
+        loop {
+            match stream.next().await.expect("the import reports cleanup") {
+                ImportEvent::Done(result) => {
+                    let error = result.expect_err("cancelled import must fail");
+                    assert!(matches!(
+                        error.current_context(),
+                        SandboxError::Io { message, .. } if message == "the import was cancelled"
+                    ));
+                    break;
+                }
+                ImportEvent::Progress(_) => {}
+            }
+        }
+        assert!(harness.store.list().await.expect("store list").is_empty());
+    });
+    assert_eq!(
+        harness.docker.count(|call| matches!(call, Call::Remove(_, true))),
+        1
+    );
+    assert!(
+        std::fs::read_dir(harness.directory.path().join("cache/images/work"))
+            .expect("work directory")
+            .next()
+            .is_none()
+    );
+}
+
+#[test]
 fn import_cache_hit() {
     let _serial = crate::control::support::serial();
     let harness = Harness::new(302);

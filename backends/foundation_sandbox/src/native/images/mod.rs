@@ -190,6 +190,24 @@ impl ImageStore {
         self.create_work_image(size_mib, None).await
     }
 
+    #[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
+    async fn create_private_blank(
+        &self,
+        size_mib: u32,
+    ) -> SandboxResult<(
+        PathBuf,
+        foundation_nativeapis::native::vfs::native_fs::NativeStagingDirectory,
+    )> {
+        self.initialize().await?;
+        let directory = self.work_dir().join(format!("{}.run", self.random_name()?));
+        let stage = files(&self.ctx)?
+            .create_staging_directory_async(directory.clone(), 0o700)
+            .await
+            .map_err(|error| file_error("allocate a private import directory", &directory, error))?;
+        let work = self.create_work_image_in(size_mib, None, Some(&directory)).await?;
+        Ok((work, stage))
+    }
+
     /// Creates and commits an ext4 image from a host directory.
     ///
     /// The formatter copies the directory into the image without mounting it.
@@ -239,6 +257,15 @@ impl ImageStore {
         size_mib: u32,
         root: Option<&Path>,
     ) -> SandboxResult<PathBuf> {
+        self.create_work_image_in(size_mib, root, None).await
+    }
+
+    async fn create_work_image_in(
+        &self,
+        size_mib: u32,
+        root: Option<&Path>,
+        private_directory: Option<&Path>,
+    ) -> SandboxResult<PathBuf> {
         let size_mib = if size_mib == 0 {
             self.limits().default_size_mib
         } else {
@@ -247,14 +274,18 @@ impl ImageStore {
         let files = files(&self.ctx)?;
         self.initialize().await?;
         let mkfs = self.mkfs_path(&files).await?;
-        let path = self
-            .work_dir()
-            .join(format!("{}.ext4", self.random_name()?));
+        let (path, mode) = match private_directory {
+            Some(directory) => (directory.join("rootfs.ext4"), 0o600),
+            None => (
+                self.work_dir().join(format!("{}.ext4", self.random_name()?)),
+                0o644,
+            ),
+        };
         // Make the file before the program runs. `mkfs.ext4` writes only
         // metadata, so the file stays sparse.
         drop(
             files
-                .replace_path_async(path.clone(), 0o644)
+                .replace_path_async(path.clone(), mode)
                 .await
                 .map_err(|error| file_error("create the work image", &path, error))?,
         );
