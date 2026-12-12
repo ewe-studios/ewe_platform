@@ -58,6 +58,20 @@ These details come from the [heading evaluator](https://github.com/pbakaus/impec
 - Browser protocols exchange authored content, application profiles, and observed results. Drivers own document markup, selectors, script paths, and package setup.
 - The runtime delivery suite compares rendered text and measured headings in its Then steps. Drivers return both observations.
 
+## Browser runtime profiles
+
+- One application entry can make two scripts. The production script bundles the entry. The tools script bundles a wrapper that imports the entry and the inspection tools.
+- The tooling sources come from the compiled crate. The npm runtime archive does not need to carry them.
+- Read the selected script name in the host build script. Emit it as `EWE_BROWSER_BUNDLE` for the application and its tests.
+- Select the script from the Cargo profile. A release build uses `bundle.js`. Every other profile uses `bundle.tools.js`.
+- Keep one preparation receipt for each profile. The receipt holds the page for that profile.
+- Record both script names and the tool source bytes in the configuration digest. A changed tool forces a new receipt.
+- Accept `.` as the asset directory. Then the page and the scripts share the application mount.
+- An unused environment variable does not change a build. Remove it. `EWE_RESOURCE_OFFLINE_OUTPUT` had no reader.
+- The check script `browser_module_path.py` only enforces the shared target when `/Volumes/Outside/cargo-target` exists.
+- A detached `/Volumes/Outside` also removes the Cargo home from `.envrc`. Stop Cargo work until the owner reconnects the volume.
+- The pinned formatter found an import-order drift in `examples/ui_todo/src/shared/countdown.rs` on master. Apply the formatter order in the same change that touches `ui_todo`.
+
 ## Heading benchmark
 
 Chromium 157.0.8103.51 runs on an Apple M5 with 10 logical processors in this check.
