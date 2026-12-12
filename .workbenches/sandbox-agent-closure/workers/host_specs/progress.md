@@ -9,7 +9,7 @@ The tables use original issue titles from GitHub.
 
 Dark Tower boots both guest types and verifies firmware repair. Three startup tests pass for #1707.
 
-Check the processor limit conversion. Review the enrollment evidence for #1704 and #1705.
+The static Dark Tower operator reports 1024 virtual processors. The #2116 fix is verified on topic `080058803` and awaits integration.
 
 ## Dark Tower on 12 December 2026
 
@@ -33,7 +33,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | --- | --- | --- | --- |
 | [#2120](https://github.com/ewe-studios/ewe_platform/issues/2120) | high | Draft verification passed | Include Cloudflare administration in the sandbox package smoke check |
 | [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Draft verification passed | Accept the canonical sandbox guest asset in the signed release gate |
-| [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Reproduced | Report the native libkrun virtual processor limit on Linux |
+| [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Topic verified | Report the native libkrun virtual processor limit on Linux |
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Check evidence | Keep Sandbox releases private until signature verification passes |
 | [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | In progress | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
 | [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Queued | Windows operator profile reports libloading as an unused dependency |

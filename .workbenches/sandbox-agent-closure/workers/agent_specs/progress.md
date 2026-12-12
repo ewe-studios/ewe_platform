@@ -136,10 +136,10 @@ It ran the native configuration, access secret, and model catalog test targets.
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
 | [#2100](https://github.com/ewe-studios/ewe_platform/issues/2100) | medium | Master evidence verified | Case-duplicate spec 83 learnings files break checkouts on macOS |
-| [#1906](https://github.com/ewe-studios/ewe_platform/issues/1906) | medium | Queued | Restore the strict AgentRPC package check |
+| [#1906](https://github.com/ewe-studios/ewe_platform/issues/1906) | medium | Mac lint partly verified | Restore the strict AgentRPC package check |
 | [#1843](https://github.com/ewe-studios/ewe_platform/issues/1843) | low | Draft verification passed | Make cf-agent-loop pass standalone strict Wasm Clippy |
 | [#1684](https://github.com/ewe-studios/ewe_platform/issues/1684) | low | Queued | macOS native SSE reconnect fixture can stall with default test threads |
-| [#1671](https://github.com/ewe-studios/ewe_platform/issues/1671) | medium | Queued | Agent RPC strict lint fails for default and minimal features |
+| [#1671](https://github.com/ewe-studios/ewe_platform/issues/1671) | medium | Mac lint partly verified | Agent RPC strict lint fails for default and minimal features |
 | [#1652](https://github.com/ewe-studios/ewe_platform/issues/1652) | low | Draft verification passed | Gate the agent RPC QR code dependency with its host feature |
 | [#1643](https://github.com/ewe-studios/ewe_platform/issues/1643) | low | Draft verification passed | ai_agentrpc exits with an error for top-level help |
 | [#1635](https://github.com/ewe-studios/ewe_platform/issues/1635) | low | Native profile verified | Agent RPC API-only build warns about disabled local models |
