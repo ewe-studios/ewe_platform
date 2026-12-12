@@ -36,7 +36,7 @@ The scenario parity check runs every host without a filter.
 
 ### Linux desktop evidence
 
-The Dark Tower checkout is `feature/greeting-acceptance`, commit `8f1385276` at the first Linux run.
+The Dark Tower checkout is `feature/greeting-acceptance`, commit `af1b31251`.
 The tooling used the checkout target and the normal Cargo home.
 
 | Session | Command | Result |
@@ -44,9 +44,9 @@ The tooling used the checkout target and the normal Cargo home.
 | X11 | `bash ci/run-desktop-linux.sh x11 cargo test --locked -p foundation_ui_native --profile uat --test desktop_greeting_spec --features desktop-test,greeting-desktop-only -- --test-threads=1` | 4 passed |
 | Wayland | `bash ci/run-desktop-linux.sh wayland cargo test ...` | 4 passed |
 
-The X11 captures are in `.artefacts/greeting/captures/tower-x11` on this worktree.
-The Wayland captures are in `.artefacts/greeting/captures/tower-wayland`.
-The run logs are `.artefacts/greeting/greeting-linux-x11-final2.log` and `.artefacts/greeting/greeting-linux-wayland3.log`.
+The X11 captures are in `.artefacts/greeting/captures/tower-x11-final` on this worktree.
+The Wayland captures are in `.artefacts/greeting/captures/tower-wayland-final`.
+The run logs are `.artefacts/greeting/greeting-linux-x11-final3.log` and `.artefacts/greeting/greeting-linux-wayland-final.log`.
 
 ### Windows desktop evidence
 
