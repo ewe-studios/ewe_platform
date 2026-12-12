@@ -813,11 +813,8 @@ async fn prepare(
     boot_args: Option<String>,
     network: Option<GuestNetworkConfig>,
 ) -> (FcState, Status) {
-    let timer = match ctx.require_env().ok().and_then(|env| env.timer()) {
-        Some(timer) => timer,
-        None => {
-            return fail(guard, api_factory, SandboxError::HostNotConfigured, &ctx).await;
-        }
+    let Some(timer) = ctx.require_env().ok().and_then(|env| env.timer()) else {
+        return fail(guard, api_factory, SandboxError::HostNotConfigured, &ctx).await;
     };
     let work = prepare_plan(
         &ctx,
@@ -1130,11 +1127,8 @@ async fn await_api(
         };
         return fail(guard, api_factory, error, &ctx).await;
     }
-    let timer = match ctx.require_env().ok().and_then(|env| env.timer()) {
-        Some(timer) => timer,
-        None => {
-            return fail(guard, api_factory, SandboxError::HostNotConfigured, &ctx).await;
-        }
+    let Some(timer) = ctx.require_env().ok().and_then(|env| env.timer()) else {
+        return fail(guard, api_factory, SandboxError::HostNotConfigured, &ctx).await;
     };
     let describe: std::pin::Pin<Box<dyn std::future::Future<Output = ApiWait> + Send>> = {
         let api = Arc::clone(&api);
@@ -1175,11 +1169,8 @@ async fn await_api(
                 Duration::from_millis(5),
                 Duration::from_millis(100),
             );
-            let timer = match ctx.require_env().ok().and_then(|env| env.timer()) {
-                Some(timer) => timer,
-                None => {
-                    return fail(guard, api_factory, SandboxError::HostNotConfigured, &ctx).await;
-                }
+            let Some(timer) = ctx.require_env().ok().and_then(|env| env.timer()) else {
+                return fail(guard, api_factory, SandboxError::HostNotConfigured, &ctx).await;
             };
             let wait_until = ctx.clock().now() + backoff;
             timer.sleep_until(ctx.clone(), wait_until).await;
