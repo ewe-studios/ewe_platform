@@ -53,7 +53,20 @@ Skill paths are relative to `.agents/ewe-skills/skills/`.
 
 ## Current focus
 
-[Story 01: Render hello](stories/01-render-hello/hello-test-plan.md). The owner approves implementation in `foundation_ui_native`.
+[Story 02: Submit a greeting](stories/02-submit-greeting/greeting-test-plan.md). The owner approves implementation in `foundation_ui_native`.
+
+The acceptance approach follows Story 01.
+A story gives the outcome.
+A feature gives the Gherkin scenarios.
+One Cargo target holds one executable Rust specification and one module for each host.
+Each host module has a fixture and a protocol driver.
+The drivers open the real host and return typed evidence.
+The feature metadata registers the source, package, and target.
+The executable specification table maps each scenario to each host test.
+The scenario parity check runs the target for each available host.
+Record the result and the captures for each host.
+Set `EWE_ACCEPTANCE_HOSTS` to the host modules that the current machine can run.
+Record each host that cannot run and its missing tool or device.
 
 ## Notes
 

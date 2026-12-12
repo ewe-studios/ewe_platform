@@ -26,6 +26,9 @@
 | 33 | Generated view names affect existing action references | Story 01 | 2026-12-11 |
 | 34 | CUDA combinations need the CUDA image | Linux package check | 2026-12-11 |
 | 35 | Swift build scripts need a running Valtron pool | Story 01 | 2026-12-11 |
+| 37 | Named forms span the shared hosts | Story 02 | 2026-12-12 |
+| 38 | The web greeting exposed serializer and edit races | Story 02 | 2026-12-12 |
+| 39 | The Linux desktop needs explicit frame, layout, and value support | Story 02 | 2026-12-12 |
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -517,3 +520,80 @@ The observer test and the seven desktop Hello cases pass on X11 and Wayland on D
 The macOS observer test did not run. The shared macOS volume stalled on input and output.
 Peer Cargo processes held the package-cache lock, and large recursive `du` and `rg` scans kept the volume busy.
 Do not scan the whole worktree on the shared volume while a Cargo build runs.
+
+## 38. Named forms span the shared hosts
+
+The web, iOS, and Android hosts already routed a submit button to one sibling text field.
+The rule required a bottom sheet ancestor.
+A named form needs the same rule without the bottom sheet.
+A named stack now owns one form scope on each host.
+The submit button uses the one enabled sibling field with a submit action.
+The web runtime also sends a change event when the keyboard edits a text field.
+The desktop view model rejected text fields, submit buttons, overlays, and modals.
+It now accepts them and binds their edit, submit, and tap events.
+The desktop host keeps the text of each field in the window state.
+The desktop view model keeps a named text field when a swap has the same name.
+The field keeps its node identity, focus, and text.
+The web runtime keeps a named input element in the same case.
+The theme maps a border color utility on each host.
+The macOS observer clicks a named element, types Unicode text, and samples a left border pixel.
+The greeting fixture owns the strings, colors, and the exact greeting format.
+The four web cases prove the shared behavior on Chromium.
+The desktop window case needs an unlocked macOS session.
+The current session is locked, so the observer finds no onscreen window.
+The iPhone and Android cases need the `mobile-greeting-acceptance` feature and their real devices.
+The Windows and Linux desktop cases need the Dark Tower hosts.
+The scenario parity check accepts one scenario with a test for each host.
+The parity check requires every mapped host. A filtered run is not evidence.
+
+## 39. The web greeting exposed serializer and edit races
+
+The HTML serializer escaped `&`, `<` and `>` in every text node.
+An inline script with `=>` became `=&gt;`.
+The browser rejected the module and did not import the runtime bundle.
+The serializer now writes `script` and `style` text without escaping.
+[Issue #2035](https://github.com/ewe-studios/ewe_platform/issues/2035)
+A text field change binding now uses the input event on web.
+The native change event on blur raced the submit click.
+The action manager returned `Busy` and dropped the submit.
+The field reports each keyboard edit on input.
+The fixture action route uses the buffered test response.
+The streaming action response did not complete in the fixture.
+The fixture response carries one length-prefixed frame.
+The desktop transport removes the length prefix.
+The macOS desktop run needs an unlocked login session.
+The current session is locked.
+The window observer reports no matching onscreen window.
+Run the desktop case after the owner unlocks the session or on the Dark Tower hosts.
+
+## 40. The Linux desktop needs explicit frame, layout, and value support
+
+The greeting desktop action failed with a bad frame identifier.
+The fixture action route writes one little-endian length, then the frame.
+The frame starts with a root offset and then `EWF1`.
+The transport checked `EWF1` at the root offset and kept the length.
+The transport now removes the length when it matches the body size.
+The desktop view rejected the `SPACING` property.
+The view now stores stack spacing and the host applies a flex gap.
+The Linux observer mapped only labels and images.
+It now maps entries, buttons, text fields, and borders.
+A Linux text entry exposes no `Text` or `Value` interface through AccessKit.
+The host writes the live field value as the accessible description.
+The observer reads that description when the text interface is empty.
+The value can trail a render by one update.
+The driver repeats the observation until the value matches.
+Sway did not deliver a pressed pointer button from a synthetic cursor command.
+The observer now invokes the element's accessibility action on Sway.
+`wtype` dropped the first character before the virtual keyboard settled.
+The observer now waits 400 milliseconds before typing.
+Dark Tower needed `xdotool`, `openbox`, `xvfb`, `sway`, `grim`, `wtype`, and the lavapipe Vulkan driver.
+The X11 and Wayland runs then passed all four desktop cases.
+PowerShell StrictMode rejects a missing optional property.
+The Windows observer now tests `PSObject.Properties` before it reads a border.
+The Windows guest must run the test in the interactive console session.
+An SSH service session has no visible desktop for the window.
+UIAutomation focus and Unicode input events did not reach the input handler.
+The observer now attaches its thread input, activates the window, and focuses the field.
+It types virtual-key events so GPUI builds a keystroke and reports the edit.
+The value wait and the border sample then pass on Windows.
+The Windows four-case run finished in 8.49 seconds.

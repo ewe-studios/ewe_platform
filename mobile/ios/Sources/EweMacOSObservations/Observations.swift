@@ -1,5 +1,6 @@
 // Observe windows through macOS Accessibility and ScreenCaptureKit.
 #if os(macOS)
+import AppKit
 import ApplicationServices
 import Darwin
 import EweObservationSupport
@@ -83,21 +84,95 @@ public struct ApplicationObservation {
     /// Wait for one validated request and return values from its selected window.
     public func observe(_ request: DesktopObservationRequest) async throws -> DesktopObservation {
         try request.validate()
+        if !request.steps.isEmpty {
+            let window = try await waitForWindow(
+                id: request.window,
+                timeout: .milliseconds(request.timeoutMillis)
+            ) { $0 }
+            try perform(request.steps, in: window)
+        }
         return try await waitForWindow(
             id: request.window,
             timeout: .milliseconds(request.timeoutMillis)
         ) { window in
             guard let result = request.observation(in: window) else { return nil }
-            if request.capture != nil || !request.pixels.isEmpty {
+            let borderCheck = request.required.contains { $0.border != nil }
+            if request.capture != nil || !request.pixels.isEmpty || borderCheck {
                 let image = try await window.capture()
                 guard request.pixels.allSatisfy({ $0.matches(image) }) else { return nil }
+                let sampled = request.sampleBorders(in: result, window: window, image: image)
                 if let destination = request.capture {
                     try WindowObservation.writePNG(image, to: URL(fileURLWithPath: destination))
                 }
+                return sampled
             }
             return result
         }
     }
+
+    /// Run each input step against the selected window.
+    private func perform(_ steps: [WindowStep], in window: WindowObservation) throws {
+        if let application = NSRunningApplication(processIdentifier: pid) {
+            application.activate()
+        }
+        AXUIElementPerformAction(window.element, kAXRaiseAction as CFString)
+        Thread.sleep(forTimeInterval: 0.15)
+        for step in steps {
+            switch step.kind {
+            case .press:
+                guard let id = step.id,
+                      let element = window.findAny(id: id),
+                      let bounds = element.bounds, !bounds.isEmpty else {
+                    throw ObservationError.deadlineExceeded(pid, window.id)
+                }
+                click(at: CGPoint(x: bounds.midX, y: bounds.midY))
+            case .typeText:
+                guard let text = step.text else { continue }
+                type(text)
+            }
+            Thread.sleep(forTimeInterval: 0.12)
+        }
+        // Let the last key or click reach the application before the observation poll.
+        Thread.sleep(forTimeInterval: 0.3)
+    }
+
+    private func click(at point: CGPoint) {
+        let down = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown,
+                           mouseCursorPosition: point, mouseButton: .left)
+        let up = CGEvent(mouseEventSource: nil, mouseType: .leftMouseUp,
+                         mouseCursorPosition: point, mouseButton: .left)
+        down?.post(tap: .cghidEventTap)
+        up?.post(tap: .cghidEventTap)
+    }
+
+    private func type(_ text: String) {
+        for character in text {
+            let lower = Character(character.lowercased())
+            let code = Self.keys[lower] ?? 0
+            let shift = character.isUppercase
+            var units = Array(String(character).utf16)
+            let down = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true)
+            let up = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: false)
+            if shift {
+                down?.flags = .maskShift
+                up?.flags = .maskShift
+            }
+            down?.keyboardSetUnicodeString(stringLength: units.count, unicodeString: &units)
+            up?.keyboardSetUnicodeString(stringLength: units.count, unicodeString: &units)
+            down?.postToPid(pid)
+            up?.postToPid(pid)
+            Thread.sleep(forTimeInterval: 0.02)
+        }
+    }
+
+    private static let keys: [Character: CGKeyCode] = [
+        "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7,
+        "c": 8, "v": 9, "b": 11, "q": 12, "w": 13, "e": 14, "r": 15, "y": 16,
+        "t": 17, "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23, "=": 24,
+        "9": 25, "7": 26, "-": 27, "8": 28, "0": 29, "]": 30, "o": 31, "u": 32,
+        "[": 33, "i": 34, "p": 35, "l": 37, "j": 38, "'": 39, "k": 40, ";": 41,
+        "\\": 42, ",": 43, "/": 44, "n": 45, "m": 46, ".": 47, " ": 49,
+    ]
 }
 
 public struct WindowObservation {
@@ -116,6 +191,20 @@ public struct WindowObservation {
             guard visited.insert(item).inserted else { continue }
             if attribute(item, kAXRoleAttribute) as? String == role,
                attribute(item, kAXIdentifierAttribute) as? String == id {
+                return ElementObservation(element: item)
+            }
+            pending.append(contentsOf: attribute(item, kAXChildrenAttribute) as? [AXUIElement] ?? [])
+        }
+        return nil
+    }
+
+    /// Find a named element without a role check so an input can be clicked.
+    public func findAny(id: String) -> ElementObservation? {
+        var pending = [element]
+        var visited = Set<AXUIElement>()
+        while let item = pending.popLast() {
+            guard visited.insert(item).inserted else { continue }
+            if attribute(item, kAXIdentifierAttribute) as? String == id {
                 return ElementObservation(element: item)
             }
             pending.append(contentsOf: attribute(item, kAXChildrenAttribute) as? [AXUIElement] ?? [])
@@ -163,8 +252,15 @@ private extension DesktopObservationRequest {
         }
         var elements: [String: ObservedElement] = [:]
         for selector in required {
-            guard let element = window.find(id: selector.id, role: selector.role.accessibilityRole),
-                  let text = element.text else {
+            guard let element = window.find(id: selector.id, role: selector.role.accessibilityRole) else {
+                return nil
+            }
+            let text: String
+            if selector.role == .textField {
+                text = element.value ?? ""
+            } else if let value = element.text {
+                text = value
+            } else {
                 return nil
             }
             let bounds = element.bounds.flatMap { rect -> ObservationBounds? in
@@ -188,11 +284,66 @@ private extension DesktopObservationRequest {
     }
 }
 
+private extension DesktopObservationRequest {
+    /// Sample the left border of each requested element in the window image.
+    func sampleBorders(
+        in observation: DesktopObservation,
+        window: WindowObservation,
+        image: CGImage
+    ) -> DesktopObservation? {
+        let origin = window.bounds ?? .zero
+        var elements = observation.elements
+        for selector in required {
+            guard let sample = selector.border else { continue }
+            guard let element = elements[selector.id], let bounds = element.bounds else { return nil }
+            let x = Int((bounds.x - origin.minX).rounded()) + 1
+            let y = Int((bounds.y - origin.minY + bounds.height / 2).rounded())
+            guard let color = sampleColor(image: image, x: x, y: y) else { return nil }
+            guard sample.colors.contains(where: { expected in
+                zip(color, expected).allSatisfy { actual, value in
+                    abs(Int(actual) - Int(value)) <= Int(sample.tolerance)
+                }
+            }) else {
+                return nil
+            }
+            elements[selector.id] = ObservedElement(
+                text: element.text, bounds: element.bounds, border: color)
+        }
+        return DesktopObservation(window: observation.window, elements: elements)
+    }
+}
+
+private func sampleColor(image: CGImage, x: Int, y: Int) -> [UInt8]? {
+    guard x >= 0, y >= 0, x < image.width, y < image.height,
+          let cropped = image.cropping(to: CGRect(x: x, y: y, width: 1, height: 1)),
+          let space = CGColorSpace(name: CGColorSpace.sRGB) else {
+        return nil
+    }
+    var bytes = [UInt8](repeating: 0, count: 4)
+    return bytes.withUnsafeMutableBytes { buffer -> [UInt8]? in
+        guard let context = CGContext(
+            data: buffer.baseAddress,
+            width: 1,
+            height: 1,
+            bitsPerComponent: 8,
+            bytesPerRow: 4,
+            space: space,
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            return nil
+        }
+        context.draw(cropped, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+        return Array(UnsafeRawBufferPointer(buffer).prefix(3))
+    }
+}
+
 private extension ElementRole {
     var accessibilityRole: String {
         switch self {
         case .text: kAXStaticTextRole
         case .image: kAXImageRole
+        case .textField: kAXTextFieldRole
+        case .button: kAXButtonRole
         }
     }
 }
@@ -236,6 +387,10 @@ private extension PixelSample {
 
 public struct ElementObservation {
     fileprivate let element: AXUIElement
+
+    public var value: String? {
+        attribute(element, kAXValueAttribute) as? String
+    }
 
     public var text: String? {
         for name in [kAXValueAttribute, kAXTitleAttribute, kAXDescriptionAttribute] {

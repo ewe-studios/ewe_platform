@@ -177,6 +177,7 @@ impl WindowEvidence for Desktop {
                     id: example.element.into(),
                     role: ElementRole::Text,
                     require_bounds: true,
+                    border: None,
                 }],
                 text_change,
                 capture: Some(captures.path().join(format!("gpui-{phase}.png"))),

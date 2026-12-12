@@ -208,6 +208,14 @@ private val NodeRecord.disabled: Boolean
 /** Read an input from its original control. Keep each form's active fields separate. */
 internal class SheetInputs {
     val fields = mutableMapOf<NodeRecord, () -> String>()
+    private val drafts = mutableMapOf<String, String>()
+
+    /** A named field keeps its draft across a named swap of its record. */
+    fun draft(name: String?): String? = name?.let(drafts::get)
+
+    fun setDraft(name: String?, value: String) {
+        if (name != null) drafts[name] = value
+    }
 
     fun submit(button: NodeRecord, parent: NodeRecord?, lookup: (UInt) -> NodeRecord?, bridge: EventBridge) {
         val field = parent?.children?.mapNotNull(lookup)?.singleOrNull {
@@ -225,4 +233,11 @@ internal val FormInputs = compositionLocalOf<SheetInputs?> { null }
 internal fun FormScope(children: @Composable () -> Unit) {
     val inputs = remember { SheetInputs() }
     CompositionLocalProvider(FormInputs provides inputs, content = children)
+}
+
+/** A named stack is a form. Its field and submit button share one input scope. */
+@Composable
+internal fun NamedForm(record: NodeRecord, content: @Composable () -> Unit) {
+    if (record.kind == NodeKind.STACK && record.props[PropId.ID] != null) FormScope(content)
+    else content()
 }

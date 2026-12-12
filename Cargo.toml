@@ -9,6 +9,7 @@ members = [
   # without a manifest. foundation_* keeps the flat crates without that container.
   "backends/foundation_*",
   "backends/foundation_ui_native/tests/acceptance/hello/app/android",
+  "backends/foundation_ui_native/tests/acceptance/greeting/app/android",
   "backends/cloudflare/*",
   "infrastructure/*",
   "examples/platform_demo",

@@ -17,8 +17,8 @@ use foundation_context::Ctx;
 #[cfg(target_os = "linux")]
 use foundation_gpui::inspection::linux::{self, LinuxInspectionError, LinuxInspectionTiming};
 pub use foundation_gpui::inspection::{
-    ElementBounds, ElementObservation, ElementRole, ElementSelector, PixelSample, TextChange,
-    WindowObservation, WindowRequest,
+    BorderSample, ElementBounds, ElementObservation, ElementRole, ElementSelector, PixelSample,
+    TextChange, WindowObservation, WindowRequest, WindowStep,
 };
 #[cfg(not(target_os = "linux"))]
 use tempfile::TempDir;

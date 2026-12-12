@@ -16,7 +16,11 @@ pub type NativeUtilities = BTreeMap<String, BTreeMap<&'static str, [String; 2]>>
 
 pub(super) fn shared_utilities(category: &str) -> &'static [(&'static str, &'static str)] {
     match category {
-        "color" => &[("text", "color"), ("bg", "background")],
+        "color" => &[
+            ("text", "color"),
+            ("bg", "background"),
+            ("border", "border-color"),
+        ],
         "padding" | "spacing" => &[("p", "padding")],
         "font-size" => &[("text", "font-size")],
         "radius" => &[("rounded", "border-radius")],
