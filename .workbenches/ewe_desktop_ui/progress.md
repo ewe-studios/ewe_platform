@@ -772,7 +772,7 @@ The desktop observer now uses the canonical Swift sources from `ewe_apple_observ
 
 Verification:
 - `cargo check -p foundation_gpui --features inspection`: pass.
-- Desktop Hello cases: 2 passed on the consolidated and master merge `3cae66d88`.
+- Desktop Hello cases: 2 passed on the final branch `ddb0767ce`, also on `3cae66d88`.
 - `foundation_mobile` inspection tests: 2 passed.
 - `foundation_browser` web helper tests: 3 passed.
 - Web Hello cases: not completed. The all-host run builds the Android fixture first.
