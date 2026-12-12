@@ -2291,3 +2291,13 @@ Provider readback confirms no Worker scripts, Access applications, or container 
 This check uses Wrangler for the provider deployment. The ordinary named command still needs the two control plane projects.
 
 [Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects) · [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) · [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784)
+
+### Hosted prepared Worker formats
+
+Pinned Wrangler 4.170.0 publishes the prepared JavaScript with WebAssembly and locked Rust Worker artifacts.
+The JavaScript with WebAssembly fixture returns `separate-module-proof` under version `eed2d3c2-e52e-4e1e-88f3-d53a9cccd324`.
+The Rust fixture returns `rust-worker-proof` under version `0219a5a8-add2-42da-8b58-b61f23dad24a`.
+The test disables preview URLs, deletes each Worker, and verifies the empty account inventories.
+The ordinary named operator and the Python control plane still need their hosted project proof.
+
+[Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects) · [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784)

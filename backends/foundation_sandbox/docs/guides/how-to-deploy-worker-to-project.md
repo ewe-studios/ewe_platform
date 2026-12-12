@@ -97,6 +97,7 @@ The tests build both recipe variants and verify the streamed bytes through the t
 A disposable hosted Worker reproduced the initial route error and then served the expected reply.
 The application's own error page still returned status 404.
 See the [provider receipt](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-worker-route-response).
+The [hosted artifact receipt](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-prepared-worker-formats) records the WebAssembly and Rust responses.
 The ordinary four-format check still needs its hosted project receipt.
 
 ## Check the four source formats on two projects
