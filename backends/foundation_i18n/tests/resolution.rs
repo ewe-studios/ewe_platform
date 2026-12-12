@@ -7,7 +7,7 @@ use std::{
 };
 
 use foundation_context::{Ctx, MonotonicClock};
-use foundation_i18n::{text, Message, MessageKey, RenderLanguage, Resolver};
+use foundation_i18n::{pattern_arguments, text, Message, MessageKey, RenderLanguage, Resolver};
 
 struct FileCatalog;
 
@@ -137,6 +137,20 @@ fn renders_escaped_translation_braces_without_arguments() {
     ctx.store(RenderLanguage::new("fr", 1, Arc::new(FileCatalog)));
 
     assert_eq!(text!(&ctx, key = "escaped", "Print {x}"), "Imprimer {x}");
+}
+
+// WHY: The catalog build must check the same pattern grammar as the renderer.
+// WHAT: A scan identifies named arguments and leaves escaped braces as text.
+#[test]
+fn shares_pattern_argument_validation_with_the_catalog_build() {
+    let arguments = pattern_arguments("{{code}} {second} {first} {first}").unwrap();
+    assert_eq!(
+        arguments.into_iter().collect::<Vec<_>>(),
+        ["first", "second"]
+    );
+    assert!(pattern_arguments("{missing").is_err());
+    assert!(pattern_arguments("unexpected }").is_err());
+    assert!(pattern_arguments("empty {}").is_err());
 }
 
 // WHY: Each receiving view can select a different language.

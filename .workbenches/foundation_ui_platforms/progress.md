@@ -16,3 +16,6 @@ Implementation and host checks remain open.
 `foundation_i18n` resolves complete messages through a render language and catalog snapshot.
 Nine tests pass on macOS. Formatting, linting, and the WebAssembly compile check pass.
 The next change carries authored messages through full frames, named updates, and the first browser document.
+
+The resolver now shares its pattern parser with the catalog build. All ten resolver tests and linting pass on macOS.
+Consuming packages can supply a catalog namespace through their build script.

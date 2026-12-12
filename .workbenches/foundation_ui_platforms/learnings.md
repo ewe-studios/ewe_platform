@@ -16,3 +16,4 @@ The attachment demo supplies retry and remove callbacks. The Foundation scenario
 An empty catalog pattern is a valid translation. A missing pattern uses the source.
 A catalog pattern that adds an unknown placeholder uses the source. Doubled braces in a catalog pattern display literal braces.
 Look up the complete author pattern before inserting values. A file name that contains braces then displays those braces unchanged.
+Use the same pattern parser for catalog validation and rendering. Both paths then agree on literal braces and named arguments.

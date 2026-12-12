@@ -4,6 +4,11 @@ use std::{borrow::Cow, fmt, sync::Arc};
 
 use foundation_context::Ctx;
 
+mod pattern;
+
+pub use pattern::{pattern_arguments, PatternError};
+use pattern::{pattern_parts, PatternPart};
+
 /// Identifies one complete authored message within a package.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub struct MessageKey {
@@ -125,33 +130,36 @@ impl Message {
         }
         let mut output = String::with_capacity(pattern.len());
         let mut used = vec![false; self.arguments.len()];
-        let mut remaining = pattern.as_ref();
-        while let Some(index) = remaining.find(['{', '}']) {
-            let (text, marker) = remaining.split_at(index);
-            output.push_str(text);
-            if let Some(rest) = marker.strip_prefix("{{") {
-                output.push('{');
-                remaining = rest;
-            } else if let Some(rest) = marker.strip_prefix("}}") {
-                output.push('}');
-                remaining = rest;
-            } else {
-                let (name, rest) = marker.strip_prefix('{')?.split_once('}')?;
-                let (index, argument) = self
-                    .arguments
-                    .iter()
-                    .enumerate()
-                    .find(|(_, argument)| argument.name == name)?;
-                output.push_str(&argument.value);
-                used[index] = true;
-                remaining = rest;
+        for part in pattern_parts(&pattern) {
+            match part.ok()? {
+                PatternPart::Text(text) => output.push_str(text),
+                PatternPart::Argument(name) => {
+                    let (index, argument) = self
+                        .arguments
+                        .iter()
+                        .enumerate()
+                        .find(|(_, argument)| argument.name == name)?;
+                    output.push_str(&argument.value);
+                    used[index] = true;
+                }
             }
         }
-        output.push_str(remaining);
         used.into_iter()
             .all(|used| used)
             .then_some(Cow::Owned(output))
     }
+}
+
+/// Returns the namespace that identifies the calling package.
+/// A package build script can set `FOUNDATION_I18N_NAMESPACE` for a catalog.
+#[macro_export]
+macro_rules! package_namespace {
+    () => {
+        match ::core::option_env!("FOUNDATION_I18N_NAMESPACE") {
+            ::core::option::Option::Some(namespace) => namespace,
+            ::core::option::Option::None => ::core::env!("CARGO_PKG_NAME"),
+        }
+    };
 }
 
 /// Looks up complete patterns in one immutable catalog snapshot.
@@ -221,7 +229,7 @@ pub fn resolve(ctx: &Ctx, message: &Message) -> Cow<'static, str> {
 macro_rules! text {
     ($ctx:expr, key = $key:literal, $source:literal $(, $name:ident = $value:expr)* $(,)?) => {
         $crate::resolve($ctx, &$crate::Message::new(
-            $crate::MessageKey::new(env!("CARGO_PKG_NAME"), $key, $source),
+            $crate::MessageKey::new($crate::package_namespace!(), $key, $source),
             [$($crate::Argument::new(stringify!($name), $value)),*],
         ))
     };
