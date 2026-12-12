@@ -119,7 +119,7 @@ impl KernelDriver {
 
 /// Release manifest shared by the publisher and installer.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(from = "CatalogWire")]
+#[serde(try_from = "CatalogWire")]
 pub struct Catalog {
     /// Catalog format version.
     pub version: u32,
@@ -135,8 +135,6 @@ pub struct Catalog {
 }
 
 /// The catalog fields as they appear in a published document.
-///
-/// The presets accept both the version 4 flat list and the version 6 target map.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CatalogWire {
@@ -148,14 +146,17 @@ struct CatalogWire {
     presets: PresetsWire,
 }
 
-/// The two published shapes of the `presets` field.
+/// The presets field.
+///
+/// A version 6 catalog carries the target map. The reader keeps the old flat
+/// list shape only long enough to report that its version is unsupported.
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum PresetsWire {
     /// The version 6 target map.
-    Map(BTreeMap<preset::PresetTarget, Vec<PresetEntryWire>>),
-    /// The version 4 flat list.
-    Flat(Vec<PresetEntryWire>),
+    Map(BTreeMap<preset::PresetTarget, Vec<preset::PresetEntry>>),
+    /// The version 4 flat list. The entries are ignored.
+    Flat(Vec<serde::de::IgnoredAny>),
 }
 
 impl Default for PresetsWire {
@@ -164,136 +165,30 @@ impl Default for PresetsWire {
     }
 }
 
-/// One preset entry in either published shape.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct PresetEntryWire {
-    base: String,
-    arch: GuestArch,
-    artifacts: PresetArtifactsWire,
-    #[serde(default)]
-    program: Option<preset::ProgramRecipe>,
-}
+impl TryFrom<CatalogWire> for Catalog {
+    type Error = &'static str;
 
-impl From<PresetEntryWire> for preset::PresetEntry {
-    fn from(entry: PresetEntryWire) -> Self {
-        Self {
-            base: entry.base,
-            arch: entry.arch,
-            artifacts: entry.artifacts.into(),
-            program: entry.program,
-        }
-    }
-}
-
-/// The artifact keys of both the old and the current preset forms.
-#[derive(Deserialize)]
-#[serde(rename_all = "lowercase")]
-enum PresetArtifactsWire {
-    /// A registry image that Docker can start.
-    Docker { image: preset::PresetArtifact },
-    /// A guest disk and its Firecracker kernel.
-    Firecracker {
-        disk: preset::PresetArtifact,
-        kernel: preset::PresetArtifact,
-        driver: KernelDriver,
-    },
-    /// A guest disk and its libkrun kernel.
-    Libkrun {
-        disk: preset::PresetArtifact,
-        kernel: preset::PresetArtifact,
-    },
-    /// The current Worker form.
-    #[serde(rename = "cloudflareworker")]
-    CloudflareWorker {
-        modules: preset::PresetArtifact,
-        image: preset::PresetArtifact,
-    },
-    /// The current container form.
-    #[serde(rename = "cloudflarecontainer")]
-    CloudflareContainer { image: preset::PresetArtifact },
-    /// The version 4 combined Cloudflare form.
-    #[serde(rename = "cloudflare")]
-    Cloudflare {
-        #[serde(default)]
-        modules: Option<preset::PresetArtifact>,
-        image: preset::PresetArtifact,
-    },
-}
-
-impl From<PresetArtifactsWire> for preset::PresetArtifacts {
-    fn from(artifacts: PresetArtifactsWire) -> Self {
-        match artifacts {
-            PresetArtifactsWire::Docker { image } => Self::Docker { image },
-            PresetArtifactsWire::Firecracker {
-                disk,
-                kernel,
-                driver,
-            } => Self::Firecracker {
-                disk,
-                kernel,
-                driver,
-            },
-            PresetArtifactsWire::Libkrun { disk, kernel } => Self::Libkrun { disk, kernel },
-            PresetArtifactsWire::CloudflareWorker { modules, image } => {
-                Self::CloudflareWorker { modules, image }
-            }
-            PresetArtifactsWire::CloudflareContainer { image } => {
-                Self::CloudflareContainer { image }
-            }
-            PresetArtifactsWire::Cloudflare {
-                modules: Some(modules),
-                image,
-            } => Self::CloudflareWorker { modules, image },
-            PresetArtifactsWire::Cloudflare {
-                modules: None,
-                image,
-            } => Self::CloudflareContainer { image },
-        }
-    }
-}
-
-impl From<CatalogWire> for Catalog {
-    fn from(wire: CatalogWire) -> Self {
-        let (presets, flat) = match wire.presets {
-            PresetsWire::Map(rows) => (
-                rows.into_iter()
-                    .map(|(target, entries)| {
-                        (
-                            target,
-                            entries.into_iter().map(preset::PresetEntry::from).collect(),
-                        )
-                    })
-                    .collect(),
-                false,
-            ),
+    fn try_from(wire: CatalogWire) -> Result<Self, Self::Error> {
+        let presets = match wire.presets {
+            PresetsWire::Map(rows) => rows,
             PresetsWire::Flat(entries) => {
-                let mut rows: BTreeMap<preset::PresetTarget, Vec<preset::PresetEntry>> =
-                    BTreeMap::new();
-                for entry in entries {
-                    let entry = preset::PresetEntry::from(entry);
-                    rows.entry(entry.artifacts.platform())
-                        .or_default()
-                        .push(entry);
+                // The entries are ignored; reading the length keeps the shape live.
+                let _ = entries.len();
+                // A version 6 catalog has one shape: the target map.
+                if wire.version >= NAMESPACED_CATALOG_VERSION {
+                    return Err("a version 6 catalog needs the target map");
                 }
-                (rows, true)
+                // The unsupported version is reported by `validate`.
+                BTreeMap::new()
             }
         };
-        // Version 4 published the presets as a flat list. Reading that list
-        // migrates it to the version 6 target map. The version gate in
-        // `validate` still rejects a version 4 target map.
-        let version = if flat && wire.version == 4 {
-            NAMESPACED_CATALOG_VERSION
-        } else {
-            wire.version
-        };
-        Self {
-            version,
+        Ok(Self {
+            version: wire.version,
             release_tag: wire.release_tag,
             guests: wire.guests,
             kernels: wire.kernels,
             presets,
-        }
+        })
     }
 }
 

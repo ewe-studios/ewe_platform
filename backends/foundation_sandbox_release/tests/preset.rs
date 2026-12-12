@@ -491,41 +491,44 @@ fn v6_contract_names_every_archive_and_agent_preset() {
     assert!(catalog.missing_agent_preset().is_none());
 }
 
-/// A version 4 flat preset list is read and migrated to the version 6 target map.
+/// The reader accepts version 6 only. Versions 4 and 5 are rejected in both shapes.
 #[test]
-fn version_four_flat_presets_migrate_to_version_six() {
-    let catalog = v6_catalog();
-    let mut document = serde_json::to_value(&catalog).expect("encode the catalog");
-    document["version"] = serde_json::json!(4);
-    let mut flat = Vec::new();
-    for entry in all_arches().into_values().flatten() {
-        let mut value = serde_json::to_value(&entry).expect("encode the preset");
-        let artifacts = value["artifacts"]
-            .as_object_mut()
-            .expect("the artifacts are an object");
-        if let Some(worker) = artifacts.remove("cloudflareworker") {
-            artifacts.insert("cloudflare".to_owned(), worker);
-        }
-        flat.push(value);
-    }
-    document["presets"] = serde_json::Value::Array(flat);
+fn versions_four_and_five_are_rejected_in_both_shapes() {
+    let flat: Vec<serde_json::Value> = all_arches()
+        .into_values()
+        .flatten()
+        .map(|entry| serde_json::to_value(entry).expect("encode the preset"))
+        .collect();
+    for version in [4_u32, 5] {
+        let mut map_document = serde_json::to_value(v6_catalog()).expect("encode the catalog");
+        map_document["version"] = serde_json::json!(version);
+        let map: foundation_sandbox_release::Catalog =
+            serde_json::from_value(map_document).expect("the target map reads");
+        assert_eq!(map.version, version);
+        assert_eq!(map.validate(None), Err(CatalogError::UnsupportedVersion));
 
-    let migrated: foundation_sandbox_release::Catalog =
-        serde_json::from_value(document).expect("the flat list reads");
-    assert_eq!(migrated.version, NAMESPACED_CATALOG_VERSION);
-    assert_eq!(migrated.presets, all_arches());
-    assert_eq!(migrated.validate(None), Ok(()));
+        let mut flat_document = serde_json::to_value(v6_catalog()).expect("encode the catalog");
+        flat_document["version"] = serde_json::json!(version);
+        flat_document["presets"] = serde_json::Value::Array(flat.clone());
+        let list: foundation_sandbox_release::Catalog = serde_json::from_value(flat_document)
+            .expect("the flat list reads enough to reject its version");
+        assert_eq!(list.version, version);
+        assert!(list.presets.is_empty(), "the flat list is never migrated");
+        assert_eq!(list.validate(None), Err(CatalogError::UnsupportedVersion));
+    }
 }
 
-/// The version gate still rejects a version 4 target map.
+/// A version 6 catalog has the target map. A flat list is not accepted.
 #[test]
-fn a_version_four_target_map_is_still_rejected() {
+fn a_version_six_flat_catalog_is_rejected() {
+    let flat: Vec<serde_json::Value> = all_arches()
+        .into_values()
+        .flatten()
+        .map(|entry| serde_json::to_value(entry).expect("encode the preset"))
+        .collect();
     let mut document = serde_json::to_value(v6_catalog()).expect("encode the catalog");
-    document["version"] = serde_json::json!(4);
-    let read: foundation_sandbox_release::Catalog =
-        serde_json::from_value(document).expect("the target map reads");
-    assert_eq!(read.version, 4);
-    assert_eq!(read.validate(None), Err(CatalogError::UnsupportedVersion));
+    document["presets"] = serde_json::Value::Array(flat);
+    assert!(serde_json::from_value::<foundation_sandbox_release::Catalog>(document).is_err());
 }
 
 /// The reader keeps the unknown-field rejection of the published catalog.
