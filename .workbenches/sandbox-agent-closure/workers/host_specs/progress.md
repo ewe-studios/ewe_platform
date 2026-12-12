@@ -1,6 +1,6 @@
 # host_specs progress
 
-13 December 2026 · 58 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+13 December 2026 · 59 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
 Use `release-producer` on branch `fix/two-sandbox-executables`. Integrate through pull request 2121.
 The tables use original issue titles from GitHub.
@@ -85,6 +85,8 @@ See [the selected kernel guide](../../../../backends/foundation_sandbox/docs/gui
 
 Default jailed Docker import fails the private disk ownership check before unpack. The current static linked candidate reproduces it.
 The Sandboxfile replay does not require that import path. Track the writable import disk lease separately in #2135.
+The published install also exceeds a 150-second deadline after it prints success in one isolated run. See #2139.
+Compare the current signed candidate after the rehearsal.
 
 Apple Silicon passes nine signing and 38 installer fixtures with OpenSSL 4.1.1.
 The fixtures use disposable keys. They do not publish a release.
@@ -210,6 +212,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135) | high | Reproduced on Tower | Lease the private writable disk for a jailed Firecracker image import |
 | [#2137](https://github.com/ewe-studios/ewe_platform/issues/2137) | high | Draft boundary check passed | Keep Cloudflare browser timeout construction out of the CLI boundary |
 | [#2138](https://github.com/ewe-studios/ewe_platform/issues/2138) | low | Draft Windows cross-check passed | Keep the reactor out of the native VFS-only dependency graph |
+| [#2139](https://github.com/ewe-studios/ewe_platform/issues/2139) | medium | Published issue reproduced | Published Linux Firecracker installer can stay running after success |
 | [#1572](https://github.com/ewe-studios/ewe_platform/issues/1572) | medium | Mac dispatch tests passed | Local sandbox run requires a remote address |
 
 ### Platform dependencies
