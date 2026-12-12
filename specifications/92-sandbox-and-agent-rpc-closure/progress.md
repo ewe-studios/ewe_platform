@@ -2589,3 +2589,9 @@ The test verifies the application's envelope integrity check. Cloud service refu
 No matching upstream issue was found. This repository's issue remains open.
 
 [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117) · [Upstream release](https://github.com/slokam-ai/localgcp/releases/tag/v0.6.0)
+
+The existing Google Cloud Key Management Service backend regression passes on Apple Silicon with localgcp 0.6.0.
+The output identifies the application's authenticated encryption check as the rejection point.
+The emulator stops at test completion.
+
+[#1117](https://github.com/ewe-studios/ewe_platform/issues/1117)

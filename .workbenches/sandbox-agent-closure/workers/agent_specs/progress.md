@@ -317,8 +317,12 @@ The temporary Worker reached HTTP 200 after a first post-deploy 404 with provide
 The application returned its own distinct 404 after the route became ready.
 Provider readback confirms empty script, Access application, and container application lists after cleanup.
 Pinned Wrangler publishes both prepared WebAssembly and Rust artifacts. Each returns its expected marker and is removed.
+Two native authority scopes publish distinct hosted replies for the same workload name.
+An unapproved replacement and a foreign cleanup leave both replies available.
+Both authority cleanup calls pass. The private stage and the provider inventories are empty.
 The account has no prepared named control plane projects.
 The Access organization returns HTTP 403. No independent approved owner sign-ins are available.
 The upstream localgcp 0.6.0 release and main branch still omit additional authenticated data in symmetric calls.
+The existing Apple Silicon wrong-key regression passes and stops the emulator.
 
 [Worker route receipt](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-worker-route-response) · [Personal Worker prerequisites](../../../../specifications/83-agent-rpc-serving-system/progress.md#personal-worker-prerequisites) · [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117)

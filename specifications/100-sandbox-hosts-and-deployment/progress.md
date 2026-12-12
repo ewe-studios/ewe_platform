@@ -2301,3 +2301,14 @@ The test disables preview URLs, deletes each Worker, and verifies the empty acco
 The ordinary named operator and the Python control plane still need their hosted project proof.
 
 [Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects) · [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784)
+
+### Paired hosted authority responses
+
+The native publication authority uses two project policies with separate prefixes and principals.
+Both policies publish the same workload name. Each hosted Worker returns its own marker.
+The authority refuses a different project and an unapproved replacement tool.
+A foreign cleanup request is denied. Both prior hosted replies remain available.
+Both cleanup calls succeed. The staging directory and the provider inventories are empty.
+The test invokes the native publication interface. The named client still requires two reachable HTTPS control planes.
+
+[#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) · [Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects)
