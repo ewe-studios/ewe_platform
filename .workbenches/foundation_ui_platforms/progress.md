@@ -26,3 +26,12 @@ A Cargo build observes source additions, edits and deletions, and catalog change
 The compiled output keeps sorted keys. Restoring the inputs restores the original output bytes.
 The source map check passes for eight stories, 28 scenarios, 83 Kit panels and 45 Base examples.
 Automatic template extraction needs the shared classifier and a matching consumer proof.
+
+[Change a setting](stories/02-choose/STORY.md) has [Rust cases](../../backends/foundation_ui_native/tests/acceptance/choose/mod.rs) for an enabled switch and a locked switch.
+The cases check the Foundation frame, the change action and the named update on macOS.
+The Android core and Swift renderer tests check disabled and duplicate change requests.
+Headless Chrome checks Tab, Space, touch, focus, accessible state and the locked switch.
+The browser uses a local JavaScript fixture in light mode and a loopback Hypertext Transfer Protocol (HTTP) fixture in dark mode.
+The browser test keeps screenshots in `.artefacts/foundation-ui-platforms/switch`.
+Pending checks include screen reader speech, Android and iOS device interaction, and live desktop behavior.
+The same Rust application still needs a run on each host in both delivery modes.

@@ -1,4 +1,7 @@
 mod core_tests;
+#[cfg(feature = "desktop")]
+#[path = "acceptance/choose/mod.rs"]
+mod choose;
 
 #[cfg(feature = "tasks")]
 mod tasks;

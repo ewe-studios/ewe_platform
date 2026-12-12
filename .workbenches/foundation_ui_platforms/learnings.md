@@ -23,3 +23,11 @@ A source walk sees both sides of Rust conditions. It cannot expand macros that g
 The catalog checks the package namespace and the source pattern before it selects a translation.
 An explicit namespace keeps package identity when the checkout moves.
 Writing one compiled table removes deleted locale entries on the next successful build.
+
+The portable switch already has an enabled flag, a checked flag and a change binding.
+The desktop host rejects this node before rendering. The GPUI switch now supplies the role and checked state through one click handler.
+The same handler receives keyboard, pointer and accessibility activation.
+Keep the switch name stable across a named update. A new wire identifier then routes the next action to the replacement node.
+The Android and browser hosts send different text values for a switch change. The hosts now send `true` or `false` with the checked flag.
+An ordinary checkbox keeps its form value. A portable switch changes only its action value.
+See the [desktop switch issue](https://github.com/ewe-studios/ewe_platform/issues/2152) and [portable switch issue](https://github.com/ewe-studios/ewe_platform/issues/2153).

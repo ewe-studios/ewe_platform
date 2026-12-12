@@ -83,11 +83,13 @@ fun EweScreen(
 internal fun NodeRecord.flag(key: UShort, fallback: Boolean = false) =
     (props[key] as? Property.Flag)?.value ?: fallback
 
-/** Keep a named editor mounted when a swap changes its properties. */
+/** Keep a named control mounted when a swap changes its properties. */
 internal val NodeRecord.renderIdentity: Any
     get() {
         val name = props[PropId.ID]?.label
-        return if (name != null && (kind == NodeKind.TEXT_INPUT || kind == NodeKind.SEARCH_INPUT)) {
+        return if (name != null &&
+            (kind == NodeKind.TEXT_INPUT || kind == NodeKind.SEARCH_INPUT || kind == NodeKind.TOGGLE)
+        ) {
             kind to name
         } else id
     }
@@ -162,12 +164,13 @@ private fun RenderNode(
             .limitSize(appearance.maxWidth, appearance.maxHeight)
             .sizeProp(record.props[PropId.WIDTH], true)
             .sizeProp(record.props[PropId.HEIGHT], false)
-    record.props[PropId.ID]?.label?.let { name ->
-        m = m.testTag(name).semantics { testTagsAsResourceId = true }
-    }
+    val name = record.props[PropId.ID]?.label
     val label = record.props[PropId.A11Y_LABEL]?.label
-    if (label != null && record.kind != NodeKind.DRAWING_SURFACE) {
-        m = m.semantics { contentDescription = label }
+    if (record.kind != NodeKind.TOGGLE) {
+        if (name != null) m = m.testTag(name).semantics { testTagsAsResourceId = true }
+        if (label != null && record.kind != NodeKind.DRAWING_SURFACE) {
+            m = m.semantics { contentDescription = label }
+        }
     }
     if (record.props[PropId.UTILITY_CLASSES]?.label?.split(' ')?.contains("animate-pulse") == true) {
         val opacity = if (ValueAnimator.areAnimatorsEnabled()) {
@@ -329,13 +332,23 @@ private fun RenderNode(
                         placeholder = { Text(record.props[PropId.PLACEHOLDER]?.label.orEmpty()) },
                     )
                 }
-                NodeKind.TOGGLE ->
-                    Switch(
-                        record.flag(PropId.CHECKED),
-                        { bridge.send(EventId.CHANGE, id, checked = it) },
-                        m,
-                        enabled = enabled,
-                    )
+                NodeKind.TOGGLE -> {
+                    val title = record.text ?: label
+                    val description = label ?: title
+                    var semantics: Modifier = Modifier
+                    if (name != null) semantics = semantics.testTag(name).semantics { testTagsAsResourceId = true }
+                    if (description != null) semantics = semantics.semantics { contentDescription = description }
+                    Row(m, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        if (title != null) Text(title, Modifier.weight(1f, fill = false).clearAndSetSemantics {})
+                        Switch(
+                            checked = record.flag(PropId.CHECKED),
+                            onCheckedChange = { bridge.send(EventId.CHANGE, id, checked = it) },
+                            modifier = semantics,
+                            enabled = enabled,
+                        )
+                    }
+                }
                 NodeKind.LIST, NodeKind.INSET_LIST ->
                     InsetList(record.children, m, spacing, scroll) { RenderNode(store, bridge, it, style) }
                 NodeKind.SCROLL ->

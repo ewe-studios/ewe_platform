@@ -42,6 +42,27 @@ test("bound element supplies the state, input and node on each request", async (
   assert.deepEqual([...a.stateArray()], [255,0]);
   assert.equal(b.stateArray(), null);
 });
+test("portable switch changes carry checked state and disabled switches send nothing", async () => {
+  const {manager, errors, requests} = setup();
+  const toggle = Object.assign(element(44), {
+    tagName: "INPUT", type: "checkbox", value: "updates", checked: true,
+    classList: {contains: name => name === "ewe-toggle"},
+    matches(selector) { return selector === ":disabled" && this.disabled; },
+  });
+  await manager.trigger("server:save", toggle, {type: "change"});
+  toggle.checked = false;
+  await manager.trigger("server:save", toggle, {type: "change"});
+  toggle.disabled = true;
+  await manager.trigger("server:save", toggle, {type: "change"});
+  toggle.disabled = false;
+  toggle.classList.contains = () => false;
+  await manager.trigger("server:save", toggle, {type: "change"});
+  assert.deepEqual(errors, []);
+  assert.deepEqual(requests.map(frame => {
+    const input = frame.kind(new wire.FrameRequest()).action().input();
+    return [input.value(), input.checked()];
+  }), [["true", true], ["false", false], ["updates", false]]);
+});
 test("busy group releases after a failed request", async () => {
   let reject;
   const {manager, errors} = setup({server:{send:() => new Promise((_, fail) => { reject = fail; })}});

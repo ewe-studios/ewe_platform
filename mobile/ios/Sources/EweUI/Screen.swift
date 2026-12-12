@@ -143,10 +143,10 @@ import SwiftUI
       case .toggle:
         content = AnyView(
           Toggle(
-            n.text ?? "",
+            n.text ?? n.props[.a11yLabel]?.description ?? "",
             isOn: Binding(
               get: { n.props[.checked] == .bool(true) },
-              set: { screen.bridge.send(.change, node: n.id, value: String($0), checked: $0) })))
+              set: { screen.bridge.send(.change, node: n.id, checked: $0) })))
       case .spacer: content = AnyView(Spacer())
       default:
         content = AnyView(
@@ -213,14 +213,15 @@ import SwiftUI
 }
 extension NodeRecord {
   enum RenderIdentity: Hashable {
-    case namedInput(NodeKind, String)
+    case namedControl(NodeKind, String)
     case instance(ObjectIdentifier)
   }
 
-  /// Keep a named editor mounted when a swap changes its properties.
+  /// Keep a named control mounted when a swap changes its properties.
   var renderIdentity: RenderIdentity {
-    if kind == .textInput || kind == .searchInput, case .text(let name) = props[.id] {
-      return .namedInput(kind, name)
+    if kind == .textInput || kind == .searchInput || kind == .toggle,
+      case .text(let name) = props[.id] {
+      return .namedControl(kind, name)
     }
     return .instance(identity)
   }
