@@ -144,6 +144,29 @@ The public sandbox release remains at `agent_sandbox-v0.0.9`. Its published oper
 The two personal Worker endpoints, owner identities, credential files, model name, and exact reply values are unavailable here.
 Hosted proof must also confirm preview addresses are disabled and all provider resources are removed.
 
+### December 13. Temporary demo restoration and teardown
+
+The owner confirmed the initial deletion was deliberate. The owner authorized one temporary restoration and requested teardown after testing.
+The demo release build initially fails because it calls the timer method on an optional value.
+The scoped repair uses `Ctx::try_timer`. The pinned Worker build passes after the repair.
+The compiled bundle uses the dependency graph without the unused QR code package.
+
+The surviving container app refers to a removed Durable Object namespace.
+Cloudflare refuses to reuse that application name with the new namespace.
+The temporary config uses a run-owned app and the exact existing image digest. No image is built or removed.
+
+Deployment `0db1b355-342e-49da-8455-0065240303b5` serves version `58cfac7b-98e8-442f-8f4e-2d6fb35a6814`.
+The public homepage and probe return status 200. The probe reports version `0.0.9`.
+A Linux AMD64 container executes `uname -a`, returns the saved file text, and streams a Workers AI reply.
+The owned sandbox stops and the list shows zero sandboxes.
+The OpenRouter secret is set privately. This run does not exercise an OpenRouter turn.
+
+The Worker and run-owned application are deleted. Independent readback returns HTTP 404 for both.
+The public probe returns HTTP 404 and error 1042 after teardown, as expected.
+The pre-existing container application remains in the account. The owner did not include it in this run's cleanup.
+The owner does not require the persistent monitoring proposal for the retired demo.
+[Worker build issue](https://github.com/ewe-studios/ewe_platform/issues/2125)
+
 ### Planned check for issue 1004
 
 1. Read the existing scope key from a test reset request.

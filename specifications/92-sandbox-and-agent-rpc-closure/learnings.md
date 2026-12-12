@@ -1678,3 +1678,12 @@ Use the vendored protocol to verify names in the operator specification.
 The public error also occurs when a Worker script is absent.
 Read the script and container inventories before deciding which resource needs attention.
 A preview failure still executes its cleanup trap. Accept only preview names for that flow.
+
+
+## Reuse the image when a Worker receives a new namespace
+
+A surviving container application can still reference a removed Durable Object namespace.
+Cloudflare rejects deployment when the application name is already bound to that namespace.
+A distinct temporary application can use the existing image digest and bind to the new namespace.
+Deleting the Worker leaves the application in the account. Remove the owned application by its verified identifier.
+The Worker injects an event-loop timer. `Ctx::try_timer` reports a missing timer without a panic.

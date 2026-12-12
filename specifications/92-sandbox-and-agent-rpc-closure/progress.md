@@ -2544,3 +2544,16 @@ The preview fixture can send a delete for the persistent name after deploy fails
 The fixture replay uses a local Wrangler stub and makes no provider changes.
 The native route authority passes all 11 local tests on Apple Silicon.
 [Outage issue](https://github.com/ewe-studios/ewe_platform/issues/1482) · [Acceptance plan](../../.workbenches/sandbox-agent-closure/agent-service-acceptance-plan.md#proposed-persistent-demo-safeguards)
+
+
+## Temporary restoration of the deliberately removed demo
+
+The owner confirms the prior removal was deliberate and authorizes a temporary restore for testing.
+The WebAssembly build passes after the demo uses the context's fallible timer accessor.
+The temporary app binds the surviving image digest to the new Durable Object namespace.
+Deployment `0db1b355-342e-49da-8455-0065240303b5` serves Worker version `58cfac7b-98e8-442f-8f4e-2d6fb35a6814`.
+The homepage and probe answer 200. The sandbox command, file round-trip, and Workers AI turn pass.
+The sandbox stops and leaves an empty list.
+The Worker and temporary app are removed. Provider readback confirms both are absent.
+The old container application stays separate. The public probe then returns the expected status 404.
+[Demo build issue](https://github.com/ewe-studios/ewe_platform/issues/2125)
