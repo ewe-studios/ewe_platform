@@ -1311,7 +1311,10 @@ async fn probe_library(
                 capture.elapsed_ms
             )
         })?;
-    #[cfg(any(feature = "libkrun-runner", feature = "installer-runtime"))]
+    #[cfg(all(
+        feature = "control",
+        any(feature = "libkrun-runner", feature = "installer-runtime")
+    ))]
     if let Some(runtime) = ctx.get::<crate::native::operator::package::RuntimeLibrary>() {
         let expected = runtime.0.as_deref();
         let matches = expected.map_or_else(
