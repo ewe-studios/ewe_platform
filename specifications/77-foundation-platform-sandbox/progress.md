@@ -2018,3 +2018,20 @@ Process check with a paused Docker container:
 - The stop client left while the record was `stopping`.
 - SIGTERM ended the control plane in 6 s.
 - Before the stop fix, the same class of run stayed alive for more than 120 s.
+
+### A dropped stop completes
+
+Issue #2074 closes the remaining risk of the pending-stop bound.
+The stop and kill work now run as a manager task.
+The task runs on the host coroutine when the host installs a spawner, else on
+the shared executor.
+Dropping the caller future does not cancel the task.
+The task forces the substrate down at the grace deadline and completes the
+stop gate.
+A second stop reads the completed gate and gets the report.
+
+- New test `control::stop::dropped_stop_future_still_stops_the_substrate`.
+- `control::stop::a_second_stop_of_a_dropped_stop_finishes` now expects the
+  report, because the manager task completes the gate.
+- All 10 `control::stop` tests pass.
+- Strict Clippy passes.
