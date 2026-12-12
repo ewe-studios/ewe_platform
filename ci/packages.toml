@@ -518,6 +518,14 @@ clippy-runs = ["", "browser-tests"]
 # as dead. The native gate cannot exercise `web`.
 powerset-exclude = ["web"]
 
+[packages.ui_gallery]
+# Enable the browser test run with its runner preparation (issue #2149).
+runs = [""]
+clippy-runs = ["", "browser-tests"]
+test-args = ["--test-threads=1"]
+wasm = "enforce"
+wasm-runs = ["web"]
+
 [packages.foundation_signals]
 # The reactive graph is `no_std + alloc` (the wasm UI crates use it that way);
 # test that configuration too (ewe-studios/ewe_platform#51, #52).

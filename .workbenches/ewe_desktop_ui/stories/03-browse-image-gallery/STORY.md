@@ -5,7 +5,7 @@ approved-by: user
 approval-quote: "Get it done, consider it approved"
 session-id: 01a26a02-e2fb-7a62-8213-71ed47aee563
 approval-time: 2026-12-12T18:29:05.412Z
-content-sha256: d132273eff241dfea2b144f7c85c2bbf1f3b89c0a5cf4b7d13e3e71b25fa17ff
+content-sha256: 6541705841a52caf59f64e150a468869f0595f25177cf574beaabb481052c66b
 ---
 
 # Browse an image gallery
@@ -33,10 +33,13 @@ I open a gallery. It can contain Server images, Local images, both sources, or n
 
 - The gallery shows the current image between Previous and Next, with faded thumbnails in one row below.
 - Next brings the following image in from the right. Previous brings the preceding image in from the left.
-- A thumbnail opens its image. Selecting the current thumbnail leaves the image in place.
-- An empty gallery shows `No images available, load them` and has no current image.
+- Selecting a different thumbnail slides its image into view from its direction in the row.
+- Selecting the current thumbnail leaves the image in place.
+- An empty gallery shows `No images available, load them` and has no current image. Adding its first image opens that image.
 - At each end, the unavailable arrow is faded and disabled. A single image disables both arrows.
 - Server images appear first in server order. Each new batch of Local images follows the existing Local images.
+- I can move from the last Server image to the first Local image and back.
+- A Server image and a Local image can have the same filename. Selecting the same Local file again keeps one entry.
 - A cloud badge identifies a Server image, including a cached copy. A folder badge identifies a Local image.
 - The crescent control changes the theme. The gallery restores its theme and selected image when I return.
 - If the selected image is gone, the gallery uses the previous position when it exists. Otherwise, it opens the first available image.
@@ -129,4 +132,4 @@ I finish browsing and close the gallery. On return, I see my saved theme and the
 
 ## Pending
 
-The scenario mappings and executable acceptance results are pending.
+Full scenario mapping and passing host results are pending.

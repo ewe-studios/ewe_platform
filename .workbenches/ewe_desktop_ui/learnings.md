@@ -4,6 +4,9 @@
 
 | ID | Topic | Unit | Date |
 | --- | --- | --- | --- |
+| 61 | Recover when an image cannot supply a resource | Story 03 | 2026-12-13 |
+| 59 | Separate the snapshot sequence from the display revision | Story 03 | 2026-12-13 |
+| 58 | Gallery browser checks need a prepared host and a tagged snapshot | Story 03 | 2026-12-13 |
 | 57 | Keep Gallery selection separate from source order | Story 03 | 2026-12-13 |
 | 53 | Live mounts can be inside view placement operations | Native integration | 2026-12-12 |
 | 50 | Wait for visible text to paint in Sway captures | Story 01 | 2026-12-12 |
@@ -800,3 +803,49 @@ Check a Server insertion ahead of a selected Local image to see if the large ima
 
 The story originally covered browsing from a fixed list. The revised feature also covers source order, recovery, and import.
 Keep the design in its feature plan. Use visible outcomes in the story and scenarios.
+
+## 58. Gallery browser checks need a prepared host and a tagged snapshot
+
+A missing Node.js launcher stops the executable specification before the browser opens.
+Once the launcher starts, Chromium can open the shell before the Gallery can display its state.
+The test records these failures separately. It waits for the named ready state before it measures the Gallery.
+
+The browser requires an entity tag (ETag) on a successful Server snapshot response.
+Supply the entity tag with each fixture response. Use a distinct tag when the snapshot changes.
+
+## 59. Separate the snapshot sequence from the display revision
+
+A valid server can send the same entity tag after an intervening snapshot.
+An older response with that tag cannot identify which local snapshot the request observed.
+Use a local publication sequence in the same database transaction as the Server references and entity tag.
+Local imports can move display positions. They leave the snapshot sequence unchanged.
+
+The Turso test supplies two intervening snapshots and then submits a response for the first one.
+The database rejects the late response and keeps the current Server references and Local files.
+The paged service test also confirms that a refresh loads image bytes only for a bounded range.
+
+## 60. Prepare browser assets before the Gallery test
+
+The browser test needs the Gallery WebAssembly (Wasm) module and the locked Node.js packages.
+The test starts a fresh Chromium profile and a loopback Server.
+It waits for the complete thumbnail set and checks that the selected image decodes before it reads motion.
+
+The host reads image chunks and gives private file handles to the browser storage adapter.
+SQLite runs in a dedicated browser worker with Origin Private File System (OPFS) storage.
+The browser check reopens the database and verifies that a failed SQL batch leaves no partial write.
+
+Separate the default Rust service tests from the browser tests.
+Prepare the same browser assets in the workflow before the `browser-tests` run.
+
+## 61. Recover when an image cannot supply a resource
+
+The first bounded range can contain only failed Server images.
+When no image is ready, the view cannot issue a paging cursor.
+Continue with another bounded range until an image is ready or the pending ranges end.
+[Issue #2147](https://github.com/ewe-studios/ewe_platform/issues/2147).
+
+A Local file can disappear after the view validates its neighbours.
+The host reports the failed resource with the image identity and the asset key it tried to open.
+The view service checks that key, reads the file state again, and uses the saved position if the selected file is gone.
+The test confirms that a report for an old asset leaves the current image in place.
+[Issue #2148](https://github.com/ewe-studios/ewe_platform/issues/2148).

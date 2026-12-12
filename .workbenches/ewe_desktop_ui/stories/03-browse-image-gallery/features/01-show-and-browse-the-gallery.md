@@ -1,3 +1,9 @@
+---
+acceptance-source: examples/ui_gallery/tests/acceptance/gallery/mod.rs
+acceptance-package: ui_gallery
+acceptance-target: gallery_spec
+---
+
 # Feature: Show and browse the gallery
 
 Context: I browse Server images and private Local images in one gallery.
@@ -31,17 +37,27 @@ Feature: Show and browse the gallery
       Given I am viewing the first of three images
       When I select Next
       Then the second image slides in from the right and becomes current
+      And the first image slides out to the left
 
     Scenario: Move to the previous image
       Given I am viewing the second of three images
       When I select Previous
       Then the first image slides in from the left and becomes current
+      And the second image slides out to the right
 
     Scenario: Select an image by its thumbnail
       Given I am viewing the first of three images
       When I select the third thumbnail
-      Then the third image becomes current
+      Then the third image slides in from the right and becomes current
+      And the first image slides out to the left
       And the third thumbnail indicates the current image
+
+    Scenario: Select an earlier image by its thumbnail
+      Given I am viewing the third of three images
+      When I select the first thumbnail
+      Then the first image slides in from the left and becomes current
+      And the third image slides out to the right
+      And the first thumbnail indicates the current image
 
     Scenario: Select the current thumbnail again
       Given I am viewing the image for the selected thumbnail
@@ -81,6 +97,18 @@ Feature: Show and browse the gallery
       And my Local images are Dunes then Lake
       When I browse from the first image to the last
       Then I see Coast, Forest, Dunes, and Lake in that order
+
+    Scenario: Cross the Server and Local boundary in both directions
+      Given I am viewing the last Server image and a Local image follows it
+      When I select Next and then Previous
+      Then I see the first Local image after Next
+      And I see the last Server image again after Previous
+
+    Scenario: Keep Server and Local images with the same filename
+      Given a Server image and a Local image have the same filename
+      When I open the gallery and browse both images
+      Then both images are available in their respective source groups
+      And the Server image has a cloud badge and the Local image has a folder badge
 
     Scenario: Recognise the source of an image
       Given the gallery has a cached copy of Coast and a Local image named Dunes
@@ -158,7 +186,7 @@ Feature: Show and browse the gallery
       Given I am viewing my Local image Dunes after the Server images
       When a refresh inserts a new Server image ahead of Dunes
       Then Dunes stays current
-      And its thumbnail stays selected at its new position
+      And its selected thumbnail moves along the row to its new position
 
     Scenario: Keep a Server copy visible while its replacement arrives
       Given a saved Server copy of Coast is current
@@ -247,6 +275,18 @@ Feature: Show and browse the gallery
       When I choose both images with Add Images
       Then I see an error for the image that cannot load
       And only the eligible image appears in my gallery
+
+    Scenario: Select the same Local file again
+      Given I have already added a Local file
+      When I select that same file again with Add Images
+      Then the Local file appears only once
+      And the current image stays selected
+
+    Scenario: Add the first image to an empty gallery
+      Given I open a gallery and see "No images available, load them"
+      When I add one eligible Local file with Add Images
+      Then the empty message disappears
+      And the added image becomes current and shows a folder badge
 
   Rule: Add Folder scans eligible images within a configurable depth
 
@@ -352,8 +392,34 @@ The sync ring and crescent sit next to each other in the top-right corner. The t
 The [feature plan](../plans/01-show-and-browse-the-gallery.md) records the design and acceptance approach.
 Run [scenario parity](../../../checks/03-scenario-parity/check.md) and the [Rust stack checks](../../../checks/10-stack-rust/check.md) after the host tests are registered.
 The expected evidence is one passing result per scenario on each supported host, with capture evidence for the visual cases.
-The planned executable specification is the `gallery_spec` Cargo test in the `ui_gallery` package.
-The acceptance entry point is `examples/ui_gallery/tests/acceptance/gallery/mod.rs`. Registration and scenario mappings are pending.
+The `gallery_spec` Cargo test in the `ui_gallery` package uses the `browser-tests` feature.
+The acceptance entry point is `examples/ui_gallery/tests/acceptance/gallery/mod.rs`.
+The baseline fails before the browser can show a Gallery. The new host passes 20 tests in headless Chromium on macOS.
+The table lists ten scenario methods. Each runs with the `local::web::web::` and `remote::web::web::` prefixes.
+The local browser mounts the named shell. The remote HTTP response includes the same shell.
+Both modes use the shared Rust services in WebAssembly (Wasm) and a real Server snapshot endpoint.
+
+A separate browser check imports and reopens a private file in both modes. It checks that the file stays on the device.
+Another check removes a private image resource outside the current validation range and verifies selection and the updated count.
+The browser captures show a slide before motion, during motion, and after motion in both modes.
+These checks are separate from the registered scenarios.
+
+Full scenario parity needs 38 more scenario methods. Desktop, iOS, and Android still need host registrations.
+The shared native renderer and frame transport still need verification.
+See the [browser run guide](../../../../../examples/ui_gallery/web/README.md) for exact commands.
+
+| Scenario | Shared browser test method |
+| --- | --- |
+| Open the gallery | `open_the_gallery` |
+| Open a gallery without images | `open_a_gallery_without_images` |
+| Move to the next image | `move_to_the_next_image` |
+| Move to the previous image | `move_to_the_previous_image` |
+| Select an image by its thumbnail | `select_an_image_by_its_thumbnail` |
+| Select an earlier image by its thumbnail | `select_an_earlier_image_by_its_thumbnail` |
+| Select the current thumbnail again | `select_the_current_thumbnail_again` |
+| Previous is unavailable at the first image | `previous_is_unavailable_at_the_first_image` |
+| Next is unavailable at the last image | `next_is_unavailable_at_the_last_image` |
+| Both arrows are unavailable for a single image | `both_arrows_are_unavailable_for_a_single_image` |
 
 ## Research
 

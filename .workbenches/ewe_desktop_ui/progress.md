@@ -10,11 +10,78 @@ The scope approval is “Get it done, consider it approved”.
 The owner then authorizes the documentation commit and implementation.
 The story approval checker matches the scope quote to the owner’s message.
 
-The [feature](stories/03-browse-image-gallery/features/01-show-and-browse-the-gallery.md) records 43 scenarios.
+The [feature](stories/03-browse-image-gallery/features/01-show-and-browse-the-gallery.md) records 48 scenarios.
 The [plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md) records the design and test approach.
 Use `examples/ui_gallery` for the `ui_gallery` package.
-The executable specification and per-host test mappings are pending.
-No Gallery lock record exists yet.
+The package registers the `gallery_spec` target.
+The first macOS run compiles and executes two empty Gallery cases. Both fail because the product launcher is absent.
+After the HTTP shell exists, real Chromium opens both modes. Both fail because the empty state stays hidden.
+The worktree keeps the raw results in `.gallery-acceptance.local/rust-browser-red.log` and `.gallery-acceptance.local/rust-browser-render-red.log`.
+
+Ten shared Rust scenarios pass in headless Chromium on macOS in both browser modes. The test target passes all 20 cases.
+They cover the empty state, layout, both arrow directions, both thumbnail slide directions, repeated selection, and disabled arrows.
+Both browser modes render the same named shell from shared Rust state in WebAssembly (Wasm).
+The local browser mounts the shell. The remote HTTP response includes the shell.
+The tests request real Server snapshots and image files from the loopback fixture service.
+
+Both file-input smoke checks import a private image and show it after the page reopens.
+The browser network record contains no request for private image data.
+SQLite tests verify a database reopen and a transaction rollback in private browser storage.
+Both browser modes remove a missing private image outside the current validation range and keep the selected image.
+The motion check captures the Gallery before, during, and after a slide in both modes.
+The logs and captures are in `.gallery-acceptance.local/browser/`.
+
+The remaining 38 scenario methods, desktop and mobile hosts, and Gallery lock record are pending.
+Shared native rendering and frame transport still need host evidence.
+
+Prepare the browser host from the assigned worktree on macOS.
+
+```sh
+export CARGO_HOME=/Volumes/MacSSD/worktrees/hello-test-extraction/cache
+bash examples/ui_gallery/web/build.sh
+cargo test --offline --locked --profile uat -p ui_gallery --features browser-tests --test gallery_spec -- --test-threads=1
+```
+
+The build needs Node.js, npm, the pinned Wasm binding tool, and the Rust `wasm32-unknown-unknown` target.
+The test needs headless Chromium. The default package output is `.gallery-acceptance.local/pkg`.
+The hosted package registration runs the native tests and checks the WebAssembly build.
+The prepared `browser-tests` run adds the Chromium cases.
+GitHub requires workflow permission to publish the hosted browser preparation. [Issue #2149](https://github.com/ewe-studios/ewe_platform/issues/2149).
+The macOS package runner passes ten native tests in both runs and 20 Chromium cases in the prepared browser run.
+The log is `.gallery-acceptance.local/review-package-test.log`.
+
+The test starts a loopback snapshot service and launches `web/serve.mjs` with Node.js.
+It passes `--bind 127.0.0.1 --port 0 --wasm-dir <dir> --snapshot-endpoint <url>`.
+The launcher prints the listening address. Chromium opens `/?mode=local&gallery=<alias>` or `/?mode=remote&gallery=<alias>`.
+Build the browser bindings with the pinned WebAssembly binding tool and install the browser's locked Node.js packages.
+
+### Shared Gallery services
+
+The Gallery Backend Service stores Server references and Local entries in separate source groups.
+A checked database transaction applies the Server snapshot and rejects a late response.
+The same service opens bounded image ranges and retains the previous ready copy during replacement.
+The Gallery View Service persists selection and theme and publishes committed view state to the host.
+
+On macOS, the locked native library check passes.
+Ten focused tests pass against the Turso adapter. They cover paging, snapshot replacement, retained images, and view state.
+They also cover a late snapshot, an interrupted stream, exhausted image loads, and automatic retry status.
+The constructor test checks typed errors for missing host effects.
+
+```sh
+cargo check --offline --locked -p ui_gallery --lib
+cargo test --offline --locked --profile uat -p ui_gallery --test units
+```
+
+The first range test reproduces an empty gallery after the first Server image fails. The fix loads the next bounded range.
+The test confirms that the first ready image stops this search. [Issue #2147](https://github.com/ewe-studios/ewe_platform/issues/2147).
+
+The missing Local file test checks the image identity and rendering resource key.
+An old report leaves the selection unchanged. A matching report removes the missing image and restores the saved position.
+The native test first identifies the missing service entry point. It passes after the host report is implemented.
+[Issue #2148](https://github.com/ewe-studios/ewe_platform/issues/2148).
+
+These tests check the service and storage boundaries.
+The Gallery host runs supply the evidence for image rendering, control input, and the host file pickers.
 
 ### Start the executable specification
 
