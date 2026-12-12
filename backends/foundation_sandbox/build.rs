@@ -32,6 +32,7 @@
 
 fn main() {
     configure_firecracker_release();
+    configure_static_libkrun();
     println!("cargo:rustc-check-cfg=cfg(sandbox_embedded_guest)");
     println!("cargo:rustc-check-cfg=cfg(sandbox_embedded_catalog)");
     #[cfg(feature = "installer")]
@@ -40,6 +41,33 @@ fn main() {
     configure_embedded_catalog();
     #[cfg(feature = "firecracker")]
     generate();
+}
+
+fn configure_static_libkrun() {
+    println!("cargo:rustc-check-cfg=cfg(sandbox_static_libkrun)");
+    println!("cargo:rerun-if-env-changed=FOUNDATION_SANDBOX_STATIC_LIBKRUN_DIR");
+    let Some(directory) = std::env::var_os("FOUNDATION_SANDBOX_STATIC_LIBKRUN_DIR") else {
+        return;
+    };
+    assert!(
+        cfg!(feature = "libkrun-runner"),
+        "static libkrun needs the runner feature"
+    );
+    let directory = std::path::PathBuf::from(directory);
+    let library = directory.join("libkrun.a");
+    assert!(
+        directory.is_absolute() && library.is_file(),
+        "expected an absolute libkrun archive path"
+    );
+    println!("cargo:rerun-if-changed={}", library.display());
+    println!("cargo:rustc-link-search=native={}", directory.display());
+    // Keep the upstream archive separate from this crate until final linkage.
+    println!("cargo:rustc-link-lib=static:-bundle=krun");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        println!("cargo:rustc-link-lib=framework=Hypervisor");
+        println!("cargo:rustc-link-lib=iconv");
+    }
+    println!("cargo:rustc-cfg=sandbox_static_libkrun");
 }
 
 /// Read a value from the release manifest shipped with the crate.

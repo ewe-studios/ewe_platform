@@ -7,4 +7,6 @@
 
 mod driver;
 mod e2e;
+#[cfg(feature = "libkrun-runner")]
+mod loader;
 pub mod support;
