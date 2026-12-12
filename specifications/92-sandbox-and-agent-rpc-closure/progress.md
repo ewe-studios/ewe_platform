@@ -2415,3 +2415,31 @@ Branch `chore/entropy-injection-453` advances issue #453 in stages.
 The remaining reads are in the allowlist. The order is: crypto key error return, native API
 IPC identifiers, authentication identifiers, WireGuard keys, SSH key, ACME key and the agent
 RPC secret. Issue #453 stays open until the allowlist holds only the permanent backends.
+
+## Feature 15: dependency migration (2026-12-12)
+
+The major dependency targets are met on the default branch:
+
+| Dependency | Version | Commit |
+|---|---|---|
+| wasmtime and wasmtime-wasi | 36.0.23 | `1b3f2761e` |
+| zip | 9.4.1 | `1b3f2761e` |
+| fuser | 0.16.0 | `a635b63ac` |
+| tauri | 2.13.0 | this branch |
+| glib (through tauri) | 0.22.11 | this branch |
+
+The tauri 2.13.0 bump moves gtk from 0.18 to 0.19 and glib from 0.18.5 to 0.22.11.
+It clears RUSTSEC-2024-0429 in the root lock and the three nested example locks.
+The `platform_demo` tests pass. `platform_demo`, `platform_android` and `ui-todo-desktop` compile on Linux.
+`platform_ios` compiles with a temporary copy of the Android icon. The repository does not track its icon file.
+
+Three upstream pins stay in the lock:
+
+| Crate | Pinned by | Upstream state |
+|---|---|---|
+| `rustls` 0.23.48 | `deno_tls` 0.248.0 | Deno pins the exact release. |
+| Hickory 0.25.2 | `deno_fetch` 0.285.0 and `deno_net` 0.253.0 | The latest crates still need 0.25. |
+| `rustls` 0.22.4, `rustls-webpki` 0.102.8 and `libsql-sqlite3-parser` 0.13.0 | `libsql` 0.10.0 | The latest libSQL keeps `hyper-rustls` 0.25. |
+
+The Deno pins clear with the Deno cutover in issue #139.
+Issue #447 stays open for the three upstream pins.

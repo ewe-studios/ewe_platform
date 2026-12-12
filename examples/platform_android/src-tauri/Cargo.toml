@@ -2,7 +2,7 @@
 name = "platform_android"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.87"
+rust-version = "1.92"
 
 [lib]
 name = "platform_android_lib"
@@ -17,7 +17,7 @@ foundation_wasm = { path = "../../../backends/foundation_wasm" }
 foundation_macros = { path = "../../../backends/foundation_macros" }
 foundation_nostd = { path = "../../../backends/foundation_nostd" }
 foundation_wasm_ui = { path = "../../../backends/foundation_wasm_ui" }
-tauri = { version = "2.11.5", features = [] }
+tauri = { version = "2.13.0", features = [] }
 serde = "1"
 serde_json = "1"
 
