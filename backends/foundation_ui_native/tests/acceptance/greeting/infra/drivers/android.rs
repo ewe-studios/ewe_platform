@@ -122,10 +122,7 @@ impl GreetingProtocol for AndroidGreetingDriver {
         if let Err(error) = screen
             .launch_component(
                 &format!("{PACKAGE}/{ACTIVITY}"),
-                &[
-                    ("server", endpoint.as_str()),
-                    ("actions", "greeting_form"),
-                ],
+                &[("server", endpoint.as_str()), ("actions", "greeting_form")],
             )
             .await
         {
@@ -344,12 +341,14 @@ impl AndroidGreetingDriver {
                     })
             };
             if let Some(greeting) = greeting {
-                let png = self
-                    .session()
-                    .screen()
-                    .screenshot()
-                    .await
-                    .expect("capture the greeting modal");
+                let png = {
+                    let session = self.session();
+                    let screen = session.screen();
+                    screen
+                        .screenshot()
+                        .await
+                        .expect("capture the greeting modal")
+                };
                 if let Some(directory) = env::var_os("EWE_GREETING_CAPTURES") {
                     let directory = PathBuf::from(directory);
                     fs::create_dir_all(&directory).expect("create the greeting capture directory");

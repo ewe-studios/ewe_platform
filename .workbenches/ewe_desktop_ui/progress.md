@@ -21,9 +21,10 @@ The iOS and Android hosts treat a named stack as a form.
 The four web cases pass on Chromium.
 The desktop window case runs on X11 and Wayland.
 The Linux desktop runs pass four cases on each display server.
+The Windows desktop runs pass four cases in the Dark Tower Windows guest.
 The macOS desktop case still needs a Mac build and an unlocked session.
 The iPhone and Android modules need the `mobile-greeting-acceptance` feature and their devices.
-The Windows desktop case needs the Dark Tower Windows guest.
+The Windows desktop guest uses the prepared source archive and the interactive console session.
 The HTML serializer now writes script and style text without escaping.
 A text field change binding uses the input event on web.
 The fixture action route uses the buffered test response.
@@ -35,7 +36,7 @@ The scenario parity check runs every host without a filter.
 
 ### Linux desktop evidence
 
-The Dark Tower checkout is `feature/greeting-acceptance` at commit `8f1385276`.
+The Dark Tower checkout is `feature/greeting-acceptance`, commit `8f1385276` at the first Linux run.
 The tooling used the checkout target and the normal Cargo home.
 
 | Session | Command | Result |
@@ -46,6 +47,21 @@ The tooling used the checkout target and the normal Cargo home.
 The X11 captures are in `.artefacts/greeting/captures/tower-x11` on this worktree.
 The Wayland captures are in `.artefacts/greeting/captures/tower-wayland`.
 The run logs are `.artefacts/greeting/greeting-linux-x11-final2.log` and `.artefacts/greeting/greeting-linux-wayland3.log`.
+
+### Windows desktop evidence
+
+The Windows Server 2022 guest runs from the Dark Tower image `ewestudios/ewe-platform-ci-windows@sha256:1530b43300538eb400742162ac86bbcb07446f5ef5c2bde9f7c2ae9f307af528`.
+The source is commit `8f1385276` plus the observer fixes in this change.
+The archive SHA-256 is `8f8d4fdf84dfe1e9d0003df43a305c4dccb229ddf9032ced3716514e8f8d87fe`.
+The test runs in the interactive console session, not the SSH service session.
+
+| Run | Result |
+| --- | --- |
+| `desktop_greeting_spec.exe --test-threads=1 --nocapture` | 4 passed |
+
+The captures are in `.artefacts/greeting/captures/tower-windows`.
+The run log is `.artefacts/greeting/greeting-windows-run.log`.
+The greeting capture shows `Sam` and `hello stranger, Sam`.
 
 The Mac desktop, web, iPhone, Android, and parity runs remain.
 A stuck Cargo process on the shared package cache stopped the Mac build.

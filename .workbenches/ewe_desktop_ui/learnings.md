@@ -567,3 +567,12 @@ The observer now invokes the element's accessibility action on Sway.
 The observer now waits 400 milliseconds before typing.
 Dark Tower needed `xdotool`, `openbox`, `xvfb`, `sway`, `grim`, `wtype`, and the lavapipe Vulkan driver.
 The X11 and Wayland runs then passed all four desktop cases.
+PowerShell StrictMode rejects a missing optional property.
+The Windows observer now tests `PSObject.Properties` before it reads a border.
+The Windows guest must run the test in the interactive console session.
+An SSH service session has no visible desktop for the window.
+UIAutomation focus and Unicode input events did not reach the input handler.
+The observer now attaches its thread input, activates the window, and focuses the field.
+It types virtual-key events so GPUI builds a keystroke and reports the edit.
+The value wait and the border sample then pass on Windows.
+The Windows four-case run finished in 8.49 seconds.

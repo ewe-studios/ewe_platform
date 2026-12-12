@@ -151,6 +151,18 @@ public static class DesktopWindowApi
     public static extern bool ShowWindow(IntPtr window, int command);
 
     [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern bool AttachThreadInput(uint attach, uint attachTo, bool connect);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetFocus(IntPtr window);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll")]
     private static extern bool SetCursorPos(int x, int y);
 
     [DllImport("user32.dll")]
@@ -159,7 +171,17 @@ public static class DesktopWindowApi
     public static void Activate(IntPtr window)
     {
         ShowWindow(window, 9);
+        var current = GetCurrentThreadId();
+        uint processId;
+        var foreground = GetForegroundWindow();
+        var foregroundThread = GetWindowThreadProcessId(foreground, out processId);
+        var targetThread = GetWindowThreadProcessId(window, out processId);
+        AttachThreadInput(current, foregroundThread, true);
+        AttachThreadInput(current, targetThread, true);
         SetForegroundWindow(window);
+        SetFocus(window);
+        AttachThreadInput(current, foregroundThread, false);
+        AttachThreadInput(current, targetThread, false);
     }
 
     public static void Click(int x, int y)
@@ -173,18 +195,71 @@ public static class DesktopWindowApi
         SendInput(2, inputs, Marshal.SizeOf<Input>());
     }
 
-    public static void TypeUnicode(string text)
+    public static void TypeText(string text)
     {
         foreach (var character in text)
         {
-            var inputs = new Input[2];
-            inputs[0].Type = 1;
-            inputs[0].Data.Keyboard.ScanCode = character;
-            inputs[0].Data.Keyboard.Flags = 0x0004;
-            inputs[1].Type = 1;
-            inputs[1].Data.Keyboard.ScanCode = character;
-            inputs[1].Data.Keyboard.Flags = 0x0004 | 0x0002;
-            SendInput(2, inputs, Marshal.SizeOf<Input>());
+            if (character == ' ')
+            {
+                SendVirtualKey(0x20, false);
+            }
+            else if (character >= 'a' && character <= 'z')
+            {
+                SendVirtualKey((ushort) (character - 'a' + 'A'), false);
+            }
+            else if (character >= 'A' && character <= 'Z')
+            {
+                SendVirtualKey((ushort) character, true);
+            }
+            else if (character >= '0' && character <= '9')
+            {
+                SendVirtualKey((ushort) character, false);
+            }
+            else
+            {
+                TypeUnicodeChar(character);
+            }
+        }
+    }
+
+    private static void SendVirtualKey(ushort virtualKey, bool shift)
+    {
+        var inputs = new List<Input>();
+        if (shift) { inputs.Add(KeyInput(0x10, false)); }
+        inputs.Add(KeyInput(virtualKey, false));
+        inputs.Add(KeyInput(virtualKey, true));
+        if (shift) { inputs.Add(KeyInput(0x10, true)); }
+        var events = inputs.ToArray();
+        var sent = SendInput((uint) events.Length, events, Marshal.SizeOf<Input>());
+        if (sent != events.Length)
+        {
+            throw new InvalidOperationException(
+                "SendInput failed with Win32 error " + Marshal.GetLastWin32Error());
+        }
+    }
+
+    private static Input KeyInput(ushort virtualKey, bool up)
+    {
+        var input = new Input { Type = 1 };
+        input.Data.Keyboard.VirtualKey = virtualKey;
+        input.Data.Keyboard.Flags = up ? 0x0002u : 0u;
+        return input;
+    }
+
+    private static void TypeUnicodeChar(char character)
+    {
+        var inputs = new Input[2];
+        inputs[0].Type = 1;
+        inputs[0].Data.Keyboard.ScanCode = character;
+        inputs[0].Data.Keyboard.Flags = 0x0004;
+        inputs[1].Type = 1;
+        inputs[1].Data.Keyboard.ScanCode = character;
+        inputs[1].Data.Keyboard.Flags = 0x0004 | 0x0002;
+        var sent = SendInput(2, inputs, Marshal.SizeOf<Input>());
+        if (sent != 2)
+        {
+            throw new InvalidOperationException(
+                "SendInput failed with Win32 error " + Marshal.GetLastWin32Error());
         }
     }
 }
@@ -322,10 +397,14 @@ function Invoke-Steps([IntPtr] $Handle, $Request) {
                     [int] ($rect.X + $rect.Width / 2),
                     [int] ($rect.Y + $rect.Height / 2)
                 )
+                [DesktopWindowApi]::Activate($Handle)
+                Start-Sleep -Milliseconds 100
+                try { $element.SetFocus() } catch { }
+                Start-Sleep -Milliseconds 100
             }
             'type_text' {
                 if ($null -ne $step.text) {
-                    [DesktopWindowApi]::TypeUnicode([string] $step.text)
+                    [DesktopWindowApi]::TypeText([string] $step.text)
                 }
             }
             default { throw "Unsupported input step '$($step.kind)'." }
@@ -631,7 +710,10 @@ try {
         if ($matches.Count -eq 1) {
             $handle = $matches[0].handle
             $candidate = $matches[0].observation
-            $borderSelectors = @($request.required | Where-Object { $null -ne $_.border })
+            $borderSelectors = @($request.required | Where-Object {
+                $property = $_.PSObject.Properties['border']
+                $null -ne $property -and $null -ne $property.Value
+            })
             if (@($request.pixels).Count -gt 0 -or $destination -or $borderSelectors.Count -gt 0) {
                 $image = $null
                 try {
@@ -662,7 +744,8 @@ try {
                             }
                             $matched = $false
                             $seen = $null
-                            foreach ($offset in 1..3) {
+                            $samples = [System.Collections.Generic.List[string]]::new()
+                            foreach ($offset in -2, -1, 0, 1, 2, 3) {
                                 $x = [int] ($element.bounds.x - $windowRect.Left + $offset)
                                 $y = [int] ($element.bounds.y - $windowRect.Top + $element.bounds.height / 2)
                                 if ($x -lt 0 -or $y -lt 0 -or
@@ -671,6 +754,9 @@ try {
                                 }
                                 $pixel = $image.GetPixel($x, $y)
                                 $seen = $pixel
+                                $samples.Add(
+                                    "$x,$y=#$($pixel.R.ToString('X2'))$($pixel.G.ToString('X2'))$($pixel.B.ToString('X2'))"
+                                )
                                 foreach ($color in @($selector.border.colors)) {
                                     if (Test-Color $pixel $color $selector.border.tolerance) {
                                         $matched = $true
@@ -688,7 +774,13 @@ try {
                                     $lastError = "The element '$($selector.id)' lies outside the capture."
                                 }
                                 else {
-                                    $lastError = "The element '$($selector.id)' does not show the requested border: R=$($seen.R) G=$($seen.G) B=$($seen.B)."
+                                    $lastError = "The element '$($selector.id)' does not show the requested border: R=$($seen.R) G=$($seen.G) B=$($seen.B); text='$($element.text)'; samples=$($samples -join '; ')."
+                                }
+                                if ($destination -and $null -ne $image) {
+                                    $image.Save(
+                                        "$destination.diagnostic-border.png",
+                                        [System.Drawing.Imaging.ImageFormat]::Png
+                                    )
                                 }
                                 break
                             }

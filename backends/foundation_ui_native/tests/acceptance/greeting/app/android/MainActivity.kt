@@ -17,7 +17,7 @@ import ewe.ui.compose.LocalEweScreen
 import ewe.ui.compose.RemoteEweScreen
 import io.github.ewe_studios.ewe.core.NativeCore
 import io.github.ewe_studios.ewe.core.NativePlatform
-import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
