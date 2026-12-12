@@ -1,12 +1,13 @@
 # How to install staged release artifacts
 
-Use a matching staged operator on an AMD64 Linux execution host.
-Firecracker needs Kernel-based Virtual Machine (KVM) and tunnel device access, unprivileged namespaces, and an ext4 formatter.
-
-The catalog directory must contain the catalog checksum and the guest and kernel archives named by that catalog.
-The public v0.0.8 release does not contain this catalog.
+Use the staged operator for your execution host.
 
 ## Linux execution host
+
+Firecracker needs Kernel-based Virtual Machine (KVM) and tunnel device access, unprivileged namespaces, and an ext4 formatter.
+The catalog directory must contain the catalog checksum and the guest and kernel archives named by that catalog.
+Use the AMD64 Linux operator for this Firecracker check.
+The public v0.0.8 release does not contain this catalog.
 
 The packaged operator installs published guest images and kernels without a Rust toolchain.
 Use `--build-tools` only when you prepare an Ubuntu AMD64 host for the optional source example.
@@ -35,6 +36,36 @@ For the recorded named-host workflow, use the create, execute, and stop commands
 
 Use these same artifact names in the [Mac-to-Linux named two-driver guide](how-to-run-two-drivers-from-macos.md).
 The staged boot check covers AMD64 Firecracker. See the [acceptance record](README.md#release-and-builds) for other platforms.
+
+## Apple Silicon execution host
+
+Use a staged macOS Arm64 archive with the private libkrun runner, firmware, and `SHA256SUMS` file.
+Make sure the ext4 formatter `mkfs.ext4` is available. It formats Linux guest disks.
+Run the first command from the extracted package directory:
+
+```sh
+./bin/ewe_sandbox install
+```
+
+The installer verifies and copies the runtime into `$HOME/.config/ewe_sandbox/infra`.
+Keep the operator executable where you run it. You can move the extracted package after installation.
+With the operator executable on your path, run:
+
+```sh
+ewe_sandbox doctor --driver libkrun
+ewe_sandbox run --driver libkrun --image ewe/alpine:3.22.8 -- /bin/echo ready
+```
+
+The doctor reports a ready libkrun driver. The guest prints `ready` and stops.
+Use this command to verify a repeat installation or repair a damaged private runtime:
+
+```sh
+ewe_sandbox install --driver libkrun
+```
+
+The installer keeps a verified runtime. If runtime files are missing, the installer uses its private repair copy.
+The test on Apple M5 with macOS 27.2.1 verifies install, boot, and repair after the package moves.
+The one-shot guest stops on exit. Keep the private runtime to run more guests.
 
 ## Repeat the Linux artifact tests
 

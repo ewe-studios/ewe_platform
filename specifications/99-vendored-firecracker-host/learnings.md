@@ -503,3 +503,15 @@ The release archive omits the compiler and cache.
 The pinned libkrun source still loads firmware by its shared library name.
 The runner first opens the verified firmware sibling by absolute path.
 The macOS firmware uses the same install name as the upstream loader request.
+
+### Observe the private runtime on Apple Silicon
+
+The installed runner loads firmware from the private runtime after the extracted package moves.
+The process environment has no loader search variables.
+The macOS open-file listing shows the absolute private firmware path in the running process.
+This verifies the path that the loader uses during guest boot.
+
+The doctor detects a missing firmware file before it starts the runner.
+It reports the full private path and returns command failure status 125.
+The standalone operator restores the file from the private repair copy.
+The operator verifies the file digest before it selects the replacement runtime.
