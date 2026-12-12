@@ -51,10 +51,19 @@ impl Html {
 }
 
 fn write_node<E>(node: &Html, emit: &mut impl FnMut(&str) -> Result<(), E>) -> Result<(), E> {
+    write_node_in(node, emit, false)
+}
+
+fn write_node_in<E>(
+    node: &Html,
+    emit: &mut impl FnMut(&str) -> Result<(), E>,
+    inherited_raw: bool,
+) -> Result<(), E> {
     let tag = node
         .tag
         .as_ref()
         .map(|tag| tag.name().unwrap_or("unknown-tag"));
+    let mut raw_text = inherited_raw;
     if let Some(name) = tag {
         emit("<")?;
         emit(name)?;
@@ -66,15 +75,21 @@ fn write_node<E>(node: &Html, emit: &mut impl FnMut(&str) -> Result<(), E>) -> R
             emit("\"")?;
         }
         emit(">")?;
+        // Script and style text is raw text. Do not escape it.
+        raw_text = raw_text || matches!(name, "script" | "style");
         if VOID_ELEMENTS.contains(&name) {
             return Ok(());
         }
     }
     if let Some(text) = &node.text {
-        escape(text, false, emit)?;
+        if raw_text {
+            emit(text)?;
+        } else {
+            escape(text, false, emit)?;
+        }
     }
     for child in &node.children {
-        write_node(child, emit)?;
+        write_node_in(child, emit, raw_text)?;
     }
     if let Some(name) = tag {
         emit("</")?;

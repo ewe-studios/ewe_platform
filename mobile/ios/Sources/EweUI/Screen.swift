@@ -59,16 +59,22 @@ import SwiftUI
       let content: AnyView
       switch n.kind {
       case .stack:
+        let stack: AnyView
         if n.props[.axis] == .axis("Horizontal") {
-          content = AnyView(
+          stack = AnyView(
             HStack(alignment: n.verticalAlignment, spacing: n.points(.spacing)) {
               screen.children(n)
             })
         } else {
-          content = AnyView(
+          stack = AnyView(
             EweColumn(nodes: screen.records(n), alignment: n.horizontalAlignment, spacing: n.points(.spacing)) { child in
               RecordView(screen: screen, n: child)
             })
+        }
+        if case .text = n.props[.id] {
+          content = AnyView(EweForm { stack })
+        } else {
+          content = stack
         }
       case .overlay: content = AnyView(ZStack(alignment: .bottom) { screen.children(n) })
       case .modal:
@@ -133,9 +139,6 @@ import SwiftUI
           .onSubmit { screen.bridge.send(.submit, node: n.id, value: text.wrappedValue) }
           .onAppear { input = n.props[.value]?.description ?? "" }
           .onChange(of: n.props[.value]) { _, _ in sheetDraft?.set(nil, for: n) }
-          .onDisappear {
-            if screen.store.record(n.id) !== n { sheetDraft?.set(nil, for: n) }
-          }
         content = sheetDraft == nil ? AnyView(field) : AnyView(field.textFieldStyle(.roundedBorder))
       case .toggle:
         content = AnyView(

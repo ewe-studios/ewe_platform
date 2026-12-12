@@ -57,6 +57,27 @@ fn shared_controls_use_browser_roles_and_bindings() {
 }
 
 #[test]
+fn text_input_change_uses_the_input_event() {
+    let input = element(
+        "TextInput",
+        &[
+            ("id", "name-input"),
+            ("ewe:on:change", "server:save"),
+            ("ewe:on:submit", "server:save"),
+        ],
+        vec![],
+    );
+    let mut output = Vec::new();
+    session()
+        .body(Response::html(input))
+        .write_body(&mut output)
+        .unwrap();
+    let text = String::from_utf8(output).unwrap();
+    assert!(text.contains("primal:oninput=\"server:save\""));
+    assert!(text.contains("primal:onsubmit=\"server:save\""));
+}
+
+#[test]
 fn html_writes_escaped_text_and_attributes_through_short_writes() {
     struct Short(Vec<u8>);
     impl Write for Short {

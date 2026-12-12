@@ -58,7 +58,7 @@ class EweTheme(
                 for ((key, pair) in utilities[word.removePrefix("android-")].orEmpty()) {
                     val value = if (dark) pair.second else pair.first
                     val supported = when (key) {
-                        "color", "background" -> color(value) != null
+                        "color", "background", "border-color" -> color(value) != null
                         "padding", "font-size", "line-height", "border-radius" -> length(value) != null
                         "max-width", "max-height" -> length(value) != null || fraction(value) != null
                         "justify-content" -> value == "center"
@@ -80,6 +80,7 @@ internal class NodeAppearance(
     private val values = style.theme.values(node.props[PropId.UTILITY_CLASSES]?.label.orEmpty(), dark)
     val foreground: Color?
     val background: Color?
+    val border: Color?
     val font: TextStyle?
     val fontSize: Float?
     val padding: Float
@@ -96,6 +97,7 @@ internal class NodeAppearance(
         }
         foreground = color(PropId.COLOR, "color")
         background = color(PropId.BACKGROUND, "background")
+        border = values["border-color"]?.let(EweTheme::color)
         val token = node.props[PropId.FONT] as? Property.Font
         font = token?.let { style.fonts(it.token) }
         fontSize = if (token == null) values["font-size"]?.let(EweTheme::length) else null

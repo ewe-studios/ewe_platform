@@ -35,5 +35,9 @@ fn register_hello_workspace() -> Result<(), Box<dyn std::error::Error>> {
         "cargo:rustc-env=EWE_HELLO_WORKSPACE={}",
         workspace.display()
     );
+    println!(
+        "cargo:rustc-env=EWE_GREETING_WORKSPACE={}",
+        workspace.display()
+    );
     Ok(())
 }

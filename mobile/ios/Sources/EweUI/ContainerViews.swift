@@ -126,14 +126,30 @@ extension View {
 }
 
 @Observable @MainActor final class SheetDraft {
-  private var values: [ObjectIdentifier: String] = [:]
+  private var values: [String: String] = [:]
+
+  /// A named field keeps its draft across a named swap of its node.
+  private func key(_ field: NodeRecord) -> String {
+    if case .text(let name) = field.props[.id] { return name }
+    return "ewe-node-\(field.id)"
+  }
 
   func set(_ value: String?, for field: NodeRecord) {
-    values[field.identity] = value
+    values[key(field)] = value
   }
 
   func value(for field: NodeRecord) -> String {
-    values[field.identity] ?? field.props[.value]?.description ?? ""
+    values[key(field)] ?? field.props[.value]?.description ?? ""
+  }
+}
+
+/// Give the children of a named form one shared draft for their field and actions.
+@MainActor struct EweForm<Content: View>: View {
+  @State private var draft = SheetDraft()
+  @ViewBuilder let content: () -> Content
+
+  var body: some View {
+    content().environment(\.eweSheetDraft, draft)
   }
 }
 
