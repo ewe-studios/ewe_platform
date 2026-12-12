@@ -2612,3 +2612,28 @@ The slow-client binary has two tests. Its synchronous test does not use the Valt
 The client sleeps after each byte read. Host scheduling affects the total runtime.
 The repeated local runs finish between 6.25 and 7.73 seconds.
 The historical timeout does not occur in the local runs.
+
+## 2026-12-12. A dependency that only one target or feature uses
+
+Cargo reports `unused dependency` for a dependency that the compiled target does not use.
+`foundation_netio` declared `foundation_reactor` for every native target. Only the Unix
+`raw_stream` path uses it.
+It declared `socket2` for every native target. The non-Unix use sits behind the `nightly`
+feature.
+
+A dependency can appear in two disjoint target tables.
+Keep it non-optional in the table that always uses it.
+Keep it optional in the other table and enable it from the feature that reads it.
+Cargo accepts `dep:socket2` when the dependency is optional in one matching table and
+non-optional in the other.
+
+A crate-level feature gate must match the target of the application programming interface
+(API) that it enables.
+`unix_socket_peek` enables `UnixStream::peek`.
+The API is unstable only on Unix, and the feature name is unknown on Windows.
+With the gate on every target, a Windows nightly build failed with
+`unknown feature unix_socket_peek`.
+Add the target to the same `cfg_attr` condition.
+
+A documentation link to a dependency that is absent on a target does not resolve there.
+Use a code span when the link target exists only on some targets.

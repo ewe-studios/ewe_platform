@@ -39,7 +39,7 @@ use crate::native::ssl::native_ttls;
 /// for it.
 ///
 /// WHY: the read wake source must be one per stream. Each
-/// [`FdReadiness`](foundation_reactor::FdReadiness) takes a fresh reactor token
+/// `FdReadiness` takes a fresh reactor token
 /// for the same fd, and the kqueue and epoll registrations are per fd, not per
 /// token. A second source would replace the first one's event registration, and
 /// the first waker would stop firing (feature 137).
@@ -547,7 +547,7 @@ impl RawStream {
     /// The kernel-socket source clears the latched readiness and then registers
     /// the waker, which also re-arms the selector's read edge. The caller must
     /// try the read once more after it calls the source. This order follows the
-    /// [`FdReadiness`](foundation_reactor::FdReadiness) protocol and prevents a
+    /// `FdReadiness` protocol and prevents a
     /// lost wake on macOS. The kqueue selector delivers a readable edge only
     /// when the socket's byte count grows. A later, smaller frame needs the
     /// re-arm to produce a new edge.
