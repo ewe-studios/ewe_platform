@@ -3128,3 +3128,8 @@ The product fixture verifies the executable and guest command without requiring 
 
 The private runtime release fixture also runs in installer builds that have no image support.
 Gate its guest download location with the image installer that reads it.
+
+## Released Sandboxfile ADD on Dark Tower
+
+The test can create the base from a prepared directory before the Sandboxfile adds a file.
+The default jailed Docker import must lease its writable disk to the jail identity before the guest unpacks it.

@@ -2,7 +2,7 @@
 
 12 December 2026 · [Draft pull request 2121](https://github.com/ewe-studios/ewe_platform/pull/2121) · `consolidation/sandbox-ai-rpc-followup`
 
-The initial review covers 149 open GitHub issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2132, and #2134. The total is 159. Each issue has one owner.
+The initial review covers 149 open GitHub issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2135. The total is 161. Each issue has one owner.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
 
@@ -177,6 +177,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#1485](https://github.com/ewe-studios/ewe_platform/issues/1485) | medium | Existing evidence verified | foundation_deployment and foundation_gcp_kms are absent from the CI matrix |
 | [#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) | medium | Gap confirmed | The AWS and GCP KMS backends read credentials from global variables |
 | [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) | medium | Gap confirmed | foundation-ci live-kms duplicates the KMS test-resource deployment |
+| [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133) | medium | Needs owner decision | Manual live KMS task provisions keys before selecting disabled tests |
 | [#1122](https://github.com/ewe-studios/ewe_platform/issues/1122) | medium | Gap confirmed | Cloud KMS gRPC path: H2Transport is h2c only, so the real Cloud KMS endpoint (TLS) is unreachable |
 | [#1119](https://github.com/ewe-studios/ewe_platform/issues/1119) | low | Draft documentation verified | Spec 92 feature 03: the task table names GenerateDataKey and ScheduleKeyDeletion, which Cloud KMS v1 does not define |
 | [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117) | low | Needs platform proof | localgcp Cloud KMS: Encrypt ignores additional_authenticated_data and Decrypt returns garbage instead of an error for a wrong key |
@@ -197,7 +198,7 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 | [#2120](https://github.com/ewe-studios/ewe_platform/issues/2120) | high | Draft verification passed | Include Cloudflare administration in the sandbox package smoke check |
 | [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Draft verification passed | Accept the canonical sandbox guest asset in the signed release gate |
 | [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Draft verification passed | Report the native libkrun virtual processor limit on Linux |
-| [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Check evidence | Keep Sandbox releases private until signature verification passes |
+| [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Signing and install fixtures pass | Keep Sandbox releases private until signature verification passes |
 | [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Blocked on preset producer | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
 | [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Needs Windows check | Windows operator profile reports libloading as an unused dependency |
 | [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Needs approved plan | Expose the installed sandbox operator version |
@@ -205,7 +206,7 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 | [#1842](https://github.com/ewe-studios/ewe_platform/issues/1842) | high | Historical package passed | Supply Linux UAPI headers for the static sandbox release operator |
 | [#1840](https://github.com/ewe-studios/ewe_platform/issues/1840) | medium | Public endpoint absent | Public Sandbox Pages installer still serves the old sample-script path |
 | [#1828](https://github.com/ewe-studios/ewe_platform/issues/1828) | high | Draft offline repair verified | Use the trusted private libkrun library directory during the host probe |
-| [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | Needs packaged replay | Released v0.0.8 guest rejects Sandboxfile ADD |
+| [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | Published package passed | Released v0.0.8 guest rejects Sandboxfile ADD |
 | [#1665](https://github.com/ewe-studios/ewe_platform/issues/1665) | medium | Published token path verified | Let automated sandbox installs authenticate release metadata |
 | [#1663](https://github.com/ewe-studios/ewe_platform/issues/1663) | low | Unused helper absent | Firecracker build reports an unused network error helper |
 | [#1660](https://github.com/ewe-studios/ewe_platform/issues/1660) | low | Import warning absent | Gate the SandboxHost CLI import for macOS installer builds |
@@ -262,6 +263,7 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 | [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) | high | Draft Clippy passed | Initialize the retained libkrun firmware handle |
 | [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) | high | Gap reproduced | Restore strict lint checks for two sandbox CLI profiles |
 | [#2134](https://github.com/ewe-studios/ewe_platform/issues/2134) | high | Draft profile checks passed | Gate the guest download fixture by the image installer |
+| [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135) | high | Reproduced on Tower | Lease the private writable disk for a jailed Firecracker image import |
 | [#1572](https://github.com/ewe-studios/ewe_platform/issues/1572) | medium | Mac dispatch tests passed | Local sandbox run requires a remote address |
 
 ### Platform dependencies

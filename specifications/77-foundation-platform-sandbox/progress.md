@@ -2157,3 +2157,9 @@ The Apple Silicon test installer compiles with and without the images feature.
 Three control service tests verify wake, no-spin, and progress delivery.
 Dark Tower passes all eight Linux kernel recipe tests, including named kernel verification.
 [#2134](https://github.com/ewe-studios/ewe_platform/issues/2134)
+
+## Released Sandboxfile ADD on Dark Tower
+
+The checksum-verified Linux AMD64 v0.0.9 package builds and boots a Sandboxfile with ADD on Dark Tower.
+The guest prints the added file in the local Firecracker mode. The default jailed Docker import remains open.
+See the [package proof](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#published-package-check).

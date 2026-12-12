@@ -1,6 +1,6 @@
 # agent_specs progress
 
-12 December 2026 · 77 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+12 December 2026 · 78 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
 Use `fix-personal-grants` on branch `fix/operator-private-firmware`. Integrate through pull request 2121.
 The tables use original issue titles from GitHub.
@@ -106,6 +106,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | Unary GET and POST wait for the deadline. They do not poll the caller cancel signal. | Use the existing cancel signal for unary calls. Test cancellation while the peer holds headers and before opening the connection. |
 | [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | The deployment and gRPC crates depend on `foundation_gcp_kms_types`. The types crate has neither deployment nor authentication dependencies. | Verify the release order against the package publication records. |
 | [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) | The live key service task still uses AWS and Google Cloud command-line clients for resource management. | The live workflow already uses typed test deployments. Choose one owner for provisioning in the manual command. See [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133). |
+| [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133) | medium | Needs owner decision | Manual live KMS task provisions keys before selecting disabled tests |
 | [#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) | Both backends can take supplied credentials. Both still look up credentials in the process environment as a fallback. | Trace all callers before moving fallback resolution to the host. |
 | [#1485](https://github.com/ewe-studios/ewe_platform/issues/1485) | The current planner includes deployment, the Google Cloud key service, and its types crate in all three operating system matrices. | Review closure. A package can inherit the default test settings. |
 | [#1487](https://github.com/ewe-studios/ewe_platform/issues/1487) | The local Google Cloud provider still passes only the key service port to `localgcp`. | Check the installed emulator's other port options before changing the provider. |

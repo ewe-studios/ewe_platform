@@ -1,6 +1,6 @@
 # host_specs progress
 
-13 December 2026 · 55 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+13 December 2026 · 56 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
 Use `release-producer` on branch `fix/two-sandbox-executables`. Integrate through pull request 2121.
 The tables use original issue titles from GitHub.
@@ -76,6 +76,19 @@ Three control service tests pass. The create stream wakes once on readiness and 
 Dark Tower passes eight named kernel tests and checks the musl tunnel target. The ioctl request type matches libc.
 The checksum-verified v0.0.9 installer keeps the metadata token off curl arguments and disables authenticated redirects.
 
+## Public AMD64 package replay
+
+Dark Tower verifies the v0.0.9 package checksums. The operator creates an Alpine base and commits the Sandboxfile output.
+Firecracker boots the result and reads the added file. The test removes both tags and the temporary jail.
+The successful replay uses the configured local developer mode with its explicit launch option.
+See [the selected kernel guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#published-package-check).
+
+Default jailed Docker import fails the private disk ownership check before unpack. The current static linked candidate reproduces it.
+The Sandboxfile replay does not require that import path. Track the writable import disk lease separately in #2135.
+
+Apple Silicon passes nine signing and 38 installer fixtures with OpenSSL 4.1.1.
+The fixtures use disposable keys. They do not publish a release.
+
 ## Evidence log
 
 Record the issue, machine, revision, check, result and next action after each batch.
@@ -90,7 +103,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2120](https://github.com/ewe-studios/ewe_platform/issues/2120) | high | Draft verification passed | Include Cloudflare administration in the sandbox package smoke check |
 | [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Draft verification passed | Accept the canonical sandbox guest asset in the signed release gate |
 | [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Draft verification passed | Report the native libkrun virtual processor limit on Linux |
-| [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Check evidence | Keep Sandbox releases private until signature verification passes |
+| [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Signing and install fixtures pass | Keep Sandbox releases private until signature verification passes |
 | [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Blocked on preset producer | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
 | [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Needs Windows check | Windows operator profile reports libloading as an unused dependency |
 | [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Needs approved plan | Expose the installed sandbox operator version |
@@ -98,7 +111,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#1842](https://github.com/ewe-studios/ewe_platform/issues/1842) | high | Historical package passed | Supply Linux UAPI headers for the static sandbox release operator |
 | [#1840](https://github.com/ewe-studios/ewe_platform/issues/1840) | medium | Public endpoint absent | Public Sandbox Pages installer still serves the old sample-script path |
 | [#1828](https://github.com/ewe-studios/ewe_platform/issues/1828) | high | Draft offline repair verified | Use the trusted private libkrun library directory during the host probe |
-| [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | Needs packaged replay | Released v0.0.8 guest rejects Sandboxfile ADD |
+| [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | Published package passed | Released v0.0.8 guest rejects Sandboxfile ADD |
 | [#1665](https://github.com/ewe-studios/ewe_platform/issues/1665) | medium | Published token path verified | Let automated sandbox installs authenticate release metadata |
 | [#1663](https://github.com/ewe-studios/ewe_platform/issues/1663) | low | Unused helper absent | Firecracker build reports an unused network error helper |
 | [#1660](https://github.com/ewe-studios/ewe_platform/issues/1660) | low | Import warning absent | Gate the SandboxHost CLI import for macOS installer builds |
@@ -155,6 +168,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) | high | Draft Clippy passed | Initialize the retained libkrun firmware handle |
 | [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) | high | Gap reproduced | Restore strict lint checks for two sandbox CLI profiles |
 | [#2134](https://github.com/ewe-studios/ewe_platform/issues/2134) | high | Draft profile checks passed | Gate the guest download fixture by the image installer |
+| [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135) | high | Reproduced on Tower | Lease the private writable disk for a jailed Firecracker image import |
 | [#1572](https://github.com/ewe-studios/ewe_platform/issues/1572) | medium | Mac dispatch tests passed | Local sandbox run requires a remote address |
 
 ### Platform dependencies

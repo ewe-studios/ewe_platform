@@ -119,3 +119,15 @@ The client streams the files. The execution host verifies and stores them before
 That transfer is pending.
 
 See the [release and build acceptance record](README.md#release-and-builds) for the scope of each proof.
+
+## Published package check
+
+The Linux AMD64 v0.0.9 package verifies against its published and internal checksums.
+On Dark Tower, the installed operator creates an Alpine base with `image create`.
+`image build` adds the marker and commits the output image.
+The test uses the host's local developer policy and passes `--unjailed` to build and run.
+The guest prints the marker text and stops. The test removes both image tags.
+[Released ADD issue](https://github.com/ewe-studios/ewe_platform/issues/1666)
+
+The separate default jailed Docker import path still needs a writable disk lease.
+[Writable import disk issue](https://github.com/ewe-studios/ewe_platform/issues/2135)
