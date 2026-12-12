@@ -92,3 +92,28 @@ async fn native_missing_operator_key_names_the_command_that_makes_it() {
         "the host must not create the signing key"
     );
 }
+
+#[test]
+fn native_operator_prints_top_level_help() {
+    for flag in ["--help", "-h"] {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_ai_agentrpc"))
+            .arg(flag)
+            .output()
+            .expect("run the agent operator");
+        assert!(output.status.success(), "{flag} must succeed");
+        assert!(
+            output.stderr.is_empty(),
+            "{flag} must write help to standard output"
+        );
+        let help = String::from_utf8(output.stdout).expect("help text");
+        assert!(help.contains("usage: ai_agentrpc serve"));
+        assert!(help.contains("usage: ai_agentrpc keys"));
+    }
+
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_ai_agentrpc"))
+        .arg("unknown-command")
+        .output()
+        .expect("run the agent operator");
+    assert_eq!(output.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("unknown command"));
+}
