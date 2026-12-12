@@ -1,12 +1,47 @@
 //! The release envelope for one prepared Cloudflare Worker upload.
 
 use std::io::{self, BufReader, Read, Write};
+use std::path::Path;
 
 use flate2::bufread::MultiGzDecoder;
 use sha2::{Digest, Sha256};
 
 /// Name of the prepared multipart upload inside the gzip-compressed tar archive.
 pub const UPLOAD_MEMBER: &str = "worker.multipart";
+
+/// Write the release envelope for one prepared Wrangler upload.
+///
+/// The envelope is a gzip-compressed tar archive with one `worker.multipart`
+/// member. The source must be a regular file within `maximum` bytes.
+///
+/// # Errors
+/// Returns an error for an absent, linked, empty, oversized, or unreadable
+/// upload, or when the envelope cannot be written.
+pub fn write_worker_archive(source: &Path, target: &Path, maximum: u64) -> io::Result<()> {
+    let metadata = std::fs::symlink_metadata(source)?;
+    if !metadata.is_file() {
+        return Err(invalid("the prepared Worker upload must be a regular file"));
+    }
+    if metadata.len() == 0 {
+        return Err(invalid("the prepared Worker upload is empty"));
+    }
+    if metadata.len() > maximum {
+        return Err(invalid("the prepared Worker upload exceeds its size limit"));
+    }
+    let encoder = flate2::write::GzEncoder::new(
+        std::fs::File::create(target)?,
+        flate2::Compression::default(),
+    );
+    let mut archive = tar::Builder::new(encoder);
+    let mut header = tar::Header::new_gnu();
+    header.set_entry_type(tar::EntryType::Regular);
+    header.set_size(metadata.len());
+    header.set_mode(0o644);
+    header.set_cksum();
+    archive.append_data(&mut header, UPLOAD_MEMBER, std::fs::File::open(source)?)?;
+    archive.into_inner()?.finish()?;
+    Ok(())
+}
 
 /// Copy a prepared Worker upload to caller-owned private staging storage.
 /// The digest identifies the exact compressed archive in the project catalog.

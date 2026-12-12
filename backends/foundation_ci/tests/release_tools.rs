@@ -195,6 +195,7 @@ fn verify_sandbox_publication(
     fs::remove_file(dist.join("operator.tar.gz.sha256")).unwrap();
     write_asset("install-release.sh");
     write_asset("release-key.pub");
+    write_asset(foundation_sandbox_release::preset::AGENT_RPC_WORKER_ARCHIVE);
     for target in [
         "x86_64-unknown-linux-gnu",
         "aarch64-unknown-linux-gnu",
@@ -330,7 +331,7 @@ fn verify_preset_publication(
     let verified = verify();
     assert!(verified.status.success(), "{verified:?}");
 
-    let worker = dist.join("worker-x86_64.tar.gz");
+    let worker = dist.join(foundation_sandbox_release::preset::AGENT_RPC_WORKER_ARCHIVE);
     let checksum = worker.with_extension("gz.sha256");
     let sidecar = fs::read(&checksum).unwrap();
     fs::remove_file(&checksum).unwrap();
@@ -535,38 +536,47 @@ fn sandbox_catalog_task_writes_verified_recipe_assets() {
     assert_eq!(fs::read_to_string(sidecar).unwrap(), expected_checksum);
 }
 
+fn write_catalog_fixture(
+    dir: &std::path::Path,
+    tag: &str,
+) -> (
+    Vec<foundation_sandbox_release::preset::PresetEntry>,
+    std::path::PathBuf,
+) {
+    use std::fs;
+    write_release_matrix(dir, tag);
+    let manifest = dir.join("presets.json");
+    let records = preset_fixture_records(dir, tag);
+    fs::write(&manifest, serde_json::to_vec(&records).unwrap()).unwrap();
+    (records, manifest)
+}
+
+fn run_catalog(
+    dir: &std::path::Path,
+    tag: &str,
+    manifest: &std::path::Path,
+) -> std::process::Output {
+    std::process::Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+        .args(["sandbox-release-catalog", "--tag", tag, "--dir"])
+        .arg(dir)
+        .arg("--preset-manifest")
+        .arg(manifest)
+        .output()
+        .unwrap()
+}
+
 #[test]
 fn sandbox_catalog_task_verifies_preset_archives_before_replacement() {
     use foundation_sandbox_release::preset::PresetArtifacts;
-    use foundation_sandbox_release::{
-        kernel_archive, CATALOG_FILE, GUEST_ARCHITECTURES, KERNEL_DRIVERS, RELEASE_GUESTS,
-    };
+    use foundation_sandbox_release::CATALOG_FILE;
     use sha2::{Digest, Sha256};
-    use std::{fs, process::Command};
+    use std::fs;
 
     let root = tempfile::tempdir().unwrap();
     let dir = root.path();
     let tag = "agent_sandbox-v9.9.9";
-    for arch in GUEST_ARCHITECTURES {
-        for guest in RELEASE_GUESTS {
-            write_preset_fixture(dir, &guest.archive(tag, arch));
-        }
-        for driver in KERNEL_DRIVERS {
-            write_preset_fixture(dir, &kernel_archive(tag, driver, arch));
-        }
-    }
-    let manifest = dir.join("presets.json");
-    let records = preset_fixture_records(dir, tag);
-    fs::write(&manifest, serde_json::to_vec(&records).unwrap()).unwrap();
-    let run = || {
-        Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
-            .args(["sandbox-release-catalog", "--tag", tag, "--dir"])
-            .arg(dir)
-            .arg("--preset-manifest")
-            .arg(&manifest)
-            .output()
-            .unwrap()
-    };
+    let (records, manifest) = write_catalog_fixture(dir, tag);
+    let run = || run_catalog(dir, tag, &manifest);
     let first = run();
     assert!(
         first.status.success(),
@@ -623,6 +633,26 @@ fn sandbox_catalog_task_verifies_preset_archives_before_replacement() {
     fs::write(&manifest, serde_json::to_vec(&changed).unwrap()).unwrap();
     assert!(!run().status.success());
     assert_eq!(fs::read(dir.join(CATALOG_FILE)).unwrap(), catalog);
+}
+
+#[test]
+fn sandbox_catalog_task_names_missing_preset_rows_and_worker() {
+    use foundation_sandbox_release::preset::{PresetArtifacts, AGENT_RPC_WORKER_ARCHIVE};
+    use foundation_sandbox_release::CATALOG_FILE;
+    use std::fs;
+
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    let tag = "agent_sandbox-v9.9.9";
+    let (records, manifest) = write_catalog_fixture(dir, tag);
+    let run = || run_catalog(dir, tag, &manifest);
+    let first = run();
+    assert!(
+        first.status.success(),
+        "{}",
+        String::from_utf8_lossy(&first.stderr)
+    );
+    let catalog = fs::read(dir.join(CATALOG_FILE)).unwrap();
 
     // A version 6 catalog needs the agent preset on every supported target.
     let mut incomplete = records.clone();
@@ -637,16 +667,299 @@ fn sandbox_catalog_task_verifies_preset_archives_before_replacement() {
         "the generator must name the missing preset target and architecture: {stderr}"
     );
     assert_eq!(fs::read(dir.join(CATALOG_FILE)).unwrap(), catalog);
+
+    // A missing libkrun preset names the target and architecture.
+    let mut no_libkrun = records.clone();
+    no_libkrun.retain(|record| !matches!(record.artifacts, PresetArtifacts::Libkrun { .. }));
+    fs::write(&manifest, serde_json::to_vec(&no_libkrun).unwrap()).unwrap();
+    let missing_libkrun = run();
+    assert!(!missing_libkrun.status.success());
+    let stderr = String::from_utf8_lossy(&missing_libkrun.stderr);
+    assert!(
+        stderr.contains("Libkrun") && stderr.contains("x86_64"),
+        "the generator must name the missing libkrun target and architecture: {stderr}"
+    );
+    assert_eq!(fs::read(dir.join(CATALOG_FILE)).unwrap(), catalog);
+
+    // A missing Worker archive fails before the catalog is replaced.
+    let worker = dir.join(AGENT_RPC_WORKER_ARCHIVE);
+    let worker_archive = fs::read(&worker).unwrap();
+    let worker_checksum = dir.join(format!("{AGENT_RPC_WORKER_ARCHIVE}.sha256"));
+    let worker_sums = fs::read(&worker_checksum).unwrap();
+    fs::remove_file(&worker).unwrap();
+    fs::remove_file(&worker_checksum).unwrap();
+    fs::write(&manifest, serde_json::to_vec(&records).unwrap()).unwrap();
+    let missing_worker = run();
+    assert!(!missing_worker.status.success());
+    let stderr = String::from_utf8_lossy(&missing_worker.stderr);
+    assert!(
+        stderr.contains("Missing Worker archive") && stderr.contains(AGENT_RPC_WORKER_ARCHIVE),
+        "the generator must name the missing Worker archive: {stderr}"
+    );
+    assert_eq!(fs::read(dir.join(CATALOG_FILE)).unwrap(), catalog);
+    fs::write(&worker, worker_archive).unwrap();
+    fs::write(&worker_checksum, worker_sums).unwrap();
 }
 
-fn worker_preset_archive() -> Vec<u8> {
-    use flate2::{write::GzEncoder, Compression};
-    let upload = concat!(
+// WHY: The release pipeline receives one Wrangler upload and must publish a
+// stable, verified Worker archive.
+// WHAT: The task packages the upload, rejects an absent or invalid upload, and
+// writes the exact checksum sidecar.
+#[test]
+fn sandbox_worker_archive_packages_a_prepared_upload() {
+    use foundation_sandbox_release::preset::AGENT_RPC_WORKER_ARCHIVE;
+    use foundation_sandbox_release::worker_archive::UPLOAD_MEMBER;
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+    use std::{fs, process::Command};
+
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    let upload = root.path().join("worker.multipart");
+    let run = |upload: &std::path::Path| {
+        Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+            .args(["sandbox-worker-archive", "--dir"])
+            .arg(dir)
+            .arg("--upload")
+            .arg(upload)
+            .output()
+            .unwrap()
+    };
+
+    let missing = run(&root.path().join("absent.multipart"));
+    assert!(!missing.status.success());
+    assert!(
+        String::from_utf8_lossy(&missing.stderr).contains("Missing prepared Worker upload"),
+        "{}",
+        String::from_utf8_lossy(&missing.stderr)
+    );
+
+    fs::write(&upload, b"not a Worker upload").unwrap();
+    let invalid = run(&upload);
+    assert!(!invalid.status.success());
+    assert!(
+        String::from_utf8_lossy(&invalid.stderr).contains("Invalid Worker upload"),
+        "{}",
+        String::from_utf8_lossy(&invalid.stderr)
+    );
+
+    fs::write(&upload, worker_multipart_upload()).unwrap();
+    let valid = run(&upload);
+    assert!(
+        valid.status.success(),
+        "{}",
+        String::from_utf8_lossy(&valid.stderr)
+    );
+    let archive = dir.join(AGENT_RPC_WORKER_ARCHIVE);
+    let digest = hex::encode(Sha256::digest(fs::read(&archive).unwrap()));
+    assert_eq!(
+        fs::read_to_string(dir.join(format!("{AGENT_RPC_WORKER_ARCHIVE}.sha256"))).unwrap(),
+        format!("{digest}  {AGENT_RPC_WORKER_ARCHIVE}\n")
+    );
+
+    let mut archive = tar::Archive::new(flate2::read::MultiGzDecoder::new(
+        fs::File::open(&archive).unwrap(),
+    ));
+    let mut entries = archive.entries().unwrap();
+    let mut member = entries.next().unwrap().unwrap();
+    assert_eq!(member.path_bytes().as_ref(), UPLOAD_MEMBER.as_bytes());
+    let mut bytes = Vec::new();
+    member.read_to_end(&mut bytes).unwrap();
+    assert_eq!(bytes, worker_multipart_upload());
+    assert!(entries.next().is_none());
+}
+
+// WHY: The version 6 catalog needs every target and architecture, and the
+// release producer must not write placeholder images.
+// WHAT: The task builds the complete preset set from the producer disks and
+// the release kernels, then fails with a clear message on each gap.
+#[test]
+fn sandbox_preset_manifest_completes_the_version_six_set() {
+    let fixture = preset_manifest_fixture();
+    let valid = fixture.run(&fixture.docker, &fixture.worker);
+    assert!(
+        valid.status.success(),
+        "{}",
+        String::from_utf8_lossy(&valid.stderr)
+    );
+    let entries: Vec<foundation_sandbox_release::preset::PresetEntry> =
+        serde_json::from_slice(&std::fs::read(&fixture.out).unwrap()).unwrap();
+    assert_eq!(entries.len(), 7);
+    let catalog = run_catalog(fixture.dir(), PRESET_RELEASE_TAG, &fixture.out);
+    assert!(
+        catalog.status.success(),
+        "{}",
+        String::from_utf8_lossy(&catalog.stderr)
+    );
+    let decoded: foundation_sandbox_release::Catalog = serde_json::from_slice(
+        &std::fs::read(fixture.dir().join("sandbox-release-catalog.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        decoded.version,
+        foundation_sandbox_release::NAMESPACED_CATALOG_VERSION
+    );
+    assert!(decoded.missing_agent_preset().is_none());
+}
+
+#[test]
+fn sandbox_preset_manifest_names_missing_rows_and_images() {
+    use foundation_sandbox_release::preset::{PresetArtifacts, AGENT_RPC_WORKER_ARCHIVE};
+    use std::fs;
+
+    let fixture = preset_manifest_fixture();
+    let no_libkrun: Vec<_> = fixture
+        .native
+        .iter()
+        .filter(|record| !matches!(record.artifacts, PresetArtifacts::Libkrun { .. }))
+        .cloned()
+        .collect();
+    fs::write(
+        &fixture.native_manifest,
+        serde_json::to_vec(&no_libkrun).unwrap(),
+    )
+    .unwrap();
+    let missing_libkrun = fixture.run(&fixture.docker, &fixture.worker);
+    assert!(!missing_libkrun.status.success());
+    let stderr = String::from_utf8_lossy(&missing_libkrun.stderr);
+    assert!(
+        stderr.contains("Libkrun") && stderr.contains("x86_64"),
+        "the producer must name the missing libkrun target and architecture: {stderr}"
+    );
+
+    fs::write(
+        &fixture.native_manifest,
+        serde_json::to_vec(&fixture.native).unwrap(),
+    )
+    .unwrap();
+    fs::remove_file(fixture.dir().join(AGENT_RPC_WORKER_ARCHIVE)).unwrap();
+    let missing_worker = fixture.run(&fixture.docker, &fixture.worker);
+    assert!(!missing_worker.status.success());
+    let stderr = String::from_utf8_lossy(&missing_worker.stderr);
+    assert!(
+        stderr.contains("Missing Worker archive") && stderr.contains(AGENT_RPC_WORKER_ARCHIVE),
+        "the producer must name the missing Worker archive: {stderr}"
+    );
+
+    let placeholder = fixture.run("docker.io/ewe/agent-rpc", &fixture.worker);
+    assert!(!placeholder.status.success());
+    assert!(
+        String::from_utf8_lossy(&placeholder.stderr).contains("digest-pinned"),
+        "{}",
+        String::from_utf8_lossy(&placeholder.stderr)
+    );
+}
+
+const PRESET_RELEASE_TAG: &str = "agent_sandbox-v9.9.9";
+
+struct PresetManifestFixture {
+    root: tempfile::TempDir,
+    native: Vec<foundation_sandbox_release::preset::PresetEntry>,
+    native_manifest: std::path::PathBuf,
+    out: std::path::PathBuf,
+    docker: String,
+    worker: String,
+}
+
+impl PresetManifestFixture {
+    fn dir(&self) -> &std::path::Path {
+        self.root.path()
+    }
+
+    fn run(&self, docker: &str, worker: &str) -> std::process::Output {
+        std::process::Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+            .args([
+                "sandbox-preset-manifest",
+                "--tag",
+                PRESET_RELEASE_TAG,
+                "--dir",
+            ])
+            .arg(self.dir())
+            .arg("--docker-image")
+            .arg(docker)
+            .arg("--worker-image")
+            .arg(worker)
+            .arg("--native-manifest")
+            .arg(&self.native_manifest)
+            .arg("--out")
+            .arg(&self.out)
+            .output()
+            .unwrap()
+    }
+}
+
+fn preset_manifest_fixture() -> PresetManifestFixture {
+    use foundation_sandbox_release::preset::PresetArtifacts;
+    use std::{fs, process::Command};
+
+    let root = tempfile::tempdir().unwrap();
+    let dir = root.path();
+    write_release_matrix(dir, PRESET_RELEASE_TAG);
+    let upload = dir.join("worker.multipart");
+    fs::write(&upload, worker_multipart_upload()).unwrap();
+    let packaged = Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+        .args(["sandbox-worker-archive", "--dir"])
+        .arg(dir)
+        .arg("--upload")
+        .arg(&upload)
+        .output()
+        .unwrap();
+    assert!(
+        packaged.status.success(),
+        "{}",
+        String::from_utf8_lossy(&packaged.stderr)
+    );
+    let records = preset_fixture_records(dir, PRESET_RELEASE_TAG);
+    let native: Vec<_> = records
+        .iter()
+        .filter(|record| {
+            matches!(
+                record.artifacts,
+                PresetArtifacts::Firecracker { .. } | PresetArtifacts::Libkrun { .. }
+            )
+        })
+        .cloned()
+        .collect();
+    let native_manifest = dir.join("native.json");
+    fs::write(&native_manifest, serde_json::to_vec(&native).unwrap()).unwrap();
+    let out = dir.join("presets.json");
+    PresetManifestFixture {
+        root,
+        native,
+        native_manifest,
+        out,
+        docker: format!("docker.io/ewe/agent-rpc@sha256:{}", "a".repeat(64)),
+        worker: format!("docker.io/ewe/agent-rpc-worker@sha256:{}", "b".repeat(64)),
+    }
+}
+
+fn write_release_matrix(dir: &std::path::Path, tag: &str) {
+    use foundation_sandbox_release::{
+        kernel_archive, GUEST_ARCHITECTURES, KERNEL_DRIVERS, RELEASE_GUESTS,
+    };
+    for arch in GUEST_ARCHITECTURES {
+        for guest in RELEASE_GUESTS {
+            write_preset_fixture(dir, &guest.archive(tag, arch));
+        }
+        for driver in KERNEL_DRIVERS {
+            write_preset_fixture(dir, &kernel_archive(tag, driver, arch));
+        }
+    }
+}
+
+fn worker_multipart_upload() -> &'static [u8] {
+    concat!(
         "--worker\r\nContent-Disposition: form-data; name=\"metadata\"\r\n\r\n",
         "{\"main_module\":\"index.js\",\"compatibility_date\":\"2026-01-01\",\"bindings\":[]}\r\n",
         "--worker\r\nContent-Disposition: form-data; name=\"index.js\"; filename=\"index.js\"\r\n",
         "Content-Type: application/javascript+module\r\n\r\nexport default {};\r\n--worker--\r\n",
-    );
+    )
+    .as_bytes()
+}
+
+fn worker_preset_archive() -> Vec<u8> {
+    use flate2::{write::GzEncoder, Compression};
+    let upload = worker_multipart_upload();
     let mut archive = tar::Builder::new(GzEncoder::new(Vec::new(), Compression::default()));
     let mut header = tar::Header::new_gnu();
     header.set_size(upload.len() as u64);
@@ -656,7 +969,7 @@ fn worker_preset_archive() -> Vec<u8> {
         .append_data(
             &mut header,
             foundation_sandbox_release::worker_archive::UPLOAD_MEMBER,
-            upload.as_bytes(),
+            upload,
         )
         .unwrap();
     archive.into_inner().unwrap().finish().unwrap()
@@ -669,7 +982,7 @@ fn write_preset_fixture(
     use sha2::{Digest, Sha256};
     use std::fs;
 
-    let bytes = if name == "worker-x86_64.tar.gz" {
+    let bytes = if name == foundation_sandbox_release::preset::AGENT_RPC_WORKER_ARCHIVE {
         worker_preset_archive()
     } else {
         name.as_bytes().to_vec()
@@ -726,7 +1039,10 @@ fn preset_fixture_records(
             ];
             if arch == foundation_sandbox_release::GuestArch::X86_64 {
                 artifacts.push(PresetArtifacts::CloudflareWorker {
-                    modules: write_preset_fixture(dir, "worker-x86_64.tar.gz"),
+                    modules: write_preset_fixture(
+                        dir,
+                        foundation_sandbox_release::preset::AGENT_RPC_WORKER_ARCHIVE,
+                    ),
                     image,
                 });
             }

@@ -9,20 +9,32 @@
 //! then an overlay TCP connection carries bytes end to end.
 #![cfg(not(target_family = "wasm"))]
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 use std::net::{IpAddr, SocketAddr};
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 use std::sync::Arc;
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 use std::time::{Duration, Instant};
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 use foundation_context::{Ctx, MonotonicClock};
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 use foundation_nativeapis::dataplane::netstack::{OverlayListener, OverlayStream};
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 use foundation_nativeapis::dataplane::{DataPlane, NetStack, NetStackConfig};
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 use foundation_nativeapis::native::net::UdpSocket;
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 use foundation_wireguard::native::pairing::{PairingInvitation, PairingRequest};
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 use foundation_wireguard::native::TunnelDriver;
-use foundation_wireguard::{IdentityKeypair, PeerPublicKey, WgOutcome, WgSeed, WgTunnel};
+use foundation_wireguard::{IdentityKeypair, WgTunnel};
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
+use foundation_wireguard::{PeerPublicKey, WgOutcome, WgSeed};
 use tracing_test::traced_test;
 
 /// The real clock for this host-level test.
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 fn test_ctx() -> Ctx {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -55,6 +67,7 @@ fn wgtunnel_without_session_emits_handshake_initiation() {
 
 // WHY: A reconnect can arrive from a new UDP port.
 // WHAT: Only an authenticated handshake moves the endpoint and receives a reply.
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 #[test]
 fn authenticated_handshake_moves_the_udp_endpoint() {
     let ctx = test_ctx();
@@ -139,6 +152,7 @@ fn authenticated_handshake_moves_the_udp_endpoint() {
     assert_eq!(driver.peer_endpoint(other_ip), Some(other_address));
 }
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 fn pump_datagram(driver: &mut TunnelDriver) {
     let deadline = Instant::now() + Duration::from_secs(2);
     while !driver.drive_once(Instant::now()).0 {
@@ -151,12 +165,14 @@ fn pump_datagram(driver: &mut TunnelDriver) {
 }
 
 /// Drive both nodes one pump each, giving the loopback kernel a moment to deliver.
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 fn pump(a: &mut TunnelDriver, b: &mut TunnelDriver) {
     a.drive_once(Instant::now());
     b.drive_once(Instant::now());
     std::thread::sleep(Duration::from_millis(1));
 }
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 #[test]
 #[traced_test]
 #[expect(

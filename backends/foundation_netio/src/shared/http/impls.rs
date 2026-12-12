@@ -6185,13 +6185,31 @@ impl<T: std::io::Read + Send + Sync> Iterator for SimpleHttpChunkIterator<T> {
                 let mut trailers = Vec::new();
                 loop {
                     line.clear();
-                    if let Err(error) = reader.read_line(&mut line) {
-                        return Some(Err(Box::new(error) as BoxedError));
+                    match reader.read_line(&mut line) {
+                        Ok(0) => break,
+                        Ok(_) => {}
+                        // The framing layer buffers the whole section before it
+                        // sets the end flag. No buffered line means the peer sent
+                        // nothing more, so treat it as the end of the section.
+                        Err(error) if is_would_block(&error) => break,
+                        Err(error) => return Some(Err(Box::new(error) as BoxedError)),
                     }
                     let line = line.trim_end_matches(['\r', '\n']);
                     if line.is_empty() {
-                        return (!trailers.is_empty())
-                            .then_some(Ok(ChunkedData::Trailers(trailers)));
+                        // A blank line between trailer fields is a stray
+                        // separator only when a complete trailer field follows
+                        // it. Any other line, such as the next response's status
+                        // line, ends the section (issue #2066). Look at the
+                        // buffered bytes so the following line stays unconsumed.
+                        let rest = &reader.full_scan()[reader.data_cursor()..];
+                        let next_is_field = rest
+                            .iter()
+                            .position(|byte| *byte == b'\n')
+                            .is_some_and(|line_end| rest[..line_end].contains(&b':'));
+                        if !next_is_field {
+                            break;
+                        }
+                        continue;
                     }
                     let field = match line.split_once(':') {
                         Some((key, value)) => (key.to_string(), Some(value.trim().to_string())),
@@ -6199,6 +6217,7 @@ impl<T: std::io::Read + Send + Sync> Iterator for SimpleHttpChunkIterator<T> {
                     };
                     trailers.push(field);
                 }
+                (!trailers.is_empty()).then_some(Ok(ChunkedData::Trailers(trailers)))
             });
         }
 

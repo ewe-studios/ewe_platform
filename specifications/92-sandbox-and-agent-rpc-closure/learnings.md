@@ -1644,3 +1644,20 @@ Issue #1986 tracks the `bindgen` `syn` edge. Pull request #1975 fixes it.
 - **Some lint debt remains.** `foundation_ai` reports `unused_self` under the
   `multi` feature set (issue #2082). `foundation_sandbox` reports two unused
   `env` variables (issue #2083). Neither is the current work.
+
+## Backlog fixes (#2082, #2071, #2066, 2026-12-12)
+
+- **The Workers AI helper needs no receiver.** The private `request` helper is
+  now an associated function. The two call sites use `Self::request`. The
+  public API does not change.
+- **The Turso gate follows the native target.** `foundation_auth` gated its
+  Turso code on the `turso` feature alone. `foundation_db` also gates it on
+  `not(target_family = "wasm")`. The crate now uses the same gate, so the
+  `wasm-bindgen-session` feature builds for `wasm32-unknown-unknown`.
+- **The wasm feature has a CI run.** The `wasm-runs` of `foundation_auth` now
+  includes `wasm-bindgen-session,turso`. The `turso` flag keeps the native-only
+  gate covered.
+- **A blank line is not always the trailer end.** The chunked trailer parser
+  reads the next buffered line after a blank line. It continues when that line
+  is a trailer field (it has a colon). It stops for any other line, such as the
+  next response status line. The next response stays unread.

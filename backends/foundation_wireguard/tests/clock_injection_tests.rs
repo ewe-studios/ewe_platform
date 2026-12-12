@@ -8,7 +8,7 @@
 //! the idle timeout, and assert the garbage collector removes the session. The
 //! test never sleeps: only `SimulatedClock::advance` moves time.
 
-#![cfg(not(target_family = "wasm"))]
+#![cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 
 use std::sync::Arc;
 use std::time::Duration;

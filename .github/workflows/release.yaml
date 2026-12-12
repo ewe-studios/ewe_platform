@@ -33,6 +33,14 @@ on:
         description: Optional producer run with the sandbox-preset-inputs artifact for a sandbox rehearsal
         type: string
         default: ""
+      sandbox_preset_docker_image:
+        description: Digest-pinned Docker image for the agent_rpc preset. Defaults to the repository variable.
+        type: string
+        default: ""
+      sandbox_preset_worker_image:
+        description: Digest-pinned Worker container image for the agent_rpc preset. Defaults to the repository variable.
+        type: string
+        default: ""
       linked_firecracker_preview:
         description: Verify the linked Linux Firecracker preview. Requires sandbox_only.
         type: boolean
@@ -233,7 +241,8 @@ jobs:
       EWE_SANDBOX_LINKED_FIRECRACKER: ${{ github.event_name == 'workflow_dispatch' && inputs.sandbox_only && inputs.linked_firecracker_preview && '1' || '0' }}
     needs: sandbox-plan
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    # The Linux AMD64 lane also builds the agent Worker and its release archive.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       max-parallel: ${{ fromJSON(needs.sandbox-plan.outputs.parallel) }}
@@ -288,6 +297,64 @@ jobs:
         env:
           SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
         run: bash ci/package_sandbox.sh "$SANDBOX_TAG"
+
+      - name: Install Node for the agent Worker
+        if: >-
+          ${{ matrix.runner == 'ubuntu-24.04' &&
+              (inputs.sandbox_only || startsWith(github.ref, 'refs/tags/agent_sandbox-v')) }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Install the agent Worker build tools
+        if: >-
+          ${{ matrix.runner == 'ubuntu-24.04' &&
+              (inputs.sandbox_only || startsWith(github.ref, 'refs/tags/agent_sandbox-v')) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ci/install-pinned-protoc.sh
+          toolchain=$(python3 -c "import tomllib; print(tomllib.load(open('rust-toolchain.toml', 'rb'))['toolchain']['channel'])")
+          rustup toolchain install "$toolchain" --profile minimal \
+            --target wasm32-unknown-unknown --no-self-update
+          printf 'WORKER_TOOLCHAIN=%s\n' "$toolchain" >> "$GITHUB_ENV"
+          build=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['worker_build_version'])")
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('ci/sandbox.toml', 'rb'))['wrangler_version'])")
+          cargo install worker-build --version "$build" --locked
+          npm install -g "wrangler@$version"
+          test "$(wrangler --version | tail -n 1)" = "$version"
+
+      - name: Build the agent Worker release archive
+        if: >-
+          ${{ matrix.runner == 'ubuntu-24.04' &&
+              (inputs.sandbox_only || startsWith(github.ref, 'refs/tags/agent_sandbox-v')) }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          upload="$RUNNER_TEMP/worker.multipart"
+          mkdir -p "$RUNNER_TEMP/worker-out"
+          (
+            cd infrastructure/sandbox_worker
+            RUSTUP_TOOLCHAIN="$WORKER_TOOLCHAIN" worker-build --release
+            wrangler deploy --dry-run --outdir "$RUNNER_TEMP/worker-out" \
+              --outfile "$upload" --config wrangler.preset.toml
+          )
+          test -s "$upload"
+          cargo run --locked --profile uat -p foundation_ci -- sandbox-worker-archive \
+            --dir dist --upload "$upload"
+          (cd dist && sha256sum -c agent-rpc-worker.tar.gz.sha256)
+
+      - name: Upload the agent Worker release archive
+        if: >-
+          ${{ matrix.runner == 'ubuntu-24.04' &&
+              (inputs.sandbox_only || startsWith(github.ref, 'refs/tags/agent_sandbox-v')) }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: sandbox-worker-archive
+          path: |
+            dist/agent-rpc-worker.tar.gz
+            dist/agent-rpc-worker.tar.gz.sha256
+          if-no-files-found: error
 
       - name: Upload the recipe-built sandbox assets
         if: >-
@@ -375,20 +442,23 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Download the selected preset producer output
-        if: inputs.sandbox_preset_run != ''
+        if: ${{ inputs.sandbox_preset_run != '' || vars.SANDBOX_PRESET_RUN != '' }}
         uses: actions/download-artifact@v8
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.sandbox_preset_run }}
+          run-id: ${{ inputs.sandbox_preset_run || vars.SANDBOX_PRESET_RUN }}
           name: sandbox-preset-inputs
           path: preset-inputs
       - name: Verify the archive checksums and write the catalog
         env:
-          PRESET_RUN: ${{ inputs.sandbox_preset_run }}
+          PRESET_RUN: ${{ inputs.sandbox_preset_run || vars.SANDBOX_PRESET_RUN }}
           SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
+          SANDBOX_PRESET_DOCKER_IMAGE: ${{ inputs.sandbox_preset_docker_image || vars.SANDBOX_PRESET_DOCKER_IMAGE }}
+          SANDBOX_PRESET_WORKER_IMAGE: ${{ inputs.sandbox_preset_worker_image || vars.SANDBOX_PRESET_WORKER_IMAGE }}
         run: |
           toolchain=$(cat ci/release-rust-toolchain)
           rustup toolchain install "$toolchain" --profile minimal --no-self-update
+          ci=(cargo "+$toolchain" run --locked --profile uat -p foundation_ci --)
           args=()
           if [[ -n "$PRESET_RUN" ]]; then
             test -f preset-inputs/presets.json
@@ -397,9 +467,13 @@ jobs:
               test -f "$file" && test ! -L "$file" || exit 1
               ln "$file" "dist/${file##*/}"
             done
-            args=(--preset-manifest preset-inputs/presets.json)
+            "${ci[@]}" sandbox-preset-manifest --dir dist --tag "$SANDBOX_TAG" \
+              --docker-image "$SANDBOX_PRESET_DOCKER_IMAGE" \
+              --worker-image "$SANDBOX_PRESET_WORKER_IMAGE" \
+              --native-manifest preset-inputs/presets.json \
+              --out preset-inputs/generated-presets.json
+            args=(--preset-manifest preset-inputs/generated-presets.json)
           fi
-          ci=(cargo "+$toolchain" run --locked --profile uat -p foundation_ci --)
           "${ci[@]}" sandbox-release-catalog --dir dist --tag "$SANDBOX_TAG" "${args[@]}"
           "${ci[@]}" attach-binaries --verify-sandbox --dir dist --tag "$SANDBOX_TAG"
       - name: Keep the verified preset archives for the install test

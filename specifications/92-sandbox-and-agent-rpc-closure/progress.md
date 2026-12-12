@@ -2511,3 +2511,14 @@ builders and the installation logic now live in `foundation_context::env`.
 the two-step form with `install`. The `foundation_tasks` runner test, the
 `foundation_ui_native` task sleep and the `ui_todo` countdown service now
 unwrap the optional Env timer. The host builders install through one helper.
+
+## Backlog fixes landed (#2082, #2071, #2066, 2026-12-12)
+
+- `foundation_ai`: the Workers AI binding input helper is an associated
+  function. Strict Clippy with `-D clippy::unused_self` passes.
+- `foundation_auth`: the Turso gates require a native target. The
+  `wasm-bindgen-session` feature builds for `wasm32-unknown-unknown`, and
+  `ci/packages.toml` adds a wasm run for it.
+- `foundation_netio`: the chunked trailer parser keeps later trailer fields
+  after a stray blank line. It does not consume the next response. A regression
+  test covers the case. The full `foundation_netio_tests` target passes.

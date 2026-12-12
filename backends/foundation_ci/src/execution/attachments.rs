@@ -2,8 +2,8 @@
 use crate::{workspace::capture, CiEnvironment};
 use clap::Args;
 use foundation_sandbox_release::{
-    kernel_archive, stable_tag, Catalog, CATALOG_FILE, GUEST_ARCHITECTURES, KERNEL_DRIVERS,
-    RELEASE_GUESTS,
+    kernel_archive, preset::AGENT_RPC_WORKER_ARCHIVE, stable_tag, Catalog, CATALOG_FILE,
+    GUEST_ARCHITECTURES, KERNEL_DRIVERS, RELEASE_GUESTS,
 };
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult, TaskSet};
 use serde::Deserialize;
@@ -43,31 +43,10 @@ fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<Pat
     let sandbox = stable_tag(tag);
     let slave_names = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
         .map(|target| format!("agent-sandbox-slave-{tag}-{target}"));
-    let hosts = [
-        "aarch64-apple-darwin",
-        "aarch64-unknown-linux-gnu",
-        "x86_64-pc-windows-msvc",
-        "x86_64-unknown-linux-gnu",
-    ]
-    .map(|target| format!("agent_sandbox-{tag}-{target}.tar.gz"));
-    let guest_archives =
-        RELEASE_GUESTS.map(|guest| GUEST_ARCHITECTURES.map(|arch| guest.archive(tag, arch)));
-    let kernel_archives = KERNEL_DRIVERS
-        .map(|driver| GUEST_ARCHITECTURES.map(|arch| kernel_archive(tag, driver, arch)));
     let catalog = publish_sandbox
         .then(|| read_sandbox_catalog(dir, tag))
         .transpose()?;
-    let preset_archives = catalog
-        .iter()
-        .flat_map(|catalog| catalog.presets.values().flatten())
-        .flat_map(|entry| entry.artifacts.release_archives());
-    let stable_assets = hosts
-        .iter()
-        .chain(guest_archives.iter().flatten())
-        .chain(kernel_archives.iter().flatten())
-        .map(String::as_str)
-        .chain(["install-release.sh", "release-key.pub", CATALOG_FILE])
-        .chain(preset_archives.clone().map(|entry| entry.location.as_str()));
+    let stable = publish_sandbox.then(|| stable_assets(tag, catalog.as_ref()));
     let mut archives = BTreeMap::<String, (Option<PathBuf>, Option<PathBuf>)>::new();
     for item in fs::read_dir(dir).map_err(TaskError::operation)? {
         let item = item.map_err(TaskError::operation)?;
@@ -87,7 +66,10 @@ fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<Pat
         let binary = name.strip_suffix(".sha256").unwrap_or(&name);
         let matches_slave = sandbox && slave_names.iter().any(|slave| slave == binary);
         let allowed = if publish_sandbox {
-            matches_slave || stable_assets.clone().any(|asset| asset == binary)
+            matches_slave
+                || stable
+                    .as_ref()
+                    .is_some_and(|assets| assets.iter().any(|asset| asset.as_str() == binary))
         } else {
             matches_slave || binary.ends_with(".tar.gz")
         };
@@ -113,7 +95,7 @@ fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<Pat
         }
     }
     if publish_sandbox {
-        for name in stable_assets {
+        for name in stable.as_deref().unwrap_or_default() {
             if !archives.contains_key(name) {
                 return Err(TaskError::operation(format!(
                     "Missing release asset {name}"
@@ -140,6 +122,42 @@ fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<Pat
         verify_sandbox_catalog(catalog, &digests)?;
     }
     Ok(files)
+}
+
+fn stable_assets(tag: &str, catalog: Option<&Catalog>) -> Vec<String> {
+    let hosts = [
+        "aarch64-apple-darwin",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-pc-windows-msvc",
+        "x86_64-unknown-linux-gnu",
+    ]
+    .map(|target| format!("agent_sandbox-{tag}-{target}.tar.gz"));
+    let guests =
+        RELEASE_GUESTS.map(|guest| GUEST_ARCHITECTURES.map(|arch| guest.archive(tag, arch)));
+    let kernels = KERNEL_DRIVERS
+        .map(|driver| GUEST_ARCHITECTURES.map(|arch| kernel_archive(tag, driver, arch)));
+    let mut assets: Vec<String> = hosts
+        .into_iter()
+        .chain(guests.into_iter().flatten())
+        .chain(kernels.into_iter().flatten())
+        .collect();
+    assets.extend(
+        [
+            "install-release.sh",
+            "release-key.pub",
+            CATALOG_FILE,
+            AGENT_RPC_WORKER_ARCHIVE,
+        ]
+        .map(str::to_owned),
+    );
+    assets.extend(
+        catalog
+            .into_iter()
+            .flat_map(|catalog| catalog.presets.values().flatten())
+            .flat_map(|entry| entry.artifacts.release_archives())
+            .map(|entry| entry.location.clone()),
+    );
+    assets
 }
 
 fn verify_checksum(name: &str, archive: &Path, checksum: &Path) -> Result<String, TaskError> {

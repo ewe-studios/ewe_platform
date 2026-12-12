@@ -1037,7 +1037,7 @@ pub struct BindingAiModel<B: AiBinding> {
 #[cfg(any(feature = "multi", target_family = "wasm"))]
 impl<B: AiBinding> BindingAiModel<B> {
     /// Build the binding input from an interaction.
-    fn request(&self, interaction: &ModelInteraction, params: &ModelParams) -> AiBindingInput {
+    fn request(interaction: &ModelInteraction, params: &ModelParams) -> AiBindingInput {
         build_run_request(interaction, params, false)
     }
 }
@@ -1080,7 +1080,7 @@ impl<B: AiBinding + 'static> Model for BindingAiModel<B> {
         specs: Option<ModelParams>,
     ) -> GenerationResult<Vec<Messages>> {
         let params = specs.unwrap_or_default();
-        let input = self.request(&interaction, &params);
+        let input = Self::request(&interaction, &params);
         let text = self
             .binding
             .run(&self.model_name, input)
@@ -1101,7 +1101,7 @@ impl<B: AiBinding + 'static> Model for BindingAiModel<B> {
         specs: Option<ModelParams>,
     ) -> GenerationResult<ModelStreamBox> {
         let params = specs.unwrap_or_default();
-        let input = self.request(&interaction, &params);
+        let input = Self::request(&interaction, &params);
         let binding = Arc::clone(&self.binding);
         let model_name = self.model_name.clone();
         let future: BindingFuture = Box::pin(async move { binding.run(&model_name, input).await });

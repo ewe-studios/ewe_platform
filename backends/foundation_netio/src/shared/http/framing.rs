@@ -145,6 +145,33 @@ fn blank_line_end(pending: &[u8]) -> Option<usize> {
     }
 }
 
+/// Index just past the end of a chunked trailer section in `pending`
+/// (issue #2066).
+///
+/// A blank line normally ends the section. A blank line is a stray separator
+/// only when a complete trailer field follows it. The scan checks the next
+/// buffered line for a colon and continues when it has one. Any other line,
+/// such as the next response's status line, ends the section. When no complete
+/// line follows the blank line yet, the blank line is the end: a keep-alive
+/// peer sends its next request only after this response, so the parser must
+/// not wait for more bytes.
+fn trailer_section_end(pending: &[u8]) -> Option<usize> {
+    let mut offset = 0;
+    loop {
+        let end = offset + blank_line_end(&pending[offset..])?;
+        let rest = &pending[end..];
+        let next_is_field = rest
+            .iter()
+            .position(|byte| *byte == b'\n')
+            .is_some_and(|line_end| rest[..line_end].contains(&b':'));
+        if next_is_field {
+            offset = end;
+        } else {
+            return Some(end);
+        }
+    }
+}
+
 /// A frame ending at `end` (exclusive) if found, capped at `limit`.
 fn capped(end: Option<usize>, pending_len: usize, kind: FrameKind, limit: usize) -> FrameCheck {
     match end {
@@ -281,7 +308,12 @@ pub fn chunk_header(pending: &[u8], limits: &FrameLimits) -> FrameCheck {
     let after_line = line_start + eol.unwrap_or(0);
     let rest = &pending[after_line..];
     let kind = FrameKind::TrailerSection;
-    capped(blank_line_end(rest), rest.len(), kind, limits.limit(kind))
+    capped(
+        trailer_section_end(rest),
+        rest.len(),
+        kind,
+        limits.limit(kind),
+    )
 }
 
 /// Result of [`buffer_until`].

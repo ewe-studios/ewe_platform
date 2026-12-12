@@ -200,7 +200,11 @@ Versions 4 and 5 are rejected. The reader accepts version 6.
 An installed client needs a version 6 catalog after the upgrade.
 Version 6 always requires the agent preset. A program-only catalog is invalid.
 Version 6 also requires libkrun presets for both architectures.
-The external preset producer must supply them.
+The release produces the complete set for every target and architecture.
+The `sandbox-worker-archive` task packages `agent-rpc-worker.tar.gz` and its checksum.
+The `sandbox-preset-manifest` task adds the release kernels, the Docker rows, and the Worker row.
+The preset producer run supplies the Firecracker and libkrun agent disks.
+The release rejects an empty or digest-free image reference.
 The `sandbox_preset_run` selector in `.github/workflows/release.yaml` selects that producer.
 
 ## Diagrams
@@ -343,7 +347,8 @@ The worker adds the exact test names. The new tests must fail before the fix.
 - [ ] T10: Bump the catalog version to 6 and regroup the entries. Reject versions 4 and 5.
 - [ ] T11: Add the live acceptance test. The default form needs the account token. The Access form needs the owner sign-in.
 - [ ] T12: Dispatch `DriverId::Libkrun` and stage libkrun preset images on a libkrun-only install.
-- [ ] T13: Make the external preset producer supply libkrun presets for both architectures.
+- [x] T13: Make the external preset producer supply libkrun presets for both architectures.
+  The release tasks now package the Worker archive and complete the version 6 set.
 - [ ] T14: Replace the program-only catalog test with the agent-preset requirement test.
 
 ## Test-first order

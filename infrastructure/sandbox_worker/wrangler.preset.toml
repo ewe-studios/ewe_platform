@@ -1,0 +1,31 @@
+# The release view of the agent-rpc Worker preset.
+#
+# The registered project plan supplies the container image and the route. This
+# file carries no container binding, so the release producer can make the
+# prepared upload without a Docker daemon. The release workflow runs
+# `wrangler deploy --dry-run --outfile` with this file and packages the result
+# as `agent-rpc-worker.tar.gz`.
+name = "ewe-agent-rpc-preset"
+main = "build/index.js"
+compatibility_date = "2026-05-12"
+compatibility_flags = ["enable_request_signal"]
+
+[[durable_objects.bindings]]
+name = "SANDBOX"
+class_name = "SandboxDo"
+
+[[durable_objects.bindings]]
+name = "SANDBOX_INDEX"
+class_name = "SandboxIndexDo"
+
+# The agent service has its own Durable Object.
+[[durable_objects.bindings]]
+name = "AGENT_RUNTIME"
+class_name = "AgentDo"
+
+# The Workers AI binding for the agent service.
+[ai]
+binding = "AI"
+
+# The registered project plan supplies the Durable Object migrations. Do not
+# name them here: the release upload is a module bundle, not a deploy plan.

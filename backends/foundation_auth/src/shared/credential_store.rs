@@ -13,7 +13,7 @@
 use std::sync::Arc;
 
 use foundation_context::Ctx;
-#[cfg(feature = "turso")]
+#[cfg(all(feature = "turso", not(target_family = "wasm")))]
 use foundation_db::StorageBackend;
 use foundation_db::{core::KeyValueStore, StorageError, StorageProvider};
 use serde::{Deserialize, Serialize};
@@ -106,7 +106,7 @@ impl CredentialStorage {
     ///
     /// Returns [`CredentialStoreError`] if the Turso backend cannot be
     /// initialized.
-    #[cfg(feature = "turso")]
+    #[cfg(all(feature = "turso", not(target_family = "wasm")))]
     pub async fn turso(
         url: &str,
         ctx: foundation_context::Ctx,

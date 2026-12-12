@@ -10,6 +10,11 @@ use crate::{release_name::ReleaseGuestName, valid_digest, GuestArch, KernelDrive
 pub const AGENT_RPC_PRESET: &str = "agent_rpc";
 /// First candidate version of the packaged agent service.
 pub const AGENT_RPC_BASE: &str = "ewe/agent-rpc:0.0.5";
+/// Stable release file name of the prepared agent Worker modules.
+///
+/// The release producer packages the Wrangler `deploy --dry-run` upload under
+/// this name. The catalog names the same file for the Worker preset.
+pub const AGENT_RPC_WORKER_ARCHIVE: &str = "agent-rpc-worker.tar.gz";
 
 /// One target namespace in the release catalog.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
@@ -74,6 +79,30 @@ pub struct PresetArtifact {
 }
 
 impl PresetArtifact {
+    /// Parse a digest-pinned registry reference such as `repo/image@sha256:...`.
+    ///
+    /// The release producer uses this constructor so a catalog never holds an
+    /// empty, tag-only, or digest-free image reference.
+    ///
+    /// # Errors
+    /// Returns [`PresetResolutionError::InvalidArtifact`] when the reference is
+    /// empty, has no repository, or is not pinned to a valid SHA-256 digest.
+    #[must_use]
+    pub fn pinned_image(reference: &str) -> Result<Self, PresetResolutionError> {
+        let sha256 = reference
+            .split_once("@sha256:")
+            .map_or("", |(_, digest)| digest)
+            .to_owned();
+        let artifact = Self {
+            location: reference.to_owned(),
+            sha256,
+        };
+        artifact
+            .verified_image()
+            .then_some(artifact)
+            .ok_or(PresetResolutionError::InvalidArtifact)
+    }
+
     fn verified_archive(&self) -> bool {
         self.location.strip_suffix(".tar.gz").is_some_and(|name| {
             !name.is_empty()

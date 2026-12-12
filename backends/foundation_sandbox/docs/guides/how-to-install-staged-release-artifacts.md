@@ -55,11 +55,26 @@ This cache only supplies the test fixture. It is separate from the installer and
 
 ## Rehearse a preset release
 
-The preset producer supplies one artifact named `sandbox-preset-inputs`.
-Put its platform records in `presets.json`.
-Put additional guest disk and Worker archives and their checksum files in `archives/`.
-Use the same kernel digest as the release build. Omit kernel archives that the release build already supplies.
+The release workflow builds the agent Worker archive from `infrastructure/sandbox_worker`.
+It uses the Wrangler and worker-build versions in `ci/sandbox.toml`.
+It runs `wrangler deploy --dry-run` with `wrangler.preset.toml`.
+The `sandbox-worker-archive` task packages the result as `agent-rpc-worker.tar.gz`.
+The same task writes the stable checksum sidecar.
+
+The external preset producer supplies one artifact named `sandbox-preset-inputs`.
+Put the Firecracker and libkrun agent rows in `presets.json`.
+Put the guest disk archives and their checksum files in `archives/`.
+Omit the kernel archives. The release uses its own kernels.
 Each registry image reference includes its manifest digest.
+
+The `sandbox-preset-manifest` task adds the release kernels, the Docker rows, and the Worker row.
+It rejects an empty or digest-free image reference.
+The catalog task then verifies every archive and writes the version 6 catalog.
+Set these repository variables, or enter them on a manual run:
+
+- `SANDBOX_PRESET_DOCKER_IMAGE`: the digest-pinned Docker image for `agent_rpc`.
+- `SANDBOX_PRESET_WORKER_IMAGE`: the digest-pinned Worker container image.
+- `SANDBOX_PRESET_RUN`: the producer run identifier, for a tag release.
 
 Start the **Release binaries** workflow manually. Select `sandbox_only`.
 Enter the producer run identifier in `sandbox_preset_run`.
