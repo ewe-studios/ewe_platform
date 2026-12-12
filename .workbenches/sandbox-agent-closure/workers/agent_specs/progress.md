@@ -63,6 +63,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 
 | Scope | Evidence | Next action |
 | --- | --- | --- |
+| [#1684](https://github.com/ewe-studios/ewe_platform/issues/1684) | On Apple Silicon, two reconnect tests passed ten runs with default threads and one serial run. All 108 event-source tests passed together. | Review closure with the bounded fixture commit, the prior Linux receipt, and the new macOS runs. |
 | [#1671](https://github.com/ewe-studios/ewe_platform/issues/1671), [#1906](https://github.com/ewe-studios/ewe_platform/issues/1906) | Strict lint passed in the minimal profile. It rejected a 23,144-byte future in the personal Worker proof in the default profile. The default profile passed after boxing that future. | Complete the GGUF profile and compare the Linux hosted audit. |
 | [#1643](https://github.com/ewe-studios/ewe_platform/issues/1643) | The original operator returned status 2 for top-level help. The new operator accepts both help flags. All five native configuration tests passed on Apple Silicon. | Verify the remote fix and review the issue for closure. |
 | [#1652](https://github.com/ewe-studios/ewe_platform/issues/1652) | The dependency graph now excludes the Quick Response (QR) code crate from the deployment profile. The native host graph still includes it. Both Apple Silicon build profiles passed. | Verify the remote dependency change. |

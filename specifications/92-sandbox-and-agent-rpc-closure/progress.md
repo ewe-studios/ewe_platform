@@ -1848,6 +1848,10 @@ A forced assertion mismatch reproduces the reporting deadlock on Linux before th
 The old fixture takes the same lock while it formats the failed assertion.
 The corrected fixture exits with the assertion error.
 The unmodified Linux baseline passes repeated runs. The original macOS scheduling trigger remains unproven.
+
+An Apple Silicon retest passed ten default-thread process runs and one serial run.
+All 108 native server-sent event tests passed together with the default thread count.
+Each focused run checks two tests and has an external timeout.
 [macOS reconnect fixture](https://github.com/ewe-studios/ewe_platform/issues/1684) · [Closure checklist](../../.workbenches/sandbox-agent-closure/closure-checklist.md)
 
 ## Google Cloud key teardown with empty request framing
