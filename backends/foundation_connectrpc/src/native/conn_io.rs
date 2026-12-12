@@ -386,8 +386,17 @@ impl Future for IoReady {
                     return Poll::Ready(Ok(()));
                 }
             }
-        } else if let Err(e) = this.io.register(this.interest, cx.waker()) {
-            return Poll::Ready(Err(e));
+        } else {
+            // Data can arrive before the waker is armed. Check again before parking.
+            let ready = this
+                .io
+                .register(this.interest, cx.waker())
+                .and_then(|()| this.io.ready_now(this.interest));
+            match ready {
+                Ok(true) => return Poll::Ready(Ok(())),
+                Ok(false) => {}
+                Err(e) => return Poll::Ready(Err(e)),
+            }
         }
         // The timer wakes this future at the deadline. A `Ready` here means the
         // deadline passed in the window between the probes above.

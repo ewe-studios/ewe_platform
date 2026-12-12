@@ -2053,3 +2053,13 @@ Public delivery still needs owner authorization for the release tag.
 
 Two independent archive builds on macOS produced identical files.
 The checksum check passed. The package task verified both archived guides.
+
+### Apple Silicon tar import readiness
+
+The guest checks the socket after it registers its wake callback.
+The deterministic request-body test fails before this repair and passes after it.
+The signed operator installs the repaired guest on an Apple M5.
+Three fresh imports of the 150,026,240-byte archive pass.
+All 143 files in each image match the archive. The filesystem and cleanup checks pass.
+Both small controls pass. A truncated archive returns a request error and leaves no image or guest files.
+[Issue #1637](https://github.com/ewe-studios/ewe_platform/issues/1637) · [Import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md)

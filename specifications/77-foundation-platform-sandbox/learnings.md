@@ -3026,3 +3026,15 @@ Docker uses the sandbox identifier for its run directory and stores `slave.sock`
 The Firecracker sweep requires `vmm.log` before it removes a stale directory.
 The former sibling fixture had no runtime file, so it did not name the Docker case.
 The updated test adds the socket and proves that another driver's state survives.
+
+## 2026-12-12. Apple Silicon archive import readiness
+
+The host sends an `UnpackChunk` request over the libkrun socket.
+The guest can read part of its request body and then wait for more data.
+Data can arrive between the readiness check and wake registration.
+The guest socket has readable bytes, but the reader waits until the host call deadline.
+The unpack child writes the chunk when the handler receives it.
+
+Check readiness again after wake registration and before the reader waits.
+The regression makes the rest of the body available during wake registration.
+The reader consumes it and completes the request without a second notification. [Issue #1637](https://github.com/ewe-studios/ewe_platform/issues/1637)
