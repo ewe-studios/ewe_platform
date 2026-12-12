@@ -72,11 +72,15 @@ Its visible scratch file reaches 268,435,456 logical bytes. The unnamed payload 
 
 The configured Linux guest import stops before unpack when the jailer cannot write the blank disk.
 Track the default-path comparison in [issue 2135](https://github.com/ewe-studios/ewe_platform/issues/2135).
-A separate staged Firecracker operator with the jail fix, revision `7e966fa08`, completes one diagnostic trial in 191.718 seconds.
-The consistency check passes and all 143 files match. The whole control-group memory peaks at 625,647,616 bytes.
-The operator reports 370,601,984 input/output bytes written.
-The image and jail staging together peak at 373,448,704 allocated bytes.
-Two more trials are pending. The diagnostic differs from the configured Linux import path.
+A separate staged Firecracker operator with the jail fix completes diagnostic trials in 191.718 and 202.324 seconds.
+Each consistency check passes and all 143 files match.
+Whole control-group memory peaks at 625,647,616 and 623,669,248 bytes.
+The operator runs record 370,601,984 and 370,647,040 bytes written.
+The image and jail staging together peak at 373,448,704 and 374,497,280 allocated bytes.
+The operator uses the fix files from `81e28c2f9`, integrated at `7e966fa08` on a scratch branch.
+The executable SHA-256 is `8685825f9461c071e8341d861c6ea22c8fdcf54c94633ba668421fd4d16089e1`.
+The complete scratch base revision is unavailable. The third trial remains active.
+The diagnostic uses the repaired operator. The configured Linux import still fails before unpack.
 
 ## Automatic sizing and file distribution
 
