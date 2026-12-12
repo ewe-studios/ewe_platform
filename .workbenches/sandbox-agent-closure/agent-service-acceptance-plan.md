@@ -123,6 +123,30 @@ Verify these cases in the local provider fixture and repeat the ordinary client 
 4. The application's own status 404 reaches the caller after the route becomes ready.
 5. A check for one project does not change the other project's state.
 
+## Proposed persistent demo safeguards
+
+Implementation needs owner approval. This proposal changes no public service.
+
+The public root and probe return HTTP 404 with Cloudflare error 1042.
+Authenticated account queries confirm the script is absent.
+An account audit log query returns a permissions error.
+The earlier incident left the script present and the route disabled.
+
+The preview script can accept the persistent Worker name.
+A local command stub proves that a failed deployment still calls delete for that name.
+The explicit persistent destroy task also deletes that script.
+The account evidence does not identify which action removed the script.
+
+1. Reject the persistent name in the preview script before authentication, build checks, or cleanup.
+2. Keep the explicit destroy task for owners who intend to remove the persistent demo.
+3. Use a local command stub to confirm the persistent name causes no Wrangler call.
+4. Confirm that a different preview name still enters the worker-scoped cleanup path on deployment failure.
+5. For the monitoring follow-up, make a daily bounded request to `/api/probe` without provider credentials.
+6. Require status 200 and the expected probe JSON. Record one failure issue and reuse it for later failures.
+7. Prove both outcomes with local fixtures before enabling the scheduled run. No scheduled run restores the Worker.
+
+[Persistent demo incident](https://github.com/ewe-studios/ewe_platform/issues/1482) · [Cloudflare route settings](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/)
+
 ## Follow-up records
 
 | Item | Evidence still needed |
