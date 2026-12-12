@@ -79,7 +79,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#1582](https://github.com/ewe-studios/ewe_platform/issues/1582) | Live creation uses the `cryptoKeys` collection. Spec 92 records two new versions, successful encryption and decryption, and independent cleanup readback. | Review the issue for closure. |
 | [#1499](https://github.com/ewe-studios/ewe_platform/issues/1499), [#1592](https://github.com/ewe-studios/ewe_platform/issues/1592) | A Git checkout with automatic line ending conversion preserves all ten vendored protocol digests. The Git attribute disables text conversion for those files. | The manifest test also passes on Apple Silicon. Find a Windows hosted receipt before closure. |
 | [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | The router extracts paths from absolute URLs. The existing test checks HTTP and HTTPS URLs, query strings, and root paths. | All four extraction tests passed on Apple Silicon. Review closure. |
-| [#1180](https://github.com/ewe-studios/ewe_platform/issues/1180) | Commit `1e2548a80` records the process shutdown exception in the time-source guard. | Run the guard with the current worktree. |
+| [#1180](https://github.com/ewe-studios/ewe_platform/issues/1180) | Commit `1e2548a80` records the process shutdown exception in the time-source guard. | The guard passed with 17 allowlisted reads and zero violations. Review closure. |
 
 ### December 12. Key service gaps
 
@@ -89,11 +89,25 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | The deployment and gRPC crates depend on `foundation_gcp_kms_types`. The types crate has neither deployment nor authentication dependencies. | Verify the release order against the package publication records. |
 | [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) | The live key service task still uses AWS and Google Cloud command-line clients for resource management. | Check how to reuse both typed deployment lifecycles and preserve independent cleanup readback. |
 | [#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) | Both backends can take supplied credentials. Both still look up credentials in the process environment as a fallback. | Trace all callers before moving fallback resolution to the host. |
+| [#1485](https://github.com/ewe-studios/ewe_platform/issues/1485) | The current planner includes deployment, the Google Cloud key service, and its types crate in all three operating system matrices. | Review closure. A package can inherit the default test settings. |
 | [#1487](https://github.com/ewe-studios/ewe_platform/issues/1487) | The local Google Cloud provider still passes only the key service port to `localgcp`. | Check the installed emulator's other port options before changing the provider. |
 | [#1122](https://github.com/ewe-studios/ewe_platform/issues/1122) | The Google Cloud gRPC key service backend constructs a cleartext HTTP/2 transport and an `http://` procedure URL. | Verify secure transport against a local certificate fixture before asking for a live run. |
 | [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117) | The emulator test proves wrong-key refusal at the envelope authentication layer. That fixture does not prove the emulator rejects the decrypt request. | Run a direct regression against the current emulator with identical plaintext and distinct authenticated data. |
 | [#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) | The live task still sends the Google Cloud teardown version-list command once. | Use a scripted command failure to check retry behavior without changing cloud resources. |
 | [#1110](https://github.com/ewe-studios/ewe_platform/issues/1110) | On Apple Silicon, Docker selects OrbStack. Its socket is absent and both the Docker command and socket ping fail. | Repeat with a running OrbStack daemon and a Docker-enabled operator. |
+
+### December 12. Cloudflare deployment and generated APIs
+
+| Scope | Evidence | Next action |
+| --- | --- | --- |
+| [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | The two-agent demo checks that the control socket exists before Create. | Check readiness with a bounded List call. Keep Create to one attempt. |
+| [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | The demo reads the full response body before shortening its error text. | Use the response stream and apply the configured byte limit as data arrives. Test a body larger than the limit. |
+| [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | The image publisher replaces the Docker push completion error with one general message. | Preserve a safe error stage and test a layer commit timeout. |
+| [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | The plain deploy task uses the persistent configuration. The preview test task reads `EWE_DEMO_NAME`. | Add a named deploy proof that verifies both Worker and container identifiers before a hosted run. |
+| [#924](https://github.com/ewe-studios/ewe_platform/issues/924), [#913](https://github.com/ewe-studios/ewe_platform/issues/913) | The Docker and Cloudflare driver identities map to their provider identities. Spec 77 names the generated deployment crate. | Review closure. |
+| [#1628](https://github.com/ewe-studios/ewe_platform/issues/1628) | The independent examples use the `dev` feature-check profile. Workspace members still receive the workspace profile. | Check a Linux recipe receipt. |
+| [#1632](https://github.com/ewe-studios/ewe_platform/issues/1632) | This report lists the same three warnings as issue 1007. The standalone strict WebAssembly Clippy check passes after the two dependency changes. | Review both issues with the same proof. |
+| [#1695](https://github.com/ewe-studios/ewe_platform/issues/1695), [#1702](https://github.com/ewe-studios/ewe_platform/issues/1702) | The generated individual Domain Name System (DNS) patch has the typed address variant. The batch patch item remains an empty-object alias. | Verify that regeneration preserves the individual type. Extend the generator for the batch patch schema. |
 
 ### Planned check for issue 1004
 
