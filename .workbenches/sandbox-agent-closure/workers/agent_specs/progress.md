@@ -63,6 +63,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 
 | Scope | Evidence | Next action |
 | --- | --- | --- |
+| [#1671](https://github.com/ewe-studios/ewe_platform/issues/1671), [#1906](https://github.com/ewe-studios/ewe_platform/issues/1906) | Strict lint passed in the minimal profile. It rejected a 23,144-byte future in the personal Worker proof in the default profile. The default profile passed after boxing that future. | Complete the GGUF profile and compare the Linux hosted audit. |
 | [#1643](https://github.com/ewe-studios/ewe_platform/issues/1643) | The original operator returned status 2 for top-level help. The new operator accepts both help flags. All five native configuration tests passed on Apple Silicon. | Verify the remote fix and review the issue for closure. |
 | [#1652](https://github.com/ewe-studios/ewe_platform/issues/1652) | The dependency graph now excludes the Quick Response (QR) code crate from the deployment profile. The native host graph still includes it. Both Apple Silicon build profiles passed. | Verify the remote dependency change. |
 | [#1007](https://github.com/ewe-studios/ewe_platform/issues/1007) | The standalone Worker build reported three dependency warnings. The same strict Wasm Clippy command now finishes without warnings. | Verify the remote dependency fixes. |

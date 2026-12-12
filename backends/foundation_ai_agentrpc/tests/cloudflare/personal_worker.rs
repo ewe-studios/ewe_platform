@@ -82,13 +82,13 @@ fn two_personal_workers_reject_cross_access_and_stream_distinct_replies() {
             std::process::id(),
             foundation_compact::time::unix_millis(owner.ctx.clock().wall_now()),
         );
-        verify_owner_pair(
+        Box::pin(verify_owner_pair(
             owner,
             second.client(),
             name,
             model,
             Some([first.reply, second.reply]),
-        )
+        ))
         .await;
     });
 }
