@@ -860,7 +860,11 @@ The corrected fixture verifies the saved route before name-only Exec and Stop.
 
 A two-peer Linux fixture moved Create onto the overlay before Lookup.
 Both managed mutual Transport Layer Security and explicit bearer credentials returned terminal Create results.
-Issue #1808 still reproduces on the physical Mac and Tower path.
+An earlier run reproduced issue #1808 on the physical Mac and Tower path.
+The December 12 stock replay completed four local and four saved-route calls with the same final events.
+The stock Docker launcher expects the combined operator's `slave` subcommand.
+The separate guest executable in run 48435304479 does not accept that subcommand.
+Use the matching combined Linux operator inside the Ubuntu test image to compare Create event delivery.
 
 ## Verify Cloudflare program compatibility before upload
 

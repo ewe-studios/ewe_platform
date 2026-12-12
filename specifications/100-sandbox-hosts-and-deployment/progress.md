@@ -1286,6 +1286,16 @@ Each final List was empty and the test removed the fixture.
 The test retained the 30-second Create silence limit.
 The original intermittent failures remain open in [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794) and [#1808](https://github.com/ewe-studios/ewe_platform/issues/1808).
 
+### December 12 stock WireGuard replay
+
+The signed packages from run 48435304479 used the same Docker guest on Dark Tower.
+Four Unix socket calls and four saved WireGuard calls all showed the final `SlaveReady` event.
+The Unix socket calls finished in 2.33 to 2.51 seconds. The WireGuard calls finished in 2.94 to 4.79 seconds.
+A ninth call verified name-only Exec and Stop from fresh Mac processes.
+After each stop, List showed no sandbox. Docker showed no container for any of the nine sandbox identifiers.
+Two fresh Mac processes listed the host 122 seconds after invitation creation. They took 0.95 and 0.76 seconds.
+The replay used the local network. Issues #1794 and #1808 remain open.
+
 ### Feature 05 prepared Worker publication
 
 The native client builds a private copy of the project before it transfers the modules.
