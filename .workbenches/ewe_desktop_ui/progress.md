@@ -694,3 +694,14 @@ The central Cargo target is gone. The Outside volume is no longer available.
 Each worktree builds into its own `target` directory.
 `CARGO_HOME` is `/Volumes/MacMaster/cargo-home`.
 `foundation_ci` no longer rejects a target directory that differs from the old shared path.
+
+## Inject the context clock into the Linux inspection
+
+The Linux window inspection poll now uses the injected clock and timer.
+`foundation_gpui` declares `foundation_context` for the Linux inspection feature.
+`foundation_ui_native` builds `Ctx::host()` at the desktop test host entry and calls `assert_minimum`.
+The time-source allowlist no longer names `backends/foundation_gpui/src/inspection/linux.rs`.
+`foundation-ci check-time-sources --check` reports 17 direct reads in 10 files, 0 violations, and no stale entry.
+The Linux observer test passes on X11 and Wayland on Dark Tower.
+The desktop Hello suite passes seven cases on X11 and seven on Wayland.
+The macOS observer test did not run. The shared macOS volume stalled on input and output, and peer Cargo processes held the package-cache lock.
