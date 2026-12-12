@@ -385,9 +385,30 @@ fn artifact_error(error: impl std::fmt::Display) -> PresetDeploymentError {
     PresetDeploymentError::Artifact(std::io::Error::other(error.to_string()))
 }
 
+/// Connect to Docker Engine only when an image needs local inspection.
+///
+/// A digest-pinned registry image needs no Docker Engine. A local image needs
+/// the Engine to inspect the image digest and target before publication.
+fn docker_engine_for(needs_engine: bool) -> Result<Option<DockerClient>, TaskError> {
+    if !needs_engine {
+        return Ok(None);
+    }
+    DockerClient::connect_with_defaults()
+        .map(Some)
+        .map_err(|error| {
+            TaskError::operation(std::io::Error::other(format!(
+                "Docker Engine is required to inspect the local guest image: {error}"
+            )))
+        })
+}
+
+fn image_needs_docker(image: &ContainerImage) -> bool {
+    matches!(image, ContainerImage::LocalImage(_))
+}
+
 struct CloudflareProjectAuthority<'a> {
     registry: &'a FileRegistry<NativeFs>,
-    engine: DockerClient,
+    engine: Option<DockerClient>,
     http: foundation_netio::DynNetClient,
     limits: SandboxLimits,
     credentials: &'a TaskCredentials,
@@ -574,7 +595,6 @@ where
     let limits = SandboxLimits::default().for_cloudflare();
     let maximum_token_bytes = limits.max_error_message;
     let http = crate::native::deploy::deployment_http_client(&limits);
-    let engine = DockerClient::connect_with_defaults().map_err(TaskError::operation)?;
     let credentials = TaskCredentials {
         files: Arc::clone(&files),
         token_file: args.token_file,
@@ -589,6 +609,10 @@ where
         let catalog = read_catalog(&files, &catalog_path, limits.max_message_bytes).await?;
         let entry = resolve_cloudflare_preset(&catalog, &selector, args.preset_form)?;
         let preset = CloudflarePresetDeployment::for_entry(entry).map_err(TaskError::operation)?;
+        let image = preset
+            .container_image(args.preset_form.target())
+            .map_err(TaskError::operation)?;
+        let engine = docker_engine_for(image_needs_docker(&image))?;
         let modules = args.preset_modules.map(|path| project_root.join(path));
         let directory = project_root.join(format!(
             ".worker-preset-{}",
@@ -623,6 +647,11 @@ where
         drop(stage);
         return write_confirmed(&task, record).await;
     }
+    let engine = docker_engine_for(
+        plan.containers
+            .iter()
+            .any(|container| image_needs_docker(&container.image)),
+    )?;
     let mut staged = None;
     let prepared = if let Some(path) = args.wrangler_output {
         let directory = project_root.join(format!(

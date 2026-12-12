@@ -11,8 +11,6 @@ use rustls::{RootCertStore, ALL_VERSIONS};
 use std::error::Error;
 use std::io::{Read, Write};
 use std::net::Shutdown;
-#[cfg(not(unix))]
-use std::net::TcpStream;
 use std::sync::{Arc, Mutex};
 use webpki_roots::TLS_SERVER_ROOTS;
 use zeroize::Zeroizing;

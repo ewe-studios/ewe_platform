@@ -2909,3 +2909,23 @@ The default 30 s `shutdown_grace` applies, and the deadline force-closes a slow 
 The test `serve::shutdown_does_not_cut_a_stream_the_caller_reads_later` failed in 0.64 s
 before the fix and passed in 0.80 s after it.
 The test splits 4 MiB into 32 KiB events, below the 4 MiB response frame limit.
+
+## 2026-12-12. An optional dependency follows its exact feature
+
+Cargo reports an unused optional dependency for each target that does not use it.
+`foundation_logging` has two users in `foundation_sandbox`.
+`native/diagnostics.rs` compiles under `control`.
+`cli/slave.rs` compiles under `cli` or `slave-cli`, with `slave` on Linux.
+A Cargo feature cannot express the `cli` and `slave` conjunction.
+The `cli` and `slave-cli` features both enable the dependency.
+The `slave` feature alone does not, because that profile does not compile `cli/slave.rs`.
+The first attempt enabled the dependency from `slave`, and the slave-only check reported it
+unused.
+
+`foundation_codegentools` used `foundation_context` only in `cli/normalize.rs` and in
+`tests/normalize.rs`, which is gated with `#![cfg(feature = "cli")]`.
+It used `foundation_compact` only in `cli/normalize.rs`.
+Both dependencies are optional, and the `cli` feature enables them.
+Remove one unused dependency at a time and rerun the lint.
+Cargo reported `foundation_context` after the `foundation_core` removal, and
+`foundation_compact` after the `foundation_context` fix.

@@ -1447,3 +1447,12 @@ The `AsyncVfsFileSystem` trait import is needed only for `remove_async` in the l
 A gate can expose a second unused item. Rebuild the standalone profile after each gate and fix the next item.
 The `workload-delivery` powerset profile also compiled the `guest_upload` test helper with no caller. The helper needs the `testing` feature (#2042).
 After the fix, the powerset checks both standalone profiles and no longer needs their exclusion.
+
+### A registry preset needs no Docker Engine (#2007)
+
+A Cloudflare preset always maps to `ContainerImage::Registry` with a digest.
+The task connected to Docker Engine before it resolved the catalog entry.
+Move the connection behind an image check. A local image needs inspection.
+A digest-pinned registry image needs no local Docker.
+An optional client keeps the boundary typed. A missing client for a local image is an input
+error. It is not a silent fallback.
