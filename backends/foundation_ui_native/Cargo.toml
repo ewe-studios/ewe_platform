@@ -26,8 +26,9 @@ desktop-test = ["dep:foundation_mobile", "dep:image", "desktop-hello", "tasks", 
 test-infrastructure = ["dep:ewe_apple_observer_sources", "dep:foundation_core", "dep:foundation_gpui", "dep:foundation_http", "dep:foundation_ui_http", "dep:foundation_wasm_jsruntime", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json", "dep:tempfile"]
 window-inspection-tests = ["dep:foundation_gpui", "dep:foundation_inspect", "dep:foundation_mobile"]
 hello-server = ["dep:base64", "dep:foundation_core", "dep:foundation_http", "dep:foundation_theme", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json"]
-mobile-greeting-acceptance = ["desktop-test"]
-greeting-desktop-only = ["desktop-test"]
+greeting-acceptance = ["desktop-test"]
+mobile-greeting-acceptance = ["greeting-acceptance"]
+greeting-desktop-only = ["greeting-acceptance"]
 
 [dependencies]
 foundation_core = { workspace = true, optional = true }
@@ -132,7 +133,7 @@ required-features = ["desktop-hello"]
 
 [[bin]]
 name = "foundation-desktop-greeting"
-path = "tests/acceptance/greeting/app/desktop/app.rs"
+path = "tests/acceptance/greeting/app/desktop.rs"
 required-features = ["desktop-hello"]
 
 [[test]]
@@ -143,15 +144,9 @@ required-features = ["desktop-test", "hello-server"]
 
 [[test]]
 name = "greeting_spec"
-path = "tests/acceptance/greeting/greeting_spec.rs"
+path = "tests/acceptance/greeting/mod.rs"
 test = false
-required-features = ["desktop-test", "mobile-greeting-acceptance"]
-
-[[test]]
-name = "desktop_greeting_spec"
-path = "tests/acceptance/greeting/desktop_greeting_spec.rs"
-test = false
-required-features = ["desktop-test", "greeting-desktop-only"]
+required-features = ["greeting-acceptance"]
 
 [[test]]
 name = "inspection_spec"

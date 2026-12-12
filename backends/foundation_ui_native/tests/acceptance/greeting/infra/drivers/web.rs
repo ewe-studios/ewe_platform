@@ -10,8 +10,9 @@ use foundation_context::Ctx;
 use foundation_ui_native::test_infrastructure::ServerStub;
 
 use crate::{
+    app,
     protocol::{BorderState, FormObservation, GreetingProtocol},
-    shared, PreparationError, PrepareGreeting,
+    spec::{PreparationError, PrepareGreeting},
 };
 
 pub(crate) struct BrowserGreetingDriver {
@@ -74,9 +75,9 @@ impl GreetingProtocol for BrowserGreetingDriver {
         } else {
             "bundle.tools.js"
         };
-        shared::register_index(&server, runtime);
-        shared::register_assets(&server, runtime).await;
-        let (_, actions) = shared::application::action_registry();
+        app::server::register_index(&server, runtime);
+        app::server::register_assets(&server, runtime).await;
+        let (_, actions) = app::application::action_registry();
         server
             .register_actions(actions)
             .expect("register the greeting actions");

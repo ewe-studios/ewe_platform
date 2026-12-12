@@ -15,8 +15,9 @@ use foundation_ui_native::test_infrastructure::{
 };
 
 use crate::{
+    app,
     protocol::{BorderState, FormObservation, GreetingProtocol},
-    shared, PrepareGreeting,
+    spec::PrepareGreeting,
 };
 
 const FIELD: &str = "name-input";
@@ -51,7 +52,7 @@ impl GreetingProtocol for DesktopGreetingDriver {
         let server = blocking::unblock(move || ServerStub::start(ctx, None))
             .await
             .expect("start the fixture server");
-        let (_, actions) = shared::application::action_registry();
+        let (_, actions) = app::application::action_registry();
         server
             .register_actions(actions)
             .expect("register the greeting actions");

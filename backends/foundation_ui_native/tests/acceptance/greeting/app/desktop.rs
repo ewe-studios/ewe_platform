@@ -1,12 +1,6 @@
 //! Open the greeting application in a native desktop window.
 
-#[path = "../application.rs"]
-#[allow(
-    dead_code,
-    unused_imports,
-    reason = "The test server uses the other shared items"
-)]
-mod application;
+mod theme;
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -126,7 +120,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         transport,
         "greeting_form".into(),
         options,
-        application::greeting_theme(),
+        theme::greeting_theme(),
         launch,
     )?;
     Ok(())

@@ -10,10 +10,6 @@ use foundation_ui_runtime::{
 };
 use foundation_ui_wire::PlacementKind;
 
-#[path = "theme.rs"]
-mod theme;
-pub(crate) use theme::greeting_theme;
-
 const FIELD: &str = "#name-input";
 const LAYER: &str = "#greeting-layer";
 
