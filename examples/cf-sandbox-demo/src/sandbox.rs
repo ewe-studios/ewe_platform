@@ -18,7 +18,7 @@ use foundation_sandbox::shared::rpc::messages::{
 use foundation_sandbox::shared::spec::{RootFs, SandboxSpec, SubstrateKind};
 use futures::{Stream, StreamExt};
 use serde::de::DeserializeOwned;
-use worker::{Env, Request, Response};
+use worker::{Env, Request, Response, ResponseBody};
 
 use crate::config::DemoConfig;
 
@@ -425,7 +425,6 @@ pub async fn stop(env: &Env, id: &SandboxId, config: &DemoConfig) -> Result<(), 
     )
     .await?;
     let status = response.status_code();
-    let body = bounded_body(response, config.error_text_max_bytes).await;
     if (200..300).contains(&status) {
         Ok(())
     } else if status == 404 {
@@ -433,6 +432,7 @@ pub async fn stop(env: &Env, id: &SandboxId, config: &DemoConfig) -> Result<(), 
         // then clears a stale index entry without an error.
         Ok(())
     } else {
+        let body = bounded_body(response, config.error_text_max_bytes).await;
         Err(format!("the stop answered status {status}: {body}"))
     }
 }
@@ -536,22 +536,45 @@ where
 /// One unary response as a JSON value, with a status check.
 async fn unary_value(response: Response, max: usize) -> Result<serde_json::Value, String> {
     let status = response.status_code();
-    let body = bounded_body(response, max).await;
     if !(200..300).contains(&status) {
+        let body = bounded_body(response, max).await;
         return Err(format!("the call answered status {status}: {body}"));
     }
-    serde_json::from_str(&body).map_err(|error| format!("the JSON answer: {error} ({body})"))
+    let body = response_prefix(response, max.saturating_add(1))
+        .await
+        .map_err(|error| format!("the JSON answer could not be read: {error}"))?;
+    if body.len() > max {
+        return Err(format!("the JSON answer exceeds {max} bytes"));
+    }
+    serde_json::from_slice(&body).map_err(|error| format!("the JSON answer: {error}"))
 }
 
-/// The bounded text of a small response body.
-async fn bounded_body(mut response: Response, max: usize) -> String {
-    match response.bytes().await {
-        Ok(bytes) => {
-            let text = String::from_utf8_lossy(&bytes).into_owned();
-            text.chars().take(max).collect()
-        }
+/// Read the configured prefix of a control error.
+async fn bounded_body(response: Response, max: usize) -> String {
+    match response_prefix(response, max).await {
+        Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
         Err(error) => format!("(the body could not be read: {error})"),
     }
+}
+
+/// Stop polling a response stream as soon as the prefix is complete.
+async fn response_prefix(mut response: Response, max: usize) -> worker::Result<Vec<u8>> {
+    match response.body() {
+        ResponseBody::Empty => return Ok(Vec::new()),
+        ResponseBody::Body(bytes) => return Ok(bytes[..bytes.len().min(max)].to_vec()),
+        ResponseBody::Stream(_) => {}
+    }
+    let mut stream = response.stream()?;
+    let mut prefix = Vec::new();
+    while prefix.len() < max {
+        let Some(chunk) = stream.next().await else {
+            break;
+        };
+        let chunk = chunk?;
+        let length = chunk.len().min(max - prefix.len());
+        prefix.extend_from_slice(&chunk[..length]);
+    }
+    Ok(prefix)
 }
 
 /// Sends one request to a DO and returns its response.

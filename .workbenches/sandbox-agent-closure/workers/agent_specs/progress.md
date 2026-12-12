@@ -119,7 +119,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 | Scope | Evidence | Next action |
 | --- | --- | --- |
 | [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | A local socket fixture reproduced an early Create. The corrected runner waits for List and issues Create once. A hung List ends within ten seconds. | Repeat on the physical guest workflow when its build bundle is available. |
-| [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | The demo reads the full response body before shortening its error text. | Use the response stream and apply the configured byte limit as data arrives. Test a body larger than the limit. |
+| [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | Local Workerd reproduced a hang on an error stream whose first chunk exceeded its configured limit. The fixed demo returns the 32-byte prefix, decodes a small JSON reply, and rejects an oversized success. | Review closure after integration. |
 | [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | The image publisher replaces the Docker push completion error with one general message. | Preserve a safe error stage and test a layer commit timeout. |
 | [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | The owner deliberately deleted the original Worker. The probe returned status 404 and error 1042 after deletion. GitHub workflows contain no scheduled check. | Set the expected status and alert destination with the service owner. |
 | [#961](https://github.com/ewe-studios/ewe_platform/issues/961) | The job allows 90 minutes and uses a Cargo cache. Hosted Linux job 150512265136 passed in 24 minutes and 41 seconds. | Review closure against a passing hosted run. |
@@ -229,7 +229,7 @@ The owner does not require the persistent monitoring proposal for the retired de
 | [#1847](https://github.com/ewe-studios/ewe_platform/issues/1847) | high | Existing proof | Order Worker publication cleanup after the receipt settles |
 | [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | medium | Gap confirmed | Report the registry stage when a Cloudflare image push times out |
 | [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | low | Topic verified | Two-agent demo can call Create before its control socket accepts requests |
-| [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | low | Gap confirmed | The Cloudflare demo buffers a control error before applying its limit |
+| [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | low | Topic verified | The Cloudflare demo buffers a control error before applying its limit |
 | [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | medium | Gap confirmed | The persistent Cloudflare demo has no scheduled probe |
 | [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | medium | Gap confirmed | cf-sandbox-demo: mise run deploy ignores EWE_DEMO_NAME and overwrites the persistent demo |
 | [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | medium | Needs platform proof | foundation_deployment_platform: the CLI image flow test is missing |

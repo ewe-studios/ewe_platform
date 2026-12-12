@@ -24,6 +24,9 @@ The guest prints `hello`. The stop ends the container sandbox.
 Keep the caller token out of command arguments and logs.
 If you provisioned a disposable deployment, remove its Worker and container application after the test.
 
+The model demo limits the error text it reads from a failed control request.
+The local Workerd check verifies a bounded diagnostic when the control response stays open.
+
 For agent turns, use the [Cloudflare model demo](../../../../examples/cf-sandbox-demo/README.md).
 For separate custom workloads, use the [Cloudflare project example](../../../../examples/cf-sandbox-project/README.md).
 See the [Cloudflare acceptance record](README.md#cloudflare) for deployment and local test coverage.

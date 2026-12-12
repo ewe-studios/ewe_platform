@@ -1680,3 +1680,10 @@ Cloudflare rejects deployment when the application name is already bound to that
 A distinct temporary application can use the existing image digest and bind to the new namespace.
 Deleting the Worker leaves the application in the account. Remove the owned application by its verified identifier.
 The Worker injects an event-loop timer. `Ctx::try_timer` reports a missing timer without a panic.
+
+
+## End a failed control read at its byte limit
+
+A control response can leave its body open after it sends the required diagnostic bytes.
+The demo checks the status before reading. It stops reading an error at the configured limit.
+The successful JSON path checks whether the response exceeds its separate read allowance.
