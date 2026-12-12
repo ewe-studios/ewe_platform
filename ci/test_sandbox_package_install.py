@@ -162,7 +162,8 @@ class SignedInstall(unittest.TestCase):
         names = NAMES
         if target == "aarch64-apple-darwin":
             names = ("bin/ewe_sandbox", "bin/agent-sandbox-krun", "LICENSE.libkrun",
-                     "lib/ewe-sandbox/libkrunfw.5.dylib")
+                     "lib/ewe-sandbox/libkrunfw.5.dylib", "LICENSE.libkrunfw-GPL-2.0-only",
+                     "LICENSE.libkrunfw-LGPL-2.1-only")
         elif static:
             names = tuple(name for name in NAMES if name != "lib/ewe-sandbox/libkrun.so.1")
         if single:
