@@ -205,6 +205,22 @@ fn build_sim_run_fails() {
 }
 
 #[test]
+fn metadata_build_uses_a_local_image_without_a_guest_driver() {
+    let _serial = crate::control::support::serial();
+    let harness = Harness::unusable("metadata-no-driver");
+    harness.base(&base_name());
+
+    let image = harness
+        .build(&one_step("KERNEL packet-capture"))
+        .expect("the local base needs no guest driver");
+    let (_, manifest) = crate::pool::block_on(harness.store.resolve(&image))
+        .expect("the built image resolves");
+    assert_eq!(manifest.kernel.as_deref(), Some("packet-capture"));
+    assert_eq!(harness.driver.launch_calls(), 0);
+    work_is_empty(&harness);
+}
+
+#[test]
 fn build_network_needs_driver() {
     let _serial = crate::control::support::serial();
     let harness = Harness::without_network("network");
@@ -220,8 +236,12 @@ fn build_network_needs_driver() {
         Some(2),
         "the error names the step line"
     );
+    assert!(format!("{error:#}").contains("Attachment: line 2"));
     assert_eq!(harness.driver.launch_calls(), 0, "no sandbox started");
-    assert!(progress.is_empty(), "the build reports nothing");
+    assert!(!progress.iter().any(|value| matches!(
+        value,
+        BuildProgress::StepDone { index: 2, .. }
+    )));
 }
 
 #[test]
@@ -230,6 +250,7 @@ fn build_fault_matrix() {
 
     // Probe: no usable driver. Nothing starts.
     let harness = Harness::unusable("fault-nodriver");
+    harness.base(&base_name());
     let error = harness
         .build(&one_step("RUN one"))
         .expect_err("no driver is usable");

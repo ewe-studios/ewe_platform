@@ -1,7 +1,7 @@
 # How to run guests with a selected kernel
 
 Use matching preview host and guest programs for a custom kernel and a Sandboxfile `ADD` build.
-Use an AMD64 Linux execution host for the procedures below.
+Use an AMD64 Linux execution host for the guest boot procedures.
 Prepare the required kernel and guest files before you start a sandbox.
 
 ## Start a Firecracker Python guest
@@ -64,6 +64,37 @@ Here the libkrun profile output is in a separate directory. The checked kernel r
 The agent acceptance check verifies streamed replies and teardown in two guests.
 It waits for the managed control plane to answer `list` before starting either guest.
 A local operator fixture verifies that a delayed or unresponsive control plane cannot trigger an early Create.
+
+## Record a kernel name for a local image
+
+Use a preview operator with the metadata build fix and a `mkfs.ext4` formatter on the host command path.
+Run in a new directory on the host. This build can run on an Apple Silicon Mac without a guest driver.
+
+```sh
+mkdir rootfs
+printf 'sandbox\n' > rootfs/hello.txt
+ewe_sandbox image create --from-dir rootfs --size-mib 16 --tag local-base
+cat > Sandboxfile <<'EOF'
+FROM image:local-base
+KERNEL packet-capture
+EOF
+ewe_sandbox image build --size-mib 16 --tag local-meta .
+ewe_sandbox image list
+```
+
+The build prints `local-meta`. The list shows the new image key and its Sandboxfile source.
+The `builds` directory contains `guest.ext4`, `guest.json`, and `guest.sha256`.
+The manifest names `packet-capture`. Install that kernel before booting an image that uses it.
+
+```sh
+ewe_sandbox image rm local-meta
+ewe_sandbox image rm local-base
+ewe_sandbox image list
+```
+
+The list omits both images. Remove the example directory when you finish with the exported files.
+On an Apple M5, the preview build passes this sequence with no registered driver.
+The check verifies the checksum, file contents, file system, and image cleanup. [Worker check record](../../../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#sandboxfile-metadata-and-error-messages)
 
 ## Start a named sandbox on a remote host
 

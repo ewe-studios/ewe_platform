@@ -318,9 +318,6 @@ impl ImageBuilder {
                 .await;
         }
 
-        let driver = self
-            .choose_driver(&file, options.firecracker_launch)
-            .await?;
         let native_files = files(&self.ctx)?;
         let cache = StepCache::new(
             self.ctx.clone(),
@@ -343,13 +340,14 @@ impl ImageBuilder {
             ),
             _ => None,
         };
+        let mut driver = None;
         // Steps 2 and later: metadata or a changing step.
         for (position, step) in file.steps.iter().enumerate().skip(1) {
             if cancel.load(std::sync::atomic::Ordering::SeqCst) {
                 return Err(SandboxError::StreamLost.into());
             }
             self.run_step(
-                &file, position, step, &context, &options, &cache, &driver, &progress, &mut state,
+                &file, position, step, &context, &options, &cache, &mut driver, &progress, &mut state,
             )
             .await?;
         }
@@ -424,7 +422,7 @@ impl ImageBuilder {
         context: &std::path::Path,
         options: &BuildOptions,
         cache: &StepCache,
-        driver: &DriverId,
+        driver: &mut Option<DriverId>,
         progress: &ProgressSink,
         state: &mut BuildState,
     ) -> SandboxResult<()> {
@@ -495,10 +493,18 @@ impl ImageBuilder {
         match plan {
             None => apply_metadata(&mut state.metadata, &step.kind)?,
             Some(action) => {
+                let selected = match *driver {
+                    Some(selected) => selected,
+                    None => {
+                        let selected = self.choose_driver(file, options.firecracker_launch).await?;
+                        *driver = Some(selected);
+                        selected
+                    }
+                };
                 let snapshot = self
                     .run_changing_step(
                         cache,
-                        driver,
+                        &selected,
                         &step.kind,
                         &state.metadata,
                         &state.snapshot,

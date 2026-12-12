@@ -1712,6 +1712,13 @@ The equal-timestamp case fails before the repair on Linux Arm64.
 The 29 Sandboxfile tests pass on Linux Arm64 and Apple Silicon.
 [Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#sandboxfile-cache-order)
 
+### Metadata builds with a local image
+
+On Apple Silicon, the preview operator builds the recipe with an empty driver registry.
+The exported disk checksum and file system check pass. The manifest contains the selected kernel name.
+The builder reports the line attachment with a missing network capability or a hash mismatch.
+[Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#sandboxfile-metadata-and-error-messages)
+
 ## Feature 19 direct command guide
 
 The operator guide uses the installed command after the driver check.

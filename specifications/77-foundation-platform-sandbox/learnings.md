@@ -2812,6 +2812,13 @@ The file system can list equally recent records in different orders.
 The cache uses the key to choose between equal timestamps.
 It can use existing access records without conversion.
 
+### Driver selection for a Sandboxfile build
+
+The launcher can register zero guest drivers and still manage local images.
+A metadata-only build can publish a local base with no guest.
+The first uncached disk change needs a driver. Cached results can be reused before this point.
+A full build error message already prints the line attachment for a shared error type.
+
 ## Feature 19 package scope
 
 Verify an example with the package named in the guide.

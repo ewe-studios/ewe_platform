@@ -99,6 +99,15 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - Eviction orders equal timestamps by the snapshot key. It keeps the original timestamp format and cache protection rules.
 - The 29 Sandboxfile tests pass on each platform. [Guest image guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md)
 
+### Sandboxfile metadata and error messages
+
+- An unusable driver stops the metadata-only recipe before the repair. The new case adds `KERNEL packet-capture` to a local base.
+- Driver selection starts at the first uncached step that writes the guest disk.
+- The Apple M5 preview creates a real sixteen-mebibyte base and builds it with an empty driver registry.
+- The portable output contains the kernel name and the original file. Its checksum and read-only file system check pass.
+- Listing and removal confirm publication and cleanup. [Metadata build guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#record-a-kernel-name-for-a-local-image)
+- `UnsupportedNetwork` and `ArtifactHashMismatch` keep their types. The full error message prints the step line attachment.
+
 ### Image import and storage
 
 | Issue | Severity | State | Source title |
@@ -118,10 +127,10 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#1631](https://github.com/ewe-studios/ewe_platform/issues/1631) | medium | Queued | Metadata-only Sandboxfile builds require a runnable VM driver |
+| [#1631](https://github.com/ewe-studios/ewe_platform/issues/1631) | medium | Fix verified | Metadata-only Sandboxfile builds require a runnable VM driver |
 | [#1016](https://github.com/ewe-studios/ewe_platform/issues/1016) | low | Fix verified | foundation_sandbox: the build cache eviction uses wall time |
 | [#1015](https://github.com/ewe-studios/ewe_platform/issues/1015) | low | Queued | foundation_sandbox: dropping a BuildStream cancels only between steps |
-| [#1014](https://github.com/ewe-studios/ewe_platform/issues/1014) | low | Queued | foundation_sandbox: the build errors carry the line only as an attachment |
+| [#1014](https://github.com/ewe-studios/ewe_platform/issues/1014) | low | Format verified and documented | foundation_sandbox: the build errors carry the line only as an attachment |
 | [#1616](https://github.com/ewe-studios/ewe_platform/issues/1616) | medium | Feature removed | Nested host image selects x86-64 artifacts on ARM64 |
 | [#1667](https://github.com/ewe-studios/ewe_platform/issues/1667) | medium | Feature removed | Nested sandbox acceptance times out starting the parent container |
 
