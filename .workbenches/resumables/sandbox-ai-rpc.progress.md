@@ -38,6 +38,16 @@ git show origin/master:.workbenches/resumables/sandbox-ai-rpc.progress.md
 - The owner deliberately deleted the original Cloudflare demo. The authorized temporary restoration passed the #2125 hosted smoke. The worker verified deletion of the temporary Worker and its run-owned app. The older app remains for an owner decision.
 - The #1637 patch checks socket readiness after notification registration. Three signed Apple Silicon package checks imported all 150,026,240 bytes at the existing five-second deadline.
 
+## Approved follow-up plans
+
+- [Image verification](../sandbox-agent-closure/tasks/02-image-verification/task.md) sets the default and explicit integrity checks.
+- [Operator and runtime](../sandbox-agent-closure/tasks/03-operator-and-runtime/task.md) records capacity, version, inspection, restart, and blob storage outcomes.
+- [Agent lifecycle](../sandbox-agent-closure/tasks/04-agent-lifecycle/task.md) keeps an accepted Cloudflare creation under its owner when the waiting client disconnects.
+
+The owner can see the same sandbox identity and its creation progress through `ewe_sandbox list`.
+A client wait deadline does not stop an accepted creation. Execution deadlines and explicit owner cancellation stay separate.
+Keep cancellation guards for operations that require a live caller.
+
 ## Ownership
 
 | Worker | Mac directory | Branch | Issues |
