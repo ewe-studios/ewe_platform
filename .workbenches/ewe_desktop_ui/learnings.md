@@ -753,3 +753,12 @@ The remote frame includes a live mount. The embedded frame has two named text el
 Both cases use their own fixture and the native crate's test infrastructure.
 
 [Integration tests](../../backends/foundation_ui_native/tests/integration/media_route_tests.rs) · [Coverage issue](https://github.com/ewe-studios/ewe_platform/issues/2114).
+
+## 54. Keep the platform iOS lockfile current
+
+The audit checks all tracked nested lockfiles before it starts the package jobs.
+The platform iOS example uses `foundation_platform` from the checkout.
+Its lockfile did not include the local JavaScript runtime for WebAssembly.
+Cargo adds that package and its dependency entry. The other resolved versions stay the same.
+
+[Lockfile issue](https://github.com/ewe-studios/ewe_platform/issues/2115)

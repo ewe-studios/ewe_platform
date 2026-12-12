@@ -982,3 +982,12 @@ All four Greeting cases pass on the same emulator.
 The run retains captures of the open form, empty submission, entered value, and greeting.
 
 [Library issue](https://github.com/ewe-studios/ewe_platform/issues/2111) · [Editor issue](https://github.com/ewe-studios/ewe_platform/issues/2113)
+
+## Prepare the hosted macOS audit
+
+The audit Plan job stops at the platform iOS example lockfile.
+The lockfile now records the local JavaScript runtime dependency that `foundation_platform` uses.
+Cargo metadata passes with the lockfile fixed and updates disabled.
+The hosted macOS audit remains pending.
+
+[Audit Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48982872775/job/150661817340) · [Lockfile issue](https://github.com/ewe-studios/ewe_platform/issues/2115)
