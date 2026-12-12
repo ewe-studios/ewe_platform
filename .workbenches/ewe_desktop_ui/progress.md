@@ -694,3 +694,9 @@ The central Cargo target is gone. The Outside volume is no longer available.
 Each worktree builds into its own `target` directory.
 `CARGO_HOME` is `/Volumes/MacMaster/cargo-home`.
 `foundation_ci` no longer rejects a target directory that differs from the old shared path.
+
+## Verify the patch repository pin
+
+The `ewe-studios/gpui_platform_apple` repository at revision `cac0bd4c` replaces the vendored copy.
+`cargo check -p foundation_ui_native --features desktop` passes on macOS in 16 minutes 57 seconds.
+The upstream proposal is [zed-industries/gpui#402](https://github.com/zed-industries/gpui/pull/402).
