@@ -94,9 +94,7 @@ fn overlay_connector_http_round_trip() {
 
     let handle_a = WgNode::from_config(
         WgConfig::seed(seed.clone(), net),
-        foundation_context::Ctx::fixed(std::sync::Arc::new(
-            foundation_context::MonotonicClock::new(),
-        )),
+        test_ctx(),
     )
     .join()
     .expect("A join");
@@ -104,9 +102,7 @@ fn overlay_connector_http_round_trip() {
 
     let handle_b = WgNode::from_config(
         WgConfig::joiner(seed.clone(), net, vec![a_boot]),
-        foundation_context::Ctx::fixed(std::sync::Arc::new(
-            foundation_context::MonotonicClock::new(),
-        )),
+        test_ctx(),
     )
     .join()
     .expect("B join");
@@ -194,4 +190,13 @@ fn test_entropy() -> foundation_context::env::SeededEntropy {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(1);
     foundation_context::env::SeededEntropy::new(NEXT.fetch_add(1, Ordering::Relaxed))
+}
+
+/// A context with the injected effects for the node timer and keys.
+fn test_ctx() -> foundation_context::Ctx {
+    let ctx = foundation_context::Ctx::fixed(std::sync::Arc::new(
+        foundation_context::MonotonicClock::new(),
+    ));
+    ctx.store(foundation_core::env::simulated(\&ctx, 1).expect("simulated env"));
+    ctx
 }
