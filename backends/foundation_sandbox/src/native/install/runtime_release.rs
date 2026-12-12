@@ -109,6 +109,8 @@ pub(crate) struct ReleaseEndpoints {
     pub(crate) index: String,
     pub(crate) downloads: String,
     pub(crate) key: String,
+    #[cfg(feature = "testing")]
+    pub(crate) guest_downloads: Option<String>,
 }
 
 impl Default for ReleaseEndpoints {
@@ -117,6 +119,8 @@ impl Default for ReleaseEndpoints {
             index: RELEASE_INDEX.to_owned(),
             downloads: RELEASE_DOWNLOADS.to_owned(),
             key: KEY.to_owned(),
+            #[cfg(feature = "testing")]
+            guest_downloads: None,
         }
     }
 }
@@ -141,6 +145,8 @@ impl ReleaseEndpoints {
             index: format!("{root}/releases"),
             downloads: format!("{root}/download"),
             key: std::fs::read_to_string(key)?,
+            guest_downloads: std::env::var_os("EWE_TEST_RUNTIME_GUEST_ASSETS")
+                .map(|_| format!("{root}/download")),
         }))
     }
 }

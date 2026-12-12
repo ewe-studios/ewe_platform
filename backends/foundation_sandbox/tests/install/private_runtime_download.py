@@ -136,7 +136,7 @@ class ReleaseFixture:
         return http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
 
 
-def exercise(operator, firmware, openssl, temporary):
+def exercise(operator, firmware, openssl, temporary, guest_assets, guest_tag):
     arch = {"arm64": "aarch64", "aarch64": "aarch64", "x86_64": "x86_64"}[platform.machine()]
     suffix = {"Linux": "unknown-linux-gnu", "Darwin": "apple-darwin"}[platform.system()]
     root = Path(temporary)
@@ -146,6 +146,8 @@ def exercise(operator, firmware, openssl, temporary):
     incompatible = fixture.archive("agent_sandbox-v91.2.0", 999)
     invalid = fixture.archive("agent_sandbox-v91.3.0", 5, invalid_signature=True)
     fixture.visible = [initial]
+    if guest_assets is not None:
+        shutil.copytree(guest_assets, root / "download" / guest_tag)
     home = root / "home"
     home.mkdir()
     standalone = root / "ewe_sandbox"
@@ -163,6 +165,8 @@ def exercise(operator, firmware, openssl, temporary):
             "EWE_TEST_RUNTIME_RELEASE": f"http://127.0.0.1:{server.server_port}",
             "EWE_TEST_RUNTIME_RELEASE_KEY": str(fixture.public),
         }
+        if guest_assets is not None:
+            env["EWE_TEST_RUNTIME_GUEST_ASSETS"] = "1"
 
         def run(*args, success=True):
             completed = subprocess.run(
@@ -190,6 +194,8 @@ def exercise(operator, firmware, openssl, temporary):
             run("install")
             first = installed()
             assert first[1] == initial["tag_name"]
+            if guest_assets is not None:
+                assert f"/download/{guest_tag}/sandbox-release-catalog.json.sha256" in fixture.requests
             archive_requests = sum(path.endswith(".tar.gz") for path in fixture.requests)
             run("install")
             assert installed() == first
@@ -228,6 +234,7 @@ def exercise(operator, firmware, openssl, temporary):
             boot()
 
             fixture.online = False
+            previous_requests = len(fixture.requests)
             missing = upgraded[0] / "runtime/lib/ewe-sandbox" / firmware.name
             missing.unlink()
             assert str(missing) in run("doctor", "--driver", "libkrun", success=False)
@@ -236,6 +243,10 @@ def exercise(operator, firmware, openssl, temporary):
             assert repaired[1] == update["tag_name"] and repaired[0] != upgraded[0]
             assert (repaired[0] / "runtime/lib/ewe-sandbox" / firmware.name).is_file()
             boot()
+            if guest_assets is not None:
+                repair_requests = fixture.requests[previous_requests:]
+                assert "/releases" in repair_requests
+                assert not any(path.startswith(f"/download/{guest_tag}/") for path in repair_requests)
         finally:
             server.shutdown()
             thread.join()
@@ -247,9 +258,14 @@ def main():
     parser.add_argument("--firmware", required=True, type=Path)
     parser.add_argument("--openssl", default="openssl")
     parser.add_argument("--scratch", type=Path)
+    parser.add_argument("--guest-assets", type=Path)
+    parser.add_argument("--guest-tag", default="agent_sandbox-v0.0.9")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="ewe-runtime-download-", dir=args.scratch) as temporary:
-        exercise(args.operator.resolve(), args.firmware.resolve(), args.openssl, temporary)
+        exercise(
+            args.operator.resolve(), args.firmware.resolve(), args.openssl,
+            temporary, args.guest_assets, args.guest_tag,
+        )
 
 
 if __name__ == "__main__":
