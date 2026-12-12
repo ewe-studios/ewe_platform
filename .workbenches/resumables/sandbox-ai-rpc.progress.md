@@ -52,9 +52,9 @@ Keep cancellation guards for operations that require a live caller.
 
 | Worker | Mac directory | Branch | Issues |
 | --- | --- | --- | --- |
-| [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/operator-private-firmware` | 77 |
-| [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `release-producer` | `fix/two-sandbox-executables` | 49 |
-| [import_1637](../sandbox-agent-closure/workers/import_1637/progress.md) | `fix-stop-dropped-future` | `fix/1637-libkrun-image-import` | 27 |
+| [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/operator-private-firmware` | 79 |
+| [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `release-producer` | `fix/two-sandbox-executables` | 60 |
+| [import_1637](../sandbox-agent-closure/workers/import_1637/progress.md) | `fix-stop-dropped-future` | `fix/1637-libkrun-image-import` | 26 |
 
 ## Completion rules
 
@@ -264,6 +264,7 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
+| [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Draft image and command tests pass | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
 | [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Mac Create tests passed | macOS sandbox Create tests hang in the CLI profile |
 | [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Mac downstream check passed | Malformed sandbox create arguments break dependent package builds |
 | [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) | medium | Draft runner Clippy passed | Sandbox Clippy fails in feature combinations without the CLI |
@@ -304,7 +305,6 @@ Trace transfer and unpack operations. Repeat the original import and both contro
 | [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637) | high | Draft package verification passed | Native libkrun image tar import times out during transfer |
 | [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685) | medium | Queued | Profile the slow Sandboxfile import of a local Docker image |
 | [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799) | medium | Queued | Measure slow macOS image commit fallback on external HFS Plus |
-| [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Queued | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
 | [#999](https://github.com/ewe-studios/ewe_platform/issues/999) | low | Formatter setup documented | foundation_sandbox: a real image import needs mkfs.ext4, which a macOS host lacks |
 | [#998](https://github.com/ewe-studios/ewe_platform/issues/998) | low | Fix verified | foundation_sandbox: ImageSource::Alpine accepts only two pinned versions |
 | [#995](https://github.com/ewe-studios/ewe_platform/issues/995) | medium | Key contract verified | foundation_sandbox: the image key derivation differs between feature 12 and the code |

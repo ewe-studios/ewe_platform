@@ -1,6 +1,6 @@
 # host_specs progress
 
-13 December 2026 · 59 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+13 December 2026 · 60 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
 Use `release-producer` on branch `fix/two-sandbox-executables`. Integrate through pull request 2121.
 The tables use original issue titles from GitHub.
@@ -139,6 +139,13 @@ The work disk, control group, and identity reservation disappear during cleanup.
 The protected Sandboxfile build and readback pass. Apple Silicon passes 12 importer tests.
 [Linux import guide](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#import-on-a-linked-firecracker-host)
 
+## Image verification on 13 December 2026
+
+The Mac passes 92 image tests and the command test for #980.
+The default uses a verified receipt for unchanged disks. Explicit verification rejects corrupt bytes under the manual policy.
+The portable export check rejects a corrupt cached disk before publication.
+See the [verification guide](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#verify-a-stored-image).
+
 ## Evidence log
 
 Record the issue, machine, revision, check, result and next action after each batch.
@@ -208,6 +215,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
+| [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Draft image and command tests pass | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
 | [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Mac Create tests passed | macOS sandbox Create tests hang in the CLI profile |
 | [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Mac downstream check passed | Malformed sandbox create arguments break dependent package builds |
 | [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) | medium | Draft runner Clippy passed | Sandbox Clippy fails in feature combinations without the CLI |
