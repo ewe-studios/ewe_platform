@@ -250,7 +250,7 @@ impl DeviceSession {
                 Ok(Runtime::Embedded(runtime))
             }
         });
-        let timer = env.timer().expect("the Env timer is installed");
+        let timer = ctx.timer();
         let runtime = race(runtime, async {
             timer.sleep_until(ctx.clone(), deadline).await;
             Err(DeviceError::StartupTimeout)

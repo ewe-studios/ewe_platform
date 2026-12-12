@@ -222,6 +222,9 @@ impl RpcCtx {
     /// This is a host entry point. It builds [`Ctx::host`], so it uses the real
     /// clock and an RNG seeded from the entropy source. Library code must call
     /// [`RpcCtx::client`] with the [`Ctx`] it was given.
+    ///
+    /// # Panics
+    /// Panics when the host effect environment cannot be installed.
     #[must_use]
     pub fn background() -> RpcCtx {
         let ctx = Ctx::host();

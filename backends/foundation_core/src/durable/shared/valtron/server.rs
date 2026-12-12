@@ -247,6 +247,9 @@ async fn producer_step(
 /// # Errors
 ///
 /// Returns an error when the valtron engine is not live.
+///
+/// # Panics
+/// Panics when the host effect environment cannot be installed.
 pub fn producer_task(
     writer: DurableStreamWriter,
     chunks: Vec<Chunk>,
