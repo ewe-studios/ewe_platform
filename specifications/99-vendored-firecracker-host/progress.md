@@ -593,8 +593,17 @@ the existing 19:
 - an unexpected legacy member is not adopted.
 
 The complete 27-test suite passes on macOS 27.2.1 (Arm64) with OpenSSL 4.1.1.
+Dark Tower runs Linux 7.2.3 (AMD64) with OpenSSL 3.6.4.
+It passes all 26 applicable tests.
+The remaining test is `test_install_without_cargo_or_rustup`.
+Cargo and rustup share `/usr/bin` with bash and python3 on that host.
+The test filter removes `/usr/bin` and cannot find bash.
+[Test environment limit](https://github.com/ewe-studios/ewe_platform/issues/2044)
 The tests use throwaway ML-DSA-65 keys and local files.
 They never contact 1Password or GitHub.
+
+With the old installer from `origin/master`, 7 of the 8 new tests fail.
+The single-key test passes, as intended.
 
 The `--help` line now shows `[--public-key FILE|DIRECTORY]...`.
 The release workflow check uses the same text.

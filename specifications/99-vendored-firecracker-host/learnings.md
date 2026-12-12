@@ -460,4 +460,14 @@ the manifest fixture path is shared. A second signing call with the old key
 restores that file.
 
 All 27 installer tests pass on macOS with OpenSSL 4.1.1.
+Dark Tower passes 26 of 27 tests with OpenSSL 3.6.4.
+The 27th test removes every path directory that holds cargo or rustup.
+On Dark Tower, cargo and rustup share `/usr/bin` with bash and python3.
+A private path with only the required tools must replace the shared directory
+for that test.
+[Test environment limit](https://github.com/ewe-studios/ewe_platform/issues/2044)
 Each test uses a throwaway ML-DSA-65 key and local files.
+
+Run the new tests against the old installer to prove the red state.
+Seven of the eight new tests fail there.
+The single-key test passes because the default behavior stays the same.
