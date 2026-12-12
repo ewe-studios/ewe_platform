@@ -176,8 +176,9 @@ A desktop adapter could map the Kit index to an image identity in the current mo
 Match each reply to the mount and selection request. Apply only a current reply or a newer authoritative revision.
 Kit changes its own selection first. If the latest action fails, restore the last confirmed image without emitting another event.
 Use names such as `gallery-current` and `gallery-thumbnail-dunes` for view targets. An internal carousel index can identify an item within one render.
-Keep the image order in the consumer. Discuss the first and last image behavior in the gallery story.
-[Gallery feature and ownership](../stories/03-browse-image-gallery/features/01-show-and-browse-the-gallery.md#scope) · [Child selection research](../stories/03-browse-image-gallery/research/01-child-selection.md).
+Keep the image order in the consumer. The Gallery disables and fades Previous at the first image and Next at the last.
+Both arrows are disabled and faded when one image is available.
+[Gallery feature and arrow rules](../stories/03-browse-image-gallery/features/01-show-and-browse-the-gallery.md#scenarios) · [Child selection research](../stories/03-browse-image-gallery/research/01-child-selection.md).
 
 ## Checks and decisions
 
@@ -194,4 +195,4 @@ The current workbench provides registered `hello_spec`, `greeting_spec`, and `in
 The gallery plan calls for a host module per target and records the revision, result, and capture. Follow its scenario mapping when it has a test target.
 [Registered tests](../../../backends/foundation_ui_native/Cargo.toml#L143-L162) · [Gallery checks](../stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md#acceptance-and-implementation-order) · [Scenario parity](../checks/03-scenario-parity/check.md).
 
-Owner discussion is pending for the dependency choice, any feature specification, and the gallery edge behavior.
+Owner discussion is pending for the GPUI Kit dependency choice and any feature specification that uses it.
