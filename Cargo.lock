@@ -7315,6 +7315,7 @@ dependencies = [
  "async-process",
  "atspi",
  "blocking",
+ "ewe_apple_observer_sources",
  "foundation_inspect",
  "futures-lite",
  "image",

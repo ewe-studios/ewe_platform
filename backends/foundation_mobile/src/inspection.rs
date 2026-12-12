@@ -1,10 +1,21 @@
 //! Read Android and iOS window reports for the shared inspection contract.
 
-use std::io::{self, Read};
+use std::{
+    io::{self, Read},
+    path::Path,
+};
 
 use foundation_inspect::window::{
     Capture, CaptureScope, CoordinateSpace, WindowFacts, WindowReport, WindowSource,
 };
+
+/// Read the text that an XCTest observation attached.
+///
+/// # Errors
+/// Returns the file read error.
+pub fn read_text_attachment(path: impl AsRef<Path>) -> io::Result<String> {
+    std::fs::read_to_string(path)
+}
 
 /// The platform that produced the report.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

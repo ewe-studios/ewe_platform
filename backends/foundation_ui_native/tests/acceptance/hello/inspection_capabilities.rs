@@ -1,17 +1,18 @@
 //! Exercise independent inspection capabilities against the running desktop demo.
 
-use std::process::Command;
+use std::{process::Command, time::Duration};
 
 use ewe_specs::{scenario, specification, Fixture};
-use foundation_ui_native::test_infrastructure::desktop::{
-    DesktopApplication, DesktopError, ElementBounds, ElementRole, ElementSelector, PixelSample,
-    WindowObservation, WindowRequest,
+use foundation_gpui::inspection::{
+    DesktopError, ElementBounds, ElementRole, ElementSelector, PixelSample, WindowInspector,
 };
 
 use super::valtron;
 
-const STARTUP_MILLIS: u64 = 60_000;
-const SAMPLE_MILLIS: u64 = 2_000;
+const STARTUP_TIMEOUT: Duration = Duration::from_secs(60);
+const SAMPLE_TIMEOUT: Duration = Duration::from_secs(2);
+const SHARED_GREETING: &str = "shared-hello";
+const STARTUP_ARTWORK: &str = "foundation-splash";
 
 trait CapabilityDriver {
     async fn open(&mut self) -> Result<(), DesktopError>;
@@ -25,133 +26,89 @@ trait CapabilityDriver {
 }
 
 struct LinuxDriver {
-    app: Option<DesktopApplication>,
-    captures: tempfile::TempDir,
+    inspector: Option<WindowInspector>,
 }
 
 impl LinuxDriver {
-    async fn observe(&mut self, request: WindowRequest) -> Result<WindowObservation, DesktopError> {
-        self.app
+    fn inspector(&mut self) -> &mut WindowInspector {
+        self.inspector
             .as_mut()
             .expect("Open the desktop fixture before inspecting it")
-            .observe(request)
-            .await
-    }
-
-    async fn capture_greeting(&mut self) -> Result<(u64, image::RgbImage), DesktopError> {
-        let capture = self.captures.path().join("window.png");
-        let observation = self
-            .observe(WindowRequest {
-                required: vec![text("shared-hello", false)],
-                capture: Some(capture.clone()),
-                timeout_millis: STARTUP_MILLIS,
-                ..WindowRequest::default()
-            })
-            .await?;
-        let image = image::open(capture)
-            .map_err(|error| DesktopError::Io(std::io::Error::other(error)))?
-            .to_rgb8();
-        Ok((observation.window, image))
     }
 }
 
 impl CapabilityDriver for LinuxDriver {
     async fn open(&mut self) -> Result<(), DesktopError> {
-        let app = DesktopApplication::launch(Command::new(env!(
-            "CARGO_BIN_EXE_foundation-desktop-hello"
-        )))
-        .await?;
-        self.app = Some(app);
+        self.inspector = Some(
+            WindowInspector::launch(Command::new(env!("CARGO_BIN_EXE_foundation-desktop-hello")))
+                .await?,
+        );
         Ok(())
     }
 
     async fn greeting_window(&mut self) -> Result<u64, DesktopError> {
-        let window = self
-            .observe(WindowRequest {
-                required: vec![text("shared-hello", false)],
-                timeout_millis: STARTUP_MILLIS,
-                ..WindowRequest::default()
-            })
-            .await?;
-        Ok(window.window)
+        self.inspector()
+            .find_window(vec![text(SHARED_GREETING, false)], STARTUP_TIMEOUT)
+            .await
     }
 
     async fn select_window(&mut self, window: u64) -> Result<u64, DesktopError> {
-        let selected = self
-            .observe(WindowRequest {
-                window: Some(window),
-                ..WindowRequest::default()
-            })
-            .await?;
-        Ok(selected.window)
+        self.inspector().select_window(window).await
     }
 
     async fn read_named_text(&mut self, name: &str) -> Result<String, DesktopError> {
-        let mut window = self
-            .observe(WindowRequest {
-                required: vec![text(name, false)],
-                absent: ["foundation-splash", name]
-                    .into_iter()
-                    .map(|id| ElementSelector {
-                        id: id.into(),
-                        role: ElementRole::Image,
-                        require_bounds: false,
-                    })
-                    .collect(),
-                timeout_millis: STARTUP_MILLIS,
-                ..WindowRequest::default()
-            })
-            .await?;
-        Ok(window
-            .elements
-            .remove(name)
-            .expect("Report the named text")
-            .text)
+        let absent = [STARTUP_ARTWORK, name].into_iter().map(image).collect();
+        self.inspector()
+            .read_text(text(name, false), absent, STARTUP_TIMEOUT)
+            .await
     }
 
     async fn measure_named_text(&mut self, name: &str) -> Result<ElementBounds, DesktopError> {
-        let window = self
-            .observe(WindowRequest {
-                required: vec![text(name, true)],
-                timeout_millis: STARTUP_MILLIS,
-                ..WindowRequest::default()
-            })
-            .await?;
-        Ok(window.elements[name]
-            .bounds
-            .expect("Report the named text bounds"))
+        self.inspector()
+            .measure(text(name, true), STARTUP_TIMEOUT)
+            .await
     }
 
     async fn capture_png(&mut self) -> Result<(u32, u32), DesktopError> {
-        let (_, image) = self.capture_greeting().await?;
-        Ok(image.dimensions())
+        let capture = self
+            .inspector()
+            .capture_png(
+                None,
+                vec![text(SHARED_GREETING, false)],
+                None,
+                STARTUP_TIMEOUT,
+            )
+            .await?;
+        Ok((capture.width, capture.height))
     }
 
     async fn reference_pixel(&mut self) -> Result<(u64, [u8; 3]), DesktopError> {
-        let (window, image) = self.capture_greeting().await?;
-        let reference = image.get_pixel(image.width() / 10, image.height() / 10).0;
-        Ok((window, reference))
+        let capture = self
+            .inspector()
+            .capture_png(
+                None,
+                vec![text(SHARED_GREETING, false)],
+                None,
+                STARTUP_TIMEOUT,
+            )
+            .await?;
+        let color = WindowInspector::sample_capture_pixel(&capture.path, 10, 10)?;
+        Ok((capture.window, color))
     }
 
     async fn matches_sample(&mut self, window: u64, color: [u8; 3]) -> Result<bool, DesktopError> {
-        let observation = self
-            .observe(WindowRequest {
-                window: Some(window),
-                pixels: vec![PixelSample {
+        self.inspector()
+            .sample_window_pixel(
+                window,
+                PixelSample {
                     x_percent: 10,
                     y_percent: 10,
                     colors: vec![color],
                     tolerance: 0,
-                }],
-                timeout_millis: SAMPLE_MILLIS,
-                ..WindowRequest::default()
-            })
-            .await;
-        match observation {
-            Ok(_) => Ok(true),
-            Err(error) if error.to_string().contains("does not match sample") => Ok(false),
-            Err(error) => Err(error),
-        }
+                },
+                SAMPLE_TIMEOUT,
+            )
+            .await
     }
 }
 
@@ -161,11 +118,7 @@ impl Fixture for LinuxFixture {
     type ProtocolDriver = LinuxDriver;
 
     fn setup() -> Self {
-        let captures = tempfile::tempdir().expect("Create the window capture directory");
-        Self(LinuxDriver {
-            app: None,
-            captures,
-        })
+        Self(LinuxDriver { inspector: None })
     }
 
     fn protocol_driver(&mut self) -> &mut Self::ProtocolDriver {
@@ -173,8 +126,7 @@ impl Fixture for LinuxFixture {
     }
 
     fn shutdown(self) {
-        drop(self.0.app);
-        drop(self.0.captures);
+        drop(self.0.inspector);
     }
 }
 
@@ -183,6 +135,14 @@ fn text(name: &str, bounds: bool) -> ElementSelector {
         id: name.into(),
         role: ElementRole::Text,
         require_bounds: bounds,
+    }
+}
+
+fn image(id: &str) -> ElementSelector {
+    ElementSelector {
+        id: id.into(),
+        role: ElementRole::Image,
+        require_bounds: false,
     }
 }
 
@@ -252,7 +212,7 @@ impl<'a, F: Fixture<ProtocolDriver: CapabilityDriver>> NamedText<'a, F> {
     async fn read_text_with_the_requested_identifier_and_role(&mut self) {
         let driver = self.0.protocol_driver();
         given_i_open_the_embedded_demo(driver).await;
-        let observed = when_i_read_the_named_greeting(driver, "shared-hello").await;
+        let observed = when_i_read_the_named_greeting(driver, SHARED_GREETING).await;
         then_the_greeting_says(&observed, "hello");
     }
 }
@@ -285,7 +245,7 @@ impl<'a, F: Fixture<ProtocolDriver: CapabilityDriver>> Bounds<'a, F> {
     async fn measure_a_named_element_in_the_window(&mut self) {
         let driver = self.0.protocol_driver();
         given_i_open_the_embedded_demo(driver).await;
-        let observed = when_i_measure_the_greeting(driver, "shared-hello").await;
+        let observed = when_i_measure_the_greeting(driver, SHARED_GREETING).await;
         then_the_greeting_has_visible_bounds(observed);
     }
 }

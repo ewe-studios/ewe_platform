@@ -5,9 +5,6 @@ mod ios_driver;
 #[path = "infra/drivers/web.rs"]
 mod web_driver;
 
-#[path = "infra/drivers/prepared_mobile.rs"]
-mod prepared_mobile;
-
 struct SharedHelloSpec<'a, F: AsyncFixture> {
     fixture: &'a mut F,
 }

@@ -10,10 +10,11 @@ mod valtron {
 mod protocol;
 #[path = "infra/drivers/server.rs"]
 mod server_driver;
+use foundation_ui_native::test_infrastructure::RemoteApplication;
 use protocol::{HelloObservation, HelloProtocol, RemoteHelloProtocol, RemoteObservation};
 
 use ewe_specs::{scenario, specification, AsyncFixture};
-use server_driver::{RemoteApplication, RemoteHelloDriver};
+use server_driver::RemoteHelloDriver;
 
 struct HelloDsl<'a, D> {
     driver: &'a mut D,
@@ -203,7 +204,7 @@ where
 
 struct ServerHelloFixture<A: RemoteApplication>(RemoteHelloDriver<A>);
 
-impl<A: RemoteApplication> AsyncFixture for ServerHelloFixture<A> {
+impl<A: RemoteApplication + PrepareHello> AsyncFixture for ServerHelloFixture<A> {
     type ProtocolDriver = RemoteHelloDriver<A>;
 
     async fn setup() -> Self {

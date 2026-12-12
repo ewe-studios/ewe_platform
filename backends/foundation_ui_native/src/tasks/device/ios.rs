@@ -2,7 +2,12 @@
 use super::{cleanup, TaskContext, TaskEnv, TaskError, TaskResult};
 use foundation_tasks::{Cancellation, ProcessCommand};
 use futures_util::future::{select, Either};
-use std::{future::Future, path::Path};
+use std::{
+    fs,
+    future::Future,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
 /// Controls one simulator destination for a test session.
 #[derive(Clone)]
@@ -124,4 +129,115 @@ pub fn destination_id(destination: &str) -> Result<&str, TaskError> {
         .find_map(|part| part.strip_prefix("id="))
         .filter(|id| !id.is_empty())
         .ok_or_else(|| TaskError::operation("iOS simulator destination must include id=<UDID>"))
+}
+
+/// The shared files that every simulator fixture stages.
+pub struct SimulatorApplication<'a> {
+    /// Repository root.
+    pub workspace: &'a Path,
+    /// Directory of prepared fixture artifacts.
+    pub artifacts: &'a Path,
+    /// Fixture project root.
+    pub root: &'a Path,
+    /// File name of the generated Swift core source.
+    pub core_source: &'a str,
+    /// Directory name of the generated framework.
+    pub framework: &'a str,
+}
+
+/// Copy the shared Swift package and prepared simulator framework into a fixture.
+///
+/// # Errors
+/// Returns a missing artifact, copy, or tool error.
+pub fn stage_application(application: SimulatorApplication<'_>) -> Result<(), TaskError> {
+    let core = application.artifacts.join(application.core_source);
+    let framework = application.artifacts.join(application.framework);
+    if !core.is_file() || !framework.is_dir() {
+        return Err(TaskError::operation(format!(
+            "Missing {} or {} in {}",
+            application.core_source,
+            application.framework,
+            application.artifacts.display()
+        )));
+    }
+    let package = application.root.join("EwePackage");
+    fs::create_dir_all(package.join(".build-inputs")).map_err(TaskError::operation)?;
+    fs::copy(
+        application.workspace.join("Package.swift"),
+        package.join("Package.swift"),
+    )
+    .map_err(TaskError::operation)?;
+    fs::copy(core, application.root.join(application.core_source)).map_err(TaskError::operation)?;
+    let status = Command::new("/usr/bin/ditto")
+        .arg(application.workspace.join("mobile/ios"))
+        .arg(package.join("mobile/ios"))
+        .status()
+        .map_err(TaskError::operation)?;
+    if !status.success() {
+        return Err(TaskError::operation(format!(
+            "stage the Swift package sources and fixtures: {status}"
+        )));
+    }
+    let framework = framework.canonicalize().map_err(TaskError::operation)?;
+    let status = Command::new("/usr/bin/ditto")
+        .arg(framework)
+        .arg(package.join(".build-inputs").join(application.framework))
+        .status()
+        .map_err(TaskError::operation)?;
+    if !status.success() {
+        return Err(TaskError::operation(format!(
+            "copy the prepared simulator framework: {status}"
+        )));
+    }
+    Ok(())
+}
+
+/// Write fixture project files under `root`.
+///
+/// # Errors
+/// Returns a directory or file write error.
+pub fn stage_project(root: &Path, files: &[(&str, &[u8])]) -> Result<(), TaskError> {
+    for (relative, bytes) in files {
+        let path = root.join(relative);
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).map_err(TaskError::operation)?;
+        }
+        fs::write(path, bytes).map_err(TaskError::operation)?;
+    }
+    Ok(())
+}
+
+/// Export one attachment that matches `filter` from an Xcode result bundle.
+///
+/// # Errors
+/// Returns a tool error, an unreadable export directory, or a count mismatch.
+pub fn export_attachment(
+    directory: &Path,
+    result: &Path,
+    filter: &str,
+) -> Result<PathBuf, TaskError> {
+    let status = Command::new("xcrun")
+        .args(["xcresulttool", "export", "attachments", "--path"])
+        .arg(result)
+        .arg("--output-path")
+        .arg(directory)
+        .args(["--filter", filter])
+        .status()
+        .map_err(TaskError::operation)?;
+    if !status.success() {
+        return Err(TaskError::operation("Xcode did not export the observation"));
+    }
+    let mut exported = Vec::new();
+    for entry in fs::read_dir(directory).map_err(TaskError::operation)? {
+        let path = entry.map_err(TaskError::operation)?.path();
+        if path.file_name().is_some_and(|name| name != "manifest.json") {
+            exported.push(path);
+        }
+    }
+    let [observation] = exported.as_slice() else {
+        return Err(TaskError::operation(format!(
+            "expected one attachment matching {filter}, got {exported:?}"
+        )));
+    };
+    Ok(observation.clone())
 }

@@ -8,8 +8,12 @@ use serde::{Deserialize, Serialize};
 pub mod linux;
 
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+mod inspector;
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 mod process;
 
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+pub use inspector::{WindowCapture, WindowInspector};
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 pub use process::{DesktopApplication, DesktopError};
 
@@ -43,6 +47,22 @@ pub struct TextChange {
     pub previous: String,
 }
 
+/// One input action before an observation.
+#[derive(Clone, Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum WindowStep {
+    /// Click the center of a named element.
+    Press {
+        /// The accessibility identifier.
+        id: String,
+    },
+    /// Type text with the keyboard.
+    TypeText {
+        /// The text to type.
+        text: String,
+    },
+}
+
 /// Compare one captured pixel with any of the accepted colors.
 #[derive(Debug, Serialize)]
 pub struct PixelSample {
@@ -71,6 +91,8 @@ pub struct WindowRequest {
     pub capture: Option<PathBuf>,
     /// Conditions to check against pixels in the same window capture.
     pub pixels: Vec<PixelSample>,
+    /// Input actions to run before the observation starts.
+    pub steps: Vec<WindowStep>,
     /// Maximum observation time in milliseconds. The default is eight seconds.
     pub timeout_millis: u64,
 }
@@ -84,6 +106,7 @@ impl Default for WindowRequest {
             text_change: None,
             capture: None,
             pixels: Vec::new(),
+            steps: Vec::new(),
             timeout_millis: 8_000,
         }
     }
