@@ -593,7 +593,7 @@ pub(super) async fn register_cloudflare(
         let grant = login
             .start(&ctx, &client, &endpoint)
             .await
-            .map_err(crate::host_client::managed_oauth::named_oauth_error)?;
+            .map_err(|error| crate::host_client::managed_oauth::named_oauth_error(&error))?;
         let http = HttpClientBuilder::new()
             .expect_continue(false)
             .default_header("User-Agent", crate::host_client::CLOUDFLARE_USER_AGENT)

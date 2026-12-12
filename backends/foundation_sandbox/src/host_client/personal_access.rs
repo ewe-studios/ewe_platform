@@ -8,7 +8,7 @@ use foundation_context::Ctx;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
-pub(crate) fn named_oauth_error(error: AccessOAuthError) -> super::NamedHostError {
+pub(crate) fn named_oauth_error(error: &AccessOAuthError) -> super::NamedHostError {
     super::NamedHostError::TransportFailure {
         reason: error.to_string(),
     }
@@ -52,7 +52,7 @@ impl ManagedAccessCredentials {
             .oauth
             .personal_session(url, &grant)
             .await
-            .map_err(named_oauth_error)?;
+            .map_err(|error| named_oauth_error(&error))?;
         let encoded = Self::encode(&SavedGrant {
             session: session.clone(),
             grant,
@@ -99,20 +99,26 @@ impl ManagedAccessCredentials {
         if &session != expected {
             return Err(NamedHostError::PersonalSignInRequired);
         }
-        grant.verify_resource(url).map_err(named_oauth_error)?;
-        if !force && !grant.expires(&self.ctx).map_err(named_oauth_error)? {
+        grant
+            .verify_resource(url)
+            .map_err(|error| named_oauth_error(&error))?;
+        if !force
+            && !grant
+                .expires(&self.ctx)
+                .map_err(|error| named_oauth_error(&error))?
+        {
             return Ok(grant.access());
         }
         let renewed = self
             .oauth
             .refresh(&self.ctx, grant)
             .await
-            .map_err(named_oauth_error)?;
+            .map_err(|error| named_oauth_error(&error))?;
         let refreshed = self
             .oauth
             .personal_session(url, &renewed)
             .await
-            .map_err(named_oauth_error)?;
+            .map_err(|error| named_oauth_error(&error))?;
         if refreshed != session {
             return Err(NamedHostError::PersonalSignInRequired);
         }
@@ -251,7 +257,7 @@ impl ManagedAccessCredentials {
         self.oauth
             .grant_email(url, &bearer, email)
             .await
-            .map_err(named_oauth_error)
+            .map_err(|error| named_oauth_error(&error))
     }
 
     /// Renew the sign-in for a host from the application's registry.
@@ -303,7 +309,7 @@ impl ManagedAccessCredentials {
             self.oauth
                 .personal_session(url, &old_grant)
                 .await
-                .map_err(named_oauth_error)?
+                .map_err(|error| named_oauth_error(&error))?
         };
         if previous != new.session {
             return Err(NamedHostError::PersonalSignInRequired);
