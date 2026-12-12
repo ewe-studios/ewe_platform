@@ -13,8 +13,8 @@
 //! runtime (`run_deno` → `embedded_js::run_staged_harness`, via the `op_fwt_*` ops)
 //! and the browser (`run_web` → an `index.html` shell whose `#output` element the
 //! pure-Rust CDP driver reads for the `test result:` summary). The runtime assets
-//! come from `foundation_wasm_ui`'s `embedded-js` feature, so the staged harness
-//! needs no repo paths.
+//! come from `foundation_wasm_jsruntime`, so the staged harness needs no repo
+//! paths.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -120,11 +120,11 @@ pub fn stage_from_wasm(wasm_path: &Path, cases: &[FwtCase], stage_dir: &Path) ->
     // The owned runtime, embedded — the staged harness is fully self-contained.
     write(
         "foundation-wasm.js",
-        foundation_wasm_ui::embedded::FOUNDATION_WASM_JS.as_bytes(),
+        foundation_wasm_jsruntime::FOUNDATION_WASM_JS.as_bytes(),
     )?;
     write(
         "foundation-wasm-ui.js",
-        foundation_wasm_ui::embedded::FOUNDATION_WASM_UI_JS.as_bytes(),
+        foundation_wasm_jsruntime::FOUNDATION_WASM_UI_JS.as_bytes(),
     )?;
     write("runner.js", read_template("fwt/runner.js")?.as_bytes())?;
     write("index.html", read_template("fwt/index.html")?.as_bytes())?;

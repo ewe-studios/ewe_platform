@@ -6044,6 +6044,7 @@ dependencies = [
  "foundation_ui_http",
  "foundation_ui_wire",
  "foundation_wasm",
+ "foundation_wasm_jsruntime",
  "foundation_wasm_ui",
  "serde",
  "serde_json",
@@ -7728,6 +7729,7 @@ dependencies = [
  "foundation_testbed",
  "foundation_ui_traits",
  "foundation_wasm",
+ "foundation_wasm_jsruntime",
  "foundation_wasm_ui",
  "foundation_wasmtime",
  "serde",
@@ -8064,6 +8066,7 @@ dependencies = [
  "foundation_macros",
  "foundation_netio",
  "foundation_nostd",
+ "foundation_wasm_jsruntime",
  "foundation_wasm_ui",
  "futures",
  "js-sys",
@@ -8406,6 +8409,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_wasm_jsruntime"
+version = "0.0.1"
+dependencies = [
+ "foundation_macros",
+ "foundation_nostd",
+ "foundation_wasm",
+]
+
+[[package]]
 name = "foundation_wasm_ui"
 version = "0.1.14"
 dependencies = [
@@ -8427,6 +8439,7 @@ dependencies = [
  "foundation_ui_traits",
  "foundation_ui_wire",
  "foundation_wasm",
+ "foundation_wasm_jsruntime",
  "futures-util",
  "serde",
  "serde_json",

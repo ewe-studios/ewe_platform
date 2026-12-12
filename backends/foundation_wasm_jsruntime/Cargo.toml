@@ -1,0 +1,22 @@
+[package]
+name = "foundation_wasm_jsruntime"
+version = "0.0.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+description = "Embed the browser JavaScript runtimes for foundation_wasm and foundation_wasm_ui, so hosts can serve them without an asset pipeline."
+# The derive reads `runtimes/` at compile time, so the registry package must
+# carry it.
+include = ["/src", "/runtimes"]
+
+[dependencies]
+foundation_macros = { workspace = true }
+foundation_nostd = { path = "../foundation_nostd", version = "0.0.10" }
+# Re-export the core ABI runtime from the crate that owns its ABI.
+foundation_wasm = { path = "../foundation_wasm", version = "0.0.12", features = ["embedded-js"] }
+
+[lints]
+workspace = true

@@ -1,7 +1,7 @@
 //! Build the browser package from the same module graph as the Cargo runtime.
-use crate::embedded as js;
 use clap::Args;
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult, TaskSet};
+use foundation_wasm_jsruntime as js;
 use std::{
     fs, io,
     path::{Path, PathBuf},
@@ -34,15 +34,9 @@ fn prepare(root: &Path) -> io::Result<()> {
     let core = root.join("foundation_wasm/runtime");
     fs::create_dir_all(&ui)?;
     fs::create_dir_all(&core)?;
-    fs::write(
-        core.join("foundation-wasm.js"),
-        foundation_wasm::embedded::FOUNDATION_WASM_JS,
-    )?;
+    fs::write(core.join("foundation-wasm.js"), js::FOUNDATION_WASM_JS)?;
     // The installed command carries its module graph outside the source checkout.
-    fs::write(
-        ui.join("runtime-entry.js"),
-        include_str!("../../runtimes/runtime-entry.js"),
-    )?;
+    fs::write(ui.join("runtime-entry.js"), js::RUNTIME_ENTRY_JS)?;
     for (name, contents) in js::BROWSER_MODULES {
         fs::write(ui.join(name), contents)?;
     }
@@ -58,7 +52,7 @@ fn prepare(root: &Path) -> io::Result<()> {
     // Add the tooling sources only after resolving the application graph.
     fs::write(
         ui.join(crate::runtime_build::TOOLS_ENTRY),
-        include_str!("../../runtimes/tools-entry.js"),
+        js::TOOLS_ENTRY_JS,
     )?;
     crate::runtime_build::stage_tooling(&ui)?;
     let tools = crate::runtime_build::bundle_tools(&ui)?;
