@@ -13,7 +13,7 @@ use crate::shared::middleware::{MiddlewareResult, RequestMiddleware};
 pub struct RequestIdMiddleware;
 
 impl RequestMiddleware for RequestIdMiddleware {
-    fn handle(&self, _ctx: &Ctx, req: &mut SimpleIncomingRequest) -> MiddlewareResult {
+    fn handle(&self, ctx: &Ctx, req: &mut SimpleIncomingRequest) -> MiddlewareResult {
         let has_id = req
             .headers
             .iter()
