@@ -329,15 +329,19 @@ pub(crate) async fn install_private_runtime(
         }
         None => None,
     };
-    let saved = match saved {
+    let (saved, retained_receipt) = match saved {
         Some((root, digests)) if verify_files(&files, &root, &digests).await.is_ok() => {
-            Some((root, digests))
+            let receipt = read_runtime_receipt(&files, &root, limit).await?;
+            if receipt
+                .as_ref()
+                .is_some_and(|saved| !saved.mode.supported())
+            {
+                (None, None)
+            } else {
+                (Some((root, digests)), receipt)
+            }
         }
-        _ => None,
-    };
-    let retained_receipt = match &saved {
-        Some((root, _)) => read_runtime_receipt(&files, root, limit).await?,
-        None => None,
+        _ => (None, None),
     };
 
     let nonce: [u8; 16] = ctx.require_env()?.entropy().fill_new()?;

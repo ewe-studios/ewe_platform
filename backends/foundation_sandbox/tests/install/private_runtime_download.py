@@ -34,6 +34,9 @@ class ReleaseFixture:
         self.visible = []
         self.requests = []
         self.online = True
+        self.paused_archive = None
+        self.download_started = threading.Event()
+        self.resume_download = threading.Event()
         self.private = root / "signing.pem"
         self.public = root / "signing.pub"
         self.openssl_run("genpkey", "-algorithm", "ML-DSA-65", "-out", self.private)
@@ -108,6 +111,20 @@ class ReleaseFixture:
                     self.send_header("Content-Length", str(len(body)))
                     self.end_headers()
                     self.wfile.write(body)
+                elif path == fixture.paused_archive:
+                    archive = fixture.root / path.removeprefix("/")
+                    with archive.open("rb") as source:
+                        self.send_response(200)
+                        self.send_header("Content-Length", str(archive.stat().st_size))
+                        self.end_headers()
+                        self.wfile.write(source.read(4096))
+                        self.wfile.flush()
+                        fixture.download_started.set()
+                        if fixture.resume_download.wait(45):
+                            try:
+                                shutil.copyfileobj(source, self.wfile)
+                            except (BrokenPipeError, ConnectionResetError):
+                                pass
                 elif path.startswith("/download/"):
                     super().do_GET()
                 else:
@@ -181,8 +198,26 @@ def exercise(operator, firmware, openssl, temporary):
             assert str(standalone) in report and "statically linked libkrun" in report
             boot()
 
+            fixture.visible = [initial, update]
+            fixture.paused_archive = f"/download/{update['tag_name']}/{update['assets'][0]['name']}"
+            process = subprocess.Popen(
+                [standalone, "install"], cwd=home, env=env, stdin=subprocess.DEVNULL,
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            )
+            try:
+                assert fixture.download_started.wait(45), "the newer archive did not start downloading"
+                assert installed() == first
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                    process.wait(timeout=30)
+                fixture.resume_download.set()
+                fixture.paused_archive = None
+            assert installed() == first
+            boot()
+
             fixture.visible = [incompatible, initial, update]
-            run("install", "--driver", "libkrun")
+            run("install")
             upgraded = installed()
             assert upgraded[1] == update["tag_name"] and upgraded[0] != first[0]
 

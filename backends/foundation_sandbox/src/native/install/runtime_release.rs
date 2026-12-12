@@ -61,10 +61,27 @@ struct RuntimeDescriptor {
     firmware_abi: u32,
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum RuntimeMode {
+    Static,
+    Shared,
+}
+
+impl RuntimeMode {
+    pub(crate) fn supported(self) -> bool {
+        match self {
+            Self::Static => cfg!(sandbox_static_libkrun),
+            Self::Shared => !cfg!(all(target_os = "linux", target_feature = "crt-static")),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Deserialize, serde::Serialize)]
 pub(crate) struct RuntimeReceipt {
     pub(crate) tag: String,
     pub(crate) archive_sha256: String,
+    pub(crate) mode: RuntimeMode,
 }
 
 pub(crate) struct ReleasedRuntime {
@@ -188,14 +205,11 @@ impl<'a> RuntimeRelease<'a> {
                 Err(AssetError::Transport(error)) => return Ok(Selection::Offline(error)),
                 Err(AssetError::Invalid(error)) => return Err(error),
             };
-            let receipt = RuntimeReceipt {
-                tag: tag.clone(),
-                archive_sha256: asset.sha256.to_ascii_lowercase(),
-            };
-            if retained.is_some_and(|saved| {
-                saved.tag == tag && saved.archive_sha256 == receipt.archive_sha256
-            }) {
-                return Ok(Selection::Retained(receipt));
+            let digest = asset.sha256.to_ascii_lowercase();
+            if let Some(saved) =
+                retained.filter(|saved| saved.tag == tag && saved.archive_sha256 == digest)
+            {
+                return Ok(Selection::Retained(saved.clone()));
             }
             let url = self.asset_url(&tag, &name);
             let maximum = asset.size.min(self.limits.max_download_bytes);
@@ -205,7 +219,7 @@ impl<'a> RuntimeRelease<'a> {
                 .ensure(&ArtifactSpec {
                     name,
                     url,
-                    sha256: receipt.archive_sha256.clone(),
+                    sha256: digest.clone(),
                     kind: ArtifactKind::File,
                 })
                 .await?;
@@ -217,10 +231,14 @@ impl<'a> RuntimeRelease<'a> {
             let extracted = self.stage.join(&tag);
             tarball::unpack(self.files, &archive, &extracted, self.limits).await?;
             let directory = extracted.join(format!("agent_sandbox-{tag}-{target}"));
-            if self.compatible_runtime(&directory).await? {
+            if let Some(mode) = self.compatible_runtime(&directory).await? {
                 return Ok(Selection::Downloaded(ReleasedRuntime {
                     directory,
-                    receipt,
+                    receipt: RuntimeReceipt {
+                        tag,
+                        archive_sha256: digest,
+                        mode,
+                    },
                 }));
             }
         }
@@ -326,7 +344,7 @@ impl<'a> RuntimeRelease<'a> {
         format!("{}/{tag}/{asset}", self.endpoints.downloads)
     }
 
-    async fn compatible_runtime(&self, root: &Path) -> Result<bool> {
+    async fn compatible_runtime(&self, root: &Path) -> Result<Option<RuntimeMode>> {
         use foundation_nativeapis::shared::vfs::VfsError;
 
         let path = root.join("lib/ewe-sandbox/runtime.toml");
@@ -336,7 +354,7 @@ impl<'a> RuntimeRelease<'a> {
                 if matches!(error.current_context(), VfsError::NotFound { .. })
                     || matches!(error.current_context(), VfsError::Io { source } if source.kind() == std::io::ErrorKind::NotFound) =>
             {
-                return Ok(false)
+                return Ok(None)
             }
             Err(error) => return Err(error.into()),
         };
@@ -355,7 +373,7 @@ impl<'a> RuntimeRelease<'a> {
         }
         let descriptor: RuntimeDescriptor = toml::from_str(std::str::from_utf8(&data)?)?;
         if descriptor.firmware_abi != 5 {
-            return Ok(false);
+            return Ok(None);
         }
         let libkrun = root.join(crate::native::operator::package::LIBRARY);
         let has_library = match self.files.inspect_path_async(libkrun).await {
@@ -368,18 +386,17 @@ impl<'a> RuntimeRelease<'a> {
             }
             Err(error) => return Err(error.into()),
         };
-        let compatible_mode = match descriptor.mode.as_str() {
-            "static" if !has_library => cfg!(sandbox_static_libkrun),
-            "shared" if has_library => {
-                !cfg!(all(target_os = "linux", target_feature = "crt-static"))
-            }
-            _ => {
+        let mode = match descriptor.mode.as_str() {
+            "static" if !has_library => RuntimeMode::Static,
+            "shared" if has_library => RuntimeMode::Shared,
+            "static" | "shared" => {
                 return Err(invalid(
                     "the libkrun library inventory does not match its runtime mode",
                 ))
             }
+            _ => return Ok(None),
         };
-        Ok(compatible_mode)
+        Ok(mode.supported().then_some(mode))
     }
 }
 
