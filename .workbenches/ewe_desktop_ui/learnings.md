@@ -776,3 +776,15 @@ The observer also imports the image module from `python3-pil`.
 Install these packages explicitly on the runner because the package command excludes recommended packages.
 
 [Final pull request 2086 Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48988161031/job/150705340257) · [Runner issue](https://github.com/ewe-studios/ewe_platform/issues/2124)
+
+## 56. Give hand-written Swift fixtures their own resource directory
+
+The binding task compares the complete generated Swift fixture directory with the source it stages.
+A hand-written file in that directory causes the check to report a difference.
+A sync without the check flag replaces the complete generated directory.
+
+The theme tests keep their valid and invalid files in `ThemeFixtures`.
+The Swift package copies that directory into the test bundle.
+The binding task continues to check the complete generated `Fixtures` directory.
+
+[Native binding sync failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48989854632/job/150681654377) · [Fixture ownership issue](https://github.com/ewe-studios/ewe_platform/issues/2126)

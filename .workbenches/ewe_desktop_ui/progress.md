@@ -1009,3 +1009,16 @@ The existing package filter and both display sessions stay in use.
 Hosted verification of the corrected job remains pending.
 
 [Final pull request 2086 Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48988161031/job/150705340257) · [Runner issue](https://github.com/ewe-studios/ewe_platform/issues/2124)
+
+## Separate the Swift theme test resources
+
+The native release preview reports `invalid-theme.json` as an extra file in the generated fixtures.
+The two hand-written theme files now use the `ThemeFixtures` test resource directory.
+The binding task still compares the complete generated `Fixtures` directory.
+
+The local binding sync check reports the original difference and passes after the files move.
+The local check uses the temporary UniFFI worktree path correction for issue 2101.
+Both focused Swift theme tests pass with Xcode.
+The tests verify bundle lookup, missing resources, invalid data, and platform class overrides.
+
+[Native binding sync failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48989854632/job/150681654377) · [Fixture ownership issue](https://github.com/ewe-studios/ewe_platform/issues/2126)
