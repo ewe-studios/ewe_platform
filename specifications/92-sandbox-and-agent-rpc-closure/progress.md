@@ -2486,3 +2486,28 @@ The remaining reads moved to the injected effects:
   `UuidV4::from_entropy`.
 - The ACME certificate key is a P-256 key from `EntropySource`, loaded into
   `rcgen` as PKCS#8 PEM.
+
+## Every host installs the effect bundle (#2061, 2026-12-12)
+
+`Ctx::host`, `Ctx::try_host`, `Ctx::fixed`, `Ctx::with_seed`,
+`Ctx::with_empty_map`, `Ctx::rebase` and `Ctx::with_clock` install an `Env`
+with the entropy and ID sources. `Env::timer` is optional, so the bare bundle
+has no timer. `foundation_context::env` owns the builders and the ready-made
+constructors. `foundation_core::env::host` passes the real timer and selects
+the backend for the target: the operating system on native, and `WebCrypto` on
+wasm. The native and wasm host entry points in the keychain, agent RPC, HTTP,
+native API, connect RPC, installer and deployment tools call that constructor.
+A bare `Ctx::fixed` now makes the wasm session manager create a session with no
+host setup.
+
+### One host constructor (#2073 review, 2026-12-12)
+
+The owner asked for one central module that owns the effect environment. The
+builders and the installation logic now live in `foundation_context::env`.
+`foundation_core::env` supplies `ValtronTimer` and keeps the simple API:
+`host`, `try_host`, `simulated_ctx`, `system`, `wasm`, `simulated` and
+`install`. Every host entry point calls `foundation_core::env::host()` or
+`foundation_core::env::try_host()`. A caller that builds a custom bundle keeps
+the two-step form with `install`. The `foundation_tasks` runner test, the
+`foundation_ui_native` task sleep and the `ui_todo` countdown service now
+unwrap the optional Env timer. The host builders install through one helper.

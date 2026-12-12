@@ -31,9 +31,7 @@ fn usage<T>(error: &cli::CliError) -> T {
 }
 
 fn host_context() -> Result<Ctx, Box<dyn std::error::Error>> {
-    let ctx = Ctx::try_host()?;
-    foundation_core::env::install(&ctx, foundation_core::env::system)?;
-    Ok(ctx)
+    Ok(foundation_core::env::try_host()?)
 }
 
 fn serve(args: cli::serve::ServeArgs, ctx: Ctx) -> Result<(), Box<dyn std::error::Error>> {

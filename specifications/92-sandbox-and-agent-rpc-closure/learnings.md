@@ -1605,3 +1605,42 @@ Issue #1986 tracks the `bindgen` `syn` edge. Pull request #1975 fixes it.
   worktree's source. Cargo reused it, and the test compiled against the old
   function signature. Touch the crate sources or clean the package before a
   test run that shares a target.
+
+## Host effect bundle findings (#2061, 2026-12-12)
+
+- **A bare `Ctx` installs the effects.** `Ctx::host`, `fixed` and `with_seed`
+  now store an `Env` with the entropy and ID sources. A host adds the timer
+  when it installs the full bundle with `foundation_core::env`.
+- **`Env::timer` is optional.** The bare bundle has no timer. A caller that
+  needs a wait treats a missing timer as a host configuration error. The
+  first-party callers in `foundation_sandbox` and `foundation_ui_native` do
+  that.
+- **The wasm session feature has a compile gap.** `wasm-bindgen-session`
+  does not compile for a pre-existing `foundation_db` reason; issue #2071
+  records it. The native `create_session` test proves the migrated path.
+- **The local Mac volume failed.** A `stat` took eight seconds, so a branch
+  checkout with `preload_index` could not finish. The fix and the checks moved
+  to Dark Tower.
+
+## Central effect environment findings (#2073 review, 2026-12-12)
+
+- **One module owns the environment.** The owner rejected the same two-step
+  setup in each host. `foundation_context::env` now owns the builders and the
+  installation logic. It holds `Env`, the timer trait, the entropy sources and
+  `EnvError`, so it needs no new dependency.
+- **The timer stays in `foundation_core`.** `ValtronTimer` needs the valtron
+  engine, so `foundation_context` cannot build it. The context builders take
+  an `Arc<dyn Timer>`, and `foundation_core::env` passes `ValtronTimer`.
+- **The simple API does not change.** `foundation_core::env` keeps `host`,
+  `try_host`, `simulated_ctx`, `system`, `wasm`, `simulated` and `install`.
+  A custom bundle keeps the two-step form.
+- **The target chooses the backend at one place.** `host` uses the operating
+  system on native and `WebCrypto` on wasm. A host entry point no longer names
+  `system` or `wasm`.
+- **The optional timer broke three callers.** `foundation_tasks/tests/runner.rs`
+  called `Env::timer().sleep_until`. So did
+  `foundation_ui_native/src/tasks/device.rs` and the `ui_todo` countdown service.
+  All three now unwrap the option. Issues #2081, #2084 and #2085 record them.
+- **Some lint debt remains.** `foundation_ai` reports `unused_self` under the
+  `multi` feature set (issue #2082). `foundation_sandbox` reports two unused
+  `env` variables (issue #2083). Neither is the current work.

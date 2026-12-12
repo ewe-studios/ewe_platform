@@ -9,12 +9,12 @@ use std::time::Duration;
 
 use crate::bootstrap;
 use crate::bootstrap::BootstrapLogger;
-use crate::config::{DisplayMode, GuestOs, get_profile};
-use crate::providers::{ResolvedPorts, default_provider};
+use crate::config::{get_profile, DisplayMode, GuestOs};
+use crate::providers::{default_provider, ResolvedPorts};
 use crate::ssh;
 use crate::state;
-use crate::winrm::WinRM;
 use crate::winrm::elevated::ProgressCallback;
+use crate::winrm::WinRM;
 use foundation_context::Ctx;
 
 type BoxedError = Box<dyn std::error::Error + Send + Sync>;

@@ -9,8 +9,8 @@
 use std::path::Path;
 
 use crate::config::get_profile;
-use crate::winrm::WinRM;
 use crate::winrm::elevated;
+use crate::winrm::WinRM;
 use clap::ArgMatches;
 use foundation_context::Ctx;
 

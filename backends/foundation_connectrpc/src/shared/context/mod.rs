@@ -219,12 +219,15 @@ impl RpcCtx {
 
     /// Empty-context base — tests, CLIs, wasm entry points.
     ///
-    /// This is a host entry point. It builds [`Ctx::host`], so it uses the real
-    /// clock and an RNG seeded from the entropy source. Library code must call
-    /// [`RpcCtx::client`] with the [`Ctx`] it was given.
+    /// This is a host entry point. It calls `foundation_core::env::host()`, so
+    /// the context uses the real clock and the effects of the target. Library
+    /// code must call [`RpcCtx::client`] with the [`Ctx`] it was given.
+    ///
+    /// # Panics
+    /// Panics when the host effect environment cannot be built.
     #[must_use]
     pub fn background() -> RpcCtx {
-        let ctx = Ctx::host();
+        let ctx = foundation_core::env::host();
         let request = RequestContext::empty(false, ctx.clone());
         RpcCtx { ctx, request }
     }

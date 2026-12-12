@@ -478,7 +478,7 @@ impl WebClient {
             }),
             enroll_url: None,
             url,
-            ctx: Ctx::host(),
+            ctx: host_ctx(),
             transport,
             identity: Mutex::new(None),
             bootstrap: Mutex::new(None),
@@ -524,7 +524,7 @@ impl WebClient {
             ..Default::default()
         };
         let response =
-            SendWrapper::new(client.enroll(RpcCtx::client(Ctx::host()), Request::new(request)))
+            SendWrapper::new(client.enroll(RpcCtx::client(host_ctx()), Request::new(request)))
                 .await
                 .map_err(|error| map_error(&error))?
                 .msg;
@@ -566,7 +566,7 @@ impl WebClient {
             }),
             enroll_url: Some(enroll_url),
             url,
-            ctx: Ctx::host(),
+            ctx: host_ctx(),
             transport,
             identity: Mutex::new(Some(identity)),
             bootstrap: Mutex::new(None),
@@ -588,7 +588,7 @@ impl WebClient {
         let client = Self {
             url: identity.url.clone(),
             enroll_url: Some(identity.enroll_url.clone()),
-            ctx: Ctx::host(),
+            ctx: host_ctx(),
             transport,
             access: Mutex::new(Access {
                 secret: Zeroizing::new(String::new()),
@@ -888,4 +888,8 @@ fn instance_info(info: pb::InstanceInfo) -> InstanceInfo {
         created_unix_ms: info.created_unix_ms,
         turns: info.turns,
     }
+}
+
+fn host_ctx() -> Ctx {
+    foundation_core::env::host()
 }

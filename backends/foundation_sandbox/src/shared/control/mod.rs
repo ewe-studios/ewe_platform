@@ -95,7 +95,7 @@ pub(crate) async fn wait_until(
     let env = ctx
         .require_env()
         .map_err(|_| crate::shared::error::SandboxError::HostNotConfigured)?;
-    env.timer().sleep_until(ctx.clone(), deadline).await;
+    ctx.timer().sleep_until(ctx.clone(), deadline).await;
     Ok(())
 }
 

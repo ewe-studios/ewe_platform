@@ -125,5 +125,8 @@ impl Clock for SimulatedClock {
 /// A deterministic simulation test passes its own root to the `*_with_ctx`
 /// constructors instead.
 pub(crate) fn seeded_root(seed: u64) -> Ctx {
-    Ctx::with_seed(std::sync::Arc::new(MonotonicClock::new()), seed)
+    let ctx = Ctx::with_seed(std::sync::Arc::new(MonotonicClock::new()), seed);
+    let env = crate::env::simulated(&ctx, seed).expect("the seeded effect environment cannot fail");
+    ctx.store(env);
+    ctx
 }
