@@ -1694,3 +1694,13 @@ The successful JSON path checks whether the response exceeds its separate read a
 Renaming the Worker also changes its container name and agent public address.
 Use the same private temporary configuration for deployment and secret setup.
 Remove the temporary file on both success and failure.
+
+### Manual live key service command
+
+The manual command provisions keys before it runs the authentication tests.
+The command enables only the testing feature and expects four tests.
+The current source has one live test for each provider.
+Each test provisions and removes its own resources when its provider feature is active.
+Enabling the two features in the manual command could provision a second set of keys.
+
+[#2133](https://github.com/ewe-studios/ewe_platform/issues/2133)

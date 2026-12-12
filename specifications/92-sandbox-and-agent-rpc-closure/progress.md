@@ -2562,3 +2562,12 @@ The deploy task uses the selected name for the Worker, container, and public age
 The default, named, and failed-deploy checks pass with a Wrangler stub.
 The deploy and the secret setup use the same configuration. The temporary file is removed afterward.
 [Demo name issue](https://github.com/ewe-studios/ewe_platform/issues/1266)
+
+### Manual key service command review
+
+The live GitHub workflow enables both Key Management Service (KMS) provider features.
+The manual command has a different resource lifecycle and test count.
+Issue #2133 records the difference. Choose one provisioning owner before changing teardown in #1114 or #1483.
+This check used source review and made no live provider calls.
+
+[#2133](https://github.com/ewe-studios/ewe_platform/issues/2133)
