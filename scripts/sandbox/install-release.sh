@@ -80,7 +80,10 @@ DEFAULT_DOWNLOAD_RETRIES = 3
 DEFAULT_VERIFY_SECONDS = 120.0
 DEFAULT_KEEP = 5
 
-LINUX_MEMBERS = {
+# Version 0.0.9 is the last published archive with a separate libkrun runner.
+# Keep its signed layout usable for rollback. Later tags use the two-executable layout.
+LEGACY_MAX_VERSION = (0, 0, 9)
+LEGACY_LINUX_MEMBERS = {
     "bin/ewe_sandbox": 0o755,
     "bin/agent-sandbox-krun": 0o755,
     "lib/ewe-sandbox/libkrunfw.so.5": 0o644,
@@ -91,10 +94,29 @@ LINUX_MEMBERS = {
     "LICENSE.libkrun": 0o644,
     "COPYRIGHT.libkrunfw": 0o644,
 }
-MAC_MEMBERS = {
+LEGACY_MAC_MEMBERS = {
     "bin/ewe_sandbox": 0o755,
     "bin/agent-sandbox-krun": 0o755,
     "lib/ewe-sandbox/libkrunfw.5.dylib": 0o644,
+    "LICENSE.libkrun": 0o644,
+    "LICENSE.libkrunfw-GPL-2.0-only": 0o644,
+    "LICENSE.libkrunfw-LGPL-2.1-only": 0o644,
+}
+LINUX_MEMBERS = {
+    "bin/ewe_sandbox": 0o755,
+    "lib/ewe-sandbox/libkrunfw.so.5": 0o644,
+    "lib/ewe-sandbox/runtime.toml": 0o644,
+    "LICENSE.libkrun": 0o644,
+    "COPYRIGHT.libkrunfw": 0o644,
+    "LICENSE.firecracker": 0o644,
+    "NOTICE.firecracker": 0o644,
+    "THIRD-PARTY.firecracker": 0o644,
+    "LICENSE.vmm-sys-util": 0o644,
+}
+MAC_MEMBERS = {
+    "bin/ewe_sandbox": 0o755,
+    "lib/ewe-sandbox/libkrunfw.5.dylib": 0o644,
+    "lib/ewe-sandbox/runtime.toml": 0o644,
     "LICENSE.libkrun": 0o644,
     "LICENSE.libkrunfw-GPL-2.0-only": 0o644,
     "LICENSE.libkrunfw-LGPL-2.1-only": 0o644,
@@ -578,12 +600,16 @@ def check_member(entry, directory):
     return relative
 
 
-def extract_versioned(tar, entries, directory, staged, target, limits):
+def extract_versioned(tar, entries, directory, staged, target, limits, tag):
+    version = parse_version(tag)
+    if version is None:
+        fail("The release tag is not a supported version")
+    legacy = version <= LEGACY_MAX_VERSION
     if target == "aarch64-apple-darwin":
-        required = MAC_MEMBERS
+        required = LEGACY_MAC_MEMBERS if legacy else MAC_MEMBERS
         shared = "lib/ewe-sandbox/libkrun.1.dylib"
     elif target.endswith("-linux-gnu"):
-        required = LINUX_MEMBERS
+        required = LEGACY_LINUX_MEMBERS if legacy else LINUX_MEMBERS
         shared = "lib/ewe-sandbox/libkrun.so.1"
     else:
         fail("This target does not support a versioned sandbox package")
@@ -618,6 +644,21 @@ def extract_versioned(tar, entries, directory, staged, target, limits):
             fail(f"Sandbox package checksum mismatch for {name}")
         members.append({"name": name, "size": info.st_size,
                         "sha256": digest, "mode": mode})
+    if not legacy:
+        runtime_path = staged / "lib/ewe-sandbox/runtime.toml"
+        if runtime_path.stat().st_size > 128:
+            fail("Private libkrun runtime metadata is too large")
+        try:
+            runtime = runtime_path.read_text(encoding="ascii")
+        except (OSError, UnicodeDecodeError):
+            fail("Private libkrun runtime metadata is not valid ASCII")
+        match = re.fullmatch(
+            r'mode = "(static|shared)"\r?\nfirmware_abi = 5\r?\n', runtime)
+        if not match:
+            fail("Invalid private libkrun runtime metadata")
+        has_shared = shared in modes
+        if (match[1] == "shared") != has_shared:
+            fail("The runtime mode does not match its libkrun library inventory")
     return members
 
 
@@ -1074,7 +1115,8 @@ def install(args, limits, target, extension, protected):
             if versioned:
                 for relative in ("bin", "lib/ewe-sandbox", ".install"):
                     (stage / relative).mkdir(mode=0o755, parents=True)
-                members = extract_versioned(tar, tar_entries, directory, stage, target, limits)
+                members = extract_versioned(
+                    tar, tar_entries, directory, stage, target, limits, tag)
             else:
                 members = extract_single(tar, tar_entries, directory, stage,
                                          "agent_sandbox" + extension, target, limits)
