@@ -13,18 +13,18 @@ A report can describe an old failure. Check the current code before a repair.
 3. Fetch the integration branch. Read the latest worker record and check its evidence.
 4. Use the assigned worktree. Keep the current Cargo storage and its locks.
 5. Record the machine, revision, test, result, blocker and next check after each batch.
-6. Update this backlog and the worker record together during integration. Verify both files on the remote branch.
+6. Update this backlog on master and the worker record on the integration branch. Verify both remote files.
 7. Refresh both machine copies. Preserve any newer local evidence.
 
 The Mac uses `.worktrees/closure-integration` for integration. The table lists worker directories under `.worktrees`.
 Dark Tower uses `~/Dev/ewe_platform` for the main checkout and `~/Dev/ewe-worktrees/release-producer` for package checks.
 Use Dark Tower for Linux and Windows checks. Windows covers the client and installation. Native Windows libkrun stays outside this scope.
 Use the latest committed copy at `.workbenches/resumables/sandbox-ai-rpc.progress.md` if a local copy is missing.
-Run this command from a checkout with the integration remote to read that copy.
+Read the shared backlog from the master branch.
 
 ```sh
-git fetch origin consolidation/sandbox-agent-reliability
-git show origin/consolidation/sandbox-agent-reliability:.workbenches/resumables/sandbox-ai-rpc.progress.md
+git fetch origin master
+git show origin/master:.workbenches/resumables/sandbox-ai-rpc.progress.md
 ```
 
 ## Evidence on 12 December 2026
@@ -38,9 +38,9 @@ git show origin/consolidation/sandbox-agent-reliability:.workbenches/resumables/
 
 | Worker | Mac directory | Branch | Issues |
 | --- | --- | --- | --- |
-| [agent_specs](../../.workbenches/sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/operator-private-firmware` | 76 |
-| [host_specs](../../.workbenches/sandbox-agent-closure/workers/host_specs/progress.md) | `release-producer` | `proof/two-sandbox-executables` | 47 |
-| [import_1637](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md) | `fix-stop-dropped-future` | `fix/1637-libkrun-image-import` | 27 |
+| [agent_specs](https://github.com/ewe-studios/ewe_platform/blob/consolidation/sandbox-agent-reliability/.workbenches/sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/operator-private-firmware` | 76 |
+| [host_specs](https://github.com/ewe-studios/ewe_platform/blob/consolidation/sandbox-agent-reliability/.workbenches/sandbox-agent-closure/workers/host_specs/progress.md) | `release-producer` | `proof/two-sandbox-executables` | 47 |
+| [import_1637](https://github.com/ewe-studios/ewe_platform/blob/consolidation/sandbox-agent-reliability/.workbenches/sandbox-agent-closure/workers/import_1637/progress.md) | `fix-stop-dropped-future` | `fix/1637-libkrun-image-import` | 27 |
 
 ## Completion rules
 
