@@ -140,6 +140,12 @@ class PlanOutputs(unittest.TestCase):
                 else:
                     self.assertEqual(actual[name], expected[name], name)
 
+    def test_plan_names_the_desktop_packages(self):
+        lines = self.plan("foundation_ui_native foundation_signals")
+        self.assertEqual(lines["desktop-packages"], "foundation_ui_native")
+        lines = self.plan("foundation_signals")
+        self.assertEqual(lines["desktop-packages"], "")
+
     def test_plan_selects_every_package_on_all_three_oses(self):
         lines = self.plan("foundation_reactor foundation_signals")
         self.assertEqual(lines["count"], "2")

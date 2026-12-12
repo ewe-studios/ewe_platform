@@ -1781,8 +1781,8 @@ The Arm64 Firecracker boot passed on 2026-12-09 on an Apple M5 Linux host with K
 [Arm64 Firecracker acceptance](../92-sandbox-and-agent-rpc-closure/progress.md#arm64-firecracker-acceptance).
 Issue #1636 is closed.
 
-Feature statuses from the recorded evidence: 19, 20, 21, 22 and 23 are implemented and verified.
-24 is implemented and verified on Linux; its example publication is pending.
+The feature status table for features 00 to 24 is in
+[Spec 77 status pass](#2026-12-12-spec-77-status-pass).
 
 ### Feature 21 live Cloudflare check
 
@@ -1911,3 +1911,60 @@ Checks on Dark Tower:
 - `cargo check -p foundation_sandbox --no-default-features --features slave-cli` passes.
 - `cargo check -p foundation_sandbox --no-default-features --features control,cloudflare
   --target wasm32-unknown-unknown` passes.
+
+## 2026-12-12. Spec 77 status pass
+
+This pass sets the status line of each feature from the recorded evidence. It adds no code.
+A feature gets `implemented and verified` only when the record has a proof for its
+"Done when" list. Feature 17 keeps a pending state for its one missing check.
+
+| Feature | Status | Evidence |
+|---|---|---|
+| 00 Contract | implemented and verified | The crate is on `master`. The contract tests pass for native, wasm32 and musl. |
+| 01 Slave core | implemented and verified | The Linux slave tests pass, and the `slave` feature builds for both musl targets. |
+| 02 Control-plane core | implemented and verified | The control tests and the wasm32 `control` check pass. |
+| 03 Guest artifacts | implemented and verified | The required Linux artifact downloads pass (run 47894633485). |
+| 04 Firecracker API client | implemented and verified | The hosted Linux check regenerates the API and passes 58 Firecracker tests (run 47858057395). |
+| 05 Firecracker driver | implemented and verified | The real KVM run on Dark Tower passes 58 Firecracker tests at `fffde84f5`. |
+| 06 Programs, RPC and Provider | implemented and verified | The `sandbox-e2e` job and the Linux 393-test suite pass (run 47850298465). |
+| 07 Cloudflare control plane | implemented and verified | The Cloudflare suites pass in the merged tree, and the worker adapters build for wasm32. |
+| 08 Cloudflare Worker and deployment | implemented and verified | The Worker build, the hosted Worker harness (run 47875209184) and the product job pass. |
+| 09 libkrun driver | implemented and verified | The native Apple Silicon guest and the Linux libkrun guest pass their checks. |
+| 10 Docker driver | implemented and verified | The required Linux job passes all seven Docker tests (run 47891910872). |
+| 11 Nested sandboxes | dropped | The owner dropped it on 2026-12-12. The code and tests are removed. |
+| 12 Sandbox images | implemented and verified | The image build and the guest boot proofs pass, and the disk digests match. |
+| 13 Container image source | implemented and verified | The Docker image import path passes in the full `check.yaml` run on `348620340`. |
+| 14 Sandboxfile builder | implemented and verified | The Sandboxfile build, export and boot proof passes (run 47986126485). |
+| 15 Registry pull | implemented and verified | The public registry build and the seven authentication tests pass (run 48102036968). |
+| 16 Docker Sandboxes product | rejected | The owner rejected it on 2026-11-27. |
+| 17 Cloudflare Sandbox product | implemented; verification pending | The hosted product job passes the route, shell, JSON stream and missing-guest checks (run 47865956688). The full acceptance case in the local `wrangler dev` runtime skips under issue #1526. The local runtime binds container input and output to the wrong Durable Object (DO). The deployed Worker path passes. |
+| 18 Sandbox lifetime and stream cost | implemented and verified | The Linux stream cap test passes (run 47831761745), and the deployed Worker deadline test passes. |
+| 19 Unified sandbox command | implemented and verified | The command tests pass on Linux, macOS and Windows. |
+| 20 Kernelfile builder | implemented and verified | The named kernel build and the two-guest boot pass (run 47965744366). |
+| 21 Create targets | implemented and verified | The live Cloudflare create, execute and stop check passes on 2026-12-12. |
+| 22 Deploy Cloudflare | implemented and verified | The live provider deployment and the cleanup proof pass. |
+| 23 Project deployment registry | implemented and verified | The registry tests and the two-Worker live proof pass (run 48010367411). |
+| 24 Named host slaves | implemented and verified | The hosted Linux run 48121319231 passes. The two operator guides are in the sandbox guide index. The release attachment waits for the owner's release tag. |
+
+### Feature 24 publication
+
+The feature has two operator workflows: register an existing named slave, and create a named
+slave on the control-plane host.
+Each workflow now has a guide:
+
+- `backends/foundation_sandbox/docs/guides/how-to-register-a-named-host-slave.md`.
+- `backends/foundation_sandbox/docs/guides/how-to-create-a-named-host-slave.md`.
+
+The sandbox guide index links both guides.
+The guides give the prerequisites, the machine for each step, the shortest `ewe_sandbox`
+commands, the expected results and the cleanup.
+The commands match `src/cli/sandbox.rs` and `src/cli/slave.rs`.
+`slave --name` requires `--token-file`. `serve --slave` takes
+`address=ADDRESS,token-file=PATH`. `create --driver host` requires `--name`. The Linux
+control plane registers the host driver without a `--driver` option.
+`tests/named_slaves/mod.rs` runs both workflows with private Unix sockets on Linux, and the
+hosted Linux run 48121319231 passes.
+
+The release archive adds the two examples with the first release that includes both
+workflows. The release attachment waits for the owner's release tag. This pass adds no code
+that attaches the examples before that tag.

@@ -1,6 +1,6 @@
 ---
 feature: "Firecracker driver"
-status: "pending"
+status: "implemented and verified"
 priority: "high"
 model: "sonnet"
 phase: "MVP"
