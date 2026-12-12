@@ -7315,6 +7315,7 @@ dependencies = [
  "async-process",
  "atspi",
  "blocking",
+ "foundation_context",
  "foundation_inspect",
  "futures-lite",
  "image",
