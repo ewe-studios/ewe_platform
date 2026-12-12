@@ -4,6 +4,8 @@
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
+#[cfg(feature = "native-lan")]
+use std::time::Duration;
 
 use async_trait::async_trait;
 use clap::{Args, Subcommand};
@@ -139,6 +141,9 @@ pub struct CloudflareRegistration {
     /// Private file with the control-plane bearer token. Required without --with-cf-access.
     #[arg(long, required_unless_present = "with_cf_access")]
     token_file: Option<PathBuf>,
+    /// Seconds to wait for the browser sign-in. The default is 180. The range is 1 to 3600.
+    #[arg(long, default_value_t = 180, value_parser = clap::value_parser!(u64).range(1..=3600))]
+    login_timeout: u64,
 }
 
 pub(super) async fn run(ctx: Ctx, args: HostsArgs, limits: SandboxLimits) -> i32 {
@@ -460,6 +465,7 @@ pub async fn register(
                 args.endpoint,
                 args.with_cf_access,
                 args.token_file,
+                args.login_timeout,
                 limits,
             )
             .await
@@ -560,6 +566,7 @@ pub(super) async fn register_cloudflare(
     endpoint: String,
     with_cf_access: bool,
     token_file: Option<PathBuf>,
+    login_timeout: u64,
     limits: SandboxLimits,
 ) -> Result<RegisteredHost, NamedHostError> {
     crate::host_client::https::verify_https_endpoint(&endpoint)?;
@@ -588,7 +595,7 @@ pub(super) async fn register_cloudflare(
         let login = BrowserLogin {
             request_limit: limits.max_error_message,
             request_timeout: limits.rpc_timeout,
-            ..BrowserLogin::default()
+            login_timeout: Duration::from_secs(login_timeout),
         };
         let grant = login
             .start(&ctx, &client, &endpoint)
@@ -609,7 +616,7 @@ pub(super) async fn register_cloudflare(
     }
     #[cfg(not(feature = "native-lan"))]
     {
-        let _ = (ctx, with_cf_access, token_file, limits);
+        let _ = (ctx, with_cf_access, token_file, login_timeout, limits);
         Err(NamedHostError::AccessEnrollmentRequired)
     }
 }
@@ -659,6 +666,7 @@ impl CloudflareRegistration {
             self.endpoint,
             self.with_cf_access,
             self.token_file,
+            self.login_timeout,
             limits,
         )
         .await
