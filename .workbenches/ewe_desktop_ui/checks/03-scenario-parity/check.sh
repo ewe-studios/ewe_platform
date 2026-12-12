@@ -192,16 +192,36 @@ verify_target() (
         return 1
     fi
 
-    local -a scenario_sources=("$source")
-    local included include_path
-    while IFS= read -r included; do
-        include_path="$(dirname -- "$source")/$included"
-        if [[ ! -f "$include_path" || -L "$include_path" ]]; then
-            echo "$include_path: included scenario source is missing or is a symbolic link" >&2
-            return 1
-        fi
-        scenario_sources+=("$include_path")
-    done < <(sed -nE 's/^[[:space:]]*include!\("([[:alnum:]_.-]+\.rs)"\);[[:space:]]*$/\1/p' "$source")
+    local -a scenario_sources=()
+    local scanned=" "
+    collect_sources() {
+        local file=$1 dir line path_attr=""
+        [[ -f "$file" && ! -L "$file" ]] || return 0
+        case "$scanned" in *" $file "*) return 0 ;; esac
+        scanned+="$file "
+        scenario_sources+=("$file")
+        dir=$(dirname -- "$file")
+        while IFS= read -r line; do
+            if [[ $line =~ ^[[:space:]]*#\[path[[:space:]]*=[[:space:]]*\"([^\"]+)\"[[:space:]]*\][[:space:]]*$ ]]; then
+                path_attr=$dir/${BASH_REMATCH[1]}
+                continue
+            fi
+            if [[ $line =~ ^[[:space:]]*include!\(\"([[:alnum:]_.-]+\.rs)\"\)\;[[:space:]]*$ ]]; then
+                collect_sources "$dir/${BASH_REMATCH[1]}"
+            elif [[ $line =~ ^[[:space:]]*(pub(\([a-z]+\))?[[:space:]]+)?mod[[:space:]]+([a-zA-Z_][a-zA-Z_0-9]*)[[:space:]]*\;[[:space:]]*$ ]]; then
+                local name=${BASH_REMATCH[3]}
+                if [[ -n "$path_attr" && -f "$path_attr" ]]; then
+                    collect_sources "$path_attr"
+                elif [[ -f "$dir/$name.rs" ]]; then
+                    collect_sources "$dir/$name.rs"
+                elif [[ -f "$dir/$name/mod.rs" ]]; then
+                    collect_sources "$dir/$name/mod.rs"
+                fi
+            fi
+            path_attr=""
+        done < "$file"
+    }
+    collect_sources "$source"
 
     EXPECTED_RUST_TESTS="$expected" awk '
         BEGIN {
