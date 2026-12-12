@@ -30,6 +30,7 @@
 | 38 | The web greeting exposed serializer and edit races | Story 02 | 2026-12-12 |
 | 39 | The Linux desktop needs explicit frame, layout, and value support | Story 02 | 2026-12-12 |
 | 41 | Recheck accessibility before a macOS window capture | Story 02 | 2026-12-12 |
+| 42 | Select desktop window inspection cases | Story 02 | 2026-12-12 |
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -623,3 +624,11 @@ The previous observer stops the case at this point.
 The observer now checks the same window again within the existing deadline.
 It reads the requested elements again before capture. It sends the input actions only once.
 The correction case passes three repeated runs and the complete greeting suite. [Window capture issue](https://github.com/ewe-studios/ewe_platform/issues/1874)
+
+## 42. Select desktop window inspection cases
+
+The first Linux inspection run starts all six platform cases without the desktop application and server paths.
+The two desktop cases stop before launch. Four mobile cases stop because their device reports are absent.
+Build the matching Hello application and server. Set `FOUNDATION_INSPECT_GPUI_APP` and `FOUNDATION_INSPECT_HELLO_SERVER` to their paths.
+Select `window::gpui::` to run the two desktop cases.
+Both cases pass on X11, Wayland, and the Windows console.

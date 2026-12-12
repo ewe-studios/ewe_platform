@@ -49,34 +49,45 @@ The observer reads fresh measurements from the same native window when the acces
 The greeting captures are in `.artefacts/greeting/captures/mac-desktop/`.
 The failure report identifies the affected window and process. [Window capture issue](https://github.com/ewe-studios/ewe_platform/issues/1874)
 
-### Linux desktop evidence
+### Linux and Windows desktop evidence
 
-The Dark Tower checkout is `feature/greeting-acceptance`, commit `af1b31251`.
-The tooling used the checkout target and the normal Cargo home.
+Dark Tower runs both desktop suites from the source archive for commit `7cb8fc58c`.
+The archive digest is `bfa6231f3220ed75cc7aec7141687a06c86df0a5106301274767ed276735f9d0` (Secure Hash Algorithm 256).
+Commit `a941da3bc` changes the macOS observer and the workbench records.
+The Linux and Windows source stays the same.
 
-| Session | Command | Result |
-| --- | --- | --- |
-| X11 | `bash ci/run-desktop-linux.sh x11 cargo test --locked -p foundation_ui_native --profile uat --test desktop_greeting_spec --features desktop-test,greeting-desktop-only -- --test-threads=1` | 4 passed |
-| Wayland | `bash ci/run-desktop-linux.sh wayland cargo test ...` | 4 passed |
+| Host | Greeting cases | Window inspection cases | Greeting time | Inspection time |
+| --- | ---: | ---: | ---: | ---: |
+| Linux X11 | 4 of 4 | 2 of 2 | 5.91 seconds | 1.40 seconds |
+| Linux Wayland | 4 of 4 | 2 of 2 | 7.85 seconds | 1.55 seconds |
+| Windows Server 2022 | 4 of 4 | 2 of 2 | 9.19 seconds | 1.52 seconds |
 
-The X11 captures are in `.artefacts/greeting/captures/tower-x11-final` on this worktree.
-The Wayland captures are in `.artefacts/greeting/captures/tower-wayland-final`.
-The run logs are `.artefacts/greeting/greeting-linux-x11-final3.log` and `.artefacts/greeting/greeting-linux-wayland-final.log`.
+The greeting cases use the keyboard and observe the field, border, and greeting.
+The two desktop inspection cases use the same selected window before and after a server update.
 
-### Windows desktop evidence
+Run these commands from the Linux source directory.
+Set `display` to `x11` or `wayland`.
 
-The Windows Server 2022 guest runs from the Dark Tower image `ewestudios/ewe-platform-ci-windows@sha256:1530b43300538eb400742162ac86bbcb07446f5ef5c2bde9f7c2ae9f307af528`.
-The source is commit `8f1385276` plus the observer fixes in this change.
-The archive SHA-256 is `8f8d4fdf84dfe1e9d0003df43a305c4dccb229ddf9032ced3716514e8f8d87fe`.
-The test runs in the interactive console session, not the SSH service session.
+```bash
+features=desktop-test,greeting-desktop-only,window-inspection-tests,hello-server
+cargo build --locked --profile uat -p foundation_ui_native --features desktop-test,hello-server \
+  --bin hello-demo-server --bin foundation-desktop-hello
+export FOUNDATION_INSPECT_GPUI_APP="$PWD/target/uat/foundation-desktop-hello"
+export FOUNDATION_INSPECT_HELLO_SERVER="$PWD/target/uat/hello-demo-server"
+bash ci/run-desktop-linux.sh "$display" cargo test --locked --profile uat -p foundation_ui_native \
+  --features "$features" --test desktop_greeting_spec -- --test-threads=1 --nocapture
+bash ci/run-desktop-linux.sh "$display" cargo test --locked --profile uat -p foundation_ui_native \
+  --features "$features" --test inspection_spec -- window::gpui:: --test-threads=1 --nocapture
+```
 
-| Run | Result |
-| --- | --- |
-| `desktop_greeting_spec.exe --test-threads=1 --nocapture` | 4 passed |
+The Windows guest uses the image `ewestudios/ewe-platform-ci-windows@sha256:1530b43300538eb400742162ac86bbcb07446f5ef5c2ae9f307af528`.
+Cargo builds the same two test targets with the same features.
+The Windows console runs the resulting executables with the same test arguments.
+Both inspection variables point to the matching Windows executables.
 
-The captures are in `.artefacts/greeting/captures/tower-windows`.
-The run log is `.artefacts/greeting/greeting-windows-run.log`.
-The greeting capture shows `Sam` and `hello stranger, Sam`.
+The six logs and corresponding captures are under `.artefacts/greeting/dark-tower-7cb8fc58c/`.
+The Linux log names start with `x11-` or `wayland-`.
+The Windows logs are `windows/desktop_greeting_spec.log` and `windows/inspection_spec.log`.
 
 The cross-host run still needs results for web, iPhone, Android, and scenario parity.
 A stuck Cargo process on the shared package cache stopped the Mac build.
