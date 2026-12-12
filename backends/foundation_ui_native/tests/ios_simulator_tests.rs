@@ -70,3 +70,42 @@ async fn observation_failure_stops_the_simulator_process() {
         .contains("observation failed"));
     assert!(stopped.load(Ordering::Acquire));
 }
+
+#[cfg(all(feature = "test-infrastructure", target_os = "macos"))]
+#[foundation_core::valtron::valtron_test]
+async fn simulator_mailbox_reports_invalid_observations_and_returns_typed_values() {
+    use foundation_netio::{default_http_client, PreparedRequestBuilder};
+    use foundation_ui_native::test_infrastructure::ios::Mailbox;
+
+    let host = Ctx::host();
+    foundation_core::env::install(&host, foundation_core::env::system).unwrap();
+    let stopped = Arc::new(AtomicBool::new(false));
+    host.store(TaskEnv {
+        process: Arc::new(SimulatorProcess { stopped }),
+        output: TaskEnv::native(&host).output,
+        cancellation: Cancellation::new(),
+    });
+    let simulator = Simulator::new(TaskContext::new(host), "platform=iOS Simulator,id=test");
+    let mailbox = Mailbox::<String>::default();
+    let address = mailbox.address();
+    let mut session = mailbox.start(simulator, ProcessCommand::new("simulator-test"));
+    let result = futures_lite::future::zip(session.request("measure"), async {
+        let client = default_http_client();
+        for (path, expected) in [
+            ("/unknown", 404),
+            ("/observed-invalid", 400),
+            ("/observed-test/zz", 400),
+            ("/next", 200),
+            ("/observed-test/226f6b22", 200),
+            ("/finished", 200),
+        ] {
+            let request = PreparedRequestBuilder::get(&format!("{address}{path}"))
+                .unwrap()
+                .build();
+            let reply = client.send_async(request).await.unwrap();
+            assert_eq!(reply.get_status().into_usize(), expected);
+        }
+    })
+    .await;
+    assert_eq!(result.0.unwrap(), "ok");
+}

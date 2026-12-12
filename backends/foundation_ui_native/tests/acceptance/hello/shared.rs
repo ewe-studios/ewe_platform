@@ -8,7 +8,7 @@ use foundation_ui_native::{NativeCore, NativePlatform};
 
 use foundation_ui_native::test_infrastructure::{ServerStub, APP_ASSET_PREFIX};
 
-use crate::app::{application, web::document as web};
+use super::app::{application, web::document as web};
 
 pub(super) async fn embedded_frame(platform: NativePlatform) -> Vec<u8> {
     let (ctx, actions) = application::action_registry("hello", application::IndexSource::Embedded);

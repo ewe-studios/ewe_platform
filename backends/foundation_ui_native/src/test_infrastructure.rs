@@ -7,6 +7,9 @@
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 pub mod desktop;
 
+#[cfg(all(feature = "tasks", target_os = "macos"))]
+pub mod ios;
+
 mod remote;
 pub use remote::{IndexRepresentation, RemoteApplication, RemoteFixture, RemoteObservation};
 

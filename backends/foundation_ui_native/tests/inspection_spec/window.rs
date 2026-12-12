@@ -1,6 +1,6 @@
 use std::{
     env, fs,
-    io::{self, BufRead, BufReader, Write},
+    io::{BufRead, BufReader, Write},
     path::PathBuf,
     process::{Child, Command, Stdio},
 };
@@ -14,7 +14,6 @@ use foundation_inspect::{
     shared::{evaluate, RuleSettings, Status},
     window::{CaptureScope, CoordinateSpace, Fact, Unavailable, WindowFacts, WindowSource},
 };
-use foundation_mobile::inspection::Device;
 
 struct Example {
     element: &'static str,
@@ -122,8 +121,6 @@ where
 }
 
 struct Desktop;
-struct Android;
-struct Ios;
 
 macro_rules! fixture {
     ($driver:ident) => {
@@ -144,8 +141,9 @@ macro_rules! fixture {
 }
 
 fixture!(Desktop);
-fixture!(Android);
-fixture!(Ios);
+mod mobile;
+#[cfg(not(feature = "hello-desktop-only"))]
+use mobile::{Android, Ios};
 
 impl WindowEvidence for Desktop {
     fn example(&self) -> Example {
@@ -160,7 +158,7 @@ impl WindowEvidence for Desktop {
 
     fn read_before_and_after(&mut self, example: &Example) -> [WindowFacts; 2] {
         let app = env::var_os("FOUNDATION_INSPECT_GPUI_APP")
-            .expect("Set FOUNDATION_INSPECT_GPUI_APP to the built desktop Hello application");
+            .unwrap_or_else(|| env!("CARGO_BIN_EXE_foundation-desktop-hello").into());
         let (mut server, endpoint) = HelloServer::start();
         let mut command = Command::new(app);
         command.args(["--server", &endpoint]);
@@ -216,7 +214,7 @@ struct HelloServer(Child);
 impl HelloServer {
     fn start() -> (Self, String) {
         let executable = env::var_os("FOUNDATION_INSPECT_HELLO_SERVER")
-            .expect("Set FOUNDATION_INSPECT_HELLO_SERVER to the built Hello server");
+            .unwrap_or_else(|| env!("CARGO_BIN_EXE_hello-demo-server").into());
         let mut server = Self(
             Command::new(executable)
                 .args(["127.0.0.1:0", "--interactive"])
@@ -256,66 +254,14 @@ impl Drop for HelloServer {
     }
 }
 
-impl WindowEvidence for Android {
-    fn example(&self) -> Example {
-        Example {
-            element: "greeting",
-            before: "hello",
-            after: "hello after refresh",
-            source: WindowSource::Android,
-            scope: CaptureScope::FullDisplay,
-        }
-    }
-
-    fn read_before_and_after(&mut self, example: &Example) -> [WindowFacts; 2] {
-        read_device_reports(
-            Device::Android,
-            "android-inspection/kotlin",
-            example.element,
-        )
-    }
-}
-
-impl WindowEvidence for Ios {
-    fn example(&self) -> Example {
-        Example {
-            element: "shared-hello",
-            before: "hello from the server",
-            after: "hello from the live stream",
-            source: WindowSource::Ios,
-            scope: CaptureScope::SelectedWindow,
-        }
-    }
-
-    fn read_before_and_after(&mut self, example: &Example) -> [WindowFacts; 2] {
-        read_device_reports(Device::Ios, "ios-inspection", example.element)
-    }
-}
-
 fn artifact_path(directory: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../.artefacts")
         .join(directory)
 }
 
-fn read_device_reports(device: Device, directory: &str, element: &str) -> [WindowFacts; 2] {
-    let path = artifact_path(directory);
-    ["before", "after"].map(|phase| {
-        let report = fs::File::open(path.join(format!("{phase}.json")))
-            .expect("Collect the device window report before running this specification");
-        let mut capture = fs::File::open(path.join(format!("{phase}.png")))
-            .expect("Collect the device image before running this specification");
-        device
-            .read_window(
-                "hello",
-                &[element],
-                io::BufReader::new(report),
-                Some(&mut capture),
-            )
-            .expect("Decode the window report and image")
-    })
-}
-
 window_tests!(gpui, Desktop);
+#[cfg(not(feature = "hello-desktop-only"))]
 window_tests!(android, Android);
+#[cfg(not(feature = "hello-desktop-only"))]
 window_tests!(ios, Ios);

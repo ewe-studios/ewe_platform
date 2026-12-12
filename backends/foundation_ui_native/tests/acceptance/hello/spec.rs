@@ -31,10 +31,12 @@ where
     }
 }
 
+#[cfg(not(feature = "hello-desktop-only"))]
 pub(crate) struct SharedHelloSpec<'a, F: AsyncFixture> {
     fixture: &'a mut F,
 }
 
+#[cfg(not(feature = "hello-desktop-only"))]
 #[specification(tests = shared_hello_cases, async_fixture)]
 impl<'a, F> SharedHelloSpec<'a, F>
 where
@@ -92,28 +94,5 @@ where
 
 pub(crate) use desktop_hello_cases;
 pub(crate) use server_hello_cases;
+#[cfg(not(feature = "hello-desktop-only"))]
 pub(crate) use shared_hello_cases;
-
-macro_rules! hello_cases {
-    (desktop, $fixture:ty) => {
-        $crate::spec::desktop_hello_cases!(desktop, $fixture);
-    };
-    (web, $fixture:ty) => {
-        $crate::spec::shared_hello_cases!(web, $fixture);
-    };
-    (ios, $fixture:ty) => {
-        $crate::spec::shared_hello_cases!(ios, $fixture);
-    };
-    (android, $fixture:ty) => {
-        $crate::spec::shared_hello_cases!(android, $fixture);
-    };
-}
-
-macro_rules! server_cases {
-    ($module:ident, $fixture:ty) => {
-        $crate::spec::server_hello_cases!($module, $fixture);
-    };
-}
-
-pub(crate) use hello_cases;
-pub(crate) use server_cases;

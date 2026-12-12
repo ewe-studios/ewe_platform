@@ -4,6 +4,7 @@
 
 | ID | Topic | Unit | Date |
 | --- | --- | --- | --- |
+| 44 | Register desktop checks without mobile report files | Stories 01 and 02 | 2026-12-12 |
 | 43 | Cargo selects the greeting hosts by feature | Story 02 | 2026-12-12 |
 | 01 | Scenario parity accepted Python in a Rust workbench | Specification checks | 2026-12-08 |
 | 02 | Fixed acceptance paths became stale | Specification checks | 2026-12-08 |
@@ -640,3 +641,22 @@ The two desktop cases stop before launch. Four mobile cases stop because their d
 Build the matching Hello application and server. Set `FOUNDATION_INSPECT_GPUI_APP` and `FOUNDATION_INSPECT_HELLO_SERVER` to their paths.
 Select `window::gpui::` to run the two desktop cases.
 Both cases pass on X11, Wayland, and the Windows console.
+
+## 44. Register desktop checks without mobile report files
+
+The full Hello suite needs four hosts. Its desktop job needs two cases and a visible window.
+The `hello-desktop-only` feature selects the desktop cases in the same Cargo target.
+The desktop inspection job uses this feature with `window-inspection-tests`.
+Cargo supplies the Hello application and server paths. An explicit path overrides the Cargo path.
+The Linux inspection module adds five window checks when Cargo builds the desktop application.
+The full inspection target still accepts the Android and iOS reports.
+
+A standalone Cargo binary resolves a module from its entry file directory.
+Put each native entry file beside the shared application modules.
+The host tests and the binaries then use the same application sources through normal module declarations.
+
+Cargo needs an explicit `--test` argument for these acceptance targets.
+An unfiltered crate test build includes the general integration target and omits the acceptance targets.
+Check full names when selecting host tests. The shared Hello method name includes the names of all three hosts.
+Use full test names with `--exact` for the two Chromium cases.
+Run the desktop acceptance tests in an isolated display session because Greeting sends native input.

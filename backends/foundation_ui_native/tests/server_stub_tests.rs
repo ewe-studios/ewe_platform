@@ -399,7 +399,7 @@ async fn held_view_sends_headers_before_releasing_the_body() {
         .expect("build the held view request")
         .build();
     let client = default_http_client();
-    let mut response = foundation_context::timer::with_timeout(
+    let response = foundation_context::timer::with_timeout(
         client.send_async(request),
         Duration::from_secs(3),
         &ctx,
@@ -456,4 +456,46 @@ fn assert_response(entry: &Exchange, path: &str, status: usize, body: &[u8]) {
     };
     assert_eq!(response.get_status().into_usize(), status);
     assert_eq!(response.get_body_ref().as_ref(), body);
+}
+
+#[cfg(feature = "desktop")]
+#[valtron_test]
+async fn desktop_action_transport_rejects_invalid_and_multiple_reply_frames() {
+    use foundation_ui_native::{desktop::HttpActionTransport, HostTransport};
+    use foundation_ui_runtime::network::client_hello;
+    use foundation_ui_wire::{writer::ClientCaps, Platform, WireLimits};
+
+    let ctx = Ctx::host();
+    foundation_core::env::install(&ctx, foundation_core::env::system).unwrap();
+    let mut stub = ServerStub::start(ctx, None).unwrap();
+    let hello = client_hello(&ClientCaps::native_current(Platform::Desktop));
+    let framed = [
+        u32::try_from(hello.len()).unwrap().to_le_bytes().as_slice(),
+        &hello,
+    ]
+    .concat();
+    let transport = HttpActionTransport::new(
+        format!("{}/app/exchange", stub.endpoint()),
+        default_http_client(),
+        WireLimits::default(),
+    );
+    assert!(transport.send(vec![0]).await.is_err());
+    assert!(transport.send(hello.clone()).await.is_err());
+    for (reply, valid) in [
+        (Vec::new(), false),
+        (framed.clone(), true),
+        ([framed.clone(), framed].concat(), false),
+    ] {
+        let mut prepared = PreparedResponse::asset("exchange", "application/primal-frame", reply);
+        prepared.method = SimpleMethod::POST;
+        prepared.path = SimpleUrl::url_only("/app/exchange");
+        stub.prepare(prepared).await.unwrap();
+        let result = transport.send(hello.clone()).await;
+        if valid {
+            assert_eq!(result.unwrap(), Some(hello.clone()));
+        } else {
+            assert!(result.is_err());
+        }
+    }
+    stub.shutdown().await.unwrap();
 }

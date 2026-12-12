@@ -1,12 +1,13 @@
+#![cfg(not(feature = "hello-desktop-only"))]
 #![cfg(target_os = "macos")]
 
 //! The Hello iOS host cases.
 
-use crate::infra::drivers::ios::{IosDriver, RemoteIosDriver};
 use crate::hosts::{HostFixture, ServerHelloFixture};
-use crate::spec::{hello_cases, server_cases};
+use crate::infra::drivers::ios::{IosDriver, RemoteIosDriver};
+use crate::spec::{server_hello_cases, shared_hello_cases};
+use crate::spec::{valtron, ServerHelloSpec, SharedHelloSpec};
 use ewe_specs::AsyncFixture;
-use crate::spec::{valtron, DesktopHelloSpec, ServerHelloSpec, SharedHelloSpec};
 
 impl Default for IosDriver {
     fn default() -> Self {
@@ -17,5 +18,5 @@ impl Default for IosDriver {
 type IosHelloFixture = HostFixture<IosDriver>;
 type CombinedIosFixture = ServerHelloFixture<RemoteIosDriver>;
 
-hello_cases!(ios, IosHelloFixture);
-server_cases!(ios_example, CombinedIosFixture);
+shared_hello_cases!(ios, IosHelloFixture);
+server_hello_cases!(ios_example, CombinedIosFixture);

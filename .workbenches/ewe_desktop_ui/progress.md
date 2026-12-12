@@ -23,6 +23,44 @@ The captures are in `.artefacts/greeting/module-captures/`.
 The complete workbench document check finds five old runtime links.
 [Issue 2103](https://github.com/ewe-studios/ewe_platform/issues/2103) tracks the repair.
 
+## Hello and greeting test refactoring
+
+The Hello suite uses one Cargo test target, `hello_spec`. Its four host files use standard Rust module declarations.
+The `hello-desktop-only` feature selects its two desktop cases. The complete suite registers eight cases.
+The desktop job also runs the inspection target. Linux adds five checks for the desktop window.
+
+The browser library measures a named form and checks the requested scripts.
+The desktop transport reads one bounded action frame from the response stream.
+The Android and iOS fixtures use shared session, input, measurement, and capture helpers.
+The Gradle driver supplies the path to the Android library.
+
+### Refactor verification
+
+The full Hello harness lists all eight names in the feature document.
+The desktop harness lists both Hello cases and all four Greeting cases.
+The Hello server case observes the startup image and the update in the same open window.
+The combined native integration target passes all 63 cases.
+
+| Session | Hello | Greeting | Window inspection |
+| --- | ---: | ---: | ---: |
+| Dark Tower Linux X11 | 2 of 2 | 4 of 4 | 7 of 7 |
+| Dark Tower Linux Wayland | 2 of 2 | 4 of 4 | 7 of 7 |
+| Dark Tower Windows console | 2 of 2 | 4 of 4 | 2 of 2 |
+| Local macOS desktop | 2 of 2 | 2 of 4 before the run stops | 2 of 2 |
+
+The five additional Linux cases cover window selection, named text, bounds, capture, and a sampled color.
+Headless Chromium passes both Hello cases and all four Greeting cases.
+The Android fixture crates pass a Rust check for the 64-bit Arm Android target.
+The Swift observation package type-checks against the iOS simulator software development kit (SDK).
+The local Greeting run stops when the owner requests a pause on tests that use the keyboard and pointer.
+The two unverified macOS cases submit an empty input and submit the entered value.
+The complete Hello scenario check still requires both live mobile hosts.
+
+The desktop sessions on Dark Tower use one source archive.
+Its Secure Hash Algorithm 256 (SHA-256) digest is `94d363a0ee03adf15d9d99d9d8d5bab9ce44ec661b31f85ab9d1560d20e0185e`.
+The logs and captures are in `.artefacts/hello/extraction/worker-tower/`.
+The local logs use the prefix `.artefacts/hello/extraction/refactor-worker-`.
+
 ## Greeting acceptance
 
 The greeting feature has one Cargo target, `greeting_spec`, in `foundation_ui_native`.

@@ -1,6 +1,8 @@
 #![cfg(feature = "inspection")]
 
-use foundation_mobile::inspection::{classify_color, sample_png_pixel};
+use foundation_mobile::inspection::{
+    classify_border_color, classify_color, sample_left_border, sample_png_pixel,
+};
 use image::{ImageFormat, Rgb, RgbImage};
 use std::io::Cursor;
 
@@ -22,6 +24,18 @@ fn samples_a_pixel_from_a_png_capture() {
         sample_png_pixel(&bytes, 1, 2).expect("sample the pixel"),
         [10, 20, 30]
     );
+    assert_eq!(
+        sample_left_border(&bytes, [0, 0, 4, 4], 1).unwrap(),
+        [10, 20, 30]
+    );
+    for (bounds, inset) in [
+        ([0, 0, 4, 4], 4),
+        ([-5, 0, 4, 4], 0),
+        ([0, 2, 4, 2], 0),
+        ([0, 0, 4, 4], u32::MAX),
+    ] {
+        assert!(sample_left_border(&bytes, bounds, inset).is_err());
+    }
     assert!(sample_png_pixel(&bytes, 4, 2).is_err());
 }
 
@@ -40,4 +54,15 @@ fn classifies_colors_with_the_supplied_tolerance() {
         Some(Border::Neutral)
     );
     assert_eq!(classify_color([0, 0, 0], &expected, 32), None);
+}
+
+#[test]
+fn default_border_tolerance_includes_32_levels_in_each_channel() {
+    let choices = [(Border::Neutral, [128, 128, 128])];
+    for sample in u8::MIN..=u8::MAX {
+        let expected = (sample.abs_diff(128) <= 32).then_some(Border::Neutral);
+        for pixel in [[sample, 128, 128], [128, sample, 128], [128, 128, sample]] {
+            assert_eq!(classify_border_color(pixel, &choices), expected);
+        }
+    }
 }

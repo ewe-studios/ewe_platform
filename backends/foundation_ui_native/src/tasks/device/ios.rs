@@ -216,17 +216,7 @@ pub fn export_attachment(
     result: &Path,
     filter: &str,
 ) -> Result<PathBuf, TaskError> {
-    let status = Command::new("xcrun")
-        .args(["xcresulttool", "export", "attachments", "--path"])
-        .arg(result)
-        .arg("--output-path")
-        .arg(directory)
-        .args(["--filter", filter])
-        .status()
-        .map_err(TaskError::operation)?;
-    if !status.success() {
-        return Err(TaskError::operation("Xcode did not export the observation"));
-    }
+    export_attachments(directory, result, filter, None)?;
     let mut exported = Vec::new();
     for entry in fs::read_dir(directory).map_err(TaskError::operation)? {
         let path = entry.map_err(TaskError::operation)?.path();
@@ -240,4 +230,33 @@ pub fn export_attachment(
         )));
     };
     Ok(observation.clone())
+}
+
+/// Export matching XCTest attachments to a directory.
+///
+/// # Errors
+/// Returns a directory or tool error.
+pub fn export_attachments(
+    directory: &Path,
+    result: &Path,
+    filter: &str,
+    developer_directory: Option<&Path>,
+) -> TaskResult {
+    fs::create_dir_all(directory).map_err(TaskError::operation)?;
+    let mut command = Command::new("xcrun");
+    if let Some(directory) = developer_directory {
+        command.env("DEVELOPER_DIR", directory);
+    }
+    let status = command
+        .args(["xcresulttool", "export", "attachments", "--path"])
+        .arg(result)
+        .arg("--output-path")
+        .arg(directory)
+        .args(["--filter", filter])
+        .status()
+        .map_err(TaskError::operation)?;
+    if !status.success() {
+        return Err(TaskError::operation("Xcode did not export the observation"));
+    }
+    Ok(())
 }

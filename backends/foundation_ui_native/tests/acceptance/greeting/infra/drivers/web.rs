@@ -1,10 +1,8 @@
 //! Observe the greeting form through the production runtime in Chromium.
 
-use std::{
-    path::Path,
-    time::{Duration, Instant},
-};
+use std::{path::Path, time::Duration};
 
+use foundation_browser::web::{self, Runtime};
 use foundation_browser::{BrowserDriver, BrowserError, LaunchConfig, Page};
 use foundation_context::Ctx;
 use foundation_ui_native::test_infrastructure::ServerStub;
@@ -40,7 +38,7 @@ impl PrepareGreeting for BrowserGreetingDriver {
 }
 
 fn try_launch_browser() -> Result<BrowserDriver<'static>, BrowserError> {
-    BrowserDriver::launch(LaunchConfig::default().ctx(Ctx::host()))
+    BrowserDriver::launch(LaunchConfig::default().ctx(foundation_core::env::host()))
 }
 
 enum Command {
@@ -71,12 +69,12 @@ impl GreetingProtocol for BrowserGreetingDriver {
             .expect("start the fixture server");
         let production = std::env::var_os("EWE_GREETING_PRODUCTION_RUNTIME").is_some();
         let runtime = if production {
-            "bundle.js"
+            Runtime::Production
         } else {
-            "bundle.tools.js"
+            Runtime::Tools
         };
-        app::server::register_index(&server, runtime);
-        app::server::register_assets(&server, runtime).await;
+        app::server::register_index(&server, runtime.file());
+        app::server::register_assets(&server, runtime.file()).await;
         let (_, actions) = app::application::action_registry();
         server
             .register_actions(actions)
@@ -95,7 +93,7 @@ impl GreetingProtocol for BrowserGreetingDriver {
             let captures = captures.as_deref();
             page.goto(&format!("{endpoint}/"))
                 .expect("open the greeting page");
-            wait_for_app(&page, runtime);
+            web::wait_for_application(&page, runtime).expect("wait for the requested runtime");
             let observation = observe(&page);
             capture(&page, captures, "open");
             replies
@@ -104,22 +102,29 @@ impl GreetingProtocol for BrowserGreetingDriver {
             while let Ok(command) = command_queue.recv_blocking() {
                 let (phase, observation) = match command {
                     Command::Submit => {
-                        page.locator("#submit-button")
+                        page.form("#greeting-form")
+                            .control("#submit-button")
                             .click()
                             .expect("click the submit button");
                         ("empty", wait_for_border(&page, BorderState::Error))
                     }
                     Command::Enter(text) => {
-                        page.locator("#name-input")
+                        page.form("#greeting-form")
+                            .control("#name-input")
                             .fill(&text)
                             .expect("enter the name with the keyboard");
                         let observation = wait_for_value(&page, &text);
                         // Let the last edit reply clear before the next submit.
-                        std::thread::sleep(Duration::from_millis(250));
+                        assert!(
+                            page.wait_for_reactive(250, 10_000)
+                                .expect("observe the final edit"),
+                            "the final edit must settle"
+                        );
                         ("value", observation)
                     }
                     Command::SubmitValue => {
-                        page.locator("#submit-button")
+                        page.form("#greeting-form")
+                            .control("#submit-button")
                             .click()
                             .expect("submit the entered value");
                         ("greeting", wait_for_greeting(&page))
@@ -227,148 +232,66 @@ fn capture(page: &Page<'_>, directory: Option<&Path>, phase: &str) {
         .expect("save the greeting browser capture");
 }
 
-fn wait_for_app(page: &Page<'_>, runtime: &str) {
-    if let Err(error) = page
-        .locator("#application[data-ready=true]")
-        .expect()
-        .timeout(Duration::from_secs(20))
-        .to_be_visible()
-    {
-        let detail = page
-            .eval(
-                "JSON.stringify({ \
-                 ready: document.querySelector('#application')?.dataset?.ready ?? null, \
-                 errors: globalThis.__greetingErrors ?? [], \
-                 text: document.body.innerText.slice(0, 300) })",
-            )
-            .ok()
-            .and_then(|value| value.as_str().map(str::to_owned))
-            .unwrap_or_default();
-        panic!("wait for the browser runtime to attach: {error}: {detail}");
-    }
-    let runtime_requests = page
-        .eval("performance.getEntriesByType('resource').map(entry => new URL(entry.name).pathname).filter(path => path.endsWith('.js')).sort()")
-        .expect("read the browser script requests");
-    assert_eq!(
-        runtime_requests,
-        serde_json::json!([format!("/app/{runtime}")]),
-        "Request exactly one runtime script",
-    );
-}
-
 fn observe(page: &Page<'_>) -> FormObservation {
-    page.locator("#name-input")
-        .expect()
-        .to_be_visible()
-        .expect("see the text input");
-    page.locator("#submit-button")
-        .expect()
-        .to_be_visible()
-        .expect("see the submit button");
-    let measured = page
-        .observe_elements(&["#name-input", "#submit-button"])
-        .expect("measure the form");
-    let mut elements = measured.elements.into_iter();
-    let field = elements.next().flatten().expect("measure the text input");
-    let button = elements
-        .next()
-        .flatten()
-        .expect("measure the submit button");
-    let value = page
-        .eval("document.querySelector('#name-input').value")
-        .expect("read the text input value")
-        .as_str()
-        .unwrap_or_default()
-        .to_owned();
-    let greeting = greeting_text(page);
+    let form = page
+        .form("#greeting-form")
+        .observe("#name-input", "#submit-button")
+        .expect("measure the greeting form");
+    let border = form
+        .classify_border(&[
+            (BorderState::Error, "rgb(186, 26, 26)"),
+            (BorderState::Neutral, "rgb(119, 105, 133)"),
+        ])
+        .expect("classify the greeting field border");
     FormObservation {
-        value,
-        field_bottom: field.bounds.y + field.bounds.height,
-        button_top: button.bounds.y,
-        border: border(page),
-        greeting,
+        value: form.value,
+        field_bottom: form.field_bottom,
+        button_top: form.button_top,
+        border,
+        greeting: web::visible_text(page, "#greeting-text").expect("observe the greeting text"),
     }
-}
-
-fn border(page: &Page<'_>) -> BorderState {
-    let color = page
-        .eval("getComputedStyle(document.querySelector('#name-input')).borderTopColor")
-        .expect("read the field border")
-        .as_str()
-        .unwrap_or_default()
-        .to_owned();
-    if color == "rgb(186, 26, 26)" {
-        BorderState::Error
-    } else {
-        BorderState::Neutral
-    }
-}
-
-fn greeting_text(page: &Page<'_>) -> Option<String> {
-    page.eval(
-        "(() => { const el = document.querySelector('#greeting-text'); \
-         return el && el.getClientRects().length ? el.textContent : null; })()",
-    )
-    .ok()
-    .and_then(|value| value.as_str().map(str::to_owned))
 }
 
 fn wait_for_border(page: &Page<'_>, expected: BorderState) -> FormObservation {
-    wait_until(page, "the field border", |page| {
-        (border(page) == expected).then(|| observe(page))
-    })
+    wait_until(page, "the field border", |form| form.border == expected)
 }
 
 fn wait_for_value(page: &Page<'_>, value: &str) -> FormObservation {
-    wait_until(page, "the entered value", |page| {
-        let observed = observe(page);
-        (observed.value == value && observed.border == BorderState::Neutral).then_some(observed)
+    wait_until(page, "the entered value", |form| {
+        form.value == value && form.border == BorderState::Neutral
     })
 }
 
 fn wait_for_greeting(page: &Page<'_>) -> FormObservation {
-    wait_until(page, "the greeting modal", |page| {
-        greeting_text(page).map(|greeting| FormObservation {
-            value: String::new(),
-            field_bottom: 0.0,
-            button_top: 0.0,
-            border: BorderState::Neutral,
-            greeting: Some(greeting),
-        })
-    })
+    let greeting = foundation_core::valtron::block_on_future_scoped(page.wait_for_observation(
+        "the greeting modal",
+        Duration::from_secs(10),
+        Duration::from_millis(50),
+        || web::visible_text(page, "#greeting-text"),
+    ))
+    .expect("observe the greeting modal");
+    FormObservation {
+        value: String::new(),
+        field_bottom: 0.0,
+        button_top: 0.0,
+        border: BorderState::Neutral,
+        greeting: Some(greeting),
+    }
 }
 
 fn wait_until(
     page: &Page<'_>,
     what: &str,
-    mut check: impl FnMut(&Page<'_>) -> Option<FormObservation>,
+    accept: impl Fn(&FormObservation) -> bool,
 ) -> FormObservation {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
-        if let Some(observed) = check(page) {
-            return observed;
-        }
-        if Instant::now() >= deadline {
-            let detail = page
-                .eval(
-                    "JSON.stringify((() => { \
-                     const input = document.querySelector('#name-input'); \
-                     const button = document.querySelector('#submit-button'); \
-                     return { \
-                       input: input && { value: input.value, classes: input.className, \
-                         change: input.getAttribute('primal:onchange'), \
-                         submit: input.getAttribute('primal:onsubmit'), \
-                         border: getComputedStyle(input).borderTopColor }, \
-                       button: button && { classes: button.className }, \
-                       errors: globalThis.__greetingErrors ?? [], \
-                       text: document.body.innerText.slice(0, 200) }; \
-                     })())",
-                )
-                .ok()
-                .and_then(|value| value.as_str().map(str::to_owned))
-                .unwrap_or_default();
-            panic!("The host did not show {what} before the deadline: {detail}");
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    }
+    foundation_core::valtron::block_on_future_scoped(page.wait_for_observation(
+        what,
+        Duration::from_secs(10),
+        Duration::from_millis(50),
+        || {
+            let form = observe(page);
+            Ok(accept(&form).then_some(form))
+        },
+    ))
+    .expect("observe the greeting form before the deadline")
 }

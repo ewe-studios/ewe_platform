@@ -32,6 +32,11 @@ Both paths use the same selected device and generic screen support.
 `EweTheme.fromAsset` reads a theme from an Android asset path.
 It delegates to `fromManifest` and reports missing files or invalid JSON to its caller.
 
+Use `ApplicationSession::tap_named` to tap a named control at its center.
+Use `ApplicationSession::wait_for_capture` to read the named controls and a screenshot.
+Supply a measurement function and a timeout. The function returns a value when the observation meets the condition.
+Use `build_apk_with` to pass the Android library location to a Gradle fixture.
+
 ## Build Swift sources from Cargo
 
 Enable the `tasks` feature on a Cargo build dependency on `foundation_ui_native`.
@@ -163,8 +168,8 @@ Windows uses PowerShell and User Interface (UI) Automation.
 Run the desktop Hello examples in a visible session:
 
 ```sh
-cargo test -p foundation_ui_native --features desktop-test,hello-server \
-  --test desktop_hello_spec -- --test-threads=1
+cargo test -p foundation_ui_native --features hello-desktop-only \
+  --test hello_spec -- --test-threads=1
 ```
 
 Each case checks its captures. Set `EWE_DESKTOP_HELLO_SCREENSHOT` to keep the embedded capture

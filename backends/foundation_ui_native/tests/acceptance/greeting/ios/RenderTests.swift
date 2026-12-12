@@ -1,3 +1,4 @@
+import EweIOSObservations
 import Foundation
 import XCTest
 
@@ -27,32 +28,22 @@ final class RenderTests: XCTestCase {
     app.launchEnvironment["EWE_GREETING_SERVER"] = server
     app.launch()
     try await waitForForm(app)
-    while true {
-      let command = try await request("next", mailbox: mailbox)
+    try await TestMailbox(address: mailbox).run(interval: .milliseconds(100)) { command in
       switch command {
-      case "wait":
-        try await Task.sleep(for: .milliseconds(100))
       case "open":
-        capture(app, phase: "open")
-        try await publish(try observe(app), phase: "open", mailbox: mailbox)
+        self.capture(app, phase: "open")
+        return ("open", try self.observe(app))
       case "submit-empty":
-        try submit(app)
-        try await publish(
-          try await waitForBorder(app, .error), phase: "empty", mailbox: mailbox)
+        try self.submit(app)
+        return ("empty", try await self.waitFor(app) { $0.border == Border.error.rawValue })
       case let value where value.hasPrefix("enter:"):
-        let text = try decode(String(value.dropFirst("enter:".count)))
-        try enter(app, text)
-        try await publish(
-          try await waitForValue(app, text), phase: "value", mailbox: mailbox)
+        let text = try self.decode(String(value.dropFirst("enter:".count)))
+        try self.enter(app, text)
+        return ("value", try await self.waitFor(app) { $0.value == text && $0.border == Border.neutral.rawValue })
       case "submit-value":
-        try submit(app)
-        try await publish(
-          try await waitForGreeting(app), phase: "greeting", mailbox: mailbox)
-      case "finish":
-        _ = try await request("finished", mailbox: mailbox)
-        return
-      default:
-        throw URLError(.badServerResponse)
+        try self.submit(app)
+        return ("greeting", try await self.waitFor(app) { $0.greeting?.isEmpty == false })
+      default: throw URLError(.badServerResponse)
       }
     }
   }
@@ -64,17 +55,10 @@ final class RenderTests: XCTestCase {
 
   @MainActor
   private func waitForForm(_ app: XCUIApplication) async throws {
-    let deadline = Date().addingTimeInterval(30)
-    while Date() < deadline {
-      if app.state == .runningForeground,
-        app.textFields["name-input"].exists,
-        app.buttons["submit-button"].exists
-      {
-        return
-      }
-      try await Task.sleep(for: .milliseconds(150))
+    let _: Bool = try await waitForObservation(timeout: .seconds(30), interval: .milliseconds(150)) {
+      app.state == .runningForeground && app.textFields["name-input"].exists
+        && app.buttons["submit-button"].exists ? true : nil
     }
-    throw URLError(.timedOut)
   }
 
   @MainActor
@@ -93,54 +77,11 @@ final class RenderTests: XCTestCase {
   }
 
   @MainActor
-  private func waitForBorder(_ app: XCUIApplication, _ expected: Border) async throws
-    -> Observation
-  {
-    let deadline = Date().addingTimeInterval(15)
-    while Date() < deadline {
+  private func waitFor(_ app: XCUIApplication, accept: (Observation) -> Bool) async throws -> Observation {
+    try await waitForObservation(timeout: .seconds(15), interval: .milliseconds(100)) {
       let observation = try observe(app)
-      if observation.border == expected.rawValue { return observation }
-      try await Task.sleep(for: .milliseconds(100))
+      return accept(observation) ? observation : nil
     }
-    let observation = try observe(app)
-    throw NSError(
-      domain: "Greeting", code: 1,
-      userInfo: [
-        NSLocalizedDescriptionKey:
-          "The field border is \(observation.border), not \(expected.rawValue)"
-      ])
-  }
-
-  @MainActor
-  private func waitForValue(_ app: XCUIApplication, _ value: String) async throws
-    -> Observation
-  {
-    let deadline = Date().addingTimeInterval(15)
-    while Date() < deadline {
-      let observation = try observe(app)
-      if observation.value == value, observation.border == Border.neutral.rawValue {
-        return observation
-      }
-      try await Task.sleep(for: .milliseconds(100))
-    }
-    throw NSError(
-      domain: "Greeting", code: 2,
-      userInfo: [NSLocalizedDescriptionKey: "The field did not show the entered value"])
-  }
-
-  @MainActor
-  private func waitForGreeting(_ app: XCUIApplication) async throws -> Observation {
-    let deadline = Date().addingTimeInterval(15)
-    while Date() < deadline {
-      let observation = try observe(app)
-      if let greeting = observation.greeting, greeting.hasPrefix("hello stranger, ") {
-        return observation
-      }
-      try await Task.sleep(for: .milliseconds(100))
-    }
-    throw NSError(
-      domain: "Greeting", code: 3,
-      userInfo: [NSLocalizedDescriptionKey: "The greeting modal did not open"])
   }
 
   @MainActor
@@ -163,34 +104,8 @@ final class RenderTests: XCTestCase {
 
   @MainActor
   private func border(_ app: XCUIApplication, _ frame: CGRect) throws -> Border {
-    let screenshot = app.screenshot()
-    guard let image = screenshot.image.cgImage else { throw URLError(.unknown) }
-    let scale = screenshot.image.scale
-    let x = Int(((frame.minX + 1) * scale).rounded(.down))
-    let y = Int((frame.midY * scale).rounded(.down))
-    guard let color = pixel(image, x: x, y: y) else { throw URLError(.unknown) }
-    return near(color, [186, 26, 26], tolerance: 32) ? .error : .neutral
-  }
-
-  private func pixel(_ image: CGImage, x: Int, y: Int) -> [UInt8]? {
-    guard x >= 0, y >= 0, x < image.width, y < image.height,
-      let cropped = image.cropping(to: CGRect(x: x, y: y, width: 1, height: 1)),
-      let space = CGColorSpace(name: CGColorSpace.sRGB)
-    else { return nil }
-    var bytes = [UInt8](repeating: 0, count: 4)
-    return bytes.withUnsafeMutableBytes { buffer -> [UInt8]? in
-      guard let context = CGContext(
-        data: buffer.baseAddress, width: 1, height: 1, bitsPerComponent: 8,
-        bytesPerRow: 4, space: space,
-        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-      else { return nil }
-      context.draw(cropped, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-      return Array(UnsafeRawBufferPointer(buffer).prefix(3))
-    }
-  }
-
-  private func near(_ actual: [UInt8], _ expected: [UInt8], tolerance: Int) -> Bool {
-    zip(actual, expected).allSatisfy { abs(Int($0) - Int($1)) <= tolerance }
+    let point = CGPoint(x: frame.minX + 1, y: frame.midY)
+    return try ScreenColor.matches(screenshot: app.screenshot(), point: point, color: [186, 26, 26]) ? .error : .neutral
   }
 
   @MainActor
@@ -201,15 +116,6 @@ final class RenderTests: XCTestCase {
     add(attachment)
   }
 
-  private func publish(_ observation: Observation, phase: String, mailbox: URL) async throws {
-    let data = try JSONEncoder().encode(observation)
-    _ = try await request("observed-\(phase)/\(hex(data))", mailbox: mailbox)
-  }
-
-  private func hex(_ data: Data) -> String {
-    data.map { String(format: "%02x", $0) }.joined()
-  }
-
   private func decode(_ value: String) throws -> String {
     guard let data = Data(base64Encoded: value),
       let text = String(data: data, encoding: .utf8)
@@ -217,12 +123,4 @@ final class RenderTests: XCTestCase {
     return text
   }
 
-  private func request(_ path: String, mailbox: URL) async throws -> String {
-    let url = mailbox.appending(path: path)
-    let (bytes, response) = try await URLSession.shared.data(from: url)
-    guard (response as? HTTPURLResponse)?.statusCode == 200 else {
-      throw URLError(.badServerResponse)
-    }
-    return String(decoding: bytes, as: UTF8.self)
-  }
 }

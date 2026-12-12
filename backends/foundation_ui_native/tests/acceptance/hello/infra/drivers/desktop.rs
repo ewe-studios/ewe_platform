@@ -1,3 +1,4 @@
+#![cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
 use std::{
     ffi::OsStr,
     fs, io,
@@ -19,9 +20,9 @@ use foundation_ui_native::{
 use foundation_ui_wire::{OwnedFrame, WireLimits};
 
 use crate::app::application::IndexView;
-use crate::shared;
-use crate::protocol::{HelloObservation, HelloProtocol, RemoteObservation};
 use crate::hosts::PrepareHello;
+use crate::protocol::{HelloObservation, HelloProtocol, RemoteObservation};
+use crate::shared;
 
 const LOCAL_GREETING: &str = "local-hello";
 const SHARED_GREETING: &str = "shared-hello";

@@ -1,9 +1,11 @@
+#![cfg(not(feature = "hello-desktop-only"))]
+#![cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
 //! Observe the shared view through the production runtime in Chromium.
 
-use crate::app::application::{hello_theme, IndexView};
-use crate::shared::{self, register_index_with_runtime};
-use crate::protocol::{HelloObservation, HelloProtocol, RemoteObservation};
+use crate::app::{application::IndexView, theme::hello_theme};
 use crate::hosts::{PreparationError, PrepareHello};
+use crate::protocol::{HelloObservation, HelloProtocol, RemoteObservation};
+use crate::shared::{self, register_index_with_runtime};
 use std::{panic::AssertUnwindSafe, time::Duration};
 
 use foundation_browser::{BrowserDriver, BrowserError, LaunchConfig, Page};
@@ -44,10 +46,7 @@ impl HelloProtocol for BrowserHelloDriver {
         };
         register_index_with_runtime(
             &server,
-            IndexView::new(
-                "hello",
-                crate::app::application::IndexSource::ServerBacked,
-            ),
+            IndexView::new("hello", crate::app::application::IndexSource::ServerBacked),
             false,
             runtime,
         );

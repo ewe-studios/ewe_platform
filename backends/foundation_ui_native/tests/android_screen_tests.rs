@@ -14,7 +14,7 @@ use foundation_ui_native::tasks::{
 };
 use futures_util::future::BoxFuture;
 
-const REPORT: &str = "/data/local/tmp/fixture.xml";
+const REPORT: &str = "/data/local/tmp/example.xml";
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
 
 #[derive(Default)]
@@ -74,6 +74,12 @@ impl TaskProcess for Android {
                     b"mCurrentFocus=Window{bada55 u0 example/example.Main}\n".to_vec()
                 }
                 ["-s", "selected", "exec-out", "screencap", "-p"] => PNG.to_vec(),
+                ["-s", "selected", "install", "-r", "fixture.apk"]
+                | ["-s", "selected", "uninstall", "example"]
+                | ["-s", "selected", "shell", "input", "tap", "50", "35"] => Vec::new(),
+                ["-PeweAndroidLibrary=/library", "--console=plain", "-PeweFixtureSuffix=.test", "assembleDebug"] => {
+                    Vec::new()
+                }
                 _ => panic!("unexpected Android command: {args:?}"),
             };
             output
@@ -210,4 +216,72 @@ async fn removes_the_device_report_when_observation_fails() {
     .unwrap();
     assert!(screen.visible_text(REPORT).await.is_err());
     assert_eq!(android.removed.load(Ordering::Relaxed), 1);
+}
+
+#[foundation_core::valtron::valtron_test]
+async fn taps_a_named_control_and_captures_the_matching_report() {
+    use foundation_ui_native::tasks::device::android::ApplicationSession;
+    use std::time::Duration;
+    let ctx = Ctx::host();
+    foundation_core::env::install(&ctx, foundation_core::env::system).unwrap();
+    ctx.store(NativeBuildEnv::new(".".into()));
+    let android = Arc::new(Android::default());
+    ctx.store(TaskEnv {
+        process: android.clone(),
+        output: TaskEnv::native(&ctx).output,
+        cancellation: Cancellation::new(),
+    });
+    let session = ApplicationSession::open(
+        &TaskContext::new(ctx),
+        ProcessCommand::new("adb").args(["-s", "selected"]),
+        &Options::default().with_value("EWE_ANDROID_VIEW_POLL_MS", "1"),
+        "fixture.apk",
+        "example",
+        None,
+    )
+    .await
+    .unwrap();
+    session.tap_named("upper").await.unwrap();
+    let (text, image) = session
+        .wait_for_capture(&["lower"], Duration::from_secs(5), |observation, _| {
+            let text = &observation.elements["lower"].text;
+            Ok((text == "Updated").then(|| text.clone()))
+        })
+        .await
+        .unwrap();
+    assert_eq!(text, "Updated");
+    assert_eq!(image, PNG);
+    assert!(session
+        .wait_for_capture::<()>(&[], Duration::ZERO, |_, _| Ok(None))
+        .await
+        .is_err());
+    session.close().await.unwrap();
+}
+
+#[foundation_core::valtron::valtron_test]
+async fn gradle_fixture_uses_the_supplied_library_and_checks_its_package() {
+    use foundation_ui_native::tasks::device::android::build_apk_with;
+    let ctx = Ctx::host();
+    foundation_core::env::install(&ctx, foundation_core::env::system).unwrap();
+    ctx.store(TaskEnv {
+        process: Arc::new(Android::default()),
+        output: TaskEnv::native(&ctx).output,
+        cancellation: Cancellation::new(),
+    });
+    let ctx = TaskContext::new(ctx);
+    let root = tempfile::tempdir().unwrap();
+    let output = std::path::Path::new("result.apk");
+    let gradle = ProcessCommand::new("custom-gradle").arg("-PeweAndroidLibrary=/library");
+    assert!(
+        build_apk_with(&ctx, gradle.clone(), root.path(), ".test", output)
+            .await
+            .is_err()
+    );
+    std::fs::write(root.path().join(output), []).unwrap();
+    assert_eq!(
+        build_apk_with(&ctx, gradle, root.path(), ".test", output)
+            .await
+            .unwrap(),
+        root.path().join(output)
+    );
 }

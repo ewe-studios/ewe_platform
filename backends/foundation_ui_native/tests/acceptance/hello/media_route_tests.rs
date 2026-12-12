@@ -52,7 +52,7 @@ async fn one_hello_route_negotiates_documents_and_frames() {
         ),
         ("image/png", 406, None),
     ] {
-        let mut response = client
+        let response = client
             .send_async(
                 PreparedRequestBuilder::get(&endpoint)
                     .expect("build the request for the same index")

@@ -3,15 +3,15 @@
 use std::{
     env, fs,
     path::{Path, PathBuf},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 use foundation_context::Ctx;
 use foundation_core::env as host_env;
-use foundation_mobile::inspection::{classify_color, sample_png_pixel};
-use foundation_tasks::{ProcessCommand, TaskContext, TaskEnv, TaskError, TaskResult};
+use foundation_mobile::inspection::{classify_border_color, sample_left_border};
+use foundation_tasks::{ProcessCommand, TaskContext, TaskEnv, TaskError};
 use foundation_ui_native::tasks::{
-    device::{android, android::Screen, Options},
+    device::{android, Options},
     fixture::{copy_prepared, FixtureTarget},
     NativeBuildEnv,
 };
@@ -35,7 +35,8 @@ pub(crate) struct AndroidGreetingDriver {
     ctx: TaskContext,
     adb: ProcessCommand,
     options: Options,
-    session: Option<AndroidSession>,
+    session: Option<android::ApplicationSession>,
+    server: Option<foundation_ui_native::test_infrastructure::ServerStub>,
 }
 
 impl Default for AndroidGreetingDriver {
@@ -61,6 +62,7 @@ impl Default for AndroidGreetingDriver {
             adb,
             options,
             session: None,
+            server: None,
         }
     }
 }
@@ -103,64 +105,53 @@ impl GreetingProtocol for AndroidGreetingDriver {
             .register_actions(actions)
             .expect("register the greeting actions");
         let endpoint = server.endpoint().to_owned();
-        let report = format!("/data/local/tmp/{PACKAGE}.xml");
-        let screen = Screen::configured(&self.ctx, self.adb.clone(), PACKAGE, &self.options)
-            .expect("configure the Android screen observer");
-        let installed = android::InstalledPackage::open(&self.ctx, self.adb.clone(), apk, PACKAGE)
-            .await
-            .expect("install the greeting Android client");
-        let reverse =
-            match android::ReverseForward::open(&self.ctx, self.adb.clone(), &endpoint).await {
-                Ok(reverse) => reverse,
-                Err(error) => {
-                    let result = foundation_ui_native::tasks::device::cleanup(
-                        Err(error),
-                        installed.close().await,
-                    );
-                    result.expect("forward the greeting client connection");
-                    unreachable!("the Android forwarding error was reported");
-                }
-            };
-        if let Err(error) = screen
-            .launch_component(
-                &format!("{PACKAGE}/{ACTIVITY}"),
-                &[("server", endpoint.as_str()), ("actions", "greeting_form")],
-            )
-            .await
-        {
-            let result =
-                foundation_ui_native::tasks::device::cleanup(Err(error), reverse.close().await);
-            let result =
-                foundation_ui_native::tasks::device::cleanup(result, installed.close().await);
-            result.expect("launch the Android greeting client");
-            unreachable!("the Android launch error was reported");
-        }
-        drop(screen);
-        self.session = Some(AndroidSession {
-            _server: server,
-            ctx: self.ctx.clone(),
-            adb: self.adb.clone(),
-            options: self.options.clone(),
-            report,
-            installed,
-            reverse,
-        });
-        self.observation("open").await
+        let installed = android::ApplicationSession::open(
+            &self.ctx,
+            self.adb.clone(),
+            &self.options,
+            apk,
+            PACKAGE,
+            Some(&endpoint),
+        )
+        .await
+        .expect("install the greeting client and connect the service");
+        self.session = Some(
+            installed
+                .launch_component(
+                    &format!("{PACKAGE}/{ACTIVITY}"),
+                    &[("server", endpoint.as_str()), ("actions", "greeting_form")],
+                )
+                .await
+                .expect("launch the greeting client"),
+        );
+        self.server = Some(server);
+        self.form("open", |_| true).await
     }
 
     async fn submit_empty_and_observe(&mut self) -> FormObservation {
-        self.tap(BUTTON).await;
-        self.wait_for_border(BorderState::Error).await
+        self.session().tap_named(BUTTON).await.expect("tap Submit");
+        self.form("empty", |form| form.border == BorderState::Error)
+            .await
     }
 
     async fn enter_and_observe(&mut self, value: &str) -> FormObservation {
-        self.tap(FIELD).await;
-        self.shell(&["input", "text", value]).await;
-        self.wait_for_value(value).await
+        self.session()
+            .tap_named(FIELD)
+            .await
+            .expect("tap the name field");
+        self.session()
+            .screen()
+            .shell(&["input", "text", value])
+            .await
+            .expect("enter the name");
+        self.form("value", |form| {
+            form.value == value && form.border == BorderState::Neutral
+        })
+        .await
     }
 
     async fn submit_and_observe(&mut self) -> FormObservation {
-        self.tap(BUTTON).await;
+        self.session().tap_named(BUTTON).await.expect("tap Submit");
         self.wait_for_greeting().await
     }
 }
@@ -204,15 +195,11 @@ impl AndroidGreetingDriver {
         let kotlin = sources.join("kotlin");
         fs::create_dir_all(&kotlin).map_err(TaskError::operation)?;
         fs::create_dir_all(sources.join("assets")).map_err(TaskError::operation)?;
-        let settings = format!(
-            "pluginManagement {{ repositories {{ google(); mavenCentral(); gradlePluginPortal() }} }}\n\
-             dependencyResolutionManagement {{ repositories {{ google(); mavenCentral() }} }}\n\
-             rootProject.name = \"GreetingHost\"\n\
-             includeBuild(\"{}\") {{\n    dependencySubstitution {{\n        substitute(module(\"ewe.fixture:ui\")).using(project(\":ui\"))\n    }}\n}}\n",
-            mobile.display()
-        );
         for (path, bytes) in [
-            (app.join("settings.gradle.kts"), settings.into_bytes()),
+            (
+                app.join("settings.gradle.kts"),
+                include_bytes!("../../app/android/settings.gradle.kts").to_vec(),
+            ),
             (
                 app.join("build.gradle.kts"),
                 include_bytes!("../../app/android/build.gradle.kts").to_vec(),
@@ -236,208 +223,86 @@ impl AndroidGreetingDriver {
         copy_prepared(&prepared, &sources).await?;
         let theme = app::theme::greeting_theme().native_manifest();
         fs::write(sources.join("assets/theme.json"), theme).map_err(TaskError::operation)?;
-        let apk = app.join("build/outputs/apk/debug/GreetingHost-debug.apk");
         let gradle =
             env::var_os("EWE_GRADLE_BIN").map_or_else(|| PathBuf::from("gradle"), PathBuf::from);
-        self.ctx
-            .exec(
-                ProcessCommand::new(gradle)
-                    .current_dir(&app)
-                    .arg("--console=plain")
-                    .arg("-PeweFixtureSuffix=.greeting")
-                    .arg("assembleDebug"),
-            )
-            .await?;
+        let apk = android::build_apk_with(
+            &self.ctx,
+            ProcessCommand::new(gradle).arg(format!("-PeweAndroidLibrary={}", mobile.display())),
+            &app,
+            ".greeting",
+            Path::new("build/outputs/apk/debug/GreetingHost-debug.apk"),
+        )
+        .await?;
         *cache = Some(apk.clone());
         Ok(apk)
     }
 
-    fn session(&mut self) -> &mut AndroidSession {
-        self.session
-            .as_mut()
-            .expect("open the greeting emulator before the next step")
+    fn session(&self) -> &android::ApplicationSession {
+        self.session.as_ref().expect("open the greeting emulator")
     }
 
-    async fn observation(&mut self, phase: &str) -> FormObservation {
-        let session = self.session();
-        let screen = session.screen();
-        let observed = screen
-            .observe_named(&session.report, &[FIELD, BUTTON], None)
+    async fn form(
+        &self,
+        phase: &str,
+        accept: impl Fn(&FormObservation) -> bool,
+    ) -> FormObservation {
+        let (observed, image) = self
+            .session()
+            .wait_for_capture(
+                &[FIELD, BUTTON],
+                Duration::from_secs(30),
+                |observed, png| {
+                    let field = &observed.elements[FIELD];
+                    let button = &observed.elements[BUTTON];
+                    let pixel =
+                        sample_left_border(png, field.bounds, 2).map_err(TaskError::operation)?;
+                    let colors = [(BorderState::Error, RED), (BorderState::Neutral, NEUTRAL)];
+                    let border = classify_border_color(pixel, &colors).ok_or_else(|| {
+                        TaskError::operation(format!(
+                            "The field border has an unknown color {pixel:?}"
+                        ))
+                    })?;
+                    let form = FormObservation {
+                        value: field.text.clone(),
+                        field_bottom: f64::from(field.bounds[3]),
+                        button_top: f64::from(button.bounds[1]),
+                        border,
+                        greeting: None,
+                    };
+                    Ok(accept(&form).then_some(form))
+                },
+            )
             .await
             .expect("observe the greeting form");
-        let field = observed
-            .elements
-            .get(FIELD)
-            .expect("observe the name field")
-            .clone();
-        let button = observed
-            .elements
-            .get(BUTTON)
-            .expect("observe the submit button")
-            .clone();
-        let png = screen
-            .screenshot()
+        save_capture(phase, &image);
+        observed
+    }
+
+    async fn wait_for_greeting(&self) -> FormObservation {
+        let (greeting, image) = self
+            .session()
+            .wait_for_capture(&[GREETING], Duration::from_secs(30), |observation, _| {
+                let text = &observation.elements[GREETING].text;
+                Ok((!text.is_empty()).then(|| text.clone()))
+            })
             .await
-            .expect("capture the greeting form");
-        if let Some(directory) = env::var_os("EWE_GREETING_CAPTURES") {
-            let directory = PathBuf::from(directory);
-            fs::create_dir_all(&directory).expect("create the greeting capture directory");
-            fs::write(directory.join(format!("android-{phase}.png")), &png)
-                .expect("save the Android greeting capture");
-        }
+            .expect("observe the greeting modal");
+        save_capture("greeting", &image);
         FormObservation {
-            value: field.text,
-            field_bottom: f64::from(field.bounds[3]),
-            button_top: f64::from(button.bounds[1]),
-            border: border(&png, field.bounds),
-            greeting: None,
+            value: String::new(),
+            field_bottom: 0.0,
+            button_top: 0.0,
+            border: BorderState::Neutral,
+            greeting: Some(greeting),
         }
-    }
-
-    async fn tap(&mut self, id: &str) {
-        let session = self.session();
-        let screen = session.screen();
-        let observed = screen
-            .observe_named(&session.report, &[id], None)
-            .await
-            .expect("observe the control to tap");
-        let bounds = observed.elements[id].bounds;
-        let x = i32::midpoint(bounds[0], bounds[2]);
-        let y = i32::midpoint(bounds[1], bounds[3]);
-        drop(screen);
-        self.shell(&["input", "tap", &x.to_string(), &y.to_string()])
-            .await;
-    }
-
-    async fn shell(&mut self, args: &[&str]) {
-        let session = self.session();
-        let screen = session.screen();
-        screen
-            .shell(args)
-            .await
-            .expect("run the Android input command");
-    }
-
-    async fn wait_for_border(&mut self, expected: BorderState) -> FormObservation {
-        let deadline = Instant::now() + Duration::from_secs(30);
-        loop {
-            let observed = self.observation("empty").await;
-            if observed.border == expected {
-                return observed;
-            }
-            if Instant::now() >= deadline {
-                panic!(
-                    "The Android field border is {:?}, not {expected:?}",
-                    observed.border
-                );
-            }
-            self.sleep().await;
-        }
-    }
-
-    async fn wait_for_value(&mut self, value: &str) -> FormObservation {
-        let deadline = Instant::now() + Duration::from_secs(30);
-        loop {
-            let observed = self.observation("value").await;
-            if observed.value == value && observed.border == BorderState::Neutral {
-                return observed;
-            }
-            if Instant::now() >= deadline {
-                panic!(
-                    "The Android field shows {:?} with border {:?}, not {value:?} neutral",
-                    observed.value, observed.border
-                );
-            }
-            self.sleep().await;
-        }
-    }
-
-    async fn wait_for_greeting(&mut self) -> FormObservation {
-        let deadline = Instant::now() + Duration::from_secs(30);
-        loop {
-            let greeting = {
-                let session = self.session();
-                let screen = session.screen();
-                screen
-                    .observe_named(&session.report, &[GREETING], None)
-                    .await
-                    .ok()
-                    .and_then(|observed| {
-                        observed
-                            .elements
-                            .get(GREETING)
-                            .filter(|element| element.text.starts_with("hello stranger, "))
-                            .map(|element| element.text.clone())
-                    })
-            };
-            if let Some(greeting) = greeting {
-                let png = {
-                    let session = self.session();
-                    let screen = session.screen();
-                    screen
-                        .screenshot()
-                        .await
-                        .expect("capture the greeting modal")
-                };
-                if let Some(directory) = env::var_os("EWE_GREETING_CAPTURES") {
-                    let directory = PathBuf::from(directory);
-                    fs::create_dir_all(&directory).expect("create the greeting capture directory");
-                    fs::write(directory.join("android-greeting.png"), png)
-                        .expect("save the Android greeting capture");
-                }
-                return FormObservation {
-                    value: String::new(),
-                    field_bottom: 0.0,
-                    button_top: 0.0,
-                    border: BorderState::Neutral,
-                    greeting: Some(greeting),
-                };
-            }
-            if Instant::now() >= deadline {
-                panic!("The Android greeting modal did not open");
-            }
-            self.sleep().await;
-        }
-    }
-
-    async fn sleep(&self) {
-        foundation_ui_native::tasks::device::sleep(&self.ctx, Duration::from_millis(150))
-            .await
-            .expect("wait for the next Android observation");
     }
 }
 
-struct AndroidSession {
-    _server: foundation_ui_native::test_infrastructure::ServerStub,
-    ctx: TaskContext,
-    adb: ProcessCommand,
-    options: Options,
-    report: String,
-    installed: android::InstalledPackage,
-    reverse: android::ReverseForward,
-}
-
-impl AndroidSession {
-    fn screen(&self) -> Screen<'_> {
-        Screen::configured(&self.ctx, self.adb.clone(), PACKAGE, &self.options)
-            .expect("configure the Android screen observer")
+fn save_capture(phase: &str, image: &[u8]) {
+    if let Some(directory) = env::var_os("EWE_GREETING_CAPTURES") {
+        let directory = PathBuf::from(directory);
+        fs::create_dir_all(&directory).expect("create the greeting capture directory");
+        fs::write(directory.join(format!("android-{phase}.png")), image)
+            .expect("save the Android greeting capture");
     }
-
-    async fn close(self) -> TaskResult {
-        let cleanup = self.reverse.close().await;
-        foundation_ui_native::tasks::device::cleanup(cleanup, self.installed.close().await)
-    }
-}
-
-fn border(png: &[u8], bounds: [i32; 4]) -> BorderState {
-    let x = u32::try_from(bounds[0].saturating_add(2)).unwrap_or(0);
-    let y = u32::try_from(i32::midpoint(bounds[1], bounds[3])).unwrap_or(0);
-    let pixel = sample_png_pixel(png, x, y)
-        .unwrap_or_else(|error| panic!("Read the Android field border at {bounds:?}: {error}"));
-    classify_color(
-        pixel,
-        &[(BorderState::Error, RED), (BorderState::Neutral, NEUTRAL)],
-        32,
-    )
-    .unwrap_or_else(|| panic!("The Android field border has unexpected color {pixel:?}"))
 }

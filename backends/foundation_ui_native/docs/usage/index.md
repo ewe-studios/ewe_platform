@@ -47,7 +47,7 @@ Pass the platform, context, and registry to `NativeCore::builder(platform, ctx, 
 | --- | --- |
 | Android | Pass the core and first-frame function to `LocalEweScreen`. [Hello activity](../../tests/acceptance/hello/app/android/MainActivity.kt) |
 | iOS | Pass the core and first-frame function to `LocalScreen`. [Hello app](../../tests/acceptance/hello/app/ios/App.swift) |
-| Desktop | Use `desktop::run_index::<IndexView>` on the main thread. [Hello desktop entry](../../tests/acceptance/hello/app/desktop/app.rs) |
+| Desktop | Use `desktop::run_index::<IndexView>` on the main thread. [Hello desktop entry](../../tests/acceptance/hello/app/desktop.rs) |
 | Browser | A generated standalone web app runs through its browser runtime. [Generated browser starter](../../../../bin/ewe_ui/doc/getting-started/index.md) |
 
 ## Serve a negotiated index

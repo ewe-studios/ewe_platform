@@ -4,19 +4,9 @@ use std::sync::Arc;
 
 use foundation_ui_native::{CoreError, NativeCore, NativePlatform};
 
-#[cfg(test)]
 #[allow(
     dead_code,
-    unused_imports,
-    reason = "The server and browser use the other shared views"
-)]
-use crate::app::application;
-#[cfg(not(test))]
-#[path = "../application.rs"]
-#[allow(
-    dead_code,
-    unused_imports,
-    reason = "The server and browser use the other shared views"
+    reason = "The hosts share the same embedded and server views"
 )]
 mod application;
 

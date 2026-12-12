@@ -1,6 +1,10 @@
 //! Render a Foundation view in a native desktop window.
 
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+mod action_transport;
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+pub use action_transport::HttpActionTransport;
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 mod host;
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 mod stream;

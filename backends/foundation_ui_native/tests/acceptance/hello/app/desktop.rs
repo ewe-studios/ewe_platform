@@ -1,17 +1,10 @@
 //! Open the Hello application in a native desktop window.
 
-#[cfg(all(
-    any(target_os = "macos", target_os = "windows", target_os = "linux"),
-    test
-))]
-use crate::app::application;
-
-#[cfg(all(
-    any(target_os = "macos", target_os = "windows", target_os = "linux"),
-    not(test)
-))]
-#[path = "../application.rs"]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+#[allow(dead_code, reason = "The server also uses this shared view")]
 mod application;
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+mod theme;
 
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 #[foundation_core::valtron::valtron(seed = 0)]
@@ -48,7 +41,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         }),
         ..Default::default()
     };
-    let theme = application::hello_theme();
+    let theme = theme::hello_theme();
 
     if let Some(endpoint) = endpoint {
         let streams = DesktopStreams::new(

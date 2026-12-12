@@ -7,8 +7,8 @@ use foundation_ui_native::test_infrastructure::{
 };
 
 use crate::app::application::{greeting_update, IndexSource, IndexView, LIVE_ROUTE, STREAM_ID};
-use crate::protocol::RemoteHelloProtocol;
 use crate::hosts::{PreparationError, PrepareHello};
+use crate::protocol::RemoteHelloProtocol;
 
 pub(crate) struct RemoteHelloDriver<A: RemoteApplication>(RemoteFixture<A>);
 

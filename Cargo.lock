@@ -9700,7 +9700,6 @@ name = "greeting_android_app"
 version = "0.0.0"
 dependencies = [
  "foundation_context",
- "foundation_theme",
  "foundation_ui_native",
  "foundation_ui_runtime",
  "foundation_ui_wire",
@@ -10023,7 +10022,6 @@ name = "hello_android_app"
 version = "0.0.0"
 dependencies = [
  "foundation_context",
- "foundation_theme",
  "foundation_ui_native",
  "foundation_ui_runtime",
  "foundation_ui_wire",
