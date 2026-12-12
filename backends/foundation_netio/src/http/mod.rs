@@ -3,6 +3,7 @@
 mod api;
 mod connection;
 mod connector;
+mod exchange_cancel;
 mod http_client_impl;
 mod pool;
 mod proxy;
@@ -19,6 +20,7 @@ mod tls_task;
 pub use api::*;
 pub use connection::*;
 pub use connector::Connector;
+pub use exchange_cancel::ExchangeCancellation;
 pub use http_client_impl::*;
 pub use pool::*;
 pub use proxy::*;

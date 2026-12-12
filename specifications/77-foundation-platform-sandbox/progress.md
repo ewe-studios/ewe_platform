@@ -1912,6 +1912,34 @@ Checks on Dark Tower:
 - `cargo check -p foundation_sandbox --no-default-features --features control,cloudflare
   --target wasm32-unknown-unknown` passes.
 
+### Issue #1838: a closed workload stream left its connection active
+
+The relay starts the workload HTTP exchange as a valtron task.
+A 404 response drops the response body, but the task stays parked on the guest connection.
+The caller closes the call and the connection stays active until the idle deadline.
+
+`foundation_netio` adds `ExchangeCancellation`.
+`HttpExchangeTask` records its live connection in the guard and checks the token on each poll.
+The native `HttpClient` has `open_exchange_with_cancel`.
+The relay races the response head against the call cancellation and keeps the guard with the body.
+The `workload_fetch` handler passes the call cancel signal to the relay.
+
+Evidence:
+- New test `serve::workload_cancel::a_closed_workload_call_closes_its_service_connection`:
+  red in 5.11 s ("the closed call must close its service connection"),
+  green in 0.10 s.
+- New test
+  `simple_http::http_exchange_task_tests::cancelling_the_exchange_closes_the_server_connection`:
+  red in 2.10 s ("the server write must fail after the exchange is cancelled"),
+  green in 0.10 s.
+- All 10 `simple_http::http_exchange_task_tests` pass.
+- All 25 `serve::` tests pass with `operator-cli testing` on Dark Tower.
+
+Process check on Dark Tower with the fixed operator:
+- A Docker program service returned a 404 and the caller closed the call.
+  The named sandbox stopped first, and SIGTERM ended the control plane in 1 s.
+- A Firecracker guest service returned a 404 and the caller closed the call.
+  The named sandbox stopped first, and SIGTERM ended the control plane in 1 s.
 ## 2026-12-12. Spec 77 status pass
 
 This pass sets the status line of each feature from the recorded evidence. It adds no code.
@@ -1968,3 +1996,25 @@ hosted Linux run 48121319231 passes.
 The release archive adds the two examples with the first release that includes both
 workflows. The release attachment waits for the owner's release tag. This pass adds no code
 that attaches the examples before that tag.
+
+The merged-tree process check found a second cause of the same symptom.
+A stop call ended at its client deadline before the handler finished.
+The record stayed `stopping`, and SIGTERM waited on its stop gate with no budget.
+The control plane stayed alive for more than 120 s.
+
+`stop_record` and `kill_record` now wait for a pending stop with
+`shutdown_grace` as the budget. The pending stop returns an error at the
+deadline, and the control plane can exit.
+
+- New test `control::stop::a_second_stop_of_a_pending_stop_is_bounded`:
+  red in 0.10 s ("the second stop did not finish within its shutdown budget"),
+  green in 0.10 s.
+- All 9 `control::stop` tests pass.
+- All 26 `serve::` tests pass.
+- `cargo clippy -p foundation_sandbox --features "operator-cli testing" --all-targets -- -D warnings`
+  passes.
+
+Process check with a paused Docker container:
+- The stop client left while the record was `stopping`.
+- SIGTERM ended the control plane in 6 s.
+- Before the stop fix, the same class of run stayed alive for more than 120 s.

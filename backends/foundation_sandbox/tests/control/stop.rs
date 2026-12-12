@@ -184,3 +184,70 @@ fn stop_of_a_creating_sandbox_refuses() {
     drop(stream);
     std::thread::yield_now();
 }
+
+/// A stop that another caller abandoned must not block a later stop.
+///
+/// A caller can drop a stop future when its call ends. The record stays in
+/// `Stopping` and its gate never completes. A second stop, including the one
+/// during control-plane shutdown, then waits with no budget. Issue #1838.
+#[test]
+fn a_second_stop_of_a_pending_stop_is_bounded() {
+    use std::task::{Context, Poll};
+
+    let _serial = support::serial();
+    let (ctx, clock) = support::ctx(45);
+    let slave = Arc::new(ScriptedSlave::new());
+    let driver = Arc::new(SimDriver::new(support::driver_id()));
+    let (manager, _store) = support::simple_manager(ctx, driver, Arc::clone(&slave));
+    let handle = support::block_on(manager.create(spec())).expect("create");
+    let id = handle.id().clone();
+
+    // Start the first stop and drop it after its Shutdown call. No substrate
+    // exit is configured, so the stop parks on the grace deadline.
+    let waker = futures::task::noop_waker();
+    let mut context = Context::from_waker(&waker);
+    let mut first = manager.stop(id.clone());
+    for _ in 0..1_000 {
+        if slave.call_count("shutdown") > 0 {
+            break;
+        }
+        assert!(
+            !first.as_mut().poll(&mut context).is_ready(),
+            "the first stop finished before it was abandoned"
+        );
+    }
+    assert!(
+        slave.call_count("shutdown") > 0,
+        "the first stop sends Shutdown"
+    );
+    drop(first);
+    let id_text = id.to_string();
+    let listed = support::block_on(manager.list()).expect("list");
+    assert_eq!(
+        listed
+            .iter()
+            .find(|info| info.id == id_text)
+            .map(|info| info.state),
+        Some(SandboxState::Stopping),
+        "the abandoned stop leaves the record stopping"
+    );
+
+    // The second stop must return within the shutdown grace. Before the fix it
+    // waits on the incomplete gate forever.
+    let mut second = manager.stop(id);
+    for _ in 0..20 {
+        match second.as_mut().poll(&mut context) {
+            Poll::Ready(result) => {
+                let error = result.expect_err("the pending stop has no result");
+                assert!(
+                    error.current_context().to_string().contains("shutdown limit"),
+                    "the error names the shutdown limit: {}",
+                    error.current_context()
+                );
+                return;
+            }
+            Poll::Pending => clock.advance(Duration::from_secs(1)),
+        }
+    }
+    panic!("the second stop did not finish within its shutdown budget");
+}
