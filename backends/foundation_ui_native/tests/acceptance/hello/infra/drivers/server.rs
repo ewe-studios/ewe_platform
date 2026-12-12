@@ -11,7 +11,7 @@ use super::{
     PreparationError, PrepareHello, RemoteHelloProtocol,
 };
 
-pub(super) struct RemoteHelloDriver<A>(RemoteFixture<A>);
+pub(super) struct RemoteHelloDriver<A: RemoteApplication>(RemoteFixture<A>);
 
 impl<A: RemoteApplication> Default for RemoteHelloDriver<A> {
     fn default() -> Self {
