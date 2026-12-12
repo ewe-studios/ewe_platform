@@ -1,6 +1,6 @@
 # agent_specs progress
 
-12 December 2026 · 78 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+12 December 2026 · 79 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
 Use `fix-personal-grants` on branch `fix/operator-private-firmware`. Integrate through pull request 2121.
 The tables use original issue titles from GitHub.
@@ -107,6 +107,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | The release graph orders the shared types before the deployment and gRPC crates. The registry holds the shared types at 0.0.1 and the old gRPC crate at 0.0.1. | Verify registry publication for the deployment crate at 0.0.1 and the current gRPC crate at 0.0.2. |
 | [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) | The live key service task still uses AWS and Google Cloud command-line clients for resource management. | The live workflow already uses typed test deployments. Choose one owner for provisioning in the manual command. See [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133). |
 | [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133) | medium | Needs owner decision | Manual live KMS task provisions keys before selecting disabled tests |
+| [#2136](https://github.com/ewe-studios/ewe_platform/issues/2136) | medium | Draft signed fixture passed | Keep the runtime release fixture key at the test boundary |
 | [#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) | Both backends can take supplied credentials. Both still look up credentials in the process environment as a fallback. | Trace all callers before moving fallback resolution to the host. |
 | [#1485](https://github.com/ewe-studios/ewe_platform/issues/1485) | The current planner includes deployment, the Google Cloud key service, and its types crate in all three operating system matrices. | Review closure. A package can inherit the default test settings. |
 | [#1487](https://github.com/ewe-studios/ewe_platform/issues/1487) | On Apple Silicon, the second default localgcp process exited at port 4443. With unused ports assigned by the operating system, the provider started two instances, provisioned their keys, and removed them independently. | Verify the topic on the consolidated branch. |
