@@ -211,7 +211,7 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
             probe_firecracker_network(task, &files, &host, &stage, &tools, &mut errors).await?;
         }
         #[cfg(feature = "images")]
-        if !args.check && (selected != InstallDriver::Docker || args.release_catalog.is_some()) {
+        if !args.check {
             if let Err(error) = install_release_artifacts(task, &host, args, selected).await {
                 errors.push(error.to_string());
             }
@@ -329,19 +329,30 @@ async fn install_release_artifacts(
         kernelfile::KernelDriver, release::ReleaseSource, ArtifactStore,
     };
 
-    let release_tag = option_env!("FOUNDATION_SANDBOX_RELEASE_TAG");
+    let embedded = crate::native::artifacts::release::embedded_catalog();
+    let build_tag = option_env!("FOUNDATION_SANDBOX_RELEASE_TAG").map(str::to_owned);
+    let embedded_tag = embedded.as_deref().and_then(|bytes| {
+        serde_json::from_slice::<crate::shared::release_catalog::Catalog>(bytes)
+            .ok()
+            .map(|catalog| catalog.release_tag)
+    });
     let source = if let Some(path) = args.release_catalog.clone() {
         ReleaseSource::Staged(path)
-    } else if let Some(tag) = release_tag {
-        match crate::native::artifacts::release::embedded_catalog() {
-            Some(bytes) => ReleaseSource::EmbeddedCatalog {
-                tag: tag.to_owned(),
-                bytes,
-            },
-            None => ReleaseSource::Published(tag.to_owned()),
-        }
+    } else if let Some(bytes) = embedded {
+        let Some(tag) = build_tag.clone().or(embedded_tag) else {
+            return Err(failure("the embedded catalog has no release tag"));
+        };
+        ReleaseSource::EmbeddedCatalog { tag, bytes }
+    } else if let Some(tag) = build_tag.clone() {
+        ReleaseSource::Published(tag)
     } else {
         return Ok(());
+    };
+    let expected_tag = match &source {
+        ReleaseSource::Staged(_) => build_tag,
+        ReleaseSource::EmbeddedCatalog { tag, .. } | ReleaseSource::Published(tag) => {
+            Some(tag.clone())
+        }
     };
     let store = ArtifactStore::new(task.context().clone(), host.config.cache_dir.clone());
     let drivers = match (selected, args.driver) {
@@ -351,11 +362,15 @@ async fn install_release_artifacts(
         (InstallDriver::Firecracker, _) => &[KernelDriver::Firecracker][..],
         (InstallDriver::Krun, _) => &[KernelDriver::Libkrun][..],
         (InstallDriver::Docker, _) => {
-            store.cache_release_catalog(&source, release_tag).await?;
+            store
+                .cache_release_catalog(&source, expected_tag.as_deref())
+                .await?;
             return message(task, "ok: verified and cached the sandbox release catalog").await;
         }
     };
-    store.install_release(&source, release_tag, drivers).await?;
+    store
+        .install_release(&source, expected_tag.as_deref(), drivers)
+        .await?;
     message(
         task,
         "ok: verified and installed the released guest and kernel assets",
