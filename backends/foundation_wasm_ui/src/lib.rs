@@ -49,9 +49,6 @@ pub mod storage;
 pub mod theme;
 pub mod wasm;
 
-#[cfg(feature = "embedded-js")]
-pub mod embedded;
-
 pub use app::{App, SentBatches};
 pub use events::{
     install_app_bridge, install_event_bridge, invoke_signal_callback, uninstall_event_bridge,

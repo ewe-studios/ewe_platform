@@ -123,7 +123,7 @@ impl ScriptInjector {
                     relative_path: PathBuf::from("public/runtimes/platform-scheme-interceptor.js"),
                 },
                 ScriptSource::Static {
-                    source: foundation_wasm_ui::embedded::PLATFORM_SCHEME_INTERCEPTOR_JS,
+                    source: foundation_wasm_jsruntime::PLATFORM_SCHEME_INTERCEPTOR_JS,
                 },
             ],
         });
@@ -136,7 +136,7 @@ impl ScriptInjector {
                     relative_path: PathBuf::from("public/runtimes/foundation-wasm.js"),
                 },
                 ScriptSource::Static {
-                    source: foundation_wasm_ui::embedded::FOUNDATION_WASM_JS,
+                    source: foundation_wasm_jsruntime::FOUNDATION_WASM_JS,
                 },
             ],
         });
@@ -149,7 +149,7 @@ impl ScriptInjector {
                     relative_path: PathBuf::from("public/runtimes/foundation-wasm-ui.js"),
                 },
                 ScriptSource::Static {
-                    source: foundation_wasm_ui::embedded::FOUNDATION_WASM_UI_JS,
+                    source: foundation_wasm_jsruntime::FOUNDATION_WASM_UI_JS,
                 },
             ],
         });
@@ -162,7 +162,7 @@ impl ScriptInjector {
                     relative_path: PathBuf::from("public/runtimes/capability-bridge.js"),
                 },
                 ScriptSource::Static {
-                    source: foundation_wasm_ui::embedded::CAPABILITY_BRIDGE_JS,
+                    source: foundation_wasm_jsruntime::CAPABILITY_BRIDGE_JS,
                 },
             ],
         });
@@ -175,7 +175,7 @@ impl ScriptInjector {
                     relative_path: PathBuf::from("public/runtimes/stack-viewport.js"),
                 },
                 ScriptSource::Static {
-                    source: foundation_wasm_ui::embedded::STACK_VIEWPORT_JS,
+                    source: foundation_wasm_jsruntime::STACK_VIEWPORT_JS,
                 },
             ],
         });
@@ -188,7 +188,7 @@ impl ScriptInjector {
                     relative_path: PathBuf::from("public/runtimes/floating-nav.js"),
                 },
                 ScriptSource::Static {
-                    source: foundation_wasm_ui::embedded::FLOATING_NAV_JS,
+                    source: foundation_wasm_jsruntime::FLOATING_NAV_JS,
                 },
             ],
         });

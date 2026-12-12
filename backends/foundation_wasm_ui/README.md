@@ -93,7 +93,8 @@ foundation_wasm_ui = { workspace = true }
 ```
 
 `#![no_std]` on wasm32. The frame protocol is the default.
-`embedded-js` exposes the runtime JS as `&str` consts for bundler-less serving.
+`foundation_wasm_jsruntime` exposes the runtime JS as `&str` consts and an
+`Embedded` file handle for bundler-less serving.
 
 ---
 

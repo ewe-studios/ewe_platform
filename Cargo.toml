@@ -172,6 +172,7 @@ uniffi = { version = "=0.32.2", default-features = false }
 async-trait = "0.1"
 foundation_macros = { path = "backends/foundation_macros", version = "0.0.27" }
 foundation_browser = { path = "backends/foundation_browser", version = "0.0.10" }
+foundation_wasm_jsruntime = { path = "backends/foundation_wasm_jsruntime", version = "0.0.1" }
 foundation_testing = { path = "backends/foundation_testing", version = "0.0.9" }
 # Path-only so Cargo removes test-only publication edges.
 foundation_testbed = { path = "backends/foundation_testbed", default-features = false }

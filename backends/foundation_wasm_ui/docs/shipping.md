@@ -2,9 +2,7 @@
 
 ## Cargo features
 
-| feature | default | effect |
-|---------|---------|--------|
-| `embedded-js` | off | `embedded` module: browser runtime modules as `&str` consts |
+The crate has no runtime-asset feature. The browser JavaScript (JS) files live in [`foundation_wasm_jsruntime`](../../foundation_wasm_jsruntime).
 
 The crate is `#![no_std]` on wasm32. Build tooling (`build_tools`, `cli`, the
 `ewe-wasm-bundle` binary) and the `server` module are **target-gated, not
@@ -37,12 +35,18 @@ Check the repository runtime artifacts with `ewe-wasm-bundle task run wasm-bundl
 
 ## Serving without a bundler
 
-Enable `embedded-js` to embed the runtime modules as string constants. Serve each module at its import path and use a JavaScript media type.
+Depend on `foundation_wasm_jsruntime`. Read a runtime file by name through its
+`Embedded` handle. The named constants give compile-time access.
 
 ```rust
-# #[cfg(feature = "embedded-js")]
-use foundation_wasm_ui::embedded::{FOUNDATION_UI_FRAMES_JS, FOUNDATION_WASM_UI_JS, FOUNDATION_WASM_JS};
+use foundation_wasm_jsruntime::{DirectoryData, Embedded};
+
+let frames = Embedded::default()
+    .read_utf8_for("foundation-ui-frames.js")
+    .expect("embedded runtime");
 ```
+
+Serve each module at its import path and use a JavaScript media type.
 
 ## Check the delivered page
 
@@ -50,7 +54,7 @@ Serve the build files from the same origin as the application page.
 Open the page and use a control. Check that the browser loads the guest and updates the mounted view.
 Use the [complete item example](./getting-started.md#mode-2-native-server-streams-to-the-browser-fullstack) when the server supplies the rendering operations.
 
-Serve the frame module and its imports together. Use the names and constants in the [embedded module](../src/embedded.rs).
+Serve the frame module and its imports together. Use the names in `foundation_wasm_jsruntime::BROWSER_MODULES`.
 
 ## Current limits
 

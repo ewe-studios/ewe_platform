@@ -2,7 +2,6 @@
 
 use std::sync::Arc;
 
-use foundation_browser::web::Runtime;
 use foundation_netio::shared::http::{SimpleMethod, SimpleResponse};
 use foundation_ui_http::MediaHtmlRoute;
 use foundation_ui_native::{NativeCore, NativePlatform};
@@ -24,19 +23,21 @@ pub(super) async fn embedded_frame(platform: NativePlatform) -> Vec<u8> {
 }
 
 pub(super) fn register_index(server: &ServerStub, index: application::IndexView, hold: bool) {
-    register_index_with_runtime(server, index, hold, Runtime::Tools);
+    register_index_with_runtime(server, index, hold, "bundle.tools.js");
 }
 
 pub(super) fn register_index_with_runtime(
     server: &ServerStub,
     index: application::IndexView,
     hold: bool,
-    runtime: Runtime,
+    runtime: &'static str,
 ) {
-    let document: fn(foundation_ui_http::Html) -> foundation_ui_http::Html = match runtime {
-        Runtime::Production => |view| web::document(view, APP_ASSET_PREFIX, "bundle.js"),
-        Runtime::Tools => |view| web::document(view, APP_ASSET_PREFIX, "bundle.tools.js"),
-    };
+    let document: fn(foundation_ui_http::Html) -> foundation_ui_http::Html =
+        if runtime == "bundle.js" {
+            |view| web::document(view, APP_ASSET_PREFIX, "bundle.js")
+        } else {
+            |view| web::document(view, APP_ASSET_PREFIX, "bundle.tools.js")
+        };
     let index = Arc::new(index);
     let route = Arc::new(
         MediaHtmlRoute::new(move |request| {
