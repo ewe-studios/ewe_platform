@@ -181,8 +181,8 @@ esac
         )
         .unwrap();
     };
-    let amd = "agent-sandbox-slave-agent_sandbox-v9.9.9-x86_64-unknown-linux-musl";
-    let arm = "agent-sandbox-slave-agent_sandbox-v9.9.9-aarch64-unknown-linux-musl";
+    let amd = "ewe_sandbox_slave-agent_sandbox-v9.9.9-x86_64-unknown-linux-musl";
+    let arm = "ewe_sandbox_slave-agent_sandbox-v9.9.9-aarch64-unknown-linux-musl";
     write_asset("operator.tar.gz");
     write_asset(amd);
     let missing = run(false, false);
