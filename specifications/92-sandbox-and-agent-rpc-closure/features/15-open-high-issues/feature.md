@@ -86,24 +86,25 @@ The workspace and `foundation_testing` resolve with Rust 1.98. A dry run leaves 
 The merged dependency update raises OpenSSL, Quinn, Wasmtime, ZIP, and FUSE past the versions named in the original report.
 [Dependency landing](https://github.com/ewe-studios/ewe_platform/pull/1040).
 
-The current default branch lock file still records these constraints:
+The default branch lock file records these constraints on 2026-12-12:
 
 | Locked dependency | Constraint |
 |---|---|
-| `rustls` 0.23.40 | `deno_tls` 0.238.0 requires exactly 0.23.40. |
-| Hickory 0.25.2 | `deno_fetch` 0.275.0 and `deno_net` 0.243.0 require the 0.25 series. |
+| `rustls` 0.23.48 | `deno_tls` 0.248.0 requires exactly 0.23.48. The latest release is 0.23.49. |
+| Hickory 0.25.2 | `deno_fetch` 0.285.0 and `deno_net` 0.253.0 require the 0.25 series. The latest release is 0.26.4. |
 | `rustls` 0.22.4 and `rustls-webpki` 0.102.8 | `libsql` 0.10.0 uses `hyper-rustls` 0.25, which requires Rustls 0.22. |
 | `libsql-sqlite3-parser` 0.13.0 | `libsql` 0.10.0 requires the 0.13 series. |
-| `glib` 0.18.5 | Tauri's Linux GTK 3 dependency uses the 0.18 series. |
 
-The consolidated branch updates `deno_tls` to 0.248.0 and Rustls to 0.23.48.
-It also updates Cookie to 0.18.3 and RSA to 0.10.0.
-The current Deno release still pins Rustls to 0.23.48.
-Deno Fetch and Deno Net still require Hickory 0.25.
+The Deno platform crates are at their latest release. They still pin Rustls 0.23.48 and Hickory 0.25.
+Only the Deno cutover in issue #139 removes both constraints.
 The latest libSQL release still requires `hyper-rustls` 0.25 and the parser 0.13.
+
+The glib advisory is cleared. Tauri 2.13.0 uses gtk 0.19 and glib 0.22.11.
+The root lock and the three nested example locks now select glib 0.22.11.
+The wasmtime, ZIP and FUSE targets are met at 36.0.23, 9.4.1 and 0.16.0.
 [Cargo registry](https://crates.io/crates/deno_tls) · [libSQL registry](https://crates.io/crates/libsql)
 
-The locked dependency constraints and pending Dependabot verification keep this row open.
+The remaining upstream constraints keep this row open.
 [Default branch lock file](https://github.com/ewe-studios/ewe_platform/blob/00820afb8de25652fccce138390d6bd1df134f5f/Cargo.lock) · [Open dependency issue](https://github.com/ewe-studios/ewe_platform/issues/447).
 
 ### Related open issues
