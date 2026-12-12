@@ -88,7 +88,10 @@ The operator tested both the host default and an explicit Docker selection. Both
 Direct TCP management on the host returned HTTP status 404. The revoked client could not reconnect.
 The [matching stock packages](https://github.com/ewe-studios/ewe_platform/actions/runs/48435304479) completed two more local network runs.
 In both runs, a fresh Mac process used the sandbox name to execute the command and stop the guest.
-One other Create command timed out after Tower reported the guest ready.
+The December 12 stock replay completed four saved-route Create calls and four Unix socket controls.
+Both paths showed the final `SlaveReady` event. The operator verified that each guest stopped.
+Two fresh Mac processes listed the host after their separate invitations expired.
+One earlier Create command timed out after Tower reported the guest ready.
 [Issue #1808](https://github.com/ewe-studios/ewe_platform/issues/1808) tracks that missing final response.
 
 This verification covers the local network. Outside-network access remains a separate check.
