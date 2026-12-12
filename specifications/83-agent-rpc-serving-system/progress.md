@@ -549,3 +549,13 @@ The Apple Silicon checks pass for the default, minimal, and GGUF profiles.
 The personal Worker fixture keeps its pair future on the heap.
 The GGUF check uses the pinned llama.cpp sources and the package-only Clippy gate.
 [Strict package check](https://github.com/ewe-studios/ewe_platform/issues/1906)
+
+### Personal Worker prerequisites
+
+The configured Wrangler session can deploy Worker scripts to the approved account.
+The Access organization request returns HTTP 403 with provider error 10000.
+The identity provider list is empty.
+This check has no two approved owner sign-ins or separate model route credentials.
+The two-owner test remains open. The check creates no personal Worker or Access policy.
+
+[Personal Worker guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md)

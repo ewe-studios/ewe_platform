@@ -94,7 +94,10 @@ If the route stays unavailable, deployment reports an error and removes the cand
 An existing selected workload remains available after that error.
 
 The tests build both recipe variants and verify the streamed bytes through the typed interface.
-Hosted named publication and cleanup still need their acceptance receipt.
+A disposable hosted Worker reproduced the initial route error and then served the expected reply.
+The application's own error page still returned status 404.
+See the [provider receipt](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-worker-route-response).
+The ordinary four-format check still needs its hosted project receipt.
 
 ## Check the four source formats on two projects
 

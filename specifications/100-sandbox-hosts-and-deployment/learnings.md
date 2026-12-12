@@ -1534,3 +1534,12 @@ The browser adapter constructs the duration using the configured sandbox limits.
 The Windows filesystem creates its staging directory without Unix file modes.
 Only the Unix HTTP receive path constructs the shutdown readiness helper.
 The libkrun loader belongs to the Linux and macOS operator roles.
+
+### Hosted route probe headers
+
+The default Python user agent receives HTTP 403 with Cloudflare error 1010.
+Using the operator's own user agent and cache-control header reproduces the initial HTTP 404 with error 1042.
+Cloudflare omits the error type header on that response.
+The application can also return HTTP 404, with its own body after the route is ready.
+
+[#1881](https://github.com/ewe-studios/ewe_platform/issues/1881)

@@ -310,3 +310,14 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
+
+### Hosted Worker route and owner prerequisites
+
+The temporary Worker reached HTTP 200 after a first post-deploy 404 with provider code 1042.
+The application returned its own distinct 404 after the route became ready.
+Provider readback confirms empty script, Access application, and container application lists after cleanup.
+The account has no prepared named control plane projects.
+The Access organization returns HTTP 403. No independent approved owner sign-ins are available.
+The upstream localgcp 0.6.0 release and main branch still omit additional authenticated data in symmetric calls.
+
+[Worker route receipt](../../../../specifications/100-sandbox-hosts-and-deployment/progress.md#hosted-worker-route-response) · [Personal Worker prerequisites](../../../../specifications/83-agent-rpc-serving-system/progress.md#personal-worker-prerequisites) · [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117)

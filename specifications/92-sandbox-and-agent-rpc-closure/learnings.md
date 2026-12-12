@@ -1712,3 +1712,13 @@ The option for additional services controls Docker services. It cannot disable n
 The pinned release accepts port zero for unused listeners. The operating system assigns a free port.
 
 [localgcp 0.6.0 command options](https://github.com/slokam-ai/localgcp/blob/v0.6.0/README.md#cli-reference)
+
+### Emulator integrity checks
+
+The latest localgcp release stays at 0.6.0.
+The pinned upstream main snapshot does not pass additional authenticated data (AAD) to the symmetric store.
+The store uses exclusive OR. The wrong key can return different bytes with a successful response.
+The local envelope regression checks that the application rejects those bytes.
+Cloud Key Management Service (KMS) requires the same AAD for encryption and decryption.
+
+[Upstream service](https://github.com/slokam-ai/localgcp/blob/851a7e08bb0981b207139131c8207f1bd10cd5b2/internal/kms/service.go#L157-L190) · [Cloud KMS documentation](https://cloud.google.com/kms/docs/additional-authenticated-data)
