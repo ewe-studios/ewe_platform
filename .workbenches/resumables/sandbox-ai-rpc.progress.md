@@ -1,8 +1,8 @@
 # Sandbox, artificial intelligence (AI) and agent remote procedure call (RPC) backlog
 
-12 December 2026 · [Pull request 2108](https://github.com/ewe-studios/ewe_platform/pull/2108) · `consolidation/sandbox-agent-reliability`
+12 December 2026 · [Draft pull request 2121](https://github.com/ewe-studios/ewe_platform/pull/2121) · `consolidation/sandbox-ai-rpc-followup`
 
-The initial review covers 149 open GitHub issues. The platform checks add #2116 and #2118. The total is 151. Each issue has one owner.
+The initial review covers 149 open GitHub issues. The platform checks add #2116, #2118, and #2120. The total is 152. Each issue has one owner.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
 
@@ -39,14 +39,14 @@ git show origin/master:.workbenches/resumables/sandbox-ai-rpc.progress.md
 | Worker | Mac directory | Branch | Issues |
 | --- | --- | --- | --- |
 | [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/operator-private-firmware` | 76 |
-| [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `release-producer` | `proof/two-sandbox-executables` | 48 |
+| [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `release-producer` | `fix/two-sandbox-executables` | 49 |
 | [import_1637](../sandbox-agent-closure/workers/import_1637/progress.md) | `fix-stop-dropped-future` | `fix/1637-libkrun-image-import` | 27 |
 
 ## Completion rules
 
 - Work only in the assigned worktree. Keep the main checkout free of worker edits.
 - Use a separate branch for handoff changes. Never push directly to master.
-- Keep product changes in pull request 2108. Wait for owner approval before any merge.
+- Keep product changes in pull request 2121. Wait for owner approval before any merge.
 
 - Check high severity issues first within each related group. Keep the image import worker on #1637 until it passes.
 - Coordinate shared source files before edits. Only the integration owner updates the shared branch.
@@ -189,6 +189,7 @@ Check the processor limit conversion. Review the enrollment evidence for #1704 a
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
+| [#2120](https://github.com/ewe-studios/ewe_platform/issues/2120) | high | Check evidence | Include Cloudflare administration in the sandbox package smoke check |
 | [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Check evidence | Accept the canonical sandbox guest asset in the signed release gate |
 | [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Reproduced | Report the native libkrun virtual processor limit on Linux |
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Check evidence | Keep Sandbox releases private until signature verification passes |

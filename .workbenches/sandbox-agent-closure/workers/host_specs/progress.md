@@ -1,8 +1,8 @@
 # host_specs progress
 
-12 December 2026 · 48 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+12 December 2026 · 49 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
-Use `release-producer` on branch `proof/two-sandbox-executables`. Integrate through pull request 2108.
+Use `release-producer` on branch `fix/two-sandbox-executables`. Integrate through pull request 2121.
 The tables use original issue titles from GitHub.
 
 ## Current work
@@ -18,7 +18,7 @@ Two clients enroll and list hosts while the listener runs. Strict certificate ch
 Check the remote revision before closing #1704 and #1705.
 
 The package branch contains the #2118 repair at `4952b1097`. All eight release tool tests pass on Dark Tower.
-Verify the signed release before closure. See the [sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md).
+The full Apple Silicon package check passes with the Cloudflare command included for #2120. Verify the hosted signed release before closure. See the [sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md).
 
 ## Evidence log
 
@@ -31,6 +31,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
+| [#2120](https://github.com/ewe-studios/ewe_platform/issues/2120) | high | Check evidence | Include Cloudflare administration in the sandbox package smoke check |
 | [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Check evidence | Accept the canonical sandbox guest asset in the signed release gate |
 | [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Reproduced | Report the native libkrun virtual processor limit on Linux |
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Check evidence | Keep Sandbox releases private until signature verification passes |
