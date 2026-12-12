@@ -128,7 +128,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | high | Local Worker verified | Cloudflare product stream test times out during the sandbox proof |
 | [#866](https://github.com/ewe-studios/ewe_platform/issues/866) | medium | Needs current Linux proof | HTTP/1.1 streaming path loses a wake: frames wait while the connection stays parked |
 | [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | low | Master tests verified | foundation_connectrpc: the router treats request_url.url as a path and answers an empty 404 |
-| [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | medium | Plan pending | Stop pending ConnectRPC unary calls when the caller cancels |
+| [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | medium | [Cancellation policy approved](../sandbox-agent-closure/tasks/04-agent-lifecycle/task.md#approved-cancellation-policy) | Stop pending ConnectRPC unary calls when the caller cancels |
 | [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | medium | Existing proof | foundation_sandbox: the port client send and send_sse methods return unsupported |
 | [#888](https://github.com/ewe-studios/ewe_platform/issues/888) | medium | Existing evidence verified | foundation_sandbox: the internal ContainerService cannot feed or signal a remote command |
 
