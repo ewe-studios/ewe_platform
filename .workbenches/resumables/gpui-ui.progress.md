@@ -1,8 +1,8 @@
 # Resume desktop, browser, and mobile user interface work
 
-12 December 2026 · [Pull request 2086][pr] merged into `master` at `855ad2c6c`
+12 December 2026 · [Follow-up pull request #2123][followup-pr] · [Pull request #2086][pr] merged into `master` at `855ad2c6c`
 
-The shared branch for follow-up work is [`feature/gpui-ui-followup`][followup].
+Send all worker changes through [pull request #2123][followup-pr] on [`feature/gpui-ui-followup`][followup].
 
 The shared examples are Hello, Greeting, and Gallery. They cover local and server rendering on desktop, browser, Android, and iOS.
 The inspection work verifies the running interface by name and retains capture evidence.
@@ -31,13 +31,13 @@ GPUI is the native desktop renderer. User interface (UI) tests observe the same 
 
 The worker in `hello-test-extraction` holds the local shared branch. Other workers can base their own local branch on its remote tip.
 If the remote advances, fetch and reconcile the commits before retrying. Preserve local drafts and use no forced pushes.
-The coordinator opens the follow-up pull request into `master`.
+The coordinator manages [pull request #2123][followup-pr] into `master`.
 
 ```sh
 git fetch origin master feature/gpui-ui-followup
 git show origin/feature/gpui-ui-followup:.workbenches/resumables/gpui-ui.progress.md
 git worktree list
-gh pr view 2086 --json state,mergedAt,mergeCommit
+gh pr view 2123 --json state,headRefOid,mergeStateStatus
 gh run view 48987780492
 ```
 
@@ -277,3 +277,4 @@ The hosted audit runs the merged runtime and lockfile changes at `8c08535bb`. Fi
 [1920]: https://github.com/ewe-studios/ewe_platform/issues/1920
 [1936]: https://github.com/ewe-studios/ewe_platform/issues/1936
 [followup]: https://github.com/ewe-studios/ewe_platform/tree/feature/gpui-ui-followup
+[followup-pr]: https://github.com/ewe-studios/ewe_platform/pull/2123
