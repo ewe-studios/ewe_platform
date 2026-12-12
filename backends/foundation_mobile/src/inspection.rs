@@ -34,6 +34,29 @@ pub fn sample_png_pixel(png: &[u8], x: u32, y: u32) -> io::Result<[u8; 3]> {
     Ok(image.get_pixel(x, y).0)
 }
 
+/// Sample the middle of the left border of an element in a screen capture.
+///
+/// The bounds contain the left, top, right, and bottom edges in pixels.
+///
+/// # Errors
+/// Returns an error for invalid bounds, an inset outside the element, or an unreadable pixel.
+pub fn sample_left_border(png: &[u8], bounds: [i32; 4], inset: u32) -> io::Result<[u8; 3]> {
+    let invalid = || {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "The border sample lies outside the element",
+        )
+    };
+    let [left, top, right, bottom] = bounds;
+    let x = left.checked_add_unsigned(inset).ok_or_else(invalid)?;
+    if top >= bottom || x >= right {
+        return Err(invalid());
+    }
+    let x = u32::try_from(x).map_err(|_| invalid())?;
+    let y = u32::try_from(i32::midpoint(top, bottom)).map_err(|_| invalid())?;
+    sample_png_pixel(png, x, y)
+}
+
 /// Return the first value whose expected color matches within the tolerance.
 ///
 /// The caller supplies the expected colors and their classification values.
@@ -52,6 +75,12 @@ pub fn classify_color<T: Copy>(
                 .all(|(actual, expected)| actual.abs_diff(*expected) <= tolerance)
         })
         .map(|(value, _)| *value)
+}
+
+/// Match a sampled color with the standard tolerance of 32 levels per channel.
+#[must_use]
+pub fn classify_border_color<T: Copy>(actual: [u8; 3], expected: &[(T, [u8; 3])]) -> Option<T> {
+    classify_color(actual, expected, 32)
 }
 
 /// The platform that produced the report.

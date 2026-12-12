@@ -23,14 +23,16 @@ app = ["dep:foundation_wasm_ui", "dep:foundation_wasm"]
 desktop = ["dep:gpui", "dep:gpui_platform", "dep:gpui_platform_apple", "dep:foundation_theme", "dep:base64", "dep:foundation_core", "dep:url", "foundation_netio/multi"]
 desktop-hello = ["desktop", "dep:foundation_resources", "foundation_resources/desktop-launch"]
 desktop-test = ["dep:foundation_mobile", "dep:image", "desktop-hello", "tasks", "test-infrastructure"]
-test-infrastructure = ["dep:ewe_apple_observer_sources", "dep:foundation_core", "dep:foundation_gpui", "dep:foundation_http", "dep:foundation_ui_http", "dep:foundation_wasm_jsruntime", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json", "dep:tempfile"]
+test-infrastructure = ["dep:foundation_testing", "dep:ewe_apple_observer_sources", "dep:foundation_core", "dep:foundation_gpui", "dep:foundation_http", "dep:foundation_ui_http", "dep:foundation_wasm_jsruntime", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json", "dep:tempfile"]
 window-inspection-tests = ["dep:foundation_gpui", "dep:foundation_inspect", "dep:foundation_mobile"]
 hello-server = ["dep:base64", "dep:foundation_core", "dep:foundation_http", "dep:foundation_theme", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json"]
 greeting-acceptance = ["desktop-test"]
 mobile-greeting-acceptance = ["greeting-acceptance"]
 greeting-desktop-only = ["greeting-acceptance"]
+hello-desktop-only = ["desktop-test", "hello-server"]
 
 [dependencies]
+foundation_testing = { workspace = true, optional = true }
 foundation_core = { workspace = true, optional = true }
 foundation_inspect = { workspace = true, optional = true }
 foundation_mobile = { workspace = true, features = ["inspection"], optional = true }
@@ -101,9 +103,10 @@ objc2-metal = { workspace = true, features = ["MTLCommandQueue", "MTLDevice", "M
 foundation_resources = { workspace = true, optional = true }
 
 [dev-dependencies]
+foundation_testing.workspace = true
 ewe_specs = { workspace = true }
 foundation_browser.workspace = true
-foundation_testing.workspace = true
+
 image = { workspace = true, features = ["png"] }
 foundation_theme = { workspace = true, features = ["native-manifest"] }
 serde_json.workspace = true
@@ -128,7 +131,7 @@ required-features = ["hello-server"]
 
 [[bin]]
 name = "foundation-desktop-hello"
-path = "tests/acceptance/hello/app/desktop/app.rs"
+path = "tests/acceptance/hello/app/desktop.rs"
 required-features = ["desktop-hello"]
 
 [[bin]]
@@ -138,7 +141,7 @@ required-features = ["desktop-hello"]
 
 [[test]]
 name = "hello_spec"
-path = "tests/acceptance/hello/hello_spec.rs"
+path = "tests/acceptance/hello/mod.rs"
 test = false
 required-features = ["desktop-test", "hello-server"]
 
@@ -153,12 +156,6 @@ name = "inspection_spec"
 path = "tests/inspection_spec/mod.rs"
 test = false
 required-features = ["window-inspection-tests"]
-
-[[test]]
-name = "desktop_hello_spec"
-path = "tests/acceptance/hello/desktop_hello_spec.rs"
-test = false
-required-features = ["desktop-test", "hello-server"]
 
 [[test]]
 name = "integration"

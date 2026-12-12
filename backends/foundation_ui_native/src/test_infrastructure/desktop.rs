@@ -44,6 +44,54 @@ impl DesktopApplication {
         self.inspector.observe(request).await
     }
 
+    /// Run the steps once. Repeat the observation until it satisfies the predicate.
+    ///
+    /// # Errors
+    /// Returns an observer error, an invalid interval, or an expired deadline.
+    pub async fn observe_until(
+        &mut self,
+        ctx: &foundation_context::Ctx,
+        mut request: WindowRequest,
+        interval: std::time::Duration,
+        accept: impl Fn(&WindowObservation) -> bool,
+    ) -> Result<WindowObservation, DesktopError> {
+        let clock = ctx.clock();
+        let timer = ctx
+            .require_env()
+            .map_err(std::io::Error::other)?
+            .timer()
+            .ok_or_else(|| std::io::Error::other(foundation_context::TimerError::Missing))?;
+        let start = clock.now();
+        let timeout = std::time::Duration::from_millis(request.timeout_millis);
+        if interval.is_zero() {
+            return Err(DesktopError::InvalidRequest(
+                "The observation interval must be positive",
+            ));
+        }
+        loop {
+            let observed = self.observe(request.clone()).await?;
+            if accept(&observed) {
+                return Ok(observed);
+            }
+            request.steps.clear();
+            let now = clock.now();
+            let remaining = timeout.saturating_sub(now.saturating_duration_since(start));
+            if remaining <= interval {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::TimedOut,
+                    "The requested window measurement did not appear",
+                )
+                .into());
+            }
+            timer.sleep_until(ctx.clone(), now + interval).await;
+            request.timeout_millis = (remaining - interval)
+                .as_millis()
+                .try_into()
+                .unwrap_or(u64::MAX)
+                .max(1);
+        }
+    }
+
     /// Stop the owned process and wait for it to exit.
     ///
     /// # Errors

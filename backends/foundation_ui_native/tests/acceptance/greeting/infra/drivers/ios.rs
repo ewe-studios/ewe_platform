@@ -1,19 +1,19 @@
 //! Observe and drive the greeting form on the iPhone simulator.
 
 use std::{
-    collections::VecDeque,
     fs,
     path::{Path, PathBuf},
-    pin::Pin,
-    process::Command,
-    sync::{Arc, Mutex, PoisonError},
 };
 
 use foundation_context::Ctx;
 use foundation_core::env as host_env;
-use foundation_tasks::{TaskContext, TaskEnv, TaskError, TaskResult};
-use foundation_testing::http::{HttpResponse, TestHttpServer};
-use foundation_ui_native::tasks::{device::ios::Simulator, fixture::FixtureTarget, NativeBuildEnv};
+use foundation_tasks::{TaskContext, TaskEnv};
+use foundation_ui_native::tasks::{
+    device::ios::{self, Simulator},
+    fixture::FixtureTarget,
+    NativeBuildEnv,
+};
+use foundation_ui_native::test_infrastructure::ios::{Mailbox, TestSession};
 use foundation_ui_native::test_infrastructure::ServerStub;
 
 use crate::infra::shared::mobile;
@@ -51,25 +51,25 @@ impl PrepareGreeting for IosGreetingDriver {
     }
 
     async fn finish(&mut self) {
-        let Some(mut session) = self.session.take() else {
+        let Some(session) = self.session.take() else {
             return;
         };
         session
-            .commands
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push_back("finish".into());
-        if let Some(done) = session.done.take() {
-            let _ = done.try_send(());
-        }
-        if let Some(runner) = session.runner.take() {
-            match runner.await {
-                Ok(()) => {}
-                Err(error) => panic!("complete the iOS greeting test: {error}"),
-            }
-        }
+            .test
+            .finish()
+            .await
+            .expect("finish the greeting test");
         if let Some(directory) = std::env::var_os("EWE_GREETING_CAPTURES").map(PathBuf::from) {
-            export_attachments(&session.result, &directory);
+            let developer = std::env::var_os("DEVELOPER_DIR")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| PathBuf::from("/Applications/Xcode.app/Contents/Developer"));
+            ios::export_attachments(
+                &directory.join("ios"),
+                &session.result,
+                "EweGreeting*",
+                Some(&developer),
+            )
+            .expect("export greeting captures");
         }
     }
 }
@@ -88,39 +88,8 @@ impl GreetingProtocol for IosGreetingDriver {
         let workspace = Path::new(env!("EWE_GREETING_WORKSPACE"));
         let root = stage_fixture(workspace, &artifacts);
 
-        let (observations, received) = async_channel::unbounded();
-        let commands = Arc::new(Mutex::new(VecDeque::new()));
-        let queue = Arc::clone(&commands);
-        let mailbox = TestHttpServer::with_response(move |request| {
-            let path = request.path.url.as_str();
-            if path == "/next" {
-                let command = queue
-                    .lock()
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .pop_front()
-                    .unwrap_or_else(|| "wait".into());
-                return HttpResponse::ok(command);
-            }
-            if let Some(rest) = path.strip_prefix("/observed-") {
-                let Some((phase, payload)) = rest.split_once('/') else {
-                    return HttpResponse::status(400, "Missing observation phase");
-                };
-                let Some(observed) = hex::decode(payload)
-                    .ok()
-                    .and_then(|bytes| serde_json::from_slice::<IosObservation>(&bytes).ok())
-                else {
-                    return HttpResponse::status(400, "Invalid observation");
-                };
-                eprintln!("greeting iOS observation {phase}: {observed:?}");
-                let _ = observations.send_blocking(observed);
-                return HttpResponse::ok("recorded");
-            }
-            if path == "/finished" {
-                return HttpResponse::ok("finished");
-            }
-            HttpResponse::status(404, "Not found")
-        });
-        let address = mailbox.url("");
+        let mailbox = Mailbox::default();
+        let address = mailbox.address();
         let (server, endpoint) = start_server().await;
 
         let project = root.join("GreetingHost.xcodeproj");
@@ -147,21 +116,9 @@ impl GreetingProtocol for IosGreetingDriver {
         let command = command
             .env("TEST_RUNNER_EWE_GREETING_MAILBOX", address)
             .env("TEST_RUNNER_EWE_GREETING_ENDPOINT", endpoint);
-        let (done, finished) = async_channel::bounded::<()>(1);
-        let runner = Box::pin(simulator.supervise(command, async move {
-            finished
-                .recv()
-                .await
-                .map_err(|error| TaskError::operation(error.to_string()))?;
-            Ok(())
-        }));
         self.session = Some(IosSession {
-            _mailbox: mailbox,
+            test: mailbox.start(simulator, command),
             _server: server,
-            commands,
-            observations: received,
-            done: Some(done),
-            runner: Some(runner),
             result,
         });
         self.request("open").await
@@ -189,47 +146,18 @@ impl IosGreetingDriver {
             .as_mut()
             .expect("open the greeting simulator before the next step");
         session
-            .commands
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .push_back(command.to_owned());
-        let observations = &session.observations;
-        let runner = session
-            .runner
-            .as_mut()
-            .expect("run the greeting simulator test");
-        let outcome = futures_lite::future::race(async { Ok(observations.recv().await) }, async {
-            Err(runner.as_mut().await)
-        })
-        .await;
-        match outcome {
-            Ok(Ok(observed)) => observed.into_form(),
-            Ok(Err(error)) => panic!("receive the iOS greeting observation: {error}"),
-            Err(result) => {
-                session.runner = None;
-                result.expect("complete the iOS simulator test");
-                panic!("the iOS runner exited before observing the greeting");
-            }
-        }
+            .test
+            .request(command)
+            .await
+            .expect("receive the simulator observation")
+            .into_form()
     }
 }
 
 struct IosSession {
-    _mailbox: TestHttpServer,
+    test: TestSession<IosObservation>,
     _server: ServerStub,
-    commands: Arc<Mutex<VecDeque<String>>>,
-    observations: async_channel::Receiver<IosObservation>,
-    done: Option<async_channel::Sender<()>>,
-    runner: Option<Pin<Box<dyn std::future::Future<Output = TaskResult> + Send>>>,
     result: PathBuf,
-}
-
-impl Drop for IosSession {
-    fn drop(&mut self) {
-        if let Some(done) = self.done.take() {
-            let _ = done.try_send(());
-        }
-    }
 }
 
 #[derive(Debug, serde::Deserialize)]
@@ -271,96 +199,38 @@ fn stage_fixture(workspace: &Path, artifacts: &Path) -> PathBuf {
     if root.exists() {
         fs::remove_dir_all(&root).expect("clear the previous iOS fixture");
     }
-    let package = root.join("EwePackage");
-    fs::create_dir_all(package.join(".build-inputs")).expect("create the iOS package staging area");
-    fs::copy(
-        workspace.join("Package.swift"),
-        package.join("Package.swift"),
+    ios::stage_application(ios::SimulatorApplication {
+        workspace,
+        artifacts,
+        root: &root,
+        core_source: "EweGreetingCore.swift",
+        framework: "EweCoreFFI.xcframework",
+    })
+    .expect("stage the greeting package and simulator framework");
+    ios::stage_project(
+        &root,
+        &[
+            (
+                "theme.json",
+                app::theme::greeting_theme().native_manifest().as_bytes(),
+            ),
+            ("App.swift", include_bytes!("../../app/ios/App.swift")),
+            (
+                "RenderTests.swift",
+                include_bytes!("../../ios/RenderTests.swift"),
+            ),
+            (
+                "GreetingHost.xcodeproj/xcshareddata/xcschemes/GreetingHost.xcscheme",
+                include_bytes!("../../ios/GreetingHost.xcscheme"),
+            ),
+            (
+                "GreetingHost.xcodeproj/project.pbxproj",
+                include_bytes!("../../ios/project.pbxproj"),
+            ),
+        ],
     )
-    .expect("stage the Swift package manifest");
-    fs::copy(
-        artifacts.join("EweGreetingCore.swift"),
-        root.join("EweGreetingCore.swift"),
-    )
-    .expect("read EweGreetingCore.swift from the prepared iOS artifacts");
-    ditto(
-        &workspace.join("mobile/ios"),
-        &package.join("mobile/ios"),
-        "Swift package sources",
-    );
-    ditto(
-        &artifacts.join("EweCoreFFI.xcframework"),
-        &package.join(".build-inputs/EweCoreFFI.xcframework"),
-        "prepared simulator framework",
-    );
-    fs::write(
-        root.join("theme.json"),
-        app::theme::greeting_theme().native_manifest(),
-    )
-    .expect("write the greeting native theme");
-    fs::write(
-        root.join("App.swift"),
-        include_bytes!("../../app/ios/App.swift"),
-    )
-    .expect("write the greeting app");
-    fs::write(
-        root.join("RenderTests.swift"),
-        include_bytes!("../../ios/RenderTests.swift"),
-    )
-    .expect("write the greeting UI test");
-    let project = root.join("GreetingHost.xcodeproj");
-    let schemes = project.join("xcshareddata/xcschemes");
-    fs::create_dir_all(&schemes).expect("create the project schemes directory");
-    fs::write(
-        schemes.join("GreetingHost.xcscheme"),
-        include_bytes!("../../ios/GreetingHost.xcscheme"),
-    )
-    .expect("write the fixture scheme");
-    fs::write(
-        project.join("project.pbxproj"),
-        include_bytes!("../../ios/project.pbxproj"),
-    )
-    .expect("write the fixture project");
+    .expect("stage greeting sources and project");
     root
-}
-
-fn ditto(source: &Path, destination: &Path, what: &str) {
-    let status = Command::new("/usr/bin/ditto")
-        .arg(source)
-        .arg(destination)
-        .status()
-        .unwrap_or_else(|error| panic!("stage the {what}: {error}"));
-    assert!(status.success(), "stage the {what}: {status}");
-}
-
-fn export_attachments(result: &Path, output: &Path) {
-    if !result.exists() {
-        eprintln!(
-            "The iOS result bundle {} is missing; no captures were exported",
-            result.display()
-        );
-        return;
-    }
-    let directory = output.join("ios");
-    fs::create_dir_all(&directory).expect("create the iOS capture directory");
-    let mut command = Command::new("xcrun");
-    command
-        .args(["xcresulttool", "export", "attachments", "--path"])
-        .arg(result)
-        .arg("--output-path")
-        .arg(&directory)
-        .args(["--filter", "EweGreeting*"]);
-    if std::env::var_os("DEVELOPER_DIR").is_none() {
-        command.env(
-            "DEVELOPER_DIR",
-            "/Applications/Xcode.app/Contents/Developer",
-        );
-    }
-    let status = command.status().expect("export the iOS greeting captures");
-    assert!(
-        status.success(),
-        "Xcode did not export the greeting captures"
-    );
 }
 
 fn unique_result_path(workspace: &Path) -> PathBuf {

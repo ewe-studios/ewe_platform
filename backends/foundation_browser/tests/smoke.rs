@@ -630,3 +630,44 @@ fn compare_runtime_frame(runtime: &str) {
         Ok(())
     });
 }
+
+#[test]
+fn observes_only_the_selected_form_and_waits_for_a_visible_result() {
+    use foundation_browser::web::visible_text;
+    use std::time::Duration;
+
+    let browser =
+        BrowserDriver::launch(LaunchConfig::chromium().ctx(foundation_core::env::host())).unwrap();
+    let page = browser.new_page().unwrap();
+    page.goto("data:text/html,<input value='outside'><form><input value='inside' style='border:2px solid red'><button>Go</button></form><div hidden>hidden</div>").unwrap();
+    foundation_browser::web::check_script_requests(&page, &[]).unwrap();
+    assert!(foundation_browser::web::check_script_requests(&page, &["/missing.js"]).is_err());
+    let form = page.form("form").observe("input", "button").unwrap();
+    assert!(page.form("form").control("button").is_visible().unwrap());
+    assert_eq!(form.value, "inside");
+    assert_eq!(form.classify_border(&[(1, "rgb(255, 0, 0)")]), Some(1));
+    assert_eq!(form.classify_border(&[(2, "rgb(0, 0, 0)")]), None);
+    assert!(page.form("form").observe("input", "aside").is_err());
+    assert_eq!(visible_text(&page, "div").unwrap(), None);
+    assert_eq!(visible_text(&page, "aside").unwrap(), None);
+
+    let ready = foundation_core::valtron::block_on_future_scoped(page.wait_for_observation(
+        "button text",
+        Duration::from_secs(1),
+        Duration::from_millis(10),
+        || visible_text(&page, "button"),
+    ))
+    .unwrap();
+    assert_eq!(ready, "Go");
+    let error = foundation_core::valtron::block_on_future_scoped(page.wait_for_observation(
+        "hidden text",
+        Duration::from_millis(20),
+        Duration::from_millis(5),
+        || visible_text(&page, "div"),
+    ))
+    .unwrap_err();
+    assert!(matches!(
+        error,
+        foundation_browser::BrowserError::Timeout { .. }
+    ));
+}

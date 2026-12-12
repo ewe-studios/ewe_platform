@@ -1,3 +1,5 @@
+#![cfg(all(target_os = "linux", feature = "desktop-hello"))]
+
 //! Exercise independent inspection capabilities against the running desktop demo.
 
 use std::{process::Command, time::Duration};
@@ -7,7 +9,9 @@ use foundation_gpui::inspection::{
     DesktopError, ElementBounds, ElementRole, ElementSelector, PixelSample, WindowInspector,
 };
 
-use super::valtron;
+mod valtron {
+    pub use foundation_core::valtron::valtron_test as test;
+}
 
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(60);
 const SAMPLE_TIMEOUT: Duration = Duration::from_secs(2);

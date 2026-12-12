@@ -1,3 +1,8 @@
+#![cfg(not(feature = "hello-desktop-only"))]
+#![cfg(all(
+    any(target_os = "macos", target_os = "linux", target_os = "windows"),
+    feature = "tasks"
+))]
 //! Observe the shared frame through Android's accessibility tree.
 
 use std::{
@@ -20,9 +25,9 @@ use foundation_ui_native::test_infrastructure::{
 };
 
 use crate::app::application::IndexView;
-use crate::shared;
-use crate::protocol::{HelloObservation, HelloProtocol, RemoteObservation};
 use crate::hosts::{PreparationError, PrepareHello};
+use crate::protocol::{HelloObservation, HelloProtocol, RemoteObservation};
+use crate::shared;
 
 const PACKAGE: &str = "ewe.fixture.framehost";
 const ACTIVITY: &str = "ewe.fixture.framehost.MainActivity";
@@ -127,12 +132,16 @@ impl AndroidDriver {
         .await?;
         copy_prepared(&output, &self.fixture.path().join("src/main")).await?;
         let manifest = self.fixture.path().join("src/main/assets/theme.json");
-        let theme = crate::app::application::hello_theme().native_manifest();
+        let theme = crate::app::theme::hello_theme().native_manifest();
         blocking::unblock(move || fs::write(manifest, theme))
             .await
             .map_err(TaskError::operation)?;
-        android_device::build_apk(
+        android_device::build_apk_with(
             &self.ctx,
+            ProcessCommand::new("gradle").arg(format!(
+                "-PeweAndroidLibrary={}",
+                workspace.join("mobile/android").display()
+            )),
             self.fixture.path(),
             self.fixture.suffix(),
             Path::new("build/outputs/apk/debug/FrameHost-debug.apk"),

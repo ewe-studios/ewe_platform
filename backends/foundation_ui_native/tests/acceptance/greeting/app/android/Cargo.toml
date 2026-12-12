@@ -10,7 +10,6 @@ crate-type = ["cdylib"]
 
 [dependencies]
 foundation_context.workspace = true
-foundation_theme = { workspace = true, features = ["native-manifest"] }
 foundation_ui_native.workspace = true
 foundation_ui_runtime.workspace = true
 foundation_ui_wire.workspace = true

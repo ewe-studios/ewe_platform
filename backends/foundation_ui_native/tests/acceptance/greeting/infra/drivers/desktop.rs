@@ -1,10 +1,6 @@
 //! Observe the greeting form in a real macOS desktop window.
 
-use std::{
-    ffi::OsStr,
-    process::Command,
-    time::{Duration, Instant},
-};
+use std::{ffi::OsStr, process::Command, time::Duration};
 
 use foundation_context::Ctx;
 use foundation_ui_native::test_infrastructure::{
@@ -27,6 +23,7 @@ const RED: [u8; 3] = [0xba, 0x1a, 0x1a];
 const NEUTRAL: [u8; 3] = [0x77, 0x69, 0x85];
 
 pub(crate) struct DesktopGreetingDriver {
+    ctx: Ctx,
     app: Option<DesktopApplication>,
     server: Option<ServerStub>,
 }
@@ -34,6 +31,7 @@ pub(crate) struct DesktopGreetingDriver {
 impl Default for DesktopGreetingDriver {
     fn default() -> Self {
         Self {
+            ctx: Ctx::host(),
             app: None,
             server: None,
         }
@@ -45,7 +43,7 @@ impl PrepareGreeting for DesktopGreetingDriver {}
 impl GreetingProtocol for DesktopGreetingDriver {
     async fn open_and_observe(&mut self) -> FormObservation {
         assert!(self.app.is_none(), "start one desktop window per case");
-        let ctx = Ctx::host();
+        let ctx = self.ctx.clone();
         foundation_core::env::install(&ctx, foundation_core::env::system)
             .expect("install the fixture effects");
         ctx.store(foundation_ui_runtime::view::ViewIds::range(1, u32::MAX));
@@ -64,7 +62,7 @@ impl GreetingProtocol for DesktopGreetingDriver {
             .expect("Launch the greeting desktop process");
         self.app = Some(app);
         self.server = Some(server);
-        self.observe("open", Vec::new(), None, None).await
+        self.observe("open", Vec::new(), None, None, None).await
     }
 
     async fn submit_empty_and_observe(&mut self) -> FormObservation {
@@ -75,35 +73,27 @@ impl GreetingProtocol for DesktopGreetingDriver {
             }],
             Some(BorderState::Error),
             None,
+            None,
         )
         .await
     }
 
     async fn enter_and_observe(&mut self, value: &str) -> FormObservation {
-        let mut observed = self
-            .observe(
-                "value",
-                vec![
-                    WindowStep::Press {
-                        id: FIELD.to_owned(),
-                    },
-                    WindowStep::TypeText {
-                        text: value.to_owned(),
-                    },
-                ],
-                Some(BorderState::Neutral),
-                None,
-            )
-            .await;
-        // The accessibility value can trail the rendered text by one update.
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while observed.value != value && Instant::now() < deadline {
-            blocking::unblock(|| std::thread::sleep(Duration::from_millis(100))).await;
-            observed = self
-                .observe("value", Vec::new(), Some(BorderState::Neutral), None)
-                .await;
-        }
-        observed
+        self.observe(
+            "value",
+            vec![
+                WindowStep::Press {
+                    id: FIELD.to_owned(),
+                },
+                WindowStep::TypeText {
+                    text: value.to_owned(),
+                },
+            ],
+            Some(BorderState::Neutral),
+            None,
+            Some(value),
+        )
+        .await
     }
 
     async fn submit_and_observe(&mut self) -> FormObservation {
@@ -114,6 +104,7 @@ impl GreetingProtocol for DesktopGreetingDriver {
             }],
             None,
             Some(GREETING),
+            None,
         )
         .await
     }
@@ -126,6 +117,7 @@ impl DesktopGreetingDriver {
         steps: Vec<WindowStep>,
         border: Option<BorderState>,
         greeting: Option<&str>,
+        value: Option<&str>,
     ) -> FormObservation {
         let capture = std::env::var_os("EWE_GREETING_CAPTURES").map(|directory| {
             let directory = std::path::PathBuf::from(directory);
@@ -162,13 +154,18 @@ impl DesktopGreetingDriver {
             .as_ref()
             .map(|path| path.with_file_name("desktop-failure.png"));
         let observed = match app
-            .observe(WindowRequest {
-                required,
-                steps,
-                capture,
-                timeout_millis: 60_000,
-                ..WindowRequest::default()
-            })
+            .observe_until(
+                &self.ctx,
+                WindowRequest {
+                    required,
+                    steps,
+                    capture,
+                    timeout_millis: 60_000,
+                    ..WindowRequest::default()
+                },
+                Duration::from_millis(100),
+                |window| value.is_none_or(|value| window.elements[FIELD].text == value),
+            )
             .await
         {
             Ok(observed) => observed,
@@ -192,7 +189,7 @@ impl DesktopGreetingDriver {
         let field = &observed.elements[FIELD];
         let button = &observed.elements[BUTTON];
         let measured_border = field.border.map(|pixel| {
-            if near(pixel, RED) {
+            if foundation_mobile::inspection::classify_border_color(pixel, &[((), RED)]).is_some() {
                 BorderState::Error
             } else {
                 BorderState::Neutral
@@ -217,11 +214,4 @@ fn color(state: BorderState) -> [u8; 3] {
         BorderState::Neutral => NEUTRAL,
         BorderState::Error => RED,
     }
-}
-
-fn near(actual: [u8; 3], expected: [u8; 3]) -> bool {
-    actual
-        .iter()
-        .zip(expected)
-        .all(|(actual, expected)| actual.abs_diff(expected) <= 32)
 }

@@ -24,7 +24,11 @@ gdbus call --session \
   org.a11y.Status IsEnabled '<true>'
 
 cargo test --locked --profile uat -p foundation_ui_native \
-  --features desktop-test,hello-server --test desktop_hello_spec -- \
+  --features hello-desktop-only --test hello_spec -- \
+  --test-threads=1 --nocapture
+
+cargo test --locked --profile uat -p foundation_ui_native \
+  --features window-inspection-tests,hello-desktop-only --test inspection_spec -- \
   --test-threads=1 --nocapture
 ```
 

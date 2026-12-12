@@ -71,7 +71,7 @@ pub enum WindowStep {
 }
 
 /// Wait for a required element to show different text.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct TextChange {
     /// The identifier of the required element.
     pub id: String,
@@ -80,7 +80,7 @@ pub struct TextChange {
 }
 
 /// Compare one captured pixel with any of the accepted colors.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct PixelSample {
     /// Horizontal position as a percentage of the image width, from 0 to 99.
     pub x_percent: u8,
@@ -93,7 +93,7 @@ pub struct PixelSample {
 }
 
 /// Observations to collect from one window.
-#[derive(Debug, Serialize)]
+#[derive(Clone, Debug, Serialize)]
 pub struct WindowRequest {
     /// Restrict the observation to this native identifier when supplied.
     pub window: Option<u64>,

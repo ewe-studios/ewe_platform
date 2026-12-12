@@ -1,3 +1,5 @@
+#![cfg(not(feature = "hello-desktop-only"))]
+#![cfg(target_os = "macos")]
 //! Observe the shared frame in an iOS simulator through `XCTest`.
 
 use std::{
@@ -12,9 +14,9 @@ use std::{
 };
 
 use crate::app::application::IndexView;
-use crate::shared;
-use crate::protocol::{HelloObservation, HelloProtocol, RemoteObservation};
 use crate::hosts::{PreparationError, PrepareHello};
+use crate::protocol::{HelloObservation, HelloProtocol, RemoteObservation};
+use crate::shared;
 use foundation_context::Ctx;
 use foundation_core::env as host_env;
 use foundation_mobile::inspection::read_text_attachment;
@@ -203,7 +205,7 @@ fn stage_fixture(artifacts: &Path, endpoint: &str, mailbox: &str) -> SimulatorFi
     .expect("write the fixture project");
     fs::write(
         root.join("theme.json"),
-        crate::app::application::hello_theme().native_manifest(),
+        crate::app::theme::hello_theme().native_manifest(),
     )
     .expect("write the shared native theme");
     SimulatorFixture(Some(fixture))

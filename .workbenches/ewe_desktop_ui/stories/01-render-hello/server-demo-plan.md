@@ -106,7 +106,7 @@ Check that the local scenario runs with the action server stopped.
 
 ### Desktop application entry point
 
-Build the ordinary Hello desktop application from `hello/app/desktop/app.rs`.
+Build the ordinary Hello desktop application from `hello/app/desktop.rs`.
 The application selects the desktop renderer and its source of rendering instructions.
 The embedded Rust core can supply instructions without a server.
 The remote application supplies the service connection.
@@ -143,7 +143,7 @@ Keep the expected greetings independent of the generated replies.
 
 Keep the Hello application under `hello/app/`.
 Group shared actions, views, theme, assets, server code, and platform entry points there.
-Use `hello/app/desktop/app.rs` for the desktop entry point.
+Use `hello/app/desktop.rs` for the desktop entry point.
 Keep scenario setup, protocol drivers, observations, and stub controls on the test side.
 Tests import the application modules to prepare responses.
 Application modules have no dependency on the acceptance drivers or stub.

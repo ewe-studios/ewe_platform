@@ -73,6 +73,82 @@ pub fn application_stylesheet(theme_css: &str) -> String {
     )
 }
 
+/// The current value, border color, and control positions in a visible form.
+#[derive(Debug, serde::Deserialize)]
+pub struct FormObservation {
+    /// Text in the input.
+    pub value: String,
+    /// Computed color of the top border.
+    pub border: String,
+    /// Bottom edge of the input in browser coordinates.
+    pub field_bottom: f64,
+    /// Top edge of the button in browser coordinates.
+    pub button_top: f64,
+}
+
+impl FormObservation {
+    /// Return the classification for the measured border color.
+    #[must_use]
+    pub fn classify_border<T: Copy>(&self, colors: &[(T, &str)]) -> Option<T> {
+        colors
+            .iter()
+            .find(|(_, color)| self.border == *color)
+            .map(|(state, _)| *state)
+    }
+}
+
+/// A CSS selector that restricts control operations to one form on a page.
+pub struct Form<'page> {
+    pub(crate) page: &'page Page<'page>,
+    pub(crate) selector: String,
+}
+
+impl Form<'_> {
+    /// Locate a descendant control within the form.
+    #[must_use]
+    pub fn control(&self, selector: &str) -> crate::locator::Locator<'_> {
+        self.page
+            .locator(&format!(":is({}) :is({selector})", self.selector))
+    }
+
+    /// Measure a visible field and button in one browser evaluation.
+    ///
+    /// # Errors
+    /// Returns selector, measurement, or protocol errors.
+    pub fn observe(&self, field: &str, button: &str) -> Result<FormObservation> {
+        let form = &self.selector;
+        let selectors = json!([form, field, button]);
+        let value = self.page.eval(&format!(
+            "(([root, field, button]) => {{
+            const form = document.querySelector(root);
+            const input = form?.querySelector(field);
+            const submit = form?.querySelector(button);
+            if (!input?.getClientRects().length || !submit?.getClientRects().length) return null;
+            return {{value: input.value, border: getComputedStyle(input).borderTopColor,
+                field_bottom: input.getBoundingClientRect().bottom,
+                button_top: submit.getBoundingClientRect().top}};
+        }})({selectors})"
+        ))?;
+        if value.is_null() {
+            return Err(BrowserError::SelectorNotFound(format!(
+                "{form} ({field}, {button})"
+            )));
+        }
+        Ok(serde_json::from_value(value)?)
+    }
+}
+
+/// Read the text of a visible element. An absent or hidden element has no text.
+///
+/// # Errors
+/// Returns a selector or protocol error.
+pub fn visible_text(page: &Page<'_>, selector: &str) -> Result<Option<String>> {
+    let selector = json!(selector);
+    Ok(serde_json::from_value(page.eval(&format!(
+        "(s => {{ const e = document.querySelector(s); return e?.getClientRects().length ? e.textContent : null; }})({selector})"
+    ))?)?)
+}
+
 /// A browser page opened on a Foundation application.
 pub struct ApplicationPage<'a> {
     page: Page<'a>,
@@ -143,17 +219,7 @@ pub fn wait_for_application(page: &Page<'_>, runtime: Runtime) -> Result<()> {
     page.locator("#application[data-ready=true]")
         .expect()
         .to_be_visible()?;
-    let runtime_requests = page.eval(
-        "performance.getEntriesByType('resource').map(entry => new URL(entry.name).pathname).filter(path => path.endsWith('.js')).sort()",
-    )?;
-    let expected = json!([format!("/app/{}", runtime.file())]);
-    if runtime_requests != expected {
-        return Err(BrowserError::Assertion {
-            selector: "runtime scripts".into(),
-            expected: expected.to_string(),
-            actual: runtime_requests.to_string(),
-        });
-    }
+    check_script_requests(page, &[&format!("/app/{}", runtime.file())])?;
     let tooling = page
         .eval("'FoundationUiObservation' in globalThis || '__primalTest' in globalThis")?
         .as_bool();
@@ -162,6 +228,27 @@ pub fn wait_for_application(page: &Page<'_>, runtime: Runtime) -> Result<()> {
             selector: "observation bridge".into(),
             expected: runtime.is_tools().to_string(),
             actual: format!("{tooling:?}"),
+        });
+    }
+    Ok(())
+}
+
+/// Check the requested script paths. The order of the requests is immaterial.
+///
+/// # Errors
+/// Returns a browser error or a mismatch between observed and expected paths.
+pub fn check_script_requests(page: &Page<'_>, paths: &[&str]) -> Result<()> {
+    let actual = page.eval(
+        "performance.getEntriesByType('resource').map(entry => new URL(entry.name).pathname).filter(path => path.endsWith('.js')).sort()",
+    )?;
+    let mut expected = paths.to_vec();
+    expected.sort_unstable();
+    let expected = json!(expected);
+    if actual != expected {
+        return Err(BrowserError::Assertion {
+            selector: "runtime scripts".into(),
+            expected: expected.to_string(),
+            actual: actual.to_string(),
         });
     }
     Ok(())

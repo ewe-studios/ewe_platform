@@ -1,3 +1,4 @@
+#![cfg(not(feature = "hello-desktop-only"))]
 #![cfg(all(
     any(target_os = "macos", target_os = "linux", target_os = "windows"),
     feature = "tasks"
@@ -5,11 +6,11 @@
 
 //! The Hello Android host cases.
 
-use crate::infra::drivers::android::{AndroidDriver, RemoteAndroidDriver};
 use crate::hosts::{HostFixture, ServerHelloFixture};
-use crate::spec::{hello_cases, server_cases};
+use crate::infra::drivers::android::{AndroidDriver, RemoteAndroidDriver};
+use crate::spec::{server_hello_cases, shared_hello_cases};
+use crate::spec::{valtron, ServerHelloSpec, SharedHelloSpec};
 use ewe_specs::AsyncFixture;
-use crate::spec::{valtron, DesktopHelloSpec, ServerHelloSpec, SharedHelloSpec};
 
 impl Default for AndroidDriver {
     fn default() -> Self {
@@ -20,5 +21,5 @@ impl Default for AndroidDriver {
 type AndroidHelloFixture = HostFixture<AndroidDriver>;
 type CombinedAndroidFixture = ServerHelloFixture<RemoteAndroidDriver>;
 
-hello_cases!(android, AndroidHelloFixture);
-server_cases!(android_example, CombinedAndroidFixture);
+shared_hello_cases!(android, AndroidHelloFixture);
+server_hello_cases!(android_example, CombinedAndroidFixture);

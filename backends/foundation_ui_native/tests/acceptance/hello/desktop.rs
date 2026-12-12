@@ -2,11 +2,11 @@
 
 //! The Hello desktop host case.
 
-use crate::infra::drivers::desktop::{DesktopDriver, RemoteDesktopDriver};
 use crate::hosts::{HostFixture, PrepareHello, ServerHelloFixture};
-use crate::spec::{hello_cases, server_cases};
+use crate::infra::drivers::desktop::{DesktopDriver, RemoteDesktopDriver};
+use crate::spec::{desktop_hello_cases, server_hello_cases};
+use crate::spec::{valtron, DesktopHelloSpec, ServerHelloSpec};
 use ewe_specs::AsyncFixture;
-use crate::spec::{valtron, DesktopHelloSpec, ServerHelloSpec, SharedHelloSpec};
 
 impl Default for DesktopDriver {
     fn default() -> Self {
@@ -19,5 +19,5 @@ impl PrepareHello for DesktopDriver {}
 type DesktopHelloFixture = HostFixture<DesktopDriver>;
 type CombinedDesktopFixture = ServerHelloFixture<RemoteDesktopDriver>;
 
-hello_cases!(desktop, DesktopHelloFixture);
-server_cases!(desktop_example, CombinedDesktopFixture);
+desktop_hello_cases!(desktop, DesktopHelloFixture);
+server_hello_cases!(desktop_example, CombinedDesktopFixture);

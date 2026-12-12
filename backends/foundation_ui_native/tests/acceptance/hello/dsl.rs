@@ -1,8 +1,6 @@
 //! The domain steps shared by the Hello host cases.
 
-use crate::protocol::{
-    HelloObservation, HelloProtocol, RemoteHelloProtocol, RemoteObservation,
-};
+use crate::protocol::{HelloObservation, HelloProtocol, RemoteHelloProtocol, RemoteObservation};
 
 pub(crate) struct HelloDsl<'a, D> {
     driver: &'a mut D,

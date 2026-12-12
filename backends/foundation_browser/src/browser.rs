@@ -201,6 +201,53 @@ impl Page<'_> {
         self.backend.as_ref()
     }
 
+    /// Select a form and restrict its control locators to that form.
+    #[must_use]
+    pub fn form(&self, selector: impl Into<String>) -> crate::web::Form<'_> {
+        crate::web::Form {
+            page: self,
+            selector: selector.into(),
+        }
+    }
+
+    /// Poll an observation with the page clock and timer.
+    ///
+    /// # Errors
+    /// Returns the first observation error or a timeout.
+    pub async fn wait_for_observation<T>(
+        &self,
+        description: &str,
+        timeout: Duration,
+        interval: Duration,
+        mut observe: impl FnMut() -> Result<Option<T>>,
+    ) -> Result<T> {
+        let clock = self.ctx.clock();
+        let timer = self
+            .ctx
+            .require_env()
+            .map_err(std::io::Error::other)?
+            .timer()
+            .ok_or_else(|| std::io::Error::other(foundation_context::TimerError::Missing))?;
+        let start = clock.now();
+        loop {
+            if let Some(value) = observe()? {
+                return Ok(value);
+            }
+            let now = clock.now();
+            let elapsed = now.saturating_duration_since(start);
+            if elapsed >= timeout || interval.is_zero() {
+                return Err(BrowserError::Timeout {
+                    op: description.to_owned(),
+                    after_ms: timeout.as_millis().try_into().unwrap_or(u64::MAX),
+                });
+            }
+            let deadline = now
+                .checked_add(interval.min(timeout - elapsed))
+                .ok_or_else(|| std::io::Error::other("Invalid browser observation interval"))?;
+            timer.sleep_until(self.ctx.clone(), deadline).await;
+        }
+    }
+
     /// A [`Locator`](crate::locator::Locator) for `selector`.
     #[must_use]
     pub fn locator<'s>(&'s self, selector: &str) -> crate::locator::Locator<'s> {

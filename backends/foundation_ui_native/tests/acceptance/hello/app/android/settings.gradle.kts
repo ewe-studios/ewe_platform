@@ -1,7 +1,7 @@
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
 dependencyResolutionManagement { repositories { google(); mavenCentral() } }
 rootProject.name = "FrameHost"
-includeBuild("../../../../mobile/android") {
+includeBuild(providers.gradleProperty("eweAndroidLibrary").get()) {
     dependencySubstitution {
         substitute(module("ewe.fixture:ui")).using(project(":ui"))
     }

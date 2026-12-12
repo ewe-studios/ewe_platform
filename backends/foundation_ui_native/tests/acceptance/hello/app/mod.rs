@@ -1,12 +1,6 @@
-//! The Hello fixture application sources.
+//! The shared Hello application and web document.
 
-#[cfg(feature = "tasks")]
-pub mod android;
 pub mod application;
-#[cfg(feature = "desktop-hello")]
-pub mod desktop;
-pub mod ios;
-#[cfg(feature = "hello-server")]
-pub mod server;
+#[cfg(not(feature = "hello-desktop-only"))]
 pub mod theme;
 pub mod web;

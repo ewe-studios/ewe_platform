@@ -10,6 +10,12 @@ The owner adds Android to the shared-view outline and groups the four protocol d
 
 ## Executable specification
 
+The Cargo target `hello_spec` starts in `hello/mod.rs`.
+The host files are `desktop.rs`, `web.rs`, `ios.rs`, and `android.rs`.
+Each host registers its local and server cases. A file condition selects the host.
+Use the `hello-desktop-only` feature for a desktop job.
+The separate inspection target checks the window measurements.
+
 The following Rust excerpts show the proposed domain-specific language (DSL).
 Each scenario creates a local `HelloDsl` that borrows the fixture's protocol driver.
 The fixture supplies the shared application for the Given step.
