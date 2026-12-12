@@ -3,6 +3,7 @@
 
 use std::collections::HashSet;
 use std::sync::Arc;
+use std::time::Duration;
 
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_sandbox::native::images::build::cache::StepCache;
@@ -12,7 +13,7 @@ use foundation_sandbox::native::images::build::executor::{
 use foundation_sandbox::native::images::build::keys::step_key;
 use foundation_sandbox::native::images::build::BuildOptions;
 use foundation_sandbox::native::images::sandboxfile::Sandboxfile;
-use foundation_sandbox::shared::control::testing::SlaveCall;
+use foundation_sandbox::shared::control::testing::{SlaveCall, SubstrateOp};
 use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::limits::BuildLimits;
 use foundation_sandbox::shared::rpc::messages::ExecEventKind;
@@ -538,6 +539,57 @@ fn build_asks_to_keep_an_existing_directory_mode() {
         )),
         "the build asks the guest to keep an existing directory's mode"
     );
+}
+
+#[test]
+fn dropping_build_progress_cancels_the_running_step() {
+    let _serial = crate::control::support::serial();
+    let harness = Harness::new("drop-running-build");
+    harness.base(&base_name());
+    harness.slave.with_gated_exec(
+        vec![
+            ExecEventKind::Started { pid: 7 },
+            ExecEventKind::Stdout {
+                data: b"running\n".to_vec(),
+            },
+        ],
+        ExecEventKind::Exit {
+            code: Some(0),
+            signal: None,
+        },
+    );
+    let file = Sandboxfile::parse(&one_step("RUN wait")).expect("the recipe parses");
+    let mut stream = harness.builder.build_with_progress(
+        file,
+        harness.cache.parent().expect("the context").to_path_buf(),
+        BuildOptions::default(),
+    );
+    crate::pool::block_on(async move {
+        loop {
+            match stream.next().await {
+                Some(BuildEvent::Progress(BuildProgress::Output { .. })) => break,
+                Some(BuildEvent::Progress(_)) => {}
+                other => panic!("the command did not start: {other:?}"),
+            }
+        }
+        drop(stream);
+    });
+
+    let work = harness.host.config.cache_dir.join("images/work");
+    let substrate = harness.driver.substrate();
+    let wait = foundation_context::Ctx::host();
+    let cleaned = crate::pool::block_on(async {
+        for _ in 0..200 {
+            let empty = std::fs::read_dir(&work).is_ok_and(|mut entries| entries.next().is_none());
+            if substrate.op_count(SubstrateOp::Kill) == 1 && empty {
+                return true;
+            }
+            foundation_context::timer::sleep_for(Duration::from_millis(10), &wait).await;
+        }
+        false
+    });
+    assert!(cleaned, "cancel kills the guest and removes its work disk");
+    assert_eq!(image_count(&harness), 1);
 }
 
 #[test]

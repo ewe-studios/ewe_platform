@@ -1727,6 +1727,13 @@ The exported disk checksum and file system check pass. The manifest contains the
 The builder reports the line attachment with a missing network capability or a hash mismatch.
 [Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#sandboxfile-metadata-and-error-messages)
 
+### Cancel an active Sandboxfile step
+
+The build stream cancels the blocked guest command when the caller drops it.
+The regression checks that the guest stops, the work disk disappears, and the base remains.
+All 31 Sandboxfile tests pass on Apple Silicon and Linux Arm64.
+[Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#sandboxfile-cancellation)
+
 ## Feature 19 direct command guide
 
 The operator guide uses the installed command after the driver check.

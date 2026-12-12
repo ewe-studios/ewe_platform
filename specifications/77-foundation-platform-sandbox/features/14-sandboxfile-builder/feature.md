@@ -407,7 +407,8 @@ Fault table:
 | `FETCH` download or hash | No sandbox for that step. | the fetch error, with the line | the same |
 | The build sandbox does not start | Removes the work file. | the start error | the same |
 | The step fails in the guest | `kill()` the sandbox; removes the work file. | `BuildStepFailed`, or the unpack error | the same |
-| The build is dropped or the process dies | The sandbox dies with the control plane; the work file stays in `images/work/` until `ImageStore` removes old work files. | (gone) | the snapshots of the steps that finished |
+| The caller drops the progress stream | Cancels guest work. Kills a live guest and removes its work file. | stream closed | earlier snapshots |
+| The build process dies | The sandbox dies with the control plane. The store removes an expired work file when it starts. | process gone | earlier snapshots and work until cleanup |
 
 ### 6.7 Command line
 

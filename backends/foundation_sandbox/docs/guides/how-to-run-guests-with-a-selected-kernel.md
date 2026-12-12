@@ -96,6 +96,14 @@ The list omits both images. Remove the example directory when you finish with th
 On an Apple M5, the preview build passes this sequence with no registered driver.
 The check verifies the checksum, file contents, file system, and image cleanup. [Worker check record](../../../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#sandboxfile-metadata-and-error-messages)
 
+## Cancel a build from Rust
+
+Use a preview build with `BuildStream` cancellation support.
+On the execution host, drop the stream from `ImageBuilder::build_with_progress` to cancel your build.
+The builder stops active guest work and removes the current work disk.
+The image cache keeps snapshots from completed steps.
+The [blocked command test](../../tests/sandboxfile/sim.rs) verifies cleanup on Linux Arm64 and Apple Silicon.
+
 ## Start a named sandbox on a remote host
 
 With `ewe_sandbox create --kernel PATH`, the client sends the pathname without the file bytes.

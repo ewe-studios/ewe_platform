@@ -2823,6 +2823,13 @@ A metadata-only build can publish a local base with no guest.
 The first uncached disk change needs a driver. Cached results can be reused before this point.
 A full build error message already prints the line attachment for a shared error type.
 
+### Cancellation during a Sandboxfile step
+
+A flag checked between steps cannot wake a build that waits on guest input or output.
+The progress stream now sends a cancellation signal on drop.
+The active guest step uses its existing work disk cleanup after cancellation.
+The finished snapshots stay available for a later build.
+
 ## Feature 19 package scope
 
 Verify an example with the package named in the guide.
