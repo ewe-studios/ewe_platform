@@ -3038,3 +3038,11 @@ The unpack child writes the chunk when the handler receives it.
 Check readiness again after wake registration and before the reader waits.
 The regression makes the rest of the body available during wake registration.
 The reader consumes it and completes the request without a second notification. [Issue #1637](https://github.com/ewe-studios/ewe_platform/issues/1637)
+
+
+### Use the image layer to check donor contents
+
+A container export adds runtime files to the archive.
+The product check uses the layer named in the saved image manifest.
+This keeps the entry list specific to the donor image.
+[Donor check issue](https://github.com/ewe-studios/ewe_platform/issues/959)

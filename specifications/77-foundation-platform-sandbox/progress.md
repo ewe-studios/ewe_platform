@@ -2063,3 +2063,10 @@ Three fresh imports of the 150,026,240-byte archive pass.
 All 143 files in each image match the archive. The filesystem and cleanup checks pass.
 Both small controls pass. A truncated archive returns a request error and leaves no image or guest files.
 [Issue #1637](https://github.com/ewe-studios/ewe_platform/issues/1637) · [Import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md)
+
+
+### Check the donor image layer
+
+Feature 17 now matches the product check. The script saves the image and lists its first layer.
+The earlier hosted Cloudflare job passed in under 25 minutes with the existing script.
+[Hosted product check](https://github.com/ewe-studios/ewe_platform/actions/runs/48936866223/job/150512265136)
