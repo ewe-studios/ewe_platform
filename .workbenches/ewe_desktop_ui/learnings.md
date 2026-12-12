@@ -4,6 +4,7 @@
 
 | ID | Topic | Unit | Date |
 | --- | --- | --- | --- |
+| 48 | Cargo supplies the selected GPUI source to the Apple build | GPUI migration | 2026-12-12 |
 | 47 | Use one Xcode configuration for the test and its captures | Story 02 | 2026-12-12 |
 | 46 | Reuse desktop form controls and observations | Story 02 | 2026-12-12 |
 | 45 | Give each greeting fixture its own name | Story 02 | 2026-12-12 |
@@ -505,7 +506,7 @@ Upstream pull request [zed-industries/gpui#402](https://github.com/zed-industrie
 The macOS desktop check completes without a lock wait.
 The build log names the patched crate for `gpui_platform_apple`.
 A process sample during the build shows no `cargo metadata` child.
-Remove the patch when upstream publishes a release without the nested call.
+Learning 48 records the official replacement for this temporary patch.
 [Issue #1968](https://github.com/ewe-studios/ewe_platform/issues/1968)
 
 The build also needs a trusted mise configuration in this environment.
@@ -678,6 +679,13 @@ The alias uses lowercase letters, digits, and hyphens that the macOS key map sup
 The test and attachment export started Xcode tools through separate paths.
 The simulator runner now configures both commands and exports captures after the test succeeds.
 [Pull request 2086 review](https://github.com/ewe-studios/ewe_platform/pull/2086#discussion_r4897832430)
+
+## 48. Cargo supplies the selected GPUI source to the Apple build
+
+Version 0.3.0 remains the latest stable GPUI release. The Apple build fix is available in Zed's repository.
+The GPUI build publishes its source directory in Cargo metadata. The Apple build uses that path to generate the Metal shader header.
+Pin both crates to the same upstream revision so Cargo supplies the source of the compiled GPUI package.
+[Upstream pull request 431](https://github.com/zed-industries/gpui/pull/431)
 
 ## 46. Reuse desktop form controls and observations
 

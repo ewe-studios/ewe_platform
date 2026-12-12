@@ -840,7 +840,7 @@ It reports the expected source files for the four observation targets.
 The simulator run with the current source still needs to finish.
 [Clean fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1958)
 
-## Remove the shared Cargo lock deadlock
+## Previous workaround for the shared Cargo lock deadlock
 
 Issue 1968 blocked a macOS desktop build.
 The `gpui_platform_apple` build script ran `cargo metadata` while the parent Cargo process held the package-cache lock.
@@ -861,6 +861,20 @@ Pending:
 - The macOS non-GUI test run is pending. The shared `/Volumes/Outside` target volume returned I/O errors, then unmounted during the build. The device `/dev/disk4s1` no longer exists.
 - The Linux X11, Linux Wayland, and Windows desktop runs on Dark Tower.
 - Close issue 1968 after the consolidated pull request merges.
+
+## Use the official GPUI build fix
+
+The workspace pins GPUI and its platform crates to Zed's revision `fea8ce27073b335f000ebc81ffcea82dd0711a47`.
+Cargo resolves each of the 18 GPUI packages once from that revision. The packages remain at version 0.3.0.
+The Apple build script receives the selected GPUI source path from Cargo. Runtime shader compilation remains enabled.
+The locked macOS build links the Hello and Greeting desktop binaries for 64-bit Arm.
+The Hello, Greeting, and inspection test harnesses also compile on macOS.
+Linux X11 passes two Hello, four Greeting, and seven inspection cases.
+Linux Wayland passes the same cases with the separate frame readiness repair.
+The Windows binaries link. A host storage error pauses the guest before the console checks finish.
+The build log and shader evidence are in `.artefacts/gpui-upstream-431/`.
+[Upstream pull request 431](https://github.com/zed-industries/gpui/pull/431)
+[Wayland frame readiness issue](https://github.com/ewe-studios/ewe_platform/issues/2110)
 
 ## Close the upstream GPUI migration
 
