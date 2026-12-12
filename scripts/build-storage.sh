@@ -17,6 +17,7 @@ cache_root=${EWE_CACHE_ROOT:-$HOME/Library/Caches/ewe-platform}
 targets=$cache_root/targets
 cargo_cache=$cache_root/cargo
 cargo_homes=/Volumes/MacMaster/cargoHomes
+ssd_homes=$cache_root/cargoHomes
 old_cache=/Volumes/MacMaster/cargo-home
 max_gb=${EWE_CACHE_MAX_GB:-80}
 force=0
@@ -36,6 +37,19 @@ size_mb() {
 
 recent() {
   [ -d "$1" ] && find "$1" -newermt '-10 minutes' -print -quit 2>/dev/null | grep -q .
+}
+
+# A Cargo home is stale when its marker points at a missing worktree.
+# A home without a marker is never removed unless --force is given, because a
+# custom name cannot be matched to a worktree safely.
+home_stale() {
+  local dir=$1 marker=$1/.ewe-worktree wt
+  if [ -f "$marker" ]; then
+    wt=$(cat "$marker")
+    [ ! -d "$wt" ]
+    return
+  fi
+  [ "$force" -eq 1 ]
 }
 
 usage() {
@@ -85,11 +99,15 @@ cmd_prune() {
     echo "remove target $name ($(size_mb "$dir") MB)"
     rm -rf "$dir"
   done
-  if [ -d "$cargo_homes" ]; then
-    for dir in "$cargo_homes"/*; do
+  if [ -d "$cargo_homes" ] || [ -d "$ssd_homes" ]; then
+    for dir in "$cargo_homes"/* "$ssd_homes"/*; do
       [ -d "$dir" ] || continue
       name=$(basename "$dir")
       if grep -qx "$name" <<<"$names"; then
+        continue
+      fi
+      if ! home_stale "$dir"; then
+        echo "skip home $name: no marker or its worktree still exists"
         continue
       fi
       if [ "$force" -eq 0 ] && recent "$dir"; then

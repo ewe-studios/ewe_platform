@@ -68,6 +68,10 @@ Build targets are large, so they must not stay after their worktree is gone.
 `prune` and `clean` skip a directory with file activity in the last 10 minutes.
 This protects an active build. Pass `--force` to override.
 
+The environment file writes `<home>/.ewe-worktree` with the worktree path.
+`prune` removes a Cargo home only when that path no longer exists.
+A home without the marker is kept unless you pass `--force`, because a custom home name cannot be matched to a worktree safely.
+
 The size limit is `EWE_CACHE_MAX_GB`, default 80.
 Raise it only when the internal disk has space for more.
 Remove stale targets before you raise it.
