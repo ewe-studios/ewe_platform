@@ -155,10 +155,16 @@ class SignedInstall(unittest.TestCase):
 
     def make_archive(self, tag, *, target=TARGET, bad_digest=None,
                      extra_member=False, single=False, exit_code=None,
-                     member_override=None, traversal_member=False):
+                     member_override=None, traversal_member=False, static=False):
         name = f"agent_sandbox-{tag}-{target}"
         archive = self.assets / f"{name}.tar.gz"
         contents = {}
+        names = NAMES
+        if target == "aarch64-apple-darwin":
+            names = ("bin/ewe_sandbox", "bin/agent-sandbox-krun", "LICENSE.libkrun",
+                     "lib/ewe-sandbox/libkrunfw.5.dylib")
+        elif static:
+            names = tuple(name for name in NAMES if name != "lib/ewe-sandbox/libkrun.so.1")
         if single:
             data = runtime_script(self.marker)
             if member_override is not None:
@@ -169,7 +175,7 @@ class SignedInstall(unittest.TestCase):
             if member_override is not None:
                 data = member_override
             contents["bin/ewe_sandbox"] = data
-            for member in NAMES[1:]:
+            for member in names[1:]:
                 contents[member] = f"{tag} {member}\n".encode()
         if exit_code is not None:
             contents["bin/ewe_sandbox"] = (
@@ -181,7 +187,7 @@ class SignedInstall(unittest.TestCase):
         with tarfile.open(archive, "w:gz") as tar:
             if not single:
                 sums = []
-                for member in NAMES:
+                for member in names:
                     digest = digest_bytes(contents[member])
                     if bad_digest == member:
                         digest = "0" * 64
@@ -330,6 +336,22 @@ class SignedInstall(unittest.TestCase):
         self.assertEqual(resolved, expected)
         self.assertTrue((self.versions / "agent_sandbox-v0.0.1/install.json").is_file())
         self.assertFalse(self.gh_log.exists(), "the installer must not call gh")
+
+    def test_static_private_runtime_installs_on_linux_and_macos(self):
+        for target, firmware in (
+            (TARGET, "libkrunfw.so.5"),
+            ("aarch64-apple-darwin", "libkrunfw.5.dylib"),
+        ):
+            with self.subTest(target=target):
+                tag = "agent_sandbox-v0.0.2" if target == TARGET else "agent_sandbox-v0.0.3"
+                archive, manifest, signature = self.signed_archive(tag, target=target, static=True)
+                result = self.run_install(tag, archive, manifest, signature, "--target", target)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                version = self.versions / tag
+                self.assertEqual(self.current(), Path(tag))
+                self.assertTrue((version / "bin/agent-sandbox-krun").is_file())
+                libraries = version / "lib/ewe-sandbox"
+                self.assertEqual(sorted(path.name for path in libraries.iterdir()), [firmware])
 
     def test_adjacent_public_key_is_used_by_default(self):
         archive, manifest, signature = self.signed_archive("agent_sandbox-v0.0.1")
