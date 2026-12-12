@@ -316,6 +316,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 The temporary Worker reached HTTP 200 after a first post-deploy 404 with provider code 1042.
 The application returned its own distinct 404 after the route became ready.
 Provider readback confirms empty script, Access application, and container application lists after cleanup.
+Pinned Wrangler publishes both prepared WebAssembly and Rust artifacts. Each returns its expected marker and is removed.
 The account has no prepared named control plane projects.
 The Access organization returns HTTP 403. No independent approved owner sign-ins are available.
 The upstream localgcp 0.6.0 release and main branch still omit additional authenticated data in symmetric calls.
