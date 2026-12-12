@@ -159,7 +159,7 @@ impl HelloProtocol for AndroidDriver {
         let session = android_device::ApplicationSession::open(
             &self.ctx,
             self.adb.clone(),
-            self.options.clone(),
+            &self.options,
             apk.clone(),
             package.clone(),
             None,
@@ -251,7 +251,7 @@ impl RemoteApplication for RemoteAndroidDriver {
         let session = android_device::ApplicationSession::open(
             &driver.ctx,
             driver.adb.clone(),
-            driver.options.clone(),
+            &driver.options,
             driver.prepared_apk().clone(),
             package.clone(),
             Some(endpoint),

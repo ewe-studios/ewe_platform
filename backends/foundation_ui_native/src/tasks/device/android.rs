@@ -144,12 +144,12 @@ impl ApplicationSession {
     pub async fn open(
         ctx: &TaskContext,
         adb: ProcessCommand,
-        options: super::Options,
+        options: &super::Options,
         apk: impl Into<PathBuf>,
         package: impl Into<String>,
         endpoint: Option<&str>,
     ) -> Result<Self, TaskError> {
-        let (timeout, interval) = timing(&options)?;
+        let (timeout, interval) = timing(options)?;
         let package = package.into();
         let installed = InstalledPackage::open(ctx, adb.clone(), apk, package.clone()).await?;
         let reverse = match endpoint {
