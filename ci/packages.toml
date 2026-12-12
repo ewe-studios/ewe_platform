@@ -641,7 +641,12 @@ clippy-runs = ["", "server-test"]
 # At zero clippy warnings: a new one fails CI.
 clippy-deny-warnings = true
 wasm = "enforce"
-wasm-runs = ["--no-default-features --features wasm"]
+wasm-runs = [
+  "--no-default-features --features wasm",
+  # The async session manager (D1 path). `turso` stays on to keep the
+  # native-only Turso gates excluded on wasm32 (issue #2071).
+  "--no-default-features --features wasm-bindgen-session,turso",
+]
 
 [packages.foundation_http]
 # Run the portable HTTP client fixtures on Windows. Server fixtures require Unix.

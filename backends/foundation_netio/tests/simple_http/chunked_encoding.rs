@@ -494,3 +494,33 @@ fn test_lf_framing_keeps_leading_lf_in_data() {
         "LF-only framing must not eat an LF that is part of the chunk data"
     );
 }
+
+/// Regression test for issue #2066.
+///
+/// A blank line between two trailer fields is a stray separator, not the end of
+/// the trailer section. The parser must keep the later field. Two blank lines
+/// end the section.
+#[test]
+fn test_trailer_fields_after_stray_blank_line_are_kept() {
+    let raw = b"5\nhello\n0\nVary: *\n\nContent-Type: text/plain\n\n\n\n";
+    let cursor = Cursor::new(raw.as_slice());
+    let stream = SharedByteBufferStream::ref_cell(cursor);
+    let mut iterator = SimpleHttpChunkIterator::new(vec![], SimpleHeaders::new(), stream);
+
+    let mut contents = Vec::new();
+    for result in &mut iterator {
+        contents.push(result.expect("chunk iterator result"));
+    }
+
+    assert_eq!(
+        contents,
+        vec![
+            ChunkedData::Data(b"hello".to_vec(), None),
+            ChunkedData::DataEnded,
+            ChunkedData::Trailers(vec![
+                ("Vary".to_string(), Some("*".to_string())),
+                ("Content-Type".to_string(), Some("text/plain".to_string())),
+            ]),
+        ]
+    );
+}
