@@ -1,6 +1,8 @@
 # Resume desktop, browser, and mobile user interface work
 
-12 December 2026 · [Pull request 2086][pr] · `feature/gpui-ui-consolidated` into `master`
+12 December 2026 · [Pull request 2086][pr] merged into `master` at `855ad2c6c`
+
+The shared branch for follow-up work is [`feature/gpui-ui-followup`][followup].
 
 The shared examples are Hello, Greeting, and Gallery. They cover local and server rendering on desktop, browser, Android, and iOS.
 The inspection work verifies the running interface by name and retains capture evidence.
@@ -16,18 +18,26 @@ GPUI is the native desktop renderer. User interface (UI) tests observe the same 
 ## Resume on the Mac
 
 1. Open this file in the main checkout at `/Users/darkvoid/Dev/ewe_platform`.
-2. Fetch `master` and `feature/gpui-ui-consolidated`. Check the pull request head and the latest audit jobs.
+2. Fetch `master` and `feature/gpui-ui-followup`. Review the merged baseline and the latest audit jobs.
 3. Check the assigned worktree for local changes. Preserve drafts before you move its revision.
 4. Use the assigned worktree and its configured Cargo home and target. Wait for normal Cargo locks.
 5. Keep interactive desktop tests off the owner's Mac session. Use Dark Tower or the hosted matrix.
 6. Record the host, revision, result, capture location, and blocker in the relevant workbench.
-7. Review, sign, and push completed task changes to the consolidated branch. Verify the remote files and issue state.
+7. Review the task changes with the coordinator and make a signed commit.
+8. Wait for the coordinator to confirm your push slot. Only one worker pushes to the shared branch at a time.
+9. Fetch the shared branch again. Apply your reviewed commits to its current tip in your assigned worktree.
+10. Push the reviewed change to `feature/gpui-ui-followup` with a normal fast-forward push.
+11. Verify the commit and intended files on the remote branch. Notify the coordinator before the next worker pushes.
+
+The worker in `hello-test-extraction` holds the local shared branch. Other workers can base their own local branch on its remote tip.
+If the remote advances, fetch and reconcile the commits before retrying. Preserve local drafts and use no forced pushes.
+The coordinator opens the follow-up pull request into `master`.
 
 ```sh
-git fetch origin master feature/gpui-ui-consolidated
-git show origin/master:.workbenches/resumables/gpui-ui.progress.md
+git fetch origin master feature/gpui-ui-followup
+git show origin/feature/gpui-ui-followup:.workbenches/resumables/gpui-ui.progress.md
 git worktree list
-gh pr view 2086 --json state,headRefOid,mergeStateStatus
+gh pr view 2086 --json state,mergedAt,mergeCommit
 gh run view 48987780492
 ```
 
@@ -38,14 +48,14 @@ These names identify workbench ownership. The issue tables record GitHub state s
 
 | Owner | Checkout and observed revision | Work |
 | --- | --- | --- |
-| Coordinator | `.worktrees/consolidated-ui`, local branch at `4c814e1f3`, 18 commits behind | Own the pull request review, Gallery decisions, and desktop input isolation draft. Verified #2109 and #2110 closures. |
-| finish_sol | `.worktrees/hello-test-extraction`, clean detached checkout at `8c08535bb` | Own the hosted audit, mobile acceptance, and #2115. Review closure evidence for #2104, #2105, #2111, #2113, and #2093. Triage #2101, #2106, and #2112. |
-| kit_study | `.worktrees/gpui-renderer`, detached checkout at `b05625f84` | Own the media route follow-up #2114, workbench links #2103, and Gallery and GPUI Kit research. Triage #2117 after active work. |
-| handoff | Main checkout on `master` | Maintain this inventory and resume record. |
+| Coordinator | `.worktrees/consolidated-ui`, old consolidated branch at `4c814e1f3` with local drafts | Own follow-up review, push coordination, Gallery decisions, and the desktop input isolation draft. Verified #2109 and #2110 closures. |
+| finish_sol | `.worktrees/hello-test-extraction`, `feature/gpui-ui-followup` | Own the hosted audit and mobile acceptance. Review closure evidence for #2093. Triage #2101, #2106, and #2112. |
+| kit_study | `.worktrees/gpui-renderer`, detached checkout at `b05625f84` | Own workbench links #2103 and Gallery and GPUI Kit research. Verified the media route fix for #2114. Triage #2117 after active work. |
+| handoff | `.worktrees/hello-test-extraction` for this update | Maintain this inventory and resume record. Coordinate checkout changes with finish_sol. |
 | Unassigned | No checkout assigned | Review the older issue groups below with the owner before handoff. |
 
 The earlier workers were `hello_sol` for desktop, Windows, and Wayland, `evidence` for the audit, `mobile_review` for iOS and GPUI, and `qa_skill` for the research skill.
-The `foundation-inspect` checkout is clean at `45ad62f1e` on its published branch. Its integration work is covered by the consolidated pull request.
+The `foundation-inspect` checkout is clean at `45ad62f1e` on its published branch. Its integration work ships in [pull request 2086][pr].
 Historical branches include `feature/gpui-renderer`, `feature/foundation-inspect`, `refactor/hello-platform-files`, and `refactor/hello-test-capabilities`.
 
 ### Local drafts to preserve
@@ -56,11 +66,11 @@ Historical branches include `feature/gpui-renderer`, `feature/foundation-inspect
 
 ## Delivered work and verification
 
-The open pull request head is `b05625f84`. All 27 review threads are resolved.
+Pull request 2086 merges into `master` at `855ad2c6c`. Its final head is `b05625f84`. All 27 review threads are resolved.
 The signed head changes only the shared skills link to `9f4c1987`. That revision adds a question-and-answer summary to the research skill.
 [Shared skill change][skills]
-The [hosted audit][audit] runs at `8c08535bb`. Its Plan job passes, including every nested lockfile. The [macOS package tests][mac-audit] are queued.
-GitHub also schedules an [audit on the pull request head][head-audit].
+The [hosted audit][audit] runs at `8c08535bb`. Its Plan job passes, including every nested lockfile. The [macOS package tests][mac-audit] are in progress.
+GitHub also schedules an [audit on the final pull request head][head-audit].
 Earlier audit planning failed on the nested iOS lockfile. Locked Cargo metadata passes after the fix.
 
 | Host or check | Result | Evidence |
@@ -86,20 +96,20 @@ For exact commands, follow the [acceptance registration and pairing check][parit
 
 ## Issue queue with owners
 
-The open state comes from GitHub. A fix on the pull request can have local proof while its report stays open.
+GitHub issue states below reflect the merge of pull request 2086. Check each open report against the merged code.
 
 | Outcome | Issue | Severity | State and next check |
 | --- | --- | --- | --- |
-| iOS audit | [#2115][2115] | High | Open. Hosted Plan passes after `8c08535bb`. finish_sol monitors the remaining macOS tests. |
-| iOS form identity | [#2105][2105] | High | Open with verified fix. `ddfdf7f32` preserves keyboard focus during named swaps. |
-| iOS capture export | [#2104][2104] | Medium | Open with verified fix. `ddfdf7f32` gives each greeting result its own directory. |
-| iOS runner settings | [#2093][2093] | High | Open with live proof. `bc8b553cc` uses the `TEST_RUNNER_` environment and `XCTUnwrap`. Confirm closure on delivery. |
+| iOS audit | [#2115][2115] | High | Closed on merge. Hosted Plan passes after `8c08535bb`. finish_sol monitors the remaining macOS tests. |
+| iOS form identity | [#2105][2105] | High | Closed on merge. `ddfdf7f32` preserves keyboard focus during named swaps. |
+| iOS capture export | [#2104][2104] | Medium | Closed on merge. `ddfdf7f32` gives each greeting result its own directory. |
+| iOS runner settings | [#2093][2093] | High | Open with live proof. `bc8b553cc` uses the `TEST_RUNNER_` environment and `XCTUnwrap`. Verify closure against the merged result. |
 | Mobile build storage | [#2101][2101] | Medium | Open and reproduced. A temporary compiler wrapper worked around the registry symlink. The wrapper was removed. |
-| Android server launch | [#2111][2111] | High | Open with verified fix. `41d266708` loads the packaged binding library in server mode. |
-| Android form identity | [#2113][2113] | High | Open with verified fix. `41d266708` keeps the named editor mounted through a swap. |
+| Android server launch | [#2111][2111] | High | Closed on merge. `41d266708` loads the packaged binding library in server mode. |
+| Android form identity | [#2113][2113] | High | Closed on merge. `41d266708` keeps the named editor mounted through a swap. |
 | Android fixture isolation | [#2106][2106] | Medium | Open and reproduced. One emulator used explicit fresh staging directories. Two concurrent emulator runs still need verification. |
 | Android timeout evidence | [#2112][2112] | Low | Open for triage. Include the focused window with the timeout report. |
-| Nested media placement | [#2114][2114] | Low | Open with verified tests. The fix references the issue from `dc1980e30`. |
+| Nested media placement | [#2114][2114] | Low | Closed on merge. The tests landed from `dc1980e30`. |
 | Workbench links | [#2103][2103] | Low | Open. Five old Markdown paths remain for kit_study to check. |
 | Native test lint | [#2117][2117] | Low | Open for triage. Two feature-gated dependencies emit unused-dependency warnings. |
 | Windows desktop input | [#2109][2109] | — | Closed after verification on the official GPUI matrix. |
@@ -154,21 +164,21 @@ The draft reserves one window or device per test session and routes input to nam
 First, verify that the Mac renderer accepts background clicks and text through public system interfaces.
 Test launch activation separately. The developer must retain foreground keyboard focus and pointer control.
 Collect the two macOS submission results from the hosted audit. Check issue closure and exact capture evidence against the branch.
-The hosted audit covers the preceding code head. The current pull request head changes the shared skills link only.
+The hosted audit runs the merged runtime and lockfile changes at `8c08535bb`. Final head `b05625f84` updates the shared skills link.
 
 [pr]: https://github.com/ewe-studios/ewe_platform/pull/2086
 [audit]: https://github.com/ewe-studios/ewe_platform/actions/runs/48987780492
 [mac-audit]: https://github.com/ewe-studios/ewe_platform/actions/runs/48987780492/job/150677182079
-[goal]: https://github.com/ewe-studios/ewe_platform/blob/feature/gpui-ui-consolidated/.workbenches/ewe_desktop_ui/GOAL.md
-[hello]: https://github.com/ewe-studios/ewe_platform/blob/feature/gpui-ui-consolidated/.workbenches/ewe_desktop_ui/stories/01-render-hello/STORY.md
-[greeting]: https://github.com/ewe-studios/ewe_platform/blob/feature/gpui-ui-consolidated/.workbenches/ewe_desktop_ui/stories/02-submit-greeting/STORY.md
-[gallery]: https://github.com/ewe-studios/ewe_platform/blob/feature/gpui-ui-consolidated/.workbenches/ewe_desktop_ui/stories/03-browse-image-gallery/STORY.md
-[progress]: https://github.com/ewe-studios/ewe_platform/blob/feature/gpui-ui-consolidated/.workbenches/ewe_desktop_ui/progress.md
-[learnings]: https://github.com/ewe-studios/ewe_platform/blob/feature/gpui-ui-consolidated/.workbenches/ewe_desktop_ui/learnings.md
-[inspect]: https://github.com/ewe-studios/ewe_platform/blob/feature/gpui-ui-consolidated/.workbenches/foundation_inspect/GOAL.md
-[inspect-story]: https://github.com/ewe-studios/ewe_platform/blob/feature/gpui-ui-consolidated/.workbenches/foundation_inspect/stories/01-capture-the-running-interface/STORY.md
-[inspect-feature]: https://github.com/ewe-studios/ewe_platform/blob/feature/gpui-ui-consolidated/.workbenches/foundation_inspect/stories/01-capture-the-running-interface/features/01-observe-the-open-view.md
-[inspect-progress]: https://github.com/ewe-studios/ewe_platform/blob/feature/gpui-ui-consolidated/.workbenches/foundation_inspect/progress.md
+[goal]: https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/ewe_desktop_ui/GOAL.md
+[hello]: https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/ewe_desktop_ui/stories/01-render-hello/STORY.md
+[greeting]: https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/ewe_desktop_ui/stories/02-submit-greeting/STORY.md
+[gallery]: https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/ewe_desktop_ui/stories/03-browse-image-gallery/STORY.md
+[progress]: https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/ewe_desktop_ui/progress.md
+[learnings]: https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/ewe_desktop_ui/learnings.md
+[inspect]: https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/foundation_inspect/GOAL.md
+[inspect-story]: https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/foundation_inspect/stories/01-capture-the-running-interface/STORY.md
+[inspect-feature]: https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/foundation_inspect/stories/01-capture-the-running-interface/features/01-observe-the-open-view.md
+[inspect-progress]: https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/foundation_inspect/progress.md
 [156]: https://github.com/ewe-studios/ewe_platform/issues/156
 [226]: https://github.com/ewe-studios/ewe_platform/issues/226
 [353]: https://github.com/ewe-studios/ewe_platform/issues/353
@@ -253,11 +263,11 @@ The hosted audit covers the preceding code head. The current pull request head c
 [1894]: https://github.com/ewe-studios/ewe_platform/issues/1894
 [head-audit]: https://github.com/ewe-studios/ewe_platform/actions/runs/48988161031
 [skills]: https://github.com/ewe-studios/ewe-skills/commit/9f4c1987551bab2baf21b454b32e606f8f3efb37
-[hello-feature]: https://github.com/ewe-studios/ewe_platform/blob/feature/gpui-ui-consolidated/.workbenches/ewe_desktop_ui/stories/01-render-hello/features/01-display-shared-text.md
-[greeting-feature]: https://github.com/ewe-studios/ewe_platform/blob/feature/gpui-ui-consolidated/.workbenches/ewe_desktop_ui/stories/02-submit-greeting/features/01-validate-and-submit-a-greeting.md
-[gallery-feature]: https://github.com/ewe-studios/ewe_platform/blob/feature/gpui-ui-consolidated/.workbenches/ewe_desktop_ui/stories/03-browse-image-gallery/features/01-show-and-browse-the-gallery.md
-[parity]: https://github.com/ewe-studios/ewe_platform/blob/feature/gpui-ui-consolidated/.workbenches/ewe_desktop_ui/checks/03-scenario-parity/check.md
-[native-tests]: https://github.com/ewe-studios/ewe_platform/blob/feature/gpui-ui-consolidated/backends/foundation_ui_native/docs/usage/testing.md
+[hello-feature]: https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/ewe_desktop_ui/stories/01-render-hello/features/01-display-shared-text.md
+[greeting-feature]: https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/ewe_desktop_ui/stories/02-submit-greeting/features/01-validate-and-submit-a-greeting.md
+[gallery-feature]: https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/ewe_desktop_ui/stories/03-browse-image-gallery/features/01-show-and-browse-the-gallery.md
+[parity]: https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/ewe_desktop_ui/checks/03-scenario-parity/check.md
+[native-tests]: https://github.com/ewe-studios/ewe_platform/blob/master/backends/foundation_ui_native/docs/usage/testing.md
 [1748]: https://github.com/ewe-studios/ewe_platform/issues/1748
 [1817]: https://github.com/ewe-studios/ewe_platform/issues/1817
 [1818]: https://github.com/ewe-studios/ewe_platform/issues/1818
@@ -266,3 +276,4 @@ The hosted audit covers the preceding code head. The current pull request head c
 [1904]: https://github.com/ewe-studios/ewe_platform/issues/1904
 [1920]: https://github.com/ewe-studios/ewe_platform/issues/1920
 [1936]: https://github.com/ewe-studios/ewe_platform/issues/1936
+[followup]: https://github.com/ewe-studios/ewe_platform/tree/feature/gpui-ui-followup
