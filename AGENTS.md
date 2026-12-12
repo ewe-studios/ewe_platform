@@ -33,13 +33,12 @@ This mandatory project rule takes precedence over conflicting instructions in `.
 The working copy is `~/Dev/ewe_platform` on the internal solid-state disk (SSD).
 `/Volumes/MacMaster/Dev/ewe_platform` is a read-only backup; do not edit it or build in it.
 When `.claude/session` exists in the checkout, it names the absolute working-copy path; read it at session start.
-Each local worktree builds into its own target directory: `<worktree>/target`.
-That directory is a symlink to `~/Library/Caches/ewe-platform/targets/<worktree-name>` on the internal SSD.
-The worktree still owns its target, so `cargo metadata` reports the worktree path, not the cache path.
-Give each worktree its own Cargo home: `/Volumes/MacMaster/cargoHomes/<worktree-name>`.
-Create `registry` and `git` symlinks in it to `~/Library/Caches/ewe-platform/cargo/registry` and `~/Library/Caches/ewe-platform/cargo/git`.
-The symlinks share one physical cache on the SSD. The separate home gives the worktree its own package and global cache locks.
-Only the shared Cargo cache and the target directories belong on the internal SSD.
+Use the worktree directory name for `<name>`.
+Link `<worktree>/target` to `/Volumes/MacSSD/worktrees/<name>/target`.
+Set `CARGO_HOME` to `/Volumes/MacSSD/worktrees/<name>/cache`.
+Each worktree keeps its own Cargo package locks and global cache database in that directory.
+Link `$CARGO_HOME/registry` to `/Volumes/MacSSD/rust/cache/registry`.
+Link `$CARGO_HOME/git` to `/Volumes/MacSSD/rust/cache/git`.
 All other artefacts stay on the shared MacMaster volume, inside the worktree: captures, logs, screenshots, reports, app bundles and fixtures.
 Do not use one shared Cargo home for parallel builds.
 Do not use `/Volumes/Outside`; that volume is not available.
