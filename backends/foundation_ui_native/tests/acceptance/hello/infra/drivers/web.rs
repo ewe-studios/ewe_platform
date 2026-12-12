@@ -1,7 +1,6 @@
 //! Observe the shared view through the production runtime in Chromium.
 
 use super::{
-    server_driver::{IndexRepresentation, RemoteApplication},
     shared::{
         self,
         application::{hello_theme, IndexView},
@@ -13,7 +12,9 @@ use std::{panic::AssertUnwindSafe, time::Duration};
 
 use foundation_browser::{BrowserDriver, BrowserError, LaunchConfig, Page};
 use foundation_context::Ctx;
-use foundation_ui_native::test_infrastructure::ServerStub;
+use foundation_ui_native::test_infrastructure::{
+    IndexRepresentation, RemoteApplication, ServerStub,
+};
 use foundation_wasm_jsruntime::{DirectoryData, Embedded};
 use futures_util::FutureExt;
 
@@ -161,6 +162,8 @@ impl BrowserSession {
 impl PrepareHello for RemoteBrowserDriver {}
 
 impl RemoteApplication for RemoteBrowserDriver {
+    type Index = IndexView;
+
     async fn configure(server: &ServerStub, index: IndexView) -> IndexRepresentation {
         shared::register_index(server, index, false);
         register_assets_with_runtime(server, "bundle.tools.js").await;

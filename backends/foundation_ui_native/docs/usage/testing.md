@@ -11,12 +11,19 @@ Call `observe_named` with the accessibility report path and application element 
 The result contains the focused window identifier, named text and bounds, and visible text.
 The screen removes the temporary report after success and failure.
 Call `screenshot_to` with a host path to save a display capture as a PNG file.
-Keep package building and fixture content in the test driver.
+Use `StagedFixture::stage` to write the application sources below a temporary directory.
+Use `build_apk` with the fixture root, package suffix, and output path to run Gradle.
+Use `ApplicationSession::open` to install the package and open an optional loopback mapping.
+The session keeps the package and mapping together across observations.
+Use `launch_launcher` or `launch_component` on the session to start the application.
+The session removes the package and mapping in `close`, including failed launches.
+Use `complete` to run the final work and always close the session.
 Use `install_package` and `uninstall_package` for direct package control.
 Use `InstalledPackage::open` and `close` when a package spans several observations.
 Use `with_installed_package` when the package should be removed after the work, including failed installation.
 Use `ReverseForward` when a server-backed app needs a host port mapping across several observations.
 Call `close` to remove that mapping. Use `with_reverse` for a mapping limited to one operation.
+The test keeps the application sources, package name, activity, theme, and expected text.
 
 The Android Hello acceptance driver uses the normal launcher for embedded content.
 It uses the explicit activity and a `server` extra for server-backed content.
@@ -48,6 +55,10 @@ Use `--binding-dependency` for each additional package that supplies types to th
 The command prints the generated artifact directories as JavaScript Object Notation (JSON).
 Use `native-task task run native:fixture:prepare --help` for the command options.
 
+Use `tasks::fixture::prepare_target` from a test to prepare one platform with a process cache.
+Pass the fixture manifest, the generator manifest, the output root, the iOS profile, and the iOS deployment version.
+The function returns the cached path for the same target and output root.
+
 Run the iOS Hello cases from the checkout on macOS with Xcode and the simulator runtime installed.
 
 ```sh
@@ -75,6 +86,12 @@ It throws when the resource is missing and returns JSON decoding errors to the c
 Use `ApplicationWindow.waitForText` to bind named text and bounds to one application window.
 Use `ApplicationWindow.attach` to save those values with a screenshot of that same window.
 Use a simulator display screenshot only when the test needs the full display, and label it as a display capture.
+
+Use `stage_application` to copy the shared Swift package and the prepared simulator framework.
+Pass the workspace, artifact directory, fixture root, core source name, and framework name.
+Use `stage_project` to write the project, scheme, application, and test files below the fixture root.
+Use `export_attachment` with the result bundle and an attachment filter.
+The test keeps the application project files, identifiers, and expected text.
 
 Both Apple observers use `EweObservationSupport` for shared request types and validation.
 The `ewe_apple_observer_sources` Cargo package exposes the canonical Swift sources to Rust.
@@ -105,6 +122,12 @@ foundation_ui_native = { path = "../ewe_platform/backends/foundation_ui_native",
 The exchange history records selected replies. Check the client observation to confirm delivery.
 A response held behind a gate remains pending until the test releases it.
 
+Use `test_infrastructure::RemoteFixture` for the same server flow with a host application.
+Pass the application index to `configure` with the stream identifier and live route.
+Use `open` for the initial observation and `publish_and_observe` for the update.
+The fixture checks the traffic, runs the application cleanup, and stops the server.
+Use `shutdown` after a failed scenario.
+
 Run the stub checks from the platform checkout with only its test feature enabled.
 
 ```sh
@@ -117,9 +140,14 @@ cargo test --locked -p foundation_ui_native --features test-infrastructure --tes
 ## Observe a desktop application
 
 Use `foundation_ui_native::test_infrastructure::desktop::DesktopApplication` with the same development feature.
-Pass a process command to `launch`. The library prepares its packaged observer before it opens the process.
+Pass a process command to `launch`. The fixture launcher delegates to `foundation_gpui::inspection::WindowInspector`.
 Await `observe` with a window request. Select elements by their accessibility identifiers and roles.
 The result returns the native window identifier, measured text, and bounds when the host supplies them.
+
+Use `WindowInspector` directly when a test needs the smaller capability methods.
+It finds or selects a window, reads named text, measures bounds, captures a PNG, samples a pixel, and presses or types input.
+The arguments are element selectors, timeouts, capture paths, and values.
+The inspector owns the application process and a temporary capture directory.
 
 Pass the returned window identifier to the next request. Supply the previous text to wait for a change.
 A request can require named elements to be absent and compare stated colors with pixels in the window.

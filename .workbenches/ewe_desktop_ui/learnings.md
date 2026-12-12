@@ -502,6 +502,19 @@ The issue 1968 test build hit the target volume failure.
 The volume returned `SIGBUS` and input/output errors, then `/Volumes/Outside` and `/dev/disk4s1` disappeared.
 Run the non-GUI tests after the owner reconnects the volume or reboots.
 
+## Test capabilities belong with the platform implementation
+
+The Hello drivers held generic process, browser, device, and server control.
+The shared libraries now own that control.
+The test files keep only the fixture inputs and the scenario steps.
+The remote fixture and the prepared-target cache moved to the shared test infrastructure.
+The desktop fixture now uses the canonical Apple observer sources.
+The canonical sources keep the Hello capture, identity, and error behavior.
+The desktop input steps depend on the observer change in the concurrent inspection branch.
+A separate Cargo home keeps the build lock separate from the shared cache.
+The worktree target keeps the build output with the branch.
+The external volume is the build bottleneck.
+
 ## 37. The Linux inspection takes its clock from the context
 
 The Linux window inspection poll read `Instant::now()` at three points.

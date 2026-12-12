@@ -757,6 +757,31 @@ Each worktree builds into its own `target` directory.
 `CARGO_HOME` is `/Volumes/MacMaster/cargo-home`.
 `foundation_ci` no longer rejects a target directory that differs from the old shared path.
 
+## Extract the Hello test capabilities
+
+The Hello acceptance drivers now call shared capability libraries.
+`foundation_gpui::inspection::WindowInspector` owns desktop launch, window selection, named text, bounds, capture, pixel samples, and input.
+`foundation_browser::web` owns browser launch, page readiness, named observation, and capture.
+`foundation_ui_native::tasks::device::android` owns Android fixture staging, the Gradle build, the package session, accessibility observation, and screenshots.
+`foundation_ui_native::tasks::device::ios` owns simulator staging and attachment export.
+The `EweIOSObservations` Swift library owns XCTest observation. `foundation_mobile::inspection` reads the exported text attachment.
+`foundation_ui_native::test_infrastructure::RemoteFixture` owns remote application setup, publication, traffic checks, and shutdown.
+`foundation_ui_native::tasks::fixture::prepare_target` caches prepared mobile artifacts.
+The Hello test files keep the fixture application, identifiers, expected text, timeouts, and scenario steps.
+The desktop observer now uses the canonical Swift sources from `ewe_apple_observer_sources`.
+
+Verification:
+- `cargo check -p foundation_gpui --features inspection`: pass.
+- Desktop Hello cases: pending.
+- Web Hello cases: pending.
+- iOS Hello cases: pending.
+- Android Hello cases: pending.
+- Scenario parity: pending.
+
+Remaining:
+- The desktop press and type steps need the observer change from the concurrent inspection branch.
+- The Linux inspection capability cases run only on a Linux display session.
+
 ## Inject the context clock into the Linux inspection
 
 The Linux window inspection poll now uses the injected clock and timer.

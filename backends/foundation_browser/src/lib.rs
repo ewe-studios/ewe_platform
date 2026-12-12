@@ -33,6 +33,7 @@ pub mod runtime;
 pub mod supervisor;
 #[cfg(unix)]
 pub mod test;
+pub mod web;
 
 pub use browser::{BrowserDriver, DocumentObservation, ElementObservation, Page};
 pub use cdp::launch::{resolve_browser, Browser, LaunchConfig};

@@ -1,10 +1,58 @@
 //! Read Android and iOS window reports for the shared inspection contract.
 
-use std::io::{self, Read};
+use std::{
+    io::{self, Read},
+    path::Path,
+};
 
 use foundation_inspect::window::{
     Capture, CaptureScope, CoordinateSpace, WindowFacts, WindowReport, WindowSource,
 };
+
+/// Read the text that an XCTest observation attached.
+///
+/// # Errors
+/// Returns the file read error.
+pub fn read_text_attachment(path: impl AsRef<Path>) -> io::Result<String> {
+    std::fs::read_to_string(path)
+}
+
+/// Read one pixel from a Portable Network Graphics (PNG) capture.
+///
+/// # Errors
+/// Returns a decode error or an out-of-range pixel position.
+pub fn sample_png_pixel(png: &[u8], x: u32, y: u32) -> io::Result<[u8; 3]> {
+    let image = image::load_from_memory_with_format(png, image::ImageFormat::Png)
+        .map_err(io::Error::other)?
+        .to_rgb8();
+    if x >= image.width() || y >= image.height() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "the sample position lies outside the capture",
+        ));
+    }
+    Ok(image.get_pixel(x, y).0)
+}
+
+/// Return the first value whose expected color matches within the tolerance.
+///
+/// The caller supplies the expected colors and their classification values.
+#[must_use]
+pub fn classify_color<T: Copy>(
+    actual: [u8; 3],
+    expected: &[(T, [u8; 3])],
+    tolerance: u8,
+) -> Option<T> {
+    expected
+        .iter()
+        .find(|(_, color)| {
+            actual
+                .iter()
+                .zip(color)
+                .all(|(actual, expected)| actual.abs_diff(*expected) <= tolerance)
+        })
+        .map(|(value, _)| *value)
+}
 
 /// The platform that produced the report.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

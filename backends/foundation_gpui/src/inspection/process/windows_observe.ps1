@@ -108,6 +108,160 @@ public static class DesktopWindowApi
         GetWindowText(window, text, text.Capacity);
         return text.ToString();
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct Input
+    {
+        public uint Type;
+        public InputUnion Data;
+    }
+
+    [StructLayout(LayoutKind.Explicit)]
+    public struct InputUnion
+    {
+        [FieldOffset(0)] public MouseInput Mouse;
+        [FieldOffset(0)] public KeyboardInput Keyboard;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct MouseInput
+    {
+        public int X;
+        public int Y;
+        public uint Data;
+        public uint Flags;
+        public uint Time;
+        public IntPtr ExtraInfo;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct KeyboardInput
+    {
+        public ushort VirtualKey;
+        public ushort ScanCode;
+        public uint Flags;
+        public uint Time;
+        public IntPtr ExtraInfo;
+    }
+
+    [DllImport("user32.dll")]
+    public static extern bool SetForegroundWindow(IntPtr window);
+
+    [DllImport("user32.dll")]
+    public static extern bool ShowWindow(IntPtr window, int command);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern bool AttachThreadInput(uint attach, uint attachTo, bool connect);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetFocus(IntPtr window);
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll")]
+    private static extern bool SetCursorPos(int x, int y);
+
+    [DllImport("user32.dll")]
+    private static extern uint SendInput(uint count, Input[] inputs, int size);
+
+    public static void Activate(IntPtr window)
+    {
+        ShowWindow(window, 9);
+        var current = GetCurrentThreadId();
+        uint processId;
+        var foreground = GetForegroundWindow();
+        var foregroundThread = GetWindowThreadProcessId(foreground, out processId);
+        var targetThread = GetWindowThreadProcessId(window, out processId);
+        AttachThreadInput(current, foregroundThread, true);
+        AttachThreadInput(current, targetThread, true);
+        SetForegroundWindow(window);
+        SetFocus(window);
+        AttachThreadInput(current, foregroundThread, false);
+        AttachThreadInput(current, targetThread, false);
+    }
+
+    public static void Click(int x, int y)
+    {
+        SetCursorPos(x, y);
+        var inputs = new Input[2];
+        inputs[0].Type = 0;
+        inputs[0].Data.Mouse.Flags = 0x0002;
+        inputs[1].Type = 0;
+        inputs[1].Data.Mouse.Flags = 0x0004;
+        SendInput(2, inputs, Marshal.SizeOf<Input>());
+    }
+
+    public static void TypeText(string text)
+    {
+        foreach (var character in text)
+        {
+            if (character == ' ')
+            {
+                SendVirtualKey(0x20, false);
+            }
+            else if (character >= 'a' && character <= 'z')
+            {
+                SendVirtualKey((ushort) (character - 'a' + 'A'), false);
+            }
+            else if (character >= 'A' && character <= 'Z')
+            {
+                SendVirtualKey((ushort) character, true);
+            }
+            else if (character >= '0' && character <= '9')
+            {
+                SendVirtualKey((ushort) character, false);
+            }
+            else
+            {
+                TypeUnicodeChar(character);
+            }
+        }
+    }
+
+    private static void SendVirtualKey(ushort virtualKey, bool shift)
+    {
+        var inputs = new List<Input>();
+        if (shift) { inputs.Add(KeyInput(0x10, false)); }
+        inputs.Add(KeyInput(virtualKey, false));
+        inputs.Add(KeyInput(virtualKey, true));
+        if (shift) { inputs.Add(KeyInput(0x10, true)); }
+        var events = inputs.ToArray();
+        var sent = SendInput((uint) events.Length, events, Marshal.SizeOf<Input>());
+        if (sent != events.Length)
+        {
+            throw new InvalidOperationException(
+                "SendInput failed with Win32 error " + Marshal.GetLastWin32Error());
+        }
+    }
+
+    private static Input KeyInput(ushort virtualKey, bool up)
+    {
+        var input = new Input { Type = 1 };
+        input.Data.Keyboard.VirtualKey = virtualKey;
+        input.Data.Keyboard.Flags = up ? 0x0002u : 0u;
+        return input;
+    }
+
+    private static void TypeUnicodeChar(char character)
+    {
+        var inputs = new Input[2];
+        inputs[0].Type = 1;
+        inputs[0].Data.Keyboard.ScanCode = character;
+        inputs[0].Data.Keyboard.Flags = 0x0004;
+        inputs[1].Type = 1;
+        inputs[1].Data.Keyboard.ScanCode = character;
+        inputs[1].Data.Keyboard.Flags = 0x0004 | 0x0002;
+        var sent = SendInput(2, inputs, Marshal.SizeOf<Input>());
+        if (sent != 2)
+        {
+            throw new InvalidOperationException(
+                "SendInput failed with Win32 error " + Marshal.GetLastWin32Error());
+        }
+    }
 }
 '@
 
@@ -138,9 +292,27 @@ function Get-Element(
     )
 }
 
-function Get-ElementText([System.Windows.Automation.AutomationElement] $Element) {
+function Get-ElementText(
+    [System.Windows.Automation.AutomationElement] $Element,
+    [string] $Role
+) {
     if ($null -eq $Element) { return $null }
     if ($Element.Current.IsOffscreen) { return $null }
+    if ($Role -eq 'text_field') {
+        $pattern = $null
+        if ($Element.TryGetCurrentPattern(
+            [System.Windows.Automation.ValuePattern]::Pattern,
+            [ref] $pattern
+        )) {
+            return [string] $pattern.Current.Value
+        }
+        return ''
+    }
+    if ($Role -eq 'button') {
+        $name = $Element.Current.Name
+        if (-not [string]::IsNullOrEmpty($name)) { return $name }
+        return ''
+    }
     $name = $Element.Current.Name
     if (-not [string]::IsNullOrEmpty($name)) { return $name }
     $pattern = $null
@@ -188,9 +360,58 @@ function Get-SelectedElement($Root, $Selector) {
     $role = switch ($Selector.role) {
         'text' { [System.Windows.Automation.ControlType]::Text }
         'image' { [System.Windows.Automation.ControlType]::Image }
+        'text_field' { [System.Windows.Automation.ControlType]::Edit }
+        'button' { [System.Windows.Automation.ControlType]::Button }
         default { throw "Unsupported accessibility role '$($Selector.role)'." }
     }
     return Get-Element $Root $Selector.id $role
+}
+
+function Get-NamedElement($Root, [string] $Name) {
+    $condition = [System.Windows.Automation.PropertyCondition]::new(
+        [System.Windows.Automation.AutomationElement]::AutomationIdProperty,
+        $Name
+    )
+    return $Root.FindFirst(
+        [System.Windows.Automation.TreeScope]::Descendants,
+        $condition
+    )
+}
+
+function Invoke-Steps([IntPtr] $Handle, $Request) {
+    if ($null -eq $Request.steps -or @($Request.steps).Count -eq 0) { return }
+    [DesktopWindowApi]::Activate($Handle)
+    Start-Sleep -Milliseconds 150
+    $root = [System.Windows.Automation.AutomationElement]::FromHandle($Handle)
+    if ($null -eq $root) { throw 'UI Automation returned no root element for the window.' }
+    foreach ($step in @($Request.steps)) {
+        switch ($step.kind) {
+            'press' {
+                $element = Get-NamedElement $root $step.id
+                if ($null -eq $element) {
+                    throw "The input target '$($step.id)' is not present."
+                }
+                $rect = $element.Current.BoundingRectangle
+                if ($rect.IsEmpty) { throw "The input target '$($step.id)' has no bounds." }
+                [DesktopWindowApi]::Click(
+                    [int] ($rect.X + $rect.Width / 2),
+                    [int] ($rect.Y + $rect.Height / 2)
+                )
+                [DesktopWindowApi]::Activate($Handle)
+                Start-Sleep -Milliseconds 100
+                try { $element.SetFocus() } catch { }
+                Start-Sleep -Milliseconds 100
+            }
+            'type_text' {
+                if ($null -ne $step.text) {
+                    [DesktopWindowApi]::TypeText([string] $step.text)
+                }
+            }
+            default { throw "Unsupported input step '$($step.kind)'." }
+        }
+        Start-Sleep -Milliseconds 120
+    }
+    Start-Sleep -Milliseconds 300
 }
 
 function Get-Observation([IntPtr] $Handle, $Request) {
@@ -208,8 +429,13 @@ function Get-Observation([IntPtr] $Handle, $Request) {
     $elements = [ordered]@{}
     foreach ($selector in $Request.required) {
         $element = Get-SelectedElement $root $selector
-        $text = Get-ElementText $element
-        if ([string]::IsNullOrEmpty($text)) {
+        $text = Get-ElementText $element $selector.role
+        if ($null -eq $text) {
+            $script:lastObservationIssue = "No visible text or name for '$($selector.id)'."
+            return $null
+        }
+        if ([string]::IsNullOrEmpty($text) -and
+            $selector.role -notin @('text_field', 'button')) {
             $script:lastObservationIssue = "No visible text or name for '$($selector.id)'."
             return $null
         }
@@ -227,7 +453,11 @@ function Get-Observation([IntPtr] $Handle, $Request) {
             $script:lastObservationIssue = "No bounding rectangle for '$($selector.id)'."
             return $null
         }
-        $elements[$selector.id] = [pscustomobject] @{ text = $text; bounds = $bounds }
+        $elements[$selector.id] = [pscustomobject] @{
+            text = $text
+            bounds = $bounds
+            border = $null
+        }
     }
     if ($null -ne $Request.text_change) {
         $change = $Request.text_change
@@ -422,6 +652,24 @@ try {
     $selectedWindowSeen = $false
     $windowSummaries = [System.Collections.Generic.List[string]]::new()
     $script:lastObservationIssue = 'No visible, non-minimized top-level window belongs to the process.'
+    if ($null -ne $request.steps -and @($request.steps).Count -gt 0) {
+        $stepDeadline = [DateTime]::UtcNow.AddMilliseconds($request.timeout_millis)
+        while ($true) {
+            $stepWindows = @([DesktopWindowApi]::WindowsForProcess([uint32] $pidValue) |
+                Where-Object {
+                    $null -eq $selectedWindow -or
+                    [DesktopWindowApi]::Identity($_) -eq $selectedWindow
+                })
+            if ($stepWindows.Count -eq 1) {
+                Invoke-Steps $stepWindows[0] $request
+                break
+            }
+            if ([DateTime]::UtcNow -ge $stepDeadline) {
+                Fail 'The desktop process exposed no single window for its input steps.'
+            }
+            Start-Sleep -Milliseconds 50
+        }
+    }
     while ($clock.ElapsedMilliseconds -lt $request.timeout_millis) {
         try { $null = Get-Process -Id $pidValue -ErrorAction Stop }
         catch { throw "Desktop process $pidValue exited before observation." }
@@ -462,7 +710,11 @@ try {
         if ($matches.Count -eq 1) {
             $handle = $matches[0].handle
             $candidate = $matches[0].observation
-            if (@($request.pixels).Count -gt 0 -or $destination) {
+            $borderSelectors = @($request.required | Where-Object {
+                $property = $_.PSObject.Properties['border']
+                $null -ne $property -and $null -ne $property.Value
+            })
+            if (@($request.pixels).Count -gt 0 -or $destination -or $borderSelectors.Count -gt 0) {
                 $image = $null
                 try {
                     $image = Capture-Window $handle $destination
@@ -473,10 +725,72 @@ try {
                         $lastError = 'The selected window does not match the requested pixels.'
                     }
                     else {
-                        if ($destination) {
-                            $image.Save($destination, [System.Drawing.Imaging.ImageFormat]::Png)
+                        $bordersMatch = $true
+                        if ($borderSelectors.Count -gt 0) {
+                            $windowRect = [DesktopWindowApi+Rectangle]::new()
+                            if (-not [DesktopWindowApi]::GetWindowRect($handle, [ref] $windowRect)) {
+                                $bordersMatch = $false
+                                $lastError = 'Cannot read the selected window bounds.'
+                            }
                         }
-                        $observation = $candidate
+                        foreach ($selector in $borderSelectors) {
+                            if (-not $bordersMatch) { break }
+                            $property = $candidate.elements.PSObject.Properties[$selector.id]
+                            $element = if ($null -eq $property) { $null } else { $property.Value }
+                            if ($null -eq $element -or $null -eq $element.bounds) {
+                                $bordersMatch = $false
+                                $lastError = "No bounds for border element '$($selector.id)'."
+                                break
+                            }
+                            $matched = $false
+                            $seen = $null
+                            $samples = [System.Collections.Generic.List[string]]::new()
+                            foreach ($offset in -2, -1, 0, 1, 2, 3) {
+                                $x = [int] ($element.bounds.x - $windowRect.Left + $offset)
+                                $y = [int] ($element.bounds.y - $windowRect.Top + $element.bounds.height / 2)
+                                if ($x -lt 0 -or $y -lt 0 -or
+                                    $x -ge $image.Width -or $y -ge $image.Height) {
+                                    continue
+                                }
+                                $pixel = $image.GetPixel($x, $y)
+                                $seen = $pixel
+                                $samples.Add(
+                                    "$x,$y=#$($pixel.R.ToString('X2'))$($pixel.G.ToString('X2'))$($pixel.B.ToString('X2'))"
+                                )
+                                foreach ($color in @($selector.border.colors)) {
+                                    if (Test-Color $pixel $color $selector.border.tolerance) {
+                                        $matched = $true
+                                        break
+                                    }
+                                }
+                                if ($matched) {
+                                    $element.border = @($pixel.R, $pixel.G, $pixel.B)
+                                    break
+                                }
+                            }
+                            if (-not $matched) {
+                                $bordersMatch = $false
+                                if ($null -eq $seen) {
+                                    $lastError = "The element '$($selector.id)' lies outside the capture."
+                                }
+                                else {
+                                    $lastError = "The element '$($selector.id)' does not show the requested border: R=$($seen.R) G=$($seen.G) B=$($seen.B); text='$($element.text)'; samples=$($samples -join '; ')."
+                                }
+                                if ($destination -and $null -ne $image) {
+                                    $image.Save(
+                                        "$destination.diagnostic-border.png",
+                                        [System.Drawing.Imaging.ImageFormat]::Png
+                                    )
+                                }
+                                break
+                            }
+                        }
+                        if ($bordersMatch) {
+                            if ($destination) {
+                                $image.Save($destination, [System.Drawing.Imaging.ImageFormat]::Png)
+                            }
+                            $observation = $candidate
+                        }
                     }
                 }
                 catch {

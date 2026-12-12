@@ -9,13 +9,7 @@ pub(crate) trait HelloProtocol {
     async fn open_and_observe(&mut self) -> HelloObservation;
 }
 
-pub(crate) struct RemoteObservation {
-    pub(crate) local_text: String,
-    pub(crate) server_text: String,
-    pub(crate) local_top: f64,
-    pub(crate) server_top: f64,
-    pub(crate) session: String,
-}
+pub(crate) use foundation_ui_native::test_infrastructure::RemoteObservation;
 
 pub(crate) trait RemoteHelloProtocol {
     async fn configure_service(&mut self, greeting: &str);
