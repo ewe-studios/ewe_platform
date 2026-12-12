@@ -100,6 +100,20 @@ The Apple Silicon parallel Create group passes all 30 tests, including the three
 The Linux diagnostic compiler check uses the configured test selector in the hosted job.
 [Diagnostic run](https://github.com/ewe-studios/ewe_platform/actions/runs/49003116610)
 
+## Release tool and native network review
+
+All eight local release tool tests pass. The fixture verifies version 6 namespaces and a prepared Worker archive.
+It also tests draft retry after a failed upload and promotion after signature verification.
+The hosted preset producer inputs remain absent.
+
+Dark Tower passes strict lint for the Linux installer test target with Docker test support.
+The linked Firecracker and libkrun operator passes physical guest boot and private firmware repair.
+The hosted release matrix still needs the native Arm64 package and AMD64 install results.
+
+For #115, shared stream ownership now protects a live clone. The continuous integration matrix enables the netstack tests.
+The mesh still removes suspect peers. Fixed timers, some single-peer routes, and ignored send errors remain.
+The outside-network handshake and authenticated request remain the final checks.
+
 ## Evidence log
 
 Record the issue, machine, revision, check, result and next action after each batch.
@@ -132,7 +146,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#1598](https://github.com/ewe-studios/ewe_platform/issues/1598) | Unspecified | In progress | Build a self-contained sandbox host with vendored Firecracker source |
+| [#1598](https://github.com/ewe-studios/ewe_platform/issues/1598) | Unspecified | Local linked boot passed | Build a self-contained sandbox host with vendored Firecracker source |
 | [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) | low | Reattachment still absent | Firecracker cannot reattach an existing guest after a daemon restart |
 | [#1430](https://github.com/ewe-studios/ewe_platform/issues/1430) | medium | Linked route supersedes helper | foundation_sandbox: the test host cannot find the agent-fc-net binary |
 | [#981](https://github.com/ewe-studios/ewe_platform/issues/981) | low | Tower kernel tests passed | foundation_sandbox: the kernel name resolves only the pinned Firecracker name |
@@ -163,7 +177,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#225](https://github.com/ewe-studios/ewe_platform/issues/225) | low | Gap confirmed | wireguard poll timeouts are constants instead of configuration |
 | [#224](https://github.com/ewe-studios/ewe_platform/issues/224) | low | Gap confirmed | wireguard RelayFrame encode panics on a payload over 2048 bytes |
 | [#222](https://github.com/ewe-studios/ewe_platform/issues/222) | low | Warning absent on Mac | foundation_wireguard build reports an irrefutable if let warning in netio |
-| [#115](https://github.com/ewe-studios/ewe_platform/issues/115) | medium | Mixed fixes; local review pending | foundation_wireguard + netstack: tunnel flapping, misrouting, dead endpoint discovery, socket lifetime, const limits |
+| [#115](https://github.com/ewe-studios/ewe_platform/issues/115) | medium | Partly fixed; gaps remain | foundation_wireguard + netstack: tunnel flapping, misrouting, dead endpoint discovery, socket lifetime, const limits |
 
 ### Host creation and builds
 
@@ -191,4 +205,4 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) | low | Windows source gap confirmed | Windows build leaves ShutdownRequested unused in the HTTP server |
 | [#1820](https://github.com/ewe-studios/ewe_platform/issues/1820) | low | Isolated targets in use | Investigate Cargo dependency metadata mismatches between shared target snapshots |
 | [#1693](https://github.com/ewe-studios/ewe_platform/issues/1693) | medium | Draft compiler check passed | Install the Protocol Buffers compiler for Linux diagnostic tests |
-| [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) | medium | Source repair present | Installer Linux test helpers fail the strict lint gate |
+| [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) | medium | Tower strict check passed | Installer Linux test helpers fail the strict lint gate |

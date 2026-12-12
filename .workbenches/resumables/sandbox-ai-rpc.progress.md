@@ -173,7 +173,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | high | Needs platform proof | Shared Cloud KMS bindings create a package publishing cycle |
 | [#1582](https://github.com/ewe-studios/ewe_platform/issues/1582) | high | Existing evidence verified | Live Google key creation omits the cryptoKeys collection path |
 | [#1499](https://github.com/ewe-studios/ewe_platform/issues/1499) | medium | Manifest verified on Mac | foundation_gcp_kms proto_manifest test fails on Windows |
-| [#1487](https://github.com/ewe-studios/ewe_platform/issues/1487) | low | Gap confirmed | The localgcp provider cannot run two deployments in one process |
+| [#1487](https://github.com/ewe-studios/ewe_platform/issues/1487) | low | Draft dual emulator proof passed | The localgcp provider cannot run two deployments in one process |
 | [#1485](https://github.com/ewe-studios/ewe_platform/issues/1485) | medium | Existing evidence verified | foundation_deployment and foundation_gcp_kms are absent from the CI matrix |
 | [#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) | medium | Gap confirmed | The AWS and GCP KMS backends read credentials from global variables |
 | [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) | medium | Gap confirmed | foundation-ci live-kms duplicates the KMS test-resource deployment |
@@ -216,7 +216,7 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#1598](https://github.com/ewe-studios/ewe_platform/issues/1598) | Unspecified | In progress | Build a self-contained sandbox host with vendored Firecracker source |
+| [#1598](https://github.com/ewe-studios/ewe_platform/issues/1598) | Unspecified | Local linked boot passed | Build a self-contained sandbox host with vendored Firecracker source |
 | [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) | low | Reattachment still absent | Firecracker cannot reattach an existing guest after a daemon restart |
 | [#1430](https://github.com/ewe-studios/ewe_platform/issues/1430) | medium | Linked route supersedes helper | foundation_sandbox: the test host cannot find the agent-fc-net binary |
 | [#981](https://github.com/ewe-studios/ewe_platform/issues/981) | low | Tower kernel tests passed | foundation_sandbox: the kernel name resolves only the pinned Firecracker name |
@@ -247,7 +247,7 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 | [#225](https://github.com/ewe-studios/ewe_platform/issues/225) | low | Gap confirmed | wireguard poll timeouts are constants instead of configuration |
 | [#224](https://github.com/ewe-studios/ewe_platform/issues/224) | low | Gap confirmed | wireguard RelayFrame encode panics on a payload over 2048 bytes |
 | [#222](https://github.com/ewe-studios/ewe_platform/issues/222) | low | Warning absent on Mac | foundation_wireguard build reports an irrefutable if let warning in netio |
-| [#115](https://github.com/ewe-studios/ewe_platform/issues/115) | medium | Mixed fixes; local review pending | foundation_wireguard + netstack: tunnel flapping, misrouting, dead endpoint discovery, socket lifetime, const limits |
+| [#115](https://github.com/ewe-studios/ewe_platform/issues/115) | medium | Partly fixed; gaps remain | foundation_wireguard + netstack: tunnel flapping, misrouting, dead endpoint discovery, socket lifetime, const limits |
 
 ### Host creation and builds
 
@@ -275,7 +275,7 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 | [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) | low | Windows source gap confirmed | Windows build leaves ShutdownRequested unused in the HTTP server |
 | [#1820](https://github.com/ewe-studios/ewe_platform/issues/1820) | low | Isolated targets in use | Investigate Cargo dependency metadata mismatches between shared target snapshots |
 | [#1693](https://github.com/ewe-studios/ewe_platform/issues/1693) | medium | Draft compiler check passed | Install the Protocol Buffers compiler for Linux diagnostic tests |
-| [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) | medium | Source repair present | Installer Linux test helpers fail the strict lint gate |
+| [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) | medium | Tower strict check passed | Installer Linux test helpers fail the strict lint gate |
 
 ## import_1637
 
