@@ -548,14 +548,66 @@ Remaining work:
 2. The release job does not attach `release-key.pub` to the release. The
    installer and the key come from the repository checkout or tag.
    [Public installer key gap](https://github.com/ewe-studios/ewe_platform/issues/2002)
-3. The installer trust set accepts one key. A rollback after a key rotation
-   needs the previous key.
+3. The installer trust set accepted one key. A rollback after a key rotation
+   needs the previous key. This change adds the trust set.
    [Single-key trust set](https://github.com/ewe-studios/ewe_platform/issues/2003)
-4. The installer cannot repeat a version directory that the old installer made,
-   because that directory has no `install.json`.
+4. The installer could not repeat a version directory that the old installer
+   made. This change adopts the directory after verification.
    [Legacy version directory](https://github.com/ewe-studios/ewe_platform/issues/2004)
 5. The owner must approve the first public tag that uses the verified install
    path.
+
+### Installer trust set and legacy adoption
+
+The installer now reads a trust set. The default is one key at
+`scripts/sandbox/release-key.pub`.
+The optional `scripts/sandbox/release-keys/` directory adds every `.pub` file.
+Each extra `--public-key FILE|DIRECTORY` option also adds keys.
+The manifest `key_id` value selects the matching key.
+A key ID that matches no key stops the install. This is a fail-closed rule.
+
+The default keeps the active key first. The old key stays in the trust set
+during a rotation.
+A rollback and a repeat install of an older tag verify the older signature with
+the older key.
+The installer records the selected key ID in `install.json`.
+
+A version directory that the old installer made has no `install.json`.
+The new installer adopts it only after these checks:
+the signed manifest and archive verify;
+every member matches the verified stage in size, digest, and mode;
+`SHA256SUMS` matches the staged file;
+the directory holds no extra member.
+The installer then writes the stored manifest, its signature, and `install.json`.
+A mismatch stops the install and writes no `install.json`.
+
+The tests are in `ci/test_sandbox_package_install.py`. They add eight tests to
+the existing 19:
+- a previous key verifies after a rotation, for rollback and a repeat install;
+- a trust-set directory is accepted;
+- the default `release-keys/` directory is trusted;
+- an unknown key ID fails closed;
+- a single-key install keeps its key ID;
+- a legacy directory is adopted after verification;
+- a changed legacy member is not adopted;
+- an unexpected legacy member is not adopted.
+
+The complete 27-test suite passes on macOS 27.2.1 (Arm64) with OpenSSL 4.1.1.
+Dark Tower runs Linux 7.2.3 (AMD64) with OpenSSL 3.6.4.
+It passes all 26 applicable tests.
+The remaining test is `test_install_without_cargo_or_rustup`.
+Cargo and rustup share `/usr/bin` with bash and python3 on that host.
+The test filter removes `/usr/bin` and cannot find bash.
+[Test environment limit](https://github.com/ewe-studios/ewe_platform/issues/2044)
+The tests use throwaway ML-DSA-65 keys and local files.
+They never contact 1Password or GitHub.
+
+With the old installer from `origin/master`, 7 of the 8 new tests fail.
+The single-key test passes, as intended.
+
+The `--help` line stays unchanged because the release workflow asserts it exactly.
+The extended `--public-key` forms are documented in `docs/release-signing.md`
+and in a comment below the usage function.
 
 ### Branch merge and owner decisions
 

@@ -425,3 +425,49 @@ The public installer artifact does not hold `release-key.pub`.
 A user who downloads only the installer cannot verify a manifest.
 The repository checkout or tag supplies the key.
 [Public installer key gap](https://github.com/ewe-studios/ewe_platform/issues/2002)
+
+### Installer trust set and legacy adoption
+
+The manifest `key_id` lets the installer select a key from a trust set.
+Read the key ID from the manifest, find the matching trusted key, then verify
+the signature with that key. Do not try every key. A try-every-key loop hides
+which key failed, and it costs one verification for each key.
+Parse the manifest bytes before the signature check only to learn the key ID.
+Do not trust any other manifest value before the signature verifies.
+The key ID is a hash of the public key in DER form, so a duplicate key has one
+ID. Deduplicate keys by that ID.
+
+The default trust set keeps one key. A file or a directory can add keys.
+A directory option reads only regular `.pub` files and skips symbolic links.
+An optional `release-keys/` directory next to the primary key gives the owner a
+rotation path with no new command-line argument.
+
+A legacy version directory holds the archive members and `SHA256SUMS`.
+It has no `.install` directory and no `install.json`.
+The old installer wrote exactly that layout.
+The new installer compares the old directory with the verified stage. It checks
+the file set, the size, the digest, the mode, and `SHA256SUMS`.
+Then it writes the metadata and re-runs the normal installed-member check.
+An interrupted adoption can leave `.install` without `install.json`.
+The next adoption accepts those metadata files only when they match the stage.
+An extra file or a changed member stops the install and writes no `install.json`.
+
+The legacy fixture in the test writes the archive members by hand.
+Do not run the new installer to make the fixture because that writes
+`install.json` and hides the legacy case.
+The rotation test must sign an older tag again before a repeat install, because
+the manifest fixture path is shared. A second signing call with the old key
+restores that file.
+
+All 27 installer tests pass on macOS with OpenSSL 4.1.1.
+Dark Tower passes 26 of 27 tests with OpenSSL 3.6.4.
+The 27th test removes every path directory that holds cargo or rustup.
+On Dark Tower, cargo and rustup share `/usr/bin` with bash and python3.
+A private path with only the required tools must replace the shared directory
+for that test.
+[Test environment limit](https://github.com/ewe-studios/ewe_platform/issues/2044)
+Each test uses a throwaway ML-DSA-65 key and local files.
+
+Run the new tests against the old installer to prove the red state.
+Seven of the eight new tests fail there.
+The single-key test passes because the default behavior stays the same.
