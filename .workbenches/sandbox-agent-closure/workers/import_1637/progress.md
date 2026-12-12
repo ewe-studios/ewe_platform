@@ -10,7 +10,7 @@ The tables use original issue titles from GitHub.
 
 Pull request 2121 contains the #1637 fix and guide at `451f9744b`. The remote files match the reviewed files.
 Pull request 2121 contains the image phase evidence at `6246b6d31`.
-The active guest checks cover command deadlines, processor limits, and Unix socket binding.
+The active build checks cover cache eviction and builds that use only image metadata.
 
 ## Evidence log
 
@@ -91,6 +91,14 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - The connected caller receives a terminal `ExecTimeout` error. The host keeps its timer for older guests.
 - All 18 guest execution tests and all 18 host execution tests pass on Linux Arm64. [Local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#set-a-command-deadline-from-rust)
 
+### Sandboxfile cache order
+
+- The build cache records use time through the injected clock. The timestamp format works across process restarts.
+- With equal timestamps, the old eviction order depends on the file system directory order.
+- The same fixture fails on Linux Arm64 before the repair and passes on the Apple File System.
+- Eviction orders equal timestamps by the snapshot key. It keeps the original timestamp format and cache protection rules.
+- The 29 Sandboxfile tests pass on each platform. [Guest image guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md)
+
 ### Image import and storage
 
 | Issue | Severity | State | Source title |
@@ -111,7 +119,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
 | [#1631](https://github.com/ewe-studios/ewe_platform/issues/1631) | medium | Queued | Metadata-only Sandboxfile builds require a runnable VM driver |
-| [#1016](https://github.com/ewe-studios/ewe_platform/issues/1016) | low | Queued | foundation_sandbox: the build cache eviction uses wall time |
+| [#1016](https://github.com/ewe-studios/ewe_platform/issues/1016) | low | Fix verified | foundation_sandbox: the build cache eviction uses wall time |
 | [#1015](https://github.com/ewe-studios/ewe_platform/issues/1015) | low | Queued | foundation_sandbox: dropping a BuildStream cancels only between steps |
 | [#1014](https://github.com/ewe-studios/ewe_platform/issues/1014) | low | Queued | foundation_sandbox: the build errors carry the line only as an attachment |
 | [#1616](https://github.com/ewe-studios/ewe_platform/issues/1616) | medium | Feature removed | Nested host image selects x86-64 artifacts on ARM64 |

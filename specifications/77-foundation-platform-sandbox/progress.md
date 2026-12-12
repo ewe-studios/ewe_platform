@@ -1705,6 +1705,13 @@ The execution stream reports the existing typed timeout error when the guest sto
 Linux Arm64 passes all 18 guest execution tests and all 18 host execution tests.
 [Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#guest-command-deadline)
 
+### Sandboxfile cache eviction order
+
+Snapshots with the same timestamp leave the cache in key order.
+The equal-timestamp case fails before the repair on Linux Arm64.
+The 29 Sandboxfile tests pass on Linux Arm64 and Apple Silicon.
+[Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#sandboxfile-cache-order)
+
 ## Feature 19 direct command guide
 
 The operator guide uses the installed command after the driver check.

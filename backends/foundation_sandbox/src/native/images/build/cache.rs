@@ -230,6 +230,7 @@ impl StepCache {
     }
 
     /// Removes the oldest snapshots until the cache fits `cache_max_bytes`.
+    /// Snapshots with the same access time are removed in key order.
     ///
     /// A key in `protected` is never removed: the running build named it.
     pub async fn evict(&self, protected: &HashSet<String>) {
@@ -262,7 +263,9 @@ impl StepCache {
         if total <= self.limits.cache_max_bytes {
             return;
         }
-        entries.sort_by_key(|entry| entry.2);
+        entries.sort_unstable_by(|left, right| {
+            left.2.cmp(&right.2).then_with(|| left.0.cmp(&right.0))
+        });
         for (key, size, _) in entries {
             if total <= self.limits.cache_max_bytes {
                 break;

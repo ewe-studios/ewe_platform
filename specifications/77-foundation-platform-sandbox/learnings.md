@@ -2805,6 +2805,13 @@ The guest sends the existing typed timeout error after it stops and reaps the pr
 The host can report the timeout before its own timer fires.
 The host timer still protects calls to an older guest.
 
+### Sandboxfile cache timestamps
+
+Cache use records contain Unix milliseconds from the injected clock.
+The file system can list equally recent records in different orders.
+The cache uses the key to choose between equal timestamps.
+It can use existing access records without conversion.
+
 ## Feature 19 package scope
 
 Verify an example with the package named in the guide.

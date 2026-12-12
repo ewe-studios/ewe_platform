@@ -388,6 +388,32 @@ fn cache_evicts_oldest() {
 }
 
 #[test]
+fn cache_evicts_equal_access_times_by_key() {
+    let directory = TempDir::new("evict-tied");
+    let (ctx, _clock) = crate::control::support::ctx(19);
+    let fs = Arc::new(NativeFs::for_host(directory.path()).expect("the native file scope"));
+    let cache = crate::pool::block_on(StepCache::new(
+        ctx,
+        fs,
+        &directory.path().join("cache"),
+        BuildLimits::default().with_cache_max_bytes(10),
+    ))
+    .expect("the cache opens");
+    for key in ["z", "a"] {
+        std::fs::write(cache.snapshot_path(key), b"snapshot!").expect("write the snapshot");
+        crate::pool::block_on(cache.touch(key));
+    }
+    assert_eq!(
+        std::fs::read(cache.steps_dir().join("a.used")).expect("read the access time"),
+        std::fs::read(cache.steps_dir().join("z.used")).expect("read the access time"),
+    );
+
+    crate::pool::block_on(cache.evict(&HashSet::new()));
+    assert!(!cache.snapshot_path("a").exists());
+    assert!(cache.snapshot_path("z").exists());
+}
+
+#[test]
 fn cache_keeps_running_build() {
     let directory = TempDir::new("evict-protected");
     let (ctx, _clock) = crate::control::support::ctx(10);
