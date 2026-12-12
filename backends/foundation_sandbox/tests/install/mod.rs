@@ -63,6 +63,8 @@ fn install_rejects_remote_and_local_package_selection() {
 
 #[cfg(unix)]
 mod artifact;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod private_runtime;
 
 #[test]
 fn registered_and_typed_install_share_the_failure_status() {

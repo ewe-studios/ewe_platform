@@ -781,23 +781,20 @@ async fn prepare_plan(
     .await;
 
     match prepared {
-        Ok((config, mounts)) => {
-            let env = runner_env(&config);
-            Ok(KrunPlan {
-                id: id.clone(),
-                run_dir,
-                boot_root,
-                runner,
-                config,
-                root_mode: spec.root_mode,
-                root,
-                mounts,
-                env,
-                limits: spec.limits.clone(),
-                started: None,
-                lock,
-            })
-        }
+        Ok((config, mounts)) => Ok(KrunPlan {
+            id: id.clone(),
+            run_dir,
+            boot_root,
+            runner,
+            config,
+            root_mode: spec.root_mode,
+            root,
+            mounts,
+            env: Vec::new(),
+            limits: spec.limits.clone(),
+            started: None,
+            lock,
+        }),
         Err(error) => {
             remove_run_dir_logged(&files, run_dir).await;
             Err(error)
@@ -813,24 +810,6 @@ fn lifeline_fd() -> Option<i32> {
     } else {
         None
     }
-}
-
-/// The loader environment of the runner, from the library directory.
-fn runner_env(config: &KrunRunnerConfig) -> Vec<(String, String)> {
-    let Some(library) = &config.libkrun_path else {
-        return Vec::new();
-    };
-    let Some(directory) = library.parent() else {
-        return Vec::new();
-    };
-    // The runner gets an empty environment, so this is the one entry. It lets
-    // the loader find `libkrun` and `libkrunfw` beside the given library.
-    let key = if cfg!(target_os = "macos") {
-        "DYLD_LIBRARY_PATH"
-    } else {
-        "LD_LIBRARY_PATH"
-    };
-    vec![(key.to_string(), directory.display().to_string())]
 }
 
 /// Resolves one configured program and checks that it exists.

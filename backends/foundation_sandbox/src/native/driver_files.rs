@@ -22,6 +22,10 @@ pub(super) fn files(ctx: &Ctx) -> SandboxResult<Arc<NativeFs>> {
 
 #[cfg(any(
     feature = "docker",
+    all(
+        any(target_os = "linux", target_os = "macos"),
+        feature = "libkrun-runner"
+    ),
     all(target_os = "linux", feature = "control"),
     all(any(target_os = "linux", target_os = "macos"), feature = "libkrun"),
     all(target_os = "linux", feature = "firecracker")
@@ -187,4 +191,27 @@ pub(super) async fn writable_root_lock(
         }
         .into()
     })
+}
+
+#[cfg(all(
+    any(target_os = "linux", target_os = "macos"),
+    any(feature = "installer-runtime", feature = "libkrun-runner")
+))]
+pub(super) async fn sha256_file(files: &NativeFs, path: &Path) -> SandboxResult<String> {
+    use foundation_nativeapis::shared::vfs::OpenMode;
+    use sha2::{Digest, Sha256};
+
+    let operation = format!("read {}", path.display());
+    let source = files
+        .open_path_async(path.to_path_buf(), OpenMode::Read)
+        .await
+        .map_err(|error| file_error(&operation, &error))?;
+    source
+        .read_with_async(|source| {
+            let mut hasher = Sha256::new();
+            std::io::copy(source, &mut hasher)?;
+            Ok(format!("{:x}", hasher.finalize()))
+        })
+        .await
+        .map_err(|error| file_error(&operation, &error).into())
 }
