@@ -8,6 +8,7 @@ use foundation_context::Ctx;
 #[cfg(feature = "deploy-cloudflare-cli")]
 use foundation_nativeapis::native::vfs::native_fs::NativeFileLock;
 use foundation_nativeapis::native::vfs::NativeFs;
+#[cfg(any(feature = "deploy-cloudflare-cli", feature = "installer-runtime"))]
 use foundation_nativeapis::shared::vfs::AsyncVfsFileSystem as _;
 #[cfg(any(feature = "deploy-cloudflare-cli", feature = "installer-runtime"))]
 use serde::{Deserialize, Serialize};
