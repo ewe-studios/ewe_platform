@@ -1,5 +1,13 @@
 # Closure progress
 
+## Issue assignments on 12 December 2026
+
+[Shared backlog](sandbox-ai-rpc.progress.md) lists 150 issues. Each issue has one worker.
+
+- [agent_specs](workers/agent_specs/progress.md) owns 76 issues. The Mac installs signed firmware from a staged archive. Check repeat installation, updates and repair.
+- [host_specs](workers/host_specs/progress.md) owns 47 issues. Dark Tower installs the linked operator. The relocated operator passes the driver check. Verify guest startup and release contents.
+- [import_1637](workers/import_1637/progress.md) owns 27 issues. The Mac reproduces #1637 with 150,026,240 bytes. A fresh two-mebibyte control succeeds. The failure offset varies.
+
 [Task 01](tasks/01-private-libkrun/task.md) is in progress. Static libkrun is the default where the target passes link and boot checks.
 The release build owns compilation and static linking. Task 01 requires the installer to select and download prebuilt host packages.
 The current private runtime checks cover staged packages and repair. A clean download from the operator alone remains open.
