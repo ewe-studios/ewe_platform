@@ -1142,6 +1142,8 @@ A channel transfers each captured request and avoids a second lock in the failur
 The fixture waits for the first event before a socket reset. The reset can discard queued bytes.
 The asynchronous stream follows executor waits and retry delays.
 The fixture uses an elapsed-time limit instead of a poll count.
+The Apple Silicon retest exercises scheduling in separate process runs and in the full event-source module.
+Those runs confirm the corrected fixture completes under both schedules.
 [macOS reconnect fixture](https://github.com/ewe-studios/ewe_platform/issues/1684)
 
 ## Empty request framing during Google Cloud key teardown
