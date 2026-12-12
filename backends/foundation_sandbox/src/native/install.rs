@@ -2,7 +2,7 @@
 
 #[cfg(unix)]
 pub mod artifact;
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 mod system;
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -156,6 +156,7 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
     .await?;
     let mut host = SandboxHost::from_ctx(ctx)?;
     let (files, _lock, stage) = stage_install(ctx, host.config.cache_dir.join("tools")).await?;
+    #[cfg(target_os = "linux")]
     let tools = system::SystemTools::discover();
 
     async {
@@ -208,11 +209,6 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
                     "no verified libkrun runtime package was found beside ewe_sandbox".to_string(),
                 );
             }
-            #[cfg(all(
-                target_os = "linux",
-                feature = "firecracker",
-                feature = "libkrun-runner"
-            ))]
             if !installed && args.check {
                 package::use_packaged_runner(&scoped).await?;
             }

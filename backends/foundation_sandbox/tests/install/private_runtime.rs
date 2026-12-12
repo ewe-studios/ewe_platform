@@ -29,6 +29,11 @@ fn install_and_repair_a_packaged_runtime() {
         )
         .expect("stage a private library");
     }
+    let network_helper = "bin/agent_sandbox";
+    if package.join(network_helper).is_file() {
+        fs::copy(package.join(network_helper), source.join(network_helper))
+            .expect("stage the separate Firecracker network helper");
+    }
     let operator = source.join("bin/ewe_sandbox");
     let standalone = fixture.path().join("ewe_sandbox");
     fs::copy(&operator, &standalone).expect("copy the operator outside the source package");

@@ -1301,17 +1301,31 @@ async fn probe_library(
             String::from_utf8_lossy(&capture.output),
         ));
     }
-    String::from_utf8_lossy(&capture.output)
+    let probe = String::from_utf8_lossy(&capture.output)
         .lines()
         .find_map(|line| serde_json::from_str::<KrunProbe>(line.trim()).ok())
-        .map(|probe| (probe, capture.elapsed_ms))
         .ok_or_else(|| {
             format!(
                 "{} --probe printed no JSON line after {} ms",
                 runner.display(),
                 capture.elapsed_ms
             )
-        })
+        })?;
+    #[cfg(any(feature = "libkrun-runner", feature = "installer-runtime"))]
+    if let Some(runtime) = ctx.get::<crate::native::operator::package::RuntimeLibrary>() {
+        let expected = runtime.0.as_deref();
+        let matches = expected.map_or_else(
+            || probe.library == "statically linked libkrun",
+            |path| Path::new(&probe.library) == path,
+        );
+        if !matches {
+            return Err(format!(
+                "the private runner reports an unverified library path: {}",
+                probe.library
+            ));
+        }
+    }
+    Ok((probe, capture.elapsed_ms))
 }
 
 struct CapturedProbe {
