@@ -1581,3 +1581,19 @@ Issue #1986 tracks the `bindgen` `syn` edge. Pull request #1975 fixes it.
 - **The guard has gaps.** The regex misses `foundation_compact::rng::rng()`,
   `entropy::fill_uninit`, `uuid::new_v4()` and `rcgen::KeyPair::generate`.
   These calls still read a global source. Issue #2055 records the gap.
+
+## Host effect bundle findings (#2061, 2026-12-12)
+
+- **A bare `Ctx` installs the effects.** `Ctx::host`, `fixed` and `with_seed`
+  now store an `Env` with the entropy and ID sources. A host adds the timer
+  when it installs the full bundle with `foundation_core::env`.
+- **`Env::timer` is optional.** The bare bundle has no timer. A caller that
+  needs a wait treats a missing timer as a host configuration error. The
+  first-party callers in `foundation_sandbox` and `foundation_ui_native` do
+  that.
+- **The wasm session manager is wasm-only.** Its test lives in
+  `foundation_auth/tests/wasm/session_tests.rs` and compiles for
+  `wasm32-unknown-unknown` with `wasm-bindgen-session`.
+- **The local Mac volume failed.** A `stat` took eight seconds, so a branch
+  checkout with `preload_index` could not finish. The fix and the checks moved
+  to Dark Tower.

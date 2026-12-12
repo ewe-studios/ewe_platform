@@ -108,7 +108,7 @@ impl AgentInstanceObject {
         let ctx = Ctx::host();
         // The registry reads the identifier source and the timer from the Env.
         // A missing Env is reported when the first request builds the parts.
-        let _ = foundation_core::env::install(&ctx, foundation_core::env::system);
+        let _ = foundation_core::env::install(&ctx, foundation_core::env::wasm);
         let test_reset = env
             .var(TEST_RESET_VAR)
             .is_ok_and(|value| value.to_string() == "1");

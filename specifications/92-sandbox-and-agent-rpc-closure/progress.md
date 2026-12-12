@@ -2467,3 +2467,15 @@ The 24 direct reads in the 14 remaining files use the context effects.
 `fill` closure, so it names no context type.
 The IPC endpoint identifier and the ACME account key return the typed error
 when the entropy source or the effect environment is missing.
+
+## Every host installs the effect bundle (#2061, 2026-12-12)
+
+`Ctx::host`, `Ctx::try_host`, `Ctx::fixed`, `Ctx::with_seed`,
+`Ctx::with_empty_map`, `Ctx::rebase` and `Ctx::with_clock` install an `Env`
+with the entropy and ID sources. `Env::timer` is optional, so the bare bundle
+has no timer. A native host installs the full bundle with
+`foundation_core::env::system`; a wasm or js host uses `env::wasm`;
+deterministic tests use `env::simulated`. The native and wasm host entry points
+in the keychain, agent RPC, HTTP, native API, connect RPC, installer and
+deployment tools install the bundle. A bare `Ctx::fixed` now makes the wasm
+session manager create a session with no host setup.

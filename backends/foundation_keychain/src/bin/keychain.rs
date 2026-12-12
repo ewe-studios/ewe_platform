@@ -33,6 +33,8 @@ fn main() {
     let addr = std::env::var("LISTEN_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".to_string());
 
     let ctx = Ctx::host();
+    foundation_core::env::install(&ctx, foundation_core::env::system)
+        .expect("the host effect environment");
     let provider = BlockingFutureExt::block({
         let url = db_url.clone();
         let backend_ctx = ctx.clone();

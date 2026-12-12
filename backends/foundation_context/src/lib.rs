@@ -88,7 +88,7 @@ use core::any::{Any, TypeId};
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use crate::env::Timer;
+use crate::env::{EntropySource, Env, IdSource, OsEntropy, Scru128Source, SeededEntropy, Timer};
 use crate::sync::{Mutex, RwLock};
 #[cfg(not(target_family = "wasm"))]
 use std::sync::OnceLock;
@@ -270,6 +270,10 @@ impl Ctx {
     ///
     /// The clock is a required argument, so the compiler rejects a context with
     /// no clock (AGENTS rule 11).
+    ///
+    /// The context also installs a default [`Env`] with a seeded entropy source
+    /// and an ID source over this clock. It has no timer; a host that needs
+    /// waits installs the full bundle with `foundation_core::env`.
     #[must_use]
     pub fn fixed(clock: Arc<dyn Clock>) -> Self {
         Self::with_seed(clock, 0)
@@ -278,10 +282,16 @@ impl Ctx {
     /// An empty context with the given clock and an RNG seeded from `seed`.
     ///
     /// Two contexts with the same seed draw the same values. A DST uses this to
-    /// choose the seed, so it can replay a run.
+    /// choose the seed, so it can replay a run. The context installs a default
+    /// [`Env`] with the same seed.
     #[must_use]
     pub fn with_seed(clock: Arc<dyn Clock>, seed: u64) -> Self {
-        Self::with_rng(clock, ChaCha8Rng::seed_from_u64(seed))
+        let ctx = Self::with_rng(clock, ChaCha8Rng::seed_from_u64(seed));
+        let env = ctx
+            .effects_env(Arc::new(SeededEntropy::new(seed)))
+            .expect("the seeded entropy source never fails");
+        ctx.store(env);
+        ctx
     }
 
     /// A context with the real [`MonotonicClock`] and an RNG seeded from the
@@ -290,6 +300,11 @@ impl Ctx {
     /// This is the one explicit host constructor. Call it only at a host entry
     /// point, where real time and real entropy are the correct sources. Library
     /// code must use the [`Ctx`] it is given. Two calls draw different streams.
+    ///
+    /// The context installs a default [`Env`] with the operating-system entropy
+    /// source and an ID source over the clock. It has no timer; a host that
+    /// needs waits installs the full bundle with `foundation_core::env::system`
+    /// or `foundation_core::env::wasm`.
     ///
     /// # Panics
     ///
@@ -308,10 +323,10 @@ impl Ctx {
     pub fn try_host() -> Result<Self, foundation_compact::entropy::Error> {
         let mut seed = [0u8; 32];
         foundation_compact::entropy::fill(&mut seed)?;
-        Ok(Self::with_rng(
-            Arc::new(MonotonicClock::new()),
-            ChaCha8Rng::from_seed(seed),
-        ))
+        let ctx = Self::with_rng(Arc::new(MonotonicClock::new()), ChaCha8Rng::from_seed(seed));
+        let env = ctx.effects_env(Arc::new(OsEntropy))?;
+        ctx.store(env);
+        Ok(ctx)
     }
 
     /// An empty context with the given clock and RNG.
@@ -325,6 +340,33 @@ impl Ctx {
             #[cfg(not(target_family = "wasm"))]
             timer: OnceLock::new(),
         }))
+    }
+
+    /// The default effect bundle for this context: `entropy` and an ID source
+    /// over the context clock.
+    fn effects_env(
+        &self,
+        entropy: Arc<dyn EntropySource>,
+    ) -> Result<Env, foundation_compact::entropy::Error> {
+        let ids = Scru128Source::new(self.clock(), entropy.as_ref())?;
+        Ok(Env::effects(entropy, Arc::new(ids)))
+    }
+
+    /// Copy this context's effect sources into `target`, with an ID source
+    /// over `clock`. The timer, when installed, stays shared.
+    fn carry_env(&self, target: &Ctx, clock: Arc<dyn Clock>) {
+        let Some(env) = self.env() else {
+            return;
+        };
+        let entropy = env.entropy();
+        let ids = Scru128Source::new(clock, entropy.as_ref())
+            .expect("the effect entropy source failed while rebasing the Ctx");
+        let ids: Arc<dyn IdSource> = Arc::new(ids);
+        let carried = match env.timer() {
+            Some(timer) => Env::new(timer, entropy, ids),
+            None => Env::effects(entropy, ids),
+        };
+        target.store(carried);
     }
 
     /// A context made by [`Ctx::fixed`] (fixed seed `0`) and then filled by `f`.
@@ -581,7 +623,9 @@ impl Ctx {
     /// Panics when the context has no clock and no `Env` timer.
     pub fn try_timer(&self) -> Result<Arc<dyn Timer>, TimerError> {
         if let Some(env) = self.env() {
-            return Ok(env.timer());
+            if let Some(timer) = env.timer() {
+                return Ok(timer);
+            }
         }
         #[cfg(not(target_family = "wasm"))]
         {
@@ -671,7 +715,7 @@ impl Ctx {
     /// draw from the same stream.
     #[must_use]
     pub fn with_empty_map(&self) -> Ctx {
-        Ctx(Arc::new(CtxInner {
+        let ctx = Ctx(Arc::new(CtxInner {
             map: RwLock::new(HashMap::new()),
             clock: self.0.clock.clone(),
             config: self.0.config.clone(),
@@ -679,7 +723,11 @@ impl Ctx {
             aliases: Mutex::new(HashMap::new()),
             #[cfg(not(target_family = "wasm"))]
             timer: OnceLock::new(),
-        }))
+        }));
+        if let Some(env) = self.env() {
+            ctx.store((*env).clone());
+        }
+        ctx
     }
 
     /// A new handle over a *copied* map of this handle, with the clock, config
@@ -701,7 +749,7 @@ impl Ctx {
             .lock()
             .expect("Ctx alias map poisoned")
             .clone();
-        Ctx(Arc::new(CtxInner {
+        let ctx = Ctx(Arc::new(CtxInner {
             map: RwLock::new(map),
             clock: sources.0.clock.clone(),
             config: sources.0.config.clone(),
@@ -709,7 +757,9 @@ impl Ctx {
             aliases: Mutex::new(aliases),
             #[cfg(not(target_family = "wasm"))]
             timer: OnceLock::new(),
-        }))
+        }));
+        self.carry_env(&ctx, sources.clock());
+        ctx
     }
 
     /// A new handle over a *copied* map, the same config and RNG, and `clock`.
@@ -734,7 +784,8 @@ impl Ctx {
             .lock()
             .expect("Ctx alias map poisoned")
             .clone();
-        Ctx(Arc::new(CtxInner {
+        let env_clock = Arc::clone(&clock);
+        let ctx = Ctx(Arc::new(CtxInner {
             map: RwLock::new(map),
             clock: Some(clock),
             config: self.0.config.clone(),
@@ -742,7 +793,9 @@ impl Ctx {
             aliases: Mutex::new(aliases),
             #[cfg(not(target_family = "wasm"))]
             timer: OnceLock::new(),
-        }))
+        }));
+        self.carry_env(&ctx, env_clock);
+        ctx
     }
 }
 

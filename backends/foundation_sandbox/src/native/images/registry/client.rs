@@ -939,7 +939,7 @@ impl RegistryClient {
 
     /// Waits for the next exchange item with the idle time limit.
     async fn next_item(&self, stream: &mut ExchangeStream) -> SandboxResult<Option<HttpExchange>> {
-        let timer = self.ctx.require_env().ok().map(|env| env.timer());
+        let timer = self.ctx.require_env().ok().and_then(|env| env.timer());
         let Some(timer) = timer else {
             return Ok(stream.next().await);
         };

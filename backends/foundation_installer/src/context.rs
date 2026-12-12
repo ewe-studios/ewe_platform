@@ -366,6 +366,9 @@ impl InstallContext {
     pub fn host(config: InstallerConfig) -> Result<Self, InstallError> {
         let ctx = Ctx::try_host()
             .map_err(|err| InstallError::MissingSideEffect(format!("the entropy source: {err}")))?;
+        foundation_core::env::install(&ctx, foundation_core::env::system).map_err(|err| {
+            InstallError::MissingSideEffect(format!("the effect environment: {err}"))
+        })?;
         let http: Arc<dyn HttpClient> = HttpClientBuilder::new()
             .connect_timeout(config.connect_timeout)
             .read_timeout(config.read_timeout)

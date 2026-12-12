@@ -3,11 +3,13 @@
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::shared::vfs::OpenMode;
+use serde::{Deserialize, Serialize};
 
-use crate::native::publication::{file_error, hash_output, publication_lease, write_output, FilePublication};
+use crate::native::publication::{
+    file_error, hash_output, publication_lease, write_output, FilePublication,
+};
 use crate::shared::error::{SandboxError, SandboxResult};
 #[cfg(unix)]
 use crate::shared::host::ProcessSpec;
@@ -426,9 +428,9 @@ async fn stage_kernel_fragments(
     let mut fragments = Vec::new();
     let mut args = Vec::new();
     for (index, (line, fragment)) in recipe.fragments.iter().enumerate() {
-        let text = checked_text(files, &base.join(fragment), limit).await.map_err(|error| {
-            recipe_error(*line, &format!("{}: {error}", fragment.display()))
-        })?;
+        let text = checked_text(files, &base.join(fragment), limit)
+            .await
+            .map_err(|error| recipe_error(*line, &format!("{}: {error}", fragment.display())))?;
         let staged = format!("fragment-{index}");
         write_output(files, &stage.join(&staged), text.as_bytes().to_vec()).await?;
         fragments.push((fragment.clone(), fetch::sha256_hex(text.as_bytes())));
@@ -439,16 +441,24 @@ async fn stage_kernel_fragments(
 }
 
 async fn checked_text(files: &NativeFs, path: &Path, limit: usize) -> SandboxResult<String> {
-    let file = files.open_path_async(path.to_path_buf(), OpenMode::Read).await
+    let file = files
+        .open_path_async(path.to_path_buf(), OpenMode::Read)
+        .await
         .map_err(|error| file_error("open the kernel input", path, error))?;
     let bounded = (limit as u64).saturating_add(1);
-    let bytes = file.read_with_async(move |reader| {
-        let mut bytes = Vec::new();
-        reader.take(bounded).read_to_end(&mut bytes)?;
-        Ok(bytes)
-    }).await.map_err(|error| file_error("read the kernel input", path, error))?;
+    let bytes = file
+        .read_with_async(move |reader| {
+            let mut bytes = Vec::new();
+            reader.take(bounded).read_to_end(&mut bytes)?;
+            Ok(bytes)
+        })
+        .await
+        .map_err(|error| file_error("read the kernel input", path, error))?;
     if bytes.len() > limit {
-        return Err(invalid("kernel", &format!("{} exceeds {limit} bytes", path.display())));
+        return Err(invalid(
+            "kernel",
+            &format!("{} exceeds {limit} bytes", path.display()),
+        ));
     }
     String::from_utf8(bytes)
         .map_err(|error| invalid("kernel", &format!("{}: {error}", path.display())))
@@ -557,7 +567,8 @@ impl ArtifactStore {
             &files,
             &entry.join("build.json"),
             self.limits.max_error_message,
-        ).await?;
+        )
+        .await?;
         verify_digest(&key, &fetch::sha256_hex(record_text.as_bytes()))?;
         let record: KernelRecord = parse_json(&record_text)?;
         if record.arch != profile.arch() || record.profile != profile {
@@ -683,12 +694,17 @@ impl ArtifactStore {
         let cache = self.root.join("kernel-build");
         let stage = self.temp_beside(&cache.join("build"))?;
         let files = self.native_files()?;
-        files.create_directory_tree_async(cache.clone(), 0o700).await
+        files
+            .create_directory_tree_async(cache.clone(), 0o700)
+            .await
             .map_err(|error| file_error("make the kernel cache", &cache, error))?;
-        let staging = files.create_staging_directory_async(stage.clone(), 0o700).await
+        let staging = files
+            .create_staging_directory_async(stage.clone(), 0o700)
+            .await
             .map_err(|error| file_error("stage a kernel build", &stage, error))?;
         let files = files.with_staging_lifetime(&staging);
-        self.build_in_stage(&options, host, &cache, &stage, &files).await
+        self.build_in_stage(&options, host, &cache, &stage, &files)
+            .await
     }
 
     async fn build_in_stage(
@@ -718,13 +734,19 @@ impl ArtifactStore {
         let mut entries = Vec::new();
         for profile in profiles {
             let work = stage.join(export_arch(profile.arch()));
-            files.create_directory_tree_async(work.clone(), 0o700).await
+            files
+                .create_directory_tree_async(work.clone(), 0o700)
+                .await
                 .map_err(|error| file_error("make a kernel build directory", &work, error))?;
-            files.clone_path_async(archive.clone(), work.join("source.tar")).await
+            files
+                .clone_path_async(archive.clone(), work.join("source.tar"))
+                .await
                 .map_err(|error| file_error("stage the kernel sources", &archive, error))?;
             for name in args.iter().step_by(2) {
                 let fragment = stage.join(name);
-                files.clone_path_async(fragment.clone(), work.join(name)).await
+                files
+                    .clone_path_async(fragment.clone(), work.join(name))
+                    .await
                     .map_err(|error| file_error("stage the kernel fragment", &fragment, error))?;
             }
             let (url, revision, sha) = profile.config_source();
@@ -743,7 +765,9 @@ impl ArtifactStore {
             let text = |name: &'static str| {
                 let path = output.join(name);
                 async move {
-                    checked_text(files, &path, limit).await.map(|text| text.trim().to_owned())
+                    checked_text(files, &path, limit)
+                        .await
+                        .map(|text| text.trim().to_owned())
                 }
             };
             let inputs = InputLock {
@@ -765,7 +789,9 @@ impl ArtifactStore {
             };
             let entry = Self::cache_kernel(files, cache, &output, &record).await?;
             entries.push((entry, record));
-            files.remove_directory_tree_async(work.clone()).await
+            files
+                .remove_directory_tree_async(work.clone())
+                .await
                 .map_err(|error| file_error("remove a kernel build directory", &work, error))?;
         }
         let original_lock_count = locks.len();
@@ -788,10 +814,15 @@ impl ArtifactStore {
         };
 
         let lock = lock_changed.then_some((lock_path.as_path(), &lock));
-        self.publish_build(options, cache, lock, entries, recipe_guard).await
+        self.publish_build(options, cache, lock, entries, recipe_guard)
+            .await
     }
 
-    async fn read_recipe_lock(&self, files: &NativeFs, path: &Path) -> SandboxResult<(Vec<LockedTarget>, bool)> {
+    async fn read_recipe_lock(
+        &self,
+        files: &NativeFs,
+        path: &Path,
+    ) -> SandboxResult<(Vec<LockedTarget>, bool)> {
         if !super::artifact_path_exists(files, path).await? {
             return Ok((Vec::new(), false));
         }
@@ -842,22 +873,27 @@ impl ArtifactStore {
         ];
         script_args.extend_from_slice(args);
         let stderr = stage.join("stderr");
-        let child = host.processes.spawn(ProcessSpec {
-            program: "/bin/bash".into(),
-            args: script_args,
-            cwd: stage.into(),
-            env: vec![
-                ("PATH".into(), options.path.into()),
-                ("LC_ALL".into(), "C".into()),
-            ],
-            stdout: stage.join("stdout"),
-            stderr: stderr.clone(),
-            kill_with_parent: true,
-            extra_fds: Vec::new(),
-        }).await?;
+        let child = host
+            .processes
+            .spawn(ProcessSpec {
+                program: "/bin/bash".into(),
+                args: script_args,
+                cwd: stage.into(),
+                env: vec![
+                    ("PATH".into(), options.path.into()),
+                    ("LC_ALL".into(), "C".into()),
+                ],
+                stdout: stage.join("stdout"),
+                stderr: stderr.clone(),
+                kill_with_parent: true,
+                extra_fds: Vec::new(),
+            })
+            .await?;
         let exit = child.wait().await?;
         if exit.code != Some(0) {
-            let tail = files.read_file_tail_async(stderr.clone(), self.limits.max_error_message).await
+            let tail = files
+                .read_file_tail_async(stderr.clone(), self.limits.max_error_message)
+                .await
                 .map_err(|error| file_error("read kernel build errors", &stderr, error))?;
             return Err(invalid(
                 "kernel build",
@@ -899,7 +935,9 @@ impl ArtifactStore {
             &self.ctx,
             self.timer()?,
             url,
-            files.replace_path_async(path.to_path_buf(), 0o666).await
+            files
+                .replace_path_async(path.to_path_buf(), 0o666)
+                .await
                 .map_err(|error| file_error("open the kernel download", path, error))?,
             expected.unwrap_or_default(),
             &self.limits,
@@ -920,10 +958,15 @@ impl ArtifactStore {
         let entries = cache.join("entries");
         let entry = entries.join(&key);
         write_output(files, &output.join("build.json"), bytes).await?;
-        files.create_directory_tree_async(entries.clone(), 0o700).await
+        files
+            .create_directory_tree_async(entries.clone(), 0o700)
+            .await
             .map_err(|error| file_error("create kernel entries", &entries, error))?;
         if !super::artifact_path_exists(files, &entry).await? {
-            if let Err(error) = files.rename_entry_async(output.to_path_buf(), entry.clone()).await {
+            if let Err(error) = files
+                .rename_entry_async(output.to_path_buf(), entry.clone())
+                .await
+            {
                 if !super::artifact_path_exists(files, &entry).await? {
                     return Err(file_error("publish a kernel cache entry", &entry, error).into());
                 }
@@ -950,27 +993,43 @@ impl ArtifactStore {
         recipe_guard: foundation_nativeapis::native::vfs::native_fs::NativeFileLock,
     ) -> SandboxResult<Vec<(PathBuf, KernelRecord)>> {
         let files = self.native_files()?;
-        let mut leases = vec![recipe_guard, publication_lease(&files, &cache.join("publish.guard")).await?];
+        let mut leases = vec![
+            recipe_guard,
+            publication_lease(&files, &cache.join("publish.guard")).await?,
+        ];
         if let Some(output) = options.output_dir {
-            files.create_directory_tree_async(output.to_path_buf(), 0o755).await
+            files
+                .create_directory_tree_async(output.to_path_buf(), 0o755)
+                .await
                 .map_err(|error| file_error("create the kernel output directory", output, error))?;
             leases.push(publication_lease(&files, &output.join(".kernel-build.guard")).await?);
         }
-        let mut publication = FilePublication::new(files.clone(), leases, |path| self.temp_beside(path));
+        let mut publication =
+            FilePublication::new(files.clone(), leases, |path| self.temp_beside(path));
         let mut result = Vec::new();
         for (entry, record) in entries {
             let artifact = record.profile.artifact();
             let mut path = entry.join(artifact);
             if let Some(root) = options.output_dir {
                 let destination = root.join(export_arch(record.arch));
-                files.create_directory_tree_async(destination.clone(), 0o755).await
-                    .map_err(|error| file_error("create the kernel output directory", &destination, error))?;
+                files
+                    .create_directory_tree_async(destination.clone(), 0o755)
+                    .await
+                    .map_err(|error| {
+                        file_error("create the kernel output directory", &destination, error)
+                    })?;
                 for name in [artifact, "resolved.config", "build.json"] {
                     let source = entry.join(name);
-                    publication.prepare(destination.join(name), |files, temporary| async move {
-                        files.clone_path_async(source, temporary.clone()).await
-                            .map_err(|error| file_error("stage the kernel output", &temporary, error).into())
-                    }).await?;
+                    publication
+                        .prepare(destination.join(name), |files, temporary| async move {
+                            files
+                                .clone_path_async(source, temporary.clone())
+                                .await
+                                .map_err(|error| {
+                                    file_error("stage the kernel output", &temporary, error).into()
+                                })
+                        })
+                        .await?;
                 }
                 let checksums = format!(
                     "{}  {artifact}\n{}  resolved.config\n{}  build.json\n",
@@ -978,32 +1037,45 @@ impl ArtifactStore {
                     record.config_sha256,
                     digest(&files, &entry.join("build.json")).await?
                 );
-                publication.prepare(destination.join("SHA256SUMS"), |files, temporary| async move {
-                    write_output(&files, &temporary, checksums.into_bytes()).await
-                }).await?;
+                publication
+                    .prepare(
+                        destination.join("SHA256SUMS"),
+                        |files, temporary| async move {
+                            write_output(&files, &temporary, checksums.into_bytes()).await
+                        },
+                    )
+                    .await?;
                 path = destination.join(artifact);
             }
             if let Some(tag) = options.tag {
                 let destination = target_tag(cache, tag, record.profile);
                 if let Some(parent) = destination.parent() {
-                    files.create_directory_tree_async(parent.to_path_buf(), 0o700).await
-                        .map_err(|error| file_error("create a kernel tag directory", parent, error))?;
+                    files
+                        .create_directory_tree_async(parent.to_path_buf(), 0o700)
+                        .await
+                        .map_err(|error| {
+                            file_error("create a kernel tag directory", parent, error)
+                        })?;
                 }
                 let key = entry
                     .file_name()
                     .and_then(std::ffi::OsStr::to_str)
                     .ok_or_else(|| invalid("kernel cache", "the entry identifier is missing"))?;
-                publication.prepare(destination, |files, temporary| async move {
-                    write_output(&files, &temporary, key.as_bytes().to_vec()).await
-                }).await?;
+                publication
+                    .prepare(destination, |files, temporary| async move {
+                        write_output(&files, &temporary, key.as_bytes().to_vec()).await
+                    })
+                    .await?;
             }
             result.push((path, record));
         }
         if let Some((path, recipe_lock)) = lock {
             let record = json(recipe_lock)?;
-            publication.prepare(path.to_path_buf(), |files, temporary| async move {
-                write_output(&files, &temporary, record).await
-            }).await?;
+            publication
+                .prepare(path.to_path_buf(), |files, temporary| async move {
+                    write_output(&files, &temporary, record).await
+                })
+                .await?;
         }
         publication.commit().await?;
         Ok(result)

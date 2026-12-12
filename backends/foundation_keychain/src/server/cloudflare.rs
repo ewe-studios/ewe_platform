@@ -124,6 +124,8 @@ async fn build_context(env: &Env) -> Result<KeychainContext, String> {
     let signing_key = load_or_create_signing_key(env).await?;
 
     let ctx = Ctx::try_host().map_err(|e| format!("entropy source: {e}"))?;
+    foundation_core::env::install(&ctx, foundation_core::env::wasm)
+        .map_err(|e| format!("effect environment: {e}"))?;
     Ok(KeychainContext::with_signing_key(store, signing_key, ctx))
 }
 

@@ -87,7 +87,7 @@ impl WasmHttpApp {
     /// deterministic host uses [`WasmHttpApp::with_ctx`].
     #[wasm_bindgen(constructor)]
     pub fn new() -> Self {
-        Self::with_ctx(Ctx::host())
+        Self::with_ctx(host_ctx())
     }
 
     /// Dispatch a `web_sys::Request` through the app and return a `web_sys::Response`.
@@ -220,7 +220,7 @@ impl WasmHttpAppSingleton {
     pub fn get_or_init<F: FnOnce(Ctx) -> HttpApp<Arc<dyn WebServe>>>(
         builder: F,
     ) -> WasmHttpAppGuard {
-        Self::get_or_init_with_ctx(Ctx::host(), builder)
+        Self::get_or_init_with_ctx(host_ctx(), builder)
     }
 
     /// Initialize the app from an explicit valtron [`Ctx`] if not initialized.
@@ -254,4 +254,11 @@ impl WasmHttpAppSingleton {
     pub fn is_initialized() -> bool {
         STATE.lock().unwrap().upgrade().is_some()
     }
+}
+
+fn host_ctx() -> foundation_context::Ctx {
+    let ctx = foundation_context::Ctx::host();
+    foundation_core::env::install(&ctx, foundation_core::env::wasm)
+        .expect("the host effect environment");
+    ctx
 }

@@ -225,6 +225,8 @@ impl RpcCtx {
     #[must_use]
     pub fn background() -> RpcCtx {
         let ctx = Ctx::host();
+        foundation_core::env::install(&ctx, foundation_core::env::system)
+            .expect("the host effect environment");
         let request = RequestContext::empty(false, ctx.clone());
         RpcCtx { ctx, request }
     }

@@ -848,9 +848,9 @@ async fn pull(
         )
         .await;
     }
-    let timer = match ctx.require_env() {
-        Ok(env) => env.timer(),
-        Err(_) => return fail(state, SandboxError::HostNotConfigured).await,
+    let timer = match ctx.require_env().ok().and_then(|env| env.timer()) {
+        Some(timer) => timer,
+        None => return fail(state, SandboxError::HostNotConfigured).await,
     };
     let next = Box::pin(stream.next());
     let outcome = match select(next, timer.sleep_until(ctx.clone(), pull_deadline)).await {
@@ -1345,9 +1345,9 @@ async fn call_raw<T, F>(ctx: &Ctx, timeout: Duration, work: F) -> Result<T, Call
 where
     F: std::future::Future<Output = Result<T, DockerError>> + Send,
 {
-    let timer = match ctx.require_env() {
-        Ok(env) => env.timer(),
-        Err(_) => {
+    let timer = match ctx.require_env().ok().and_then(|env| env.timer()) {
+        Some(timer) => timer,
+        None => {
             return Err(CallFailure::Docker(DockerError::Unavailable(
                 "the sandbox host is not configured".to_string(),
             )));

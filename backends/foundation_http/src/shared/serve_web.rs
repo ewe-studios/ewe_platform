@@ -40,7 +40,7 @@ impl HttpApp<Arc<dyn WebServe>> {
     /// [`HttpApp::with_ctx`] in a deterministic test.
     #[must_use]
     pub fn new_web() -> Self {
-        Self::with_ctx(foundation_context::Ctx::host())
+        Self::with_ctx(host_ctx())
     }
 
     /// Register a web handler for a specific HTTP method and path.
@@ -56,4 +56,11 @@ impl HttpApp<Arc<dyn WebServe>> {
         self.router.add_route_any_web(path, &handler);
         self
     }
+}
+
+fn host_ctx() -> foundation_context::Ctx {
+    let ctx = foundation_context::Ctx::host();
+    foundation_core::env::install(&ctx, foundation_core::env::wasm)
+        .expect("the host effect environment");
+    ctx
 }

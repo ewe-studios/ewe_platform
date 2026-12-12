@@ -70,6 +70,8 @@ mod shim_exports {
         let base = NativeFs::new(root.clone()).unwrap_or_else(|_| NativeFs::new(".").unwrap());
         // The shim is a host entry point: it builds the real context once.
         let ctx = Ctx::host();
+        foundation_core::env::install(&ctx, foundation_core::env::system)
+            .expect("the host effect environment");
 
         macro_rules! mem_fallback {
             ($msg:expr) => {{

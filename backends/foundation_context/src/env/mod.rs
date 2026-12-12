@@ -4,12 +4,16 @@
 //! seeded random number generator. This module adds the three remaining ambient
 //! effects in one optional entry:
 //!
-//! - the [`timer`], which waits until a deadline on the clock of the `Ctx`;
+//! - the [`timer`], which waits until a deadline on the clock of the `Ctx`,
+//!   when a host installs one;
 //! - the [`entropy`] source, which gives random bytes for keys and tokens;
 //! - the [`ids`] source, which gives new sortable IDs.
 //!
 //! One bundle gives one `get` and one error. A `Ctx::get::<T>()` keys on one
 //! `TypeId`, so a trait object cannot be an entry on its own.
+//!
+//! A [`Ctx`](crate::Ctx) installs the entropy and ID sources by default. A host
+//! that needs waits installs the full bundle with `foundation_core::env`.
 //!
 //! The `Env` holds no clock. The clock is an engine-minimum element of `Ctx`
 //! (spec 76), and a second clock would break the deterministic simulation law
@@ -35,7 +39,7 @@ pub use timer::{Timer, TimerFuture};
 /// entry.
 #[derive(Clone)]
 pub struct Env {
-    timer: Arc<dyn Timer>,
+    timer: Option<Arc<dyn Timer>>,
     entropy: Arc<dyn EntropySource>,
     ids: Arc<dyn IdSource>,
 }
@@ -49,16 +53,31 @@ impl Env {
         ids: Arc<dyn IdSource>,
     ) -> Self {
         Self {
-            timer,
+            timer: Some(timer),
             entropy,
             ids,
         }
     }
 
-    /// The timer.
+    /// An `Env` with the effect sources and no timer.
+    ///
+    /// [`Ctx`](crate::Ctx) installs this bundle by default, so a caller gets
+    /// the entropy and ID sources without a host. A host that needs waits
+    /// installs a full `Env` with `foundation_core::env::system` or
+    /// `foundation_core::env::wasm`.
     #[must_use]
-    pub fn timer(&self) -> Arc<dyn Timer> {
-        Arc::clone(&self.timer)
+    pub fn effects(entropy: Arc<dyn EntropySource>, ids: Arc<dyn IdSource>) -> Self {
+        Self {
+            timer: None,
+            entropy,
+            ids,
+        }
+    }
+
+    /// The timer, when one is installed.
+    #[must_use]
+    pub fn timer(&self) -> Option<Arc<dyn Timer>> {
+        self.timer.clone()
     }
 
     /// The entropy source.
@@ -76,7 +95,10 @@ impl Env {
     /// A copy with a different timer. The other two members stay shared.
     #[must_use]
     pub fn with_timer(self, timer: Arc<dyn Timer>) -> Self {
-        Self { timer, ..self }
+        Self {
+            timer: Some(timer),
+            ..self
+        }
     }
 
     /// A copy with a different entropy source. The other two members stay

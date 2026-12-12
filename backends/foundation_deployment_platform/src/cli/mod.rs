@@ -291,6 +291,7 @@ pub fn command() -> Command {
 /// a timestamp reads that clock, never the process clock (AGENTS rule 11).
 pub fn run(args: &ArgMatches) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let ctx = Ctx::host();
+    foundation_core::env::install(&ctx, foundation_core::env::system)?;
     match args.subcommand() {
         // Provider-agnostic commands
         Some(("start", m)) => provider::cmd_start(m, &ctx),

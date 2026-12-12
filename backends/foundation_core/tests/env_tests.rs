@@ -1,5 +1,4 @@
 #![cfg(feature = "valtron")]
-
 // Tests build the effect sources on purpose (spec 84, section 6, item 2).
 #![allow(clippy::disallowed_methods)]
 
@@ -60,7 +59,6 @@ fn fixed_ctx() -> Ctx {
 #[test]
 fn install_stores_and_returns_the_env() {
     let ctx = fixed_ctx();
-    assert!(ctx.env().is_none());
 
     let env = env::simulated(&ctx, 7).expect("a seeded env never fails");
     ctx.store(env.clone());
@@ -68,7 +66,10 @@ fn install_stores_and_returns_the_env() {
     let stored = ctx.require_env().expect("the host installed the Env");
     assert!(Arc::ptr_eq(&env.ids(), &stored.ids()));
     assert!(Arc::ptr_eq(&env.entropy(), &stored.entropy()));
-    assert!(Arc::ptr_eq(&env.timer(), &stored.timer()));
+    assert!(Arc::ptr_eq(
+        &env.timer().expect("the simulated Env has a timer"),
+        &stored.timer().expect("the stored Env has a timer"),
+    ));
 }
 
 #[test]
@@ -82,7 +83,10 @@ fn install_helper_returns_the_same_env() {
 
 #[test]
 fn missing_env_is_a_typed_error() {
-    let ctx = fixed_ctx();
+    let ctx = Ctx::incomplete_for_test(
+        Arc::new(FixedClock::new()),
+        foundation_context::MinimumElement::Config,
+    );
     assert_eq!(ctx.require_env().expect_err("no Env"), EnvError::Missing);
 }
 

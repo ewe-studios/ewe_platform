@@ -256,7 +256,9 @@ pub fn producer_task(
         queue: Arc::new(Mutex::new(chunks.into())),
         fenced: Arc::new(AtomicBool::new(false)),
     };
-    drive_iterator(producer_step::new(state), Ctx::host())
+    let ctx = Ctx::host();
+    crate::env::install(&ctx, crate::env::system).expect("the host effect environment");
+    drive_iterator(producer_step::new(state), ctx)
 }
 
 impl WakeableStream for DurableStreamReader {

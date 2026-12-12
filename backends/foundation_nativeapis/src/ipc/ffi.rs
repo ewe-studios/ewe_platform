@@ -76,6 +76,8 @@ pub unsafe extern "C" fn ipmb_join(
     // The C caller is a host entry point: it has no `Ctx`, so it builds the
     // host context here.
     let ctx = Ctx::host();
+    foundation_core::env::install(&ctx, foundation_core::env::system)
+        .expect("the host effect environment");
     match crate::ipc::join::<BytesMessage, BytesMessage>(opts, timeout, ctx) {
         Ok((sender, receiver)) => {
             *out_sender = Box::into_raw(Box::new(ipmb_Sender {

@@ -95,7 +95,7 @@ impl CfHttpApp {
     /// deterministic host uses [`CfHttpApp::with_ctx`].
     #[wasm_bindgen(constructor)]
     pub fn new() -> Self {
-        Self::with_ctx(Ctx::host())
+        Self::with_ctx(host_ctx())
     }
 
     /// Dispatch a `Request` with CF `env` bindings through the app.
@@ -244,7 +244,7 @@ impl CfHttpAppSingleton {
     /// This is a host entry point: it uses the real host clock. A deterministic
     /// host uses [`CfHttpAppSingleton::get_or_init_with_ctx`].
     pub fn get_or_init<F: FnOnce(Ctx) -> CfHttpApp>(builder: F) -> CfHttpAppGuard {
-        Self::get_or_init_with_ctx(Ctx::host(), builder)
+        Self::get_or_init_with_ctx(host_ctx(), builder)
     }
 
     /// Initialize the app from an explicit valtron [`Ctx`] if not initialized.
@@ -291,7 +291,7 @@ impl CfHttpAppSingleton {
         env: &JsValue,
         builder: F,
     ) -> CfHttpAppGuard {
-        Self::get_or_init_with_env_and_ctx(env, Ctx::host(), builder)
+        Self::get_or_init_with_env_and_ctx(env, host_ctx(), builder)
     }
 
     /// Initialize the app from a raw CF env `JsValue` and an explicit valtron
@@ -333,4 +333,11 @@ impl CfHttpAppSingleton {
     pub fn is_initialized() -> bool {
         STATE.lock().unwrap().upgrade().is_some()
     }
+}
+
+fn host_ctx() -> foundation_context::Ctx {
+    let ctx = foundation_context::Ctx::host();
+    foundation_core::env::install(&ctx, foundation_core::env::wasm)
+        .expect("the host effect environment");
+    ctx
 }
