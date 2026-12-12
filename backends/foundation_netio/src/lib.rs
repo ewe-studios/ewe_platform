@@ -5,7 +5,10 @@
 // event_source and the http client have native-only client code but shared types are wasm-compatible.
 // their modules internally gate native parts behind cfg(not(target_family = "wasm")).
 
-#![cfg_attr(feature = "nightly", feature(unix_socket_peek, tcp_linger))]
+// `UnixStream::peek` is unstable and exists only on Unix. The TCP linger API
+// exists on every target. Gate each one where the compiler defines it.
+#![cfg_attr(all(feature = "nightly", unix), feature(unix_socket_peek))]
+#![cfg_attr(feature = "nightly", feature(tcp_linger))]
 
 // ── Shared (wasm-compatible) modules — always compiled ──────────────
 pub mod shared;
