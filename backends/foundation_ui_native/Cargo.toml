@@ -142,7 +142,7 @@ required-features = ["desktop-test", "hello-server"]
 name = "greeting_spec"
 path = "tests/acceptance/greeting/greeting_spec.rs"
 test = false
-required-features = ["desktop-test"]
+required-features = ["desktop-test", "mobile-greeting-acceptance"]
 
 [[test]]
 name = "inspection_spec"
