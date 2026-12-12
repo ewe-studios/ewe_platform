@@ -63,6 +63,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 | --- | --- | --- |
 | [#1643](https://github.com/ewe-studios/ewe_platform/issues/1643) | The original operator returned status 2 for top-level help. The new operator accepts both help flags. All five native configuration tests passed on Apple Silicon. | Verify the remote fix and review the issue for closure. |
 | [#1652](https://github.com/ewe-studios/ewe_platform/issues/1652) | The dependency graph now excludes the Quick Response (QR) code crate from the deployment profile. The native host graph still includes it. | Finish both build profile checks. |
+| [#1843](https://github.com/ewe-studios/ewe_platform/issues/1843) | Standalone strict WebAssembly (Wasm) Clippy reproduced two thread-local initializer errors. It passed after both initializers became constant. | Verify the remote example fix. |
 | [#1635](https://github.com/ewe-studios/ewe_platform/issues/1635), [#1584](https://github.com/ewe-studios/ewe_platform/issues/1584) | The current model imports and background loader use local-model feature guards. | Check the remote-only profile for package warnings. |
 
 ### Planned check for issue 1004
