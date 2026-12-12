@@ -3,10 +3,6 @@ import XCTest
 
 /// Drive the greeting form in the simulator and report each observation.
 final class RenderTests: XCTestCase {
-  private let environment = ProcessInfo.processInfo.environment
-  private var mailbox: URL { URL(string: environment["EWE_GREETING_MAILBOX"]!)! }
-  private var server: String { environment["EWE_GREETING_ENDPOINT"]! }
-
   private struct Observation: Codable {
     let value: String
     let fieldBottom: Double
@@ -17,30 +13,43 @@ final class RenderTests: XCTestCase {
 
   @MainActor
   func testGreeting() async throws {
+    let environment = ProcessInfo.processInfo.environment
+    let mailboxValue = try XCTUnwrap(
+      environment["EWE_GREETING_MAILBOX"],
+      "The greeting UI test needs the EWE_GREETING_MAILBOX value")
+    let mailbox = try XCTUnwrap(
+      URL(string: mailboxValue),
+      "The greeting UI test needs a valid EWE_GREETING_MAILBOX URL")
+    let server = try XCTUnwrap(
+      environment["EWE_GREETING_ENDPOINT"],
+      "The greeting UI test needs the EWE_GREETING_ENDPOINT value")
     let app = XCUIApplication()
     app.launchEnvironment["EWE_GREETING_SERVER"] = server
     app.launch()
     try await waitForForm(app)
     while true {
-      let command = try await request("next")
+      let command = try await request("next", mailbox: mailbox)
       switch command {
       case "wait":
         try await Task.sleep(for: .milliseconds(100))
       case "open":
         capture(app, phase: "open")
-        try await publish(try observe(app), phase: "open")
+        try await publish(try observe(app), phase: "open", mailbox: mailbox)
       case "submit-empty":
         try submit(app)
-        try await publish(try await waitForBorder(app, .error), phase: "empty")
+        try await publish(
+          try await waitForBorder(app, .error), phase: "empty", mailbox: mailbox)
       case let value where value.hasPrefix("enter:"):
         let text = try decode(String(value.dropFirst("enter:".count)))
         try enter(app, text)
-        try await publish(try await waitForValue(app, text), phase: "value")
+        try await publish(
+          try await waitForValue(app, text), phase: "value", mailbox: mailbox)
       case "submit-value":
         try submit(app)
-        try await publish(try await waitForGreeting(app), phase: "greeting")
+        try await publish(
+          try await waitForGreeting(app), phase: "greeting", mailbox: mailbox)
       case "finish":
-        try await request("finished")
+        _ = try await request("finished", mailbox: mailbox)
         return
       default:
         throw URLError(.badServerResponse)
@@ -84,7 +93,9 @@ final class RenderTests: XCTestCase {
   }
 
   @MainActor
-  private func waitForBorder(_ app: XCUIApplication, _ expected: Border) async throws -> Observation {
+  private func waitForBorder(_ app: XCUIApplication, _ expected: Border) async throws
+    -> Observation
+  {
     let deadline = Date().addingTimeInterval(15)
     while Date() < deadline {
       let observation = try observe(app)
@@ -92,13 +103,18 @@ final class RenderTests: XCTestCase {
       try await Task.sleep(for: .milliseconds(100))
     }
     let observation = try observe(app)
-    throw NSError(domain: "Greeting", code: 1, userInfo: [
-      NSLocalizedDescriptionKey: "The field border is \(observation.border), not \(expected.rawValue)",
-    ])
+    throw NSError(
+      domain: "Greeting", code: 1,
+      userInfo: [
+        NSLocalizedDescriptionKey:
+          "The field border is \(observation.border), not \(expected.rawValue)"
+      ])
   }
 
   @MainActor
-  private func waitForValue(_ app: XCUIApplication, _ value: String) async throws -> Observation {
+  private func waitForValue(_ app: XCUIApplication, _ value: String) async throws
+    -> Observation
+  {
     let deadline = Date().addingTimeInterval(15)
     while Date() < deadline {
       let observation = try observe(app)
@@ -107,9 +123,9 @@ final class RenderTests: XCTestCase {
       }
       try await Task.sleep(for: .milliseconds(100))
     }
-    throw NSError(domain: "Greeting", code: 2, userInfo: [
-      NSLocalizedDescriptionKey: "The field did not show the entered value",
-    ])
+    throw NSError(
+      domain: "Greeting", code: 2,
+      userInfo: [NSLocalizedDescriptionKey: "The field did not show the entered value"])
   }
 
   @MainActor
@@ -122,9 +138,9 @@ final class RenderTests: XCTestCase {
       }
       try await Task.sleep(for: .milliseconds(100))
     }
-    throw NSError(domain: "Greeting", code: 3, userInfo: [
-      NSLocalizedDescriptionKey: "The greeting modal did not open",
-    ])
+    throw NSError(
+      domain: "Greeting", code: 3,
+      userInfo: [NSLocalizedDescriptionKey: "The greeting modal did not open"])
   }
 
   @MainActor
@@ -185,9 +201,9 @@ final class RenderTests: XCTestCase {
     add(attachment)
   }
 
-  private func publish(_ observation: Observation, phase: String) async throws {
+  private func publish(_ observation: Observation, phase: String, mailbox: URL) async throws {
     let data = try JSONEncoder().encode(observation)
-    _ = try await request("observed-\(phase)/\(hex(data))")
+    _ = try await request("observed-\(phase)/\(hex(data))", mailbox: mailbox)
   }
 
   private func hex(_ data: Data) -> String {
@@ -201,7 +217,7 @@ final class RenderTests: XCTestCase {
     return text
   }
 
-  private func request(_ path: String) async throws -> String {
+  private func request(_ path: String, mailbox: URL) async throws -> String {
     let url = mailbox.appending(path: path)
     let (bytes, response) = try await URLSession.shared.data(from: url)
     guard (response as? HTTPURLResponse)?.statusCode == 200 else {

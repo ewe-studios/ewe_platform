@@ -136,19 +136,26 @@ The older Apple file system (HFS+) volume unmounted during the first build. It r
 
 ## Next
 
-- Review the rendering and input evidence for Stories 02 and 03 before choosing acceptance drivers.
-- Continue reviewing target conditions and trace the desktop entry points.
-- Map direct GPUI coverage on macOS, Linux, and Windows.
-- Confirm negative examples for hello and the gallery with the owner. Confirm the gallery rules for the first and last images.
-- Register the Rust test targets for Stories 02 and 03. Map each scenario to its test.
-- Obtain an independent syntax review when the feature documents and acceptance sources are ready.
-- Run the registered Rust acceptance tests after implementation.
+Story 01 is done. Its eight cases pass on macOS, Chromium, Android, and iOS.
+
+Story 02 is in progress. The per-host matrix is:
+
+| Host | Cases | Status |
+| --- | --- | --- |
+| macOS desktop | four | Pending the local run. |
+| Web (Chromium) | four | Pending the local run. |
+| iOS (iPhone 17e) | four | Pending the local run. |
+| Android (Ewe_Review_Pixel) | four | Pending the local run. |
+| Linux X11 | four | Passed at commit `af1b31251`. |
+| Linux Wayland | four | Passed at commit `af1b31251`. |
+| Windows | four | Passed at commit `af1b31251`. |
+
+Story 03 (browse image gallery) awaits the owner's decisions.
 
 ## Blockers
 
-The Hello host cases pass. The aggregate check still has two build failures.
-Stories 02 and 03 still need Rust acceptance results and consumer demonstrations.
-The specification lock remains pending until the executable scenarios are ready.
+Story 03 needs the owner's decisions on the gallery rules and the acceptance drivers.
+The macOS, web, iOS, and Android runs need the local package-cache build to finish.
 
 ## Last check report
 
