@@ -102,7 +102,7 @@ fn web_tree(node: &mut Html, tokens: &TokenTable) -> Result<(), ViewError> {
                     ) {
                     "input"
                 } else {
-                    *web
+                    web
                 };
                 attrs.push((format!("primal:on{web}").into(), value));
             } else if kind.is_some() && !matches!(name, "primal-id" | "key") {

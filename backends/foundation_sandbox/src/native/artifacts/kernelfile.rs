@@ -464,6 +464,17 @@ async fn checked_text(files: &NativeFs, path: &Path, limit: usize) -> SandboxRes
         .map_err(|error| invalid("kernel", &format!("{}: {error}", path.display())))
 }
 
+async fn read_output_text(
+    files: &NativeFs,
+    output: &Path,
+    name: &str,
+    limit: usize,
+) -> SandboxResult<String> {
+    checked_text(files, &output.join(name), limit)
+        .await
+        .map(|text| text.trim().to_owned())
+}
+
 async fn digest(files: &NativeFs, path: &Path) -> SandboxResult<String> {
     hash_output(files, path).await.map(|(digest, _)| digest)
 }
@@ -762,17 +773,9 @@ impl ArtifactStore {
             )
             .await?;
             let output = work.join("output");
-            let text = |name: &'static str| {
-                let path = output.join(name);
-                async move {
-                    checked_text(files, &path, limit)
-                        .await
-                        .map(|text| text.trim().to_owned())
-                }
-            };
             let inputs = InputLock {
                 source_url: recipe.source_url.clone(),
-                source_version: text("source-version").await?,
+                source_version: read_output_text(files, &output, "source-version", limit).await?,
                 source_sha256: source_sha256.clone(),
                 profile_revision: revision.into(),
                 profile_sha256: sha.into(),
@@ -782,8 +785,8 @@ impl ArtifactStore {
                 inputs,
                 profile,
                 arch: profile.arch(),
-                release: text("kernel-release").await?,
-                compiler: text("compiler").await?,
+                release: read_output_text(files, &output, "kernel-release", limit).await?,
+                compiler: read_output_text(files, &output, "compiler", limit).await?,
                 config_sha256: digest(files, &output.join("resolved.config")).await?,
                 kernel_sha256: digest(files, &output.join(profile.artifact())).await?,
             };
