@@ -106,7 +106,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 
 | Scope | Evidence | Next action |
 | --- | --- | --- |
-| [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | The two-agent demo checks that the control socket exists before Create. | Check readiness with a bounded List call. Keep Create to one attempt. |
+| [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | A local socket fixture reproduced an early Create. The corrected runner waits for List and issues Create once. A hung List ends within ten seconds. | Repeat on the physical guest workflow when its build bundle is available. |
 | [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | The demo reads the full response body before shortening its error text. | Use the response stream and apply the configured byte limit as data arrives. Test a body larger than the limit. |
 | [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | The image publisher replaces the Docker push completion error with one general message. | Preserve a safe error stage and test a layer commit timeout. |
 | [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | A public probe returned status 404 and error 1042 on December 12. GitHub workflows contain no scheduled check. | Set the expected status and alert destination with the service owner. |
@@ -239,7 +239,7 @@ The owner does not require the persistent monitoring proposal for the retired de
 | [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) | medium | Needs hosted proof | Handle initial Workers route propagation after named deployment |
 | [#1847](https://github.com/ewe-studios/ewe_platform/issues/1847) | high | Existing proof | Order Worker publication cleanup after the receipt settles |
 | [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | medium | Gap confirmed | Report the registry stage when a Cloudflare image push times out |
-| [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | low | Gap confirmed | Two-agent demo can call Create before its control socket accepts requests |
+| [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | low | Topic verified | Two-agent demo can call Create before its control socket accepts requests |
 | [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | low | Gap confirmed | The Cloudflare demo buffers a control error before applying its limit |
 | [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | medium | Gap confirmed | The persistent Cloudflare demo has no scheduled probe |
 | [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | medium | Gap confirmed | cf-sandbox-demo: mise run deploy ignores EWE_DEMO_NAME and overwrites the persistent demo |

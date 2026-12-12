@@ -2067,3 +2067,11 @@ The earlier hosted Cloudflare job passed in under 25 minutes with the existing s
 The focused Apple Silicon installer test build has no warnings.
 The retry test group passes all three cases.
 The file probe compiles with its Linux Firecracker callers.
+
+
+### Wait for the agent demo control plane to answer
+
+The two-agent check waits for a successful List response before it creates a guest.
+A local fixture proves that a failed readiness check remains within the startup budget.
+The Create operation runs once after readiness.
+[Control readiness issue](https://github.com/ewe-studios/ewe_platform/issues/1659)

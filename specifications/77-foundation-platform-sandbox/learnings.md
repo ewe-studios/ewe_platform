@@ -3041,3 +3041,10 @@ This keeps the entry list specific to the donor image.
 The shared driver file fixture supports more than one driver.
 Only two Linux Firecracker tests use its file probe.
 The same feature condition on the probe keeps the Apple Silicon test build clean.
+
+
+### Check control readiness through the sandbox client
+
+A control socket can exist before the control plane reads requests.
+The agent demo polls List during its existing ten-second startup budget.
+List has no side effect. The demo starts each guest once after List succeeds.
