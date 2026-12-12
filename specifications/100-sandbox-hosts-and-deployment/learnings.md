@@ -1476,3 +1476,10 @@ The release kernels are the only kernel source. The producer supplies the agent 
 Check a digest-pinned image at manifest construction. A later catalog check is too late
 for a clear producer error.
 A missing Worker archive needs its own message. A generic checksum error hides the missing step.
+
+### Load the complete preset catalog after package assembly
+
+The Linux package build ran before assembly of the complete preset catalog.
+The tagged binary could embed version 3 and select it before the published catalog.
+The package now keeps its release tag and loads the catalog for that tag during setup.
+The staged proof checks the cached catalog against the verified release asset.

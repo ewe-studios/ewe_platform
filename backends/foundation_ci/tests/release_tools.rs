@@ -226,6 +226,7 @@ fn verify_sandbox_publication(
     write_asset("install-release.sh");
     write_asset("release-key.pub");
     write_asset(foundation_sandbox_release::preset::AGENT_RPC_WORKER_ARCHIVE);
+    write_asset("sandbox-named-host-slave-examples.tar.gz");
     for target in [
         "x86_64-unknown-linux-gnu",
         "aarch64-unknown-linux-gnu",
@@ -284,6 +285,25 @@ fn verify_sandbox_publication(
         .output()
         .unwrap();
     assert!(generated.status.success(), "{generated:?}");
+    let legacy = run(true, false);
+    assert!(!legacy.status.success());
+    assert!(
+        String::from_utf8_lossy(&legacy.stderr).contains("version 6 preset catalog")
+            || String::from_utf8_lossy(&legacy.stdout).contains("version 6 preset catalog"),
+        "{legacy:?}"
+    );
+
+    let preset_manifest = tools.join("complete-presets.json");
+    let records = preset_fixture_records(dist, tag);
+    fs::write(&preset_manifest, serde_json::to_vec(&records).unwrap()).unwrap();
+    let complete_catalog = std::process::Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+        .args(["sandbox-release-catalog", "--tag", tag, "--dir"])
+        .arg(dist)
+        .arg("--preset-manifest")
+        .arg(preset_manifest)
+        .output()
+        .unwrap();
+    assert!(complete_catalog.status.success(), "{complete_catalog:?}");
     let assets = fs::read_dir(dist)
         .unwrap()
         .map(|file| {

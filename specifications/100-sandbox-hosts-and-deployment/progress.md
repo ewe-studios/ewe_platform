@@ -2189,3 +2189,20 @@ Remaining gaps:
 
 - The producer run must supply the Firecracker and libkrun agent disks and the two image digests.
 - No real release run has published the archive yet.
+
+### Require the complete preset catalog for a stable release
+
+The stable Sandbox workflow requires a producer run and both pinned image references.
+Draft staging and promotion both reject a catalog without the version 6 preset map.
+The workflow keeps verified native preset archives for tagged runs and manual rehearsals.
+The tagged operator loads its release catalog during setup.
+The staged install compares the verified release catalog with the cached file.
+
+The hosted proof still needs a producer run with both libkrun disks and the image references.
+Dark Tower verified the older two Firecracker disk archives and the earlier Worker archive.
+Those files are from a version 4 fixture.
+See [issue #2076](https://github.com/ewe-studios/ewe_platform/issues/2076).
+
+The eight release tool integration tests pass on macOS.
+The tests verify the complete version 6 inventory and reject missing inputs.
+The attachment test rejects a version 3 catalog before any draft write.

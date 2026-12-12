@@ -95,6 +95,6 @@ The option definitions in `src/cli/sandbox.rs` and `src/cli/slave.rs` match the 
 [48121319231](https://github.com/ewe-studios/ewe_platform/actions/runs/48121319231) verify the
 commands on Linux.
 
-The release archive adds the two examples with the first release that includes both
-workflows. The release attachment waits for the owner's release tag. No code change attaches
-the examples before that tag.
+The release workflow adds both guides to `sandbox-named-host-slave-examples.tar.gz`.
+It verifies the archive members and enters the archive and checksum in the signed inventory.
+Public delivery waits for the owner's release tag.

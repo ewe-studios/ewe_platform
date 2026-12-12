@@ -423,17 +423,9 @@ if [[ "$tag" =~ ^agent_sandbox-v[0-9]+[.][0-9]+[.][0-9]+$ ]]; then
         export FOUNDATION_SANDBOX_EMBED_GUEST="$guest"
         export FOUNDATION_SANDBOX_GUEST_SHA256="$guest_sha256"
     fi
-    catalog="$PWD/dist/sandbox-release-catalog.json"
-    if [[ -f "$catalog" ]]; then
-        export FOUNDATION_SANDBOX_EMBED_CATALOG="$catalog"
-    fi
+    # The matrix builds before the final preset catalog exists.
+    # Load the complete catalog from the release tag at install time.
     FOUNDATION_SANDBOX_RELEASE_TAG="$tag" build_operator
-    if [[ -n "${FOUNDATION_SANDBOX_EMBED_CATALOG:-}" ]]; then
-        if ! grep -a -F -q -- "\"release_tag\": \"$tag\"" "$operator"; then
-            printf 'The tagged operator does not contain the release catalog.\n' >&2
-            exit 1
-        fi
-    fi
     write_archive
     mkdir "$stage/release-check"
     tar -xzf "dist/$archive" -C "$stage/release-check"

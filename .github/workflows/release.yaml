@@ -223,6 +223,17 @@ jobs:
               defaults = tomllib.load(file)["defaults"]
           print("parallel=" + str(min(defaults[f"max-parallel-{os}"] for os in ("linux", "macos", "windows"))))
           PYTHON
+      - name: Require the preset inputs for a stable Sandbox release
+        if: startsWith(github.ref, 'refs/tags/agent_sandbox-v')
+        env:
+          PRESET_RUN: ${{ vars.SANDBOX_PRESET_RUN }}
+          DOCKER_IMAGE: ${{ vars.SANDBOX_PRESET_DOCKER_IMAGE }}
+          WORKER_IMAGE: ${{ vars.SANDBOX_PRESET_WORKER_IMAGE }}
+        run: |
+          if [[ ! "$PRESET_RUN" =~ ^[0-9]+$ || -z "$DOCKER_IMAGE" || -z "$WORKER_IMAGE" ]]; then
+            echo '::error::Set SANDBOX_PRESET_RUN, SANDBOX_PRESET_DOCKER_IMAGE, and SANDBOX_PRESET_WORKER_IMAGE before releasing Sandbox.'
+            exit 1
+          fi
       - name: Select the sandbox package label
         id: tag
         env:
@@ -442,16 +453,18 @@ jobs:
           path: dist
           merge-multiple: true
       - name: Download the selected preset producer output
-        if: ${{ inputs.sandbox_preset_run != '' || vars.SANDBOX_PRESET_RUN != '' }}
+        if: ${{ inputs.sandbox_preset_run != '' || startsWith(github.ref, 'refs/tags/agent_sandbox-v') }}
         uses: actions/download-artifact@v8
         with:
           github-token: ${{ github.token }}
-          run-id: ${{ inputs.sandbox_preset_run || vars.SANDBOX_PRESET_RUN }}
+          run-id: ${{ inputs.sandbox_preset_run || (startsWith(github.ref, 'refs/tags/agent_sandbox-v') && vars.SANDBOX_PRESET_RUN) || '' }}
           name: sandbox-preset-inputs
           path: preset-inputs
+      - name: Package the named host slave examples
+        run: python3 ci/package_sandbox_examples.py dist
       - name: Verify the archive checksums and write the catalog
         env:
-          PRESET_RUN: ${{ inputs.sandbox_preset_run || vars.SANDBOX_PRESET_RUN }}
+          PRESET_RUN: ${{ inputs.sandbox_preset_run || (startsWith(github.ref, 'refs/tags/agent_sandbox-v') && vars.SANDBOX_PRESET_RUN) || '' }}
           SANDBOX_TAG: ${{ needs.sandbox-plan.outputs.tag }}
           SANDBOX_PRESET_DOCKER_IMAGE: ${{ inputs.sandbox_preset_docker_image || vars.SANDBOX_PRESET_DOCKER_IMAGE }}
           SANDBOX_PRESET_WORKER_IMAGE: ${{ inputs.sandbox_preset_worker_image || vars.SANDBOX_PRESET_WORKER_IMAGE }}
@@ -476,17 +489,24 @@ jobs:
           fi
           "${ci[@]}" sandbox-release-catalog --dir dist --tag "$SANDBOX_TAG" "${args[@]}"
           "${ci[@]}" attach-binaries --verify-sandbox --dir dist --tag "$SANDBOX_TAG"
+          if [[ -n "$PRESET_RUN" ]]; then
+            echo "Verified complete version 6 preset inventory for $SANDBOX_TAG." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Verified package-only inventory for $SANDBOX_TAG." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Keep the verified preset archives for the install test
-        if: inputs.sandbox_preset_run != ''
+        if: ${{ inputs.sandbox_preset_run != '' || startsWith(github.ref, 'refs/tags/agent_sandbox-v') }}
         uses: actions/upload-artifact@v7
         with:
           name: sandbox-preset-archives
           path: preset-inputs/archives/*
-          if-no-files-found: warn
+          if-no-files-found: error
       - uses: actions/upload-artifact@v7
         with:
           name: sandbox-release-catalog
-          path: dist/sandbox-release-catalog.json*
+          path: |
+            dist/sandbox-release-catalog.json*
+            dist/sandbox-named-host-slave-examples.tar.gz*
           if-no-files-found: error
 
   # backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md
@@ -566,9 +586,12 @@ jobs:
           openssl genpkey -algorithm ML-DSA-65 -out "$proof/test-key.pem"
           openssl pkey -in "$proof/test-key.pem" -pubout -out "$proof_public"
           bash scripts/sandbox/sign-release.sh --tag "$SANDBOX_TAG" \
-            --assets-dir dist --assets "$package.tar.gz" \
+            --assets-dir dist \
             --key-file "$proof/test-key.pem" --public-key "$proof_public" \
             --manifest "$proof_manifest"
+          bash scripts/sandbox/sign-release.sh --tag "$SANDBOX_TAG" \
+            --assets-dir dist --public-key "$proof_public" \
+            --manifest "$proof_manifest" --verify-only
           # Install with the key beside the installer, as the release attaches it.
           adjacent="$proof/adjacent-installer"
           mkdir "$adjacent"
@@ -624,6 +647,12 @@ jobs:
           }
           # Use the packaged runtime and the verified catalog assets.
           sandbox install --driver firecracker --release-catalog "$catalog"
+          catalog_cache="$proof/home/config/ewe_sandbox/cache/verified-release/sandbox-release-catalog.json"
+          if [[ -n "$jail_proof" ]]; then
+            sudo cmp "$catalog" "$catalog_cache"
+          else
+            cmp "$catalog" "$catalog_cache"
+          fi
 
           sudo chmod 000 /dev/net/tun
           if env HOME="$proof/doctor-home" "$operator" doctor --driver=firecracker > "$proof/denied.log" 2>&1; then
@@ -701,11 +730,12 @@ jobs:
 
   publish:
     name: Attach to the GitHub release
-    needs: [linux, sandbox, sandbox-proof]
+    needs: [linux, sandbox, sandbox-catalog, sandbox-proof]
     if: >-
       ${{ always() && needs.sandbox.result == 'success' &&
           ((startsWith(github.ref, 'refs/tags/agent_sandbox-v') &&
-            needs.linux.result == 'skipped' && needs.sandbox-proof.result == 'success') ||
+            needs.linux.result == 'skipped' && needs.sandbox-catalog.result == 'success' &&
+            needs.sandbox-proof.result == 'success') ||
            ((startsWith(github.ref, 'refs/tags/v') || startsWith(github.ref, 'refs/tags/ewe_platform-v')) &&
             needs.linux.result == 'success')) }}
     runs-on: ubuntu-latest
@@ -783,6 +813,7 @@ jobs:
             printf '::error::The RELEASE_SIGNING_KEY_OP_REF repository variable is not set. The release is not signed.\n'
             exit 1
           fi
+          cmp dist/release-key.pub scripts/sandbox/release-key.pub
           ci=(cargo run --locked --profile uat -p foundation_ci -- attach-binaries --tag "$GITHUB_REF_NAME")
           "${ci[@]}" --stage-sandbox
 
