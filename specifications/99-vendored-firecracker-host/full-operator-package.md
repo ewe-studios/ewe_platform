@@ -47,7 +47,7 @@ Run the [Apple Silicon installation check](../../backends/foundation_sandbox/doc
 Verify fresh installation, upgrade, a corrupt download, and an unsafe protected package.
 Run default jailed Firecracker and native libkrun through the same installed Linux operator.
 Run a Sandboxfile `ADD` step, then execute the resulting program.
-Verify both Linux processors with the GNU system loader and the static guest.
+Verify both Linux processors with the static operator and guest.
 Verify the platform package matrix and separate guest assets before publication.
 
 ## Static libkrun and shared firmware
@@ -65,8 +65,10 @@ The macOS firmware install name matches the name that libkrun opens.
 [libkrun loader](https://github.com/libkrun/libkrun/blob/v1.19.8/src/libkrun/src/lib.rs) · [Firmware build](https://github.com/libkrun/libkrunfw/blob/v5.6.4/Makefile)
 
 A fully static musl process on Dark Tower returns `Dynamic loading not supported` when it opens the pinned firmware.
-The Linux operator uses the GNU system loader while both driver engines remain statically linked.
-The package check restricts its system dependencies to the Ubuntu 24.04 GNU C library baseline.
+The Firecracker jail starts the same operator after it changes the root directory.
+The Linux operator links the GNU C library statically to start in that root.
+Static GNU C library code can open the Linux firmware because the firmware has no shared library dependencies.
+The package check rejects a dynamic interpreter or a required shared library in either file.
 The guest remains a static musl program.
 
 The macOS builder verifies the pinned Zig archive before it runs the compiler.
