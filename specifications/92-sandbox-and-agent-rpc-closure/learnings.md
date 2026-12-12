@@ -1599,3 +1599,9 @@ Issue #1986 tracks the `bindgen` `syn` edge. Pull request #1975 fixes it.
 - **Test contexts need the effect environment.** Keychain and HTTP tests call
   `Ctx::store(env::simulated(..))` before they use a service that generates an
   identifier or a key.
+- **A shared target can reuse a stale crate artifact.** Two Dark Tower
+  worktrees shared one `target`. A test in another worktree rebuilt
+  `foundation_netio` from an older commit and made its artifact newer than this
+  worktree's source. Cargo reused it, and the test compiled against the old
+  function signature. Touch the crate sources or clean the package before a
+  test run that shares a target.
