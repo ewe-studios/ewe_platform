@@ -472,19 +472,21 @@ Crates.io has no newer stable release.
 Version 0.3.0 is the only release of `gpui_platform` and `gpui_platform_apple`.
 A version bump cannot remove the nested call.
 
-The fix vendors the crate in `patches/gpui_platform_apple`.
-The patched build script starts no Cargo command.
+The fix uses the `ewe-studios/gpui_platform_apple` repository at revision `cac0bd4c02e8dc63d4eb6e603de6c25938a167f5`.
+The repository holds the published 0.3.0 crate with one changed file: `build.rs`.
+The changed build script starts no Cargo command.
 It reads the `gpui` source path from Cargo's environment and the registry layout:
 1. `../gpui` for a source checkout.
 2. `../gpui-<version>` for the registry source of the crate.
-3. `<cargo-home>/registry/src/*/gpui-<version>` for a vendored crate, with `CARGO_HOME` and `HOME/.cargo` as roots.
+3. `<cargo-home>/registry/src/*/gpui-<version>` for a patched crate, with `CARGO_HOME` and `HOME/.cargo` as roots.
 
 The build script prints a clear error when it cannot find the source.
-`serde_json` is no longer a build dependency, because the patch does not parse metadata.
-The root `[patch.crates-io]` entry applies the crate only inside this workspace.
+`serde_json` is no longer a build dependency, because the script does not parse metadata.
+The root `[patch.crates-io]` entry applies the repository revision only inside this workspace.
+Upstream pull request [zed-industries/gpui#402](https://github.com/zed-industries/gpui/pull/402) proposes the change.
 
 The macOS desktop check completes without a lock wait.
-The build log names the local patch path for `gpui_platform_apple`.
+The build log names the patched crate for `gpui_platform_apple`.
 A process sample during the build shows no `cargo metadata` child.
 Remove the patch when upstream publishes a release without the nested call.
 [Issue #1968](https://github.com/ewe-studios/ewe_platform/issues/1968)
