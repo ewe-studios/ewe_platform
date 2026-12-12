@@ -148,6 +148,7 @@ pub(super) async fn create(
     name: Option<String>,
     email: Option<String>,
     with_cf_access: bool,
+    login_timeout: u64,
     project_root: PathBuf,
     limits: SandboxLimits,
 ) -> i32 {
@@ -164,6 +165,7 @@ pub(super) async fn create(
         name,
         email.as_deref(),
         with_cf_access,
+        login_timeout,
         project_root,
         limits,
     )
@@ -180,11 +182,16 @@ pub(super) async fn create(
     }
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "the provisioning sequence is one linear flow"
+)]
 async fn provision(
     ctx: &Ctx,
     name: String,
     email: Option<&str>,
     with_cf_access: bool,
+    login_timeout: u64,
     project_root: PathBuf,
     limits: SandboxLimits,
 ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
@@ -266,8 +273,16 @@ async fn provision(
     if known.is_some() {
         client.inspect(&name).await?;
     } else if with_cf_access {
-        super::hosts::register_cloudflare(ctx.clone(), name, endpoint.clone(), true, None, limits)
-            .await?;
+        super::hosts::register_cloudflare(
+            ctx.clone(),
+            name,
+            endpoint.clone(),
+            true,
+            None,
+            login_timeout,
+            limits,
+        )
+        .await?;
     } else {
         let token = std::env::var("SANDBOX_TOKEN")
             .ok()
