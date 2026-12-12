@@ -413,6 +413,28 @@ fn program_recipe_resolves_by_name_and_version_and_checks_the_project_member() {
 }
 
 #[test]
+fn pinned_images_need_a_valid_digest() {
+    let digest = "a".repeat(64);
+    let reference = format!("docker.io/ewe/agent-rpc@sha256:{digest}");
+    let artifact = PresetArtifact::pinned_image(&reference).expect("the pinned image");
+    assert_eq!(artifact.location, reference);
+    assert_eq!(artifact.sha256, digest);
+    for invalid in [
+        "",
+        "docker.io/ewe/agent-rpc",
+        "docker.io/ewe/agent-rpc:0.0.5",
+        "docker.io/ewe/agent-rpc@sha256:",
+        "no-repository@sha256:aaaa",
+    ] {
+        assert_eq!(
+            PresetArtifact::pinned_image(invalid),
+            Err(PresetResolutionError::InvalidArtifact),
+            "{invalid}"
+        );
+    }
+}
+
+#[test]
 fn cloudflare_targets_reject_an_arm64_artifact() {
     let mut worker = rows()
         .remove(&PresetTarget::CloudflareWorker)
