@@ -1,6 +1,6 @@
 //! The Structured Query Language (SQL) trust store.
 
-#[cfg(feature = "turso")]
+#[cfg(all(feature = "turso", not(target_family = "wasm")))]
 use std::path::Path;
 use std::sync::Arc;
 
@@ -152,7 +152,7 @@ impl<Q: QueryStore + ?Sized + 'static> SqlTrustStore<Q> {
     }
 }
 
-#[cfg(feature = "turso")]
+#[cfg(all(feature = "turso", not(target_family = "wasm")))]
 impl SqlTrustStore<foundation_db::TursoStorage> {
     /// Open (creating when needed) a SQLite database at `path` through the
     /// Turso backend, with [`DEFAULT_TABLE_PREFIX`].
