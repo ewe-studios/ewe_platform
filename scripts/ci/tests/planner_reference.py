@@ -1014,6 +1014,12 @@ def commands(
         plan["build"].append(
             ["foundation-ci", "check-clock-params", "--check"]
         )
+        # Issue #453: a crate reads random bytes and IDs from the injected
+        # context, never from a global source. The allowlist names the
+        # remaining offenders.
+        plan["build"].append(
+            ["foundation-ci", "check-entropy-sources", "--check"]
+        )
         plan["build"].append([sys.executable, "-m", "unittest", "discover", "-s", "scripts/ci/tests"])
     if s.build != "off":
         # Library, binaries, tests, examples and benches: compile errors show

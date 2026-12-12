@@ -759,25 +759,25 @@ where
                             WebSocketMessage::Text(text) => Some(WebSocketFrame {
                                 fin: true,
                                 opcode: Opcode::Text,
-                                mask: Some(generate_mask()),
+                                mask: Some(generate_mask(&ctx)),
                                 payload: text.into_bytes(),
                             }),
                             WebSocketMessage::Binary(data) => Some(WebSocketFrame {
                                 fin: true,
                                 opcode: Opcode::Binary,
-                                mask: Some(generate_mask()),
+                                mask: Some(generate_mask(&ctx)),
                                 payload: data,
                             }),
                             WebSocketMessage::Ping(data) => Some(WebSocketFrame {
                                 fin: true,
                                 opcode: Opcode::Ping,
-                                mask: Some(generate_mask()),
+                                mask: Some(generate_mask(&ctx)),
                                 payload: data,
                             }),
                             WebSocketMessage::Pong(data) => Some(WebSocketFrame {
                                 fin: true,
                                 opcode: Opcode::Pong,
-                                mask: Some(generate_mask()),
+                                mask: Some(generate_mask(&ctx)),
                                 payload: data,
                             }),
                             WebSocketMessage::Close(code, reason) => {
@@ -791,7 +791,7 @@ where
                                 Some(WebSocketFrame {
                                     fin: true,
                                     opcode: Opcode::Close,
-                                    mask: Some(generate_mask()),
+                                    mask: Some(generate_mask(&ctx)),
                                     payload,
                                 })
                             }

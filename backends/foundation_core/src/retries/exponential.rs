@@ -1,5 +1,7 @@
 use std::{cell, time};
 
+use foundation_compact::rng::{ChaCha8Rng, Rng, SeedableRng};
+
 use super::{RetryDecider, RetryState, DEFAULT_MIN_DURATION};
 
 #[derive(Clone, Debug)]
@@ -8,11 +10,14 @@ pub struct ExponentialBackoffDecider {
     pub jitter: f32,
     pub min_duration: time::Duration,
     pub max_duration: time::Duration,
-    pub rng: cell::RefCell<fastrand::Rng>,
+    pub rng: cell::RefCell<ChaCha8Rng>,
 }
 
 const DEFAULT_JITTER: f32 = 0.6;
 const DEFAULT_FACTOR: u32 = 3;
+/// The seed of [`ExponentialBackoffDecider::new`]. A fixed seed keeps a test
+/// repeatable and reads no global entropy.
+const DEFAULT_RNG_SEED: u64 = 0x5EED;
 
 impl Default for ExponentialBackoffDecider {
     /// Returns a `ExponentialBackoffDecider` which uses the default `DEFAULT_FACTOR`
@@ -34,6 +39,24 @@ impl ExponentialBackoffDecider {
         min_duration: time::Duration,
         max_duration: impl Into<Option<time::Duration>>,
     ) -> Self {
+        Self::with_seed(factor, jitter, min_duration, max_duration, DEFAULT_RNG_SEED)
+    }
+
+    /// A decider whose jitter comes from the given seed.
+    ///
+    /// The engine passes the seed of its run, so a deterministic simulation
+    /// test (DST) replays the same jitter. The decider reads no global entropy.
+    ///
+    /// # Panics
+    /// Panics if `jitter` is not between 0 and 1 (exclusive).
+    #[must_use]
+    pub fn with_seed(
+        factor: u32,
+        jitter: f32,
+        min_duration: time::Duration,
+        max_duration: impl Into<Option<time::Duration>>,
+        seed: u64,
+    ) -> Self {
         assert!(
             jitter > 0f32 && jitter < 1f32,
             "<exponential-backoff>: jitter must be between 0 and 1."
@@ -42,7 +65,7 @@ impl ExponentialBackoffDecider {
             factor,
             jitter,
             min_duration,
-            rng: cell::RefCell::new(fastrand::Rng::new()),
+            rng: cell::RefCell::new(ChaCha8Rng::seed_from_u64(seed)),
             max_duration: max_duration.into().unwrap_or(time::Duration::MAX),
         }
     }
@@ -72,7 +95,14 @@ impl RetryDecider for ExponentialBackoffDecider {
         // `jitter` is in `(0, 1)`, so its duration is below one second. Its
         // milliseconds divided by ten give the hundredths used below.
         let jitter_factor = time::Duration::from_secs_f32(self.jitter).subsec_millis() / 10;
-        let random = self.rng.borrow_mut().u32(0..jitter_factor * 2);
+        // A jitter below ten milliseconds gives a zero width. Draw nothing
+        // then, because a modulo by zero panics.
+        let width = jitter_factor.saturating_mul(2);
+        let random = if width == 0 {
+            0
+        } else {
+            self.rng.borrow_mut().next_u32() % width
+        };
 
         let mut duration = duration.saturating_mul(100);
         if random < jitter_factor {

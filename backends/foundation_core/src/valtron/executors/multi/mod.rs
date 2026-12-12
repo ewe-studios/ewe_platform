@@ -2299,8 +2299,7 @@ impl ThreadRegistry {
         let process_clone = thread_ref.process.clone().unwrap();
         self.register_yielder(Arc::new(process_clone.clone()));
 
-        let priority = self.priority.clone();
-        let seed_clone = thread_ref.seed;
+        let (priority, seed_clone) = (self.priority.clone(), thread_ref.seed);
         let task_clone = thread_ref.tasks.clone();
         let thread_kill_signal = thread_ref.global_kill_signal.clone();
 
@@ -2348,11 +2347,12 @@ impl ThreadRegistry {
                         None,
                         SleepyMan::new(
                             thread_max_sleep_before_end,
-                            ExponentialBackoffDecider::new(
+                            ExponentialBackoffDecider::with_seed(
                                 thread_back_off_factor,
                                 thread_back_off_jitter,
                                 thread_back_min_duration,
                                 Some(thread_back_max_duration),
+                                seed_clone,
                             ),
                         ),
                     ),

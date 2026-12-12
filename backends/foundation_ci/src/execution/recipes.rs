@@ -822,6 +822,7 @@ pub(super) fn commands(
                     "ci:check-executor-wake",
                     "ci:check-time-sources",
                     "ci:check-clock-params",
+                    "ci:check-entropy-sources",
                 ] {
                     let mut cmd = CommandStep::new(host.binary.as_os_str(), ["task", "run", guard]);
                     cmd.cmd = cmd.cmd.arg("--check");
