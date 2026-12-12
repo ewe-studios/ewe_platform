@@ -1523,3 +1523,8 @@ A partial patch must omit absent fields. A JSON null can carry a different meani
 The overlay declares the writable fields and marks the optional properties for omission.
 
 [#1695](https://github.com/ewe-studios/ewe_platform/issues/1695)
+
+## Browser login settings at the command boundary
+
+The command parses the browser login time in seconds.
+The browser adapter constructs the duration using the configured sandbox limits.

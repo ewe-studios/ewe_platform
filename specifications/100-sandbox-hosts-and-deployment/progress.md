@@ -2264,3 +2264,9 @@ The previous request sent two empty items. The corrected request sent the addres
 All 23 address reporter tests passed. No Cloudflare request was sent.
 
 [#1695](https://github.com/ewe-studios/ewe_platform/issues/1695)
+
+## Browser login settings at the command boundary
+
+Apple Silicon passes the command boundary test and five managed browser access tests.
+The browser login uses the same configured limits and checked duration as before.
+[#2137](https://github.com/ewe-studios/ewe_platform/issues/2137)

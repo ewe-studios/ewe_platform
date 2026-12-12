@@ -1,6 +1,6 @@
 # host_specs progress
 
-13 December 2026 · 56 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+13 December 2026 · 57 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
 Use `release-producer` on branch `fix/two-sandbox-executables`. Integrate through pull request 2121.
 The tables use original issue titles from GitHub.
@@ -114,6 +114,12 @@ For #115, shared stream ownership now protects a live clone. The continuous inte
 The mesh still removes suspect peers. Fixed timers, some single-peer routes, and ignored send errors remain.
 The outside-network handshake and authenticated request remain the final checks.
 
+## Browser login settings
+
+The Cloudflare registration command passes its checked login seconds to the browser adapter.
+Apple Silicon passes the command boundary check and all five managed access tests.
+The command keeps its default and range. These tests use local fixtures.
+
 ## Evidence log
 
 Record the issue, machine, revision, check, result and next action after each batch.
@@ -194,6 +200,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) | high | Gap reproduced | Restore strict lint checks for two sandbox CLI profiles |
 | [#2134](https://github.com/ewe-studios/ewe_platform/issues/2134) | high | Draft profile checks passed | Gate the guest download fixture by the image installer |
 | [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135) | high | Reproduced on Tower | Lease the private writable disk for a jailed Firecracker image import |
+| [#2137](https://github.com/ewe-studios/ewe_platform/issues/2137) | high | Draft boundary check passed | Keep Cloudflare browser timeout construction out of the CLI boundary |
 | [#1572](https://github.com/ewe-studios/ewe_platform/issues/1572) | medium | Mac dispatch tests passed | Local sandbox run requires a remote address |
 
 ### Platform dependencies
