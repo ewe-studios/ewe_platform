@@ -8,6 +8,9 @@ use foundation_ui_runtime::{
 };
 use foundation_ui_wire::{MessageT, MountSurface, PlacementKind};
 
+#[cfg(test)]
+use super::theme;
+#[cfg(not(test))]
 #[path = "theme.rs"]
 mod theme;
 pub(crate) use theme::hello_theme;

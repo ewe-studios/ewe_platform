@@ -16,12 +16,21 @@ use foundation_ui_runtime::view::ViewIds;
 use foundation_ui_wire::writer::WriterConfig;
 use foundation_wasm_ui::server::{BacklogConfig, LiveChannel};
 
+#[cfg(test)]
+#[allow(
+    dead_code,
+    unused_imports,
+    reason = "The embedded application uses the local action and theme"
+)]
+use crate::app::{application, web::document as web};
+#[cfg(not(test))]
 #[allow(
     dead_code,
     unused_imports,
     reason = "The embedded application uses the local action and theme"
 )]
 mod application;
+#[cfg(not(test))]
 #[path = "web/document.rs"]
 mod web;
 use application::{greeting_update, Error, IndexView, LIVE_ROUTE, STREAM_ID};

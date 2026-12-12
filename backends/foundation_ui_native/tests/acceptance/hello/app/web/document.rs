@@ -1,5 +1,8 @@
 //! Wrap the rendered Hello view for the browser.
 
+#[cfg(test)]
+use crate::app::application::IndexView;
+#[cfg(not(test))]
 use super::application::IndexView;
 use foundation_ui_http::{Html, ViewError, ViewRequest};
 use foundation_ui_runtime::view::render_index;

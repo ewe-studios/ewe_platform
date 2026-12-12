@@ -6,12 +6,11 @@ use foundation_ui_native::test_infrastructure::{
     RemoteApplication, RemoteFixture, RemoteObservation,
 };
 
-use super::{
-    shared::application::{greeting_update, IndexSource, IndexView, LIVE_ROUTE, STREAM_ID},
-    PreparationError, PrepareHello, RemoteHelloProtocol,
-};
+use crate::app::application::{greeting_update, IndexSource, IndexView, LIVE_ROUTE, STREAM_ID};
+use crate::protocol::RemoteHelloProtocol;
+use crate::hosts::{PreparationError, PrepareHello};
 
-pub(super) struct RemoteHelloDriver<A: RemoteApplication>(RemoteFixture<A>);
+pub(crate) struct RemoteHelloDriver<A: RemoteApplication>(RemoteFixture<A>);
 
 impl<A: RemoteApplication> Default for RemoteHelloDriver<A> {
     fn default() -> Self {
@@ -44,11 +43,11 @@ impl<A: RemoteApplication<Index = IndexView>> RemoteHelloProtocol for RemoteHell
 }
 
 impl<A: RemoteApplication + PrepareHello> RemoteHelloDriver<A> {
-    pub(super) async fn prepare(&mut self) -> Result<(), PreparationError> {
+    pub(crate) async fn prepare(&mut self) -> Result<(), PreparationError> {
         self.0.application_mut().prepare().await
     }
 
-    pub(super) async fn shutdown(self) {
+    pub(crate) async fn shutdown(self) {
         self.0.shutdown().await;
     }
 }

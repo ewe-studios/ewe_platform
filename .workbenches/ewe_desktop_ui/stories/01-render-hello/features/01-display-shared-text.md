@@ -99,14 +99,14 @@ The web, iOS, and Android local cases use the same Rust outline method. The comb
 
 | Scenario | Rust test |
 | --- | --- |
-| Open the shared view in a real desktop window | `desktop::open_the_shared_view_in_a_real_desktop_window` |
-| Open the same view on web, iOS, and Android [web] | `web::open_the_same_view_on_web_ios_and_android` |
-| Open the same view on web, iOS, and Android [iOS] | `ios::open_the_same_view_on_web_ios_and_android` |
-| Open the same view on web, iOS, and Android [Android] | `android::open_the_same_view_on_web_ios_and_android` |
-| See the server greeting change in the open view [web] | `web_example::see_the_server_greeting_change_in_the_open_view` |
-| See the server greeting change in the open view [iOS] | `ios_example::see_the_server_greeting_change_in_the_open_view` |
-| See the server greeting change in the open view [Android] | `android_example::see_the_server_greeting_change_in_the_open_view` |
-| See the server greeting change in the open view [desktop] | `desktop_example::see_the_server_greeting_change_in_the_open_view` |
+| Open the shared view in a real desktop window | `hello_desktop::desktop::open_the_shared_view_in_a_real_desktop_window` |
+| Open the same view on web, iOS, and Android [web] | `hello_web::web::open_the_same_view_on_web_ios_and_android` |
+| Open the same view on web, iOS, and Android [iOS] | `hello_ios::ios::open_the_same_view_on_web_ios_and_android` |
+| Open the same view on web, iOS, and Android [Android] | `hello_android::android::open_the_same_view_on_web_ios_and_android` |
+| See the server greeting change in the open view [web] | `hello_web::web_example::see_the_server_greeting_change_in_the_open_view` |
+| See the server greeting change in the open view [iOS] | `hello_ios::ios_example::see_the_server_greeting_change_in_the_open_view` |
+| See the server greeting change in the open view [Android] | `hello_android::android_example::see_the_server_greeting_change_in_the_open_view` |
+| See the server greeting change in the open view [desktop] | `hello_desktop::desktop_example::see_the_server_greeting_change_in_the_open_view` |
 
 ## Research
 

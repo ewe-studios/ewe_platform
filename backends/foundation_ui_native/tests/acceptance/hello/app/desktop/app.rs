@@ -1,6 +1,15 @@
 //! Open the Hello application in a native desktop window.
 
-#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+#[cfg(all(
+    any(target_os = "macos", target_os = "windows", target_os = "linux"),
+    test
+))]
+use crate::app::application;
+
+#[cfg(all(
+    any(target_os = "macos", target_os = "windows", target_os = "linux"),
+    not(test)
+))]
 #[path = "../application.rs"]
 mod application;
 
