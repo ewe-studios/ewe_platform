@@ -1,4 +1,10 @@
 //! Run the public inspection modules in Chromium over CDP.
+#![allow(
+    clippy::assert_is_empty,
+    clippy::needless_pass_by_value,
+    clippy::unused_self,
+    reason = "Test DSL keeps receiver and fixture shapes uniform"
+)]
 
 use std::{
     cell::Cell,
@@ -95,7 +101,11 @@ impl RuntimeDeliveryProtocol for Browser {
             let loaded_scripts = loaded
                 .requests
                 .into_iter()
-                .filter(|request| request.ends_with(".js"))
+                .filter(|request| {
+                    Path::new(request)
+                        .extension()
+                        .is_some_and(|extension| extension.eq_ignore_ascii_case("js"))
+                })
                 .map(|request| match request.as_str() {
                     path if path == application.as_str() => BrowserScript::Application,
                     path if path == with_tools.as_str() => BrowserScript::ApplicationWithTools,

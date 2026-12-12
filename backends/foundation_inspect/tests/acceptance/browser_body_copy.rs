@@ -1,10 +1,16 @@
 //! Read live body copy with the exclusions used by punctuation checks.
+#![allow(
+    clippy::assert_is_empty,
+    clippy::needless_pass_by_value,
+    clippy::unused_self,
+    reason = "Test DSL keeps receiver and fixture shapes uniform"
+)]
 
 use super::protocol_drivers::{
     browser::Browser,
     browser_contract::{AuthoredBodyCopy, BodyCopyObservation, BodyCopyProtocol},
 };
-use ewe_specs::{scenario, specification, Fixture};
+use ewe_specs::{Fixture, scenario, specification};
 
 struct BodyCopy<'a, F> {
     fixture: &'a mut F,

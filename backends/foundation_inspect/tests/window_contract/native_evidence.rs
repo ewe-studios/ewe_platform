@@ -1,7 +1,14 @@
+#![allow(
+    clippy::assert_is_empty,
+    clippy::needless_pass_by_value,
+    clippy::unused_self,
+    reason = "Test DSL keeps receiver and fixture shapes uniform"
+)]
+
 use std::collections::BTreeMap;
 
 use foundation_inspect::{
-    shared::{evaluate, RuleSettings, Status, SNAPSHOT_VERSION},
+    shared::{RuleSettings, SNAPSHOT_VERSION, Status, evaluate},
     window::{
         Capture, CaptureScope, CoordinateSpace, Fact, ReportedElement, Unavailable, WindowFacts,
         WindowReport, WindowSource,

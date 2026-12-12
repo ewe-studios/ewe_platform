@@ -1,6 +1,12 @@
 //! Verify inspection availability on an application's two runtime profiles.
+#![allow(
+    clippy::assert_is_empty,
+    clippy::needless_pass_by_value,
+    clippy::unused_self,
+    reason = "Test DSL keeps receiver and fixture shapes uniform"
+)]
 
-use ewe_specs::{scenario, specification, Fixture};
+use ewe_specs::{Fixture, scenario, specification};
 
 use super::protocol_drivers::{
     browser::Browser,
@@ -45,10 +51,11 @@ where
         &mut self,
         profile: ApplicationProfile,
     ) -> ApplicationProfile {
-        assert!(self
-            .fixture
-            .protocol_driver()
-            .application_is_packaged(profile));
+        assert!(
+            self.fixture
+                .protocol_driver()
+                .application_is_packaged(profile)
+        );
         profile
     }
 

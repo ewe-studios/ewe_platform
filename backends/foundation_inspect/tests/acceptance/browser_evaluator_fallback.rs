@@ -1,6 +1,12 @@
 //! Report a missing evaluator and retain the facts for another caller.
+#![allow(
+    clippy::assert_is_empty,
+    clippy::needless_pass_by_value,
+    clippy::unused_self,
+    reason = "Test DSL keeps receiver and fixture shapes uniform"
+)]
 
-use ewe_specs::{scenario, specification, Fixture};
+use ewe_specs::{Fixture, scenario, specification};
 use foundation_inspect::shared::Status;
 
 use super::protocol_drivers::{
