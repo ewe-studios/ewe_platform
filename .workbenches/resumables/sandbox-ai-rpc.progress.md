@@ -34,7 +34,7 @@ git show origin/master:.workbenches/resumables/sandbox-ai-rpc.progress.md
 - Dark Tower passes concurrent enrollment, strict certificate verification, and three Firecracker startup sweep tests. The affected code is on master. Issues #1704, #1705, and #1707 are ready for closure review.
 - Apple Silicon verifies signed offline firmware repair and guest boot with both release services unavailable. The offline repair change is in #2121.
 - The full Apple Silicon package smoke and eight Dark Tower release tool tests pass. The package fixes for #2118 and #2120 are in #2121. Hosted signed release verification remains open.
-- For #1637, the guest reports 30,114 readable bytes during a stalled read. Check when the server registers for notifications.
+- The #1637 patch checks socket readiness after notification registration. Three signed Apple Silicon package checks imported all 150,026,240 bytes at the existing five-second deadline.
 
 ## Ownership
 
@@ -115,7 +115,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#1517](https://github.com/ewe-studios/ewe_platform/issues/1517) | high | Local Worker verified | sandbox-cloudflare: e2e_cf_json_unary fails on master with a non-JSON answer |
 | [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | high | Local Worker verified | Cloudflare product stream test times out during the sandbox proof |
 | [#866](https://github.com/ewe-studios/ewe_platform/issues/866) | medium | Queued | HTTP/1.1 streaming path loses a wake: frames wait while the connection stays parked |
-| [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | low | Queued | foundation_connectrpc: the router treats request_url.url as a path and answers an empty 404 |
+| [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | low | Master tests verified | foundation_connectrpc: the router treats request_url.url as a path and answers an empty 404 |
 | [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | medium | Queued | Stop pending ConnectRPC unary calls when the caller cancels |
 | [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | medium | Queued | foundation_sandbox: the port client send and send_sse methods return unsupported |
 | [#888](https://github.com/ewe-studios/ewe_platform/issues/888) | medium | Queued | foundation_sandbox: the internal ContainerService cannot feed or signal a remote command |
@@ -166,10 +166,10 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#1592](https://github.com/ewe-studios/ewe_platform/issues/1592) | medium | Queued | Windows checkout changes vendored Cloud KMS protocol hashes |
+| [#1592](https://github.com/ewe-studios/ewe_platform/issues/1592) | medium | Line-ending fixture verified | Windows checkout changes vendored Cloud KMS protocol hashes |
 | [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | high | Queued | Shared Cloud KMS bindings create a package publishing cycle |
 | [#1582](https://github.com/ewe-studios/ewe_platform/issues/1582) | high | Queued | Live Google key creation omits the cryptoKeys collection path |
-| [#1499](https://github.com/ewe-studios/ewe_platform/issues/1499) | medium | Queued | foundation_gcp_kms proto_manifest test fails on Windows |
+| [#1499](https://github.com/ewe-studios/ewe_platform/issues/1499) | medium | Manifest verified on Mac | foundation_gcp_kms proto_manifest test fails on Windows |
 | [#1487](https://github.com/ewe-studios/ewe_platform/issues/1487) | low | Queued | The localgcp provider cannot run two deployments in one process |
 | [#1485](https://github.com/ewe-studios/ewe_platform/issues/1485) | medium | Queued | foundation_deployment and foundation_gcp_kms are absent from the CI matrix |
 | [#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) | medium | Queued | The AWS and GCP KMS backends read credentials from global variables |
@@ -276,7 +276,7 @@ Trace transfer and unpack operations. Repeat the original import and both contro
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637) | high | Reproduced | Native libkrun image tar import times out during transfer |
+| [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637) | high | Draft package verification passed | Native libkrun image tar import times out during transfer |
 | [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685) | medium | Queued | Profile the slow Sandboxfile import of a local Docker image |
 | [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799) | medium | Queued | Measure slow macOS image commit fallback on external HFS Plus |
 | [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Queued | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
