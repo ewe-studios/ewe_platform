@@ -735,3 +735,9 @@ The replacement firmware has the original Secure Hash Algorithm 256 (SHA-256) di
 The doctor and guest boot both pass after repair.
 The host observes the replacement private firmware in the running process.
 The runner has no loader environment variables on either boot.
+
+### Verify the native libkrun processor limit
+
+The linked Dark Tower operator reports 1024 virtual processors through its private firmware probe.
+The diagnostic keeps this count. The sandbox configuration accepts at most 255 virtual processors.
+The driver regression passes on Linux. See [issue 2116](https://github.com/ewe-studios/ewe_platform/issues/2116).

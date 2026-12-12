@@ -476,7 +476,7 @@ fn a_slow_probe_completes_within_the_host_startup_budget() {
     let runner = directory.root().join("agent_sandbox");
     std::fs::write(
         &runner,
-        b"#!/bin/sh\n/bin/sleep 6\nprintf '%s\\n' '{\"library\":\"fake\",\"max_vcpus\":8,\"blk\":true}'\n",
+        b"#!/bin/sh\n/bin/sleep 6\nprintf '%s\\n' '{\"library\":\"fake\",\"max_vcpus\":1024,\"blk\":true}'\n",
     )
     .expect("write the slow probe command");
     std::fs::set_permissions(&runner, std::fs::Permissions::from_mode(0o700))
@@ -499,7 +499,10 @@ fn a_slow_probe_completes_within_the_host_startup_budget() {
     assert!(report
         .checks
         .iter()
-        .any(|check| check.name == "libkrun" && check.ok));
+        .any(|check| check.name == "libkrun"
+            && check.ok
+            && check.message.contains("at most 1024 vCPUs")));
+    assert_eq!(report.capabilities.max_vcpus, u8::MAX);
     assert!(report
         .checks
         .iter()

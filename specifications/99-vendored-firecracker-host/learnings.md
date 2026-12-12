@@ -515,3 +515,9 @@ The doctor detects a missing firmware file before it starts the runner.
 It reports the full private path and returns command failure status 125.
 The standalone operator restores the file from the private repair copy.
 The operator verifies the file digest before it selects the replacement runtime.
+
+### Keep the native libkrun processor count
+
+The Linux libkrun probe can return more than 255 virtual processors.
+A conversion to an eight-bit value previously changed the observed count of 1024 to zero.
+Retain the full probe count for diagnosis. Cap the count at the sandbox configuration boundary.
