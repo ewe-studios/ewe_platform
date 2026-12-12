@@ -39,7 +39,10 @@ pub fn native_interface_addresses() -> io::Result<Vec<std::net::IpAddr>> {
 }
 
 /// Read addresses on the lowest-metric default route for the requested family.
-#[cfg(all(unix, feature = "native-lan"))]
+///
+/// The operator serve role reads this function. A standalone `native-lan`
+/// library build compiles no role, so it does not compile the function.
+#[cfg(all(unix, feature = "native-lan", feature = "deploy-cloudflare-cli"))]
 pub(crate) fn preferred_interface_addresses(ipv4: bool) -> io::Result<Vec<std::net::IpAddr>> {
     #[cfg(target_os = "linux")]
     {
@@ -59,7 +62,11 @@ pub(crate) fn preferred_interface_addresses(ipv4: bool) -> io::Result<Vec<std::n
     native_interface_addresses()
 }
 
-#[cfg(all(target_os = "linux", feature = "native-lan"))]
+#[cfg(all(
+    target_os = "linux",
+    feature = "native-lan",
+    feature = "deploy-cloudflare-cli"
+))]
 fn default_route_interface(routes: &str, ipv4: bool) -> Option<&str> {
     let mut candidates = routes
         .lines()
@@ -457,7 +464,7 @@ impl TlsControl {
         })
     }
 
-    #[cfg(all(unix, feature = "native-wireguard"))]
+    #[cfg(all(unix, feature = "native-wireguard", feature = "deploy-cloudflare-cli"))]
     pub(crate) fn enrollment_origin(&self) -> Option<&str> {
         match &self.access {
             TlsAccess::Managed(enrollment) => Some(enrollment.endpoint()),
@@ -473,7 +480,9 @@ impl TlsControl {
     }
 }
 
-#[cfg(feature = "native-lan")]
+// The operator serve role publishes these listener details. A standalone
+// `native-lan` library build compiles no role, so it does not compile them.
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
 impl Bound {
     #[cfg(unix)]
     pub(crate) fn socket_path(&self) -> Option<&std::path::Path> {

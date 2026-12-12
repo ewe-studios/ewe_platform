@@ -247,7 +247,10 @@ pub async fn register_native_https_host_with_stores(
 ///
 /// # Errors
 /// Returns an error for an invalid endpoint, authentication failure, or a storage conflict.
-#[cfg(feature = "native-lan")]
+///
+/// The operator CLI role reads this function. A standalone `native-lan`
+/// library build compiles no role, so it does not compile the function.
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
 pub async fn register_cloudflare_token_host<F>(
     ctx: Ctx,
     files: F,

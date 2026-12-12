@@ -38,6 +38,11 @@ impl Default for BrowserLogin {
 }
 
 impl BrowserLogin {
+    /// Start the operator sign-in flow with the desktop browser.
+    ///
+    /// The operator CLI role reads this method. A standalone `native-lan`
+    /// library build compiles no role, so it does not compile the method.
+    #[cfg(feature = "deploy-cloudflare-cli")]
     pub(crate) async fn start(
         &self,
         ctx: &Ctx,
@@ -276,6 +281,7 @@ fn parse<'a>(raw: &'a str, host: &str) -> Option<&'a str> {
     Some(target)
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 fn open_browser(url: &Url) -> Result<(), AccessOAuthError> {
     // Pass the URL as one argument. No shell interprets the URL.
     #[cfg(target_os = "macos")]

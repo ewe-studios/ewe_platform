@@ -2,21 +2,37 @@
 
 use std::path::PathBuf;
 
+#[cfg(any(feature = "deploy-cloudflare-cli", feature = "installer-runtime"))]
 use foundation_auth::pki::{CaKey, KeyAlgorithm};
 use foundation_context::Ctx;
-use foundation_nativeapis::native::vfs::{native_fs::NativeFileLock, NativeFs};
+#[cfg(feature = "deploy-cloudflare-cli")]
+use foundation_nativeapis::native::vfs::native_fs::NativeFileLock;
+use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::shared::vfs::AsyncVfsFileSystem as _;
+#[cfg(any(feature = "deploy-cloudflare-cli", feature = "installer-runtime"))]
 use serde::{Deserialize, Serialize};
 
-use crate::host_client::{HostIdentity, NamedHostError};
+#[cfg(feature = "deploy-cloudflare-cli")]
+use crate::host_client::HostIdentity;
+use crate::host_client::NamedHostError;
+#[cfg(any(feature = "deploy-cloudflare-cli", feature = "installer-runtime"))]
 use crate::project_deploy::{RegistryError, RegistryFiles};
+#[cfg(any(feature = "deploy-cloudflare-cli", feature = "installer-runtime"))]
 use crate::shared::Secret;
 
 pub(crate) const DIRECTORY: &str = "/ssl/default";
+// The operator CLI and the installer read this file. A standalone `native-lan`
+// library build compiles neither.
+#[cfg(any(feature = "deploy-cloudflare-cli", feature = "installer-runtime"))]
 const KEY_FILE: &str = "client.toml";
+// The operator CLI publishes and discovers the listener record.
+#[cfg(feature = "deploy-cloudflare-cli")]
 const ENDPOINT_FILE: &str = ".server.json";
+#[cfg(feature = "deploy-cloudflare-cli")]
 const LEGACY_ENDPOINT_FILE: &str = ".server";
+#[cfg(feature = "deploy-cloudflare-cli")]
 const DISCOVERY_VERSION: u8 = 1;
+#[cfg(feature = "deploy-cloudflare-cli")]
 const LISTENER_LOCK: &str = ".server.lock";
 
 /// The private configuration directory for local network credentials.
@@ -63,12 +79,14 @@ impl LocalTlsRoot {
 }
 
 /// Credentials presented by the same user. The server never receives the private key.
+#[cfg(any(feature = "deploy-cloudflare-cli", feature = "installer-runtime"))]
 #[derive(Deserialize, Serialize)]
 pub(crate) struct LocalCredential {
     pub(crate) key: Secret,
     pub(crate) certificate: Option<LocalCertificate>,
 }
 
+#[cfg(any(feature = "deploy-cloudflare-cli", feature = "installer-runtime"))]
 #[derive(Clone, Deserialize, Serialize)]
 pub(crate) struct LocalCertificate {
     pub(crate) client_pem: String,
@@ -76,12 +94,16 @@ pub(crate) struct LocalCertificate {
     pub(crate) expires_at: u64,
 }
 
+// The operator CLI discovers and publishes these records. A standalone
+// `native-lan` library build compiles no role, so it does not compile them.
+#[cfg(feature = "deploy-cloudflare-cli")]
 #[derive(Deserialize)]
 struct LegacyEndpoint {
     endpoint: String,
     identity: HostIdentity,
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub(crate) enum LocalEndpoint {
@@ -113,12 +135,14 @@ pub(crate) enum LocalEndpoint {
     },
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 #[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum NamedPipeCredential {
     SameWindowsAccount,
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 #[derive(Clone, Copy, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub(crate) enum HttpsCredential {
@@ -126,6 +150,7 @@ pub(crate) enum HttpsCredential {
     AuthorizedSavedProfile,
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 #[derive(Clone, Copy, Debug)]
 #[cfg_attr(feature = "cli", derive(clap::ValueEnum))]
 pub(crate) enum LocalTransport {
@@ -133,6 +158,7 @@ pub(crate) enum LocalTransport {
     Https,
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 #[derive(Deserialize, Serialize)]
 struct LocalRecord {
     version: u8,
@@ -140,6 +166,7 @@ struct LocalRecord {
     endpoints: Vec<LocalEndpoint>,
 }
 
+#[cfg(any(feature = "deploy-cloudflare-cli", feature = "installer-runtime"))]
 fn registry_error(error: &RegistryError) -> NamedHostError {
     match error {
         RegistryError::Busy => NamedHostError::RegistryBusy,
@@ -147,6 +174,7 @@ fn registry_error(error: &RegistryError) -> NamedHostError {
     }
 }
 
+#[cfg(any(feature = "deploy-cloudflare-cli", feature = "installer-runtime"))]
 async fn credential(
     ctx: &Ctx,
     files: &RegistryFiles<NativeFs>,
@@ -192,6 +220,7 @@ pub(crate) async fn provision(ctx: &Ctx) -> Result<(), NamedHostError> {
     Ok(())
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 pub(crate) struct LocalPublication {
     filesystem: NativeFs,
     files: RegistryFiles<NativeFs>,
@@ -199,6 +228,7 @@ pub(crate) struct LocalPublication {
     _lease: NativeFileLock,
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 impl LocalPublication {
     pub(crate) async fn prepare(ctx: &Ctx) -> Result<Option<Self>, NamedHostError> {
         let Some(root) = ctx.get::<LocalTlsRoot>() else {
@@ -291,6 +321,7 @@ impl LocalPublication {
     }
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 pub(crate) async fn discover(ctx: &Ctx) -> Result<Option<LocalEndpoint>, NamedHostError> {
     let selected = ctx.get::<LocalTransport>();
     let Some(root) = ctx.get::<LocalTlsRoot>() else {
@@ -376,6 +407,7 @@ pub(crate) async fn discover(ctx: &Ctx) -> Result<Option<LocalEndpoint>, NamedHo
         })
 }
 
+#[cfg(feature = "deploy-cloudflare-cli")]
 pub(crate) async fn read_credentials(ctx: &Ctx) -> Result<LocalCredential, NamedHostError> {
     let root = ctx
         .get::<LocalTlsRoot>()

@@ -362,9 +362,8 @@ pub mod managed_oauth;
 #[cfg(all(feature = "control", feature = "managed-oauth"))]
 pub mod personal_access;
 
-#[cfg(all(
-    not(target_family = "wasm"),
-    any(feature = "deploy-cloudflare-cli", feature = "native-lan")
-))]
+// The operator registration role and the managed sign-in use this header. A
+// standalone `native-lan` library build compiles neither.
+#[cfg(all(not(target_family = "wasm"), feature = "deploy-cloudflare-cli"))]
 /// Identify native requests to the Cloudflare Worker edge.
 pub(crate) const CLOUDFLARE_USER_AGENT: &str = concat!("ewe_sandbox/", env!("CARGO_PKG_VERSION"));
