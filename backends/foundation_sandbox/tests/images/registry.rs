@@ -206,6 +206,7 @@ impl Harness {
             krun_runner_path: None,
             libkrun_path: None,
             libkrun_probe_timeout: HostConfig::default().libkrun_probe_timeout,
+            terminate_grace: foundation_sandbox::shared::host::HostConfig::default().terminate_grace,
             mkfs_ext4_path: Some(mkfs_path),
             driver_order: vec![DriverId::Firecracker],
             artifact_limits: ArtifactLimits::default(),

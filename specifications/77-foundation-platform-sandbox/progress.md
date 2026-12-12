@@ -1749,6 +1749,13 @@ The 16 Docker simulations and two local RPC stream tests pass on Apple Silicon.
 The per-command signal design remains open.
 [Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#container-execution-checks)
 
+### Driver stop limits and the emulated guest tests
+
+Firecracker and libkrun use the host process signal grace. The default is one second.
+The driver checks pass on Linux Arm64 and Apple Silicon.
+The slave tests accept a deadline override. The emulated Linux AMD64 run reports three separate confinement failures.
+[Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#driver-signal-grace-and-emulated-guest-tests)
+
 ## Feature 19 direct command guide
 
 The operator guide uses the installed command after the driver check.

@@ -32,6 +32,7 @@ fn configure(ctx: &Ctx, root: &Path) {
             firecracker_net_path: None,
             krun_runner_path: None,
             libkrun_path: None,
+            terminate_grace: foundation_sandbox::shared::host::HostConfig::default().terminate_grace,
             libkrun_probe_timeout: HostConfig::default().libkrun_probe_timeout,
             mkfs_ext4_path: None,
             driver_order: vec![DriverId::Firecracker],

@@ -224,7 +224,7 @@ impl Caller {
     /// # Panics
     /// When the client cannot be built.
     pub fn connect(socket: &Path) -> Self {
-        Self::connect_with_read_timeout(socket, Duration::from_secs(60))
+        Self::connect_with_read_timeout(socket, Self::default_call_timeout())
     }
 
     /// Connects to a slave socket with the client read timeout.
@@ -252,7 +252,21 @@ impl Caller {
     }
 
     fn rpc_ctx() -> RpcCtx {
-        RpcCtx::background().with_deadline(Duration::from_secs(60))
+        RpcCtx::background().with_deadline(Self::default_call_timeout())
+    }
+
+    /// The default network and call deadline is 60 seconds.
+    /// An emulated test host can set `EWE_SANDBOX_TEST_RPC_TIMEOUT_SECONDS`.
+    fn default_call_timeout() -> Duration {
+        std::env::var("EWE_SANDBOX_TEST_RPC_TIMEOUT_SECONDS").map_or_else(
+            |_| Duration::from_secs(60),
+            |value| {
+                let seconds = value
+                    .parse::<std::num::NonZeroU64>()
+                    .expect("EWE_SANDBOX_TEST_RPC_TIMEOUT_SECONDS is a positive integer");
+                Duration::from_secs(seconds.get())
+            },
+        )
     }
 
     /// Calls `Info` with the given deadline.

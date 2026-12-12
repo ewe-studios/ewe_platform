@@ -144,6 +144,17 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - The stream projection comment now names its pinned field contract. The local fetch stream test passes.
 - The existing execution service forwards the request identifier. The local test uses that identifier to signal the scripted guest.
 
+### Driver signal grace and emulated guest tests
+
+- One host setting controls the wait from `SIGTERM` to `SIGKILL` for Firecracker and libkrun.
+- The existing sandbox shutdown grace remains the earlier wait before `SIGTERM`.
+- The driver fixtures record the requested waits of 10 and 20 milliseconds.
+- Linux Arm64 passes 31 Firecracker driver tests. Apple Silicon passes 13 libkrun driver tests. [Stop guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#set-the-wait-before-a-forced-stop)
+- The slave test client uses a fixed 60-second default and accepts `EWE_SANDBOX_TEST_RPC_TIMEOUT_SECONDS` on a slow test host.
+- The 120-second override passes all 18 Linux Arm64 execution tests. An emulated Linux AMD64 run has 65 passes and three separate confinement failures.
+- The emulated run reports no deadline failure. Current confinement failures remain visible.
+- The Docker container information accessor returns a synchronous snapshot. Review the fresh inspection interface before changing the public contract.
+
 ### Image import and storage
 
 | Issue | Severity | State | Source title |
@@ -175,10 +186,10 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
 | [#1498](https://github.com/ewe-studios/ewe_platform/issues/1498) | medium | Named cases verified | foundation_sandbox: the serve and slave tests fail intermittently under the parallel CI test step |
-| [#1137](https://github.com/ewe-studios/ewe_platform/issues/1137) | low | Queued | sandbox slave tests fail under emulation on a fixed 5 s call deadline |
-| [#945](https://github.com/ewe-studios/ewe_platform/issues/945) | low | Queued | foundation_sandbox: DockerHandle::container() reports stale creation time and state |
+| [#1137](https://github.com/ewe-studios/ewe_platform/issues/1137) | low | Test deadline configurable; emulation gap open | sandbox slave tests fail under emulation on a fixed 5 s call deadline |
+| [#945](https://github.com/ewe-studios/ewe_platform/issues/945) | low | Refresh interface review | foundation_sandbox: DockerHandle::container() reports stale creation time and state |
 | [#944](https://github.com/ewe-studios/ewe_platform/issues/944) | low | Process ID fixed; signal design open | foundation_sandbox: DockerContainerOps::exec reports pid 0 and refuses signal |
-| [#923](https://github.com/ewe-studios/ewe_platform/issues/923) | low | Queued | foundation_sandbox: the terminate grace is a fixed 1 second in two drivers |
+| [#923](https://github.com/ewe-studios/ewe_platform/issues/923) | low | Fix verified | foundation_sandbox: the terminate grace is a fixed 1 second in two drivers |
 | [#902](https://github.com/ewe-studios/ewe_platform/issues/902) | low | Pin contract verified | foundation_sandbox: SendStream uses unsafe pin projection with a safety comment about boxing |
 | [#900](https://github.com/ewe-studios/ewe_platform/issues/900) | low | Fix verified | foundation_sandbox: the slave ignores the timeout_ms of an exec request |
 | [#891](https://github.com/ewe-studios/ewe_platform/issues/891) | low | Existing fix verified | foundation_sandbox: ContainerControlService::exec rebuilds the Command and discards exec_id |

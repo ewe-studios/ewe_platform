@@ -2844,6 +2844,13 @@ The handle retains a started command when inspection fails.
 The Docker Engine command to send a signal targets the container main process. [Docker Engine reference](https://docs.docker.com/reference/api/engine/version/v1.57/operations/ContainerKill/)
 The stream wrapper pins its inner field. Polling borrows that field in place.
 
+### Guest stop and test deadlines
+
+The sandbox shutdown grace comes before the termination signal.
+The host process signal grace comes after that signal.
+One test setting controls the transport and call deadlines of the slave test client.
+The emulated test run exposes separate confinement failures after its deadline adjustment.
+
 ## Feature 19 package scope
 
 Verify an example with the package named in the guide.

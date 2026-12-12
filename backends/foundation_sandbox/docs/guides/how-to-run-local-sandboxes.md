@@ -121,6 +121,13 @@ An overdue command returns `SandboxError::ExecTimeout`. The guest stops and reap
 Stop the sandbox when no other command needs it.
 The [Linux Arm64 check](../../tests/slave/exec.rs) verifies expiry with the response stream open.
 
+## Set the wait before a forced stop
+
+On the execution host, set `EWE_SANDBOX_TERMINATE_GRACE_MS` before you start the operator.
+Firecracker and libkrun use it as the time between the termination signal and forced stop.
+The default is 1,000 milliseconds. The sandbox shutdown grace applies before the termination signal.
+The driver tests verify separate waits of 10 and 20 milliseconds on Linux and Apple Silicon.
+
 ## Find the local control plane
 
 Start the local management listener with `ewe_sandbox serve`. Use another terminal for client commands.

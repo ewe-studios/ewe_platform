@@ -951,6 +951,7 @@ pub struct KrunHandle {
     fs: Arc<NativeFs>,
     run_dir: PathBuf,
     forced: AtomicBool,
+    terminate_grace: Duration,
     lock: Mutex<Option<Arc<NativeFileLock>>>,
     #[cfg(target_os = "macos")]
     lifeline: Mutex<Option<std::os::fd::OwnedFd>>,
@@ -968,12 +969,14 @@ impl KrunHandle {
         lifeline: Lifeline,
         lock: Option<Arc<NativeFileLock>>,
     ) -> Self {
+        let terminate_grace = super::super::host::terminate_grace(&ctx);
         Self {
             ctx,
             child,
             fs,
             run_dir,
             forced: AtomicBool::new(false),
+            terminate_grace,
             lock: Mutex::new(lock),
             lifeline: Mutex::new(lifeline),
         }
@@ -990,12 +993,14 @@ impl KrunHandle {
         run_dir: PathBuf,
         lock: Option<Arc<NativeFileLock>>,
     ) -> Self {
+        let terminate_grace = super::super::host::terminate_grace(&ctx);
         Self {
             ctx,
             child,
             fs,
             run_dir,
             forced: AtomicBool::new(false),
+            terminate_grace,
             lock: Mutex::new(lock),
         }
     }
@@ -1063,9 +1068,7 @@ impl SubstrateHandle for KrunHandle {
             }
             self.forced.store(true, Ordering::SeqCst);
             self.child.signal(libc::SIGTERM)?;
-            // The one second after SIGTERM mirrors the Firecracker handle. The
-            // caller's `shutdown_grace` is the wait before SIGTERM.
-            if let Some(exit) = self.wait_with_timeout(Duration::from_secs(1)).await {
+            if let Some(exit) = self.wait_with_timeout(self.terminate_grace).await {
                 return Ok(self.exit(exit));
             }
             self.child.signal(libc::SIGKILL)?;

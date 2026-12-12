@@ -44,6 +44,17 @@ use crate::shared::spec::GuestArch;
 #[cfg(unix)]
 use crate::shared::BoxFuture;
 
+#[cfg(any(
+    all(feature = "firecracker", target_os = "linux"),
+    all(feature = "libkrun", any(target_os = "linux", target_os = "macos"))
+))]
+pub(crate) fn terminate_grace(ctx: &Ctx) -> std::time::Duration {
+    ctx.get::<SandboxHost>().map_or_else(
+        crate::shared::host::default_terminate_grace,
+        |host| host.config.terminate_grace,
+    )
+}
+
 /// Build a control plane from the configured native host and driver order.
 ///
 /// # Errors
@@ -914,6 +925,7 @@ impl HostConfig {
     /// | `krun_runner_path` | `EWE_SANDBOX_KRUN`; `<exe_dir>/agent_sandbox` |
     /// | `libkrun_path` | `EWE_LIBKRUN`; none |
     /// | `libkrun_probe_timeout` | `EWE_SANDBOX_LIBKRUN_PROBE_TIMEOUT_SECONDS`; 30 seconds |
+    /// | `terminate_grace` | `EWE_SANDBOX_TERMINATE_GRACE_MS`. The default is one second. |
     /// | `driver_order` | `EWE_SANDBOX_DRIVERS` (comma list); platform preference |
     #[must_use]
     pub fn discover(fs: &DynFs, env: impl Fn(&str) -> Option<String>, exe_dir: &Path) -> Self {
@@ -950,6 +962,12 @@ impl HostConfig {
                 crate::shared::host::default_libkrun_probe_timeout,
                 |seconds| std::time::Duration::from_secs(u64::from(seconds.get())),
             );
+        let terminate_grace = env("EWE_SANDBOX_TERMINATE_GRACE_MS")
+            .and_then(|value| value.parse::<u64>().ok())
+            .map_or_else(
+                crate::shared::host::default_terminate_grace,
+                std::time::Duration::from_millis,
+            );
         let mkfs_ext4_path = env("EWE_MKFS_EXT4")
             .map(PathBuf::from)
             .or_else(|| find_on_path(fs, &env, "mkfs.ext4"))
@@ -967,6 +985,7 @@ impl HostConfig {
             krun_runner_path,
             libkrun_path,
             libkrun_probe_timeout,
+            terminate_grace,
             mkfs_ext4_path,
             driver_order,
             artifact_limits: crate::shared::limits::ArtifactLimits::default(),
