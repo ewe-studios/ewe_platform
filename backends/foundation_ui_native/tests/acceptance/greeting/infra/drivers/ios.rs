@@ -123,7 +123,10 @@ impl GreetingProtocol for IosGreetingDriver {
         let (server, endpoint) = start_server().await;
 
         let project = root.join("GreetingHost.xcodeproj");
-        let derived_data = workspace.join(".artefacts/greeting/ios-build");
+        let derived_data = std::env::var_os("EWE_GREETING_IOS_BUILD").map_or_else(
+            || std::env::temp_dir().join("ewe-greeting-ios-build"),
+            PathBuf::from,
+        );
         fs::create_dir_all(&derived_data).expect("create the iOS derived data directory");
         let result = unique_result_path(workspace);
         let simulator = Simulator::new(self.ctx.clone(), self.destination.clone());
@@ -141,8 +144,8 @@ impl GreetingProtocol for IosGreetingDriver {
             );
         }
         let command = command
-            .env("EWE_GREETING_MAILBOX", address)
-            .env("EWE_GREETING_ENDPOINT", endpoint);
+            .env("TEST_RUNNER_EWE_GREETING_MAILBOX", address)
+            .env("TEST_RUNNER_EWE_GREETING_ENDPOINT", endpoint);
         let (done, finished) = async_channel::bounded::<()>(1);
         let runner = Box::pin(simulator.supervise(command, async move {
             finished
@@ -260,7 +263,10 @@ fn stage_fixture(workspace: &Path, artifacts: &Path) -> PathBuf {
         "Missing EweGreetingCore.swift or EweCoreFFI.xcframework in {}.",
         artifacts.display(),
     );
-    let root = workspace.join(".artefacts/greeting/ios-fixture");
+    let root = std::env::var_os("EWE_GREETING_IOS_FIXTURE").map_or_else(
+        || std::env::temp_dir().join("ewe-greeting-ios-fixture"),
+        PathBuf::from,
+    );
     if root.exists() {
         fs::remove_dir_all(&root).expect("clear the previous iOS fixture");
     }

@@ -102,6 +102,7 @@ foundation_resources = { workspace = true, optional = true }
 ewe_specs = { workspace = true }
 foundation_browser.workspace = true
 foundation_testing.workspace = true
+image = { workspace = true, features = ["png"] }
 foundation_theme = { workspace = true, features = ["native-manifest"] }
 serde_json.workspace = true
 tempfile.workspace = true

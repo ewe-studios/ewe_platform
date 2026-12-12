@@ -172,34 +172,60 @@ impl AndroidGreetingDriver {
             return Ok(apk.clone());
         }
         let workspace = Path::new(env!("EWE_GREETING_WORKSPACE"));
-        let root = workspace.join(".artefacts/greeting/android/fixture");
-        if root.exists() {
-            fs::remove_dir_all(&root).map_err(TaskError::operation)?;
+        let root = std::env::var_os("EWE_GREETING_ANDROID_FIXTURE").map_or_else(
+            || std::env::temp_dir().join("ewe-greeting-android-fixture"),
+            PathBuf::from,
+        );
+        let mobile = root.join("mobile-android");
+        if !mobile.is_dir() {
+            let source = workspace.join("mobile/android");
+            let destination = mobile.clone();
+            blocking::unblock(move || {
+                let status = std::process::Command::new("/usr/bin/rsync")
+                    .args(["-a", "--exclude", "build", "--exclude", ".gradle"])
+                    .arg(format!("{}/", source.display()))
+                    .arg(&destination)
+                    .status()?;
+                if !status.success() {
+                    return Err(std::io::Error::other(format!("rsync exited with {status}")));
+                }
+                Ok::<(), std::io::Error>(())
+            })
+            .await
+            .map_err(TaskError::operation)?;
         }
-        let sources = root.join("src/main");
+        let app = root.join("app");
+        if app.exists() {
+            fs::remove_dir_all(&app).map_err(TaskError::operation)?;
+        }
+        let sources = app.join("src/main");
         let kotlin = sources.join("kotlin");
         fs::create_dir_all(&kotlin).map_err(TaskError::operation)?;
         fs::create_dir_all(sources.join("assets")).map_err(TaskError::operation)?;
+        let settings = format!(
+            "pluginManagement {{ repositories {{ google(); mavenCentral(); gradlePluginPortal() }} }}\n\
+             dependencyResolutionManagement {{ repositories {{ google(); mavenCentral() }} }}\n\
+             rootProject.name = \"GreetingHost\"\n\
+             includeBuild(\"{}\") {{\n    dependencySubstitution {{\n        substitute(module(\"ewe.fixture:ui\")).using(project(\":ui\"))\n    }}\n}}\n",
+            mobile.display()
+        );
         for (path, bytes) in [
+            (app.join("settings.gradle.kts"), settings.into_bytes()),
             (
-                root.join("settings.gradle.kts"),
-                include_bytes!("../../app/android/settings.gradle.kts").as_slice(),
+                app.join("build.gradle.kts"),
+                include_bytes!("../../app/android/build.gradle.kts").to_vec(),
             ),
             (
-                root.join("build.gradle.kts"),
-                include_bytes!("../../app/android/build.gradle.kts").as_slice(),
-            ),
-            (
-                root.join("gradle.properties"),
-                include_bytes!("../../app/android/gradle.properties").as_slice(),
+                app.join("gradle.properties"),
+                include_bytes!("../../app/android/gradle.properties").to_vec(),
             ),
             (
                 sources.join("AndroidManifest.xml"),
-                include_bytes!("../../app/android/AndroidManifest.xml").as_slice(),
+                include_bytes!("../../app/android/AndroidManifest.xml").to_vec(),
             ),
             (
                 kotlin.join("MainActivity.kt"),
-                include_bytes!("../../app/android/MainActivity.kt").as_slice(),
+                include_bytes!("../../app/android/MainActivity.kt").to_vec(),
             ),
         ] {
             fs::write(path, bytes).map_err(TaskError::operation)?;
@@ -208,11 +234,13 @@ impl AndroidGreetingDriver {
         copy_prepared(&prepared, &sources).await?;
         let theme = shared::application::greeting_theme().native_manifest();
         fs::write(sources.join("assets/theme.json"), theme).map_err(TaskError::operation)?;
-        let apk = root.join("build/outputs/apk/debug/GreetingHost-debug.apk");
+        let apk = app.join("build/outputs/apk/debug/GreetingHost-debug.apk");
+        let gradle =
+            env::var_os("EWE_GRADLE_BIN").map_or_else(|| PathBuf::from("gradle"), PathBuf::from);
         self.ctx
             .exec(
-                ProcessCommand::new("gradle")
-                    .current_dir(&root)
+                ProcessCommand::new(gradle)
+                    .current_dir(&app)
                     .arg("--console=plain")
                     .arg("-PeweFixtureSuffix=.greeting")
                     .arg("assembleDebug"),
