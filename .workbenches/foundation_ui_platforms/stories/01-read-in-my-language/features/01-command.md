@@ -24,4 +24,10 @@ Feature: Read commands in my language
     When the application updates my file list
     Then the command still reads Fichier
     And my file name stays File
+
+  Scenario: Keep my place when the language changes
+    Given I see a file list and the File command
+    When I change to French while my file list changes
+    Then I see Fichier even outside the file list
+    And the file named File keeps its name
 ```

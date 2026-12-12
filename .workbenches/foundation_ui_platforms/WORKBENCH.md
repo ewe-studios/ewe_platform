@@ -54,19 +54,22 @@ Keep Kit types out of shared libraries. Check existing Foundation capabilities b
 
 ## Order
 
+The [source map](source-map.md) assigns each demonstration to one primary story.
+
 | Step | User outcome | First evidence |
 | --- | --- | --- |
 | 01 | [Read in my language](stories/01-read-in-my-language/STORY.md) | Change a command while the file name stays intact |
-| 02 | Act and choose | Activate once and keep a disabled choice unchanged |
-| 03 | Enter and correct a value | Keep entered values during correction |
-| 04 | Navigate and arrange a workspace | Restore the selected view and focus |
-| 05 | Inspect a collection | Follow a selection across pages |
-| 06 | Understand images and data | Read an alternative when content fails |
-| 07 | Handle interruptions | Return focus after dismissal |
-| 08 | Communicate and edit | Recover a draft and retry a failed attachment |
+| 02 | [Change a setting](stories/02-choose/STORY.md) | Activate once and keep a disabled choice unchanged |
+| 03 | [Correct a value](stories/03-enter/STORY.md) | Keep entered values during correction |
+| 04 | [Return to my workspace](stories/04-navigate/STORY.md) | Restore the selected view and focus |
+| 05 | [Find a row in a long list](stories/05-inspect/STORY.md) | Follow a selection across pages |
+| 06 | [Browse visual information](stories/06-understand/STORY.md) | Read an alternative when content fails |
+| 07 | [Dismiss a dialog](stories/07-interrupt/STORY.md) | Return focus after dismissal |
+| 08 | [Recover a message](stories/08-edit/STORY.md) | Recover a draft and retry a failed attachment |
 
 ## Verification
 
+Run the [offline source map check](checks/source-map/check.md) to verify the story records and local source coverage.
 Write one Rust specification per outcome. Run every scenario through each host in local and server modes.
 Keep technical setup in the drivers. Use role, accessible name, state, focus and action counts as observations.
 Verify both themes, text direction, scaling and assistive input. Record missing host evidence explicitly.

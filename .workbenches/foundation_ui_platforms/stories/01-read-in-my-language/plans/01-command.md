@@ -42,3 +42,7 @@ Run every [scenario](../features/01-command.md) through local and remote deliver
 
 Keep text area contents as form data. Preserve the text of an option without an explicit value.
 The browser uses that text as the submitted value. Verify that translation cannot change the submission.
+
+## Independent review check
+
+Pause a render before it joins text. Change the language. Finish the render with one snapshot. Refresh all affected labels on the next render.
