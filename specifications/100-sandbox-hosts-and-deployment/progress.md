@@ -2161,3 +2161,26 @@ The test used the project catalog fixture and the prior proof archive.
 [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) stays open for the release producer.
 
 [Evidence comment](https://github.com/ewe-studios/ewe_platform/issues/1939#issuecomment-7648888118)
+
+### Release producer for the version 6 preset set (2026-12-12)
+
+The release now builds and attaches the agent Worker archive.
+The `sandbox-worker-archive` task packages a prepared Wrangler upload as `agent-rpc-worker.tar.gz`.
+It writes the stable `.sha256` sidecar and verifies the multipart upload first.
+The release workflow runs `worker-build` and `wrangler deploy --dry-run` with `wrangler.preset.toml`.
+The archive and its checksum sit beside the catalog and the operator manifest.
+The attachments task treats the archive as a fixed stable asset.
+
+The `sandbox-preset-manifest` task writes the complete version 6 set.
+It takes the Firecracker and libkrun disks from the producer manifest.
+It adds the release kernels for both architectures.
+It adds the Docker rows and the Worker row from digest-pinned images.
+An empty, tag-only, or digest-free image reference fails the task.
+The catalog task rejects a missing Worker archive and names a missing target and architecture.
+The installed catalog cache path `<config>/cache/verified-release/sandbox-release-catalog.json` is unchanged.
+
+Remaining gaps:
+
+- The producer run must supply the Firecracker and libkrun agent disks and the two image digests.
+- No real release run has published the archive yet.
+- The workflow Worker build and its Wrangler dry run need a hosted run.
