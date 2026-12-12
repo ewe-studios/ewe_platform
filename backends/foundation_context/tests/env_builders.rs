@@ -53,7 +53,8 @@ fn simulated_ctx_replays_from_the_seed() {
             .entropy()
             .fill(&mut bytes)
             .expect("a seeded source never fails");
-        let mut rng = match ctx.rng().lock() {
+        let rng = ctx.rng();
+        let mut rng = match rng.lock() {
             Ok(guard) => guard,
             Err(poisoned) => poisoned.into_inner(),
         };
