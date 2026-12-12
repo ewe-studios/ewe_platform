@@ -39,8 +39,8 @@ use std::time::{Duration, Instant};
 use bytes::BytesMut;
 use foundation_context::Ctx;
 use foundation_core::valtron::{
-    AnyReadiness, EventReadiness, EventReadinessPtr, ReadinessWaker, ResumeSignal, TaskIterator,
-    TaskStatus,
+    share_readiness, AnyReadiness, EventReadiness, EventReadinessPtr, ReadinessWaker, ResumeSignal,
+    TaskIterator, TaskStatus,
 };
 use quinn_proto::{
     ClientConfig, ConnectionHandle, DatagramEvent, Endpoint, EndpointConfig, ServerConfig,
@@ -603,16 +603,16 @@ impl TaskIterator for QuicDriver {
         };
         // Compose the socket edge, the next timer, and the stream-handle wake
         // into one `Depends`: any of them may make the driver runnable.
-        let woken: EventReadinessPtr = Arc::new(self.driver_woken.clone());
+        let woken: EventReadinessPtr = share_readiness(self.driver_woken.clone());
         match self.next_timeout() {
-            Some(deadline) => Some(TaskStatus::Depends(Arc::new(
+            Some(deadline) => Some(TaskStatus::Depends(share_readiness(
                 AnyReadiness::either(
                     Arc::clone(fd),
-                    Arc::new(DeadlinePassed(deadline, ctx.clone())),
+                    share_readiness(DeadlinePassed(deadline, ctx.clone())),
                 )
                 .with(woken),
             ))),
-            None => Some(TaskStatus::Depends(Arc::new(AnyReadiness::either(
+            None => Some(TaskStatus::Depends(share_readiness(AnyReadiness::either(
                 Arc::clone(fd),
                 woken,
             )))),

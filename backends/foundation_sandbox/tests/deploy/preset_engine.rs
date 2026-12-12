@@ -3,6 +3,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
+#[cfg(unix)]
 use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::ContainerImage;
 use foundation_netio::shared::client::http_client::{
@@ -22,6 +23,7 @@ use foundation_netio::DynNetClient;
 use foundation_sandbox::native::deploy::{
     cloudflare_project_host_for_image, CloudflareAccount, CloudflareDeploymentError,
 };
+#[cfg(unix)]
 use foundation_sandbox::shared::ids::SandboxId;
 use foundation_sandbox::shared::Secret;
 

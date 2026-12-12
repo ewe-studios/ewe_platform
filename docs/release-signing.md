@@ -14,7 +14,7 @@ The signing script is `scripts/sandbox/sign-release.sh`.
 | Secure Hash Algorithm 256-bit (SHA-256) | A digest that identifies the exact bytes of a file. |
 | Distinguished Encoding Rules (DER) | A fixed binary encoding of a public key. |
 | Key identifier (key ID) | The SHA-256 of the public key in DER form. |
-| Public key | The key that verifies a signature. The repository commits it. |
+| Public key | The key that verifies a signature. The repository commits it, and the release attaches it beside the installer. |
 | Private key | The key that makes a signature. Only the owner holds it. |
 | 1Password CLI (`op`) | The command-line tool that reads the private key from the 1Password vault. |
 | GitHub CLI (`gh`) | The command-line tool that uploads the manifest and the signature. |
@@ -87,40 +87,48 @@ The verified package stays usable after a runtime setup failure.
 The operator can retry the runtime setup without a new download.
 
 The trust set is the committed public key at `scripts/sandbox/release-key.pub`.
+The release attaches the same key as `release-key.pub` beside the installer.
+The installer reads the key beside itself by default.
+
 The installer accepts more than one key. The manifest `key_id` value selects the
 matching key. A key that matches no entry in the trust set stops the install.
 Keep the active signing key first in the trust set.
 
 The installer adds two forms of additional key:
-- every `.pub` file in the `scripts/sandbox/release-keys/` directory;
+- every `.pub` file in a `release-keys/` directory beside the installer;
 - each extra `--public-key FILE` or `--public-key DIRECTORY` option.
 
 The default is one key. The `release-keys/` directory is optional.
 A directory option contributes its `.pub` files.
 
-Run the installer from a trusted repository checkout or a trusted release tag.
-Keep the installer and `release-key.pub` in the same directory.
+Run the installer from a trusted repository checkout or a release download.
+The release gives `install-release.sh`, `release-key.pub`, and their `.sha256`
+files in one directory. Keep the key beside the installer.
+You do not need a repository checkout.
 
 ### Install order
 
 The installer does these steps in order:
 
 1. Check that OpenSSL is 3.5 or later. Stop when it is older or is LibreSSL.
-2. Check the protected prefix permissions. Stop when a parent is unsafe.
-3. Take the install lock.
-4. Download `operator-release.json` and `operator-release.json.sig` first.
-5. Verify the ML-DSA-65 signature with the trusted public key.
-6. Check the manifest tag, the architecture, the asset names, and the limits.
-7. Download the archive. Stop when the size differs from the manifest.
-8. Verify the archive SHA-256 against the manifest.
-9. Verify every archive member against the signed member list (`SHA256SUMS`).
-10. Stage the version directory on the same file system as the installed
+2. Load the trust set. Stop when the trust set is empty, a key is absent, or a
+   key is not ML-DSA-65.
+3. Check the protected prefix permissions. Stop when a parent is unsafe.
+4. Take the install lock.
+5. Download `operator-release.json` and `operator-release.json.sig` first.
+6. Select the trusted key by the manifest key ID. Verify the ML-DSA-65
+   signature with that key.
+7. Check the manifest tag, the architecture, the asset names, and the limits.
+8. Download the archive. Stop when the size differs from the manifest.
+9. Verify the archive SHA-256 against the manifest.
+10. Verify every archive member against the signed member list (`SHA256SUMS`).
+11. Stage the version directory on the same file system as the installed
     versions.
-11. Publish the version directory. Replace the single `current` link with an
+12. Publish the version directory. Replace the single `current` link with an
     atomic rename. Sync the parent directory.
-12. Record `install.json` with the member digests and the source manifest.
+13. Record `install.json` with the member digests and the source manifest.
 
-A failed check before step 11 keeps the prior installation.
+A failed check before step 12 keeps the prior installation.
 
 ### Options and limits
 
@@ -135,7 +143,7 @@ bash scripts/sandbox/install-release.sh --tag RELEASE_TAG
 | `--archive FILE` | none | Install a local archive instead of a GitHub release. |
 | `--manifest FILE` | the archive directory | Local signed manifest. Default: `operator-release.json`. |
 | `--signature FILE` | the manifest path plus `.sig` | Local signature. |
-| `--public-key FILE\|DIRECTORY` | `scripts/sandbox/release-key.pub` | Trusted public key. Repeat the option to add keys. A directory adds its `.pub` files. |
+| `--public-key FILE\|DIRECTORY` | `release-key.pub` beside the installer | Trusted public key. Repeat the option to add keys. A directory adds its `.pub` files. |
 | `--target TARGET` | the host target | Test or cross-stage a local archive. It requires `--archive`. |
 | `--download-only` | off | Do not run the runtime setup. |
 | `--allow-downgrade` | off | Accept a lower version. |
@@ -229,6 +237,7 @@ Do not use a shared temporary directory such as `/tmp` as a protected prefix.
 | Condition | Result |
 |---|---|
 | OpenSSL is absent, is older than 3.5, or is LibreSSL | Stop before the download. |
+| The public key is absent or is not ML-DSA-65 | Stop before the download. |
 | The release has no `operator-release.json` or `.sig` | Stop before the archive download. |
 | The signature is invalid | Stop before the archive download. |
 | The manifest `key_id` is not in the trust set | Stop. |
@@ -260,6 +269,8 @@ Current vault values:
 | Service account permission | `read_items` on `ewe-platform-release` |
 | Public key file | `scripts/sandbox/release-key.pub` |
 | Key ID | `58299b457800e7e0a3a6b696b5c5f2fa09f1fbef28d334ffc1058c16108f14cc` |
+
+The release attaches this public key as `release-key.pub` beside the installer.
 
 Do these steps one time.
 
@@ -519,14 +530,13 @@ Upload no other file.
 ## Verify a downloaded release
 
 A user downloads `operator-release.json`, `operator-release.json.sig`, and the
-release assets. The user gets the public key from the same tag.
+release assets. The release attaches `release-key.pub` beside the installer.
 
-1. Get the public key from the repository.
+1. Download the public key that the release attaches.
 
-   ```sh
-   curl --fail --location --remote-name \
-     "https://raw.githubusercontent.com/ewe-studios/ewe_platform/$TAG/scripts/sandbox/release-key.pub"
-   ```
+   The release provides `release-key.pub` and `release-key.pub.sha256`.
+   Check the checksum. Then compare the key ID with the documented value in
+   step 3.
 
 2. Verify the manifest signature.
 
@@ -588,7 +598,8 @@ Use these steps when the private key must change.
 3. Write the new public key to `scripts/sandbox/release-key.pub`.
 4. Move the old public key to `scripts/sandbox/release-keys/`.
    The installer loads every `.pub` file in that directory.
-5. Publish the new public key and key ID.
+5. Publish the new public key and key ID. The release attaches the new key as
+   `release-key.pub` beside the installer.
 6. Keep the old public key in the trust set while old releases remain supported.
 7. Sign new releases with the new key.
 8. Remove the old public key from the trust set after the last old release is
@@ -620,7 +631,8 @@ The installer limits are in the [options and limits](#options-and-limits) table.
 | `OpenSSL 3.5 or later is required` | The host has an older OpenSSL or LibreSSL. | Install OpenSSL 3.5 or later. |
 | `op: command not found` | The 1Password CLI is absent. | Install `op`. |
 | `could not read the document item from 1Password` | The item, the vault, or the token is wrong. | Check all three. |
-| `invalid public key` | The public key file is absent or damaged. | Use `scripts/sandbox/release-key.pub`. |
+| `invalid public key` | The public key file is absent or damaged. | Use the `release-key.pub` that the release attaches, or pass `--public-key`. |
+| `Public key not found` | The installer has no adjacent `release-key.pub`. | Download `release-key.pub` beside the installer, or pass `--public-key`. |
 | `public key is not ML-DSA-65` | The public key uses another algorithm. | Use the ML-DSA-65 key. |
 | `the signature did not verify` | The private key and the public key do not match. | Use the matching key pair. |
 | `the manifest does not match the current assets` | A file changed after signing, or the directory has extra files. | Use a clean directory and sign again. |

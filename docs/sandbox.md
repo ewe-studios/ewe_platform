@@ -25,7 +25,7 @@ that runs it.
 ## Install the host command
 
 On Linux, Apple Silicon macOS, or Windows with Git Bash, use Bash, curl, and Python 3.
-Run the installer from the repository checkout.
+Run the installer from the repository checkout or a release download.
 
 ```bash
 bash scripts/sandbox/install-release.sh --download-only
@@ -38,7 +38,11 @@ Pass `--tag RELEASE_TAG` or `--bin-dir DIRECTORY` to select a release or install
 The published installer follows the command names and options of the [project site](https://ewe-studios.github.io/agent-sandbox/).
 
 The installer downloads `operator-release.json` and its signature first.
-It verifies the ML-DSA-65 signature with the committed public key.
+It verifies the ML-DSA-65 signature with the public key beside the installer.
+The release attaches `release-key.pub` and `release-key.pub.sha256` in the same
+directory as `install-release.sh`. Keep the key beside the installer.
+The installer stops before any download when the key is absent or is not
+ML-DSA-65.
 It then verifies the archive SHA-256 and every archive member.
 It stops when a check fails. It needs OpenSSL 3.5 or later.
 It adds the binary directory to the Bash, Zsh, or Fish search path.

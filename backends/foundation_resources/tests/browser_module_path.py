@@ -135,6 +135,7 @@ fn main() -> std::io::Result<()> {{
                 assert (resources / "mobile.txt").read_text() == "native payload"
                 assert not (resources / "index.html").exists()
                 assert not (resources / "bundle.js").exists()
+                assert not (resources / "bundle.tools.js").exists()
             return resources
 
         def browser(path):
@@ -205,7 +206,7 @@ fn main() -> std::io::Result<()> {{
         assert published_files() == before
         browser(requested)
 
-        for invalid in ["../escape.wasm", "/absolute.wasm", "bundle.js", "bundle.min.js", "index.html"]:
+        for invalid in ["../escape.wasm", "/absolute.wasm", "bundle.js", "bundle.min.js", "bundle.tools.js", "index.html"]:
             build(invalid, False)
             assert published_files() == before
         browser(requested)

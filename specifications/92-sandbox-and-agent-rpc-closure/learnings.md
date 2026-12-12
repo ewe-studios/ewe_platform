@@ -1591,9 +1591,9 @@ Issue #1986 tracks the `bindgen` `syn` edge. Pull request #1975 fixes it.
   needs a wait treats a missing timer as a host configuration error. The
   first-party callers in `foundation_sandbox` and `foundation_ui_native` do
   that.
-- **The wasm session manager is wasm-only.** Its test lives in
-  `foundation_auth/tests/wasm/session_tests.rs` and compiles for
-  `wasm32-unknown-unknown` with `wasm-bindgen-session`.
+- **The wasm session feature has a compile gap.** `wasm-bindgen-session`
+  does not compile for a pre-existing `foundation_db` reason; issue #2071
+  records it. The native `create_session` test proves the migrated path.
 - **The local Mac volume failed.** A `stat` took eight seconds, so a branch
   checkout with `preload_index` could not finish. The fix and the checks moved
   to Dark Tower.

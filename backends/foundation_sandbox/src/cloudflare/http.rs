@@ -19,10 +19,17 @@ pub fn worker_error_from_sandbox(error: impl std::fmt::Display) -> worker::Error
 
 /// Reads the request body, at most `max` bytes.
 ///
+/// A request with no body has an empty body. A GET, a HEAD, or a request with
+/// no content is valid, so it is not an error.
+///
 /// # Errors
 /// [`SandboxError::InvalidSpec`] when the body is larger than `max`, and
 /// [`SandboxError::Io`] when the stream fails.
 pub async fn read_bounded_body(request: &mut Request, max: usize) -> SandboxResult<Vec<u8>> {
+    // The worker runtime reports no stream for a request that has no body.
+    if request.inner().body().is_none() {
+        return Ok(Vec::new());
+    }
     let mut stream = request.stream().map_err(|error| SandboxError::Io {
         op: "request body".to_string(),
         message: error.to_string(),

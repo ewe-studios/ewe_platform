@@ -19,6 +19,7 @@ use sha2::{Digest, Sha256};
 
 use crate::shared::clock::now_seconds;
 use crate::shared::credential_store::CredentialStore;
+use foundation_context::env::IdSource as _;
 use foundation_context::Ctx;
 
 const COOKIE_NAME: &str = "session";

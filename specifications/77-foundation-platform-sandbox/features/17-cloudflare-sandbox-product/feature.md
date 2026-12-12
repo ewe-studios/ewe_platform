@@ -1,6 +1,6 @@
 ---
 feature: "Cloudflare Sandbox product support"
-status: "pending"
+status: "implemented; verification pending"
 priority: "medium"
 model: "sonnet"
 phase: "2"

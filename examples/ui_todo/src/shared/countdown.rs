@@ -122,7 +122,7 @@ mod host;
 
 #[cfg(ewe_action_host)]
 pub(crate) use host::install_host;
+pub(super) use host::Tick;
 #[cfg(ewe_action_host)]
 pub(super) use host::{apply, restore_view};
-pub(super) use host::Tick;
 pub(super) use host::{button, pause_todo_input, tick_todo_countdown};

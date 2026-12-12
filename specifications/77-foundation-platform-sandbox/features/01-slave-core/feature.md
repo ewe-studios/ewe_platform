@@ -1,6 +1,6 @@
 ---
 feature: "Slave core"
-status: "pending"
+status: "implemented and verified"
 priority: "high"
 model: "sonnet"
 phase: "MVP"
