@@ -24,24 +24,25 @@ use std::time::Duration;
 use foundation_wireguard::native::WgNode;
 use foundation_wireguard::{SeedBits, WgConfig, WgSeed};
 
+/// The host context: this example is the host entry point that builds it.
+fn host_ctx() -> foundation_context::Ctx {
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(foundation_core::env::system(&ctx).expect("host effects"));
+    ctx
+}
+
 fn main() {
     let seed = WgSeed::generate(SeedBits::Bits256, &test_entropy()).expect("random seed");
     let net = seed.derive_network_id();
 
     // ── Two nodes, one mesh ──────────────────────────────────────────
-    let a = WgNode::from_config(
-        WgConfig::seed(seed.clone(), net),
-        foundation_context::Ctx::host(),
-    )
-    .join()
-    .expect("A");
+    let a = WgNode::from_config(WgConfig::seed(seed.clone(), net), host_ctx())
+        .join()
+        .expect("A");
     let a_boot = a.bootstrap_addr();
-    let b = WgNode::from_config(
-        WgConfig::joiner(seed.clone(), net, vec![a_boot]),
-        foundation_context::Ctx::host(),
-    )
-    .join()
-    .expect("B");
+    let b = WgNode::from_config(WgConfig::joiner(seed.clone(), net, vec![a_boot]), host_ctx())
+        .join()
+        .expect("B");
 
     let dl = std::time::Instant::now() + Duration::from_secs(10);
     while std::time::Instant::now() < dl {

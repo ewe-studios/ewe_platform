@@ -16,7 +16,9 @@ use foundation_wireguard::{SeedBits, WgConfig, WgSeed};
 
 /// The host context: this example is the host entry point that builds it.
 fn host_ctx() -> Ctx {
-    Ctx::host()
+    let ctx = Ctx::host();
+    ctx.store(foundation_core::env::system(&ctx).expect("host effects"));
+    ctx
 }
 
 fn main() {
