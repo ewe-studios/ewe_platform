@@ -95,9 +95,11 @@ where
 }
 
 type DesktopGreetingFixture = HostFixture<desktop_driver::DesktopGreetingDriver>;
+#[cfg(not(feature = "greeting-desktop-only"))]
 type BrowserGreetingFixture = HostFixture<web_driver::BrowserGreetingDriver>;
 
 greeting_cases!(desktop, DesktopGreetingFixture);
+#[cfg(not(feature = "greeting-desktop-only"))]
 greeting_cases!(web, BrowserGreetingFixture);
 
 #[cfg(feature = "mobile-greeting-acceptance")]

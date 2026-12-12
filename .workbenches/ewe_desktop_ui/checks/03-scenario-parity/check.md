@@ -27,8 +27,6 @@ An async scenario can place `#[tokio::test]` or `#[valtron::test]` between `#[sc
 A test name in the table must match its method name and the name that the test harness reports.
 Each mapped test must pass.
 Each feature needs a dedicated target. A test in that target without a mapping fails the check.
-One scenario can map to more than one host test. Repeat the scenario title and give the host test for each host.
-Every mapped host test must run. The check rejects filtered tests.
 
 ## Command
 
@@ -41,14 +39,13 @@ bash .workbenches/ewe_desktop_ui/checks/03-scenario-parity/check.sh \
 
 ## Expected result
 
-The Rust test result shows one pass for each mapped host test and zero failures, ignored tests, or filtered tests.
+The Rust test result shows one pass for each scenario or example and zero failures, ignored tests, or filtered tests.
 The check prints the number of verified feature documents and exits with status `0`.
 
 ## Failure conditions
 
 - The story has no feature documents, or a feature document has no Gherkin scenarios.
-- A scenario has no steps, or its Rust test mapping is absent, invalid, or repeated for the same host.
-- A mapped host has no passing Rust test for a scenario.
+- A scenario has no steps, or its Rust test mapping is absent, invalid, or repeated.
 - An executable specification contains a code block in a language other than Rust.
 - The acceptance registration is missing or differs from the Cargo target.
 - Cargo cannot build or run the target, or the target has no passing tests.

@@ -116,13 +116,8 @@ read_mappings() {
                 reject("invalid scenario or Rust test name: " $0)
                 next
             }
-            name = substr(test, 2, length(test) - 2)
-            if (title in mappings && index("\n" mappings[title] "\n", "\n" name "\n")) {
-                reject("duplicate mapping for: " title " -> " name)
-                next
-            }
-            if (title in mappings) mappings[title] = mappings[title] "\n" name
-            else mappings[title] = name
+            if (title in mappings) reject("duplicate mapping for: " title)
+            mappings[title] = substr(test, 2, length(test) - 2)
             next
         }
 
@@ -239,7 +234,7 @@ verify_target() (
                 bad = 1
             }
             for (name in required) {
-                if (defined[name] < 1) {
+                if (defined[name] != 1) {
                     print FILENAME ": expected one #[scenario] method for " name > "/dev/stderr"
                     bad = 1
                 }

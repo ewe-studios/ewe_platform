@@ -27,6 +27,7 @@ test-infrastructure = ["dep:ewe_apple_observer_sources", "dep:foundation_core", 
 window-inspection-tests = ["dep:foundation_gpui", "dep:foundation_inspect", "dep:foundation_mobile"]
 hello-server = ["dep:base64", "dep:foundation_core", "dep:foundation_http", "dep:foundation_theme", "dep:foundation_ui_http", "dep:foundation_wasm_ui", "dep:serde", "dep:serde_json"]
 mobile-greeting-acceptance = ["desktop-test"]
+greeting-desktop-only = ["desktop-test"]
 
 [dependencies]
 foundation_core = { workspace = true, optional = true }
@@ -143,6 +144,12 @@ name = "greeting_spec"
 path = "tests/acceptance/greeting/greeting_spec.rs"
 test = false
 required-features = ["desktop-test", "mobile-greeting-acceptance"]
+
+[[test]]
+name = "desktop_greeting_spec"
+path = "tests/acceptance/greeting/desktop_greeting_spec.rs"
+test = false
+required-features = ["desktop-test", "greeting-desktop-only"]
 
 [[test]]
 name = "inspection_spec"

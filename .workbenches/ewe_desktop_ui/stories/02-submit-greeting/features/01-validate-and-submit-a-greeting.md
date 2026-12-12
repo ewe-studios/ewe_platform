@@ -19,31 +19,59 @@ Feature: Validate and submit a greeting
 
   Rule: The form opens with an empty text input above the submit button
 
-    Scenario: Open the greeting form
+    Scenario Outline: Open the greeting form
       When I open the form
       Then I see an empty text input above the submit button
 
+      Examples:
+        | host    |
+        | desktop |
+        | web     |
+        | iOS     |
+        | Android |
+
   Rule: Submitting an empty input marks it with a red border
 
-    Scenario: Submit an empty input
+    Scenario Outline: Submit an empty input
       Given I see the empty text input
       When I click the submit button
       Then I see a red border around the input
 
+      Examples:
+        | host    |
+        | desktop |
+        | web     |
+        | iOS     |
+        | Android |
+
   Rule: Entering a value with the keyboard clears the red border and allows submission
 
-    Scenario: Correct the empty input
+    Scenario Outline: Correct the empty input
       Given I see a red border around the empty input
       When I enter a nonempty value with the keyboard
       Then the red border clears
       And the value is ready to submit
 
+      Examples:
+        | host    |
+        | desktop |
+        | web     |
+        | iOS     |
+        | Android |
+
   Rule: Submitting a value opens a modal with the exact greeting for that value
 
-    Scenario: Submit the entered value
+    Scenario Outline: Submit the entered value
       Given I entered a nonempty value with the keyboard
       When I click the submit button
       Then I see a modal with exactly "hello stranger, {value}", with my entered text in place of {value}
+
+      Examples:
+        | host    |
+        | desktop |
+        | web     |
+        | iOS     |
+        | Android |
 ```
 
 ## Verbs (actions)
@@ -106,22 +134,22 @@ The target must cover the same outcomes on all four rendering hosts.
 
 | Scenario | Rust test |
 | --- | --- |
-| Open the greeting form | `desktop::open_the_greeting_form` |
-| Open the greeting form | `web::open_the_greeting_form` |
-| Open the greeting form | `ios::open_the_greeting_form` |
-| Open the greeting form | `android::open_the_greeting_form` |
-| Submit an empty input | `desktop::submit_an_empty_input` |
-| Submit an empty input | `web::submit_an_empty_input` |
-| Submit an empty input | `ios::submit_an_empty_input` |
-| Submit an empty input | `android::submit_an_empty_input` |
-| Correct the empty input | `desktop::correct_the_empty_input` |
-| Correct the empty input | `web::correct_the_empty_input` |
-| Correct the empty input | `ios::correct_the_empty_input` |
-| Correct the empty input | `android::correct_the_empty_input` |
-| Submit the entered value | `desktop::submit_the_entered_value` |
-| Submit the entered value | `web::submit_the_entered_value` |
-| Submit the entered value | `ios::submit_the_entered_value` |
-| Submit the entered value | `android::submit_the_entered_value` |
+| Open the greeting form [desktop] | `desktop::open_the_greeting_form` |
+| Open the greeting form [web] | `web::open_the_greeting_form` |
+| Open the greeting form [iOS] | `ios::open_the_greeting_form` |
+| Open the greeting form [Android] | `android::open_the_greeting_form` |
+| Submit an empty input [desktop] | `desktop::submit_an_empty_input` |
+| Submit an empty input [web] | `web::submit_an_empty_input` |
+| Submit an empty input [iOS] | `ios::submit_an_empty_input` |
+| Submit an empty input [Android] | `android::submit_an_empty_input` |
+| Correct the empty input [desktop] | `desktop::correct_the_empty_input` |
+| Correct the empty input [web] | `web::correct_the_empty_input` |
+| Correct the empty input [iOS] | `ios::correct_the_empty_input` |
+| Correct the empty input [Android] | `android::correct_the_empty_input` |
+| Submit the entered value [desktop] | `desktop::submit_the_entered_value` |
+| Submit the entered value [web] | `web::submit_the_entered_value` |
+| Submit the entered value [iOS] | `ios::submit_the_entered_value` |
+| Submit the entered value [Android] | `android::submit_the_entered_value` |
 
 The `greeting_spec` target registers the four scenario methods for each host module.
 The iPhone and Android modules build only with the `mobile-greeting-acceptance` feature.
