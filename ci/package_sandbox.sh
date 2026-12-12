@@ -314,7 +314,7 @@ if [[ "$target" == *-linux-gnu ]]; then
     printf 'guest_name=%s\n' "$guest_name" >> "${GITHUB_OUTPUT:-/dev/stdout}"
     export EWE_SANDBOX_CONFIG_DIR="$stage/config"
     export EWE_SANDBOX_CACHE_DIR="$stage/cache" EWE_SANDBOX_STATE_DIR="$stage/state"
-    guest_install="$EWE_SANDBOX_CACHE_DIR/tools/guest/$arch/agent_sandbox"
+    guest_install="$EWE_SANDBOX_CACHE_DIR/tools/guest/$arch/ewe_sandbox_slave"
     firecracker="$EWE_SANDBOX_CACHE_DIR/tools/firecracker"
     # Require successful installation and accept a report of missing virtualization
     # support on a hosted runner. Verify the embedded guest independently.
@@ -358,7 +358,7 @@ if [[ "$target" == *-linux-gnu ]]; then
 elif [[ "$target" == aarch64-apple-darwin ]]; then
     export EWE_SANDBOX_CONFIG_DIR="$stage/config"
     export EWE_SANDBOX_CACHE_DIR="$stage/cache" EWE_SANDBOX_STATE_DIR="$stage/state"
-    guest_install="$EWE_SANDBOX_CACHE_DIR/tools/guest/$arch/agent_sandbox"
+    guest_install="$EWE_SANDBOX_CACHE_DIR/tools/guest/$arch/ewe_sandbox_slave"
     for attempt in 1 2; do
         if "$binary" install > "$stage/install.log" 2>&1; then
             cat "$stage/install.log"
