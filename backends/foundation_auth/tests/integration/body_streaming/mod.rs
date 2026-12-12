@@ -32,7 +32,9 @@ use foundation_testing::http::{HttpResponse, TestHttpServer};
 
 /// A real clock for the shared clients, which take one explicitly.
 fn test_clock() -> Ctx {
-    Ctx::fixed(Arc::new(MonotonicClock::new()))
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
 }
 
 /// The fixed prefix the clients put before a capped error body for a 500.
