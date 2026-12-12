@@ -2013,3 +2013,8 @@ deadline, and the control plane can exit.
 - All 26 `serve::` tests pass.
 - `cargo clippy -p foundation_sandbox --features "operator-cli testing" --all-targets -- -D warnings`
   passes.
+
+Process check with a paused Docker container:
+- The stop client left while the record was `stopping`.
+- SIGTERM ended the control plane in 6 s.
+- Before the stop fix, the same class of run stayed alive for more than 120 s.
