@@ -686,3 +686,17 @@ The unused `foundation_logging` dependency warning remains.
 
 The physical two-guest check still needs a staged 1.18.0 package and its guest assets.
 The private jail and the public tag remain owner decisions.
+
+### Stage and verify the signed draft
+
+The release workflow stages the verified assets on a private draft.
+It checks the local signature and the uploaded envelope digests before promotion.
+A retry adds missing assets and keeps matching assets.
+A changed asset or a bad signature stops promotion.
+See [issue #2102](https://github.com/ewe-studios/ewe_platform/issues/2102).
+
+The pending version 6 preset rehearsal and public tag authorization remain open.
+
+The nine signing tests and 31 installer tests pass on macOS with OpenSSL 4.1.1.
+The release attachment test also passes. It checks failed upload and exact draft retry.
+The test promotes the verified draft once.

@@ -413,10 +413,15 @@ export ASSETS=dist
 
    It uploads no other file.
 
-The release workflow runs these steps for every tagged release.
-The workflow fails when `OP_SERVICE_ACCOUNT_TOKEN` or
-`RELEASE_SIGNING_KEY_OP_REF` is absent. It never publishes an unsigned release
-without an error.
+The workflow uses a draft for each stable Sandbox tag. It requires
+`OP_SERVICE_ACCOUNT_TOKEN` and `RELEASE_SIGNING_KEY_OP_REF` before any release write.
+It stages the verified assets, signs their manifest, and checks the uploaded
+manifest and signature digests. It makes the release public after these checks pass.
+A failed check keeps the draft private.
+
+A retry reuses matching assets. It reuses an existing signature after verification.
+A changed asset stops the release. An already public release must match the complete
+signed inventory before a retry reports success.
 
 ### A3. Failure cases
 

@@ -22,9 +22,15 @@ struct Attach {
     repo: Option<String>,
     #[arg(long, default_value = "dist")]
     dir: PathBuf,
-    /// Publish a stable sandbox release after verifying every uploaded asset.
+    /// Upload the verified sandbox inventory to a draft release.
+    #[arg(long, conflicts_with_all = ["publish_sandbox", "verify_sandbox"])]
+    stage_sandbox: bool,
+    /// Publish a verified, signed sandbox draft.
     #[arg(long)]
     publish_sandbox: bool,
+    /// Path to the signed release manifest. Its signature is beside it.
+    #[arg(long, requires = "publish_sandbox")]
+    manifest: Option<PathBuf>,
     /// Verify the complete sandbox inventory without contacting GitHub.
     #[arg(long, conflicts_with = "publish_sandbox")]
     verify_sandbox: bool,
@@ -269,13 +275,14 @@ async fn present(ctx: &TaskContext, repo: &str, tag: &str) -> Result<bool, TaskE
 }
 async fn attach(ctx: TaskContext, args: Attach) -> TaskResult {
     let host = ctx.require::<CiEnvironment>()?;
-    let sandbox = args.publish_sandbox || args.verify_sandbox;
+    let sandbox = args.stage_sandbox || args.publish_sandbox || args.verify_sandbox;
     if sandbox && !stable_tag(&args.tag) {
         return Err(TaskError::operation(
             "Expected a stable sandbox release tag",
         ));
     }
     let dir = host.root.join(args.dir);
+    let assets_dir = dir.clone();
     let tag = args.tag.clone();
     let files = blocking::unblock(move || release_files(&dir, &tag, sandbox)).await?;
     if args.verify_sandbox {
@@ -285,6 +292,31 @@ async fn attach(ctx: TaskContext, args: Attach) -> TaskResult {
         .repo
         .or_else(|| host.text("GITHUB_REPOSITORY"))
         .ok_or_else(|| TaskError::operation("Missing release repository"))?;
+    if args.publish_sandbox {
+        let manifest = args
+            .manifest
+            .ok_or_else(|| TaskError::operation("A signed release manifest is required"))?;
+        let manifest = host.root.join(manifest);
+        let signature = manifest.with_file_name("operator-release.json.sig");
+        if manifest.file_name().and_then(|name| name.to_str()) != Some("operator-release.json") {
+            return Err(TaskError::operation("Expected operator-release.json"));
+        }
+        let mut inventory = release_inventory(&files)?;
+        let names = inventory.keys().cloned().collect::<Vec<_>>().join(",");
+        ctx.exec(
+            ProcessCommand::new("bash")
+                .arg(host.root.join("scripts/sandbox/sign-release.sh"))
+                .args(["--verify-only", "--tag", &args.tag, "--assets", &names])
+                .arg("--assets-dir")
+                .arg(assets_dir)
+                .arg("--manifest")
+                .arg(&manifest),
+        )
+        .await?;
+        let envelope = [manifest, signature];
+        inventory.extend(release_inventory(&envelope)?);
+        return publish_sandbox(&ctx, &repo, &args.tag, &inventory, &envelope).await;
+    }
     if !present(&ctx, &repo, &args.tag).await? {
         let create = ProcessCommand::new("gh").args([
             "release",
@@ -306,8 +338,8 @@ async fn attach(ctx: TaskContext, args: Attach) -> TaskResult {
             }
         }
     }
-    if args.publish_sandbox {
-        return publish_sandbox(&ctx, &repo, &args.tag, &files).await;
+    if args.stage_sandbox {
+        return stage_sandbox(&ctx, &repo, &args.tag, &files).await;
     }
     ctx.exec(upload_command(&repo, &args.tag).args(files)).await
 }
@@ -361,35 +393,81 @@ impl UploadedRelease {
     }
 }
 
+fn release_inventory(files: &[PathBuf]) -> Result<BTreeMap<String, String>, TaskError> {
+    files
+        .iter()
+        .map(|file| {
+            if !fs::symlink_metadata(file).is_ok_and(|metadata| metadata.is_file()) {
+                return Err(TaskError::operation("Expected a regular release asset"));
+            }
+            let name = file
+                .file_name()
+                .and_then(|name| name.to_str())
+                .ok_or_else(|| TaskError::operation("Invalid release filename"))?;
+            let digest = crate::staging::sha256(file).map_err(TaskError::operation)?;
+            Ok((name.to_owned(), format!("sha256:{digest}")))
+        })
+        .collect()
+}
+
+const ENVELOPE_ASSETS: [&str; 2] = ["operator-release.json", "operator-release.json.sig"];
+
+async fn stage_sandbox(ctx: &TaskContext, repo: &str, tag: &str, files: &[PathBuf]) -> TaskResult {
+    let inventory = release_inventory(files)?;
+    let release = uploaded_release(ctx, repo, tag).await?;
+    verify_release_assets(&release, &inventory, true, false)?;
+    if release.draft {
+        upload_missing(ctx, repo, tag, &release, files).await?;
+    }
+    let staged = uploaded_release(ctx, repo, tag).await?;
+    verify_release_assets(&staged, &inventory, true, true)
+}
+
+async fn upload_missing(
+    ctx: &TaskContext,
+    repo: &str,
+    tag: &str,
+    release: &UploadedRelease,
+    files: &[PathBuf],
+) -> TaskResult {
+    let pending = files
+        .iter()
+        .filter(|file| {
+            !release.assets.iter().any(|asset| {
+                file.file_name()
+                    .is_some_and(|name| name == asset.name.as_str())
+            })
+        })
+        .collect::<Vec<_>>();
+    if pending.is_empty() {
+        return Ok(());
+    }
+    ctx.exec(
+        ProcessCommand::new("gh")
+            .args(["release", "upload", "--repo", repo, "--", tag])
+            .args(pending),
+    )
+    .await
+}
+
 async fn publish_sandbox(
     ctx: &TaskContext,
     repo: &str,
     tag: &str,
-    files: &[PathBuf],
+    inventory: &BTreeMap<String, String>,
+    envelope: &[PathBuf],
 ) -> TaskResult {
     let release = uploaded_release(ctx, repo, tag).await?;
-    let mut local = Vec::with_capacity(files.len());
-    let mut pending = Vec::new();
-    for file in files {
-        let name = file
-            .file_name()
-            .and_then(|name| name.to_str())
-            .ok_or_else(|| TaskError::operation("Invalid release filename"))?;
-        let digest = format!(
-            "sha256:{}",
-            crate::staging::sha256(file).map_err(TaskError::operation)?
-        );
-        if !release.matches(name, &digest) {
-            pending.push(file);
-        }
-        local.push((name, digest));
-    }
+    verify_release_assets(&release, inventory, false, !release.draft)?;
     if release.draft {
-        if !pending.is_empty() {
-            ctx.exec(upload_command(repo, tag).args(pending)).await?;
+        for (name, digest) in inventory {
+            if !ENVELOPE_ASSETS.contains(&name.as_str()) && !release.matches(name, digest) {
+                return Err(TaskError::operation(format!("Draft asset missing: {name}")));
+            }
         }
+        upload_missing(ctx, repo, tag, &release, envelope).await?;
         let staged = uploaded_release(ctx, repo, tag).await?;
-        verify_uploads(&staged, &local)?;
+        verify_release_assets(&staged, inventory, false, true)?;
         ctx.exec(ProcessCommand::new("gh").args([
             "release",
             "edit",
@@ -404,7 +482,7 @@ async fn publish_sandbox(
         .await?;
     }
     let public = uploaded_release(ctx, repo, tag).await?;
-    verify_uploads(&public, &local)?;
+    verify_release_assets(&public, inventory, false, true)?;
     if public.draft || public.prerelease {
         return Err(TaskError::operation(
             "The sandbox release is not public and stable",
@@ -413,17 +491,38 @@ async fn publish_sandbox(
     Ok(())
 }
 
-fn verify_uploads(release: &UploadedRelease, local: &[(&str, String)]) -> TaskResult {
-    if release.assets.len() != local.len() {
-        return Err(TaskError::operation(
-            "Published asset count differs from the release inventory",
-        ));
-    }
-    for (name, digest) in local {
-        if !release.matches(name, digest) {
+fn verify_release_assets(
+    release: &UploadedRelease,
+    inventory: &BTreeMap<String, String>,
+    allow_envelope: bool,
+    complete: bool,
+) -> TaskResult {
+    let mut seen = std::collections::BTreeSet::new();
+    for asset in &release.assets {
+        if !seen.insert(&asset.name) {
             return Err(TaskError::operation(format!(
-                "Published digest missing or different for {name}"
+                "Duplicate release asset {}",
+                asset.name
             )));
+        }
+        match inventory.get(&asset.name) {
+            Some(digest) if release.matches(&asset.name, digest) => (),
+            None if allow_envelope && ENVELOPE_ASSETS.contains(&asset.name.as_str()) => (),
+            _ => {
+                return Err(TaskError::operation(format!(
+                    "Unexpected or changed release asset {}",
+                    asset.name
+                )))
+            }
+        }
+    }
+    if complete {
+        for (name, digest) in inventory {
+            if !release.matches(name, digest) {
+                return Err(TaskError::operation(format!(
+                    "Release digest missing for {name}"
+                )));
+            }
         }
     }
     Ok(())

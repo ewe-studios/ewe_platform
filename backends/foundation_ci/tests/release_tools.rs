@@ -108,28 +108,50 @@ case "$1 $2" in
   'release upload')
     printf '%s\n' "$@" > "$RELEASE_TEST_UPLOAD"
     test "$RELEASE_TEST_FAIL" != yes || exit 1
-    if test -f "$RELEASE_TEST_STATE"; then cp "$RELEASE_TEST_DRAFT" "$RELEASE_TEST_STATE"; fi
+    if test -f "$RELEASE_TEST_STATE"; then
+      case "$*" in
+        *operator-release.json*) cp "$RELEASE_TEST_SIGNED" "$RELEASE_TEST_STATE" ;;
+        *) cp "$RELEASE_TEST_DRAFT" "$RELEASE_TEST_STATE" ;;
+      esac
+    fi
     ;;
-  'release edit') cp "$RELEASE_TEST_PUBLIC" "$RELEASE_TEST_STATE" ;;
+  'release edit')
+    printf '%s\n' "$@" >> "$RELEASE_TEST_PROMOTION"
+    cp "$RELEASE_TEST_PUBLIC" "$RELEASE_TEST_STATE"
+    ;;
   *) exit 1 ;;
 esac
 "#,
     )
     .unwrap();
     fs::set_permissions(&gh, fs::Permissions::from_mode(0o755)).unwrap();
+    let bash = tools.join("bash");
+    fs::write(
+        &bash,
+        "#!/bin/sh\ntest \"$2\" = --verify-only && test \"$RELEASE_TEST_BAD_SIGNATURE\" = no\n",
+    )
+    .unwrap();
+    fs::set_permissions(&bash, fs::Permissions::from_mode(0o755)).unwrap();
     let paths = std::iter::once(tools.to_owned())
         .chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))
         .collect::<Vec<_>>();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let run = |publish: bool, fail: bool| {
-        Command::new(env!("CARGO_BIN_EXE_foundation-ci"))
+    let command = |mode: &str, fail: bool, bad_signature: bool| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_foundation-ci"));
+        command
             .current_dir(&root)
             .env("PATH", std::env::join_paths(&paths).unwrap())
             .env("RELEASE_TEST_UPLOAD", &upload)
+            .env("RELEASE_TEST_PROMOTION", tools.join("promotion.log"))
             .env("RELEASE_TEST_DRAFT", tools.join("draft.json"))
+            .env("RELEASE_TEST_SIGNED", tools.join("signed.json"))
             .env("RELEASE_TEST_PUBLIC", tools.join("public.json"))
             .env("RELEASE_TEST_STATE", tools.join("state.json"))
             .env("RELEASE_TEST_FAIL", if fail { "yes" } else { "no" })
+            .env(
+                "RELEASE_TEST_BAD_SIGNATURE",
+                if bad_signature { "yes" } else { "no" },
+            )
             .args([
                 "attach-binaries",
                 "--tag",
@@ -138,11 +160,18 @@ esac
                 "fixture/releases",
                 "--dir",
             ])
-            .arg(&dist)
-            .args(publish.then_some("--publish-sandbox"))
-            .output()
-            .unwrap()
+            .arg(&dist);
+        if !mode.is_empty() {
+            command.arg(mode);
+        }
+        if mode == "--publish-sandbox" {
+            command
+                .arg("--manifest")
+                .arg(tools.join("operator-release.json"));
+        }
+        command.output().unwrap()
     };
+    let run = |stage: bool, fail| command(if stage { "--stage-sandbox" } else { "" }, fail, false);
     let write_asset = |name: &str| {
         let hash = "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824";
         fs::write(dist.join(name), "hello").unwrap();
@@ -177,7 +206,7 @@ esac
             .any(|arg| Path::new(arg) == dist.join(format!("{name}.sha256"))));
     }
 
-    verify_sandbox_publication(tools, &dist, &upload, write_asset, run);
+    verify_sandbox_publication(tools, &dist, &upload, write_asset, run, command);
 }
 
 #[cfg(unix)]
@@ -187,6 +216,7 @@ fn verify_sandbox_publication(
     upload: &std::path::Path,
     write_asset: impl Fn(&str),
     run: impl Fn(bool, bool) -> std::process::Output,
+    command: impl Fn(&str, bool, bool) -> std::process::Output,
 ) {
     use sha2::{Digest, Sha256};
     use std::{fs, path::Path};
@@ -271,27 +301,65 @@ fn verify_sandbox_publication(
     };
     let state = tools.join("state.json");
     let partial = metadata(true, &assets[..1]);
-    let complete = metadata(false, &assets);
+    let draft = metadata(true, &assets);
     fs::write(&state, &partial).unwrap();
-    fs::write(tools.join("draft.json"), metadata(true, &assets)).unwrap();
-    fs::write(tools.join("public.json"), &complete).unwrap();
+    fs::write(tools.join("draft.json"), &draft).unwrap();
+    let changed = partial.replace("sha256:", "sha256:changed");
+    fs::write(&state, &changed).unwrap();
+    assert!(!run(true, false).status.success());
+    assert!(!upload.exists());
+    assert_eq!(fs::read_to_string(&state).unwrap(), changed);
+    fs::write(&state, &partial).unwrap();
+
     let interrupted = run(true, true);
     assert!(!interrupted.status.success());
     assert_eq!(fs::read_to_string(&state).unwrap(), partial);
 
     let resumed = run(true, false);
     assert!(resumed.status.success(), "{resumed:?}");
-    assert_eq!(fs::read_to_string(&state).unwrap(), complete);
+    assert_eq!(fs::read_to_string(&state).unwrap(), draft);
     let args = fs::read_to_string(upload).unwrap();
     let already_uploaded = assets[0].split('"').nth(3).unwrap();
     assert!(!args
         .lines()
         .any(|arg| Path::new(arg) == dist.join(already_uploaded)));
 
+    let promotion = tools.join("promotion.log");
+    assert!(!promotion.exists());
+    let mut signed_assets = assets;
+    for name in ["operator-release.json", "operator-release.json.sig"] {
+        fs::write(tools.join(name), "hello").unwrap();
+        signed_assets.push(format!(
+            r#"{{"name":"{name}","digest":"sha256:{digest}","state":"uploaded"}}"#
+        ));
+    }
+    fs::write(tools.join("signed.json"), metadata(true, &signed_assets)).unwrap();
+    let complete = metadata(false, &signed_assets);
+    fs::write(tools.join("public.json"), &complete).unwrap();
+
     fs::remove_file(upload).unwrap();
-    let idempotent = run(true, true);
+    let invalid_signature = command("--publish-sandbox", false, true);
+    assert!(!invalid_signature.status.success());
+    assert!(!upload.exists());
+    assert!(!promotion.exists());
+    assert_eq!(fs::read_to_string(&state).unwrap(), draft);
+
+    let failed_upload = command("--publish-sandbox", true, false);
+    assert!(!failed_upload.status.success());
+    assert!(!promotion.exists());
+    assert_eq!(fs::read_to_string(&state).unwrap(), draft);
+
+    let published = command("--publish-sandbox", false, false);
+    assert!(published.status.success(), "{published:?}");
+    assert_eq!(fs::read_to_string(&state).unwrap(), complete);
+    let promoted = fs::read_to_string(&promotion).unwrap();
+    assert_eq!(promoted.matches("--draft=false").count(), 1);
+
+    fs::remove_file(upload).unwrap();
+    let idempotent = command("--publish-sandbox", true, false);
     assert!(idempotent.status.success(), "{idempotent:?}");
     assert!(!upload.exists());
+    assert_eq!(fs::read_to_string(promotion).unwrap(), promoted);
 
     verify_preset_publication(tools, dist, upload, run);
 }

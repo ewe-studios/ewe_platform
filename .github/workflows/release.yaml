@@ -728,20 +728,15 @@ jobs:
           git fetch --no-tags --filter=blob:none --unshallow origin master
           git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD
 
-      - name: Upload to the release
+      - name: Upload platform release binaries
+        if: "!startsWith(github.ref, 'refs/tags/agent_sandbox-v')"
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
         shell: bash
-        run: |
-          publication=()
-          if [[ "$TAG" == agent_sandbox-v* ]]; then
-            publication+=(--publish-sandbox)
-          fi
-          cargo run --locked --profile uat -p foundation_ci -- attach-binaries \
-            --tag "$TAG" "${publication[@]}"
+        run: cargo run --locked --profile uat -p foundation_ci -- attach-binaries --tag "$GITHUB_REF_NAME"
 
       - name: Install OpenSSL 3.5
+        if: startsWith(github.ref, 'refs/tags/agent_sandbox-v')
         shell: bash
         run: |
           set -euo pipefail
@@ -763,13 +758,16 @@ jobs:
           printf '%s\n' "$prefix/bin" >> "$GITHUB_PATH"
 
       - name: Test the release signing script
+        if: startsWith(github.ref, 'refs/tags/agent_sandbox-v')
         shell: bash
         run: python3 ci/test_sign_release.py
 
       - name: Install 1Password CLI
+        if: startsWith(github.ref, 'refs/tags/agent_sandbox-v')
         uses: 1password/install-cli-action@v4.1.0
 
-      - name: Sign the release manifest
+      - name: Stage, sign, and publish the sandbox release
+        if: startsWith(github.ref, 'refs/tags/agent_sandbox-v')
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -785,8 +783,25 @@ jobs:
             printf '::error::The RELEASE_SIGNING_KEY_OP_REF repository variable is not set. The release is not signed.\n'
             exit 1
           fi
+          ci=(cargo run --locked --profile uat -p foundation_ci -- attach-binaries --tag "$GITHUB_REF_NAME")
+          "${ci[@]}" --stage-sandbox
+
+          envelope=$(mktemp -d "$RUNNER_TEMP/sandbox-envelope.XXXXXXXX")
+          trap 'rm -rf "$envelope"' EXIT
+          gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' > "$envelope/remote-assets"
+          for asset in operator-release.json operator-release.json.sig; do
+            if grep -Fxq "$asset" "$envelope/remote-assets"; then
+              gh release download "$GITHUB_REF_NAME" --pattern "$asset" --dir "$envelope"
+            fi
+          done
+
+          assets=()
+          for file in dist/*; do
+            if [[ -f "$file" ]]; then assets+=("${file##*/}"); fi
+          done
+          inventory=$(IFS=,; printf '%s' "${assets[*]}")
           bash scripts/sandbox/sign-release.sh \
-            --tag "$GITHUB_REF_NAME" \
-            --assets-dir dist \
+            --tag "$GITHUB_REF_NAME" --assets-dir dist --assets "$inventory" \
             --key-ref "$RELEASE_SIGNING_KEY_OP_REF" \
-            --upload
+            --manifest "$envelope/operator-release.json" --resume
+          "${ci[@]}" --publish-sandbox --manifest "$envelope/operator-release.json"

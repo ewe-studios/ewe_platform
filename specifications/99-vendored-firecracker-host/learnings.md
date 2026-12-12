@@ -478,3 +478,12 @@ The single-key test passes because the default behavior stays the same.
 Two of the four key tests fail there: the missing-key test and the wrong-key-type
 test. The adjacent-key and override tests pass because the default key path was
 already adjacent.
+
+### Keep the release draft through signature verification
+
+The attachment command previously made the release public before the signing step.
+A later signing failure could leave the installer without a verified manifest.
+Draft staging and public promotion now use separate commands.
+A retry verifies an existing signature against the rebuilt manifest.
+This works when the signature upload succeeds before the manifest upload.
+See [issue #2102](https://github.com/ewe-studios/ewe_platform/issues/2102).

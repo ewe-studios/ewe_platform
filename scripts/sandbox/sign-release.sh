@@ -44,6 +44,7 @@ Options:
   --max-manifest-bytes N    Largest accepted manifest. Default: 1048576.
   --upload                  Upload the manifest and the signature with
                             `gh release upload`.
+  --resume                  Reuse a matching draft manifest or signature.
   --verify-only             Verify an existing manifest and signature.
                             The script signs nothing.
   --help, -h                Show this help.
@@ -67,6 +68,7 @@ public_key="$repo_root/scripts/sandbox/release-key.pub"
 manifest=operator-release.json
 upload=no
 verify_only=no
+resume=no
 max_asset_bytes=268435456
 max_manifest_bytes=1048576
 
@@ -91,6 +93,7 @@ while [ "$#" -gt 0 ]; do
         --max-manifest-bytes) require_value "$@"; max_manifest_bytes=$2; shift 2 ;;
         --upload) upload=yes; shift ;;
         --verify-only) verify_only=yes; shift ;;
+        --resume) resume=yes; shift ;;
         --help|-h) usage; exit 0 ;;
         *) printf 'sign-release: unknown option: %s\n' "$1" >&2; usage >&2; exit 2 ;;
     esac
@@ -338,6 +341,26 @@ verify_signature() {
         die "the signature did not verify with the public key; refusing to continue"
     fi
 }
+
+if [ "$resume" = yes ]; then
+    [ "$verify_only" = no ] && [ "$upload" = no ] ||
+        die "--resume cannot be combined with --verify-only or --upload"
+    for existing in "$manifest" "$sig_path"; do
+        [ ! -L "$existing" ] || die "draft release file is a symbolic link: $existing"
+        [ ! -e "$existing" ] || [ -f "$existing" ] ||
+            die "draft release file is not a regular file: $existing"
+    done
+    if [ -f "$manifest" ] && ! cmp -s "$manifest" "$manifest_tmp"; then
+        die "the draft manifest does not match the current assets"
+    fi
+    if [ -f "$sig_path" ]; then
+        verify_signature "$manifest_tmp" "$sig_path"
+        if [ ! -f "$manifest" ]; then
+            mv "$manifest_tmp" "$manifest"
+        fi
+        exit 0
+    fi
+fi
 
 if [ "$verify_only" = yes ]; then
     [ -f "$manifest" ] || die "manifest not found: $manifest"
