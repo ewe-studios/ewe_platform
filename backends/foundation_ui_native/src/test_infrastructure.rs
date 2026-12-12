@@ -38,8 +38,11 @@ use foundation_netio::{
     shared::http::{is_valid_header_value, HttpClientError, SimpleOutgoingResponse},
     PreparedRequestBuilder,
 };
-use foundation_ui_http::live_stream::StreamHandler;
-use foundation_ui_wire::{writer::WriterConfig, WireLimits};
+use foundation_ui_http::{
+    live_stream::StreamHandler, ActionRegistryRouteHandler, FrameBody, Response, ViewError,
+};
+use foundation_ui_runtime::action::ActionRegistry;
+use foundation_ui_wire::{writer::WriterConfig, StreamFrameWriter, WireLimits};
 use foundation_wasm_ui::server::{BacklogConfig, LiveChannel, LiveError};
 use futures_lite::StreamExt;
 use serde::{Deserialize, Serialize};
@@ -641,6 +644,45 @@ impl ServerStub {
                 respond: Arc::new(respond),
                 release: hold.then(|| self.initial_release.clone()),
             },
+        )
+    }
+
+    /// Serve a Foundation action registry at `/action`.
+    ///
+    /// # Errors
+    /// Returns an error if the route is invalid or the stub stopped.
+    pub fn register_actions(&self, registry: ActionRegistry) -> Result<(), StubError> {
+        self.ensure_open()?;
+        let handler = ActionRegistryRouteHandler::new(registry);
+        self.register_view(
+            SimpleMethod::POST,
+            "/action",
+            move |ctx, request| {
+                let handler = handler.clone();
+                async move {
+                    let response = handler.respond(&ctx, request).await?;
+                    let frame = match response {
+                        Response::Frame(FrameBody::Stream(frame))
+                        | Response::Frame(FrameBody::Encoded(frame)) => frame,
+                        _ => {
+                            return Err(ViewError::Render("Expected an action frame".into()));
+                        }
+                    };
+                    let mut bytes = Vec::new();
+                    StreamFrameWriter::length_prefixed(&mut bytes)
+                        .write_frame(&frame)
+                        .map_err(ViewError::Write)?;
+                    Ok::<_, ViewError>(SimpleResponse::new(
+                        Status::OK,
+                        SimpleHeaders::from([(
+                            SimpleHeader::CONTENT_TYPE,
+                            vec!["application/primal-frame".to_owned()],
+                        )]),
+                        Arc::from(bytes),
+                    ))
+                }
+            },
+            false,
         )
     }
 

@@ -29,7 +29,8 @@ fn new_client(env: &Env, name: &str) -> (OAuthClient, String) {
         vec!["openid".into()],
         false,
         &env.storage.ctx,
-    );
+    )
+    .expect("create client");
     let query_store = Arc::clone(&env.storage.query_store);
     let stored = client.clone();
     async move { storage::store_oauth_client(query_store.as_ref(), &stored).await }

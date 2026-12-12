@@ -495,6 +495,11 @@ fn queued_reset_wakes_a_driver_parked_on_readiness() {
         !parked.is_ready(None),
         "an idle server must be parked, not runnable"
     );
+    assert!(
+        parked.deadline().is_some(),
+        "a parked driver with a live connection must keep the QUIC timer as a \
+         deadline child, so loss detection and idle timeout still fire"
+    );
 
     // Queue a reset. Before the fix this left the driver parked: the RESET_STREAM
     // was queued but nothing woke the driver, so it was never transmitted.

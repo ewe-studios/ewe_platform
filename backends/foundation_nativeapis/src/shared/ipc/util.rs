@@ -1,8 +1,11 @@
 /// Utility types for the IPC bus.
 use std::ops::{Bound, RangeBounds};
 
+use foundation_core::env::EntropySource;
 use foundation_core::type_uuid::Bytes;
 use serde::{Deserialize, Serialize};
+
+use super::Error;
 
 /// 4-byte alignment utility for wire format padding.
 pub trait Align4 {
@@ -36,16 +39,16 @@ impl Align4 for u32 {
 pub struct EndpointID(Bytes);
 
 impl EndpointID {
-    /// Create a new random endpoint id.
-    #[must_use]
-    pub fn new() -> Self {
-        Self(uuid::Uuid::new_v4().into_bytes())
-    }
-}
-
-impl Default for EndpointID {
-    fn default() -> Self {
-        Self::new()
+    /// Create a new random endpoint id from the injected entropy source.
+    ///
+    /// # Errors
+    /// Returns [`Error::Entropy`] when the entropy source fails.
+    pub fn new(entropy: &dyn EntropySource) -> Result<Self, Error> {
+        let mut bytes = [0u8; 16];
+        entropy
+            .fill(&mut bytes)
+            .map_err(|error| Error::Entropy(error.to_string()))?;
+        Ok(Self(bytes))
     }
 }
 

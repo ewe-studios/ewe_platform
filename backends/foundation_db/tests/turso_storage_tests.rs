@@ -6,12 +6,24 @@
 // (the depth is in the external `turso` dependency).
 #![recursion_limit = "256"]
 
+use foundation_context::env::{EntropySource as _, SeededEntropy};
 use foundation_core::valtron::valtron_test;
 use foundation_db::{DataValue, EncryptionKey, KeyValueStore, QueryStore, SqlRow, TursoStorage};
 use tempfile::TempDir;
 
+fn host_ctx() -> foundation_context::Ctx {
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(foundation_core::env::simulated(&ctx, 7).expect("seeded env"));
+    ctx
+}
+
+fn key(seed: u64) -> EncryptionKey {
+    let entropy = SeededEntropy::new(seed);
+    EncryptionKey::from_entropy(|bytes| entropy.fill(bytes)).expect("seeded entropy never fails")
+}
+
 async fn open(url: &str, key: Option<EncryptionKey>) -> TursoStorage {
-    TursoStorage::with_encryption(url, key, foundation_context::Ctx::host())
+    TursoStorage::with_encryption(url, key, host_ctx())
         .await
         .unwrap()
 }
@@ -65,7 +77,7 @@ async fn test_turso_storage_encryption() {
     let db_path = temp_dir.path().join("test.db");
     let url = db_path.to_str().unwrap();
 
-    let key = EncryptionKey::generate();
+    let key = key(1);
     let storage = open(url, Some(key.clone())).await;
     init_schema(&storage).await;
 
@@ -103,7 +115,7 @@ async fn test_turso_storage_encryption_wrong_key() {
     let db_path = temp_dir.path().join("test.db");
     let url = db_path.to_str().unwrap();
 
-    let key1 = EncryptionKey::generate();
+    let key1 = key(1);
     let storage1 = open(url, Some(key1.clone())).await;
     init_schema(&storage1).await;
 
@@ -113,7 +125,7 @@ async fn test_turso_storage_encryption_wrong_key() {
         .await
         .unwrap();
 
-    let key2 = EncryptionKey::generate();
+    let key2 = key(2);
     let storage2 = open(url, Some(key2.clone())).await;
 
     let result = storage2.get::<String>("secret_key").await;

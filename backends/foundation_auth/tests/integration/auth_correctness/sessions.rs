@@ -117,7 +117,9 @@ fn config() -> IdpConfig {
 }
 
 fn test_clock() -> Ctx {
-    Ctx::fixed(Arc::new(MonotonicClock::new()))
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
+    ctx
 }
 
 fn memory_storage(ctx: Ctx) -> Arc<HandlerStorage<MemoryStorage>> {
@@ -137,6 +139,8 @@ fn register_routes_share_one_session_store() {
     let storage = memory_storage(test_clock());
     let mut app: HttpApp<Arc<dyn Serve>> = HttpApp::new_serve();
     app.ctx.store(config);
+    app.ctx
+        .store(foundation_testing::dst::simulated_env(&app.ctx, 1));
     app.ctx.store(storage);
     IdpServer::<MemoryStorage>::register_routes(&mut app, "/idp");
     IdpServer::<MemoryStorage>::register_dev_routes(&mut app);

@@ -42,6 +42,9 @@ pub enum Error {
     #[display("permission denied")]
     PermissionDenied,
 
+    #[display("entropy error: {_0}")]
+    Entropy(#[error(not(source))] String),
+
     #[display("unknown error")]
     Unknown,
 }

@@ -50,11 +50,11 @@ test("shared nodes, text, properties, action bindings and signed state", () => {
   assert.deepEqual([...base64urlDecode(el.getAttribute("primal::state"))],bytes);
   assert.deepEqual(reports.map(r=>r.code),["BadFrame","BadFrame","UnknownNode"]);
 });
-test("search binds each edit and ordinary text keeps its change event", () => {
+test("search and text inputs bind each keyboard edit", () => {
   const {apply, registry} = setup();
   for (const [id, kind, event] of [
     [42, wire.NodeKind.SEARCH_INPUT, "input"],
-    [43, wire.NodeKind.TEXT_INPUT, "change"],
+    [43, wire.NodeKind.TEXT_INPUT, "input"],
   ]) {
     apply(operation("CreateNode", id, kind), operation("BindAction", id, wire.EventId.CHANGE, "host:edit"));
     assert.equal(registry.get(id).getAttribute("primal:on" + event), "host:edit");
@@ -573,4 +573,26 @@ test("DrawingSurface registers its final name and releases the native target on 
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(reports,[]);
   assert.deepEqual(events,[["attach","preview",40,60],["resize",0,60],["disconnect"],["remove"]]);
+});
+
+test("a named form gives its submit button the one sibling field", async () => {
+  const {sheetSubmitField} = await import("../../runtimes/foundation-ui-frames.js");
+  const input = {
+    tagName: "INPUT", disabled: false, hidden: false, value: "Sam",
+    hasAttribute: key => key === "primal:onsubmit",
+  };
+  const form = {
+    children: [],
+    hasAttribute: key => key === "id",
+    classList: {contains: () => false},
+    parentElement: null,
+  };
+  const button = {
+    tagName: "BUTTON",
+    classList: {contains: name => name === "ewe-submit-button"},
+    parentElement: form,
+    closest: () => null,
+  };
+  form.children = [input, button];
+  assert.equal(sheetSubmitField(button), input);
 });

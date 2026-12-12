@@ -9,6 +9,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.alpha
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -166,10 +167,9 @@ private fun RenderNode(
         } else 0.7f
         m = m.alpha(opacity)
     }
-    appearance.background?.let { color ->
-        val shape = appearance.radius?.let { RoundedCornerShape(it.dp) } ?: RectangleShape
-        m = m.background(color, shape)
-    }
+    val shape = appearance.radius?.let { RoundedCornerShape(it.dp) } ?: RectangleShape
+    appearance.background?.let { color -> m = m.background(color, shape) }
+    appearance.border?.let { color -> m = m.border(2.dp, color, shape) }
     m = when (record.kind) {
         NodeKind.INSET_LIST -> m.fillMaxWidth()
         NodeKind.SEGMENTED_CONTROL -> m.selectableGroup()
@@ -222,7 +222,7 @@ private fun RenderNode(
                                 "End" -> Alignment.Bottom
                                 else -> Alignment.Top
                             },
-                        ) { children() }
+                        ) { NamedForm(record) { children() } }
                     }
                     else if (record.children.lastOrNull()?.let(store::record)?.kind == NodeKind.BOTTOM_SHEET) {
                         val sheetId = record.children.last()
@@ -249,7 +249,7 @@ private fun RenderNode(
                                     else -> Alignment.Start
                                 },
                         ) {
-                            children()
+                            NamedForm(record) { children() }
                         }
                 }
                 NodeKind.TEXT -> ControlText(record, m, appearance, MaterialTheme.typography.bodyMedium,
@@ -289,8 +289,11 @@ private fun RenderNode(
                 }
                 NodeKind.SEARCH_INPUT -> SearchInput(record, bridge, m, enabled)
                 NodeKind.TEXT_INPUT -> {
+                    val name = record.props[PropId.ID]?.label
                     val serverValue = record.props[PropId.VALUE]?.label.orEmpty()
-                    var value by remember(record, serverValue) { mutableStateOf(serverValue) }
+                    var value by remember(record, serverValue) {
+                        mutableStateOf(formInputs?.draft(name) ?: serverValue)
+                    }
                     DisposableEffect(formInputs, record, serverValue) {
                         formInputs?.fields?.set(record) { value }
                         onDispose { formInputs?.fields?.remove(record) }
@@ -299,6 +302,7 @@ private fun RenderNode(
                         value,
                         {
                             value = it
+                            formInputs?.setDraft(name, it)
                             bridge.send(EventId.CHANGE, id, it)
                         },
                         m,

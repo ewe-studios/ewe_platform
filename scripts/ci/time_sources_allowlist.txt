@@ -20,7 +20,4 @@ backends/foundation_core/src/valtron/ctx.rs  # SimulatedClock: base Instant, an 
 backends/foundation_ai_agentrpc/src/core/registry/local.rs  # process shutdown grace reads real time at the host boundary
 # The rustdoc wrapper is a stand-alone process. Its lock timeout is wall time.
 backends/foundation_ci/src/rustdoc_lock.rs  # rustdoc wrapper process lock timeout
-# The Linux window inspection poll polls a real window for a real process.
-# It is a host boundary and has no `Ctx`.
-backends/foundation_gpui/src/inspection/linux.rs  # Linux window inspection poll: host boundary
 

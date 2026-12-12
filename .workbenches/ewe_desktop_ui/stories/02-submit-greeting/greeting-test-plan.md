@@ -1,6 +1,16 @@
 # Greeting form implementation plan
 
-Status. Awaiting owner approval.
+Status. Approved by the owner on 2026-12-12.
+
+The owner instruction approves this plan and its design:
+
+> spawn a worker to go finish the acceptance test, hello shows the right approach now, update the relevant ewe_ui skills as well and lets have a worker complete that part
+
+Implementation follows the Hello acceptance pattern.
+One Cargo target has the desktop, web, iOS, and Android host modules.
+The desktop and web cases run on this machine.
+The iPhone simulator and Android emulator cases need their prepared fixtures.
+The Dark Tower cases need a Windows and Linux desktop host.
 
 [Submit a greeting](STORY.md) defines the outcome.
 [Validate and submit a greeting](features/01-validate-and-submit-a-greeting.md) defines the four scenarios.

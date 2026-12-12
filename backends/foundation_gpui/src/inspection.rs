@@ -25,6 +25,19 @@ pub enum ElementRole {
     Text,
     /// An image with an accessible name.
     Image,
+    /// An editable text field.
+    TextField,
+    /// A push button.
+    Button,
+}
+
+/// Compare a sampled border pixel with any of the accepted colors.
+#[derive(Clone, Debug, Serialize)]
+pub struct BorderSample {
+    /// Accepted colors as red, green, and blue channels.
+    pub colors: Vec<[u8; 3]>,
+    /// Maximum difference in any color channel.
+    pub tolerance: u8,
 }
 
 /// Find an element by its application-defined identifier and role.
@@ -36,15 +49,9 @@ pub struct ElementSelector {
     pub role: ElementRole,
     /// Require the accessibility service to report nonempty bounds.
     pub require_bounds: bool,
-}
-
-/// Wait for a required element to show different text.
-#[derive(Debug, Serialize)]
-pub struct TextChange {
-    /// The identifier of the required element.
-    pub id: String,
-    /// The text seen in the preceding observation.
-    pub previous: String,
+    /// Require this color at the left edge of the element.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub border: Option<BorderSample>,
 }
 
 /// One input action before an observation.
@@ -61,6 +68,15 @@ pub enum WindowStep {
         /// The text to type.
         text: String,
     },
+}
+
+/// Wait for a required element to show different text.
+#[derive(Debug, Serialize)]
+pub struct TextChange {
+    /// The identifier of the required element.
+    pub id: String,
+    /// The text seen in the preceding observation.
+    pub previous: String,
 }
 
 /// Compare one captured pixel with any of the accepted colors.
@@ -132,6 +148,9 @@ pub struct ElementObservation {
     pub text: String,
     /// Bounds when available.
     pub bounds: Option<ElementBounds>,
+    /// The sampled left-edge border color when requested.
+    #[serde(default)]
+    pub border: Option<[u8; 3]>,
 }
 
 /// Measurements from one native window.

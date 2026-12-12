@@ -4,11 +4,7 @@
 //! Output format: `nonce (12 bytes) || ciphertext || tag (16 bytes)`.
 //! Decrypted plaintext is returned as [`SecureBytes`] (zeroed on drop).
 //!
-//! Use [`encrypt_with_nonce`] when a host provides the random source.
-//! A native host can seed its generator from operating system entropy.
-//! On WebAssembly, the `wasm-bindgen` backend calls Web Crypto.
-//! The `host-abi` backend uses the embedding runtime's `host_fill_random` import.
-//! Both report a missing entropy source through [`crate::entropy::fill`].
+//! Use [`encrypt_with_nonce`] with a nonce from the host's entropy source.
 //! A fixed nonce is suitable for a test vector. Real encryption requires a unique nonce per key.
 
 use chacha20poly1305::{
@@ -16,21 +12,10 @@ use chacha20poly1305::{
     ChaCha20Poly1305, Nonce,
 };
 
-use super::key::{generate_nonce, EncryptionKey, SecureBytes};
+use super::key::{EncryptionKey, SecureBytes};
 
 /// 256-bit key for ChaCha20-Poly1305.
 pub type ChaChaKey = EncryptionKey<32>;
-
-/// Encrypt `plaintext` with ChaCha20-Poly1305.
-///
-/// Returns `nonce (12 bytes) || ciphertext || tag (16 bytes)`.
-///
-/// # Errors
-///
-/// Returns an error string if cipher initialization or encryption fails.
-pub fn encrypt(key: &ChaChaKey, plaintext: &[u8]) -> Result<Vec<u8>, String> {
-    encrypt_with_nonce(key, generate_nonce(), plaintext)
-}
 
 /// Encrypts a message with a caller-supplied nonce.
 /// Use a unique nonce for each encryption with the same key.

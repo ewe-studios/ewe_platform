@@ -32,6 +32,101 @@ impl Display {
         })
     }
 
+    /// Bring the selected native window to the foreground.
+    pub async fn focus(self, id: u64, timeout: Duration) -> io::Result<()> {
+        let id = id.to_string();
+        match self {
+            Self::X11 => {
+                tool(
+                    "xdotool",
+                    ["windowactivate", "--sync", id.as_str()],
+                    timeout,
+                )
+                .await?;
+            }
+            Self::Sway => {
+                let selector = format!("[con_id={id}]");
+                tool("swaymsg", [selector.as_str(), "focus"], timeout).await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Click one point relative to the selected window with the primary mouse button.
+    pub async fn click(
+        self,
+        id: u64,
+        origin: Option<(f64, f64)>,
+        x: f64,
+        y: f64,
+        timeout: Duration,
+    ) -> io::Result<()> {
+        let id = id.to_string();
+        let x_relative = (x.round() as i64).to_string();
+        let y_relative = (y.round() as i64).to_string();
+        match self {
+            Self::X11 => {
+                tool(
+                    "xdotool",
+                    [
+                        "mousemove",
+                        "--window",
+                        id.as_str(),
+                        x_relative.as_str(),
+                        y_relative.as_str(),
+                        "click",
+                        "1",
+                    ],
+                    timeout,
+                )
+                .await?;
+            }
+            Self::Sway => {
+                let (origin_x, origin_y) = origin
+                    .ok_or_else(|| io::Error::other("The Sway window has no screen origin"))?;
+                let x = (origin_x + x).round().to_string();
+                let y = (origin_y + y).round().to_string();
+                tool(
+                    "swaymsg",
+                    ["seat", "-", "cursor", "set", x.as_str(), y.as_str()],
+                    timeout,
+                )
+                .await?;
+                tool(
+                    "swaymsg",
+                    ["seat", "-", "cursor", "press", "button1"],
+                    timeout,
+                )
+                .await?;
+                tool(
+                    "swaymsg",
+                    ["seat", "-", "cursor", "release", "button1"],
+                    timeout,
+                )
+                .await?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Type text through the host keyboard interface.
+    pub async fn type_text(self, text: &str, timeout: Duration) -> io::Result<()> {
+        match self {
+            Self::X11 => {
+                tool(
+                    "xdotool",
+                    ["type", "--delay", "20", "--clearmodifiers", "--", text],
+                    timeout,
+                )
+                .await?;
+            }
+            Self::Sway => {
+                tool("wtype", ["-s", "400", "-d", "20", "--", text], timeout).await?;
+            }
+        }
+        Ok(())
+    }
+
     pub async fn windows(self, pid: u32, command_timeout: Duration) -> io::Result<Vec<Window>> {
         match self {
             Self::X11 => x11_windows(pid, command_timeout).await,
@@ -45,6 +140,13 @@ impl Display {
 }
 
 impl Window {
+    /// The top-left screen position when the display service reports it.
+    pub fn origin(&self) -> Option<(f64, f64)> {
+        let (coordinates, _) = self.region.as_deref()?.split_once(' ')?;
+        let (x, y) = coordinates.split_once(',')?;
+        Some((x.parse().ok()?, y.parse().ok()?))
+    }
+
     pub async fn capture(&self, command_timeout: Duration) -> io::Result<Vec<u8>> {
         if let Some(region) = &self.region {
             tool("grim", ["-g", region.as_str(), "-"], command_timeout).await

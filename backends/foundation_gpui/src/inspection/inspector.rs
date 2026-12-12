@@ -13,6 +13,8 @@ use super::{
     process::DesktopApplication, DesktopError, ElementBounds, ElementSelector, PixelSample,
     WindowObservation, WindowRequest, WindowStep,
 };
+#[cfg(target_os = "linux")]
+use foundation_context::Ctx;
 
 /// Measurements from a captured native window.
 #[derive(Clone, Debug)]
@@ -80,10 +82,15 @@ impl WindowInspector {
         }
         #[cfg(target_os = "linux")]
         {
+            // The test host is the one place that builds the real context. The
+            // window poll below is a host boundary.
+            let ctx = Ctx::host();
+            ctx.assert_minimum();
             linux::observe(
                 self.application.id(),
                 &request,
                 LinuxInspectionTiming::default(),
+                &ctx,
             )
             .await
             .map_err(DesktopError::Linux)

@@ -13247,37 +13247,65 @@
             bubbles: true
         });
     }
+    function namedForm(node) {
+        const sheet = node?.closest?.(".ewe-bottom-sheet");
+        if (sheet) return sheet;
+        let parent = node?.parentElement ?? null;
+        while(parent){
+            if (parent.classList?.contains?.("ewe-bottom-sheet") || parent.hasAttribute?.("id")) return parent;
+            parent = parent.parentElement;
+        }
+        return null;
+    }
     function sheetSubmitField(button) {
-        if (!button.classList?.contains("ewe-submit-button") || !button.closest?.(".ewe-bottom-sheet")) return null;
+        if (!button.classList?.contains("ewe-submit-button") || !namedForm(button)) return null;
         const fields = Array.from(button.parentElement.children).filter((node)=>node.tagName === "INPUT" && !node.disabled && !node.hidden && node.hasAttribute("primal:onsubmit"));
         return fields.length === 1 ? fields[0] : null;
     }
+    function submitInput(input) {
+        if (!input || input.disabled) return;
+        const EventType = input.ownerDocument.defaultView.Event;
+        input.dispatchEvent(new EventType("submit", {
+            cancelable: true
+        }));
+    }
     function wireBottomSheet(sheet, options) {
-        function submit(input) {
-            if (input && !input.disabled) {
-                const EventType = sheet.ownerDocument.defaultView.Event;
-                input.dispatchEvent(new EventType("submit", {
-                    cancelable: true
-                }));
-            }
-        }
         sheet.addEventListener("keydown", (event)=>{
             const input = event.target;
             if (event.key !== "Enter" || event.isComposing || input.closest(".ewe-bottom-sheet") !== sheet) return;
             if (input.tagName !== "INPUT" || !input.hasAttribute("primal:onsubmit")) return;
             event.preventDefault();
-            if (!event.repeat) submit(input);
+            if (!event.repeat) submitInput(input);
         }, options);
         sheet.addEventListener("click", (event)=>{
             const button = event.target.closest?.('button.ewe-submit-button');
             if (!button || button.closest(".ewe-bottom-sheet") !== sheet || button.hasAttribute("primal:onclick")) return;
-            submit(sheetSubmitField(button));
+            submitInput(sheetSubmitField(button));
         }, options);
+    }
+    function installNamedFormWiring(doc) {
+        if (!doc?.addEventListener || doc.__eweNamedFormWiring) return;
+        doc.__eweNamedFormWiring = true;
+        doc.addEventListener("keydown", (event)=>{
+            const input = event.target;
+            if (event.key !== "Enter" || event.isComposing) return;
+            if (input.tagName !== "INPUT" || !input.hasAttribute("primal:onsubmit")) return;
+            if (input.closest(".ewe-bottom-sheet") || !namedForm(input)) return;
+            event.preventDefault();
+            if (!event.repeat) submitInput(input);
+        });
+        doc.addEventListener("click", (event)=>{
+            const button = event.target.closest?.('button.ewe-submit-button');
+            if (!button || button.hasAttribute("primal:onclick") || button.closest(".ewe-bottom-sheet")) return;
+            if (!namedForm(button)) return;
+            submitInput(sheetSubmitField(button));
+        });
     }
     class FrameApplicator {
         constructor(deps){
             this.deps = deps;
             this.document = deps.document;
+            installNamedFormWiring(this.document);
             this.registry = deps.registry;
             this.elementListeners = new WeakMap();
             this.bindings = [];
@@ -13590,6 +13618,33 @@
         applyNested(reader, index) {
             for(let i = 0; i < reader.operationsLength(); i++)this.applyUnit(reader.operations(i), index);
         }
+        preserveNamedInput(target, replacement) {
+            if (target?.tagName !== "INPUT" || replacement?.tagName !== "INPUT") return false;
+            const name = target.getAttribute("id");
+            if (!name || name !== replacement.getAttribute("id")) return false;
+            for (const attribute of Array.from(replacement.attributes ?? [])){
+                if (attribute.name !== "value" && attribute.name !== "primal-id") target.setAttribute(attribute.name, attribute.value);
+            }
+            target.className = replacement.className;
+            for (const [prop, field] of [
+                [
+                    "disabled",
+                    "disabled"
+                ],
+                [
+                    "hidden",
+                    "hidden"
+                ],
+                [
+                    "checked",
+                    "checked"
+                ]
+            ]){
+                if (replacement[field] !== target[field]) target[prop] = replacement[field];
+            }
+            this.discard(replacement);
+            return true;
+        }
         discard(node) {
             if (this.layers.delete(node)) {
                 if (node.tagName === "DIALOG" && node.open) node.close();
@@ -13872,7 +13927,14 @@
                 target.remove();
                 return;
             }
-            if (kind === "Swap") this.discard(target);
+            if (kind === "Swap") {
+                this.applyNested(reader, index);
+                const replacement = this.node(reader.rootNode(), true);
+                if (this.preserveNamedInput(target, replacement)) return;
+                this.discard(target);
+                target.replaceWith(replacement);
+                return;
+            }
             this.applyNested(reader, index);
             const root = this.node(reader.rootNode(), true);
             switch(kind){
@@ -13984,8 +14046,11 @@
                 case "UnbindAction":
                     {
                         const el = this.node(m.nodeId);
-                        const liveSearch = m.event === mod.EventId.CHANGE && this.sharedKinds.get(el) === "SEARCH_INPUT";
-                        const event = liveSearch ? "input" : WEB_EVENTS[m.event];
+                        const liveEdit = m.event === mod.EventId.CHANGE && [
+                            "SEARCH_INPUT",
+                            "TEXT_INPUT"
+                        ].includes(this.sharedKinds.get(el));
+                        const event = liveEdit ? "input" : WEB_EVENTS[m.event];
                         if (!event) throw problem("UnknownOp");
                         const attr = "primal:on" + event;
                         const dispatcher = this.deps.dispatcher ?? this.deps.runtime?.dispatcher;

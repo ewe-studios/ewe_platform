@@ -43,6 +43,7 @@ use sha2::{Digest, Sha256};
 use url::Url;
 
 const ENDPOINT: &str = "https://alice.example/";
+const RESOURCE_ID: &str = "https://alice.example";
 const TEAM: &str = "https://ewe.cloudflareaccess.com";
 
 #[derive(Default)]
@@ -71,16 +72,22 @@ impl HttpClient for Authority {
                 SendSafeBody::Bytes(vec![]),
             ));
         }
-        let reply = match url.as_str() {
+        let (status, reply) = match url.as_str() {
             "https://alice.example/ewe-sandbox/personal/v1/session" => {
                 let authorization = request.headers.get(&SimpleHeader::AUTHORIZATION).unwrap();
                 assert!(authorization
                     .iter()
                     .any(|value| value == "Bearer oauth:first" || value == "Bearer oauth:second"));
                 if self.owner_session {
-                    r#"{"host":{"name":"personal","owner":"owner@example.test"},"signed_in_email":"owner@example.test","application":"stable-app","audience":"audience"}"#
+                    (
+                        Status::OK,
+                        r#"{"host":{"name":"personal","owner":"owner@example.test"},"signed_in_email":"owner@example.test","application":"stable-app","audience":"audience"}"#,
+                    )
                 } else {
-                    r#"{"host":{"name":"personal","owner":"owner@example.test"},"signed_in_email":"member@example.test","application":"stable-app","audience":"audience"}"#
+                    (
+                        Status::OK,
+                        r#"{"host":{"name":"personal","owner":"owner@example.test"},"signed_in_email":"member@example.test","application":"stable-app","audience":"audience"}"#,
+                    )
                 }
             }
             "https://alice.example/ewe-sandbox/personal/v1/grants" => {
@@ -93,14 +100,16 @@ impl HttpClient for Authority {
                 let grant: serde_json::Value =
                     serde_json::from_slice(&request_bytes(request).await?).unwrap();
                 assert_eq!(grant, serde_json::json!({"email":"new@example.test"}));
-                r#"{"email":"new@example.test"}"#
+                (Status::OK, r#"{"email":"new@example.test"}"#)
             }
-            "https://alice.example/.well-known/cloudflare-access-protected-resource/" => {
-                r#"{"resource":"https://alice.example","authorization_servers":["https://ewe.cloudflareaccess.com"]}"#
-            }
-            "https://ewe.cloudflareaccess.com/.well-known/oauth-authorization-server" => {
-                r#"{"issuer":"ewe.cloudflareaccess.com","authorization_endpoint":"https://ewe.cloudflareaccess.com/authorize","token_endpoint":"https://ewe.cloudflareaccess.com/token","registration_endpoint":"https://ewe.cloudflareaccess.com/register","response_types_supported":["code"],"grant_types_supported":["authorization_code","refresh_token"],"token_endpoint_auth_methods_supported":["none"],"code_challenge_methods_supported":["S256"]}"#
-            }
+            "https://alice.example/.well-known/cloudflare-access-protected-resource/" => (
+                Status::OK,
+                r#"{"resource":"https://alice.example","authorization_servers":["https://ewe.cloudflareaccess.com"]}"#,
+            ),
+            "https://ewe.cloudflareaccess.com/.well-known/oauth-authorization-server" => (
+                Status::OK,
+                r#"{"issuer":"ewe.cloudflareaccess.com","authorization_endpoint":"https://ewe.cloudflareaccess.com/authorize","token_endpoint":"https://ewe.cloudflareaccess.com/token","registration_endpoint":"https://ewe.cloudflareaccess.com/register","response_types_supported":["code"],"grant_types_supported":["authorization_code","refresh_token"],"token_endpoint_auth_methods_supported":["none"],"code_challenge_methods_supported":["S256"]}"#,
+            ),
             "https://ewe.cloudflareaccess.com/register" => {
                 let body = request_bytes(request).await?;
                 let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
@@ -111,13 +120,13 @@ impl HttpClient for Authority {
                     redirect.host_str(),
                     Some("client.example" | "127.0.0.1")
                 ));
-                r#"{"client_id":"test-client"}"#
+                (Status::OK, r#"{"client_id":"test-client"}"#)
             }
             "https://ewe.cloudflareaccess.com/token" => self.tokens(request).await?,
             _ => panic!("unexpected OAuth URL"),
         };
         Ok(SimpleResponse::new(
-            Status::OK,
+            status,
             headers,
             SendSafeBody::Bytes(reply.as_bytes().to_vec()),
         ))
@@ -151,12 +160,22 @@ async fn request_bytes(request: PreparedRequest) -> Result<Vec<u8>, HttpClientEr
 }
 
 impl Authority {
-    async fn tokens(&self, request: PreparedRequest) -> Result<&'static str, HttpClientError> {
+    async fn tokens(
+        &self,
+        request: PreparedRequest,
+    ) -> Result<(Status, &'static str), HttpClientError> {
         let body = request_bytes(request).await?;
         let form: std::collections::BTreeMap<_, _> = url::form_urlencoded::parse(&body).collect();
         assert_eq!(form["client_id"], "test-client");
         let grant = form["grant_type"].as_ref();
         self.writes.lock().unwrap().push(grant.to_owned());
+        // The mock refuses a token request that omits the exact resource.
+        if form.get("resource").map(|value| value.as_ref()) != Some(RESOURCE_ID) {
+            return Ok((
+                Status::BadRequest,
+                r#"{"error":"invalid_target","error_description":"No resource parameter found"}"#,
+            ));
+        }
         match grant {
             "authorization_code" => {
                 assert_eq!(form["code"], "one-time");
@@ -166,16 +185,19 @@ impl Authority {
                     self.challenge.lock().unwrap().as_deref(),
                     Some(actual.as_str())
                 );
-                Ok(
-                    r#"{"access_token":"oauth:first","token_type":"Bearer","refresh_token":"oauth:old-refresh","expires_in":900,"resource":"https://alice.example/"}"#,
-                )
+                Ok((
+                    Status::OK,
+                    r#"{"access_token":"oauth:first","token_type":"Bearer","refresh_token":"oauth:old-refresh","expires_in":900}"#,
+                ))
             }
-            "refresh_token" if form["refresh_token"] == "oauth:old-refresh" => Ok(
-                r#"{"access_token":"oauth:second","token_type":"Bearer","refresh_token":"oauth:rotated","expires_in":900,"resource":"https://alice.example/"}"#,
-            ),
-            "refresh_token" if form["refresh_token"] == "oauth:rotated" => Ok(
+            "refresh_token" if form["refresh_token"] == "oauth:old-refresh" => Ok((
+                Status::OK,
+                r#"{"access_token":"oauth:second","token_type":"Bearer","refresh_token":"oauth:rotated","expires_in":900}"#,
+            )),
+            "refresh_token" if form["refresh_token"] == "oauth:rotated" => Ok((
+                Status::OK,
                 r#"{"access_token":"oauth:wrong","token_type":"Bearer","expires_in":900,"resource":"https://other.example/"}"#,
-            ),
+            )),
             _ => panic!("unexpected grant"),
         }
     }
@@ -195,7 +217,7 @@ impl AccessBrowser for Browser {
         assert_eq!(authorize.origin().ascii_serialization(), TEAM);
         let fields: std::collections::BTreeMap<_, _> = authorize.query_pairs().collect();
         assert_eq!(fields["code_challenge_method"], "S256");
-        assert_eq!(fields["resource"], ENDPOINT);
+        assert_eq!(fields["resource"], RESOURCE_ID);
         *self.0.challenge.lock().unwrap() = Some(fields["code_challenge"].to_string());
         let mut redirect = request.redirect().clone();
         redirect.query_pairs_mut().append_pair("code", "one-time");

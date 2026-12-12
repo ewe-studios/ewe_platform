@@ -1032,7 +1032,9 @@ fn github_emails() -> Value {
 }
 
 fn test_ctx() -> Ctx {
-    Ctx::fixed(Arc::new(MonotonicClock::new()))
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
+    ctx
 }
 
 /// Store the provider and the app client on a fresh harness. The provider row

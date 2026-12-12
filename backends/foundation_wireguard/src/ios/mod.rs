@@ -226,7 +226,7 @@ pub extern "C" fn wg_node_generate_seed() -> *mut c_char {
     // A null pointer reports a failed CSPRNG read or an interior NUL in the
     // base64 text. Both cannot happen with valid input, but the C ABI has no
     // error channel.
-    match WgSeed::generate(SeedBits::Bits256) {
+    match WgSeed::generate(SeedBits::Bits256, &foundation_context::env::OsEntropy) {
         Ok(seed) => {
             CString::new(seed.to_base64url()).map_or(std::ptr::null_mut(), CString::into_raw)
         }

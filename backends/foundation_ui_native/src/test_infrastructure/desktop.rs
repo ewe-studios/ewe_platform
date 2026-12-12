@@ -3,8 +3,9 @@
 use std::process::{Command, ExitStatus};
 
 pub use foundation_gpui::inspection::{
-    DesktopError, ElementBounds, ElementObservation, ElementRole, ElementSelector, PixelSample,
-    TextChange, WindowCapture, WindowInspector, WindowObservation, WindowRequest, WindowStep,
+    BorderSample, DesktopError, ElementBounds, ElementObservation, ElementRole, ElementSelector,
+    PixelSample, TextChange, WindowCapture, WindowInspector, WindowObservation, WindowRequest,
+    WindowStep,
 };
 
 /// A supervised desktop process with its native observer.

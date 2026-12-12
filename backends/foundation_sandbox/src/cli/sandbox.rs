@@ -313,6 +313,9 @@ pub enum CreateTarget {
         /// Protect the deployment with Cloudflare Access.
         #[arg(long)]
         with_cf_access: bool,
+        /// Seconds to wait for the browser sign-in. The default is 180. The range is 1 to 3600.
+        #[arg(long, default_value_t = 180, value_parser = clap::value_parser!(u64).range(1..=3600))]
+        login_timeout: u64,
         /// Project root that contains the personal deployment plan.
         #[arg(long, default_value = ".")]
         project_root: PathBuf,
@@ -1913,6 +1916,7 @@ async fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i3
                 name,
                 email,
                 with_cf_access,
+                login_timeout,
                 project_root,
             }) => {
                 return super::personal_worker::create(
@@ -1920,6 +1924,7 @@ async fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i3
                     name,
                     email,
                     with_cf_access,
+                    login_timeout,
                     project_root,
                     limits,
                 )

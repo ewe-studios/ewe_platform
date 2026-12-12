@@ -43,6 +43,7 @@ impl TestIdpServer {
         let query_store: Arc<dyn QueryStore> = Arc::new(provider);
         let cache = MemoryStorage::new();
         let ctx: Ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+        ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
         let storage = Arc::new(HandlerStorage::new(query_store, cache, ctx.clone()));
 
         let config = IdpConfig::new("https://auth.example.com".into());
@@ -546,6 +547,7 @@ fn e2e_issuer_trailing_slash_normalized() {
     let query_store: Arc<dyn QueryStore> = Arc::new(provider);
     let cache = MemoryStorage::new();
     let ctx: Ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
     let storage = Arc::new(HandlerStorage::new(query_store, cache, ctx.clone()));
 
     let config = IdpConfig::new("https://auth.example.com/".into());

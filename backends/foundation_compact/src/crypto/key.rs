@@ -1,6 +1,5 @@
 //! Generic fixed-size encryption key with secure generation and zeroize-on-drop.
 
-use crate::entropy;
 use zeroize::Zeroizing;
 
 /// A securely generated encryption key of `N` bytes.
@@ -15,15 +14,18 @@ use zeroize::Zeroizing;
 pub struct EncryptionKey<const N: usize>(Zeroizing<[u8; N]>);
 
 impl<const N: usize> EncryptionKey<N> {
-    /// Generate a new random key from the platform entropy source.
+    /// Generate a new random key from an entropy source supplied by the caller.
     ///
-    /// # Panics
+    /// The caller passes the `fill` function of its injected entropy source.
+    /// The bytes stay in a zeroed buffer if `fill` fails.
     ///
-    /// Panics if the platform entropy source is unavailable.
-    #[must_use]
-    pub fn generate() -> Self {
-        let bytes = entropy::fill_new::<N>().expect("platform entropy source unavailable");
-        Self(Zeroizing::new(bytes))
+    /// # Errors
+    ///
+    /// Returns the error of `fill`.
+    pub fn from_entropy<E>(fill: impl FnOnce(&mut [u8]) -> Result<(), E>) -> Result<Self, E> {
+        let mut bytes = [0u8; N];
+        fill(&mut bytes)?;
+        Ok(Self(Zeroizing::new(bytes)))
     }
 
     /// Create a key from raw bytes. The input array is moved into a
@@ -71,22 +73,3 @@ pub type SecureBytes = Zeroizing<Vec<u8>>;
 /// A `String` that is zeroed on drop — use for passwords, tokens,
 /// or any sensitive text.
 pub type SecureString = Zeroizing<String>;
-
-/// Fill a buffer with random bytes from the platform entropy source.
-///
-/// # Errors
-///
-/// Returns the platform entropy error if the source is unavailable.
-pub fn fill_random(dest: &mut [u8]) -> Result<(), entropy::Error> {
-    entropy::fill(dest)
-}
-
-/// Generate a random nonce/IV of `N` bytes.
-///
-/// # Panics
-///
-/// Panics if the platform entropy source is unavailable.
-#[must_use]
-pub fn generate_nonce<const N: usize>() -> [u8; N] {
-    entropy::fill_new::<N>().expect("platform entropy source unavailable")
-}

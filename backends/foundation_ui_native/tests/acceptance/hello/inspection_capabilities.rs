@@ -135,6 +135,7 @@ fn text(name: &str, bounds: bool) -> ElementSelector {
         id: name.into(),
         role: ElementRole::Text,
         require_bounds: bounds,
+        border: None,
     }
 }
 
@@ -143,6 +144,7 @@ fn image(id: &str) -> ElementSelector {
         id: id.into(),
         role: ElementRole::Image,
         require_bounds: false,
+        border: None,
     }
 }
 

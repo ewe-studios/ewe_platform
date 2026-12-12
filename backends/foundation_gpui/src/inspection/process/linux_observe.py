@@ -123,6 +123,13 @@ def matches_pixels(png, samples):
     return True
 
 
+def single_color(png):
+    """Return whether every pixel in the image has the same color."""
+    with Image.open(BytesIO(png)) as image:
+        colors = image.convert("RGB").getcolors(maxcolors=2)
+    return colors is not None and len(colors) == 1
+
+
 def bounds(node):
     component = node.get_component_iface()
     if component is None:
@@ -219,6 +226,8 @@ def observe_window(pid, request, window):
     png = screenshot(window)
     if not matches_pixels(png, request["pixels"]):
         return None, f"Window {window.id} does not match the requested pixels"
+    if request["capture"] and not request["pixels"] and single_color(png):
+        return None, f"Window {window.id} has not painted its first frame"
     if request["capture"]:
         with Image.open(BytesIO(png)) as image:
             if image.format != "PNG":

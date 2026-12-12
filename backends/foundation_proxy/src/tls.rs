@@ -147,8 +147,23 @@ impl AcmeCertManager {
         use base64::Engine;
         use p256::ecdsa::{signature::Signer, Signature, SigningKey};
 
-        // Account key (P-256) → JWK + ES256 JWS signer.
-        let account_key = SigningKey::random(&mut rand_core::OsRng);
+        // Account key (P-256) → JWK + ES256 JWS signer. The scalar comes from
+        // the injected entropy source. A value outside the curve order is
+        // rejected, so draw again.
+        let entropy = self
+            .ctx
+            .require_env()
+            .map_err(|e| ProxyError::Ssl(format!("effect environment: {e}")))?
+            .entropy();
+        let account_key = loop {
+            let mut bytes = [0u8; 32];
+            entropy
+                .fill(&mut bytes)
+                .map_err(|e| ProxyError::Ssl(format!("entropy source unavailable: {e}")))?;
+            if let Ok(key) = SigningKey::from_slice(&bytes) {
+                break key;
+            }
+        };
         let jwk = ec_jwk(account_key.verifying_key());
         let signing_key = account_key.clone();
         let signer = move |input: &str| -> Result<String, String> {
