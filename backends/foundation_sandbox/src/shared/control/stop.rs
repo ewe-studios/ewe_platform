@@ -82,12 +82,12 @@ pub async fn stop_record(
             }
         }
     };
+    let grace = record.spec.limits.shutdown_grace;
     if wait_for_stop {
-        return Ok(record.stop.wait().await);
+        return wait_for_pending_stop(&inner, &record, grace).await;
     }
     inner.persist(&record).await;
 
-    let grace = record.spec.limits.shutdown_grace;
     let deadline = inner.ctx.clock().now() + grace;
     let grace_ms = u32::try_from(grace.as_millis()).unwrap_or(u32::MAX);
     // Use the record's calls: a Cloudflare host runs `Shutdown` directly. A
@@ -161,8 +161,9 @@ pub async fn kill_record(
             }
         }
     };
+    let grace = record.spec.limits.shutdown_grace;
     if wait_for_stop {
-        return Ok(record.stop.wait().await);
+        return wait_for_pending_stop(&inner, &record, grace).await;
     }
     let exit = match &substrate {
         Some(substrate) => substrate.kill().await.ok(),
@@ -184,6 +185,32 @@ pub async fn kill_record(
         }
         .into()),
         _ => Ok(report),
+    }
+}
+
+/// Wait for a stop that another caller started, bounded by the shutdown grace.
+///
+/// A stop future can be dropped when its call ends. The record then stays in
+/// `Stopping` with no one to complete its gate. A second stop, including the
+/// one during control-plane shutdown, must not wait forever (issue #1838).
+async fn wait_for_pending_stop(
+    inner: &Arc<Inner>,
+    record: &Arc<SandboxRecord>,
+    grace: std::time::Duration,
+) -> SandboxResult<ExitReport> {
+    let deadline = inner.ctx.clock().now() + grace;
+    let stopped = Box::pin(record.stop.wait());
+    let elapsed = Box::pin(wait_until(deadline, &inner.ctx));
+    match select(stopped, elapsed).await {
+        Either::Left((report, _)) => Ok(report),
+        Either::Right((result, _)) => {
+            result?;
+            Err(SandboxError::Io {
+                op: "stop the sandbox".to_string(),
+                message: "the sandbox did not stop within its shutdown limit".to_string(),
+            }
+            .into())
+        }
     }
 }
 

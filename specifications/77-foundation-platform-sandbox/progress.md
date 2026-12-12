@@ -1996,3 +1996,20 @@ hosted Linux run 48121319231 passes.
 The release archive adds the two examples with the first release that includes both
 workflows. The release attachment waits for the owner's release tag. This pass adds no code
 that attaches the examples before that tag.
+
+The merged-tree process check found a second cause of the same symptom.
+A stop call ended at its client deadline before the handler finished.
+The record stayed `stopping`, and SIGTERM waited on its stop gate with no budget.
+The control plane stayed alive for more than 120 s.
+
+`stop_record` and `kill_record` now wait for a pending stop with
+`shutdown_grace` as the budget. The pending stop returns an error at the
+deadline, and the control plane can exit.
+
+- New test `control::stop::a_second_stop_of_a_pending_stop_is_bounded`:
+  red in 0.10 s ("the second stop did not finish within its shutdown budget"),
+  green in 0.10 s.
+- All 9 `control::stop` tests pass.
+- All 26 `serve::` tests pass.
+- `cargo clippy -p foundation_sandbox --features "operator-cli testing" --all-targets -- -D warnings`
+  passes.

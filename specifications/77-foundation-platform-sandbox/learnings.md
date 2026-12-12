@@ -2974,3 +2974,20 @@ The deterministic red test therefore checks the active connection, not the proce
   The guides and the index are in the tree, but the release archive adds the examples only
   with the release tag.
   No code can verify that attachment before the tag.
+
+## 2026-12-12. An abandoned stop does not block a later stop
+
+A stop call can end before its server handler finishes.
+The handler future is then dropped.
+The record stays in `Stopping` and its stop gate never completes.
+The shutdown cleanup called `stop` again and waited on that gate without a budget.
+The control plane then stayed alive after SIGTERM (issue #1838).
+
+The pending wait now races the stop gate against `shutdown_grace`.
+The stop returns an error at the deadline, and the control plane can exit.
+The test `control::stop::a_second_stop_of_a_pending_stop_is_bounded` fails
+before the fix and passes after it.
+
+A record whose stop handler was abandoned may still hold a live substrate.
+The second stop reports the expiry and does not force-kill it.
+That separate risk is recorded in issue #2074.
