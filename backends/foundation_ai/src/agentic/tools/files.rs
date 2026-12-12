@@ -261,12 +261,14 @@ impl<F: AsyncVfsFileSystem + 'static> ToolImpl for EditTool<F> {
 /// execution is a distinct capability that only makes sense on a native host.
 pub struct BashTool {
     /// Max wall-clock time before the command is killed.
+    #[cfg(not(target_family = "wasm"))]
     timeout: std::time::Duration,
 }
 
 impl Default for BashTool {
     fn default() -> Self {
         Self {
+            #[cfg(not(target_family = "wasm"))]
             timeout: std::time::Duration::from_secs(120),
         }
     }
@@ -280,7 +282,12 @@ impl BashTool {
 
     #[must_use]
     pub fn with_timeout(timeout: std::time::Duration) -> Self {
-        Self { timeout }
+        #[cfg(target_family = "wasm")]
+        let _ = timeout;
+        Self {
+            #[cfg(not(target_family = "wasm"))]
+            timeout,
+        }
     }
 }
 
