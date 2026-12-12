@@ -958,6 +958,17 @@ fn spawn_localgcp(binary: &Path, port: u16) -> Result<std::process::Child, Deplo
         .arg("up")
         .arg("--no-docker")
         .arg("--quiet")
+        // Only the KMS listener needs a known port.
+        .args([
+            "--port-gcs=0",
+            "--port-pubsub=0",
+            "--port-secretmanager=0",
+            "--port-firestore=0",
+            "--port-cloudtasks=0",
+            "--port-vertexai=0",
+            "--port-logging=0",
+            "--port-cloudrun=0",
+        ])
         .arg("--port-kms")
         .arg(port.to_string())
         .stdout(std::process::Stdio::null())
