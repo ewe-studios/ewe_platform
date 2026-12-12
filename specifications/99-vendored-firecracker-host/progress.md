@@ -711,7 +711,27 @@ The check opens the private firmware and creates a libkrun context.
 On Apple Silicon, the staged runner reports static libkrun and opens the private firmware.
 The installed Alpine guest prints the expected reply and exits successfully.
 The proof uses the signed release operator with the new private runner.
-The new operator installation and repair proof follow in the workbench.
+The next check uses a staged operator that installs the private runtime.
 
 The macOS archive contains both firmware license files.
 All 32 signed installer tests pass, including the new Linux and macOS inventories.
+
+### Verify the private macOS installation
+
+Use the [Apple Silicon installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host).
+The Apple M5 check uses macOS 27.2.1 and a clean home directory.
+It uses the signed staged operator from `59bcec757` and the runner built at `8172c7dd3`.
+The runner links libkrun 1.19.8 and uses firmware 5.6.4.
+
+The bare `install` command verifies the private runtime and reports 64 virtual processors.
+The second install keeps the same runtime generation.
+After the source package moves, the standalone operator verifies the installed runtime.
+The Alpine guest prints `ready` and stops successfully.
+The host observes the private firmware file mapped into the runner process.
+
+The doctor reports the missing firmware path and exits with status 125 after the test removes that file.
+The standalone operator repairs the runtime while the original package path is absent.
+The replacement firmware has the original Secure Hash Algorithm 256 (SHA-256) digest.
+The doctor and guest boot both pass after repair.
+The host observes the replacement private firmware in the running process.
+The runner has no loader environment variables on either boot.
