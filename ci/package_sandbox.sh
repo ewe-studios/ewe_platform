@@ -158,21 +158,45 @@ build_operator() {
     fi
 }
 build_operator
+private_krun=0
+krun_firmware=libkrunfw.so.5
+krun_licenses=(LICENSE.libkrun)
 if [[ "$full_linux_package" == 1 ]]; then
+    private_krun=1
     install -m 0755 "$operator" "$stage/staged-operator"
     operator="$stage/staged-operator"
+    krun_licenses+=(COPYRIGHT.libkrunfw)
+elif [[ "$target" == aarch64-apple-darwin ]]; then
+    private_krun=1
+    krun_firmware=libkrunfw.5.dylib
+    krun_licenses+=(LICENSE.libkrunfw-GPL-2.0-only LICENSE.libkrunfw-LGPL-2.1-only)
+fi
+if [[ "$private_krun" == 1 ]]; then
     bash ci/build_sandbox_libkrun.sh "$stage/libkrun" "$target" "$toolchain" "$target_dir"
-    rpath='-Wl,--disable-new-dtags,-rpath,$ORIGIN/../lib/ewe-sandbox'
-    "${cargo[@]}" rustc --locked --profile agent --target "$target" \
+    link_args=()
+    if [[ "$full_linux_package" == 1 ]]; then
+        link_args=(-- -C 'link-arg=-Wl,--disable-new-dtags,-rpath,$ORIGIN/../lib/ewe-sandbox')
+    fi
+    CARGO_PROFILE_AGENT_LTO=false FOUNDATION_SANDBOX_STATIC_LIBKRUN_DIR="$stage/libkrun" \
+        "${cargo[@]}" rustc --locked --profile agent --target "$target" \
         -p foundation_sandbox --no-default-features --features cli,libkrun-runner --bin agent_sandbox \
-        -- -C "link-arg=$rpath"
+        "${link_args[@]}"
     install -m 0755 "$target_dir/$target/agent/agent_sandbox" "$stage/agent-sandbox-krun"
-    readelf -d "$stage/agent-sandbox-krun" | grep -F '$ORIGIN/../lib/ewe-sandbox'
+    if [[ "$target" == aarch64-apple-darwin ]]; then
+        codesign --force --sign - --entitlements backends/foundation_sandbox/hvf-entitlements.plist \
+            "$stage/agent-sandbox-krun"
+        codesign --verify --strict "$stage/agent-sandbox-krun"
+        otool -L "$stage/agent-sandbox-krun" | awk 'NR > 1 && $1 !~ /^\/(usr\/lib|System\/Library)\// { print; bad=1 } END { exit bad }'
+    else
+        readelf -d "$stage/agent-sandbox-krun" | grep -F '$ORIGIN/../lib/ewe-sandbox'
+    fi
     if "$stage/agent-sandbox-krun" serve --help > "$stage/runner-host-command.log" 2>&1; then
         echo "The private libkrun runner exposes operator commands." >&2
         exit 1
     fi
-    "$python" - "$arch" "$stage/agent-sandbox-krun" "$stage/libkrun/"{libkrun.so.1,libkrunfw.so.5} <<'ELF'
+fi
+if [[ "$full_linux_package" == 1 ]]; then
+    "$python" - "$arch" "$stage/agent-sandbox-krun" "$stage/libkrun/libkrunfw.so.5" <<'ELF'
 import re
 import subprocess
 import sys
@@ -198,12 +222,14 @@ fi
 archive="$name.tar.gz"
 write_archive() {
     local binary="$stage/$name/agent_sandbox$ext"
-    if [[ "$full_linux_package" == 1 ]]; then
+    if [[ "$private_krun" == 1 ]]; then
         install -d "$stage/$name/bin" "$stage/$name/lib/ewe-sandbox"
         binary="$stage/$name/bin/ewe_sandbox"
         install -m 0755 "$stage/agent-sandbox-krun" "$stage/$name/bin/agent-sandbox-krun"
-        install -m 0644 "$stage/libkrun/"{libkrun.so.1,libkrunfw.so.5} "$stage/$name/lib/ewe-sandbox/"
-        install -m 0644 "$stage/libkrun/"{LICENSE.libkrun,COPYRIGHT.libkrunfw} "$stage/$name/"
+        install -m 0644 "$stage/libkrun/$krun_firmware" "$stage/$name/lib/ewe-sandbox/"
+        for license in "${krun_licenses[@]}"; do
+            install -m 0644 "$stage/libkrun/$license" "$stage/$name/"
+        done
     fi
     install -m 0755 "$operator" "$binary"
     if [[ "$linked_firecracker" == 1 ]]; then
@@ -218,15 +244,19 @@ write_archive() {
         codesign --force --sign - --entitlements backends/foundation_sandbox/hvf-entitlements.plist "$binary"
         codesign --verify --strict "$binary"
     fi
-    if [[ "$full_linux_package" == 1 ]]; then
+    if [[ "$private_krun" == 1 ]]; then
         (
             cd "$stage/$name"
-            sha256sum bin/{ewe_sandbox,agent-sandbox-krun} lib/ewe-sandbox/{libkrun.so.1,libkrunfw.so.5} \
-                LICENSE.firecracker LICENSE.vmm-sys-util NOTICE.firecracker THIRD-PARTY.firecracker \
-                LICENSE.libkrun COPYRIGHT.libkrunfw > SHA256SUMS
+            checksum_members=(bin/ewe_sandbox bin/agent-sandbox-krun
+                "lib/ewe-sandbox/$krun_firmware" "${krun_licenses[@]}")
+            if [[ "$full_linux_package" == 1 ]]; then
+                checksum_members+=(LICENSE.firecracker LICENSE.vmm-sys-util NOTICE.firecracker
+                    THIRD-PARTY.firecracker)
+            fi
+            sha256sum "${checksum_members[@]}" > SHA256SUMS
         )
     fi
-    tar -czf "dist/$archive" -C "$stage" "$name"
+    COPYFILE_DISABLE=1 tar -czf "dist/$archive" -C "$stage" "$name"
     (
         cd dist
         printf '%s  %s\n' "$(checksum "$archive")" "$archive" > "$archive.sha256"
@@ -243,11 +273,19 @@ expected_members="./agent_sandbox$ext"
 if [[ "$linked_firecracker" == 1 ]]; then
     expected_members=$'./LICENSE.firecracker\n./LICENSE.vmm-sys-util\n./NOTICE.firecracker\n./THIRD-PARTY.firecracker\n./agent_sandbox'
 fi
-if [[ "$full_linux_package" == 1 ]]; then
+if [[ "$private_krun" == 1 ]]; then
     binary="$stage/check/$name/bin/ewe_sandbox"
-    expected_members=$'./COPYRIGHT.libkrunfw\n./LICENSE.firecracker\n./LICENSE.libkrun\n./LICENSE.vmm-sys-util\n./NOTICE.firecracker\n./SHA256SUMS\n./THIRD-PARTY.firecracker\n./bin/agent-sandbox-krun\n./bin/ewe_sandbox\n./lib/ewe-sandbox/libkrun.so.1\n./lib/ewe-sandbox/libkrunfw.so.5'
+    expected_members=$(printf './%s\n' SHA256SUMS bin/ewe_sandbox bin/agent-sandbox-krun \
+        "lib/ewe-sandbox/$krun_firmware" "${krun_licenses[@]}" |
+        if [[ "$full_linux_package" == 1 ]]; then
+            cat
+            printf './%s\n' LICENSE.firecracker LICENSE.vmm-sys-util NOTICE.firecracker \
+                THIRD-PARTY.firecracker
+        else
+            cat
+        fi | LC_ALL=C sort)
     (cd "$stage/check/$name" && sha256sum -c SHA256SUMS)
-    env -u LD_LIBRARY_PATH -u LD_PRELOAD "$stage/check/$name/bin/agent-sandbox-krun" krun --probe
+    env -i "$stage/check/$name/bin/agent-sandbox-krun" krun --probe
 fi
 if [[ ! -f "$binary" || "$members" != "$expected_members" ]]; then
     printf 'Unexpected files in the sandbox archive.\n%s\n' "$members" >&2
@@ -332,6 +370,7 @@ if [[ "$target" == *-linux-gnu ]]; then
         -p foundation_sandbox --no-default-features --features slave-cli --test mod \
         slave::release::packaged_slave_runs_commands_and_declared_services -- --exact
     printf 'guest_name=%s\n' "$guest_name" >> "${GITHUB_OUTPUT:-/dev/stdout}"
+    export EWE_SANDBOX_CONFIG_DIR="$stage/config"
     export EWE_SANDBOX_CACHE_DIR="$stage/cache" EWE_SANDBOX_STATE_DIR="$stage/state"
     guest_install="$EWE_SANDBOX_CACHE_DIR/tools/guest/$arch/agent_sandbox"
     firecracker="$EWE_SANDBOX_CACHE_DIR/tools/firecracker"
@@ -370,6 +409,7 @@ if [[ "$target" == *-linux-gnu ]]; then
     grep -F "ok: slave: the slave is at $guest_install" "$stage/check.log"
     grep -F 'ok: firecracker_version:' "$stage/check.log"
 elif [[ "$target" == aarch64-apple-darwin ]]; then
+    export EWE_SANDBOX_CONFIG_DIR="$stage/config"
     export EWE_SANDBOX_CACHE_DIR="$stage/cache" EWE_SANDBOX_STATE_DIR="$stage/state"
     guest_install="$EWE_SANDBOX_CACHE_DIR/tools/guest/$arch/agent_sandbox"
     for attempt in 1 2; do
@@ -430,7 +470,7 @@ if [[ "$tag" =~ ^agent_sandbox-v[0-9]+[.][0-9]+[.][0-9]+$ ]]; then
     mkdir "$stage/release-check"
     tar -xzf "dist/$archive" -C "$stage/release-check"
     tagged="$stage/release-check/$name/agent_sandbox$ext"
-    if [[ "$full_linux_package" == 1 ]]; then
+    if [[ "$private_krun" == 1 ]]; then
         tagged="$stage/release-check/$name/bin/ewe_sandbox"
     fi
     tagged_help="$stage/tagged-install-help.log"

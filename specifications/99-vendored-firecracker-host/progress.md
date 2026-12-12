@@ -700,3 +700,18 @@ The pending version 6 preset rehearsal and public tag authorization remain open.
 The nine signing tests and 31 installer tests pass on macOS with OpenSSL 4.1.1.
 The release attachment test also passes. It checks failed upload and exact draft retry.
 The test promotes the verified draft once.
+
+### Prepare a static libkrun package
+
+The Mac build compiles libkrun 1.19.8 with the pinned Rust and Zig tools.
+The Linux build compiles libkrun 1.19.4 on Debian 13.
+A native Linux Rust check links the archive with only the system libraries.
+The check opens the private firmware and creates a libkrun context.
+
+On Apple Silicon, the staged runner reports static libkrun and opens the private firmware.
+The installed Alpine guest prints the expected reply and exits successfully.
+The proof uses the signed release operator with the new private runner.
+The new operator installation and repair proof follow in the workbench.
+
+The macOS archive contains both firmware license files.
+All 32 signed installer tests pass, including the new Linux and macOS inventories.

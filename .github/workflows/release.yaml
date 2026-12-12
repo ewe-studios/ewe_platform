@@ -647,6 +647,9 @@ jobs:
           }
           # Use the packaged runtime and the verified catalog assets.
           sandbox install --driver firecracker --release-catalog "$catalog"
+          if [[ -n "$jail_proof" ]]; then
+            sandbox install --driver libkrun --release-catalog "$catalog"
+          fi
           catalog_cache="$proof/home/config/ewe_sandbox/cache/verified-release/sandbox-release-catalog.json"
           if [[ -n "$jail_proof" ]]; then
             sudo cmp "$catalog" "$catalog_cache"

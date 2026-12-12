@@ -487,3 +487,19 @@ Draft staging and public promotion now use separate commands.
 A retry verifies an existing signature against the rebuilt manifest.
 This works when the signature upload succeeds before the manifest upload.
 See [issue #2102](https://github.com/ewe-studios/ewe_platform/issues/2102).
+
+### Link libkrun without a loader search variable
+
+The private runner can link libkrun statically on Linux and macOS.
+Link-time optimization combines the Rust runtime with libkrun in one object.
+The application then defines some of the same symbols.
+Disable link-time optimization for the archive and the runner to keep the symbols separate.
+
+The macOS libkrun build embeds a Linux initialization program.
+The macOS C compiler cannot build that Linux program without a cross compiler.
+The release verifies Zig and uses its Linux Arm64 target for initialization.
+The release archive omits the compiler and cache.
+
+The pinned libkrun source still loads firmware by its shared library name.
+The runner first opens the verified firmware sibling by absolute path.
+The macOS firmware uses the same install name as the upstream loader request.
