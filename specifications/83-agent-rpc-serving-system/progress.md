@@ -541,3 +541,11 @@ The existing constructors and the demo guide describe this behavior.
 The native operator prints usage and returns status zero for `--help` and `-h`.
 Apple Silicon ran the command test and verified status two for an unknown command.
 [Issue #1643](https://github.com/ewe-studios/ewe_platform/issues/1643).
+
+
+## December 12 strict operator lint
+
+The Apple Silicon checks pass for the default, minimal, and GGUF profiles.
+The personal Worker fixture keeps its pair future on the heap.
+The GGUF check uses the pinned llama.cpp sources and the package-only Clippy gate.
+[Strict package check](https://github.com/ewe-studios/ewe_platform/issues/1906)
