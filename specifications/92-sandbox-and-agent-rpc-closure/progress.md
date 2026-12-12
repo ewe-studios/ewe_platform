@@ -2571,3 +2571,12 @@ Issue #2133 records the difference. Choose one provisioning owner before changin
 This check used source review and made no live provider calls.
 
 [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133)
+
+### Two local key service instances
+
+The Google Cloud Key Management Service (KMS) test provider gives unused localgcp listeners ephemeral ports.
+On Apple Silicon, the localgcp 0.6.0 provider test created keys in two running emulators.
+It stopped the first instance and confirmed the second still answered. Then it stopped the second instance.
+No live provider was used.
+
+[#1487](https://github.com/ewe-studios/ewe_platform/issues/1487)

@@ -1704,3 +1704,11 @@ Each test provisions and removes its own resources when its provider feature is 
 Enabling the two features in the manual command could provision a second set of keys.
 
 [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133)
+
+### localgcp listener isolation
+
+On macOS, the second default localgcp 0.6.0 process exited because port 4443 was in use.
+The option for additional services controls Docker services. It cannot disable native listeners.
+The pinned release accepts port zero for unused listeners. The operating system assigns a free port.
+
+[localgcp 0.6.0 command options](https://github.com/slokam-ai/localgcp/blob/v0.6.0/README.md#cli-reference)
