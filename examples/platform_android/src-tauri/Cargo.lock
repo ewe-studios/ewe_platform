@@ -1653,6 +1653,7 @@ dependencies = [
  "foundation_nostd",
  "foundation_ui_traits",
  "foundation_wasm",
+ "foundation_wasm_jsruntime",
  "foundation_wasm_ui",
  "foundation_wasmtime",
  "serde",
@@ -1736,6 +1737,15 @@ dependencies = [
  "toml_edit 0.22.27",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "foundation_wasm_jsruntime"
+version = "0.0.1"
+dependencies = [
+ "foundation_macros",
+ "foundation_nostd",
+ "foundation_wasm",
 ]
 
 [[package]]
@@ -3371,6 +3381,7 @@ dependencies = [
  "foundation_platform",
  "foundation_ui_traits",
  "foundation_wasm",
+ "foundation_wasm_jsruntime",
  "foundation_wasm_ui",
  "serde",
  "serde_json",
