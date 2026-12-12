@@ -2064,9 +2064,35 @@ Remaining gaps:
 - The external preset producer must publish `agent-rpc-worker.tar.gz` in the release envelope.
 - The placement check compares the Cloudflare container image readback with `repository@digest`.
   The live test must confirm that form.
-- #2007 (low): the project task opens a Docker client for a registry-only preset.
 - The Windows guest check did not run. Another session held the Windows platform guest on Dark
   Tower.
+
+### Skip the Docker client for a registry-only preset (#2007) (2026-12-12)
+
+The project deploy task called `DockerClient::connect_with_defaults()` before it resolved a
+Cloudflare preset. A digest-pinned registry image needs no local Docker inspection. On Windows
+without `DOCKER_HOST`, the call failed before a registry preset deployed.
+
+- `CloudflareRegistryProvider` and `cloudflare_project_host_for_image` take an optional Docker
+  client. A local image without a client returns an input error.
+- The task connects the Docker client only when the selected image is a local image. A preset
+  image is a registry image with a digest, so the preset path opens no client.
+- The preset path resolves the image before it decides whether to connect.
+
+Tests on Dark Tower, feature branch head:
+
+- Red evidence on `origin/master`: the new test target fails to compile with
+  `expected DockerClient, found Option<DockerClient>`. The old signature forces a Docker client
+  for a registry image.
+- Green: `cargo test -p foundation_sandbox --test mod --features deploy-cloudflare-cli,testing -- preset`
+  passes 15 tests. The three new `preset_engine` tests pass.
+- Strict Clippy passes for `foundation_sandbox` with `deploy-cloudflare-cli,testing` and
+  `--all-targets --no-deps -- -D warnings`.
+
+Remaining gaps:
+
+- The live Cloudflare preset test needs a real account and owner sign-in. Issue #1939 stays open.
+
 
 ### Split the libkrun preset install test (#2023) (2026-12-12)
 

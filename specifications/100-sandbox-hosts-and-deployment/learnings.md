@@ -1437,3 +1437,12 @@ missing credential.
 A fixture test can exceed the `too_many_lines` limit before the strict profile runs it.
 Move each archive, catalog, and install step into a named helper. Keep the test short.
 The install helper returns the image store, so the test keeps its two assertions.
+
+### A registry preset needs no Docker Engine (#2007)
+
+A Cloudflare preset always maps to `ContainerImage::Registry` with a digest.
+The task connected to Docker Engine before it resolved the catalog entry.
+Move the connection behind an image check. A local image needs inspection.
+A digest-pinned registry image needs no local Docker.
+An optional client keeps the boundary typed. A missing client for a local image is an input
+error. It is not a silent fallback.
