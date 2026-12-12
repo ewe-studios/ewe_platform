@@ -115,7 +115,10 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 
 ## Dark Tower desktop inspection
 
-- The Linux X11, Wayland, and Windows sessions each pass both native inspection cases from commit `2060dec80`.
+- The Linux X11, Wayland, and Windows sessions each pass both native inspection cases on GPUI 0.3.0.
+- The code under test is revision `7cedf5b7c` on the `fix/inspection-gpui-030` branch.
 - The tests keep the selected window identity and measure the greeting before and after the edit.
-- Each session retains two selected-window capture pairs under `.artefacts/inspect/tower-2060dec8/`.
-- The locked build uses `gpui-pre` 0.3.16. The verification record contains the lock digest.
+- Each session retains two selected-window capture pairs under `.artefacts/inspect/tower-gpui030/`.
+- X11 captures measure 570 by 600 pixels. Wayland captures measure 1278 by 958 pixels. Windows captures measure 586 by 639 pixels.
+- The Linux observer now waits for the first painted frame before it accepts a capture.
+- The locked build uses upstream `gpui` 0.3.0. The verification record contains the lock digest and the commands.

@@ -115,6 +115,14 @@ The direct rule serves tools that cannot load WebAssembly and improves warm resp
 - After the refresh, the macro compiles from the same source bytes and the two desktop executables build.
 - The Windows application and observer must run in the same interactive console session.
 
+- The Windows guest has no `git` executable, so Cargo cannot fetch the `gpui_platform_apple` patch.
+- Seed the guest Cargo git database and checkout for revision `cac0bd4` from the Dark Tower Cargo home.
+- PowerShell `$ErrorActionPreference = "Stop"` ends a script when Cargo writes progress to standard error.
+- The Windows build runner uses `Continue` and checks `$LASTEXITCODE`.
+- Register an interactive scheduled task with `$env:COMPUTERNAME\$env:USERNAME` and `Interactive` logon.
+- The Wayland observer can capture a blank first frame before the application paints.
+- The observer now retries a capture while the image has a single color.
+
 ## Chromium capture
 
 - The named element collector retains the element identity through a text edit.
