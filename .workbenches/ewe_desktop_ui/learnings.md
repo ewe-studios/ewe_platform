@@ -762,3 +762,17 @@ Its lockfile did not include the local JavaScript runtime for WebAssembly.
 Cargo adds that package and its dependency entry. The other resolved versions stay the same.
 
 [Lockfile issue](https://github.com/ewe-studios/ewe_platform/issues/2115)
+
+## 55. Install the tools that the Linux desktop observer calls
+
+The X11 input driver calls `xdotool` for clicks and text. The Wayland text driver calls `wtype`.
+The hosted Greeting tests report a missing file when a driver starts an absent command.
+The window observer uses `/usr/bin/python3` and imports GObject Introspection (GI) and Pillow.
+Pillow supplies the Python Imaging Library (PIL) module.
+
+The Access Technology Service Provider Interface (AT-SPI) service and its Python import require different packages.
+On Ubuntu 24.04, `gir1.2-atspi-2.0` supplies the AT-SPI definition that `python3-gi` loads.
+The observer also imports the image module from `python3-pil`.
+Install these packages explicitly on the runner because the package command excludes recommended packages.
+
+[Final pull request 2086 Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48988161031/job/150705340257) · [Runner issue](https://github.com/ewe-studios/ewe_platform/issues/2124)

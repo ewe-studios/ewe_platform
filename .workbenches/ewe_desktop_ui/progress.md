@@ -996,3 +996,16 @@ The Greeting cases cover form opening, empty submission, correction after empty 
 The job log records each case and its result.
 
 [Hosted macOS job](https://github.com/ewe-studios/ewe_platform/actions/runs/48987780492/job/150677182079) · [Earlier Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48982872775/job/150661817340) · [Lockfile issue](https://github.com/ewe-studios/ewe_platform/issues/2115)
+
+## Supply the hosted Linux desktop tools
+
+The final pull request 2086 audit reproduces the desktop runner failure at revision `b05625f84`.
+Both Hello cases pass in each session. Greeting passes one case on X11 and two cases on Wayland.
+Window inspection passes five cases in each session.
+
+The Ubuntu 24.04 desktop job now installs `xdotool` for X11 input and `wtype` for Wayland text input.
+It also installs the three packages that the system Python observer needs for access to window data and images.
+The existing package filter and both display sessions stay in use.
+Hosted verification of the corrected job remains pending.
+
+[Final pull request 2086 Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48988161031/job/150705340257) · [Runner issue](https://github.com/ewe-studios/ewe_platform/issues/2124)
