@@ -41,3 +41,10 @@ The first browser document uses the same language context and emits its language
 The runtime, browser response, markup, browser runtime, and component tests pass on macOS.
 The isolated markup library also compiles for Wasm without the context crate.
 The next checks cover reactive browser updates, preserving focus during a language change, and live host behavior.
+
+The catalog scanner and the compiler now use one template parser and author text classifier.
+Nine catalog tests and six consumer tests pass on macOS. Formatting and strict linting pass.
+The generated catalog renders French text and accessible labels in a full view and a named swap.
+The consumer checks Arabic text with right-to-left direction. It also checks private values and protected attributes.
+The 35 runtime view tests pass, including the check for 22 invalid template forms.
+Qualified template paths take part in extraction. Legacy receiver translation and live language switching stay open.

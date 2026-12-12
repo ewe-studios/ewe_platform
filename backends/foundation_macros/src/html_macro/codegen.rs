@@ -34,10 +34,12 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 
-use super::parser::{core_tag, ActionTarget, ParseError, ParsedAttr, ParsedNode};
 use super::scoped_css::transform_scoped_css;
 use crate::crate_paths::{
     foundation_ui_runtime_path, foundation_ui_traits_path, foundation_wasm_ui_path,
+};
+use foundation_ui_template::{
+    core_tag, mark_authored_text, ActionTarget, ParseError, ParsedAttr, ParsedNode,
 };
 
 /// A compile-time-transformed scoped style block (feature 09, decision 019):
@@ -104,7 +106,7 @@ fn extract_styles_walk(
                 };
                 for piece in style_children {
                     match piece {
-                        ParsedNode::Text(text) | ParsedNode::AuthoredText(text) => {
+                        ParsedNode::Text(text, _) | ParsedNode::AuthoredText(text, _) => {
                             combined.push_str(text);
                         }
                         // `{"css"}` slots: a single string literal, taken at
@@ -161,14 +163,14 @@ fn extract_styles_walk(
 /// `#id`, else `.first-class`, else None (feature 09 §2 — id wins).
 fn parent_identity(attrs: &[ParsedAttr]) -> Option<String> {
     for attr in attrs {
-        if let ParsedAttr::Static { name, value } = attr {
+        if let ParsedAttr::Static { name, value, .. } = attr {
             if name == "id" {
                 return Some(format!("#{value}"));
             }
         }
     }
     for attr in attrs {
-        if let ParsedAttr::Static { name, value } = attr {
+        if let ParsedAttr::Static { name, value, .. } = attr {
             if name == "class" {
                 let first = value.split_whitespace().next()?;
                 return Some(format!(".{first}"));
@@ -231,7 +233,6 @@ fn build_plan(root: ParsedNode, start: u32, mode: BuildMode) -> (Plan, Numbered)
                 tag_span,
                 attrs,
                 children,
-                authored_attributes,
             } => {
                 let element_id = plan.next_element;
                 plan.next_element += 1;
@@ -263,7 +264,6 @@ fn build_plan(root: ParsedNode, start: u32, mode: BuildMode) -> (Plan, Numbered)
                         tag_span,
                         attrs,
                         children: Vec::new(),
-                        authored_attributes,
                     },
                     element_id: Some(element_id),
                     runtime_index,
@@ -313,7 +313,7 @@ fn build_plan(root: ParsedNode, start: u32, mode: BuildMode) -> (Plan, Numbered)
 
 /// Generate the PURE form: one `Html` expression.
 pub(crate) fn generate_pure(mut root: ParsedNode, frame_view: bool) -> TokenStream {
-    super::localization::mark_authored_text(&mut root);
+    mark_authored_text(&mut root);
     pure_from(root, frame_view, &mut 0)
 }
 
@@ -363,8 +363,8 @@ fn branch_value(
                 ),
                 BuildMode::Pure { frame_view } => match node {
                     ParsedNode::Slot(tokens) => quote!(#ui::IntoHtml::into_html((#tokens))),
-                    ParsedNode::Text(text) => quote!(#ui::Html::text(#text)),
-                    ParsedNode::AuthoredText(source) => authored_text(&ui, &source),
+                    ParsedNode::Text(text, _) => quote!(#ui::Html::text(#text)),
+                    ParsedNode::AuthoredText(source, _) => authored_text(&ui, &source),
                     other => pure_from(other, frame_view, next_id),
                 },
             };
@@ -595,12 +595,7 @@ fn gen_html_node(
     handler_cursor: &mut usize,
 ) -> TokenStream {
     match &node.node {
-        ParsedNode::Element {
-            tag,
-            attrs,
-            authored_attributes,
-            ..
-        } => {
+        ParsedNode::Element { tag, attrs, .. } => {
             let element_id = node.element_id.expect("element");
 
             // primal-id: compile id (pure) or runtime block id (reactive).
@@ -627,8 +622,13 @@ fn gen_html_node(
             for attr in attrs {
                 match attr {
                     ParsedAttr::StateMarker(_) => {}
-                    ParsedAttr::Static { name, value } => {
-                        let value = if *authored_attributes {
+                    ParsedAttr::Static {
+                        name,
+                        value,
+                        authored,
+                        ..
+                    } => {
+                        let value = if *authored {
                             quote!(#ui::HtmlText::template_attribute(#name, #ui::__macro::package_namespace!(), #value))
                         } else {
                             quote!(#ui::HtmlText::from(#value))
@@ -745,8 +745,8 @@ fn gen_html_node(
             Mode::Pure { .. } => group_value(values, ui),
             Mode::Reactive => quote!(#ui::Html::new()),
         },
-        ParsedNode::Text(text) => quote! { #ui::Html::text(#text) },
-        ParsedNode::AuthoredText(source) => authored_text(ui, source),
+        ParsedNode::Text(text, _) => quote! { #ui::Html::text(#text) },
+        ParsedNode::AuthoredText(source, _) => authored_text(ui, source),
         ParsedNode::Slot(tokens) => match mode {
             // Pure: text-shaped values wrap in the slot <span> (the morph
             // contract — spec-42 feature 00 §4: BOTH forms render text slots
@@ -858,7 +858,7 @@ fn gen_mount_ops(
         ParsedNode::Element { tag, attrs, .. } => {
             // Class rides CreateElement (op 0's value column).
             let class_value = attrs.iter().find_map(|a| match a {
-                ParsedAttr::Static { name, value } if name == "class" => Some(value.clone()),
+                ParsedAttr::Static { name, value, .. } if name == "class" => Some(value.clone()),
                 _ => None,
             });
             let class = class_value.unwrap_or_default();
@@ -871,7 +871,7 @@ fn gen_mount_ops(
 
             for attr in attrs {
                 match attr {
-                    ParsedAttr::Static { name, value } if name != "class" => {
+                    ParsedAttr::Static { name, value, .. } if name != "class" => {
                         ops.extend(quote! {
                             __rcv.queue(#renderer::ops::set_attribute(__base + #ridx, &#ui::AttrName::from_static(#name), #value));
                         });
@@ -945,7 +945,7 @@ fn gen_mount_ops(
                 });
             }
         }
-        ParsedNode::Text(text) | ParsedNode::AuthoredText(text) => {
+        ParsedNode::Text(text, _) | ParsedNode::AuthoredText(text, _) => {
             let parent = parent_runtime.expect("text under root element");
             ops.extend(quote! {
                 __rcv.queue(#renderer::ops::create_text_node(__base + #ridx, #text));

@@ -13,6 +13,12 @@ namespace = "foundation.test.catalog-consumer"
 [dependencies]
 foundation_context.workspace = true
 foundation_i18n = { workspace = true, features = ["context"] }
+foundation_macros.workspace = true
+foundation_ui_runtime.workspace = true
+
+[dev-dependencies]
+foundation_ui_wire.workspace = true
+toml.workspace = true
 
 [build-dependencies]
 foundation_i18n_build.workspace = true

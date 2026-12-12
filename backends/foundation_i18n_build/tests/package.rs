@@ -253,3 +253,149 @@ fn separates_packages_that_share_a_name() {
     assert_eq!(one_index.package, two_index.package);
     assert_ne!(one_index.namespace, two_index.namespace);
 }
+
+#[test]
+fn scans_the_same_named_update_forms_as_the_compiler() {
+    let root = package();
+    write(
+        root.path(),
+        "src/lib.rs",
+        r##"
+fn render() {
+    foundation_ui_runtime::html_add!(ctx, receiver, <p>Receiving text</p>);
+    foundation_macros::html_add!(ctx, receiver, Some(&state), <p>State text</p>);
+    foundation_ui_runtime::html_add!("#named", ctx, receiver, <p>Append text</p>);
+    foundation_ui_runtime::html_add_before!("#named", Some("#anchor"), ctx, receiver, <p>Before text</p>);
+    foundation_macros::html_add_after!("#named", None, ctx, receiver, <p>After text</p>);
+    foundation_ui_runtime::html_swap!("#named", ctx, receiver, <p>Replacement text</p>);
+    foundation_ui_runtime::html_remove!("#named", ctx, receiver);
+    foundation_macros::html_view!(state = state, <p>View state text</p>);
+    foundation_ui_runtime::html!(ctx, receiver, <p>Frame text</p>);
+    foundation_macros::html!(ctx, receiver, <Button>Core text</Button>);
+    foundation_macros::html!(ctx, receiver, <p>Potential legacy text</p>);
+}
+"##,
+    );
+    let index = scan_package(root.path()).unwrap();
+    let keys: Vec<_> = index
+        .messages
+        .iter()
+        .map(|item| item.key.as_str())
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            "After text",
+            "Append text",
+            "Before text",
+            "Core text",
+            "Frame text",
+            "Receiving text",
+            "Replacement text",
+            "State text",
+            "View state text",
+        ]
+    );
+}
+
+#[test]
+fn scans_rust_inputs_and_excludes_scripts_styles_and_events() {
+    let root = package();
+    write(
+        root.path(),
+        "src/lib.rs",
+        r#"
+fn render() {
+    ::foundation_macros::html_view! {
+        <div>
+            <script>"script source" {foundation_i18n::text!(ctx, "Ignored script")}</script>
+            <style>"style source" {foundation_i18n::text!(ctx, "Ignored style")}</style>
+            <article primal:onclick={|| foundation_i18n::text!(ctx, "Ignored event")}>
+                <input value="data value" title=[foundation_i18n::text!(ctx, "Static attribute")] />
+                <span translate="yes" title={foundation_i18n::text!(ctx, "Dynamic attribute")}>Caption</span>
+                <span translate="no">Raw text</span>
+            </article>
+            <Either condition={let _ = foundation_i18n::text!(ctx, "Condition"); true}>
+                <Left><div>Same text</div></Left>
+                <Right><div>Same text</div></Right>
+            </Either>
+            <Fragment>{foundation_macros::html!(<p>Fragment text</p>)}</Fragment>
+        </div>
+    };
+    foundation_macros::html! {
+        ctx, receiver,
+        <div>
+            <Show when={visible}>{foundation_i18n::text!(ctx, "Show content")}</Show>
+            <For each={rows} key={key} render={|_| foundation_macros::html!(<p>Row label</p>)} />
+        </div>
+    };
+}
+"#,
+    );
+    let index = scan_package(root.path()).unwrap();
+    let keys: Vec<_> = index
+        .messages
+        .iter()
+        .map(|item| item.key.as_str())
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            "Caption",
+            "Condition",
+            "Dynamic attribute",
+            "Fragment text",
+            "Row label",
+            "Same text",
+            "Show content",
+            "Static attribute",
+        ]
+    );
+    let repeated = index
+        .messages
+        .iter()
+        .find(|item| item.key == "Same text")
+        .unwrap();
+    assert_eq!(repeated.locations.len(), 2);
+    assert_eq!(repeated.locations[0].line + 1, repeated.locations[1].line);
+}
+
+#[test]
+fn reports_template_syntax_errors_with_the_rust_location() {
+    let root = package();
+    for (source, expected) in [
+        (
+            "use foundation_ui_runtime::html; fn run() { html!(<p>File</p>); }",
+            "qualified template macro path",
+        ),
+        (
+            "use foundation_macros::{html_swap as replace, html_view};",
+            "qualified template macro path",
+        ),
+        (
+            "use foundation_ui_runtime::*;",
+            "qualified template macro path",
+        ),
+        (
+            "fn run() { foundation_ui_runtime::html!(<p>File</b>); }",
+            "expected closing",
+        ),
+        (
+            "fn run() { foundation_ui_runtime::html_swap!(ctx, <p>File</p>); }",
+            "invalid arguments",
+        ),
+        (
+            "fn run() { opaque!(foundation_macros::html!(<p>File</p>)); }",
+            "opaque macro",
+        ),
+        (
+            "fn run() { foundation_ui_runtime::html!(<p>\"File {name}\"</p>); }",
+            "template message has no argument",
+        ),
+    ] {
+        write(root.path(), "src/lib.rs", source);
+        let error = scan_package(root.path()).unwrap_err().to_string();
+        assert!(error.starts_with("src/lib.rs:1:"), "{error}");
+        assert!(error.contains(expected), "{error}");
+    }
+}

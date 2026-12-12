@@ -6,7 +6,8 @@ The [release conditions](RELEASE.md) apply to each story. The [progress record](
 ## Hosted checks
 
 The checks below belong to commit `eeec76f64`. Read the pull request for later commits and results.
-The pull request targets `feature/gpui-ui-followup`. The package matrix runs on pull requests into `master` or `platform/release`.
+The pull request targets `feature/gpui-ui-followup` in [pull request 2123](https://github.com/ewe-studios/ewe_platform/pull/2123).
+The package matrix runs on pull requests into `master` or `platform/release`.
 
 | Check | Coverage for this change | Result observed |
 | --- | --- | --- |
@@ -25,8 +26,8 @@ Run these commands from the assigned worktree on the Mac. Use the configured tar
 
 ```sh
 export CARGO_HOME=/Volumes/MacMaster/cargoHomes/foundation-ui-platforms
-cargo test --locked -p foundation_i18n -p foundation_i18n_build -p foundation_i18n_consumer
-cargo test --locked -p foundation_ui_runtime --test integration view_language_tests
+cargo test --locked -p foundation_i18n -p foundation_i18n_build -p foundation_i18n_consumer -p foundation_ui_template
+cargo test --locked -p foundation_ui_runtime --test integration view_
 cargo test --locked -p foundation_ui_http --test integration first_document_resolves_only_display_text
 cargo test --locked -p foundation_ui_traits -p foundation_wasm_ui -p foundation_ui_components
 cargo check --locked -p foundation_ui_traits --no-default-features --target wasm32-unknown-unknown
@@ -34,14 +35,18 @@ cargo test --locked -p foundation_ui_native --features test-infrastructure --tes
 ```
 
 Run the [source map check](checks/source-map/check.md) after workbench edits.
-The local commands check the contracts. The story cases still need observations from each host.
+The catalog consumer builds and resolves translated templates in a full view and a named update.
+The scanner checks both conditional branches and keeps private values out of the catalog.
+Use qualified macro paths. The scanner reports direct imports of bare macro names.
+The [tracked Rust Chrome check](checks/chrome-switch/check.md) passes on macOS with the server document and full frame.
+The story cases still need observations from each remaining host and delivery mode.
 
 ## Remaining evidence
 
 | Story | Current owner | Next evidence |
 | --- | --- | --- |
-| [01 Read in my language](stories/01-read-in-my-language/STORY.md) | Renderer worker and catalog worker | Refresh mounted labels while keeping focus and selection. Share template extraction and prove catalog lookup. Observe File and Fichier on each host in both delivery modes. |
-| [02 Change a setting](stories/02-choose/STORY.md) | Switch worker | Finish the common browser case. Run browser-local Rust, native desktop, and mobile interaction. Observe assistive activation and speech. |
+| [01 Read in my language](stories/01-read-in-my-language/STORY.md) | Renderer worker and catalog worker | Refresh mounted labels while keeping focus and selection. Verify legacy receiver translation. Observe File and Fichier on each host in both delivery modes. |
+| [02 Change a setting](stories/02-choose/STORY.md) | Switch worker | Run browser-local Rust and live native desktop and mobile interaction. Observe assistive activation and speech. |
 | [03 Correct a value](stories/03-enter/STORY.md) | Unassigned | Check invalid and corrected values. Retain the entered text and show the applicable units. Submit the correction once. |
 | [04 Return to my workspace](stories/04-navigate/STORY.md) | Unassigned | Restore the selected tab and focus. Keep one tab when reopening and retain selection in a narrow window. |
 | [05 Find a row in a long list](stories/05-inspect/STORY.md) | Unassigned | Select row 50, keep the logical selection when items move, and show the empty result. |

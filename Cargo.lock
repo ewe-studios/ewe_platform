@@ -7386,6 +7386,7 @@ version = "0.0.1"
 dependencies = [
  "foundation_context",
  "foundation_i18n",
+ "foundation_ui_template",
  "hex",
  "proc-macro2",
  "serde",
@@ -7403,6 +7404,10 @@ dependencies = [
  "foundation_context",
  "foundation_i18n",
  "foundation_i18n_build",
+ "foundation_macros",
+ "foundation_ui_runtime",
+ "foundation_ui_wire",
+ "toml 0.9.6",
 ]
 
 [[package]]
@@ -7548,6 +7553,7 @@ dependencies = [
  "foundation_jsonschema",
  "foundation_nostd",
  "foundation_theme",
+ "foundation_ui_template",
  "futures",
  "new_mime_guess",
  "phf_codegen 0.14.0",
@@ -8353,6 +8359,15 @@ dependencies = [
  "tracing",
  "trybuild",
  "zeroize",
+]
+
+[[package]]
+name = "foundation_ui_template"
+version = "0.0.1"
+dependencies = [
+ "foundation_ui_traits",
+ "proc-macro2",
+ "syn 2.0.119",
 ]
 
 [[package]]

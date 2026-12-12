@@ -75,12 +75,32 @@ The scanner reads both sides of Rust feature and target conditions.
 It reads ordinary and raw string literals. It checks nested calls in the context and argument expressions.
 It reports visible calls inside opaque macro input and imports that rename the macro or its crate.
 Use the canonical dependency name in the manifest. Macro expansion, renamed dependencies and generated sources require explicit source outside this scan.
-Automatic template extraction has separate verification.
+The scanner uses the same template parser as the compiler.
+
+## Scan templates
+
+Use the qualified paths from `foundation_macros` or `foundation_ui_runtime`.
+Direct macro imports such as `use foundation_ui_runtime::html` produce a diagnostic with the supported path.
+The scanner also reports aliases and glob imports from those crates.
+The scanner supports pure `html!`, `foundation_macros::html_view!`, and the named placement macros.
+It also supports receiver forms that require frame generation.
+A `foundation_macros::html!` receiver can select the legacy reactive path.
+The scanner visits its Rust expressions and leaves its automatic text outside the catalog.
+
+The catalog includes complete literal body text and visible attributes such as `aria-label` and `alt`.
+It reads both sides of `Either` and visits supported Rust inputs for nested authored messages.
+Values, identifiers, action names, event code, styles and scripts stay outside the catalog.
+Set `translate="no"` to keep template text and visible attributes unchanged.
+Use a complete explicit message for a sentence that mixes text and dynamic values.
+When adjacent inline elements have separate meanings, set `translate="yes"` on each independent label.
+Use doubled braces for literal braces in an extracted template pattern.
 
 ## Verify
 
 The [consumer](../../integration/foundation_i18n_consumer) runs its build script and resolves its generated catalog.
 Its tests exercise a French command, an empty translation, source fallback and Japanese argument order.
+The template tests compare the source index with a full view and a named update.
+The full view checks French labels, Arabic text with right-to-left direction, and protected values.
 The package tests check deterministic output, source and catalog changes, and diagnostics.
 
 ```sh

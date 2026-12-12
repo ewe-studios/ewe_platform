@@ -1,3 +1,5 @@
+mod template;
+
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs,
@@ -103,14 +105,36 @@ impl Scanner<'_> {
             ));
         }
 
-        let site = location(self.path, node.span());
+        self.record(
+            key,
+            kind,
+            source,
+            supplied.into_iter().collect(),
+            node.span(),
+        )?;
+        self.visit_expr(&call.context);
+        for (_, value) in &call.arguments {
+            self.visit_expr(value);
+        }
+        Ok(())
+    }
+
+    fn record(
+        &mut self,
+        key: String,
+        kind: KeyKind,
+        source: String,
+        arguments: Vec<String>,
+        span: Span,
+    ) -> Result<(), CatalogError> {
+        let site = location(self.path, span);
         match self.messages.entry(key.clone()) {
             std::collections::btree_map::Entry::Vacant(entry) => {
                 entry.insert(IndexedMessage {
                     key,
                     kind,
                     source,
-                    arguments: supplied.into_iter().collect(),
+                    arguments,
                     locations: vec![site],
                 });
             }
@@ -130,19 +154,12 @@ impl Scanner<'_> {
             }
         }
 
-        self.visit_expr(&call.context);
-        for (_, value) in &call.arguments {
-            self.visit_expr(value);
-        }
         Ok(())
     }
 
-    fn reject_alias(&mut self, span: Span) {
+    fn reject_alias(&mut self, span: Span, guidance: &str) {
         if self.error.is_none() {
-            self.error = Some(CatalogError::new(
-                location(self.path, span),
-                "use the canonical foundation_i18n::text! path for catalog messages",
-            ));
+            self.error = Some(CatalogError::new(location(self.path, span), guidance));
         }
     }
 }
@@ -152,32 +169,39 @@ impl<'ast> Visit<'ast> for Scanner<'_> {
         if self.error.is_some() {
             return;
         }
-        let mut names = node.path.segments.iter().map(|segment| &segment.ident);
-        if names.next().is_some_and(|name| name == "foundation_i18n")
-            && names.next().is_some_and(|name| name == "text")
-            && names.next().is_none()
-        {
-            if let Err(error) = self.collect_call(node) {
-                self.error = Some(error);
+        let result = match template::recognize(node) {
+            Some(template::LanguageMacro::Text) => self.collect_call(node),
+            Some(template::LanguageMacro::View(action_view)) => {
+                self.collect_view(node, action_view)
             }
-        } else if let Some(span) = opaque_call(node.tokens.clone()) {
-            self.error = Some(CatalogError::new(
-                location(self.path, span),
-                "foundation_i18n::text! occurs inside an opaque macro; move the call to a Rust expression",
-            ));
+            Some(template::LanguageMacro::Placement(kind)) => self.collect_placement(node, kind),
+            None => match opaque_call(node.tokens.clone()) {
+                Some((span, name)) => Err(CatalogError::new(
+                    location(self.path, span),
+                    format_args!(
+                        "{name}! occurs inside an opaque macro; move the call to a Rust expression"
+                    ),
+                )),
+                None => Ok(()),
+            },
+        };
+        if let Err(error) = result {
+            self.error = Some(error);
         }
     }
 
     fn visit_item_use(&mut self, node: &'ast ItemUse) {
-        if let Some(span) = alias_span(&node.tree) {
-            self.reject_alias(span);
+        if let Some((span, guidance)) = aliased_import(&node.tree) {
+            self.reject_alias(span, guidance);
         }
         visit::visit_item_use(self, node);
     }
 
     fn visit_item_extern_crate(&mut self, node: &'ast ItemExternCrate) {
-        if node.ident == "foundation_i18n" && node.rename.is_some() {
-            self.reject_alias(node.span());
+        if node.rename.is_some() {
+            if let Some(guidance) = macro_path_guidance(&node.ident) {
+                self.reject_alias(node.span(), guidance);
+            }
         }
         visit::visit_item_extern_crate(self, node);
     }
@@ -229,28 +253,50 @@ impl Parse for Call {
     }
 }
 
-fn alias_span(tree: &UseTree) -> Option<Span> {
+fn macro_path_guidance(package: &Ident) -> Option<&'static str> {
+    if package == "foundation_i18n" {
+        Some("use the canonical foundation_i18n::text! path for catalog messages")
+    } else if package == "foundation_macros" || package == "foundation_ui_runtime" {
+        Some("use the qualified template macro path, such as foundation_ui_runtime::html! or foundation_macros::html!")
+    } else {
+        None
+    }
+}
+
+fn aliased_import(tree: &UseTree) -> Option<(Span, &'static str)> {
     match tree {
-        UseTree::Path(path) if path.ident == "foundation_i18n" => imported_text(&path.tree),
-        UseTree::Rename(rename) if rename.ident == "foundation_i18n" => Some(rename.span()),
-        UseTree::Group(group) => group.items.iter().find_map(alias_span),
+        UseTree::Path(path) => {
+            let guidance = macro_path_guidance(&path.ident)?;
+            imported_macro(&path.tree, &path.ident).map(|span| (span, guidance))
+        }
+        UseTree::Rename(rename) => {
+            macro_path_guidance(&rename.ident).map(|guidance| (rename.span(), guidance))
+        }
+        UseTree::Group(group) => group.items.iter().find_map(aliased_import),
         _ => None,
     }
 }
 
-fn imported_text(tree: &UseTree) -> Option<Span> {
+fn imported_macro(tree: &UseTree, package: &Ident) -> Option<Span> {
     match tree {
-        UseTree::Name(name) if name.ident == "text" => Some(name.span()),
-        UseTree::Rename(rename) if rename.ident == "text" || rename.ident == "self" => {
+        UseTree::Name(name) if template::macro_kind(package, &name.ident).is_some() => {
+            Some(name.span())
+        }
+        UseTree::Rename(rename)
+            if rename.ident == "self" || template::macro_kind(package, &rename.ident).is_some() =>
+        {
             Some(rename.span())
         }
         UseTree::Glob(glob) => Some(glob.span()),
-        UseTree::Group(group) => group.items.iter().find_map(imported_text),
+        UseTree::Group(group) => group
+            .items
+            .iter()
+            .find_map(|tree| imported_macro(tree, package)),
         _ => None,
     }
 }
 
-fn opaque_call(tokens: TokenStream) -> Option<Span> {
+fn opaque_call(tokens: TokenStream) -> Option<(Span, String)> {
     let tokens: Vec<_> = tokens.into_iter().collect();
     for (index, token) in tokens.iter().enumerate() {
         if let TokenTree::Group(group) = token {
@@ -260,13 +306,12 @@ fn opaque_call(tokens: TokenStream) -> Option<Span> {
         } else if let [TokenTree::Ident(package), TokenTree::Punct(first), TokenTree::Punct(second), TokenTree::Ident(name), TokenTree::Punct(bang), TokenTree::Group(_), ..] =
             &tokens[index..]
         {
-            if package == "foundation_i18n"
-                && first.as_char() == ':'
+            if first.as_char() == ':'
                 && second.as_char() == ':'
-                && name == "text"
                 && bang.as_char() == '!'
+                && template::macro_kind(package, name).is_some()
             {
-                return Some(package.span());
+                return Some((package.span(), format!("{package}::{name}")));
             }
         }
     }

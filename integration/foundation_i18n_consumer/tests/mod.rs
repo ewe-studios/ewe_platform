@@ -41,3 +41,5 @@ fn keeps_a_catalog_in_its_own_package_and_source_revision() {
     ));
     assert_eq!(language.resolve(&changed_source), "New File");
 }
+
+mod templates;

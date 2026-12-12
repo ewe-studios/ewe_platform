@@ -11,6 +11,7 @@ description = "Extract and compile package translation catalogs."
 
 [dependencies]
 foundation_i18n.workspace = true
+foundation_ui_template.workspace = true
 hex.workspace = true
 proc-macro2 = { workspace = true, features = ["span-locations"] }
 serde.workspace = true

@@ -3,6 +3,20 @@ version = 1
 [locales.fr]
 File = "Fichier"
 Hidden = ""
+"Template command" = "Commande"
+"Template action" = "Action de commande"
+"Template heading" = "Titre"
+"Image description" = "Description de l'image"
+"Standalone emphasis" = "Mis en valeur"
+"Active branch" = "Branche active"
+"Inactive branch" = "Branche inactive"
+"Nested template" = "Modèle imbriqué"
+"Nested explicit" = "Message imbriqué"
+"Named update" = "Mise à jour"
+"Named update label" = "Libellé de mise à jour"
 
 [locales.ja]
 photo-counter = "{total}枚中{current}枚目"
+
+[locales.ar]
+"Template heading" = "الأوامر"

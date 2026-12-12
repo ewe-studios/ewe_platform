@@ -40,3 +40,8 @@ Keep authorship with each markup text value. Replacing a label with private text
 A named swap takes one catalog snapshot. A catalog change during property conversion takes effect on the next swap.
 An option without an explicit value uses its body text as form data. Keep that text and text area contents literal.
 The markup library needs pattern types only. The frame and browser writers enable the context feature.
+
+The template parser keeps the source location of each complete message and visible attribute.
+An `Either` condition can contain Rust statements. The scanner reads it as a block to find explicit messages.
+Each parsed template serves both the compiler and the catalog scanner. They share the list of visible attributes.
+The legacy receiver writes raw static text. The scanner leaves that automatic text outside the catalog until the receiver can resolve it.

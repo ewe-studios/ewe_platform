@@ -50,3 +50,18 @@ Use the same scanner for translator export and the build. See [the examples](../
 
 Use the [catalog guide](../../../../../backends/foundation_i18n_build/README.md) for the input format and scan limits.
 The [consumer](../../../../../integration/foundation_i18n_consumer) loads the generated resolver in its render context.
+
+## Template extraction
+
+Use one host library for the parser and author text rules in both compilation and extraction.
+Keep code generation in the macro library. Keep syntax dependencies outside the runtime.
+Use one list for visible attributes. Retain source locations when the parser marks a complete message.
+Scan both conditional branches. Include explicit nested messages in slots and named updates.
+Index one key with all its source locations. Keep headings, image descriptions and accessible labels when the author supplies them.
+Exclude styles, scripts, form values, action names, reference attributes, private expressions and event code.
+Skip mixed sentences unless the author supplies a complete pattern. Respect the translation opt-out.
+Test the inactive branch, duplicate locations, nested emphasis, matching file names, language direction and protected attributes.
+Compare the source index with the rendered result in the consumer. Keep legacy receiver support open until both paths agree.
+
+The [catalog guide](../../../../../backends/foundation_i18n_build/README.md) lists the supported qualified paths.
+The [consumer tests](../../../../../integration/foundation_i18n_consumer/tests/templates.rs) compare the index and rendered operations.

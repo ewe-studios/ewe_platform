@@ -369,6 +369,11 @@ reason = "The view handler implements the native HTTP Serve trait."
 [packages.foundation_ui_runtime]
 wasm = "enforce"
 
+[packages.foundation_ui_template]
+wasm = "off"
+reason = "The parser runs on the Cargo build host."
+fmt = "enforce"
+
 [packages.foundation_i18n]
 wasm = "enforce"
 fmt = "enforce"
