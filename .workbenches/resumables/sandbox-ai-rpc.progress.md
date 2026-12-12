@@ -2,7 +2,7 @@
 
 12 December 2026 · [Draft pull request 2121](https://github.com/ewe-studios/ewe_platform/pull/2121) · `consolidation/sandbox-ai-rpc-followup`
 
-The initial review covers 149 open GitHub issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2135, and #2137. The total is 162. Each issue has one owner.
+The initial review covers 149 open GitHub issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2135, #2137, and #2138. The total is 163. Each issue has one owner.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
 
@@ -200,7 +200,7 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 | [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Draft verification passed | Report the native libkrun virtual processor limit on Linux |
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Signing and install fixtures pass | Keep Sandbox releases private until signature verification passes |
 | [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Blocked on preset producer | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
-| [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Needs Windows check | Windows operator profile reports libloading as an unused dependency |
+| [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Draft dependency graph passed | Windows operator profile reports libloading as an unused dependency |
 | [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Needs approved plan | Expose the installed sandbox operator version |
 | [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Historical package passed | Install the required LLVM linker for static sandbox packages |
 | [#1842](https://github.com/ewe-studios/ewe_platform/issues/1842) | high | Historical package passed | Supply Linux UAPI headers for the static sandbox release operator |
@@ -242,7 +242,7 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 | --- | --- | --- | --- |
 | [#2095](https://github.com/ewe-studios/ewe_platform/issues/2095) | low | Draft profiles passed | foundation_wireguard reports unused native dependencies without features |
 | [#1249](https://github.com/ewe-studios/ewe_platform/issues/1249) | low | Tower musl build passed | foundation_nativeapis: the TUN data plane does not build for musl (ioctl request type) |
-| [#529](https://github.com/ewe-studios/ewe_platform/issues/529) | medium | Needs native Windows check | foundation_wireguard: does not compile on Windows (Unix-only fd and socket paths) |
+| [#529](https://github.com/ewe-studios/ewe_platform/issues/529) | medium | Native Windows proof blocked | foundation_wireguard: does not compile on Windows (Unix-only fd and socket paths) |
 | [#331](https://github.com/ewe-studios/ewe_platform/issues/331) | low | Mac data-plane check passed | foundation_wireguard dataplane_tests has unused imports on non-Linux hosts |
 | [#225](https://github.com/ewe-studios/ewe_platform/issues/225) | low | Gap confirmed | wireguard poll timeouts are constants instead of configuration |
 | [#224](https://github.com/ewe-studios/ewe_platform/issues/224) | low | Gap confirmed | wireguard RelayFrame encode panics on a payload over 2048 bytes |
@@ -265,6 +265,7 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 | [#2134](https://github.com/ewe-studios/ewe_platform/issues/2134) | high | Draft profile checks passed | Gate the guest download fixture by the image installer |
 | [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135) | high | Reproduced on Tower | Lease the private writable disk for a jailed Firecracker image import |
 | [#2137](https://github.com/ewe-studios/ewe_platform/issues/2137) | high | Draft boundary check passed | Keep Cloudflare browser timeout construction out of the CLI boundary |
+| [#2138](https://github.com/ewe-studios/ewe_platform/issues/2138) | low | Draft Windows cross-check passed | Keep the reactor out of the native VFS-only dependency graph |
 | [#1572](https://github.com/ewe-studios/ewe_platform/issues/1572) | medium | Mac dispatch tests passed | Local sandbox run requires a remote address |
 
 ### Platform dependencies
@@ -272,8 +273,8 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
 | [#447](https://github.com/ewe-studios/ewe_platform/issues/447) | high | Minimum fixed; alerts remain | Dependencies: a stale rust-version makes the resolver hold back security fixes, so Dependabot fails on every run |
-| [#2056](https://github.com/ewe-studios/ewe_platform/issues/2056) | low | Windows source gap confirmed | Windows build reports an unused mut in the native staging directory helper |
-| [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) | low | Windows source gap confirmed | Windows build leaves ShutdownRequested unused in the HTTP server |
+| [#2056](https://github.com/ewe-studios/ewe_platform/issues/2056) | low | Draft Windows cross-check passed | Windows build reports an unused mut in the native staging directory helper |
+| [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) | low | Draft Windows cross-check passed | Windows build leaves ShutdownRequested unused in the HTTP server |
 | [#1820](https://github.com/ewe-studios/ewe_platform/issues/1820) | low | Isolated targets in use | Investigate Cargo dependency metadata mismatches between shared target snapshots |
 | [#1693](https://github.com/ewe-studios/ewe_platform/issues/1693) | medium | Draft compiler check passed | Install the Protocol Buffers compiler for Linux diagnostic tests |
 | [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) | medium | Tower strict check passed | Installer Linux test helpers fail the strict lint gate |
@@ -292,12 +293,12 @@ Trace transfer and unpack operations. Repeat the original import and both contro
 | [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685) | medium | Queued | Profile the slow Sandboxfile import of a local Docker image |
 | [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799) | medium | Queued | Measure slow macOS image commit fallback on external HFS Plus |
 | [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Queued | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
-| [#999](https://github.com/ewe-studios/ewe_platform/issues/999) | low | Queued | foundation_sandbox: a real image import needs mkfs.ext4, which a macOS host lacks |
-| [#998](https://github.com/ewe-studios/ewe_platform/issues/998) | low | Queued | foundation_sandbox: ImageSource::Alpine accepts only two pinned versions |
-| [#995](https://github.com/ewe-studios/ewe_platform/issues/995) | medium | Queued | foundation_sandbox: the image key derivation differs between feature 12 and the code |
-| [#979](https://github.com/ewe-studios/ewe_platform/issues/979) | low | Queued | foundation_sandbox: create_blank borrows the artifact idle timeout for mkfs |
-| [#855](https://github.com/ewe-studios/ewe_platform/issues/855) | low | Queued | spec 77 feature 03: the download example points at a curl caller |
-| [#854](https://github.com/ewe-studios/ewe_platform/issues/854) | low | Queued | sandbox: HostFs has no set_mode or remove_file for the artifact unpack |
+| [#999](https://github.com/ewe-studios/ewe_platform/issues/999) | low | Formatter setup documented | foundation_sandbox: a real image import needs mkfs.ext4, which a macOS host lacks |
+| [#998](https://github.com/ewe-studios/ewe_platform/issues/998) | low | Fix verified | foundation_sandbox: ImageSource::Alpine accepts only two pinned versions |
+| [#995](https://github.com/ewe-studios/ewe_platform/issues/995) | medium | Key contract verified | foundation_sandbox: the image key derivation differs between feature 12 and the code |
+| [#979](https://github.com/ewe-studios/ewe_platform/issues/979) | low | Existing limit verified | foundation_sandbox: create_blank borrows the artifact idle timeout for mkfs |
+| [#855](https://github.com/ewe-studios/ewe_platform/issues/855) | low | Stream example updated | spec 77 feature 03: the download example points at a curl caller |
+| [#854](https://github.com/ewe-studios/ewe_platform/issues/854) | low | Existing fix verified | sandbox: HostFs has no set_mode or remove_file for the artifact unpack |
 
 ### Image builds and nested guests
 

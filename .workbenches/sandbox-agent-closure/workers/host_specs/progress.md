@@ -1,6 +1,6 @@
 # host_specs progress
 
-13 December 2026 · 57 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+13 December 2026 · 58 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
 Use `release-producer` on branch `fix/two-sandbox-executables`. Integrate through pull request 2121.
 The tables use original issue titles from GitHub.
@@ -97,7 +97,7 @@ Verify the current Arm64 package job and the AMD64 installed boot when the run c
 [Sandbox package rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114)
 
 The Apple Silicon parallel Create group passes all 30 tests, including the three cases from #1736.
-The Linux diagnostic compiler check uses the configured test selector in the hosted job.
+The hosted Linux diagnostic run passes with the configured test selector.
 [Diagnostic run](https://github.com/ewe-studios/ewe_platform/actions/runs/49003116610)
 
 ## Release tool and native network review
@@ -120,6 +120,14 @@ The Cloudflare registration command passes its checked login seconds to the brow
 Apple Silicon passes the command boundary check and all five managed access tests.
 The command keeps its default and range. These tests use local fixtures.
 
+## Windows build checks
+
+The Windows GNU cross-check reproduces the staging directory and shutdown readiness warnings.
+The corrected native filesystem and HTTP library profiles compile without those warnings.
+The Unix staging mode and shutdown helper still compile on Apple Silicon.
+The Windows operator graph drops the libkrun loader. Linux and macOS keep it.
+The full Windows WireGuard cross-check needs the MinGW compiler. Native guest verification remains open.
+
 ## Evidence log
 
 Record the issue, machine, revision, check, result and next action after each batch.
@@ -136,7 +144,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Draft verification passed | Report the native libkrun virtual processor limit on Linux |
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Signing and install fixtures pass | Keep Sandbox releases private until signature verification passes |
 | [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Blocked on preset producer | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
-| [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Needs Windows check | Windows operator profile reports libloading as an unused dependency |
+| [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Draft dependency graph passed | Windows operator profile reports libloading as an unused dependency |
 | [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Needs approved plan | Expose the installed sandbox operator version |
 | [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Historical package passed | Install the required LLVM linker for static sandbox packages |
 | [#1842](https://github.com/ewe-studios/ewe_platform/issues/1842) | high | Historical package passed | Supply Linux UAPI headers for the static sandbox release operator |
@@ -178,7 +186,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | --- | --- | --- | --- |
 | [#2095](https://github.com/ewe-studios/ewe_platform/issues/2095) | low | Draft profiles passed | foundation_wireguard reports unused native dependencies without features |
 | [#1249](https://github.com/ewe-studios/ewe_platform/issues/1249) | low | Tower musl build passed | foundation_nativeapis: the TUN data plane does not build for musl (ioctl request type) |
-| [#529](https://github.com/ewe-studios/ewe_platform/issues/529) | medium | Needs native Windows check | foundation_wireguard: does not compile on Windows (Unix-only fd and socket paths) |
+| [#529](https://github.com/ewe-studios/ewe_platform/issues/529) | medium | Native Windows proof blocked | foundation_wireguard: does not compile on Windows (Unix-only fd and socket paths) |
 | [#331](https://github.com/ewe-studios/ewe_platform/issues/331) | low | Mac data-plane check passed | foundation_wireguard dataplane_tests has unused imports on non-Linux hosts |
 | [#225](https://github.com/ewe-studios/ewe_platform/issues/225) | low | Gap confirmed | wireguard poll timeouts are constants instead of configuration |
 | [#224](https://github.com/ewe-studios/ewe_platform/issues/224) | low | Gap confirmed | wireguard RelayFrame encode panics on a payload over 2048 bytes |
@@ -201,6 +209,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2134](https://github.com/ewe-studios/ewe_platform/issues/2134) | high | Draft profile checks passed | Gate the guest download fixture by the image installer |
 | [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135) | high | Reproduced on Tower | Lease the private writable disk for a jailed Firecracker image import |
 | [#2137](https://github.com/ewe-studios/ewe_platform/issues/2137) | high | Draft boundary check passed | Keep Cloudflare browser timeout construction out of the CLI boundary |
+| [#2138](https://github.com/ewe-studios/ewe_platform/issues/2138) | low | Draft Windows cross-check passed | Keep the reactor out of the native VFS-only dependency graph |
 | [#1572](https://github.com/ewe-studios/ewe_platform/issues/1572) | medium | Mac dispatch tests passed | Local sandbox run requires a remote address |
 
 ### Platform dependencies
@@ -208,8 +217,8 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
 | [#447](https://github.com/ewe-studios/ewe_platform/issues/447) | high | Minimum fixed; alerts remain | Dependencies: a stale rust-version makes the resolver hold back security fixes, so Dependabot fails on every run |
-| [#2056](https://github.com/ewe-studios/ewe_platform/issues/2056) | low | Windows source gap confirmed | Windows build reports an unused mut in the native staging directory helper |
-| [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) | low | Windows source gap confirmed | Windows build leaves ShutdownRequested unused in the HTTP server |
+| [#2056](https://github.com/ewe-studios/ewe_platform/issues/2056) | low | Draft Windows cross-check passed | Windows build reports an unused mut in the native staging directory helper |
+| [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) | low | Draft Windows cross-check passed | Windows build leaves ShutdownRequested unused in the HTTP server |
 | [#1820](https://github.com/ewe-studios/ewe_platform/issues/1820) | low | Isolated targets in use | Investigate Cargo dependency metadata mismatches between shared target snapshots |
 | [#1693](https://github.com/ewe-studios/ewe_platform/issues/1693) | medium | Draft compiler check passed | Install the Protocol Buffers compiler for Linux diagnostic tests |
 | [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) | medium | Tower strict check passed | Installer Linux test helpers fail the strict lint gate |

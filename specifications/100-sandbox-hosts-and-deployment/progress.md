@@ -2270,3 +2270,10 @@ All 23 address reporter tests passed. No Cloudflare request was sent.
 Apple Silicon passes the command boundary test and five managed browser access tests.
 The browser login uses the same configured limits and checked duration as before.
 [#2137](https://github.com/ewe-studios/ewe_platform/issues/2137)
+
+## Windows operator dependency and compile checks
+
+Windows GNU cross-checks pass for the native filesystem and HTTP libraries.
+The Windows operator graph no longer selects the libkrun loader. Linux and macOS retain it.
+The current hosted Windows package and physical client results remain open.
+[#2056](https://github.com/ewe-studios/ewe_platform/issues/2056) · [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) · [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058)

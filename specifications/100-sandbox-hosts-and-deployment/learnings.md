@@ -1528,3 +1528,9 @@ The overlay declares the writable fields and marks the optional properties for o
 
 The command parses the browser login time in seconds.
 The browser adapter constructs the duration using the configured sandbox limits.
+
+## Windows operator dependency and compile checks
+
+The Windows filesystem creates its staging directory without Unix file modes.
+Only the Unix HTTP receive path constructs the shutdown readiness helper.
+The libkrun loader belongs to the Linux and macOS operator roles.

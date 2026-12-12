@@ -587,15 +587,19 @@ impl NativeFs {
         self.pool
             .offload(move || {
                 let directory = root.resolve_native(&path, false)?;
-                let mut builder = std::fs::DirBuilder::new();
                 #[cfg(unix)]
                 {
                     use std::os::unix::fs::DirBuilderExt as _;
-                    builder.mode(mode);
+                    std::fs::DirBuilder::new()
+                        .mode(mode)
+                        .create(&directory)
+                        .map_err(io_err)?;
                 }
                 #[cfg(not(unix))]
-                let _ = mode;
-                builder.create(&directory).map_err(io_err)?;
+                {
+                    let _ = mode;
+                    std::fs::create_dir(&directory).map_err(io_err)?;
+                }
                 Ok(NativeStagingDirectory(Arc::new(StagingPath {
                     path: directory,
                     remove_on_drop: AtomicBool::new(true),

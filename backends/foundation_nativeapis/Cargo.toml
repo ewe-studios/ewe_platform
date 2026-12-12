@@ -68,7 +68,7 @@ smoltcp = { version = "0.12", default-features = false, features = [
 # the `native` module holds. A wasm build has no user of it, so the manifest
 # gates it to avoid an unused-dependency warning on that target.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-foundation_reactor = { path = "../foundation_reactor", version = "0.0.7" }
+foundation_reactor = { path = "../foundation_reactor", version = "0.0.7", optional = true }
 
 # Unix-only: libc for epoll/kqueue/eventfd syscalls
 [target.'cfg(unix)'.dependencies]
@@ -376,7 +376,7 @@ default = ["native", "signal"]
 multi = ["foundation_core/multi"]
 
 # I/O readiness layer — extracted from mio
-poll = []
+poll = ["dep:foundation_reactor"]
 
 # Cross-platform signal handling (SIGINT, SIGTERM, SIGHUP, SIGQUIT)
 signal = ["poll"]
