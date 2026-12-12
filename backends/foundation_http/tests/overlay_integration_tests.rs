@@ -191,9 +191,12 @@ fn test_entropy() -> foundation_context::env::SeededEntropy {
 
 /// A context with the injected effects for the node timer and keys.
 fn test_ctx() -> foundation_context::Ctx {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    let seed = NEXT.fetch_add(1, Ordering::Relaxed);
     let ctx = foundation_context::Ctx::fixed(std::sync::Arc::new(
         foundation_context::MonotonicClock::new(),
     ));
-    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx.store(foundation_core::env::simulated(&ctx, seed).expect("simulated env"));
     ctx
 }

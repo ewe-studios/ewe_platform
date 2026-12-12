@@ -26,8 +26,11 @@ use tracing_test::traced_test;
 
 /// The real clock for this host-level test.
 fn test_ctx() -> Ctx {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    let seed = NEXT.fetch_add(1, Ordering::Relaxed);
     let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
-    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx.store(foundation_core::env::simulated(&ctx, seed).expect("simulated env"));
     ctx
 }
 
