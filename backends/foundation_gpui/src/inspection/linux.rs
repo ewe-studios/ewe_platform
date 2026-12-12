@@ -5,7 +5,10 @@ mod display;
 
 use std::{error::Error, fmt, time::Duration};
 
-use foundation_context::{timer::sleep_until, Ctx};
+use foundation_context::{
+    timer::{sleep_for, sleep_until},
+    Ctx, Instant,
+};
 
 use self::{accessibility::Accessibility, display::Display};
 use super::{
@@ -146,7 +149,7 @@ pub async fn observe(
     )
     .await?;
     if !request.steps.is_empty() {
-        perform_steps(display, &accessibility, pid, request, timing, deadline).await?;
+        perform_steps(display, &accessibility, pid, request, timing, deadline, ctx).await?;
     }
     let mut detail = String::from("The process has no visible window");
     while ctx.clock().now() < deadline {
@@ -191,6 +194,7 @@ async fn perform_steps(
     request: &WindowRequest,
     timing: LinuxInspectionTiming,
     deadline: Instant,
+    ctx: &Ctx,
 ) -> Result<(), LinuxInspectionError> {
     loop {
         let windows = display
@@ -254,20 +258,20 @@ async fn perform_steps(
                             .await
                             .map_err(|error| LinuxInspectionError::Setup(error.into()))?,
                     }
-                    Timer::after(Duration::from_millis(120)).await;
+                    sleep_for(Duration::from_millis(120), ctx).await;
                 }
                 if ready {
-                    Timer::after(Duration::from_millis(250)).await;
+                    sleep_for(Duration::from_millis(250), ctx).await;
                     return Ok(());
                 }
             }
         }
-        if Instant::now() >= deadline {
+        if ctx.clock().now() >= deadline {
             return Err(LinuxInspectionError::TimedOut {
                 detail: "The input target did not appear".into(),
             });
         }
-        Timer::after(Duration::from_millis(50)).await;
+        sleep_for(Duration::from_millis(50), ctx).await;
     }
 }
 

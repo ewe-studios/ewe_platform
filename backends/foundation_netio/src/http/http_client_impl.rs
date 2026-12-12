@@ -576,6 +576,30 @@ impl<R: DnsResolver + Clone + Send + 'static> NativeHttpClient<R> {
         let pool = self.pool.clone().ok_or(HttpClientError::NoPool)?;
         Ok(ClientRequest::new(prepared, self.config.clone(), pool))
     }
+
+    /// Build the streaming exchange task for one request.
+    ///
+    /// The exchange uses the client's own pool. It carries the TLS connector
+    /// (custom roots, client certificates) and a transport connector set with
+    /// `with_connector` (`WireGuard` overlay, SSH `dial-stdio`), so the async
+    /// exchange path matches `send` and `send_async`. A fresh pool here silently
+    /// dropped both and dialed DNS+TCP with the default TLS config.
+    fn exchange_task(&self, req: PreparedRequest) -> HttpExchangeTask<R> {
+        let config = self.config.clone();
+        // Advertise the encodings this client decodes. A request that already
+        // sets `Accept-Encoding` keeps it.
+        let mut req = req;
+        self.config
+            .compression
+            .apply_accept_encoding(&mut req.headers);
+        let pool = self.pool.clone().unwrap_or_else(|| {
+            Arc::new(HttpConnectionPool::new(
+                ConnectionPool::default(),
+                self.resolver.clone(),
+            ))
+        });
+        HttpExchangeTask::new(req, config.max_redirects, pool, config)
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -694,26 +718,15 @@ impl<R: DnsResolver + Clone + Default + Send + Sync + 'static> HttpClient for Na
     }
 
     fn open_exchange(&self, req: PreparedRequest) -> HttpExchangeClientTask {
-        let config = self.config.clone();
-        // Advertise the encodings this client decodes. A request that already
-        // sets `Accept-Encoding` keeps it.
-        let mut req = req;
-        self.config
-            .compression
-            .apply_accept_encoding(&mut req.headers);
-        // Use the client's own pool. It carries the TLS connector (custom
-        // roots, client certificates) and a transport connector set with
-        // `with_connector` (WireGuard overlay, SSH `dial-stdio`), so the async
-        // exchange path matches `send` and `send_async`. A fresh pool here
-        // silently dropped both and dialed DNS+TCP with the default TLS config.
+        Box::new(self.exchange_task(req))
+    }
 
-        let pool = self.pool.clone().unwrap_or_else(|| {
-            Arc::new(HttpConnectionPool::new(
-                ConnectionPool::default(),
-                self.resolver.clone(),
-            ))
-        });
-        let task = HttpExchangeTask::new(req, config.max_redirects, pool, config);
+    fn open_exchange_with_cancel(
+        &self,
+        req: PreparedRequest,
+        cancel: &crate::http::ExchangeCancellation,
+    ) -> HttpExchangeClientTask {
+        let task = self.exchange_task(req).with_cancel(cancel);
         Box::new(task)
     }
 }

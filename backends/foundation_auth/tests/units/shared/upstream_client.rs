@@ -58,10 +58,15 @@ fn oidc_provider_builds_authorize_url_with_pkce() {
     let mut provider = google_provider();
     provider.authorization_url = Some("https://accounts.google.com/o/oauth2/v2/auth".into());
     provider.token_url = Some("https://oauth2.googleapis.com/token".into());
-    let mut client = UpstreamOidcClient::new(provider, "https://auth.example.com/callback".into());
+    let mut client = UpstreamOidcClient::new(
+        provider,
+        "https://auth.example.com/callback".into(),
+        std::sync::Arc::new(foundation_context::env::SeededEntropy::new(1)),
+    );
     client.configure().expect("configure");
 
-    let state = OAuthManager::generate_state();
+    let state = OAuthManager::generate_state(&foundation_context::env::SeededEntropy::new(1))
+        .expect("seeded");
     let (url, pkce) = client.authorize_url(&state).expect("authorize_url");
 
     assert!(url.contains("response_type=code"));
@@ -76,6 +81,7 @@ fn oauth2_provider_with_explicit_urls_configures() {
     let mut client = UpstreamOidcClient::new(
         github_provider(),
         "https://auth.example.com/callback".into(),
+        std::sync::Arc::new(foundation_context::env::SeededEntropy::new(1)),
     );
     client.configure().expect("configure");
     assert_eq!(
@@ -88,7 +94,11 @@ fn oauth2_provider_with_explicit_urls_configures() {
 fn provider_with_no_endpoints_returns_error() {
     let mut p = google_provider();
     p.discovery_url = None;
-    let mut client = UpstreamOidcClient::new(p, "https://auth.example.com/callback".into());
+    let mut client = UpstreamOidcClient::new(
+        p,
+        "https://auth.example.com/callback".into(),
+        std::sync::Arc::new(foundation_context::env::SeededEntropy::new(1)),
+    );
     let err = client.configure().unwrap_err();
     assert!(matches!(err, UpstreamClientError::NoEndpoints));
 }

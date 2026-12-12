@@ -7,7 +7,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 fn test_clock() -> Ctx {
-    Ctx::fixed(Arc::new(MonotonicClock::new()))
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
 }
 
 fn test_user() -> User {

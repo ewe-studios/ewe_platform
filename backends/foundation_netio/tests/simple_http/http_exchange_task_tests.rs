@@ -475,3 +475,88 @@ fn repeat_gzip_exchange(chunked: bool) {
     assert_eq!(read_response().expect("second response"), b"second");
     server.join().expect("server completed");
 }
+
+/// A server that sends a chunked `200` head and keeps writing until a write
+/// fails. It reports whether a write failed, which proves the client closed
+/// the connection.
+fn chunked_streaming_server() -> (std::net::SocketAddr, std::sync::mpsc::Receiver<bool>) {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+    let addr = listener.local_addr().expect("addr");
+    let (closed_sender, closed_receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let Ok((mut stream, _)) = listener.accept() else {
+            return;
+        };
+        let mut buf = [0u8; 4096];
+        let _ = stream.read(&mut buf);
+        if stream
+            .write_all(
+                b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n",
+            )
+            .is_err()
+        {
+            let _ = closed_sender.send(true);
+            return;
+        }
+        let mut closed = false;
+        for _ in 0..400 {
+            if stream.write_all(b"5\r\nabcde\r\n").is_err() {
+                closed = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let _ = closed_sender.send(closed);
+    });
+    (addr, closed_receiver)
+}
+
+/// Cancelling the exchange closes the server's connection (issue #1838).
+///
+/// The exchange runs as a task on the valtron pool. Before the fix, dropping
+/// the consumer left the task parked on the response read, so the server
+/// could write to a connection that no one reads. The cancellation guard now
+/// shuts the socket down, so the next server write fails.
+#[test]
+fn cancelling_the_exchange_closes_the_server_connection() {
+    use foundation_netio::http::ExchangeCancellation;
+
+    let _guard = foundation_core::valtron::initialize_pool(81, Some(4));
+    let (address, closed) = chunked_streaming_server();
+    let url = format!("http://127.0.0.1:{}/test", address.port());
+    let (pool, config) = default_pool_and_config();
+    let cancel = ExchangeCancellation::new();
+    let task = HttpExchangeTask::new(
+        request_to(SimpleMethod::GET, &url),
+        config.max_redirects,
+        pool,
+        config,
+    )
+    .with_cancel(&cancel);
+    let mut stream = valtron::execute(task, None).expect("execute");
+
+    let mut saw_head = false;
+    let mut chunks = 0;
+    for item in stream.by_ref() {
+        match item {
+            Stream::Next(HttpExchange::Head { .. }) => saw_head = true,
+            Stream::Next(HttpExchange::BodyChunk(_)) => chunks += 1,
+            Stream::Next(HttpExchange::Failed(error)) => panic!("exchange failed: {error}"),
+            _ => {}
+        }
+        if chunks >= 1 {
+            break;
+        }
+    }
+    assert!(saw_head, "the exchange yields the response head");
+    assert_eq!(chunks, 1, "the exchange yields one body chunk");
+
+    // The consumer leaves; the guard must close the socket.
+    drop(stream);
+    cancel.cancel();
+
+    assert!(
+        closed.recv_timeout(Duration::from_secs(5)).unwrap_or(false),
+        "the server write must fail after the exchange is cancelled"
+    );
+}

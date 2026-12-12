@@ -2,7 +2,7 @@
 
 use crate::shared::clock::now_millis;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
-use foundation_compact::rng::Rng;
+use foundation_context::env::{EntropySource, EnvError};
 use foundation_context::Ctx;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -22,7 +22,11 @@ pub struct AuthorizationCode {
 }
 
 impl AuthorizationCode {
-    #[must_use]
+    /// Build an authorization code for the OAuth flow.
+    ///
+    /// # Errors
+    /// Returns [`EnvError`] when the context holds no effect environment or the
+    /// entropy source fails.
     // An authorization code names each OAuth field explicitly, so the
     // constructor stays in one place with the stored row.
     #[expect(
@@ -38,10 +42,11 @@ impl AuthorizationCode {
         nonce: Option<String>,
         ttl: Duration,
         ctx: &Ctx,
-    ) -> Self {
+    ) -> Result<Self, EnvError> {
+        let entropy = ctx.require_env()?.entropy();
         let now = now_millis(ctx);
-        Self {
-            code: generate_random_code(64),
+        Ok(Self {
+            code: generate_random_code(64, entropy.as_ref())?,
             user_id,
             client_id,
             redirect_uri,
@@ -50,7 +55,7 @@ impl AuthorizationCode {
             nonce,
             expires_at: now.saturating_add(i64::try_from(ttl.as_millis()).unwrap_or(i64::MAX)),
             created_at: now,
-        }
+        })
     }
 
     #[must_use]
@@ -83,19 +88,30 @@ pub struct DeviceCode {
 }
 
 impl DeviceCode {
-    #[must_use]
-    pub fn new(client_id: String, scope: String, ttl: Duration, interval: u32, ctx: &Ctx) -> Self {
+    /// Build a device code pair.
+    ///
+    /// # Errors
+    /// Returns [`EnvError`] when the context holds no effect environment or the
+    /// entropy source fails.
+    pub fn new(
+        client_id: String,
+        scope: String,
+        ttl: Duration,
+        interval: u32,
+        ctx: &Ctx,
+    ) -> Result<Self, EnvError> {
+        let entropy = ctx.require_env()?.entropy();
         let now = now_millis(ctx);
-        Self {
-            device_code: generate_random_code(64),
-            user_code: generate_user_code(),
+        Ok(Self {
+            device_code: generate_random_code(64, entropy.as_ref())?,
+            user_code: generate_user_code(entropy.as_ref())?,
             client_id,
             scope,
             expires_at: now.saturating_add(i64::try_from(ttl.as_millis()).unwrap_or(i64::MAX)),
             interval,
             user_id: None,
             created_at: now,
-        }
+        })
     }
 
     #[must_use]
@@ -109,22 +125,26 @@ impl DeviceCode {
     }
 }
 
-fn generate_random_code(bytes: usize) -> String {
+fn generate_random_code(bytes: usize, entropy: &dyn EntropySource) -> Result<String, EnvError> {
     let mut buf = vec![0u8; bytes];
-    foundation_compact::rng::rng().fill_bytes(&mut buf);
-    URL_SAFE_NO_PAD.encode(&buf)
+    entropy
+        .fill(&mut buf)
+        .map_err(|error| EnvError::source(&error))?;
+    Ok(URL_SAFE_NO_PAD.encode(&buf))
 }
 
-fn generate_user_code() -> String {
+fn generate_user_code(entropy: &dyn EntropySource) -> Result<String, EnvError> {
     const CHARS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    let mut rng = foundation_compact::rng::rng();
+    let mut bytes = [0u8; 8];
+    entropy
+        .fill(&mut bytes)
+        .map_err(|error| EnvError::source(&error))?;
     let mut code = String::with_capacity(9);
-    for i in 0..8 {
-        if i == 4 {
+    for (index, byte) in bytes.iter().enumerate() {
+        if index == 4 {
             code.push('-');
         }
-        let idx = (rng.next_u32() as usize) % CHARS.len();
-        code.push(CHARS[idx] as char);
+        code.push(CHARS[usize::from(*byte) % CHARS.len()] as char);
     }
-    code
+    Ok(code)
 }

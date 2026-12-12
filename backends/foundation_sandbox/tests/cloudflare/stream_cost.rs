@@ -115,7 +115,7 @@ fn an_open_stream_holds_the_sandbox_alive() {
         .expect("the simulated environment exists");
     let first_keepalive = h.clock.now() + h.host.config.idle_timeout / 2;
     h.ctx.store((*env).clone().with_timer(Arc::new(GuardTimer {
-        timer: env.timer(),
+        timer: env.timer().expect("the Env timer is installed"),
         first_keepalive,
         ready,
     })));

@@ -19,10 +19,9 @@ use std::sync::{Arc, OnceLock};
 use foundation_ai_agentrpc::host::worker::entry::WorkerHost;
 use foundation_ai_agentrpc::host::worker::object::AgentInstanceObject;
 use foundation_ai_agentrpc::AgentRpcError;
-use foundation_context::Ctx;
-use foundation_core::valtron::{PoolGuard, initialize_pool};
+use foundation_core::valtron::{initialize_pool, PoolGuard};
 use wasm_bindgen::prelude::*;
-use worker::{DurableObject, Env, Request, Response, State, durable_object};
+use worker::{durable_object, DurableObject, Env, Request, Response, State};
 
 thread_local! {
     /// The host of this isolate. One Worker isolate serves many requests.
@@ -56,8 +55,7 @@ async fn host(env: &Env) -> Result<Arc<WorkerHost>, AgentRpcError> {
         return Ok(host);
     }
     POOL.get_or_init(|| initialize_pool(42, None));
-    let ctx = Ctx::host();
-    let _ = foundation_core::env::install(&ctx, foundation_core::env::system);
+    let ctx = foundation_core::env::host();
     let host = Arc::new(
         WorkerHost::new(env.clone(), ctx)
             .await

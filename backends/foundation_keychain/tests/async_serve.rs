@@ -120,7 +120,7 @@ fn start_server() -> TestServer {
         yields: Arc::clone(&yields),
     });
     let app =
-        KeychainServer::new(KeychainContext::new(db, foundation_context::Ctx::host())).http_app();
+        KeychainServer::new(KeychainContext::new(db, test_ctx())).http_app();
 
     let shutdown = Arc::new(ShutdownSignal::new());
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
@@ -167,4 +167,10 @@ fn keychain_handler_that_awaits_does_not_panic() {
         server.yields.load(Ordering::SeqCst) > 0,
         "the handler must have reached the yielding store"
     );
+}
+
+fn test_ctx() -> foundation_context::Ctx {
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
 }

@@ -163,7 +163,8 @@ async fn probe_in_directory(
     let timer = ctx
         .require_env()
         .map_err(|error| io_error(error.to_string()))?
-        .timer();
+        .timer()
+        .ok_or(SandboxError::HostNotConfigured)?;
     let deadline = ctx.clock().now() + limits.rpc_timeout;
     let stdout = dir.join("stdout");
     let stderr = dir.join("stderr");

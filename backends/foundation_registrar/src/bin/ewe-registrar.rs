@@ -67,11 +67,13 @@ async fn main() {
     reason = "the host entry wires every part once, in start-up order"
 )]
 async fn run(config: RegistrarConfig) -> u8 {
-    let ctx = Ctx::host();
-    if let Err(error) = foundation_core::env::install(&ctx, foundation_core::env::system) {
-        eprintln!("ewe-registrar: cannot install the host Env: {error}");
-        return EXIT_USAGE;
-    }
+    let ctx = match foundation_core::env::try_host() {
+        Ok(ctx) => ctx,
+        Err(error) => {
+            eprintln!("ewe-registrar: cannot install the host Env: {error}");
+            return EXIT_USAGE;
+        }
+    };
     let config = Arc::new(config);
     let client = match RegistrationClient::connect(&config, &ctx).await {
         Ok(client) => Arc::new(client),

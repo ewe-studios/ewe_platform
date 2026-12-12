@@ -119,7 +119,7 @@ impl KernelDriver {
 
 /// Release manifest shared by the publisher and installer.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(try_from = "CatalogWire")]
 pub struct Catalog {
     /// Catalog format version.
     pub version: u32,
@@ -132,6 +132,64 @@ pub struct Catalog {
     /// The exact target artifacts for each named service preset.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub presets: BTreeMap<preset::PresetTarget, Vec<preset::PresetEntry>>,
+}
+
+/// The catalog fields as they appear in a published document.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CatalogWire {
+    version: u32,
+    release_tag: String,
+    guests: Vec<GuestAsset>,
+    kernels: Vec<KernelAsset>,
+    #[serde(default)]
+    presets: PresetsWire,
+}
+
+/// The presets field.
+///
+/// A version 6 catalog carries the target map. The reader keeps the old flat
+/// list shape only long enough to report that its version is unsupported.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum PresetsWire {
+    /// The version 6 target map.
+    Map(BTreeMap<preset::PresetTarget, Vec<preset::PresetEntry>>),
+    /// The version 4 flat list. The entries are ignored.
+    Flat(Vec<serde::de::IgnoredAny>),
+}
+
+impl Default for PresetsWire {
+    fn default() -> Self {
+        Self::Map(BTreeMap::new())
+    }
+}
+
+impl TryFrom<CatalogWire> for Catalog {
+    type Error = &'static str;
+
+    fn try_from(wire: CatalogWire) -> Result<Self, Self::Error> {
+        let presets = match wire.presets {
+            PresetsWire::Map(rows) => rows,
+            PresetsWire::Flat(entries) => {
+                // The entries are ignored; reading the length keeps the shape live.
+                let _ = entries.len();
+                // A version 6 catalog has one shape: the target map.
+                if wire.version >= NAMESPACED_CATALOG_VERSION {
+                    return Err("a version 6 catalog needs the target map");
+                }
+                // The unsupported version is reported by `validate`.
+                BTreeMap::new()
+            }
+        };
+        Ok(Self {
+            version: wire.version,
+            release_tag: wire.release_tag,
+            guests: wire.guests,
+            kernels: wire.kernels,
+            presets,
+        })
+    }
 }
 
 /// A guest filesystem archive for one processor architecture.
@@ -285,6 +343,18 @@ impl Catalog {
     /// Version 6 always includes the agent preset for every native target and
     /// the Worker form. The container form is optional.
     fn validate_agent_presets(&self) -> Result<(), CatalogError> {
+        if self.missing_agent_preset().is_some() {
+            return Err(CatalogError::InvalidPreset);
+        }
+        Ok(())
+    }
+
+    /// Return the first supported target and architecture without the agent preset.
+    ///
+    /// A version 6 catalog must name the agent preset for every supported
+    /// target. The container form is optional.
+    #[must_use]
+    pub fn missing_agent_preset(&self) -> Option<(preset::PresetTarget, GuestArch)> {
         for arch in GUEST_ARCHITECTURES {
             for target in [
                 preset::PresetTarget::Docker,
@@ -295,16 +365,19 @@ impl Catalog {
                 if !target.supports_arch(arch) {
                     continue;
                 }
-                preset::resolve_preset(
+                if preset::resolve_preset(
                     self.presets_for(target),
                     preset::PresetReference::Preset(preset::AGENT_RPC_PRESET),
                     target,
                     arch,
                 )
-                .map_err(|_| CatalogError::InvalidPreset)?;
+                .is_err()
+                {
+                    return Some((target, arch));
+                }
             }
         }
-        Ok(())
+        None
     }
 
     /// Return the presets for one target.

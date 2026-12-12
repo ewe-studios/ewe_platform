@@ -64,7 +64,7 @@ fn start_server(configure: impl FnOnce(KeychainServer) -> KeychainServer) -> Tes
 
     let app = configure(KeychainServer::new(KeychainContext::new(
         db,
-        foundation_context::Ctx::host(),
+        test_ctx(),
     )))
     .http_app();
 
@@ -368,4 +368,10 @@ fn request_body_over_cap_is_413() {
         .post("/identity/accounts/prelogin", &exact)
         .expect("at-cap request");
     assert_eq!(status, 200, "at the cap: {text}");
+}
+
+fn test_ctx() -> foundation_context::Ctx {
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
 }

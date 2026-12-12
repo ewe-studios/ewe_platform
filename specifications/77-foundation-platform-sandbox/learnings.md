@@ -2930,6 +2930,25 @@ Remove one unused dependency at a time and rerun the lint.
 Cargo reported `foundation_context` after the `foundation_core` removal, and
 `foundation_compact` after the `foundation_context` fix.
 
+## 2026-12-12. A closed workload call keeps no service connection
+
+The workload relay starts one HTTP exchange as a valtron task (issue #1838).
+A non-2xx response discards the response body.
+Dropping the body does not stop the task.
+The task keeps the guest connection until the response ends or the idle deadline passes.
+The control plane then holds an active connection after the caller closes the call.
+
+The exchange task now takes an `ExchangeCancellation` guard.
+The task records its live connection in the guard.
+The guard shuts the socket down on drop, so the task stops at its next poll.
+The head wait also stops when the call cancels.
+A completed connection leaves the guard first, so the guard never closes a pooled socket.
+This follows the server-sent events (SSE) guard of issue #1345.
+
+The self-built Docker and Firecracker fixtures did not reproduce the nine-minute
+process wait on the installed build.
+The fixture always shut down in one or two seconds.
+The deterministic red test therefore checks the active connection, not the process wait.
 ## 2026-12-12. Spec 77 status pass and feature 24 publication
 
 - Every feature from 00 to 18 has a recorded proof, except feature 17.
@@ -2955,3 +2974,42 @@ Cargo reported `foundation_context` after the `foundation_core` removal, and
   The guides and the index are in the tree, but the release archive adds the examples only
   with the release tag.
   No code can verify that attachment before the tag.
+
+## 2026-12-12. An abandoned stop does not block a later stop
+
+A stop call can end before its server handler finishes.
+The handler future is then dropped.
+The record stays in `Stopping` and its stop gate never completes.
+The shutdown cleanup called `stop` again and waited on that gate without a budget.
+The control plane then stayed alive after SIGTERM (issue #1838).
+
+The pending wait now races the stop gate against `shutdown_grace`.
+The stop returns an error at the deadline, and the control plane can exit.
+The test `control::stop::a_second_stop_of_a_pending_stop_is_bounded` fails
+before the fix and passes after it.
+
+A record whose stop handler was abandoned may still hold a live substrate.
+The second stop reports the expiry and does not force-kill it.
+That separate risk is recorded in issue #2074.
+
+## 2026-12-12. A dropped stop still completes
+
+The stop work ran inside the caller future.
+A caller can drop that future, and the work ended with it.
+The record stayed in `Stopping`, and its gate never completed.
+The substrate stayed alive with no record that could stop it (issue #2074).
+
+`stop_record` and `kill_record` now start the work as a manager task.
+The task runs on the host coroutine when the host installs a spawner, else on
+the shared executor.
+The caller waits on the stop gate, so its own drop cannot cancel the work.
+The gate also carries the clean-up error of the stop.
+The task removes the stored record before it completes the gate, so a caller
+still sees the record store clean-up.
+The #1838 bound stays as a fallback for a lost host task.
+
+`control::stop::dropped_stop_future_still_stops_the_substrate` drops the
+caller future before the substrate exits.
+It checks the forced exit and the clean-up.
+`control::stop::a_second_stop_of_a_dropped_stop_finishes` now expects the
+report instead of the shutdown-limit error.

@@ -15,8 +15,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         return Err("Unexpected maintenance argument".into());
     }
     let limit = foundation_ui_wire::WireLimits::default().frame_bytes() as u64;
-    let ctx = foundation_context::Ctx::try_host()?;
-    foundation_core::env::install(&ctx, foundation_core::env::system)?;
+    let ctx = foundation_core::env::try_host()?;
     if operation == "convert" {
         backup::convert(&ctx, &input, &output, limit, std::io::stdout().lock())
     } else if operation == "import" {

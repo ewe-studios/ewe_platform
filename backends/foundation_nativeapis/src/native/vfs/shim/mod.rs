@@ -69,7 +69,7 @@ mod shim_exports {
         let root = CONFIG.root_dir.clone().unwrap_or_else(|| ".".to_string());
         let base = NativeFs::new(root.clone()).unwrap_or_else(|_| NativeFs::new(".").unwrap());
         // The shim is a host entry point: it builds the real context once.
-        let ctx = Ctx::host();
+        let ctx = foundation_core::env::host();
 
         macro_rules! mem_fallback {
             ($msg:expr) => {{

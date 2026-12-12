@@ -715,7 +715,7 @@ impl IdpHarness {
             ctx.clone(),
         ));
 
-        let config = IdpConfig::new(origin.clone());
+        let config = IdpConfig::new(origin.clone(), &ctx).expect("env");
         let mut idp = IdpServer::new(config, Arc::clone(&storage), ctx.clone())
             .with_social_login(Arc::new(MemoryAuthSessionStore::new()));
         if with_provider_service {

@@ -111,7 +111,8 @@ impl Running {
 }
 
 fn config() -> IdpConfig {
-    IdpConfig::new("https://auth.example.com".into())
+    IdpConfig::new("https://auth.example.com".into(), &test_clock())
+        .expect("env")
         .with_dev_mode(true)
         .with_totp_keys(TotpKeyRing::new("k1", [7u8; 32]))
 }
@@ -193,7 +194,8 @@ fn session_survives_restart_with_a_persistent_store() {
     assert_eq!(status, 200, "the session survived the restart");
 
     // With another key the cookie is not valid.
-    let other_key = IdpConfig::new("https://auth.example.com".into())
+    let other_key = IdpConfig::new("https://auth.example.com".into(), &test_clock())
+        .expect("env")
         .with_dev_mode(true)
         .with_totp_keys(TotpKeyRing::new("k1", [7u8; 32]))
         .with_session_key(vec![0xA5; 32]);

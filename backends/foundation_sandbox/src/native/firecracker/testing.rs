@@ -201,9 +201,10 @@ impl FirecrackerApi for FakeFirecrackerApi {
         if let (Some(delay), Some(ctx)) = (delay, ctx) {
             return Box::pin(async move {
                 if let Ok(env) = ctx.require_env() {
-                    let timer = env.timer();
-                    let deadline = ctx.clock().now() + delay;
-                    timer.sleep_until(ctx.clone(), deadline).await;
+                    if let Some(timer) = env.timer() {
+                        let deadline = ctx.clock().now() + delay;
+                        timer.sleep_until(ctx.clone(), deadline).await;
+                    }
                 }
                 Ok(instance_info())
             });

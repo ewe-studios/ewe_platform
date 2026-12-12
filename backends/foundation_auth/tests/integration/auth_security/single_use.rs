@@ -16,7 +16,9 @@ use serde::{de::DeserializeOwned, Serialize};
 const THREADS: usize = 50;
 
 fn test_clock() -> Ctx {
-    Ctx::fixed(Arc::new(MonotonicClock::new()))
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
 }
 
 /// A cache whose `get` is slow. A read-then-delete take lets every thread read

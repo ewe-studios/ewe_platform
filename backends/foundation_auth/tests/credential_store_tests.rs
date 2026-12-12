@@ -22,7 +22,9 @@ use foundation_core::valtron::valtron_test;
 use foundation_db::{StorageBackend, StorageProvider};
 
 fn test_clock() -> Ctx {
-    Ctx::fixed(Arc::new(MonotonicClock::new()))
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
 }
 
 #[cfg(feature = "turso")]

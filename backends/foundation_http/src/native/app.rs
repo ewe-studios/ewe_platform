@@ -32,7 +32,7 @@ impl HttpApp<Arc<dyn Serve>> {
     /// [`HttpApp::with_ctx`] in a deterministic test.
     #[must_use]
     pub fn new_serve() -> Self {
-        Self::with_ctx(Ctx::host())
+        Self::with_ctx(host_ctx())
     }
 
     /// Register a handler for a specific HTTP method and path.
@@ -81,7 +81,7 @@ impl HttpApp<Arc<dyn H2Serve>> {
     /// [`HttpApp::with_ctx`] in a deterministic test.
     #[must_use]
     pub fn new_h2_serve() -> Self {
-        Self::with_ctx(Ctx::host())
+        Self::with_ctx(host_ctx())
     }
 
     /// Register an `H2Serve` handler for a specific method and path.
@@ -121,7 +121,7 @@ impl HttpApp<Arc<dyn H3Serve>> {
     /// [`HttpApp::with_ctx`] in a deterministic test.
     #[must_use]
     pub fn new_h3_serve() -> Self {
-        Self::with_ctx(Ctx::host())
+        Self::with_ctx(host_ctx())
     }
 
     /// Register an `H3Serve` handler for a specific method and path. Like
@@ -282,4 +282,8 @@ impl ServerApp {
             ServerApp::Http1(_) | ServerApp::Http2(_) | ServerApp::Both { .. } => None,
         }
     }
+}
+
+fn host_ctx() -> foundation_context::Ctx {
+    foundation_core::env::host()
 }

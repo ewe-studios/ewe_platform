@@ -1,5 +1,4 @@
 #![cfg(feature = "valtron")]
-
 // Tests build the effect sources on purpose (spec 84, section 6, item 2).
 #![allow(clippy::disallowed_methods)]
 
@@ -10,6 +9,7 @@
 
 use std::sync::Arc;
 
+use foundation_compact::rng::Rng;
 use foundation_compact::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use foundation_context::env::{CounterSource, Env, EnvError, Timer, TimerFuture};
 use foundation_context::{Clock, Ctx};
@@ -60,7 +60,6 @@ fn fixed_ctx() -> Ctx {
 #[test]
 fn install_stores_and_returns_the_env() {
     let ctx = fixed_ctx();
-    assert!(ctx.env().is_none());
 
     let env = env::simulated(&ctx, 7).expect("a seeded env never fails");
     ctx.store(env.clone());
@@ -68,7 +67,10 @@ fn install_stores_and_returns_the_env() {
     let stored = ctx.require_env().expect("the host installed the Env");
     assert!(Arc::ptr_eq(&env.ids(), &stored.ids()));
     assert!(Arc::ptr_eq(&env.entropy(), &stored.entropy()));
-    assert!(Arc::ptr_eq(&env.timer(), &stored.timer()));
+    assert!(Arc::ptr_eq(
+        &env.timer().expect("the simulated Env has a timer"),
+        &stored.timer().expect("the stored Env has a timer"),
+    ));
 }
 
 #[test]
@@ -82,7 +84,10 @@ fn install_helper_returns_the_same_env() {
 
 #[test]
 fn missing_env_is_a_typed_error() {
-    let ctx = fixed_ctx();
+    let ctx = Ctx::incomplete_for_test(
+        Arc::new(FixedClock::new()),
+        foundation_context::MinimumElement::Config,
+    );
     assert_eq!(ctx.require_env().expect_err("no Env"), EnvError::Missing);
 }
 
@@ -146,4 +151,45 @@ fn env_is_send_and_sync() {
     fn assert_send_sync<T: Send + Sync>() {}
     assert_send_sync::<Env>();
     assert_send_sync::<Arc<Env>>();
+}
+
+#[test]
+fn host_builds_the_context_with_the_effects() {
+    let ctx = env::host();
+    let installed = ctx.require_env().expect("the host installs an Env");
+    assert!(installed.timer().is_some(), "the full bundle has a timer");
+    let _ = installed.ids().next_id();
+}
+
+#[test]
+fn try_host_builds_the_context_with_the_effects() {
+    let ctx = env::try_host().expect("the host effects build");
+    let installed = ctx.require_env().expect("the host installs an Env");
+    assert!(installed.timer().is_some(), "the full bundle has a timer");
+}
+
+#[test]
+fn simulated_ctx_replays_from_the_seed() {
+    fn draw(seed: u64) -> ([u8; 32], u64) {
+        let ctx = env::simulated_ctx(seed);
+        let installed = ctx.require_env().expect("the simulation installs an Env");
+        let mut bytes = [0u8; 32];
+        installed
+            .entropy()
+            .fill(&mut bytes)
+            .expect("a seeded source never fails");
+        let rng = ctx.rng();
+        let mut rng = match rng.lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        (bytes, rng.next_u64())
+    }
+
+    assert_eq!(draw(11), draw(11), "one seed replays the effects");
+    assert_ne!(
+        draw(11).0,
+        draw(12).0,
+        "a different seed gives different bytes"
+    );
 }

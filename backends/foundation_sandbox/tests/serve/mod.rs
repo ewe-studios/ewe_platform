@@ -8,6 +8,9 @@
     reason = "the test reads clearer as an empty check on the listed sandboxes"
 )]
 
+#[cfg(feature = "workload-delivery")]
+mod workload_cancel;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};

@@ -1,5 +1,4 @@
 //! Browser-local todo action dispatcher.
-use foundation_context::Ctx;
 use foundation_wasm_ui::actions::LocalApp;
 
 /// Install the local action dispatcher for the browser.
@@ -7,13 +6,9 @@ use foundation_wasm_ui::actions::LocalApp;
 /// Skip the origin's legacy data when the page uses a different Todo service.
 #[unsafe(no_mangle)]
 pub extern "C" fn init_todo_host(skip_root_migration: u32) -> u32 {
-    let Ok(ctx) = Ctx::try_host() else {
+    let Ok(ctx) = foundation_core::env::try_host() else {
         return 3;
     };
-    let Ok(env) = foundation_core::env::wasm(&ctx) else {
-        return 3;
-    };
-    ctx.store(env);
     crate::install_cache(&ctx);
     if crate::install_view_services(&ctx, foundation_ui_runtime::action::Origin::Host).is_err() {
         return 1;

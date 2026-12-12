@@ -96,6 +96,28 @@ impl NativeWorkloads {
         drop(ctx.insert(Arc::clone(&self.reservations)));
     }
 
+    /// Register a workload service route for a test.
+    ///
+    /// The route points at a caller-supplied loopback service, so a test can
+    /// exercise the relay without a microVM. Not part of the stable API.
+    #[cfg(feature = "testing")]
+    #[doc(hidden)]
+    pub fn insert_test_service(&self, id: SandboxId, address: SocketAddrV4) -> SandboxResult<()> {
+        self.services
+            .lock()
+            .map_err(|error| io("insert a test workload route", &error))?
+            .insert(
+                id,
+                ServiceRoute {
+                    guest_port: address.port(),
+                    address,
+                    listener: None,
+                    startup: None,
+                },
+            );
+        Ok(())
+    }
+
     pub(crate) fn forget(&self, id: &SandboxId) {
         if let Ok(mut services) = self.services.lock() {
             services.remove(id);
@@ -390,11 +412,15 @@ impl NativeWorkloads {
 
     /// Fetch an HTTP response through the workload's previously verified service.
     ///
+    /// `cancel` stops the exchange when the caller closes its call. The
+    /// exchange socket then closes at once (issue #1838).
+    ///
     /// # Errors
     /// Returns an error if no service is published for this sandbox.
     pub async fn fetch(
         &self,
         ctx: &Ctx,
+        cancel: &foundation_connectrpc::CancelSignal,
         id: &SandboxId,
         request: PortRequest,
         limits: &SandboxLimits,
@@ -415,6 +441,7 @@ impl NativeWorkloads {
         };
         let response = relay::fetch(
             address,
+            cancel,
             request,
             limits.max_message_bytes,
             ingress.as_ref(),
@@ -436,6 +463,8 @@ impl NativeWorkloads {
 
         let clock = ctx.clock();
         let deadline = clock.now() + limits.create_deadline();
+        // A readiness probe is not a caller call, so it has no cancel source.
+        let cancel = foundation_connectrpc::CancelSignal::new();
         loop {
             let request = PortRequest {
                 method: "HEAD".to_string(),
@@ -445,6 +474,7 @@ impl NativeWorkloads {
             };
             let fetch = relay::fetch(
                 address,
+                &cancel,
                 request,
                 limits.max_message_bytes,
                 None,

@@ -75,7 +75,7 @@ impl Default for TestConfig {
             headless: true,
             window_size: None,
             https: false,
-            ctx: Ctx::host(),
+            ctx: host_ctx(),
         }
     }
 }
@@ -208,4 +208,8 @@ fn capture_failure(page: &Page, name: &str, kind: &str) {
     } else {
         tracing::info!("failure screenshot written to {}", shot.display());
     }
+}
+
+fn host_ctx() -> Ctx {
+    foundation_core::env::host()
 }

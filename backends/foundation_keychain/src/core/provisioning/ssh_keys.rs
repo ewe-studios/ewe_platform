@@ -93,7 +93,7 @@ pub async fn create(
         .filter(|h| *h > 0)
         .map(|h| now + Duration::hours(h));
     let row = SshKeyRow {
-        uuid: crypto::new_uuid_v4()?.to_string(),
+        uuid: crypto::new_uuid_v4(ctx.ctx())?.to_string(),
         app_uuid: app_id.to_string(),
         name: req.name,
         key_type: generated.key_type,

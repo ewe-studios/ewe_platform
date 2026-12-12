@@ -93,4 +93,19 @@ pub trait HttpClient: Send + Sync {
     fn send_sse(&self, req: PreparedRequest) -> Result<BoxedSseIterator, HttpClientError>;
 
     fn open_exchange(&self, req: PreparedRequest) -> HttpExchangeClientTask;
+
+    /// Open an exchange that the caller can cancel.
+    ///
+    /// Dropping or cancelling the guard closes the exchange socket, so a task
+    /// that is parked on a response read stops at its next poll. The default
+    /// implementation ignores the guard; the native client supports it.
+    #[cfg(all(feature = "multi", not(target_family = "wasm")))]
+    fn open_exchange_with_cancel(
+        &self,
+        req: PreparedRequest,
+        cancel: &crate::http::ExchangeCancellation,
+    ) -> HttpExchangeClientTask {
+        let _ = cancel;
+        self.open_exchange(req)
+    }
 }
