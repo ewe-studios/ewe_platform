@@ -369,6 +369,10 @@ reason = "The view handler implements the native HTTP Serve trait."
 [packages.foundation_ui_runtime]
 wasm = "enforce"
 
+[packages.foundation_i18n]
+wasm = "enforce"
+fmt = "enforce"
+
 [packages.foundation_ui_wire]
 runs = ["", "reference"]
 wasm = "enforce"

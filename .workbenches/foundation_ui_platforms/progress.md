@@ -12,3 +12,7 @@ The [offline check](checks/source-map/check.md) passes on macOS for eight storie
 It checks 83 Kit panels, 45 Base examples and the relative links in 31 documents.
 Nine temporary test copies confirm that the check rejects invalid records and a different Kit revision.
 Implementation and host checks remain open.
+
+`foundation_i18n` resolves complete messages through a render language and catalog snapshot.
+Nine tests pass on macOS. Formatting, linting, and the WebAssembly compile check pass.
+The next change carries authored messages through full frames, named updates, and the first browser document.

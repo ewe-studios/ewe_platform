@@ -12,3 +12,7 @@ The Kit application menu offers French in `crates/story/src/app_menus.rs`.
 The File and Fichier comparison is a Foundation example.
 The virtual list demo scrolls to row 50. The Foundation scenarios require it to keep a logical selection.
 The attachment demo supplies retry and remove callbacks. The Foundation scenarios specify draft preservation and late completion.
+
+An empty catalog pattern is a valid translation. A missing pattern uses the source.
+A catalog pattern that adds an unknown placeholder uses the source. Doubled braces in a catalog pattern display literal braces.
+Look up the complete author pattern before inserting values. A file name that contains braces then displays those braces unchanged.

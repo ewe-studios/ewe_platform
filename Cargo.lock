@@ -7374,6 +7374,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_i18n"
+version = "0.0.1"
+dependencies = [
+ "foundation_context",
+]
+
+[[package]]
 name = "foundation_infracore"
 version = "0.0.1"
 dependencies = [

@@ -103,6 +103,7 @@ foundation_connectrpc = { path = "backends/foundation_connectrpc", version = "0.
 foundation_connectrpc_auth = { path = "backends/foundation_connectrpc_auth", version = "0.0.2", default-features = false }
 foundation_connectrpc_codegen = { path = "backends/foundation_connectrpc_codegen", version = "0.0.7" }
 foundation_context = { path = "backends/foundation_context", version = "0.0.5" }
+foundation_i18n = { path = "backends/foundation_i18n", version = "0.0.1" }
 # Pure core infrastructure primitives shared by more than one crate (spec 92
 # feature 13). The SigV4 signer lives here.
 foundation_infracore = { path = "backends/foundation_infracore", version = "0.0.1" }
