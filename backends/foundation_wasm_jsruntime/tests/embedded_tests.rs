@@ -5,7 +5,7 @@
 //! the checked-in bundle files.
 
 use foundation_wasm_jsruntime::{
-    EmbeddableDirectory, Embedded, BROWSER_MODULES, FOUNDATION_WASM_JS, FOUNDATION_WASM_UI_JS,
+    DirectoryData, Embedded, BROWSER_MODULES, FOUNDATION_WASM_JS, FOUNDATION_WASM_UI_JS,
     INSPECTION_TOOL_MODULES,
 };
 

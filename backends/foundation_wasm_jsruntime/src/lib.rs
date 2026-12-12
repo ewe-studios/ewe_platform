@@ -11,14 +11,14 @@
 
 use foundation_macros::EmbedDirectoryAs;
 
-/// The directory trait that [`Embedded`] implements.
+/// The directory traits that [`Embedded`] implements.
 ///
-/// Import it to call `read_utf8_for` and the other directory methods.
-pub use foundation_nostd::embeddable::EmbeddableDirectory;
+/// Import [`DirectoryData`] to call `read_utf8_for` and the other data methods.
+pub use foundation_nostd::embeddable::{DirectoryData, EmbeddableDirectory};
 
 /// The browser runtime files in `runtimes/`.
 ///
-/// Read a file by name with `read_utf8_for` from [`EmbeddableDirectory`].
+/// Read a file by name with `read_utf8_for` from [`DirectoryData`].
 #[derive(EmbedDirectoryAs, Default)]
 #[source = "$CRATE/runtimes/"]
 pub struct Embedded;
