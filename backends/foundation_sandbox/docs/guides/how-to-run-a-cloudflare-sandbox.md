@@ -21,6 +21,7 @@ ewe_sandbox stop --connect "$worker" --token-file "$token" "$id"
 ```
 
 The guest prints `hello`. The stop ends the container sandbox.
+The product-image check reads `/proc/1/cmdline` to confirm the sandbox guest starts as process 1.
 Keep the caller token out of command arguments and logs.
 If you provisioned a disposable deployment, remove its Worker and container application after the test.
 

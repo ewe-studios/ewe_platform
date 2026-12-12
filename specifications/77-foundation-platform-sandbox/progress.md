@@ -2075,3 +2075,10 @@ The two-agent check waits for a successful List response before it creates a gue
 A local fixture proves that a failed readiness check remains within the startup budget.
 The Create operation runs once after readiness.
 [Control readiness issue](https://github.com/ewe-studios/ewe_platform/issues/1659)
+
+
+### Check the first container process through procfs
+
+The Cloudflare product test reads the first process command line through the sandbox file service.
+The focused Apple Silicon test target compiles. The runtime case needs the product fixture.
+[Process identifier issue](https://github.com/ewe-studios/ewe_platform/issues/960)

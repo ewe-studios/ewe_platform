@@ -164,8 +164,8 @@ Feature: Cloudflare Sandbox product support
 
   Scenario: The image's own command does not run
     Given a ready sandbox in the product image
-    When the caller runs ["/bin/ps", "-o", "args=", "-p", "1"]
-    Then stdout starts with "/usr/local/bin/agent-slave"
+    When the caller reads "/proc/1/cmdline"
+    Then the first two arguments are "/usr/local/bin/agent_sandbox" and "slave"
 
   Scenario: The donor image has one file
     When the test saves the donor image with `docker save`

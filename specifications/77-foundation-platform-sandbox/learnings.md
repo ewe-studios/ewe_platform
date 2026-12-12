@@ -3048,3 +3048,9 @@ The same feature condition on the probe keeps the Apple Silicon test build clean
 A control socket can exist before the control plane reads requests.
 The agent demo polls List during its existing ten-second startup budget.
 List has no side effect. The demo starts each guest once after List succeeds.
+
+
+### Read process arguments directly from Linux
+
+`/proc/1/cmdline` contains the process arguments separated by zero bytes.
+The product fixture verifies the executable and guest command without requiring a `ps` binary.

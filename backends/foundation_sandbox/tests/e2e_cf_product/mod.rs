@@ -34,7 +34,7 @@ use foundation_sandbox::shared::command::{Command as SandboxCommand, ExecEvent, 
 use foundation_sandbox::shared::control::{
     SandboxHandle, SandboxProvider, SandboxRpcClient, SandboxState,
 };
-use foundation_sandbox::shared::error::SandboxError;
+use foundation_sandbox::shared::error::{SandboxError, SandboxResult};
 use foundation_sandbox::shared::ids::DriverId;
 use foundation_sandbox::shared::limits::SandboxLimits;
 use foundation_sandbox::shared::rpc::messages::{ContainerGetRequest, CreateRequest};
@@ -189,13 +189,13 @@ fn which(program: &str) -> bool {
 }
 
 /// Every byte of one file stream.
-async fn read_all(handle: &SandboxHandle, path: &str) -> Vec<u8> {
-    let mut stream = handle.read_file(path).await.expect("the file read");
+async fn read_all(handle: &SandboxHandle, path: &str) -> SandboxResult<Vec<u8>> {
+    let mut stream = handle.read_file(path).await?;
     let mut data = Vec::new();
     while let Some(chunk) = stream.next().await {
-        data.extend_from_slice(&chunk.expect("a file chunk"));
+        data.extend_from_slice(&chunk?);
     }
-    data
+    Ok(data)
 }
 
 /// Writes one small file.
@@ -491,7 +491,12 @@ fn e2e_cf_product_acceptance() {
         };
         assert_eq!(mkdir.status.exit_code(), Some(0));
         write_file(&sandbox, "notes/a.txt", b"kept").await;
-        assert_eq!(read_all(&sandbox, "notes/a.txt").await, b"kept");
+        assert_eq!(
+            read_all(&sandbox, "notes/a.txt")
+                .await
+                .expect("the file read"),
+            b"kept"
+        );
 
         // A second sandbox does not see the file.
         if skip_local_container_binding("e2e_cf_product_acceptance") {
@@ -563,7 +568,9 @@ fn e2e_cf_product_shim_intact() {
             return;
         };
         assert_eq!(present.status.exit_code(), Some(0));
-        let data = read_all(&sandbox, "/usr/local/bin/sandbox-shim").await;
+        let data = read_all(&sandbox, "/usr/local/bin/sandbox-shim")
+            .await
+            .expect("the shim read");
         let actual = sha256_hex(&data).expect("a SHA-256 program on the host");
         assert_eq!(actual, expected, "the shim content is the donor's content");
         sandbox.stop().await.expect("the stop");
@@ -581,32 +588,21 @@ fn e2e_cf_product_pid1_is_slave() {
         let Some(sandbox) = create(&control, "the create").await else {
             return;
         };
-        let ps = or_skip(
+        let cmdline = or_skip(
             "e2e_cf_product_pid1_is_slave",
-            sandbox
-                .run(SandboxCommand::new(["/bin/ps", "-o", "args=", "-p", "1"]))
-                .await,
+            read_all(&sandbox, "/proc/1/cmdline").await,
         );
-        let Some(ps) = ps else {
+        let Some(cmdline) = cmdline else {
             let _ = sandbox.stop().await;
             return;
         };
-        // A small base system may have no `ps`. `/proc/1/cmdline` gives the
-        // same answer.
-        let args = if ps.status.exit_code() == Some(0) && !ps.stdout.is_empty() {
-            String::from_utf8_lossy(&ps.stdout).trim().to_string()
-        } else {
-            let cmdline = read_all(&sandbox, "/proc/1/cmdline").await;
-            String::from_utf8_lossy(&cmdline)
-                .replace('\0', " ")
-                .trim()
-                .to_string()
-        };
         assert!(
-            args.split_whitespace()
+            cmdline
+                .split(|byte| *byte == 0)
                 .take(2)
-                .eq(["/usr/local/bin/agent_sandbox", "slave"]),
-            "process identifier 1 is the slave: {args}"
+                .eq([b"/usr/local/bin/agent_sandbox".as_slice(), b"slave"]),
+            "unexpected process identifier 1 command line {:?}",
+            String::from_utf8_lossy(&cmdline)
         );
         sandbox.stop().await.expect("the stop");
     });
