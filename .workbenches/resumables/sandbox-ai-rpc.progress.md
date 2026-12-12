@@ -133,7 +133,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | low | Draft fixture verified | Two-agent demo can call Create before its control socket accepts requests |
 | [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | low | Draft fixture verified | The Cloudflare demo buffers a control error before applying its limit |
 | [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | medium | Gap confirmed | The persistent Cloudflare demo has no scheduled probe |
-| [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | medium | Gap confirmed | cf-sandbox-demo: mise run deploy ignores EWE_DEMO_NAME and overwrites the persistent demo |
+| [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | medium | Draft fixture verified | cf-sandbox-demo: mise run deploy ignores EWE_DEMO_NAME and overwrites the persistent demo |
 | [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | medium | Needs platform proof | foundation_deployment_platform: the CLI image flow test is missing |
 | [#924](https://github.com/ewe-studios/ewe_platform/issues/924) | medium | Existing evidence verified | foundation_sandbox: the provider id maps Docker and Cloudflare drivers to Firecracker |
 | [#913](https://github.com/ewe-studios/ewe_platform/issues/913) | medium | Existing evidence verified | spec77: the plans name ewe_deployables::cloudflare, which spec 70 deleted |
@@ -151,7 +151,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#1628](https://github.com/ewe-studios/ewe_platform/issues/1628) | medium | Needs platform proof | Standalone Cloudflare examples use a missing Cargo profile |
 | [#1573](https://github.com/ewe-studios/ewe_platform/issues/1573) | medium | Needs Linux profile proof | Gate Cloudflare test helpers by their sandbox consumers |
 | [#961](https://github.com/ewe-studios/ewe_platform/issues/961) | low | Existing evidence verified | ci: the sandbox-cloudflare job may need more than 60 minutes |
-| [#960](https://github.com/ewe-studios/ewe_platform/issues/960) | low | Gap confirmed | foundation_sandbox: the product PID 1 test depends on /bin/ps, which ubuntu:24.04 may omit |
+| [#960](https://github.com/ewe-studios/ewe_platform/issues/960) | low | Draft test compiles | foundation_sandbox: the product PID 1 test depends on /bin/ps, which ubuntu:24.04 may omit |
 | [#959](https://github.com/ewe-studios/ewe_platform/issues/959) | low | Draft documentation verified | foundation_sandbox: the product donor check uses the image layer, not docker export |
 
 ### Cloudflare capabilities
