@@ -191,6 +191,12 @@ fn write_catalog(
         guests,
         kernels,
     };
+    if let Some((target, arch)) = catalog.missing_agent_preset() {
+        return Err(TaskError::operation(format!(
+            "the preset manifest lacks the agent_rpc preset for {target:?} on {}",
+            arch.as_str()
+        )));
+    }
     catalog
         .validate_complete(&catalog.release_tag)
         .map_err(TaskError::operation)?;
