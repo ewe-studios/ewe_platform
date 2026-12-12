@@ -1687,3 +1687,10 @@ The Worker injects an event-loop timer. `Ctx::try_timer` reports a missing timer
 A control response can leave its body open after it sends the required diagnostic bytes.
 The demo checks the status before reading. It stops reading an error at the configured limit.
 The successful JSON path checks whether the response exceeds its separate read allowance.
+
+
+## Keep each deploy target with its credentials and audience
+
+Renaming the Worker also changes its container name and agent public address.
+Use the same private temporary configuration for deployment and secret setup.
+Remove the temporary file on both success and failure.
