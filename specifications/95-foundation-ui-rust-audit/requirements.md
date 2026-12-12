@@ -57,7 +57,7 @@ Before reusing a hosted result, compare source, lock, target, features, and comm
 Inspect the warning output. A green hosted job may allow warnings.
 A hosted build and a direct check have separate command records.
 
-## Results through 30 November 2026
+## Results through 12 December 2026
 
 The local source starts at merged master `f7bd8ffa3eaec713a0bbfe9057b7201005bc8c39`.
 The Reactor fix is `19aa4de872841f0ca0e34c0212b2670a3fdcfe88`.
@@ -93,7 +93,7 @@ Pass means the command exits zero with no warning in its transcript.
 | `foundation_nativeapis` | `default` | Pass | Pass |
 | `foundation_nativeapis` | `vfs-object-http` | Pass | Pass |
 | `foundation_nativeapis` | `vfs-object-netio` | Pass | Pass |
-| `foundation_nativeapis` | `vfs-preload` | Pending | Pending |
+| `foundation_nativeapis` | `vfs-preload` | Pass | Pass |
 | `foundation_nativeapis` | `ipc` | Pass | Pass |
 | `foundation_netio` | `default` | Pass | Pass |
 | `foundation_netio` | `quic` | Pass | Pass |
@@ -134,8 +134,8 @@ Pass means the command exits zero with no warning in its transcript.
 | `foundation_wasm_ui` | `tasks,build-hook` | Pass | Pass |
 | `ui_todo` | `default` | Pass | Pass |
 
-The table records 131 passing direct commands in the inventory of 38 workspace packages.
-Three additional hosted lint results bring the total to 134 of 136 commands.
+The table records 133 passing direct commands in the inventory of 38 workspace packages.
+Three additional hosted lint results bring the total to 136 of 136 commands.
 
 The default Linux all-target Clippy recipes pass for Arrow, Compact, Signals, and Theme.
 Three records add coverage. The Signals default direct lint already passes.
@@ -151,7 +151,7 @@ The original Todo check stops at the nested browser target override.
 The separate browser producer uses the shared target and writes a debug receipt.
 The host check and strict lint consume that receipt and pass with zero warnings.
 [Shared target issue 1396](https://github.com/ewe-studios/ewe_platform/issues/1396)
-The native application interfaces preload recipe requires Linux. The macOS replay leaves that feature pending.
+The native application interfaces preload recipe requires Linux. The Linux replay passes the test and strict lint recipes with zero warnings.
 [Linux preload issue 1237](https://github.com/ewe-studios/ewe_platform/issues/1237)
 
 The direct replay also detects four feature-specific lint findings.
@@ -186,12 +186,17 @@ The direct Reactor lint reproduces the error-pattern diagnostic.
 The fix nests the two alternatives inside one `Some` pattern. It preserves both error cases.
 [Reactor issue 1340](https://github.com/ewe-studios/ewe_platform/issues/1340)
 
-## Remaining checks
+## Linux preload checks
 
-Run the two remaining `foundation_nativeapis` recipes with `--features vfs-preload` on Linux.
-The known earlier lifetime diagnostics remain tracked in [issue 1237](https://github.com/ewe-studios/ewe_platform/issues/1237).
+The Linux replay runs both `foundation_nativeapis` recipes with `--features vfs-preload` on Dark Tower.
+The test command passes 283 tests. Five documentation tests stay ignored.
+The strict all-target Clippy command exits zero with no warning.
+The earlier lifetime diagnostics no longer occur.
 A hosted build or test result does not replace either required command.
-Keep [issue 1389](https://github.com/ewe-studios/ewe_platform/issues/1389) open until both command transcripts pass.
+The first test replay found that `write_all_at_async` dropped its staging-directory guard.
+The correction keeps the guard alive for the queued write.
+[Staging guard issue 2067](https://github.com/ewe-studios/ewe_platform/issues/2067)
+[Linux preload issue 1237](https://github.com/ewe-studios/ewe_platform/issues/1237) and [tracking issue 1389](https://github.com/ewe-studios/ewe_platform/issues/1389) close with both transcripts.
 
-The local audit uses the shared UAT target. Preserve free storage and the other build lanes.
-The working logs are in `/Volumes/Outside/tmp/ewe-spec69-section9.uI3Y3A`.
+The Linux checkout uses its own `target` directory.
+The macOS replay used the shared UAT target. Its working logs are in `/Volumes/Outside/tmp/ewe-spec69-section9.uI3Y3A`.
