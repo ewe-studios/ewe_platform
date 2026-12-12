@@ -51,6 +51,20 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | The constructors explain isolate memory and durable storage. The feature record now states which mode preserves instances and revocations after a restart. | Verify the published documentation commit and review the issue for closure. |
 | [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004) | The test reset endpoint still looks up an instance by name. | Add the caller scope to the test reset request and verify two owners with the same name. |
 | [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | The index initialization creates the new key only for a new table. | Check deployed database versions before planning any migration. |
+| [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | The deployed Worker called the real Workers AI binding over both client protocols. The receipt records the Worker version, module digest, terminal events, and cleanup. | Review the issue for closure. |
+| [#1271](https://github.com/ewe-studios/ewe_platform/issues/1271) | The Linux container ran the pinned local language model. A later Cloudflare deployment returned 19 model text events and one completion. | Review the issue for closure. |
+
+[Workers AI and container receipts](../../../../specifications/83-agent-rpc-serving-system/progress.md#feature-06-acceptance-receipts).
+[Hosted Linux model guest check](https://github.com/ewe-studios/ewe_platform/actions/runs/47992915759/job/147229210854).
+
+### Planned check for issue 1004
+
+1. Read the existing scope key from a test reset request.
+2. Use both scope and name to find the record. Keep the unique-name path for the existing test client.
+3. In Miniflare, create the same instance name for two signed fixture owners.
+4. Reset each owner with its scope key. Verify both records remain available and each owner can remove its own instance.
+5. Verify a scope without that instance cannot reset the instance for a different owner.
+
 
 ### Agent enrollment and access
 
