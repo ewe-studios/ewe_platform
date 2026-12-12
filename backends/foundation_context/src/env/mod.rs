@@ -246,8 +246,7 @@ pub fn host(timer: Arc<dyn Timer>) -> Ctx {
 /// [`EnvError::Source`] when the entropy source or the ID source fails.
 pub fn try_host(timer: Arc<dyn Timer>) -> Result<Ctx, EnvError> {
     let ctx = Ctx::try_host().map_err(|error| EnvError::source(&error))?;
-    let env = host_effects(&ctx, timer)?;
-    ctx.store(env);
+    install(&ctx, |ctx| host_effects(ctx, timer))?;
     Ok(ctx)
 }
 
@@ -263,7 +262,7 @@ pub fn try_host(timer: Arc<dyn Timer>) -> Result<Ctx, EnvError> {
 #[must_use]
 pub fn simulated_ctx(seed: u64, timer: Arc<dyn Timer>) -> Ctx {
     let ctx = Ctx::with_seed(Arc::new(crate::MonotonicClock::new()), seed);
-    let env = simulated(&ctx, seed, timer).expect("the seeded effect environment cannot fail");
-    ctx.store(env);
+    install(&ctx, |ctx| simulated(ctx, seed, timer))
+        .expect("the seeded effect environment cannot fail");
     ctx
 }
