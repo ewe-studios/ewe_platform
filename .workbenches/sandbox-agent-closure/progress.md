@@ -1,7 +1,7 @@
 # Closure progress
 
-[Task 01](tasks/01-private-libkrun/task.md) is approved. Static libkrun is the default where the target passes link and boot checks.
-Keep a verified private shared-library fallback for other targets. Implementation remains pending.
+[Task 01](tasks/01-private-libkrun/task.md) is in progress. Static libkrun is the default where the target passes link and boot checks.
+Keep a verified private shared-library fallback for other targets. The implementation worker is preparing the candidate.
 
 ## Private libkrun baseline on version 0.0.9
 

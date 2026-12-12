@@ -1,6 +1,6 @@
 ---
 id: task-01
-status: approved
+status: in-progress
 depends-on: []
 blocks: ["#1828"]
 checks: [install, doctor, boot, repair, isolation, windows-capabilities]
