@@ -1438,6 +1438,16 @@ A fixture test can exceed the `too_many_lines` limit before the strict profile r
 Move each archive, catalog, and install step into a named helper. Keep the test short.
 The install helper returns the image store, so the test keeps its two assertions.
 
+### Standalone native transport profiles (#1980)
+
+The transport helpers are not dead in the operator build. They are unreachable only because the standalone `native-lan` and `native-wireguard` profiles compile no operator role.
+Gate each helper, type, constant, and trait import on the role feature that reads it: `deploy-cloudflare-cli` for the CLI, `installer-runtime` for the installer.
+Do not add a blanket `allow(dead_code)`. The item list is narrow enough to gate.
+The `AsyncVfsFileSystem` trait import is needed only for `remove_async` in the listener publication clear path, so it follows `deploy-cloudflare-cli`.
+A gate can expose a second unused item. Rebuild the standalone profile after each gate and fix the next item.
+The `workload-delivery` powerset profile also compiled the `guest_upload` test helper with no caller. The helper needs the `testing` feature (#2042).
+After the fix, the powerset checks both standalone profiles and no longer needs their exclusion.
+
 ### A registry preset needs no Docker Engine (#2007)
 
 A Cloudflare preset always maps to `ContainerImage::Registry` with a digest.

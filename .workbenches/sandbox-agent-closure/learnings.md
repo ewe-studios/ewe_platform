@@ -68,6 +68,7 @@ Master also failed the sandbox Clippy step before the powerset ran.
 Ten narrow profiles failed on unused imports, dead helpers, a long test function, and lint style rules.
 Issues #1971, #1972, #1973, #1974, #1978 and #1979 record the lints.
 The fixes gate helpers on the profiles that use them and annotate the rest.
-The `cli`, `native-lan` and `native-wireguard` features are not standalone builds.
-They omit the CLI roles that use their transport helpers (#1980).
-The powerset excludes them; the `operator-cli` profile checks them with the roles.
+The `cli` feature is not a standalone build: it omits the command roles.
+The `native-lan` and `native-wireguard` features compile alone.
+Their transport helpers are gated on the operator CLI role that reads them (#1980).
+The powerset excludes only `cli`; the `operator-cli` profile checks the transport features with the roles.
