@@ -1,7 +1,22 @@
 //! Resolve authored messages in the language set by the render context.
+//! The `context` feature provides `text!` and context lookup.
+//! Message and catalog pattern types use only `core` and `alloc`.
 
-use std::{borrow::Cow, fmt, sync::Arc};
+#![no_std]
 
+extern crate alloc;
+
+use alloc::{
+    borrow::Cow,
+    boxed::Box,
+    string::{String, ToString},
+    sync::Arc,
+    vec,
+    vec::Vec,
+};
+use core::fmt;
+
+#[cfg(feature = "context")]
 use foundation_context::Ctx;
 
 mod pattern;
@@ -213,6 +228,7 @@ impl RenderLanguage {
 
 /// Resolves a complete message in the context. An unconfigured context uses the source.
 #[must_use]
+#[cfg(feature = "context")]
 pub fn resolve(ctx: &Ctx, message: &Message) -> Cow<'static, str> {
     ctx.get::<RenderLanguage>().map_or_else(
         || message.source_text(),
@@ -226,6 +242,7 @@ pub fn resolve(ctx: &Ctx, message: &Message) -> Cow<'static, str> {
 /// Pass `name = value` after the source pattern for each named argument.
 /// Use doubled braces for literal braces in catalog patterns.
 #[macro_export]
+#[cfg(feature = "context")]
 macro_rules! text {
     ($ctx:expr, key = $key:literal, $source:literal $(, $name:ident = $value:expr)* $(,)?) => {
         $crate::resolve($ctx, &$crate::Message::new(

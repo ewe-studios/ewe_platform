@@ -48,6 +48,7 @@ pub(crate) enum ParsedNode {
         tag_span: Span,
         attrs: Vec<ParsedAttr>,
         children: Vec<ParsedNode>,
+        authored_attributes: bool,
     },
     /// Selects one child sequence when Rust evaluates the template.
     Either {
@@ -59,6 +60,8 @@ pub(crate) enum ParsedNode {
     BranchValue(TokenStream),
     /// Literal text content (quoted strings AND bare token runs).
     Text(String),
+    /// An authored message with a complete text boundary.
+    AuthoredText(String),
     /// A `{ ... }` slot — the expression tokens, untouched.
     Slot(TokenStream),
     /// `<Fragment>{expr}…</Fragment>` (spec-42 feature 00 §6): a compile-time
@@ -393,6 +396,7 @@ fn parse_element(cursor: &mut Cursor) -> ParseResult<ParsedNode> {
             tag_span,
             attrs,
             children: Vec::new(),
+            authored_attributes: false,
         });
     }
 
@@ -403,6 +407,7 @@ fn parse_element(cursor: &mut Cursor) -> ParseResult<ParsedNode> {
         tag_span,
         attrs,
         children,
+        authored_attributes: false,
     })
 }
 
@@ -752,6 +757,7 @@ fn parse_mount_stream(cursor: &mut Cursor, tag_span: Span) -> ParseResult<Parsed
         tag_span,
         attrs: output,
         children: Vec::new(),
+        authored_attributes: false,
     })
 }
 

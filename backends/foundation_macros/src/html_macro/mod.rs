@@ -17,6 +17,7 @@
 //! operation build + effects. See each submodule's docs for the details.
 
 mod codegen;
+mod localization;
 mod parser;
 pub(crate) mod scoped_css;
 

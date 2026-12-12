@@ -1,4 +1,5 @@
-use std::{collections::BTreeSet, fmt};
+use alloc::collections::BTreeSet;
+use core::fmt;
 
 /// An invalid brace or argument in a catalog pattern.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -20,7 +21,7 @@ impl fmt::Display for PatternError {
     }
 }
 
-impl std::error::Error for PatternError {}
+impl core::error::Error for PatternError {}
 
 /// Finds the unique named arguments in a catalog pattern.
 /// A doubled brace is literal text.
@@ -46,12 +47,12 @@ pub(super) fn pattern_parts(
     pattern: &str,
 ) -> impl Iterator<Item = Result<PatternPart<'_>, PatternError>> {
     let mut remaining = pattern;
-    std::iter::from_fn(move || {
+    core::iter::from_fn(move || {
         if remaining.is_empty() {
             return None;
         }
         match remaining.find(['{', '}']) {
-            None => return Some(Ok(PatternPart::Text(std::mem::take(&mut remaining)))),
+            None => return Some(Ok(PatternPart::Text(core::mem::take(&mut remaining)))),
             Some(index) if index > 0 => {
                 let (text, rest) = remaining.split_at(index);
                 remaining = rest;

@@ -8234,6 +8234,7 @@ dependencies = [
  "blocking",
  "foundation_core",
  "foundation_http",
+ "foundation_i18n",
  "foundation_macros",
  "foundation_netio",
  "foundation_signals",
@@ -8338,6 +8339,7 @@ dependencies = [
  "foundation_context",
  "foundation_core",
  "foundation_errstacks",
+ "foundation_i18n",
  "foundation_macros",
  "foundation_ui_traits",
  "foundation_ui_wire",
@@ -8357,6 +8359,7 @@ dependencies = [
 name = "foundation_ui_traits"
 version = "0.0.7"
 dependencies = [
+ "foundation_i18n",
  "trybuild",
 ]
 

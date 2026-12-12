@@ -35,3 +35,9 @@ The browser uses a local JavaScript fixture in light mode and a loopback Hyperte
 The browser test keeps screenshots in `.artefacts/foundation-ui-platforms/switch`.
 Pending checks include screen reader speech, Android and iOS device interaction, and live desktop behavior.
 The same Rust application still needs a run on each host in both delivery modes.
+
+The shared renderer resolves authored text and labels for full views and named swaps.
+The first browser document uses the same language context and emits its language tag.
+The runtime, browser response, markup, browser runtime, and component tests pass on macOS.
+The isolated markup library also compiles for Wasm without the context crate.
+The next checks cover reactive browser updates, preserving focus during a language change, and live host behavior.

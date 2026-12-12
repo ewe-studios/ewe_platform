@@ -31,3 +31,8 @@ Keep the switch name stable across a named update. A new wire identifier then ro
 The Android and browser hosts send different text values for a switch change. The hosts now send `true` or `false` with the checked flag.
 An ordinary checkbox keeps its form value. A portable switch changes only its action value.
 See the [desktop switch issue](https://github.com/ewe-studios/ewe_platform/issues/2152) and [portable switch issue](https://github.com/ewe-studios/ewe_platform/issues/2153).
+
+Keep authorship with each markup text value. Replacing a label with private text then removes authorship, even when the spelling is identical.
+A named swap takes one catalog snapshot. A catalog change during property conversion takes effect on the next swap.
+An option without an explicit value uses its body text as form data. Keep that text and text area contents literal.
+The markup library needs pattern types only. The frame and browser writers enable the context feature.

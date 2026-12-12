@@ -9,12 +9,17 @@ authors.workspace = true
 repository.workspace = true
 description = "Contextual language selection and authored message resolution."
 
+[features]
+default = ["context"]
+context = ["dep:foundation_context"]
+
 [dependencies]
-foundation_context.workspace = true
+foundation_context = { workspace = true, optional = true }
 
 [[test]]
 name = "integration"
 path = "tests/mod.rs"
+required-features = ["context"]
 
 [lints]
 workspace = true

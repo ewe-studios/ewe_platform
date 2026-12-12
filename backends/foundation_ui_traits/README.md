@@ -46,13 +46,23 @@ let _ = (el.is_text(), el.is_element());
 ```rust
 pub struct Html {
     pub tag: Option<HtmlTag>,                          // None = text or grouping node
-    pub attributes: Vec<(AttrName, Cow<'static, str>)>,
+    pub attributes: Vec<(AttrName, HtmlText)>,
     pub children: Vec<Html>,
-    pub text: Option<Cow<'static, str>>,
+    pub text: Option<HtmlText>,
     pub parts: Vec<Part>,                              // dynamic-slot descriptors (below)
     pub runtime_id: Option<u32>,                       // Some once mounted reactively
 }
 ```
+
+`HtmlText` holds source text and retains its author message when available.
+Use `.into()` to assign a string or a `Cow<'static, str>` to `text` or `attributes`.
+Use `Html::message` or pass a complete `foundation_i18n::Message` into a child slot to defer resolution to the renderer.
+Use `Html::text` for file names, user input, styles and other literal data.
+
+The `html!` macro marks complete author text and static presentation attributes for translation.
+In browser markup, use `translate="yes"` on each independent label when adjacent inline elements would otherwise form one text region.
+Use `translate="no"` to keep an element and its children literal.
+Mixed inline sentences keep their source text. Write one complete message with named arguments when values form a sentence with author text.
 
 A child slot holds the output of an expression. The macro calls `IntoHtml` to convert that output to a tree.
 
@@ -68,6 +78,8 @@ pub trait IntoHtml {
 | `Vec<Html>` | a tagless node whose children are the items |
 | `Option<Html>` | the element, or an empty node (`None`) |
 | `&str` / `String` | a text node |
+| `Cow<'static, str>` | a text node that keeps its source bytes |
+| `foundation_i18n::Message` | a text node with a complete authored message |
 | `usize`/`isize`/`u8`…`u64`/`i8`…`i64`/`bool`/`f32`/`f64` | a text node via `Display` |
 
 `foundation_signals` implements the trait for `SignalGetter<T>` and `ComputedGetter<T>`. Each conversion reads the value with `.get()`.

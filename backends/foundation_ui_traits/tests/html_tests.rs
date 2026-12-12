@@ -19,7 +19,7 @@ use foundation_ui_traits::{
 fn html_into_html_is_identity() {
     let html = Html {
         tag: Some(HtmlTag::Id(TAG_DIV)),
-        attributes: vec![(AttrName::Id(ATTR_CLASS), Cow::Borrowed("main"))],
+        attributes: vec![(AttrName::Id(ATTR_CLASS), "main".into())],
         children: vec![Html::text("hi")],
         text: None,
         parts: vec![],

@@ -1,8 +1,13 @@
 //! Write the browser representation of a Foundation view.
 use crate::{Html, ViewError};
+use foundation_i18n::RenderLanguage;
 use foundation_ui_runtime::{
     action::ActionRef,
-    view::{core_kind, property, template_types::AttrName, TokenTable},
+    view::{
+        core_kind, property,
+        template_types::{accepts_author_text, AttrName},
+        TokenTable,
+    },
 };
 use foundation_ui_wire::{
     vocab::{WEB_EVENTS, WEB_KINDS},
@@ -15,12 +20,27 @@ type Attributes = Vec<(AttrName, Cow<'static, str>)>;
 pub(crate) fn write(
     html: &Html,
     tokens: &TokenTable,
+    language: Option<&RenderLanguage>,
     out: &mut dyn Write,
     document: bool,
 ) -> Result<(), ViewError> {
     let mut html = html.clone();
-    web_tree(&mut html, tokens)?;
+    web_tree(&mut html, tokens, language)?;
     if document {
+        if let Some(language) =
+            language.filter(|_| html.tag.as_ref().and_then(|tag| tag.name()) == Some("html"))
+        {
+            let value = language.language().to_owned().into();
+            if let Some((_, lang)) = html
+                .attributes
+                .iter_mut()
+                .find(|(key, _)| key.name() == Some("lang"))
+            {
+                *lang = value;
+            } else {
+                html.attributes.push(("lang".into(), value));
+            }
+        }
         out.write_all(b"<!DOCTYPE html>")
             .map_err(ViewError::Write)?;
     }
@@ -40,7 +60,15 @@ fn valid_name(name: Option<&str>) -> Result<&str, ViewError> {
     .ok_or_else(|| ViewError::Render("Invalid markup name".into()))
 }
 
-fn web_tree(node: &mut Html, tokens: &TokenTable) -> Result<(), ViewError> {
+fn web_tree(
+    node: &mut Html,
+    tokens: &TokenTable,
+    language: Option<&RenderLanguage>,
+) -> Result<(), ViewError> {
+    let body_language = language.filter(|_| node.accepts_authored_body());
+    if let Some(text) = node.text.take() {
+        node.text = Some(text.into_resolved(body_language).into());
+    }
     if let Some(tag) = &node.tag {
         let name = valid_name(tag.name())?;
         if !name.starts_with(|ch: char| ch.is_ascii_alphabetic()) {
@@ -74,6 +102,7 @@ fn web_tree(node: &mut Html, tokens: &TokenTable) -> Result<(), ViewError> {
         }
         for (key, value) in std::mem::take(&mut node.attributes) {
             let name = valid_name(key.name())?;
+            let value = value.into_resolved(language.filter(|_| accepts_author_text(name)));
             if name == "primal:anchor" {
                 continue;
             }
@@ -123,10 +152,13 @@ fn web_tree(node: &mut Html, tokens: &TokenTable) -> Result<(), ViewError> {
         if !styles.is_empty() {
             attrs.push(("style".into(), styles.into()));
         }
-        node.attributes = attrs;
+        node.attributes = attrs
+            .into_iter()
+            .map(|(name, value)| (name, value.into()))
+            .collect();
     }
     for child in &mut node.children {
-        web_tree(child, tokens)?;
+        web_tree(child, tokens, body_language)?;
     }
     Ok(())
 }
