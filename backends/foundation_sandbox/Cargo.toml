@@ -55,9 +55,8 @@ clap = { workspace = true, optional = true }
 # The wasm build must not enable it: it would turn on `multi` for the wasm
 # netio, whose single-threaded code has no `Send` bound.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-foundation_logging = { workspace = true }
+foundation_logging = { workspace = true, optional = true }
 tracing-subscriber = { workspace = true }
-blocking = { workspace = true }
 foundation_tasks = { workspace = true, optional = true }
 foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.2.5", default-features = false, features = ["cloudflare"], optional = true }
 foundation_cloudflare_zones = { workspace = true, optional = true }
@@ -186,6 +185,7 @@ deploy-cloudflare-cli = ["cli", "deployment-project-task", "workload-client"]
 workload-client = ["control", "artifacts", "deployment-registry-files"]
 cli = [
     "dep:clap",
+    "dep:foundation_logging",
 ]
 # The public operator command with every supported native adapter.
 operator-cli = ["installer", "images", "firecracker", "guest-services", "deploy-cloudflare-cli", "native-lan", "native-wireguard", "workload-delivery", "address-reporter-service"]
@@ -199,7 +199,7 @@ managed-oauth = ["dep:foundation_netio", "dep:url", "dep:zeroize"]
 cloudflare-grants = ["cloudflare", "dep:foundation_deployment_cloudflare"]
 cloudflare = ["control", "dep:foundation_db", "dep:foundation_netio", "dep:serde-wasm-bindgen", "dep:worker"]
 # `SandboxManager` (feature 02).
-control = []
+control = ["dep:foundation_logging"]
 default = ["control", "firecracker", "artifacts", "artifacts-remote"]
 # The Docker driver (feature 10). It talks to the Docker Engine through the
 # client of `foundation_deployment_docker` and builds the slave tar with the
@@ -259,7 +259,7 @@ slave = [
 # Allow a native slave to supervise and forward to declared guest services.
 guest-services = ["slave"]
 # The separately packaged Linux guest command.
-slave-cli = ["guest-services", "dep:clap"]
+slave-cli = ["guest-services", "dep:clap", "dep:foundation_logging"]
 # The simulation helpers (feature 02).
 testing = ["control"]
 # Host and guest builds share the same command.
