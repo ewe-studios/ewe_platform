@@ -199,7 +199,7 @@ fn runtime_assets() -> Vec<(&'static str, &'static Path)> {
     )];
     macro_rules! browser_assets {
         ($($name:literal),+ $(,)?) => {
-            $(assets.push(($name, Path::new(concat!("backends/foundation_wasm_ui/runtimes/", $name))));)+
+            $(assets.push(($name, Path::new(concat!("backends/foundation_wasm_jsruntime/runtimes/", $name))));)+
         };
     }
     browser_assets!(
@@ -218,7 +218,7 @@ fn runtime_assets() -> Vec<(&'static str, &'static Path)> {
     );
     assets.push((
         "bundle.js",
-        Path::new("backends/foundation_wasm_ui/runtimes/foundation-ui-runtime.min.js"),
+        Path::new("backends/foundation_wasm_jsruntime/runtimes/foundation-ui-runtime.min.js"),
     ));
     browser_assets!("bundle.tools.js");
     assets

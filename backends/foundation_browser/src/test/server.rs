@@ -40,7 +40,7 @@ use foundation_netio::shared::http::{
 use zeroize::Zeroizing;
 
 use foundation_ui_wire::writer::WriterConfig;
-use foundation_wasm_ui::embedded::{
+use foundation_wasm_jsruntime::{
     FOUNDATION_UI_ACTIONS_JS, FOUNDATION_UI_BEHAVIOURS_JS, FOUNDATION_UI_CONNECTIONS_JS,
     FOUNDATION_UI_FRAMES_JS, FOUNDATION_UI_LIVE_JS, FOUNDATION_UI_RECOVERY_JS,
     FOUNDATION_UI_VOCAB_JS, FOUNDATION_UI_WIRE_JS,
@@ -52,12 +52,12 @@ use foundation_wasm_ui::server::{
 use crate::error::{BrowserError, Result};
 use crate::test::stream::{StreamHandler, STREAM_PATH};
 
-/// The `foundation_wasm_ui` browser runtime (via its `embedded-js` feature) so
-/// `<mount-stream>` works without a build step. Served at [`RUNTIME_PATH`].
-const RUNTIME_JS: &str = foundation_wasm_ui::embedded::FOUNDATION_WASM_UI_JS;
+/// The `foundation_wasm_ui` browser runtime so `<mount-stream>` works without
+/// a build step. Served at [`RUNTIME_PATH`].
+const RUNTIME_JS: &str = foundation_wasm_jsruntime::FOUNDATION_WASM_UI_JS;
 
 /// The injected test helper (`window.__primalTest`). Served at [`PRIMAL_TEST_PATH`].
-const PRIMAL_TEST_JS: &str = foundation_wasm_ui::embedded::PRIMAL_TEST_JS;
+const PRIMAL_TEST_JS: &str = foundation_wasm_jsruntime::PRIMAL_TEST_JS;
 
 /// Where the embedded runtime is served (the page imports it).
 pub const RUNTIME_PATH: &str = "/__primal/foundation-wasm-ui.js";

@@ -15,15 +15,15 @@ pub const STATS_MODULE: &str = "foundation-ui-stats.js";
 
 /// The source files that an application adds to its development bundle.
 pub fn tooling_sources() -> impl Iterator<Item = (&'static str, &'static str)> {
-    use crate::embedded;
+    use foundation_wasm_jsruntime as js;
 
     [
-        (TOOLING_ENTRY, include_str!("../runtimes/tooling-entry.js")),
-        (STATS_MODULE, embedded::FOUNDATION_UI_OBSERVATION_JS),
-        ("primal-test.js", embedded::PRIMAL_TEST_JS),
+        (TOOLING_ENTRY, js::TOOLING_ENTRY_JS),
+        (STATS_MODULE, js::FOUNDATION_UI_OBSERVATION_JS),
+        ("primal-test.js", js::PRIMAL_TEST_JS),
     ]
     .into_iter()
-    .chain(embedded::INSPECTION_TOOL_MODULES.iter().copied())
+    .chain(js::INSPECTION_TOOL_MODULES.iter().copied())
 }
 
 pub fn stage_tooling(destination: &Path) -> io::Result<()> {

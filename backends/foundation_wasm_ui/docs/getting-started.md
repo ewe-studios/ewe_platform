@@ -196,7 +196,7 @@ Run these commands from the framework checkout. Use the new directory that the c
 framework="$PWD"
 project="$(mktemp -d)" && cd "$project" && mkdir src site && {
   cp "$framework/rust-toolchain.toml" .
-  cp "$framework"/backends/foundation_wasm_ui/runtimes/*.js site/
+  cp "$framework"/backends/foundation_wasm_jsruntime/runtimes/*.js site/
   cp "$framework/backends/foundation_wasm/runtime/foundation-wasm.js" site/
   cat > Cargo.toml <<EOF
 [package]
@@ -312,7 +312,7 @@ Run these commands from the framework checkout. Choose a new directory for the e
 framework="$PWD"
 project="$(mktemp -d)" && cd "$project" && mkdir src site && {
   cp "$framework/rust-toolchain.toml" .
-  cp "$framework"/backends/foundation_wasm_ui/runtimes/*.js site/
+  cp "$framework"/backends/foundation_wasm_jsruntime/runtimes/*.js site/
   cat > Cargo.toml <<EOF
 [package]
 name = "tea-mounts"
