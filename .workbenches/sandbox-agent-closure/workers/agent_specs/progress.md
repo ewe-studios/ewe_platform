@@ -76,9 +76,23 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#1901](https://github.com/ewe-studios/ewe_platform/issues/1901) | Cargo gives a missing-feature error when the KMS test target excludes `secret`. Both native test targets compile with `secret` on Apple Silicon. | Review the remote fix. The compile check uses no cloud credentials. |
 | [#1119](https://github.com/ewe-studios/ewe_platform/issues/1119) | Feature 03 now matches the method names in the vendored Cloud Key Management Service (KMS) protocol and the official reference. | Verify the documentation commit. |
 | [#1582](https://github.com/ewe-studios/ewe_platform/issues/1582) | Live creation uses the `cryptoKeys` collection. Spec 92 records two new versions, successful encryption and decryption, and independent cleanup readback. | Review the issue for closure. |
-| [#1499](https://github.com/ewe-studios/ewe_platform/issues/1499), [#1592](https://github.com/ewe-studios/ewe_platform/issues/1592) | A Git checkout with automatic line ending conversion preserves all ten vendored protocol digests. The Git attribute disables text conversion for those files. | Run the protocol manifest test and review closure. |
-| [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | The router extracts paths from absolute URLs. The existing test checks HTTP and HTTPS URLs, query strings, and root paths. | Run the existing route extraction test. |
+| [#1499](https://github.com/ewe-studios/ewe_platform/issues/1499), [#1592](https://github.com/ewe-studios/ewe_platform/issues/1592) | A Git checkout with automatic line ending conversion preserves all ten vendored protocol digests. The Git attribute disables text conversion for those files. | The manifest test also passes on Apple Silicon. Find a Windows hosted receipt before closure. |
+| [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | The router extracts paths from absolute URLs. The existing test checks HTTP and HTTPS URLs, query strings, and root paths. | All four extraction tests passed on Apple Silicon. Review closure. |
 | [#1180](https://github.com/ewe-studios/ewe_platform/issues/1180) | Commit `1e2548a80` records the process shutdown exception in the time-source guard. | Run the guard with the current worktree. |
+
+### December 12. Key service gaps
+
+| Scope | Evidence | Next action |
+| --- | --- | --- |
+| [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | Unary GET and POST wait for the deadline. They do not poll the caller cancel signal. | Use the existing cancel signal for unary calls. Test cancellation while the peer holds headers and before opening the connection. |
+| [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | The deployment and gRPC crates depend on `foundation_gcp_kms_types`. The types crate has neither deployment nor authentication dependencies. | Verify the release order against the package publication records. |
+| [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) | The live key service task still uses AWS and Google Cloud command-line clients for resource management. | Check how to reuse both typed deployment lifecycles and preserve independent cleanup readback. |
+| [#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) | Both backends can take supplied credentials. Both still look up credentials in the process environment as a fallback. | Trace all callers before moving fallback resolution to the host. |
+| [#1487](https://github.com/ewe-studios/ewe_platform/issues/1487) | The local Google Cloud provider still passes only the key service port to `localgcp`. | Check the installed emulator's other port options before changing the provider. |
+| [#1122](https://github.com/ewe-studios/ewe_platform/issues/1122) | The Google Cloud gRPC key service backend constructs a cleartext HTTP/2 transport and an `http://` procedure URL. | Verify secure transport against a local certificate fixture before asking for a live run. |
+| [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117) | The emulator test proves wrong-key refusal at the envelope authentication layer. That fixture does not prove the emulator rejects the decrypt request. | Run a direct regression against the current emulator with identical plaintext and distinct authenticated data. |
+| [#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) | The live task still sends the Google Cloud teardown version-list command once. | Use a scripted command failure to check retry behavior without changing cloud resources. |
+| [#1110](https://github.com/ewe-studios/ewe_platform/issues/1110) | On Apple Silicon, Docker selects OrbStack. Its socket is absent and both the Docker command and socket ping fail. | Repeat with a running OrbStack daemon and a Docker-enabled operator. |
 
 ### Planned check for issue 1004
 
