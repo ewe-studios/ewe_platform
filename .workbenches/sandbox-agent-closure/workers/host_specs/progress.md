@@ -146,6 +146,16 @@ The default uses a verified receipt for unchanged disks. Explicit verification r
 The portable export check rejects a corrupt cached disk before publication.
 See the [verification guide](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#verify-a-stored-image).
 
+## Windows and operator version on 13 December 2026
+
+A disposable Dark Tower guest runs Windows Server 2022, build 20348.
+The locked Rust build of `foundation_wireguard` at `9e2020441` fails with 24 errors.
+Unix-only descriptor imports and `TcpListener::as_raw_fd` remain unavailable for #529.
+The Windows test exclusion remains necessary.
+
+On Apple Silicon, `ewe_sandbox --version` exits successfully and prints the package version for #1848.
+See the [staged release guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md).
+
 ## Evidence log
 
 Record the issue, machine, revision, check, result and next action after each batch.
@@ -163,7 +173,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Signing and install fixtures pass | Keep Sandbox releases private until signature verification passes |
 | [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Blocked on preset producer | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
 | [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Draft dependency graph passed | Windows operator profile reports libloading as an unused dependency |
-| [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Operator version approved | Expose the installed sandbox operator version |
+| [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Draft operator command verified | Expose the installed sandbox operator version |
 | [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Historical package passed | Install the required LLVM linker for static sandbox packages |
 | [#1842](https://github.com/ewe-studios/ewe_platform/issues/1842) | high | Historical package passed | Supply Linux UAPI headers for the static sandbox release operator |
 | [#1840](https://github.com/ewe-studios/ewe_platform/issues/1840) | medium | Public endpoint absent | Public Sandbox Pages installer still serves the old sample-script path |
@@ -204,7 +214,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | --- | --- | --- | --- |
 | [#2095](https://github.com/ewe-studios/ewe_platform/issues/2095) | low | Draft profiles passed | foundation_wireguard reports unused native dependencies without features |
 | [#1249](https://github.com/ewe-studios/ewe_platform/issues/1249) | low | Tower musl build passed | foundation_nativeapis: the TUN data plane does not build for musl (ioctl request type) |
-| [#529](https://github.com/ewe-studios/ewe_platform/issues/529) | medium | Native Windows proof blocked | foundation_wireguard: does not compile on Windows (Unix-only fd and socket paths) |
+| [#529](https://github.com/ewe-studios/ewe_platform/issues/529) | medium | Native Windows failure reproduced | foundation_wireguard: does not compile on Windows (Unix-only fd and socket paths) |
 | [#331](https://github.com/ewe-studios/ewe_platform/issues/331) | low | Mac data-plane check passed | foundation_wireguard dataplane_tests has unused imports on non-Linux hosts |
 | [#225](https://github.com/ewe-studios/ewe_platform/issues/225) | low | Gap confirmed | wireguard poll timeouts are constants instead of configuration |
 | [#224](https://github.com/ewe-studios/ewe_platform/issues/224) | low | Gap confirmed | wireguard RelayFrame encode panics on a payload over 2048 bytes |
