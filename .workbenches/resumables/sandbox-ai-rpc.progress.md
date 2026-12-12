@@ -316,7 +316,7 @@ Trace transfer and unpack operations. Repeat the original import and both contro
 | [#944](https://github.com/ewe-studios/ewe_platform/issues/944) | low | Queued | foundation_sandbox: DockerContainerOps::exec reports pid 0 and refuses signal |
 | [#923](https://github.com/ewe-studios/ewe_platform/issues/923) | low | Queued | foundation_sandbox: the terminate grace is a fixed 1 second in two drivers |
 | [#902](https://github.com/ewe-studios/ewe_platform/issues/902) | low | Queued | foundation_sandbox: SendStream uses unsafe pin projection with a safety comment about boxing |
-| [#900](https://github.com/ewe-studios/ewe_platform/issues/900) | low | Queued | foundation_sandbox: the slave ignores the timeout_ms of an exec request |
+| [#900](https://github.com/ewe-studios/ewe_platform/issues/900) | low | Draft ARM64 verification passed | foundation_sandbox: the slave ignores the timeout_ms of an exec request |
 | [#891](https://github.com/ewe-studios/ewe_platform/issues/891) | low | Queued | foundation_sandbox: ContainerControlService::exec rebuilds the Command and discards exec_id |
 | [#884](https://github.com/ewe-studios/ewe_platform/issues/884) | low | Existing fix verified | foundation_sandbox: the Unix socket bind deletes the socket file on any connect error |
 | [#872](https://github.com/ewe-studios/ewe_platform/issues/872) | medium | Fix verified | foundation_sandbox: SandboxSpec::validate does not enforce Capabilities::max_vcpus |
