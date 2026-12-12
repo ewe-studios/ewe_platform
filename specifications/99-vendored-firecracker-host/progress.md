@@ -762,3 +762,9 @@ The hosted signed release and Arm64 Linux boot still need verification.
 The linked Dark Tower operator reports 1024 virtual processors through its private firmware probe.
 The diagnostic keeps this count. The sandbox configuration accepts at most 255 virtual processors.
 The driver regression passes on Linux. See [issue 2116](https://github.com/ewe-studios/ewe_platform/issues/2116).
+
+## Historical Arm64 package coverage
+
+The December 11 Arm64 release package builds and uploads successfully. The installed boot in that release uses AMD64.
+Verify current GNU Arm64 packaging and boot on Arm64 before closing both package issues.
+[Arm64 package](https://github.com/ewe-studios/ewe_platform/actions/runs/48689960928/job/149669039500) · [AMD64 boot](https://github.com/ewe-studios/ewe_platform/actions/runs/48689960928/job/149696141766)

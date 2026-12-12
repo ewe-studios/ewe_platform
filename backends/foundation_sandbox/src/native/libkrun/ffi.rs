@@ -222,9 +222,10 @@ impl KrunLibrary {
                 message: "expected an absolute library path".into(),
             });
         }
-        let mut krun = Self::load(Some(selected), with_disks)?;
-        krun._firmware = Some(firmware);
-        Ok(krun)
+        Ok(Self {
+            _firmware: Some(firmware),
+            ..Self::load(Some(selected), with_disks)?
+        })
     }
 }
 

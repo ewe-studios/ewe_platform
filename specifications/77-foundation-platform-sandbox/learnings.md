@@ -3070,3 +3070,9 @@ This keeps the entry list specific to the donor image.
 The shared driver file fixture supports more than one driver.
 Only two Linux Firecracker tests use its file probe.
 The same feature condition on the probe keeps the Apple Silicon test build clean.
+
+## Check sandbox features individually
+
+The minimal profile checks the static archive guard and preset result.
+The runner-only profile also compiles the connection methods without a Transport Layer Security (TLS) backend.
+It checks the shared firmware handle initializer. Keep the handle in the library object while the guest uses it.

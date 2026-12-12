@@ -2093,3 +2093,11 @@ The earlier hosted Cloudflare job passed in under 25 minutes with the existing s
 The focused Apple Silicon installer test build has no warnings.
 The retry test group passes all three cases.
 The file probe compiles with its Linux Firecracker callers.
+
+## Strict minimal and runner lint profiles
+
+Apple Silicon passes strict Clippy for all targets of the minimal sandbox profile.
+The runner-only library profile also passes. The release crate passes 22 tests.
+The operator and deployment platform compile together with the locked dependencies.
+The full platform matrix remains open.
+[#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) · [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) · [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629)

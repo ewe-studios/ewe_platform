@@ -534,3 +534,8 @@ See [issue 2118](https://github.com/ewe-studios/ewe_platform/issues/2118) and [i
 The Linux libkrun probe can return more than 255 virtual processors.
 A conversion to an eight-bit value previously changed the observed count of 1024 to zero.
 Retain the full probe count for diagnosis. Cap the count at the sandbox configuration boundary.
+
+## Distinguish Arm64 packaging from installed boot
+
+A successful Arm64 package upload verifies the build and inventory for that architecture.
+An AMD64 boot in the same run does not exercise the Arm64 executable or virtual machine.
