@@ -704,4 +704,4 @@ The time-source allowlist no longer names `backends/foundation_gpui/src/inspecti
 `foundation-ci check-time-sources --check` reports 17 direct reads in 10 files, 0 violations, and no stale entry.
 The Linux observer test passes on X11 and Wayland on Dark Tower.
 The desktop Hello suite passes seven cases on X11 and seven on Wayland.
-The macOS observer test did not run. The shared macOS volume stalled on input and output, and peer Cargo processes held the package-cache lock.
+The macOS build compiled the two changed crates. The observer test did not run because the shared macOS volume stalled and the environment terminated the build.
