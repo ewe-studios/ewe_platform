@@ -2109,3 +2109,10 @@ The runner-only library profile also passes. The release crate passes 22 tests.
 The operator and deployment platform compile together with the locked dependencies.
 The full platform matrix remains open.
 [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) · [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) · [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629)
+
+### Wait for the agent demo control plane to answer
+
+The two-agent check waits for a successful List response before it creates a guest.
+A local fixture proves that a failed readiness check remains within the startup budget.
+The Create operation runs once after readiness.
+[Control readiness issue](https://github.com/ewe-studios/ewe_platform/issues/1659)

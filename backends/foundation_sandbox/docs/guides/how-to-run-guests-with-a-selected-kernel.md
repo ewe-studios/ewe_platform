@@ -62,6 +62,8 @@ ewe_sandbox run --driver libkrun --kernel ./builds/libkrun/amd64/vmlinux \
 
 Here the libkrun profile output is in a separate directory. The checked kernel reports Linux 6.12.62.
 The agent acceptance check verifies streamed replies and teardown in two guests.
+It waits for the managed control plane to answer `list` before starting either guest.
+A local operator fixture verifies that a delayed or unresponsive control plane cannot trigger an early Create.
 
 ## Start a named sandbox on a remote host
 

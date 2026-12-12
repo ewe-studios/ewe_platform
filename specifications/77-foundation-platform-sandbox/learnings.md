@@ -3086,3 +3086,9 @@ The same feature condition on the probe keeps the Apple Silicon test build clean
 The minimal profile checks the static archive guard and preset result.
 The runner-only profile also compiles the connection methods without a Transport Layer Security (TLS) backend.
 It checks the shared firmware handle initializer. Keep the handle in the library object while the guest uses it.
+
+### Check control readiness through the sandbox client
+
+A control socket can exist before the control plane reads requests.
+The agent demo polls List during its existing ten-second startup budget.
+List has no side effect. The demo starts each guest once after List succeeds.
