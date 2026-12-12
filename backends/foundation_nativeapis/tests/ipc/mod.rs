@@ -35,6 +35,14 @@ mod tests {
         )
     }
 
+    fn test_ctx() -> foundation_context::Ctx {
+        let ctx = foundation_context::Ctx::fixed(std::sync::Arc::new(
+            foundation_context::MonotonicClock::new(),
+        ));
+        ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+        ctx
+    }
+
     #[derive(Debug, Serialize, Deserialize, TypeUuid, PartialEq)]
     #[uuid = "f47ac10b-58cc-4372-a567-0e02b2c3d479"]
     struct TestEvent {
@@ -51,9 +59,7 @@ mod tests {
         let (sender, mut receiver) = join::<BytesMessage, BytesMessage>(
             opts,
             Some(Duration::from_secs(5)),
-            foundation_context::Ctx::fixed(std::sync::Arc::new(
-                foundation_context::MonotonicClock::new(),
-            )),
+            test_ctx(),
         )
         .expect("join failed");
 
@@ -83,9 +89,7 @@ mod tests {
             let (_sender, mut receiver) = join::<BytesMessage, BytesMessage>(
                 opts,
                 Some(Duration::from_secs(5)),
-                foundation_context::Ctx::fixed(std::sync::Arc::new(
-                    foundation_context::MonotonicClock::new(),
-                )),
+                test_ctx(),
             )
             .expect("controller join");
 
@@ -101,9 +105,7 @@ mod tests {
         let (sender, _receiver) = join::<BytesMessage, BytesMessage>(
             opts,
             Some(Duration::from_secs(5)),
-            foundation_context::Ctx::fixed(std::sync::Arc::new(
-                foundation_context::MonotonicClock::new(),
-            )),
+            test_ctx(),
         )
         .expect("client join");
 
@@ -130,9 +132,7 @@ mod tests {
         let (sender, mut receiver) = join::<TestEvent, TestEvent>(
             opts,
             Some(Duration::from_secs(5)),
-            foundation_context::Ctx::fixed(std::sync::Arc::new(
-                foundation_context::MonotonicClock::new(),
-            )),
+            test_ctx(),
         )
         .expect("join failed");
 
@@ -163,9 +163,7 @@ mod tests {
             let (_sender, mut receiver) = join::<BytesMessage, BytesMessage>(
                 opts,
                 Some(Duration::from_secs(5)),
-                foundation_context::Ctx::fixed(std::sync::Arc::new(
-                    foundation_context::MonotonicClock::new(),
-                )),
+                test_ctx(),
             )
             .expect("b join");
             receiver
@@ -179,9 +177,7 @@ mod tests {
         let (sender, mut receiver_a) = join::<BytesMessage, BytesMessage>(
             opts,
             Some(Duration::from_secs(5)),
-            foundation_context::Ctx::fixed(std::sync::Arc::new(
-                foundation_context::MonotonicClock::new(),
-            )),
+            test_ctx(),
         )
         .expect("a join");
 
@@ -215,9 +211,7 @@ mod tests {
             let (_s, mut r) = join::<BytesMessage, BytesMessage>(
                 opts,
                 Some(Duration::from_secs(5)),
-                foundation_context::Ctx::fixed(std::sync::Arc::new(
-                    foundation_context::MonotonicClock::new(),
-                )),
+                test_ctx(),
             )
             .expect("target join");
             r.recv(Some(Duration::from_secs(5)))
@@ -234,9 +228,7 @@ mod tests {
             let (_s, mut r) = join::<BytesMessage, BytesMessage>(
                 opts,
                 Some(Duration::from_secs(5)),
-                foundation_context::Ctx::fixed(std::sync::Arc::new(
-                    foundation_context::MonotonicClock::new(),
-                )),
+                test_ctx(),
             )
             .expect("other join");
             r.recv(Some(Duration::from_millis(500)))
@@ -248,9 +240,7 @@ mod tests {
         let (sender, _r) = join::<BytesMessage, BytesMessage>(
             opts,
             Some(Duration::from_secs(5)),
-            foundation_context::Ctx::fixed(std::sync::Arc::new(
-                foundation_context::MonotonicClock::new(),
-            )),
+            test_ctx(),
         )
         .expect("sender join");
 
@@ -282,9 +272,7 @@ mod tests {
         let (sender, mut receiver) = join::<BytesMessage, BytesMessage>(
             opts,
             Some(Duration::from_secs(5)),
-            foundation_context::Ctx::fixed(std::sync::Arc::new(
-                foundation_context::MonotonicClock::new(),
-            )),
+            test_ctx(),
         )
         .expect("join failed");
 
@@ -328,9 +316,7 @@ mod tests {
             let (_s, mut r) = join::<BytesMessage, BytesMessage>(
                 opts,
                 Some(Duration::from_secs(5)),
-                foundation_context::Ctx::fixed(std::sync::Arc::new(
-                    foundation_context::MonotonicClock::new(),
-                )),
+                test_ctx(),
             )
             .expect("ctrl join");
             let _ = r.recv(Some(Duration::from_secs(3)));
@@ -344,9 +330,7 @@ mod tests {
         let result = join::<BytesMessage, BytesMessage>(
             opts,
             Some(Duration::from_secs(2)),
-            foundation_context::Ctx::fixed(std::sync::Arc::new(
-                foundation_context::MonotonicClock::new(),
-            )),
+            test_ctx(),
         );
 
         assert!(result.is_err(), "join with wrong token should fail");
@@ -361,9 +345,7 @@ mod tests {
         let (sender, mut receiver) = join::<BytesMessage, BytesMessage>(
             opts,
             Some(Duration::from_secs(5)),
-            foundation_context::Ctx::fixed(std::sync::Arc::new(
-                foundation_context::MonotonicClock::new(),
-            )),
+            test_ctx(),
         )
         .expect("join");
 
@@ -394,9 +376,7 @@ mod tests {
         let (sender, mut receiver) = join::<BytesMessage, BytesMessage>(
             opts,
             Some(Duration::from_secs(5)),
-            foundation_context::Ctx::fixed(std::sync::Arc::new(
-                foundation_context::MonotonicClock::new(),
-            )),
+            test_ctx(),
         )
         .expect("join");
 
@@ -457,9 +437,7 @@ mod tests {
         let (sender, mut receiver) = join::<AppMessage, AppMessage>(
             opts,
             Some(Duration::from_secs(5)),
-            foundation_context::Ctx::fixed(std::sync::Arc::new(
-                foundation_context::MonotonicClock::new(),
-            )),
+            test_ctx(),
         )
         .expect("join");
 
