@@ -16,7 +16,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use foundation_core::valtron::{execute, StreamIteratorExt};
+use foundation_core::valtron::{StreamIteratorExt, execute};
 
 use crate::event_source::{ReconnectingEventSourceTask, ReconnectingProgress};
 use crate::http::pool::ConnectionPool;
@@ -25,7 +25,7 @@ use crate::http::{ClientRequest, ClientRequestBuilder, HttpConnectionPool};
 use crate::shared::client::http_client::{
     BoxedSseFutureStream, BoxedSseIterator, HttpClient, SseProgress,
 };
-use crate::shared::client::request::PreparedRequest;
+use crate::shared::client::request::{NoRedirects, PreparedRequest};
 use crate::shared::client::request_task::HttpExchangeClientTask;
 use crate::shared::client::{ClientConfig, DnsResolver, SystemDnsResolver};
 use crate::shared::http::timeout::TimeoutCalculator;
@@ -619,6 +619,11 @@ impl<R: DnsResolver + Clone + Default + Send + Sync + 'static> HttpClient for Na
         }
 
         let request = self.request(builder)?.with_async_body_reader();
+        let request = if req.extensions.get::<NoRedirects>().is_some() {
+            request.without_redirects()
+        } else {
+            request
+        };
         let (response, conn, _pool) = request.send_detached_async().await?;
         let conn = Some(conn);
         let (status, headers, body) = {

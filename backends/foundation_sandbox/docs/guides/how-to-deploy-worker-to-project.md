@@ -38,6 +38,36 @@ export default {
 };
 ```
 
+For JavaScript with WebAssembly, keep the Wrangler selector and add a separate module.
+With the WebAssembly Binary Toolkit installed, make an example module in the source directory.
+
+```sh
+printf '%s\n' '(module (func (export "value") (result i32) i32.const 42))' > value.wat
+wat2wasm value.wat -o value.wasm
+```
+
+Add the module rule to `wrangler.toml`.
+
+```toml
+[[rules]]
+type = "CompiledWasm"
+globs = ["**/*.wasm"]
+fallthrough = true
+```
+
+Use this `index.js` for the WebAssembly example.
+
+```javascript
+import valueModule from "./value.wasm";
+
+export default {
+  async fetch() {
+    const instance = await WebAssembly.instantiate(valueModule);
+    return new Response(String(instance.exports.value()));
+  }
+};
+```
+
 For Rust, select `FROM ewe/Cloudflare:0.2.5`.
 Supply the Rust source and lockfile.
 Declare the generated JavaScript entry in `wrangler.toml`, for example `build/worker/shim.mjs`.
@@ -55,6 +85,36 @@ ewe_sandbox stop --host sample-project --name hello-worker
 ```
 
 The fetch output for the JavaScript example is `hello from the Worker`.
+The WebAssembly example returns `42`.
 The stop command removes the selected workload from its project.
+
+The publication authority checks the candidate route before deployment returns its address.
+The check uses the authority's route deadline and stops when the caller cancels.
+If the route stays unavailable, deployment reports an error and removes the candidate.
+An existing selected workload remains available after that error.
+
 The tests build both recipe variants and verify the streamed bytes through the typed interface.
 Hosted named publication and cleanup still need their acceptance receipt.
+
+## Check the four source formats on two projects
+
+Use the preview operator on the verification machine.
+Register two empty disposable projects that support Python containers and Worker publication.
+Give each project its own publication scope and configure the project authority.
+Use the [remote program guide](how-to-deploy-a-remote-workload.md) to prepare each Python source directory.
+Prepare the other three source directories with the recipes above.
+
+Make an `a` and `b` directory under a private fixture root.
+In each, add the `python`, `js`, `js-wasm`, and `rust` source directories.
+Each service responds at `/`. Set each `expected.txt` to its exact response.
+Use different response text in the two projects for every format.
+Set `EWE_NAMED_HOST_A`, `EWE_NAMED_HOST_B`, and `EWE_NAMED_WORKLOAD_FIXTURES` in the verification shell.
+
+```sh
+bash examples/cf-sandbox-demo/test/named-workload-formats.sh
+```
+
+The check deploys each format with the same name on both hosts.
+It confirms that the second host still responds after the first workload stops.
+Expect four success lines and empty workload lists after the check.
+Inspect both provider scopes and staging roots for remnants. Then remove the disposable projects.

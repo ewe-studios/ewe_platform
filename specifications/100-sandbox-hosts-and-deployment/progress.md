@@ -1632,6 +1632,28 @@ The check retries transient provider status 404 during registration of the publi
 A separate controlled replacement crosses the caller deadline before publication returns.
 The canceled call still replaces the old winner in Workerd. [Issue #1880](https://github.com/ewe-studios/ewe_platform/issues/1880) tracks that lifecycle gap.
 
+### Check a staged Worker route before selection
+
+The disposable preset address returns HTTP status 404 when no Worker serves it.
+Cloudflare's response contains a ray identifier and the text `error code: 1042`.
+It omits the error type header.
+
+The native publication authority checks the expected address before returning the candidate.
+It sends no provider credentials and follows no redirects.
+It retries the provider route error within the configured deadline.
+An application response with status 404 passes the route check.
+When the candidate stays unavailable, the authority removes it before returning an error.
+The control plane can only select a candidate after the authenticated publication call succeeds.
+
+Pinned Wrangler 4.170.0 serves plain JavaScript and JavaScript with a separate WebAssembly module on macOS.
+A locked Rust Worker also serves its distinct reply through the same local runtime.
+Thirteen native publication and build tests pass on macOS.
+They cover the route timeout, cancellation, separate project scope, and both source snapshot selectors.
+The route retry regression fails with zero probes if the authority skips verification.
+The restored path passes with the two expected probes.
+The ordinary operator proof requires two disposable registered hosted projects for all four source formats.
+[Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects)
+
 ### Keep the selected Worker after an interrupted replacement
 
 A real Workerd test runs two registered projects and delays the second publication in project A.

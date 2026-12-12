@@ -1157,6 +1157,23 @@ A delayed authority response can still change the selected Worker after the call
 The Worker request can stop waiting while the Durable Object still waits for the publication authority.
 Passing the original abort signal alone did not prevent late selection in the Workerd replay.
 The Durable Object also checks its remote procedure call deadline after publication settles and before it changes selection.
+
+### Confirm the public route from the native authority
+
+Cloudflare can return status 404 before a deployed route serves requests.
+The removed candidate returned the exact plain-text error 1042 and a Cloudflare ray identifier.
+It returned no error type header.
+
+A request between Workers on the same zone can also report error 1042.
+The native authority checks from outside the Worker runtime to avoid that result.
+It matches the routing diagnostic and allows an ordinary application status 404.
+It caps the error-body read and follows no redirects.
+
+The Rust fixture must use the Cloudflare deployer's package version in its source recipe.
+A build dependency has a separate version in the same manifest.
+The source snapshot check rejects a recipe that selects that different version.
+
+[Cloudflare Worker errors](https://developers.cloudflare.com/workers/observability/errors/) · [Cloudflare diagnostic headers](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-error-headers/)
 It cleans only the candidate associated with the interrupted receipt.
 A receipt that already completed selection remains available for retry.
 [#1880](https://github.com/ewe-studios/ewe_platform/issues/1880)
