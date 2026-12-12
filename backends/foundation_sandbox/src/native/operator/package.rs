@@ -1,23 +1,7 @@
 //! Install and resolve the private libkrun runtime.
 
-#[cfg(all(
-    feature = "firecracker",
-    feature = "libkrun-runner",
-    target_os = "linux"
-))]
-#[derive(Clone)]
-pub(crate) struct LinkedPackage {
-    pub(crate) executable: std::path::PathBuf,
-    pub(crate) runner_override: bool,
-}
-
-#[cfg(all(
-    feature = "firecracker",
-    feature = "libkrun-runner",
-    target_os = "linux"
-))]
-pub(crate) async fn use_packaged_runner(ctx: &foundation_context::Ctx) -> std::io::Result<()> {
-    let Some(package) = ctx.get::<LinkedPackage>() else {
+pub(crate) async fn use_packaged_runner(ctx: &Ctx) -> std::io::Result<()> {
+    let Some(location) = ctx.get::<RuntimeLocation>() else {
         return Ok(());
     };
     let missing = || {
@@ -27,7 +11,7 @@ pub(crate) async fn use_packaged_runner(ctx: &foundation_context::Ctx) -> std::i
             Ok(())
         }
     };
-    let Some(source) = source_root(&package.executable) else {
+    let Some(source) = &location.source else {
         return missing();
     };
     let files = ctx
@@ -36,17 +20,17 @@ pub(crate) async fn use_packaged_runner(ctx: &foundation_context::Ctx) -> std::i
     let mut host = SandboxHost::from_ctx(ctx).map_err(failure)?;
     let Some(digests) = runtime_manifest(
         &files,
-        &source,
+        source,
         host.config.artifact_limits.max_runtime_manifest_bytes,
     )
     .await?
     else {
         return missing();
     };
-    check_path(&files, &package.executable, false).await?;
-    verify_files(&files, &source, &digests).await?;
+    check_path(&files, &location.executable, false).await?;
+    verify_files(&files, source, &digests).await?;
     let config = std::sync::Arc::make_mut(&mut host.config);
-    if !package.runner_override {
+    if !location.runner_override {
         config.krun_runner_path = Some(source.join(RUNNER));
     }
     if config.libkrun_path.is_none() && digests.contains_key(LIBRARY) {
@@ -107,13 +91,14 @@ const MANIFEST: &str = "SHA256SUMS";
 #[derive(Clone)]
 pub(crate) struct RuntimeLocation {
     infra: PathBuf,
-    #[cfg(feature = "installer-runtime")]
     source: Option<PathBuf>,
+    executable: PathBuf,
+    runner_override: bool,
 }
 
 impl RuntimeLocation {
     #[cfg(feature = "libkrun-runner")]
-    pub(crate) fn discover(_executable: &Path, env: impl Fn(&str) -> Option<String>) -> Self {
+    pub(crate) fn discover(executable: &Path, env: impl Fn(&str) -> Option<String>) -> Self {
         let root = env("EWE_SANDBOX_CONFIG_DIR")
             .filter(|path| !path.is_empty())
             .map_or_else(
@@ -122,20 +107,14 @@ impl RuntimeLocation {
             );
         Self {
             infra: root.join("infra"),
-            #[cfg(feature = "installer-runtime")]
-            source: source_root(_executable),
+            source: source_root(executable),
+            executable: executable.to_path_buf(),
+            runner_override: env("EWE_SANDBOX_KRUN").is_some(),
         }
     }
 }
 
-#[cfg(any(
-    feature = "installer-runtime",
-    all(
-        feature = "firecracker",
-        feature = "libkrun-runner",
-        target_os = "linux"
-    )
-))]
+#[cfg(feature = "libkrun-runner")]
 fn source_root(executable: &Path) -> Option<PathBuf> {
     let bin = executable.parent()?;
     if bin.file_name() != Some(std::ffi::OsStr::new("bin")) {
@@ -277,6 +256,10 @@ async fn runtime_manifest(
     Ok(Some(digests))
 }
 
+/// The library source expected from a verified private runner.
+#[derive(Clone)]
+pub(crate) struct RuntimeLibrary(pub(crate) Option<PathBuf>);
+
 /// Resolve one immutable generation so diagnosis and launch share the same paths.
 pub(crate) async fn use_private_runtime(ctx: &Ctx) -> std::io::Result<bool> {
     let Some(location) = ctx.get::<RuntimeLocation>() else {
@@ -303,6 +286,7 @@ pub(crate) async fn use_private_runtime(ctx: &Ctx) -> std::io::Result<bool> {
         &runtime,
         &digests,
     );
+    ctx.store(RuntimeLibrary(host.config.libkrun_path.clone()));
     ctx.store(host);
     Ok(true)
 }
@@ -430,6 +414,7 @@ pub(crate) async fn install_private_runtime(
     );
     let staged_context = ctx.fork();
     staged_context.store(scoped_files.clone());
+    staged_context.store(RuntimeLibrary(staged_host.config.libkrun_path.clone()));
     staged_context.store(staged_host);
     let report = crate::native::libkrun::LibkrunDriver::new()
         .probe(staged_context)

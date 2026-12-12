@@ -286,12 +286,7 @@ fn host_command(command: HostCommand, runtime: Runtime) -> i32 {
     let config = if let Some(entry) = runtime.monitor {
         let mut config = config;
         #[cfg(feature = "libkrun-runner")]
-        if cfg!(target_feature = "crt-static") {
-            ctx.store(crate::native::operator::package::LinkedPackage {
-                executable: executable.clone(),
-                runner_override: std::env::var_os("EWE_SANDBOX_KRUN").is_some(),
-            });
-        } else if std::env::var_os("EWE_SANDBOX_KRUN").is_none() {
+        if !cfg!(target_feature = "crt-static") && std::env::var_os("EWE_SANDBOX_KRUN").is_none() {
             config.krun_runner_path = Some(executable.clone());
         }
         if std::env::var_os("EWE_FIRECRACKER").is_none() {
@@ -365,7 +360,6 @@ async fn run_host(
         let installing = false;
         if !installing {
             let runtime = package::use_private_runtime(&ctx).await;
-            #[cfg(all(feature = "firecracker", target_os = "linux"))]
             let runtime = match runtime {
                 Ok(false) => package::use_packaged_runner(&ctx).await.map(|()| false),
                 result => result,
