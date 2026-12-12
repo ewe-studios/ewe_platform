@@ -119,3 +119,12 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 - The tests keep the selected window identity and measure the greeting before and after the edit.
 - Each session retains two selected-window capture pairs under `.artefacts/inspect/tower-2060dec8/`.
 - The locked build uses `gpui-pre` 0.3.16. The verification record contains the lock digest.
+
+## Select the browser runtime profile
+
+Issue #1879 is implemented in the packager and the browser inspection drivers.
+Development and tests load `bundle.tools.js`. Release loads `bundle.js`.
+The Windows guest passes the package, build-tool, and default inspection suites.
+Linux X11 and Wayland pass the package, build-tool, and browser inspection suites.
+macOS passes the web starter in both profiles, the browser inspection suite, and strict clippy.
+The known gaps are [#2033](https://github.com/ewe-studios/ewe_platform/issues/2033) and [#2034](https://github.com/ewe-studios/ewe_platform/issues/2034).
