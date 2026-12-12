@@ -66,7 +66,7 @@ fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<Pat
         .chain(guest_archives.iter().flatten())
         .chain(kernel_archives.iter().flatten())
         .map(String::as_str)
-        .chain(["install-release.sh", CATALOG_FILE])
+        .chain(["install-release.sh", "release-key.pub", CATALOG_FILE])
         .chain(preset_archives.clone().map(|entry| entry.location.as_str()));
     let mut archives = BTreeMap::<String, (Option<PathBuf>, Option<PathBuf>)>::new();
     for item in fs::read_dir(dir).map_err(TaskError::operation)? {

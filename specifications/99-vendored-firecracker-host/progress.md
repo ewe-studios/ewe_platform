@@ -539,22 +539,26 @@ The CI image refuses the install before any download.
 The release workflow `sandbox-proof` job installs OpenSSL 3.5.9, runs the
 installer tests, and signs a proof manifest with a throwaway key.
 It passes `--manifest` and `--public-key` to the two installer checks.
+It also installs with the proof key beside a copied installer.
+This check proves the adjacent-key path of the public artifact.
+
+The public installer artifact now holds `release-key.pub` and
+`release-key.pub.sha256` beside `install-release.sh`.
+The installer reads the adjacent key by default.
+It checks the key before the first download.
+A missing key or a key that is not ML-DSA-65 stops the install.
+The `attach-binaries` task requires and uploads the key with the release.
+[Issue 2002](https://github.com/ewe-studios/ewe_platform/issues/2002) is closed.
+
+The test suite has 23 tests. It passes on macOS 27.2.1 (Arm64) with OpenSSL
+4.1.1. It also passes on Dark Tower (Linux kernel 7.2.3, AMD64) with OpenSSL
+3.6.4 and Python 3.14.7.
+The `release_tools::attach_binaries_checks_both_standalone_slaves_before_upload`
+integration test passes with the key in the attachment allowlist.
 
 Remaining work:
 
-1. Run the installer tests on the named Dark Tower host. This session could not
-   resolve or reach it. The Linux amd64 path passes in the CI image with
-   OpenSSL 3.6.4.
-2. The release job does not attach `release-key.pub` to the release. The
-   installer and the key come from the repository checkout or tag.
-   [Public installer key gap](https://github.com/ewe-studios/ewe_platform/issues/2002)
-3. The installer trust set accepted one key. A rollback after a key rotation
-   needs the previous key. This change adds the trust set.
-   [Single-key trust set](https://github.com/ewe-studios/ewe_platform/issues/2003)
-4. The installer could not repeat a version directory that the old installer
-   made. This change adopts the directory after verification.
-   [Legacy version directory](https://github.com/ewe-studios/ewe_platform/issues/2004)
-5. The owner must approve the first public tag that uses the verified install
+1. The owner must approve the first public tag that uses the verified install
    path.
 
 ### Installer trust set and legacy adoption
@@ -592,13 +596,19 @@ the existing 19:
 - a changed legacy member is not adopted;
 - an unexpected legacy member is not adopted.
 
-The complete 27-test suite passes on macOS 27.2.1 (Arm64) with OpenSSL 4.1.1.
-Dark Tower runs Linux 7.2.3 (AMD64) with OpenSSL 3.6.4.
-It passes all 26 applicable tests.
-The remaining test is `test_install_without_cargo_or_rustup`.
-Cargo and rustup share `/usr/bin` with bash and python3 on that host.
-The test filter removes `/usr/bin` and cannot find bash.
-[Test environment limit](https://github.com/ewe-studios/ewe_platform/issues/2044)
+This branch adds four key tests:
+- the adjacent key is used by default;
+- a missing key is rejected before any download;
+- a non-ML-DSA-65 key is rejected;
+- `--public-key` overrides a wrong adjacent key.
+
+The complete 31-test suite passes on macOS 27.2.1 (Arm64) with OpenSSL 4.1.1.
+Dark Tower runs Linux 7.2.3 (AMD64) with OpenSSL 3.6.4 and Python 3.14.7.
+It passes all 31 tests.
+The no-cargo-or-rustup test uses a private bin directory with symlinks to the
+required tools. It keeps the rest of PATH without cargo or rustup.
+Master #2054 adds this fix.
+[Test environment limit](https://github.com/ewe-studios/ewe_platform/issues/2044) is closed.
 The tests use throwaway ML-DSA-65 keys and local files.
 They never contact 1Password or GitHub.
 

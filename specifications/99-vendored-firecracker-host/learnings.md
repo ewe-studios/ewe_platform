@@ -421,10 +421,14 @@ A new tag installs normally. A later fix should verify the old directory
 against the new signed stage and add `install.json`.
 [Legacy version directory](https://github.com/ewe-studios/ewe_platform/issues/2004)
 
-The public installer artifact does not hold `release-key.pub`.
-A user who downloads only the installer cannot verify a manifest.
-The repository checkout or tag supplies the key.
-[Public installer key gap](https://github.com/ewe-studios/ewe_platform/issues/2002)
+The public installer artifact must hold `release-key.pub` and its checksum.
+A user who downloads only the installer cannot verify a manifest without it.
+The installer reads the key beside itself and checks it before the first download.
+A missing key or a non-ML-DSA-65 key stops the install before network work.
+The release attaches the key, so the user needs no repository checkout.
+Every attached release asset needs a `.sha256` companion.
+The `attach-binaries` task rejects an asset without one.
+[Public installer key](https://github.com/ewe-studios/ewe_platform/issues/2002)
 
 ### Installer trust set and legacy adoption
 
@@ -459,15 +463,18 @@ The rotation test must sign an older tag again before a repeat install, because
 the manifest fixture path is shared. A second signing call with the old key
 restores that file.
 
-All 27 installer tests pass on macOS with OpenSSL 4.1.1.
-Dark Tower passes 26 of 27 tests with OpenSSL 3.6.4.
-The 27th test removes every path directory that holds cargo or rustup.
-On Dark Tower, cargo and rustup share `/usr/bin` with bash and python3.
-A private path with only the required tools must replace the shared directory
-for that test.
-[Test environment limit](https://github.com/ewe-studios/ewe_platform/issues/2044)
+All 31 installer tests pass on macOS with OpenSSL 4.1.1.
+Dark Tower passes all 31 tests with OpenSSL 3.6.4.
+The no-cargo-or-rustup test uses a private bin directory with symlinks to the
+required tools. It keeps the rest of PATH without cargo or rustup.
+A host that puts bash and python3 beside cargo no longer loses them.
+Master #2054 adds this fix.
+[Test environment limit](https://github.com/ewe-studios/ewe_platform/issues/2044) is closed.
 Each test uses a throwaway ML-DSA-65 key and local files.
 
 Run the new tests against the old installer to prove the red state.
-Seven of the eight new tests fail there.
+Seven of the eight trust-set tests fail there.
 The single-key test passes because the default behavior stays the same.
+Two of the four key tests fail there: the missing-key test and the wrong-key-type
+test. The adjacent-key and override tests pass because the default key path was
+already adjacent.

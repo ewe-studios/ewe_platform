@@ -2,9 +2,13 @@
 # Install the sandbox executable from an official GitHub release.
 #
 # The installer downloads `operator-release.json` and its ML-DSA-65 signature
-# first. It verifies the signature with the committed public key before it
-# downloads the archive. It then verifies the archive digest and every member
-# against the signed manifest.
+# first. It verifies the signature with the public key beside the installer,
+# `release-key.pub`. Pass `--public-key` to use another key. It then verifies
+# the archive digest and every member against the signed manifest.
+#
+# The release attaches `release-key.pub` beside `install-release.sh`, so a user
+# does not need a repository checkout. The installer rejects a missing key or a
+# key that is not ML-DSA-65 before the first download.
 #
 # Limits are options, not constants. See `--help` and `docs/release-signing.md`.
 set -euo pipefail
@@ -367,7 +371,8 @@ def check_openssl(openssl, limits):
 
 def public_key_id(openssl, public_key, limits, manifest_limit):
     if not public_key.is_file() or public_key.is_symlink():
-        fail(f"Public key not found: {public_key}")
+        fail(f"Public key not found: {public_key}. Keep release-key.pub beside "
+             "the installer, or pass --public-key.")
     if public_key.stat().st_size > manifest_limit:
         fail(f"Public key is above the limit of {manifest_limit} bytes")
     try:
@@ -1284,6 +1289,8 @@ def main(argv):
     args.openssl = openssl_command()
     check_openssl(args.openssl, args)
     limits = create_limits(args)
+    # Load and check the trust set before any network work. read_manifest
+    # selects the matching key again when it verifies the signature.
     if args.public_key:
         trust_paths = [Path(path).expanduser().absolute()
                        for path in args.public_key]
