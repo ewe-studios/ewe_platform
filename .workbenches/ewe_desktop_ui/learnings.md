@@ -4,6 +4,7 @@
 
 | ID | Topic | Unit | Date |
 | --- | --- | --- | --- |
+| 53 | Live mounts can be inside view placement operations | Native integration | 2026-12-12 |
 | 50 | Wait for visible text to paint in Sway captures | Story 01 | 2026-12-12 |
 | 48 | Cargo supplies the selected GPUI source to the Apple build | GPUI migration | 2026-12-12 |
 | 47 | Use one Xcode configuration for the test and its captures | Story 02 | 2026-12-12 |
@@ -742,3 +743,13 @@ The observer retries a one-color Sway capture when named text must be visible.
 Requests with explicit pixel or border conditions keep those conditions.
 Requests without required text can capture a uniform frame.
 [Issue 2110](https://github.com/ewe-studios/ewe_platform/issues/2110)
+
+## 53. Live mounts can be inside view placement operations
+
+The previous embedded frame check only inspected top-level operations.
+The view can carry a live mount inside a placement.
+The native integration check inspects both levels.
+The remote frame includes a live mount. The embedded frame has two named text elements and omits the mount.
+Both cases use their own fixture and the native crate's test infrastructure.
+
+[Integration tests](../../backends/foundation_ui_native/tests/integration/media_route_tests.rs) · [Coverage issue](https://github.com/ewe-studios/ewe_platform/issues/2114).

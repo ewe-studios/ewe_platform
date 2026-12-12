@@ -2,6 +2,22 @@
 
 Updated 2026-12-12.
 
+## Native route integration
+
+The media route and embedded frame tests have an independent fixture under the native crate's integration suite.
+The route case checks document and frame negotiation and an unsupported media type.
+The embedded case checks both named elements and the absence of live mounts on desktop, iOS, and Android frame targets.
+The route case confirms that the frame reader finds a live mount inside the remote view.
+
+On macOS, both focused tests and all 17 integration tests pass with the `test-infrastructure` feature.
+All 11 default integration tests pass.
+
+```sh
+cargo test --locked -p foundation_ui_native --features test-infrastructure --test integration integration::media_route_tests::
+cargo test --locked -p foundation_ui_native --features test-infrastructure --test integration
+cargo test --locked -p foundation_ui_native --test integration
+```
+
 ## Active unit
 
 [Story 02: Submit a greeting](stories/02-submit-greeting/greeting-test-plan.md). The owner approves the plan and its design.
