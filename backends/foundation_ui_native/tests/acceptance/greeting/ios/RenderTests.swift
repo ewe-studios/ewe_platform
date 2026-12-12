@@ -31,7 +31,7 @@ final class RenderTests: XCTestCase {
     try await TestMailbox(address: mailbox).run(interval: .milliseconds(100)) { command in
       switch command {
       case "open":
-        self.capture(app, phase: "open")
+        attachScreenshot(app.screenshot(), named: "EweGreetingopen", to: self)
         return ("open", try self.observe(app))
       case "submit-empty":
         try self.submit(app)
@@ -106,14 +106,6 @@ final class RenderTests: XCTestCase {
   private func border(_ app: XCUIApplication, _ frame: CGRect) throws -> Border {
     let point = CGPoint(x: frame.minX + 1, y: frame.midY)
     return try ScreenColor.matches(screenshot: app.screenshot(), point: point, color: [186, 26, 26]) ? .error : .neutral
-  }
-
-  @MainActor
-  private func capture(_ app: XCUIApplication, phase: String) {
-    let attachment = XCTAttachment(screenshot: app.screenshot())
-    attachment.name = "EweGreeting\(phase)"
-    attachment.lifetime = .keepAlways
-    add(attachment)
   }
 
   private func decode(_ value: String) throws -> String {

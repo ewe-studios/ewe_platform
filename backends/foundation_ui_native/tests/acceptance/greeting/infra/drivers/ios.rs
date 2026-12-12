@@ -13,7 +13,7 @@ use foundation_ui_native::tasks::{
     fixture::FixtureTarget,
     NativeBuildEnv,
 };
-use foundation_ui_native::test_infrastructure::ios::{Mailbox, TestSession};
+use foundation_ui_native::test_infrastructure::ios::{AttachmentExport, Mailbox, TestSession};
 use foundation_ui_native::test_infrastructure::ServerStub;
 
 use crate::infra::shared::mobile;
@@ -54,23 +54,17 @@ impl PrepareGreeting for IosGreetingDriver {
         let Some(session) = self.session.take() else {
             return;
         };
+        let captures = std::env::var_os("EWE_GREETING_CAPTURES")
+            .map(|directory| PathBuf::from(directory).join("ios"));
         session
             .test
-            .finish()
+            .finish_with_attachments(captures.as_deref().map(|directory| AttachmentExport {
+                result_bundle: &session.result,
+                directory,
+                filter: "EweGreeting*",
+            }))
             .await
-            .expect("finish the greeting test");
-        if let Some(directory) = std::env::var_os("EWE_GREETING_CAPTURES").map(PathBuf::from) {
-            let developer = std::env::var_os("DEVELOPER_DIR")
-                .map(PathBuf::from)
-                .unwrap_or_else(|| PathBuf::from("/Applications/Xcode.app/Contents/Developer"));
-            ios::export_attachments(
-                &directory.join("ios"),
-                &session.result,
-                "EweGreeting*",
-                Some(&developer),
-            )
-            .expect("export greeting captures");
-        }
+            .expect("finish the greeting test and export requested captures");
     }
 }
 
@@ -100,20 +94,15 @@ impl GreetingProtocol for IosGreetingDriver {
         fs::create_dir_all(&derived_data).expect("create the iOS derived data directory");
         let result = unique_result_path(workspace);
         let simulator = Simulator::new(self.ctx.clone(), self.destination.clone());
-        let mut command = simulator.test_command(
-            &project,
-            "GreetingHost",
-            "RenderTests/RenderTests/testGreeting",
-            &derived_data,
-            &result,
-        );
-        if std::env::var_os("DEVELOPER_DIR").is_none() {
-            command = command.env(
-                "DEVELOPER_DIR",
-                "/Applications/Xcode.app/Contents/Developer",
-            );
-        }
-        let command = command
+        let command = simulator
+            .test_command(
+                &project,
+                "GreetingHost",
+                "RenderTests/RenderTests/testGreeting",
+                &derived_data,
+                &result,
+            )
+            .expect("configure the iOS simulator test")
             .env("TEST_RUNNER_EWE_GREETING_MAILBOX", address)
             .env("TEST_RUNNER_EWE_GREETING_ENDPOINT", endpoint);
         self.session = Some(IosSession {

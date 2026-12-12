@@ -192,11 +192,14 @@ impl NativeBuildEnv {
     }
 
     pub fn apple_command(&self, root: &Path, program: impl Into<OsString>) -> ProcessCommand {
-        let mut cmd = ProcessCommand::new(program).current_dir(root);
-        if let Some(path) = &self.developer_dir {
-            cmd = cmd.env("DEVELOPER_DIR", path);
+        self.with_apple_environment(ProcessCommand::new(program).current_dir(root))
+    }
+
+    fn with_apple_environment(&self, command: ProcessCommand) -> ProcessCommand {
+        match &self.developer_dir {
+            Some(path) => command.env("DEVELOPER_DIR", path),
+            None => command,
         }
-        cmd
     }
 
     pub(super) fn absolute_path(&self, path: &Path) -> PathBuf {

@@ -4,6 +4,7 @@
 
 | ID | Topic | Unit | Date |
 | --- | --- | --- | --- |
+| 47 | Use one Xcode configuration for the test and its captures | Story 02 | 2026-12-12 |
 | 45 | Give each greeting fixture its own name | Story 02 | 2026-12-12 |
 | 44 | Register desktop checks without mobile report files | Stories 01 and 02 | 2026-12-12 |
 | 43 | Cargo selects the greeting hosts by feature | Story 02 | 2026-12-12 |
@@ -670,3 +671,9 @@ Resolve the name alias in the domain-specific language (DSL).
 Use that value for keyboard input, the field assertion, and the exact modal assertion.
 The alias uses lowercase letters, digits, and hyphens that the macOS key map supports.
 [Issue 2107](https://github.com/ewe-studios/ewe_platform/issues/2107)
+
+## 47. Use one Xcode configuration for the test and its captures
+
+The test and attachment export started Xcode tools through separate paths.
+The simulator runner now configures both commands and exports captures after the test succeeds.
+[Pull request 2086 review](https://github.com/ewe-studios/ewe_platform/pull/2086#discussion_r4897832430)

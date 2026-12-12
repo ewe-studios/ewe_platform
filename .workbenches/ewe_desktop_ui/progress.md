@@ -45,6 +45,16 @@ The desktop transport reads one bounded action frame from the response stream.
 The Android and iOS fixtures use shared session, input, measurement, and capture helpers.
 The Gradle driver supplies the path to the Android library.
 
+### iOS review follow-up
+
+The simulator session waits for the test to finish before it exports the requested captures.
+Both Xcode commands use the same native build configuration.
+The greeting driver supplies the capture directory and attachment filter.
+The Swift greeting test and window observer use the same named screenshot helper.
+The Hello and Greeting Swift tests pass type checking against the iOS simulator software development kit (SDK).
+The Rust acceptance harnesses compile on macOS. All four simulator integration checks pass.
+The simulator checks use a test process. The live mobile cases remain pending.
+
 ### Refactor verification
 
 The full Hello harness lists all eight names in the feature document.

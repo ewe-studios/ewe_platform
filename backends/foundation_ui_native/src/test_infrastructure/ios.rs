@@ -3,6 +3,7 @@
 use std::{
     collections::VecDeque,
     future::Future,
+    path::Path,
     pin::Pin,
     sync::{Arc, Mutex, PoisonError},
 };
@@ -74,7 +75,7 @@ impl<T> Mailbox<T> {
     /// Run the simulator test while its host requests observations.
     pub fn start(self, simulator: Simulator, command: ProcessCommand) -> TestSession<T> {
         let (done, finished) = async_channel::bounded(1);
-        let runner = Box::pin(simulator.supervise(command, async move {
+        let runner = Box::pin(simulator.clone().supervise(command, async move {
             finished.recv().await.map_err(TaskError::operation)?;
             Ok(())
         }));
@@ -82,6 +83,7 @@ impl<T> Mailbox<T> {
             mailbox: self,
             done,
             runner: Some(runner),
+            simulator,
         }
     }
 }
@@ -91,6 +93,17 @@ pub struct TestSession<T> {
     mailbox: Mailbox<T>,
     done: async_channel::Sender<()>,
     runner: Option<Pin<Box<dyn Future<Output = TaskResult> + Send>>>,
+    simulator: Simulator,
+}
+
+/// Select attachments to export after a successful simulator test.
+pub struct AttachmentExport<'a> {
+    /// Result bundle produced by the simulator test.
+    pub result_bundle: &'a Path,
+    /// Directory where Xcode writes the attachments and their manifest.
+    pub directory: &'a Path,
+    /// Pattern that selects attachment names.
+    pub filter: &'a str,
 }
 
 impl<T> TestSession<T> {
@@ -125,19 +138,36 @@ impl<T> TestSession<T> {
         }
     }
 
-    /// Ask XCTest to finish and wait for the process result.
+    /// Ask XCTest to finish and wait for the result.
     ///
     /// # Errors
     /// Returns a runner or completion channel error.
-    pub async fn finish(mut self) -> TaskResult {
-        if let Some(runner) = self.runner.take() {
-            self.mailbox
-                .commands
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .push_back("finish".into());
-            self.done.send(()).await.map_err(TaskError::operation)?;
-            runner.await?;
+    pub async fn finish(self) -> TaskResult {
+        self.finish_with_attachments(None).await
+    }
+
+    /// Ask XCTest to finish, wait for the result, and export requested attachments.
+    ///
+    /// # Errors
+    /// Returns a runner, completion channel, or attachment export error.
+    pub async fn finish_with_attachments(
+        mut self,
+        export: Option<AttachmentExport<'_>>,
+    ) -> TaskResult {
+        let Some(runner) = self.runner.take() else {
+            return Ok(());
+        };
+        self.mailbox
+            .commands
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push_back("finish".into());
+        self.done.send(()).await.map_err(TaskError::operation)?;
+        runner.await?;
+        if let Some(export) = export {
+            self.simulator
+                .export_attachments(export.directory, export.result_bundle, export.filter)
+                .await?;
         }
         Ok(())
     }
