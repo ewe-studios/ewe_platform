@@ -1352,6 +1352,33 @@ The database schema uses the same fields in its primary key. Two owners can shar
 A non-personal host and a personal host cannot share a name. The insert checks enforce this rule.
 A conditional SQL update preserves the route revision check and the personal host migration.
 
+## Target-namespaced presets
+
+Two Cloudflare forms need separate catalog keys. A Worker and a container have different deploy paths.
+One key with two variants cannot hold both forms for one base name.
+Version 6 requires the agent preset and both libkrun presets. The external preset producer owns those artifacts.
+A libkrun-only install must stage preset images. A Firecracker driver condition hid that path.
+Rejecting versions 4 and 5 requires a version 6 catalog with the client upgrade.
+
+The implementation confirmed these points.
+
+- `PresetPlatform` was an alias. Five target keys need a distinct enum, because the Worker and
+  container keys must hold the same base name in separate lists.
+- The native resolver must check the reported driver before it builds a guest manifest. A Cloudflare
+  target has no native guest manifest, so it must leave the native path before that step.
+- `DriverId::Libkrun` was missing from the driver map. It fell through the catch-all branch.
+- The installer gated preset image staging on the Firecracker driver. A libkrun-only install then
+  skipped every preset image. The staging loop must select the entries by the requested drivers.
+- The personal Worker path always created Access resources. The token mode needs the same plan
+  without Access bindings and keeps the `SANDBOX_TOKEN` secret.
+- The token mode needs the control-plane token for its readiness check. The token comes from the
+  project Worker secret store, not from the account token.
+- The release producer selects the libkrun presets outside this repository. Record the requirement
+  in the workflow input; do not edit that producer run here.
+- The Cloudflare preset deployer inputs are the Worker modules and the registry image with its
+  digest. The native workload archive is never used for this path.
+- The registered project task now applies those inputs. The next section records the details.
+
 ### One authoritative grant set for each Access policy
 
 A provider read-modify-write from independent client registries loses a concurrent grant.
@@ -1361,3 +1388,71 @@ Apply the complete set, then re-read the set and repeat when another grant chang
 New emails only grow the set, so the repeat always finishes.
 A failed provider call recovers on the next grant because the email is already in the durable set.
 Do not expose a separate client-side policy writer; it bypasses the one serialization point.
+
+### Verify an invitation before the registry opens
+
+The file-backed enrollment helper took a future for the host files.
+It awaited that future before it verified the signed invitation.
+That future creates the registry directory.
+An invalid invitation left an empty registry directory behind.
+The fix verifies the invitation and its endpoint first, then awaits the files.
+
+A control-plane test must set `EWE_SANDBOX_CONFIG_DIR` to its own directory.
+Otherwise the control plane uses the user registry, which the running operator service also locks.
+A try-lock conflict then reports "the host registry is busy".
+The registry and its `.server.lock` are process-wide shared state.
+
+An artifact download test needs the host effect bundle.
+Install `foundation_core::env::system` in the test context before the store downloads an archive.
+Without it, the timer lookup returns "the sandbox host is not configured".
+
+## Cloudflare preset project deployment
+
+The registered project task applies the preset artifacts. These facts shaped it.
+
+- The release modules archive holds one prepared Worker upload named `worker.multipart`.
+  The catalog digest covers the compressed archive. `extract_worker_upload` checks the digest
+  and writes the upload to private staging storage.
+- The upload is the same Wrangler dry-run multipart artifact that `prepare_wrangler_output`
+  reads. A release upload has no approved plan when the task reads it. The deployment crate
+  therefore adds `prepare_release_worker`, which returns the bundle without a plan. The task
+  then sets `plan.worker.main` from the returned entry module.
+- The pinned image is a registry reference. `cloudflare_project_host` required a local Docker
+  image and rejected every registry image. The deployer already supported
+  `ContainerImage::Registry`. The new `cloudflare_project_host_for_image` accepts both forms and
+  skips the Docker inspect for a registry image.
+- The project task needs the installed catalog. `run_native_tasks` now stores a `SandboxHost`
+  built by `HostConfig::discover`. The cache path then follows the operator settings.
+- The task keeps the plan bindings, migrations, routes and secret references. Model credentials
+  stay Worker secret references. The credential source reads their values at execution.
+- The native workload archive is not read in this path. The client workload path still rejects a
+  Cloudflare preset and names the project task command.
+
+The new tests use a stub authority. They check the pinned image, the verified modules, the
+secret reference, the digest rejection before the authority runs, the wrong project and the
+missing credential.
+
+### Split a long fixture test for strict Clippy (#2023)
+
+A fixture test can exceed the `too_many_lines` limit before the strict profile runs it.
+Move each archive, catalog, and install step into a named helper. Keep the test short.
+The install helper returns the image store, so the test keeps its two assertions.
+
+### Standalone native transport profiles (#1980)
+
+The transport helpers are not dead in the operator build. They are unreachable only because the standalone `native-lan` and `native-wireguard` profiles compile no operator role.
+Gate each helper, type, constant, and trait import on the role feature that reads it: `deploy-cloudflare-cli` for the CLI, `installer-runtime` for the installer.
+Do not add a blanket `allow(dead_code)`. The item list is narrow enough to gate.
+The `AsyncVfsFileSystem` trait import is needed only for `remove_async` in the listener publication clear path, so it follows `deploy-cloudflare-cli`.
+A gate can expose a second unused item. Rebuild the standalone profile after each gate and fix the next item.
+The `workload-delivery` powerset profile also compiled the `guest_upload` test helper with no caller. The helper needs the `testing` feature (#2042).
+After the fix, the powerset checks both standalone profiles and no longer needs their exclusion.
+
+### A registry preset needs no Docker Engine (#2007)
+
+A Cloudflare preset always maps to `ContainerImage::Registry` with a digest.
+The task connected to Docker Engine before it resolved the catalog entry.
+Move the connection behind an image check. A local image needs inspection.
+A digest-pinned registry image needs no local Docker.
+An optional client keeps the boundary typed. A missing client for a local image is an input
+error. It is not a silent fallback.

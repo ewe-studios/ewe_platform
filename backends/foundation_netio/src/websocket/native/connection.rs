@@ -45,6 +45,8 @@ use crate::websocket::shared::message::WebSocketMessage;
 pub struct WebSocketConnection {
     stream: SharedByteBufferStream<RawStream>,
     writer: BatchFrameWriter<SharedByteBufferStream<RawStream>>,
+    /// The context that supplies the mask random number generator (RNG).
+    ctx: Ctx,
     state: ConnectionState,
 }
 
@@ -65,9 +67,10 @@ impl WebSocketConnection {
     /// WHAT: Wraps the stream for frame-based communication.
     #[must_use]
     pub fn new(stream: SharedByteBufferStream<RawStream>, ctx: Ctx) -> Self {
-        let writer = BatchFrameWriter::with_defaults(stream.clone(), ctx);
+        let writer = BatchFrameWriter::with_defaults(stream.clone(), ctx.clone());
         Self {
             stream,
+            ctx,
             writer,
             state: ConnectionState::Open,
         }
@@ -93,25 +96,25 @@ impl WebSocketConnection {
             WebSocketMessage::Text(text) => WebSocketFrame {
                 fin: true,
                 opcode: Opcode::Text,
-                mask: Some(generate_mask()),
+                mask: Some(generate_mask(&self.ctx)),
                 payload: text.into_bytes(),
             },
             WebSocketMessage::Binary(data) => WebSocketFrame {
                 fin: true,
                 opcode: Opcode::Binary,
-                mask: Some(generate_mask()),
+                mask: Some(generate_mask(&self.ctx)),
                 payload: data,
             },
             WebSocketMessage::Ping(data) => WebSocketFrame {
                 fin: true,
                 opcode: Opcode::Ping,
-                mask: Some(generate_mask()),
+                mask: Some(generate_mask(&self.ctx)),
                 payload: data,
             },
             WebSocketMessage::Pong(data) => WebSocketFrame {
                 fin: true,
                 opcode: Opcode::Pong,
-                mask: Some(generate_mask()),
+                mask: Some(generate_mask(&self.ctx)),
                 payload: data,
             },
             WebSocketMessage::Close(code, reason) => {
@@ -120,7 +123,7 @@ impl WebSocketConnection {
                 WebSocketFrame {
                     fin: true,
                     opcode: Opcode::Close,
-                    mask: Some(generate_mask()),
+                    mask: Some(generate_mask(&self.ctx)),
                     payload,
                 }
             }
@@ -197,7 +200,7 @@ impl WebSocketConnection {
                 let pong_frame = WebSocketFrame {
                     fin: true,
                     opcode: Opcode::Pong,
-                    mask: Some(generate_mask()),
+                    mask: Some(generate_mask(&self.ctx)),
                     payload: frame.payload.clone(),
                 };
                 self.send_frame(pong_frame)?;
@@ -247,7 +250,7 @@ impl WebSocketConnection {
         let frame = WebSocketFrame {
             fin: true,
             opcode: Opcode::Close,
-            mask: Some(generate_mask()),
+            mask: Some(generate_mask(&self.ctx)),
             payload,
         };
         self.send_frame(frame)?;

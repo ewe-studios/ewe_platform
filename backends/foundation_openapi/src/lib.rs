@@ -76,6 +76,6 @@ pub use type_resolver::TypeResolver;
 
 // Re-exports for unified code generation
 pub use unified::{
-    analyze_spec as analyze_unified, AnalysisOptions, AnalysisResult, ApiGroup, GenError,
-    UnifiedGenerator,
+    analyze_spec as analyze_unified, AnalysisOptions, AnalysisResult, ApiGroup, Formatter,
+    Formatting, GenError, UnifiedGenerator,
 };

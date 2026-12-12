@@ -4,9 +4,16 @@ use std::io::Write as _;
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
+use std::sync::OnceLock;
 use std::time::Duration;
 
 use foundation_context::Ctx;
+
+/// The private configuration root of this test.
+///
+/// WHY: A shared registry lock makes the control plane answer "registry is busy".
+/// WHAT: every process of this test uses the config root of its own directory.
+static CONFIG_ROOT: OnceLock<PathBuf> = OnceLock::new();
 
 struct TestDirectory(PathBuf);
 
@@ -58,7 +65,12 @@ impl Drop for Service {
 
 fn cli() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_agent_sandbox"));
-    command.stdin(Stdio::null());
+    command
+        .env(
+            "EWE_SANDBOX_CONFIG_DIR",
+            CONFIG_ROOT.get().expect("the test config root").as_os_str(),
+        )
+        .stdin(Stdio::null());
     command
 }
 
@@ -154,6 +166,9 @@ fn assert_streamed_input(socket: &Path) {
 #[test]
 fn named_linux_slaves_use_exact_routes_and_ownership() {
     let dir = TestDirectory::new();
+    CONFIG_ROOT
+        .set(dir.0.clone())
+        .expect("this test sets its config root once");
     let root = &dir.0;
     let a_socket = root.join("a.sock");
     let b_socket = root.join("b.sock");

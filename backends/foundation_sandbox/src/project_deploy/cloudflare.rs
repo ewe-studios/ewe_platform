@@ -17,8 +17,8 @@ use super::{
 };
 use crate::host_client::{HostIdentity, HostSession, NamedHostError, HOST_IDENTITY_BINDING};
 use crate::native::deploy::{
-    cloudflare_project_host, valid_token, verify_control_plane_address, worker_host_identity,
-    CloudflareAccount, CloudflareProjectHost,
+    cloudflare_project_host_for_image, valid_token, verify_control_plane_address,
+    worker_host_identity, CloudflareAccount, CloudflareProjectHost,
 };
 use crate::shared::{limits::SandboxLimits, Secret};
 
@@ -48,16 +48,19 @@ pub struct CloudflareRegistryCredentials {
 
 /// The native Cloudflare adapter for the project deployment service.
 pub struct CloudflareRegistryProvider {
-    engine: DockerClient,
+    engine: Option<DockerClient>,
     http: DynNetClient,
     limits: SandboxLimits,
     prepared: Option<PreparedWorkerBundle>,
 }
 
 impl CloudflareRegistryProvider {
-    /// Use the caller's Docker Engine client, HTTPS transport, and limits.
+    /// Use the caller's optional Docker Engine client, HTTPS transport, and limits.
+    ///
+    /// A digest-pinned registry image needs no Docker Engine. A local image
+    /// needs the client to inspect the image before publication.
     #[must_use]
-    pub fn new(engine: DockerClient, http: DynNetClient, limits: SandboxLimits) -> Self {
+    pub fn new(engine: Option<DockerClient>, http: DynNetClient, limits: SandboxLimits) -> Self {
         Self {
             engine,
             http,
@@ -78,7 +81,7 @@ fn registered_container<'plan>(
     plan: &'plan mut DeploymentPlan,
     definition: &DeploymentDefinition,
     control_token: &Secret,
-) -> Result<(Option<String>, &'plan str), ProviderFailure> {
+) -> Result<(Option<String>, &'plan ContainerImage), ProviderFailure> {
     let failure = || ProviderFailure {
         stage: "check the registered plan",
         partial: None,
@@ -121,10 +124,10 @@ fn registered_container<'plan>(
     {
         return Err(failure());
     }
-    let ContainerImage::LocalImage(image) = &container.image else {
+    if matches!(&container.image, ContainerImage::Dockerfile(_)) {
         return Err(failure());
-    };
-    Ok((route, image))
+    }
+    Ok((route, &container.image))
 }
 
 #[async_trait]
@@ -141,7 +144,7 @@ impl ProjectDeploymentProvider for CloudflareRegistryProvider {
     ) -> Result<VerifiedDeployment, ProviderFailure> {
         let (route, image) =
             registered_container(&mut plan, definition, &credential.control_token)?;
-        let host = cloudflare_project_host(
+        let host = cloudflare_project_host_for_image(
             self.engine.clone(),
             self.http.clone(),
             CloudflareAccount {

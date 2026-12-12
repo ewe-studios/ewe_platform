@@ -63,8 +63,7 @@ and as a normal process in tests.
 **Inside this feature:** everything the slave does in the guest, and how it serves its RPC.
 
 **Outside:** the message shapes (feature 00); who calls (feature 02); how the guest starts
-and how its listener is reached (features 05, 07, 09, 10); the control role inside a slave
-(feature 11).
+and how its listener is reached (features 05, 07, 09, 10).
 
 | Entity | Meaning | Owner (the one writer) |
 |---|---|---|
@@ -393,7 +392,6 @@ trait so that the root set-up order (section 6.5) has a test with a recording fa
 ```rust
 pub struct SlaveArgs {
     pub listen: ListenAddr,              // Vsock { port } | Unix { path } | Tcp { addr }
-    pub control: bool,                   // feature 11; false here
 }
 pub enum ListenAddr { Vsock { port: u32 }, Unix { path: PathBuf }, Tcp { addr: SocketAddr } }
 

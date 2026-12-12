@@ -212,6 +212,38 @@ pub async fn cloudflare_project_host(
     worker_name: &str,
     image: &str,
 ) -> Result<CloudflareProjectHost, CloudflareDeploymentError> {
+    cloudflare_project_host_for_image(
+        Some(engine),
+        http,
+        account,
+        worker_name,
+        &ContainerImage::LocalImage(image.to_owned()),
+    )
+    .await
+}
+
+/// Build the authenticated provider host for a typed project container image.
+///
+/// A local image is inspected and published from Docker Engine. A registry
+/// image is pinned by its digest and needs no local image. A Dockerfile image
+/// is not part of the project deployment task.
+///
+/// The caller supplies a Docker Engine client only when it has a local image.
+/// A registry image uses no client, so the call works on a host without Docker.
+///
+/// # Errors
+/// Returns an invalid input, a Docker Engine error, or a Cloudflare access error.
+#[expect(
+    clippy::result_large_err,
+    reason = "the public error keeps the deployment outcome and the provider error"
+)]
+pub async fn cloudflare_project_host_for_image(
+    engine: Option<DockerClient>,
+    http: DynNetClient,
+    account: CloudflareAccount,
+    worker_name: &str,
+    image: &ContainerImage,
+) -> Result<CloudflareProjectHost, CloudflareDeploymentError> {
     if account.id.len() != 32 || !account.id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err(CloudflareDeploymentError::Input(
             "invalid CLOUDFLARE_ACCOUNT_ID",
@@ -222,28 +254,11 @@ pub async fn cloudflare_project_host(
             "CLOUDFLARE_API_TOKEN must contain visible ASCII characters",
         ));
     }
-    if image.trim().is_empty() {
+    if matches!(image, ContainerImage::LocalImage(_)) && engine.is_none() {
         return Err(CloudflareDeploymentError::Input(
-            "the Docker guest image is empty",
+            "Docker Engine is required to inspect the local guest image",
         ));
     }
-    let config = engine.image_inspect(image).await.map_err(|_| {
-        CloudflareDeploymentError::Input("Docker Engine cannot inspect the staged guest image")
-    })?;
-    if config.os.as_deref() != Some("linux") || config.architecture.as_deref() != Some("amd64") {
-        return Err(CloudflareDeploymentError::Input(
-            "the guest image must target linux/amd64",
-        ));
-    }
-
-    let image_id = config
-        .id
-        .as_deref()
-        .and_then(|id| id.strip_prefix("sha256:"))
-        .filter(|digest| digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_hexdigit()))
-        .ok_or(CloudflareDeploymentError::Input(
-            "Docker Engine returned no guest image digest",
-        ))?;
     let api = Arc::new(GeneratedCloudflareApi::new(
         http.clone(),
         account.id.clone(),
@@ -258,20 +273,80 @@ pub async fn cloudflare_project_host(
                 worker: worker_name.to_string(),
                 source,
             })?;
-    let builder = Arc::new(DockerImagePublisher {
-        engine,
-        http: http.clone(),
-        account,
-        image_id: image_id.to_string(),
-    });
-    let host = CloudflareDeployHost::new()
-        .with_api(api.clone())
-        .with_images(builder);
+    let mut host = CloudflareDeployHost::new().with_api(api.clone());
+    match image {
+        ContainerImage::LocalImage(image) => {
+            if image.trim().is_empty() {
+                return Err(CloudflareDeploymentError::Input(
+                    "the Docker guest image is empty",
+                ));
+            }
+            let Some(engine) = engine else {
+                return Err(CloudflareDeploymentError::Input(
+                    "Docker Engine is required to inspect the local guest image",
+                ));
+            };
+            let config = engine.image_inspect(image).await.map_err(|_| {
+                CloudflareDeploymentError::Input(
+                    "Docker Engine cannot inspect the staged guest image",
+                )
+            })?;
+            if config.os.as_deref() != Some("linux")
+                || config.architecture.as_deref() != Some("amd64")
+            {
+                return Err(CloudflareDeploymentError::Input(
+                    "the guest image must target linux/amd64",
+                ));
+            }
+            let image_id = config
+                .id
+                .as_deref()
+                .and_then(|id| id.strip_prefix("sha256:"))
+                .filter(|digest| {
+                    digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_hexdigit())
+                })
+                .ok_or(CloudflareDeploymentError::Input(
+                    "Docker Engine returned no guest image digest",
+                ))?;
+            let builder = Arc::new(DockerImagePublisher {
+                engine,
+                http: http.clone(),
+                account,
+                image_id: image_id.to_string(),
+            });
+            host = host.with_images(builder);
+        }
+        ContainerImage::Registry { tag, digest } => {
+            if !registry_reference(tag, digest.as_deref()) {
+                return Err(CloudflareDeploymentError::Input(
+                    "the preset registry image reference is invalid",
+                ));
+            }
+        }
+        ContainerImage::Dockerfile(_) => {
+            return Err(CloudflareDeploymentError::Input(
+                "use a staged local image or a digest-pinned registry image",
+            ));
+        }
+    }
     Ok(CloudflareProjectHost {
         deployment: host,
         worker_url,
         api,
     })
+}
+
+fn registry_reference(tag: &str, digest: Option<&str>) -> bool {
+    let valid_repository = !tag.is_empty()
+        && !tag.contains(char::is_control)
+        && !tag.contains(char::is_whitespace)
+        && tag.contains('/');
+    let valid_digest = digest.is_none_or(|digest| {
+        digest
+            .strip_prefix("sha256:")
+            .is_some_and(|hex| hex.len() == 64 && hex.bytes().all(|byte| byte.is_ascii_hexdigit()))
+    });
+    valid_repository && valid_digest
 }
 
 struct DockerImagePublisher {

@@ -985,7 +985,6 @@ impl ScriptedSlave {
                     kernel: "test".to_string(),
                     is_pid1: false,
                     prepared: false,
-                    can_control: false,
                 }),
                 prepare_results: Mutex::new(VecDeque::new()),
                 exec_scripts: Mutex::new(VecDeque::new()),
@@ -1077,15 +1076,6 @@ impl ScriptedSlave {
                 message: "call deadline exceeded".to_string(),
             }));
         }
-    }
-
-    /// Sets whether the default `Info` answer reports `can_control`.
-    pub fn with_can_control(&self, can_control: bool) {
-        self.inner
-            .default_info
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .can_control = can_control;
     }
 
     /// Sets whether the default `Info` answer is prepared.
@@ -2506,5 +2496,71 @@ impl crate::shared::host::ProcessSpawner for FakeProcessSpawner {
             .iter()
             .find(|child| child.pid == pid)
             .is_some_and(FakeChildControl::is_live)
+    }
+}
+
+/// A control plane with no sandbox: every call answers `NotFound`.
+///
+/// A test uses it where a served control plane has no driver.
+pub struct DisabledControl;
+
+/// The error of a call to a control plane with no sandbox.
+fn disabled() -> ErrorTrace<SandboxError> {
+    SandboxError::NotFound {
+        what: "method".to_string(),
+    }
+    .into()
+}
+
+impl crate::shared::control::SandboxProvider for DisabledControl {
+    fn probe(
+        &self,
+    ) -> crate::shared::BoxFuture<'_, SandboxResult<Vec<crate::shared::driver::HostReport>>> {
+        crate::shared::control::send_box(async { Err(disabled()) })
+    }
+
+    fn create(
+        &self,
+        _spec: SandboxSpec,
+    ) -> crate::shared::BoxFuture<'_, SandboxResult<crate::shared::control::SandboxHandle>> {
+        crate::shared::control::send_box(async { Err(disabled()) })
+    }
+
+    fn create_with_progress(&self, _spec: SandboxSpec) -> crate::shared::handles::CreateStream {
+        let item: ValtronStream<
+            SandboxResult<crate::shared::control::SandboxHandle>,
+            CreateProgress,
+        > = ValtronStream::Next(Err(disabled()));
+        crate::shared::handles::CreateStream::new(
+            Box::new(crate::shared::handles::NoWake::new(std::iter::once(item))),
+            None,
+        )
+    }
+
+    fn get(
+        &self,
+        _id: SandboxId,
+    ) -> crate::shared::BoxFuture<'_, SandboxResult<crate::shared::control::SandboxHandle>> {
+        crate::shared::control::send_box(async { Err(disabled()) })
+    }
+
+    fn list(
+        &self,
+    ) -> crate::shared::BoxFuture<'_, SandboxResult<Vec<crate::shared::control::SandboxInfo>>> {
+        crate::shared::control::send_box(async { Err(disabled()) })
+    }
+
+    fn stop(
+        &self,
+        _id: SandboxId,
+    ) -> crate::shared::BoxFuture<'_, SandboxResult<crate::shared::control::ExitReport>> {
+        crate::shared::control::send_box(async { Err(disabled()) })
+    }
+
+    fn kill(
+        &self,
+        _id: SandboxId,
+    ) -> crate::shared::BoxFuture<'_, SandboxResult<crate::shared::control::ExitReport>> {
+        crate::shared::control::send_box(async { Err(disabled()) })
     }
 }

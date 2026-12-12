@@ -140,6 +140,19 @@ class SignedInstall(unittest.TestCase):
         ).stdout
         return hashlib.sha256(der).hexdigest()
 
+    def generate_key(self, name):
+        key = self.root / f"{name}.pem"
+        public = self.root / f"{name}.pub"
+        subprocess.run(
+            [OPENSSL, "genpkey", "-algorithm", "ML-DSA-65", "-out", str(key)],
+            check=True, capture_output=True,
+        )
+        subprocess.run(
+            [OPENSSL, "pkey", "-in", str(key), "-pubout", "-out", str(public)],
+            check=True, capture_output=True,
+        )
+        return key, public
+
     def make_archive(self, tag, *, target=TARGET, bad_digest=None,
                      extra_member=False, single=False, exit_code=None,
                      member_override=None, traversal_member=False):
@@ -228,19 +241,6 @@ class SignedInstall(unittest.TestCase):
             self.manifest_document(tag, archive))
         return archive, manifest, signature
 
-    def alternate_key(self):
-        key = self.root / "other-key.pem"
-        public = self.root / "other-key.pub"
-        subprocess.run(
-            [OPENSSL, "genpkey", "-algorithm", "ML-DSA-65", "-out", str(key)],
-            check=True, capture_output=True,
-        )
-        subprocess.run(
-            [OPENSSL, "pkey", "-in", str(key), "-pubout", "-out", str(public)],
-            check=True, capture_output=True,
-        )
-        return public
-
     def installer_copy(self, *, key=None):
         """Copy the installer and an optional adjacent key to a new directory."""
         directory = Path(tempfile.mkdtemp(dir=self.root))
@@ -251,8 +251,7 @@ class SignedInstall(unittest.TestCase):
         return installer
 
     def run_install(self, tag, archive, manifest, signature, *extra, env=None,
-            download_only=True, public_key=True, installer=INSTALLER,
-            key_path=None):
+            download_only=True, public_keys=None, installer=INSTALLER):
         arguments = [
             "bash", str(installer),
             "--tag", tag,
@@ -263,8 +262,8 @@ class SignedInstall(unittest.TestCase):
             "--package-dir", str(self.versions),
             "--target", TARGET,
         ]
-        if public_key:
-            arguments.extend(["--public-key", str(key_path or self.public)])
+        for key in (public_keys if public_keys is not None else [self.public]):
+            arguments.extend(("--public-key", str(key)))
         if download_only:
             arguments.append("--download-only")
         arguments.extend(extra)
@@ -273,6 +272,41 @@ class SignedInstall(unittest.TestCase):
             capture_output=True, text=True, check=False,
             env=env or self.env,
         )
+
+    def run_rollback(self, public_keys=None):
+        arguments = [
+            "bash", str(INSTALLER), "--rollback",
+            "--bin-dir", str(self.bin_dir),
+            "--package-dir", str(self.versions),
+        ]
+        for key in (public_keys if public_keys is not None else [self.public]):
+            arguments.extend(("--public-key", str(key)))
+        return subprocess.run(
+            arguments, capture_output=True, text=True, check=False, env=self.env,
+        )
+
+    def write_legacy_version(self, tag, archive, change_member=None,
+                             extra_file=None):
+        """Write the layout that the old installer made: the archive members
+        and SHA256SUMS. It has no install.json and no .install directory."""
+        target = self.versions / tag
+        (target / "bin").mkdir(parents=True)
+        (target / "lib/ewe-sandbox").mkdir(parents=True)
+        with tarfile.open(archive, "r:gz") as tar:
+            for entry in tar:
+                if not entry.isfile():
+                    continue
+                relative = entry.name.split("/", 1)[1]
+                data = tar.extractfile(entry).read()
+                if relative == change_member:
+                    data += b"changed"
+                path = target / relative
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(data)
+                path.chmod(0o755 if relative in MODES else 0o644)
+        if extra_file is not None:
+            (target / extra_file).write_bytes(b"extra")
+        return target
 
     def run_signed(self, tag, *extra, **kwargs):
         archive, manifest, signature = self.signed_archive(tag)
@@ -301,7 +335,7 @@ class SignedInstall(unittest.TestCase):
         archive, manifest, signature = self.signed_archive("agent_sandbox-v0.0.1")
         installer = self.installer_copy(key=self.public)
         result = self.run_install("agent_sandbox-v0.0.1", archive, manifest,
-                                  signature, installer=installer, public_key=False)
+                                  signature, installer=installer, public_keys=[])
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.current(), Path("agent_sandbox-v0.0.1"))
 
@@ -344,7 +378,7 @@ class SignedInstall(unittest.TestCase):
                          "the installer must not download with a wrong key type")
 
     def test_explicit_public_key_overrides_the_adjacent_key(self):
-        installer = self.installer_copy(key=self.alternate_key())
+        installer = self.installer_copy(key=self.generate_key("other-key")[1])
         archive, manifest, signature = self.signed_archive("agent_sandbox-v0.0.1")
         result = self.run_install("agent_sandbox-v0.0.1", archive, manifest,
                                   signature, installer=installer)
@@ -564,6 +598,131 @@ class SignedInstall(unittest.TestCase):
         command = self.bin_dir / "ewe_sandbox"
         self.assertFalse(command.is_symlink())
         self.assertEqual(command.read_bytes(), runtime_script(self.marker))
+
+    def test_single_key_install_is_unchanged(self):
+        result = self.run_signed("agent_sandbox-v0.0.1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        record = json.loads(
+            (self.versions / "agent_sandbox-v0.0.1/install.json").read_text(
+                encoding="ascii"))
+        self.assertEqual(record["key_id"], self.key_id())
+        self.assertEqual(self.current(), Path("agent_sandbox-v0.0.1"))
+        self.assertFalse(self.gh_log.exists(), "the installer must not call gh")
+
+    def test_previous_key_verifies_after_rotation(self):
+        old_key, old_public = self.generate_key("old-release-key")
+        new_key, new_public = self.generate_key("new-release-key")
+        old_tag = "agent_sandbox-v0.0.1"
+        new_tag = "agent_sandbox-v0.0.2"
+        old_archive = self.make_archive(old_tag)
+        old_manifest, old_signature = self.write_manifest(
+            self.manifest_document(old_tag, old_archive,
+                                   key_id=self.key_id(old_public)),
+            key=old_key)
+        first = self.run_install(old_tag, old_archive, old_manifest, old_signature,
+                                 public_keys=[old_public])
+        self.assertEqual(first.returncode, 0, first.stderr)
+        new_archive = self.make_archive(new_tag)
+        new_manifest, new_signature = self.write_manifest(
+            self.manifest_document(new_tag, new_archive,
+                                   key_id=self.key_id(new_public)),
+            key=new_key)
+        second = self.run_install(new_tag, new_archive, new_manifest, new_signature,
+                                  public_keys=[new_public, old_public])
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertEqual(self.current(), Path(new_tag))
+        rolled = self.run_rollback(public_keys=[new_public, old_public])
+        self.assertEqual(rolled.returncode, 0, rolled.stderr)
+        self.assertIn("Rolled back to " + old_tag, rolled.stdout)
+        self.assertEqual(self.current(), Path(old_tag))
+        old_manifest, old_signature = self.write_manifest(
+            self.manifest_document(old_tag, old_archive,
+                                   key_id=self.key_id(old_public)),
+            key=old_key)
+        repeat = self.run_install(old_tag, old_archive, old_manifest, old_signature,
+                                  public_keys=[new_public, old_public])
+        self.assertEqual(repeat.returncode, 0, repeat.stderr)
+
+    def test_trust_set_directory_is_accepted(self):
+        trust_dir = self.root / "release-keys"
+        trust_dir.mkdir()
+        shutil.copy2(self.public, trust_dir / "release-key.pub")
+        result = self.run_signed("agent_sandbox-v0.0.1", public_keys=[trust_dir])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.current(), Path("agent_sandbox-v0.0.1"))
+
+    def test_default_release_keys_directory_is_trusted(self):
+        old_key, old_public = self.generate_key("old-release-key")
+        installer_dir = self.root / "public"
+        (installer_dir / "release-keys").mkdir(parents=True)
+        shutil.copy2(self.public, installer_dir / "release-key.pub")
+        shutil.copy2(old_public, installer_dir / "release-keys/old.pub")
+        installer = installer_dir / "install-release.sh"
+        shutil.copy2(INSTALLER, installer)
+        tag = "agent_sandbox-v0.0.1"
+        archive = self.make_archive(tag)
+        manifest, signature = self.write_manifest(
+            self.manifest_document(tag, archive,
+                                   key_id=self.key_id(old_public)),
+            key=old_key)
+        result = subprocess.run(
+            ["bash", str(installer), "--tag", tag,
+             "--archive", str(archive),
+             "--manifest", str(manifest), "--signature", str(signature),
+             "--bin-dir", str(self.bin_dir),
+             "--package-dir", str(self.versions),
+             "--target", TARGET, "--download-only"],
+            capture_output=True, text=True, check=False, env=self.env,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.current(), Path(tag))
+
+    def test_unknown_key_identifier_is_rejected(self):
+        other_key, other_public = self.generate_key("unknown-release-key")
+        archive = self.make_archive("agent_sandbox-v0.0.1")
+        manifest, signature = self.write_manifest(
+            self.manifest_document("agent_sandbox-v0.0.1", archive,
+                                   key_id=self.key_id(other_public)),
+            key=other_key)
+        result = self.run_install("agent_sandbox-v0.0.1", archive, manifest,
+                                  signature, public_keys=[self.public])
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("not in the trust set", result.stderr)
+        self.assertFalse((self.versions / "current").exists())
+
+    def test_legacy_version_directory_is_adopted(self):
+        tag = "agent_sandbox-v0.0.1"
+        archive, manifest, signature = self.signed_archive(tag)
+        legacy = self.write_legacy_version(tag, archive)
+        self.assertFalse((legacy / "install.json").exists())
+        result = self.run_install(tag, archive, manifest, signature)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.current(), Path(tag))
+        self.assertTrue((legacy / "install.json").is_file())
+        self.assertTrue((legacy / ".install/operator-release.json").is_file())
+        second = self.run_install(tag, archive, manifest, signature)
+        self.assertEqual(second.returncode, 0, second.stderr)
+
+    def test_changed_legacy_version_is_not_adopted(self):
+        tag = "agent_sandbox-v0.0.1"
+        archive, manifest, signature = self.signed_archive(tag)
+        legacy = self.write_legacy_version(tag, archive,
+                                           change_member="bin/ewe_sandbox")
+        result = self.run_install(tag, archive, manifest, signature)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("differs from the signed release", result.stderr)
+        self.assertFalse((legacy / "install.json").exists())
+        self.assertFalse((self.versions / "current").exists())
+
+    def test_unexpected_legacy_member_is_not_adopted(self):
+        tag = "agent_sandbox-v0.0.1"
+        archive, manifest, signature = self.signed_archive(tag)
+        legacy = self.write_legacy_version(tag, archive, extra_file="unexpected")
+        result = self.run_install(tag, archive, manifest, signature)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unexpected member", result.stderr)
+        self.assertFalse((legacy / "install.json").exists())
+        self.assertFalse((self.versions / "current").exists())
 
 
 if __name__ == "__main__":

@@ -88,8 +88,18 @@ The operator can retry the runtime setup without a new download.
 
 The trust set is the committed public key at `scripts/sandbox/release-key.pub`.
 The release attaches the same key as `release-key.pub` beside the installer.
-The installer reads the key beside itself by default. It computes the key
-identifier from that key. It rejects a manifest whose `key_id` value differs.
+The installer reads the key beside itself by default.
+
+The installer accepts more than one key. The manifest `key_id` value selects the
+matching key. A key that matches no entry in the trust set stops the install.
+Keep the active signing key first in the trust set.
+
+The installer adds two forms of additional key:
+- every `.pub` file in a `release-keys/` directory beside the installer;
+- each extra `--public-key FILE` or `--public-key DIRECTORY` option.
+
+The default is one key. The `release-keys/` directory is optional.
+A directory option contributes its `.pub` files.
 
 Run the installer from a trusted repository checkout or a release download.
 The release gives `install-release.sh`, `release-key.pub`, and their `.sha256`
@@ -101,11 +111,13 @@ You do not need a repository checkout.
 The installer does these steps in order:
 
 1. Check that OpenSSL is 3.5 or later. Stop when it is older or is LibreSSL.
-2. Check the public key. Stop when it is absent or is not ML-DSA-65.
+2. Load the trust set. Stop when the trust set is empty, a key is absent, or a
+   key is not ML-DSA-65.
 3. Check the protected prefix permissions. Stop when a parent is unsafe.
 4. Take the install lock.
 5. Download `operator-release.json` and `operator-release.json.sig` first.
-6. Verify the ML-DSA-65 signature with the trusted public key.
+6. Select the trusted key by the manifest key ID. Verify the ML-DSA-65
+   signature with that key.
 7. Check the manifest tag, the architecture, the asset names, and the limits.
 8. Download the archive. Stop when the size differs from the manifest.
 9. Verify the archive SHA-256 against the manifest.
@@ -131,7 +143,7 @@ bash scripts/sandbox/install-release.sh --tag RELEASE_TAG
 | `--archive FILE` | none | Install a local archive instead of a GitHub release. |
 | `--manifest FILE` | the archive directory | Local signed manifest. Default: `operator-release.json`. |
 | `--signature FILE` | the manifest path plus `.sig` | Local signature. |
-| `--public-key FILE` | `release-key.pub` beside the installer | Trusted public key. |
+| `--public-key FILE\|DIRECTORY` | `release-key.pub` beside the installer | Trusted public key. Repeat the option to add keys. A directory adds its `.pub` files. |
 | `--target TARGET` | the host target | Test or cross-stage a local archive. It requires `--archive`. |
 | `--download-only` | off | Do not run the runtime setup. |
 | `--allow-downgrade` | off | Accept a lower version. |
@@ -183,6 +195,28 @@ active version.
 bash scripts/sandbox/install-release.sh --tag "$TAG" --prune --keep 3
 ```
 
+### Adopt a legacy version directory
+
+An older installer wrote version directories without `install.json`.
+The new installer adopts such a directory only after these checks:
+
+1. The signed manifest and the archive verify as usual.
+2. Every member in the old directory matches the verified stage. The size,
+   the digest, and the mode must agree.
+3. `SHA256SUMS` matches the signed archive.
+4. The old directory holds no extra file or directory.
+
+The installer then writes `.install/operator-release.json`, its signature, and
+`install.json` into the old directory. The directory is immutable after that
+point. A mismatch stops the install, and the installer writes no `install.json`.
+
+```sh
+bash scripts/sandbox/install-release.sh --tag agent_sandbox-v0.0.8
+```
+
+`--rollback` also needs `install.json`. Run a repeat install of the old tag
+first to adopt its directory. Then `--rollback` can select it.
+
 ### Protected installs
 
 A protected install runs as root and uses a protected prefix.
@@ -206,11 +240,13 @@ Do not use a shared temporary directory such as `/tmp` as a protected prefix.
 | The public key is absent or is not ML-DSA-65 | Stop before the download. |
 | The release has no `operator-release.json` or `.sig` | Stop before the archive download. |
 | The signature is invalid | Stop before the archive download. |
-| The manifest `key_id` is not the trusted key | Stop. |
+| The manifest `key_id` is not in the trust set | Stop. |
 | The manifest tag differs from the requested tag | Stop. |
 | The manifest does not list the expected archive | Stop. |
 | The archive size or SHA-256 differs from the manifest | Stop. |
 | An archive member digest differs from `SHA256SUMS` | Stop. |
+| A legacy directory member differs from the signed release | Stop and write no `install.json`. |
+| A legacy directory holds an extra member | Stop and write no `install.json`. |
 | The prefix of a protected install is unsafe | Stop. |
 | A rollback member changed after installation | Stop. |
 | Runtime setup fails | Keep the verified package and return the error. |
@@ -559,17 +595,20 @@ Use these steps when the private key must change.
 
 1. Generate a new ML-DSA-65 key pair.
 2. Compute the new key ID.
-3. Publish the new public key in the repository and as `release-key.pub` in the
-   release.
-4. Add the new key ID to the installer trust set.
-   Keep the old key ID in the trust set while old releases remain supported.
-5. Sign new releases with the new key.
-6. Remove the old key ID from the trust set after the last old release is out of
-   support.
+3. Write the new public key to `scripts/sandbox/release-key.pub`.
+4. Move the old public key to `scripts/sandbox/release-keys/`.
+   The installer loads every `.pub` file in that directory.
+5. Publish the new public key and key ID. The release attaches the new key as
+   `release-key.pub` beside the installer.
+6. Keep the old public key in the trust set while old releases remain supported.
+7. Sign new releases with the new key.
+8. Remove the old public key from the trust set after the last old release is
+   out of support.
 
 The manifest `key_id` selects the trust entry.
 An installation rejects a manifest whose key ID is not in the trust set.
 This rule prevents a release signed by an unknown key from installing.
+A rollback after a rotation verifies the old release with the old trusted key.
 
 ## Limits
 

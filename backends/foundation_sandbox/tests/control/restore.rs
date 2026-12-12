@@ -80,7 +80,6 @@ impl SlaveCaller for CountingCaller {
                 kernel: "test".to_string(),
                 is_pid1: false,
                 prepared: true,
-                can_control: false,
             })
         })
     }

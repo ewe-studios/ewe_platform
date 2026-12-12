@@ -9,7 +9,7 @@ fn staged_catalog(version: u32) -> Catalog {
     let arch = GuestArch::X86_64;
     let driver = KernelDriver::Firecracker;
     Catalog {
-        presets: Vec::new(),
+        presets: std::collections::BTreeMap::new(),
         version,
         release_tag: TAG.to_owned(),
         guests: vec![GuestAsset {
@@ -70,9 +70,7 @@ fn requires_safe_versioned_names() {
 }
 
 fn full_v3_catalog() -> Catalog {
-    use foundation_sandbox_release::{
-        GUEST_ARCHITECTURES, KERNEL_DRIVERS, RELEASE_GUESTS,
-    };
+    use foundation_sandbox_release::{GUEST_ARCHITECTURES, KERNEL_DRIVERS, RELEASE_GUESTS};
 
     let mut catalog = staged_catalog(3);
     catalog.guests.clear();

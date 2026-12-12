@@ -54,10 +54,37 @@ pub(crate) async fn enroll_with_files<F>(
 where
     F: AsyncVfsFileSystem + DeploymentFileLocks + Clone,
 {
+    // WHY: Invalid input must not create the host registry directory.
+    // WHAT: verify the invitation before the files future opens that directory.
+    let invite = verify_invitation(&ctx, invitation, &limits)?;
     let files = files.await?;
     let registry = FileHostRegistry::new(&ctx, files.clone());
     let credentials = FileHostCredentials::new(files, &limits);
-    enroll_with_stores(ctx, &registry, &credentials, name, invitation, limits).await
+    enroll_verified(
+        ctx,
+        &registry,
+        &credentials,
+        name,
+        invitation,
+        limits,
+        invite,
+    )
+    .await
+}
+
+/// Verify the invitation length, signature, trust and endpoint.
+fn verify_invitation(
+    ctx: &Ctx,
+    invitation: &str,
+    limits: &SandboxLimits,
+) -> Result<EnrollmentInvite, NamedHostError> {
+    if invitation.len() > limits.max_error_message {
+        return Err(NamedHostError::InvalidEnrollmentInvitation);
+    }
+    let invite = EnrollmentInvite::verify(invitation, ctx)
+        .map_err(|_| NamedHostError::InvalidEnrollmentInvitation)?;
+    verify_https_endpoint(&invite.endpoint)?;
+    Ok(invite)
 }
 
 /// Enroll a client with a signed invitation through the supplied stores.
@@ -75,12 +102,20 @@ pub async fn enroll_with_stores(
     invitation: &str,
     limits: SandboxLimits,
 ) -> Result<RegisteredHost, NamedHostError> {
-    if invitation.len() > limits.max_error_message {
-        return Err(NamedHostError::InvalidEnrollmentInvitation);
-    }
-    let invite = EnrollmentInvite::verify(invitation, &ctx)
-        .map_err(|_| NamedHostError::InvalidEnrollmentInvitation)?;
-    verify_https_endpoint(&invite.endpoint)?;
+    let invite = verify_invitation(&ctx, invitation, &limits)?;
+    enroll_verified(ctx, registry, credentials, name, invitation, limits, invite).await
+}
+
+/// Enroll with an invitation that the caller already verified.
+async fn enroll_verified(
+    ctx: Ctx,
+    registry: &dyn HostRegistry,
+    credentials: &dyn HostCredentialStore,
+    name: HostName,
+    invitation: &str,
+    limits: SandboxLimits,
+    invite: EnrollmentInvite,
+) -> Result<RegisteredHost, NamedHostError> {
     require_new_host(registry, &name).await?;
 
     let (key, response) = request_certificate(&ctx, &invite, &name, invitation, &limits).await?;

@@ -4,7 +4,7 @@ use std::{collections::BTreeMap, io};
 
 use serde::{Deserialize, Serialize};
 
-use crate::shared::{BodyCopy, Heading, Snapshot, SNAPSHOT_VERSION};
+use crate::shared::{BodyCopy, Heading, SNAPSHOT_VERSION, Snapshot};
 
 /// The platform interface that supplies the window facts.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
@@ -14,7 +14,7 @@ pub enum WindowSource {
     Gpui,
     /// Android window measured through Android accessibility.
     Android,
-    /// iOS window measured through XCTest.
+    /// iOS window measured through `XCTest`.
     Ios,
 }
 

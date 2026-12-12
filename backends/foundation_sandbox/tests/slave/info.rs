@@ -21,7 +21,6 @@ fn info() {
     assert_ne!(info.kernel, "");
     assert!(!info.is_pid1);
     assert!(info.prepared);
-    assert!(!info.can_control);
 }
 
 /// The error of a call that must fail.

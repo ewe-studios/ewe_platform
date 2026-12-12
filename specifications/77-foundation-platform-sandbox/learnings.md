@@ -2848,4 +2848,84 @@ Test both conditions together. The guest can still need time to start its model 
 - On 2026-12-12 the nested code and tests are removed. The `NestedDriver`, the `DriverId::Nested`
   variant, the `parent` and `nested_host` spec fields, the `Parent` endpoint, the Docker KVM
   options, the `create nested` target and the nested tests are gone. The nested host image and
-  its `mise` task are also gone. The slave control role stays in place.
+  its `mise` task are also gone. The slave control role stayed in place in that change;
+  issue #2013 removes it in the next section.
+
+## 2026-12-12. The slave control role leaves the crate
+
+- The nested-sandbox drop removed the nested driver. It did not remove the slave
+  control role. The role served the inner `SandboxService` for nested micro virtual
+  machines (VMs).
+- No other feature used the role. The removal deletes its flag, its capability, its
+  module, its service registration and its tests. The normal `SlaveService` and the
+  container workload path stay.
+- `SlaveInfo.can_control` was part of the wire protocol. The current client does not read
+  it. The change removes the field and leaves no compatibility stub. Serde ignores unknown
+  fields, so an old client still reads a new slave.
+- The `DisabledControl` provider was a test fixture for a control plane with no sandbox.
+  It moved to the testing module. The diagnostics test that uses it stays.
+- A source scan is the regression guard. It fails when `can_control`, `--control`,
+  `ewe.control`, `set_control` or `control_from_cmdline` returns to the crate source.
+- Do not run `cargo fmt -p` for a narrow change. It reformatted unrelated files, and the
+  change was reverted. CI reports formatting but does not enforce it for this crate.
+  Keep the diff small.
+
+### Stage preset uploads through the injected file system
+
+The managed-storage boundary forbids direct `std::fs` calls under `project_deploy/`.
+Master fixed the same boundary in #2012 (#2019). `NativeFs` sits in `Ctx`.
+`scope_directory_async` keeps the archive and the staging paths inside their directories.
+The preset task tests store a host `NativeFs` in the context.
+The #2025 split removes the long libkrun install test, so no lint allow is needed.
+
+## 2026-12-12. A shutdown must not cut an `Exec` stream
+
+An `Exec` response is a chunked stream (issue #2005).
+`Shutdown` ended the sessions, then turned on the server shutdown signal at once.
+The HTTP connection task dropped a parked async response at its drain checkpoint.
+A parked response is normal: the response pipeline needs more than one poll.
+The client then read the end of the socket between two chunks.
+The client reported `ChunkSizeNotFound`, or "connection closed with N bytes of the chunk unread".
+The parallel test run made the race more likely, because the slave pool was busy.
+The fix adds `ServerConfig::drain_async_on_shutdown`.
+The slave sets it to `true`.
+An in-flight async response may finish within `shutdown_grace`.
+A response that does not finish in time is still dropped.
+The default is `false`, so the feature-08 prompt-stop rule does not change.
+The test `slave::lifecycle::shutdown_does_not_cut_a_stream_the_caller_reads_later` blocks
+the response writer.
+The program writes 4 MiB while the caller does not read.
+The test failed in 0.9 s before the fix and passes after it.
+
+## 2026-12-12. The host control plane has the same shutdown drain rule
+
+The host control plane served `SandboxService` with `ServerConfig::defaults` (issue #2027).
+A SIGTERM then cut a server-streaming `Exec` response between two chunks.
+The client reported `ChunkSizeNotFound`.
+This is the same defect as issue #2005, at the other server.
+`serve_bound` has two config sites: the TLS path and the plain path.
+Both now set `drain_async_on_shutdown(true)`.
+The default 30 s `shutdown_grace` applies, and the deadline force-closes a slow response.
+The test `serve::shutdown_does_not_cut_a_stream_the_caller_reads_later` failed in 0.64 s
+before the fix and passed in 0.80 s after it.
+The test splits 4 MiB into 32 KiB events, below the 4 MiB response frame limit.
+
+## 2026-12-12. An optional dependency follows its exact feature
+
+Cargo reports an unused optional dependency for each target that does not use it.
+`foundation_logging` has two users in `foundation_sandbox`.
+`native/diagnostics.rs` compiles under `control`.
+`cli/slave.rs` compiles under `cli` or `slave-cli`, with `slave` on Linux.
+A Cargo feature cannot express the `cli` and `slave` conjunction.
+The `cli` and `slave-cli` features both enable the dependency.
+The `slave` feature alone does not, because that profile does not compile `cli/slave.rs`.
+The first attempt enabled the dependency from `slave`, and the slave-only check reported it
+unused.
+
+`foundation_codegentools` used `foundation_context` only in `cli/normalize.rs` and in
+`tests/normalize.rs`, which is gated with `#![cfg(feature = "cli")]`.
+It used `foundation_compact` only in `cli/normalize.rs`.
+Both dependencies are optional, and the `cli` feature enables them.
+Remove one unused dependency at a time and rerun the lint.
+Cargo reported `foundation_context` after the `foundation_core` removal, and
+`foundation_compact` after the `foundation_context` fix.

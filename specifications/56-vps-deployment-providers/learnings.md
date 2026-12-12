@@ -13,3 +13,15 @@
   loaded macOS runner the 2 s heartbeat took up to 3.9 s, which overlaps the
   4 s blocking case. A 10 s wait separates the yielding case (near 2 s) from
   the blocking case (near 12 s) (#1545).
+
+## Do not make a build script depend on rustfmt (2026-12-12)
+
+- A release toolchain that uses `--profile minimal` has no `rustfmt` binary. The build
+  must not fail for that reason.
+- `rustup` reports a missing component as a failed command. The code must read the error
+  message, not only the spawn error.
+- `prettyplease` formats Rust in process, with no external process. Its output differs
+  from `rustfmt`'s output.
+- A byte comparison against committed output is valid only when the same formatter runs
+  on both sides. `check()` must skip it when `rustfmt` is absent.
+

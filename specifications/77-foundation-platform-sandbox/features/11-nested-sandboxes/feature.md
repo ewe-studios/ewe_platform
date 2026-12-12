@@ -12,6 +12,8 @@ crates: ["foundation_sandbox", "foundation_deployment", "foundation_api_common"]
 
 **Dropped by the owner on 2026-12-12.** Nested sandboxes are not supported.
 The nested-drop change removes the code and tests. This file stays as history.
+Issue #2013 removes the slave control role, the `--control` flag, the `can_control`
+capability and its tests. The normal slave service stays.
 
 _Written in ASD-STE100 Simplified Technical English (STE). Code and identifiers stay as they
 are._

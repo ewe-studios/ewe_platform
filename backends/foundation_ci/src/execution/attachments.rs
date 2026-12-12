@@ -59,7 +59,7 @@ fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<Pat
         .transpose()?;
     let preset_archives = catalog
         .iter()
-        .flat_map(|catalog| &catalog.presets)
+        .flat_map(|catalog| catalog.presets.values().flatten())
         .flat_map(|entry| entry.artifacts.release_archives());
     let stable_assets = hosts
         .iter()
@@ -192,7 +192,8 @@ fn verify_sandbox_catalog(catalog: &Catalog, digests: &BTreeMap<String, String>)
         .map(|entry| (&entry.file, &entry.sha256));
     let preset_archives = catalog
         .presets
-        .iter()
+        .values()
+        .flatten()
         .flat_map(|entry| entry.artifacts.release_archives())
         .map(|entry| (&entry.location, &entry.sha256));
     for (file, digest) in guests.chain(kernels).chain(preset_archives) {

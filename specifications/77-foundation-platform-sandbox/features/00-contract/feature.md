@@ -375,7 +375,6 @@ pub struct SlaveInfo {
     pub kernel: String,               // uname release
     pub is_pid1: bool,
     pub prepared: bool,
-    pub can_control: bool,            // true when the slave also serves SandboxService (feature 11)
 }
 
 pub struct PrepareRequest {

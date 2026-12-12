@@ -33,7 +33,7 @@ The shared publication timer must also compile in a guest-only build.
 | `libkrun-runner` | Build the process entry point that loads the libkrun library. |
 | `installer-runtime`, `installer` | Expose installation tasks and select their operator command. |
 | `provider` | Adapt sandbox services to the deployment platform provider. |
-| `native-lan`, `managed-oauth`, `native-wireguard` | Add native enrollment, managed sign-in, and WireGuard connections. |
+| `native-lan`, `managed-oauth`, `native-wireguard` | Add native enrollment, managed sign-in, and WireGuard connections. The client helpers need the operator CLI role (`deploy-cloudflare-cli`) or the installer role (`installer-runtime`). |
 | `workload-client`, `workload-delivery` | Send a workload from a client and receive it on a host. |
 | `cloudflare`, `deploy-cloudflare` | Run a Cloudflare control plane and provision it from an operator host. |
 | `deploy-cloudflare-cli`, `deployment-project-task` | Select the operator deployment command and the reusable project task. |
@@ -51,3 +51,12 @@ Deployment platform tests use the provider, command parser, and test helpers.
 The Linux verification profiles include default, no defaults, standalone slave, operator with test helpers, and Firecracker alone.
 WebAssembly checks cover the contract alone and the Cloudflare control plane.
 The existing matrix keeps operating system checks and tests for unavailable runtime facilities.
+
+## Native transport profiles
+
+`native-lan` and `native-wireguard` add the native transport for the operator CLI.
+The client helpers stay unused until an operator role compiles them.
+Each helper, type, and constant is gated on `deploy-cloudflare-cli` or `installer-runtime`.
+A standalone `native-lan` or `native-wireguard` library build compiles no role, so it omits the helpers and compiles without dead code (#1980).
+The feature powerset checks both standalone profiles.
+The `operator-cli` profile checks both features with the roles that read the helpers.

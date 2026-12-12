@@ -93,12 +93,10 @@ Use `test/live.sh` for the separate browser and model matrix proof.
 
 ### Cloudflare capability diagnostics
 
-Set `EWE_DEMO_PROBE_KVM=1` to record the container's `/dev/kvm` device and the same slave's `can_control` value.
-[Feature 11](../../specifications/77-foundation-platform-sandbox/features/11-nested-sandboxes/feature.md#66-cloudflare) expects the device to be absent.
+Set `EWE_DEMO_PROBE_KVM=1` to record the container's `/dev/kvm` device.
 Cloudflare describes the container as running inside its own micro virtual machine. Its sandbox documentation rules out host hardware access.
 [Container runtime](https://developers.cloudflare.com/containers/concepts/architecture/#container-runtime) · [Sandbox limits](https://developers.cloudflare.com/sandbox/sdk/concepts/containers/#limitations)
 
-Use a separate Linux Docker host with usable KVM for nested Firecracker experiments.
 The Cloudflare demo runs the agent and local model in the Durable Object's container.
 
 ## What the page shows

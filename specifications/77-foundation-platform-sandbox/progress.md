@@ -1798,3 +1798,116 @@ The workflow guide is
 [How to run a Cloudflare container sandbox](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
 A prior attempt also passed create, exec, and stop, then stopped at a narrower error check.
 Its cleanup removed every resource.
+
+## 2026-12-12. Remove the slave control role
+
+Issue #2013 removes the slave control role that the nested-sandbox drop left behind.
+The role existed only so a slave in a container could run nested micro virtual
+machines (VMs). No other feature uses it.
+
+The change removes the `--control` flag and the kernel key `ewe.control=1`.
+It removes the `can_control` field of `SlaveInfo` and the inner `SandboxService`
+registration. It deletes `src/native/slave/control.rs` and `tests/slave/control.rs`.
+It keeps the guest runtime, the normal `SlaveService` and the Docker container
+workload path. The `DisabledControl` helper moves to `shared::control::testing`
+for the diagnostics test. A source scan in `tests/boundary` fails when the role returns.
+
+Checks on Dark Tower (Linux x86-64):
+
+| Check | Result |
+|---|---|
+| `cargo test --features "slave cli testing"` | 412 passed, 0 failed |
+| `cargo test` (default features) | 134 passed, 0 failed |
+| `cargo test --features "docker testing"` | 340 passed, 0 failed |
+| `cargo clippy --all-targets -- -D warnings` for `""`, `slave cli testing`, `operator-cli testing` and `docker testing` | pass |
+
+The pull request runs the macOS and Windows jobs for the crate.
+
+### Fix the preset upload boundary
+
+Issue #2022: `boundary::managed_storage_uses_native_vfs` failed on master after #2008.
+Master fixed the same boundary in #2012 (#2019): `stage_preset_upload` scopes the
+archive and the staging directory through `NativeFs`. The merge keeps that fix.
+The preset task tests store a host `NativeFs`.
+
+### Issue #2005: a shutdown cut a chunked `Exec` stream
+
+The parallel `operator-cli,testing` run on Dark Tower failed
+`slave::lifecycle::shutdown_grace` with a transport error.
+The client read the end of the socket between two chunks.
+The cause was the shutdown drain checkpoint: the server dropped a parked async response.
+The response pipeline is parked between polls on purpose, so the drop cut the stream.
+
+`ServerConfig` now has `drain_async_on_shutdown`.
+The slave server sets it.
+An in-flight async response may finish within `shutdown_grace`.
+The default is `false`; the existing prompt-stop rule and its test do not change.
+
+Evidence:
+- New test `slave::lifecycle::shutdown_does_not_cut_a_stream_the_caller_reads_later`: red
+  in 0.9 s before the fix ("connection closed with 21894 bytes of the chunk unread"), green
+  in 1.0 s after it.
+- The new test passed 20 repeated runs.
+- The `slave::` module passed 6 parallel runs.
+- `foundation_http` with `multi` passed; `async_result_shutdown_drops_future` still passes.
+- Before the rebase, the older base reached 671 passed and 4 failed in each profile. The 4
+  failures were the operator tests of issues #1992 and #2022.
+- The branch rebased onto master `35c9acc95`, which contains the operator test fixes
+  (#2012), the Clippy split (#2025) and the slave control role removal (#2018).
+- The four named operator tests pass.
+- The default parallel `operator-cli,testing` profile reached 673 passed and 0 failed in
+  588.24 s.
+- The serial `operator-cli,testing` profile reached 673 passed and 0 failed in 607.20 s.
+- Both shutdown tests pass in both profiles.
+- `cargo clippy --all-targets -- -D warnings` passes for `foundation_http`
+  (`multi quic ssl`) and `foundation_sandbox` (`operator-cli testing`).
+- An earlier default parallel attempt on the older base hit the shared-pool hang in issue
+  #867 after 196 tests. The rebased profiles did not reproduce it, and the slave group
+  passes in parallel, so the hang is outside this change.
+
+### Issue #2027: a shutdown cut a chunked `Exec` stream on the host control plane
+
+The host control plane built `ServerConfig::defaults` in both `serve_bound` paths.
+A SIGTERM dropped a parked server-streaming response at the drain checkpoint.
+The client reported `ChunkSizeNotFound`, as in issue #2005.
+
+Both paths now set `drain_async_on_shutdown(true)`.
+An in-flight response may finish within the default 30 s grace.
+The deadline force-closes a response that does not finish.
+
+Evidence:
+- New test `serve::shutdown_does_not_cut_a_stream_the_caller_reads_later`: red in 0.64 s
+  before the fix (`ChunkSizeNotFound`), green in 0.80 s after it.
+- All 13 `serve::` tests pass on Dark Tower.
+- `cargo clippy -p foundation_sandbox --features testing --all-targets -- -D warnings`
+  passes.
+
+## 2026-12-12. Remove unused dependencies
+
+Issues #2009, #2026, #2031, #2038 and #2040.
+
+- `foundation_sandbox`: remove the `blocking` dependency. Issue #2012 removed its last caller.
+- `foundation_sandbox`: make `foundation_logging` optional. The `control` feature enables it
+  for `native/diagnostics.rs`. The `cli` and `slave-cli` features enable it for
+  `cli/slave.rs`. The Firecracker-only and slave-only profiles no longer declare it.
+- `foundation_codegentools`: remove the unused `foundation_core` dependency.
+- `foundation_codegentools`: make `foundation_context` optional. Only the `cli` feature
+  uses it. Cargo reported it after the `foundation_core` removal (issue #2038).
+- `foundation_codegentools`: make `foundation_compact` optional. Only the `cli` feature
+  uses it. Cargo reported it after the `foundation_context` fix (issue #2040).
+
+Checks on Dark Tower:
+- `cargo check -p foundation_sandbox --no-default-features --features firecracker` passes.
+  It reports no unused dependency.
+- `cargo clippy -p foundation_sandbox --all-targets -- -D warnings` passes.
+- `cargo clippy -p foundation_codegentools --all-targets -- -D warnings` passes.
+- `cargo check -p foundation_codegentools` passes. It reports no unused dependency.
+- `cargo check -p foundation_codegentools --features cli --all-targets` passes.
+- `cargo clippy -p foundation_codegentools --features cli --all-targets -- -D warnings`
+  passes.
+- `cargo check -p foundation_sandbox --no-default-features --features slave` passes.
+  It reports no unused dependency.
+- `cargo check -p foundation_sandbox --no-default-features --features "slave cli"` passes.
+- `cargo check -p foundation_sandbox --no-default-features --features slave-cli` passes.
+- `cargo check -p foundation_sandbox --no-default-features --features control,cloudflare
+  --target wasm32-unknown-unknown` passes.

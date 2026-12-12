@@ -20,6 +20,12 @@ usage() {
     printf 'Usage: %s [--tag RELEASE_TAG] [--bin-dir DIRECTORY] [--package-dir DIRECTORY] [--archive FILE] [--manifest FILE] [--signature FILE] [--public-key FILE] [--target TARGET] [--download-only] [--allow-downgrade] [--rollback] [--prune] [--keep N] [--lock-seconds N] [--download-seconds N] [--download-retries N] [--max-archive-bytes N] [--max-member-bytes N] [--max-manifest-bytes N]\n' "${0##*/}"
 }
 
+# The `--public-key` option is repeatable. It accepts a public key file or a
+# directory of `.pub` files. The default trust set also adds every `.pub` file
+# in an optional `release-keys` directory next to the primary key.
+# The release workflow asserts the exact `--help` line above, so these extended
+# forms stay documented here and in `docs/release-signing.md`.
+
 case "${1:-}" in
     --help|-h) usage; exit 0 ;;
 esac
@@ -385,6 +391,54 @@ def public_key_id(openssl, public_key, limits, manifest_limit):
     return hashlib.sha256(der.stdout).hexdigest()
 
 
+def default_trust_paths(script_dir):
+    """Return the default trust set. The primary key is first.
+    A `release-keys` directory next to it adds rotation keys."""
+    paths = [script_dir / "release-key.pub"]
+    directory = script_dir / "release-keys"
+    if directory.is_dir() and not directory.is_symlink():
+        if any(entry.name.endswith(".pub") and entry.is_file()
+               and not entry.is_symlink() for entry in directory.iterdir()):
+            paths.append(directory)
+    return paths
+
+
+def load_trusted_keys(paths, openssl, limits):
+    """Read every trusted key. A directory contributes its `.pub` files.
+    The result holds one entry for each key identifier."""
+    keys = []
+    seen = set()
+    for path in paths:
+        if path.is_dir():
+            if path.is_symlink():
+                fail(f"Unsafe trust set directory: {path}")
+            candidates = sorted(
+                entry for entry in path.iterdir()
+                if entry.name.endswith(".pub") and entry.is_file()
+                and not entry.is_symlink())
+            if not candidates:
+                fail(f"The trust set directory has no public key: {path}")
+        else:
+            candidates = [path]
+        for candidate in candidates:
+            identifier = public_key_id(openssl, candidate, limits,
+                                       limits.max_manifest_bytes)
+            if identifier in seen:
+                continue
+            seen.add(identifier)
+            keys.append((candidate, identifier))
+    if not keys:
+        fail("The trust set has no public key")
+    return keys
+
+
+def select_trusted_key(keys, key_id):
+    for path, identifier in keys:
+        if identifier == key_id:
+            return path
+    fail("The release manifest key identifier is not in the trust set")
+
+
 def verify_signature(openssl, public_key, manifest, signature, limits):
     try:
         result = subprocess.run(
@@ -443,16 +497,15 @@ def validate_manifest(manifest, key_id, expected_tag):
     return entries
 
 
-def read_manifest(manifest, signature, public_key, openssl, limits, tag):
-    """Verify the exact manifest bytes, then parse those same bytes."""
+def read_manifest(manifest, signature, trusted_keys, openssl, limits, tag):
+    """Select the trusted key by key ID, verify the exact manifest bytes,
+    then parse those same bytes."""
     size = manifest.stat().st_size
     if size > limits.max_manifest_bytes:
         fail(f"The manifest is {size} bytes, above the limit of "
              f"{limits.max_manifest_bytes} bytes")
     if not signature.is_file() or signature.is_symlink():
         fail("The release signature is missing")
-    key_id = public_key_id(openssl, public_key, limits, limits.max_manifest_bytes)
-    verify_signature(openssl, public_key, manifest, signature, limits)
     data = manifest.read_bytes()
     if len(data) > limits.max_manifest_bytes:
         fail("The manifest is above the size limit")
@@ -460,6 +513,13 @@ def read_manifest(manifest, signature, public_key, openssl, limits, tag):
         document = json.loads(data)
     except (UnicodeDecodeError, json.JSONDecodeError):
         fail("The release manifest is not valid JSON")
+    if not isinstance(document, dict):
+        fail("The release manifest is not a JSON object")
+    key_id = document.get("key_id")
+    if not isinstance(key_id, str):
+        fail("The release manifest has no key identifier")
+    public_key = select_trusted_key(trusted_keys, key_id)
+    verify_signature(openssl, public_key, manifest, signature, limits)
     entries = validate_manifest(document, key_id, tag)
     return document, entries, hashlib.sha256(data).hexdigest(), key_id
 
@@ -615,7 +675,7 @@ def verify_inventory(version, members, protected):
         fail("The installed package is incomplete")
 
 
-def verify_installed_members(version, protected, limits, public_key, openssl):
+def verify_installed_members(version, protected, limits, trusted_keys, openssl):
     metadata = version / "install.json"
     if not metadata.is_file() or metadata.is_symlink():
         fail("The installed package has no install.json")
@@ -637,7 +697,7 @@ def verify_installed_members(version, protected, limits, public_key, openssl):
     if not stored_manifest.is_file() or not stored_signature.is_file():
         fail("The installed package has no stored manifest")
     _, entries, manifest_digest, key_id = read_manifest(
-        stored_manifest, stored_signature, public_key, openssl, limits, tag)
+        stored_manifest, stored_signature, trusted_keys, openssl, limits, tag)
     archive = record.get("archive")
     if not isinstance(archive, dict) or archive.get("name") not in entries:
         fail("The installed install.json has an invalid archive record")
@@ -675,13 +735,113 @@ def verify_installed_members(version, protected, limits, public_key, openssl):
     return record
 
 
-def publish_version(stage, version, digest, protected, public_key, openssl, limits):
+def adopt_legacy_version(stage, version, protected, trusted_keys, openssl, limits):
+    """Adopt a version that the old installer made without install.json.
+    Compare every member with the verified stage first. Then write the
+    metadata. Never trust the old directory without the comparison."""
+    if version.is_symlink() or not version.is_dir():
+        fail(f"Unsafe installed version directory: {version}")
+    try:
+        record = json.loads((stage / "install.json").read_text(encoding="ascii"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        fail("The staged install.json is not valid JSON")
+    members = record.get("members")
+    if not isinstance(members, list) or not members:
+        fail("The staged install.json lists no members")
+    expected = {member["name"]: member for member in members}
+    expected_files = set(expected) | {"SHA256SUMS"}
+    allowed_dirs = {"bin", "lib", "lib/ewe-sandbox", ".install"}
+    metadata_files = {f".install/{MANIFEST_NAME}", f".install/{SIGNATURE_NAME}"}
+    seen_files = set()
+    for root, directories, files in os.walk(version):
+        relative_root = Path(root).relative_to(version)
+        for name in directories:
+            relative = str(relative_root / name)
+            entry = Path(root) / name
+            info = entry.lstat()
+            if not stat.S_ISDIR(info.st_mode) or relative not in allowed_dirs:
+                fail(f"The legacy version directory has an unexpected directory: "
+                     f"{relative}")
+        for name in files:
+            relative = str(relative_root / name)
+            entry = Path(root) / name
+            info = entry.lstat()
+            if not stat.S_ISREG(info.st_mode):
+                fail(f"The legacy version directory has an unexpected member: "
+                     f"{relative}")
+            if relative not in expected_files and relative not in metadata_files:
+                fail(f"The legacy version directory has an unexpected member: "
+                     f"{relative}")
+            if relative in expected_files:
+                seen_files.add(relative)
+    if seen_files != expected_files:
+        fail("The legacy version directory is incomplete")
+    for name, member in expected.items():
+        path = version / name
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            fail(f"The legacy version directory is incomplete: {name}")
+        if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o777 != member.get("mode"):
+            fail(f"The legacy version directory differs from the signed release: "
+                 f"{name}")
+        if info.st_size != member.get("size") or sha256_file(path) != member.get("sha256"):
+            fail(f"The legacy version directory differs from the signed release: "
+                 f"{name}")
+        if protected and info.st_uid != 0:
+            fail(f"The protected package must own {name}")
+    staged_sums = stage / "SHA256SUMS"
+    version_sums = version / "SHA256SUMS"
+    if (version_sums.stat().st_size != staged_sums.stat().st_size
+            or sha256_file(version_sums) != sha256_file(staged_sums)):
+        fail("The legacy version directory differs from the signed release: "
+             "SHA256SUMS")
+    for relative in sorted(metadata_files):
+        path = version / relative
+        if not path.exists() and not path.is_symlink():
+            continue
+        source = stage / relative
+        if (path.is_symlink() or not path.is_file()
+                or sha256_file(path) != sha256_file(source)):
+            fail(f"The legacy version directory has unexpected metadata: {relative}")
+    metadata = version / ".install"
+    if metadata.exists() or metadata.is_symlink():
+        info = metadata.lstat()
+        if metadata.is_symlink() or not stat.S_ISDIR(info.st_mode):
+            fail("The legacy version directory has unsafe metadata")
+        if info.st_mode & 0o022:
+            fail("The legacy version directory has unsafe metadata")
+        if protected and info.st_uid != 0:
+            fail("The protected package must own its metadata")
+    else:
+        metadata.mkdir(mode=0o755)
+        metadata.chmod(0o755)
+    for name in (MANIFEST_NAME, SIGNATURE_NAME):
+        destination = metadata / name
+        if destination.exists() or destination.is_symlink():
+            continue
+        copy_bounded(stage / ".install" / name, destination,
+                     limits.max_manifest_bytes)
+        destination.chmod(0o644)
+    write_json_atomic(version / "install.json", record)
+    fsync_tree(version)
+    verify_installed_members(version, protected, limits, trusted_keys, openssl)
+
+
+def publish_version(stage, version, digest, protected, trusted_keys, openssl, limits):
     if version.exists() or version.is_symlink():
-        record = verify_installed_members(version, protected, limits,
-                                          public_key, openssl)
-        if record.get("archive", {}).get("sha256") != digest:
-            fail(f"The installed version {version.name} differs from the "
-                 "signed release")
+        metadata = version / "install.json"
+        if metadata.is_file() and not metadata.is_symlink():
+            record = verify_installed_members(version, protected, limits,
+                                              trusted_keys, openssl)
+            if record.get("archive", {}).get("sha256") != digest:
+                fail(f"The installed version {version.name} differs from the "
+                     "signed release")
+            shutil.rmtree(stage)
+            return
+        if metadata.exists() or metadata.is_symlink():
+            fail("The installed package has an unsafe install.json")
+        adopt_legacy_version(stage, version, protected, trusted_keys, openssl, limits)
         shutil.rmtree(stage)
         return
     os.rename(stage, version)
@@ -857,7 +1017,7 @@ def install(args, limits, target, extension, protected):
                      limits.max_manifest_bytes, limits)
 
         _, entries, manifest_digest, key_id = read_manifest(
-            manifest_copy, signature_copy, args.public_key, args.openssl,
+            manifest_copy, signature_copy, args.trusted_keys, args.openssl,
             limits, tag)
         if archive_name not in entries:
             fail(f"The signed manifest does not list {archive_name}")
@@ -942,7 +1102,7 @@ def install(args, limits, target, extension, protected):
             verify_inventory(stage, members, protected)
             fsync_tree(stage)
             publish_version(stage, version_dir, digest, protected,
-                            args.public_key, args.openssl, limits)
+                            args.trusted_keys, args.openssl, limits)
         else:
             fsync_tree(stage)
 
@@ -990,7 +1150,7 @@ def rollback(args, limits, protected):
         if current is None or not current.is_dir():
             fail("No current package to roll back from")
         record = verify_installed_members(
-            current, protected, limits, args.public_key, args.openssl)
+            current, protected, limits, args.trusted_keys, args.openssl)
         candidate = None
         previous_name = record.get("previous_version")
         if isinstance(previous_name, str) and previous_name:
@@ -1006,7 +1166,7 @@ def rollback(args, limits, protected):
         if candidate is None or not candidate.is_dir():
             fail("No previous version to roll back to")
         verify_installed_members(candidate, protected, limits,
-                                 args.public_key, args.openssl)
+                                 args.trusted_keys, args.openssl)
         set_current(package_dir, candidate, protected, limits)
         link_commands(bin_dir, package_dir, protected)
         if args.prune:
@@ -1074,7 +1234,7 @@ def parse_args(argv):
     parser.add_argument("--archive")
     parser.add_argument("--manifest")
     parser.add_argument("--signature")
-    parser.add_argument("--public-key")
+    parser.add_argument("--public-key", action="append")
     parser.add_argument("--target")
     parser.add_argument("--download-only", action="store_true")
     parser.add_argument("--allow-downgrade", action="store_true")
@@ -1126,15 +1286,17 @@ def main(argv):
     args.bin_dir = args.bin_dir or str(Path(home) / ".local/bin")
     args.package_dir = args.package_dir or str(
         Path(home) / ".local/lib/ewe-sandbox/versions")
-    args.public_key = Path(
-        args.public_key or (Path(SCRIPT_DIR) / "release-key.pub")).absolute()
     args.openssl = openssl_command()
     check_openssl(args.openssl, args)
     limits = create_limits(args)
-    # Check the trust key before any network work. read_manifest checks it again
-    # when it verifies the signature.
-    public_key_id(args.openssl, args.public_key, limits,
-                  limits.max_manifest_bytes)
+    # Load and check the trust set before any network work. read_manifest
+    # selects the matching key again when it verifies the signature.
+    if args.public_key:
+        trust_paths = [Path(path).expanduser().absolute()
+                       for path in args.public_key]
+    else:
+        trust_paths = default_trust_paths(Path(SCRIPT_DIR))
+    args.trusted_keys = load_trusted_keys(trust_paths, args.openssl, limits)
     protected = hasattr(os, "geteuid") and os.geteuid() == 0
     if args.rollback:
         if args.tag or args.archive or args.target:

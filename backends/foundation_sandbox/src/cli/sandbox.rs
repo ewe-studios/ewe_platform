@@ -307,9 +307,12 @@ pub enum CreateTarget {
         /// Name of a new personal control plane.
         #[arg(long)]
         name: Option<String>,
-        /// Exact initial Access email address.
-        #[arg(long)]
+        /// Exact initial Access email address. Requires --with-cf-access.
+        #[arg(long, requires = "with_cf_access")]
         email: Option<String>,
+        /// Protect the deployment with Cloudflare Access.
+        #[arg(long)]
+        with_cf_access: bool,
         /// Project root that contains the personal deployment plan.
         #[arg(long, default_value = ".")]
         project_root: PathBuf,
@@ -1909,10 +1912,18 @@ async fn create_command(ctx: Ctx, args: CreateArgs, limits: SandboxLimits) -> i3
                 target: None,
                 name,
                 email,
+                with_cf_access,
                 project_root,
             }) => {
-                return super::personal_worker::create(ctx, name, email, project_root, limits)
-                    .await;
+                return super::personal_worker::create(
+                    ctx,
+                    name,
+                    email,
+                    with_cf_access,
+                    project_root,
+                    limits,
+                )
+                .await;
             }
             target => target.map(Box::new),
         };

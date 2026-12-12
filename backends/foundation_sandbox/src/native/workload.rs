@@ -4,6 +4,10 @@ mod archive;
 mod preset;
 mod vfs;
 
+#[cfg(feature = "deploy-cloudflare")]
+pub use crate::project_deploy::CloudflarePresetDeployment;
+pub use preset::target_for_driver as preset_target_for_driver;
+
 #[cfg(feature = "deploy-cloudflare-cli")]
 pub(crate) use archive::source_path as virtual_path;
 
@@ -457,6 +461,39 @@ where
     deploy_program_or_guest(ctx, client, route, files, request, limits, progress).await
 }
 
+#[cfg(feature = "deploy-cloudflare")]
+fn deploy_cloudflare_preset(
+    _ctx: &Ctx,
+    _request: &DeployRequest,
+    selected: &preset::CloudflarePresetSelection,
+    _limits: &SandboxLimits,
+    _progress: Arc<dyn Fn(DeployProgress) + Send + Sync>,
+) -> Result<WorkloadResult, NamedHostError> {
+    let deployment = CloudflarePresetDeployment::for_entry(&selected.entry)?;
+    let _ = deployment.container_image(selected.target)?;
+    Err(io_failure(format!(
+        "a Cloudflare preset deploys through the registered project task: tasks deploy <name> --preset {} --preset-modules <archive>",
+        selected.entry.base
+    )))
+}
+
+#[cfg(not(feature = "deploy-cloudflare"))]
+fn deploy_cloudflare_preset(
+    _ctx: &Ctx,
+    _request: &DeployRequest,
+    _selected: &preset::CloudflarePresetSelection,
+    _limits: &SandboxLimits,
+    _progress: Arc<dyn Fn(DeployProgress) + Send + Sync>,
+) -> Result<WorkloadResult, NamedHostError> {
+    Err(io_failure(
+        "this operator has no Cloudflare deployment path",
+    ))
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "the unit keeps selection, preflight and activation in one audited flow"
+)]
 async fn deploy_program_or_guest<S, T>(
     ctx: &Ctx,
     client: &NamedHostClient,
@@ -476,7 +513,12 @@ where
         .guest_arch
         .ok_or_else(|| io_failure("the target did not report a guest architecture"))?;
     let preset = if let DeployInput::Preset { project, selector } = &request.input {
-        Some(preset::resolve(ctx, &files.source, project, selector, &route.session.probe).await?)
+        match preset::resolve(ctx, &files.source, project, selector, &route.session.probe).await? {
+            preset::PresetSelection::Native(preset) => Some(preset),
+            preset::PresetSelection::Cloudflare(selected) => {
+                return deploy_cloudflare_preset(ctx, &request, &selected, &limits, progress);
+            }
+        }
     } else {
         None
     };

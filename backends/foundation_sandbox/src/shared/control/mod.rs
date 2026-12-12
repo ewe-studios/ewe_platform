@@ -77,7 +77,7 @@ pub use record::{
     StopGate, StoreRecordWriter,
 };
 #[cfg(feature = "control")]
-pub use service::{authorize, ControlService, DisabledControl, SandboxRpcClient};
+pub use service::{authorize, ControlService, SandboxRpcClient};
 #[cfg(feature = "control")]
 pub use slave_client::SlaveClient;
 #[cfg(feature = "control")]

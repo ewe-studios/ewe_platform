@@ -1530,3 +1530,36 @@ fail the check on `-D warnings`.
 The strict Linux check is green after the split. The failing revision had a 153-line function and a 900-second issuer limit.
 The Linux audit also runs the GGUF profile. That profile now stops in `bindgen` before the test compiles.
 Issue #1986 tracks the `bindgen` `syn` edge. Pull request #1975 fixes it.
+
+## Entropy guard (#453, 2026-12-12)
+
+- The pattern must catch the call forms that the real backend uses. A pattern for
+  `getrandom::getrandom(` alone misses `libc::getrandom(`. Add `getrandom(` and `getentropy(`
+  so the backend directory entry matches and the ratchet does not call it stale.
+- Strip the `//` part of a line before the entropy scan. A doc comment that names
+  `getrandom` is not a read.
+- A seeded ChaCha8 generator keeps the retry jitter deterministic. The executor passes its
+  run seed, so a replay repeats the jitter. A fixed default seed keeps a test repeatable.
+
+## Dependency migration findings (2026-12-12)
+
+- **Tauri 2.13.0 clears the glib advisory.** Tauri 2.13.0 requires gtk 0.19.
+  gtk 0.19 requires glib 0.22. glib 0.22.11 is patched for RUSTSEC-2024-0429.
+  Tauri 2.12.5 and earlier require gtk 0.18, which keeps glib 0.18.5.
+- **The Tauri bump changes the WebKit binding major.** Tauri 2.13.0 requires
+  `webkit2gtk` 3. Tauri 2.12.5 uses `webkit2gtk` 2. The Linux build needs
+  WebKitGTK 4.1. Dark Tower has it.
+- **A host check of `platform_ios` needs an icon.** The crate reads
+  `src-tauri/icons/icon.png` at compile time. The repository does not track that
+  file. A temporary copy of the Android icon lets the check pass. The gap
+  predates this change.
+- **A normal `cargo update -p zip` moves unrelated package edges.** It re-pointed
+  some packages from `syn` 2 to 3 and from `windows-sys` 0.52 to 0.59. A
+  lock-only bump must not carry that churn. The zip target is already met at
+  9.4.1.
+- **The Deno family is at its latest release.** `deno_tls` 0.248.0 pins
+  `rustls =0.23.48`. `deno_fetch` 0.285.0 and `deno_net` 0.253.0 need
+  `hickory ^0.25.2`. No released Deno crate permits hickory 0.26.4 or rustls
+  0.23.49.
+- **libSQL 0.10.0 is the latest release.** It still uses `hyper-rustls` 0.25,
+  which selects rustls 0.22.4 and `rustls-webpki` 0.102.8.

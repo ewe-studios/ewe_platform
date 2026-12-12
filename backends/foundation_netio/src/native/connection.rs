@@ -10,11 +10,12 @@ use foundation_core::url::{InvalidUri, Uri};
 use std::os::unix::io::AsRawFd;
 #[cfg(unix)]
 use std::os::unix::net as unix_net;
+#[cfg(unix)]
+use std::path::PathBuf;
 use std::{
     io::{Read, Write},
     net::{Shutdown, TcpListener, TcpStream, ToSocketAddrs},
     ops::{Deref, DerefMut},
-    path::PathBuf,
     time::Duration,
 };
 
@@ -2007,6 +2008,7 @@ impl ListenAddr {
         }
     }
     #[cfg(not(unix))]
+    #[must_use]
     pub fn to_unix(self) -> Option<SocketAddr> {
         None
     }

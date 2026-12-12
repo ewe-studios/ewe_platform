@@ -17,11 +17,7 @@ use foundation_http::shared::app::HttpApp;
 use foundation_http::ShutdownSignal;
 use foundation_netio::native::connection::{Acceptor, Connection};
 
-#[cfg(feature = "control")]
-use crate::shared::control::service::ControlService;
 use crate::shared::limits::SandboxLimits;
-#[cfg(feature = "control")]
-use crate::shared::rpc::sandbox::{procedure as control_procedure, register_sandbox_service};
 use crate::shared::rpc::slave::{procedure, register_slave_service};
 
 use super::Slave;
@@ -136,18 +132,6 @@ pub fn serve(bound: &Bound, ctx: Ctx, slave: &Arc<Slave>) {
         router = router.with_global_interceptors(vec![Arc::new(auth)]);
     }
     register_slave_service(&mut router, Arc::clone(slave));
-    // A slave with the control role serves `SandboxService` on the same
-    // listener (feature 11, invariant I4). Without `--control` the control
-    // paths answer `NotFound`, because the router has no handler for them.
-    #[cfg(feature = "control")]
-    {
-        let provider = slave.control().unwrap_or_else(|| {
-            Arc::new(crate::shared::control::DisabledControl)
-                as Arc<dyn crate::shared::control::SandboxProvider>
-        });
-        let service = Arc::new(ControlService::new(provider, SandboxLimits::default()));
-        register_sandbox_service(&mut router, service);
-    }
     #[cfg(feature = "guest-services")]
     let guest_services = ctx.get::<super::services::GuestServices>();
     #[cfg(feature = "guest-services")]
@@ -183,37 +167,19 @@ pub fn serve(bound: &Bound, ctx: Ctx, slave: &Arc<Slave>) {
     ] {
         app.router.add_route_any(path, &serve);
     }
-    #[cfg(feature = "control")]
-    for path in [
-        control_procedure::PROBE,
-        control_procedure::CREATE,
-        control_procedure::GET,
-        control_procedure::LIST,
-        control_procedure::STOP,
-        control_procedure::KILL,
-        control_procedure::EXEC,
-        control_procedure::EXEC_INPUT,
-        control_procedure::EXEC_SIGNAL,
-        control_procedure::FILE_WRITE_BEGIN,
-        control_procedure::FILE_WRITE_CHUNK,
-        control_procedure::FILE_WRITE_COMMIT,
-        control_procedure::FILE_WRITE_ABORT,
-        control_procedure::FILE_READ,
-        control_procedure::UNPACK_BEGIN,
-        control_procedure::UNPACK_CHUNK,
-        control_procedure::UNPACK_COMMIT,
-        control_procedure::UNPACK_ABORT,
-    ] {
-        app.router.add_route_any(path, &serve);
-    }
-
     #[cfg(feature = "guest-services")]
     if guest_services.is_some() {
         app.router
             .add_route_any(crate::shared::rpc::guest_services::procedure::FETCH, &serve);
     }
 
-    let mut config = ServerConfig::defaults();
+    let mut config = ServerConfig::defaults()
+        // `Shutdown` ends the sessions and turns on the server signal. An
+        // `Exec` response is a chunked stream: dropping it at the drain
+        // checkpoint cuts the last chunk and the client reports a transport
+        // error. Let an in-flight stream finish within the drain grace
+        // (issue #2005).
+        .with_drain_async_on_shutdown(true);
     // The HTTP/1.1 server is bound before `Prepare`, so it uses the default
     // message limit. The service rejects a body above the limit of `Prepare`.
     config.max_body_bytes = SandboxLimits::default().max_message_bytes;

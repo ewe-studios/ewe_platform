@@ -68,27 +68,44 @@ fn blocking_only_at_boundaries() {
     );
 }
 
-/// I5 of feature 11: the slave's control role uses the manager and adds no
-/// sandbox rule.
-#[cfg(all(feature = "control", feature = "firecracker"))]
+/// Issue #2013: the slave control role is removed.
+///
+/// The role existed only for nested micro virtual machines (VMs) (feature 11).
+/// No other feature uses it, so the crate must not hold it again.
 #[test]
-fn slave_control_uses_manager() {
-    let path = source_root().join("native/slave/control.rs");
-    let text = std::fs::read_to_string(&path).expect("the control module");
+fn slave_control_role_is_removed() {
+    let root = source_root();
     assert!(
-        text.contains("SandboxManager"),
-        "the control role builds a SandboxManager"
+        !root.join("native/slave/control.rs").exists(),
+        "the slave control module is back"
     );
+    let tests = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests");
     assert!(
-        text.contains("FirecrackerDriver"),
-        "the control role runs the Firecracker driver"
+        !tests.join("slave/control.rs").exists(),
+        "the slave control tests are back"
     );
-    for needle in ["SandboxState", "retry", "boot_timeout"] {
-        assert!(
-            !text.contains(needle),
-            "the control role holds sandbox logic: {needle}"
-        );
+    let mut files = Vec::new();
+    rust_files(&root, &mut files);
+    let mut offenders = Vec::new();
+    for file in &files {
+        let text = std::fs::read_to_string(file).expect("the source file");
+        let path = relative(file);
+        for needle in [
+            "can_control",
+            "\"--control\"",
+            "ewe.control",
+            "set_control",
+            "control_from_cmdline",
+        ] {
+            if text.contains(needle) {
+                offenders.push(format!("{path}: {needle}"));
+            }
+        }
     }
+    assert!(
+        offenders.is_empty(),
+        "the slave control role is back: {offenders:?}"
+    );
 }
 
 #[test]

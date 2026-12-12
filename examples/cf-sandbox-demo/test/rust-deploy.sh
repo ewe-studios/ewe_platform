@@ -127,12 +127,7 @@ if body.returncode != 0:
 info = json.loads(body.stdout)
 if info.get("id") != sandbox or not isinstance(info.get("slave"), dict):
     raise SystemExit("The preview response did not identify the selected sandbox slave.")
-can_control = info["slave"].get("can_control")
-if not isinstance(can_control, bool):
-    raise SystemExit("The slave response omitted can_control.")
-if kvm == "/dev/kvm character device is absent" and can_control:
-    raise SystemExit("The slave reported control capability without /dev/kvm.")
-print(f"Preview sandbox {sandbox}. {kvm}. The slave reports can_control={str(can_control).lower()}.")
+print(f"Preview sandbox {sandbox}. {kvm}.")
 PYPROBE
 fi
 "$sandbox" stop "$id" "${connect[@]}"
