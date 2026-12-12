@@ -336,8 +336,5 @@ impl CfHttpAppSingleton {
 }
 
 fn host_ctx() -> foundation_context::Ctx {
-    let ctx = foundation_context::Ctx::host();
-    foundation_core::env::install(&ctx, foundation_core::env::wasm)
-        .expect("the host effect environment");
-    ctx
+    foundation_core::env::host()
 }

@@ -259,8 +259,7 @@ pub fn producer_task(
         queue: Arc::new(Mutex::new(chunks.into())),
         fenced: Arc::new(AtomicBool::new(false)),
     };
-    let ctx = Ctx::host();
-    crate::env::install(&ctx, crate::env::system).expect("the host effect environment");
+    let ctx = crate::env::host();
     drive_iterator(producer_step::new(state), ctx)
 }
 

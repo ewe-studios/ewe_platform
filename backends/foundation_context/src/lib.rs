@@ -272,8 +272,8 @@ impl Ctx {
     /// no clock (AGENTS rule 11).
     ///
     /// The context also installs a default [`Env`] with a seeded entropy source
-    /// and an ID source over this clock. It has no timer; a host that needs
-    /// waits installs the full bundle with `foundation_core::env`.
+    /// and an ID source over this clock. It has no timer; a test that needs
+    /// waits installs the full bundle with `foundation_core::env::simulated_ctx`.
     #[must_use]
     pub fn fixed(clock: Arc<dyn Clock>) -> Self {
         Self::with_seed(clock, 0)
@@ -301,14 +301,14 @@ impl Ctx {
     /// A context with the real [`MonotonicClock`] and an RNG seeded from the
     /// entropy backend of `foundation_compact`.
     ///
-    /// This is the one explicit host constructor. Call it only at a host entry
-    /// point, where real time and real entropy are the correct sources. Library
-    /// code must use the [`Ctx`] it is given. Two calls draw different streams.
+    /// A host entry point calls `foundation_core::env::host()` instead. That
+    /// function builds this context and installs the effect environment of the
+    /// target, including the timer. Library code must use the [`Ctx`] it is
+    /// given. Two calls draw different streams.
     ///
     /// The context installs a default [`Env`] with the operating-system entropy
-    /// source and an ID source over the clock. It has no timer; a host that
-    /// needs waits installs the full bundle with `foundation_core::env::system`
-    /// or `foundation_core::env::wasm`.
+    /// source and an ID source over the clock. It has no timer. Call this
+    /// constructor directly only when the caller builds a custom bundle.
     ///
     /// # Panics
     ///

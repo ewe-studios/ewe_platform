@@ -16,7 +16,6 @@
 fn main() {
     use std::sync::Arc;
 
-    use foundation_context::Ctx;
     use foundation_core::valtron::{block_on_future, initialize_pool, BlockingFutureExt};
     use foundation_db::core::storage_provider::QueryStore;
     use foundation_db::{StorageBackend, StorageProvider};
@@ -32,9 +31,7 @@ fn main() {
     let db_url = std::env::var("KEYCHAIN_DB").unwrap_or_else(|_| "/data/keychain.db".to_string());
     let addr = std::env::var("LISTEN_ADDR").unwrap_or_else(|_| "0.0.0.0:8080".to_string());
 
-    let ctx = Ctx::host();
-    foundation_core::env::install(&ctx, foundation_core::env::system)
-        .expect("the host effect environment");
+    let ctx = foundation_core::env::host();
     let provider = BlockingFutureExt::block({
         let url = db_url.clone();
         let backend_ctx = ctx.clone();

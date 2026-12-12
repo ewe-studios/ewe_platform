@@ -1597,3 +1597,19 @@ Issue #1986 tracks the `bindgen` `syn` edge. Pull request #1975 fixes it.
 - **The local Mac volume failed.** A `stat` took eight seconds, so a branch
   checkout with `preload_index` could not finish. The fix and the checks moved
   to Dark Tower.
+
+## Central effect environment findings (#2073 review, 2026-12-12)
+
+- **One module owns the environment.** The owner rejected the same two-step
+  setup in each host. `foundation_context::env` now owns the builders and the
+  installation logic. It holds `Env`, the timer trait, the entropy sources and
+  `EnvError`, so it needs no new dependency.
+- **The timer stays in `foundation_core`.** `ValtronTimer` needs the valtron
+  engine, so `foundation_context` cannot build it. The context builders take
+  an `Arc<dyn Timer>`, and `foundation_core::env` passes `ValtronTimer`.
+- **The simple API does not change.** `foundation_core::env` keeps `host`,
+  `try_host`, `simulated_ctx`, `system`, `wasm`, `simulated` and `install`.
+  A custom bundle keeps the two-step form.
+- **The target chooses the backend at one place.** `host` uses the operating
+  system on native and `WebCrypto` on wasm. A host entry point no longer names
+  `system` or `wasm`.

@@ -11,7 +11,6 @@
 //!   and `foundation_deployment_platform::cli::run()`
 
 use clap::{ArgMatches, Command};
-use foundation_context::Ctx;
 
 mod bootstrap;
 mod build;
@@ -290,8 +289,7 @@ pub fn command() -> Command {
 /// and passes it down. Every handler that starts a VM, waits on one, or records
 /// a timestamp reads that clock, never the process clock (AGENTS rule 11).
 pub fn run(args: &ArgMatches) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    let ctx = Ctx::host();
-    foundation_core::env::install(&ctx, foundation_core::env::system)?;
+    let ctx = foundation_core::env::try_host()?;
     match args.subcommand() {
         // Provider-agnostic commands
         Some(("start", m)) => provider::cmd_start(m, &ctx),

@@ -424,8 +424,8 @@ fn load_or_create_token_seed(
     let Some(env) = ctx.env() else {
         return Err(RegistrationAuthorityError::Config(
             "the registration authority needs the host Env on the first start \
-             (entropy for the enrollment-token key); install one with \
-             foundation_core::env::install"
+             (entropy for the enrollment-token key); build the host with \
+             foundation_core::env::host"
                 .to_string(),
         ));
     };

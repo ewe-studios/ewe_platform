@@ -9,7 +9,6 @@ use foundation_ai_agentrpc::proto::v1::{
     ChatRequest, CreateInstanceRequest, GetCapabilitiesRequest,
 };
 use foundation_connectrpc::{ClientOptions, H1Transport, Request, RpcCtx};
-use foundation_context::Ctx;
 use foundation_core::valtron::{block_on_future, valtron};
 use foundation_netio::http::NativeHttpClient;
 
@@ -22,8 +21,7 @@ fn main() {
 }
 
 async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    let host = Ctx::try_host()?;
-    foundation_core::env::install(&host, foundation_core::env::system)?;
+    let host = foundation_core::env::try_host()?;
     let client = AgentServiceClient::new(
         Arc::new(H1Transport::new(Arc::new(NativeHttpClient::from_system()))),
         "http://127.0.0.1:7443",

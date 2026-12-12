@@ -1,21 +1,26 @@
-//! The host builders for the effect environment (spec 84).
+//! The host API for the effect environment (spec 84).
 //!
-//! [`Env`] lives in `foundation_context`, because the timer trait must sit below
-//! `foundation_core`. This module builds the real bundles and stores them in a
-//! [`Ctx`]. Only a host entry point calls these functions.
+//! [`Env`] and the environment builders live in `foundation_context`, because
+//! the timer trait must sit below `foundation_core`. This module supplies
+//! valtron's [`ValtronTimer`] and the simple host API. Only a host entry point
+//! calls these functions.
 //!
-//! A host builds the clock first, then the `Ctx`, then the `Env`:
+//! A host entry point calls [`host`]. The function builds the context, installs
+//! the effects and selects the backend for the target:
 //!
 //! ```
-//! # use std::sync::Arc;
-//! # use foundation_context::{Ctx, MonotonicClock};
+//! let ctx = foundation_core::env::host();
+//! # let _ = ctx;
+//! ```
+//!
+//! A caller that builds a custom bundle keeps the two-step form:
+//!
+//! ```
+//! # use foundation_context::Ctx;
 //! # use foundation_core::env;
-//! # fn main() -> Result<(), foundation_context::env::EnvError> {
-//! let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
-//! let env = env::install(&ctx, env::system)?;
+//! let ctx = Ctx::host();
+//! let env = env::install(&ctx, env::wasm).expect("the host effect environment");
 //! # let _ = env;
-//! # Ok(())
-//! # }
 //! ```
 //!
 //! The real bundles use valtron's [`ValtronTimer`], so they compile on native and
@@ -54,23 +59,12 @@ impl Timer for ValtronTimer {
     }
 }
 
-/// Build an `Env` from a timer and an entropy source.
-fn from_sources(
-    ctx: &Ctx,
-    timer: Arc<dyn Timer>,
-    entropy: Arc<dyn EntropySource>,
-) -> Result<Env, EnvError> {
-    let ids = Scru128Source::new(ctx.clock(), entropy.as_ref())
-        .map_err(|error| EnvError::Source(error.to_string()))?;
-    Ok(Env::new(timer, entropy, Arc::new(ids)))
-}
-
 /// The real effects of a native host.
 ///
 /// # Errors
 /// [`EnvError::Source`] when the operating-system entropy source fails.
 pub fn system(ctx: &Ctx) -> Result<Env, EnvError> {
-    from_sources(ctx, Arc::new(ValtronTimer), Arc::new(OsEntropy))
+    foundation_context::env::system(ctx, Arc::new(ValtronTimer))
 }
 
 /// The real effects of a Worker or a browser page.
@@ -81,7 +75,7 @@ pub fn system(ctx: &Ctx) -> Result<Env, EnvError> {
 /// # Errors
 /// [`EnvError::Source`] when the `WebCrypto` entropy source fails.
 pub fn wasm(ctx: &Ctx) -> Result<Env, EnvError> {
-    from_sources(ctx, Arc::new(ValtronTimer), Arc::new(OsEntropy))
+    foundation_context::env::wasm(ctx, Arc::new(ValtronTimer))
 }
 
 /// The effects of a simulation. The same `ctx` clock and the same `seed` replay
@@ -91,11 +85,7 @@ pub fn wasm(ctx: &Ctx) -> Result<Env, EnvError> {
 /// [`EnvError::Source`] when the seeded source cannot be built. A seeded source
 /// does not fail, so this error exists for a uniform builder surface.
 pub fn simulated(ctx: &Ctx, seed: u64) -> Result<Env, EnvError> {
-    from_sources(
-        ctx,
-        Arc::new(ValtronTimer),
-        Arc::new(SeededEntropy::new(seed)),
-    )
+    foundation_context::env::simulated(ctx, seed, Arc::new(ValtronTimer))
 }
 
 /// Stores the result of `build` in `ctx` and returns it.
@@ -103,9 +93,45 @@ pub fn simulated(ctx: &Ctx, seed: u64) -> Result<Env, EnvError> {
 /// # Errors
 /// The error of the builder that `build` calls.
 pub fn install(ctx: &Ctx, build: fn(&Ctx) -> Result<Env, EnvError>) -> Result<Env, EnvError> {
-    let env = build(ctx)?;
-    ctx.store(env.clone());
-    Ok(env)
+    foundation_context::env::install(ctx, build)
+}
+
+/// A host context with the real effects of the current target.
+///
+/// The function builds [`Ctx::host`] and installs the effects. The target
+/// selects the backend: a native host uses the operating system, and a wasm host
+/// uses `WebCrypto`. A host entry point calls this function, so it does not
+/// repeat the per-environment choice.
+///
+/// # Panics
+/// Panics when the entropy source or the ID source fails. Use [`try_host`] to
+/// handle the failure.
+#[must_use]
+pub fn host() -> Ctx {
+    foundation_context::env::host(Arc::new(ValtronTimer))
+}
+
+/// Like [`host`], but returns the error when a real source fails.
+///
+/// # Errors
+/// [`EnvError::Source`] when the entropy source or the ID source fails.
+pub fn try_host() -> Result<Ctx, EnvError> {
+    foundation_context::env::try_host(Arc::new(ValtronTimer))
+}
+
+/// A simulation context from `seed`, with the effects of a simulation.
+///
+/// The clock is the real [`MonotonicClock`](foundation_context::MonotonicClock).
+/// The context RNG and the entropy source use `seed`, so the same seed repeats
+/// the stream. Use this constructor in a test or in a simulation that chooses
+/// its seed.
+///
+/// # Panics
+/// Panics when the seeded effect environment cannot be built. A seeded source
+/// does not fail, so this panic cannot occur in practice.
+#[must_use]
+pub fn simulated_ctx(seed: u64) -> Ctx {
+    foundation_context::env::simulated_ctx(seed, Arc::new(ValtronTimer))
 }
 
 /// Converts an `env = ...` macro expression into an [`Env`].

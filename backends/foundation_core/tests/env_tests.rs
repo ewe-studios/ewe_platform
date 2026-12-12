@@ -9,6 +9,7 @@
 
 use std::sync::Arc;
 
+use foundation_compact::rng::Rng;
 use foundation_compact::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use foundation_context::env::{CounterSource, Env, EnvError, Timer, TimerFuture};
 use foundation_context::{Clock, Ctx};
@@ -150,4 +151,44 @@ fn env_is_send_and_sync() {
     fn assert_send_sync<T: Send + Sync>() {}
     assert_send_sync::<Env>();
     assert_send_sync::<Arc<Env>>();
+}
+
+#[test]
+fn host_builds_the_context_with_the_effects() {
+    let ctx = env::host();
+    let installed = ctx.require_env().expect("the host installs an Env");
+    assert!(installed.timer().is_some(), "the full bundle has a timer");
+    let _ = installed.ids().next_id();
+}
+
+#[test]
+fn try_host_builds_the_context_with_the_effects() {
+    let ctx = env::try_host().expect("the host effects build");
+    let installed = ctx.require_env().expect("the host installs an Env");
+    assert!(installed.timer().is_some(), "the full bundle has a timer");
+}
+
+#[test]
+fn simulated_ctx_replays_from_the_seed() {
+    fn draw(seed: u64) -> ([u8; 32], u64) {
+        let ctx = env::simulated_ctx(seed);
+        let installed = ctx.require_env().expect("the simulation installs an Env");
+        let mut bytes = [0u8; 32];
+        installed
+            .entropy()
+            .fill(&mut bytes)
+            .expect("a seeded source never fails");
+        let mut rng = match ctx.rng().lock() {
+            Ok(guard) => guard,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        (bytes, rng.next_u64())
+    }
+
+    assert_eq!(draw(11), draw(11), "one seed replays the effects");
+    assert_ne!(
+        draw(11).0,
+        draw(12).0,
+        "a different seed gives different bytes"
+    );
 }

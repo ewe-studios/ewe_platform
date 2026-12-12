@@ -67,8 +67,7 @@ pub fn app_with_store(
     store: TodoStore,
     channel: LiveChannel,
 ) -> Result<HttpApp<Arc<dyn Serve>>, Error> {
-    let ctx = Ctx::try_host()?;
-    foundation_core::env::install(&ctx, foundation_core::env::system)?;
+    let ctx = foundation_core::env::try_host()?;
     app_with_context(store, channel, ctx)
 }
 

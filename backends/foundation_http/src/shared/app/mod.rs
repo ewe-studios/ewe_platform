@@ -226,12 +226,5 @@ where
 }
 
 fn host_ctx() -> Ctx {
-    let ctx = Ctx::host();
-    #[cfg(not(target_family = "wasm"))]
-    foundation_core::env::install(&ctx, foundation_core::env::system)
-        .expect("the host effect environment");
-    #[cfg(target_family = "wasm")]
-    foundation_core::env::install(&ctx, foundation_core::env::wasm)
-        .expect("the host effect environment");
-    ctx
+    foundation_core::env::host()
 }
