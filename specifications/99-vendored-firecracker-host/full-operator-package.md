@@ -1,7 +1,7 @@
 # Install a versioned Linux operator package
 
 The owner approved this migration after the two clean Debian 13 runs in the progress record.
-The package brings a static operator, a private libkrun runner, and the runner's verified libraries.
+The package brings a static operator, a private libkrun runner, and the runner's verified firmware.
 The standalone slave is a separate lightweight artifact under the same release tag.
 
 ## Package and host contract
@@ -17,7 +17,7 @@ The standalone slave is a separate lightweight artifact under the same release t
 
 The operating system supplies the GNU C library 2.41 and its loader and compiler runtime.
 The release check verifies the dependencies and does not require a globally installed libkrun library.
-macOS and Windows keep their existing operator archives and installation methods.
+The macOS archive uses the same versioned layout with its platform files. Windows keeps its client archive.
 
 ## Installation and update
 
@@ -45,3 +45,27 @@ Run a real Sandboxfile ADD step, then execute the resulting program.
 Verify both Linux architectures on clean Debian 13 hosts.
 Run the existing platform package matrix and verify the separate slave assets.
 Publish one tag only after the exact candidate passes and the release coordinator confirms it.
+
+## Private libkrun linkage
+
+The private runner links a static libkrun archive on Linux and macOS.
+The Linux operator still uses its static Firecracker build.
+The macOS runner links the system Hypervisor framework.
+The archive and runner disable link-time optimization (LTO).
+This prevents both inputs from defining the same Rust runtime symbols.
+
+The pinned libkrun source opens the firmware by its shared library name at run time.
+The upstream firmware build supplies a shared library with this name.
+A static libkrun archive keeps this firmware lookup.
+Static firmware would require a change to the upstream loader and firmware build.
+The release keeps the verified firmware shared and opens it by absolute path before use.
+The macOS firmware install name matches the name that libkrun opens.
+The package includes both firmware license files.
+[libkrun loader](https://github.com/libkrun/libkrun/blob/v1.19.8/src/libkrun/src/lib.rs) · [Firmware build](https://github.com/libkrun/libkrunfw/blob/v5.6.4/Makefile)
+
+The macOS release builder verifies the pinned Zig archive before it runs the compiler.
+Zig compiles the Linux Arm64 initialization program into the static libkrun archive.
+The release includes neither Zig nor its cache.
+The build also verifies the firmware bottle digest before it changes the install name.
+It signs the resulting firmware file and checks its system library dependencies.
+The verified Arm64 Sequoia firmware reports macOS 15.0 as its minimum system.
