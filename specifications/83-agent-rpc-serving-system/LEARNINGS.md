@@ -1556,3 +1556,10 @@ A shared remote procedure call (RPC) interface does not give both Worker modes t
 The thin orchestrator uses an in-memory instance registry and an in-memory trust store.
 The full host uses SQL-backed trust and a separate Durable Object for each session.
 Use the full host for a restart test that must preserve those records.
+
+
+## Check help at the process entry point
+
+The original key parser sent both help flags to the unknown-command path.
+The native operator now replies to help before it loads a host configuration.
+The process test checks the exit status and both output streams.

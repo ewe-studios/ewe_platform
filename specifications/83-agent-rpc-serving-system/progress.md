@@ -534,3 +534,10 @@ The thin orchestrator keeps those records in one isolate.
 The full host uses the D1 database and Durable Objects for records that must survive a restart.
 The existing constructors and the demo guide describe this behavior.
 [Issue #1002](https://github.com/ewe-studios/ewe_platform/issues/1002).
+
+
+## December 12 operator help
+
+The native operator prints usage and returns status zero for `--help` and `-h`.
+Apple Silicon ran the command test and verified status two for an unknown command.
+[Issue #1643](https://github.com/ewe-studios/ewe_platform/issues/1643).

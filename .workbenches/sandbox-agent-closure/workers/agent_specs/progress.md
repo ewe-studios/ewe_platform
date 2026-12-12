@@ -57,6 +57,14 @@ It ran the native configuration, access secret, and model catalog test targets.
 [Workers AI and container receipts](../../../../specifications/83-agent-rpc-serving-system/progress.md#feature-06-acceptance-receipts).
 [Hosted Linux model guest check](https://github.com/ewe-studios/ewe_platform/actions/runs/47992915759/job/147229210854).
 
+### December 12. Agent operator and build profiles
+
+| Scope | Evidence | Next action |
+| --- | --- | --- |
+| [#1643](https://github.com/ewe-studios/ewe_platform/issues/1643) | The original operator returned status 2 for top-level help. The new operator accepts both help flags. All five native configuration tests passed on Apple Silicon. | Verify the remote fix and review the issue for closure. |
+| [#1652](https://github.com/ewe-studios/ewe_platform/issues/1652) | The dependency graph now excludes the Quick Response (QR) code crate from the deployment profile. The native host graph still includes it. | Finish both build profile checks. |
+| [#1635](https://github.com/ewe-studios/ewe_platform/issues/1635), [#1584](https://github.com/ewe-studios/ewe_platform/issues/1584) | The current model imports and background loader use local-model feature guards. | Check the remote-only profile for package warnings. |
+
 ### Planned check for issue 1004
 
 1. Read the existing scope key from a test reset request.
