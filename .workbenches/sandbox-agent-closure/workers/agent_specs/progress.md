@@ -69,6 +69,9 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#1652](https://github.com/ewe-studios/ewe_platform/issues/1652) | The dependency graph now excludes the Quick Response (QR) code crate from the deployment profile. The native host graph still includes it. Both Apple Silicon build profiles passed. | Verify the remote dependency change. |
 | [#1007](https://github.com/ewe-studios/ewe_platform/issues/1007) | The standalone Worker build reported three dependency warnings. The same strict Wasm Clippy command now finishes without warnings. | Verify the remote dependency fixes. |
 | [#1843](https://github.com/ewe-studios/ewe_platform/issues/1843) | Standalone strict WebAssembly (Wasm) Clippy reproduced two thread-local initializer errors. It passed after both initializers became constant. | Verify the remote example fix. |
+| [#626](https://github.com/ewe-studios/ewe_platform/issues/626) | `cargo build --locked -p gemm-f16` compiled the vendored kernels on Apple Silicon. | Review the original assembly error for closure. |
+| [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | The existing plan test maps a structured model reference to a Cloudflare Secrets Store binding. It passed on Apple Silicon. The Worker resolves the binding through its Secrets Store API. | Confirm a deployed secret binding if the closure requires a live model turn. |
+| [#1656](https://github.com/ewe-studios/ewe_platform/issues/1656) | The focused installer build reports no warnings after the last file probe becomes Linux Firecracker only. Three retry tests passed on Apple Silicon. | Check the Linux Firecracker compilation before closure. |
 | [#1635](https://github.com/ewe-studios/ewe_platform/issues/1635), [#1584](https://github.com/ewe-studios/ewe_platform/issues/1584) | The remote-only native host build passed on Apple Silicon without warnings. | Review the issues for closure. |
 
 ### December 12. Key and service records
@@ -146,11 +149,11 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#907](https://github.com/ewe-studios/ewe_platform/issues/907) | low | Topic verified | foundation_agent_rpc: LocalCatalog and BackgroundLoader have no test |
 | [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | medium | Existing proof | agent-rpc: the remote catalog cannot serve Workers AI through the Worker AI binding |
 | [#1271](https://github.com/ewe-studios/ewe_platform/issues/1271) | medium | Existing proof | cf-sandbox-demo: the third model path is a deterministic echo, not a model |
-| [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | medium | Queued | ApiModelConfig.api_key_secret is a String and cannot name a Secrets Store binding |
+| [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | medium | Existing proof | ApiModelConfig.api_key_secret is a String and cannot name a Secrets Store binding |
 | [#677](https://github.com/ewe-studios/ewe_platform/issues/677) | medium | Gap confirmed | foundation_ai: provider backends still mint IDs from the global scru128 generator |
 | [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | low | Gap confirmed | foundation_ai: BashTool timeout stops waiting but never kills the child process |
 | [#470](https://github.com/ewe-studios/ewe_platform/issues/470) | low | Gap confirmed | foundation_ai keeps two #[deprecated] builder shims |
-| [#626](https://github.com/ewe-studios/ewe_platform/issues/626) | medium | Queued | gemm-f16 inline assembly fails on macOS arm64: instruction requires fullfp16 |
+| [#626](https://github.com/ewe-studios/ewe_platform/issues/626) | medium | Existing proof | gemm-f16 inline assembly fails on macOS arm64: instruction requires fullfp16 |
 | [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | low | Gap confirmed | infrastructure_llama_bindings: build.rs produces 51 clippy warnings under -D warnings |
 
 ### Agent builds and tests
@@ -204,7 +207,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#1802](https://github.com/ewe-studios/ewe_platform/issues/1802) | low | Queued | Synchronize the generated Cloudflare public import order |
 | [#1702](https://github.com/ewe-studios/ewe_platform/issues/1702) | medium | Needs platform proof | Cloudflare generation removes the typed DNS patch |
 | [#1695](https://github.com/ewe-studios/ewe_platform/issues/1695) | medium | Gap confirmed | Generate a usable Cloudflare DNS batch patch item |
-| [#1656](https://github.com/ewe-studios/ewe_platform/issues/1656) | low | Queued | Focused macOS sandbox tests report unused Cloudflare helpers |
+| [#1656](https://github.com/ewe-studios/ewe_platform/issues/1656) | low | Topic verified | Focused macOS sandbox tests report unused Cloudflare helpers |
 | [#1632](https://github.com/ewe-studios/ewe_platform/issues/1632) | low | Topic verified | Remove WebAssembly warnings surfaced by the sandbox Worker build |
 | [#1628](https://github.com/ewe-studios/ewe_platform/issues/1628) | medium | Needs platform proof | Standalone Cloudflare examples use a missing Cargo profile |
 | [#1573](https://github.com/ewe-studios/ewe_platform/issues/1573) | medium | Queued | Gate Cloudflare test helpers by their sandbox consumers |
