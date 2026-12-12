@@ -69,7 +69,7 @@ Historical branches include `feature/gpui-renderer`, `feature/foundation-inspect
 Pull request 2086 merges into `master` at `855ad2c6c`. Its final head is `b05625f84`. All 27 review threads are resolved.
 The signed head changes only the shared skills link to `9f4c1987`. That revision adds a question-and-answer summary to the research skill.
 [Shared skill change][skills]
-The [hosted audit][audit] runs at `8c08535bb`. Its Plan job passes, including every nested lockfile. The [macOS package tests][mac-audit] are in progress.
+The hosted audit runs at `8c08535bb`. Its Plan job passes, including every nested lockfile. The macOS package test job passes. [Audit][audit] · [macOS job][mac-audit]
 GitHub also schedules an [audit on the final pull request head][head-audit].
 Earlier audit planning failed on the nested iOS lockfile. Locked Cargo metadata passes after the fix.
 
@@ -81,7 +81,7 @@ Earlier audit planning failed on the nested iOS lockfile. Locked Cargo metadata 
 | Chromium | Hello 2/2 and Greeting 4/4 pass. | [Desktop progress][progress] |
 | iOS | Hello 2/2 and Greeting 4/4 pass on iPhone 17e, iOS 27.0, and Xcode 27.2. Four Greeting result manifests and screenshots remain. | `ddfdf7f32`, [desktop progress][progress] |
 | Android | Hello 2/2 and Greeting 4/4 pass on Android 16 in a headless emulator. Local Hello passes on retry after a system dialog closes. Four Greeting screenshots remain. | `41d266708`, [desktop progress][progress] |
-| macOS desktop | Hello passes. Two Greeting submission cases still need hosted confirmation. The native binaries and test harnesses link. | [Hosted audit][audit], [desktop progress][progress] |
+| macOS desktop | Eight pass on hosted macOS 26. Two Hello, four Greeting, and two window inspection cases. | `8c08535bb`, [macOS job][mac-audit] |
 | Native media routing | Two focused cases pass. All 17 integration cases with `test-infrastructure` and all 11 default integration cases pass on macOS. | `dc1980e30`, [#2114][2114] |
 | Media source checks | Targeted formatting, all-targets Cargo check, and Git diff checks pass. | `dc1980e30`, [desktop progress][progress] |
 
@@ -90,6 +90,7 @@ In `hello-test-extraction`, read `finish-ios-hello-retry.log` and `finish-ios-gr
 The iOS result manifests are under `finish-ios-greeting-final/ios/`.
 For Android, use `finish-android-greeting-identity.log` and `finish-android-greeting-identity/` in the same directory.
 The Android Hello retry log records the server pass. `finish-android-hello-local-verified.log` records the local pass.
+The hosted macOS job log is in `hello-test-extraction/.artefacts/hello/extraction/finish-hosted-macos.log`.
 The earlier Dark Tower logs are under `.artefacts/greeting/dark-tower-7cb8fc58c/`.
 Run the `hello_spec`, `greeting_spec`, and `inspection_spec` test targets using the registered package features.
 For exact commands, follow the [acceptance registration and pairing check][parity] and [native testing guide][native-tests].
@@ -100,7 +101,7 @@ GitHub issue states below reflect the merge of pull request 2086. Check each ope
 
 | Outcome | Issue | Severity | State and next check |
 | --- | --- | --- | --- |
-| iOS audit | [#2115][2115] | High | Closed on merge. Hosted Plan passes after `8c08535bb`. finish_sol monitors the remaining macOS tests. |
+| iOS audit | [#2115][2115] | High | Closed on merge. Hosted Plan passes at `8c08535bb`. |
 | iOS form identity | [#2105][2105] | High | Closed on merge. `ddfdf7f32` preserves keyboard focus during named swaps. |
 | iOS capture export | [#2104][2104] | Medium | Closed on merge. `ddfdf7f32` gives each greeting result its own directory. |
 | iOS runner settings | [#2093][2093] | High | Open with live proof. `bc8b553cc` uses the `TEST_RUNNER_` environment and `XCTUnwrap`. Verify closure against the merged result. |
@@ -163,8 +164,8 @@ Review the isolated input plan and its design with the owner. Keep the approval 
 The draft reserves one window or device per test session and routes input to named controls.
 First, verify that the Mac renderer accepts background clicks and text through public system interfaces.
 Test launch activation separately. The developer must retain foreground keyboard focus and pointer control.
-Collect the two macOS submission results from the hosted audit. Check issue closure and exact capture evidence against the branch.
-The hosted audit runs the merged runtime and lockfile changes at `8c08535bb`. Final head `b05625f84` updates the shared skills link.
+Check issue closure and exact capture evidence against the branch.
+The macOS result applies to audit revision `8c08535bb`. Final head `b05625f84` updates the shared skills link.
 
 [pr]: https://github.com/ewe-studios/ewe_platform/pull/2086
 [audit]: https://github.com/ewe-studios/ewe_platform/actions/runs/48987780492

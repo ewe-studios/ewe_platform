@@ -983,11 +983,16 @@ The run retains captures of the open form, empty submission, entered value, and 
 
 [Library issue](https://github.com/ewe-studios/ewe_platform/issues/2111) · [Editor issue](https://github.com/ewe-studios/ewe_platform/issues/2113)
 
-## Prepare the hosted macOS audit
+## Verify the hosted macOS desktop cases
 
-The audit Plan job stops at the platform iOS example lockfile.
+The earlier audit Plan job stopped at the platform iOS example lockfile.
 The lockfile now records the local JavaScript runtime dependency that `foundation_platform` uses.
-Cargo metadata passes with the lockfile fixed and updates disabled.
-The hosted macOS audit remains pending.
+On 12 December 2026, the hosted Plan checks all nested lockfiles with Cargo updates disabled.
+It passes at revision `8c08535bbe51eea08cfb8ae233b8a84f41db4800`.
 
-[Audit Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48982872775/job/150661817340) · [Lockfile issue](https://github.com/ewe-studios/ewe_platform/issues/2115)
+The macOS 26 job for the same revision runs `foundation_ui_native`.
+It passes two Hello cases, four Greeting cases, and two window inspection cases.
+The Greeting cases cover form opening, empty submission, correction after empty submission, and submission of an entered value.
+The job log records each case and its result.
+
+[Hosted macOS job](https://github.com/ewe-studios/ewe_platform/actions/runs/48987780492/job/150677182079) · [Earlier Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48982872775/job/150661817340) · [Lockfile issue](https://github.com/ewe-studios/ewe_platform/issues/2115)
