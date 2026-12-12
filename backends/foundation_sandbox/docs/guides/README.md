@@ -79,3 +79,6 @@ they used. Identify staged assets, simulated checks, and pending live evidence.
 [Deploy a Worker to a Cloudflare project](how-to-deploy-worker-to-project.md).
 This preview covers the prepared Worker format and the project publication authority.
 Hosted named publication still needs its acceptance checks.
+
+[Provision and verify two personal agent Workers](how-to-provision-a-personal-cloudflare-worker.md#verify-two-personal-agent-workers).
+This check uses two approved identities and verifies cross-owner denial before the model call.

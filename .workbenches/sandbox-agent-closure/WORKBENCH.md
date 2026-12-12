@@ -26,3 +26,5 @@ The owner also requires a working Firecracker example with real guest tests.
 | 15 | Check the tracked fixes and identify outstanding upstream dependencies. |
 
 [Closure checklist](closure-checklist.md) · [Active work](progress.md) · [Verification findings](learnings.md)
+
+[Agent service acceptance plan for owner review](agent-service-acceptance-plan.md)
