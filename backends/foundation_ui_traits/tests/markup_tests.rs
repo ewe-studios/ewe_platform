@@ -59,6 +59,13 @@ fn custom_elements_serialize_by_name() {
 }
 
 #[test]
+fn script_text_is_raw() {
+    let mut script = element("script");
+    script.text = Some("const f = x => x > 0;".into());
+    assert_eq!(script.to_markup(), "<script>const f = x => x > 0;</script>");
+}
+
+#[test]
 fn out_of_table_id_is_a_visible_marker() {
     let el = Html {
         tag: Some(HtmlTag::Id(u16::MAX)),

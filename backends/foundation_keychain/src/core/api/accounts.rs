@@ -119,7 +119,7 @@ pub async fn register(ctx: &KeychainContext, req: RegisterRequest) -> AppResult<
         return Err(AppError::Conflict("email already registered".into()).into());
     }
 
-    let salt = crypto::random_salt()?;
+    let salt = crypto::random_salt(ctx.ctx())?;
     let hash = crypto::derive_password_hash(
         req.master_password_hash.as_bytes(),
         &salt,
@@ -130,13 +130,13 @@ pub async fn register(ctx: &KeychainContext, req: RegisterRequest) -> AppResult<
     let now = wall_now_utc(ctx.ctx());
     let kdf = req.kdf.unwrap_or(KdfType::Pbkdf2Sha256);
     let row = UserRow {
-        uuid: crypto::new_uuid_v4()?.to_string(),
+        uuid: crypto::new_uuid_v4(ctx.ctx())?.to_string(),
         email,
         name: req.name,
         password_hash: STANDARD.encode(&hash),
         salt: STANDARD.encode(&salt),
         password_iterations: i64::from(crypto::SERVER_ITERATIONS),
-        security_stamp: crypto::new_uuid_v4()?.to_string(),
+        security_stamp: crypto::new_uuid_v4(ctx.ctx())?.to_string(),
         akey: req.key,
         public_key: req.keys.as_ref().map(|keys| keys.public_key.clone()),
         encrypted_private_key: req

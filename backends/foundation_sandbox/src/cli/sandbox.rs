@@ -3445,7 +3445,7 @@ fn signal_grace_until(
             futures::future::pending::<()>().await;
             return;
         };
-        env.timer().sleep_until(ctx.clone(), deadline).await;
+        ctx.timer().sleep_until(ctx.clone(), deadline).await;
     }
 }
 

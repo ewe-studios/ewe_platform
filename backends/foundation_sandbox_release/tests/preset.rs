@@ -5,7 +5,8 @@ use foundation_sandbox_release::preset::{
     PresetResolutionError, PresetTarget, AGENT_RPC_BASE, AGENT_RPC_PRESET,
 };
 use foundation_sandbox_release::{
-    CatalogError, GuestArch, KernelDriver, NAMESPACED_CATALOG_VERSION,
+    kernel_archive, CatalogError, GuestArch, KernelDriver, GUEST_ARCHITECTURES, KERNEL_DRIVERS,
+    NAMESPACED_CATALOG_VERSION, RELEASE_GUESTS,
 };
 
 fn artifact(name: &str) -> PresetArtifact {
@@ -434,4 +435,119 @@ fn cloudflare_targets_reject_an_arm64_artifact() {
     assert!(!PresetTarget::CloudflareContainer.supports_arch(GuestArch::Aarch64));
     assert!(!PresetTarget::CloudflareWorker.is_native());
     assert!(PresetTarget::CloudflareWorker.is_cloudflare());
+}
+
+/// A version 6 catalog names every archive and the agent preset on every supported target.
+#[test]
+fn v6_contract_names_every_archive_and_agent_preset() {
+    let catalog = v6_catalog();
+    assert_eq!(catalog.validate(None), Ok(()));
+    assert_eq!(catalog.validate_complete(&catalog.release_tag), Ok(()));
+    assert_eq!(
+        catalog.guests.len(),
+        RELEASE_GUESTS.len() * GUEST_ARCHITECTURES.len()
+    );
+    assert_eq!(
+        catalog.kernels.len(),
+        KERNEL_DRIVERS.len() * GUEST_ARCHITECTURES.len()
+    );
+    for guest in &catalog.guests {
+        let recipe = RELEASE_GUESTS
+            .iter()
+            .find(|recipe| Some(recipe.name()) == guest.name.as_deref())
+            .expect("the guest has a release name");
+        assert_eq!(guest.file, recipe.archive(&catalog.release_tag, guest.arch));
+    }
+    for kernel in &catalog.kernels {
+        assert_eq!(kernel.name.as_deref(), Some(kernel.driver.release_name()));
+        assert_eq!(
+            kernel.file,
+            kernel_archive(&catalog.release_tag, kernel.driver, kernel.arch)
+        );
+    }
+    for arch in GUEST_ARCHITECTURES {
+        for target in [
+            PresetTarget::Docker,
+            PresetTarget::Firecracker,
+            PresetTarget::Libkrun,
+            PresetTarget::CloudflareWorker,
+        ] {
+            if !target.supports_arch(arch) {
+                continue;
+            }
+            assert!(
+                resolve_preset(
+                    catalog.presets_for(target),
+                    PresetReference::Preset(AGENT_RPC_PRESET),
+                    target,
+                    arch,
+                )
+                .is_ok(),
+                "missing the agent preset for {target:?} on {}",
+                arch.as_str()
+            );
+        }
+    }
+    assert!(catalog.missing_agent_preset().is_none());
+}
+
+/// A version 4 flat preset list is read and migrated to the version 6 target map.
+#[test]
+fn version_four_flat_presets_migrate_to_version_six() {
+    let catalog = v6_catalog();
+    let mut document = serde_json::to_value(&catalog).expect("encode the catalog");
+    document["version"] = serde_json::json!(4);
+    let mut flat = Vec::new();
+    for entry in all_arches().into_values().flatten() {
+        let mut value = serde_json::to_value(&entry).expect("encode the preset");
+        let artifacts = value["artifacts"]
+            .as_object_mut()
+            .expect("the artifacts are an object");
+        if let Some(worker) = artifacts.remove("cloudflareworker") {
+            artifacts.insert("cloudflare".to_owned(), worker);
+        }
+        flat.push(value);
+    }
+    document["presets"] = serde_json::Value::Array(flat);
+
+    let migrated: foundation_sandbox_release::Catalog =
+        serde_json::from_value(document).expect("the flat list reads");
+    assert_eq!(migrated.version, NAMESPACED_CATALOG_VERSION);
+    assert_eq!(migrated.presets, all_arches());
+    assert_eq!(migrated.validate(None), Ok(()));
+}
+
+/// The version gate still rejects a version 4 target map.
+#[test]
+fn a_version_four_target_map_is_still_rejected() {
+    let mut document = serde_json::to_value(v6_catalog()).expect("encode the catalog");
+    document["version"] = serde_json::json!(4);
+    let read: foundation_sandbox_release::Catalog =
+        serde_json::from_value(document).expect("the target map reads");
+    assert_eq!(read.version, 4);
+    assert_eq!(read.validate(None), Err(CatalogError::UnsupportedVersion));
+}
+
+/// The reader keeps the unknown-field rejection of the published catalog.
+#[test]
+fn unknown_catalog_fields_are_rejected() {
+    let mut document = serde_json::to_value(v6_catalog()).expect("encode the catalog");
+    document["extra"] = serde_json::json!(true);
+    assert!(serde_json::from_value::<foundation_sandbox_release::Catalog>(document).is_err());
+}
+
+/// A missing agent preset is reported with its target and architecture.
+#[test]
+fn missing_agent_preset_names_the_first_gap() {
+    let mut catalog = v6_catalog();
+    catalog
+        .presets
+        .get_mut(&PresetTarget::CloudflareWorker)
+        .expect("the Worker presets")
+        .clear();
+    assert_eq!(
+        catalog.missing_agent_preset(),
+        Some((PresetTarget::CloudflareWorker, GuestArch::X86_64))
+    );
+    assert_eq!(catalog.validate(None), Err(CatalogError::InvalidPreset));
 }

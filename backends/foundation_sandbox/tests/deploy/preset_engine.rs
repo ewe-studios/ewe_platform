@@ -23,6 +23,8 @@ use foundation_netio::DynNetClient;
 use foundation_sandbox::native::deploy::{
     cloudflare_project_host_for_image, CloudflareAccount, CloudflareDeploymentError,
 };
+use foundation_sandbox::project_deploy::tasks::PresetForm;
+use foundation_sandbox::project_deploy::{verify_deployment_address, DeploymentVerification};
 #[cfg(unix)]
 use foundation_sandbox::shared::ids::SandboxId;
 use foundation_sandbox::shared::Secret;
@@ -204,4 +206,64 @@ fn a_local_image_inspects_the_docker_engine() {
             "the local image inspects Docker after the account check"
         );
     });
+}
+
+/// A preset Worker does not serve the sandbox control plane.
+///
+/// The provider must not probe it with the sandbox control token. The probe is
+/// injected here so a wrong mode shows as a failed assertion.
+#[test]
+fn a_preset_worker_skips_the_sandbox_control_plane_probe() {
+    crate::pool::block_on(async {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let probe = {
+            let calls = Arc::clone(&calls);
+            async move {
+                calls.fetch_add(1, Ordering::SeqCst);
+                false
+            }
+        };
+        assert!(
+            verify_deployment_address(DeploymentVerification::PresetWorker, probe).await,
+            "the preset Worker address stays valid without a sandbox probe"
+        );
+        assert_eq!(
+            calls.load(Ordering::SeqCst),
+            0,
+            "the preset Worker must not probe the sandbox control plane"
+        );
+    });
+}
+
+/// A sandbox Worker still runs the control-plane probe.
+#[test]
+fn a_sandbox_worker_runs_the_control_plane_probe() {
+    crate::pool::block_on(async {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let probe = {
+            let calls = Arc::clone(&calls);
+            async move {
+                calls.fetch_add(1, Ordering::SeqCst);
+                false
+            }
+        };
+        assert!(
+            !verify_deployment_address(DeploymentVerification::SandboxControlPlane, probe).await,
+            "a refused control plane fails the verification"
+        );
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    });
+}
+
+/// The preset form selects the verification mode.
+#[test]
+fn the_preset_form_selects_the_verification_mode() {
+    assert_eq!(
+        DeploymentVerification::from(PresetForm::Worker),
+        DeploymentVerification::PresetWorker
+    );
+    assert_eq!(
+        DeploymentVerification::from(PresetForm::Container),
+        DeploymentVerification::SandboxControlPlane
+    );
 }

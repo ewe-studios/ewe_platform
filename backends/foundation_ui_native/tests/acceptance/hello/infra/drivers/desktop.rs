@@ -106,6 +106,7 @@ fn greeting(id: &str) -> ElementSelector {
         id: id.into(),
         role: ElementRole::Text,
         require_bounds: true,
+        border: None,
     }
 }
 
@@ -133,6 +134,7 @@ async fn observe_splash(app: &mut DesktopApplication, captures: &Path) -> Window
                 id: STARTUP_ARTWORK.into(),
                 role: ElementRole::Image,
                 require_bounds: false,
+                border: None,
             }],
             absent: vec![greeting(LOCAL_GREETING), greeting(SHARED_GREETING)],
             capture: Some(capture.clone()),

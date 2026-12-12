@@ -123,8 +123,14 @@ fn parse_json(body: &str) -> serde_json::Value {
     serde_json::from_str(body).expect("response is not valid JSON")
 }
 
+fn config_ctx() -> Ctx {
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
+    ctx
+}
+
 fn test_config() -> IdpConfig {
-    IdpConfig::new("https://auth.example.com".into())
+    IdpConfig::new("https://auth.example.com".into(), &config_ctx()).expect("env")
 }
 
 // ============================================================================
@@ -709,7 +715,7 @@ fn error_responses_follow_oidc_format() {
 
 #[valtron_test(threads = 8)]
 fn issuer_url_trailing_slash_normalized() {
-    let config = IdpConfig::new("https://auth.example.com/".into());
+    let config = IdpConfig::new("https://auth.example.com/".into(), &config_ctx()).expect("env");
     let (addr, shutdown, handle) = start_idp(config);
     let client = make_client(addr);
 

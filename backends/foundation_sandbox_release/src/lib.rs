@@ -119,7 +119,7 @@ impl KernelDriver {
 
 /// Release manifest shared by the publisher and installer.
 #[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(from = "CatalogWire")]
 pub struct Catalog {
     /// Catalog format version.
     pub version: u32,
@@ -132,6 +132,169 @@ pub struct Catalog {
     /// The exact target artifacts for each named service preset.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub presets: BTreeMap<preset::PresetTarget, Vec<preset::PresetEntry>>,
+}
+
+/// The catalog fields as they appear in a published document.
+///
+/// The presets accept both the version 4 flat list and the version 6 target map.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CatalogWire {
+    version: u32,
+    release_tag: String,
+    guests: Vec<GuestAsset>,
+    kernels: Vec<KernelAsset>,
+    #[serde(default)]
+    presets: PresetsWire,
+}
+
+/// The two published shapes of the `presets` field.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum PresetsWire {
+    /// The version 6 target map.
+    Map(BTreeMap<preset::PresetTarget, Vec<PresetEntryWire>>),
+    /// The version 4 flat list.
+    Flat(Vec<PresetEntryWire>),
+}
+
+impl Default for PresetsWire {
+    fn default() -> Self {
+        Self::Map(BTreeMap::new())
+    }
+}
+
+/// One preset entry in either published shape.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PresetEntryWire {
+    base: String,
+    arch: GuestArch,
+    artifacts: PresetArtifactsWire,
+    #[serde(default)]
+    program: Option<preset::ProgramRecipe>,
+}
+
+impl From<PresetEntryWire> for preset::PresetEntry {
+    fn from(entry: PresetEntryWire) -> Self {
+        Self {
+            base: entry.base,
+            arch: entry.arch,
+            artifacts: entry.artifacts.into(),
+            program: entry.program,
+        }
+    }
+}
+
+/// The artifact keys of both the old and the current preset forms.
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum PresetArtifactsWire {
+    /// A registry image that Docker can start.
+    Docker { image: preset::PresetArtifact },
+    /// A guest disk and its Firecracker kernel.
+    Firecracker {
+        disk: preset::PresetArtifact,
+        kernel: preset::PresetArtifact,
+        driver: KernelDriver,
+    },
+    /// A guest disk and its libkrun kernel.
+    Libkrun {
+        disk: preset::PresetArtifact,
+        kernel: preset::PresetArtifact,
+    },
+    /// The current Worker form.
+    #[serde(rename = "cloudflareworker")]
+    CloudflareWorker {
+        modules: preset::PresetArtifact,
+        image: preset::PresetArtifact,
+    },
+    /// The current container form.
+    #[serde(rename = "cloudflarecontainer")]
+    CloudflareContainer { image: preset::PresetArtifact },
+    /// The version 4 combined Cloudflare form.
+    #[serde(rename = "cloudflare")]
+    Cloudflare {
+        #[serde(default)]
+        modules: Option<preset::PresetArtifact>,
+        image: preset::PresetArtifact,
+    },
+}
+
+impl From<PresetArtifactsWire> for preset::PresetArtifacts {
+    fn from(artifacts: PresetArtifactsWire) -> Self {
+        match artifacts {
+            PresetArtifactsWire::Docker { image } => Self::Docker { image },
+            PresetArtifactsWire::Firecracker {
+                disk,
+                kernel,
+                driver,
+            } => Self::Firecracker {
+                disk,
+                kernel,
+                driver,
+            },
+            PresetArtifactsWire::Libkrun { disk, kernel } => Self::Libkrun { disk, kernel },
+            PresetArtifactsWire::CloudflareWorker { modules, image } => {
+                Self::CloudflareWorker { modules, image }
+            }
+            PresetArtifactsWire::CloudflareContainer { image } => {
+                Self::CloudflareContainer { image }
+            }
+            PresetArtifactsWire::Cloudflare {
+                modules: Some(modules),
+                image,
+            } => Self::CloudflareWorker { modules, image },
+            PresetArtifactsWire::Cloudflare {
+                modules: None,
+                image,
+            } => Self::CloudflareContainer { image },
+        }
+    }
+}
+
+impl From<CatalogWire> for Catalog {
+    fn from(wire: CatalogWire) -> Self {
+        let (presets, flat) = match wire.presets {
+            PresetsWire::Map(rows) => (
+                rows.into_iter()
+                    .map(|(target, entries)| {
+                        (
+                            target,
+                            entries.into_iter().map(preset::PresetEntry::from).collect(),
+                        )
+                    })
+                    .collect(),
+                false,
+            ),
+            PresetsWire::Flat(entries) => {
+                let mut rows: BTreeMap<preset::PresetTarget, Vec<preset::PresetEntry>> =
+                    BTreeMap::new();
+                for entry in entries {
+                    let entry = preset::PresetEntry::from(entry);
+                    rows.entry(entry.artifacts.platform())
+                        .or_default()
+                        .push(entry);
+                }
+                (rows, true)
+            }
+        };
+        // Version 4 published the presets as a flat list. Reading that list
+        // migrates it to the version 6 target map. The version gate in
+        // `validate` still rejects a version 4 target map.
+        let version = if flat && wire.version == 4 {
+            NAMESPACED_CATALOG_VERSION
+        } else {
+            wire.version
+        };
+        Self {
+            version,
+            release_tag: wire.release_tag,
+            guests: wire.guests,
+            kernels: wire.kernels,
+            presets,
+        }
+    }
 }
 
 /// A guest filesystem archive for one processor architecture.
@@ -285,6 +448,18 @@ impl Catalog {
     /// Version 6 always includes the agent preset for every native target and
     /// the Worker form. The container form is optional.
     fn validate_agent_presets(&self) -> Result<(), CatalogError> {
+        if self.missing_agent_preset().is_some() {
+            return Err(CatalogError::InvalidPreset);
+        }
+        Ok(())
+    }
+
+    /// Return the first supported target and architecture without the agent preset.
+    ///
+    /// A version 6 catalog must name the agent preset for every supported
+    /// target. The container form is optional.
+    #[must_use]
+    pub fn missing_agent_preset(&self) -> Option<(preset::PresetTarget, GuestArch)> {
         for arch in GUEST_ARCHITECTURES {
             for target in [
                 preset::PresetTarget::Docker,
@@ -295,16 +470,19 @@ impl Catalog {
                 if !target.supports_arch(arch) {
                     continue;
                 }
-                preset::resolve_preset(
+                if preset::resolve_preset(
                     self.presets_for(target),
                     preset::PresetReference::Preset(preset::AGENT_RPC_PRESET),
                     target,
                     arch,
                 )
-                .map_err(|_| CatalogError::InvalidPreset)?;
+                .is_err()
+                {
+                    return Some((target, arch));
+                }
             }
         }
-        Ok(())
+        None
     }
 
     /// Return the presets for one target.

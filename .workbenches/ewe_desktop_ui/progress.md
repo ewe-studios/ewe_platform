@@ -1,10 +1,72 @@
 # Progress
 
-Updated 2026-12-11.
+Updated 2026-12-12.
 
 ## Active unit
 
-[Story 01: Render hello](stories/01-render-hello/hello-test-plan.md). The owner approves implementation in `foundation_ui_native`.
+[Story 02: Submit a greeting](stories/02-submit-greeting/greeting-test-plan.md). The owner approves the plan and its design.
+
+## Greeting acceptance
+
+The greeting feature has one Cargo target, `greeting_spec`, in `foundation_ui_native`.
+It has one executable Rust specification and one host module for desktop, web, iOS, and Android.
+Each host module has a fixture and a protocol driver.
+The shared view is named `greeting_form`.
+The form has a named `TextInput`, a `SubmitButton`, and a modal `Overlay`.
+The service writes the red or neutral border to the named field.
+The desktop host renders the field, the button, the overlay, and the modal.
+The macOS observer clicks a named element, types keyboard text, and samples a field border.
+The web runtime sends a submit gesture from a named form to its one field.
+The iOS and Android hosts treat a named stack as a form.
+The four web cases pass on Chromium.
+The desktop window case runs on X11 and Wayland.
+The Linux desktop runs pass four cases on each display server.
+The Windows desktop runs pass four cases in the Dark Tower Windows guest.
+The macOS desktop case still needs a Mac build and an unlocked session.
+The iPhone and Android modules need the `mobile-greeting-acceptance` feature and their devices.
+The Windows desktop guest uses the prepared source archive and the interactive console session.
+The HTML serializer now writes script and style text without escaping.
+A text field change binding uses the input event on web.
+The fixture action route uses the buffered test response.
+The scenario parity check maps each scenario to each host.
+The desktop action transport strips the one length prefix that the fixture route writes.
+The desktop view applies stack spacing and carries the text field value as its accessible description.
+The Linux observer reads the value from the description and invokes an accessibility action on Sway.
+The scenario parity check runs every host without a filter.
+
+### Linux desktop evidence
+
+The Dark Tower checkout is `feature/greeting-acceptance`, commit `af1b31251`.
+The tooling used the checkout target and the normal Cargo home.
+
+| Session | Command | Result |
+| --- | --- | --- |
+| X11 | `bash ci/run-desktop-linux.sh x11 cargo test --locked -p foundation_ui_native --profile uat --test desktop_greeting_spec --features desktop-test,greeting-desktop-only -- --test-threads=1` | 4 passed |
+| Wayland | `bash ci/run-desktop-linux.sh wayland cargo test ...` | 4 passed |
+
+The X11 captures are in `.artefacts/greeting/captures/tower-x11-final` on this worktree.
+The Wayland captures are in `.artefacts/greeting/captures/tower-wayland-final`.
+The run logs are `.artefacts/greeting/greeting-linux-x11-final3.log` and `.artefacts/greeting/greeting-linux-wayland-final.log`.
+
+### Windows desktop evidence
+
+The Windows Server 2022 guest runs from the Dark Tower image `ewestudios/ewe-platform-ci-windows@sha256:1530b43300538eb400742162ac86bbcb07446f5ef5c2bde9f7c2ae9f307af528`.
+The source is commit `8f1385276` plus the observer fixes in this change.
+The archive SHA-256 is `8f8d4fdf84dfe1e9d0003df43a305c4dccb229ddf9032ced3716514e8f8d87fe`.
+The test runs in the interactive console session, not the SSH service session.
+
+| Run | Result |
+| --- | --- |
+| `desktop_greeting_spec.exe --test-threads=1 --nocapture` | 4 passed |
+
+The captures are in `.artefacts/greeting/captures/tower-windows`.
+The run log is `.artefacts/greeting/greeting-windows-run.log`.
+The greeting capture shows `Sam` and `hello stranger, Sam`.
+
+The Mac desktop, web, iPhone, Android, and parity runs remain.
+A stuck Cargo process on the shared package cache stopped the Mac build.
+The owner stopped it to free the cache for the operator build.
+
 
 ## Linux package check for foundation_ai
 
@@ -694,3 +756,14 @@ The central Cargo target is gone. The Outside volume is no longer available.
 Each worktree builds into its own `target` directory.
 `CARGO_HOME` is `/Volumes/MacMaster/cargo-home`.
 `foundation_ci` no longer rejects a target directory that differs from the old shared path.
+
+## Inject the context clock into the Linux inspection
+
+The Linux window inspection poll now uses the injected clock and timer.
+`foundation_gpui` declares `foundation_context` for the Linux inspection feature.
+`foundation_ui_native` builds `Ctx::host()` at the desktop test host entry and calls `assert_minimum`.
+The time-source allowlist no longer names `backends/foundation_gpui/src/inspection/linux.rs`.
+`foundation-ci check-time-sources --check` reports 17 direct reads in 10 files, 0 violations, and no stale entry.
+The Linux observer test passes on X11 and Wayland on Dark Tower.
+The desktop Hello suite passes seven cases on X11 and seven on Wayland.
+The macOS build compiled the two changed crates. The observer test did not run because the shared macOS volume stalled and the environment terminated the build.

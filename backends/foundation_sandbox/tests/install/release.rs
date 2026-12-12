@@ -12,7 +12,8 @@ use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
 use foundation_sandbox::shared::ids::SandboxId;
 use foundation_sandbox::shared::images::ImageManifest;
 use foundation_sandbox::shared::release_catalog::{
-    RELEASE_FIRECRACKER_KERNEL_NAME, RELEASE_GUEST_NAME, RELEASE_LIBKRUN_KERNEL_NAME,
+    CATALOG_FILE, CATALOG_SUMS, RELEASE_FIRECRACKER_KERNEL_NAME, RELEASE_GUEST_NAME,
+    RELEASE_LIBKRUN_KERNEL_NAME, VERIFIED_CATALOG_DIRECTORY,
 };
 use foundation_sandbox::shared::spec::{GuestArch, ImageRef};
 use foundation_sandbox_release::preset::{
@@ -803,4 +804,55 @@ fn libkrun_only_install_stages_libkrun_preset_images() {
     let installed = std::fs::read(preset).expect("read the staged preset disk");
     assert_eq!(installed[0], 0x22, "only the libkrun preset is staged");
     assert_eq!(&installed[1080..1082], &[0x53, 0xef]);
+}
+
+// WHY: Preset resolution reads the verified catalog from the operator cache.
+// WHAT: A completed release install writes the catalog and its checksum there.
+#[test]
+fn a_verified_install_caches_the_release_catalog() {
+    let ctx = Ctx::host();
+    let directory = Directory(
+        std::env::temp_dir().join(format!("ewe-preset-cache-{}", SandboxId::generate(&ctx))),
+    );
+    std::fs::create_dir(&directory.0).expect("create the release fixture directory");
+    write_preset_catalog(&directory.0, PRESET_TAG);
+    let _images = install_libkrun_fixture(&ctx, &directory.0, PRESET_TAG);
+
+    let verified = directory.0.join("cache").join(VERIFIED_CATALOG_DIRECTORY);
+    let bytes = std::fs::read(verified.join(CATALOG_FILE))
+        .expect("the installer caches the verified catalog");
+    let sums = std::fs::read_to_string(verified.join(CATALOG_SUMS))
+        .expect("the installer caches the catalog checksum");
+    assert_eq!(sums, format!("{}  {CATALOG_FILE}\n", sha256_hex(&bytes)));
+}
+
+// WHY: The container driver installs no guest disk or kernel but still needs presets.
+// WHAT: Caching the verified catalog alone writes the operator cache path.
+#[test]
+fn the_docker_install_caches_the_release_catalog() {
+    let ctx = Ctx::host();
+    let directory = Directory(
+        std::env::temp_dir().join(format!("ewe-preset-docker-{}", SandboxId::generate(&ctx))),
+    );
+    std::fs::create_dir(&directory.0).expect("create the release fixture directory");
+    write_preset_catalog(&directory.0, PRESET_TAG);
+    let host = SandboxHost::native(HostConfig {
+        cache_dir: directory.0.join("cache"),
+        ..HostConfig::default()
+    });
+    ctx.store(host.clone());
+    ctx.store(
+        foundation_sandbox::native::host::native_host_file_system()
+            .expect("open the fixture filesystem"),
+    );
+    let store = ArtifactStore::new(ctx.clone(), host.config.cache_dir.clone());
+    crate::pool::block_on(store.cache_release_catalog(
+        &ReleaseSource::Staged(directory.0.join(CATALOG_FILE)),
+        Some(PRESET_TAG),
+    ))
+    .expect("the Docker install caches the verified catalog");
+
+    let verified = directory.0.join("cache").join(VERIFIED_CATALOG_DIRECTORY);
+    assert!(verified.join(CATALOG_FILE).is_file());
+    assert!(verified.join(CATALOG_SUMS).is_file());
 }

@@ -813,9 +813,9 @@ async fn prepare(
     boot_args: Option<String>,
     network: Option<GuestNetworkConfig>,
 ) -> (FcState, Status) {
-    let timer = match ctx.require_env() {
-        Ok(env) => env.timer(),
-        Err(_) => {
+    let timer = match ctx.require_env().ok().and_then(|env| env.timer()) {
+        Some(timer) => timer,
+        None => {
             return fail(guard, api_factory, SandboxError::HostNotConfigured, &ctx).await;
         }
     };
@@ -1130,9 +1130,9 @@ async fn await_api(
         };
         return fail(guard, api_factory, error, &ctx).await;
     }
-    let timer = match ctx.require_env() {
-        Ok(env) => env.timer(),
-        Err(_) => {
+    let timer = match ctx.require_env().ok().and_then(|env| env.timer()) {
+        Some(timer) => timer,
+        None => {
             return fail(guard, api_factory, SandboxError::HostNotConfigured, &ctx).await;
         }
     };
@@ -1175,9 +1175,9 @@ async fn await_api(
                 Duration::from_millis(5),
                 Duration::from_millis(100),
             );
-            let timer = match ctx.require_env() {
-                Ok(env) => env.timer(),
-                Err(_) => {
+            let timer = match ctx.require_env().ok().and_then(|env| env.timer()) {
+                Some(timer) => timer,
+                None => {
                     return fail(guard, api_factory, SandboxError::HostNotConfigured, &ctx).await;
                 }
             };
@@ -1760,7 +1760,7 @@ async fn probe_version(ctx: &Ctx, host: &SandboxHost) -> Option<String> {
         extra_fds: Vec::new(),
     };
     let child = host.processes.spawn(spec).await.ok()?;
-    let timer = ctx.require_env().ok()?.timer();
+    let timer = ctx.require_env().ok()?.timer()?;
     let deadline = ctx.clock().now() + SandboxLimits::default().rpc_timeout;
     let timed_out = match select(child.wait(), timer.sleep_until(ctx.clone(), deadline)).await {
         Either::Left((_exit, _)) => false,
@@ -1987,7 +1987,7 @@ impl FcHandle {
         &self,
         timeout: Duration,
     ) -> Option<crate::shared::host::ProcessExit> {
-        let timer = self.ctx.require_env().ok()?.timer();
+        let timer = self.ctx.require_env().ok()?.timer()?;
         let deadline = self.ctx.clock().now() + timeout;
         match select(
             self.vmm.wait(),

@@ -112,16 +112,13 @@ pub fn run_process(cli: SlaveCli) -> i32 {
         eprintln!("agent_sandbox slave: the signal mask failed: {error}");
         return 70;
     }
-    let ctx = foundation_context::Ctx::host();
-    match foundation_core::env::system(&ctx) {
-        Ok(env) => {
-            ctx.store(env);
-        }
+    let ctx = match foundation_core::env::try_host() {
+        Ok(ctx) => ctx,
         Err(error) => {
             eprintln!("agent_sandbox slave: the environment is unavailable: {error}");
             return 70;
         }
-    }
+    };
     run(ctx, cli)
 }
 

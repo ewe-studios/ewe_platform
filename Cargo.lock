@@ -7315,6 +7315,7 @@ dependencies = [
  "async-process",
  "atspi",
  "blocking",
+ "foundation_context",
  "foundation_inspect",
  "futures-lite",
  "image",
@@ -9676,6 +9677,18 @@ dependencies = [
  "log",
  "rustc-hash 2.1.3",
  "which 8.0.5",
+]
+
+[[package]]
+name = "greeting_android_app"
+version = "0.0.0"
+dependencies = [
+ "foundation_context",
+ "foundation_theme",
+ "foundation_ui_native",
+ "foundation_ui_runtime",
+ "foundation_ui_wire",
+ "uniffi",
 ]
 
 [[package]]

@@ -15,3 +15,10 @@ mod server_tests;
 mod subprotocol_tests;
 mod task_tests;
 mod timer_readiness_tests;
+
+/// A context with the injected effects for the handshake key.
+pub(crate) fn test_ctx() -> foundation_context::Ctx {
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
+}

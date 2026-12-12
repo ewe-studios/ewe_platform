@@ -10,7 +10,9 @@ use foundation_db::{AsyncListStream, KeyValueStore, MemoryStorage, QueryStore, S
 use serde::{de::DeserializeOwned, Serialize};
 
 fn test_clock() -> Ctx {
-    Ctx::fixed(Arc::new(MonotonicClock::new()))
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
+    ctx
 }
 
 /// A cache like Workers KV: every operation works, but `take` keeps the
@@ -50,7 +52,7 @@ fn storage<KV: KeyValueStore>(cache: KV, ctx: Ctx) -> Arc<HandlerStorage<KV>> {
 }
 
 fn config() -> IdpConfig {
-    IdpConfig::new("https://auth.example.com".into())
+    IdpConfig::new("https://auth.example.com".into(), &test_clock()).expect("env")
 }
 
 #[valtron_test(threads = 8, timeout = 60000)]

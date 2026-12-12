@@ -191,6 +191,19 @@ fn write_catalog(
         guests,
         kernels,
     };
+    // A version 6 catalog always names the agent preset. A legacy catalog
+    // without presets keeps the version 3 form.
+    let missing_agent = if catalog.version == NAMESPACED_CATALOG_VERSION {
+        catalog.missing_agent_preset()
+    } else {
+        None
+    };
+    if let Some((target, arch)) = missing_agent {
+        return Err(TaskError::operation(format!(
+            "the preset manifest lacks the agent_rpc preset for {target:?} on {}",
+            arch.as_str()
+        )));
+    }
     catalog
         .validate_complete(&catalog.release_tag)
         .map_err(TaskError::operation)?;

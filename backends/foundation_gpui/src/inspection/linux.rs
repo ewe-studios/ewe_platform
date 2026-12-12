@@ -3,16 +3,17 @@
 mod accessibility;
 mod display;
 
-use std::{
-    error::Error,
-    fmt,
-    time::{Duration, Instant},
+use std::{error::Error, fmt, time::Duration};
+
+use foundation_context::{
+    timer::{sleep_for, sleep_until},
+    Ctx, Instant,
 };
 
-use async_io::Timer;
-
 use self::{accessibility::Accessibility, display::Display};
-use super::{ElementBounds, ElementObservation, ElementRole, WindowObservation, WindowRequest};
+use super::{
+    ElementBounds, ElementObservation, ElementRole, WindowObservation, WindowRequest, WindowStep,
+};
 
 type BoxError = Box<dyn Error + Send + Sync>;
 
@@ -97,6 +98,11 @@ impl Error for LinuxInspectionError {
 
 /// Wait for the requested Linux window, elements, and capture.
 ///
+/// All time comes from `ctx`: the deadline and the poll interval use
+/// [`Ctx::clock`], and the waits use [`foundation_context::timer::sleep_until`].
+/// The host entry builds a real [`Ctx`]. A test can pass a context with a
+/// simulated clock.
+///
 /// # Errors
 /// Returns an error if the request is invalid, the observer cannot connect, or
 /// the requested observation is not available before its deadline.
@@ -104,6 +110,7 @@ pub async fn observe(
     pid: u32,
     request: &WindowRequest,
     timing: LinuxInspectionTiming,
+    ctx: &Ctx,
 ) -> Result<WindowObservation, LinuxInspectionError> {
     if pid == 0
         || request.timeout_millis == 0
@@ -120,7 +127,9 @@ pub async fn observe(
     {
         return Err(LinuxInspectionError::InvalidRequest);
     }
-    let deadline = Instant::now()
+    let deadline = ctx
+        .clock()
+        .now()
         .checked_add(Duration::from_millis(request.timeout_millis))
         .ok_or(LinuxInspectionError::InvalidRequest)?;
     let display =
@@ -132,15 +141,18 @@ pub async fn observe(
                 .map_err(LinuxInspectionError::Setup)
         },
         async {
-            Timer::at(deadline).await;
+            sleep_until(deadline, ctx).await;
             Err(LinuxInspectionError::TimedOut {
                 detail: "The accessibility service did not connect".into(),
             })
         },
     )
     .await?;
+    if !request.steps.is_empty() {
+        perform_steps(display, &accessibility, pid, request, timing, deadline, ctx).await?;
+    }
     let mut detail = String::from("The process has no visible window");
-    while Instant::now() < deadline {
+    while ctx.clock().now() < deadline {
         let result = futures_lite::future::race(
             async {
                 Some(
@@ -155,7 +167,7 @@ pub async fn observe(
                 )
             },
             async {
-                Timer::at(deadline).await;
+                sleep_until(deadline, ctx).await;
                 None
             },
         )
@@ -165,12 +177,102 @@ pub async fn observe(
             Some(Err(error)) => detail = error.to_string(),
             None => return Err(LinuxInspectionError::TimedOut { detail }),
         }
-        let next_poll = Instant::now()
+        let next_poll = ctx
+            .clock()
+            .now()
             .checked_add(timing.poll_interval)
             .unwrap_or(deadline);
-        Timer::at(next_poll.min(deadline)).await;
+        sleep_until(next_poll.min(deadline), ctx).await;
     }
     Err(LinuxInspectionError::TimedOut { detail })
+}
+
+async fn perform_steps(
+    display: Display,
+    accessibility: &Accessibility,
+    pid: u32,
+    request: &WindowRequest,
+    timing: LinuxInspectionTiming,
+    deadline: Instant,
+    ctx: &Ctx,
+) -> Result<(), LinuxInspectionError> {
+    loop {
+        let windows = display
+            .windows(pid, timing.display_command)
+            .await
+            .map_err(|error| LinuxInspectionError::Setup(error.into()))?;
+        let mut matching = windows
+            .into_iter()
+            .filter(|window| window.id != 0 && request.window.is_none_or(|id| window.id == id));
+        if let Some(window) = matching.next() {
+            if matching.next().is_some() {
+                return Err(LinuxInspectionError::TimedOut {
+                    detail: format!("Process {pid} has more than one matching native window"),
+                });
+            }
+            let target = accessibility
+                .window(pid, &window.title)
+                .await
+                .map_err(LinuxInspectionError::Setup)?;
+            if let Some(target) = target {
+                display
+                    .focus(window.id, timing.display_command)
+                    .await
+                    .map_err(|error| LinuxInspectionError::Setup(error.into()))?;
+                let mut ready = true;
+                let origin = window.origin();
+                for step in &request.steps {
+                    match step {
+                        WindowStep::Press { id } => {
+                            let bounds = accessibility
+                                .element_window_bounds(&target, id)
+                                .await
+                                .map_err(LinuxInspectionError::Setup)?;
+                            match bounds {
+                                Some(bounds) => match display {
+                                    Display::X11 => display
+                                        .click(
+                                            window.id,
+                                            origin,
+                                            bounds.x + bounds.width / 2.0,
+                                            bounds.y + bounds.height / 2.0,
+                                            timing.display_command,
+                                        )
+                                        .await
+                                        .map_err(|error| {
+                                            LinuxInspectionError::Setup(error.into())
+                                        })?,
+                                    Display::Sway => accessibility
+                                        .activate_element(&target, id)
+                                        .await
+                                        .map_err(LinuxInspectionError::Setup)?,
+                                },
+                                None => {
+                                    ready = false;
+                                    break;
+                                }
+                            }
+                        }
+                        WindowStep::TypeText { text } => display
+                            .type_text(text, timing.display_command)
+                            .await
+                            .map_err(|error| LinuxInspectionError::Setup(error.into()))?,
+                    }
+                    sleep_for(Duration::from_millis(120), ctx).await;
+                }
+                if ready {
+                    sleep_for(Duration::from_millis(250), ctx).await;
+                    return Ok(());
+                }
+            }
+        }
+        if ctx.clock().now() >= deadline {
+            return Err(LinuxInspectionError::TimedOut {
+                detail: "The input target did not appear".into(),
+            });
+        }
+        sleep_for(Duration::from_millis(50), ctx).await;
+    }
 }
 
 async fn observe_once(
@@ -209,7 +311,9 @@ async fn observe_once(
     for selector in &request.required {
         let observed = found.get(&(selector.id.clone(), selector.role));
         let Some(observed) = observed.filter(|element| {
-            !element.text.is_empty() && (!selector.require_bounds || element.bounds.is_some())
+            let text_ok = !element.text.is_empty()
+                || matches!(selector.role, ElementRole::TextField | ElementRole::Button);
+            text_ok && (!selector.require_bounds || element.bounds.is_some())
         }) else {
             return Err(format!(
                 "Window {} does not expose usable {:?}: {found:?}",
@@ -232,7 +336,11 @@ async fn observe_once(
         }
     }
 
-    if request.capture.is_some() || !request.pixels.is_empty() {
+    let border_requested = request
+        .required
+        .iter()
+        .any(|selector| selector.border.is_some());
+    if request.capture.is_some() || !request.pixels.is_empty() || border_requested {
         if !window.focused {
             return Err(
                 format!("Window {} is not in the foreground for capture", window.id).into(),
@@ -257,6 +365,9 @@ async fn observe_once(
                 .into());
             }
         }
+        if border_requested {
+            sample_borders(request, &mut elements, &pixels)?;
+        }
         if let Some(path) = &request.capture {
             let path = path.clone();
             blocking::unblock(move || std::fs::write(path, png)).await?;
@@ -267,4 +378,59 @@ async fn observe_once(
         window: window.id,
         elements,
     })
+}
+
+/// Sample the left border of each requested element in the window capture.
+fn sample_borders(
+    request: &WindowRequest,
+    elements: &mut std::collections::BTreeMap<String, ElementObservation>,
+    pixels: &image::RgbImage,
+) -> Result<(), BoxError> {
+    for selector in &request.required {
+        let Some(sample) = &selector.border else {
+            continue;
+        };
+        let element = elements
+            .get_mut(&selector.id)
+            .ok_or_else(|| format!("The requested element {:?} is missing", selector.id))?;
+        let bounds = element
+            .bounds
+            .ok_or_else(|| format!("The requested element {:?} has no bounds", selector.id))?;
+        let y = coordinate(bounds.y + bounds.height / 2.0);
+        let mut actual = None;
+        for offset in [1.0, 2.0, 3.0] {
+            let x = coordinate(bounds.x + offset);
+            if x >= pixels.width() || y >= pixels.height() {
+                continue;
+            }
+            let color = pixels.get_pixel(x, y).0;
+            actual = Some(color);
+            if sample.colors.iter().any(|rgb| {
+                color
+                    .iter()
+                    .zip(rgb)
+                    .all(|(actual, expected)| actual.abs_diff(*expected) <= sample.tolerance)
+            }) {
+                element.border = Some(color);
+                break;
+            }
+        }
+        if element.border.is_none() {
+            return Err(format!(
+                "The element {:?} does not show the requested border: {actual:?}",
+                selector.id
+            )
+            .into());
+        }
+    }
+    Ok(())
+}
+
+/// Convert a logical coordinate to a nonnegative pixel index.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "The value is clamped to the unsigned integer range before conversion"
+)]
+fn coordinate(value: f64) -> u32 {
+    value.round().clamp(0.0, f64::from(u32::MAX)) as u32
 }

@@ -3,7 +3,7 @@
 use super::DesktopNode;
 use foundation_theme::NativeUtilities;
 use foundation_ui_wire::{Alignment, LengthT, LengthUnit};
-use gpui::{px, relative, Length, Pixels, Rgba, Styled};
+use gpui::{px, relative, DefiniteLength, Length, Pixels, Rgba, Styled};
 
 pub(super) fn apply<E: Styled>(
     mut element: E,
@@ -24,6 +24,13 @@ pub(super) fn apply<E: Styled>(
         Some(Alignment::Stretch) => element.items_stretch(),
         _ => element,
     };
+    if let Some(spacing) = node.spacing() {
+        let spacing: DefiniteLength = match spacing.unit {
+            LengthUnit::Percent => relative(spacing.value / 100.0).into(),
+            _ => px(spacing.value).into(),
+        };
+        element = element.gap(spacing);
+    }
 
     for class in node.classes().split_whitespace() {
         for (&property, values) in utilities.get(class).into_iter().flatten() {
@@ -37,6 +44,11 @@ pub(super) fn apply<E: Styled>(
                 "color" => {
                     if let Ok(color) = Rgba::try_from(value) {
                         element = element.text_color(color);
+                    }
+                }
+                "border-color" => {
+                    if let Ok(color) = Rgba::try_from(value) {
+                        element = element.border_color(color);
                     }
                 }
                 "padding" | "border-radius" | "font-size" | "line-height" => {

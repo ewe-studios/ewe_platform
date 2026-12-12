@@ -171,8 +171,13 @@ fn linux_default_gateway_can_supply_a_public_address() {
     let ctx = Ctx::host();
     let env = foundation_core::env::system(&ctx).expect("native clock and timer");
     let files = NativeFs::for_host("/").expect("native route access");
-    let adapter =
-        linux_router_wan_discovery(&ctx, files, env.timer(), Duration::from_secs(2), 32 * 1024);
+    let adapter = linux_router_wan_discovery(
+        &ctx,
+        files,
+        env.timer().expect("the Env timer is installed"),
+        Duration::from_secs(2),
+        32 * 1024,
+    );
     let address = block_on(adapter.discover(&SOURCE)).expect("gateway reports its IPv4 address");
     let fixture = Fixture::new([address], 0);
     assert!(block_on(reconcile(&fixture.ctx, &Manifest::from_toml(DNS).unwrap())).is_ok());

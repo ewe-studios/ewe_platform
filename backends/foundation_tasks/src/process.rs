@@ -1132,9 +1132,7 @@ fn host(
     label: &'static str,
     entry: impl FnOnce(TaskRunner) -> BoxFuture<'static, TaskResult>,
 ) -> TaskResult {
-    let ctx = Ctx::try_host().map_err(TaskError::operation)?;
-    foundation_core::env::install(&ctx, foundation_core::env::system)
-        .map_err(TaskError::operation)?;
+    let ctx = foundation_core::env::try_host().map_err(TaskError::operation)?;
     let env = TaskEnv::native(&ctx);
     let output = env.output.clone();
     ctx.store(env);

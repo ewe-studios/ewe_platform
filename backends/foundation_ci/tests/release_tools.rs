@@ -623,6 +623,20 @@ fn sandbox_catalog_task_verifies_preset_archives_before_replacement() {
     fs::write(&manifest, serde_json::to_vec(&changed).unwrap()).unwrap();
     assert!(!run().status.success());
     assert_eq!(fs::read(dir.join(CATALOG_FILE)).unwrap(), catalog);
+
+    // A version 6 catalog needs the agent preset on every supported target.
+    let mut incomplete = records.clone();
+    incomplete
+        .retain(|record| !matches!(record.artifacts, PresetArtifacts::CloudflareWorker { .. }));
+    fs::write(&manifest, serde_json::to_vec(&incomplete).unwrap()).unwrap();
+    let missing = run();
+    assert!(!missing.status.success());
+    let stderr = String::from_utf8_lossy(&missing.stderr);
+    assert!(
+        stderr.contains("CloudflareWorker") && stderr.contains("x86_64"),
+        "the generator must name the missing preset target and architecture: {stderr}"
+    );
+    assert_eq!(fs::read(dir.join(CATALOG_FILE)).unwrap(), catalog);
 }
 
 fn worker_preset_archive() -> Vec<u8> {

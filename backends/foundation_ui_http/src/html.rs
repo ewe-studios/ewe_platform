@@ -91,6 +91,19 @@ fn web_tree(node: &mut Html, tokens: &TokenTable) -> Result<(), ViewError> {
                     })
                     .ok_or_else(|| ViewError::Render(format!("Unknown event {event}")))?;
                 ActionRef::parse(&value).map_err(|e| ViewError::Render(e.to_string()))?;
+                // A text field reports every keyboard edit through the input event.
+                let web: &str = if event.eq_ignore_ascii_case("change")
+                    && matches!(
+                        kind,
+                        Some(
+                            foundation_ui_wire::NodeKind::TEXT_INPUT
+                                | foundation_ui_wire::NodeKind::SEARCH_INPUT
+                        )
+                    ) {
+                    "input"
+                } else {
+                    *web
+                };
                 attrs.push((format!("primal:on{web}").into(), value));
             } else if kind.is_some() && !matches!(name, "primal-id" | "key") {
                 let prop = property(local_id.unwrap_or_default(), name, &value, tokens)

@@ -11,7 +11,6 @@ use std::time::Duration as StdDuration;
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use chrono::{DateTime, Duration, Utc};
-use foundation_compact::rng::Rng;
 use foundation_context::Ctx;
 use foundation_netio::shared::client::{Cookie, SameSite};
 use hmac::{Hmac, KeyInit, Mac};
@@ -227,7 +226,12 @@ impl<S: CredentialStore> SessionManager<S> {
         ip_address: Option<&str>,
         user_agent: Option<&str>,
     ) -> Result<(Session, Vec<Cookie>), SessionError> {
-        let token = generate_token();
+        let entropy = self
+            .ctx
+            .require_env()
+            .map_err(|error| SessionError::Env(error.to_string()))?
+            .entropy();
+        let token = generate_token(entropy.as_ref())?;
         let now = wall_now_utc(&self.ctx);
         let expires_at = now + self.config.max_session_age;
         let session_id = session_key(&token);
@@ -622,10 +626,14 @@ fn user_index_key(user_id: &str, session_id: &str) -> String {
 }
 
 /// Generate a cryptographically random session token.
-fn generate_token() -> String {
+fn generate_token(
+    entropy: &dyn foundation_context::env::EntropySource,
+) -> Result<String, SessionError> {
     let mut bytes = [0u8; 32];
-    foundation_compact::rng::rng().fill_bytes(&mut bytes);
-    URL_SAFE_NO_PAD.encode(bytes)
+    entropy
+        .fill(&mut bytes)
+        .map_err(|error| SessionError::Env(error.to_string()))?;
+    Ok(URL_SAFE_NO_PAD.encode(bytes))
 }
 
 /// Session management errors.
@@ -638,6 +646,9 @@ pub enum SessionError {
     /// Invalid or malformed token.
     #[from(ignore)]
     InvalidToken,
+    /// The effect environment is missing or an entropy source failed.
+    #[from(ignore)]
+    Env(String),
     /// Session not found.
     #[from(ignore)]
     SessionNotFound,
@@ -656,6 +667,7 @@ impl core::fmt::Display for SessionError {
             SessionError::InvalidToken => write!(f, "Invalid session token"),
             SessionError::SessionNotFound => write!(f, "Session not found"),
             SessionError::Serialization(s) => write!(f, "Serialization error: {s}"),
+            SessionError::Env(s) => write!(f, "Effect environment error: {s}"),
         }
     }
 }

@@ -6,8 +6,6 @@ use std::ffi::CStr;
 use std::os::raw::{c_char, c_int};
 use std::time::Duration;
 
-use foundation_context::Ctx;
-
 use crate::ipc::{
     BytesMessage, EndpointReceiver, EndpointSender, Label, LabelOp, Message, Options, Selector,
 };
@@ -75,7 +73,7 @@ pub unsafe extern "C" fn ipmb_join(
 
     // The C caller is a host entry point: it has no `Ctx`, so it builds the
     // host context here.
-    let ctx = Ctx::host();
+    let ctx = foundation_core::env::host();
     match crate::ipc::join::<BytesMessage, BytesMessage>(opts, timeout, ctx) {
         Ok((sender, receiver)) => {
             *out_sender = Box::into_raw(Box::new(ipmb_Sender {

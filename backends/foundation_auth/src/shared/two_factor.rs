@@ -5,8 +5,8 @@
 //! WHAT: `TOTPSecret` for TOTP generation/verification, backup code support.
 //! HOW: HMAC (SHA-1 by default, SHA-256 optional) with time steps. Synchronous — CPU-bound crypto ops.
 
-use foundation_compact::rng::Rng;
 use foundation_compact::time;
+use foundation_context::env::{EntropySource, EnvError};
 use foundation_context::Ctx;
 use hmac::{Hmac, KeyInit, Mac};
 use serde::{Deserialize, Serialize};
@@ -51,17 +51,22 @@ pub struct TOTPSecret {
 impl TOTPSecret {
     /// Generate a new random TOTP secret.
     ///
-    /// Uses 32 bytes of randomness (256-bit).
-    #[must_use]
-    pub fn generate() -> Self {
+    /// Uses 32 bytes of randomness (256-bit) from `entropy`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the entropy source.
+    pub fn generate(entropy: &dyn EntropySource) -> Result<Self, EnvError> {
         let mut secret = vec![0u8; 32];
-        foundation_compact::rng::rng().fill_bytes(&mut secret);
-        Self {
+        entropy
+            .fill(&mut secret)
+            .map_err(|error| EnvError::source(&error))?;
+        Ok(Self {
             secret: Zeroizing::new(secret),
             period: 30,
             digits: 6,
             algorithm: TotpAlgorithm::default(),
-        }
+        })
     }
 
     /// Use this hash (default: SHA-1, the RFC 6238 default).
@@ -295,28 +300,37 @@ impl BackupCodeSet {
     ///
     /// Returns the plaintext codes (to show to user once) and the `BackupCodeSet`
     /// for storage.
-    #[must_use]
-    pub fn generate(count: usize, length: usize) -> (Vec<String>, Self) {
-        let codes: Vec<String> = (0..count)
-            .map(|_| {
-                let mut bytes = vec![0u8; length];
-                foundation_compact::rng::rng().fill_bytes(&mut bytes);
-                // Use hex for easy transcription
-                bytes
-                    .iter()
-                    .fold(String::with_capacity(length * 2), |mut acc, b| {
-                        use std::fmt::Write;
-                        write!(acc, "{b:02x}").unwrap();
-                        acc
-                    })
-            })
-            .collect();
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the entropy source.
+    pub fn generate(
+        count: usize,
+        length: usize,
+        entropy: &dyn EntropySource,
+    ) -> Result<(Vec<String>, Self), EnvError> {
+        let mut codes = Vec::with_capacity(count);
+        for _ in 0..count {
+            let mut bytes = vec![0u8; length];
+            entropy
+                .fill(&mut bytes)
+                .map_err(|error| EnvError::source(&error))?;
+            // Use hex for easy transcription.
+            let code = bytes
+                .iter()
+                .fold(String::with_capacity(length * 2), |mut acc, b| {
+                    use std::fmt::Write;
+                    write!(acc, "{b:02x}").unwrap();
+                    acc
+                });
+            codes.push(code);
+        }
 
         let stored = Self {
             codes: codes.clone(),
         };
 
-        (codes, stored)
+        Ok((codes, stored))
     }
 
     /// Validate and consume a backup code (single-use).

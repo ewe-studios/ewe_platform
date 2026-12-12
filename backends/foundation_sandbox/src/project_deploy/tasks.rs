@@ -33,8 +33,8 @@ pub use foundation_tasks::{TaskError, TaskSet};
 use super::{
     CloudflarePresetDeployment, CloudflareRegistryCredentials, CloudflareRegistryProvider,
     DeploymentCredentials, DeploymentDefinition, DeploymentKey, DeploymentRecord,
-    DeploymentRegistry, DeploymentUpdate, DurableObjectLocationHint, FileRegistry,
-    ProjectDeploymentError, ProjectDeploymentService,
+    DeploymentRegistry, DeploymentUpdate, DeploymentVerification, DurableObjectLocationHint,
+    FileRegistry, ProjectDeploymentError, ProjectDeploymentService,
 };
 use crate::shared::host::{HostConfig as SandboxHostConfig, SandboxHost};
 use crate::shared::ids::SandboxId;
@@ -193,6 +193,15 @@ impl PresetForm {
         match self {
             Self::Worker => PresetTarget::CloudflareWorker,
             Self::Container => PresetTarget::CloudflareContainer,
+        }
+    }
+}
+
+impl From<PresetForm> for DeploymentVerification {
+    fn from(form: PresetForm) -> Self {
+        match form {
+            PresetForm::Worker => Self::PresetWorker,
+            PresetForm::Container => Self::SandboxControlPlane,
         }
     }
 }
@@ -412,6 +421,7 @@ struct CloudflareProjectAuthority<'a> {
     http: foundation_netio::DynNetClient,
     limits: SandboxLimits,
     credentials: &'a TaskCredentials,
+    verification: DeploymentVerification,
 }
 
 #[async_trait]
@@ -428,7 +438,8 @@ impl ProjectDeploymentAuthority for CloudflareProjectAuthority<'_> {
             self.engine.clone(),
             self.http.clone(),
             self.limits.clone(),
-        );
+        )
+        .with_verification(self.verification);
         if let Some(bundle) = bundle {
             provider = provider.with_prepared_worker(bundle);
         }
@@ -628,6 +639,7 @@ where
             http,
             limits: limits.clone(),
             credentials: &credentials,
+            verification: args.preset_form.into(),
         };
         let record = deploy_preset(
             task.context(),

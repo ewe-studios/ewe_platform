@@ -50,7 +50,7 @@ fn fresh_ctx() -> (KeychainContext, TempDir) {
     let db_for_schema = Arc::clone(&db);
     drive(async move { apply_schema(db_for_schema.as_ref()).await }).expect("apply schema");
     (
-        KeychainContext::new(db, foundation_context::Ctx::host()),
+        KeychainContext::new(db, test_ctx()),
         dir,
     )
 }
@@ -123,4 +123,10 @@ fn sync_returns_profile_folders_and_ciphers() {
     assert!(snapshot.sends.is_empty());
     assert_eq!(snapshot.collections, [] as [serde_json::value::Value; 0]);
     assert!(snapshot.domains.is_some());
+}
+
+fn test_ctx() -> foundation_context::Ctx {
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
 }

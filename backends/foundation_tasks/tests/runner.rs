@@ -112,6 +112,7 @@ fn host_dispatch_installs_the_timer() {
                 let deadline = ctx.context().clock().now() + std::time::Duration::from_millis(1);
                 services
                     .timer()
+                    .expect("the host installs the Env timer")
                     .sleep_until(ctx.context().clone(), deadline)
                     .await;
                 Ok(())

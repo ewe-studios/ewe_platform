@@ -161,9 +161,12 @@ impl SessionService<CredentialStorage> {
         config: crate::shared::session::SessionConfig,
         ctx: Ctx,
     ) -> Result<Self, SessionServiceError> {
-        use foundation_compact::rng::Rng;
         let mut key = [0u8; 32];
-        foundation_compact::rng::rng().fill_bytes(&mut key);
+        ctx.require_env()
+            .map_err(|error| SessionError::Env(error.to_string()))?
+            .entropy()
+            .fill(&mut key)
+            .map_err(|error| SessionError::Env(error.to_string()))?;
         let mgr = SessionManager::new(CredentialStorage::memory(), config, &key, ctx)?;
         Ok(Self::new(Arc::new(mgr)))
     }

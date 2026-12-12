@@ -12,6 +12,7 @@ use foundation_context::env::{
     CounterSource, EntropySource, Env, EnvError, IdSource, OsEntropy, Scru128Source, SeededEntropy,
     Timer, TimerFuture,
 };
+use foundation_context::MinimumElement;
 use foundation_context::{Clock, Ctx, MonotonicClock};
 
 /// Compile-time assertion that a type is `Send + Sync`.
@@ -146,7 +147,7 @@ fn seeded_ids_repeat() {
 
 #[test]
 fn missing_env_is_typed() {
-    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    let ctx = Ctx::incomplete_for_test(Arc::new(MonotonicClock::new()), MinimumElement::Config);
     let error = ctx.require_env().expect_err("the context holds no Env");
     assert_eq!(error, EnvError::Missing);
     assert!(
@@ -216,4 +217,22 @@ fn env_debug_does_not_expose_members() {
         Arc::new(CounterSource::new(1)),
     );
     assert_eq!(format!("{env:?}"), "Env { .. }");
+}
+
+#[test]
+fn default_contexts_install_the_effects() {
+    let fixed = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    let env = fixed.require_env().expect("Ctx::fixed installs an Env");
+    let _ = env.entropy();
+    let _ = env.ids();
+    assert!(env.timer().is_none(), "the bare bundle has no timer");
+
+    let host = Ctx::host();
+    let env = host.require_env().expect("Ctx::host installs an Env");
+    let _ = env.entropy();
+    let _ = env.ids();
+    assert!(env.timer().is_none(), "the bare bundle has no timer");
+
+    let empty = fixed.with_empty_map();
+    assert!(empty.env().is_some(), "with_empty_map keeps the Env");
 }
