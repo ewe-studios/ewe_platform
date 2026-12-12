@@ -35,7 +35,7 @@ The scenario parity check runs every host without a filter.
 
 ### Linux desktop evidence
 
-The Dark Tower checkout is `feature/greeting-acceptance` at commit `c10e3f9be` plus the working changes.
+The Dark Tower checkout is `feature/greeting-acceptance` at commit `8f1385276`.
 The tooling used the checkout target and the normal Cargo home.
 
 | Session | Command | Result |

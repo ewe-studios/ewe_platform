@@ -122,7 +122,10 @@ impl GreetingProtocol for AndroidGreetingDriver {
         if let Err(error) = screen
             .launch_component(
                 &format!("{PACKAGE}/{ACTIVITY}"),
-                &[("server", &endpoint), ("actions", "greeting_form")],
+                &[
+                    ("server", endpoint.as_str()),
+                    ("actions", "greeting_form"),
+                ],
             )
             .await
         {
