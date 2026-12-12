@@ -73,6 +73,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 
 | Scope | Evidence | Next action |
 | --- | --- | --- |
+| [#1901](https://github.com/ewe-studios/ewe_platform/issues/1901) | Cargo gives a missing-feature error when the KMS test target excludes `secret`. Both native test targets compile with `secret` on Apple Silicon. | Review the remote fix. The compile check uses no cloud credentials. |
 | [#1119](https://github.com/ewe-studios/ewe_platform/issues/1119) | Feature 03 now matches the method names in the vendored Cloud Key Management Service (KMS) protocol and the official reference. | Verify the documentation commit. |
 | [#1582](https://github.com/ewe-studios/ewe_platform/issues/1582) | Live creation uses the `cryptoKeys` collection. Spec 92 records two new versions, successful encryption and decryption, and independent cleanup readback. | Review the issue for closure. |
 | [#1499](https://github.com/ewe-studios/ewe_platform/issues/1499), [#1592](https://github.com/ewe-studios/ewe_platform/issues/1592) | A Git checkout with automatic line ending conversion preserves all ten vendored protocol digests. The Git attribute disables text conversion for those files. | Run the protocol manifest test and review closure. |

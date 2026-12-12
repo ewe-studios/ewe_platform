@@ -275,13 +275,13 @@ required-features = ["secret"]
 [[test]]
 name = "keystore_tests"
 path = "tests/keystore/mod.rs"
-required-features = ["testing"]
+required-features = ["testing", "secret"]
 
 # Spec 83 feature 08: envelope encryption with a remote key management service.
 [[test]]
 name = "kms_tests"
 path = "tests/kms/mod.rs"
-required-features = ["testing"]
+required-features = ["testing", "secret"]
 
 # Spec 92 feature 00 T6: the WebCrypto sealer contract in a browser page.
 [[test]]
