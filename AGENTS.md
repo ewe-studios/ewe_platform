@@ -32,6 +32,7 @@ This mandatory project rule takes precedence over conflicting instructions in `.
 
 The working copy is `~/Dev/ewe_platform` on the internal solid-state disk (SSD).
 `/Volumes/MacMaster/Dev/ewe_platform` is a read-only backup; do not edit it or build in it.
+When `.claude/session` exists in the checkout, it names the absolute working-copy path; read it at session start.
 Each local worktree builds into its own target directory: `<worktree>/target`.
 That directory is a symlink to `~/Library/Caches/ewe-platform/targets/<worktree-name>` on the internal SSD.
 The worktree still owns its target, so `cargo metadata` reports the worktree path, not the cache path.
