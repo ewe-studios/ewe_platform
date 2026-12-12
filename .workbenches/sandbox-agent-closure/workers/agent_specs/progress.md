@@ -7,13 +7,14 @@ The tables use original issue titles from GitHub.
 
 ## Current work
 
-Nine Mac tests pass for #905 through #907. Review each result before closure.
-
 Apple Silicon installs signed firmware from an operator-only fixture.
-Repeat installation reuses the generation and Alpine boots. Update and repair verification continue.
+Repeat installation reuses the generation and Alpine boots.
+The installer selected a compatible older archive when the latest archive used an unsupported firmware format.
+A corrupted signature left the active runtime usable. Offline repair restored firmware and a fresh guest boot passed.
+The expanded interrupted download check continues.
 The branch contains the signed downloader and self-execution changes at `978046a77` and `6cbd2e4ec`.
 
-Nine Mac tests pass for #905 through #907. Review the evidence before closure. Verify hosted streams and access separation with two owners.
+Check enrollment and catalog tests for #905 through #907. Verify hosted streams and access separation with two owners.
 
 ## Evidence log
 
@@ -26,14 +27,13 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | Scope | Evidence | Next action |
 | --- | --- | --- |
 | [#905](https://github.com/ewe-studios/ewe_platform/issues/905) | The native enrollment code calls the seeded certificate request generator. The same-seed regression compares both request and key bytes. | Run the native configuration test before closure. |
-| [#906](https://github.com/ewe-studios/ewe_platform/issues/906) | The native bearer test enrolls and calls health without a client certificate. This test checks the accepted secret. | Verify rejection of an incorrect bearer secret on the same listener. |
+| [#906](https://github.com/ewe-studios/ewe_platform/issues/906) | The native bearer test enrolls and calls health without a client certificate. The signing rotation test rejects a bearer from an untrusted issuer on the same listener mode. | Run both existing native tests. |
 | [#907](https://github.com/ewe-studios/ewe_platform/issues/907) | The native catalog tests cover one load per model, lazy resolution, and preloading. | Add a test for a failed load and the reported failed state. |
 | [#1517](https://github.com/ewe-studios/ewe_platform/issues/1517) | The hosted Linux runner passed the unary JSON test at `9aee08fbe`. The fixture runs the local Worker path and checks status 200 before parsing. | Send this issue and the receipt to the coordinator for closure review. |
 | [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | The same runner passed the Create and Exec JSON stream test. The log shows neither test-specific skip. | Send this issue and the receipt to the coordinator for closure review. |
 
 [Hosted runner receipt](https://github.com/ewe-studios/ewe_platform/actions/runs/48936866223/job/150512265136).
 [Sandbox usage guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md).
-
 
 
 ### Agent enrollment and access
