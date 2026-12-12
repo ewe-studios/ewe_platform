@@ -153,3 +153,15 @@ Generic `SyncFs<A: AsyncVfsFileSystem>` bridges async→sync by running async ca
 
 ### ObservableFs as pure decorator
 `ObservableFs<F>` wraps any `VfsFileSystem` and emits audit events for ALL operations via `Broadcaster`. It does not add any I/O logic — every method delegates to the inner filesystem and emits a `VfsEvent` before/after. This makes it composable: `ObservableFs<OverlayFileSystem<NativeFs, LibsqlDelta>>`.
+
+## Bounded copy-up, 13 December 2026
+
+Copy-up moves a file from the read-only base into the writable layer.
+The original operation read the whole base file into one buffer.
+The replacement limits each request and publishes the copy after the last write.
+It removes the temporary file after a copy error. The next change removes a cancelled copy's temporary file.
+
+The large native-file test measures the process with a 143-mebibyte file.
+On macOS, the maximum resident set size decreased from 155,074,560 bytes to 5,111,808 bytes.
+The result covers the native base and directory-backed writable layer.
+BlobDelta also buffers full files in its own operations. Track that work in [issue 2141](https://github.com/ewe-studios/ewe_platform/issues/2141).

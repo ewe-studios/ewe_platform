@@ -402,7 +402,7 @@ uring = ["dep:io-uring", "foundation_reactor/uring"]
 ipc = ["dep:bincode", "dep:foundation_macros", "dep:serde_bytes", "dep:uuid"]
 
 # Virtual filesystem abstraction — core traits + in-memory impls + overlay
-vfs = ["dep:async-trait", "dep:foundation_errstacks", "dep:foundation_compact", "dep:foundation_vfs"]
+vfs = ["dep:async-trait", "dep:foundation_errstacks", "dep:foundation_compact", "dep:foundation_vfs", "dep:futures-util"]
 
 # VFS search — grep/find over any VfsFileSystem with CLI fallback cascade
 vfs-search = ["vfs", "dep:regex"]
