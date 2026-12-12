@@ -19,7 +19,7 @@ fn install_and_repair_a_packaged_runtime() {
         fs::create_dir_all(source.join(directory)).expect("stage package directories");
     }
     let package = Path::new(&package);
-    for member in ["SHA256SUMS", "bin/ewe_sandbox", "bin/agent-sandbox-krun"] {
+    for member in ["SHA256SUMS", "bin/ewe_sandbox"] {
         fs::copy(package.join(member), source.join(member)).expect("stage a package file");
     }
     for entry in fs::read_dir(package.join("lib/ewe-sandbox")).expect("read runtime libraries") {
@@ -85,7 +85,7 @@ fn install_and_repair_a_packaged_runtime() {
     let runtime = infra.join(&first).join("runtime");
     let doctor = success(&standalone, &home, &["doctor", "--driver", "libkrun"]);
     assert!(
-        doctor.contains(runtime.to_str().expect("runtime path is UTF-8")),
+        doctor.contains(standalone.to_str().expect("operator path is UTF-8")),
         "{doctor}"
     );
     boot(&standalone, &home);

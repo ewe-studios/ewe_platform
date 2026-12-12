@@ -1,45 +1,5 @@
 //! Install and resolve the private libkrun runtime.
 
-pub(crate) async fn use_packaged_runner(ctx: &Ctx) -> std::io::Result<()> {
-    let Some(location) = ctx.get::<RuntimeLocation>() else {
-        return Ok(());
-    };
-    let missing = || {
-        if option_env!("EWE_SANDBOX_FULL_LINUX_PACKAGE") == Some("1") {
-            Err(failure("the linked operator must run from its verified Linux package or install its private runtime"))
-        } else {
-            Ok(())
-        }
-    };
-    let Some(source) = &location.source else {
-        return missing();
-    };
-    let files = ctx
-        .get::<NativeFs>()
-        .ok_or_else(|| failure("the host filesystem is unavailable"))?;
-    let mut host = SandboxHost::from_ctx(ctx).map_err(failure)?;
-    let Some(digests) = runtime_manifest(
-        &files,
-        source,
-        host.config.artifact_limits.max_runtime_manifest_bytes,
-    )
-    .await?
-    else {
-        return missing();
-    };
-    check_path(&files, &location.executable, false).await?;
-    verify_files(&files, source, &digests).await?;
-    let config = std::sync::Arc::make_mut(&mut host.config);
-    if !location.runner_override {
-        config.krun_runner_path = Some(source.join(RUNNER));
-    }
-    if config.libkrun_path.is_none() && digests.contains_key(LIBRARY) {
-        config.libkrun_path = Some(source.join(LIBRARY));
-    }
-    ctx.store(host);
-    Ok(())
-}
-
 /// Root inside an unprivileged user namespace cannot modify host-owned files.
 #[cfg(target_os = "linux")]
 async fn is_host_root(
@@ -77,23 +37,22 @@ use std::{
 
 use crate::shared::host::{HostConfig, SandboxHost};
 
-const RUNNER: &str = "bin/agent-sandbox-krun";
 #[cfg(target_os = "linux")]
-const LIBRARY: &str = "lib/ewe-sandbox/libkrun.so.1";
+pub(crate) const LIBRARY: &str = "lib/ewe-sandbox/libkrun.so.1";
 #[cfg(target_os = "linux")]
 const FIRMWARE: &str = "lib/ewe-sandbox/libkrunfw.so.5";
 #[cfg(target_os = "macos")]
-const LIBRARY: &str = "lib/ewe-sandbox/libkrun.1.dylib";
+pub(crate) const LIBRARY: &str = "lib/ewe-sandbox/libkrun.1.dylib";
 #[cfg(target_os = "macos")]
 const FIRMWARE: &str = "lib/ewe-sandbox/libkrunfw.5.dylib";
 const MANIFEST: &str = "SHA256SUMS";
+#[cfg(feature = "installer-runtime")]
+const RELEASE_RECEIPT: &str = "operator-runtime.json";
 
 #[derive(Clone)]
 pub(crate) struct RuntimeLocation {
     infra: PathBuf,
     source: Option<PathBuf>,
-    executable: PathBuf,
-    runner_override: bool,
 }
 
 impl RuntimeLocation {
@@ -108,8 +67,6 @@ impl RuntimeLocation {
         Self {
             infra: root.join("infra"),
             source: source_root(executable),
-            executable: executable.to_path_buf(),
-            runner_override: env("EWE_SANDBOX_KRUN").is_some(),
         }
     }
 }
@@ -229,10 +186,7 @@ async fn runtime_manifest(
             .trim_start()
             .trim_start_matches('*')
             .trim_start_matches("./");
-        let Some(member) = [RUNNER, FIRMWARE, LIBRARY]
-            .into_iter()
-            .find(|file| *file == member)
-        else {
+        let Some(member) = [FIRMWARE, LIBRARY].into_iter().find(|file| *file == member) else {
             continue;
         };
         if digest.len() != 64
@@ -246,19 +200,20 @@ async fn runtime_manifest(
             )));
         }
     }
-    for required in [RUNNER, FIRMWARE] {
-        if !digests.contains_key(required) {
-            return Err(failure(format!(
-                "libkrun package manifest is missing {required}"
-            )));
-        }
+    if !digests.contains_key(FIRMWARE) {
+        return Err(failure(format!(
+            "libkrun package manifest is missing {FIRMWARE}"
+        )));
     }
     Ok(Some(digests))
 }
 
 /// The library source expected from a verified private runner.
 #[derive(Clone)]
-pub(crate) struct RuntimeLibrary(pub(crate) Option<PathBuf>);
+pub(crate) struct RuntimeLibrary {
+    pub(crate) library: Option<PathBuf>,
+    pub(crate) firmware: PathBuf,
+}
 
 /// Resolve one immutable generation so diagnosis and launch share the same paths.
 pub(crate) async fn use_private_runtime(ctx: &Ctx) -> std::io::Result<bool> {
@@ -282,25 +237,54 @@ pub(crate) async fn use_private_runtime(ctx: &Ctx) -> std::io::Result<bool> {
     check_path(&files, &runtime, true).await?;
     verify_files(&files, &runtime, &digests).await?;
     select_runtime(
+        ctx,
         std::sync::Arc::make_mut(&mut host.config),
         &runtime,
         &digests,
     );
-    ctx.store(RuntimeLibrary(host.config.libkrun_path.clone()));
     ctx.store(host);
     Ok(true)
 }
 
-fn select_runtime(config: &mut HostConfig, root: &Path, digests: &Digests) {
-    config.krun_runner_path = Some(root.join(RUNNER));
-    config.libkrun_path = digests.contains_key(LIBRARY).then(|| root.join(LIBRARY));
+fn select_runtime(ctx: &Ctx, config: &mut HostConfig, root: &Path, digests: &Digests) {
+    config.libkrun_path = config
+        .libkrun_path
+        .clone()
+        .or_else(|| digests.contains_key(LIBRARY).then(|| root.join(LIBRARY)));
+    ctx.store(RuntimeLibrary {
+        library: config.libkrun_path.clone(),
+        firmware: root.join(FIRMWARE),
+    });
 }
 
 async fn check_runtime_directories(files: &NativeFs, root: &Path) -> std::io::Result<()> {
-    for path in ["bin", "lib", "lib/ewe-sandbox"] {
+    for path in ["lib", "lib/ewe-sandbox"] {
         check_path(files, &root.join(path), true).await?;
     }
     Ok(())
+}
+
+#[cfg(feature = "installer-runtime")]
+async fn read_runtime_receipt(
+    files: &NativeFs,
+    root: &Path,
+    limit: usize,
+) -> std::io::Result<Option<crate::native::install::runtime_release::RuntimeReceipt>> {
+    let path = root.join(RELEASE_RECEIPT);
+    match files.inspect_path_async(path.clone()).await {
+        Ok(entry) if entry.len() <= limit as u64 => check_path(files, &path, false).await?,
+        Ok(_) => return Err(failure("the runtime receipt exceeds the size limit")),
+        Err(error) if not_found(&error) => return Ok(None),
+        Err(error) => return Err(failure(error)),
+    }
+    let data = files
+        .read_file_prefix_async(path, (limit as u64).saturating_add(1))
+        .await
+        .map_err(failure)?;
+    if data.len() > limit {
+        return Err(failure("the runtime receipt exceeds the size limit"));
+    }
+    serde_json::from_slice(&data).map(Some).map_err(failure)
 }
 
 #[cfg(feature = "installer-runtime")]
@@ -308,6 +292,7 @@ pub(crate) async fn install_private_runtime(
     ctx: &Ctx,
     host: &SandboxHost,
 ) -> Result<bool, Box<dyn std::error::Error + Send + Sync>> {
+    use crate::native::install::runtime_release::{RuntimeRelease, Selection};
     use crate::shared::driver::SandboxDriver;
     use foundation_context::env::EntropySourceExt as _;
 
@@ -344,16 +329,68 @@ pub(crate) async fn install_private_runtime(
         }
         None => None,
     };
+    let saved = match saved {
+        Some((root, digests)) if verify_files(&files, &root, &digests).await.is_ok() => {
+            Some((root, digests))
+        }
+        _ => None,
+    };
+    let retained_receipt = match &saved {
+        Some((root, _)) => read_runtime_receipt(&files, root, limit).await?,
+        None => None,
+    };
+
+    let nonce: [u8; 16] = ctx.require_env()?.entropy().fill_new()?;
+    let name = format!("{:032x}", u128::from_be_bytes(nonce));
+    let download_path = location.infra.join(format!(".download-{name}"));
+    let download = files
+        .create_staging_directory_async(download_path.clone(), 0o700)
+        .await?;
+    let download_files = files.with_staging_lifetime(&download);
+    let selected = RuntimeRelease::new(
+        ctx,
+        &download_files,
+        &host.config.artifact_limits,
+        &download_path,
+    )?
+    .latest(&host.config.cache_dir, retained_receipt.as_ref())
+    .await?;
+    let mut receipt = retained_receipt;
     let mut package = None;
-    if let Some(source) = &location.source {
-        if let Some(digests) = runtime_manifest(&files, source, limit).await? {
-            match verify_files(&files, source, &digests).await {
-                Ok(()) => package = Some((source.clone(), digests)),
-                Err(_)
-                    if saved
-                        .as_ref()
-                        .is_some_and(|(_, trusted)| *trusted == digests) => {}
-                Err(error) => return Err(error.into()),
+    let allow_sibling = match selected {
+        Selection::Downloaded(release) => {
+            let digests = runtime_manifest(&download_files, &release.directory, limit)
+                .await?
+                .ok_or_else(|| failure("the signed operator archive has no runtime checksums"))?;
+            verify_files(&download_files, &release.directory, &digests).await?;
+            package = Some((release.directory, digests));
+            receipt = Some(release.receipt);
+            false
+        }
+        Selection::Retained(released) => {
+            receipt = Some(released);
+            false
+        }
+        Selection::Unavailable => receipt.is_none(),
+        Selection::Offline(error) => {
+            if saved.is_none() && location.source.is_none() {
+                return Err(error);
+            }
+            tracing::warn!(%error, "the release endpoint is unavailable");
+            receipt.is_none()
+        }
+    };
+    if allow_sibling {
+        if let Some(source) = &location.source {
+            if let Some(digests) = runtime_manifest(&files, source, limit).await? {
+                match verify_files(&files, source, &digests).await {
+                    Ok(()) => package = Some((source.clone(), digests)),
+                    Err(_)
+                        if saved
+                            .as_ref()
+                            .is_some_and(|(_, trusted)| *trusted == digests) => {}
+                    Err(error) => return Err(error.into()),
+                }
             }
         }
     }
@@ -362,8 +399,10 @@ pub(crate) async fn install_private_runtime(
     };
     if let (Some(previous), Some((repair, saved_digests))) = (&previous, &saved) {
         let runtime = previous.join("runtime");
+        let old_receipt = read_runtime_receipt(&files, repair, limit).await?;
         if saved_digests == digests
-            && verify_files(&files, repair, digests).await.is_ok()
+            && old_receipt.as_ref().map(|receipt| &receipt.archive_sha256)
+                == receipt.as_ref().map(|receipt| &receipt.archive_sha256)
             && verify_files(&files, &runtime, digests).await.is_ok()
         {
             return Ok(true);
@@ -372,8 +411,6 @@ pub(crate) async fn install_private_runtime(
     check_runtime_directories(&files, source).await?;
     verify_files(&files, source, digests).await?;
 
-    let nonce: [u8; 16] = ctx.require_env()?.entropy().fill_new()?;
-    let name = format!("{:032x}", u128::from_be_bytes(nonce));
     let staging_path = location.infra.join(format!(".stage-{name}"));
     let staging = files
         .create_staging_directory_async(staging_path.clone(), 0o700)
@@ -385,9 +422,8 @@ pub(crate) async fn install_private_runtime(
             scoped_files
                 .clone_path_async(source.join(member), target.join(member))
                 .await?;
-            let mode = if *member == RUNNER { 0o700 } else { 0o600 };
             scoped_files
-                .set_path_mode_async(target.join(member), mode)
+                .set_path_mode_async(target.join(member), 0o600)
                 .await?;
         }
         verify_files(&scoped_files, &target, digests).await?;
@@ -406,15 +442,23 @@ pub(crate) async fn install_private_runtime(
         .set_path_mode_async(staging_path.join("repair").join(MANIFEST), 0o600)
         .await?;
 
+    if let Some(receipt) = &receipt {
+        let path = staging_path.join("repair").join(RELEASE_RECEIPT);
+        scoped_files
+            .write_path_async(path.clone(), serde_json::to_vec(receipt)?)
+            .await?;
+        scoped_files.set_path_mode_async(path, 0o600).await?;
+    }
+
+    let staged_context = ctx.fork();
     let mut staged_host = host.clone();
     select_runtime(
+        &staged_context,
         std::sync::Arc::make_mut(&mut staged_host.config),
         &staging_path.join("runtime"),
         digests,
     );
-    let staged_context = ctx.fork();
     staged_context.store(scoped_files.clone());
-    staged_context.store(RuntimeLibrary(staged_host.config.libkrun_path.clone()));
     staged_context.store(staged_host);
     let report = crate::native::libkrun::LibkrunDriver::new()
         .probe(staged_context)
@@ -462,20 +506,6 @@ async fn verify_files(files: &NativeFs, root: &Path, digests: &Digests) -> std::
     for (member, digest) in digests {
         let path = root.join(member);
         check_path(files, &path, false).await?;
-        if *member == RUNNER
-            && files
-                .inspect_path_async(path.clone())
-                .await
-                .map_err(failure)?
-                .mode()
-                & 0o100
-                == 0
-        {
-            return Err(failure(format!(
-                "libkrun runner is not executable at {}",
-                path.display()
-            )));
-        }
         let actual = crate::native::driver_files::sha256_file(files, &path)
             .await
             .map_err(failure)?;

@@ -90,11 +90,11 @@ fn managed_paths_and_pins_follow_the_guest_processor() {
     assert_eq!(managed_firecracker(&base), base.join("tools/firecracker"));
     assert_eq!(
         managed_guest(&base, GuestArch::Aarch64),
-        base.join("tools/guest/aarch64/agent_sandbox"),
+        base.join("tools/guest/aarch64/ewe_sandbox_slave"),
     );
     assert_eq!(
         managed_guest(&base, GuestArch::X86_64),
-        base.join("tools/guest/x86_64/agent_sandbox"),
+        base.join("tools/guest/x86_64/ewe_sandbox_slave"),
     );
     let arm = firecracker_release(GuestArch::Aarch64);
     let x86 = firecracker_release(GuestArch::X86_64);

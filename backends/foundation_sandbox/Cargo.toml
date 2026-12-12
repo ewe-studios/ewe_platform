@@ -58,6 +58,7 @@ clap = { workspace = true, optional = true }
 foundation_logging = { workspace = true, optional = true }
 tracing-subscriber = { workspace = true }
 foundation_tasks = { workspace = true, optional = true }
+ml-dsa = { version = "0.1.3", optional = true, default-features = false, features = ["alloc", "pkcs8"] }
 foundation_deployment_cloudflare = { path = "../cloudflare/deployment", version = "0.2.5", default-features = false, features = ["cloudflare"], optional = true }
 foundation_cloudflare_zones = { workspace = true, optional = true }
 # The control plane runs its tasks and its watchers on the shared thread pool.
@@ -239,7 +240,7 @@ deploy-cloudflare = ["control", "dep:foundation_deployment_cloudflare", "docker"
 # The execution host installer. The Linux guest build leaves this feature off.
 installer = ["cli", "installer-runtime", "libkrun-runner"]
 # Typed installer operation for native embedders.
-installer-runtime = ["control", "artifacts-remote", "libkrun", "dep:foundation_tasks"]
+installer-runtime = ["control", "artifacts-remote", "libkrun", "dep:foundation_tasks", "dep:ml-dsa", "dep:toml"]
 # The image importer (feature 13): the Docker source, the tar source and the
 # Alpine source. It needs the image store (`control`), the Alpine archive
 # (`artifacts`) and the Docker Engine client (`docker`). The store itself stays

@@ -522,6 +522,10 @@ pub struct ArtifactLimits {
     /// The release installer uses the same one mebibyte limit.
     #[serde(default = "default_runtime_manifest_limit")]
     pub max_runtime_manifest_bytes: usize,
+    /// The most bytes in one page of the release index.
+    /// The release bootstrap uses the same sixteen mebibyte limit.
+    #[serde(default = "default_runtime_index_limit")]
+    pub max_runtime_index_bytes: usize,
     /// The largest body that one download writes.
     ///
     /// Default 1 GiB. The largest pinned artifact is the Firecracker kernel at
@@ -568,6 +572,10 @@ pub struct ArtifactLimits {
     pub progress_interval: Duration,
 }
 
+fn default_runtime_index_limit() -> usize {
+    16 * 1024 * 1024
+}
+
 fn default_runtime_manifest_limit() -> usize {
     1024 * 1024
 }
@@ -580,6 +588,7 @@ impl Default for ArtifactLimits {
     fn default() -> Self {
         Self {
             max_runtime_manifest_bytes: default_runtime_manifest_limit(),
+            max_runtime_index_bytes: default_runtime_index_limit(),
             max_download_bytes: 1024 * 1024 * 1024,
             max_unpacked_bytes: 4 * 1024 * 1024 * 1024,
             max_entries: 1_000_000,
@@ -597,6 +606,13 @@ impl ArtifactLimits {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Replaces [`Self::max_runtime_index_bytes`].
+    #[must_use]
+    pub fn with_max_runtime_index_bytes(mut self, value: usize) -> Self {
+        self.max_runtime_index_bytes = value;
+        self
     }
 
     /// Replaces [`Self::max_runtime_manifest_bytes`].
@@ -666,6 +682,7 @@ impl ArtifactLimits {
     #[must_use]
     pub fn all_positive(&self) -> bool {
         self.max_runtime_manifest_bytes > 0
+            && self.max_runtime_index_bytes > 0
             && self.max_download_bytes > 0
             && self.max_unpacked_bytes > 0
             && self.max_entries > 0

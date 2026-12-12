@@ -909,7 +909,7 @@ impl HostConfig {
     /// |---|---|
     /// | `state_dir` | `EWE_SANDBOX_STATE_DIR`; existing state; `config/ewe_sandbox/state` under the home directory |
     /// | `cache_dir` | `EWE_SANDBOX_CACHE_DIR`; existing cache; `config/ewe_sandbox/cache` under the home directory |
-    /// | `slave_path` | `EWE_SANDBOX_SLAVE`; managed guest; `<exe_dir>/agent_sandbox-<guest_arch>` |
+    /// | `slave_path` | `EWE_SANDBOX_SLAVE`; managed guest; legacy guest; `<exe_dir>/agent_sandbox-<guest_arch>` |
     /// | `firecracker_path` | `EWE_FIRECRACKER`; managed runtime; `firecracker` on `PATH` |
     /// | `krun_runner_path` | `EWE_SANDBOX_KRUN`; `<exe_dir>/agent_sandbox` |
     /// | `libkrun_path` | `EWE_LIBKRUN`; none |
@@ -927,6 +927,7 @@ impl HostConfig {
         let slave_path = env("EWE_SANDBOX_SLAVE")
             .map(PathBuf::from)
             .or_else(|| existing_program(fs, managed_guest.clone()))
+            .or_else(|| existing_program(fs, managed_guest.with_file_name("agent_sandbox")))
             .or_else(|| sibling_program(fs, exe_dir, &format!("agent_sandbox-{}", arch.as_str())))
             .unwrap_or(managed_guest);
         let firecracker_path = env("EWE_FIRECRACKER")

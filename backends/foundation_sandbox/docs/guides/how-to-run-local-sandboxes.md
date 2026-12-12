@@ -52,9 +52,9 @@ The driver reports `firecracker: ok`. The guest prints the exact line and stops.
 
 ## libkrun on Linux and Apple Silicon macOS
 
-On the execution host, use a verified operator package that includes the private libkrun runner.
-Use a preview with the private runtime installer. Linux requires read and write access to `/dev/kvm`.
-Apple Silicon macOS requires the signed package and hardware virtualization support.
+On the execution host, start with the verified `ewe_sandbox` operator and access to signed releases.
+Use a preview with the private firmware installer. Linux needs read and write access to `/dev/kvm`.
+Apple Silicon macOS needs the signed operator and hardware virtualization support.
 
 ```sh
 ewe_sandbox install
@@ -62,24 +62,21 @@ ewe_sandbox doctor --driver libkrun
 ewe_sandbox run --driver libkrun --image ewe/alpine:3.22.8 -- /bin/echo ready
 ```
 
-The installer reports that it verified the private libkrun runtime.
+Install selects the latest compatible signed operator archive for the host.
+It verifies the archive and installs its firmware and any required libraries under `~/.config/ewe_sandbox/infra/`.
 On Linux, plain install also prepares Firecracker.
-The diagnosis reports a runner under `~/.config/ewe_sandbox/infra/`.
+Diagnosis shows the current operator as the executable. It reports static libkrun when the operator includes it.
 The guest prints `ready` and stops when the command ends.
 
-If diagnosis reports a missing or damaged runtime file, run `ewe_sandbox install --driver libkrun` and repeat diagnosis.
-The installer keeps a verified repair copy and activates a complete replacement after it checks the staged runner.
-Existing sandbox data and named host settings stay in their existing locations.
-The one-shot guest stops itself. To remove the infrastructure from a disposable account, first stop all its libkrun guests.
+If diagnosis reports a missing private file, run `ewe_sandbox install --driver libkrun` and repeat diagnosis.
+Install uses the verified repair copy when the release endpoint is unavailable.
+It checks the staged runtime before it activates the replacement.
+To remove the infrastructure from a disposable account, first stop all its libkrun guests.
 Remove only that account's `infra` directory.
 
-Dark Tower Linux passed these steps with a preview operator and the verified v0.0.9 runtime.
-Both runner processes had an empty environment. The kernel trace showed that firmware loaded from the private directory.
-The same guest booted after moving the extracted package and after repairing a missing firmware file.
-A second run used the statically linked libkrun runner. The private package needed only the runner and its firmware.
-Plain install reused the verified runtime. After the package moved, repair restored the missing firmware and the guest booted.
-
-The [packaged runtime check](../../tests/install/private_runtime.rs) repeats install, diagnosis, boot, and repair in a disposable home.
+The [signed download check](../../tests/install/private_runtime_download.py) starts with only the operator in a disposable home.
+It serves prebuilt runtime data from a signed loopback fixture and checks compatibility, reuse, rollback, repair, and boot.
+The [local package check](../../tests/install/private_runtime.rs) verifies an existing package and repairs its runtime after relocation.
 For a root directory or a custom kernel, see [Run guests with a selected kernel](how-to-run-guests-with-a-selected-kernel.md).
 
 ## Named host processes on Linux
