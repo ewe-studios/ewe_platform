@@ -1705,6 +1705,14 @@ The execution stream reports the existing typed timeout error when the guest sto
 Linux Arm64 passes all 18 guest execution tests and all 18 host execution tests.
 [Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#guest-command-deadline)
 
+### Host timeout events under test load
+
+A guest timeout keeps the host stream's terminal signal exit. Waiting still returns `ExecTimeout`.
+The 19 host execution tests pass on Apple Silicon.
+The Linux Arm64 serial check reaches the end of the slave tests. Two separate source boundary checks fail.
+The scoped Linux Arm64 parallel run passes 386 tests. It excludes those two source boundary checks.
+[Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#host-timeout-events-and-linux-test-order)
+
 ### Sandboxfile cache eviction order
 
 Snapshots with the same timestamp leave the cache in key order.

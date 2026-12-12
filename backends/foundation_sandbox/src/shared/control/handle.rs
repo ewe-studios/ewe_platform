@@ -301,13 +301,7 @@ impl EventsState {
                             (None, Some(signal)) => ExitStatus::signal(signal),
                             (None, None) => ExitStatus::code(0),
                         };
-                        *self
-                            .shared
-                            .exit
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(status);
-                        self.done = true;
-                        (Some(Ok(ExecEvent::Exit(status))), self)
+                        self.exit_event(status)
                     }
                     ExecEventKind::Started { .. } => {
                         self.done = true;
@@ -315,11 +309,12 @@ impl EventsState {
                     }
                 }
             }
+            Some(Err(error)) if matches!(error.current_context(), SandboxError::ExecTimeout) => {
+                self.shared.timed_out.store(true, Ordering::SeqCst);
+                self.exit_event(ExitStatus::signal(9))
+            }
             Some(Err(error)) => {
                 self.done = true;
-                if matches!(error.current_context(), SandboxError::ExecTimeout) {
-                    self.shared.timed_out.store(true, Ordering::SeqCst);
-                }
                 // Keep the reported error; a bare `StreamLost` hid its cause.
                 (Some(Err(error)), self)
             }
@@ -328,6 +323,16 @@ impl EventsState {
                 (Some(Err(SandboxError::StreamLost.into())), self)
             }
         }
+    }
+
+    fn exit_event(mut self, status: ExitStatus) -> (Option<SandboxResult<ExecEvent>>, Self) {
+        *self
+            .shared
+            .exit
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(status);
+        self.done = true;
+        (Some(Ok(ExecEvent::Exit(status))), self)
     }
 }
 

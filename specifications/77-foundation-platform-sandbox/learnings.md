@@ -2805,6 +2805,10 @@ The guest sends the existing typed timeout error after it stops and reaps the pr
 The host can report the timeout before its own timer fires.
 The host timer still protects calls to an older guest.
 
+The host maps a guest timeout to a terminal signal exit and records that the deadline expires.
+This lets a build report its command exit and lets a direct wait report the typed timeout.
+A test waits for the gated terminal result before it checks that the host sends the signal.
+
 ### Sandboxfile cache timestamps
 
 Cache use records contain Unix milliseconds from the injected clock.

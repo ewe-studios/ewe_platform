@@ -248,14 +248,9 @@ fn command_timeout() {
     command.timeout = Some(Duration::from_secs(5));
     let exec = support::block_on(handle.exec(command)).expect("exec");
     clock.advance(Duration::from_secs(5));
-    let mut attempts = 0;
-    while slave.signals().is_empty() && attempts < 10_000 {
-        std::thread::yield_now();
-        attempts += 1;
-    }
-    assert_eq!(slave.signals(), vec![9]);
     let error = support::expect_error(support::block_on(exec.wait()), "timeout");
     assert!(matches!(error, SandboxError::ExecTimeout), "{error:?}");
+    assert_eq!(slave.signals(), vec![9]);
 }
 
 #[test]
@@ -558,4 +553,30 @@ fn a_later_exec_stream_error_keeps_its_cause() {
         matches!(error, SandboxError::Io { ref op, .. } if op == "exec stream"),
         "got {error:?}"
     );
+}
+
+#[test]
+fn guest_timeout_keeps_the_execution_exit_event() {
+    let _serial = support::serial();
+    let (ctx, _clock) = support::ctx(47);
+    let slave = Arc::new(ScriptedSlave::new());
+    slave.with_exec_stream_error(
+        vec![ExecEventMsg {
+            seq: 0,
+            event: started(),
+        }],
+        SandboxError::ExecTimeout,
+    );
+    let driver = Arc::new(SimDriver::new(support::driver_id()));
+    let (manager, _slave, _driver) = create(ctx, slave, driver);
+    let handle = support::block_on(manager.create(spec())).expect("create");
+    let mut execution = support::block_on(handle.exec(Command::new(["prog"]))).expect("exec");
+    let mut events = execution.events();
+    let event = support::block_on(async move { events.next().await }).expect("the terminal event");
+    assert!(matches!(event, Ok(ExecEvent::Exit(status)) if status.terminating_signal() == Some(9)));
+    assert!(execution.timed_out());
+    assert!(matches!(
+        support::expect_error(support::block_on(execution.wait()), "the command timed out"),
+        SandboxError::ExecTimeout
+    ));
 }

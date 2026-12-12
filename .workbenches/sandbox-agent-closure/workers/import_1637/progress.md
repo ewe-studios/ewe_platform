@@ -91,6 +91,16 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - The connected caller receives a terminal `ExecTimeout` error. The host keeps its timer for older guests.
 - All 18 guest execution tests and all 18 host execution tests pass on Linux Arm64. [Local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#set-a-command-deadline-from-rust)
 
+### Host timeout events and Linux test order
+
+- A guest timeout reaches the host as a typed error. The host event stream keeps the terminal signal exit and marks the handle timed out.
+- The old host event test fails before this compatibility repair. All 19 host execution tests pass on the Apple M5 afterward.
+- The full Linux Arm64 serial run passes the original #867 stall point and completes all slave tests. Two source boundary checks fail.
+- The first two parallel runs pass the four #1498 cases. An unrelated command test in the second run checks for its signal before the worker can send it.
+- The test now waits for its terminal result before it checks the signal.
+- A later parallel run passes 386 tests. It skips the two known source boundary assertions.
+- The excluded assertions name `cli/hosts.rs` and `native/install/runtime_release.rs`. Their source behavior remains separate from these runtime tests.
+
 ### Sandboxfile cache order
 
 - The build cache records use time through the injected clock. The timestamp format works across process restarts.
@@ -138,7 +148,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#1498](https://github.com/ewe-studios/ewe_platform/issues/1498) | medium | Queued | foundation_sandbox: the serve and slave tests fail intermittently under the parallel CI test step |
+| [#1498](https://github.com/ewe-studios/ewe_platform/issues/1498) | medium | Named cases verified | foundation_sandbox: the serve and slave tests fail intermittently under the parallel CI test step |
 | [#1137](https://github.com/ewe-studios/ewe_platform/issues/1137) | low | Queued | sandbox slave tests fail under emulation on a fixed 5 s call deadline |
 | [#945](https://github.com/ewe-studios/ewe_platform/issues/945) | low | Queued | foundation_sandbox: DockerHandle::container() reports stale creation time and state |
 | [#944](https://github.com/ewe-studios/ewe_platform/issues/944) | low | Queued | foundation_sandbox: DockerContainerOps::exec reports pid 0 and refuses signal |
@@ -148,4 +158,4 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#891](https://github.com/ewe-studios/ewe_platform/issues/891) | low | Queued | foundation_sandbox: ContainerControlService::exec rebuilds the Command and discards exec_id |
 | [#884](https://github.com/ewe-studios/ewe_platform/issues/884) | low | Existing fix verified | foundation_sandbox: the Unix socket bind deletes the socket file on any connect error |
 | [#872](https://github.com/ewe-studios/ewe_platform/issues/872) | medium | Fix verified | foundation_sandbox: SandboxSpec::validate does not enforce Capabilities::max_vcpus |
-| [#867](https://github.com/ewe-studios/ewe_platform/issues/867) | medium | Queued | The Linux test run with --test-threads=1 hangs at the first slave test |
+| [#867](https://github.com/ewe-studios/ewe_platform/issues/867) | medium | Serial path verified | The Linux test run with --test-threads=1 hangs at the first slave test |
