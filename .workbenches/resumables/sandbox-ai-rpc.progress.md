@@ -142,7 +142,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | medium | Draft fixture verified | Report the registry stage when a Cloudflare image push times out |
 | [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | low | Draft fixture verified | Two-agent demo can call Create before its control socket accepts requests |
 | [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | low | Draft fixture verified | The Cloudflare demo buffers a control error before applying its limit |
-| [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | medium | Gap confirmed | The persistent Cloudflare demo has no scheduled probe |
+| [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | medium | [Temporary demos approved](../sandbox-agent-closure/tasks/05-cloudflare/task.md#temporary-demonstrations) | The persistent Cloudflare demo has no scheduled probe |
 | [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | medium | Draft fixture verified | cf-sandbox-demo: mise run deploy ignores EWE_DEMO_NAME and overwrites the persistent demo |
 | [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | medium | Needs platform proof | foundation_deployment_platform: the CLI image flow test is missing |
 | [#924](https://github.com/ewe-studios/ewe_platform/issues/924) | medium | Existing evidence verified | foundation_sandbox: the provider id maps Docker and Cloudflare drivers to Firecracker |
@@ -168,12 +168,12 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#952](https://github.com/ewe-studios/ewe_platform/issues/952) | low | Scope decision | Cloudflare product: one image for each container class is not supported |
-| [#953](https://github.com/ewe-studios/ewe_platform/issues/953) | low | Scope decision | Cloudflare product: an exec with a terminal (pty) is not supported |
-| [#954](https://github.com/ewe-studios/ewe_platform/issues/954) | low | Scope decision | Cloudflare product: a caller cannot fetch a TCP port inside a sandbox |
-| [#955](https://github.com/ewe-studios/ewe_platform/issues/955) | low | Scope decision | Cloudflare product: container snapshots are not supported |
-| [#956](https://github.com/ewe-studios/ewe_platform/issues/956) | low | Scope decision | Cloudflare product: an outbound HTTP allow list is not supported |
-| [#957](https://github.com/ewe-studios/ewe_platform/issues/957) | low | Scope decision | Cloudflare product: bucket mounts and directory backups are not supported |
+| [#952](https://github.com/ewe-studios/ewe_platform/issues/952) | low | [Scope approved](../sandbox-agent-closure/tasks/05-cloudflare/task.md) | Cloudflare product: one image for each container class is not supported |
+| [#953](https://github.com/ewe-studios/ewe_platform/issues/953) | low | [Scope approved](../sandbox-agent-closure/tasks/05-cloudflare/task.md) | Cloudflare product: an exec with a terminal (pty) is not supported |
+| [#954](https://github.com/ewe-studios/ewe_platform/issues/954) | low | [Scope approved](../sandbox-agent-closure/tasks/05-cloudflare/task.md) | Cloudflare product: a caller cannot fetch a TCP port inside a sandbox |
+| [#955](https://github.com/ewe-studios/ewe_platform/issues/955) | low | [Scope approved](../sandbox-agent-closure/tasks/05-cloudflare/task.md) | Cloudflare product: container snapshots are not supported |
+| [#956](https://github.com/ewe-studios/ewe_platform/issues/956) | low | [Scope approved](../sandbox-agent-closure/tasks/05-cloudflare/task.md) | Cloudflare product: an outbound HTTP allow list is not supported |
+| [#957](https://github.com/ewe-studios/ewe_platform/issues/957) | low | [Scope approved](../sandbox-agent-closure/tasks/05-cloudflare/task.md) | Cloudflare product: bucket mounts and directory backups are not supported |
 
 ### Key services and cloud dependencies
 
@@ -187,7 +187,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#1485](https://github.com/ewe-studios/ewe_platform/issues/1485) | medium | Existing evidence verified | foundation_deployment and foundation_gcp_kms are absent from the CI matrix |
 | [#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) | medium | Gap confirmed | The AWS and GCP KMS backends read credentials from global variables |
 | [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) | medium | Gap confirmed | foundation-ci live-kms duplicates the KMS test-resource deployment |
-| [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133) | medium | Needs owner decision | Manual live KMS task provisions keys before selecting disabled tests |
+| [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133) | medium | [Lifecycle repair approved](../sandbox-agent-closure/tasks/06-release-and-safety/task.md) | Manual live KMS task provisions keys before selecting disabled tests |
 | [#2136](https://github.com/ewe-studios/ewe_platform/issues/2136) | medium | Draft signed fixture passed | Keep the runtime release fixture key at the test boundary |
 | [#1122](https://github.com/ewe-studios/ewe_platform/issues/1122) | medium | Gap confirmed | Cloud KMS gRPC path: H2Transport is h2c only, so the real Cloud KMS endpoint (TLS) is unreachable |
 | [#1119](https://github.com/ewe-studios/ewe_platform/issues/1119) | low | Draft documentation verified | Spec 92 feature 03: the task table names GenerateDataKey and ScheduleKeyDeletion, which Cloud KMS v1 does not define |
