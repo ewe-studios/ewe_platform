@@ -18,6 +18,8 @@ use std::sync::Arc;
 use base64::Engine as _;
 use foundation_compact::crypto::chacha::{open_with, seal_with, ChaChaKey};
 use foundation_compact::crypto::SecureBytes;
+#[cfg(feature = "testing")]
+use foundation_context::env::EntropySource;
 use foundation_context::env::{EntropySourceExt as _, Env};
 use zeroize::Zeroizing;
 
@@ -332,16 +334,22 @@ pub fn build_backend(
 pub struct FakeKms {
     key_id: String,
     key: ChaChaKey,
+    entropy: Arc<dyn EntropySource>,
 }
 
 #[cfg(feature = "testing")]
 impl FakeKms {
-    /// A fake KMS with a fixed master key.
+    /// A fake KMS with a fixed master key and an entropy source for nonces.
     #[must_use]
-    pub fn new(key_id: impl Into<String>, master_key: [u8; 32]) -> Self {
+    pub fn new(
+        key_id: impl Into<String>,
+        master_key: [u8; 32],
+        entropy: Arc<dyn EntropySource>,
+    ) -> Self {
         Self {
             key_id: key_id.into(),
             key: ChaChaKey::from_bytes(master_key),
+            entropy,
         }
     }
 }
@@ -358,7 +366,10 @@ impl KmsBackend for FakeKms {
         context: &'a [u8],
     ) -> SealFuture<'a, Vec<u8>> {
         Box::pin(async move {
-            let nonce = foundation_compact::crypto::generate_nonce::<12>();
+            let mut nonce = [0u8; 12];
+            self.entropy
+                .fill(&mut nonce)
+                .map_err(|e| KeyStoreError::Seal(e.to_string()))?;
             seal_with(&self.key, nonce, context, plaintext_dek).map_err(KeyStoreError::Seal)
         })
     }

@@ -67,3 +67,7 @@ Given a project extends a published agent service base,
 when the operator deploys on each supported target,
 then the project receives a streamed agent reply using the selected catalog entry.
 Verify publication by downloading release artifacts on clean hosts.
+
+## Target namespaces
+
+The catalog groups presets by target. See [Target namespaces](target-namespaces.md).

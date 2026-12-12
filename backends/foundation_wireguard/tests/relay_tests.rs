@@ -21,7 +21,12 @@ use tracing_test::traced_test;
 
 /// The real clock for this host-level test.
 fn test_ctx() -> Ctx {
-    Ctx::fixed(Arc::new(MonotonicClock::new()))
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    let seed = NEXT.fetch_add(1, Ordering::Relaxed);
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_core::env::simulated(&ctx, seed).expect("simulated env"));
+    ctx
 }
 
 fn test_peer(id: u8) -> PeerId {
@@ -382,7 +387,7 @@ fn three_node_mesh_with_relay() {
 
     use foundation_wireguard::{SeedBits, WgConfig, WgSeed};
 
-    let seed = WgSeed::generate(SeedBits::Bits256).expect("seed");
+    let seed = WgSeed::generate(SeedBits::Bits256, &test_entropy()).expect("seed");
     let net = seed.derive_network_id();
 
     // Node A: seed + relay.
@@ -533,4 +538,11 @@ fn browser_ws_relay_frame_encoding_and_forward() {
     let fwd = server.lock().expect("lock").forward(browser_id, &payload);
     assert!(fwd.is_some(), "relay should forward the WS frame");
     // The forwarded frame carries ciphertext for the destination peer.
+}
+
+/// A deterministic entropy source with a new seed for each call.
+fn test_entropy() -> foundation_context::env::SeededEntropy {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    foundation_context::env::SeededEntropy::new(NEXT.fetch_add(1, Ordering::Relaxed))
 }

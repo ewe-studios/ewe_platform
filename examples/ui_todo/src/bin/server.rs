@@ -38,8 +38,7 @@ fn run_server() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     if !address.ip().is_loopback() {
         return Err("The single-user example requires a loopback address".into());
     }
-    let ctx = foundation_context::Ctx::try_host()?;
-    foundation_core::env::install(&ctx, foundation_core::env::system)?;
+    let ctx = foundation_core::env::try_host()?;
     let storage_ctx = ctx.clone();
     let store = foundation_core::valtron::block_on_future(async move {
         ui_todo::TodoStore::open(&storage_ctx, &path).await

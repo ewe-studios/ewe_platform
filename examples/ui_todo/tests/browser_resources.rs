@@ -66,7 +66,7 @@ fn browser_opens_the_same_packaged_icon() {
         })()"#).unwrap();
         assert_eq!(
             page.eval(r#"performance.getEntriesByType("resource").map(e => new URL(e.name).pathname).filter(p => p.endsWith(".js")).join(",")"#).unwrap().as_str(),
-            Some("/pkg/bundle.js")
+            Some(concat!("/pkg/", env!("EWE_BROWSER_BUNDLE")))
         );
         assert_eq!(
             page.eval(r#"performance.getEntriesByType("resource").filter(e => new URL(e.name).pathname === "/pkg/resources-wasm/foundation_resources_bg.wasm").length"#).unwrap().as_u64(),

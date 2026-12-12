@@ -8,6 +8,7 @@ use std::{
 
 use foundation_context::Ctx;
 use foundation_core::env as host_env;
+use foundation_mobile::inspection::{classify_color, sample_png_pixel};
 use foundation_tasks::{ProcessCommand, TaskContext, TaskEnv, TaskError, TaskResult};
 use foundation_ui_native::tasks::{
     device::{android, android::Screen, Options},
@@ -428,31 +429,14 @@ impl AndroidSession {
 }
 
 fn border(png: &[u8], bounds: [i32; 4]) -> BorderState {
-    let image = image::load_from_memory_with_format(png, image::ImageFormat::Png)
-        .expect("decode the Android capture")
-        .to_rgb8();
     let x = u32::try_from(bounds[0].saturating_add(2)).unwrap_or(0);
     let y = u32::try_from(i32::midpoint(bounds[1], bounds[3])).unwrap_or(0);
-    if x >= image.width() || y >= image.height() {
-        panic!(
-            "The Android field bounds {bounds:?} lie outside the {}x{} capture",
-            image.width(),
-            image.height()
-        );
-    }
-    let pixel = image.get_pixel(x, y).0;
-    if near(pixel, RED) {
-        BorderState::Error
-    } else if near(pixel, NEUTRAL) {
-        BorderState::Neutral
-    } else {
-        panic!("The Android field border has unexpected color {pixel:?}");
-    }
-}
-
-fn near(actual: [u8; 3], expected: [u8; 3]) -> bool {
-    actual
-        .iter()
-        .zip(expected)
-        .all(|(actual, expected)| actual.abs_diff(expected) <= 32)
+    let pixel = sample_png_pixel(png, x, y)
+        .unwrap_or_else(|error| panic!("Read the Android field border at {bounds:?}: {error}"));
+    classify_color(
+        pixel,
+        &[(BorderState::Error, RED), (BorderState::Neutral, NEUTRAL)],
+        32,
+    )
+    .unwrap_or_else(|| panic!("The Android field border has unexpected color {pixel:?}"))
 }

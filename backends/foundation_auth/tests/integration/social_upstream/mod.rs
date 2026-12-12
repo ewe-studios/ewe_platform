@@ -715,7 +715,7 @@ impl IdpHarness {
             ctx.clone(),
         ));
 
-        let config = IdpConfig::new(origin.clone());
+        let config = IdpConfig::new(origin.clone(), &ctx).expect("env");
         let mut idp = IdpServer::new(config, Arc::clone(&storage), ctx.clone())
             .with_social_login(Arc::new(MemoryAuthSessionStore::new()));
         if with_provider_service {
@@ -1032,7 +1032,9 @@ fn github_emails() -> Value {
 }
 
 fn test_ctx() -> Ctx {
-    Ctx::fixed(Arc::new(MonotonicClock::new()))
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
+    ctx
 }
 
 /// Store the provider and the app client on a fresh harness. The provider row

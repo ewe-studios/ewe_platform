@@ -1,6 +1,6 @@
 ---
 feature: "24. Manage named host slaves"
-status: "approved for implementation"
+status: "implemented and verified"
 ---
 
 # Manage named host slaves
@@ -79,3 +79,22 @@ Scenario: Protect name ownership
 Verify unavailable names, interrupted connections, restart behavior, and existing identifier-based execution.
 Exercise both workflows through the real command on Linux.
 Publish operator examples with the release that supports them.
+
+## Operator example publication
+
+The two operator workflows have one guide each:
+
+- [Register an existing named host slave](../../../../backends/foundation_sandbox/docs/guides/how-to-register-a-named-host-slave.md).
+- [Create a named host slave on the control-plane host](../../../../backends/foundation_sandbox/docs/guides/how-to-create-a-named-host-slave.md).
+
+The sandbox guide index links both guides.
+The guides state the prerequisites, the machine for each step, the shortest commands, the
+expected results, and the cleanup.
+The option definitions in `src/cli/sandbox.rs` and `src/cli/slave.rs` match the guides.
+`tests/named_slaves/mod.rs` and the hosted Linux run
+[48121319231](https://github.com/ewe-studios/ewe_platform/actions/runs/48121319231) verify the
+commands on Linux.
+
+The release archive adds the two examples with the first release that includes both
+workflows. The release attachment waits for the owner's release tag. No code change attaches
+the examples before that tag.

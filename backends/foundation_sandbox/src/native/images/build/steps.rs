@@ -731,7 +731,8 @@ pub async fn download(
         .ctx
         .require_env()
         .map_err(|_| SandboxError::HostNotConfigured)?
-        .timer();
+        .timer()
+        .ok_or(SandboxError::HostNotConfigured)?;
     let mut limits = crate::shared::limits::ArtifactLimits::default();
     let client = foundation_netio::HttpClientBuilder::new()
         .connect_timeout(limits.connect_timeout)

@@ -3,12 +3,15 @@
 use super::{android, apple, bindings, output, staging, swift, NativeBuildEnv};
 use clap::{Args, ValueEnum};
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError};
+use futures_util::lock::Mutex;
 use serde::{Deserialize, Serialize};
 use std::{
     collections::BTreeMap,
     fs, io,
     path::{Path, PathBuf},
 };
+
+static PREPARED: Mutex<Vec<(FixtureTarget, PathBuf, PathBuf)>> = Mutex::new(Vec::new());
 
 /// Native platforms that can prepare a Rust-backed fixture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
@@ -17,6 +20,76 @@ pub enum FixtureTarget {
     Ios,
     /// Kotlin sources and Android native libraries.
     Android,
+}
+
+/// One fixture preparation request that the process caches per output.
+pub struct PreparedTarget<'a> {
+    /// Platform to prepare.
+    pub target: FixtureTarget,
+    /// Cargo manifest of the fixture package.
+    pub manifest: &'a Path,
+    /// Cargo manifest of the package that supplies the UniFFI generator.
+    pub generator_manifest: &'a Path,
+    /// Root under which the prepared platform directory is written.
+    pub output_root: &'a Path,
+    /// Cargo profile for the simulator library.
+    pub ios_profile: &'a str,
+    /// Minimum iOS simulator version.
+    pub ios_deployment: &'a str,
+    /// Use cached Cargo dependencies.
+    pub offline: bool,
+}
+
+/// Prepare one platform and cache the result for later calls.
+///
+/// The cache is process-local and keyed by the target and output root.
+///
+/// # Errors
+/// Returns errors from configuration, tool execution, and artifact staging.
+pub async fn prepare_target(
+    ctx: &TaskContext,
+    request: PreparedTarget<'_>,
+) -> Result<PathBuf, TaskError> {
+    let output = request.output_root.join(match request.target {
+        FixtureTarget::Ios => "ios-application",
+        FixtureTarget::Android => "android",
+    });
+    let mut prepared = PREPARED.lock().await;
+    if let Some((_, _, cached)) = prepared
+        .iter()
+        .find(|(target, root, _)| *target == request.target && *root == output)
+    {
+        return Ok(cached.clone());
+    }
+    let manifest = request.manifest.to_owned();
+    let generator = request.generator_manifest.to_owned();
+    let artifacts = FixtureBuild {
+        output: output.clone(),
+        targets: vec![request.target],
+        ios_manifest: Some(manifest.clone()),
+        android_manifest: Some(manifest),
+        binding_dependencies: vec![generator.clone()],
+        ios_profile: request.ios_profile.into(),
+        ios_deployment: request.ios_deployment.into(),
+        ios_target: None,
+        generator_manifest: Some(generator),
+        generator: None,
+        offline: request.offline,
+    }
+    .run(ctx)
+    .await?;
+    let path = match request.target {
+        FixtureTarget::Ios => artifacts.ios,
+        FixtureTarget::Android => artifacts.android,
+    }
+    .ok_or_else(|| {
+        TaskError::operation(format!(
+            "No prepared output for the {:?} fixture",
+            request.target
+        ))
+    })?;
+    prepared.push((request.target, output, path.clone()));
+    Ok(path)
 }
 
 /// Artifact directories for the selected platforms.

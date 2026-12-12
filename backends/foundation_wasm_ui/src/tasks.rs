@@ -26,7 +26,7 @@ pub fn install_host(runner: &foundation_tasks::TaskRunner) {
 #[derive(Args)]
 pub(crate) struct RuntimeArgs {
     /// Directory that contains runtime-entry.js.
-    #[arg(long, default_value = "backends/foundation_wasm_ui/runtimes")]
+    #[arg(long, default_value = "backends/foundation_wasm_jsruntime/runtimes")]
     runtime_dir: PathBuf,
     /// Destination directory. The default is the runtime source directory.
     #[arg(long)]

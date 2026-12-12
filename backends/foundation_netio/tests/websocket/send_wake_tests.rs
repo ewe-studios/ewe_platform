@@ -58,7 +58,7 @@ fn a_send_wakes_a_task_waiting_for_a_frame() {
     )
     .expect("task with a valid URL");
 
-    let ctx = Ctx::host();
+    let ctx = super::test_ctx();
     establish(&mut task, &ctx);
 
     // The task parks on the outbound pipe and socket readiness.

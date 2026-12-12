@@ -6,16 +6,23 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use clap::Args;
+use clap::{Args, ValueEnum};
+use foundation_context::Ctx;
 use foundation_deployment_cloudflare::deploy::wrangler::{
-    prepare_wrangler_output, wrangler_toml_for_built_module, WranglerOutputLimits,
+    prepare_release_worker, prepare_wrangler_output, wrangler_toml_for_built_module,
+    WranglerOutputLimits,
 };
 use foundation_deployment_cloudflare::deploy::{
-    validate, DeployError, DeployFuture, SecretRef, SecretSource, SecretStore,
+    validate, DeployError, DeployFuture, PreparedWorkerBundle, SecretRef, SecretSource, SecretStore,
 };
 use foundation_deployment_docker::client::DockerClient;
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFile, AsyncVfsFileSystem, OpenMode, VfsFileType};
+use foundation_sandbox_release::preset::{
+    resolve_preset, PresetReference, PresetResolutionError, PresetTarget,
+};
+use foundation_sandbox_release::worker_archive::extract_worker_upload;
+use foundation_sandbox_release::{Catalog, GuestArch, CATALOG_FILE, VERIFIED_CATALOG_DIRECTORY};
 use foundation_tasks::{OutputStream, TaskContext, TaskEnv, TaskResult};
 
 pub use foundation_deployment_cloudflare::deploy::{
@@ -24,10 +31,12 @@ pub use foundation_deployment_cloudflare::deploy::{
 pub use foundation_tasks::{TaskError, TaskSet};
 
 use super::{
-    CloudflareRegistryCredentials, CloudflareRegistryProvider, DeploymentCredentials,
-    DeploymentDefinition, DeploymentKey, DeploymentRegistry, DeploymentUpdate,
-    DurableObjectLocationHint, FileRegistry, ProjectDeploymentError, ProjectDeploymentService,
+    CloudflarePresetDeployment, CloudflareRegistryCredentials, CloudflareRegistryProvider,
+    DeploymentCredentials, DeploymentDefinition, DeploymentKey, DeploymentRecord,
+    DeploymentRegistry, DeploymentUpdate, DeploymentVerification, DurableObjectLocationHint,
+    FileRegistry, ProjectDeploymentError, ProjectDeploymentService,
 };
+use crate::shared::host::{HostConfig as SandboxHostConfig, SandboxHost};
 use crate::shared::ids::SandboxId;
 use crate::shared::image_reference::{OciReference, DOCKER_HUB_REGISTRY};
 use crate::shared::{limits::SandboxLimits, Secret};
@@ -39,6 +48,9 @@ pub struct ProjectPlanInputs<'a> {
     /// The prepared Worker bundle entry path.
     pub worker_main: PathBuf,
     /// The tag of the image already in Docker Engine.
+    ///
+    /// A Cloudflare preset replaces this image with its pinned registry image.
+    /// The value is empty when the caller supplies no `--guest-image`.
     pub guest_image: String,
 }
 
@@ -80,6 +92,15 @@ pub fn run_native_tasks(tasks: Result<TaskSet, TaskError>) -> ExitCode {
         Box::pin(async move {
             let files =
                 crate::native::host::native_host_file_system().map_err(TaskError::operation)?;
+            let directory = std::env::current_exe()
+                .ok()
+                .and_then(|path| path.parent().map(Path::to_path_buf))
+                .unwrap_or_else(|| PathBuf::from("."));
+            let dynamic =
+                foundation_nativeapis::shared::vfs::dynfs::DynFs::from_async(files.clone());
+            let config =
+                SandboxHostConfig::discover(&dynamic, |name| std::env::var(name).ok(), &directory);
+            runner.context().store(SandboxHost::native(config));
             runner.context().store(files);
             runner.register(tasks?)?;
             runner.run().await
@@ -156,6 +177,344 @@ async fn open_registry(
     Ok((path, registry))
 }
 
+/// The form of a Cloudflare preset in the release catalog.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, ValueEnum)]
+pub enum PresetForm {
+    /// A Worker with preset modules and a compatible image.
+    Worker,
+    /// A container image that runs with the project Worker.
+    Container,
+}
+
+impl PresetForm {
+    /// The catalog target that supplies this form.
+    #[must_use]
+    pub const fn target(self) -> PresetTarget {
+        match self {
+            Self::Worker => PresetTarget::CloudflareWorker,
+            Self::Container => PresetTarget::CloudflareContainer,
+        }
+    }
+}
+
+impl From<PresetForm> for DeploymentVerification {
+    fn from(form: PresetForm) -> Self {
+        match form {
+            PresetForm::Worker => Self::PresetWorker,
+            PresetForm::Container => Self::SandboxControlPlane,
+        }
+    }
+}
+
+/// The failure of one Cloudflare preset deployment.
+#[derive(Debug, derive_more::Display, derive_more::Error, derive_more::From)]
+pub enum PresetDeploymentError {
+    /// The selected definition belongs to another project.
+    #[display("the registered deployment belongs to another project")]
+    WrongProject,
+    /// The Worker preset has no local modules archive.
+    #[display("the selected Worker preset needs its modules archive")]
+    MissingModules,
+    /// The selected preset claims the native workload archive.
+    #[display("a Cloudflare preset never uses the native workload archive")]
+    NativeArchive,
+    /// The selected preset belongs to another Cloudflare form.
+    #[display("the selected preset belongs to another Cloudflare form")]
+    WrongForm,
+    /// The preset mapping rejected the selected entry.
+    #[display("{_0}")]
+    Preset(crate::host_client::NamedHostError),
+    /// The Worker modules archive failed its checks.
+    #[display("{_0}")]
+    Artifact(std::io::Error),
+    /// The Worker bundle is invalid.
+    #[display("{_0}")]
+    Worker(DeployError),
+    /// The project deployment authority failed.
+    #[display("{_0}")]
+    Deployment(Box<ProjectDeploymentError>),
+}
+
+/// The deployment authority of one registered project.
+#[async_trait]
+pub trait ProjectDeploymentAuthority: Send + Sync {
+    /// Apply one checked plan and store the verified result.
+    ///
+    /// # Errors
+    /// Returns a registry, credential, provider, or confirmation failure.
+    async fn apply(
+        &self,
+        ctx: &Ctx,
+        definition: &DeploymentDefinition,
+        expected_revision: u64,
+        plan: DeploymentPlan,
+        bundle: Option<PreparedWorkerBundle>,
+    ) -> Result<DeploymentRecord, ProjectDeploymentError>;
+}
+
+/// Apply one Cloudflare preset through a project deployment authority.
+///
+/// The preset supplies the Worker modules and the digest-pinned image. The
+/// project plan supplies its bindings, migrations, routes and secret
+/// references. The caller supplies a private staging directory. The native
+/// workload archive is never read.
+///
+/// # Errors
+/// Returns wrong project, missing modules, digest, Worker, or deployment errors.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the selected project, preset, staging and authority stay explicit"
+)]
+pub async fn deploy_preset<A>(
+    ctx: &Ctx,
+    project: &str,
+    definition: &DeploymentDefinition,
+    expected_revision: u64,
+    preset: &CloudflarePresetDeployment,
+    form: PresetForm,
+    mut plan: DeploymentPlan,
+    modules_archive: Option<&Path>,
+    staging: &Path,
+    limits: WranglerOutputLimits,
+    authority: &A,
+) -> Result<DeploymentRecord, PresetDeploymentError>
+where
+    A: ProjectDeploymentAuthority + ?Sized,
+{
+    if definition.key.project() != project {
+        return Err(PresetDeploymentError::WrongProject);
+    }
+    if preset.uses_native_archive() {
+        return Err(PresetDeploymentError::NativeArchive);
+    }
+    let target = form.target();
+    if preset.target != target {
+        return Err(PresetDeploymentError::WrongForm);
+    }
+    let bundle = match &preset.modules {
+        Some(modules) => {
+            let archive = modules_archive.ok_or(PresetDeploymentError::MissingModules)?;
+            let upload = stage_preset_upload(
+                ctx,
+                archive,
+                staging,
+                modules.sha256.clone(),
+                limits.max_artifact_bytes,
+            )
+            .await?;
+            let bundle = prepare_release_worker(&upload, staging, limits)
+                .await
+                .map_err(PresetDeploymentError::Worker)?;
+            plan.worker.main = PathBuf::from(&bundle.main_module);
+            Some(bundle)
+        }
+        None => None,
+    };
+    preset
+        .apply_image(&mut plan, target)
+        .map_err(PresetDeploymentError::Preset)?;
+    authority
+        .apply(ctx, definition, expected_revision, plan, bundle)
+        .await
+        .map_err(|error| PresetDeploymentError::Deployment(Box::new(error)))
+}
+
+/// Turn the preset modules archive into the prepared Worker upload.
+///
+/// The archive and the staging directory use the injected native filesystem.
+/// The extraction target is a bounded staging artifact, so it can hold the
+/// verified upload in memory up to the configured limit.
+async fn stage_preset_upload(
+    ctx: &Ctx,
+    archive: &Path,
+    staging: &Path,
+    expected_sha256: String,
+    maximum: u64,
+) -> Result<PathBuf, PresetDeploymentError> {
+    let files = ctx
+        .get::<NativeFs>()
+        .ok_or_else(|| artifact_error("the sandbox host is not configured"))?;
+    let parent = archive
+        .parent()
+        .filter(|path| !path.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let leaf = archive
+        .file_name()
+        .and_then(std::ffi::OsStr::to_str)
+        .ok_or_else(|| artifact_error("the preset modules archive has no file name"))?;
+    let source_root = files
+        .scope_directory_async(parent.to_path_buf())
+        .await
+        .map_err(artifact_error)?;
+    let source = source_root
+        .open_async(format!("/{leaf}"), OpenMode::Read)
+        .await
+        .map_err(artifact_error)?;
+    if source
+        .metadata_async()
+        .await
+        .map_err(artifact_error)?
+        .file_type
+        != VfsFileType::Regular
+    {
+        return Err(artifact_error(
+            "the preset modules archive must be a regular file",
+        ));
+    }
+    let upload = extract_worker_upload(source.into_reader(), Vec::new(), maximum, expected_sha256)
+        .await
+        .map_err(PresetDeploymentError::Artifact)?;
+    let staging_root = files
+        .scope_directory_async(staging.to_path_buf())
+        .await
+        .map_err(artifact_error)?;
+    let output = staging_root
+        .create_async("/worker.multipart".to_string(), 0o600)
+        .await
+        .map_err(artifact_error)?;
+    let mut offset = 0;
+    while offset < upload.len() {
+        let written = output
+            .write_at_async(upload[offset..].to_vec(), offset as u64)
+            .await
+            .map_err(artifact_error)?;
+        if written == 0 || written > upload.len() - offset {
+            return Err(artifact_error(
+                "the preset modules upload stopped before its end",
+            ));
+        }
+        offset += written;
+    }
+    output.sync_data_async().await.map_err(artifact_error)?;
+    drop(output);
+    Ok(staging.join("worker.multipart"))
+}
+
+fn artifact_error(error: impl std::fmt::Display) -> PresetDeploymentError {
+    PresetDeploymentError::Artifact(std::io::Error::other(error.to_string()))
+}
+
+/// Connect to Docker Engine only when an image needs local inspection.
+///
+/// A digest-pinned registry image needs no Docker Engine. A local image needs
+/// the Engine to inspect the image digest and target before publication.
+fn docker_engine_for(needs_engine: bool) -> Result<Option<DockerClient>, TaskError> {
+    if !needs_engine {
+        return Ok(None);
+    }
+    DockerClient::connect_with_defaults()
+        .map(Some)
+        .map_err(|error| {
+            TaskError::operation(std::io::Error::other(format!(
+                "Docker Engine is required to inspect the local guest image: {error}"
+            )))
+        })
+}
+
+fn image_needs_docker(image: &ContainerImage) -> bool {
+    matches!(image, ContainerImage::LocalImage(_))
+}
+
+struct CloudflareProjectAuthority<'a> {
+    registry: &'a FileRegistry<NativeFs>,
+    engine: Option<DockerClient>,
+    http: foundation_netio::DynNetClient,
+    limits: SandboxLimits,
+    credentials: &'a TaskCredentials,
+    verification: DeploymentVerification,
+}
+
+#[async_trait]
+impl ProjectDeploymentAuthority for CloudflareProjectAuthority<'_> {
+    async fn apply(
+        &self,
+        ctx: &Ctx,
+        definition: &DeploymentDefinition,
+        expected_revision: u64,
+        plan: DeploymentPlan,
+        bundle: Option<PreparedWorkerBundle>,
+    ) -> Result<DeploymentRecord, ProjectDeploymentError> {
+        let mut provider = CloudflareRegistryProvider::new(
+            self.engine.clone(),
+            self.http.clone(),
+            self.limits.clone(),
+        )
+        .with_verification(self.verification);
+        if let Some(bundle) = bundle {
+            provider = provider.with_prepared_worker(bundle);
+        }
+        let registry: &dyn DeploymentRegistry = self.registry;
+        ProjectDeploymentService::new(registry, &provider)
+            .deploy(
+                ctx,
+                &definition.key,
+                expected_revision,
+                plan,
+                self.credentials,
+            )
+            .await
+    }
+}
+
+fn installed_catalog(task: &TaskContext) -> Result<PathBuf, TaskError> {
+    let host = SandboxHost::from_ctx(task.context()).map_err(TaskError::operation)?;
+    Ok(host
+        .config
+        .cache_dir
+        .join(VERIFIED_CATALOG_DIRECTORY)
+        .join(CATALOG_FILE))
+}
+
+async fn read_catalog(files: &NativeFs, path: &Path, maximum: usize) -> Result<Catalog, TaskError> {
+    let limit = u64::try_from(maximum).unwrap_or(u64::MAX).saturating_add(1);
+    let bytes = files
+        .read_file_prefix_async(path.to_path_buf(), limit)
+        .await
+        .map_err(|_| TaskError::operation(std::io::Error::other("read the release catalog")))?;
+    if bytes.len() > maximum {
+        return Err(TaskError::operation(std::io::Error::other(
+            "the release catalog exceeds its size limit",
+        )));
+    }
+    let catalog: Catalog = serde_json::from_slice(&bytes)
+        .map_err(|_| TaskError::operation(std::io::Error::other("decode the release catalog")))?;
+    catalog.validate(None).map_err(|_| {
+        TaskError::operation(std::io::Error::other(
+            "the release catalog is not valid for this operator",
+        ))
+    })?;
+    Ok(catalog)
+}
+
+fn resolve_cloudflare_preset<'a>(
+    catalog: &'a Catalog,
+    selector: &str,
+    form: PresetForm,
+) -> Result<&'a foundation_sandbox_release::preset::PresetEntry, TaskError> {
+    let target = form.target();
+    let reference = if selector.starts_with("ewe/") {
+        PresetReference::Base(selector)
+    } else {
+        PresetReference::Preset(selector)
+    };
+    resolve_preset(
+        catalog.presets_for(target),
+        reference,
+        target,
+        GuestArch::X86_64,
+    )
+    .map_err(|error| {
+        TaskError::operation(std::io::Error::other(match error {
+            PresetResolutionError::InvalidName => "the preset name is invalid",
+            PresetResolutionError::Missing => "the release catalog has no such preset",
+            PresetResolutionError::Ambiguous => "the release catalog has two matching presets",
+            PresetResolutionError::InvalidArtifact => {
+                "the preset artifact is not usable for Cloudflare"
+            }
+        }))
+    })
+}
+
 #[derive(Debug, Args)]
 struct DeployArgs {
     /// Name of a registered deployment in this project.
@@ -167,19 +526,37 @@ struct DeployArgs {
     #[arg(long)]
     worker_main: Option<PathBuf>,
     /// Multipart artifact written by Wrangler dry-run.
-    #[arg(long)]
+    #[arg(long, conflicts_with = "preset")]
     wrangler_output: Option<PathBuf>,
     /// Tag of the prepared Linux AMD64 image in Docker Engine.
+    ///
+    /// Omit it when --preset supplies the pinned image.
     #[arg(long)]
-    guest_image: String,
+    guest_image: Option<String>,
     /// Private file that holds the control plane bearer token.
     #[arg(long)]
     token_file: PathBuf,
     /// Store the placement hint on the selected deployment.
     #[arg(long)]
     durable_object_location_hint: Option<DurableObjectLocationHint>,
+    /// Start from a Cloudflare preset in the installed release catalog.
+    #[arg(long)]
+    preset: Option<String>,
+    /// Form of the selected Cloudflare preset.
+    #[arg(long, value_enum, default_value_t = PresetForm::Worker, requires = "preset")]
+    preset_form: PresetForm,
+    /// Local archive that holds the preset Worker modules.
+    #[arg(long, requires = "preset")]
+    preset_modules: Option<PathBuf>,
+    /// Release catalog that holds the preset.
+    #[arg(long, requires = "preset")]
+    preset_catalog: Option<PathBuf>,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "the preset and the project publication paths share the plan and credential setup"
+)]
 async fn deploy<F>(task: TaskContext, project: &str, args: DeployArgs, plan: &F) -> TaskResult
 where
     F: Fn(ProjectPlanInputs<'_>) -> Result<DeploymentPlan, TaskError> + Sync,
@@ -211,12 +588,82 @@ where
             project_root.join(entry.unwrap_or_else(|| PathBuf::from("build/index.js")))
         }
     };
+    let guest_image = match (&args.preset, &args.guest_image) {
+        (Some(_), _) => args.guest_image.clone().unwrap_or_default(),
+        (None, Some(image)) => image.clone(),
+        (None, None) => {
+            return Err(TaskError::operation(std::io::Error::other(
+                "supply --guest-image when the deployment uses no preset",
+            )))
+        }
+    };
     let plan = plan(ProjectPlanInputs {
         definition: &record.definition,
         worker_main,
-        guest_image: args.guest_image,
+        guest_image,
     })?;
     let files = task.require::<NativeFs>()?;
+    let limits = SandboxLimits::default().for_cloudflare();
+    let maximum_token_bytes = limits.max_error_message;
+    let http = crate::native::deploy::deployment_http_client(&limits);
+    let credentials = TaskCredentials {
+        files: Arc::clone(&files),
+        token_file: args.token_file,
+        maximum_token_bytes,
+        references: plan.secrets.clone(),
+    };
+    if let Some(selector) = args.preset {
+        let catalog_path = match args.preset_catalog {
+            Some(path) => project_root.join(path),
+            None => installed_catalog(&task)?,
+        };
+        let catalog = read_catalog(&files, &catalog_path, limits.max_message_bytes).await?;
+        let entry = resolve_cloudflare_preset(&catalog, &selector, args.preset_form)?;
+        let preset = CloudflarePresetDeployment::for_entry(entry).map_err(TaskError::operation)?;
+        let image = preset
+            .container_image(args.preset_form.target())
+            .map_err(TaskError::operation)?;
+        let engine = docker_engine_for(image_needs_docker(&image))?;
+        let modules = args.preset_modules.map(|path| project_root.join(path));
+        let directory = project_root.join(format!(
+            ".worker-preset-{}",
+            SandboxId::generate(task.context())
+        ));
+        let stage = files
+            .create_staging_directory_async(directory.clone(), 0o700)
+            .await
+            .map_err(TaskError::operation)?;
+        let authority = CloudflareProjectAuthority {
+            registry: &registry,
+            engine,
+            http,
+            limits: limits.clone(),
+            credentials: &credentials,
+            verification: args.preset_form.into(),
+        };
+        let record = deploy_preset(
+            task.context(),
+            project,
+            &record.definition,
+            record.revision,
+            &preset,
+            args.preset_form,
+            plan,
+            modules.as_deref(),
+            &directory,
+            WranglerOutputLimits::default(),
+            &authority,
+        )
+        .await
+        .map_err(TaskError::operation)?;
+        drop(stage);
+        return write_confirmed(&task, record).await;
+    }
+    let engine = docker_engine_for(
+        plan.containers
+            .iter()
+            .any(|container| image_needs_docker(&container.image)),
+    )?;
     let mut staged = None;
     let prepared = if let Some(path) = args.wrangler_output {
         let directory = project_root.join(format!(
@@ -240,25 +687,19 @@ where
     } else {
         None
     };
-    let limits = SandboxLimits::default().for_cloudflare();
-    let maximum_token_bytes = limits.max_error_message;
-    let http = crate::native::deploy::deployment_http_client(&limits);
-    let engine = DockerClient::connect_with_defaults().map_err(TaskError::operation)?;
     let mut provider = CloudflareRegistryProvider::new(engine, http, limits);
     if let Some(bundle) = prepared {
         provider = provider.with_prepared_worker(bundle);
     }
-    let credentials = TaskCredentials {
-        files,
-        token_file: args.token_file,
-        maximum_token_bytes,
-        references: plan.secrets.clone(),
-    };
     let record = ProjectDeploymentService::new(&registry, &provider)
         .deploy(task.context(), &key, record.revision, plan, &credentials)
         .await
         .map_err(TaskError::operation)?;
     drop(staged);
+    write_confirmed(&task, record).await
+}
+
+async fn write_confirmed(task: &TaskContext, record: DeploymentRecord) -> TaskResult {
     let confirmed = record.confirmed.ok_or_else(|| {
         TaskError::operation(std::io::Error::other(
             "the provider did not confirm the deployment",

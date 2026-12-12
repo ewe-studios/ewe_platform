@@ -45,6 +45,9 @@ pub enum WebSocketError {
 
     /// Invalid WebSocket URL.
     InvalidUrl(String),
+
+    /// The entropy source for the handshake key failed.
+    Entropy(String),
 }
 
 impl fmt::Display for WebSocketError {
@@ -60,6 +63,7 @@ impl fmt::Display for WebSocketError {
             Self::ProtocolError(msg) => write!(f, "protocol error: {msg}"),
             Self::IoError(err) => write!(f, "I/O error: {err}"),
             Self::InvalidUrl(msg) => write!(f, "invalid URL: {msg}"),
+            Self::Entropy(msg) => write!(f, "entropy error: {msg}"),
         }
     }
 }

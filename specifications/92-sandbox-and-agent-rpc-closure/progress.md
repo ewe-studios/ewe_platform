@@ -1676,12 +1676,12 @@ Use this inventory for the successor pull request.
 
 | Scope | Remaining check |
 | --- | --- |
-| Spec 77 named kernel and image | The Arm64 Firecracker export booted two agents on Debian 13 with Kernel-based Virtual Machine access. Resolve the libkrun image probe and verify the full image build. Verify the portable guest disk output. [Arm64 runner](https://github.com/ewe-studios/ewe_platform/issues/1636) · [libkrun image probe](https://github.com/ewe-studios/ewe_platform/issues/1624) |
-| Specs 77 and 92 Cloudflare runtime | Resolve the intermittent response framing failure. The deployed container exposes a device node and reports `can_control=false`. Nested Firecracker stays in the separate Linux example. [Framing issue](https://github.com/ewe-studios/ewe_platform/issues/1634) |
-| Spec 92 Feature 06 | Deploy the persistent demo with the manifest-defined local model. Verify two instances, scoped streaming, unauthorized rejection, and survival of the second instance after stop. [Local model issue](https://github.com/ewe-studios/ewe_platform/issues/1276) |
+| Spec 77 named kernel and image | Closed. The Arm64 Firecracker export booted two agents on Debian 13. The libkrun image probe (#1624) and the Arm64 built-kernel runner (#1636) are closed. |
+| Specs 77 and 92 Cloudflare runtime | Closed. The framing failure (#1634) is closed. The deployed container exposes a device node and reports `can_control=false`. Nested Firecracker leaves the scope with the nested drop. |
+| Spec 92 Feature 06 | Closed. The local model issue (#1276) is closed. The container model stream and the personal Worker grants are verified. The named preset activation remains #1939. |
 | Specs 83 and 92 operational proofs | Keep the deployed agent model path, two-service Cloud Run smoke, and version 2 registrar lifecycle separate from the local key and migration proofs. |
-| Spec 92 Feature 16 | The approved two-agent portable-disk walkthrough needs a full acceptance run. The kernel exports and earlier two-guest boot are inputs to that run. |
-| Spec 92 Feature 15 | The dependency resolver and workspace entropy audits remain open. [Dependency updates](https://github.com/ewe-studios/ewe_platform/issues/447) · [Entropy audit](https://github.com/ewe-studios/ewe_platform/issues/453) |
+| Spec 92 Feature 16 | Verified. The feature file records the Linux AMD64, Apple Silicon and nested Arm64 runs. Each boots two agents from one portable disk. |
+| Spec 92 Feature 15 | The dependency resolver (#447) and workspace entropy (#453) audits remain open. |
 
 The successor sandbox run at `a47d9c81` passes its Cloudflare harness and downloaded Firecracker example.
 Its native suite passes 408 tests and fails the command boundary check on the deployment boot deadline.
@@ -2339,5 +2339,175 @@ The test still checks the archived credentials, the operator override, the new c
 Use a 15-minute issuer limit. The compiler confirms that this limit equals the previous 900-second value.
 The changed test files pass formatting and whitespace checks.
 The earlier strict check stops while the operating system creates a directory.
-The consolidated revision keeps the new enrollment expiry check. Its strict check remains pending.
-[Signing rotation lint issue](https://github.com/ewe-studios/ewe_platform/issues/1919)
+The strict check is now green on Linux. Dark Tower reproduced the two errors at revision `509bdcb9`.
+The first error is `duration_suboptimal_units` at line 144. The second error is `too_many_lines` at line 195, for a 153-line function.
+The fixed revision passes the default and no-default strict profiles.
+The GGUF profile stops at a separate dependency error, issue #1986. Pull request #1975 fixes it.
+The fix merged in pull request #1956. Issue #1919 is closed.
+[Signing rotation lint issue](https://github.com/ewe-studios/ewe_platform/issues/1919) · [GGUF dependency issue](https://github.com/ewe-studios/ewe_platform/issues/1986)
+
+## Gate closure (2026-12-12)
+
+Pull request #1975 fixes the bindgen and syn mismatch (#1986), removes the duplicate learnings record (#1891), and drains the toolchain JSON stream (#1977). It is merged on master.
+Pull request #1981 bounds the sandbox feature powerset (#1561 closed).
+Pull request #1982 restores the shared audit gate (#1954 closed).
+Pull request #1985 serializes the personal Worker grants (#1935 closed).
+Pull request #1987 verifies the signing rotation strict lint (#1919 closed).
+Pull request #1989 clears the strict Clippy warnings for the two sandbox profiles (#1933 and #1953 closed).
+Pull request #1988 drops the nested sandboxes and records the spec 77 acceptance.
+The dependency resolver (#447) and the workspace entropy audit (#453) remain open.
+
+## Strict Clippy closure for issues 1933 and 1953 (2026-12-12)
+
+The change is on branch `fix/sandbox-strict-lint`.
+
+The operator profile passes strict Clippy on Dark Tower with warnings denied. It passes with
+`--no-deps` and with dependencies:
+
+```bash
+cargo clippy -p foundation_sandbox --features operator-cli,testing --all-targets --no-deps -- -D warnings
+cargo clippy -p foundation_sandbox --features operator-cli,testing --all-targets -- -D warnings
+```
+
+The narrow profile passes the same two checks:
+
+```bash
+cargo clippy -p foundation_sandbox --no-default-features --features deployment-project-task,workload-client --all-targets --no-deps -- -D warnings
+cargo clippy -p foundation_sandbox --no-default-features --features deployment-project-task,workload-client --all-targets -- -D warnings
+```
+
+The change does these repairs:
+
+- It groups the WireGuard enrollment target into `NativeWireGuardEnrollment`.
+- It gates `release_root` on the features that read it.
+- It fixes the doc, cast and item-order lints in `foundation_nativeapis` and `foundation_iogate`.
+- It splits the host contract test into four helpers.
+- It rewrites one match in `foundation_macros` as an if-let.
+
+The items named in the issues were already fixed on `master`. The runs above report no warning
+for `manager.rs`, `kernelfile.rs`, `cli/sandbox.rs`, `create.rs`, `host_client/files.rs`,
+`personal.rs` or `preset.rs`.
+
+The Linux tests pass for the `testing` profile and the narrow profile. The operator profile
+passes 678 tests and fails 4 tests on environment conditions. Issue #1992 records those four
+failures. The `foundation_macros`, `foundation_nativeapis` completion-seam and `foundation_iogate`
+tests pass.
+
+The macOS suite did not run on this Mac. The pull request CI runs the macOS jobs.
+
+## Entropy guard and the first random-read migrations (#453, 2026-12-12)
+
+Branch `chore/entropy-injection-453` advances issue #453 in stages.
+
+- `foundation-ci` gains the `check-entropy-sources` task. It scans the first-party `src`
+  trees, ignores comment lines, and fails on a new direct random read. The task is part of
+  the `foundation_core` build recipe, so no workflow file changes.
+  `scripts/ci/entropy_sources_allowlist.txt` names the real backends and the 14 files
+  that still read a global source. It covers 24 read lines. A stale entry fails the task.
+- The entropy and ID traits are already in `foundation_context::env` from spec 84:
+  `EntropySource` with `OsEntropy` and `SeededEntropy`, and `IdSource` with `Scru128Source`
+  and `CounterSource`. `Ctx::env()` and `Ctx::require_env()` expose them. The tests in
+  `foundation_context/tests/env_effects.rs` cover them.
+- `foundation_core/src/retries/exponential.rs` draws jitter from a `ChaCha8Rng`. The single
+  and multi executors pass the run seed through `with_seed`. The default seed is fixed.
+- `foundation_netio/src/websocket/shared/frame.rs` draws the mask from `ctx.rng()`.
+
+The remaining reads are in the allowlist. The order is: crypto key error return, native API
+IPC identifiers, authentication identifiers, WireGuard keys, SSH key, ACME key and the agent
+RPC secret. Issue #453 stays open until the allowlist holds only the permanent backends.
+
+## Feature 15: dependency migration (2026-12-12)
+
+The major dependency targets are met on the default branch:
+
+| Dependency | Version | Commit |
+|---|---|---|
+| wasmtime and wasmtime-wasi | 36.0.23 | `1b3f2761e` |
+| zip | 9.4.1 | `1b3f2761e` |
+| fuser | 0.16.0 | `a635b63ac` |
+| tauri | 2.13.0 | this branch |
+| glib (through tauri) | 0.22.11 | this branch |
+
+The tauri 2.13.0 bump moves gtk from 0.18 to 0.19 and glib from 0.18.5 to 0.22.11.
+It clears RUSTSEC-2024-0429 in the root lock and the three nested example locks.
+The `platform_demo` tests pass. `platform_demo`, `platform_android` and `ui-todo-desktop` compile on Linux.
+`platform_ios` compiles with a temporary copy of the Android icon. The repository does not track its icon file.
+
+Three upstream pins stay in the lock:
+
+| Crate | Pinned by | Upstream state |
+|---|---|---|
+| `rustls` 0.23.48 | `deno_tls` 0.248.0 | Deno pins the exact release. |
+| Hickory 0.25.2 | `deno_fetch` 0.285.0 and `deno_net` 0.253.0 | The latest crates still need 0.25. |
+| `rustls` 0.22.4, `rustls-webpki` 0.102.8 and `libsql-sqlite3-parser` 0.13.0 | `libsql` 0.10.0 | The latest libSQL keeps `hyper-rustls` 0.25. |
+
+The Deno pins clear with the Deno cutover in issue #139.
+Issue #447 stays open for the three upstream pins.
+
+## Entropy reads moved to the injected sources (#453, 2026-12-12)
+
+The entropy allowlist holds only the real backends now.
+The 24 direct reads in the 14 remaining files use the context effects.
+
+| Area | File | Injected source |
+|---|---|---|
+| Crypto key | `foundation_compact/src/crypto/key.rs` | caller `fill` closure; no panic |
+| Native IPC identifiers | `foundation_nativeapis/src/shared/ipc/util.rs` | `EntropySource` |
+| Native IPC reply pipe | `foundation_nativeapis/src/ipc/platform/windows.rs` | `EntropySource` |
+| Authentication identifiers | `foundation_auth` handler and services | `IdSource` |
+| Password salt | `foundation_auth/src/server/services/user_service.rs` | `EntropySource` |
+| WebAuthn handles | `foundation_auth/src/server/services/webauthn_service.rs` | `IdSource`; stable hash for the user handle |
+| WireGuard keys | `foundation_wireguard/src/shared/keys/mod.rs` | `EntropySource` from `Ctx` |
+| SSH key | `foundation_keychain/src/core/provisioning/keygen.rs` | `EntropySource` seeds `ChaCha12Rng` |
+| ACME account key | `foundation_proxy/src/tls.rs` | `EntropySource` gives the P-256 scalar |
+| Agent RPC secret | `foundation_ai_agentrpc/src/secret.rs` | `EntropySource` |
+| Database nonce | `foundation_db/src/core/crypto/encryption.rs` | `EntropySource` from `Ctx` |
+
+`foundation_compact` sits below `foundation_context`. Its key helper takes a
+`fill` closure, so it names no context type.
+The IPC endpoint identifier and the ACME account key return the typed error
+when the entropy source or the effect environment is missing.
+
+## Indirect entropy APIs are guarded (#2055, 2026-12-12)
+
+The entropy guard now matches `rng::rng`, `uuid::new_v4`,
+`entropy::fill` as a value, `entropy::fill_uninit` and `KeyPair::generate`.
+The new fixtures fail on the old guard (red) and pass on the new guard (green).
+
+The remaining reads moved to the injected effects:
+
+- The authentication services use `EntropySource` for the session key, PKCE,
+  state, nonce, TOTP secret, backup codes, device codes and ToS codes.
+- `IdpConfig::new`, `TOTPSecret::generate`, `BackupCodeSet::generate` and the
+  OAuth client take a `Ctx` or an `EntropySource`.
+- The keychain crypto helpers take a `Ctx` for UUIDs, salts and keys.
+- The HTTP request ID and the WebSocket handshake key use `EntropySource`.
+- `foundation_compact::uuid::new_v4` is removed; callers use
+  `UuidV4::from_entropy`.
+- The ACME certificate key is a P-256 key from `EntropySource`, loaded into
+  `rcgen` as PKCS#8 PEM.
+
+## Every host installs the effect bundle (#2061, 2026-12-12)
+
+`Ctx::host`, `Ctx::try_host`, `Ctx::fixed`, `Ctx::with_seed`,
+`Ctx::with_empty_map`, `Ctx::rebase` and `Ctx::with_clock` install an `Env`
+with the entropy and ID sources. `Env::timer` is optional, so the bare bundle
+has no timer. `foundation_context::env` owns the builders and the ready-made
+constructors. `foundation_core::env::host` passes the real timer and selects
+the backend for the target: the operating system on native, and `WebCrypto` on
+wasm. The native and wasm host entry points in the keychain, agent RPC, HTTP,
+native API, connect RPC, installer and deployment tools call that constructor.
+A bare `Ctx::fixed` now makes the wasm session manager create a session with no
+host setup.
+
+### One host constructor (#2073 review, 2026-12-12)
+
+The owner asked for one central module that owns the effect environment. The
+builders and the installation logic now live in `foundation_context::env`.
+`foundation_core::env` supplies `ValtronTimer` and keeps the simple API:
+`host`, `try_host`, `simulated_ctx`, `system`, `wasm`, `simulated` and
+`install`. Every host entry point calls `foundation_core::env::host()` or
+`foundation_core::env::try_host()`. A caller that builds a custom bundle keeps
+the two-step form with `install`. The `foundation_tasks` runner test, the
+`foundation_ui_native` task sleep and the `ui_todo` countdown service now
+unwrap the optional Env timer. The host builders install through one helper.

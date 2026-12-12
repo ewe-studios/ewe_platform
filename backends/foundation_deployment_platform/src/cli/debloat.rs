@@ -6,10 +6,10 @@ use clap::ArgMatches;
 use std::time::Duration;
 
 use crate::bootstrap;
-use crate::config::{GuestOs, get_profile};
+use crate::config::{get_profile, GuestOs};
 use crate::state;
-use crate::winrm::WinRM;
 use crate::winrm::elevated::ProgressCallback;
+use crate::winrm::WinRM;
 use foundation_context::Ctx;
 
 type BoxedError = Box<dyn std::error::Error + Send + Sync>;

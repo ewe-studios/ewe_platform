@@ -689,8 +689,6 @@ impl SandboxDriver for SimDriver {
                 root,
                 mounts,
                 handle: Box::new(SimHandle(substrate)),
-                calls: None,
-                slave: None,
             };
             items.push(ValtronStream::Next(Ok(substrate)));
         }
@@ -747,8 +745,6 @@ impl SandboxDriver for SimDriver {
                     root,
                     mounts,
                     handle: Box::new(SimHandle(substrate)),
-                    calls: None,
-                    slave: None,
                 })),
             }
         })
@@ -989,7 +985,6 @@ impl ScriptedSlave {
                     kernel: "test".to_string(),
                     is_pid1: false,
                     prepared: false,
-                    can_control: false,
                 }),
                 prepare_results: Mutex::new(VecDeque::new()),
                 exec_scripts: Mutex::new(VecDeque::new()),
@@ -1081,15 +1076,6 @@ impl ScriptedSlave {
                 message: "call deadline exceeded".to_string(),
             }));
         }
-    }
-
-    /// Sets whether the default `Info` answer reports `can_control`.
-    pub fn with_can_control(&self, can_control: bool) {
-        self.inner
-            .default_info
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .can_control = can_control;
     }
 
     /// Sets whether the default `Info` answer is prepared.
@@ -1947,29 +1933,6 @@ pub fn in_memory_routed_connector(driver: Arc<SimDriver>) -> Arc<dyn SlaveConnec
     Arc::new(RoutedConnector { driver })
 }
 
-/// A connector to a slave that serves both services, as a nested host does
-/// (feature 11).
-///
-/// The `SlaveService` calls go to `slave`; the `SandboxService` calls go to
-/// `control`. A nested child reaches the second service through this
-/// connector.
-#[must_use]
-pub fn in_memory_dual_connector<S>(
-    _ctx: Ctx,
-    slave: Arc<ScriptedSlave>,
-    control: Arc<S>,
-) -> Arc<dyn SlaveConnector>
-where
-    S: SandboxService + 'static,
-{
-    let mut router = Router::new();
-    register_slave_service(&mut router, slave);
-    register_sandbox_service(&mut router, control);
-    Arc::new(InMemoryConnector {
-        handler: Arc::new(router.into_handler()),
-    })
-}
-
 /// A transport to a `SandboxService` router in the same process.
 #[must_use]
 pub fn in_memory_control_transport<S>(ctx: Ctx, service: Arc<S>) -> Arc<dyn Transport>
@@ -2371,6 +2334,7 @@ impl SpawnerState {
 }
 
 /// How the next fake child ends at once.
+#[cfg(unix)]
 #[derive(Clone, Copy, Debug)]
 enum NextExit {
     /// The child exits with this code.
@@ -2532,5 +2496,71 @@ impl crate::shared::host::ProcessSpawner for FakeProcessSpawner {
             .iter()
             .find(|child| child.pid == pid)
             .is_some_and(FakeChildControl::is_live)
+    }
+}
+
+/// A control plane with no sandbox: every call answers `NotFound`.
+///
+/// A test uses it where a served control plane has no driver.
+pub struct DisabledControl;
+
+/// The error of a call to a control plane with no sandbox.
+fn disabled() -> ErrorTrace<SandboxError> {
+    SandboxError::NotFound {
+        what: "method".to_string(),
+    }
+    .into()
+}
+
+impl crate::shared::control::SandboxProvider for DisabledControl {
+    fn probe(
+        &self,
+    ) -> crate::shared::BoxFuture<'_, SandboxResult<Vec<crate::shared::driver::HostReport>>> {
+        crate::shared::control::send_box(async { Err(disabled()) })
+    }
+
+    fn create(
+        &self,
+        _spec: SandboxSpec,
+    ) -> crate::shared::BoxFuture<'_, SandboxResult<crate::shared::control::SandboxHandle>> {
+        crate::shared::control::send_box(async { Err(disabled()) })
+    }
+
+    fn create_with_progress(&self, _spec: SandboxSpec) -> crate::shared::handles::CreateStream {
+        let item: ValtronStream<
+            SandboxResult<crate::shared::control::SandboxHandle>,
+            CreateProgress,
+        > = ValtronStream::Next(Err(disabled()));
+        crate::shared::handles::CreateStream::new(
+            Box::new(crate::shared::handles::NoWake::new(std::iter::once(item))),
+            None,
+        )
+    }
+
+    fn get(
+        &self,
+        _id: SandboxId,
+    ) -> crate::shared::BoxFuture<'_, SandboxResult<crate::shared::control::SandboxHandle>> {
+        crate::shared::control::send_box(async { Err(disabled()) })
+    }
+
+    fn list(
+        &self,
+    ) -> crate::shared::BoxFuture<'_, SandboxResult<Vec<crate::shared::control::SandboxInfo>>> {
+        crate::shared::control::send_box(async { Err(disabled()) })
+    }
+
+    fn stop(
+        &self,
+        _id: SandboxId,
+    ) -> crate::shared::BoxFuture<'_, SandboxResult<crate::shared::control::ExitReport>> {
+        crate::shared::control::send_box(async { Err(disabled()) })
+    }
+
+    fn kill(
+        &self,
+        _id: SandboxId,
+    ) -> crate::shared::BoxFuture<'_, SandboxResult<crate::shared::control::ExitReport>> {
+        crate::shared::control::send_box(async { Err(disabled()) })
     }
 }

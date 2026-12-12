@@ -324,10 +324,16 @@ impl EnrollmentServer {
         })
     }
 
+    /// The operator serve role and the `WireGuard` route read this endpoint.
+    ///
+    /// A standalone `native-lan` library build compiles no role, so it does
+    /// not compile the endpoint, the certificate check or the issue method.
+    #[cfg(feature = "deploy-cloudflare-cli")]
     pub(crate) fn endpoint(&self) -> &str {
         &self.endpoint
     }
 
+    #[cfg(feature = "deploy-cloudflare-cli")]
     pub(crate) fn local_certificate_is_current(
         &self,
         certificate: Option<&super::local_tls::LocalCertificate>,
@@ -337,6 +343,7 @@ impl EnrollmentServer {
         })
     }
 
+    #[cfg(feature = "deploy-cloudflare-cli")]
     pub(crate) async fn issue_local_certificate(
         &self,
         csr: &str,

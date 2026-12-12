@@ -1,0 +1,18 @@
+# Files that read a global entropy source.
+# Each entry: path, then `#` and the reason it stays.
+# A trailing `/` allows the whole directory; otherwise the path is exact.
+# An entry that matches no direct read fails the gate: delete it when you fix
+# the file.
+
+# These entries stay for good. They are the real backends.
+# The vendored entropy backends call the system getrandom and getentropy.
+backends/foundation_compact/src/entropy/  # the vendored system entropy backends
+backends/foundation_compact/src/rng/  # SysRng, ThreadRng and the RNG types
+backends/foundation_compact/src/ids/  # the real ID backend
+# OsEntropy is the injected wrapper over the real source.
+backends/foundation_context/src/env/entropy.rs  # OsEntropy: the injected wrapper
+# Ctx::try_host seeds the engine RNG from the real source. It is a host entry
+# point, like MonotonicClock.
+backends/foundation_context/src/lib.rs  # Ctx::try_host: the host entry point
+# The wasm test host answers the entropy host call. It is test infrastructure.
+backends/foundation_testbed/src/wasm/embedded_js.rs  # the wasm test host source

@@ -1,7 +1,9 @@
 //! The stop and kill stories.
 
+use std::future::Future;
 use std::sync::Arc;
 
+use std::task::{Context, Poll};
 use std::time::Duration;
 
 use foundation_core::valtron::{execute, from_future, StreamIteratorExt};
@@ -183,4 +185,122 @@ fn stop_of_a_creating_sandbox_refuses() {
     clock.advance(Duration::from_secs(11));
     drop(stream);
     std::thread::yield_now();
+}
+
+/// A second stop of a dropped stop receives the report.
+///
+/// The stop work runs as a manager task. It completes the stop gate even when
+/// the caller drops its future. A second stop therefore finishes with the
+/// report, and the substrate stops (issues #1838, #2074).
+#[test]
+fn a_second_stop_of_a_dropped_stop_finishes() {
+    let _serial = support::serial();
+    let (ctx, clock) = support::ctx(45);
+    let slave = Arc::new(ScriptedSlave::new());
+    let driver = Arc::new(SimDriver::new(support::driver_id()));
+    let substrate = driver.substrate();
+    let (manager, _store) = support::simple_manager(ctx, driver, Arc::clone(&slave));
+    let handle = support::block_on(manager.create(spec())).expect("create");
+    let id = handle.id().clone();
+
+    // Start the first stop and drop it after its Shutdown call. No substrate
+    // exit is configured, so the stop waits for the grace deadline.
+    let waker = futures::task::noop_waker();
+    let mut context = Context::from_waker(&waker);
+    let mut first = manager.stop(id.clone());
+    for _ in 0..10_000 {
+        if slave.call_count("shutdown") > 0 {
+            break;
+        }
+        assert!(
+            !first.as_mut().poll(&mut context).is_ready(),
+            "the first stop finished before it was abandoned"
+        );
+        std::thread::yield_now();
+    }
+    assert!(
+        slave.call_count("shutdown") > 0,
+        "the first stop sends Shutdown"
+    );
+    drop(first);
+    let id_text = id.to_string();
+    let listed = support::block_on(manager.list()).expect("list");
+    assert_eq!(
+        listed
+            .iter()
+            .find(|info| info.id == id_text)
+            .map(|info| info.state),
+        Some(SandboxState::Stopping),
+        "the abandoned stop leaves the record stopping"
+    );
+
+    // The manager task owns the stop. Past the grace deadline it forces the
+    // substrate down, and the second stop reads the report.
+    clock.advance(Duration::from_secs(6));
+    let mut second = manager.stop(id);
+    for _ in 0..10_000 {
+        match second.as_mut().poll(&mut context) {
+            Poll::Ready(result) => {
+                let report = result.expect("the stop work completes the gate");
+                assert!(report.killed);
+                assert_eq!(handle.info().state, SandboxState::Stopped);
+                assert!(substrate.op_count(SubstrateOp::Terminate) >= 1);
+                return;
+            }
+            Poll::Pending => std::thread::yield_now(),
+        }
+    }
+    panic!("the second stop did not finish");
+}
+
+/// A dropped stop future must not leave the substrate running.
+///
+/// The stop work runs as a manager task. It completes the stop gate and forces
+/// the substrate down at the grace deadline even when the caller future is
+/// dropped (issue #2074).
+#[test]
+fn dropped_stop_future_still_stops_the_substrate() {
+    let _serial = support::serial();
+    let (ctx, clock) = support::ctx(47);
+    let slave = Arc::new(ScriptedSlave::new());
+    let driver = Arc::new(SimDriver::new(support::driver_id()));
+    let substrate = driver.substrate();
+    // No `Shutdown` exit: the substrate stays up until the grace deadline.
+    let (manager, _store) = support::simple_manager(ctx, driver, Arc::clone(&slave));
+    let handle = support::block_on(manager.create(spec())).expect("create");
+
+    // Start the stop, then drop its future before the substrate exits.
+    let stopper = handle.clone();
+    let mut stop = Box::pin(async move { stopper.stop().await });
+    let waker = futures::task::noop_waker();
+    let mut context = Context::from_waker(&waker);
+    for _ in 0..10_000 {
+        if slave.call_count("shutdown") > 0 {
+            break;
+        }
+        assert!(
+            !stop.as_mut().poll(&mut context).is_ready(),
+            "the stop finished before the substrate exited"
+        );
+        std::thread::yield_now();
+    }
+    assert!(slave.call_count("shutdown") > 0, "the stop sends Shutdown");
+    assert_eq!(handle.info().state, SandboxState::Stopping);
+    drop(stop);
+
+    // The manager task owns the stop. The grace deadline forces the substrate.
+    clock.advance(Duration::from_secs(6));
+    let mut attempts = 0;
+    while handle.info().state != SandboxState::Stopped && attempts < 10_000 {
+        std::thread::yield_now();
+        attempts += 1;
+    }
+    assert_eq!(handle.info().state, SandboxState::Stopped);
+    assert!(substrate.op_count(SubstrateOp::Terminate) >= 1);
+    assert!(substrate.op_count(SubstrateOp::Cleanup) >= 1);
+    assert!(support::block_on(manager.list()).expect("list").is_empty());
+
+    // A later stop reads the stored report, so the record can stop it.
+    let report = support::block_on(manager.stop(handle.id().clone())).expect("later stop");
+    assert!(report.killed);
 }

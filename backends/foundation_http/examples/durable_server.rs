@@ -25,7 +25,6 @@ fn main() {
     use foundation_http::native::durable::DurableHandler;
     use foundation_http::native::server::HttpServer;
     use foundation_http::shared::app::HttpApp;
-    use foundation_http::shared::context::Ctx;
     use foundation_http::ShutdownSignal;
     use std::sync::Arc;
 
@@ -42,11 +41,9 @@ fn main() {
     let _guard = initialize_pool(42, Some(4));
     let addr = std::env::var("DURABLE_ADDR").unwrap_or_else(|_| "127.0.0.1:4437".to_string());
 
-    let ctx = Ctx::host();
     // The delivery worker bounds one webhook attempt with the timer of this environment. The
     // timer reads the injected clock.
-    let _environment = foundation_core::env::install(&ctx, foundation_core::env::system)
-        .expect("the host effect environment builds");
+    let ctx = foundation_core::env::host();
     let subscriptions = SubscriptionConfig::new("v1/stream");
     let vfs: Arc<dyn DurableStreamVfs> = Arc::new(MemoryVfs::new());
     let signing = WebhookSigningKey::generate(&ctx);

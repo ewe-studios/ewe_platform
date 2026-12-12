@@ -21,6 +21,9 @@ use super::{WindowObservation, WindowRequest};
 pub enum DesktopError {
     /// Cannot launch, read, write, or stop a process or file.
     Io(io::Error),
+    /// The Linux display or accessibility service could not complete the request.
+    #[cfg(target_os = "linux")]
+    Linux(super::linux::LinuxInspectionError),
     /// Cannot encode the request or decode the observer response.
     Json(serde_json::Error),
     /// A compiler or observer process failed.
@@ -40,11 +43,15 @@ pub enum DesktopError {
     InvalidWindow,
     /// The capture does not have a valid PNG header and dimensions.
     InvalidCapture,
+    /// The observer did not report a required element.
+    MissingElement(String),
 }
 
 impl fmt::Display for DesktopError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            #[cfg(target_os = "linux")]
+            Self::Linux(error) => fmt::Display::fmt(error, f),
             Self::Io(error) => write!(f, "Desktop test input or output failed: {error}"),
             Self::Json(error) => write!(f, "Invalid desktop observer data: {error}"),
             Self::Command {
@@ -60,6 +67,9 @@ impl fmt::Display for DesktopError {
             }
             Self::InvalidWindow => f.write_str("The observer returned an unexpected window"),
             Self::InvalidCapture => f.write_str("The desktop capture is not a PNG"),
+            Self::MissingElement(id) => {
+                write!(f, "The observer did not report element {id:?}")
+            }
         }
     }
 }
@@ -67,6 +77,8 @@ impl fmt::Display for DesktopError {
 impl std::error::Error for DesktopError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            #[cfg(target_os = "linux")]
+            Self::Linux(error) => Some(error),
             Self::Io(error) => Some(error),
             Self::Json(error) => Some(error),
             _ => None,
@@ -109,6 +121,14 @@ impl DesktopApplication {
     /// Return the owned process identifier.
     pub fn id(&self) -> u32 {
         self.child.id()
+    }
+
+    /// Return the exit status when the application has stopped.
+    ///
+    /// # Errors
+    /// Cannot query the process.
+    pub fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
+        self.child.try_wait()
     }
 
     /// Wait for the requested conditions and capture the matching window.
@@ -296,17 +316,72 @@ fn prepare_observer() -> Result<TempDir, DesktopError> {
     )?;
     #[cfg(target_os = "macos")]
     {
+        let shared = directory.path().join("ObservationModels.swift");
         let library = directory.path().join("Observations.swift");
         let main = directory.path().join("main.swift");
-        fs::write(&library, include_str!("process/Observations.swift"))?;
-        fs::write(&main, include_str!("process/main.swift"))?;
+        fs::write(
+            &shared,
+            ewe_apple_observer_sources::OBSERVATION_MODELS_SOURCE,
+        )?;
+        fs::write(
+            &library,
+            ewe_apple_observer_sources::MACOS_OBSERVATIONS_SOURCE,
+        )?;
+        fs::write(
+            &main,
+            ewe_apple_observer_sources::DESKTOP_OBSERVER_MAIN_SOURCE,
+        )?;
         run(
             Command::new("/usr/bin/swiftc")
-                .arg(library)
-                .arg(main)
+                .args([
+                    "-emit-library",
+                    "-emit-module",
+                    "-module-name",
+                    "EweObservationSupport",
+                ])
+                .arg("-emit-module-path")
+                .arg(directory.path().join("EweObservationSupport.swiftmodule"))
+                .arg(&shared)
                 .arg("-o")
-                .arg(directory.path().join("observe")),
-            "Swift window observer compiler",
+                .arg(directory.path().join("libEweObservationSupport.dylib"))
+                .args(["-Xlinker", "-rpath", "-Xlinker"])
+                .arg(directory.path()),
+            "Swift observation support compiler",
+        )?;
+        run(
+            Command::new("/usr/bin/swiftc")
+                .args([
+                    "-emit-library",
+                    "-emit-module",
+                    "-module-name",
+                    "EweMacOSObservations",
+                ])
+                .arg("-emit-module-path")
+                .arg(directory.path().join("EweMacOSObservations.swiftmodule"))
+                .arg("-I")
+                .arg(directory.path())
+                .arg("-L")
+                .arg(directory.path())
+                .arg("-lEweObservationSupport")
+                .arg(&library)
+                .arg("-o")
+                .arg(directory.path().join("libEweMacOSObservations.dylib"))
+                .args(["-Xlinker", "-rpath", "-Xlinker"])
+                .arg(directory.path()),
+            "Swift macOS observer library compiler",
+        )?;
+        run(
+            Command::new("/usr/bin/swiftc")
+                .arg("-I")
+                .arg(directory.path())
+                .arg("-L")
+                .arg(directory.path())
+                .arg(&main)
+                .args(["-lEweMacOSObservations", "-lEweObservationSupport", "-o"])
+                .arg(directory.path().join("observe"))
+                .args(["-Xlinker", "-rpath", "-Xlinker"])
+                .arg(directory.path()),
+            "Swift desktop observer executable compiler",
         )?;
     }
     Ok(directory)

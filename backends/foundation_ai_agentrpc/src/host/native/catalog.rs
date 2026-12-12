@@ -17,13 +17,16 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
 use foundation_context::Ctx;
+#[cfg(any(feature = "candle", feature = "gguf"))]
 use foundation_core::valtron;
 use foundation_errstacks::ErrorTrace;
 
 use crate::core::model::{
-    select, AgentRpcFuture, CatalogEntry, Device, KindSupport, LoadState, ModelCapabilities,
-    ModelCatalog, ModelDescriptor, ModelHandle, ModelKind, ModelRequest, SelectionError,
+    select, AgentRpcFuture, CatalogEntry, KindSupport, LoadState, ModelCapabilities, ModelCatalog,
+    ModelDescriptor, ModelHandle, ModelRequest, SelectionError,
 };
+#[cfg(any(feature = "candle", feature = "gguf"))]
+use crate::core::model::{Device, ModelKind};
 use crate::error::{AgentRpcError, AgentRpcResult};
 use crate::model::ModelSource;
 
@@ -37,10 +40,11 @@ pub trait ModelLoader: Send + Sync + 'static {
     fn load<'a>(&'a self, source: &'a ModelSource, ctx: &'a Ctx) -> LoadFuture<'a>;
 }
 
-/// The real loader: [`ModelHandle::load`] on [`valtron::run_background_job`].
+/// The loader that runs a model load on a background job.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct BackgroundLoader;
 
+#[cfg(any(feature = "candle", feature = "gguf"))]
 impl ModelLoader for BackgroundLoader {
     fn load<'a>(&'a self, source: &'a ModelSource, ctx: &'a Ctx) -> LoadFuture<'a> {
         Box::pin(async move {
@@ -65,19 +69,23 @@ impl ModelLoader for BackgroundLoader {
     }
 }
 
+/// Without a local backend there is no [`ModelSource`] value to load.
+#[cfg(not(any(feature = "candle", feature = "gguf")))]
+impl ModelLoader for BackgroundLoader {
+    fn load<'a>(&'a self, _source: &'a ModelSource, _ctx: &'a Ctx) -> LoadFuture<'a> {
+        Box::pin(async {
+            Err(AgentRpcError::Unsupported(
+                "no local model backend in this build; enable `candle` or `gguf`".to_string(),
+            )
+            .into())
+        })
+    }
+}
+
 /// Load one model with the backend that the source names.
 #[cfg(any(feature = "candle", feature = "gguf"))]
 fn load_model(source: &ModelSource, ctx: Ctx) -> AgentRpcResult<ModelHandle> {
     ModelHandle::load(source, ctx)
-}
-
-/// Load one model when this build has no local backend.
-#[cfg(not(any(feature = "candle", feature = "gguf")))]
-fn load_model(_source: &ModelSource, _ctx: Ctx) -> AgentRpcResult<ModelHandle> {
-    Err(AgentRpcError::Unsupported(
-        "no local model backend in this build; enable `candle` or `gguf`".to_string(),
-    )
-    .into())
 }
 
 /// One configured model and its load slot.
@@ -98,6 +106,7 @@ struct LoadSlot {
 }
 
 impl LoadSlot {
+    #[cfg(any(feature = "candle", feature = "gguf"))]
     fn new() -> Self {
         Self {
             handle: Mutex::new(None),
@@ -151,6 +160,7 @@ impl LocalCatalog {
     ///
     /// # Errors
     /// [`AgentRpcError::Config`] when two models share a name.
+    #[cfg(any(feature = "candle", feature = "gguf"))]
     pub fn new(
         models: &[ModelSource],
         loader: Arc<dyn ModelLoader>,
@@ -181,6 +191,22 @@ impl LocalCatalog {
             loader,
             ctx,
         })
+    }
+
+    /// A local catalog is unavailable without a local model backend.
+    ///
+    /// # Errors
+    /// [`AgentRpcError::Unsupported`] on every call.
+    #[cfg(not(any(feature = "candle", feature = "gguf")))]
+    pub fn new(
+        _models: &[ModelSource],
+        _loader: Arc<dyn ModelLoader>,
+        _ctx: Ctx,
+    ) -> AgentRpcResult<Self> {
+        Err(AgentRpcError::Unsupported(
+            "no local model backend in this build; enable `candle` or `gguf`".to_string(),
+        )
+        .into())
     }
 
     /// Load every model now, so the first `CreateInstance` does not wait.
@@ -283,28 +309,20 @@ fn describe(source: &ModelSource) -> (String, ModelKind, Device) {
     }
 }
 
-/// The name, kind and device of one model source in a build with no local
-/// backend.
-#[cfg(not(feature = "candle"))]
+/// The name, kind and device of one model source in a build with GGUF only.
+#[cfg(all(not(feature = "candle"), feature = "gguf"))]
 fn describe(source: &ModelSource) -> (String, ModelKind, Device) {
-    #[cfg(feature = "gguf")]
-    {
-        let ModelSource::Gguf { name, device, .. } = source;
-        let device = match device {
-            crate::model::GgufDevice::Cpu => Device::Cpu,
-            crate::model::GgufDevice::Gpu => Device::Cuda { ordinal: 0 },
-            crate::model::GgufDevice::Metal => Device::Metal { ordinal: 0 },
-        };
-        (name.clone(), ModelKind::Gguf, device)
-    }
-    #[cfg(not(feature = "gguf"))]
-    {
-        let _ = source;
-        (String::new(), ModelKind::Candle, Device::Cpu)
-    }
+    let ModelSource::Gguf { name, device, .. } = source;
+    let device = match device {
+        crate::model::GgufDevice::Cpu => Device::Cpu,
+        crate::model::GgufDevice::Gpu => Device::Cuda { ordinal: 0 },
+        crate::model::GgufDevice::Metal => Device::Metal { ordinal: 0 },
+    };
+    (name.clone(), ModelKind::Gguf, device)
 }
 
 /// Add one kind and device to the supported list, without a duplicate.
+#[cfg(any(feature = "candle", feature = "gguf"))]
 fn add_kind(kinds: &mut Vec<KindSupport>, kind: ModelKind, device: Device) {
     if let Some(support) = kinds.iter_mut().find(|support| support.kind == kind) {
         if !support.devices.contains(&device) {

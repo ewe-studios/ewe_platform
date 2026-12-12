@@ -2,12 +2,13 @@
 name = "ui-todo-desktop"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.92"
 publish = false
 
 [workspace]
 
 [dependencies]
-tauri = "2.12.5"
+tauri = "2.13.0"
 
 [build-dependencies]
-tauri-build = "2.7.4"
+tauri-build = "2.8.0"

@@ -19,21 +19,32 @@ pub use files::{DeploymentFileLocks, FileRegistry};
 pub use files::{PersonalWorkerError, PersonalWorkerRequest};
 
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]
+// The control plane and the address reporter use this re-export. A profile
+// with only the file registry does not compile them.
+#[allow(unused_imports)]
 pub(crate) use files::RegistryFiles;
 
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]
 mod template;
 
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]
-pub use template::{ProjectTemplateReport, setup_project};
+pub use template::{setup_project, ProjectTemplateReport};
 
 #[cfg(all(not(target_family = "wasm"), feature = "deploy-cloudflare"))]
 mod cloudflare;
 
 #[cfg(all(not(target_family = "wasm"), feature = "deploy-cloudflare"))]
 pub use cloudflare::{
-    CloudflareRegistryCredentials, CloudflareRegistryProvider, connect_cloudflare_host,
+    connect_cloudflare_host, verify_deployment_address, CloudflareRegistryCredentials,
+    CloudflareRegistryProvider, DeploymentVerification,
 };
+
+/// Map a resolved Cloudflare preset to the project deployer inputs.
+#[cfg(all(not(target_family = "wasm"), feature = "deploy-cloudflare"))]
+mod preset;
+
+#[cfg(all(not(target_family = "wasm"), feature = "deploy-cloudflare"))]
+pub use preset::CloudflarePresetDeployment;
 
 /// The native task adapter for a project-owned plan.
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-project-task"))]

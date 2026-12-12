@@ -17,8 +17,8 @@ use super::{
 };
 use crate::host_client::{HostIdentity, HostSession, NamedHostError, HOST_IDENTITY_BINDING};
 use crate::native::deploy::{
-    cloudflare_project_host, valid_token, verify_control_plane_address, worker_host_identity,
-    CloudflareAccount, CloudflareProjectHost,
+    cloudflare_project_host_for_image, valid_token, verify_control_plane_address,
+    worker_host_identity, CloudflareAccount, CloudflareProjectHost,
 };
 use crate::shared::{limits::SandboxLimits, Secret};
 
@@ -46,24 +46,69 @@ pub struct CloudflareRegistryCredentials {
     pub worker_secrets: Arc<dyn SecretStore>,
 }
 
+/// The verification that the provider runs after a deployment.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DeploymentVerification {
+    /// The Worker serves the sandbox control plane. Probe it with the control token.
+    SandboxControlPlane,
+    /// The Worker serves a named preset. The preset has its own contract, so the
+    /// sandbox control-plane probe does not apply.
+    PresetWorker,
+}
+
+impl DeploymentVerification {
+    /// Whether the provider probes the sandbox control plane.
+    #[must_use]
+    pub const fn probes_control_plane(self) -> bool {
+        matches!(self, Self::SandboxControlPlane)
+    }
+}
+
+/// Verify the deployed address with the selected mode.
+///
+/// The probe runs only for a sandbox control plane. A preset Worker skips the
+/// probe and keeps the address, placement and image checks.
+pub async fn verify_deployment_address<F>(verification: DeploymentVerification, probe: F) -> bool
+where
+    F: core::future::Future<Output = bool>,
+{
+    if verification.probes_control_plane() {
+        probe.await
+    } else {
+        true
+    }
+}
+
 /// The native Cloudflare adapter for the project deployment service.
 pub struct CloudflareRegistryProvider {
-    engine: DockerClient,
+    engine: Option<DockerClient>,
     http: DynNetClient,
     limits: SandboxLimits,
     prepared: Option<PreparedWorkerBundle>,
+    verification: DeploymentVerification,
 }
 
 impl CloudflareRegistryProvider {
-    /// Use the caller's Docker Engine client, HTTPS transport, and limits.
+    /// Use the caller's optional Docker Engine client, HTTPS transport, and limits.
+    ///
+    /// A digest-pinned registry image needs no Docker Engine. A local image
+    /// needs the client to inspect the image before publication.
     #[must_use]
-    pub fn new(engine: DockerClient, http: DynNetClient, limits: SandboxLimits) -> Self {
+    pub fn new(engine: Option<DockerClient>, http: DynNetClient, limits: SandboxLimits) -> Self {
         Self {
             engine,
             http,
             limits,
             prepared: None,
+            verification: DeploymentVerification::SandboxControlPlane,
         }
+    }
+
+    /// Select the verification that runs after the deployment.
+    #[must_use]
+    pub fn with_verification(mut self, verification: DeploymentVerification) -> Self {
+        self.verification = verification;
+        self
     }
 
     /// Publish a completed Worker build with the project plan.
@@ -78,7 +123,7 @@ fn registered_container<'plan>(
     plan: &'plan mut DeploymentPlan,
     definition: &DeploymentDefinition,
     control_token: &Secret,
-) -> Result<(Option<String>, &'plan str), ProviderFailure> {
+) -> Result<(Option<String>, &'plan ContainerImage), ProviderFailure> {
     let failure = || ProviderFailure {
         stage: "check the registered plan",
         partial: None,
@@ -121,10 +166,10 @@ fn registered_container<'plan>(
     {
         return Err(failure());
     }
-    let ContainerImage::LocalImage(image) = &container.image else {
+    if matches!(&container.image, ContainerImage::Dockerfile(_)) {
         return Err(failure());
-    };
-    Ok((route, image))
+    }
+    Ok((route, &container.image))
 }
 
 #[async_trait]
@@ -141,7 +186,7 @@ impl ProjectDeploymentProvider for CloudflareRegistryProvider {
     ) -> Result<VerifiedDeployment, ProviderFailure> {
         let (route, image) =
             registered_container(&mut plan, definition, &credential.control_token)?;
-        let host = cloudflare_project_host(
+        let host = cloudflare_project_host_for_image(
             self.engine.clone(),
             self.http.clone(),
             CloudflareAccount {
@@ -202,23 +247,24 @@ impl ProjectDeploymentProvider for CloudflareRegistryProvider {
             .await);
         };
         let expected = route.as_deref().unwrap_or(&host.worker_url);
-        if outcome.worker_url != expected
-            || !verify_control_plane_address(
-                ctx,
-                self.http.clone(),
-                &outcome.worker_url,
-                credential.control_token,
-                self.limits.clone(),
+        let verified = outcome.worker_url == expected
+            && verify_deployment_address(
+                self.verification,
+                verify_control_plane_address(
+                    ctx,
+                    self.http.clone(),
+                    &outcome.worker_url,
+                    credential.control_token,
+                    self.limits.clone(),
+                ),
             )
-            .await
-        {
-            return Err(partial_failure(
-                &host,
-                definition,
-                "verify the selected control plane",
-                deployment_id,
-            )
-            .await);
+            .await;
+        if !verified {
+            let stage = match self.verification {
+                DeploymentVerification::SandboxControlPlane => "verify the selected control plane",
+                DeploymentVerification::PresetWorker => "verify the preset Worker address",
+            };
+            return Err(partial_failure(&host, definition, stage, deployment_id).await);
         }
         let resources = observed_resources(&host, definition, deployment_id).await;
         let (Some(worker_id), Some(container_id)) =

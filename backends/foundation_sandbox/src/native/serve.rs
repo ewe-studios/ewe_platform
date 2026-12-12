@@ -39,7 +39,10 @@ pub fn native_interface_addresses() -> io::Result<Vec<std::net::IpAddr>> {
 }
 
 /// Read addresses on the lowest-metric default route for the requested family.
-#[cfg(all(unix, feature = "native-lan"))]
+///
+/// The operator serve role reads this function. A standalone `native-lan`
+/// library build compiles no role, so it does not compile the function.
+#[cfg(all(unix, feature = "native-lan", feature = "deploy-cloudflare-cli"))]
 pub(crate) fn preferred_interface_addresses(ipv4: bool) -> io::Result<Vec<std::net::IpAddr>> {
     #[cfg(target_os = "linux")]
     {
@@ -59,7 +62,11 @@ pub(crate) fn preferred_interface_addresses(ipv4: bool) -> io::Result<Vec<std::n
     native_interface_addresses()
 }
 
-#[cfg(all(target_os = "linux", feature = "native-lan"))]
+#[cfg(all(
+    target_os = "linux",
+    feature = "native-lan",
+    feature = "deploy-cloudflare-cli"
+))]
 fn default_route_interface(routes: &str, ipv4: bool) -> Option<&str> {
     let mut candidates = routes
         .lines()
@@ -457,7 +464,7 @@ impl TlsControl {
         })
     }
 
-    #[cfg(all(unix, feature = "native-wireguard"))]
+    #[cfg(all(unix, feature = "native-wireguard", feature = "deploy-cloudflare-cli"))]
     pub(crate) fn enrollment_origin(&self) -> Option<&str> {
         match &self.access {
             TlsAccess::Managed(enrollment) => Some(enrollment.endpoint()),
@@ -473,7 +480,9 @@ impl TlsControl {
     }
 }
 
-#[cfg(feature = "native-lan")]
+// The operator serve role publishes these listener details. A standalone
+// `native-lan` library build compiles no role, so it does not compile them.
+#[cfg(all(feature = "native-lan", feature = "deploy-cloudflare-cli"))]
 impl Bound {
     #[cfg(unix)]
     pub(crate) fn socket_path(&self) -> Option<&std::path::Path> {
@@ -637,7 +646,13 @@ pub fn serve_bound(
     #[cfg(feature = "native-lan")]
     if let Some(tls) = &bound.tls {
         let app = tls_app(ctx, control, tls, limits);
-        let mut config = ServerConfig::defaults().with_tls(Arc::clone(&tls.acceptor));
+        let mut config = ServerConfig::defaults()
+            .with_tls(Arc::clone(&tls.acceptor))
+            // `Shutdown` can arrive while a server-streaming response is parked
+            // between two chunks. The default drain rule drops the response and
+            // cuts the chunked body. Let the response finish within the default
+            // 30 s grace (issue #2027). The deadline force-closes it.
+            .with_drain_async_on_shutdown(true);
         config.max_body_bytes = limits.max_message_bytes;
         let server = HttpServer::with_config(app, "ewe-sandbox-control", config);
         server.serve_tls_with_acceptor(&*bound.acceptor, &bound.shutdown);
@@ -662,7 +677,12 @@ pub fn serve_bound(
         ctx
     };
     let app = control_app(ctx, control, auth, host_identity, limits);
-    let mut config = ServerConfig::defaults();
+    let mut config = ServerConfig::defaults()
+        // `Shutdown` can arrive while a server-streaming response is parked
+        // between two chunks. The default drain rule drops the response and
+        // cuts the chunked body. Let the response finish within the default
+        // 30 s grace (issue #2027). The deadline force-closes it.
+        .with_drain_async_on_shutdown(true);
     config.max_body_bytes = limits.max_message_bytes;
     let server = HttpServer::with_config(app, "ewe-sandbox-control", config);
     server.serve_with_acceptor(&*bound.acceptor, &bound.shutdown);

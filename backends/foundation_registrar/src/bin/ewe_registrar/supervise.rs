@@ -6,7 +6,6 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use clap::Parser;
-use foundation_context::Ctx;
 use foundation_core::valtron;
 use foundation_nativeapis::signal::{signal_task, SignalKind};
 use foundation_registrar::supervisor::{ServiceEnv, ServiceSupervisor};
@@ -41,8 +40,7 @@ pub async fn run() -> Result<(), Box<dyn Error + Send + Sync>> {
         return Err("select the manifest entry with --entry".into());
     }
 
-    let ctx = Ctx::host();
-    foundation_core::env::install(&ctx, foundation_core::env::system)?;
+    let ctx = foundation_core::env::try_host()?;
     let prober = NetworkProber::new(ctx.clone(), Arc::new(SystemCommandRunner), false);
     let host_config = ServiceHostConfig::default();
     let host = UnixServiceHost::new(ctx.clone(), host_config, Arc::new(prober));

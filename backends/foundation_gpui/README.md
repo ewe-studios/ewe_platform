@@ -7,6 +7,12 @@ Pass the named elements and optional capture path to `DesktopApplication::inspec
 The method returns the shared Foundation Inspect window facts.
 Keep the window identifier to select the same window in a later request.
 
+Use `inspection::WindowInspector` for one running desktop fixture.
+It launches the process and owns a temporary capture directory.
+It finds or selects a window, reads named text, measures bounds, captures a PNG, samples a pixel, and presses or types input.
+The arguments are element selectors, timeouts, capture paths, and values.
+`foundation_ui_native::test_infrastructure::desktop::DesktopApplication` delegates to the same inspector.
+
 On Linux, call `inspection::linux::observe` with the process identifier of a running window.
 Run the application and the observer in the same accessibility and display session.
 The inspector uses the Assistive Technology Service Provider Interface (AT-SPI) over D-Bus.

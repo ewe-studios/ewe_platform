@@ -42,7 +42,7 @@ pub enum WgError {
 
     /// The OS random source failed.
     #[display("randomness unavailable: {_0}")]
-    Random(getrandom::Error),
+    Random(#[error(not(source))] String),
 
     /// The `WireGuard` Noise layer reported an error.
     #[display("wireguard protocol error: {_0}")]

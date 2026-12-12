@@ -80,7 +80,7 @@ pub async fn create(
         return Err(AppError::BadRequest("cipher name is required".into()).into());
     }
     let now = wall_now_utc(ctx.ctx());
-    let uuid = crypto::new_uuid_v4()?.to_string();
+    let uuid = crypto::new_uuid_v4(ctx.ctx())?.to_string();
     let cipher = Cipher {
         id: uuid.clone(),
         permissions: crate::core::models::cipher::default_permissions(),

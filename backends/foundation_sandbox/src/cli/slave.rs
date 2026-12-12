@@ -33,14 +33,6 @@ pub struct SlaveCli {
     #[arg(long, requires = "name")]
     pub token_file: Option<std::path::PathBuf>,
 
-    /// Also serve `SandboxService` on this listener (feature 11).
-    ///
-    /// The inner control plane runs Firecracker micro virtual machines (VMs)
-    /// in this process. A build without the `control` and `firecracker`
-    /// features ignores this argument and reports `can_control: false`.
-    #[arg(long)]
-    pub control: bool,
-
     /// The directory under which file calls that name a plain root work.
     #[arg(long, default_value = "/")]
     pub plain_root: std::path::PathBuf,
@@ -120,16 +112,13 @@ pub fn run_process(cli: SlaveCli) -> i32 {
         eprintln!("agent_sandbox slave: the signal mask failed: {error}");
         return 70;
     }
-    let ctx = foundation_context::Ctx::host();
-    match foundation_core::env::system(&ctx) {
-        Ok(env) => {
-            ctx.store(env);
-        }
+    let ctx = match foundation_core::env::try_host() {
+        Ok(ctx) => ctx,
         Err(error) => {
             eprintln!("agent_sandbox slave: the environment is unavailable: {error}");
             return 70;
         }
-    }
+    };
     run(ctx, cli)
 }
 
@@ -210,7 +199,6 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
         ctx,
         SlaveArgs {
             listen: address,
-            control: cli.control || control_from_cmdline(),
             plain_root: cli.plain_root,
             socket_mode: cli.socket_mode,
         },
@@ -224,7 +212,7 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
 /// A micro virtual machine (VM) starts this program as process identifier 1
 /// from an initramfs. The kernel mounts no file system there, so
 /// `/proc/cmdline` is unreadable until `/proc` is mounted. The kernel command
-/// line holds the listen address and the control role (issue #1432).
+/// line holds the listen address (issue #1432).
 ///
 /// The mount runs only for process identifier 1 outside a container. A
 /// container runtime mounted the kernel file systems already, and a second
@@ -275,22 +263,4 @@ fn kernel_arg(_prefix: &str) -> Option<String> {
 
 fn listen_from_cmdline() -> Option<String> {
     kernel_arg("ewe.listen=")
-}
-
-/// Whether the kernel command line asks for the control role (`ewe.control=1`).
-///
-/// A micro virtual machine (VM) gives the slave no arguments, so the key is
-/// the only way to ask a guest slave for the control role.
-#[cfg(target_os = "linux")]
-fn control_from_cmdline() -> bool {
-    std::fs::read_to_string("/proc/cmdline").is_ok_and(|text| {
-        text.split_ascii_whitespace()
-            .any(|word| word == "ewe.control=1")
-    })
-}
-
-/// Another target has no kernel command line.
-#[cfg(not(target_os = "linux"))]
-fn control_from_cmdline() -> bool {
-    false
 }

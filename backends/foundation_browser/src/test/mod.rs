@@ -17,6 +17,9 @@ pub use harness::{Harness, TestConfig};
 pub use server::{Encoding, PageSource, StaticMount, TestServer, PRIMAL_TEST_PATH, RUNTIME_PATH};
 pub use stream::{SseTransportConfig, STREAM_PATH};
 
+// Application browser helpers are useful to tests that drive a Foundation page.
+pub use crate::web::{ApplicationPage, Runtime};
+
 // Server-driven UI fan-out + the App protocol sink now live in foundation_wasm_ui.
 pub use foundation_wasm_ui::server::{
     BacklogConfig, BroadcastTx, Broadcaster, FrameBroadcastSink, LiveChannel,

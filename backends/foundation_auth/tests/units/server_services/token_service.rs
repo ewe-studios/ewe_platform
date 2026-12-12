@@ -8,11 +8,13 @@ use foundation_context::{Ctx, MonotonicClock};
 use std::sync::Arc;
 
 fn test_clock() -> Ctx {
-    Ctx::fixed(Arc::new(MonotonicClock::new()))
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
+    ctx
 }
 
 fn test_config() -> Arc<IdpConfig> {
-    Arc::new(IdpConfig::new("https://auth.test.com".into()))
+    Arc::new(IdpConfig::new("https://auth.test.com".into(), &test_clock()).expect("env"))
 }
 
 fn test_user() -> User {

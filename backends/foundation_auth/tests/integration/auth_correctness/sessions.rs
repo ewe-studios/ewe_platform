@@ -111,13 +111,16 @@ impl Running {
 }
 
 fn config() -> IdpConfig {
-    IdpConfig::new("https://auth.example.com".into())
+    IdpConfig::new("https://auth.example.com".into(), &test_clock())
+        .expect("env")
         .with_dev_mode(true)
         .with_totp_keys(TotpKeyRing::new("k1", [7u8; 32]))
 }
 
 fn test_clock() -> Ctx {
-    Ctx::fixed(Arc::new(MonotonicClock::new()))
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
+    ctx
 }
 
 fn memory_storage(ctx: Ctx) -> Arc<HandlerStorage<MemoryStorage>> {
@@ -137,6 +140,8 @@ fn register_routes_share_one_session_store() {
     let storage = memory_storage(test_clock());
     let mut app: HttpApp<Arc<dyn Serve>> = HttpApp::new_serve();
     app.ctx.store(config);
+    app.ctx
+        .store(foundation_testing::dst::simulated_env(&app.ctx, 1));
     app.ctx.store(storage);
     IdpServer::<MemoryStorage>::register_routes(&mut app, "/idp");
     IdpServer::<MemoryStorage>::register_dev_routes(&mut app);
@@ -189,7 +194,8 @@ fn session_survives_restart_with_a_persistent_store() {
     assert_eq!(status, 200, "the session survived the restart");
 
     // With another key the cookie is not valid.
-    let other_key = IdpConfig::new("https://auth.example.com".into())
+    let other_key = IdpConfig::new("https://auth.example.com".into(), &test_clock())
+        .expect("env")
         .with_dev_mode(true)
         .with_totp_keys(TotpKeyRing::new("k1", [7u8; 32]))
         .with_session_key(vec![0xA5; 32]);

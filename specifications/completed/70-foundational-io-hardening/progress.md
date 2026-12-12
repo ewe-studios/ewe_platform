@@ -2782,3 +2782,55 @@ The continuous integration (CI) plan selects the HTTP test package on macOS.
 Windows remains tracked in issue 531.
 The hosted macOS run remains the confirmation for the old timeout.
 [Hosted follow-up](https://github.com/ewe-studios/ewe_platform/issues/546)
+
+## 2026-12-12. Gate the Windows dependencies on their users
+
+Issue #2037.
+
+- `foundation_netio`: move `foundation_reactor` to the `cfg(unix)` dependency
+  table. Only the Unix `raw_stream` path uses it.
+- `foundation_netio`: move `socket2` to the `cfg(unix)` table. Declare it
+  optional on the other native targets. The `nightly` feature enables it for
+  the `TcpStreamWrapper` methods.
+- `foundation_netio`: gate `unix_socket_peek` with
+  `all(feature = "nightly", unix)`. The feature name does not exist on Windows,
+  and the application programming interface is still unstable on Unix.
+
+Checks:
+
+- Windows guest: `cargo check -p foundation_netio --profile uat --locked`
+  reports no unused dependency. It passes with the default features and with
+  `nightly`. The `nightly` all-targets check also passes.
+- Red on master: the same command reports unused `foundation_reactor` and
+  `socket2`.
+- Linux on Dark Tower: `cargo check --locked` passes for the default,
+  `nightly`, `quic` and `--no-default-features --features quic` profiles.
+  Clippy with `-D warnings` passes for the default and no-default `quic`
+  profiles.
+- `Cargo.lock` needs no update.
+- The pull request is #2046.
+
+## 2026-12-12. Represent local QUIC readiness without the non-Send Arc lint
+
+Issue #1905.
+
+- `foundation_core`: add `valtron::share_readiness`. It builds the
+  `EventReadinessPtr` for the active runtime profile. Under `multi` the value
+  must be `Send + Sync`. Under the single-threaded profile the value stays on
+  one thread.
+- `foundation_netio`: use the constructor in `native/readiness.rs` and the
+  QUIC driver. The three `arc_with_non_send_sync` errors are gone. There is no
+  broad allow.
+- `foundation_netio`: the parked-driver test checks that the composed signal
+  keeps the QUIC timer deadline.
+
+Checks on Dark Tower:
+
+- Red on `origin/master`: the minimal library lint reports three
+  `arc_with_non_send_sync` errors at `readiness.rs:246` and
+  `quinn_driver.rs:608,615`. Exit 101.
+- Green on the branch: the same command reports no error. Exit 0.
+- `foundation_core` clippy passes with the default features and with `multi`.
+- `foundation_netio` all-targets clippy with the minimal QUIC profile passes.
+- The QUIC runtime target passes 10 tests.
+- The pull request is #2062.

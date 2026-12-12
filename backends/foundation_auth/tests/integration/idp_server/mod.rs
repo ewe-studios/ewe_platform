@@ -42,6 +42,7 @@ fn start_idp(
 
     let bind_addr = format!("127.0.0.1:{}", addr.port());
     let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
     let idp = IdpServer::new(config, make_storage(ctx.clone()), ctx);
     let app = idp.http_app();
     let server = HttpServer::with_config(app, &bind_addr, server_config);
@@ -74,6 +75,8 @@ fn start_idp_with_prefix(
     let bind_addr = format!("127.0.0.1:{}", addr.port());
     let mut app: HttpApp<Arc<dyn Serve>> = HttpApp::new_serve();
     app.ctx.store(config);
+    app.ctx
+        .store(foundation_testing::dst::simulated_env(&app.ctx, 1));
     app.ctx
         .store(make_storage(Ctx::fixed(Arc::new(MonotonicClock::new()))));
     IdpServer::<MemoryStorage>::register_routes(&mut app, prefix);
@@ -120,8 +123,14 @@ fn parse_json(body: &str) -> serde_json::Value {
     serde_json::from_str(body).expect("response is not valid JSON")
 }
 
+fn config_ctx() -> Ctx {
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
+    ctx
+}
+
 fn test_config() -> IdpConfig {
-    IdpConfig::new("https://auth.example.com".into())
+    IdpConfig::new("https://auth.example.com".into(), &config_ctx()).expect("env")
 }
 
 // ============================================================================
@@ -706,7 +715,7 @@ fn error_responses_follow_oidc_format() {
 
 #[valtron_test(threads = 8)]
 fn issuer_url_trailing_slash_normalized() {
-    let config = IdpConfig::new("https://auth.example.com/".into());
+    let config = IdpConfig::new("https://auth.example.com/".into(), &config_ctx()).expect("env");
     let (addr, shutdown, handle) = start_idp(config);
     let client = make_client(addr);
 

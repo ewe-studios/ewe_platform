@@ -99,6 +99,8 @@ fn build_handler(
         waits.guard(),
         config,
         None,
+        false,
+        std::time::Duration::from_secs(30),
         ctx,
     )
 }

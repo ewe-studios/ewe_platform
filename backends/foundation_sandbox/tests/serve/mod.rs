@@ -8,6 +8,9 @@
     reason = "the test reads clearer as an empty check on the listed sandboxes"
 )]
 
+#[cfg(feature = "workload-delivery")]
+mod workload_cancel;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -20,7 +23,7 @@ use foundation_http::ShutdownSignal;
 use foundation_sandbox::native::connect::ConnectAddr;
 use foundation_sandbox::native::serve::{ServeConfig, ServeError, bind_control, serve_bound};
 use foundation_sandbox::shared::Secret;
-use foundation_sandbox::shared::command::Command;
+use foundation_sandbox::shared::command::{Command, ExecEvent, ExitStatus};
 use foundation_sandbox::shared::control::testing::{
     ScriptedSlave, SimDriver, in_memory_connector, spec,
 };
@@ -33,6 +36,7 @@ use foundation_sandbox::shared::ids::{DriverId, SandboxId};
 use foundation_sandbox::shared::limits::SandboxLimits;
 use foundation_sandbox::shared::listen::ListenAddress;
 use foundation_sandbox::shared::rpc::messages::ExecEventKind;
+use futures::StreamExt;
 
 /// A socket file that this test removes on drop.
 struct SocketPath(PathBuf);
@@ -467,6 +471,77 @@ fn unix_listener_preserves_the_file_that_replaces_its_socket() {
     });
 }
 
+/// `Shutdown` does not cut a streaming `Exec` response that the caller reads
+/// later (issue #2027).
+///
+/// The host control plane writes a server-streaming `Exec` response. The caller
+/// does not read, so the response writer parks between two chunks. `Shutdown`
+/// runs, then the caller drains the stream. The stream must carry its terminal
+/// event, not a transport error. Before the fix the drain checkpoint dropped
+/// the parked response and cut the body.
+#[test]
+fn shutdown_does_not_cut_a_stream_the_caller_reads_later() {
+    with_watchdog(|| {
+        let _serial = crate::control::support::serial();
+        let ctx = ctx(84);
+        let slave = Arc::new(ScriptedSlave::new());
+        // More unread output than the event queue and both socket buffers hold.
+        // Split it into small events, below the 4 MiB response frame limit. The
+        // writer parks between two chunks.
+        let chunk = vec![b'x'; 32 * 1024];
+        let mut events = vec![ExecEventKind::Started { pid: 7 }];
+        events.extend((0..128).map(|_| ExecEventKind::Stdout {
+            data: chunk.clone(),
+        }));
+        events.push(ExecEventKind::Exit {
+            code: Some(0),
+            signal: None,
+        });
+        slave.with_exec_events(events);
+        let manager = manager(&ctx, SimDriver::new(DriverId::Firecracker), slave);
+        let socket = SocketPath::new("late-reader");
+        let shutdown = Arc::new(ShutdownSignal::new());
+        let listen = ListenAddress::Unix {
+            path: socket.0.clone(),
+        };
+        let bound = bind_control(&listen, Arc::clone(&shutdown), &ServeConfig::default())
+            .expect("the Unix listener binds");
+        let control: Arc<dyn SandboxProvider> = Arc::clone(&manager) as Arc<dyn SandboxProvider>;
+        let server = serve(ctx.clone(), control, bound, None);
+
+        let client = SandboxRpcClient::connect(
+            ctx.clone(),
+            ConnectAddr::Unix(socket.0.clone()),
+            client_limits(),
+        )
+        .expect("the client connects");
+        let sandbox = crate::pool::block_on(client.create(spec())).expect("the remote create");
+        let mut exec = crate::pool::block_on(sandbox.exec(Command::new(["prog"])))
+            .expect("the program starts");
+        // Let the writer fill both socket buffers and park between two chunks.
+        std::thread::sleep(Duration::from_millis(500));
+        shutdown.turn_on();
+        // Drain after the shutdown. A transport error or a missing `Exit` event
+        // proves that the shutdown cut the body.
+        let events = crate::pool::block_on(async move {
+            let mut stream = exec.events();
+            let mut events = Vec::new();
+            while let Some(item) = stream.next().await {
+                events.push(item.expect("the stream carries an event"));
+            }
+            events
+        });
+        assert_eq!(
+            events.last(),
+            Some(&ExecEvent::Exit(ExitStatus::code(0))),
+            "the stream ends with its terminal event, not a truncation"
+        );
+
+        drop(client);
+        server.join().expect("the server thread ends");
+    });
+}
+
 #[test]
 fn unix_path_too_long() {
     let path = format!("/tmp/{}", "a".repeat(200));
@@ -645,7 +720,7 @@ fn log_records_a_rejected_create_without_request_payload() {
     };
     let bound = bind_control(&listen, Arc::clone(&shutdown), &ServeConfig::default())
         .expect("bind a test listener");
-    let control = Arc::new(foundation_sandbox::shared::control::DisabledControl);
+    let control = Arc::new(foundation_sandbox::shared::control::testing::DisabledControl);
     let server = serve(ctx.clone(), control, bound, None);
     let client =
         SandboxRpcClient::connect(ctx, ConnectAddr::Unix(socket.0.clone()), client_limits())

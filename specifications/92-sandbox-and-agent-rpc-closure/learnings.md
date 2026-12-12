@@ -1511,3 +1511,136 @@ The first phase enrolls a client with the original server.
 The restarted server checks the previous credentials and issues new ones.
 Keep expiry checks with the test clock that advances them.
 The Linux package audit checks these test functions with the same strict lint settings as the library.
+## Strict Clippy must lint the path dependencies too
+
+`cargo clippy -p foundation_sandbox` without `--no-deps` also lints the workspace path
+dependencies. Warnings in `foundation_macros`, `foundation_nativeapis` and `foundation_iogate`
+fail the check on `-D warnings`.
+
+- Run the `--no-deps` command and the with-dependencies command. They find different causes.
+- A `dead_code` field can appear in one feature profile only. Gate the field on the features
+  that read it.
+- A function with eight arguments fails `too_many_arguments`. Group the related values in one
+  struct.
+- Clippy reports the first error of a crate and stops. Run the command without `-D warnings`
+  to list every warning in one pass.
+- On this Mac, the shell sets `CARGO_HOME` to an external path. Confirm that path exists before
+  a local Cargo run, or set `CARGO_HOME` to the default `~/.cargo`.
+
+The strict Linux check is green after the split. The failing revision had a 153-line function and a 900-second issuer limit.
+The Linux audit also runs the GGUF profile. That profile now stops in `bindgen` before the test compiles.
+Issue #1986 tracks the `bindgen` `syn` edge. Pull request #1975 fixes it.
+
+## Entropy guard (#453, 2026-12-12)
+
+- The pattern must catch the call forms that the real backend uses. A pattern for
+  `getrandom::getrandom(` alone misses `libc::getrandom(`. Add `getrandom(` and `getentropy(`
+  so the backend directory entry matches and the ratchet does not call it stale.
+- Strip the `//` part of a line before the entropy scan. A doc comment that names
+  `getrandom` is not a read.
+- A seeded ChaCha8 generator keeps the retry jitter deterministic. The executor passes its
+  run seed, so a replay repeats the jitter. A fixed default seed keeps a test repeatable.
+
+## Dependency migration findings (2026-12-12)
+
+- **Tauri 2.13.0 clears the glib advisory.** Tauri 2.13.0 requires gtk 0.19.
+  gtk 0.19 requires glib 0.22. glib 0.22.11 is patched for RUSTSEC-2024-0429.
+  Tauri 2.12.5 and earlier require gtk 0.18, which keeps glib 0.18.5.
+- **The Tauri bump changes the WebKit binding major.** Tauri 2.13.0 requires
+  `webkit2gtk` 3. Tauri 2.12.5 uses `webkit2gtk` 2. The Linux build needs
+  WebKitGTK 4.1. Dark Tower has it.
+- **A host check of `platform_ios` needs an icon.** The crate reads
+  `src-tauri/icons/icon.png` at compile time. The repository does not track that
+  file. A temporary copy of the Android icon lets the check pass. The gap
+  predates this change.
+- **A normal `cargo update -p zip` moves unrelated package edges.** It re-pointed
+  some packages from `syn` 2 to 3 and from `windows-sys` 0.52 to 0.59. A
+  lock-only bump must not carry that churn. The zip target is already met at
+  9.4.1.
+- **The Deno family is at its latest release.** `deno_tls` 0.248.0 pins
+  `rustls =0.23.48`. `deno_fetch` 0.285.0 and `deno_net` 0.253.0 need
+  `hickory ^0.25.2`. No released Deno crate permits hickory 0.26.4 or rustls
+  0.23.49.
+- **libSQL 0.10.0 is the latest release.** It still uses `hyper-rustls` 0.25,
+  which selects rustls 0.22.4 and `rustls-webpki` 0.102.8.
+
+## Entropy injection findings (#453, 2026-12-12)
+
+- **A `dyn` trait method needs no trait import.** A call on
+  `Arc<dyn EntropySource>` resolves without `use ... as _`. An import for the
+  method alone is an unused import, and strict Clippy fails it.
+- **`foundation_compact` cannot name `EntropySource`.** `foundation_context`
+  depends on `foundation_compact`. The key helper takes a `fill` closure, and
+  the callers pass the context entropy.
+- **`ssh-key` hides its RNG.** `PrivateKey::random` matches the guard and takes
+  a `CryptoRng`. Build the key data instead: `Ed25519Keypair::from_seed` for
+  Ed25519, and `RsaKeypair::random` with a seeded `ChaCha12Rng` for RSA.
+- **A WebAuthn user handle must be stable.** A version four UUID user id is its
+  own handle. A user id in another format gets a stable hash, not a new random
+  UUID for each registration.
+- **The guard has gaps.** The regex misses `foundation_compact::rng::rng()`,
+  `entropy::fill_uninit`, `uuid::new_v4()` and `rcgen::KeyPair::generate`.
+  These calls still read a global source. Issue #2055 records the gap.
+
+## Indirect entropy findings (#2055, 2026-12-12)
+
+- **A pathspec scan can miss files.** A `git grep` with `backends/*/src/**/*.rs`
+  missed `foundation_netio/src/websocket/shared/handshake.rs`. Scan all tracked
+  `.rs` files and filter the paths in the shell.
+- **`rcgen` accepts an injected key.** Generate a P-256 key from
+  `EntropySource`, encode it as PKCS#8 PEM, and pass it to
+  `KeyPair::from_pkcs8_pem_and_sign_algo`.
+- **`UuidV4::from_entropy` replaces the global UUID helper.**
+  `foundation_compact::uuid::new_v4` is gone. A caller passes the context
+  entropy, and `into_uuid` gives the plain value.
+- **Public generators need the effect source.** `IdpConfig::new`,
+  `OAuthManager::generate_state`, `UpstreamOidcClient`, `TOTPSecret::generate`
+  and `BackupCodeSet::generate` now take a `Ctx` or an `EntropySource`.
+- **Test contexts need the effect environment.** Keychain and HTTP tests call
+  `Ctx::store(env::simulated(..))` before they use a service that generates an
+  identifier or a key.
+- **A shared target can reuse a stale crate artifact.** Two Dark Tower
+  worktrees shared one `target`. A test in another worktree rebuilt
+  `foundation_netio` from an older commit and made its artifact newer than this
+  worktree's source. Cargo reused it, and the test compiled against the old
+  function signature. Touch the crate sources or clean the package before a
+  test run that shares a target.
+
+## Host effect bundle findings (#2061, 2026-12-12)
+
+- **A bare `Ctx` installs the effects.** `Ctx::host`, `fixed` and `with_seed`
+  now store an `Env` with the entropy and ID sources. A host adds the timer
+  when it installs the full bundle with `foundation_core::env`.
+- **`Env::timer` is optional.** The bare bundle has no timer. A caller that
+  needs a wait treats a missing timer as a host configuration error. The
+  first-party callers in `foundation_sandbox` and `foundation_ui_native` do
+  that.
+- **The wasm session feature has a compile gap.** `wasm-bindgen-session`
+  does not compile for a pre-existing `foundation_db` reason; issue #2071
+  records it. The native `create_session` test proves the migrated path.
+- **The local Mac volume failed.** A `stat` took eight seconds, so a branch
+  checkout with `preload_index` could not finish. The fix and the checks moved
+  to Dark Tower.
+
+## Central effect environment findings (#2073 review, 2026-12-12)
+
+- **One module owns the environment.** The owner rejected the same two-step
+  setup in each host. `foundation_context::env` now owns the builders and the
+  installation logic. It holds `Env`, the timer trait, the entropy sources and
+  `EnvError`, so it needs no new dependency.
+- **The timer stays in `foundation_core`.** `ValtronTimer` needs the valtron
+  engine, so `foundation_context` cannot build it. The context builders take
+  an `Arc<dyn Timer>`, and `foundation_core::env` passes `ValtronTimer`.
+- **The simple API does not change.** `foundation_core::env` keeps `host`,
+  `try_host`, `simulated_ctx`, `system`, `wasm`, `simulated` and `install`.
+  A custom bundle keeps the two-step form.
+- **The target chooses the backend at one place.** `host` uses the operating
+  system on native and `WebCrypto` on wasm. A host entry point no longer names
+  `system` or `wasm`.
+- **The optional timer broke three callers.** `foundation_tasks/tests/runner.rs`
+  called `Env::timer().sleep_until`. So did
+  `foundation_ui_native/src/tasks/device.rs` and the `ui_todo` countdown service.
+  All three now unwrap the option. Issues #2081, #2084 and #2085 record them.
+- **Some lint debt remains.** `foundation_ai` reports `unused_self` under the
+  `multi` feature set (issue #2082). `foundation_sandbox` reports two unused
+  `env` variables (issue #2083). Neither is the current work.

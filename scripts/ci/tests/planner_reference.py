@@ -130,6 +130,9 @@ class Settings:
     # so the flag travels in the environment of that command only.
     wasm_deny_warnings: bool
     test_args: list[str]
+    # Cargo test targets that need a desktop session. They add one unit to the
+    # shard weight, and they fill the `desktop-packages` output.
+    desktop_tests: list[dict]
     timeout_minutes: int
     # Most failure lines kept per command for the end-of-run summary. The
     # `failure-lines` setting; the default is 200.
@@ -454,6 +457,7 @@ def settings_for(name: str, defaults: dict, package: dict) -> Settings:
         wasm_runs=list(merged.get("wasm-runs", [""])) or [""],
         wasm_deny_warnings=bool(merged.get("wasm-deny-warnings", False)),
         test_args=list(merged.get("test-args", [])),
+        desktop_tests=list(merged.get("desktop-tests", [])),
         timeout_minutes=int(merged.get("timeout-minutes", 60)),
         # Default 200 lines: enough for many failed tests, small for a log tail.
         failure_lines=int(merged.get("failure-lines", 200)),
@@ -1014,6 +1018,12 @@ def commands(
         plan["build"].append(
             ["foundation-ci", "check-clock-params", "--check"]
         )
+        # Issue #453: a crate reads random bytes and IDs from the injected
+        # context, never from a global source. The allowlist names the
+        # remaining offenders.
+        plan["build"].append(
+            ["foundation-ci", "check-entropy-sources", "--check"]
+        )
         plan["build"].append([sys.executable, "-m", "unittest", "discover", "-s", "scripts/ci/tests"])
     if s.build != "off":
         # Library, binaries, tests, examples and benches: compile errors show
@@ -1420,8 +1430,8 @@ def cmd_list(_: argparse.Namespace) -> int:
 
 
 def package_weight(s: Settings, plat: str) -> int:
-    """The weight of a package for sharding: its number of feature-set runs."""
-    return len(s.platform_runs(plat) or [])
+    """The weight of a package for sharding: its test runs and desktop suites."""
+    return len(s.platform_runs(plat) or []) + len(s.desktop_tests)
 
 
 def split_shards(items: list[dict], count: int) -> list[list[dict]]:
@@ -1501,6 +1511,13 @@ def cmd_plan(args: argparse.Namespace) -> int:
     gates_in = sorted(n for n in selected if packages[n].gate_recipe)
     skipped = sorted(n for n in selected if settings[n].skip)
     matrix = json.dumps({"include": include})
+    # The packages whose desktop test targets run in the desktop job.
+    desktop_packages = " ".join(
+        item["package"]
+        for item in include
+        if settings[item["package"]].test != "off"
+        and settings[item["package"]].desktop_tests
+    )
     # The macOS and Windows test matrices: every selected package that has a
     # run for that OS, so every package except the opted-out ones. GitHub allows
     # 256 jobs per matrix; the workspace has about 110 packages, so it fits. If
@@ -1539,6 +1556,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
     if out := os.environ.get("GITHUB_OUTPUT"):
         with open(out, "a") as fh:
             fh.write(f"matrix={matrix}\ncount={len(include)}\n")
+            fh.write(f"desktop-packages={desktop_packages}\n")
             fh.write(f"macos-matrix={macos_matrix}\nmacos-count={len(macos_include)}\n")
             fh.write(f"macos-shard-count={len(macos_shards)}\n")
             fh.write(f"windows-matrix={windows_matrix}\nwindows-count={len(windows_include)}\n")

@@ -20,6 +20,7 @@
     feature = "ssl-native-tls"
 ))]
 
+#[cfg(unix)]
 use crate::native::readiness::{io_or_deadline, IoInterest};
 use crate::netcap::ssl::SSLConnector;
 use crate::netcap::{Connection, RawStream};

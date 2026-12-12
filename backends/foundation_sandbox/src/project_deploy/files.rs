@@ -140,6 +140,9 @@ impl<F> RegistryFiles<F> {
 }
 
 impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
+    // The control plane, the local transport and the WireGuard host use this.
+    // A profile with only the file registry does not compile them.
+    #[allow(dead_code)]
     pub(crate) async fn lock(
         &self,
         directory: &str,
@@ -183,7 +186,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
             .transpose()
     }
 
-    #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
+    #[cfg(all(not(target_family = "wasm"), feature = "deploy-cloudflare-cli"))]
     pub(crate) async fn read_private_json<T: DeserializeOwned>(
         &self,
         path: String,
@@ -268,7 +271,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> RegistryFiles<F> {
         self.write_record_bytes(directory, name, &bytes, mode).await
     }
 
-    #[cfg(all(not(target_family = "wasm"), feature = "native-lan"))]
+    #[cfg(all(not(target_family = "wasm"), feature = "deploy-cloudflare-cli"))]
     pub(crate) async fn write_private_json<T: Serialize + Sync>(
         &self,
         directory: &str,

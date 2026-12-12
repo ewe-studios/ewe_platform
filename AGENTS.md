@@ -31,11 +31,18 @@ This mandatory project rule takes precedence over conflicting instructions in `.
 ## Cargo storage on the local Mac
 
 Each local worktree builds into its own target directory: `<worktree>/target`.
-The worktree owns that directory, so removing the worktree removes its build output.
-There is no central target directory.
-Set `CARGO_HOME=/Volumes/MacMaster/cargo-home` for every local build.
+That directory is a symlink to `~/Library/Caches/ewe-platform/targets/<worktree-name>` on the internal solid-state disk (SSD).
+The worktree still owns its target, so `cargo metadata` reports the worktree path, not the cache path.
+Give each worktree its own Cargo home: `/Volumes/MacMaster/cargoHomes/<worktree-name>`.
+Create `registry` and `git` symlinks in it to `~/Library/Caches/ewe-platform/cargo/registry` and `~/Library/Caches/ewe-platform/cargo/git`.
+The symlinks share one physical cache on the SSD. The separate home gives the worktree its own package and global cache locks.
+Only the shared Cargo cache and the target directories belong on the internal SSD.
+All other artefacts stay on the shared MacMaster volume, inside the worktree: captures, logs, screenshots, reports, app bundles and fixtures.
+Do not use one shared Cargo home for parallel builds.
 Do not use `/Volumes/Outside`; that volume is not available.
 Do not set `CARGO_TARGET_DIR`, `CARGO_BUILD_TARGET_DIR`, or `--target-dir`.
+After you remove a worktree, run `scripts/build-storage.sh prune`. It removes targets and Cargo homes that no worktree uses.
+The cache root must stay below 80 gigabytes (GB). `scripts/build-storage.sh status` fails above the limit.
 A fixture can use separate sources and registry configuration.
 Local Linux containers mount the worktree target and select their Linux target triple.
 This Mac rule takes precedence over conflicting shared guidance.

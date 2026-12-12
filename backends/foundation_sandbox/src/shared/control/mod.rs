@@ -77,7 +77,7 @@ pub use record::{
     StopGate, StoreRecordWriter,
 };
 #[cfg(feature = "control")]
-pub use service::{authorize, ControlService, DisabledControl, SandboxRpcClient};
+pub use service::{authorize, ControlService, SandboxRpcClient};
 #[cfg(feature = "control")]
 pub use slave_client::SlaveClient;
 #[cfg(feature = "control")]
@@ -92,10 +92,10 @@ pub(crate) async fn wait_until(
     deadline: foundation_compact::Instant,
     ctx: &foundation_context::Ctx,
 ) -> SandboxResult<()> {
-    let env = ctx
-        .require_env()
+    let timer = ctx
+        .try_timer()
         .map_err(|_| crate::shared::error::SandboxError::HostNotConfigured)?;
-    env.timer().sleep_until(ctx.clone(), deadline).await;
+    timer.sleep_until(ctx.clone(), deadline).await;
     Ok(())
 }
 

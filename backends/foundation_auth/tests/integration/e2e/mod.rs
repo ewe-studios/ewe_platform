@@ -43,9 +43,10 @@ impl TestIdpServer {
         let query_store: Arc<dyn QueryStore> = Arc::new(provider);
         let cache = MemoryStorage::new();
         let ctx: Ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+        ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
         let storage = Arc::new(HandlerStorage::new(query_store, cache, ctx.clone()));
 
-        let config = IdpConfig::new("https://auth.example.com".into());
+        let config = IdpConfig::new("https://auth.example.com".into(), &ctx).expect("env");
         let idp = IdpServer::new(config, storage, ctx);
         let app = idp.http_app();
 
@@ -546,9 +547,10 @@ fn e2e_issuer_trailing_slash_normalized() {
     let query_store: Arc<dyn QueryStore> = Arc::new(provider);
     let cache = MemoryStorage::new();
     let ctx: Ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
     let storage = Arc::new(HandlerStorage::new(query_store, cache, ctx.clone()));
 
-    let config = IdpConfig::new("https://auth.example.com/".into());
+    let config = IdpConfig::new("https://auth.example.com/".into(), &ctx).expect("env");
     let idp = IdpServer::new(config, storage, ctx);
     let app = idp.http_app();
 
@@ -628,7 +630,9 @@ fn e2e_jwks_returns_same_key_across_requests() {
 #[valtron_test(threads = 8)]
 fn e2e_custom_prefix_routes_work() {
     let _server = TestIdpServer::start();
-    let config = IdpConfig::new("https://auth.example.com".into());
+    let config_ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    config_ctx.store(foundation_testing::dst::simulated_env(&config_ctx, 1));
+    let config = IdpConfig::new("https://auth.example.com".into(), &config_ctx).expect("env");
     let dir = tempfile::tempdir().expect("tempdir");
     let db_path = dir.path().join("test_auth.db");
     let provider = super::turso_provider(db_path.to_str().unwrap().to_string());

@@ -86,7 +86,7 @@ curl -sS -X POST "$BASE/ewe.sandbox.control.v1.SandboxService/List" \
 The answer is one JSON message. This example has one ready sandbox:
 
 ```json
-{"sandboxes":[{"id":"0123456789abcdef","driver":"cloudflare-container","state":"ready","created_unix_ms":1764312000000,"slave":{"slave_version":"0.0.8","arch":"x86_64","kernel":"6.18.0","is_pid1":true,"prepared":true,"can_control":false}}]}
+{"sandboxes":[{"id":"0123456789abcdef","driver":"cloudflare-container","state":"ready","created_unix_ms":1764312000000,"slave":{"slave_version":"0.0.8","arch":"x86_64","kernel":"6.18.0","is_pid1":true,"prepared":true}}]}
 ```
 
 A scoped unary call names the sandbox in the body. `Stop` uses the same body as `Get`,

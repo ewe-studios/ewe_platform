@@ -8,8 +8,12 @@ use serde::{Deserialize, Serialize};
 pub mod linux;
 
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+mod inspector;
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 mod process;
 
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+pub use inspector::{WindowCapture, WindowInspector};
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 pub use process::{DesktopApplication, DesktopError};
 

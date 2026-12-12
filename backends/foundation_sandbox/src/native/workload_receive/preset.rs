@@ -4,6 +4,7 @@ use std::{collections::BTreeSet, sync::Arc};
 
 use foundation_context::Ctx;
 use foundation_sandbox_release::preset::{resolve_preset, PresetArtifacts, PresetReference};
+use foundation_sandbox_release::KernelDriver;
 
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::guest_deploy::{WorkloadKind, WorkloadRequirements};
@@ -59,7 +60,7 @@ pub(super) async fn check(ctx: &Ctx, request: &WorkloadRequirements) -> SandboxR
         return Ok(());
     };
     if !matches!(request.kind, WorkloadKind::Program { arch } if arch == preset.entry.arch)
-        || matches!(preset.entry.artifacts, PresetArtifacts::Cloudflare { .. })
+        || preset.entry.artifacts.platform().is_cloudflare()
     {
         return Err(invalid_preset(
             "the preset target does not match a native program",
@@ -67,7 +68,7 @@ pub(super) async fn check(ctx: &Ctx, request: &WorkloadRequirements) -> SandboxR
     }
     let catalog = installed_catalog(ctx).await?;
     let expected = resolve_preset(
-        &catalog.presets,
+        catalog.presets_for(preset.entry.artifacts.platform()),
         PresetReference::Base(&preset.entry.base),
         preset.entry.artifacts.platform(),
         preset.entry.arch,
@@ -106,11 +107,14 @@ async fn installed_catalog(ctx: &Ctx) -> SandboxResult<foundation_sandbox_releas
 }
 
 #[cfg(not(all(unix, feature = "installer-runtime", feature = "images")))]
-async fn installed_catalog(_ctx: &Ctx) -> SandboxResult<foundation_sandbox_release::Catalog> {
-    Err(SandboxError::UnsupportedCapability {
+// The stub keeps the async shape of the installed-catalog definition above.
+fn installed_catalog(
+    _ctx: &Ctx,
+) -> std::future::Ready<SandboxResult<foundation_sandbox_release::Catalog>> {
+    std::future::ready(Err(SandboxError::UnsupportedCapability {
         capability: "installed workload preset catalog".into(),
     }
-    .into())
+    .into()))
 }
 
 pub(super) fn verify_base(
@@ -123,7 +127,7 @@ pub(super) fn verify_base(
     let matched = match (&preset.entry.artifacts, received) {
         (PresetArtifacts::Docker { image }, Some(BaseRef::Oci(base))) => base == &image.location,
         (
-            PresetArtifacts::Firecracker { .. },
+            PresetArtifacts::Firecracker { .. } | PresetArtifacts::Libkrun { .. },
             Some(BaseRef::Image(crate::shared::spec::ImageRef::Tag(base))),
         ) => base == &preset.entry.base,
         _ => false,
@@ -274,8 +278,10 @@ pub(super) async fn kernel_name(
     let Some(preset) = &request.preset else {
         return Ok(None);
     };
-    let PresetArtifacts::Firecracker { kernel, driver, .. } = &preset.entry.artifacts else {
-        return Ok(None);
+    let (kernel, driver) = match &preset.entry.artifacts {
+        PresetArtifacts::Firecracker { kernel, driver, .. } => (kernel, *driver),
+        PresetArtifacts::Libkrun { kernel, .. } => (kernel, KernelDriver::Libkrun),
+        _ => return Ok(None),
     };
     let catalog = installed_catalog(ctx).await?;
     let expected = catalog
@@ -283,7 +289,7 @@ pub(super) async fn kernel_name(
         .iter()
         .find(|entry| {
             entry.arch == preset.entry.arch
-                && entry.driver == *driver
+                && entry.driver == driver
                 && entry.file == kernel.location
                 && entry.sha256 == kernel.sha256
         })
@@ -357,9 +363,13 @@ pub(super) fn label(spec: &mut crate::shared::spec::SandboxSpec, request: &Workl
 
 fn selected_digest(preset: &crate::shared::guest_deploy::WorkloadPreset) -> &str {
     match &preset.entry.artifacts {
-        PresetArtifacts::Docker { image } => &image.sha256,
-        PresetArtifacts::Firecracker { disk, .. } => &disk.sha256,
-        PresetArtifacts::Cloudflare { modules, .. } => &modules.sha256,
+        PresetArtifacts::Docker { image } | PresetArtifacts::CloudflareContainer { image } => {
+            &image.sha256
+        }
+        PresetArtifacts::Firecracker { disk, .. } | PresetArtifacts::Libkrun { disk, .. } => {
+            &disk.sha256
+        }
+        PresetArtifacts::CloudflareWorker { modules, .. } => &modules.sha256,
     }
 }
 

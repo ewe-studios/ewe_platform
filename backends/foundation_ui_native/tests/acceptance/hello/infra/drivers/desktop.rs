@@ -9,17 +9,16 @@ use foundation_ui_native::{
     desktop::{DesktopNode, DesktopView},
     test_infrastructure::{
         desktop::{
-            DesktopApplication, ElementRole, ElementSelector, PixelSample, TextChange,
+            ElementRole, ElementSelector, PixelSample, TextChange, WindowInspector,
             WindowObservation, WindowRequest,
         },
-        ServerStub,
+        IndexRepresentation, RemoteApplication, ServerStub,
     },
     NativePlatform,
 };
 use foundation_ui_wire::{OwnedFrame, WireLimits};
 
 use super::{
-    server_driver::{IndexRepresentation, RemoteApplication},
     shared::{self, application::IndexView},
     HelloObservation, HelloProtocol, PrepareHello, RemoteObservation,
 };
@@ -93,10 +92,10 @@ fn find_named<'a>(node: &'a DesktopNode, name: &str) -> Option<&'a DesktopNode> 
         .find_map(|child| find_named(child, name))
 }
 
-async fn launch<const N: usize>(args: [&OsStr; N]) -> DesktopApplication {
+async fn launch<const N: usize>(args: [&OsStr; N]) -> WindowInspector {
     let mut command = Command::new(env!("CARGO_BIN_EXE_foundation-desktop-hello"));
     command.args(args);
-    DesktopApplication::launch(command)
+    WindowInspector::launch(command)
         .await
         .expect("Launch the Foundation desktop process")
 }
@@ -126,7 +125,7 @@ fn retain_server_capture(capture: &Path) {
     }
 }
 
-async fn observe_splash(app: &mut DesktopApplication, captures: &Path) -> WindowObservation {
+async fn observe_splash(app: &mut WindowInspector, captures: &Path) -> WindowObservation {
     let capture = captures.join("server-desktop-splash.png");
     let observation = app
         .observe(WindowRequest {
@@ -162,7 +161,7 @@ async fn observe_splash(app: &mut DesktopApplication, captures: &Path) -> Window
 }
 
 async fn observe_greetings(
-    app: &mut DesktopApplication,
+    app: &mut WindowInspector,
     captures: &Path,
     window: Option<u64>,
     previous: Option<&str>,
@@ -203,7 +202,7 @@ async fn observe_greetings(
 
 #[derive(Default)]
 pub(crate) struct RemoteDesktopDriver {
-    app: Option<DesktopApplication>,
+    app: Option<WindowInspector>,
     captures: Option<tempfile::TempDir>,
     previous_text: String,
     window: Option<u64>,
@@ -212,6 +211,8 @@ pub(crate) struct RemoteDesktopDriver {
 impl PrepareHello for RemoteDesktopDriver {}
 
 impl RemoteApplication for RemoteDesktopDriver {
+    type Index = IndexView;
+
     async fn configure(server: &ServerStub, index: IndexView) -> IndexRepresentation {
         shared::register_index(server, index, true);
         IndexRepresentation::NativeFrame

@@ -475,19 +475,21 @@ Crates.io has no newer stable release.
 Version 0.3.0 is the only release of `gpui_platform` and `gpui_platform_apple`.
 A version bump cannot remove the nested call.
 
-The fix vendors the crate in `patches/gpui_platform_apple`.
-The patched build script starts no Cargo command.
+The fix uses the `ewe-studios/gpui_platform_apple` repository at revision `cac0bd4c02e8dc63d4eb6e603de6c25938a167f5`.
+The repository holds the published 0.3.0 crate with one changed file: `build.rs`.
+The changed build script starts no Cargo command.
 It reads the `gpui` source path from Cargo's environment and the registry layout:
 1. `../gpui` for a source checkout.
 2. `../gpui-<version>` for the registry source of the crate.
-3. `<cargo-home>/registry/src/*/gpui-<version>` for a vendored crate, with `CARGO_HOME` and `HOME/.cargo` as roots.
+3. `<cargo-home>/registry/src/*/gpui-<version>` for a patched crate, with `CARGO_HOME` and `HOME/.cargo` as roots.
 
 The build script prints a clear error when it cannot find the source.
-`serde_json` is no longer a build dependency, because the patch does not parse metadata.
-The root `[patch.crates-io]` entry applies the crate only inside this workspace.
+`serde_json` is no longer a build dependency, because the script does not parse metadata.
+The root `[patch.crates-io]` entry applies the repository revision only inside this workspace.
+Upstream pull request [zed-industries/gpui#402](https://github.com/zed-industries/gpui/pull/402) proposes the change.
 
 The macOS desktop check completes without a lock wait.
-The build log names the local patch path for `gpui_platform_apple`.
+The build log names the patched crate for `gpui_platform_apple`.
 A process sample during the build shows no `cargo metadata` child.
 Remove the patch when upstream publishes a release without the nested call.
 [Issue #1968](https://github.com/ewe-studios/ewe_platform/issues/1968)
@@ -500,7 +502,41 @@ The issue 1968 test build hit the target volume failure.
 The volume returned `SIGBUS` and input/output errors, then `/Volumes/Outside` and `/dev/disk4s1` disappeared.
 Run the non-GUI tests after the owner reconnects the volume or reboots.
 
-## 37. Named forms span the shared hosts
+## Test capabilities belong with the platform implementation
+
+The Hello drivers held generic process, browser, device, and server control.
+The shared libraries now own that control.
+The test files keep only the fixture inputs and the scenario steps.
+The remote fixture and the prepared-target cache moved to the shared test infrastructure.
+The desktop fixture now uses the canonical Apple observer sources.
+The canonical sources keep the Hello capture, identity, and error behavior.
+The desktop input steps depend on the observer change in the concurrent inspection branch.
+A separate Cargo home keeps the build lock separate from the shared cache.
+The worktree target keeps the build output with the branch.
+The external volume is the build bottleneck.
+
+## 37. The Linux inspection takes its clock from the context
+
+The Linux window inspection poll read `Instant::now()` at three points.
+The time-source guard rejected the direct reads.
+An allowlist entry hid them, but the rule says a host entry builds the context.
+The poll now takes a `foundation_context::Ctx`.
+It reads `ctx.clock().now()` for the deadline and the poll interval.
+It waits with `foundation_context::timer::sleep_until(deadline, ctx)`.
+The desktop test host builds the real context with `Ctx::host()`.
+It calls `ctx.assert_minimum()` at the boundary.
+The real window poll stays a host boundary.
+A test can pass a context with a simulated clock to the observer.
+The allowlist entry is gone.
+The guard reports 17 direct reads in 10 files, 0 violations, and no stale entry.
+The observer test and the seven desktop Hello cases pass on X11 and Wayland on Dark Tower.
+The macOS observer test did not run. The shared macOS volume stalled on input and output.
+The macOS build compiled `foundation_gpui` and `foundation_ui_native` with the change.
+The environment then terminated the build before it linked and ran the test.
+Peer Cargo processes held the package-cache lock, and large recursive `du` and `rg` scans kept the volume busy.
+Do not scan the whole worktree on the shared volume while a Cargo build runs.
+
+## 38. Named forms span the shared hosts
 
 The web, iOS, and Android hosts already routed a submit button to one sibling text field.
 The rule required a bottom sheet ancestor.
@@ -523,9 +559,9 @@ The current session is locked, so the observer finds no onscreen window.
 The iPhone and Android cases need the `mobile-greeting-acceptance` feature and their real devices.
 The Windows and Linux desktop cases need the Dark Tower hosts.
 The scenario parity check accepts one scenario with a test for each host.
-Set `EWE_ACCEPTANCE_HOSTS` to the host modules that a machine can run.
+The parity check requires every mapped host. A filtered run is not evidence.
 
-## 38. The web greeting exposed serializer and edit races
+## 39. The web greeting exposed serializer and edit races
 
 The HTML serializer escaped `&`, `<` and `>` in every text node.
 An inline script with `=>` became `=&gt;`.
@@ -545,7 +581,7 @@ The current session is locked.
 The window observer reports no matching onscreen window.
 Run the desktop case after the owner unlocks the session or on the Dark Tower hosts.
 
-## 39. The Linux desktop needs explicit frame, layout, and value support
+## 40. The Linux desktop needs explicit frame, layout, and value support
 
 The greeting desktop action failed with a bad frame identifier.
 The fixture action route writes one little-endian length, then the frame.

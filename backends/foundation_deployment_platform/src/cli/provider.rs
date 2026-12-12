@@ -1,6 +1,6 @@
 //! Provider-agnostic CLI commands (start, stop, import, doctor, ls, init).
 
-use crate::config::{self, DisplayMode, get_profile};
+use crate::config::{self, get_profile, DisplayMode};
 use crate::providers::default_provider;
 use crate::state;
 use clap::ArgMatches;

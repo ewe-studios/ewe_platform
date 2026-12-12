@@ -5,7 +5,7 @@ use std::sync::Arc;
 use foundation_core::valtron::{from_future, send};
 
 use crate::shared::control::wait_until;
-use futures::future::{join_all, select, Either};
+use futures::future::{select, Either};
 
 use crate::shared::control::manager::Inner;
 use crate::shared::control::record::SandboxRecord;
@@ -24,6 +24,21 @@ where
 {
     if let Err(error) = send(from_future(future)) {
         tracing::warn!(error = %error, "could not start a background task");
+    }
+}
+
+/// Starts the stop work on the manager, apart from the caller.
+///
+/// A host with a spawner runs the work on its coroutine. A native host runs it
+/// on the shared executor. The caller never runs the work itself, so a dropped
+/// caller future cannot cancel it (issue #2074).
+fn spawn_stop_work(
+    inner: &Arc<Inner>,
+    future: impl std::future::Future<Output = ()> + Send + 'static,
+) {
+    match inner.host_spawn() {
+        Some(spawn) => spawn.spawn(Box::pin(future)),
+        None => spawn_detached(future),
     }
 }
 
@@ -60,10 +75,7 @@ pub async fn stop_record(
     if record.external_slave {
         return Ok(detach_external_slave(&inner, &record));
     }
-    // The children of a parent stop first (feature 11, invariant I3).
-    stop_children(&inner, &record).await;
     let mut wait_for_stop = false;
-    let mut nested = false;
     let substrate = {
         let mut state = record
             .state
@@ -81,14 +93,28 @@ pub async fn stop_record(
             SandboxState::Creating => return Err(SandboxError::SandboxStopped.into()),
             SandboxState::Ready => {
                 state.state = SandboxState::Stopping;
-                nested = state.calls.is_some();
                 state.substrate.clone()
             }
         }
     };
+    let grace = record.spec.limits.shutdown_grace;
     if wait_for_stop {
-        return Ok(record.stop.wait().await);
+        return wait_for_pending_stop(&inner, &record, grace).await;
     }
+    let work = run_stop(Arc::clone(&inner), Arc::clone(&record), substrate);
+    spawn_stop_work(&inner, work);
+    record.stop.wait_result().await
+}
+
+/// Runs one stop to its end, apart from the caller.
+///
+/// The work completes the record's stop gate even when the caller future is
+/// dropped (issue #2074).
+async fn run_stop(
+    inner: Arc<Inner>,
+    record: Arc<SandboxRecord>,
+    substrate: Option<Arc<dyn SubstrateHandle>>,
+) {
     inner.persist(&record).await;
 
     let grace = record.spec.limits.shutdown_grace;
@@ -101,35 +127,17 @@ pub async fn stop_record(
         .await;
 
     let report = if let Some(substrate) = &substrate {
-        if nested {
-            // A nested child has no slave client of this control plane: its
-            // `terminate` sends the stop to the parent's inner control plane
-            // (feature 11, section 6.2).
-            if let Ok(exit) = substrate.terminate(grace).await {
-                ExitReport {
-                    substrate_exit_code: exit.code,
-                    killed: exit.forced,
-                }
-            } else {
-                let forced = force_exit(substrate, &inner).await;
-                ExitReport {
-                    substrate_exit_code: forced.code,
-                    killed: true,
-                }
+        let exit = wait_for_exit(substrate, deadline, &inner).await;
+        if let Some(exit) = exit {
+            ExitReport {
+                substrate_exit_code: exit.code,
+                killed: false,
             }
         } else {
-            let exit = wait_for_exit(substrate, deadline, &inner).await;
-            if let Some(exit) = exit {
-                ExitReport {
-                    substrate_exit_code: exit.code,
-                    killed: false,
-                }
-            } else {
-                let forced = force_exit(substrate, &inner).await;
-                ExitReport {
-                    substrate_exit_code: forced.code,
-                    killed: true,
-                }
+            let forced = force_exit(substrate, &inner).await;
+            ExitReport {
+                substrate_exit_code: forced.code,
+                killed: true,
             }
         }
     } else {
@@ -140,15 +148,11 @@ pub async fn stop_record(
         Some(substrate) => Some(substrate.cleanup().await),
         None => None,
     };
-    finish(&inner, &record, report).await;
-    match cleanup {
-        Some(Err(error)) => Err(SandboxError::Io {
-            op: "cleanup".to_string(),
-            message: error.to_string(),
-        }
-        .into()),
-        _ => Ok(report),
+    let failure = cleanup_failure(cleanup);
+    if let Some(error) = &failure {
+        tracing::warn!(error = %error, id = %record.id, "the sandbox stop clean-up failed");
     }
+    finish(&inner, &record, report, failure).await;
 }
 
 /// Kills one sandbox and cleans up.
@@ -162,8 +166,6 @@ pub async fn kill_record(
     if record.external_slave {
         return Ok(detach_external_slave(&inner, &record));
     }
-    // The children of a parent stop first (feature 11, invariant I3).
-    kill_children(&inner, &record).await;
     let mut wait_for_stop = false;
     let substrate = {
         let mut state = record
@@ -185,9 +187,24 @@ pub async fn kill_record(
             }
         }
     };
+    let grace = record.spec.limits.shutdown_grace;
     if wait_for_stop {
-        return Ok(record.stop.wait().await);
+        return wait_for_pending_stop(&inner, &record, grace).await;
     }
+    let work = run_kill(Arc::clone(&inner), Arc::clone(&record), substrate);
+    spawn_stop_work(&inner, work);
+    record.stop.wait_result().await
+}
+
+/// Kills one sandbox and cleans up, apart from the caller.
+///
+/// The work completes the record's stop gate even when the caller future is
+/// dropped (issue #2074).
+async fn run_kill(
+    inner: Arc<Inner>,
+    record: Arc<SandboxRecord>,
+    substrate: Option<Arc<dyn SubstrateHandle>>,
+) {
     let exit = match &substrate {
         Some(substrate) => substrate.kill().await.ok(),
         None => None,
@@ -200,62 +217,37 @@ pub async fn kill_record(
         substrate_exit_code: exit.and_then(|exit| exit.code),
         killed: true,
     };
-    finish(&inner, &record, report).await;
-    match cleanup {
-        Some(Err(error)) => Err(SandboxError::Io {
-            op: "cleanup".to_string(),
-            message: error.to_string(),
-        }
-        .into()),
-        _ => Ok(report),
+    let failure = cleanup_failure(cleanup);
+    if let Some(error) = &failure {
+        tracing::warn!(error = %error, id = %record.id, "the sandbox kill clean-up failed");
     }
+    finish(&inner, &record, report, failure).await;
 }
 
-/// Stops every child of a parent, in parallel.
+/// Wait for a stop that another caller started, bounded by the shutdown grace.
 ///
-/// A record with no child does nothing. A child is a record whose `spec.parent`
-/// is this record; a child has no child of its own (one level only).
-async fn stop_children(inner: &Arc<Inner>, parent: &Arc<SandboxRecord>) {
-    if parent.spec.parent.is_some() {
-        return;
-    }
-    let children: Vec<Arc<SandboxRecord>> = inner
-        .records()
-        .into_iter()
-        .filter(|record| record.spec.parent.as_ref() == Some(&parent.id))
-        .collect();
-    if children.is_empty() {
-        return;
-    }
-    let futures = children.into_iter().map(|child| {
-        let inner = Arc::clone(inner);
-        async move {
-            let _ = stop_record(inner, child).await;
+/// The stop work normally completes the gate, even when its caller drops the
+/// future. This bound stays as a fallback for a host task that is lost, so a
+/// second stop during control-plane shutdown cannot wait forever (issue #1838).
+async fn wait_for_pending_stop(
+    inner: &Arc<Inner>,
+    record: &Arc<SandboxRecord>,
+    grace: std::time::Duration,
+) -> SandboxResult<ExitReport> {
+    let deadline = inner.ctx.clock().now() + grace;
+    let stopped = Box::pin(record.stop.wait_result());
+    let elapsed = Box::pin(wait_until(deadline, &inner.ctx));
+    match select(stopped, elapsed).await {
+        Either::Left((report, _)) => report,
+        Either::Right((result, _)) => {
+            result?;
+            Err(SandboxError::Io {
+                op: "stop the sandbox".to_string(),
+                message: "the sandbox did not stop within its shutdown limit".to_string(),
+            }
+            .into())
         }
-    });
-    join_all(futures).await;
-}
-
-/// Kills every child of a parent, in parallel.
-async fn kill_children(inner: &Arc<Inner>, parent: &Arc<SandboxRecord>) {
-    if parent.spec.parent.is_some() {
-        return;
     }
-    let children: Vec<Arc<SandboxRecord>> = inner
-        .records()
-        .into_iter()
-        .filter(|record| record.spec.parent.as_ref() == Some(&parent.id))
-        .collect();
-    if children.is_empty() {
-        return;
-    }
-    let futures = children.into_iter().map(|child| {
-        let inner = Arc::clone(inner);
-        async move {
-            let _ = kill_record(inner, child).await;
-        }
-    });
-    join_all(futures).await;
 }
 
 /// Waits for the substrate exit, up to `grace`.
@@ -300,7 +292,23 @@ fn detach_external_slave(inner: &Inner, record: &SandboxRecord) -> ExitReport {
     report
 }
 
-async fn finish(inner: &Arc<Inner>, record: &Arc<SandboxRecord>, report: ExitReport) {
+/// The typed error of a clean-up result.
+fn cleanup_failure(cleanup: Option<SandboxResult<()>>) -> Option<SandboxError> {
+    match cleanup {
+        Some(Err(error)) => Some(SandboxError::Io {
+            op: "cleanup".to_string(),
+            message: error.to_string(),
+        }),
+        _ => None,
+    }
+}
+
+async fn finish(
+    inner: &Arc<Inner>,
+    record: &Arc<SandboxRecord>,
+    report: ExitReport,
+    cleanup_error: Option<SandboxError>,
+) {
     {
         let mut state = record
             .state
@@ -311,10 +319,10 @@ async fn finish(inner: &Arc<Inner>, record: &Arc<SandboxRecord>, report: ExitRep
     }
     inner.remove(&record.id);
     inner.remember_exit(record.id.clone(), report);
-    record.stop.complete(report);
     if let Err(error) = inner.store.remove(&record.id).await {
         tracing::warn!(error = %error, id = %record.id, "the record store did not remove the record");
     }
+    record.stop.complete_with(report, cleanup_error);
 }
 
 /// Watches a ready sandbox: a substrate exit moves it to `Failed`, then

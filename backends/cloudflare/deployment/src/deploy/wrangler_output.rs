@@ -82,6 +82,20 @@ impl WranglerOutputLimits {
     }
 }
 
+/// Read a release Worker upload into a bundle without a project plan.
+/// Each module is read from the archive and verified in the caller's private staging directory.
+/// The caller sets `plan.worker.main` from the returned `main_module` before it deploys.
+///
+/// # Errors
+/// Returns an error for malformed metadata, missing entry modules, invalid files, or exceeded limits.
+pub async fn prepare_release_worker(
+    artifact: &Path,
+    module_dir: &Path,
+    limits: WranglerOutputLimits,
+) -> Result<PreparedWorkerBundle, DeployError> {
+    stage_upload(artifact, module_dir, None, limits).await
+}
+
 /// Read a Wrangler `deploy --dry-run --outfile` artifact for an approved plan.
 ///
 /// Set `plan.worker.main` to the expected upload name. Set its date and bindings before calling.

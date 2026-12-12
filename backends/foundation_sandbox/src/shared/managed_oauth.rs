@@ -7,11 +7,17 @@ use url::Url;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AccessResource {
     resource: Url,
+    resource_id: String,
     issuer: Url,
 }
 
+/// The number of response body bytes kept in an exchange diagnostic by default.
+///
+/// 256 bytes show the fields of a typical OAuth error or token document.
+const DEFAULT_DIAGNOSTIC_LIMIT: usize = 256;
+
 /// A Managed OAuth response failed verification or could not be used.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, derive_more::Display)]
+#[derive(Clone, Debug, Eq, PartialEq, derive_more::Display)]
 pub enum AccessOAuthError {
     /// The discovered resource, issuer, or endpoints do not match.
     #[display("the Cloudflare Access OAuth metadata does not match the registered resource")]
@@ -22,9 +28,31 @@ pub enum AccessOAuthError {
     /// The server refused or could not complete the exchange.
     #[display("the Cloudflare Access OAuth request failed")]
     Exchange,
+    /// The provider returned an unexpected response to an OAuth request.
+    #[display("the Cloudflare Access OAuth request failed: HTTP {status}: {detail}")]
+    ExchangeResponse {
+        /// The HTTP status code of the response.
+        status: usize,
+        /// A bounded, redacted excerpt of the response body.
+        detail: String,
+    },
+    /// The OAuth request did not reach the provider.
+    #[display("the Cloudflare Access OAuth request failed: {reason}")]
+    ExchangeTransport {
+        /// A bounded description of the transport error.
+        reason: String,
+    },
     /// The saved grant expires or the provider denies renewal.
     #[display("sign in to the Cloudflare host again")]
     Reauthenticate,
+    /// The provider refused an OAuth request and the user must sign in again.
+    #[display("sign in to the Cloudflare host again: HTTP {status}: {detail}")]
+    ReauthenticateResponse {
+        /// The HTTP status code of the response.
+        status: usize,
+        /// A bounded, redacted excerpt of the response body.
+        detail: String,
+    },
     /// A required effect source is unavailable.
     #[display("the OAuth flow lacks its configured effect source")]
     Environment,
@@ -56,7 +84,17 @@ impl AccessResource {
             return Err(AccessOAuthError::Metadata);
         };
         let issuer = trusted_issuer(authority)?;
-        Ok(Self { resource, issuer })
+        Ok(Self {
+            resource,
+            resource_id: document.resource,
+            issuer,
+        })
+    }
+
+    /// Returns the exact resource identifier from the metadata.
+    #[must_use]
+    pub fn resource_id(&self) -> &str {
+        &self.resource_id
     }
 
     /// Returns the HTTPS authorization-server metadata URL.
@@ -236,7 +274,7 @@ struct TokenReply {
     token_type: String,
     refresh_token: Option<Secret>,
     expires_in: u64,
-    resource: String,
+    resource: Option<String>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -416,17 +454,29 @@ pub trait AccessBrowser {
 pub struct AccessClient {
     http: Arc<dyn HttpClient>,
     response_limit: usize,
+    diagnostic_limit: usize,
 }
 
 impl AccessClient {
     /// Use the injected HTTP client and the maximum metadata or token response size.
     /// Configure the HTTP client to reject redirects.
+    /// The exchange diagnostic keeps the first 256 response bytes.
     #[must_use]
     pub fn new(http: Arc<dyn HttpClient>, response_limit: usize) -> Self {
         Self {
             http,
             response_limit,
+            diagnostic_limit: DEFAULT_DIAGNOSTIC_LIMIT,
         }
+    }
+
+    /// Set the maximum response body bytes in an exchange diagnostic.
+    ///
+    /// The default is 256 bytes. The diagnostic redacts every secret value.
+    #[must_use]
+    pub fn with_diagnostic_limit(mut self, limit: usize) -> Self {
+        self.diagnostic_limit = limit;
+        self
     }
 
     /// Ask the protected Worker to identify its verified caller and application.
@@ -448,9 +498,9 @@ impl AccessClient {
                 SimpleHeader::AUTHORIZATION,
                 foundation_auth::bearer_header(&grant.access()),
             );
-        let bytes = self.request(request).await?;
+        let reply = self.request(request).await?;
         let session: super::personal_host::PersonalHostSession =
-            serde_json::from_slice(&bytes).map_err(|_| AccessOAuthError::Metadata)?;
+            serde_json::from_slice(&reply.bytes).map_err(|_| AccessOAuthError::Metadata)?;
         if session.application.is_empty()
             || session.audience.is_empty()
             || !super::personal_host::valid_email(&session.signed_in_email)
@@ -460,6 +510,7 @@ impl AccessClient {
         Ok(session)
     }
 
+    #[cfg(all(feature = "control", feature = "managed-oauth"))]
     pub(crate) async fn grant_email(
         &self,
         endpoint: &str,
@@ -484,7 +535,7 @@ impl AccessClient {
             )
             .header(SimpleHeader::CONTENT_TYPE, "application/json")
             .body_text(serde_json::to_string(&target).map_err(|_| AccessOAuthError::Metadata)?);
-        let reply: PersonalGrant = serde_json::from_slice(&self.request(request).await?)
+        let reply: PersonalGrant = serde_json::from_slice(&self.request(request).await?.bytes)
             .map_err(|_| AccessOAuthError::Exchange)?;
         if reply != target {
             return Err(AccessOAuthError::Exchange);
@@ -502,7 +553,9 @@ impl AccessClient {
                     .build(),
             )
             .await
-            .map_err(|_| AccessOAuthError::Exchange)?;
+            .map_err(|error| AccessOAuthError::ExchangeTransport {
+                reason: bounded_message(&error.to_string(), self.diagnostic_limit),
+            })?;
         if challenge.get_status().into_usize() != 401 {
             return Err(AccessOAuthError::MissingChallenge);
         }
@@ -546,7 +599,7 @@ impl AccessClient {
             grant_types: ["authorization_code", "refresh_token"],
             response_types: ["code"],
             token_endpoint_auth_method: "none",
-            resource: resource.resource.as_str(),
+            resource: resource.resource_id(),
         };
         let registered: RegisteredClient = self
             .post(
@@ -567,7 +620,7 @@ impl AccessClient {
             .append_pair("code_challenge", &challenge)
             .append_pair("code_challenge_method", "S256")
             .append_pair("state", state.expose())
-            .append_pair("resource", resource.resource.as_str());
+            .append_pair("resource", resource.resource_id());
         Ok(AuthorizationRequest {
             grant: AccessGrantSeed {
                 resource,
@@ -602,6 +655,7 @@ impl AccessClient {
                     ("redirect_uri", pending.redirect.as_str()),
                     ("code", code.expose()),
                     ("code_verifier", pending.verifier.expose()),
+                    ("resource", seed.resource.resource_id()),
                 ],
             )
             .await?;
@@ -609,7 +663,7 @@ impl AccessClient {
             validated_tokens(ctx, &seed.resource.resource, reply, None)?;
         Ok(AccessGrant {
             issuer: seed.resource.issuer.to_string(),
-            resource: seed.resource.resource.to_string(),
+            resource: seed.resource.resource_id().to_owned(),
             token_url: seed.token.to_string(),
             client_id: seed.client_id,
             access_token,
@@ -653,6 +707,7 @@ impl AccessClient {
                     ("grant_type", "refresh_token"),
                     ("client_id", &grant.client_id),
                     ("refresh_token", grant.refresh_token.expose()),
+                    ("resource", grant.resource.as_str()),
                 ],
             )
             .await?;
@@ -671,10 +726,13 @@ impl AccessClient {
     }
 
     async fn get_bytes(&self, url: &Url) -> Result<zeroize::Zeroizing<Vec<u8>>, AccessOAuthError> {
-        self.request(
-            PreparedRequestBuilder::get(url.as_str()).map_err(|_| AccessOAuthError::Metadata)?,
-        )
-        .await
+        Ok(self
+            .request(
+                PreparedRequestBuilder::get(url.as_str())
+                    .map_err(|_| AccessOAuthError::Metadata)?,
+            )
+            .await?
+            .bytes)
     }
 
     async fn post<T: DeserializeOwned>(
@@ -683,7 +741,7 @@ impl AccessClient {
         content_type: &str,
         body: String,
     ) -> Result<T, AccessOAuthError> {
-        let bytes = self
+        let reply = self
             .request(
                 PreparedRequestBuilder::post(url.as_str())
                     .map_err(|_| AccessOAuthError::Metadata)?
@@ -691,13 +749,16 @@ impl AccessClient {
                     .body_text(body),
             )
             .await?;
-        serde_json::from_slice(&bytes).map_err(|_| AccessOAuthError::Exchange)
+        serde_json::from_slice(&reply.bytes).map_err(|error| AccessOAuthError::ExchangeResponse {
+            status: reply.status,
+            detail: format!(
+                "{error}; body: {}",
+                redacted_excerpt(&reply.bytes, self.diagnostic_limit)
+            ),
+        })
     }
 
-    async fn request(
-        &self,
-        request: PreparedRequestBuilder,
-    ) -> Result<zeroize::Zeroizing<Vec<u8>>, AccessOAuthError> {
+    async fn request(&self, request: PreparedRequestBuilder) -> Result<Reply, AccessOAuthError> {
         let response = self
             .http
             .send_async(
@@ -706,26 +767,53 @@ impl AccessClient {
                     .build(),
             )
             .await
-            .map_err(|_| AccessOAuthError::Exchange)?;
+            .map_err(|error| AccessOAuthError::ExchangeTransport {
+                reason: bounded_message(&error.to_string(), self.diagnostic_limit),
+            })?;
         let status = response.get_status().into_usize();
-        if !(200..300).contains(&status) {
-            return Err(if matches!(status, 400 | 401 | 403) {
-                AccessOAuthError::Reauthenticate
-            } else {
-                AccessOAuthError::Exchange
-            });
-        }
+        let success = (200..300).contains(&status);
+        let limit = if success {
+            self.response_limit
+        } else {
+            self.response_limit.max(self.diagnostic_limit)
+        };
         let mut stream = response.take_async_body();
         let mut bytes = zeroize::Zeroizing::new(Vec::new());
         while let Some(chunk) = stream.next().await {
-            let chunk = chunk.map_err(|_| AccessOAuthError::Exchange)?;
-            if chunk.len() > self.response_limit.saturating_sub(bytes.len()) {
-                return Err(AccessOAuthError::Exchange);
+            let chunk = chunk.map_err(|error| AccessOAuthError::ExchangeTransport {
+                reason: bounded_message(&error.to_string(), self.diagnostic_limit),
+            })?;
+            let remaining = limit.saturating_sub(bytes.len());
+            if chunk.len() > remaining {
+                if success {
+                    return Err(AccessOAuthError::Exchange);
+                }
+                bytes.extend_from_slice(&chunk[..remaining]);
+                break;
             }
             bytes.extend_from_slice(&chunk);
         }
-        Ok(bytes)
+        if !success {
+            let detail = redacted_excerpt(&bytes, self.diagnostic_limit);
+            tracing::debug!(
+                status,
+                detail = %detail,
+                "the Cloudflare Access OAuth response failed"
+            );
+            return Err(if matches!(status, 400 | 401 | 403) {
+                AccessOAuthError::ReauthenticateResponse { status, detail }
+            } else {
+                AccessOAuthError::ExchangeResponse { status, detail }
+            });
+        }
+        Ok(Reply { status, bytes })
     }
+}
+
+/// One bounded HTTP response used for an OAuth metadata or token request.
+struct Reply {
+    status: usize,
+    bytes: zeroize::Zeroizing<Vec<u8>>,
 }
 
 fn validated_tokens(
@@ -734,22 +822,177 @@ fn validated_tokens(
     reply: TokenReply,
     previous: Option<Secret>,
 ) -> Result<(Secret, Secret, u64), AccessOAuthError> {
-    if &secure_url(&reply.resource)? != resource {
-        return Err(AccessOAuthError::Metadata);
+    if let Some(returned) = &reply.resource {
+        if &secure_url(returned)? != resource {
+            return Err(AccessOAuthError::Metadata);
+        }
     }
-    let refresh = reply
-        .refresh_token
-        .or(previous)
-        .ok_or(AccessOAuthError::Exchange)?;
-    if !reply.token_type.eq_ignore_ascii_case("bearer")
-        || !opaque_token(&reply.access_token)
-        || !opaque_token(&refresh)
-        || reply.expires_in == 0
-    {
-        return Err(AccessOAuthError::Exchange);
+    let Some(refresh) = reply.refresh_token.clone().or(previous) else {
+        return Err(exchange_rejected(
+            &reply,
+            "the token response has no refresh token",
+        ));
+    };
+    if !reply.token_type.eq_ignore_ascii_case("bearer") {
+        return Err(exchange_rejected(&reply, "the token type is not bearer"));
+    }
+    if !opaque_token(&reply.access_token) {
+        return Err(exchange_rejected(
+            &reply,
+            "the access token is not an opaque oauth token",
+        ));
+    }
+    if !opaque_token(&refresh) {
+        return Err(exchange_rejected(
+            &reply,
+            "the refresh token is not an opaque oauth token",
+        ));
+    }
+    if reply.expires_in == 0 {
+        return Err(exchange_rejected(
+            &reply,
+            "the access token expires immediately",
+        ));
     }
     let expires = wall_seconds(ctx)?
         .checked_add(reply.expires_in)
         .ok_or(AccessOAuthError::Exchange)?;
     Ok((reply.access_token, refresh, expires))
+}
+
+/// Build a redacted diagnostic for a token reply that failed validation.
+fn exchange_rejected(reply: &TokenReply, reason: &str) -> AccessOAuthError {
+    AccessOAuthError::ExchangeResponse {
+        status: 200,
+        detail: format!(
+            "{reason}; token_type={:?}, access_token_opaque={}, refresh_token_present={}, expires_in={}",
+            sanitized_text(&reply.token_type, 64),
+            opaque_token(&reply.access_token),
+            reply.refresh_token.is_some(),
+            reply.expires_in
+        ),
+    }
+}
+
+/// Return a printable, redacted excerpt of a response body.
+fn redacted_excerpt(body: &[u8], limit: usize) -> String {
+    let text = match serde_json::from_slice::<serde_json::Value>(body) {
+        Ok(mut value) => {
+            redact_value(&mut value);
+            serde_json::to_string(&value).unwrap_or_default()
+        }
+        Err(_) => scrub_text(&String::from_utf8_lossy(body)),
+    };
+    let excerpt = sanitized_text(&text, limit);
+    if excerpt.is_empty() {
+        "[empty]".to_owned()
+    } else {
+        excerpt
+    }
+}
+
+/// Redact and bound a free-form diagnostic message.
+fn bounded_message(text: &str, limit: usize) -> String {
+    sanitized_text(&scrub_text(text), limit)
+}
+
+/// Replace secret values in a JSON document with a placeholder.
+fn redact_value(value: &mut serde_json::Value) {
+    match value {
+        serde_json::Value::Object(fields) => {
+            for (key, field) in fields {
+                if sensitive_key(key) {
+                    *field = serde_json::Value::String("[redacted]".to_owned());
+                } else {
+                    redact_value(field);
+                }
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                redact_value(item);
+            }
+        }
+        serde_json::Value::String(text) if looks_like_secret(text) => {
+            "[redacted]".clone_into(text);
+        }
+        _ => {}
+    }
+}
+
+/// Return true when a JSON field name holds a token or other secret.
+fn sensitive_key(key: &str) -> bool {
+    let normalized: String = key
+        .chars()
+        .filter(|character| !matches!(character, '-' | '_'))
+        .flat_map(char::to_lowercase)
+        .collect();
+    matches!(
+        normalized.as_str(),
+        "accesstoken"
+            | "refreshtoken"
+            | "idtoken"
+            | "token"
+            | "code"
+            | "codeverifier"
+            | "clientsecret"
+            | "secret"
+            | "state"
+            | "authorization"
+            | "password"
+    )
+}
+
+/// Return true when a string looks like a bearer, access, or refresh token.
+fn looks_like_secret(text: &str) -> bool {
+    let long_token = text.len() >= 40
+        && text.chars().all(|character| {
+            character.is_ascii_alphanumeric()
+                || matches!(character, '-' | '_' | '.' | '~' | '+' | '/' | '=')
+        });
+    text.starts_with("oauth:") || text.starts_with("eyJ") || long_token
+}
+
+/// Replace long token-like runs in unstructured text.
+fn scrub_text(text: &str) -> String {
+    let mut output = String::with_capacity(text.len());
+    let mut run = String::new();
+    for character in text.chars() {
+        if character.is_ascii_alphanumeric()
+            || matches!(character, '-' | '_' | '.' | '~' | '+' | '/' | '=' | ':')
+        {
+            run.push(character);
+        } else {
+            flush_run(&mut run, &mut output);
+            output.push(character);
+        }
+    }
+    flush_run(&mut run, &mut output);
+    output
+}
+
+fn flush_run(run: &mut String, output: &mut String) {
+    if run.len() >= 40 || run.starts_with("oauth:") || run.starts_with("eyJ") {
+        output.push_str("[redacted]");
+    } else {
+        output.push_str(run);
+    }
+    run.clear();
+}
+
+/// Keep only printable ASCII and a bounded number of bytes.
+fn sanitized_text(text: &str, limit: usize) -> String {
+    let mut output = String::with_capacity(text.len().min(limit));
+    for character in text.chars() {
+        let character = if character.is_ascii_graphic() || character == ' ' {
+            character
+        } else {
+            '.'
+        };
+        if output.len() + 1 > limit {
+            break;
+        }
+        output.push(character);
+    }
+    output
 }

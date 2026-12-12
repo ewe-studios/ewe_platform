@@ -3,12 +3,14 @@
 use crate::{staging, CiEnvironment};
 use clap::Args;
 use foundation_sandbox_release::{
-    kernel_archive, preset::PresetEntry, validate_tag, Catalog, GuestAsset, KernelAsset,
-    CATALOG_FILE, CATALOG_SUMS, CATALOG_VERSION, GUEST_ARCHITECTURES, KERNEL_DRIVERS,
-    PRESET_CATALOG_VERSION, PROGRAM_CATALOG_VERSION, RELEASE_GUESTS,
+    kernel_archive,
+    preset::{PresetEntry, PresetTarget},
+    validate_tag, Catalog, GuestAsset, KernelAsset, CATALOG_FILE, CATALOG_SUMS, CATALOG_VERSION,
+    GUEST_ARCHITECTURES, KERNEL_DRIVERS, NAMESPACED_CATALOG_VERSION, RELEASE_GUESTS,
 };
 use foundation_tasks::{TaskContext, TaskError, TaskResult, TaskSet};
 use std::{
+    collections::BTreeMap,
     fs,
     io::{BufWriter, Read, Write},
     path::{Path, PathBuf},
@@ -68,8 +70,9 @@ pub async fn generate_catalog_with_presets(
     validate_tag(tag, None).map_err(TaskError::operation)?;
     if let Some(entries) = &presets {
         for entry in entries {
-            if let foundation_sandbox_release::preset::PresetArtifacts::Cloudflare {
-                modules, ..
+            if let foundation_sandbox_release::preset::PresetArtifacts::CloudflareWorker {
+                modules,
+                ..
             } = &entry.artifacts
             {
                 verify_worker_archive(dir, modules).await?;
@@ -169,23 +172,38 @@ fn write_catalog(
             });
         }
     }
-    let version = if presets
-        .as_ref()
-        .is_some_and(|rows| rows.iter().any(|entry| entry.program.is_some()))
-    {
-        PROGRAM_CATALOG_VERSION
-    } else if presets.is_some() {
-        PRESET_CATALOG_VERSION
+    let version = if presets.is_some() {
+        NAMESPACED_CATALOG_VERSION
     } else {
         CATALOG_VERSION
     };
+    let mut grouped: BTreeMap<PresetTarget, Vec<PresetEntry>> = BTreeMap::new();
+    for entry in presets.unwrap_or_default() {
+        grouped
+            .entry(entry.artifacts.platform())
+            .or_default()
+            .push(entry);
+    }
     let catalog = Catalog {
         version,
-        presets: presets.unwrap_or_default(),
+        presets: grouped,
         release_tag: tag,
         guests,
         kernels,
     };
+    // A version 6 catalog always names the agent preset. A legacy catalog
+    // without presets keeps the version 3 form.
+    let missing_agent = if catalog.version == NAMESPACED_CATALOG_VERSION {
+        catalog.missing_agent_preset()
+    } else {
+        None
+    };
+    if let Some((target, arch)) = missing_agent {
+        return Err(TaskError::operation(format!(
+            "the preset manifest lacks the agent_rpc preset for {target:?} on {}",
+            arch.as_str()
+        )));
+    }
     catalog
         .validate_complete(&catalog.release_tag)
         .map_err(TaskError::operation)?;
@@ -237,8 +255,11 @@ fn recipe_checksum(dir: &Path, name: &str) -> Result<String, TaskError> {
     Ok(digest)
 }
 
-fn verify_preset_archives(dir: &Path, presets: &[PresetEntry]) -> TaskResult {
-    for entry in presets {
+fn verify_preset_archives(
+    dir: &Path,
+    presets: &BTreeMap<PresetTarget, Vec<PresetEntry>>,
+) -> TaskResult {
+    for entry in presets.values().flatten() {
         for archive in entry.artifacts.release_archives() {
             let digest = recipe_checksum(dir, &archive.location)?;
             if digest != archive.sha256 {

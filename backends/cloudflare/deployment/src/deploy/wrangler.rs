@@ -20,7 +20,7 @@ use crate::deploy::plan::{
 use crate::deploy::{deployed_unix_ms, host_from, CloudflareDeployer, DeployError, DeployFuture};
 
 pub use super::wrangler_output::{
-    prepare_wrangler_output, verify_wrangler_output, WranglerOutputLimits,
+    prepare_release_worker, prepare_wrangler_output, verify_wrangler_output, WranglerOutputLimits,
 };
 
 /// The supported fallback deploy adapter.

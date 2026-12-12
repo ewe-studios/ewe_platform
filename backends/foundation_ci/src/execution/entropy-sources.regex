@@ -1,0 +1,1 @@
+\bfastrand::|\bUuid::new_v4\s*\(|\buuid::new_v4\b|\bOsRng\b|\bSysRng\b|getrandom::(?:getrandom|fill)\s*\(|\bgetrandom\s*\(|\bgetentropy\s*\(|(?:SigningKey|PrivateKey|ReusableSecret|StaticSecret)::random(?:_from_rng)?\s*\(|\bentropy::fill\b|\bentropy::fill_new\s*\(|\bentropy::fill_uninit\b|\brng::rng\b|\bKeyPair::generate\b|\bthread_rng\s*\(|\brand::random\b

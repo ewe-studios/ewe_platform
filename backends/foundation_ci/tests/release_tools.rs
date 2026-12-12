@@ -194,6 +194,7 @@ fn verify_sandbox_publication(
     fs::remove_file(dist.join("operator.tar.gz")).unwrap();
     fs::remove_file(dist.join("operator.tar.gz.sha256")).unwrap();
     write_asset("install-release.sh");
+    write_asset("release-key.pub");
     for target in [
         "x86_64-unknown-linux-gnu",
         "aarch64-unknown-linux-gnu",
@@ -341,11 +342,18 @@ fn verify_preset_publication(
     let catalog_path = dist.join(CATALOG_FILE);
     let original = fs::read(&catalog_path).unwrap();
     let mut changed: Catalog = serde_json::from_slice(&original).unwrap();
-    let foundation_sandbox_release::preset::PresetArtifacts::Cloudflare { modules, .. } =
-        &mut changed.presets[2].artifacts
-    else {
-        panic!("the third row must contain the Worker modules");
-    };
+    let modules = changed
+        .presets
+        .values_mut()
+        .flatten()
+        .find_map(|entry| match &mut entry.artifacts {
+            foundation_sandbox_release::preset::PresetArtifacts::CloudflareWorker {
+                modules,
+                ..
+            } => Some(modules),
+            _ => None,
+        })
+        .expect("the fixture must contain the Worker modules");
     modules.sha256 = "0".repeat(64);
     let replace_catalog = |bytes: &[u8]| {
         let digest = hex::encode(Sha256::digest(bytes));
@@ -567,14 +575,21 @@ fn sandbox_catalog_task_verifies_preset_archives_before_replacement() {
     );
     let catalog = fs::read(dir.join(CATALOG_FILE)).unwrap();
     let decoded: foundation_sandbox_release::Catalog = serde_json::from_slice(&catalog).unwrap();
-    assert_eq!(decoded.presets, records);
+    let mut expected: std::collections::BTreeMap<_, Vec<_>> = std::collections::BTreeMap::new();
+    for entry in &records {
+        expected
+            .entry(entry.artifacts.platform())
+            .or_default()
+            .push(entry.clone());
+    }
+    assert_eq!(decoded.presets, expected);
 
     // A matching checksum cannot make an invalid Worker upload publishable.
     let mut malformed = records.clone();
     let modules = malformed
         .iter_mut()
         .find_map(|record| match &mut record.artifacts {
-            PresetArtifacts::Cloudflare { modules, .. } => Some(modules),
+            PresetArtifacts::CloudflareWorker { modules, .. } => Some(modules),
             _ => None,
         })
         .unwrap();
@@ -597,14 +612,30 @@ fn sandbox_catalog_task_verifies_preset_archives_before_replacement() {
     fs::write(&checksum, original_checksum).unwrap();
 
     let mut changed = records.clone();
-    let foundation_sandbox_release::preset::PresetArtifacts::Firecracker { disk, .. } =
-        &mut changed[1].artifacts
-    else {
-        panic!("the second preset fixture must be a guest disk");
-    };
+    let disk = changed
+        .iter_mut()
+        .find_map(|record| match &mut record.artifacts {
+            PresetArtifacts::Firecracker { disk, .. } => Some(disk),
+            _ => None,
+        })
+        .expect("the fixture must contain a Firecracker guest disk");
     disk.sha256 = "0".repeat(64);
     fs::write(&manifest, serde_json::to_vec(&changed).unwrap()).unwrap();
     assert!(!run().status.success());
+    assert_eq!(fs::read(dir.join(CATALOG_FILE)).unwrap(), catalog);
+
+    // A version 6 catalog needs the agent preset on every supported target.
+    let mut incomplete = records.clone();
+    incomplete
+        .retain(|record| !matches!(record.artifacts, PresetArtifacts::CloudflareWorker { .. }));
+    fs::write(&manifest, serde_json::to_vec(&incomplete).unwrap()).unwrap();
+    let missing = run();
+    assert!(!missing.status.success());
+    let stderr = String::from_utf8_lossy(&missing.stderr);
+    assert!(
+        stderr.contains("CloudflareWorker") && stderr.contains("x86_64"),
+        "the generator must name the missing preset target and architecture: {stderr}"
+    );
     assert_eq!(fs::read(dir.join(CATALOG_FILE)).unwrap(), catalog);
 }
 
@@ -682,9 +713,19 @@ fn preset_fixture_records(
                     kernel: write_preset_fixture(dir, &kernel_file),
                     driver: KernelDriver::Firecracker,
                 },
+                PresetArtifacts::Libkrun {
+                    disk: write_preset_fixture(
+                        dir,
+                        &format!("libkrun-disk-{}.tar.gz", arch.as_str()),
+                    ),
+                    kernel: write_preset_fixture(
+                        dir,
+                        &kernel_archive(tag, KernelDriver::Libkrun, arch),
+                    ),
+                },
             ];
             if arch == foundation_sandbox_release::GuestArch::X86_64 {
-                artifacts.push(PresetArtifacts::Cloudflare {
+                artifacts.push(PresetArtifacts::CloudflareWorker {
                     modules: write_preset_fixture(dir, "worker-x86_64.tar.gz"),
                     image,
                 });

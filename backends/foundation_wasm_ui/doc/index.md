@@ -4,7 +4,7 @@ Mount a Rust view to attach it to the browser document. Use this crate to connec
 
 ## Targets and features
 
-The default feature list is empty. The crate uses the web host for browser guests. `build-hook` provides package build integration. `tasks` enables package tasks. `embedded-js` includes JavaScript (JS) runtime assets. `browser-storage` adds browser storage. See the [manifest](../Cargo.toml).
+The default feature list is empty. The crate uses the web host for browser guests. `build-hook` provides package build integration. `tasks` enables package tasks. `browser-storage` adds browser storage. The JavaScript (JS) runtime assets are in [`foundation_wasm_jsruntime`](../../foundation_wasm_jsruntime). See the [manifest](../Cargo.toml).
 
 ## Topics
 

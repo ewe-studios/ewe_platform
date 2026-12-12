@@ -454,3 +454,235 @@ Dark Tower installed the public catalog and fetched the runtime assets.
 The jailed Firecracker guest returned Linux `6.1.155` and Alpine `3.22.8`.
 The libkrun guest returned `libkrun-release`.
 The test confirmed cleanup of the private jail and control group.
+
+## 2026-12-12
+
+### Release manifest signing
+
+The `scripts/sandbox/sign-release.sh` script builds `operator-release.json`.
+It hashes each release asset as a stream and sorts the entries by name.
+It signs the manifest with ML-DSA-65.
+It verifies the signature with the public key in the same run.
+It uploads only the manifest and the signature with `gh release upload`.
+The script fails closed. It publishes nothing when a check fails.
+The limits are options. `--max-asset-bytes` defaults to 268435456 bytes.
+`--max-manifest-bytes` defaults to 1048576 bytes.
+
+The public key is `scripts/sandbox/release-key.pub`.
+The key ID is `58299b457800e7e0a3a6b696b5c5f2fa09f1fbef28d334ffc1058c16108f14cc`.
+The private key is the document item `ewe-platform-release-signing-key`
+in the `ewe-platform-release` vault.
+The read-only service account `ewe-platform-release-signer` has `read_items`
+access to that vault.
+The release workflow uses the `OP_SERVICE_ACCOUNT_TOKEN` secret and the
+`RELEASE_SIGNING_KEY_OP_REF` repository variable.
+
+The `ci/test_sign_release.py` test generates a throwaway ML-DSA-65 key.
+It checks the manifest, the signature, and these failures: an absent key, a bad
+public key, a changed asset, an asset above the limit, and an upload without a
+verified signature.
+All seven tests pass.
+
+The `release.yaml` publish job installs OpenSSL 3.5, runs the script test, and
+signs the tagged release. It fails with a clear error when the secret or the
+variable is absent. It does not publish an unsigned release silently.
+The `docs/release-signing.md` guide records both signing tracks.
+The `docs/releasing.md` file names the secret, the variable, and the guide.
+
+Remaining work:
+
+1. The owner must add the GitHub secret and the repository variable.
+2. The install-time trust set and the signature check are a separate change.
+   [Installer signature gap](https://github.com/ewe-studios/ewe_platform/issues/1991)
+
+### Installer signature verification
+
+The installer now verifies the signed release manifest before any install.
+[Issue 1991](https://github.com/ewe-studios/ewe_platform/issues/1991) is closed.
+The code is `scripts/sandbox/install-release.sh`.
+The tests are `ci/test_sandbox_package_install.py`.
+
+The installer does these steps in order:
+
+1. It checks for OpenSSL 3.5 or later and stops on an older version or LibreSSL.
+2. It checks the protected prefix. A protected prefix is root owned, mode `0755`,
+   has no group or other write, and has no symbolic link in a parent.
+3. It takes an install lock. The default wait is 60 seconds.
+4. It downloads `operator-release.json` and its signature first.
+5. It verifies the ML-DSA-65 signature and the key identifier with the committed
+   public key at `scripts/sandbox/release-key.pub`.
+6. It checks the tag, the architecture, the asset names, and the limits.
+7. It verifies the archive SHA-256 against the manifest.
+8. It verifies every member against `SHA256SUMS`.
+9. It stages the version on the same file system as the version directory.
+10. It moves one `current` link with an atomic replace and a directory sync.
+11. It records `install.json` with the member digests and the source manifest.
+12. It keeps the verified package when the runtime setup fails.
+
+The installer also adds these options:
+
+- `--rollback` re-verifies the previous version and then activates it.
+- `--allow-downgrade` accepts a lower version.
+- `--prune --keep N` removes the oldest versions after activation. The default N
+  is 5.
+- Limit options cover the archive, the member, the manifest, the lock, the
+  download, the retries, the GitHub API response, and the OpenSSL check.
+
+The test suite has 19 tests. The tests use a throwaway ML-DSA-65 key, a fake
+`gh`, and local files. They never contact 1Password or GitHub.
+The tests pass on macOS 27.2.1 (Arm64) with OpenSSL 4.1.1.
+The tests also pass on Linux amd64 in the CI image with OpenSSL 3.6.4 built
+from source.
+The Linux fail-closed check passes in the same image with OpenSSL 3.0.13.
+The CI image refuses the install before any download.
+
+The release workflow `sandbox-proof` job installs OpenSSL 3.5.9, runs the
+installer tests, and signs a proof manifest with a throwaway key.
+It passes `--manifest` and `--public-key` to the two installer checks.
+It also installs with the proof key beside a copied installer.
+This check proves the adjacent-key path of the public artifact.
+
+The public installer artifact now holds `release-key.pub` and
+`release-key.pub.sha256` beside `install-release.sh`.
+The installer reads the adjacent key by default.
+It checks the key before the first download.
+A missing key or a key that is not ML-DSA-65 stops the install.
+The `attach-binaries` task requires and uploads the key with the release.
+[Issue 2002](https://github.com/ewe-studios/ewe_platform/issues/2002) is closed.
+
+The test suite has 23 tests. It passes on macOS 27.2.1 (Arm64) with OpenSSL
+4.1.1. It also passes on Dark Tower (Linux kernel 7.2.3, AMD64) with OpenSSL
+3.6.4 and Python 3.14.7.
+The `release_tools::attach_binaries_checks_both_standalone_slaves_before_upload`
+integration test passes with the key in the attachment allowlist.
+
+Remaining work:
+
+1. The owner must approve the first public tag that uses the verified install
+   path.
+
+### Installer trust set and legacy adoption
+
+The installer now reads a trust set. The default is one key at
+`scripts/sandbox/release-key.pub`.
+The optional `scripts/sandbox/release-keys/` directory adds every `.pub` file.
+Each extra `--public-key FILE|DIRECTORY` option also adds keys.
+The manifest `key_id` value selects the matching key.
+A key ID that matches no key stops the install. This is a fail-closed rule.
+
+The default keeps the active key first. The old key stays in the trust set
+during a rotation.
+A rollback and a repeat install of an older tag verify the older signature with
+the older key.
+The installer records the selected key ID in `install.json`.
+
+A version directory that the old installer made has no `install.json`.
+The new installer adopts it only after these checks:
+the signed manifest and archive verify;
+every member matches the verified stage in size, digest, and mode;
+`SHA256SUMS` matches the staged file;
+the directory holds no extra member.
+The installer then writes the stored manifest, its signature, and `install.json`.
+A mismatch stops the install and writes no `install.json`.
+
+The tests are in `ci/test_sandbox_package_install.py`. They add eight tests to
+the existing 19:
+- a previous key verifies after a rotation, for rollback and a repeat install;
+- a trust-set directory is accepted;
+- the default `release-keys/` directory is trusted;
+- an unknown key ID fails closed;
+- a single-key install keeps its key ID;
+- a legacy directory is adopted after verification;
+- a changed legacy member is not adopted;
+- an unexpected legacy member is not adopted.
+
+This branch adds four key tests:
+- the adjacent key is used by default;
+- a missing key is rejected before any download;
+- a non-ML-DSA-65 key is rejected;
+- `--public-key` overrides a wrong adjacent key.
+
+The complete 31-test suite passes on macOS 27.2.1 (Arm64) with OpenSSL 4.1.1.
+Dark Tower runs Linux 7.2.3 (AMD64) with OpenSSL 3.6.4 and Python 3.14.7.
+It passes all 31 tests.
+The no-cargo-or-rustup test uses a private bin directory with symlinks to the
+required tools. It keeps the rest of PATH without cargo or rustup.
+Master #2054 adds this fix.
+[Test environment limit](https://github.com/ewe-studios/ewe_platform/issues/2044) is closed.
+The tests use throwaway ML-DSA-65 keys and local files.
+They never contact 1Password or GitHub.
+
+With the old installer from `origin/master`, 7 of the 8 new tests fail.
+The single-key test passes, as intended.
+
+The `--help` line stays unchanged because the release workflow asserts it exactly.
+The extended `--public-key` forms are documented in `docs/release-signing.md`
+and in a comment below the usage function.
+
+### Branch merge and owner decisions
+
+The branch merges `origin/master`, the master-red repair branch (pull request #1975),
+and the owner decisions branch.
+The earlier work-in-progress commit repeated driver, test and package changes that
+`origin/master` already contained. The merge keeps the master versions.
+The master-red repair supplies the linked lockfile fix and the bindgen fix.
+
+The owner decisions replace the open questions in the requirements.
+Decision 1 sets Debian 13 with GNU C Library 2.41 as the Linux baseline.
+Decision 2 sets the ML-DSA-65 release signature and the installer update rules.
+Decision 3 keeps each public tag under owner authorization. No tag is authorized yet.
+
+### Linked driver verification on Dark Tower
+
+Dark Tower runs Linux kernel 7.2.3 on AMD64 and provides `/dev/kvm`.
+The checkout uses the repository toolchain `nightly-2026-09-20`.
+The test command enables the default features and the `testing` feature.
+It runs the integration test target with a Firecracker filter.
+
+| Check | Result |
+|---|---|
+| Firecracker driver tests | 31 passed |
+| Linked jailer tests | 3 passed |
+| Firecracker body tests | 9 passed |
+| Firecracker error tests | 5 passed |
+| Firecracker network test | 1 passed |
+| Firecracker source test | 1 passed |
+| Real-program test | Returned early because `firecracker` is not on the command path |
+
+The run does not start a real guest. The real-program test returns early when the
+program is absent, so its pass result does not prove a monitor test.
+
+### Build and drift checks
+
+| Check | Command | Result |
+|---|---|---|
+| Firecracker-only profile | `cargo check --locked -p foundation_sandbox --no-default-features --features firecracker` | Passed |
+| Lean guest graph | `cargo tree --locked -p foundation_sandbox --no-default-features --features cli,slave` | No `firecracker` or `foundation_deployment` crate |
+| Source preparation | `foundation_ci sandbox-prepare-firecracker` | Passed. It applied three ordered patches. |
+| Product lock | `cargo metadata --locked --manifest-path infrastructure/sandbox_firecracker_host/Cargo.toml` | Passed |
+| Nested lockfiles | `foundation_ci check-lockfiles` | All passed, including the linked product |
+
+The Firecracker-only profile printed two warnings at the verification commit.
+Pull request #1989 removed the dead-code warning for `release_root`.
+The unused `foundation_logging` dependency warning remains.
+[Warning issue](https://github.com/ewe-studios/ewe_platform/issues/2009)
+
+### Acceptance status
+
+| Acceptance row | Status in this change |
+|---|---|
+| Linked host | Previous physical evidence. The current run uses simulation only. |
+| Public interface | Previous physical evidence. Public help omits the private role. |
+| Build matrix | Passed for AMD64 compile and the lean guest graph. Arm64 boot keeps the earlier evidence. |
+| Shared stable revision | Passed. Source preparation checked the 1.18.0 commit and its digests. |
+| Drift rejection | Passed. The source check and every nested lockfile pass. |
+| Runtime and generated API | Passed for the simulated driver and the generated calls in the tests. |
+| Kernel refusal | Previous physical evidence on AMD64. |
+| Network continuity | Previous physical evidence on AMD64 and Arm64. |
+| Process lifecycle | Previous physical evidence. The cancellation test covers four launch stages. |
+| Security policy | Previous physical evidence. The release records the upstream jailer constraints. |
+| Lean guest | Passed for the dependency graph. The guest boot keeps the earlier evidence. |
+| Packaging | Previous evidence. Release 0.0.9 stages the operator and standalone slave under one tag. |
+
+The physical two-guest check still needs a staged 1.18.0 package and its guest assets.
+The private jail and the public tag remain owner decisions.

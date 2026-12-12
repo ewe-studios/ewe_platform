@@ -71,7 +71,7 @@ pub async fn create(
     let name = validated_name(&req.name)?;
     let now = wall_now_utc(ctx.ctx());
     let row = FolderRow {
-        uuid: crypto::new_uuid_v4()?.to_string(),
+        uuid: crypto::new_uuid_v4(ctx.ctx())?.to_string(),
         user_uuid: user_uuid.to_string(),
         name,
         created_at: now,

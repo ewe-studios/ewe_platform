@@ -54,11 +54,11 @@ fn seed_derivation_is_deterministic_and_network_bound() {
 #[test]
 #[traced_test]
 fn seed_128_and_256_supported_but_short_seeds_rejected() {
-    let s128 = WgSeed::generate(SeedBits::Bits128).expect("gen 128");
+    let s128 = WgSeed::generate(SeedBits::Bits128, &test_entropy()).expect("gen 128");
     assert_eq!(s128.as_bytes().len(), 16);
     assert_eq!(s128.bits(), SeedBits::Bits128);
 
-    let s256 = WgSeed::generate(SeedBits::Bits256).expect("gen 256");
+    let s256 = WgSeed::generate(SeedBits::Bits256, &test_entropy()).expect("gen 256");
     assert_eq!(s256.as_bytes().len(), 32);
 
     // No silent defaults: anything but 16/32 bytes is a hard error.
@@ -75,7 +75,7 @@ fn seed_128_and_256_supported_but_short_seeds_rejected() {
 #[test]
 #[traced_test]
 fn peer_public_key_parses_hex_and_base64_round_trip() {
-    let identity = IdentityKeypair::generate().expect("gen identity");
+    let identity = IdentityKeypair::generate(&test_entropy()).expect("gen identity");
     let expected = *identity.public().as_bytes();
 
     // base64 (WireGuard canonical) round-trips.
@@ -89,4 +89,11 @@ fn peer_public_key_parses_hex_and_base64_round_trip() {
     // Garbage is rejected.
     assert!(PeerPublicKey::parse("not-a-key").is_err());
     assert!(PeerPublicKey::parse("").is_err());
+}
+
+/// A deterministic entropy source with a new seed for each call.
+fn test_entropy() -> foundation_context::env::SeededEntropy {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    foundation_context::env::SeededEntropy::new(NEXT.fetch_add(1, Ordering::Relaxed))
 }

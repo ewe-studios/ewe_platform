@@ -26,8 +26,9 @@ mod tests {
 
     #[test]
     fn endpoint_id_unique() {
-        let id1 = EndpointID::new();
-        let id2 = EndpointID::new();
+        let entropy = foundation_context::env::SeededEntropy::new(7);
+        let id1 = EndpointID::new(&entropy).expect("seeded entropy");
+        let id2 = EndpointID::new(&entropy).expect("seeded entropy");
         assert_ne!(id1, id2);
     }
 

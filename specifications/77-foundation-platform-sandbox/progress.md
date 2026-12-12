@@ -803,14 +803,20 @@ Features 00 to 05 are on `master` and their tests pass in CI.
 5. Spec 83 feature 04: pull request #909, in review.
 6. Feature 10 (the Docker driver): pull request #946, in review. The real engine subset passes.
 7. Feature 17 (the Cloudflare Sandbox product): pull request #962.
-8. Feature 11 (nested sandboxes): on branch `spec77/f11-nested-sandboxes`, from feature 10.
-9. Feature 12 (sandbox images): pull request #982.
-10. Feature 13 (container image source): on branch `spec77/f13-container-image-source`, from
-    feature 12, with feature 10 merged.
-11. Feature 14 (the Sandboxfile builder): branch `spec77/f14-sandboxfile-builder`, merged
+8. Feature 12 (sandbox images): pull request #982.
+9. Feature 13 (container image source): on branch `spec77/f13-container-image-source`, from
+   feature 12, with feature 10 merged.
+10. Feature 14 (the Sandboxfile builder): branch `spec77/f14-sandboxfile-builder`, merged
     into pull request #1009.
-12. Feature 15 (registry pull): branch `spec77/f15-registry-pull`, merged into pull request
+11. Feature 15 (registry pull): branch `spec77/f15-registry-pull`, merged into pull request
     #1009. No spec 77 feature branch remains.
+
+## 2026-12-12. Feature 11 (nested sandboxes) is dropped
+
+The owner dropped [feature 11](features/11-nested-sandboxes/feature.md) on 2026-12-12.
+Nested sandboxes are not supported. The feature file stays as history with `status: "dropped"`.
+Decision D7 is dropped. The create command no longer offers the `nested` target.
+The nested-drop task removes the code and tests in the same change.
 
 ## Milestones
 
@@ -818,7 +824,7 @@ Features 00 to 05 are on `master` and their tests pass in CI.
 |---|---|---|---|
 | MVP-A: a command runs in a Firecracker microVM through `agent-sandbox`, the library, RPC and a `Provider` | 00 to 06 | 4 (00, then one of 01 to 04, then 05, then 06) | not started |
 | MVP-B: the same calls work against a Cloudflare Worker | 07, 08 | 2 more (07 can start after 01 and 02; 08 also needs 06) | not started |
-| Phase 2: libkrun, Docker, nested sandboxes, Cloudflare Sandbox product, lifetime and stream cost | 09, 10, 11, 17, 18 | 1 to 2 more each | not started |
+| Phase 2: libkrun, Docker, Cloudflare Sandbox product, lifetime and stream cost | 09, 10, 17, 18 | 1 to 2 more each | not started |
 | Draft, not scheduled: Docker Sandboxes product | 16 | 1 more after 10 | draft |
 | Phase 3: sandbox images | 12, 13, 14, 15 | 4 more | not started |
 
@@ -1756,3 +1762,276 @@ The tests cover older configuration files and both smaller deployment feature pr
 The first project deployment publishes a 14.2 GB uncompressed image with the new placement deadline.
 The application initially reports three starting placements. The deployment command continues waiting.
 The command exits successfully. Independent provider readback confirms the requested image digest and two healthy placements.
+
+## 2026-12-12. Spec 77 acceptance and the nested-sandbox drop
+
+The feature 11 drop and its specification changes are recorded above.
+The nested-drop task removes the code and tests in the same change.
+On 2026-12-12 the code and tests are removed. The `DriverId::Nested` variant, the
+`NestedDriver`, the `parent` and `nested_host` spec fields, the `Parent` endpoint, the
+Docker KVM options, the `create nested` target and the nested tests are gone. The nested
+host image and its `mise` task are also gone.
+
+The hosted Linux job in [run 47965744366](https://github.com/ewe-studios/ewe_platform/actions/runs/47965744366)
+verifies the feature 20 named-kernel row.
+`build-named.sh` builds from a quoted source address with `WITH_SHA`, checks the source
+checksum in the lock, and fails a later build with a conflicting checksum. The lock and the
+tag keep their values. Two guests select the kernel by name.
+The Arm64 Firecracker boot passed on 2026-12-09 on an Apple M5 Linux host with KVM.
+[Arm64 Firecracker acceptance](../92-sandbox-and-agent-rpc-closure/progress.md#arm64-firecracker-acceptance).
+Issue #1636 is closed.
+
+The feature status table for features 00 to 24 is in
+[Spec 77 status pass](#2026-12-12-spec-77-status-pass).
+
+### Feature 21 live Cloudflare check
+
+The built `ewe_sandbox` (source `3a3720d23`, Dark Tower Linux x86-64) deployed a disposable
+control plane on 2026-12-12.
+The `create cloudflare container` command returned sandbox `60f2deca9279`.
+`exec` returned `spec77-create-ok`, and `stop` ended the sandbox.
+A `create firecracker` request against the same control plane failed with
+`invalid spec field driver: the driver firecracker is not registered`.
+The sandbox list stayed empty, so no substitute started.
+Cleanup removed the preview Worker, container application, and registry image.
+The workflow guide is
+[How to run a Cloudflare container sandbox](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md).
+A prior attempt also passed create, exec, and stop, then stopped at a narrower error check.
+Its cleanup removed every resource.
+
+## 2026-12-12. Remove the slave control role
+
+Issue #2013 removes the slave control role that the nested-sandbox drop left behind.
+The role existed only so a slave in a container could run nested micro virtual
+machines (VMs). No other feature uses it.
+
+The change removes the `--control` flag and the kernel key `ewe.control=1`.
+It removes the `can_control` field of `SlaveInfo` and the inner `SandboxService`
+registration. It deletes `src/native/slave/control.rs` and `tests/slave/control.rs`.
+It keeps the guest runtime, the normal `SlaveService` and the Docker container
+workload path. The `DisabledControl` helper moves to `shared::control::testing`
+for the diagnostics test. A source scan in `tests/boundary` fails when the role returns.
+
+Checks on Dark Tower (Linux x86-64):
+
+| Check | Result |
+|---|---|
+| `cargo test --features "slave cli testing"` | 412 passed, 0 failed |
+| `cargo test` (default features) | 134 passed, 0 failed |
+| `cargo test --features "docker testing"` | 340 passed, 0 failed |
+| `cargo clippy --all-targets -- -D warnings` for `""`, `slave cli testing`, `operator-cli testing` and `docker testing` | pass |
+
+The pull request runs the macOS and Windows jobs for the crate.
+
+### Fix the preset upload boundary
+
+Issue #2022: `boundary::managed_storage_uses_native_vfs` failed on master after #2008.
+Master fixed the same boundary in #2012 (#2019): `stage_preset_upload` scopes the
+archive and the staging directory through `NativeFs`. The merge keeps that fix.
+The preset task tests store a host `NativeFs`.
+
+### Issue #2005: a shutdown cut a chunked `Exec` stream
+
+The parallel `operator-cli,testing` run on Dark Tower failed
+`slave::lifecycle::shutdown_grace` with a transport error.
+The client read the end of the socket between two chunks.
+The cause was the shutdown drain checkpoint: the server dropped a parked async response.
+The response pipeline is parked between polls on purpose, so the drop cut the stream.
+
+`ServerConfig` now has `drain_async_on_shutdown`.
+The slave server sets it.
+An in-flight async response may finish within `shutdown_grace`.
+The default is `false`; the existing prompt-stop rule and its test do not change.
+
+Evidence:
+- New test `slave::lifecycle::shutdown_does_not_cut_a_stream_the_caller_reads_later`: red
+  in 0.9 s before the fix ("connection closed with 21894 bytes of the chunk unread"), green
+  in 1.0 s after it.
+- The new test passed 20 repeated runs.
+- The `slave::` module passed 6 parallel runs.
+- `foundation_http` with `multi` passed; `async_result_shutdown_drops_future` still passes.
+- Before the rebase, the older base reached 671 passed and 4 failed in each profile. The 4
+  failures were the operator tests of issues #1992 and #2022.
+- The branch rebased onto master `35c9acc95`, which contains the operator test fixes
+  (#2012), the Clippy split (#2025) and the slave control role removal (#2018).
+- The four named operator tests pass.
+- The default parallel `operator-cli,testing` profile reached 673 passed and 0 failed in
+  588.24 s.
+- The serial `operator-cli,testing` profile reached 673 passed and 0 failed in 607.20 s.
+- Both shutdown tests pass in both profiles.
+- `cargo clippy --all-targets -- -D warnings` passes for `foundation_http`
+  (`multi quic ssl`) and `foundation_sandbox` (`operator-cli testing`).
+- An earlier default parallel attempt on the older base hit the shared-pool hang in issue
+  #867 after 196 tests. The rebased profiles did not reproduce it, and the slave group
+  passes in parallel, so the hang is outside this change.
+
+### Issue #2027: a shutdown cut a chunked `Exec` stream on the host control plane
+
+The host control plane built `ServerConfig::defaults` in both `serve_bound` paths.
+A SIGTERM dropped a parked server-streaming response at the drain checkpoint.
+The client reported `ChunkSizeNotFound`, as in issue #2005.
+
+Both paths now set `drain_async_on_shutdown(true)`.
+An in-flight response may finish within the default 30 s grace.
+The deadline force-closes a response that does not finish.
+
+Evidence:
+- New test `serve::shutdown_does_not_cut_a_stream_the_caller_reads_later`: red in 0.64 s
+  before the fix (`ChunkSizeNotFound`), green in 0.80 s after it.
+- All 13 `serve::` tests pass on Dark Tower.
+- `cargo clippy -p foundation_sandbox --features testing --all-targets -- -D warnings`
+  passes.
+
+## 2026-12-12. Remove unused dependencies
+
+Issues #2009, #2026, #2031, #2038 and #2040.
+
+- `foundation_sandbox`: remove the `blocking` dependency. Issue #2012 removed its last caller.
+- `foundation_sandbox`: make `foundation_logging` optional. The `control` feature enables it
+  for `native/diagnostics.rs`. The `cli` and `slave-cli` features enable it for
+  `cli/slave.rs`. The Firecracker-only and slave-only profiles no longer declare it.
+- `foundation_codegentools`: remove the unused `foundation_core` dependency.
+- `foundation_codegentools`: make `foundation_context` optional. Only the `cli` feature
+  uses it. Cargo reported it after the `foundation_core` removal (issue #2038).
+- `foundation_codegentools`: make `foundation_compact` optional. Only the `cli` feature
+  uses it. Cargo reported it after the `foundation_context` fix (issue #2040).
+
+Checks on Dark Tower:
+- `cargo check -p foundation_sandbox --no-default-features --features firecracker` passes.
+  It reports no unused dependency.
+- `cargo clippy -p foundation_sandbox --all-targets -- -D warnings` passes.
+- `cargo clippy -p foundation_codegentools --all-targets -- -D warnings` passes.
+- `cargo check -p foundation_codegentools` passes. It reports no unused dependency.
+- `cargo check -p foundation_codegentools --features cli --all-targets` passes.
+- `cargo clippy -p foundation_codegentools --features cli --all-targets -- -D warnings`
+  passes.
+- `cargo check -p foundation_sandbox --no-default-features --features slave` passes.
+  It reports no unused dependency.
+- `cargo check -p foundation_sandbox --no-default-features --features "slave cli"` passes.
+- `cargo check -p foundation_sandbox --no-default-features --features slave-cli` passes.
+- `cargo check -p foundation_sandbox --no-default-features --features control,cloudflare
+  --target wasm32-unknown-unknown` passes.
+
+### Issue #1838: a closed workload stream left its connection active
+
+The relay starts the workload HTTP exchange as a valtron task.
+A 404 response drops the response body, but the task stays parked on the guest connection.
+The caller closes the call and the connection stays active until the idle deadline.
+
+`foundation_netio` adds `ExchangeCancellation`.
+`HttpExchangeTask` records its live connection in the guard and checks the token on each poll.
+The native `HttpClient` has `open_exchange_with_cancel`.
+The relay races the response head against the call cancellation and keeps the guard with the body.
+The `workload_fetch` handler passes the call cancel signal to the relay.
+
+Evidence:
+- New test `serve::workload_cancel::a_closed_workload_call_closes_its_service_connection`:
+  red in 5.11 s ("the closed call must close its service connection"),
+  green in 0.10 s.
+- New test
+  `simple_http::http_exchange_task_tests::cancelling_the_exchange_closes_the_server_connection`:
+  red in 2.10 s ("the server write must fail after the exchange is cancelled"),
+  green in 0.10 s.
+- All 10 `simple_http::http_exchange_task_tests` pass.
+- All 25 `serve::` tests pass with `operator-cli testing` on Dark Tower.
+
+Process check on Dark Tower with the fixed operator:
+- A Docker program service returned a 404 and the caller closed the call.
+  The named sandbox stopped first, and SIGTERM ended the control plane in 1 s.
+- A Firecracker guest service returned a 404 and the caller closed the call.
+  The named sandbox stopped first, and SIGTERM ended the control plane in 1 s.
+## 2026-12-12. Spec 77 status pass
+
+This pass sets the status line of each feature from the recorded evidence. It adds no code.
+A feature gets `implemented and verified` only when the record has a proof for its
+"Done when" list. Feature 17 keeps a pending state for its one missing check.
+
+| Feature | Status | Evidence |
+|---|---|---|
+| 00 Contract | implemented and verified | The crate is on `master`. The contract tests pass for native, wasm32 and musl. |
+| 01 Slave core | implemented and verified | The Linux slave tests pass, and the `slave` feature builds for both musl targets. |
+| 02 Control-plane core | implemented and verified | The control tests and the wasm32 `control` check pass. |
+| 03 Guest artifacts | implemented and verified | The required Linux artifact downloads pass (run 47894633485). |
+| 04 Firecracker API client | implemented and verified | The hosted Linux check regenerates the API and passes 58 Firecracker tests (run 47858057395). |
+| 05 Firecracker driver | implemented and verified | The real KVM run on Dark Tower passes 58 Firecracker tests at `fffde84f5`. |
+| 06 Programs, RPC and Provider | implemented and verified | The `sandbox-e2e` job and the Linux 393-test suite pass (run 47850298465). |
+| 07 Cloudflare control plane | implemented and verified | The Cloudflare suites pass in the merged tree, and the worker adapters build for wasm32. |
+| 08 Cloudflare Worker and deployment | implemented and verified | The Worker build, the hosted Worker harness (run 47875209184) and the product job pass. |
+| 09 libkrun driver | implemented and verified | The native Apple Silicon guest and the Linux libkrun guest pass their checks. |
+| 10 Docker driver | implemented and verified | The required Linux job passes all seven Docker tests (run 47891910872). |
+| 11 Nested sandboxes | dropped | The owner dropped it on 2026-12-12. The code and tests are removed. |
+| 12 Sandbox images | implemented and verified | The image build and the guest boot proofs pass, and the disk digests match. |
+| 13 Container image source | implemented and verified | The Docker image import path passes in the full `check.yaml` run on `348620340`. |
+| 14 Sandboxfile builder | implemented and verified | The Sandboxfile build, export and boot proof passes (run 47986126485). |
+| 15 Registry pull | implemented and verified | The public registry build and the seven authentication tests pass (run 48102036968). |
+| 16 Docker Sandboxes product | rejected | The owner rejected it on 2026-11-27. |
+| 17 Cloudflare Sandbox product | implemented; verification pending | The hosted product job passes the route, shell, JSON stream and missing-guest checks (run 47865956688). The full acceptance case in the local `wrangler dev` runtime skips under issue #1526. The local runtime binds container input and output to the wrong Durable Object (DO). The deployed Worker path passes. |
+| 18 Sandbox lifetime and stream cost | implemented and verified | The Linux stream cap test passes (run 47831761745), and the deployed Worker deadline test passes. |
+| 19 Unified sandbox command | implemented and verified | The command tests pass on Linux, macOS and Windows. |
+| 20 Kernelfile builder | implemented and verified | The named kernel build and the two-guest boot pass (run 47965744366). |
+| 21 Create targets | implemented and verified | The live Cloudflare create, execute and stop check passes on 2026-12-12. |
+| 22 Deploy Cloudflare | implemented and verified | The live provider deployment and the cleanup proof pass. |
+| 23 Project deployment registry | implemented and verified | The registry tests and the two-Worker live proof pass (run 48010367411). |
+| 24 Named host slaves | implemented and verified | The hosted Linux run 48121319231 passes. The two operator guides are in the sandbox guide index. The release attachment waits for the owner's release tag. |
+
+### Feature 24 publication
+
+The feature has two operator workflows: register an existing named slave, and create a named
+slave on the control-plane host.
+Each workflow now has a guide:
+
+- `backends/foundation_sandbox/docs/guides/how-to-register-a-named-host-slave.md`.
+- `backends/foundation_sandbox/docs/guides/how-to-create-a-named-host-slave.md`.
+
+The sandbox guide index links both guides.
+The guides give the prerequisites, the machine for each step, the shortest `ewe_sandbox`
+commands, the expected results and the cleanup.
+The commands match `src/cli/sandbox.rs` and `src/cli/slave.rs`.
+`slave --name` requires `--token-file`. `serve --slave` takes
+`address=ADDRESS,token-file=PATH`. `create --driver host` requires `--name`. The Linux
+control plane registers the host driver without a `--driver` option.
+`tests/named_slaves/mod.rs` runs both workflows with private Unix sockets on Linux, and the
+hosted Linux run 48121319231 passes.
+
+The release archive adds the two examples with the first release that includes both
+workflows. The release attachment waits for the owner's release tag. This pass adds no code
+that attaches the examples before that tag.
+
+The merged-tree process check found a second cause of the same symptom.
+A stop call ended at its client deadline before the handler finished.
+The record stayed `stopping`, and SIGTERM waited on its stop gate with no budget.
+The control plane stayed alive for more than 120 s.
+
+`stop_record` and `kill_record` now wait for a pending stop with
+`shutdown_grace` as the budget. The pending stop returns an error at the
+deadline, and the control plane can exit.
+
+- New test `control::stop::a_second_stop_of_a_pending_stop_is_bounded`:
+  red in 0.10 s ("the second stop did not finish within its shutdown budget"),
+  green in 0.10 s.
+- All 9 `control::stop` tests pass.
+- All 26 `serve::` tests pass.
+- `cargo clippy -p foundation_sandbox --features "operator-cli testing" --all-targets -- -D warnings`
+  passes.
+
+Process check with a paused Docker container:
+- The stop client left while the record was `stopping`.
+- SIGTERM ended the control plane in 6 s.
+- Before the stop fix, the same class of run stayed alive for more than 120 s.
+
+### A dropped stop completes
+
+Issue #2074 closes the remaining risk of the pending-stop bound.
+The stop and kill work now run as a manager task.
+The task runs on the host coroutine when the host installs a spawner, else on
+the shared executor.
+Dropping the caller future does not cancel the task.
+The task forces the substrate down at the grace deadline and completes the
+stop gate.
+A second stop reads the completed gate and gets the report.
+
+- New test `control::stop::dropped_stop_future_still_stops_the_substrate`.
+- `control::stop::a_second_stop_of_a_dropped_stop_finishes` now expects the
+  report, because the manager task completes the gate.
+- All 10 `control::stop` tests pass.
+- Strict Clippy passes.

@@ -251,9 +251,9 @@ impl From<StorageOpError> for IdpError {
 impl From<TokenServiceError> for IdpError {
     fn from(e: TokenServiceError) -> Self {
         match e {
-            TokenServiceError::SigningFailed(s) | TokenServiceError::Storage(s) => {
-                Self::Internal(s)
-            }
+            TokenServiceError::SigningFailed(s)
+            | TokenServiceError::Storage(s)
+            | TokenServiceError::Env(s) => Self::Internal(s),
             TokenServiceError::InvalidToken => Self::BadRequest("Invalid token".into()),
         }
     }
@@ -759,7 +759,8 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             self.config.device_code_ttl,
             self.config.device_code_interval,
             &self.ctx,
-        );
+        )
+        .map_err(|e| IdpError::Internal(e.to_string()))?;
         storage::store_device_code(self.storage.query_store.as_ref(), &device_code).await?;
 
         let base = self.config.issuer_url.trim_end_matches('/');
@@ -1046,7 +1047,8 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
                 pending.nonce.clone(),
                 self.config.auth_code_ttl,
                 &self.ctx,
-            );
+            )
+            .map_err(|e| IdpError::Internal(e.to_string()))?;
             storage::store_auth_code(self.storage.query_store.as_ref(), &auth_code)
                 .await
                 .map_err(|e| IdpError::Internal(format!("store auth code: {e}")))?;
@@ -1259,7 +1261,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
     /// Returns [`IdpError`] if the request is not valid or a storage or service call fails.
     pub async fn register(
         &self,
-        _ctx: &Ctx,
+        ctx: &Ctx,
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
         let body = extract_body_text(req.body.as_ref());
@@ -1289,11 +1291,16 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         }
 
         // Hash password
-        let hash = user_service::hash_password(&password)
+        let hash = user_service::hash_password(&password, ctx)
             .map_err(|e| IdpError::Internal(e.to_string()))?;
 
         // Create user
-        let id = uuid::Uuid::new_v4().to_string();
+        let id = ctx
+            .require_env()
+            .map_err(|e| IdpError::Internal(e.to_string()))?
+            .ids()
+            .next_id()
+            .to_string();
         let now = now_millis(&self.ctx);
         let user = super::super::models::User {
             id: id.clone(),
@@ -1348,7 +1355,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
     /// Returns [`IdpError`] if the request is not valid or a storage or service call fails.
     pub async fn request_password_reset(
         &self,
-        _ctx: &Ctx,
+        ctx: &Ctx,
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
         let body = extract_body_text(req.body.as_ref());
@@ -1363,7 +1370,12 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         // enumeration); a storage failure is still an error. Email delivery of
         // the reset code is a follow-up.
         let _user = storage::find_user_by_email(self.storage.query_store.as_ref(), &email).await?;
-        let reset_code = uuid::Uuid::new_v4().to_string();
+        let reset_code = ctx
+            .require_env()
+            .map_err(|e| IdpError::Internal(e.to_string()))?
+            .ids()
+            .next_id()
+            .to_string();
 
         Ok(HandlerResponse::accepted(serde_json::json!({
             "status": "reset_requested",
@@ -1379,7 +1391,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
     /// Returns [`IdpError`] if the request is not valid or a storage or service call fails.
     pub fn set_password(
         &self,
-        _ctx: &Ctx,
+        ctx: &Ctx,
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
         let body = extract_body_text(req.body.as_ref());
@@ -1403,7 +1415,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             .ok_or_else(|| IdpError::BadRequest("Missing reset code".into()))?;
 
         // Hash and store new password (would update the user record)
-        let _hash = user_service::hash_password(&password)
+        let _hash = user_service::hash_password(&password, ctx)
             .map_err(|e| IdpError::Internal(e.to_string()))?;
 
         Ok(HandlerResponse::ok(serde_json::json!({
@@ -1571,7 +1583,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
     /// Returns [`IdpError`] if the request is not valid or a storage or service call fails.
     pub async fn change_password(
         &self,
-        _ctx: &Ctx,
+        ctx: &Ctx,
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
         let user_id = extract_path_param(&req.request_url.url, "/auth/v1/users/")
@@ -1613,8 +1625,8 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         )?;
 
         // Hash and store new password
-        let new_hash =
-            user_service::hash_password(&new_pw).map_err(|e| IdpError::Internal(e.to_string()))?;
+        let new_hash = user_service::hash_password(&new_pw, ctx)
+            .map_err(|e| IdpError::Internal(e.to_string()))?;
 
         storage::update_user_password(
             self.storage.query_store.as_ref(),
@@ -2117,8 +2129,16 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             )));
         }
 
-        let mut client =
-            UpstreamOidcClient::new(provider.clone(), self.upstream_callback_url(provider_id));
+        let entropy = self
+            .ctx
+            .require_env()
+            .map_err(|e| IdpError::Internal(e.to_string()))?
+            .entropy();
+        let mut client = UpstreamOidcClient::new(
+            provider.clone(),
+            self.upstream_callback_url(provider_id),
+            Arc::clone(&entropy),
+        );
         if provider.discovery_url.is_some() {
             let mut dc = crate::shared::discovery::DiscoveryClient::default();
             client
@@ -2134,12 +2154,16 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         // The nonce is made here and stored in the session, so the upstream
         // authorize request and the ID token check use the same value.
         let nonce = if provider.provider_type == ProviderType::Oidc {
-            Some(crate::shared::oauth::OAuthManager::generate_nonce())
+            Some(
+                crate::shared::oauth::OAuthManager::generate_nonce(entropy.as_ref())
+                    .map_err(|e| IdpError::Internal(e.to_string()))?,
+            )
         } else {
             None
         };
 
-        let upstream_state = crate::shared::oauth::OAuthManager::generate_state();
+        let upstream_state = crate::shared::oauth::OAuthManager::generate_state(entropy.as_ref())
+            .map_err(|e| IdpError::Internal(e.to_string()))?;
         let (auth_url, pkce) = client
             .authorize_url_with_nonce(&upstream_state, nonce.as_deref())
             .map_err(|e| IdpError::Internal(format!("authorize url: {e}")))?;
@@ -2201,9 +2225,15 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
 
         // Build configured client, exchange code, fetch userinfo. The token
         // form must carry the same redirect URI as the authorize request.
+        let entropy = self
+            .ctx
+            .require_env()
+            .map_err(|e| IdpError::Internal(e.to_string()))?
+            .entropy();
         let mut client = UpstreamOidcClient::new(
             provider.clone(),
             self.upstream_callback_url(&session.provider_id),
+            entropy,
         );
         if provider.discovery_url.is_some() {
             let mut dc = crate::shared::discovery::DiscoveryClient::default();
@@ -2476,7 +2506,12 @@ async fn provision_from_upstream_profile(
             return Ok(user_id);
         }
     }
-    let user_id = uuid::Uuid::new_v4().to_string();
+    let user_id = ctx
+        .require_env()
+        .map_err(|e| e.to_string())?
+        .ids()
+        .next_id()
+        .to_string();
     let name = profile.name.as_deref().unwrap_or(&profile.sub);
     let email = profile.email.as_deref().unwrap_or("");
     let now = now_millis(ctx);

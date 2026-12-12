@@ -466,7 +466,22 @@ where
                 let url = Uri::parse(&info.url).ok()?;
 
                 // Generate WebSocket key for this connection
-                let ws_key = generate_websocket_key();
+                let env = match ctx.require_env() {
+                    Ok(env) => env,
+                    Err(error) => {
+                        return Some(TaskStatus::Ready(Err(WebSocketError::Entropy(
+                            error.to_string(),
+                        ))));
+                    }
+                };
+                let ws_key = match generate_websocket_key(env.entropy().as_ref()) {
+                    Ok(key) => key,
+                    Err(error) => {
+                        return Some(TaskStatus::Ready(Err(WebSocketError::Entropy(
+                            error.to_string(),
+                        ))));
+                    }
+                };
 
                 debug!(ws_key = %ws_key, "Generated WebSocket key");
 
@@ -759,25 +774,25 @@ where
                             WebSocketMessage::Text(text) => Some(WebSocketFrame {
                                 fin: true,
                                 opcode: Opcode::Text,
-                                mask: Some(generate_mask()),
+                                mask: Some(generate_mask(&ctx)),
                                 payload: text.into_bytes(),
                             }),
                             WebSocketMessage::Binary(data) => Some(WebSocketFrame {
                                 fin: true,
                                 opcode: Opcode::Binary,
-                                mask: Some(generate_mask()),
+                                mask: Some(generate_mask(&ctx)),
                                 payload: data,
                             }),
                             WebSocketMessage::Ping(data) => Some(WebSocketFrame {
                                 fin: true,
                                 opcode: Opcode::Ping,
-                                mask: Some(generate_mask()),
+                                mask: Some(generate_mask(&ctx)),
                                 payload: data,
                             }),
                             WebSocketMessage::Pong(data) => Some(WebSocketFrame {
                                 fin: true,
                                 opcode: Opcode::Pong,
-                                mask: Some(generate_mask()),
+                                mask: Some(generate_mask(&ctx)),
                                 payload: data,
                             }),
                             WebSocketMessage::Close(code, reason) => {
@@ -791,7 +806,7 @@ where
                                 Some(WebSocketFrame {
                                     fin: true,
                                     opcode: Opcode::Close,
-                                    mask: Some(generate_mask()),
+                                    mask: Some(generate_mask(&ctx)),
                                     payload,
                                 })
                             }

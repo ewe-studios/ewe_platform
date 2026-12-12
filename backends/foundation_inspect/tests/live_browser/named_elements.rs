@@ -1,6 +1,13 @@
+#![allow(
+    clippy::assert_is_empty,
+    clippy::needless_pass_by_value,
+    clippy::unused_self,
+    reason = "Test DSL keeps receiver and fixture shapes uniform"
+)]
+
 use std::{cell::Cell, fs::File, path::Path};
 
-use ewe_specs::{scenario, specification, Fixture};
+use ewe_specs::{Fixture, scenario, specification};
 use foundation_browser::test::{Harness, TestConfig};
 use foundation_inspect::window::{Bounds, Capture, CaptureScope};
 use serde::Deserialize;

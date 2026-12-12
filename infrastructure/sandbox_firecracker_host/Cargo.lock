@@ -2537,12 +2537,9 @@ dependencies = [
 
 [[package]]
 name = "foundation_codegentools"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "foundation_codegen",
- "foundation_compact",
- "foundation_context",
- "foundation_core",
  "foundation_errstacks",
  "foundation_openapi",
  "serde",
@@ -2642,7 +2639,6 @@ dependencies = [
  "bytes",
  "concurrent-queue",
  "derive_more",
- "fastrand",
  "foundation_buildtools",
  "foundation_compact",
  "foundation_context",
@@ -2923,7 +2919,6 @@ dependencies = [
  "chrono",
  "concurrent-queue",
  "derive_more",
- "fastrand",
  "flate2",
  "foundation_compact",
  "foundation_context",
@@ -2933,6 +2928,7 @@ dependencies = [
  "foundation_reactor",
  "futures-core",
  "futures-lite",
+ "http",
  "js-sys",
  "libc",
  "memchr",
@@ -2963,13 +2959,15 @@ dependencies = [
 
 [[package]]
 name = "foundation_openapi"
-version = "0.0.10"
+version = "0.0.11"
 dependencies = [
  "derive_more",
  "indexmap",
+ "prettyplease",
  "regex",
  "serde",
  "serde_json",
+ "syn 2.0.119",
  "toml_edit 0.22.27",
  "tracing",
 ]
@@ -3036,7 +3034,12 @@ dependencies = [
 name = "foundation_sandbox_release"
 version = "0.1.0"
 dependencies = [
+ "blocking",
+ "flate2",
+ "hex",
  "serde",
+ "sha2 0.11.1",
+ "tar",
 ]
 
 [[package]]

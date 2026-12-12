@@ -30,7 +30,7 @@ fn page_html(title: &str, body: &str, nav: &str, extra_head: &str) -> String {
         "<!DOCTYPE html><html><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>{title}</title>\
          <style>body{{font-family:sans-serif;padding:16px;background:#0a0a1a;color:#ccd6f6}}h1{{color:#64ffda;font-size:18px}}button{{background:#bd93f9;border:none;padding:10px 16px;margin:4px;color:#0a0a1a;border-radius:6px;font-size:14px;cursor:pointer}}button:hover{{opacity:.85}}pre{{background:#112240;padding:12px;border-radius:6px;overflow-x:auto;min-height:80px;max-height:300px;font-size:12px}}a{{padding:6px 10px;margin:3px;background:#112240;color:#64ffda;border:1px solid #233554;border-radius:5px;text-decoration:none;font-size:12px;display:inline-block}}a:hover{{background:#233554}}</style>\
          <script>{interceptor}</script>{extra_head}</head><body>{body}{nav}</body></html>",
-        interceptor = foundation_wasm_ui::embedded::PLATFORM_SCHEME_INTERCEPTOR_JS,
+        interceptor = foundation_wasm_jsruntime::PLATFORM_SCHEME_INTERCEPTOR_JS,
     )
 }
 

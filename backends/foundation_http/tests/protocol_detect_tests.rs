@@ -114,6 +114,8 @@ fn a_failed_refusal_write_is_logged_with_its_peer() {
         waits.guard(),
         KeepAliveConfig::defaults(),
         None,
+        false,
+        Duration::from_secs(30),
         Ctx::fixed(Arc::new(MonotonicClock::new())),
     );
 

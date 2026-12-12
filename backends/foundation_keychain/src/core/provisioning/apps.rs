@@ -70,10 +70,10 @@ pub async fn register(
     if req.name.trim().is_empty() {
         return Err(AppError::BadRequest("app name is required".into()).into());
     }
-    let uuid = crypto::new_uuid_v4()?.to_string();
+    let uuid = crypto::new_uuid_v4(ctx.ctx())?.to_string();
     // Secret embeds the uuid so it resolves the app on later calls.
-    let secret = format!("{uuid}.{}", crypto::random_key()?);
-    let salt = crypto::random_salt()?;
+    let secret = format!("{uuid}.{}", crypto::random_key(ctx.ctx())?);
+    let salt = crypto::random_salt(ctx.ctx())?;
     let now = wall_now_utc(ctx.ctx());
 
     let row = AppRow {

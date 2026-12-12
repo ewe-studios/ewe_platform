@@ -25,7 +25,7 @@ that runs it.
 ## Install the host command
 
 On Linux, Apple Silicon macOS, or Windows with Git Bash, use Bash, curl, and Python 3.
-Run the installer from the repository checkout.
+Run the installer from the repository checkout or a release download.
 
 ```bash
 bash scripts/sandbox/install-release.sh --download-only
@@ -37,12 +37,26 @@ You can also use `~/.local/bin/ewe_sandbox install` in the current shell.
 Pass `--tag RELEASE_TAG` or `--bin-dir DIRECTORY` to select a release or installation directory.
 The published installer follows the command names and options of the [project site](https://ewe-studios.github.io/agent-sandbox/).
 
-The installer verifies the archive checksum and the macOS signature.
+The installer downloads `operator-release.json` and its signature first.
+It verifies the ML-DSA-65 signature with the public key beside the installer.
+The release attaches `release-key.pub` and `release-key.pub.sha256` in the same
+directory as `install-release.sh`. Keep the key beside the installer.
+The installer stops before any download when the key is absent or is not
+ML-DSA-65.
+It then verifies the archive SHA-256 and every archive member.
+It stops when a check fails. It needs OpenSSL 3.5 or later.
 It adds the binary directory to the Bash, Zsh, or Fish search path.
 It makes the same verified executable available as `ewe_sandbox` and `agent_sandbox`.
 Without `--download-only`, it also runs local runtime setup on Linux and Apple Silicon macOS.
 On Windows, run the download command locally. Run the install command on the remote execution host.
 If no stable release has the required assets, use the source build or continuous integration artifact path below.
+
+On Linux, the installer keeps each version in a separate directory.
+It records `install.json` in each version. It moves one `current` link with an
+atomic replace. Use `--rollback` to return to the previous verified version.
+Use `--prune --keep N` to remove old versions.
+See [Release signing](release-signing.md#install-order) for the check order and
+the limit options.
 
 
 Get the archive and its `.sha256` file from the same trusted
@@ -322,10 +336,9 @@ agent_sandbox create firecracker --connect "$address" \
   --rootfs /srv/sandbox/rootfs.ext4 --kernel /srv/sandbox/vmlinux
 ```
 
-Other forms are `create libkrun`, `create docker`, `create nested`, and
-`create cloudflare container`. Use `--parent <SANDBOX_ID>` with `create nested`
-to name an existing nested host. The paths for that child refer to the parent
-container. A request for a missing driver fails without starting a substitute.
+Other forms are `create libkrun`, `create docker`, and
+`create cloudflare container`. A request for a missing driver fails without
+starting a substitute.
 The existing `create --driver ...` form continues to work.
 
 Save the returned identifier so you can stop the sandbox after a failed
@@ -720,6 +733,22 @@ preview_url="$(agent_sandbox deploy project address preview --project example)"
 agent_sandbox list --connect "$preview_url" --token-file /path/to/preview.token
 agent_sandbox deploy project show production --project example
 ```
+
+A named Cloudflare preset supplies its own Worker modules and pinned image.
+Select the preset with `--preset` and give the digest-verified modules archive.
+Use `--preset-form container` for a container preset.
+The task reads the installed release catalog unless `--preset-catalog` names another file.
+
+```sh
+cargo run -- tasks deploy preview --preset agent_rpc --preset-form worker \
+  --preset-modules /path/to/agent-rpc-worker.tar.gz \
+  --token-file /path/to/preview.token
+```
+
+The task verifies the archive digest before any upload.
+Keep each model credential in the plan as a Worker secret reference.
+The task reads its value from the matching environment variable.
+The native workload archive is not part of the Cloudflare preset path.
 
 The task writes `state.toml` after it verifies the selected control plane.
 The file holds the address and provider identifiers.

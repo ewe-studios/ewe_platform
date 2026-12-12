@@ -1159,7 +1159,31 @@ fn set_feature(features: &mut dyn toml_edit::TableLike, key: &str, item: toml_ed
     }
 }
 
-/// Format generated files with `rustfmt`.
+/// How the generator formats the Rust source that it writes.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Formatter {
+    /// Run the `rustfmt` binary. When the active toolchain has no `rustfmt`
+    /// (a `--profile minimal` release toolchain, for example), format in
+    /// process instead.
+    #[default]
+    Auto,
+    /// Always format in process. A test uses this to run without `rustfmt`.
+    InProcess,
+}
+
+/// Which formatter produced the generated files.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Formatting {
+    /// The `rustfmt` binary formatted the files. A byte comparison against the
+    /// committed output is valid.
+    Rustfmt,
+    /// `rustfmt` is not available, so the in-process formatter ran instead. Its
+    /// output differs from `rustfmt`'s, so a byte comparison against the
+    /// committed output is not valid.
+    Fallback,
+}
+
+/// Format generated files with `rustfmt`, or in process when it is absent.
 ///
 /// The edition matters: `rustfmt` run on a bare file assumes Rust 2015, where
 /// `async fn` does not parse — so every run used to fail, and the failure was
@@ -1173,9 +1197,17 @@ fn set_feature(features: &mut dyn toml_edit::TableLike, key: &str, item: toml_ed
 /// unformatted code, while `Codegen::check`, which generates in a scratch tree
 /// the file does not reach, compared against formatted code. One configuration
 /// for both means a regeneration is byte-for-byte what `check` expects.
-fn format_files(paths: &[PathBuf]) -> Result<(), GenError> {
+///
+/// The release toolchain installs with `--profile minimal`, so it has no
+/// `rustfmt`. The build must not fail for that: the in-process formatter writes
+/// valid, formatted Rust. A `rustfmt` run that fails for any other reason stays
+/// an error, so a real formatting failure is not hidden.
+fn format_files(paths: &[PathBuf], formatter: Formatter) -> Result<Formatting, GenError> {
     if paths.is_empty() {
-        return Ok(());
+        return Ok(Formatting::Rustfmt);
+    }
+    if formatter == Formatter::InProcess {
+        return format_in_process(paths, false);
     }
     let config_dir = std::env::temp_dir().join(format!(
         "ewe-openapi-rustfmt-{}-{:?}",
@@ -1190,14 +1222,50 @@ fn format_files(paths: &[PathBuf]) -> Result<(), GenError> {
         .args(paths)
         .output();
     let _ = fs::remove_dir_all(&config_dir);
-    let output = output.map_err(|e| GenError::Rustfmt(format!("could not run rustfmt: {e}")))?;
-    if output.status.success() {
-        Ok(())
-    } else {
-        Err(GenError::Rustfmt(
+    match output {
+        Ok(output) if output.status.success() => Ok(Formatting::Rustfmt),
+        Ok(output) if rustfmt_is_absent(&output) => format_in_process(paths, true),
+        Ok(output) => Err(GenError::Rustfmt(
             String::from_utf8_lossy(&output.stderr).into_owned(),
-        ))
+        )),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => format_in_process(paths, true),
+        Err(e) => Err(GenError::Rustfmt(format!("could not run rustfmt: {e}"))),
     }
+}
+
+/// A `rustup` proxy reports a missing component as a failed run, not a missing
+/// binary. The release toolchain installs with `--profile minimal`, so this
+/// message is the common absence signal.
+fn rustfmt_is_absent(output: &std::process::Output) -> bool {
+    String::from_utf8_lossy(&output.stderr).contains("is not installed for the toolchain")
+}
+
+/// Format `paths` in process with `prettyplease`.
+///
+/// A file that does not parse stays as written. The generated code must still
+/// compile, and a syntax error is the compiler's to report, not a formatter's
+/// to hide.
+fn format_in_process(paths: &[PathBuf], rustfmt_absent: bool) -> Result<Formatting, GenError> {
+    if rustfmt_absent {
+        println!(
+            "cargo:warning=rustfmt is not installed for the active toolchain; formatted the generated code in process"
+        );
+    }
+    for path in paths {
+        let source = fs::read_to_string(path).map_err(|source| GenError::ReadFile {
+            path: path.display().to_string(),
+            source,
+        })?;
+        let Ok(file) = syn::parse_file(&source) else {
+            continue;
+        };
+        let formatted = prettyplease::unparse(&file);
+        fs::write(path, formatted).map_err(|source| GenError::WriteFile {
+            path: path.display().to_string(),
+            source,
+        })?;
+    }
+    Ok(Formatting::Fallback)
 }
 
 /// The opt-in `OpenAPI` rules that change the generated types.
@@ -1251,6 +1319,8 @@ pub struct UnifiedGenerator {
     /// split-out provider. A caller that wants a smaller crate names it here,
     /// for example `foundation_api_common` (spec 77 feature 11).
     common_import_path: Option<String>,
+    /// How the Rust source is formatted after it is written.
+    formatter: Formatter,
 }
 
 /// The `Cargo.toml` of one generated group crate.
@@ -1445,7 +1515,19 @@ impl UnifiedGenerator {
             group_features: true,
             shared_types_only: false,
             common_import_path: None,
+            formatter: Formatter::Auto,
         }
+    }
+
+    /// Choose how the generator formats the Rust source that it writes.
+    ///
+    /// The default, [`Formatter::Auto`], runs `rustfmt` and falls back to the
+    /// in-process formatter when `rustfmt` is absent. [`Formatter::InProcess`]
+    /// forces the fallback, so a test can run without `rustfmt`.
+    #[must_use]
+    pub fn with_formatter(mut self, formatter: Formatter) -> Self {
+        self.formatter = formatter;
+        self
     }
 
     /// Keep all operation groups under the provider Cargo feature.
@@ -1576,6 +1658,9 @@ impl UnifiedGenerator {
 
     /// Generate all artifacts for a provider as cohesive per-endpoint units.
     ///
+    /// Returns which formatter produced the files, so a caller that compares
+    /// the output can skip a byte comparison when `rustfmt` was absent.
+    ///
     /// # Errors
     /// [`GenError`] when the analysis fails, a file cannot be written, or `rustfmt` fails.
     pub fn generate(
@@ -1583,7 +1668,7 @@ impl UnifiedGenerator {
         provider: &str,
         spec_content: &str,
         options: &super::analyzer::AnalysisOptions,
-    ) -> Result<(), GenError> {
+    ) -> Result<Formatting, GenError> {
         use super::analyzer::analyze_spec;
 
         // Analyze spec
@@ -1655,7 +1740,7 @@ impl UnifiedGenerator {
             &generated_dir,
         )?;
         written.push(generated_dir.join("mod.rs"));
-        format_files(&written)?;
+        let formatting = format_files(&written, self.formatter)?;
 
         // For monolith providers, write a thin parent mod.rs that just re-exports
         // `generated/`. Only create it if the file doesn't already exist (so
@@ -1693,7 +1778,7 @@ impl UnifiedGenerator {
             })?;
         }
 
-        Ok(())
+        Ok(formatting)
     }
 
     /// Split mode: emit the shared types crate, one crate per group, and the
@@ -1710,7 +1795,7 @@ impl UnifiedGenerator {
         groups_dir: &Path,
         shared_crate_dir: &Path,
         generated_dir: &Path,
-    ) -> Result<(), GenError> {
+    ) -> Result<Formatting, GenError> {
         let provider_safe = provider.replace(['-', '/'], "_");
 
         // 1. Shared types crate: `src/generated.rs` (the shared module, minus the
@@ -1725,8 +1810,7 @@ impl UnifiedGenerator {
         // Shared-types-only mode stops here: the shared module is the one file
         // the caller compares, so the group crates are neither rendered nor written.
         if self.shared_types_only {
-            format_files(std::slice::from_ref(&shared_src))?;
-            return Ok(());
+            return format_files(std::slice::from_ref(&shared_src), self.formatter);
         }
 
         // 2. One crate per group. The group module's `super::shared` resolves to
@@ -1772,7 +1856,7 @@ impl UnifiedGenerator {
         }
         self.write_umbrella_shim(provider, groups, generated_dir)?;
         written.push(generated_dir.join("mod.rs"));
-        format_files(&written)?;
+        let formatting = format_files(&written, self.formatter)?;
 
         // 4. The umbrella manifest now turns each group feature into an optional
         //    dependency on its group crate.
@@ -1786,7 +1870,7 @@ impl UnifiedGenerator {
             })?;
         }
 
-        Ok(())
+        Ok(formatting)
     }
 
     /// Emit one group crate: manifest, `lib.rs` (a `shared` re-export module +

@@ -63,7 +63,7 @@ async fn password_grant(ctx: &KeychainContext, req: TokenRequest) -> AppResult<L
         .ok_or_else(|| invalid_grant("missing password"))?;
     let device_identifier = match req.device_identifier.clone() {
         Some(id) => id,
-        None => crypto::new_uuid_v4()?.to_string(),
+        None => crypto::new_uuid_v4(ctx.ctx())?.to_string(),
     };
 
     let user = users::find_by_email(ctx.db(), &email)
@@ -115,7 +115,7 @@ async fn password_grant(ctx: &KeychainContext, req: TokenRequest) -> AppResult<L
             devices::insert(
                 ctx.db(),
                 &DeviceRow {
-                    uuid: crypto::new_uuid_v4()?.to_string(),
+                    uuid: crypto::new_uuid_v4(ctx.ctx())?.to_string(),
                     user_uuid: user.uuid.clone(),
                     identifier: device_identifier.clone(),
                     name: req.device_name.clone(),

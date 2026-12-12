@@ -1,6 +1,6 @@
 ---
 feature: "Sandbox lifetime and stream cost"
-status: "pending"
+status: "implemented and verified"
 priority: "medium"
 model: "sonnet"
 phase: "2"

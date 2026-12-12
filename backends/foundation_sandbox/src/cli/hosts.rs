@@ -4,6 +4,8 @@
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
+#[cfg(feature = "native-lan")]
+use std::time::Duration;
 
 use async_trait::async_trait;
 use clap::{Args, Subcommand};
@@ -19,10 +21,16 @@ use crate::host_client::{
     NativeHttpsRegistration,
 };
 use crate::host_client::{
-    FileHostCredentials, FileHostRegistry, HostEndpoint, HostName, HostRegistry, HostSession,
-    HostTransport, NamedHostClient, NamedHostError, NamedHostServices, RegisteredHost,
+    FileHostCredentials, FileHostRegistry, HostEndpoint, HostName, HostSession, HostTransport,
+    NamedHostClient, NamedHostError, NamedHostServices, RegisteredHost,
 };
-use crate::project_deploy::{connect_cloudflare_host, tasks::read_private_token};
+// The control and operator profiles call the registry trait methods. The
+// Cloudflare-only profile does not compile those call sites.
+#[allow(unused_imports)]
+use crate::host_client::HostRegistry;
+use crate::project_deploy::connect_cloudflare_host;
+#[cfg(feature = "native-lan")]
+use crate::project_deploy::tasks::read_private_token;
 use crate::shared::host::SandboxHost;
 use crate::shared::limits::SandboxLimits;
 
@@ -119,7 +127,7 @@ enum AddHost {
     Cloudflare(CloudflareRegistration),
 }
 
-/// Enroll an existing personal Worker through Cloudflare Access.
+/// Enroll an existing Cloudflare control plane.
 #[derive(Debug, Clone, Args)]
 pub struct CloudflareRegistration {
     /// The local registration name for this host.
@@ -127,6 +135,15 @@ pub struct CloudflareRegistration {
     /// The HTTPS address of the control plane.
     #[arg(long)]
     endpoint: String,
+    /// Protect the deployment with Cloudflare Access.
+    #[arg(long)]
+    with_cf_access: bool,
+    /// Private file with the control-plane bearer token. Required without --with-cf-access.
+    #[arg(long, required_unless_present = "with_cf_access")]
+    token_file: Option<PathBuf>,
+    /// Seconds to wait for the browser sign-in. The default is 180. The range is 1 to 3600.
+    #[arg(long, default_value_t = 180, value_parser = clap::value_parser!(u64).range(1..=3600))]
+    login_timeout: u64,
 }
 
 pub(super) async fn run(ctx: Ctx, args: HostsArgs, limits: SandboxLimits) -> i32 {
@@ -442,7 +459,16 @@ pub async fn register(
             Ok(host)
         }
         AddHost::Cloudflare(args) => {
-            register_cloudflare(ctx, args.name, args.endpoint, limits).await
+            register_cloudflare(
+                ctx,
+                args.name,
+                args.endpoint,
+                args.with_cf_access,
+                args.token_file,
+                args.login_timeout,
+                limits,
+            )
+            .await
         }
         #[cfg(feature = "native-lan")]
         AddHost::Https {
@@ -531,10 +557,16 @@ async fn read_enrollment_stdin(
         .map_err(|_| NamedHostError::InvalidEnrollmentInvitation)?
 }
 
+// The native-LAN profile awaits inside this function. The Cloudflare-only
+// profile has no await, but it keeps the same async call shape.
+#[allow(clippy::unused_async)]
 pub(super) async fn register_cloudflare(
     ctx: Ctx,
     name: HostName,
     endpoint: String,
+    with_cf_access: bool,
+    token_file: Option<PathBuf>,
+    login_timeout: u64,
     limits: SandboxLimits,
 ) -> Result<RegisteredHost, NamedHostError> {
     crate::host_client::https::verify_https_endpoint(&endpoint)?;
@@ -546,18 +578,29 @@ pub(super) async fn register_cloudflare(
         use crate::host_client::managed_oauth::{
             access_client, BrowserLogin, ManagedAccessCredentials,
         };
+        if !with_cf_access {
+            let Some(token_file) = token_file else {
+                return Err(NamedHostError::CredentialFailure);
+            };
+            let token = load_token(&ctx, &token_file, &limits).await?;
+            let files = host_files(&ctx).await?;
+            return crate::host_client::https::register_cloudflare_token_host(
+                ctx, files, name, endpoint, token, limits,
+            )
+            .await;
+        }
         let files = host_files(&ctx).await?;
         let registry = FileHostRegistry::new(&ctx, files.clone());
         let client = access_client(&limits);
         let login = BrowserLogin {
             request_limit: limits.max_error_message,
             request_timeout: limits.rpc_timeout,
-            ..BrowserLogin::default()
+            login_timeout: Duration::from_secs(login_timeout),
         };
         let grant = login
             .start(&ctx, &client, &endpoint)
             .await
-            .map_err(crate::host_client::managed_oauth::named_oauth_error)?;
+            .map_err(|error| crate::host_client::managed_oauth::named_oauth_error(&error))?;
         let http = HttpClientBuilder::new()
             .expect_continue(false)
             .default_header("User-Agent", crate::host_client::CLOUDFLARE_USER_AGENT)
@@ -573,7 +616,40 @@ pub(super) async fn register_cloudflare(
     }
     #[cfg(not(feature = "native-lan"))]
     {
-        let _ = (ctx, limits);
+        let _ = (ctx, with_cf_access, token_file, login_timeout, limits);
+        Err(NamedHostError::AccessEnrollmentRequired)
+    }
+}
+
+/// Register a Cloudflare control plane with its bearer token.
+///
+/// This is the default path. It makes no Cloudflare Access request.
+///
+/// # Errors
+/// Returns an error when this build cannot store a host credential, or when the
+/// endpoint or token fails verification.
+#[allow(
+    clippy::unused_async,
+    reason = "the native-lan branch awaits the host registration"
+)]
+pub(super) async fn register_cloudflare_with_token(
+    ctx: Ctx,
+    name: HostName,
+    endpoint: String,
+    token: crate::shared::Secret,
+    limits: SandboxLimits,
+) -> Result<RegisteredHost, NamedHostError> {
+    #[cfg(feature = "native-lan")]
+    {
+        let files = host_files(&ctx).await?;
+        crate::host_client::https::register_cloudflare_token_host(
+            ctx, files, name, endpoint, token, limits,
+        )
+        .await
+    }
+    #[cfg(not(feature = "native-lan"))]
+    {
+        let _ = (ctx, name, endpoint, token, limits);
         Err(NamedHostError::AccessEnrollmentRequired)
     }
 }
@@ -584,7 +660,16 @@ impl CloudflareRegistration {
         ctx: Ctx,
         limits: SandboxLimits,
     ) -> Result<RegisteredHost, NamedHostError> {
-        register_cloudflare(ctx, self.name, self.endpoint, limits).await
+        register_cloudflare(
+            ctx,
+            self.name,
+            self.endpoint,
+            self.with_cf_access,
+            self.token_file,
+            self.login_timeout,
+            limits,
+        )
+        .await
     }
 }
 
@@ -603,6 +688,7 @@ pub(super) async fn refresh_cloudflare(
         .await
 }
 
+#[cfg(feature = "native-lan")]
 async fn load_token(
     ctx: &Ctx,
     path: &std::path::Path,

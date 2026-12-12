@@ -15,7 +15,8 @@
 
 use std::net::SocketAddr;
 
-use foundation_wireguard::{NetworkId, SeedBits, WgSeed};
+use foundation_context::Ctx;
+use foundation_wireguard::{NetworkId, SeedBits, WgError, WgResult, WgSeed};
 
 use super::config::{ContainerConfig, PortProtocol};
 
@@ -121,26 +122,36 @@ impl WgNetworkSecret {
 ///
 /// WHAT: Generate a new 256-bit seed and derive its network id.
 ///
-/// HOW: `WgSeed::generate(SeedBits::Bits256)` + `seed.derive_network_id()`.
+/// HOW: `WgSeed::generate` from the entropy of `ctx`, then `seed.derive_network_id()`.
 ///
-/// # Panics
-/// Panics if the OS random source is unavailable (fatal at deploy time).
-#[must_use]
-pub fn generate_network_secret() -> WgNetworkSecret {
-    let seed = WgSeed::generate(SeedBits::Bits256)
-        .expect("OS random source unavailable — cannot generate network secret");
+/// # Errors
+/// Returns an error when the effect environment is missing or the entropy
+/// source fails.
+pub fn generate_network_secret(ctx: &Ctx) -> WgResult<WgNetworkSecret> {
+    let entropy = ctx
+        .require_env()
+        .map_err(|error| WgError::Random(error.to_string()))?
+        .entropy();
+    let seed = WgSeed::generate(SeedBits::Bits256, entropy.as_ref())?;
     let network_id = seed.derive_network_id();
-    WgNetworkSecret { seed, network_id }
+    Ok(WgNetworkSecret { seed, network_id })
 }
 
 /// Like [`generate_network_secret`] but with an explicit network id.
 ///
-/// # Panics
-/// Panics if the OS random source is unavailable.
-#[must_use]
-pub fn generate_network_secret_with_id(network_id: NetworkId) -> WgNetworkSecret {
-    let seed = WgSeed::generate(SeedBits::Bits256).expect("OS random source unavailable");
-    WgNetworkSecret { seed, network_id }
+/// # Errors
+/// Returns an error when the effect environment is missing or the entropy
+/// source fails.
+pub fn generate_network_secret_with_id(
+    network_id: NetworkId,
+    ctx: &Ctx,
+) -> WgResult<WgNetworkSecret> {
+    let entropy = ctx
+        .require_env()
+        .map_err(|error| WgError::Random(error.to_string()))?
+        .entropy();
+    let seed = WgSeed::generate(SeedBits::Bits256, entropy.as_ref())?;
+    Ok(WgNetworkSecret { seed, network_id })
 }
 
 // ---------------------------------------------------------------------------

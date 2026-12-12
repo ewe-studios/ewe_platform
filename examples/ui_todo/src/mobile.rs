@@ -97,14 +97,9 @@ pub async fn initial_todo_frame(core: Arc<NativeCore>) -> Result<Vec<u8>, CoreEr
 }
 
 fn todo_context(owner: Origin) -> Result<Ctx, CoreError> {
-    let ctx = Ctx::try_host().map_err(|e| CoreError::Write {
+    let ctx = foundation_core::env::try_host().map_err(|e| CoreError::Write {
         detail: e.to_string(),
     })?;
-    ctx.store(
-        foundation_core::env::system(&ctx).map_err(|e| CoreError::Write {
-            detail: e.to_string(),
-        })?,
-    );
     ctx.store(foundation_ui_runtime::sound::SoundHost(Arc::new(
         foundation_ui_runtime::sound::PullOutput,
     )));

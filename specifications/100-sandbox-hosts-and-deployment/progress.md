@@ -1695,7 +1695,7 @@ The test removes the temporary disk, the duplicate package, and its credential f
 The Arm64 `ChatStream` call returns a typed transport timeout from the workload relay.
 The outer Debian host also times out before receiving an HTTP response from the hosted model endpoint.
 Arm64 hosted model streaming remains open. The successful Tower model receipt does not close it.
-The named Cloudflare preset also remains open. The current client explicitly rejects its missing startup path.
+The named Cloudflare preset passed on x86_64 through the project task; see [the live pass](#live-cloudflare-named-preset-on-master-3f39418f3-2026-12-12). This Arm64 host did not run the Cloudflare path.
 The second-preset scenario remains open because the catalog currently accepts only the agent service base.
 
 ### Create the implicit Unix listener directory
@@ -1902,7 +1902,7 @@ Five generator tests and three native provider tests pass. See issue #1952.
 
 The release task verifies the compressed digest and parses the prepared Worker upload before it replaces the catalog.
 Four release task tests pass on Linux. One test gives invalid bytes their correct checksum and verifies that the previous catalog survives.
-Named deployment through the project publisher remains open in #1939.
+The live named deployment through the project publisher passed on master `3f39418f3`; see [the live pass](#live-cloudflare-named-preset-on-master-3f39418f3-2026-12-12).
 
 The Firecracker artifact job builds the publication client without the control feature.
 The client now uses its injected idle timer in that feature profile.
@@ -1937,3 +1937,227 @@ One contract test runs against the file adapter and the database adapter.
 Registration, enrollment, and WireGuard enrollment accept supplied stores.
 The native command still selects the file stores at startup.
 CI runs the `host-registry-db-tests` feature on each operating system.
+
+## Target-namespaced presets (2026-12-12)
+
+The owner approved the target-namespaced preset feature and answered its open questions.
+The catalog uses five keys: firecracker, libkrun, docker, cloudflareworker and cloudflarecontainer.
+Versions 4 and 5 are rejected. Version 6 always requires the agent preset.
+Version 6 also requires libkrun presets for both architectures. The external producer must supply them.
+The Access identity key is `(control plane, email)`.
+Access is opt-in with `--with-cf-access`. No `--no-cloudflare-access` flag exists.
+A libkrun-only install stages the libkrun preset images.
+A container preset needs no `program` recipe.
+The specification is [target-namespaces.md](features/06-presets/target-namespaces.md).
+
+Landed on the `feat/preset-catalog-access` branch:
+
+- `PresetTarget` is a distinct five-value enum with the two Cloudflare keys.
+- `PresetArtifacts::platform()` returns the exact target key, so one base can exist in both Cloudflare forms.
+- Version 6 requires the agent preset for Docker, Firecracker, Libkrun and the Worker form.
+- The container form needs no program recipe.
+- The native resolver maps `DriverId::Libkrun` and dispatches Cloudflare targets before the native upload.
+- A libkrun-only install stages the libkrun preset images.
+- The installer no longer gates preset staging on the Firecracker driver.
+- Cloudflare deployment and registration default to the control-plane token.
+- `--with-cf-access` enables the Access policy, sign-in and grant path.
+- The external producer requirement is recorded in the release workflow input and the learnings.
+
+Checks on Dark Tower, feature branch head:
+
+- `foundation_sandbox_release` `integration` tests: 13 preset tests pass.
+- `foundation_ci` `integration` tests: 4 release-tool tests pass.
+- `foundation_sandbox` `mod` tests: 8 preset tests pass with `--features operator-cli,testing`.
+- The libkrun-only staging test and the three Cloudflare Access flag tests pass.
+- Strict Clippy passes for the three crates with `--no-deps` and the preset feature profile.
+- `cargo fmt --check` reports pre-existing diffs in unrelated crates. The changed files pass.
+- The exact default-feature Clippy command fails on the baseline issues #1971, #1973, #1978 and #1979.
+
+Remaining gaps:
+
+- The registered project task now applies the Cloudflare preset artifacts. The live Cloudflare test
+  passed on master `3f39418f3`; see [the live pass](#live-cloudflare-named-preset-on-master-3f39418f3-2026-12-12).
+- The external preset producer must add libkrun presets for both architectures before the next rehearsal.
+- The Windows guest check did not run. Another session held the Windows platform guest on Dark Tower.
+
+### Concurrent grants from independent client registries
+
+The grant operation stores the complete email set in the policy's one Durable Object.
+Each grant writes its exact email to that durable set with a conditional write before it changes Cloudflare.
+A bounded reconcile loop applies the complete set and repeats when another grant changes the set.
+The policy update keeps every existing selector and every original restriction.
+An interrupted provider call leaves its email in the durable set. The next grant applies it.
+The direct client-side policy writer is removed, so administration has one route.
+A test runs two independent coordinators over one store with two new emails.
+It reads back both emails and every original restriction.
+Checks: the grant tests and the deployment personal-access tests pass on Dark Tower. The pre-fix algorithm loses one email in the same test.
+
+### Operator profile test isolation (#1992)
+
+The Linux `operator-cli,testing` profile failed four tests on Dark Tower.
+Signed enrollment awaited the host files future, which creates the registry directory, before it verified the invitation.
+The file registry was shared with the running operator service, so the named slave test saw "the host registry is busy".
+The installer test lacked the host effect bundle that the archive download needs.
+The reserved alias test used a `--token-file` argument that the Cloudflare command no longer accepts.
+
+Enrollment now verifies the invitation before it opens the registry.
+Each test uses a private configuration directory and removes it.
+The reserved alias test covers both the `https` and `cloudflare` commands.
+The four tests pass on Dark Tower. See issue #1992.
+
+### Master merge for pull request #1994 (2026-12-12)
+
+The branch merged `origin/master` at `059c7e0fa` (pull requests #1989, #1995, #1997 and #2001).
+The lowercase `specifications/83-agent-rpc-serving-system/learnings.md` index entry was removed first.
+That entry is a case duplicate of the tracked `LEARNINGS.md` file.
+
+Conflicts and their resolution:
+
+- `backends/foundation_sandbox/src/cli/hosts.rs`: kept master's shared unused-import and unused-async allowances. The token registration and `--with-cf-access` behavior are unchanged.
+- `specifications/100-sandbox-hosts-and-deployment/learnings.md`: kept both appended sections.
+- `specifications/100-sandbox-hosts-and-deployment/progress.md`: kept both appended sections.
+
+Checks on Dark Tower at merge commit `290619a17`:
+
+- `foundation_sandbox_release` `integration` preset tests: 13 passed.
+- `foundation_ci` `integration` release-tool tests: 4 passed.
+- `foundation_sandbox` `mod` preset tests, `operator-cli,testing`: 8 passed.
+- The libkrun staging test, the Access flag tests, and the token-default test pass.
+- Strict Clippy passes for the three crates in the preset feature profiles.
+- The changed files pass `rustfmt --check`.
+
+## Cloudflare preset project deployment
+
+Landed on the `feat/preset-project-task` branch. This branch starts from `feat/preset-catalog-access`
+(pull request #1994, now merged).
+
+- `tasks deploy <name> --preset <selector> --preset-modules <archive>` resolves the Cloudflare
+  preset from the installed release catalog.
+- `--preset-form container` selects the container form. `--preset-catalog` selects another catalog
+  file.
+- The task verifies the Worker modules digest before any upload.
+- The task applies the pinned registry image and keeps model credentials as Worker secret
+  references.
+- `cloudflare_project_host_for_image` accepts a digest-pinned registry image.
+- The client workload path names the project task command for a Cloudflare preset. The native
+  workload archive is not part of the path.
+- The branch merged `origin/master` after pull request #1994 merged. The merge removed the
+  duplicate lowercase spec 83 learnings entry.
+- The merge removed the assertion for the deleted `DriverId::Nested` variant from the preset test.
+
+Checks on Dark Tower, feature branch head:
+
+- `cargo test -p foundation_sandbox --test mod --features deploy-cloudflare-cli,testing -- preset`
+  passes 12 tests. Six tests are new. The other six are the existing preset tests and the project
+  preset command test.
+- The new tests check the pinned image, the verified modules, the secret reference, the digest
+  rejection before any upload, the wrong project and the missing credential.
+- Strict Clippy passes for `foundation_sandbox`, `foundation_deployment_cloudflare` and
+  `foundation_sandbox_release` with `--no-deps`.
+- The changed files pass `rustfmt --check`. `cargo fmt --check` reports pre-existing diffs in
+  unrelated crates, as recorded above.
+
+Remaining gaps:
+
+- The live Cloudflare preset test passed on master `3f39418f3`; see [the live pass](#live-cloudflare-named-preset-on-master-3f39418f3-2026-12-12).
+- The external preset producer must publish `agent-rpc-worker.tar.gz` in the release envelope. The
+  test used the prior proof archive. #2076 stays open.
+- The installed catalog cache is still absent. The test used the project catalog fixture. #2076
+  stays open.
+- The placement check compares the Cloudflare container image readback with `repository@digest`.
+  The live test confirmed that form.
+- The Windows guest check did not run. Another session held the Windows platform guest on Dark
+  Tower.
+
+### Skip the Docker client for a registry-only preset (#2007) (2026-12-12)
+
+The project deploy task called `DockerClient::connect_with_defaults()` before it resolved a
+Cloudflare preset. A digest-pinned registry image needs no local Docker inspection. On Windows
+without `DOCKER_HOST`, the call failed before a registry preset deployed.
+
+- `CloudflareRegistryProvider` and `cloudflare_project_host_for_image` take an optional Docker
+  client. A local image without a client returns an input error.
+- The task connects the Docker client only when the selected image is a local image. A preset
+  image is a registry image with a digest, so the preset path opens no client.
+- The preset path resolves the image before it decides whether to connect.
+
+Tests on Dark Tower, feature branch head:
+
+- Red evidence on `origin/master`: the new test target fails to compile with
+  `expected DockerClient, found Option<DockerClient>`. The old signature forces a Docker client
+  for a registry image.
+- Green: `cargo test -p foundation_sandbox --test mod --features deploy-cloudflare-cli,testing -- preset`
+  passes 15 tests. The three new `preset_engine` tests pass.
+- Strict Clippy passes for `foundation_sandbox` with `deploy-cloudflare-cli,testing` and
+  `--all-targets --no-deps -- -D warnings`.
+
+Remaining gaps:
+
+- The live Cloudflare preset test passed on master `3f39418f3`; see [the live pass](#live-cloudflare-named-preset-on-master-3f39418f3-2026-12-12).
+
+
+### Split the libkrun preset install test (#2023) (2026-12-12)
+
+Strict Clippy rejected the 229-line `libkrun_only_install_stages_libkrun_preset_images` test.
+The test now uses focused helpers: `preset_disk`, `write_guest_archive`, `write_kernel_archive`,
+`guest_preset_entry`, `docker_preset_entry`, `cloudflare_worker_preset_entry`,
+`write_preset_catalog`, and `install_libkrun_fixture`.
+The test keeps both assertions and the libkrun-only staging behavior.
+The strict `operator-cli,testing --all-targets --no-deps -- -D warnings` run passes on Dark Tower.
+
+### Standalone native transport profiles (#1980) (2026-12-12)
+
+The standalone `native-lan` and `native-wireguard` Clippy profiles reported 31 and 32 dead items.
+The operator CLI roles read the transport helpers.
+A standalone library profile compiles no role, so the helpers stay unused.
+Every helper, type, constant, and trait import is now gated on the role feature that reads it.
+`deploy-cloudflare-cli` covers the operator CLI. `installer-runtime` covers the installer.
+No blanket `allow(dead_code)` is added.
+`ci/packages.toml` removes both features from `powerset-exclude`.
+The `cli` feature stays excluded because it has no command role.
+The `guest_upload` test helper now needs the `testing` feature, because only the serve tests call it (#2042).
+
+Checks on Dark Tower at the merge commit, strict Clippy (`--all-targets --no-deps -D warnings`):
+
+| Profile | Result |
+| --- | --- |
+| `--no-default-features --features native-lan` | pass |
+| `--no-default-features --features native-wireguard` | pass |
+| `--no-default-features --features "native-lan deploy-cloudflare-cli"` | pass |
+| `--no-default-features --features "native-lan installer-runtime"` | pass |
+| `--no-default-features --features "native-lan cli"` | pass |
+| `--no-default-features --features operator-cli` | pass |
+| `--no-default-features --features "operator-cli testing"` | pass |
+| `--no-default-features --features workload-delivery` | pass |
+| default features | pass |
+
+The exact command `cargo clippy -p foundation_sandbox --no-default-features --features native-lan --all-targets -- -D warnings` also passes.
+
+Remaining gaps:
+
+- `cli` alone still does not compile, so the powerset keeps it excluded.
+- The powerset itself was not run locally. The pull request CI runs it.
+
+### Live Cloudflare named preset on master 3f39418f3 (2026-12-12)
+
+Dark Tower ran the `agent_rpc` preset in the `worker` form through the project deploy task.
+The run used master `3f39418f3d702fb74f1a249a887acc21d020ce85`. It includes #2087, #2080 and #2078.
+The test used the version 6 project catalog fixture and the prior proof `agent-worker.tar.gz`.
+The first deployment and its replacement both reached the model contract.
+The first stream returned 3 text frames and one completion. The replacement returned 10 text frames and one completion.
+Both returned the end frame. `GetCapabilities` reported `smollm2-135m-instruct`.
+`DestroyInstance` returned 200 and the instance list was empty.
+
+The preset-aware verification skipped the sandbox control-plane probe.
+The address, placement and `repository@digest` image readback checks passed.
+The earlier "verify the selected control plane" failure did not return.
+
+Cleanup deleted the container application and the Worker. Both provider lists were empty.
+The shared pinned registry image remains.
+
+The installed catalog cache at `<config>/cache/verified-release/sandbox-release-catalog.json` is still absent.
+The published `agent-rpc-worker.tar.gz` is still absent.
+The test used the project catalog fixture and the prior proof archive.
+[#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) stays open for the release producer.
+
+[Evidence comment](https://github.com/ewe-studios/ewe_platform/issues/1939#issuecomment-7648888118)

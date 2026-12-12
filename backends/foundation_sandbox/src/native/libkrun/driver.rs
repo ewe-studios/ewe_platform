@@ -347,8 +347,6 @@ async fn ready(ctx: &Ctx, plan: KrunPlan) -> (KrunLaunch, Status) {
         root,
         mounts,
         handle: Box::new(handle),
-        calls: None,
-        slave: None,
     };
     (KrunLaunch::Done, TaskStatus::Ready(Ok(substrate)))
 }
@@ -1025,7 +1023,7 @@ impl KrunHandle {
     }
 
     async fn wait_with_timeout(&self, timeout: Duration) -> Option<ProcessExit> {
-        let timer = self.ctx.require_env().ok()?.timer();
+        let timer = self.ctx.require_env().ok()?.timer()?;
         let deadline = self.ctx.clock().now() + timeout;
         match select(
             self.child.wait(),
@@ -1412,7 +1410,8 @@ async fn run_in(
     let timer = ctx
         .require_env()
         .map_err(|_| "could not load the probe timer")?
-        .timer();
+        .timer()
+        .ok_or("could not load the probe timer")?;
     let (child, sleep) = match select(
         host.processes.spawn(spec),
         timer.sleep_until(ctx.clone(), deadline),

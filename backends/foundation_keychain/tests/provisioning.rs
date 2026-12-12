@@ -48,10 +48,9 @@ fn fresh_ctx() -> (KeychainContext, TempDir) {
     let db: Arc<dyn QueryStore> = Arc::new(provider);
     let d = Arc::clone(&db);
     drive(async move { apply_schema(d.as_ref()).await }).expect("apply schema");
-    (
-        KeychainContext::new(db, foundation_context::Ctx::host()),
-        dir,
-    )
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    (KeychainContext::new(db, ctx), dir)
 }
 
 fn register_app(ctx: &KeychainContext, name: &str) -> (String, String) {

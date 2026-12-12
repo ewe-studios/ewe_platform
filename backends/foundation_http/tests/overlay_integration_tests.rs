@@ -89,24 +89,17 @@ impl Serve for EchoHandler {
 fn overlay_connector_http_round_trip() {
     let _pool_guard = foundation_core::valtron::initialize_pool(42, None);
 
-    let seed = WgSeed::generate(SeedBits::Bits256).expect("seed");
+    let seed = WgSeed::generate(SeedBits::Bits256, &test_entropy()).expect("seed");
     let net = seed.derive_network_id();
 
-    let handle_a = WgNode::from_config(
-        WgConfig::seed(seed.clone(), net),
-        foundation_context::Ctx::fixed(std::sync::Arc::new(
-            foundation_context::MonotonicClock::new(),
-        )),
-    )
-    .join()
-    .expect("A join");
+    let handle_a = WgNode::from_config(WgConfig::seed(seed.clone(), net), test_ctx())
+        .join()
+        .expect("A join");
     let a_boot = handle_a.bootstrap_addr();
 
     let handle_b = WgNode::from_config(
         WgConfig::joiner(seed.clone(), net, vec![a_boot]),
-        foundation_context::Ctx::fixed(std::sync::Arc::new(
-            foundation_context::MonotonicClock::new(),
-        )),
+        test_ctx(),
     )
     .join()
     .expect("B join");
@@ -187,4 +180,23 @@ fn overlay_connector_http_round_trip() {
 
     shutdown.turn_on();
     handle_b.shutdown();
+}
+
+/// A deterministic entropy source with a new seed for each call.
+fn test_entropy() -> foundation_context::env::SeededEntropy {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    foundation_context::env::SeededEntropy::new(NEXT.fetch_add(1, Ordering::Relaxed))
+}
+
+/// A context with the injected effects for the node timer and keys.
+fn test_ctx() -> foundation_context::Ctx {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    let seed = NEXT.fetch_add(1, Ordering::Relaxed);
+    let ctx = foundation_context::Ctx::fixed(std::sync::Arc::new(
+        foundation_context::MonotonicClock::new(),
+    ));
+    ctx.store(foundation_core::env::simulated(&ctx, seed).expect("simulated env"));
+    ctx
 }

@@ -364,8 +364,9 @@ impl InstallContext {
     /// Returns [`InstallError::MissingSideEffect`] when the Docker client
     /// cannot be built from the environment.
     pub fn host(config: InstallerConfig) -> Result<Self, InstallError> {
-        let ctx = Ctx::try_host()
-            .map_err(|err| InstallError::MissingSideEffect(format!("the entropy source: {err}")))?;
+        let ctx = foundation_core::env::try_host().map_err(|err| {
+            InstallError::MissingSideEffect(format!("the effect environment: {err}"))
+        })?;
         let http: Arc<dyn HttpClient> = HttpClientBuilder::new()
             .connect_timeout(config.connect_timeout)
             .read_timeout(config.read_timeout)

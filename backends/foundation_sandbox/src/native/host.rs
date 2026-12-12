@@ -111,11 +111,9 @@ pub async fn local_manager_configured(
                 #[cfg(feature = "docker")]
                 drivers.push(Arc::new(crate::native::docker::driver::DockerDriver::new()));
             }
-            // A nested child and the Cloudflare drivers are not part of a
-            // native local host.
+            // The Cloudflare drivers are not part of a native local host.
             DriverId::Host
             | DriverId::None
-            | DriverId::Nested
             | DriverId::CloudflareContainer
             | DriverId::CloudflareDo
             | DriverId::CloudflareWorker => {}
@@ -129,9 +127,6 @@ pub async fn local_manager_configured(
         .get::<FoundationNativeFs>()
         .ok_or(SandboxError::HostNotConfigured)?;
     let store = FileRecordStore::new(ctx, &files, &host.config.state_dir).await?;
-    // The nested driver serves a child sandbox in a parent container
-    // (feature 11). It is in every local control plane; the automatic driver
-    // choice never picks it, because a child names it.
     if let Some(driver) = config.only_driver {
         if !drivers.iter().any(|registered| registered.id() == driver) {
             return Err(SandboxError::DriverUnavailable {
@@ -141,7 +136,7 @@ pub async fn local_manager_configured(
             .into());
         }
     }
-    let manager = SandboxManager::with_nested_driver(
+    let manager = SandboxManager::new(
         ctx.clone(),
         drivers,
         host.connector.clone(),
@@ -178,9 +173,9 @@ impl SandboxHost {
     /// Select a run root where the given relative socket path fits.
     /// # Errors
     /// Returns an error if the private run directory cannot be opened.
+    #[cfg(unix)]
     pub async fn run_root_for(&self, ctx: &Ctx, socket: &Path) -> SandboxResult<PathBuf> {
         let state = &self.config.state_dir;
-        #[cfg(unix)]
         if crate::shared::ids::check_socket_path(&state.join(socket)).is_err() {
             use sha2::{Digest, Sha256};
 
@@ -205,9 +200,20 @@ impl SandboxHost {
                 })?;
             return Ok(path);
         }
-        #[cfg(not(unix))]
-        let _ = (ctx, socket);
         Ok(state.clone())
+    }
+
+    /// Select the state directory as the run root.
+    ///
+    /// A non-Unix host has no socket-path limit. The method keeps the async
+    /// shape of the Unix version.
+    #[cfg(not(unix))]
+    pub fn run_root_for(
+        &self,
+        _ctx: &Ctx,
+        _socket: &Path,
+    ) -> std::future::Ready<SandboxResult<PathBuf>> {
+        std::future::ready(Ok(self.config.state_dir.clone()))
     }
 
     /// The real processes, connector and configuration.
@@ -712,15 +718,6 @@ impl SlaveConnector for NativeConnector {
                 return Err(SandboxError::PlatformMismatch {
                     expected: crate::shared::platform::PlatformKind::Cloudflare,
                     actual: crate::shared::platform::PlatformKind::Native,
-                }
-                .into());
-            }
-            SlaveEndpoint::Parent { .. } => {
-                // A nested child has no native transport: its calls go to the
-                // parent's inner control plane (feature 11).
-                return Err(SandboxError::InvalidSpec {
-                    field: "endpoint".to_string(),
-                    reason: "a nested child is reached through its parent".to_string(),
                 }
                 .into());
             }

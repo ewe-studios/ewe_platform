@@ -21,7 +21,6 @@
 use std::sync::{Arc, Mutex};
 
 use foundation_auth::shared::jwt::JwtSigningKey;
-use foundation_context::Ctx;
 use foundation_db::core::storage_provider::QueryStore;
 use foundation_db::{StorageBackend, StorageProvider};
 use worker::{event, Context, Env, Request, Response, Result as WorkerResult};
@@ -123,7 +122,7 @@ async fn build_context(env: &Env) -> Result<KeychainContext, String> {
     // ── JWT signing key (KV-backed) ────────────────────────────────────
     let signing_key = load_or_create_signing_key(env).await?;
 
-    let ctx = Ctx::try_host().map_err(|e| format!("entropy source: {e}"))?;
+    let ctx = foundation_core::env::try_host().map_err(|e| format!("effect environment: {e}"))?;
     Ok(KeychainContext::with_signing_key(store, signing_key, ctx))
 }
 

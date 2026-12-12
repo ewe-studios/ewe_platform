@@ -104,8 +104,7 @@ pub trait ExecFileCalls: Send + Sync + 'static {
 
     /// Asks the slave to stop. The substrate stop follows even when this fails.
     ///
-    /// The default does nothing. A nested child's calls go to its parent, and a
-    /// host with no slave client needs no call.
+    /// The default does nothing. A host with no slave client needs no call.
     fn shutdown(&self, _grace_ms: u32) -> BoxFuture<'_, SandboxResult<()>> {
         Box::pin(async { Ok(()) })
     }

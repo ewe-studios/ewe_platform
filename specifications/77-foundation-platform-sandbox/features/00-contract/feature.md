@@ -1,6 +1,6 @@
 ---
 feature: "Contract"
-status: "pending"
+status: "implemented and verified"
 priority: "high"
 model: "sonnet"
 phase: "MVP"
@@ -375,7 +375,6 @@ pub struct SlaveInfo {
     pub kernel: String,               // uname release
     pub is_pid1: bool,
     pub prepared: bool,
-    pub can_control: bool,            // true when the slave also serves SandboxService (feature 11)
 }
 
 pub struct PrepareRequest {
@@ -737,11 +736,11 @@ definition and its tests.
 | 10 | `DockerContainerControl` and `DockerContainerOps`; `HostConfig`: nothing; `FileRecordStore` in `native/` |
 | 16 | `DriverId::DockerSbx` (display string `docker-sbx`); `HostConfig.sbx_path` |
 | 17 | nothing |
-| 11 | `SandboxSpec.parent`, `SandboxSpec.nested_host`, `DriverId::Nested`, `SlaveEndpoint::Parent`, `Substrate.calls` |
+| 11 | **Dropped 2026-12-12:** `SandboxSpec.parent`, `SandboxSpec.nested_host`, `DriverId::Nested`, `SlaveEndpoint::Parent`, `Substrate.calls`. Nested sandboxes are not supported. |
 | 12 | `RootMode::Writable`; `Command.user`, `ExecRequest.user`; the four `Unpack*` calls in both services and in `ExecFileCalls`; `HostFs::clone_file`, `HostFs::lock_exclusive`; `HostConfig.mkfs_ext4_path`; `ImageLimits` |
 
-`DriverId::Nested` and the enum variants above are added by their feature, with a version
-bump of the crate.
+`DriverId::Nested`, its variants and the feature 11 additions are dropped (2026-12-12).
+The nested-drop change removes them with a version bump of the crate.
 
 ### 6.12 `SandboxProvider` and `SandboxHandle`
 
