@@ -756,3 +756,9 @@ See the [Apple Silicon installation guide](../../backends/foundation_sandbox/doc
 
 All eight release tools tests pass with the canonical standalone guest asset name.
 The hosted signed release and Arm64 Linux boot still need verification.
+
+### Verify the native libkrun processor limit
+
+The linked Dark Tower operator reports 1024 virtual processors through its private firmware probe.
+The diagnostic keeps this count. The sandbox configuration accepts at most 255 virtual processors.
+The driver regression passes on Linux. See [issue 2116](https://github.com/ewe-studios/ewe_platform/issues/2116).

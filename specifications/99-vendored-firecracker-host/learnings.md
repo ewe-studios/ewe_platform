@@ -528,3 +528,9 @@ The Linux guest keeps static musl linkage.
 The release attachment gate checks the canonical standalone guest asset names.
 The package smoke checks the public Cloudflare command with the other operator commands.
 See [issue 2118](https://github.com/ewe-studios/ewe_platform/issues/2118) and [issue 2120](https://github.com/ewe-studios/ewe_platform/issues/2120).
+
+### Keep the native libkrun processor count
+
+The Linux libkrun probe can return more than 255 virtual processors.
+A conversion to an eight-bit value previously changed the observed count of 1024 to zero.
+Retain the full probe count for diagnosis. Cap the count at the sandbox configuration boundary.
