@@ -28,6 +28,7 @@
 | 35 | Swift build scripts need a running Valtron pool | Story 01 | 2026-12-11 |
 | 37 | Named forms span the shared hosts | Story 02 | 2026-12-12 |
 | 38 | The web greeting exposed serializer and edit races | Story 02 | 2026-12-12 |
+| 39 | The Linux desktop needs explicit frame, layout, and value support | Story 02 | 2026-12-12 |
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -543,3 +544,26 @@ The macOS desktop run needs an unlocked login session.
 The current session is locked.
 The window observer reports no matching onscreen window.
 Run the desktop case after the owner unlocks the session or on the Dark Tower hosts.
+
+## 39. The Linux desktop needs explicit frame, layout, and value support
+
+The greeting desktop action failed with a bad frame identifier.
+The fixture action route writes one little-endian length, then the frame.
+The frame starts with a root offset and then `EWF1`.
+The transport checked `EWF1` at the root offset and kept the length.
+The transport now removes the length when it matches the body size.
+The desktop view rejected the `SPACING` property.
+The view now stores stack spacing and the host applies a flex gap.
+The Linux observer mapped only labels and images.
+It now maps entries, buttons, text fields, and borders.
+A Linux text entry exposes no `Text` or `Value` interface through AccessKit.
+The host writes the live field value as the accessible description.
+The observer reads that description when the text interface is empty.
+The value can trail a render by one update.
+The driver repeats the observation until the value matches.
+Sway did not deliver a pressed pointer button from a synthetic cursor command.
+The observer now invokes the element's accessibility action on Sway.
+`wtype` dropped the first character before the virtual keyboard settled.
+The observer now waits 400 milliseconds before typing.
+Dark Tower needed `xdotool`, `openbox`, `xvfb`, `sway`, `grim`, `wtype`, and the lavapipe Vulkan driver.
+The X11 and Wayland runs then passed all four desktop cases.

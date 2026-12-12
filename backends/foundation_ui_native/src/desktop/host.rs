@@ -822,6 +822,7 @@ fn element(
         .role(Role::TextInput)
         .aria_label(node.label().unwrap_or("Text field").to_owned())
         .aria_value(value.clone())
+        .aria_description(value.clone())
         .cursor_text()
         .focusable()
         .track_focus(

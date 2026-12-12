@@ -11,8 +11,7 @@ use foundation_ui_native::test_infrastructure::ServerStub;
 
 use crate::{
     protocol::{BorderState, FormObservation, GreetingProtocol},
-    shared,
-    PrepareGreeting, PreparationError,
+    shared, PreparationError, PrepareGreeting,
 };
 
 pub(crate) struct BrowserGreetingDriver {
@@ -159,9 +158,7 @@ impl GreetingProtocol for BrowserGreetingDriver {
                             .collect::<Vec<_>>()
                     })
                     .unwrap_or_default();
-                panic!(
-                    "observe the open greeting form: {error}; server requests: {requests:?}"
-                );
+                panic!("observe the open greeting form: {error}; server requests: {requests:?}");
             }
         }
     }
@@ -272,7 +269,10 @@ fn observe(page: &Page<'_>) -> FormObservation {
         .expect("measure the form");
     let mut elements = measured.elements.into_iter();
     let field = elements.next().flatten().expect("measure the text input");
-    let button = elements.next().flatten().expect("measure the submit button");
+    let button = elements
+        .next()
+        .flatten()
+        .expect("measure the submit button");
     let value = page
         .eval("document.querySelector('#name-input').value")
         .expect("read the text input value")
@@ -321,8 +321,7 @@ fn wait_for_border(page: &Page<'_>, expected: BorderState) -> FormObservation {
 fn wait_for_value(page: &Page<'_>, value: &str) -> FormObservation {
     wait_until(page, "the entered value", |page| {
         let observed = observe(page);
-        (observed.value == value && observed.border == BorderState::Neutral)
-            .then_some(observed)
+        (observed.value == value && observed.border == BorderState::Neutral).then_some(observed)
     })
 }
 
@@ -338,7 +337,11 @@ fn wait_for_greeting(page: &Page<'_>) -> FormObservation {
     })
 }
 
-fn wait_until(page: &Page<'_>, what: &str, mut check: impl FnMut(&Page<'_>) -> Option<FormObservation>) -> FormObservation {
+fn wait_until(
+    page: &Page<'_>,
+    what: &str,
+    mut check: impl FnMut(&Page<'_>) -> Option<FormObservation>,
+) -> FormObservation {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         if let Some(observed) = check(page) {

@@ -19,15 +19,38 @@ The macOS observer clicks a named element, types keyboard text, and samples a fi
 The web runtime sends a submit gesture from a named form to its one field.
 The iOS and Android hosts treat a named stack as a form.
 The four web cases pass on Chromium.
-The desktop window case needs an unlocked macOS session.
-The current macOS session is locked, so the window observer finds no onscreen window.
+The desktop window case runs on X11 and Wayland.
+The Linux desktop runs pass four cases on each display server.
+The macOS desktop case still needs a Mac build and an unlocked session.
 The iPhone and Android modules need the `mobile-greeting-acceptance` feature and their devices.
-The Windows and Linux desktop cases need the Dark Tower hosts.
+The Windows desktop case needs the Dark Tower Windows guest.
 The HTML serializer now writes script and style text without escaping.
 A text field change binding uses the input event on web.
 The fixture action route uses the buffered test response.
 The scenario parity check maps each scenario to each host.
-Set `EWE_ACCEPTANCE_HOSTS=desktop,web` for the local run.
+The desktop action transport strips the one length prefix that the fixture route writes.
+The desktop view applies stack spacing and carries the text field value as its accessible description.
+The Linux observer reads the value from the description and invokes an accessibility action on Sway.
+The scenario parity check runs every host without a filter.
+
+### Linux desktop evidence
+
+The Dark Tower checkout is `feature/greeting-acceptance` at commit `c10e3f9be` plus the working changes.
+The tooling used the checkout target and the normal Cargo home.
+
+| Session | Command | Result |
+| --- | --- | --- |
+| X11 | `bash ci/run-desktop-linux.sh x11 cargo test --locked -p foundation_ui_native --profile uat --test desktop_greeting_spec --features desktop-test,greeting-desktop-only -- --test-threads=1` | 4 passed |
+| Wayland | `bash ci/run-desktop-linux.sh wayland cargo test ...` | 4 passed |
+
+The X11 captures are in `.artefacts/greeting/captures/tower-x11` on this worktree.
+The Wayland captures are in `.artefacts/greeting/captures/tower-wayland`.
+The run logs are `.artefacts/greeting/greeting-linux-x11-final2.log` and `.artefacts/greeting/greeting-linux-wayland3.log`.
+
+The Mac desktop, web, iPhone, Android, and parity runs remain.
+A stuck Cargo process on the shared package cache stopped the Mac build.
+The owner stopped it to free the cache for the operator build.
+
 
 ## Linux package check for foundation_ai
 

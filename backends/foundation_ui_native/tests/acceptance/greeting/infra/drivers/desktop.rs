@@ -1,6 +1,10 @@
 //! Observe the greeting form in a real macOS desktop window.
 
-use std::{ffi::OsStr, process::Command};
+use std::{
+    ffi::OsStr,
+    process::Command,
+    time::{Duration, Instant},
+};
 
 use foundation_context::Ctx;
 use foundation_ui_native::test_infrastructure::{
@@ -12,8 +16,7 @@ use foundation_ui_native::test_infrastructure::{
 
 use crate::{
     protocol::{BorderState, FormObservation, GreetingProtocol},
-    shared,
-    PrepareGreeting,
+    shared, PrepareGreeting,
 };
 
 const FIELD: &str = "name-input";
@@ -76,20 +79,30 @@ impl GreetingProtocol for DesktopGreetingDriver {
     }
 
     async fn enter_and_observe(&mut self, value: &str) -> FormObservation {
-        self.observe(
-            "value",
-            vec![
-                WindowStep::Press {
-                    id: FIELD.to_owned(),
-                },
-                WindowStep::TypeText {
-                    text: value.to_owned(),
-                },
-            ],
-            Some(BorderState::Neutral),
-            None,
-        )
-        .await
+        let mut observed = self
+            .observe(
+                "value",
+                vec![
+                    WindowStep::Press {
+                        id: FIELD.to_owned(),
+                    },
+                    WindowStep::TypeText {
+                        text: value.to_owned(),
+                    },
+                ],
+                Some(BorderState::Neutral),
+                None,
+            )
+            .await;
+        // The accessibility value can trail the rendered text by one update.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while observed.value != value && Instant::now() < deadline {
+            blocking::unblock(|| std::thread::sleep(Duration::from_millis(100))).await;
+            observed = self
+                .observe("value", Vec::new(), Some(BorderState::Neutral), None)
+                .await;
+        }
+        observed
     }
 
     async fn submit_and_observe(&mut self) -> FormObservation {
@@ -144,7 +157,10 @@ impl DesktopGreetingDriver {
             });
         }
         let app = self.app.as_mut().expect("open the greeting window");
-        let observed = app
+        let diagnostic = capture
+            .as_ref()
+            .map(|path| path.with_file_name("desktop-failure.png"));
+        let observed = match app
             .observe(WindowRequest {
                 required,
                 steps,
@@ -153,7 +169,25 @@ impl DesktopGreetingDriver {
                 ..WindowRequest::default()
             })
             .await
-            .expect("Observe the greeting window");
+        {
+            Ok(observed) => observed,
+            Err(error) => {
+                let _ = app
+                    .observe(WindowRequest {
+                        required: vec![ElementSelector {
+                            id: "foundation-splash".to_owned(),
+                            role: ElementRole::Image,
+                            require_bounds: false,
+                            border: None,
+                        }],
+                        capture: diagnostic,
+                        timeout_millis: 5_000,
+                        ..WindowRequest::default()
+                    })
+                    .await;
+                panic!("Observe the greeting window: {error}");
+            }
+        };
         let field = &observed.elements[FIELD];
         let button = &observed.elements[BUTTON];
         let measured_border = field.border.map(|pixel| {

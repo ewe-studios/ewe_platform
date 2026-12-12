@@ -6,6 +6,9 @@ mod desktop_driver;
 #[cfg(feature = "mobile-greeting-acceptance")]
 #[path = "infra/drivers/ios.rs"]
 mod ios_driver;
+#[cfg(feature = "mobile-greeting-acceptance")]
+#[path = "infra/drivers/prepared_mobile.rs"]
+mod prepared_mobile;
 #[path = "infra/drivers/web.rs"]
 mod web_driver;
 
@@ -17,6 +20,9 @@ trait PrepareGreeting {
     async fn prepare(&mut self) -> Result<(), PreparationError> {
         Ok(())
     }
+
+    /// Release the host session after the last observation.
+    async fn finish(&mut self) {}
 }
 
 pub(crate) struct HostFixture<D>(D);
@@ -36,7 +42,8 @@ impl<D: Default + PrepareGreeting> AsyncFixture for HostFixture<D> {
         &mut self.0
     }
 
-    async fn shutdown(self) {
+    async fn shutdown(mut self) {
+        self.0.finish().await;
         drop(self.0);
     }
 }

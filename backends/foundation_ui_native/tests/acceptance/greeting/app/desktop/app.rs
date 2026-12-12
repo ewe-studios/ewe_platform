@@ -84,7 +84,7 @@ impl HostTransport for HttpActionTransport {
         }
         let mut bytes = collect_bytes_from_send_safe(body);
         // The fixture action route writes one length-prefixed frame.
-        if bytes.len() >= 8 && &bytes[4..8] == b"EWF1" {
+        if bytes.len() >= 4 {
             let size = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as usize;
             if size == bytes.len() - 4 {
                 bytes.drain(..4);

@@ -46,6 +46,7 @@ pub struct DesktopNode {
     kind: NodeKind,
     axis: Axis,
     alignment: Option<Alignment>,
+    spacing: Option<LengthT>,
     width: Option<LengthT>,
     height: Option<LengthT>,
     classes: Option<String>,
@@ -438,6 +439,7 @@ fn register_node(
                 kind,
                 axis: Axis::Vertical,
                 alignment: None,
+                spacing: None,
                 width: None,
                 height: None,
                 classes: None,
@@ -504,6 +506,17 @@ fn apply(
                     node.axis = value.v;
                 }
                 (PropId::ALIGN, PropValueT::Alignment(value)) => node.alignment = Some(value.v),
+                (PropId::SPACING, PropValueT::Length(value)) => {
+                    let spacing = value
+                        .v
+                        .filter(|length| {
+                            length.value.is_finite()
+                                && length.value >= 0.0
+                                && matches!(length.unit, LengthUnit::Point | LengthUnit::Percent)
+                        })
+                        .ok_or_else(|| malformed("Invalid stack spacing"))?;
+                    node.spacing = Some(spacing);
+                }
                 (PropId::WIDTH | PropId::HEIGHT, PropValueT::Length(value)) => {
                     let length = value
                         .v
@@ -672,6 +685,12 @@ impl DesktopNode {
     #[must_use]
     pub fn alignment(&self) -> Option<Alignment> {
         self.alignment
+    }
+
+    /// The space between the children of a stack.
+    #[must_use]
+    pub fn spacing(&self) -> Option<&LengthT> {
+        self.spacing.as_ref()
     }
 
     /// The requested element width.

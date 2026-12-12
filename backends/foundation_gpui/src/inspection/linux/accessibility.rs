@@ -3,7 +3,8 @@ use std::{collections::BTreeMap, time::Duration};
 use atspi::{
     object_ref::ObjectRefOwned,
     proxy::{
-        accessible::AccessibleProxy, bus::BusProxy, component::ComponentProxy, text::TextProxy,
+        accessible::AccessibleProxy, action::ActionProxy, bus::BusProxy, component::ComponentProxy,
+        text::TextProxy,
     },
     zbus::{
         connection::Builder, fdo::DBusProxy, names::BusName, proxy::CacheProperties, Connection,
@@ -98,17 +99,20 @@ impl Accessibility {
         while let Some(object) = pending.pop() {
             let node = self.proxy(&object).await?;
             pending.extend(node.get_children().await?);
-            let role = match node.get_role().await? {
+            let atspi_role = node.get_role().await?;
+            let id = node.accessible_id().await?;
+            let role = match atspi_role {
                 Role::Label => ElementRole::Text,
                 Role::Image => ElementRole::Image,
+                Role::Entry => ElementRole::TextField,
+                Role::Button => ElementRole::Button,
                 _ => continue,
             };
-            let id = node.accessible_id().await?;
             if selectors
                 .clone()
                 .any(|selector| selector.id == id && selector.role == role)
             {
-                let observed = element(&node).await?;
+                let observed = element(self, &node, role).await?;
                 if elements.insert((id.clone(), role), observed).is_some() {
                     return Err(format!("More than one element has identifier {id:?}").into());
                 }
@@ -116,20 +120,109 @@ impl Accessibility {
         }
         Ok(elements)
     }
+
+    /// Read the window-relative bounds of one named element, regardless of its role.
+    pub async fn element_window_bounds(
+        &self,
+        window: &AccessibleProxy<'_>,
+        id: &str,
+    ) -> Result<Option<ElementBounds>, BoxError> {
+        let mut pending = window.get_children().await?;
+        while let Some(object) = pending.pop() {
+            let node = self.proxy(&object).await?;
+            pending.extend(node.get_children().await?);
+            if node.accessible_id().await? != id {
+                continue;
+            }
+            let proxy = node.inner();
+            let interfaces = node.get_interfaces().await?;
+            if !interfaces.contains(Interface::Component) {
+                return Ok(None);
+            }
+            let source = ComponentProxy::builder(proxy.connection())
+                .destination(proxy.destination())?
+                .path(proxy.path())?
+                .cache_properties(CacheProperties::No)
+                .build()
+                .await?;
+            let (x, y, width, height) = source.get_extents(CoordType::Window).await?;
+            return Ok((width > 0 && height > 0).then_some(ElementBounds {
+                x: x.into(),
+                y: y.into(),
+                width: width.into(),
+                height: height.into(),
+            }));
+        }
+        Ok(None)
+    }
+
+    /// Invoke the primary accessibility action of one named element.
+    pub async fn activate_element(
+        &self,
+        window: &AccessibleProxy<'_>,
+        id: &str,
+    ) -> Result<(), BoxError> {
+        let mut pending = window.get_children().await?;
+        while let Some(object) = pending.pop() {
+            let node = self.proxy(&object).await?;
+            pending.extend(node.get_children().await?);
+            if node.accessible_id().await? != id {
+                continue;
+            }
+            let proxy = node.inner();
+            let interfaces = node.get_interfaces().await?;
+            if !interfaces.contains(Interface::Action) {
+                return Err(format!("The element {id:?} has no accessibility action").into());
+            }
+            let source = ActionProxy::builder(proxy.connection())
+                .destination(proxy.destination())?
+                .path(proxy.path())?
+                .cache_properties(CacheProperties::No)
+                .build()
+                .await?;
+            if !source.do_action(0).await? {
+                return Err(format!("The element {id:?} did not perform its action").into());
+            }
+            return Ok(());
+        }
+        Err(format!("The element {id:?} is not present").into())
+    }
 }
 
-async fn element(node: &AccessibleProxy<'_>) -> Result<ElementObservation, BoxError> {
+async fn element(
+    accessibility: &Accessibility,
+    node: &AccessibleProxy<'_>,
+    role: ElementRole,
+) -> Result<ElementObservation, BoxError> {
     let proxy = node.inner();
     let interfaces = node.get_interfaces().await?;
-    let mut text = node.name().await?;
-    if text.is_empty() && interfaces.contains(Interface::Text) {
-        let source = TextProxy::builder(proxy.connection())
-            .destination(proxy.destination())?
-            .path(proxy.path())?
-            .cache_properties(CacheProperties::No)
-            .build()
-            .await?;
-        text = source.get_text(0, source.character_count().await?).await?;
+    let mut text = if role == ElementRole::TextField {
+        text_content(node).await?
+    } else {
+        node.name().await?
+    };
+    if role == ElementRole::TextField && text.is_empty() {
+        // AccessKit stores a text input value as its description on Linux.
+        text = node.description().await?;
+    }
+    if role == ElementRole::TextField && text.is_empty() {
+        // AccessKit exposes a text input value through its rendered text child.
+        for child in node.get_children().await? {
+            let child = accessibility.proxy(&child).await?;
+            let value = text_content(&child).await?;
+            if !value.is_empty() {
+                text = value;
+                break;
+            }
+            let name = child.name().await?;
+            if !name.is_empty() {
+                text = name;
+                break;
+            }
+        }
+    }
+    if role != ElementRole::TextField && text.is_empty() && interfaces.contains(Interface::Text) {
+        text = text_content(node).await?;
     }
     let bounds = if interfaces.contains(Interface::Component) {
         let source = ComponentProxy::builder(proxy.connection())
@@ -153,4 +246,19 @@ async fn element(node: &AccessibleProxy<'_>) -> Result<ElementObservation, BoxEr
         bounds,
         border: None,
     })
+}
+
+async fn text_content(node: &AccessibleProxy<'_>) -> Result<String, BoxError> {
+    let interfaces = node.get_interfaces().await?;
+    if !interfaces.contains(Interface::Text) {
+        return Ok(String::new());
+    }
+    let proxy = node.inner();
+    let source = TextProxy::builder(proxy.connection())
+        .destination(proxy.destination())?
+        .path(proxy.path())?
+        .cache_properties(CacheProperties::No)
+        .build()
+        .await?;
+    Ok(source.get_text(0, source.character_count().await?).await?)
 }

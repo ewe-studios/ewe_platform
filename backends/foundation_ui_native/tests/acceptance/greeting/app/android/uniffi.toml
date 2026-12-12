@@ -1,0 +1,7 @@
+[bindings.kotlin]
+package_name = "ewe.fixture.greetinghost.greeting"
+cdylib_name = "greeting_android_app"
+
+[bindings.swift]
+module_name = "EweGreetingCore"
+ffi_module_name = "EweGreetingCoreFFI"
