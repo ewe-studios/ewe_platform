@@ -40,9 +40,12 @@ fn main() {
         .join()
         .expect("A");
     let a_boot = a.bootstrap_addr();
-    let b = WgNode::from_config(WgConfig::joiner(seed.clone(), net, vec![a_boot]), host_ctx())
-        .join()
-        .expect("B");
+    let b = WgNode::from_config(
+        WgConfig::joiner(seed.clone(), net, vec![a_boot]),
+        host_ctx(),
+    )
+    .join()
+    .expect("B");
 
     let dl = std::time::Instant::now() + Duration::from_secs(10);
     while std::time::Instant::now() < dl {

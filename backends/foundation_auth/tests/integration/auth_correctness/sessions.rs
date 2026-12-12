@@ -139,6 +139,8 @@ fn register_routes_share_one_session_store() {
     let storage = memory_storage(test_clock());
     let mut app: HttpApp<Arc<dyn Serve>> = HttpApp::new_serve();
     app.ctx.store(config);
+    app.ctx
+        .store(foundation_testing::dst::simulated_env(&app.ctx, 1));
     app.ctx.store(storage);
     IdpServer::<MemoryStorage>::register_routes(&mut app, "/idp");
     IdpServer::<MemoryStorage>::register_dev_routes(&mut app);

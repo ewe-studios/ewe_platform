@@ -104,12 +104,9 @@ async fn overlay_rpc_parks_and_completes() {
     let seed = WgSeed::generate(SeedBits::Bits256, &test_entropy()).expect("seed");
     let net = seed.derive_network_id();
 
-    let handle_a = WgNode::from_config(
-        WgConfig::seed(seed.clone(), net),
-        test_ctx(),
-    )
-    .join()
-    .expect("A join");
+    let handle_a = WgNode::from_config(WgConfig::seed(seed.clone(), net), test_ctx())
+        .join()
+        .expect("A join");
     let a_boot = handle_a.bootstrap_addr();
     let handle_b = WgNode::from_config(
         WgConfig::joiner(seed.clone(), net, vec![a_boot]),
@@ -202,6 +199,6 @@ fn test_ctx() -> foundation_context::Ctx {
     let ctx = foundation_context::Ctx::fixed(std::sync::Arc::new(
         foundation_context::MonotonicClock::new(),
     ));
-    ctx.store(foundation_core::env::simulated(\&ctx, 1).expect("simulated env"));
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
     ctx
 }
