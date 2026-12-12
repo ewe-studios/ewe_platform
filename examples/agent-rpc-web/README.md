@@ -33,3 +33,22 @@ in `AGENT_RPC_CORS_ORIGINS`.
 Every call carries `Authorization: Bearer <access secret>`. The payload rules
 of spec 83 feature 05 section 6.4 apply: a pinned certificate and a host without
 the signed-secret mode are refused before the first call.
+
+## Check browser streaming locally
+
+Use Node 22 or later, Chromium, Wrangler 4.170.0, and the Wasm toolchain on the test machine.
+Build `examples/cf-agent-rpc` with `worker-build --release`.
+Run these commands from the repository root.
+
+```sh
+artifact=$(cargo test --locked --target wasm32-unknown-unknown \
+  --manifest-path backends/foundation_ai_agentrpc/integration/wasm/Cargo.toml \
+  --features miniflare-turn --test wasm --no-run --message-format=json |
+  jq -r 'select(.reason == "compiler-artifact" and .target.name == "wasm" and .executable != null) | .executable')
+EWE_WRANGLER_BIN=/path/to/wrangler node examples/cf-agent-rpc/test/browser-turn.mjs "$artifact"
+```
+
+Set `CHROMIUM_BIN` when Chromium is outside its default location.
+The fixture uses a private browser profile and loopback Worker.
+It checks that the browser receives the first text while the model still waits to send its last text.
+Expect eight passing cases and an empty instance index. The fixture removes its browser profile and stops the Worker.

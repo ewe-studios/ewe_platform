@@ -511,3 +511,17 @@ A Windows extraction of the repair commit keeps one `LEARNINGS.md` record.
 The workspace also disables bindgen's unused `prettyplease` default feature.
 The lock had paired bindgen's syn 2 with `prettyplease` 0.3 (syn 3), so bindgen failed to compile.
 The Linux check of `infrastructure_llama_bindings` passes on Dark Tower.
+
+## Verify a browser turn against Miniflare
+
+Headless Chromium 158 on macOS runs eight WebAssembly browser tests.
+The browser context has WebCrypto and IndexedDB. The earlier seven cases pass.
+The new case creates one instance through the real local Worker.
+The browser receives the first text before the model fixture releases its second chunk.
+The browser receives the full reply and one completion. The client destroys the instance.
+The Worker database contains zero instance rows after the test.
+[Repeat the browser check](../../examples/agent-rpc-web/README.md#check-browser-streaming-locally)
+
+The two personal Worker check verifies distinct Access applications and identity denials.
+It needs two approved sign-ins and independently provisioned model routes for the hosted run.
+[Personal Worker proof](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#verify-two-personal-agent-workers)
