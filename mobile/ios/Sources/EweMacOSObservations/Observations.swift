@@ -84,21 +84,31 @@ public struct ApplicationObservation {
     /// Wait for one validated request and return values from its selected window.
     public func observe(_ request: DesktopObservationRequest) async throws -> DesktopObservation {
         try request.validate()
+        var selectedWindow = request.window
         if !request.steps.isEmpty {
             let window = try await waitForWindow(
                 id: request.window,
                 timeout: .milliseconds(request.timeoutMillis)
             ) { $0 }
+            selectedWindow = window.id
             try perform(request.steps, in: window)
         }
         return try await waitForWindow(
-            id: request.window,
+            id: selectedWindow,
             timeout: .milliseconds(request.timeoutMillis)
         ) { window in
+            guard selectedWindow == nil || selectedWindow == window.id else { return nil }
             guard let result = request.observation(in: window) else { return nil }
             let borderCheck = request.required.contains { $0.border != nil }
             if request.capture != nil || !request.pixels.isEmpty || borderCheck {
-                let image = try await window.capture()
+                let image: CGImage
+                do {
+                    image = try await window.capture()
+                } catch ObservationError.accessibilityWindowChanged {
+                    // Read fresh measurements from the same native window before the next capture.
+                    selectedWindow = window.id
+                    return nil
+                }
                 guard request.pixels.allSatisfy({ $0.matches(image) }) else { return nil }
                 let sampled = request.sampleBorders(in: result, window: window, image: image)
                 if let destination = request.capture {

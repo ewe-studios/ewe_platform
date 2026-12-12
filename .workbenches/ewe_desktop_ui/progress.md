@@ -22,7 +22,7 @@ The four web cases pass on Chromium.
 The desktop window case runs on X11 and Wayland.
 The Linux desktop runs pass four cases on each display server.
 The Windows desktop runs pass four cases in the Dark Tower Windows guest.
-The macOS desktop case still needs a Mac build and an unlocked session.
+All four macOS greeting cases pass in an unlocked session.
 The iPhone and Android modules need the `mobile-greeting-acceptance` feature and their devices.
 The Windows desktop guest uses the prepared source archive and the interactive console session.
 The HTML serializer now writes script and style text without escaping.
@@ -33,6 +33,21 @@ The desktop action transport strips the one length prefix that the fixture route
 The desktop view applies stack spacing and carries the text field value as its accessible description.
 The Linux observer reads the value from the description and invokes an accessibility action on Sway.
 The scenario parity check runs every host without a filter.
+
+### macOS desktop evidence
+
+The four greeting cases pass on macOS. Both window inspection cases and both desktop Hello cases also pass.
+The correction case passes three additional runs after the observer change.
+The observer reads fresh measurements from the same native window when the accessibility match changes before capture.
+
+| Cargo test target | Cases | Log under `.artefacts/greeting/` |
+| --- | ---: | --- |
+| `desktop_greeting_spec` | 4 | `mac-desktop-fixed.log` |
+| `inspection_spec` with `gpui::` | 2 | `mac-inspect-fixed.log` |
+| `desktop_hello_spec` | 2 | `mac-hello-fixed.log` |
+
+The greeting captures are in `.artefacts/greeting/captures/mac-desktop/`.
+The failure report identifies the affected window and process. [Window capture issue](https://github.com/ewe-studios/ewe_platform/issues/1874)
 
 ### Linux desktop evidence
 
@@ -63,7 +78,7 @@ The captures are in `.artefacts/greeting/captures/tower-windows`.
 The run log is `.artefacts/greeting/greeting-windows-run.log`.
 The greeting capture shows `Sam` and `hello stranger, Sam`.
 
-The Mac desktop, web, iPhone, Android, and parity runs remain.
+The cross-host run still needs results for web, iPhone, Android, and scenario parity.
 A stuck Cargo process on the shared package cache stopped the Mac build.
 The owner stopped it to free the cache for the operator build.
 

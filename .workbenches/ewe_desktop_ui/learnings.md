@@ -29,6 +29,7 @@
 | 37 | Named forms span the shared hosts | Story 02 | 2026-12-12 |
 | 38 | The web greeting exposed serializer and edit races | Story 02 | 2026-12-12 |
 | 39 | The Linux desktop needs explicit frame, layout, and value support | Story 02 | 2026-12-12 |
+| 41 | Recheck accessibility before a macOS window capture | Story 02 | 2026-12-12 |
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -612,3 +613,13 @@ The observer now attaches its thread input, activates the window, and focuses th
 It types virtual-key events so GPUI builds a keystroke and reports the edit.
 The value wait and the border sample then pass on Windows.
 The Windows four-case run finished in 8.49 seconds.
+
+
+## 41. Recheck accessibility before a macOS window capture
+
+The greeting correction case loses its accessibility match before capture in window 18113.
+ScreenCaptureKit still lists the selected window. Its process and native window identifier match.
+The previous observer stops the case at this point.
+The observer now checks the same window again within the existing deadline.
+It reads the requested elements again before capture. It sends the input actions only once.
+The correction case passes three repeated runs and the complete greeting suite. [Window capture issue](https://github.com/ewe-studios/ewe_platform/issues/1874)
