@@ -24,6 +24,7 @@ downloads, driver requirements, and supported platforms are in the
 | --- | --- |
 | [Run local sandboxes](how-to-run-local-sandboxes.md) | A fresh Linux home ran a named Docker create, execute, and stop. [Native host tests](../../tests/native_host/) and [named lifecycle tests](../../tests/named_slaves/) cover local driver and routing behavior. |
 | [Create a named host slave](how-to-create-a-named-host-slave.md) | A hosted Linux run created, executed in, and stopped an owned host process. Duplicate names, a failed launch with no stale reservation, and cleanup passed. [Named slave tests](../../tests/named_slaves/) cover these cases. |
+| [Boot a disk built from archive layers](how-to-boot-a-composed-disk.md) | The preview builds an unmounted disk and checks a fixture file after a real guest boot. |
 | [Run guests with a selected kernel](how-to-run-guests-with-a-selected-kernel.md) | The [Firecracker demo](../../../../examples/firecracker-sandbox-demo/README.md) checks two guests, guest identity, published services, and clean stop. The [agent demo](../../../../examples/sandbox-agent-demo/README.md) checks two-guest workloads on Firecracker and libkrun. [libkrun tests](../../tests/libkrun/e2e.rs) cover the runtime directly. |
 
 ## Release and builds
