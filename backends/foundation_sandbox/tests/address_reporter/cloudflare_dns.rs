@@ -193,3 +193,42 @@ fn refuses_to_publish_a_nonpublic_address() {
         Err(EffectError::Invalid)
     );
 }
+
+#[test]
+fn sends_partial_dns_batch_updates() {
+    use foundation_cloudflare_zones::zones::{
+        dns_records_for_a_zone_batch_dns_records_request, DnsRecordsDnsRequestBatchObject,
+        DnsRecordsForAZoneBatchDnsRecordsArgs,
+    };
+
+    let patches = json!([
+        {"id": RECORD_ID, "content": "1.1.1.1", "proxied": false},
+        {"id": "record-srv", "data": {"target": "example.net", "port": 443}}
+    ]);
+    let body: DnsRecordsDnsRequestBatchObject =
+        serde_json::from_value(json!({"patches": patches})).unwrap();
+    let client = FixtureHttpClient::new(move |request: PreparedRequest| {
+        assert_eq!(request.method, SimpleMethod::POST);
+        assert_eq!(
+            Url::parse(&request.url.to_string()).unwrap().path(),
+            format!("/client/v4/zones/{ZONE_ID}/dns_records/batch")
+        );
+        let SendSafeBody::Text(body) = request.body else {
+            panic!("the batch patch has no request body");
+        };
+        let body: Value = serde_json::from_str(&body).unwrap();
+        assert_eq!(body, json!({"patches": patches}));
+        response(&json!({}))
+    });
+    let args = DnsRecordsForAZoneBatchDnsRecordsArgs {
+        zone_id: ZONE_ID.to_owned(),
+        body,
+    };
+    block_on(dns_records_for_a_zone_batch_dns_records_request(
+        ApiClient::new(Arc::new(client)),
+        &args,
+        "https://api.cloudflare.com/client/v4",
+        Some(|_: &mut _| {}),
+    ))
+    .unwrap();
+}

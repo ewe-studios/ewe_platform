@@ -349,6 +349,10 @@ pub struct Schema {
     #[serde(default, rename = "const")]
     pub const_value: Option<serde_json::Value>,
 
+    /// Omit an absent optional property when generating a request payload.
+    #[serde(default, rename = "x-ewe-omit-if-absent")]
+    pub omit_if_absent: bool,
+
     // OpenAPI 3.1 additionalProperties (can be boolean or schema)
     #[serde(
         default,

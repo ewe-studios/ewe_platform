@@ -5001,7 +5001,7 @@ pub struct EmailSendingSubdomainShape {
 #[derive(Debug, Clone, Default, Serialize, JsonHash)]
 pub struct EmptyArgs {}
 
-/// A shape 34 generated types share.
+/// A shape 33 generated types share.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct EmptyObject {}
 

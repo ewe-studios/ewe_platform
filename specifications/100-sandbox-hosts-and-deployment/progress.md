@@ -2255,3 +2255,12 @@ A local Docker fixture sends a successful layer progress item and then a layer c
 The deployment publisher reports the timeout as retryable without displaying the signed upload address.
 All seven native preset-engine tests pass on Apple Silicon.
 [Registry push issue](https://github.com/ewe-studios/ewe_platform/issues/1937)
+
+### Batch Domain Name System record patches
+
+The generated Cloudflare request preserves each record identifier and the supplied fields.
+A macOS test used the generated client and a local transport.
+The previous request sent two empty items. The corrected request sent the address patch and structured service record data.
+All 23 address reporter tests passed. No Cloudflare request was sent.
+
+[#1695](https://github.com/ewe-studios/ewe_platform/issues/1695)
