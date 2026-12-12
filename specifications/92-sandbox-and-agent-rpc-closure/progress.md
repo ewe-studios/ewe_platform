@@ -2557,3 +2557,11 @@ The sandbox stops and leaves an empty list.
 The Worker and temporary app are removed. Provider readback confirms both are absent.
 The old container application stays separate. The public probe then returns the expected status 404.
 [Demo build issue](https://github.com/ewe-studios/ewe_platform/issues/2125)
+
+
+## Bound Cloudflare demo control replies
+
+The demo reads only the configured diagnostic prefix from an error response.
+Local Workerd reproduces the old wait and verifies that the fixed request completes.
+A small successful JSON response still decodes. A successful response over the limit gives an error.
+[Control response issue](https://github.com/ewe-studios/ewe_platform/issues/1647)

@@ -37,6 +37,18 @@ Keep that operator endpoint behind your access controls.
 The existing browser matrix uses the configured remote model providers.
 The preview tests create and remove only their own generated names.
 
+## Check local control replies
+
+Build the release Worker with the pinned Worker build tool.
+Use the Miniflare package that ships with the pinned Wrangler installation.
+
+```sh
+node tests/control-replies.cjs ./build /path/to/node_modules/miniflare
+```
+
+The check uses local Workerd and a fixture Durable Object. It tests a capped error and two successful status responses.
+[Sandbox operator guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md)
+
 ## Deploy the project with its Rust task
 
 Build the Worker bundle and prepare the container files with `mise run build`.
