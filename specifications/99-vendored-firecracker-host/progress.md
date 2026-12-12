@@ -735,3 +735,13 @@ The replacement firmware has the original Secure Hash Algorithm 256 (SHA-256) di
 The doctor and guest boot both pass after repair.
 The host observes the replacement private firmware in the running process.
 The runner has no loader environment variables on either boot.
+
+### Standalone runtime download and repair
+
+The Apple Silicon fixture builds and signs the operator, then starts a loopback release endpoint.
+The standalone operator installs verified firmware and boots a Linux guest.
+The test preserves the installed version after an interrupted update and after a bad signature.
+It removes one firmware file, repairs the runtime from the private copy, and boots the guest again.
+The filesystem boundary check fails on the previous code and passes with the fixture key injected.
+
+[Staged release guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host) · [#2136](https://github.com/ewe-studios/ewe_platform/issues/2136)

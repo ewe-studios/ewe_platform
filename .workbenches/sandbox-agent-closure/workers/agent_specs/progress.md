@@ -52,7 +52,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | The public key type exposes `list_from_json`. The existing RSA key-list regression passed on Apple Silicon. | Review the issue for closure. |
 | [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | The constructors explain isolate memory and durable storage. The feature record now states which mode preserves instances and revocations after a restart. | Verify the published documentation commit and review the issue for closure. |
 | [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004) | The test reset endpoint still looks up an instance by name. | Add the caller scope to the test reset request and verify two owners with the same name. |
-| [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | The index initialization creates the new key only for a new table. | Check deployed database versions before planning any migration. |
+| [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | The index initializer creates the key on a new table. The scoped key also names the durable object. | Confirm whether older databases and their named objects exist. A table backfill alone cannot migrate object storage. |
 | [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | The deployed Worker called the real Workers AI binding over both client protocols. The receipt records the Worker version, module digest, terminal events, and cleanup. | Review the issue for closure. |
 | [#1271](https://github.com/ewe-studios/ewe_platform/issues/1271) | The Linux container ran the pinned local language model. A later Cloudflare deployment returned 19 model text events and one completion. | Review the issue for closure. |
 
@@ -92,7 +92,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 | Scope | Evidence | Next action |
 | --- | --- | --- |
 | [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | Unary GET and POST wait for the deadline. They do not poll the caller cancel signal. | Use the existing cancel signal for unary calls. Test cancellation while the peer holds headers and before opening the connection. |
-| [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | The deployment and gRPC crates depend on `foundation_gcp_kms_types`. The types crate has neither deployment nor authentication dependencies. | Verify the release order against the package publication records. |
+| [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | The release graph orders the shared types before the deployment and gRPC crates. The registry holds the shared types at 0.0.1 and the old gRPC crate at 0.0.1. | Verify registry publication for the deployment crate at 0.0.1 and the current gRPC crate at 0.0.2. |
 | [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) | The live key service task still uses AWS and Google Cloud command-line clients for resource management. | The live workflow already uses typed test deployments. Choose one owner for provisioning in the manual command. See [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133). |
 | [#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) | Both backends can take supplied credentials. Both still look up credentials in the process environment as a fallback. | Trace all callers before moving fallback resolution to the host. |
 | [#1485](https://github.com/ewe-studios/ewe_platform/issues/1485) | The current planner includes deployment, the Google Cloud key service, and its types crate in all three operating system matrices. | Review closure. A package can inherit the default test settings. |
@@ -112,8 +112,8 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | A public probe returned status 404 and error 1042 on December 12. GitHub workflows contain no scheduled check. | Set the expected status and alert destination with the service owner. |
 | [#961](https://github.com/ewe-studios/ewe_platform/issues/961) | The job allows 90 minutes and uses a Cargo cache. Hosted Linux job 150512265136 passed in 24 minutes and 41 seconds. | Review closure against a passing hosted run. |
 | [#960](https://github.com/ewe-studios/ewe_platform/issues/960), [#959](https://github.com/ewe-studios/ewe_platform/issues/959) | The product test reads `/proc/1/cmdline` directly and the exact test target compiles. The donor proof and Spec 77 both inspect the saved image layer. | Verify the process assertion in the hosted product fixture. |
-| [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | The private port client still rejects four send methods. Its only caller opens an exchange. Four transport tests passed on Apple Silicon. | Confirm the required public capability before adding methods to this private client. |
-| [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | Image API tests exist. The operator command-line image flow has no test under the reported platform crate. | Locate a matching flow under the current operator crate before adding a second fixture. |
+| [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | The private port client documents the four unsupported methods. Its only consumer calls open_exchange. Four transport tests passed on Apple Silicon. | Review closure using the issue's documentation acceptance path. |
+| [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | The current image suite tests the parser and simulated importer separately. The command handler constructs Docker and the local manager directly. | Agree on a small host injection point for the combined command-line proof. |
 | [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | The local Wrangler stub reproduced the persistent target with a supplied demo name. The patched task passes named, default, and failed-deploy cases. Each named call targets the separate Worker, container, and agent address. | Review closure after integration. |
 | [#924](https://github.com/ewe-studios/ewe_platform/issues/924), [#913](https://github.com/ewe-studios/ewe_platform/issues/913) | The Docker and Cloudflare driver identities map to their provider identities. Spec 77 names the generated deployment crate. | Review closure. |
 | [#1628](https://github.com/ewe-studios/ewe_platform/issues/1628) | The independent examples use the `dev` feature-check profile. Workspace members still receive the workspace profile. | Check a Linux recipe receipt. |
@@ -173,6 +173,21 @@ The public probe returns HTTP 404 and error 1042 after teardown, as expected.
 The pre-existing container application remains in the account. The owner did not include it in this run's cleanup.
 The owner does not require the persistent monitoring proposal for the retired demo.
 [Worker build issue](https://github.com/ewe-studios/ewe_platform/issues/2125)
+
+### December 13. Runtime release fixture
+
+The filesystem check reproduced the direct file read for the loopback public key.
+The corrected signed Apple Silicon operator passed the full local release fixture.
+It passed install, reuse, interrupted update, bad signature rejection, offline repair, and repeated guest boot.
+
+[#2136](https://github.com/ewe-studios/ewe_platform/issues/2136)
+
+### December 13. Model tool and image acceptance checks
+
+| Scope | Evidence | Next action |
+| --- | --- | --- |
+| [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | The shell tool returns on timeout while a detached thread still owns the process. The shared task runner already manages process trees on Unix and Windows. | Decide how the tool receives the process and timer bundle. Verify no child remains after timeout. |
+| [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | The package still opts out of strict Clippy under #441. A separate Windows build opt-out remains under #526. | Check current build-script warnings with the pinned native source before changing the gate. |
 
 ### Planned check for issue 1004
 
@@ -235,7 +250,7 @@ The owner does not require the persistent monitoring proposal for the retired de
 | [#866](https://github.com/ewe-studios/ewe_platform/issues/866) | medium | Needs platform proof | HTTP/1.1 streaming path loses a wake: frames wait while the connection stays parked |
 | [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | low | Existing proof | foundation_connectrpc: the router treats request_url.url as a path and answers an empty 404 |
 | [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | medium | Plan pending | Stop pending ConnectRPC unary calls when the caller cancels |
-| [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | medium | Needs platform proof | foundation_sandbox: the port client send and send_sse methods return unsupported |
+| [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | medium | Existing proof | foundation_sandbox: the port client send and send_sse methods return unsupported |
 | [#888](https://github.com/ewe-studios/ewe_platform/issues/888) | medium | Existing proof | foundation_sandbox: the internal ContainerService cannot feed or signal a remote command |
 
 ### Worker deployment and routes

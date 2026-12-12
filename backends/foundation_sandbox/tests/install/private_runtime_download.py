@@ -1,7 +1,8 @@
 """Verify the ordinary private firmware install using a signed local release.
 
-Build the operator with the testing feature and static libkrun. Use the
-local sandbox guide for supported hosts, boot prerequisites, and cleanup.
+Build the operator with the images and testing features and static libkrun.
+Use ../../docs/guides/how-to-install-staged-release-artifacts.md for supported
+hosts, boot prerequisites, and cleanup.
 The fixture uses a temporary signing key and a loopback release endpoint.
 """
 
@@ -163,7 +164,7 @@ def exercise(operator, firmware, openssl, temporary, guest_assets, guest_tag):
             "HOME": str(home),
             "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
             "EWE_TEST_RUNTIME_RELEASE": f"http://127.0.0.1:{server.server_port}",
-            "EWE_TEST_RUNTIME_RELEASE_KEY": str(fixture.public),
+            "EWE_TEST_RUNTIME_RELEASE_KEY": fixture.public.read_text(encoding="ascii"),
         }
         if guest_assets is not None:
             env["EWE_TEST_RUNTIME_GUEST_ASSETS"] = "1"

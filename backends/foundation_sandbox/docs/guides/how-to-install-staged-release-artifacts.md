@@ -39,7 +39,7 @@ The staged boot check covers AMD64 Firecracker. See the [acceptance record](READ
 
 ## Apple Silicon execution host
 
-Use a staged macOS Arm64 archive with the private libkrun runner, firmware, and `SHA256SUMS` file.
+Use a staged macOS Arm64 archive with the operator, private libkrun firmware, and `SHA256SUMS` file.
 Make sure the ext4 formatter `mkfs.ext4` is available. It formats Linux guest disks.
 Run the first command from the extracted package directory:
 
@@ -66,6 +66,11 @@ ewe_sandbox install --driver libkrun
 The installer keeps a verified runtime. If runtime files are missing, the installer uses its private repair copy.
 The test on Apple M5 with macOS 27.2.1 verifies install, boot, and repair after the package moves.
 The one-shot guest stops on exit. Keep the private runtime to run more guests.
+
+A standalone `ewe_sandbox` from a compatible release can also fetch the signed operator archive.
+Run `ewe_sandbox install` from the standalone operator.
+The executable verifies the archive and copies the firmware into private storage.
+The [loopback release check](../../tests/install/private_runtime_download.py) exercises this path on Apple Silicon.
 
 ## Repeat the Linux artifact tests
 

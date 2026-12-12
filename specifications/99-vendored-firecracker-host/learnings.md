@@ -515,3 +515,11 @@ The doctor detects a missing firmware file before it starts the runner.
 It reports the full private path and returns command failure status 125.
 The standalone operator restores the file from the private repair copy.
 The operator verifies the file digest before it selects the replacement runtime.
+
+### Runtime release fixture key
+
+The release reader received a path to a fixture public key and read that path directly.
+The loopback test harness now supplies the public key text.
+The production operator still uses its compiled public verification key.
+
+[#2136](https://github.com/ewe-studios/ewe_platform/issues/2136)
