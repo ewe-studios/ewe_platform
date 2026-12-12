@@ -3441,11 +3441,11 @@ fn signal_grace_until(
             futures::future::pending::<()>().await;
             return;
         };
-        let Ok(env) = ctx.require_env() else {
+        let Ok(timer) = ctx.try_timer() else {
             futures::future::pending::<()>().await;
             return;
         };
-        ctx.timer().sleep_until(ctx.clone(), deadline).await;
+        timer.sleep_until(ctx.clone(), deadline).await;
     }
 }
 
