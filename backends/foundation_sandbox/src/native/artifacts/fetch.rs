@@ -109,6 +109,7 @@ pub async fn open(
 ) -> SandboxResult<Download> {
     let request = PreparedRequestBuilder::get(url)
         .map_err(|error| client_error(url, &error))?
+        .header(SimpleHeader::USER_AGENT, "ewe_sandbox")
         .build();
     let task = client.open_exchange(request);
     let driven = execute(task, None).map_err(|error| SandboxError::Io {

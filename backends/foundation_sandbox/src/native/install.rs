@@ -2,6 +2,8 @@
 
 #[cfg(unix)]
 pub mod artifact;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(crate) mod runtime_release;
 #[cfg(target_os = "linux")]
 mod system;
 
@@ -185,7 +187,14 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
         }
         if !args.check {
             match install_guest(task, &files, &host, &stage, arch).await {
-                Ok(Some(path)) if config.slave_path.is_none() => config.slave_path = Some(path),
+                Ok(Some(path))
+                    if config
+                        .slave_path
+                        .as_ref()
+                        .is_none_or(|current| current == &path.with_file_name("agent_sandbox")) =>
+                {
+                    config.slave_path = Some(path);
+                }
                 Ok(_) => {}
                 Err(error) => errors.push(error.to_string()),
             }
@@ -205,12 +214,7 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
                 installed
             };
             if !installed && ctx.get::<package::RuntimeLocation>().is_some() && !args.check {
-                errors.push(
-                    "no verified libkrun runtime package was found beside ewe_sandbox".to_string(),
-                );
-            }
-            if !installed && args.check {
-                package::use_packaged_runner(&scoped).await?;
+                errors.push("no verified libkrun firmware is available".to_string());
             }
         }
         let report = driver.probe(scoped).await;

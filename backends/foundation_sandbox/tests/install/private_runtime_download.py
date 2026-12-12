@@ -1,0 +1,221 @@
+"""Verify the ordinary private firmware install using a signed local release.
+
+Build the operator with the testing feature and static libkrun. Use the
+local sandbox guide for supported hosts, boot prerequisites, and cleanup.
+The fixture uses a temporary signing key and a loopback release endpoint.
+"""
+
+import argparse
+import hashlib
+import http.server
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import subprocess
+import tarfile
+import tempfile
+import threading
+from urllib.parse import urlsplit
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+class ReleaseFixture:
+    def __init__(self, root, target, firmware, openssl):
+        self.root = root
+        self.target = target
+        self.firmware = firmware
+        self.openssl = openssl
+        self.visible = []
+        self.requests = []
+        self.online = True
+        self.private = root / "signing.pem"
+        self.public = root / "signing.pub"
+        self.openssl_run("genpkey", "-algorithm", "ML-DSA-65", "-out", self.private)
+        self.openssl_run("pkey", "-in", self.private, "-pubout", "-out", self.public)
+        der = self.openssl_run("pkey", "-pubin", "-in", self.public, "-outform", "DER")
+        self.key_id = hashlib.sha256(der.stdout).hexdigest()
+
+    def openssl_run(self, *args):
+        return subprocess.run([self.openssl, *args], check=True, capture_output=True)
+
+    def archive(self, tag, abi, invalid_signature=False):
+        name = f"agent_sandbox-{tag}-{self.target}"
+        downloads = self.root / "download" / tag
+        downloads.mkdir(parents=True)
+        tree = downloads / name
+        libraries = tree / "lib/ewe-sandbox"
+        libraries.mkdir(parents=True)
+        (tree / "bin").mkdir()
+        placeholder = tree / "bin/ewe_sandbox"
+        placeholder.write_text("#!/bin/sh\nexit 93\n")
+        placeholder.chmod(0o755)
+        shutil.copyfile(self.firmware, libraries / self.firmware.name)
+        metadata = libraries / "runtime.toml"
+        metadata.write_text(f'mode = "static"\nfirmware_abi = {abi}\n')
+        members = [placeholder, libraries / self.firmware.name, metadata]
+        (tree / "SHA256SUMS").write_text("".join(
+            f"{digest(path)}  {path.relative_to(tree)}\n" for path in members
+        ))
+        archive = downloads / f"{name}.tar.gz"
+        with tarfile.open(archive, "w:gz", compresslevel=1) as stream:
+            stream.add(tree, arcname=name)
+        shutil.rmtree(tree)
+        manifest = downloads / "operator-release.json"
+        manifest.write_text(json.dumps({
+            "schema_version": 1,
+            "signature_algorithm": "ML-DSA-65",
+            "key_id": self.key_id,
+            "tag": tag,
+            "assets": [{"name": archive.name, "size": archive.stat().st_size, "sha256": digest(archive)}],
+        }) + "\n")
+        signature = downloads / "operator-release.json.sig"
+        self.openssl_run(
+            "pkeyutl", "-sign", "-rawin", "-inkey", self.private,
+            "-in", manifest, "-out", signature,
+        )
+        if invalid_signature:
+            data = signature.read_bytes()
+            signature.write_bytes(bytes([data[0] ^ 1]) + data[1:])
+        return {
+            "tag_name": tag,
+            "draft": False,
+            "prerelease": False,
+            "assets": [{"name": path.name} for path in (archive, manifest, signature)],
+        }
+
+    def http_server(self):
+        fixture = self
+
+        class Handler(http.server.SimpleHTTPRequestHandler):
+            def __init__(self, *args, **kwargs):
+                super().__init__(*args, directory=fixture.root, **kwargs)
+
+            def do_GET(self):
+                path = urlsplit(self.path).path
+                fixture.requests.append(path)
+                if not fixture.online:
+                    self.send_error(503)
+                elif path == "/releases":
+                    body = json.dumps(fixture.visible).encode()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                elif path.startswith("/download/"):
+                    super().do_GET()
+                else:
+                    self.send_error(404)
+
+            def log_message(self, _format, *_args):
+                pass
+
+        return http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+
+
+def exercise(operator, firmware, openssl, temporary):
+    arch = {"arm64": "aarch64", "aarch64": "aarch64", "x86_64": "x86_64"}[platform.machine()]
+    suffix = {"Linux": "unknown-linux-gnu", "Darwin": "apple-darwin"}[platform.system()]
+    root = Path(temporary)
+    fixture = ReleaseFixture(root, f"{arch}-{suffix}", firmware, openssl)
+    initial = fixture.archive("agent_sandbox-v91.0.0", 5)
+    update = fixture.archive("agent_sandbox-v91.1.0", 5)
+    incompatible = fixture.archive("agent_sandbox-v91.2.0", 999)
+    invalid = fixture.archive("agent_sandbox-v91.3.0", 5, invalid_signature=True)
+    fixture.visible = [initial]
+    home = root / "home"
+    home.mkdir()
+    standalone = root / "ewe_sandbox"
+    shutil.copy2(operator, standalone)
+    stable_hash = digest(standalone)
+    infra = home / ".config/ewe_sandbox/infra"
+    pointer = infra / "libkrun-current"
+
+    with fixture.http_server() as server:
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        env = {
+            "HOME": str(home),
+            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+            "EWE_TEST_RUNTIME_RELEASE": f"http://127.0.0.1:{server.server_port}",
+            "EWE_TEST_RUNTIME_RELEASE_KEY": str(fixture.public),
+        }
+
+        def run(*args, success=True):
+            completed = subprocess.run(
+                [standalone, *args], cwd=home, env=env, stdin=subprocess.DEVNULL,
+                capture_output=True, text=True, timeout=600,
+            )
+            output = completed.stdout + completed.stderr
+            print(f"{' '.join(args)} returned {completed.returncode}\n{output}", flush=True)
+            assert (completed.returncode == 0) == success, output
+            return output
+
+        def installed():
+            generation = infra / pointer.read_text()
+            receipt = json.loads((generation / "repair/operator-runtime.json").read_text())
+            assert not (generation / "runtime/bin").exists()
+            assert digest(standalone) == stable_hash
+            return generation, receipt["tag"]
+
+        def boot():
+            output = run("run", "--driver", "libkrun", "--image", "ewe/alpine:3.22.8", "--", "/bin/echo", "ready")
+            assert "ready" in output.splitlines()
+
+        try:
+            assert not infra.exists()
+            run("install")
+            first = installed()
+            assert first[1] == initial["tag_name"]
+            archive_requests = sum(path.endswith(".tar.gz") for path in fixture.requests)
+            run("install")
+            assert installed() == first
+            assert sum(path.endswith(".tar.gz") for path in fixture.requests) == archive_requests
+            report = run("doctor", "--driver", "libkrun")
+            assert str(standalone) in report and "statically linked libkrun" in report
+            boot()
+
+            fixture.visible = [incompatible, initial, update]
+            run("install", "--driver", "libkrun")
+            upgraded = installed()
+            assert upgraded[1] == update["tag_name"] and upgraded[0] != first[0]
+
+            fixture.visible = [invalid, update, initial]
+            output = run("install", "--driver", "libkrun", success=False)
+            assert "signature did not verify" in output
+            assert installed() == upgraded
+            boot()
+
+            fixture.online = False
+            missing = upgraded[0] / "runtime/lib/ewe-sandbox" / firmware.name
+            missing.unlink()
+            assert str(missing) in run("doctor", "--driver", "libkrun", success=False)
+            run("install", "--driver", "libkrun")
+            repaired = installed()
+            assert repaired[1] == update["tag_name"] and repaired[0] != upgraded[0]
+            assert (repaired[0] / "runtime/lib/ewe-sandbox" / firmware.name).is_file()
+            boot()
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--operator", required=True, type=Path)
+    parser.add_argument("--firmware", required=True, type=Path)
+    parser.add_argument("--openssl", default="openssl")
+    parser.add_argument("--scratch", type=Path)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix="ewe-runtime-download-", dir=args.scratch) as temporary:
+        exercise(args.operator.resolve(), args.firmware.resolve(), args.openssl, temporary)
+
+
+if __name__ == "__main__":
+    main()

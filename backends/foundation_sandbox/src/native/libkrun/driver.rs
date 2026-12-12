@@ -753,6 +753,12 @@ async fn prepare_plan(
         }
 
         let config = KrunRunnerConfig {
+            firmware_path: private_firmware(ctx, &host).map_err(|reason| {
+                SandboxError::InvalidSpec {
+                    field: "libkrun firmware".to_string(),
+                    reason,
+                }
+            })?,
             libkrun_path: host.config.libkrun_path.clone(),
             kernel,
             vcpus: spec.vcpus,
@@ -1275,6 +1281,24 @@ async fn check_runner_signed(ctx: &Ctx, host: &SandboxHost, deadline: Instant) -
     }
 }
 
+fn private_firmware(ctx: &Ctx, host: &SandboxHost) -> Result<Option<PathBuf>, String> {
+    #[cfg(all(
+        feature = "control",
+        any(feature = "libkrun-runner", feature = "installer-runtime")
+    ))]
+    {
+        use crate::native::operator::package::{RuntimeLibrary, RuntimeLocation};
+        if let Some(runtime) = ctx.get::<RuntimeLibrary>() {
+            return Ok(Some(runtime.firmware.clone()));
+        }
+        if ctx.get::<RuntimeLocation>().is_some() && host.config.libkrun_path.is_none() {
+            return Err("private libkrun firmware is missing. Run ewe_sandbox install".to_string());
+        }
+    }
+    let _ = (ctx, host);
+    Ok(None)
+}
+
 /// Runs `agent_sandbox krun --probe` and reads its one JSON line.
 async fn probe_library(
     ctx: &Ctx,
@@ -1290,6 +1314,10 @@ async fn probe_library(
     if let Some(library) = &host.config.libkrun_path {
         args.push("--libkrun".to_string());
         args.push(library.display().to_string());
+    }
+    if let Some(firmware) = private_firmware(ctx, host)? {
+        args.push("--firmware".to_string());
+        args.push(firmware.display().to_string());
     }
     let capture = run_capture(ctx, host, "libkrun", runner.clone(), args, deadline).await?;
     if capture.code != Some(0) {
@@ -1316,7 +1344,7 @@ async fn probe_library(
         any(feature = "libkrun-runner", feature = "installer-runtime")
     ))]
     if let Some(runtime) = ctx.get::<crate::native::operator::package::RuntimeLibrary>() {
-        let expected = runtime.0.as_deref();
+        let expected = runtime.library.as_deref();
         let matches = expected.map_or_else(
             || probe.library == "statically linked libkrun",
             |path| Path::new(&probe.library) == path,

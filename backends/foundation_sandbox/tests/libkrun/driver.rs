@@ -48,6 +48,7 @@ impl SlaveConnector for FailingConnector {
 #[test]
 fn krun_config_roundtrip() {
     let config = KrunRunnerConfig {
+        firmware_path: None,
         libkrun_path: Some(PathBuf::from("/opt/homebrew/lib/libkrun.1.dylib")),
         kernel: Some(PathBuf::from("/kernel/Image")),
         vcpus: 2,

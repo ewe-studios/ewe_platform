@@ -52,7 +52,8 @@ A hosted check for the same progress sequence remains open.
 | --- | --- |
 | [Docker integration tests](../../tests/docker/) | [Local Docker](how-to-run-local-sandboxes.md#docker-on-linux). The tests exercise container execution. |
 | [Firecracker integration tests](../../tests/firecracker/) | [Local Firecracker](how-to-run-local-sandboxes.md#firecracker-on-amd64-linux). Live microVM checks require Linux with KVM. |
-| [Private libkrun installation test](../../tests/install/private_runtime.rs) | [Local libkrun](how-to-run-local-sandboxes.md#libkrun-on-linux-and-apple-silicon-macos). Dark Tower Linux verified package relocation, firmware repair, and guest boot with both runtime formats. |
+| [Signed private firmware test](../../tests/install/private_runtime_download.py) | [Local libkrun](how-to-run-local-sandboxes.md#libkrun-on-linux-and-apple-silicon-macos). The test covers first install, version selection, reuse, repair, and guest boot. |
+| [Local package installation test](../../tests/install/private_runtime.rs) | [Local libkrun](how-to-run-local-sandboxes.md#libkrun-on-linux-and-apple-silicon-macos). The test covers package relocation, firmware repair, and guest boot. |
 | [Guest image tests](../../tests/e2e_images/) | [Selected kernels](how-to-run-guests-with-a-selected-kernel.md). The tests exercise the image build path. |
 | [Release guest tests](../../tests/slave/release.rs) | [Staged installation](how-to-install-staged-release-artifacts.md). The tests exercise the release guest path. |
 | [Host client tests](../../tests/host_client/) | [Managed enrollment](how-to-enroll-a-linux-host.md). The tests cover saved host records and credentials. |
