@@ -76,6 +76,8 @@ Remove only that account's `infra` directory.
 Dark Tower Linux passed these steps with a preview operator and the verified v0.0.9 runtime.
 Both runner processes had an empty environment. The kernel trace showed that firmware loaded from the private directory.
 The same guest booted after moving the extracted package and after repairing a missing firmware file.
+A second run used the statically linked libkrun runner. The private package needed only the runner and its firmware.
+Plain install reused the verified runtime. After the package moved, repair restored the missing firmware and the guest booted.
 
 The [packaged runtime check](../../tests/install/private_runtime.rs) repeats install, diagnosis, boot, and repair in a disposable home.
 For a root directory or a custom kernel, see [Run guests with a selected kernel](how-to-run-guests-with-a-selected-kernel.md).
