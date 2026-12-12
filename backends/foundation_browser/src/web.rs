@@ -50,8 +50,10 @@ pub fn launch(ctx: Ctx) -> Result<BrowserDriver<'static>> {
 #[must_use]
 pub fn runtime_source(runtime: Runtime) -> &'static [u8] {
     match runtime {
-        Runtime::Production => include_bytes!("../../foundation_wasm_ui/runtimes/bundle.js"),
-        Runtime::Tools => include_bytes!("../../foundation_wasm_ui/runtimes/bundle.tools.js"),
+        Runtime::Production => include_bytes!("../../foundation_wasm_jsruntime/runtimes/bundle.js"),
+        Runtime::Tools => {
+            include_bytes!("../../foundation_wasm_jsruntime/runtimes/bundle.tools.js")
+        }
     }
 }
 
