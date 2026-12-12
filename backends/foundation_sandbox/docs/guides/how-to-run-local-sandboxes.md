@@ -70,12 +70,14 @@ The guest prints `ready` and stops when the command ends.
 
 If diagnosis reports a missing private file, run `ewe_sandbox install --driver libkrun` and repeat diagnosis.
 Install uses the verified repair copy when the release endpoint is unavailable.
+It also uses the verified guest catalog and archives from the previous installation.
 It checks the staged runtime before it activates the replacement.
 To remove the infrastructure from a disposable account, first stop all its libkrun guests.
 Remove only that account's `infra` directory.
 
 The [signed download check](../../tests/install/private_runtime_download.py) starts with only the operator in a disposable home.
 It serves prebuilt runtime data from a signed loopback fixture and checks compatibility, reuse, rollback, repair, and boot.
+On Apple Silicon, firmware repair and guest boot passed while both release services refused requests.
 The [local package check](../../tests/install/private_runtime.rs) verifies an existing package and repairs its runtime after relocation.
 For a root directory or a custom kernel, see [Run guests with a selected kernel](how-to-run-guests-with-a-selected-kernel.md).
 

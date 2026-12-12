@@ -12,7 +12,9 @@ Repeat installation reuses the generation and Alpine boots.
 The installer selected a compatible older archive when the latest archive used an unsupported firmware format.
 A corrupted signature left the active runtime usable. Offline repair restored firmware and a fresh guest boot passed.
 The expanded Apple Silicon fixture passed, including an interrupted archive download.
-The previous generation still booted. The final repair installed firmware offline and the guest booted again.
+The previous generation still booted.
+A separate Apple Silicon check made both release services unavailable.
+Install repaired the firmware, reused verified guest archives, and booted Alpine.
 The branch contains the signed downloader and self-execution changes at `978046a77` and `6cbd2e4ec`.
 
 The first enrollment and catalog batch passes. Check remaining model, authentication, and Worker issues by crate.
