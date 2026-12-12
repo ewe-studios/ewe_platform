@@ -876,6 +876,13 @@ fn sweep_removes_old_without_pid() {
             foundation_context::Clock::wall_now(ctx.clock().as_ref()) - Duration::from_secs(60),
         );
     }
+    // Docker uses the same sandbox identifier but has no Firecracker log.
+    fs.insert_dir("/state/000000000005");
+    fs.insert_file("/state/000000000005/slave.sock", b"");
+    fs.set_modified(
+        "/state/000000000005",
+        foundation_context::Clock::wall_now(ctx.clock().as_ref()) - Duration::from_secs(60),
+    );
     let spawner = FakeProcessSpawner::new();
     install_host(&ctx, &fs, &spawner, Arc::new(NativeConnector));
     crate::pool::block_on(sweep_stale_run_dirs(&ctx, &SandboxLimits::default()))
@@ -885,9 +892,13 @@ fn sweep_removes_old_without_pid() {
         "/state/records",
         "/state/sandbox-enrollment",
         "/state/000000000004",
+        "/state/000000000005",
     ] {
         assert!(fs.has_dir(std::path::Path::new(directory)));
     }
+    assert!(fs.has_file(std::path::Path::new(
+        "/state/000000000005/slave.sock"
+    )));
 }
 
 #[test]

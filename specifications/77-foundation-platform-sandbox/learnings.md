@@ -3013,3 +3013,10 @@ caller future before the substrate exits.
 It checks the forced exit and the clean-up.
 `control::stop::a_second_stop_of_a_dropped_stop_finishes` now expects the
 report instead of the shutdown-limit error.
+
+## 2026-12-12. Distinguish Docker state in the startup sweep proof
+
+Docker uses the sandbox identifier for its run directory and stores `slave.sock` there.
+The Firecracker sweep requires `vmm.log` before it removes a stale directory.
+The former sibling fixture had no runtime file, so it did not name the Docker case.
+The updated test adds the socket and proves that another driver's state survives.
