@@ -105,12 +105,12 @@ async fn a_client_connects_from_the_payload_alone() {
     let config = MtlsConfig::from_state_dir_with(
         dir.path(),
         &SigningKeyConfig::in_state_dir(dir.path()).without_env_var(),
-        foundation_context::Ctx::host(),
+        foundation_context::test_ctx(),
     )
     .await
     .expect("state");
     let server = AgentRpcServer::builder()
-        .with_ctx(foundation_context::Ctx::host())
+        .with_ctx(foundation_context::test_ctx())
         .with_model(ModelHandle::from_router(
             "mock",
             ModelKind::Api,
@@ -137,7 +137,7 @@ async fn a_client_connects_from_the_payload_alone() {
     // The whole payload — addresses, pin, signed secret — still fits a QR code.
     bootstrap::qr_text(&encoded).expect("QR");
 
-    let (client, _identity) = connect_with_payload(&encoded, "phone", &Ctx::host())
+    let (client, _identity) = connect_with_payload(&encoded, "phone", &test_ctx())
         .await
         .expect("connect from the payload");
     assert_eq!(
@@ -181,7 +181,7 @@ async fn the_client_checks_the_secret_before_dialling() {
     use foundation_ai_agentrpc::secret::{BootstrapSecrets, SigningKey};
     use std::time::SystemTime;
 
-    let secrets = BootstrapSecrets::new(SigningKey::generate().expect("key"), Ctx::host());
+    let secrets = BootstrapSecrets::new(SigningKey::generate().expect("key"), test_ctx());
     let past = SystemTime::now() - Duration::from_secs(600);
     let mut payload = sample();
     // Unroutable addresses: a network attempt would fail differently.
@@ -193,7 +193,7 @@ async fn the_client_checks_the_secret_before_dialling() {
         .expect("issue")
         .encode()
         .to_string();
-    let err = connect_with_payload(&bootstrap::encode(&payload), "phone", &Ctx::host())
+    let err = connect_with_payload(&bootstrap::encode(&payload), "phone", &test_ctx())
         .await
         .err()
         .expect("expired");
@@ -210,7 +210,7 @@ async fn the_client_checks_the_secret_before_dialling() {
 
     let good = secrets.issue().expect("issue").encode().to_string();
     payload.token = format!("{}AA", &good[..good.len() - 2]);
-    let err = connect_with_payload(&bootstrap::encode(&payload), "phone", &Ctx::host())
+    let err = connect_with_payload(&bootstrap::encode(&payload), "phone", &test_ctx())
         .await
         .err()
         .expect("corrupted");
@@ -219,4 +219,10 @@ async fn the_client_checks_the_secret_before_dialling() {
         foundation_connectrpc::Code::InvalidArgument,
         "{err:?}"
     );
+}
+
+fn test_ctx() -> Ctx {
+    let ctx = Ctx::host();
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
 }

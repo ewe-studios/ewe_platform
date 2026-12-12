@@ -25,6 +25,7 @@ use super::super::services::{TokenService, TokenServiceError};
 use super::super::storage::{
     self, find_client_by_id, update_user_lockout, HandlerStorage, StorageOpError,
 };
+use foundation_context::env::{EntropySource as _, IdSource as _};
 use foundation_db::core::storage_provider::{DataValue, QueryStore, SqlRow};
 use foundation_db::{KeyValueStore, MemoryStorage};
 use futures_lite::StreamExt;
@@ -251,9 +252,9 @@ impl From<StorageOpError> for IdpError {
 impl From<TokenServiceError> for IdpError {
     fn from(e: TokenServiceError) -> Self {
         match e {
-            TokenServiceError::SigningFailed(s) | TokenServiceError::Storage(s) => {
-                Self::Internal(s)
-            }
+            TokenServiceError::SigningFailed(s)
+            | TokenServiceError::Storage(s)
+            | TokenServiceError::Env(s) => Self::Internal(s),
             TokenServiceError::InvalidToken => Self::BadRequest("Invalid token".into()),
         }
     }
@@ -1259,7 +1260,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
     /// Returns [`IdpError`] if the request is not valid or a storage or service call fails.
     pub async fn register(
         &self,
-        _ctx: &Ctx,
+        ctx: &Ctx,
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
         let body = extract_body_text(req.body.as_ref());
@@ -1289,11 +1290,16 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         }
 
         // Hash password
-        let hash = user_service::hash_password(&password)
+        let hash = user_service::hash_password(&password, ctx)
             .map_err(|e| IdpError::Internal(e.to_string()))?;
 
         // Create user
-        let id = uuid::Uuid::new_v4().to_string();
+        let id = ctx
+            .require_env()
+            .map_err(|e| IdpError::Internal(e.to_string()))?
+            .ids()
+            .next_id()
+            .to_string();
         let now = now_millis(&self.ctx);
         let user = super::super::models::User {
             id: id.clone(),
@@ -1348,7 +1354,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
     /// Returns [`IdpError`] if the request is not valid or a storage or service call fails.
     pub async fn request_password_reset(
         &self,
-        _ctx: &Ctx,
+        ctx: &Ctx,
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
         let body = extract_body_text(req.body.as_ref());
@@ -1363,7 +1369,12 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         // enumeration); a storage failure is still an error. Email delivery of
         // the reset code is a follow-up.
         let _user = storage::find_user_by_email(self.storage.query_store.as_ref(), &email).await?;
-        let reset_code = uuid::Uuid::new_v4().to_string();
+        let reset_code = ctx
+            .require_env()
+            .map_err(|e| IdpError::Internal(e.to_string()))?
+            .ids()
+            .next_id()
+            .to_string();
 
         Ok(HandlerResponse::accepted(serde_json::json!({
             "status": "reset_requested",
@@ -1379,7 +1390,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
     /// Returns [`IdpError`] if the request is not valid or a storage or service call fails.
     pub fn set_password(
         &self,
-        _ctx: &Ctx,
+        ctx: &Ctx,
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
         let body = extract_body_text(req.body.as_ref());
@@ -1403,7 +1414,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             .ok_or_else(|| IdpError::BadRequest("Missing reset code".into()))?;
 
         // Hash and store new password (would update the user record)
-        let _hash = user_service::hash_password(&password)
+        let _hash = user_service::hash_password(&password, ctx)
             .map_err(|e| IdpError::Internal(e.to_string()))?;
 
         Ok(HandlerResponse::ok(serde_json::json!({
@@ -1571,7 +1582,7 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
     /// Returns [`IdpError`] if the request is not valid or a storage or service call fails.
     pub async fn change_password(
         &self,
-        _ctx: &Ctx,
+        ctx: &Ctx,
         req: &SimpleIncomingRequest,
     ) -> Result<HandlerResponse, IdpError> {
         let user_id = extract_path_param(&req.request_url.url, "/auth/v1/users/")
@@ -1613,8 +1624,8 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         )?;
 
         // Hash and store new password
-        let new_hash =
-            user_service::hash_password(&new_pw).map_err(|e| IdpError::Internal(e.to_string()))?;
+        let new_hash = user_service::hash_password(&new_pw, ctx)
+            .map_err(|e| IdpError::Internal(e.to_string()))?;
 
         storage::update_user_password(
             self.storage.query_store.as_ref(),
@@ -2476,7 +2487,12 @@ async fn provision_from_upstream_profile(
             return Ok(user_id);
         }
     }
-    let user_id = uuid::Uuid::new_v4().to_string();
+    let user_id = ctx
+        .require_env()
+        .map_err(|e| e.to_string())?
+        .ids()
+        .next_id()
+        .to_string();
     let name = profile.name.as_deref().unwrap_or(&profile.sub);
     let email = profile.email.as_deref().unwrap_or("");
     let now = now_millis(ctx);

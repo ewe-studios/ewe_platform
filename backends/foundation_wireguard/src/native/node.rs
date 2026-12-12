@@ -167,16 +167,24 @@ impl WgNode {
     /// # Panics
     /// Never panics.
     pub fn join(self) -> WgResult<WgHandle> {
+        let entropy = self
+            .ctx
+            .require_env()
+            .map_err(|error| WgError::Random(error.to_string()))?
+            .entropy();
+        let entropy = entropy.as_ref();
         // Load a persisted identity if configured (F09 persistence), otherwise
         // generate a fresh one. The identity_path from config tells us where.
-        let identity = if let Some(ref path) = self.config.node.identity_path {
-            load_identity_from_file(path).unwrap_or_else(|| {
-                let kp = IdentityKeypair::generate().expect("generate identity");
-                save_identity_to_file(path, &kp);
-                kp
-            })
-        } else {
-            IdentityKeypair::generate()?
+        let identity = match self.config.node.identity_path {
+            Some(ref path) => match load_identity_from_file(path) {
+                Some(identity) => identity,
+                None => {
+                    let kp = IdentityKeypair::generate(entropy)?;
+                    save_identity_to_file(path, &kp);
+                    kp
+                }
+            },
+            None => IdentityKeypair::generate(entropy)?,
         };
         self.join_with_identity(&identity)
     }

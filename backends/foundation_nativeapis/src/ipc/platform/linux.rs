@@ -174,7 +174,14 @@ pub(crate) fn look_up(
 pub(crate) fn register(
     identifier: &str,
     im: Arc<IoMultiplexing>,
+    ctx: &Ctx,
 ) -> Result<(IoHub, mpsc::Sender<EncodedMessage>, EndpointID), Error> {
+    let endpoint_id = EndpointID::new(
+        ctx.require_env()
+            .map_err(|error| Error::Entropy(error.to_string()))?
+            .entropy()
+            .as_ref(),
+    )?;
     unsafe {
         let fd = libc::socket(libc::AF_UNIX, libc::SOCK_SEQPACKET | libc::SOCK_CLOEXEC, 0);
         if fd == -1 {
@@ -208,7 +215,7 @@ pub(crate) fn register(
         Ok((
             IoHub::for_bus_controller(fd, bus_rx, im),
             bus_tx,
-            EndpointID::new(),
+            endpoint_id,
         ))
     }
 }

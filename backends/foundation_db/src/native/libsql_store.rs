@@ -493,7 +493,7 @@ impl LibsqlStore {
             LibsqlMode::KeyValue {
                 encryption_key: Some(key),
             } => {
-                let encrypted = encrypt(key, json_str.as_bytes())?;
+                let encrypted = encrypt(key, json_str.as_bytes(), self.gate.ctx())?;
                 Ok(STANDARD.encode(&encrypted))
             }
             _ => Ok(json_str.to_string()),

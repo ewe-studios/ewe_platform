@@ -1,8 +1,8 @@
-# Files that still read a global entropy source (issue #453).
-# Each entry: path, then `#` and the stage or issue that removes it.
+# Files that read a global entropy source.
+# Each entry: path, then `#` and the reason it stays.
 # A trailing `/` allows the whole directory; otherwise the path is exact.
 # An entry that matches no direct read fails the gate: delete it when you fix
-# the file, and do not leave it for the next stage.
+# the file.
 
 # These entries stay for good. They are the real backends.
 # The vendored entropy backends call the system getrandom and getentropy.
@@ -16,20 +16,3 @@ backends/foundation_context/src/env/entropy.rs  # OsEntropy: the injected wrappe
 backends/foundation_context/src/lib.rs  # Ctx::try_host: the host entry point
 # The wasm test host answers the entropy host call. It is test infrastructure.
 backends/foundation_testbed/src/wasm/embedded_js.rs  # the wasm test host source
-
-# Remaining reads. Move each one to the injected entropy or ID source.
-# Stage 4 (issue #453) records the order.
-backends/foundation_auth/src/server/handlers/core.rs  # stage 4: JWT and session IDs
-backends/foundation_auth/src/server/services/client_service.rs  # stage 4: OAuth client ID
-backends/foundation_auth/src/server/services/provisioning_service.rs  # stage 4: user IDs
-backends/foundation_auth/src/server/services/token_service.rs  # stage 4: JWT IDs
-backends/foundation_auth/src/server/services/user_service.rs  # stage 4: password salt
-backends/foundation_auth/src/server/services/webauthn_service.rs  # stage 4: session IDs
-backends/foundation_auth/src/wasm_bindgen/session.rs  # stage 4: session ID
-backends/foundation_ai_agentrpc/src/secret.rs  # stage 4: agent secret
-backends/foundation_compact/src/crypto/key.rs  # stage 4: return the error, do not panic
-backends/foundation_keychain/src/core/provisioning/keygen.rs  # stage 4: SSH key
-backends/foundation_nativeapis/src/ipc/platform/windows.rs  # stage 4: pipe name
-backends/foundation_nativeapis/src/shared/ipc/util.rs  # stage 4: IPC identifier
-backends/foundation_proxy/src/tls.rs  # stage 4: ACME account key
-backends/foundation_wireguard/src/shared/keys/mod.rs  # stage 4: WireGuard keys

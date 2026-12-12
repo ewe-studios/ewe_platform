@@ -89,7 +89,7 @@ impl Serve for EchoHandler {
 fn overlay_connector_http_round_trip() {
     let _pool_guard = foundation_core::valtron::initialize_pool(42, None);
 
-    let seed = WgSeed::generate(SeedBits::Bits256).expect("seed");
+    let seed = WgSeed::generate(SeedBits::Bits256, &test_entropy()).expect("seed");
     let net = seed.derive_network_id();
 
     let handle_a = WgNode::from_config(
@@ -187,4 +187,11 @@ fn overlay_connector_http_round_trip() {
 
     shutdown.turn_on();
     handle_b.shutdown();
+}
+
+/// A deterministic entropy source with a new seed for each call.
+fn test_entropy() -> foundation_context::env::SeededEntropy {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    foundation_context::env::SeededEntropy::new(NEXT.fetch_add(1, Ordering::Relaxed))
 }

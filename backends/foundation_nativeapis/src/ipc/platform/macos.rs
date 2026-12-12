@@ -424,8 +424,15 @@ pub(crate) fn look_up(
 pub(crate) fn register(
     identifier: &str,
     im: Arc<IoMultiplexing>,
+    ctx: &Ctx,
 ) -> Result<(IoHub, Sender<EncodedMessage>, EndpointID), Error> {
     let identifier = CString::new(identifier).unwrap();
+    let endpoint_id = EndpointID::new(
+        ctx.require_env()
+            .map_err(|error| Error::Entropy(error.to_string()))?
+            .entropy()
+            .as_ref(),
+    )?;
     let local = MachPort::with_receive_right();
     unsafe {
         let r = mach_sys::bootstrap_register(
@@ -440,7 +447,7 @@ pub(crate) fn register(
                 Ok((
                     IoHub::for_bus_controller(local, bus_receiver, im),
                     bus_sender,
-                    EndpointID::new(),
+                    endpoint_id,
                 ))
             }
             mach_sys::BOOTSTRAP_NAME_IN_USE => Err(Error::IdentifierInUse),

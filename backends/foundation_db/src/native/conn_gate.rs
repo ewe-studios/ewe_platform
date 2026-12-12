@@ -82,6 +82,11 @@ impl ConnGate {
         }
     }
 
+    /// The context that supplies the clock and the other effects.
+    pub(crate) fn ctx(&self) -> &Ctx {
+        &self.ctx
+    }
+
     /// Read record timestamps from the connection's clock.
     #[cfg(feature = "libsql-local")]
     pub(crate) fn now_millis(&self) -> StorageResult<i64> {

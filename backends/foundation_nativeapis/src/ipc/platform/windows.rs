@@ -13,6 +13,7 @@ use std::{
     time::Duration,
 };
 
+use foundation_context::env::EntropySource as _;
 use foundation_context::Ctx;
 
 use crate::ipc::{
@@ -688,7 +689,14 @@ pub(crate) fn look_up(
         };
 
         // Create reply pipe pair for handshake
-        let reply_name = format!("\\\\.\\pipe\\{identifier}.reply.{}", uuid::Uuid::new_v4());
+        let env = ctx
+            .require_env()
+            .map_err(|error| Error::Entropy(error.to_string()))?;
+        let reply_nonce = env
+            .entropy()
+            .uuid_v4()
+            .map_err(|error| Error::Entropy(error.to_string()))?;
+        let reply_name = format!("\\\\.\\pipe\\{identifier}.reply.{reply_nonce}");
         let reply_name_w: Vec<u16> = reply_name
             .encode_utf16()
             .chain(std::iter::once(0))
@@ -761,7 +769,14 @@ pub(crate) fn look_up(
 pub(crate) fn register(
     identifier: &str,
     im: Arc<IoMultiplexing>,
+    ctx: &Ctx,
 ) -> Result<(IoHub, Sender<EncodedMessage>, EndpointID), Error> {
+    let endpoint_id = EndpointID::new(
+        ctx.require_env()
+            .map_err(|error| Error::Entropy(error.to_string()))?
+            .entropy()
+            .as_ref(),
+    )?;
     #[cfg(target_os = "windows")]
     unsafe {
         let name = pipe_name(identifier);
@@ -787,7 +802,7 @@ pub(crate) fn register(
         Ok((
             IoHub::for_bus_controller(handle, bus_receiver, im),
             bus_sender,
-            EndpointID::new(),
+            endpoint_id,
         ))
     }
     #[cfg(not(target_os = "windows"))]
@@ -796,7 +811,7 @@ pub(crate) fn register(
         Ok((
             IoHub::for_bus_controller(Handle(0), bus_receiver, im),
             bus_sender,
-            EndpointID::new(),
+            endpoint_id,
         ))
     }
 }

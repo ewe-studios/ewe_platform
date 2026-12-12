@@ -28,6 +28,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use base64::Engine;
+use foundation_context::env::EntropySource as _;
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use ring::signature::{self, KeyPair as _};
@@ -698,7 +699,11 @@ impl BootstrapSecrets {
             ));
         }
         let mut secret = Zeroizing::new(vec![0u8; SECRET_BYTES]);
-        foundation_compact::entropy::fill(&mut secret)
+        self.ctx
+            .require_env()
+            .map_err(|e| config_err(format!("effect environment for the bootstrap secret: {e}")))?
+            .entropy()
+            .fill(&mut secret)
             .map_err(|e| config_err(format!("entropy for the bootstrap secret: {e}")))?;
         let message = signed_message(self.key.alg, &self.key.public_key, &secret, from, until);
         let signature = self.key.sign(&message)?;

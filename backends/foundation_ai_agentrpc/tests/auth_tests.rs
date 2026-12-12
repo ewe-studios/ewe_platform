@@ -52,7 +52,7 @@ async fn state(dir: &Path) -> MtlsConfig {
     MtlsConfig::from_state_dir_with(
         dir,
         &SigningKeyConfig::in_state_dir(dir).without_env_var(),
-        foundation_context::Ctx::host(),
+        foundation_context::test_ctx(),
     )
     .await
     .expect("state dir")
@@ -60,7 +60,7 @@ async fn state(dir: &Path) -> MtlsConfig {
 
 fn serve(config: MtlsConfig) -> RunningServer {
     AgentRpcServer::builder()
-        .with_ctx(foundation_context::Ctx::host())
+        .with_ctx(foundation_context::test_ctx())
         .with_model(mock_model())
         .with_mtls(config)
         .build()
@@ -95,7 +95,7 @@ async fn a_secret_enrolls_once_then_mtls_is_required() {
     let (url, fingerprint, secret) = bootstrap(&server);
 
     // A secret signed by some other key is refused.
-    let foreign = BootstrapSecrets::new(SigningKey::generate().expect("key"), Ctx::host())
+    let foreign = BootstrapSecrets::new(SigningKey::generate().expect("key"), test_ctx())
         .issue()
         .expect("issue");
     let err = enroll(&url, &fingerprint, &foreign.encode(), "laptop")
@@ -213,7 +213,7 @@ async fn certificates_not_enrolled_here_are_refused() {
     // From some other CA.
     let (other_ca, _pem) = CertificateAuthority::generate(
         &foundation_auth::pki::CaConfig::new("someone else"),
-        &Ctx::host(),
+        &test_ctx(),
     )
     .expect("ca");
     let (key_pem, csr_pem) = generate_csr("intruder").expect("csr");
@@ -348,7 +348,7 @@ async fn losing_the_signing_key_invalidates_outstanding_secrets_only() {
 #[valtron_test(threads = 4)]
 async fn the_server_must_choose_its_auth() {
     let err = AgentRpcServer::builder()
-        .with_ctx(foundation_context::Ctx::host())
+        .with_ctx(foundation_context::test_ctx())
         .with_model(mock_model())
         .build()
         .expect_err("no auth chosen");
@@ -356,7 +356,7 @@ async fn the_server_must_choose_its_auth() {
 
     let dir = tempfile::tempdir().expect("tempdir");
     let err = AgentRpcServer::builder()
-        .with_ctx(foundation_context::Ctx::host())
+        .with_ctx(foundation_context::test_ctx())
         .with_model(mock_model())
         .with_mtls(state(dir.path()).await)
         .insecure_plaintext()
@@ -369,7 +369,7 @@ async fn the_server_must_choose_its_auth() {
         Arc::new(foundation_auth::trust::MemoryTrustStore::new());
     let trusted = foundation_auth::trust::TrustedClients::open(
         store,
-        &Ctx::host(),
+        &test_ctx(),
         foundation_auth::trust::TrustConfig::default(),
     )
     .await
@@ -378,22 +378,28 @@ async fn the_server_must_choose_its_auth() {
         Arc::new(
             CertificateAuthority::generate(
                 &foundation_auth::pki::CaConfig::new("in-memory CA"),
-                &Ctx::host(),
+                &test_ctx(),
             )
             .expect("ca")
             .0,
         ),
         Arc::new(BootstrapSecrets::new(
             SigningKey::generate().expect("key"),
-            Ctx::host(),
+            test_ctx(),
         )),
         trusted,
-        Ctx::host(),
+        test_ctx(),
     );
     AgentRpcServer::builder()
-        .with_ctx(foundation_context::Ctx::host())
+        .with_ctx(foundation_context::test_ctx())
         .with_model(mock_model())
         .with_mtls(config)
         .build()
         .expect("explicit parts build");
+}
+
+fn test_ctx() -> Ctx {
+    let ctx = Ctx::host();
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
 }

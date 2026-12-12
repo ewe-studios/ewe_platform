@@ -101,7 +101,7 @@ fn client_for(handle: Arc<WgHandle>, base: &str, procedure: &str) -> Client<Msg,
 
 #[valtron_test(threads = 42, tracing = "debug")]
 async fn overlay_rpc_parks_and_completes() {
-    let seed = WgSeed::generate(SeedBits::Bits256).expect("seed");
+    let seed = WgSeed::generate(SeedBits::Bits256, &test_entropy()).expect("seed");
     let net = seed.derive_network_id();
 
     let handle_a = WgNode::from_config(
@@ -192,4 +192,11 @@ async fn overlay_rpc_parks_and_completes() {
 
     shutdown.turn_on();
     handle_b.shutdown();
+}
+
+/// A deterministic entropy source with a new seed for each call.
+fn test_entropy() -> foundation_context::env::SeededEntropy {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    foundation_context::env::SeededEntropy::new(NEXT.fetch_add(1, Ordering::Relaxed))
 }

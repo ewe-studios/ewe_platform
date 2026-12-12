@@ -12,9 +12,15 @@ use foundation_deployment_platform::docker::wireguard::{
 use foundation_deployment_platform::docker::{ContainerConfig, PortProtocol};
 use foundation_wireguard::SeedBits;
 
+fn test_ctx() -> foundation_context::Ctx {
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
+}
+
 #[test]
 fn generate_produces_valid_secret() {
-    let secret = generate_network_secret();
+    let secret = generate_network_secret(&test_ctx()).expect("network secret");
     assert_eq!(secret.seed.bits(), SeedBits::Bits256);
     assert_eq!(secret.seed_base64url().len(), 43); // 32 bytes → 43 base64url chars
     assert_eq!(secret.network_id_hex().len(), 32); // 16 bytes → 32 hex chars
@@ -22,7 +28,7 @@ fn generate_produces_valid_secret() {
 
 #[test]
 fn injector_adds_env_vars() {
-    let secret = generate_network_secret();
+    let secret = generate_network_secret(&test_ctx()).expect("network secret");
     let ep: SocketAddr = "10.0.0.1:51820".parse().expect("addr");
 
     let config = ContainerConfig::new("test-image").inject_wireguard(&secret, &[ep], false);
@@ -41,7 +47,7 @@ fn injector_adds_env_vars() {
 
 #[test]
 fn injector_no_endpoints_when_empty() {
-    let secret = generate_network_secret();
+    let secret = generate_network_secret(&test_ctx()).expect("network secret");
     let config = ContainerConfig::new("test-image").inject_wireguard(&secret, &[], true);
 
     let has_endpoints = config.env.iter().any(|(k, _)| k == ENV_WG_SEED_ENDPOINTS);
@@ -53,7 +59,7 @@ fn injector_no_endpoints_when_empty() {
 
 #[test]
 fn designate_relay_adds_ports_and_env() {
-    let secret = generate_network_secret();
+    let secret = generate_network_secret(&test_ctx()).expect("network secret");
     let mut config = ContainerConfig::new("relay-node").inject_wireguard(&secret, &[], true);
 
     designate_relay(&mut config, 51821, 51820);

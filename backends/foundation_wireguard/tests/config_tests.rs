@@ -22,7 +22,7 @@ fn test_ctx() -> Ctx {
 
 /// Helper: generate a fresh 256-bit seed + its network id.
 fn fresh_seed() -> (WgSeed, NetworkId) {
-    let seed = WgSeed::generate(SeedBits::Bits256).expect("generate seed");
+    let seed = WgSeed::generate(SeedBits::Bits256, &test_entropy()).expect("generate seed");
     let net = seed.derive_network_id();
     (seed, net)
 }
@@ -267,7 +267,7 @@ fn identity_persistence_round_trip() {
     use foundation_wireguard::shared::keys::IdentityKeypair;
     use std::io::Write;
 
-    let kp = IdentityKeypair::generate().expect("generate");
+    let kp = IdentityKeypair::generate(&test_entropy()).expect("generate");
     let bytes = kp.to_secret_bytes();
 
     let mut tmp = tempfile::NamedTempFile::new().expect("tempfile");
@@ -337,4 +337,11 @@ fn two_nodes_join_from_config() {
 
     handle_a.shutdown();
     handle_b.shutdown();
+}
+
+/// A deterministic entropy source with a new seed for each call.
+fn test_entropy() -> foundation_context::env::SeededEntropy {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    foundation_context::env::SeededEntropy::new(NEXT.fetch_add(1, Ordering::Relaxed))
 }

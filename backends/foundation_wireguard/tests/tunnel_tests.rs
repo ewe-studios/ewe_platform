@@ -30,8 +30,8 @@ fn test_ctx() -> Ctx {
 #[test]
 #[traced_test]
 fn wgtunnel_without_session_emits_handshake_initiation() {
-    let alice = IdentityKeypair::generate().expect("alice");
-    let bob = IdentityKeypair::generate().expect("bob");
+    let alice = IdentityKeypair::generate(&test_entropy()).expect("alice");
+    let bob = IdentityKeypair::generate(&test_entropy()).expect("bob");
     let mut tunnel = WgTunnel::new(alice.secret().clone(), bob.public(), None, None, 1);
 
     // With no established session, the first outbound packet triggers a handshake
@@ -161,8 +161,8 @@ fn pump(a: &mut TunnelDriver, b: &mut TunnelDriver) {
 fn two_nodes_handshake_and_pass_tcp_over_overlay() {
     // Use an invitation once. The paired transport uses the saved device keys.
     let seed = WgSeed::from_bytes(&[0x55u8; 32]).expect("seed");
-    let alice = IdentityKeypair::generate().expect("alice id");
-    let bob = IdentityKeypair::generate().expect("bob id");
+    let alice = IdentityKeypair::generate(&test_entropy()).expect("alice id");
+    let bob = IdentityKeypair::generate(&test_entropy()).expect("bob id");
     let alice_key = PeerPublicKey::from_bytes(*alice.public().as_bytes());
     let bob_key = PeerPublicKey::from_bytes(*bob.public().as_bytes());
     let ctx = test_ctx();
@@ -354,4 +354,11 @@ fn tunnel_with_keepalive_emits_network_write_after_idle() {
         !matches!(outcome, WgOutcome::Error(_)),
         "tunnel with keepalive should not error on update_timers: {outcome:?}"
     );
+}
+
+/// A deterministic entropy source with a new seed for each call.
+fn test_entropy() -> foundation_context::env::SeededEntropy {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    foundation_context::env::SeededEntropy::new(NEXT.fetch_add(1, Ordering::Relaxed))
 }

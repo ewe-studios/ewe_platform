@@ -5,6 +5,9 @@ use std::io::Write;
 use age::secrecy::SecretString;
 use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
+use foundation_compact::rng::{ChaCha12Rng, SeedableRng};
+use foundation_context::env::EntropySource;
+use ssh_key::private::{Ed25519Keypair, KeypairData, RsaKeypair};
 use ssh_key::{Algorithm, LineEnding, PrivateKey};
 
 use crate::core::error::{AppError, AppResult};
@@ -18,20 +21,39 @@ pub struct GeneratedKey {
 
 /// Generate an Ed25519 (default) or RSA key pair with an OpenSSH comment.
 ///
+/// The key generator draws its seed from `entropy`.
+///
 /// # Errors
 ///
 /// Returns an error if the operation fails.
-pub fn generate(key_type: &str, comment: &str) -> AppResult<GeneratedKey> {
+pub fn generate(
+    key_type: &str,
+    comment: &str,
+    entropy: &dyn EntropySource,
+) -> AppResult<GeneratedKey> {
     let (algo, canonical) = match key_type {
         "rsa" | "rsa4096" => (Algorithm::Rsa { hash: None }, "rsa4096"),
         "ed25519" | "" => (Algorithm::Ed25519, "ed25519"),
         other => return Err(AppError::BadRequest(format!("unsupported key_type: {other}")).into()),
     };
-    let mut key = PrivateKey::random(
-        &mut ssh_key::rand_core::UnwrapErr(ssh_key::getrandom::SysRng),
-        algo,
-    )
-    .map_err(|e| AppError::Internal(format!("ssh key generation failed: {e}")))?;
+    let mut seed = [0u8; 32];
+    entropy
+        .fill(&mut seed)
+        .map_err(|e| AppError::Internal(format!("entropy source unavailable: {e}")))?;
+    let mut rng = ChaCha12Rng::from_seed(seed);
+    let key_data = match algo {
+        Algorithm::Ed25519 => KeypairData::from(Ed25519Keypair::from_seed(&seed)),
+        Algorithm::Rsa { .. } => {
+            let keypair = RsaKeypair::random(&mut rng, 4096)
+                .map_err(|e| AppError::Internal(format!("ssh key generation failed: {e}")))?;
+            KeypairData::from(keypair)
+        }
+        _ => {
+            return Err(AppError::BadRequest(format!("unsupported key_type: {canonical}")).into());
+        }
+    };
+    let mut key = PrivateKey::new(key_data, "")
+        .map_err(|e| AppError::Internal(format!("ssh key generation failed: {e}")))?;
     if !comment.is_empty() {
         key.set_comment(comment);
     }

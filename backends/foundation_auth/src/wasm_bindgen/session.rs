@@ -19,6 +19,7 @@ use sha2::{Digest, Sha256};
 
 use crate::shared::clock::now_seconds;
 use crate::shared::credential_store::CredentialStore;
+use foundation_context::env::IdSource as _;
 use foundation_context::Ctx;
 
 const COOKIE_NAME: &str = "session";
@@ -53,7 +54,13 @@ impl<S: CredentialStore> WasmSessionManager<S> {
 
     /// Create a session and return the signed token.
     pub async fn create_session(&self, user_id: &str) -> Result<String, String> {
-        let id = uuid::Uuid::new_v4().to_string();
+        let id = self
+            .ctx
+            .require_env()
+            .map_err(|e| e.to_string())?
+            .ids()
+            .next_id()
+            .to_string();
         let exp = now_seconds(&self.ctx) + DEFAULT_SESSION_DURATION_SECS;
 
         let payload = SessionPayload {

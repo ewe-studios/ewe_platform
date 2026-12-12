@@ -117,7 +117,9 @@ fn config() -> IdpConfig {
 }
 
 fn test_clock() -> Ctx {
-    Ctx::fixed(Arc::new(MonotonicClock::new()))
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
+    ctx
 }
 
 fn memory_storage(ctx: Ctx) -> Arc<HandlerStorage<MemoryStorage>> {

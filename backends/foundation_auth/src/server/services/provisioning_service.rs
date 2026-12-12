@@ -14,6 +14,8 @@
 
 use std::sync::Arc;
 
+use foundation_context::env::IdSource as _;
+use foundation_context::Ctx;
 use foundation_db::{AsyncQueryStream, DataValue, QueryStore, SqlRow, StorageResult};
 use futures_lite::StreamExt;
 
@@ -45,6 +47,8 @@ pub enum ProvisioningError {
     },
     /// The upstream provider is not trusted for auto-linking.
     UnsupportedProvider(String),
+    /// The effect environment is missing or an ID source failed.
+    Env(String),
 }
 
 impl core::fmt::Display for ProvisioningError {
@@ -72,6 +76,7 @@ impl core::fmt::Display for ProvisioningError {
                 )
             }
             Self::UnsupportedProvider(s) => write!(f, "unsupported provider: {s}"),
+            Self::Env(s) => write!(f, "effect environment error: {s}"),
         }
     }
 }
@@ -123,15 +128,18 @@ pub struct ProvisioningService<QS: QueryStore + ?Sized + 'static> {
     /// Whether trusted providers with verified email claims can auto-link
     /// to existing local users by email.
     auto_link_by_email: bool,
+    /// The context that supplies new IDs.
+    ctx: Ctx,
 }
 
 impl<QS: QueryStore + ?Sized + 'static> ProvisioningService<QS> {
     /// Create a new provisioning service.
     #[must_use]
-    pub fn new(query_store: Arc<QS>) -> Self {
+    pub fn new(query_store: Arc<QS>, ctx: Ctx) -> Self {
         Self {
             query_store,
             auto_link_by_email: true,
+            ctx,
         }
     }
 
@@ -236,12 +244,19 @@ impl<QS: QueryStore + ?Sized + 'static> ProvisioningService<QS> {
         upstream_sub: &str,
         user_id: &str,
     ) -> Result<(), ProvisioningError> {
+        let link_id = self
+            .ctx
+            .require_env()
+            .map_err(|e| ProvisioningError::Env(e.to_string()))?
+            .ids()
+            .next_id()
+            .to_string();
         self.query_store
             .execute(
                 "INSERT OR IGNORE INTO user_provider_links \
                  (id, provider_id, upstream_subject, user_id) VALUES (?, ?, ?, ?)",
                 &[
-                    DataValue::Text(uuid::Uuid::new_v4().to_string()),
+                    DataValue::Text(link_id),
                     DataValue::Text(provider.id.clone()),
                     DataValue::Text(upstream_sub.to_string()),
                     DataValue::Text(user_id.to_string()),
@@ -253,7 +268,13 @@ impl<QS: QueryStore + ?Sized + 'static> ProvisioningService<QS> {
     }
 
     async fn create_user(&self, profile: &UpstreamProfile) -> Result<String, ProvisioningError> {
-        let user_id = uuid::Uuid::new_v4().to_string();
+        let user_id = self
+            .ctx
+            .require_env()
+            .map_err(|e| ProvisioningError::Env(e.to_string()))?
+            .ids()
+            .next_id()
+            .to_string();
         let email = profile.email.clone().unwrap_or_default();
         let name = profile.name.clone().unwrap_or_default();
         let email_verified = i64::from(profile.email_verified);

@@ -11,7 +11,7 @@ use super::common::test_ctx;
 fn sealer(env: &foundation_core::env::Env, master: u8) -> EnvelopeSealer {
     EnvelopeSealer::new(
         "kms-test",
-        Arc::new(FakeKms::new("kms-test", [master; 32])),
+        Arc::new(FakeKms::new("kms-test", [master; 32], env.entropy())),
         env.clone(),
     )
 }

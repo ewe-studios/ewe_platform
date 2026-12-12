@@ -593,13 +593,15 @@ fn acme_cert_manager_provisions_a_usable_cert() {
     let (directory, shutdown, _state) = start_mock_acme();
     std::thread::sleep(Duration::from_millis(200));
 
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
     let manager = AcmeCertManager::new(
         vec!["test.local".to_string()],
         "admin@test.local",
         directory,
         test_client(),
         noop_dns_setter(),
-        foundation_context::Ctx::host(),
+        ctx,
     );
 
     let pair = manager

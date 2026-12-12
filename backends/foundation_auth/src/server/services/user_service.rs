@@ -1,9 +1,11 @@
 //! User management service with Argon2id password hashing.
 
 use argon2::{
-    password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
+    password_hash::{PasswordHash, PasswordHasher, PasswordVerifier, SaltString},
     Argon2,
 };
+use foundation_context::env::EntropySource as _;
+use foundation_context::Ctx;
 
 #[derive(Debug)]
 pub enum UserServiceError {
@@ -24,13 +26,21 @@ impl core::fmt::Display for UserServiceError {
 
 impl std::error::Error for UserServiceError {}
 
-/// Hash password.
+/// Hash password with a salt from the entropy source of `ctx`.
 ///
 /// # Errors
 ///
 /// Returns [`UserServiceError`] if the operation fails.
-pub fn hash_password(password: &str) -> Result<String, UserServiceError> {
-    let salt = SaltString::generate(&mut OsRng);
+pub fn hash_password(password: &str, ctx: &Ctx) -> Result<String, UserServiceError> {
+    let env = ctx
+        .require_env()
+        .map_err(|e| UserServiceError::PasswordHash(e.to_string()))?;
+    let mut salt_bytes = [0u8; 16];
+    env.entropy()
+        .fill(&mut salt_bytes)
+        .map_err(|e| UserServiceError::PasswordHash(e.to_string()))?;
+    let salt = SaltString::encode_b64(&salt_bytes)
+        .map_err(|e| UserServiceError::PasswordHash(e.to_string()))?;
     let argon2 = Argon2::new(
         argon2::Algorithm::Argon2id,
         argon2::Version::V0x13,

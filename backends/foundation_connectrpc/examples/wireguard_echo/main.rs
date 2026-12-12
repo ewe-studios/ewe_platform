@@ -25,7 +25,7 @@ use foundation_wireguard::native::WgNode;
 use foundation_wireguard::{SeedBits, WgConfig, WgSeed};
 
 fn main() {
-    let seed = WgSeed::generate(SeedBits::Bits256).expect("random seed");
+    let seed = WgSeed::generate(SeedBits::Bits256, &test_entropy()).expect("random seed");
     let net = seed.derive_network_id();
 
     // ── Two nodes, one mesh ──────────────────────────────────────────
@@ -108,4 +108,11 @@ fn main() {
     t_b.join().expect("B thread");
     a.shutdown();
     b.shutdown();
+}
+
+/// A deterministic entropy source with a new seed for each call.
+fn test_entropy() -> foundation_context::env::SeededEntropy {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    foundation_context::env::SeededEntropy::new(NEXT.fetch_add(1, Ordering::Relaxed))
 }

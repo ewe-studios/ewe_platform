@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
-use foundation_compact::rng::Rng;
+use foundation_context::env::{EntropySource, IdSource as _};
 use foundation_context::Ctx;
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +27,7 @@ pub enum TokenServiceError {
     SigningFailed(String),
     Storage(String),
     InvalidToken,
+    Env(String),
 }
 
 impl core::fmt::Display for TokenServiceError {
@@ -35,6 +36,7 @@ impl core::fmt::Display for TokenServiceError {
             Self::SigningFailed(s) => write!(f, "Token signing failed: {s}"),
             Self::Storage(s) => write!(f, "Storage error: {s}"),
             Self::InvalidToken => write!(f, "Invalid token"),
+            Self::Env(s) => write!(f, "Effect environment error: {s}"),
         }
     }
 }
@@ -67,7 +69,11 @@ impl TokenService {
         let now = now_seconds(&self.ctx);
         let expires_in = self.config.access_token_ttl.as_secs();
         let exp = now.saturating_add(i64::try_from(expires_in).unwrap_or(i64::MAX));
-        let jti = uuid::Uuid::new_v4().to_string();
+        let env = self
+            .ctx
+            .require_env()
+            .map_err(|e| TokenServiceError::Env(e.to_string()))?;
+        let jti = env.ids().next_id().to_string();
 
         let access_claims = serde_json::json!({
             "iss": self.config.issuer_url,
@@ -109,7 +115,7 @@ impl TokenService {
             .sign_claims(&id_claims, &self.ctx)
             .map_err(|e| TokenServiceError::SigningFailed(e.to_string()))?;
 
-        let refresh_token = generate_refresh_token();
+        let refresh_token = generate_refresh_token(env.entropy().as_ref())?;
 
         Ok(TokenPair {
             access_token,
@@ -133,7 +139,11 @@ impl TokenService {
         let now = now_seconds(&self.ctx);
         let expires_in = self.config.access_token_ttl.as_secs();
         let exp = now.saturating_add(i64::try_from(expires_in).unwrap_or(i64::MAX));
-        let jti = uuid::Uuid::new_v4().to_string();
+        let env = self
+            .ctx
+            .require_env()
+            .map_err(|e| TokenServiceError::Env(e.to_string()))?;
+        let jti = env.ids().next_id().to_string();
 
         let claims = serde_json::json!({
             "iss": self.config.issuer_url,
@@ -252,8 +262,10 @@ impl TokenService {
     }
 }
 
-fn generate_refresh_token() -> String {
+fn generate_refresh_token(entropy: &dyn EntropySource) -> Result<String, TokenServiceError> {
     let mut bytes = [0u8; 64];
-    foundation_compact::rng::rng().fill_bytes(&mut bytes);
-    URL_SAFE_NO_PAD.encode(bytes)
+    entropy
+        .fill(&mut bytes)
+        .map_err(|e| TokenServiceError::Env(e.to_string()))?;
+    Ok(URL_SAFE_NO_PAD.encode(bytes))
 }

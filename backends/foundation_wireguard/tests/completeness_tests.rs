@@ -17,7 +17,7 @@ fn test_ctx() -> Ctx {
 }
 
 fn fresh_seed() -> (WgSeed, NetworkId) {
-    let seed = WgSeed::generate(SeedBits::Bits256).expect("generate seed");
+    let seed = WgSeed::generate(SeedBits::Bits256, &test_entropy()).expect("generate seed");
     let net = seed.derive_network_id();
     (seed, net)
 }
@@ -204,4 +204,11 @@ fn macro_produces_valid_config() {
         .expect("join");
     assert!(handle.is_relay(), "macro-built config boots with relay");
     handle.shutdown();
+}
+
+/// A deterministic entropy source with a new seed for each call.
+fn test_entropy() -> foundation_context::env::SeededEntropy {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    foundation_context::env::SeededEntropy::new(NEXT.fetch_add(1, Ordering::Relaxed))
 }
