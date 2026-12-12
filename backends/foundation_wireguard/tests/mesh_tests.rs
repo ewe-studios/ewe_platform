@@ -4,7 +4,7 @@
 //! joiner is discovered by gossip (not static config) and reaches existing peers, and the
 //! mesh survives the seed's death while a fresh node still joins from a survivor
 //! (success criteria 2 & 3).
-#![cfg(not(target_family = "wasm"))]
+#![cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 
 use std::io::ErrorKind;
 use std::net::IpAddr;

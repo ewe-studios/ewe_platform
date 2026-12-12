@@ -1466,3 +1466,13 @@ Select the verification from the preset form. A Worker preset keeps the address,
 keeps the probe.
 The live test on master `3f39418f3` passed both deployments and removed every resource.
 [Evidence comment](https://github.com/ewe-studios/ewe_platform/issues/1939#issuecomment-7648888118)
+
+### Release producer for the version 6 preset set
+
+The Worker preset needs a prepared Wrangler upload, not a source directory.
+Wrangler writes the multipart artifact. The release packages that artifact as one gzip tar member.
+A preset Wrangler configuration without a container binding lets the dry run finish without Docker.
+The release kernels are the only kernel source. The producer supplies the agent disks.
+Check a digest-pinned image at manifest construction. A later catalog check is too late
+for a clear producer error.
+A missing Worker archive needs its own message. A generic checksum error hides the missing step.
