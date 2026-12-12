@@ -1,5 +1,8 @@
 # Cargo storage on this Mac
 
+The working copy is `~/Dev/ewe_platform` on the internal solid-state disk (SSD).
+`/Volumes/MacMaster/Dev/ewe_platform` is a read-only backup; do not edit it or build in it.
+
 ## Layout
 
 | Data | Location | Disk |
