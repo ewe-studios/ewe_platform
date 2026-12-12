@@ -14,6 +14,7 @@ use foundation_deployment_cloudflare::generated::workers::{
     GenerateImageRegistryCredentialsArgs,
 };
 use foundation_deployment_docker::client::DockerClient;
+use foundation_deployment_docker::error::DockerError;
 use foundation_deployment_docker::generated::auth::AuthConfig;
 use foundation_netio::{DynNetClient, PreparedRequestBuilder};
 
@@ -391,12 +392,10 @@ impl ImageBuilder for DockerImagePublisher {
             self.engine
                 .image_push(repository, Some(label), Some(auth.expose()))
                 .await
-                .map_err(|_| publication_failure(&tag, "Docker Engine could not start the push"))?
+                .map_err(|error| push_failure(&tag, "starting the Docker push", error))?
                 .finish()
                 .await
-                .map_err(|_| {
-                    publication_failure(&tag, "Docker Engine or the registry refused the push")
-                })
+                .map_err(|error| push_failure(&tag, "reading Docker push progress", error))
         })
     }
 }
@@ -448,6 +447,77 @@ impl DockerImagePublisher {
 fn split_tag(tag: &str) -> Result<(&str, &str), DeployError> {
     tag.rsplit_once(':')
         .ok_or_else(|| publication_failure(tag, "registry tag is missing"))
+}
+
+fn push_failure(image: &str, stage: &str, error: DockerError) -> DeployError {
+    // Docker details can contain signed registry URLs. Report only known categories.
+    let category = match error {
+        DockerError::PushFailed(details) => registry_failure(&details).to_owned(),
+        DockerError::Transport(details) => {
+            let details = details.to_ascii_lowercase();
+            if transfer_timed_out(&details) {
+                "Docker transport timed out (retryable)"
+            } else if transfer_interrupted(&details) {
+                "Docker transport was interrupted (retryable)"
+            } else {
+                "Docker transport failed"
+            }
+            .to_owned()
+        }
+        DockerError::Api { status, .. } => {
+            let retryable = matches!(status, 408 | 429 | 500..=599);
+            let suffix = if retryable { " (retryable)" } else { "" };
+            format!("Docker Engine returned HTTP {status}{suffix}")
+        }
+        DockerError::JsonParse(_) => "Docker Engine sent invalid push progress".to_owned(),
+        DockerError::Unavailable(_) => "Docker Engine is unavailable".to_owned(),
+        DockerError::UnsupportedApiVersion { .. } => {
+            "Docker Engine does not support the client API version".to_owned()
+        }
+        _ => "Docker Engine rejected the push".to_owned(),
+    };
+    publication_failure(image, &format!("{category} while {stage}"))
+}
+
+fn registry_failure(details: &str) -> &'static str {
+    let details = details.to_ascii_lowercase();
+    let layer_commit = details.contains("commit layer")
+        || details.contains("committing layer")
+        || (details.contains("put ") && details.contains("/blobs/uploads/"));
+    if transfer_timed_out(&details) {
+        if layer_commit {
+            "the registry layer commit timed out (retryable)"
+        } else {
+            "the registry upload timed out (retryable)"
+        }
+    } else if transfer_interrupted(&details) {
+        if layer_commit {
+            "the registry layer commit was interrupted (retryable)"
+        } else {
+            "the registry upload was interrupted (retryable)"
+        }
+    } else if layer_commit {
+        "the registry refused the layer commit"
+    } else {
+        "the registry refused the push"
+    }
+}
+
+fn transfer_timed_out(details: &str) -> bool {
+    [
+        "deadline exceeded",
+        "timed out",
+        "i/o timeout",
+        "timeout awaiting",
+    ]
+    .iter()
+    .any(|marker| details.contains(marker))
+}
+
+fn transfer_interrupted(details: &str) -> bool {
+    ["connection reset", "unexpected eof", "broken pipe"]
+        .iter()
+        .any(|marker| details.contains(marker))
 }
 
 fn publication_failure(image: &str, step: &str) -> DeployError {

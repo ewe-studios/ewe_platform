@@ -2247,3 +2247,11 @@ See [issue #2076](https://github.com/ewe-studios/ewe_platform/issues/2076).
 The eight release tool integration tests pass on macOS.
 The tests verify the complete version 6 inventory and reject missing inputs.
 The attachment test rejects a version 3 catalog before any draft write.
+
+
+### Report the Docker push failure stage
+
+A local Docker fixture sends a successful layer progress item and then a layer commit timeout.
+The deployment publisher reports the timeout as retryable without displaying the signed upload address.
+All seven native preset-engine tests pass on Apple Silicon.
+[Registry push issue](https://github.com/ewe-studios/ewe_platform/issues/1937)
