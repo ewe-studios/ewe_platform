@@ -502,7 +502,41 @@ The issue 1968 test build hit the target volume failure.
 The volume returned `SIGBUS` and input/output errors, then `/Volumes/Outside` and `/dev/disk4s1` disappeared.
 Run the non-GUI tests after the owner reconnects the volume or reboots.
 
-## 37. Named forms span the shared hosts
+## Test capabilities belong with the platform implementation
+
+The Hello drivers held generic process, browser, device, and server control.
+The shared libraries now own that control.
+The test files keep only the fixture inputs and the scenario steps.
+The remote fixture and the prepared-target cache moved to the shared test infrastructure.
+The desktop fixture now uses the canonical Apple observer sources.
+The canonical sources keep the Hello capture, identity, and error behavior.
+The desktop input steps depend on the observer change in the concurrent inspection branch.
+A separate Cargo home keeps the build lock separate from the shared cache.
+The worktree target keeps the build output with the branch.
+The external volume is the build bottleneck.
+
+## 37. The Linux inspection takes its clock from the context
+
+The Linux window inspection poll read `Instant::now()` at three points.
+The time-source guard rejected the direct reads.
+An allowlist entry hid them, but the rule says a host entry builds the context.
+The poll now takes a `foundation_context::Ctx`.
+It reads `ctx.clock().now()` for the deadline and the poll interval.
+It waits with `foundation_context::timer::sleep_until(deadline, ctx)`.
+The desktop test host builds the real context with `Ctx::host()`.
+It calls `ctx.assert_minimum()` at the boundary.
+The real window poll stays a host boundary.
+A test can pass a context with a simulated clock to the observer.
+The allowlist entry is gone.
+The guard reports 17 direct reads in 10 files, 0 violations, and no stale entry.
+The observer test and the seven desktop Hello cases pass on X11 and Wayland on Dark Tower.
+The macOS observer test did not run. The shared macOS volume stalled on input and output.
+The macOS build compiled `foundation_gpui` and `foundation_ui_native` with the change.
+The environment then terminated the build before it linked and ran the test.
+Peer Cargo processes held the package-cache lock, and large recursive `du` and `rg` scans kept the volume busy.
+Do not scan the whole worktree on the shared volume while a Cargo build runs.
+
+## 38. Named forms span the shared hosts
 
 The web, iOS, and Android hosts already routed a submit button to one sibling text field.
 The rule required a bottom sheet ancestor.
@@ -525,9 +559,9 @@ The current session is locked, so the observer finds no onscreen window.
 The iPhone and Android cases need the `mobile-greeting-acceptance` feature and their real devices.
 The Windows and Linux desktop cases need the Dark Tower hosts.
 The scenario parity check accepts one scenario with a test for each host.
-Set `EWE_ACCEPTANCE_HOSTS` to the host modules that a machine can run.
+The parity check requires every mapped host. A filtered run is not evidence.
 
-## 38. The web greeting exposed serializer and edit races
+## 39. The web greeting exposed serializer and edit races
 
 The HTML serializer escaped `&`, `<` and `>` in every text node.
 An inline script with `=>` became `=&gt;`.
@@ -547,7 +581,7 @@ The current session is locked.
 The window observer reports no matching onscreen window.
 Run the desktop case after the owner unlocks the session or on the Dark Tower hosts.
 
-## 39. The Linux desktop needs explicit frame, layout, and value support
+## 40. The Linux desktop needs explicit frame, layout, and value support
 
 The greeting desktop action failed with a bad frame identifier.
 The fixture action route writes one little-endian length, then the frame.
@@ -578,24 +612,3 @@ The observer now attaches its thread input, activates the window, and focuses th
 It types virtual-key events so GPUI builds a keystroke and reports the edit.
 The value wait and the border sample then pass on Windows.
 The Windows four-case run finished in 8.49 seconds.
-
-## 40. The Linux inspection takes its clock from the context
-
-The Linux window inspection poll read `Instant::now()` at three points.
-The time-source guard rejected the direct reads.
-An allowlist entry hid them, but the rule says a host entry builds the context.
-The poll now takes a `foundation_context::Ctx`.
-It reads `ctx.clock().now()` for the deadline and the poll interval.
-It waits with `foundation_context::timer::sleep_until(deadline, ctx)`.
-The desktop test host builds the real context with `Ctx::host()`.
-It calls `ctx.assert_minimum()` at the boundary.
-The real window poll stays a host boundary.
-A test can pass a context with a simulated clock to the observer.
-The allowlist entry is gone.
-The guard reports 17 direct reads in 10 files, 0 violations, and no stale entry.
-The observer test and the seven desktop Hello cases pass on X11 and Wayland on Dark Tower.
-The macOS observer test did not run. The shared macOS volume stalled on input and output.
-The macOS build compiled `foundation_gpui` and `foundation_ui_native` with the change.
-The environment then terminated the build before it linked and ran the test.
-Peer Cargo processes held the package-cache lock, and large recursive `du` and `rg` scans kept the volume busy.
-Do not scan the whole worktree on the shared volume while a Cargo build runs.

@@ -1,7 +1,6 @@
 //! Observe the shared view through the production runtime in Chromium.
 
 use super::{
-    server_driver::{IndexRepresentation, RemoteApplication},
     shared::{
         self,
         application::{hello_theme, IndexView},
@@ -13,7 +12,10 @@ use std::{panic::AssertUnwindSafe, time::Duration};
 
 use foundation_browser::{BrowserDriver, BrowserError, LaunchConfig, Page};
 use foundation_context::Ctx;
-use foundation_ui_native::test_infrastructure::ServerStub;
+use foundation_ui_native::test_infrastructure::{
+    IndexRepresentation, RemoteApplication, ServerStub,
+};
+use foundation_wasm_jsruntime::{DirectoryData, Embedded};
 use futures_util::FutureExt;
 
 #[derive(Default)]
@@ -63,13 +65,11 @@ impl HelloProtocol for BrowserHelloDriver {
 }
 
 async fn register_assets_with_runtime(server: &ServerStub, runtime: &str) {
-    let source: &[u8] = if runtime == "bundle.js" {
-        include_bytes!("../../../../../../foundation_wasm_ui/runtimes/bundle.js")
-    } else {
-        include_bytes!("../../../../../../foundation_wasm_ui/runtimes/bundle.tools.js")
-    };
+    let source = Embedded
+        .read_utf8_for(runtime)
+        .unwrap_or_else(|| panic!("the embedded runtime has no {runtime}"));
     server
-        .register_asset(runtime, "text/javascript", source.to_vec())
+        .register_asset(runtime, "text/javascript", source)
         .expect("register the browser runtime");
     server
         .register_asset(
@@ -162,6 +162,8 @@ impl BrowserSession {
 impl PrepareHello for RemoteBrowserDriver {}
 
 impl RemoteApplication for RemoteBrowserDriver {
+    type Index = IndexView;
+
     async fn configure(server: &ServerStub, index: IndexView) -> IndexRepresentation {
         shared::register_index(server, index, false);
         register_assets_with_runtime(server, "bundle.tools.js").await;

@@ -39,6 +39,288 @@ pub struct NamedObservation {
     /// Visible text from the same report as the named elements.
     pub visible_text: Vec<String>,
 }
+
+/// Return the device path for one package accessibility report.
+#[must_use]
+pub fn report_path(package: &str) -> String {
+    format!("/data/local/tmp/{package}.xml")
+}
+
+/// A staged Android fixture source tree in a temporary directory.
+pub struct StagedFixture {
+    root: tempfile::TempDir,
+    suffix: String,
+}
+
+impl StagedFixture {
+    /// Write fixture files below a new temporary directory.
+    ///
+    /// `files` holds paths relative to the fixture root. The random part of the
+    /// directory name supplies the package suffix.
+    ///
+    /// # Errors
+    /// Returns a directory, name, or file write error.
+    pub fn stage(prefix: &str, runs: &Path, files: &[(&str, &[u8])]) -> Result<Self, TaskError> {
+        fs::create_dir_all(runs).map_err(TaskError::operation)?;
+        let root = tempfile::Builder::new()
+            .prefix(prefix)
+            .tempdir_in(runs)
+            .map_err(TaskError::operation)?;
+        let name = root
+            .path()
+            .file_name()
+            .and_then(std::ffi::OsStr::to_str)
+            .and_then(|name| name.strip_prefix(prefix))
+            .ok_or_else(|| TaskError::operation("Read the temporary fixture identifier"))?;
+        let suffix = format!(".test{}", name.to_ascii_lowercase());
+        for (relative, bytes) in files {
+            let path = root.path().join(relative);
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent).map_err(TaskError::operation)?;
+            }
+            fs::write(path, bytes).map_err(TaskError::operation)?;
+        }
+        Ok(Self { root, suffix })
+    }
+
+    /// Return the fixture root.
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        self.root.path()
+    }
+
+    /// Return the package suffix for this fixture.
+    #[must_use]
+    pub fn suffix(&self) -> &str {
+        &self.suffix
+    }
+}
+
+/// Build the staged Android fixture with Gradle.
+///
+/// # Errors
+/// Returns a Gradle failure or a missing output package.
+pub async fn build_apk(
+    ctx: &TaskContext,
+    root: &Path,
+    suffix: &str,
+    relative_output: &Path,
+) -> Result<PathBuf, TaskError> {
+    ctx.exec(
+        ProcessCommand::new("gradle")
+            .current_dir(root)
+            .arg("--console=plain")
+            .arg(format!("-PeweFixtureSuffix={suffix}"))
+            .arg("assembleDebug"),
+    )
+    .await?;
+    let apk = root.join(relative_output);
+    if !apk.is_file() {
+        return Err(TaskError::operation(format!(
+            "Gradle did not write the package at {}",
+            apk.display()
+        )));
+    }
+    Ok(apk)
+}
+
+/// An installed Android application with an optional loopback forwarding rule.
+pub struct ApplicationSession {
+    ctx: TaskContext,
+    adb: ProcessCommand,
+    package: String,
+    report: String,
+    timeout: Duration,
+    interval: Duration,
+    installed: InstalledPackage,
+    reverse: Option<ReverseForward>,
+}
+
+impl ApplicationSession {
+    /// Install the package and open an optional loopback forwarding rule.
+    ///
+    /// # Errors
+    /// Returns invalid polling settings, installation, or forwarding errors.
+    pub async fn open(
+        ctx: &TaskContext,
+        adb: ProcessCommand,
+        options: &super::Options,
+        apk: impl Into<PathBuf>,
+        package: impl Into<String>,
+        endpoint: Option<&str>,
+    ) -> Result<Self, TaskError> {
+        let (timeout, interval) = timing(options)?;
+        let package = package.into();
+        let installed = InstalledPackage::open(ctx, adb.clone(), apk, package.clone()).await?;
+        let reverse = match endpoint {
+            Some(endpoint) => match ReverseForward::open(ctx, adb.clone(), endpoint).await {
+                Ok(reverse) => Some(reverse),
+                Err(error) => {
+                    return match installed.close().await {
+                        Ok(()) => Err(error),
+                        Err(cleanup) => Err(TaskError::Cleanup {
+                            source: Box::new(error),
+                            cleanup: Box::new(cleanup),
+                        }),
+                    };
+                }
+            },
+            None => None,
+        };
+        Ok(Self {
+            ctx: ctx.clone(),
+            adb,
+            report: report_path(&package),
+            package,
+            timeout,
+            interval,
+            installed,
+            reverse,
+        })
+    }
+
+    /// Return the installed package name.
+    #[must_use]
+    pub fn package(&self) -> &str {
+        &self.package
+    }
+
+    /// Return the device path for the accessibility report.
+    #[must_use]
+    pub fn report(&self) -> &str {
+        &self.report
+    }
+
+    /// Return the screen observer for this application.
+    #[must_use]
+    pub fn screen(&self) -> Screen<'_> {
+        Screen {
+            ctx: &self.ctx,
+            adb: self.adb.clone(),
+            package: &self.package,
+            timeout: self.timeout,
+            interval: self.interval,
+        }
+    }
+
+    /// Launch the standard application entry point, then keep the session.
+    ///
+    /// The session closes if the launch fails.
+    ///
+    /// # Errors
+    /// Returns the launch or cleanup error.
+    pub async fn launch_launcher(self, extras: &[(&str, &str)]) -> Result<Self, TaskError> {
+        let result = self.screen().launch_launcher(extras).await;
+        match result {
+            Ok(()) => Ok(self),
+            Err(error) => Err(self.fail(error).await),
+        }
+    }
+
+    /// Launch one activity, then keep the session.
+    ///
+    /// The session closes if the launch fails.
+    ///
+    /// # Errors
+    /// Returns the launch or cleanup error.
+    pub async fn launch_component(
+        self,
+        component: &str,
+        extras: &[(&str, &str)],
+    ) -> Result<Self, TaskError> {
+        let result = self.screen().launch_component(component, extras).await;
+        match result {
+            Ok(()) => Ok(self),
+            Err(error) => Err(self.fail(error).await),
+        }
+    }
+
+    /// Wait for named elements in one accessibility report.
+    ///
+    /// # Errors
+    /// Returns device command, report, timeout, or cleanup errors.
+    pub async fn observe_named(
+        &self,
+        names: &[&str],
+        changed: Option<(&str, &str)>,
+    ) -> Result<NamedObservation, TaskError> {
+        self.screen()
+            .observe_named(&self.report, names, changed)
+            .await
+    }
+
+    /// Save a selected-device screenshot as a Portable Network Graphics file.
+    ///
+    /// # Errors
+    /// Returns capture, directory, or file errors.
+    pub async fn screenshot_to(&self, path: impl Into<PathBuf>) -> Result<(), TaskError> {
+        self.screen().screenshot_to(path).await
+    }
+
+    /// Finish work against the open session, then always close it.
+    ///
+    /// The caller computes the work result while the session is open.
+    ///
+    /// # Errors
+    /// Returns the work error and any cleanup error.
+    pub async fn complete<T>(self, result: Result<T, TaskError>) -> Result<T, TaskError> {
+        combine(result, self.close().await)
+    }
+
+    /// Remove the package and the forwarding rule.
+    ///
+    /// # Errors
+    /// Returns the device cleanup error.
+    pub async fn close(self) -> TaskResult {
+        match self.reverse {
+            Some(reverse) => cleanup(reverse.close().await, self.installed.close().await),
+            None => self.installed.close().await,
+        }
+    }
+
+    async fn fail(self, error: TaskError) -> TaskError {
+        match self.close().await {
+            Ok(()) => error,
+            Err(cleanup) => TaskError::Cleanup {
+                source: Box::new(error),
+                cleanup: Box::new(cleanup),
+            },
+        }
+    }
+}
+
+fn combine<T>(result: Result<T, TaskError>, cleanup: TaskResult) -> Result<T, TaskError> {
+    match (result, cleanup) {
+        (Err(error), Err(cleanup)) => Err(TaskError::Cleanup {
+            source: Box::new(error),
+            cleanup: Box::new(cleanup),
+        }),
+        (Err(error), _) => Err(error),
+        (Ok(_), Err(error)) => Err(error),
+        (Ok(value), Ok(())) => Ok(value),
+    }
+}
+
+fn timing(options: &super::Options) -> Result<(Duration, Duration), TaskError> {
+    let setting = |key, default| {
+        options
+            .get(key)
+            .map(|value| {
+                value
+                    .to_str()
+                    .ok_or_else(|| TaskError::operation("Invalid device setting"))?
+                    .parse::<u64>()
+                    .map_err(TaskError::operation)
+            })
+            .transpose()
+            .map(|value| value.unwrap_or(default))
+    };
+    Ok((
+        Duration::from_secs(setting("EWE_ANDROID_VIEW_TIMEOUT", 60)?),
+        Duration::from_millis(setting("EWE_ANDROID_VIEW_POLL_MS", 500)?),
+    ))
+}
+
 #[cfg(all(
     feature = "android-device-host",
     any(target_os = "linux", target_os = "macos", target_os = "windows")
@@ -315,25 +597,13 @@ impl<'a, Device: ScreenDevice> Screen<'a, Device> {
         package: &'a str,
         options: &super::Options,
     ) -> Result<Self, TaskError> {
-        let setting = |key, default| {
-            options
-                .get(key)
-                .map(|value| {
-                    value
-                        .to_str()
-                        .ok_or_else(|| TaskError::operation("Invalid device setting"))?
-                        .parse::<u64>()
-                        .map_err(TaskError::operation)
-                })
-                .transpose()
-                .map(|value| value.unwrap_or(default))
-        };
+        let (timeout, interval) = timing(options)?;
         Ok(Self {
             ctx,
             adb,
             package,
-            timeout: Duration::from_secs(setting("EWE_ANDROID_VIEW_TIMEOUT", 60)?),
-            interval: Duration::from_millis(setting("EWE_ANDROID_VIEW_POLL_MS", 500)?),
+            timeout,
+            interval,
         })
     }
 

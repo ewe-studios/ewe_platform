@@ -177,8 +177,8 @@ impl RemoteProxy {
     /// Build the wrapper HTML page with floating nav, scheme interceptor,
     /// and a sandboxed iframe containing the remote content.
     fn wrap_remote(path: &str, _remote_url: &str, body: &[u8], _content_type: &str) -> String {
-        let interceptor = foundation_wasm_ui::embedded::PLATFORM_SCHEME_INTERCEPTOR_JS;
-        let floating_nav = foundation_wasm_ui::embedded::FLOATING_NAV_JS;
+        let interceptor = foundation_wasm_jsruntime::PLATFORM_SCHEME_INTERCEPTOR_JS;
+        let floating_nav = foundation_wasm_jsruntime::FLOATING_NAV_JS;
 
         // Single-pass srcdoc-safe escape: encode only the characters that
         // would break the attribute value.

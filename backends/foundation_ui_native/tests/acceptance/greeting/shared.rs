@@ -5,6 +5,7 @@ use std::sync::Arc;
 use foundation_netio::shared::http::{SimpleMethod, SimpleResponse};
 use foundation_ui_http::MediaHtmlRoute;
 use foundation_ui_native::test_infrastructure::{ServerStub, APP_ASSET_PREFIX};
+use foundation_wasm_jsruntime::{DirectoryData, Embedded};
 
 #[path = "app/application.rs"]
 pub(crate) mod application;
@@ -51,13 +52,11 @@ pub(crate) fn register_index(server: &ServerStub, runtime: &'static str) {
 }
 
 pub(crate) async fn register_assets(server: &ServerStub, runtime: &str) {
-    let source: &[u8] = if runtime == "bundle.js" {
-        include_bytes!("../../../../foundation_wasm_ui/runtimes/bundle.js")
-    } else {
-        include_bytes!("../../../../foundation_wasm_ui/runtimes/bundle.tools.js")
-    };
+    let source = Embedded
+        .read_utf8_for(runtime)
+        .unwrap_or_else(|| panic!("the embedded runtime has no {runtime}"));
     server
-        .register_asset(runtime, "text/javascript", source.to_vec())
+        .register_asset(runtime, "text/javascript", source)
         .expect("register the browser runtime");
     server
         .register_asset(

@@ -12,21 +12,25 @@ use std::{
 };
 
 use super::{
-    prepared_mobile,
-    server_driver::{IndexRepresentation, RemoteApplication},
     shared::{self, application::IndexView},
     HelloObservation, HelloProtocol, PreparationError, PrepareHello, RemoteObservation,
 };
 use foundation_context::Ctx;
 use foundation_core::env as host_env;
+use foundation_mobile::inspection::read_text_attachment;
 use foundation_tasks::{TaskContext, TaskEnv, TaskError, TaskResult};
 use foundation_testing::http::{HttpResponse, TestHttpServer};
 use foundation_ui_native::tasks::{
-    device::ios::{destination_id, Simulator},
-    fixture::{lock_prepared, FixtureTarget},
+    device::ios::{
+        destination_id, export_attachment, stage_application, stage_project, Simulator,
+        SimulatorApplication,
+    },
+    fixture::{lock_prepared, prepare_target, FixtureTarget, PreparedTarget},
     NativeBuildEnv,
 };
-use foundation_ui_native::test_infrastructure::ServerStub;
+use foundation_ui_native::test_infrastructure::{
+    IndexRepresentation, RemoteApplication, ServerStub,
+};
 
 pub(super) struct IosDriver {
     destination: String,
@@ -119,7 +123,24 @@ impl SimulatorArtifacts {
             })
             .await;
         }
-        let path = prepared_mobile::prepare(ctx, FixtureTarget::Ios).await?;
+        let workspace = PathBuf::from(env!("EWE_HELLO_WORKSPACE"));
+        let library = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let manifest = library.join("tests/acceptance/hello/app/android/Cargo.toml");
+        let generator = library.join("Cargo.toml");
+        let output_root = workspace.join(".artefacts/hello");
+        let path = prepare_target(
+            ctx,
+            PreparedTarget {
+                target: FixtureTarget::Ios,
+                manifest: &manifest,
+                generator_manifest: &generator,
+                output_root: &output_root,
+                ios_profile: "uat",
+                ios_deployment: "17.0",
+                offline: std::env::var_os("CARGO_NET_OFFLINE").is_some_and(|value| value == "true"),
+            },
+        )
+        .await?;
         Ok(Self {
             path,
             managed: true,
@@ -150,78 +171,42 @@ fn stage_fixture(artifacts: &Path, endpoint: &str, mailbox: &str) -> SimulatorFi
         .tempdir_in(artefacts)
         .expect("create the iOS fixture in the worktree");
     let root = fixture.path();
-    prepare_application(workspace, artifacts, root);
-    let project = root.join("FrameHost.xcodeproj");
-    let schemes = project.join("xcshareddata/xcschemes");
-    fs::create_dir_all(&schemes).expect("create the project schemes directory");
-    fs::write(
-        schemes.join("FrameHost.xcscheme"),
-        include_bytes!("../../ios/FrameHost.xcscheme"),
-    )
-    .expect("write the fixture scheme");
-    fs::write(
-        project.join("project.pbxproj"),
-        include_bytes!("../../ios/project.pbxproj"),
-    )
-    .expect("write the fixture project");
-    fs::write(
-        root.join("App.swift"),
-        include_bytes!("../../app/ios/App.swift"),
-    )
-    .expect("write the fixture app");
+    stage_application(SimulatorApplication {
+        workspace,
+        artifacts,
+        root,
+        core_source: "EweHelloCore.swift",
+        framework: "EweCoreFFI.xcframework",
+    })
+    .expect("stage the iOS application");
     let test = include_str!("../../ios/RenderTests.swift")
         .replace("__HELLO_ENDPOINT__", endpoint)
         .replace("__HELLO_MAILBOX__", mailbox);
-    fs::write(root.join("RenderTests.swift"), test).expect("write the fixture UI test");
-    SimulatorFixture(Some(fixture))
-}
-
-fn prepare_application(workspace: &Path, artifacts: &Path, root: &Path) {
-    assert!(
-        artifacts.join("EweHelloCore.swift").is_file()
-            && artifacts.join("EweCoreFFI.xcframework").is_dir(),
-        "Missing EweHelloCore.swift or EweCoreFFI.xcframework in {}.",
-        artifacts.display(),
-    );
-    let package = root.join("EwePackage");
-    fs::create_dir_all(package.join(".build-inputs")).expect("create the iOS package staging area");
-    fs::copy(
-        workspace.join("Package.swift"),
-        package.join("Package.swift"),
+    stage_project(
+        root,
+        &[
+            (
+                "FrameHost.xcodeproj/xcshareddata/xcschemes/FrameHost.xcscheme",
+                include_bytes!("../../ios/FrameHost.xcscheme").as_slice(),
+            ),
+            (
+                "FrameHost.xcodeproj/project.pbxproj",
+                include_bytes!("../../ios/project.pbxproj").as_slice(),
+            ),
+            (
+                "App.swift",
+                include_bytes!("../../app/ios/App.swift").as_slice(),
+            ),
+            ("RenderTests.swift", test.as_bytes()),
+        ],
     )
-    .expect("stage the Swift package manifest");
-    fs::copy(
-        artifacts.join("EweHelloCore.swift"),
-        root.join("EweHelloCore.swift"),
-    )
-    .expect("read EweHelloCore.swift from the selected iOS artifact directory");
-    let status = Command::new("/usr/bin/ditto")
-        .arg(workspace.join("mobile/ios"))
-        .arg(package.join("mobile/ios"))
-        .status()
-        .expect("stage the Swift package sources and fixtures");
-    assert!(
-        status.success(),
-        "stage the Swift package sources and fixtures: {status}"
-    );
-    let framework = artifacts
-        .join("EweCoreFFI.xcframework")
-        .canonicalize()
-        .expect("read EweCoreFFI.xcframework from the selected iOS artifact directory");
-    let status = Command::new("/usr/bin/ditto")
-        .arg(framework)
-        .arg(package.join(".build-inputs/EweCoreFFI.xcframework"))
-        .status()
-        .expect("copy the prepared simulator framework");
-    assert!(
-        status.success(),
-        "copy the prepared simulator framework: {status}"
-    );
+    .expect("write the fixture project");
     fs::write(
         root.join("theme.json"),
         shared::application::hello_theme().native_manifest(),
     )
     .expect("write the shared native theme");
+    SimulatorFixture(Some(fixture))
 }
 
 async fn observe_simulator(
@@ -244,12 +229,14 @@ async fn observe_simulator(
         .await
         .map_err(|error| format!("the simulator observation failed: {error}"))?;
 
-    let observation = export_attachment(&root.join("text"), &result, "EweRenderedText*");
+    let observation = export_attachment(&root.join("text"), &result, "EweRenderedText*")
+        .expect("export the visible text");
     if let Some(output) = std::env::var_os("EWE_HELLO_CAPTURES") {
         let output = PathBuf::from(output);
         fs::create_dir_all(&output).expect("create the capture directory");
         fs::copy(
-            export_attachment(&root.join("screenshot"), &result, "EweRenderedScreen*"),
+            export_attachment(&root.join("screenshot"), &result, "EweRenderedScreen*")
+                .expect("export the host screenshot"),
             output.join("hello-ios.png"),
         )
         .expect("save the iOS host screenshot");
@@ -267,31 +254,9 @@ async fn observe_simulator(
     }
 
     Ok(HelloObservation {
-        text: fs::read_to_string(observation).expect("read the visible text"),
+        text: read_text_attachment(observation).expect("read the visible text"),
         native_window: false,
     })
-}
-
-fn export_attachment(directory: &Path, result: &Path, filter: &str) -> PathBuf {
-    let status = Command::new("xcrun")
-        .args(["xcresulttool", "export", "attachments", "--path"])
-        .arg(result)
-        .arg("--output-path")
-        .arg(directory)
-        .args(["--filter", filter])
-        .status()
-        .expect("export the simulator observation");
-    assert!(status.success(), "Xcode did not export the observation");
-
-    let exported: Vec<_> = fs::read_dir(directory)
-        .expect("read the exported attachments")
-        .map(|entry| entry.expect("read the attachment").path())
-        .filter(|path| path.file_name().is_some_and(|name| name != "manifest.json"))
-        .collect();
-    let [observation] = exported.as_slice() else {
-        panic!("expected one attachment matching {filter}, got {exported:?}");
-    };
-    observation.clone()
 }
 
 #[derive(serde::Deserialize)]
@@ -356,6 +321,8 @@ impl PrepareHello for RemoteIosDriver {
 }
 
 impl RemoteApplication for RemoteIosDriver {
+    type Index = IndexView;
+
     async fn configure(server: &ServerStub, index: IndexView) -> IndexRepresentation {
         shared::register_index(server, index, false);
         IndexRepresentation::NativeFrame
@@ -456,7 +423,8 @@ impl RemoteApplication for RemoteIosDriver {
                 ("server-ios-updated.png", "EweServerUpdatedScreen_*.png"),
             ] {
                 let directory = root.join(format!("export-{name}"));
-                let attachment = export_attachment(&directory, &result, filter);
+                let attachment = export_attachment(&directory, &result, filter)
+                    .expect("export the selected-window screenshot");
                 fs::copy(attachment, output.join(name)).expect("save selected-window screenshot");
             }
         }

@@ -61,14 +61,14 @@ foundation_tasks = { workspace = true, optional = true }
 clap = { version = "4", features = ["derive"] }
 foundation_codegen = { path = "../foundation_codegen", version = "0.2.5" }
 tracing-subscriber = { version = "0.3.18", features = ["fmt"] }
+# The browser runtime assets that the build tooling copies and bundles.
+foundation_wasm_jsruntime = { workspace = true, optional = true }
 
 [features]
-build-hook = ["dep:tempfile", "dep:serde_json", "foundation_codegen/javascript", "embedded-js"]
+build-hook = ["dep:tempfile", "dep:serde_json", "foundation_codegen/javascript", "dep:foundation_wasm_jsruntime"]
 browser-storage = ["dep:serde", "dep:foundation_db", "dep:wasm-bindgen", "dep:wasm-bindgen-futures"]
-tasks = ["dep:tar", "dep:flate2", "dep:sha2", "dep:base64", "dep:futures-util", "embedded-js", "dep:tempfile", "dep:serde_json", "dep:foundation_tasks", "dep:blocking", "foundation_codegen/javascript"]
+tasks = ["dep:tar", "dep:flate2", "dep:sha2", "dep:base64", "dep:futures-util", "dep:foundation_wasm_jsruntime", "dep:tempfile", "dep:serde_json", "dep:foundation_tasks", "dep:blocking", "foundation_codegen/javascript"]
 default = []
-# Embeds the JS runtime assets (foundation-wasm.js / foundation-wasm-ui.js) into the binary.
-embedded-js = ["foundation_wasm/embedded-js"]
 
 [lints]
 workspace = true

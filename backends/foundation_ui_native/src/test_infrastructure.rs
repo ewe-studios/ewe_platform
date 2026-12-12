@@ -7,6 +7,9 @@
 #[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
 pub mod desktop;
 
+mod remote;
+pub use remote::{IndexRepresentation, RemoteApplication, RemoteFixture, RemoteObservation};
+
 use std::{
     fmt::{self, Display},
     future::Future,

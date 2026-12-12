@@ -68,6 +68,7 @@ Generated clients and verification fixtures have their own groups below.
 - [`foundation_ui_traits`](backends/foundation_ui_traits/Cargo.toml) — Shared types and conversions for markup trees and reactive parts.
 - [`foundation_ui_wire`](backends/foundation_ui_wire/Cargo.toml) — Verify and write FlatBuffers user interface messages.
 - [`foundation_wasm`](backends/foundation_wasm/Cargo.toml) — Connect WebAssembly guests to native or JavaScript host interfaces.
+- [`foundation_wasm_jsruntime`](backends/foundation_wasm_jsruntime/Cargo.toml) — Embed the browser JavaScript runtimes for hosts without an asset pipeline.
 - [`foundation_wasm_ui`](backends/foundation_wasm_ui/Cargo.toml) — Mount reactive Rust views and apply their updates in a browser.
 - [`foundation_wasmtime`](backends/foundation_wasmtime/Cargo.toml) — Run WebAssembly modules in process with Wasmtime.
 
