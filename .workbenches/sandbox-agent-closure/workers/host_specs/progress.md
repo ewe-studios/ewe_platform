@@ -156,6 +156,20 @@ The Windows test exclusion remains necessary.
 On Apple Silicon, `ewe_sandbox --version` exits successfully and prints the package version for #1848.
 See the [staged release guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md).
 
+## Arm64 package and dependency audits on 13 December 2026
+
+The hosted Linux Arm64 release job at `07eaaaa82` produced the staged GNU package.
+Its external checksum and all eight internal checksums pass.
+An Arm64 Linux container runs the operator and loads its private firmware.
+The probe reports zero virtual processors. The container has no Kernel-based Virtual Machine (KVM) device.
+The installed Arm64 guest boot remains open for #1842 and #1845.
+[Hosted package job](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114/job/150731052673) · [Arm64 artifact](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114/artifacts/16631412257)
+
+The RustSec audit at `9bd273a8c` reports 48 workspace entries and 11 linked product entries for #447.
+Both audits use advisory revision `9af89d8dc6de67777f9d58b78106c8add835ea2b`.
+The workspace now requires Rust 1.98. Current findings still require package updates and dependency-path checks.
+[Advisory database](https://github.com/RustSec/advisory-db/tree/9af89d8dc6de67777f9d58b78106c8add835ea2b)
+
 ## Evidence log
 
 Record the issue, machine, revision, check, result and next action after each batch.
