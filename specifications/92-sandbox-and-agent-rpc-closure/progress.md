@@ -2565,3 +2565,11 @@ The demo reads only the configured diagnostic prefix from an error response.
 Local Workerd reproduces the old wait and verifies that the fixed request completes.
 A small successful JSON response still decodes. A successful response over the limit gives an error.
 [Control response issue](https://github.com/ewe-studios/ewe_platform/issues/1647)
+
+
+## Use the selected demo name for Wrangler deployment
+
+The deploy task uses the selected name for the Worker, container, and public agent address.
+The default, named, and failed-deploy checks pass with a Wrangler stub.
+The deploy and the secret setup use the same configuration. The temporary file is removed afterward.
+[Demo name issue](https://github.com/ewe-studios/ewe_platform/issues/1266)
