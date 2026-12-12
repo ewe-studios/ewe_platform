@@ -940,3 +940,18 @@ The time-source allowlist no longer names `backends/foundation_gpui/src/inspecti
 The Linux observer test passes on X11 and Wayland on Dark Tower.
 The desktop Hello suite passes seven cases on X11 and seven on Wayland.
 The macOS build compiled the two changed crates. The observer test did not run because the shared macOS volume stalled and the environment terminated the build.
+
+## Share the simulator form observer
+
+`EweIOSObservations.ApplicationForm` observes the named field, button, and optional result.
+Named editors keep their SwiftUI identity when a swap changes the field properties.
+The Greeting driver exports each result bundle into its own capture directory.
+
+Both Hello cases pass on the iPhone 17e simulator with iOS 27.0 and Xcode 27.2.
+All four Greeting cases pass on the same device with capture export enabled.
+The Greeting capture directory contains four manifests and four screenshots.
+The Swift observation package and both fixture test files pass simulator type checking.
+The mobile fixture build uses the shared Cargo registry with a temporary UniFFI compiler wrapper.
+The wrapper resolves the registry path for the generator and works around issue 2101.
+
+[Registry path issue](https://github.com/ewe-studios/ewe_platform/issues/2101) · [Swift form review](https://github.com/ewe-studios/ewe_platform/pull/2086#discussion_r4897864162)

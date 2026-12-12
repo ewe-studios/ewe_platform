@@ -704,6 +704,20 @@ Use the selected window's active layout to find the correct key and modifiers.
 The Greeting tests keep their generated aliases and exact field assertions.
 [Issue 2109](https://github.com/ewe-studios/ewe_platform/issues/2109) · [Windows key translation](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-vkkeyscanexw)
 
+## 49. Keep a named iPhone editor mounted during an update
+
+The simulator recording shows the caret after the field receives the tap.
+The first character clears the error border. The field then loses keyboard focus.
+The named swap replaces the node record. SwiftUI treated the record as a new editor.
+Give named editors a render identity made from their name and kind.
+The editor keeps keyboard focus while it receives the replacement node data.
+
+The shared `ApplicationForm` handles control readiness, input, and observation.
+The Greeting test supplies the control names, border color, and expected observations.
+The capture export writes one manifest per result bundle in a separate directory.
+
+[Keyboard focus issue](https://github.com/ewe-studios/ewe_platform/issues/2105) · [Capture export issue](https://github.com/ewe-studios/ewe_platform/issues/2104)
+
 ## 50. Wait for visible text to paint in Sway captures
 
 The accessibility service reports the named text before Sway presents the first painted frame.

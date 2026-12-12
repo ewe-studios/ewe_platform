@@ -54,8 +54,14 @@ impl PrepareGreeting for IosGreetingDriver {
         let Some(session) = self.session.take() else {
             return;
         };
-        let captures = std::env::var_os("EWE_GREETING_CAPTURES")
-            .map(|directory| PathBuf::from(directory).join("ios"));
+        let captures = std::env::var_os("EWE_GREETING_CAPTURES").map(|directory| {
+            PathBuf::from(directory).join("ios").join(
+                session
+                    .result
+                    .file_stem()
+                    .expect("the iOS result bundle has its own name"),
+            )
+        });
         session
             .test
             .finish_with_attachments(captures.as_deref().map(|directory| AttachmentExport {

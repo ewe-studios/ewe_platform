@@ -4,12 +4,20 @@ import XCTest
 
 /// Drive the greeting form in the simulator and report each observation.
 final class RenderTests: XCTestCase {
-  private struct Observation: Codable {
+  private struct Observation: Encodable {
     let value: String
     let fieldBottom: Double
     let buttonTop: Double
     let border: String
     let greeting: String?
+
+    init(_ form: FormObservation) {
+      value = form.value
+      fieldBottom = form.fieldBottom
+      buttonTop = form.buttonTop
+      border = form.borderMatches == true ? "error" : "neutral"
+      greeting = form.result
+    }
   }
 
   @MainActor
@@ -27,92 +35,38 @@ final class RenderTests: XCTestCase {
     let app = XCUIApplication()
     app.launchEnvironment["EWE_GREETING_SERVER"] = server
     app.launch()
-    try await waitForForm(app)
+    let form = ApplicationForm(
+      application: app, field: "name-input", button: "submit-button", result: "greeting-text",
+      borderColor: [186, 26, 26])
+    try await form.waitUntilReady(timeout: .seconds(30), interval: .milliseconds(150))
+    let timeout = Duration.seconds(15)
+    let interval = Duration.milliseconds(100)
     try await TestMailbox(address: mailbox).run(interval: .milliseconds(100)) { command in
       switch command {
       case "open":
         attachScreenshot(app.screenshot(), named: "EweGreetingopen", to: self)
-        return ("open", try self.observe(app))
+        return ("open", try Observation(form.observe()))
       case "submit-empty":
-        try self.submit(app)
-        return ("empty", try await self.waitFor(app) { $0.border == Border.error.rawValue })
+        try form.pressSubmit(timeout: 10)
+        let observed = try await form.waitFor(timeout: timeout, interval: interval) {
+          $0.borderMatches == true
+        }
+        return ("empty", Observation(observed))
       case let value where value.hasPrefix("enter:"):
-        let text = try self.decode(String(value.dropFirst("enter:".count)))
-        try self.enter(app, text)
-        return ("value", try await self.waitFor(app) { $0.value == text && $0.border == Border.neutral.rawValue })
+        let text = try TestMailbox.decodeBase64Text(String(value.dropFirst("enter:".count)))
+        try form.enter(text, timeout: 10)
+        let observed = try await form.waitFor(timeout: timeout, interval: interval) {
+          $0.value == text && $0.borderMatches == false
+        }
+        return ("value", Observation(observed))
       case "submit-value":
-        try self.submit(app)
-        return ("greeting", try await self.waitFor(app) { $0.greeting?.isEmpty == false })
+        try form.pressSubmit(timeout: 10)
+        let observed = try await form.waitFor(timeout: timeout, interval: interval) {
+          $0.result?.isEmpty == false
+        }
+        return ("greeting", Observation(observed))
       default: throw URLError(.badServerResponse)
       }
     }
   }
-
-  private enum Border: String {
-    case neutral
-    case error
-  }
-
-  @MainActor
-  private func waitForForm(_ app: XCUIApplication) async throws {
-    let _: Bool = try await waitForObservation(timeout: .seconds(30), interval: .milliseconds(150)) {
-      app.state == .runningForeground && app.textFields["name-input"].exists
-        && app.buttons["submit-button"].exists ? true : nil
-    }
-  }
-
-  @MainActor
-  private func submit(_ app: XCUIApplication) throws {
-    let button = app.buttons["submit-button"]
-    guard button.waitForExistence(timeout: 10) else { throw URLError(.timedOut) }
-    button.tap()
-  }
-
-  @MainActor
-  private func enter(_ app: XCUIApplication, _ text: String) throws {
-    let field = app.textFields["name-input"]
-    guard field.waitForExistence(timeout: 10) else { throw URLError(.timedOut) }
-    field.tap()
-    field.typeText(text)
-  }
-
-  @MainActor
-  private func waitFor(_ app: XCUIApplication, accept: (Observation) -> Bool) async throws -> Observation {
-    try await waitForObservation(timeout: .seconds(15), interval: .milliseconds(100)) {
-      let observation = try observe(app)
-      return accept(observation) ? observation : nil
-    }
-  }
-
-  @MainActor
-  private func observe(_ app: XCUIApplication) throws -> Observation {
-    let field = app.textFields["name-input"]
-    let button = app.buttons["submit-button"]
-    guard field.exists, button.exists else { throw URLError(.timedOut) }
-    let fieldFrame = field.frame
-    let buttonFrame = button.frame
-    let value = (field.value as? String) ?? ""
-    let greetingText = app.staticTexts["greeting-text"]
-    let greeting = greetingText.exists && !greetingText.label.isEmpty ? greetingText.label : nil
-    return Observation(
-      value: value,
-      fieldBottom: Double(fieldFrame.maxY),
-      buttonTop: Double(buttonFrame.minY),
-      border: try border(app, fieldFrame).rawValue,
-      greeting: greeting)
-  }
-
-  @MainActor
-  private func border(_ app: XCUIApplication, _ frame: CGRect) throws -> Border {
-    let point = CGPoint(x: frame.minX + 1, y: frame.midY)
-    return try ScreenColor.matches(screenshot: app.screenshot(), point: point, color: [186, 26, 26]) ? .error : .neutral
-  }
-
-  private func decode(_ value: String) throws -> String {
-    guard let data = Data(base64Encoded: value),
-      let text = String(data: data, encoding: .utf8)
-    else { throw URLError(.cannotDecodeContentData) }
-    return text
-  }
-
 }

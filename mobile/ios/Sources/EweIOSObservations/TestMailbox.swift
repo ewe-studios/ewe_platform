@@ -7,6 +7,14 @@ public struct TestMailbox: Sendable {
   public let address: URL
   public init(address: URL) { self.address = address }
 
+  /// Decode the text payload of a command that supplies Base64 text.
+  public static func decodeBase64Text(_ value: String) throws -> String {
+    guard let data = Data(base64Encoded: value),
+      let text = String(data: data, encoding: .utf8)
+    else { throw URLError(.cannotDecodeContentData) }
+    return text
+  }
+
   /// Dispatch host commands until the host sends its finish command.
   @MainActor
   public func run<Value: Encodable>(

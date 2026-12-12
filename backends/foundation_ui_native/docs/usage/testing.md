@@ -92,6 +92,11 @@ Use `ApplicationWindow.waitForText` to bind named text and bounds to one applica
 Use `ApplicationWindow.attach` to save those values with a screenshot of that same window.
 Use a simulator display screenshot only when the test needs the full display, and label it as a display capture.
 
+Use `ApplicationForm` with a simulator application and named text field and submit button.
+Supply a result label and a border color when the test needs those observations.
+Use `waitUntilReady`, `pressSubmit`, or `enter` to drive the form.
+Use `observe` for its current state and `waitFor` to poll for a condition.
+
 Use `stage_application` to copy the shared Swift package and the prepared simulator framework.
 Pass the workspace, artifact directory, fixture root, core source name, and framework name.
 Use `stage_project` to write the project, scheme, application, and test files below the fixture root.
