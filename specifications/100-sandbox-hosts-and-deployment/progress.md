@@ -1583,6 +1583,15 @@ The timed repeat returned after 11.834 seconds. The authority received Publish a
 Both authority responses completed 547 milliseconds later.
 The paired winner check stays open under [#1873](https://github.com/ewe-studios/ewe_platform/issues/1873).
 
+The original native authority suite passes ten consecutive runs on macOS.
+The overlap regression pauses the first provider upload, disconnects its caller, and starts cleanup.
+The second receipt publishes while the first receipt still holds its lock.
+First cleanup removes only the first candidate. The second candidate remains available.
+Repeating cleanup for either receipt makes no extra provider delete request.
+The simulated provider inventory and the staging directory are empty after both cleanups.
+All eleven tests in the expanded suite pass. The overlap case also passes 25 consecutive runs.
+[Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects)
+
 ### Native Cloudflare transport lint
 
 The Linux audit builds the package but fails strict lint in the `cloudflare,testing` profile.
