@@ -2394,3 +2394,24 @@ failures. The `foundation_macros`, `foundation_nativeapis` completion-seam and `
 tests pass.
 
 The macOS suite did not run on this Mac. The pull request CI runs the macOS jobs.
+
+## Entropy guard and the first random-read migrations (#453, 2026-12-12)
+
+Branch `chore/entropy-injection-453` advances issue #453 in stages.
+
+- `foundation-ci` gains the `check-entropy-sources` task. It scans the first-party `src`
+  trees, ignores comment lines, and fails on a new direct random read. The task is part of
+  the `foundation_core` build recipe, so no workflow file changes.
+  `scripts/ci/entropy_sources_allowlist.txt` names the real backends and the 14 files
+  that still read a global source. It covers 24 read lines. A stale entry fails the task.
+- The entropy and ID traits are already in `foundation_context::env` from spec 84:
+  `EntropySource` with `OsEntropy` and `SeededEntropy`, and `IdSource` with `Scru128Source`
+  and `CounterSource`. `Ctx::env()` and `Ctx::require_env()` expose them. The tests in
+  `foundation_context/tests/env_effects.rs` cover them.
+- `foundation_core/src/retries/exponential.rs` draws jitter from a `ChaCha8Rng`. The single
+  and multi executors pass the run seed through `with_seed`. The default seed is fixed.
+- `foundation_netio/src/websocket/shared/frame.rs` draws the mask from `ctx.rng()`.
+
+The remaining reads are in the allowlist. The order is: crypto key error return, native API
+IPC identifiers, authentication identifiers, WireGuard keys, SSH key, ACME key and the agent
+RPC secret. Issue #453 stays open until the allowlist holds only the permanent backends.

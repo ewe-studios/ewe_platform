@@ -23,6 +23,7 @@ enum Guard {
     Wake,
     Time,
     Clock,
+    Entropy,
 }
 impl Guard {
     fn rule(self) -> (&'static str, &'static str, &'static str) {
@@ -42,6 +43,11 @@ impl Guard {
                 "clock_params_allowlist.txt",
                 include_str!("clock-params.regex"),
             ),
+            Guard::Entropy => (
+                "entropy source",
+                "entropy_sources_allowlist.txt",
+                include_str!("entropy-sources.regex"),
+            ),
         }
     }
 }
@@ -50,6 +56,7 @@ pub(super) fn register(set: &mut TaskSet) -> TaskResult {
         ("check-executor-wake", Guard::Wake),
         ("check-time-sources", Guard::Time),
         ("check-clock-params", Guard::Clock),
+        ("check-entropy-sources", Guard::Entropy),
     ] {
         set.add(
             name,
@@ -116,7 +123,8 @@ fn scanned(rel: &str, kind: Guard) -> bool {
     {
         return false;
     }
-    if kind == Guard::Time {
+    if matches!(kind, Guard::Time | Guard::Entropy) {
+        // The vendored boringtun crate is upstream code, not first-party.
         return parts[1] != "foundation_boringtun";
     }
     ![
@@ -135,6 +143,41 @@ fn read_allowlist(path: &Path) -> Result<String, TaskError> {
         Err(error) => Err(TaskError::operation(error)),
     }
 }
+
+/// Whether one source line reads the guarded effect.
+///
+/// The entropy guard drops the comment part of the line first. A doc comment
+/// that names a global source is not a read (issue #435).
+fn line_matches(kind: Guard, line: &str, regex: &Regex) -> bool {
+    if kind == Guard::Entropy {
+        regex.is_match(line.split("//").next().unwrap_or(""))
+    } else {
+        regex.is_match(line)
+    }
+}
+
+/// The success line of a guard run.
+fn summary(
+    kind: Guard,
+    hits: usize,
+    files: usize,
+    allowed_count: usize,
+    marked_count: usize,
+) -> String {
+    match kind {
+        Guard::Wake => "no use outside backends/foundation_core/src/valtron/".to_owned(),
+        Guard::Time => format!(
+            "{hits} direct reads in {files} files: {allowed_count} allowlisted, {marked_count} marked, 0 violations"
+        ),
+        Guard::Clock => format!(
+            "{hits} clock-parameter hits in {files} files: {allowed_count} allowlisted, 0 violations"
+        ),
+        Guard::Entropy => format!(
+            "{hits} direct reads in {files} files: {allowed_count} allowlisted, 0 violations"
+        ),
+    }
+}
+
 fn scan(ctx: &TaskContext, args: ArgsForGuard, kind: Guard) -> TaskResult {
     let host = ctx.require::<CiEnvironment>()?;
     let repo = host
@@ -181,7 +224,7 @@ fn scan(ctx: &TaskContext, args: ArgsForGuard, kind: Guard) -> TaskResult {
         for (i, line) in io::BufReader::new(file).split(b'\n').enumerate() {
             let bytes = line.map_err(TaskError::operation)?;
             let line = String::from_utf8_lossy(&bytes);
-            if regex.is_match(&line) {
+            if line_matches(kind, &line, &regex) {
                 count += 1;
                 if kind == Guard::Time && line.contains("// time-source:") {
                     marked_count += 1;
@@ -202,7 +245,7 @@ fn scan(ctx: &TaskContext, args: ArgsForGuard, kind: Guard) -> TaskResult {
     if kind != Guard::Wake {
         for entry in allowed {
             if !used.contains(entry) {
-                let rule = if kind == Guard::Time {
+                let rule = if matches!(kind, Guard::Time | Guard::Entropy) {
                     "matches no direct read"
                 } else {
                     "matches no hit"
@@ -219,15 +262,7 @@ fn scan(ctx: &TaskContext, args: ArgsForGuard, kind: Guard) -> TaskResult {
             }
         }
         let files = inventory.len();
-        let summary = match kind {
-            Guard::Wake => "no use outside backends/foundation_core/src/valtron/".to_owned(),
-            Guard::Time => format!(
-                "{hits} direct reads in {files} files: {allowed_count} allowlisted, {marked_count} marked, 0 violations"
-            ),
-            Guard::Clock => format!(
-                "{hits} clock-parameter hits in {files} files: {allowed_count} allowlisted, 0 violations"
-            ),
-        };
+        let summary = summary(kind, hits, files, allowed_count, marked_count);
         println!("{label} guard: ok ({summary})");
         Ok(())
     } else {

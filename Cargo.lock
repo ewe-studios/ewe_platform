@@ -7630,7 +7630,6 @@ dependencies = [
  "chrono",
  "concurrent-queue",
  "derive_more",
- "fastrand",
  "flate2",
  "foundation_ai",
  "foundation_compact",

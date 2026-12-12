@@ -1530,3 +1530,13 @@ fail the check on `-D warnings`.
 The strict Linux check is green after the split. The failing revision had a 153-line function and a 900-second issuer limit.
 The Linux audit also runs the GGUF profile. That profile now stops in `bindgen` before the test compiles.
 Issue #1986 tracks the `bindgen` `syn` edge. Pull request #1975 fixes it.
+
+## Entropy guard (#453, 2026-12-12)
+
+- The pattern must catch the call forms that the real backend uses. A pattern for
+  `getrandom::getrandom(` alone misses `libc::getrandom(`. Add `getrandom(` and `getentropy(`
+  so the backend directory entry matches and the ratchet does not call it stale.
+- Strip the `//` part of a line before the entropy scan. A doc comment that names
+  `getrandom` is not a read.
+- A seeded ChaCha8 generator keeps the retry jitter deterministic. The executor passes its
+  run seed, so a replay repeats the jitter. A fixed default seed keeps a test repeatable.

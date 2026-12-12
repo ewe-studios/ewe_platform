@@ -325,3 +325,19 @@ fn one_shot_decoders_report_raw_eof_at_each_frame_boundary() {
         }
     }
 }
+
+/// The mask comes from the injected context RNG, so a seeded context repeats
+/// it. RFC 6455 only requires an unpredictable mask; the shared RNG gives one.
+#[test]
+fn generate_mask_repeats_for_a_seeded_context() {
+    use foundation_context::{Ctx, MonotonicClock};
+    use foundation_netio::websocket::generate_mask;
+    use std::sync::Arc;
+
+    let first = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    let second = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    assert_eq!(generate_mask(&first), generate_mask(&second));
+
+    let other = Ctx::with_seed(Arc::new(MonotonicClock::new()), 7);
+    assert_ne!(generate_mask(&first), generate_mask(&other));
+}

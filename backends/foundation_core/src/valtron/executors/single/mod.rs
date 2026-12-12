@@ -237,11 +237,12 @@ pub fn initialize_pool_with_ctx_and_slow_poll_warning(
                     None,
                     SleepyMan::new(
                         MAX_ROUNDS_WHEN_SLEEPING_ENDS,
-                        ExponentialBackoffDecider::new(
+                        ExponentialBackoffDecider::with_seed(
                             DEFAULT_BACK_OFF_THREAD_FACTOR,
                             DEFAULT_BACK_OFF_JITTER,
                             DEFAULT_BACK_OFF_MIN_DURATION,
                             Some(DEFAULT_BACK_OFF_MAX_DURATION),
+                            seed_for_rng,
                         ),
                     ),
                 ),

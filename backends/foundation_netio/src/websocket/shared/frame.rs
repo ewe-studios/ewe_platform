@@ -8,6 +8,8 @@ use std::io::Read;
 
 use crate::websocket::shared::error::WebSocketError;
 use bytes::BytesMut;
+use foundation_compact::rng::Rng;
+use foundation_context::Ctx;
 
 /// WHY: RFC 6455 defines specific opcodes for different frame types.
 ///
@@ -112,16 +114,22 @@ pub fn apply_mask(payload: &mut [u8], mask: [u8; 4]) {
 /// WHY: Clients MUST mask all frames sent to the server.
 ///
 /// WHAT: Returns a random 4-byte mask.
+///
+/// HOW: Draws the bytes from the shared random number generator (RNG) of the
+/// context. A seeded context repeats the same masks, so a deterministic
+/// simulation test (DST) replays a connection. The generator is `ChaCha8`, so the
+/// mask is unpredictable, as RFC 6455 requires.
+///
+/// # Panics
+/// Panics when the context RNG lock is poisoned.
 #[must_use]
-pub fn generate_mask() -> [u8; 4] {
-    // Use a simple random generator for the mask
-    // In production, you might want to use a cryptographically secure RNG
-    [
-        fastrand::u8(..),
-        fastrand::u8(..),
-        fastrand::u8(..),
-        fastrand::u8(..),
-    ]
+pub fn generate_mask(ctx: &Ctx) -> [u8; 4] {
+    let mut mask = [0u8; 4];
+    let rng = ctx.rng();
+    rng.lock()
+        .expect("the context RNG lock is poisoned")
+        .fill_bytes(&mut mask);
+    mask
 }
 
 impl WebSocketFrame {
