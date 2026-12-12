@@ -37,6 +37,7 @@ Two Cargo targets that share one Rust source give a duplicate target warning.
 One target can select all available hosts or the desktop alone.
 The desktop feature takes priority when both features are active.
 The feature document maps each host module to its four test names.
+The mobile driver supplies the Android theme. Its Rust library only exports the greeting actions.
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 

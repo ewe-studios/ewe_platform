@@ -17,7 +17,8 @@ Dark Tower runs the desktop target on X11, Wayland, and Windows.
 Four scenarios pass on each desktop.
 The macOS test harness lists all 16 approved cases. Each name matches the feature document.
 Chromium passes all four browser cases.
-The Linux test harness lists only four desktop cases when both host features are active.
+The Linux and macOS test harnesses list four desktop cases when both host features are active.
+The Android fixture library builds on macOS.
 The logs use the prefix `.artefacts/greeting/module-layout-` in the greeting worktree.
 The captures are in `.artefacts/greeting/module-captures/`.
 The complete workbench document check finds five old runtime links.
