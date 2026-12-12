@@ -539,3 +539,11 @@ Retain the full probe count for diagnosis. Cap the count at the sandbox configur
 
 A successful Arm64 package upload verifies the build and inventory for that architecture.
 An AMD64 boot in the same run does not exercise the Arm64 executable or virtual machine.
+
+### Runtime release fixture key
+
+The release reader received a path to a fixture public key and read that path directly.
+The loopback test harness now supplies the public key text.
+The production operator still uses its compiled public verification key.
+
+[#2136](https://github.com/ewe-studios/ewe_platform/issues/2136)

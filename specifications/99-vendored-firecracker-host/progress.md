@@ -768,3 +768,13 @@ The driver regression passes on Linux. See [issue 2116](https://github.com/ewe-s
 The December 11 Arm64 release package builds and uploads successfully. The installed boot in that release uses AMD64.
 Verify current GNU Arm64 packaging and boot on Arm64 before closing both package issues.
 [Arm64 package](https://github.com/ewe-studios/ewe_platform/actions/runs/48689960928/job/149669039500) · [AMD64 boot](https://github.com/ewe-studios/ewe_platform/actions/runs/48689960928/job/149696141766)
+
+### Standalone runtime download and repair
+
+The Apple Silicon fixture builds and signs the operator, then starts a loopback release endpoint.
+The standalone operator installs verified firmware and boots a Linux guest.
+The test preserves the installed version after an interrupted update and after a bad signature.
+It removes one firmware file, repairs the runtime from the private copy, and boots the guest again.
+The filesystem boundary check fails on the previous code and passes with the fixture key injected.
+
+[Staged release guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host) · [#2136](https://github.com/ewe-studios/ewe_platform/issues/2136)

@@ -137,14 +137,14 @@ impl ReleaseEndpoints {
             .and_then(|port| port.parse::<u16>().ok())
             .filter(|port| *port > 0)
             .ok_or_else(|| std::io::Error::other("a runtime release fixture must use loopback"))?;
-        let key = std::env::var_os("EWE_TEST_RUNTIME_RELEASE_KEY").ok_or_else(|| {
+        let key = std::env::var("EWE_TEST_RUNTIME_RELEASE_KEY").map_err(|_| {
             std::io::Error::other("the runtime release fixture needs a public key")
         })?;
         let root = format!("http://127.0.0.1:{port}");
         Ok(Some(Self {
             index: format!("{root}/releases"),
             downloads: format!("{root}/download"),
-            key: std::fs::read_to_string(key)?,
+            key,
             #[cfg(feature = "images")]
             guest_downloads: std::env::var_os("EWE_TEST_RUNTIME_GUEST_ASSETS")
                 .map(|_| format!("{root}/download")),
