@@ -12,6 +12,18 @@ fn invoke(executable: &str, args: &[&str]) -> Output {
 }
 
 #[test]
+fn version_prints_the_installed_operator_version() {
+    let output = invoke(UNIFIED, &["--version"]);
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8(output.stdout).expect("the operator version is text");
+    assert_eq!(
+        stdout.trim_end().split_whitespace().last(),
+        Some(env!("CARGO_PKG_VERSION"))
+    );
+    assert!(output.stderr.is_empty(), "{:?}", output.stderr);
+}
+
+#[test]
 fn help_lists_the_host_commands() {
     let output = invoke(UNIFIED, &["--help"]);
     assert!(output.status.success(), "{output:?}");

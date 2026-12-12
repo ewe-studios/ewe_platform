@@ -2,6 +2,14 @@
 
 Use the staged operator for your execution host.
 
+On your execution host, verify the installed package version before you start a service.
+
+```sh
+ewe_sandbox --version
+```
+
+The command prints the operator version and exits without contacting a service.
+
 ## Linux execution host
 
 Firecracker needs Kernel-based Virtual Machine (KVM) and tunnel device access, unprivileged namespaces, and an ext4 formatter.
@@ -129,3 +137,5 @@ To check an assembled candidate directory locally, run the offline release task:
 cargo run --locked --profile uat -p foundation_ci -- attach-binaries \
   --verify-sandbox --tag agent_sandbox-v0.0.0 --dir dist
 ```
+
+The version command test passes on Apple Silicon. It runs the installed operator entry point without starting the sandbox service.
