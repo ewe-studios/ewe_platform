@@ -605,8 +605,9 @@ They never contact 1Password or GitHub.
 With the old installer from `origin/master`, 7 of the 8 new tests fail.
 The single-key test passes, as intended.
 
-The `--help` line now shows `[--public-key FILE|DIRECTORY]...`.
-The release workflow check uses the same text.
+The `--help` line stays unchanged because the release workflow asserts it exactly.
+The extended `--public-key` forms are documented in `docs/release-signing.md`
+and in a comment below the usage function.
 
 ### Branch merge and owner decisions
 

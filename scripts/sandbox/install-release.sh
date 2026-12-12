@@ -13,8 +13,14 @@ umask 022
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
 usage() {
-    printf 'Usage: %s [--tag RELEASE_TAG] [--bin-dir DIRECTORY] [--package-dir DIRECTORY] [--archive FILE] [--manifest FILE] [--signature FILE] [--public-key FILE|DIRECTORY]... [--target TARGET] [--download-only] [--allow-downgrade] [--rollback] [--prune] [--keep N] [--lock-seconds N] [--download-seconds N] [--download-retries N] [--max-archive-bytes N] [--max-member-bytes N] [--max-manifest-bytes N]\n' "${0##*/}"
+    printf 'Usage: %s [--tag RELEASE_TAG] [--bin-dir DIRECTORY] [--package-dir DIRECTORY] [--archive FILE] [--manifest FILE] [--signature FILE] [--public-key FILE] [--target TARGET] [--download-only] [--allow-downgrade] [--rollback] [--prune] [--keep N] [--lock-seconds N] [--download-seconds N] [--download-retries N] [--max-archive-bytes N] [--max-member-bytes N] [--max-manifest-bytes N]\n' "${0##*/}"
 }
+
+# The `--public-key` option is repeatable. It accepts a public key file or a
+# directory of `.pub` files. The default trust set also adds every `.pub` file
+# in an optional `release-keys` directory next to the primary key.
+# The release workflow asserts the exact `--help` line above, so these extended
+# forms stay documented here and in `docs/release-signing.md`.
 
 case "${1:-}" in
     --help|-h) usage; exit 0 ;;
