@@ -1174,7 +1174,7 @@ The first Workers AI model returned code 5028 because it was deprecated.
 The replacement model streams actual text through the hosted binding and the native saved route.
 The test checks the typed terminal frame and nonempty text instead of asserting fixed mock fragments.
 The native test separates the client, control, ingress, and model credential scopes.
-The hosted model receipt proves native preset inference. Cloudflare named preset startup still needs an execution adapter.
+The hosted model receipt proves native preset inference. The Cloudflare named preset now deploys through the project task and serves the model; see the live pass in [progress](progress.md#live-cloudflare-named-preset-on-master-3f39418f3-2026-12-12).
 
 The Arm64 package refuses a copy of its binary outside the product package.
 It also rejects a package under a world-writable parent directory.
@@ -1456,3 +1456,13 @@ Move the connection behind an image check. A local image needs inspection.
 A digest-pinned registry image needs no local Docker.
 An optional client keeps the boundary typed. A missing client for a local image is an input
 error. It is not a silent fallback.
+
+### Verify a preset Worker without the sandbox probe
+
+The `agent_rpc` Worker serves only `ewe.agent_rpc.v1.AgentService`.
+The sandbox control-plane `Probe` call fails against it after a valid deployment.
+Select the verification from the preset form. A Worker preset keeps the address, placement and
+`repository@digest` image readback checks and skips the control-plane probe. The container form
+keeps the probe.
+The live test on master `3f39418f3` passed both deployments and removed every resource.
+[Evidence comment](https://github.com/ewe-studios/ewe_platform/issues/1939#issuecomment-7648888118)

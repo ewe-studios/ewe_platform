@@ -568,7 +568,6 @@ dependencies = [
  "bytes",
  "concurrent-queue",
  "derive_more",
- "fastrand",
  "foundation_buildtools",
  "foundation_compact",
  "foundation_context",
