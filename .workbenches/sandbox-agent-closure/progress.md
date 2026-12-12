@@ -1,5 +1,7 @@
 # Closure progress
 
+[Task 01](tasks/01-private-libkrun/task.md) defines private libkrun installation. Implementation and platform checks remain pending.
+
 The secure client, agent host separation, and Firecracker example have separate worker assignments.
 The sections below record the Cloudflare stream repair and the current Firecracker proof.
 

@@ -1,5 +1,8 @@
 # Verification findings
 
+[Task 01](tasks/01-private-libkrun/task.md) replaces the proposed loader environment change for [issue 1828](https://github.com/ewe-studios/ewe_platform/issues/1828).
+The owner requires direct loading from the private infrastructure directory.
+
 Check individual test steps when a workflow permits a credential skip.
 The December 6 live key management workflow succeeds while the live test step skips.
 [Workflow evidence](https://github.com/ewe-studios/ewe_platform/actions/runs/47647385909)
