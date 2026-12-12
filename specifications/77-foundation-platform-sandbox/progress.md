@@ -1911,3 +1911,32 @@ Checks on Dark Tower:
 - `cargo check -p foundation_sandbox --no-default-features --features slave-cli` passes.
 - `cargo check -p foundation_sandbox --no-default-features --features control,cloudflare
   --target wasm32-unknown-unknown` passes.
+
+### Issue #1838: a closed workload stream left its connection active
+
+The relay starts the workload HTTP exchange as a valtron task.
+A 404 response drops the response body, but the task stays parked on the guest connection.
+The caller closes the call and the connection stays active until the idle deadline.
+
+`foundation_netio` adds `ExchangeCancellation`.
+`HttpExchangeTask` records its live connection in the guard and checks the token on each poll.
+The native `HttpClient` has `open_exchange_with_cancel`.
+The relay races the response head against the call cancellation and keeps the guard with the body.
+The `workload_fetch` handler passes the call cancel signal to the relay.
+
+Evidence:
+- New test `serve::workload_cancel::a_closed_workload_call_closes_its_service_connection`:
+  red in 5.11 s ("the closed call must close its service connection"),
+  green in 0.10 s.
+- New test
+  `simple_http::http_exchange_task_tests::cancelling_the_exchange_closes_the_server_connection`:
+  red in 2.10 s ("the server write must fail after the exchange is cancelled"),
+  green in 0.10 s.
+- All 10 `simple_http::http_exchange_task_tests` pass.
+- All 25 `serve::` tests pass with `operator-cli testing` on Dark Tower.
+
+Process check on Dark Tower with the fixed operator:
+- A Docker program service returned a 404 and the caller closed the call.
+  The named sandbox stopped first, and SIGTERM ended the control plane in 1 s.
+- A Firecracker guest service returned a 404 and the caller closed the call.
+  The named sandbox stopped first, and SIGTERM ended the control plane in 1 s.

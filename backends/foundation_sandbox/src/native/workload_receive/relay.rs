@@ -6,10 +6,12 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use foundation_connectrpc::CancelSignal;
 use foundation_connectrpc::{H2Transport, Transport};
 use foundation_core::url::Uri;
 
 use foundation_core::valtron::{StreamIteratorExt, execute};
+use foundation_netio::http::ExchangeCancellation;
 use foundation_netio::shared::client::request_task::HttpExchange;
 use foundation_netio::shared::http::{
     Proto, RequestDescriptor, SimpleHeader, SimpleHeaders, SimpleMethod, SimpleUrl, Status,
@@ -104,6 +106,7 @@ pub(super) fn publish(
 
 pub(super) async fn fetch(
     address: SocketAddrV4,
+    cancel: &CancelSignal,
     request: PortRequest,
     message_limit: usize,
     ingress: Option<&crate::shared::Secret>,
@@ -158,7 +161,7 @@ pub(super) async fn fetch(
                 vec![request.body.len().to_string()],
             );
         }
-        return fetch_h2(&url, method, headers, request.body, timeout).await;
+        return fetch_h2(&url, method, headers, request.body, timeout, cancel).await;
     }
     let mut builder = PreparedRequestBuilder::new(method, &url)
         .map_err(|error| io("build a workload service request", &error))?;
@@ -170,29 +173,89 @@ pub(super) async fn fetch(
     // Do not reuse a socket from an earlier request to this loopback port.
     // A guest can close HTTP/1.0 responses without a Connection header.
     let client = HttpClientBuilder::new().max_redirects(0).build();
-    let task = client.open_exchange(
+    // The caller may close its call at any time. The guard lives with the
+    // response body, so a closed call shuts the exchange socket down and ends
+    // the task at once. Without it the exchange task stays active until the
+    // response ends or the idle deadline passes (issue #1838).
+    let cancellation = ExchangeCancellation::new();
+    let task = client.open_exchange_with_cancel(
         builder
             .header(SimpleHeader::CONNECTION, "close")
             .body_bytes(request.body)
             .build(),
+        &cancellation,
     );
     let exchange =
         execute(task, None).map_err(|error| io("start a workload service request", &error))?;
     let mut events: Pin<Box<dyn Stream<Item = HttpExchange> + Send + 'static>> =
         Box::pin(exchange.into_next_stream());
-    let (status, headers) = match events.next().await {
-        Some(HttpExchange::Head { status, headers }) => (status, headers),
-        Some(HttpExchange::Failed(error)) => {
-            return Err(io("connect to the workload service", &error));
+    let (status, headers) = match head_or_cancel(&mut events, cancel).await {
+        HeadOrCancel::Head { status, headers } => (status, headers),
+        HeadOrCancel::Failed(error) => return Err(io("connect to the workload service", &error)),
+        HeadOrCancel::Canceled | HeadOrCancel::Lost => {
+            return Err(SandboxError::StreamLost.into());
         }
-        _ => return Err(SandboxError::StreamLost.into()),
     };
-    let body = Box::pin(events.map(|event| match event {
+    Ok(response(
+        status,
+        headers,
+        guarded_exchange_body(events, cancellation),
+    ))
+}
+
+/// The outcome of waiting for a response head.
+enum HeadOrCancel {
+    /// The service answered.
+    Head {
+        status: Status,
+        headers: SimpleHeaders,
+    },
+    /// The exchange failed before the head.
+    Failed(Arc<dyn std::error::Error + Send + Sync + 'static>),
+    /// The caller closed the call.
+    Canceled,
+    /// The stream ended without a head.
+    Lost,
+}
+
+/// Wait for the response head, or stop when the caller closes the call.
+async fn head_or_cancel(
+    events: &mut Pin<Box<dyn Stream<Item = HttpExchange> + Send + 'static>>,
+    cancel: &CancelSignal,
+) -> HeadOrCancel {
+    let head = events.next();
+    futures::pin_mut!(head);
+    let cancelled = cancel.cancelled();
+    futures::pin_mut!(cancelled);
+    match futures::future::select(head, cancelled).await {
+        futures::future::Either::Left((Some(HttpExchange::Head { status, headers }), _)) => {
+            HeadOrCancel::Head { status, headers }
+        }
+        futures::future::Either::Left((Some(HttpExchange::Failed(error)), _)) => {
+            HeadOrCancel::Failed(error)
+        }
+        futures::future::Either::Left(_) => HeadOrCancel::Lost,
+        futures::future::Either::Right(_) => HeadOrCancel::Canceled,
+    }
+}
+
+/// Keep the exchange cancellation with the response body.
+///
+/// Dropping the body, or the caller's call, closes the exchange connection.
+fn guarded_exchange_body(
+    events: Pin<Box<dyn Stream<Item = HttpExchange> + Send + 'static>>,
+    cancellation: ExchangeCancellation,
+) -> crate::shared::BoxByteStream {
+    let stream = stream::unfold(Some((events, cancellation)), |state| async move {
+        let (mut events, cancellation) = state?;
+        let event = events.next().await?;
+        Some((event, Some((events, cancellation))))
+    });
+    Box::pin(stream.map(|event| match event {
         HttpExchange::BodyChunk(bytes) => Ok(bytes.to_vec()),
         HttpExchange::Failed(error) => Err(io("read a workload service response", &error)),
         HttpExchange::Head { .. } => Err(SandboxError::StreamLost.into()),
-    }));
-    Ok(response(status, headers, body))
+    }))
 }
 
 async fn fetch_h2(
@@ -201,6 +264,7 @@ async fn fetch_h2(
     headers: SimpleHeaders,
     body: Vec<u8>,
     timeout: Duration,
+    cancel: &CancelSignal,
 ) -> SandboxResult<PortResponse> {
     let request = RequestDescriptor {
         proto: Proto::HTTP20,
@@ -214,12 +278,16 @@ async fn fetch_h2(
         .with_read_timeout(timeout)
         .open_with_body(request, body.into())
         .map_err(|error| io("start a workload service request", &error))?;
-    let (status, headers) = exchange
-        .head
-        .next()
-        .await
-        .ok_or(SandboxError::StreamLost)?
-        .map_err(|error| io("connect to the workload service", &error))?;
+    let head = exchange.head.next();
+    futures::pin_mut!(head);
+    let cancelled = cancel.cancelled();
+    futures::pin_mut!(cancelled);
+    let (status, headers) = match futures::future::select(head, cancelled).await {
+        futures::future::Either::Left((head, _)) => head
+            .ok_or(SandboxError::StreamLost)?
+            .map_err(|error| io("connect to the workload service", &error))?,
+        futures::future::Either::Right(_) => return Err(SandboxError::StreamLost.into()),
+    };
     let body = Box::pin(exchange.recv_body.map(|chunk| {
         chunk
             .map(|chunk| chunk.to_vec())

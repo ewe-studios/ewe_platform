@@ -147,6 +147,7 @@ impl ControlService {
     #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
     fn fetch_workload_service(
         &self,
+        ctx: RpcCtx,
         request: Request<Scoped<crate::shared::container::PortRequest>>,
     ) -> BoxFuture<'_, ConnectResult<WorkloadFetchResponse>> {
         send_box(async move {
@@ -154,9 +155,16 @@ impl ControlService {
                 .workloads
                 .as_ref()
                 .ok_or_else(|| self.connect_error(&SandboxError::HostNotConfigured.into()))?;
+            let cancel = ctx.cancel_signal().clone();
             let sandbox = self.ready_sandbox(&request.msg.sandbox_id).await?;
             let reply = storage
-                .fetch(host_context, sandbox.id(), request.msg.inner, &self.limits)
+                .fetch(
+                    host_context,
+                    &cancel,
+                    sandbox.id(),
+                    request.msg.inner,
+                    &self.limits,
+                )
                 .await
                 .map_err(|error| self.connect_error(&error))?;
             let head = futures::stream::iter([Ok(ContainerFetchEvent::Head {
@@ -674,10 +682,10 @@ impl SandboxService for ControlService {
     #[cfg(all(not(target_family = "wasm"), feature = "workload-delivery"))]
     fn workload_fetch(
         &self,
-        _ctx: RpcCtx,
+        ctx: RpcCtx,
         request: Request<Scoped<crate::shared::container::PortRequest>>,
     ) -> impl std::future::Future<Output = ConnectResult<WorkloadFetchResponse>> + Send {
-        self.fetch_workload_service(request)
+        self.fetch_workload_service(ctx, request)
     }
 
     async fn get(

@@ -2929,3 +2929,23 @@ Both dependencies are optional, and the `cli` feature enables them.
 Remove one unused dependency at a time and rerun the lint.
 Cargo reported `foundation_context` after the `foundation_core` removal, and
 `foundation_compact` after the `foundation_context` fix.
+
+## 2026-12-12. A closed workload call keeps no service connection
+
+The workload relay starts one HTTP exchange as a valtron task (issue #1838).
+A non-2xx response discards the response body.
+Dropping the body does not stop the task.
+The task keeps the guest connection until the response ends or the idle deadline passes.
+The control plane then holds an active connection after the caller closes the call.
+
+The exchange task now takes an `ExchangeCancellation` guard.
+The task records its live connection in the guard.
+The guard shuts the socket down on drop, so the task stops at its next poll.
+The head wait also stops when the call cancels.
+A completed connection leaves the guard first, so the guard never closes a pooled socket.
+This follows the server-sent events (SSE) guard of issue #1345.
+
+The self-built Docker and Firecracker fixtures did not reproduce the nine-minute
+process wait on the installed build.
+The fixture always shut down in one or two seconds.
+The deterministic red test therefore checks the active connection, not the process wait.

@@ -23,7 +23,9 @@
 //! deadline. Raw (`Content-Length` / read-to-EOF) bodies read straight from the
 //! socket, and their `WouldBlock` (surfaced as `Data::Retry`) parks the same way.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
+use std::sync::Mutex;
 
 use foundation_context::Ctx;
 use foundation_core::extensions::result_ext::SendableBoxedError;
@@ -97,6 +99,10 @@ pub struct HttpExchangeTask<R: DnsResolver + Send + 'static = SystemDnsResolver>
     pool: Arc<HttpConnectionPool<R>>,
     /// Inactivity bound while streaming the response body on a non-blocking socket.
     body_idle_timeout: std::time::Duration,
+    /// Set when the consumer drops its handle (issue #1838).
+    cancel: Option<Arc<AtomicBool>>,
+    /// The live connection, recorded so the guard can shut it down.
+    connection_slot: Option<Arc<Mutex<Option<HttpClientConnection>>>>,
 }
 
 impl<R: DnsResolver + Send + 'static> HttpExchangeTask<R> {
@@ -119,6 +125,70 @@ impl<R: DnsResolver + Send + 'static> HttpExchangeTask<R> {
             state: State::Init(Box::new(child)),
             pool: pool_for_conn,
             body_idle_timeout,
+            cancel: None,
+            connection_slot: None,
+        }
+    }
+
+    /// Register the caller's cancellation guard.
+    ///
+    /// The task stops on its next poll after the guard cancels. The guard also
+    /// shuts the socket down, so a parked read ends at once. See
+    /// [`ExchangeCancellation`](crate::http::ExchangeCancellation).
+    #[must_use]
+    pub fn with_cancel(mut self, cancel: &crate::http::ExchangeCancellation) -> Self {
+        self.cancel = Some(cancel.token());
+        self.connection_slot = Some(cancel.connection_slot());
+        self
+    }
+
+    /// Whether the caller cancelled the exchange.
+    fn cancelled(&self) -> bool {
+        self.cancel
+            .as_ref()
+            .is_some_and(|cancel| cancel.load(Ordering::SeqCst))
+    }
+
+    /// Record the live connection for the caller's guard.
+    ///
+    /// A cancellation that lands between the token check and this record still
+    /// closes the socket: the second token check shuts the stored connection
+    /// down at once.
+    fn record_connection(&self, connection: &HttpClientConnection) {
+        let Some(slot) = &self.connection_slot else {
+            return;
+        };
+        *slot
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(connection.clone());
+        if self.cancelled() {
+            self.clear_connection();
+        }
+    }
+
+    /// Remove the connection from the slot and close it.
+    fn clear_connection(&self) {
+        let Some(slot) = &self.connection_slot else {
+            return;
+        };
+        let connection = slot
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        if let Some(connection) = connection {
+            let _ = connection.shutdown(std::net::Shutdown::Both);
+        }
+    }
+
+    /// Remove the connection from the slot without closing it.
+    ///
+    /// Call this before a complete connection returns to the pool, so a later
+    /// guard never shuts down a connection that another caller now owns.
+    fn forget_connection(&self) {
+        if let Some(slot) = &self.connection_slot {
+            slot.lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .take();
         }
     }
 
@@ -152,6 +222,7 @@ impl<R: DnsResolver + Send + 'static> HttpExchangeTask<R> {
     ) -> ExchangeStatus {
         self.state = State::Failed(Some(err));
         if let Some((c, nonblocking)) = conn {
+            self.forget_connection();
             Self::release(&self.pool, c, nonblocking, ctx);
         }
         TaskStatus::Pending(HttpExchangePending::Waiting)
@@ -204,6 +275,8 @@ impl<R: DnsResolver + Send + 'static> HttpExchangeTask<R> {
                 keep_alive = true;
             }
         }
+        // Let the caller's guard shut this socket down (issue #1838).
+        self.record_connection(&conn);
         self.state = State::StreamingBody(Box::new(BodyStream {
             conn: Some(conn),
             body_reader,
@@ -266,10 +339,12 @@ impl<R: DnsResolver + Send + 'static> HttpExchangeTask<R> {
                 // A stalled body leaves the stream in an unknown state. Drop the
                 // connection; do not pool it.
                 body.conn.take();
+                self.forget_connection();
                 self.fail(Box::new(HttpClientError::Timeout), None, ctx)
             }
             Park::Unsupported => {
                 body.conn.take();
+                self.forget_connection();
                 self.fail(
                     Box::new(HttpClientError::ReaderError(
                         crate::shared::http::HttpReaderError::WouldBlock,
@@ -312,6 +387,7 @@ impl<R: DnsResolver + Send + 'static> HttpExchangeTask<R> {
                     let se: SendableBoxedError = Box::new(std::io::Error::other(e.to_string()));
                     // A failed body leaves unread bytes on the stream. Drop it.
                     body.conn.take();
+                    self.forget_connection();
                     return self.fail(se, None, ctx);
                 }
                 Some(Stream::Ignore) => {
@@ -348,12 +424,16 @@ impl<R: DnsResolver + Send + 'static> HttpExchangeTask<R> {
                 // `HttpReaderError` is `Send + Sync` — carry it intact. The
                 // stream is not drained, so the connection is dropped.
                 body.conn.take();
+                self.forget_connection();
                 self.fail(Box::new(e), None, ctx)
             }
             Some(Ok(IncomingResponseParts::NoBody)) | None => {
-                if let Some(c) = body.conn.take() {
-                    let nonblocking = body.nonblocking;
-                    if body.keep_alive {
+                let connection = body.conn.take();
+                let nonblocking = body.nonblocking;
+                let keep_alive = body.keep_alive;
+                self.forget_connection();
+                if let Some(c) = connection {
+                    if keep_alive {
                         Self::release(&self.pool, c, nonblocking, ctx);
                     }
                 }
@@ -369,6 +449,13 @@ impl<R: DnsResolver + Send + 'static> TaskIterator for HttpExchangeTask<R> {
     type Pending = HttpExchangePending;
 
     fn next_status(&mut self, ctx: Ctx) -> Option<TaskStatus<Self::Ready, Self::Pending>> {
+        // The consumer stopped reading. Close its connection and end the task.
+        if self.cancelled() {
+            self.clear_connection();
+            self.state = State::Done;
+            return None;
+        }
+
         // First call — emit the Spawn so the executor runs the child. The
         // inline pair is built here, with the `Ctx` of the driving engine.
         if matches!(self.state, State::Init(_)) {
@@ -400,5 +487,14 @@ impl<R: DnsResolver + Send + 'static> TaskIterator for HttpExchangeTask<R> {
                 err.map(|e| TaskStatus::Ready(HttpExchange::Failed(Arc::from(e))))
             }
         }
+    }
+}
+
+impl<R: DnsResolver + Send + 'static> Drop for HttpExchangeTask<R> {
+    fn drop(&mut self) {
+        // A cancelled or completed task must not leave its connection in the
+        // caller's slot, where a later guard drop would shut down a socket the
+        // task no longer owns.
+        self.forget_connection();
     }
 }
