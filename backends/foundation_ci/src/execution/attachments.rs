@@ -3,7 +3,7 @@ use crate::{workspace::capture, CiEnvironment};
 use clap::Args;
 use foundation_sandbox_release::{
     kernel_archive, preset::AGENT_RPC_WORKER_ARCHIVE, stable_tag, Catalog, CATALOG_FILE,
-    GUEST_ARCHITECTURES, KERNEL_DRIVERS, RELEASE_GUESTS,
+    GUEST_ARCHITECTURES, KERNEL_DRIVERS, NAMESPACED_CATALOG_VERSION, RELEASE_GUESTS,
 };
 use foundation_tasks::{ProcessCommand, TaskContext, TaskError, TaskResult, TaskSet};
 use serde::Deserialize;
@@ -45,14 +45,28 @@ pub(super) fn register(set: &mut TaskSet) -> TaskResult {
     set.expose("attach-binaries", &["attach-binaries"])
 }
 
-fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<PathBuf>, TaskError> {
+fn release_files(
+    dir: &Path,
+    tag: &str,
+    sandbox_inventory: bool,
+    require_presets: bool,
+) -> Result<Vec<PathBuf>, TaskError> {
     let sandbox = stable_tag(tag);
     let slave_names = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
         .map(|target| format!("agent-sandbox-slave-{tag}-{target}"));
-    let catalog = publish_sandbox
+    let catalog = sandbox_inventory
         .then(|| read_sandbox_catalog(dir, tag))
         .transpose()?;
-    let stable = publish_sandbox.then(|| stable_assets(tag, catalog.as_ref()));
+    if require_presets
+        && catalog
+            .as_ref()
+            .is_none_or(|catalog| catalog.version != NAMESPACED_CATALOG_VERSION)
+    {
+        return Err(TaskError::operation(
+            "A stable Sandbox release requires the version 6 preset catalog",
+        ));
+    }
+    let stable = sandbox_inventory.then(|| stable_assets(tag, catalog.as_ref()));
     let mut archives = BTreeMap::<String, (Option<PathBuf>, Option<PathBuf>)>::new();
     for item in fs::read_dir(dir).map_err(TaskError::operation)? {
         let item = item.map_err(TaskError::operation)?;
@@ -71,7 +85,7 @@ fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<Pat
         }
         let binary = name.strip_suffix(".sha256").unwrap_or(&name);
         let matches_slave = sandbox && slave_names.iter().any(|slave| slave == binary);
-        let allowed = if publish_sandbox {
+        let allowed = if sandbox_inventory {
             matches_slave
                 || stable
                     .as_ref()
@@ -100,7 +114,7 @@ fn release_files(dir: &Path, tag: &str, publish_sandbox: bool) -> Result<Vec<Pat
             }
         }
     }
-    if publish_sandbox {
+    if sandbox_inventory {
         for name in stable.as_deref().unwrap_or_default() {
             if !archives.contains_key(name) {
                 return Err(TaskError::operation(format!(
@@ -153,6 +167,7 @@ fn stable_assets(tag: &str, catalog: Option<&Catalog>) -> Vec<String> {
             "release-key.pub",
             CATALOG_FILE,
             AGENT_RPC_WORKER_ARCHIVE,
+            "sandbox-named-host-slave-examples.tar.gz",
         ]
         .map(str::to_owned),
     );
@@ -284,7 +299,9 @@ async fn attach(ctx: TaskContext, args: Attach) -> TaskResult {
     let dir = host.root.join(args.dir);
     let assets_dir = dir.clone();
     let tag = args.tag.clone();
-    let files = blocking::unblock(move || release_files(&dir, &tag, sandbox)).await?;
+    let require_presets = args.stage_sandbox || args.publish_sandbox;
+    let files =
+        blocking::unblock(move || release_files(&dir, &tag, sandbox, require_presets)).await?;
     if args.verify_sandbox {
         return Ok(());
     }

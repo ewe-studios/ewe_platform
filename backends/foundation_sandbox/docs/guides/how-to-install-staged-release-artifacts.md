@@ -80,6 +80,12 @@ Start the **Release binaries** workflow manually. Select `sandbox_only`.
 Enter the producer run identifier in `sandbox_preset_run`.
 The workflow reads the artifact from this repository and checks the complete inventory before installation.
 A manual run stores its outputs as workflow artifacts.
+A stable Sandbox tag requires all three repository variables.
+The proof verifies a signed copy of the complete inventory.
+It compares the catalog in the clean installation cache with the release asset.
+The tagged operator uses the catalog for its own release tag during runtime setup.
+The release also includes `sandbox-named-host-slave-examples.tar.gz`.
+The archive has the verified registration and local creation guides.
 
 To check an assembled candidate directory locally, run the offline release task:
 

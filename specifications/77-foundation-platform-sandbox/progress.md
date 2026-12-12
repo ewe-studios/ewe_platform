@@ -2035,3 +2035,14 @@ A second stop reads the completed gate and gets the report.
   report, because the manager task completes the gate.
 - All 10 `control::stop` tests pass.
 - Strict Clippy passes.
+
+### Stage the named host slave examples with the release
+
+The release workflow packages the existing Linux registration and creation guides.
+The archive contains both guide files and has a SHA-256 checksum file.
+The package task compares each archived guide with its source.
+The release inventory includes both the archive and its checksum.
+Public delivery still needs owner authorization for the release tag.
+
+Two independent archive builds on macOS produced identical files.
+The checksum check passed. The package task verified both archived guides.

@@ -3013,3 +3013,9 @@ caller future before the substrate exits.
 It checks the forced exit and the clean-up.
 `control::stop::a_second_stop_of_a_dropped_stop_finishes` now expects the
 report instead of the shutdown-limit error.
+
+### Keep the named slave examples in the signed inventory
+
+A separate archive keeps the two Linux guides beside the operator packages.
+The release signs the archive digest and its checksum file with the other assets.
+This gives the examples the same release version as the verified operator.
