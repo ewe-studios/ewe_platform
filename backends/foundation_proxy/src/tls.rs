@@ -160,9 +160,8 @@ impl AcmeCertManager {
             entropy
                 .fill(&mut bytes)
                 .map_err(|e| ProxyError::Ssl(format!("entropy source unavailable: {e}")))?;
-            match SigningKey::from_slice(&bytes) {
-                Ok(key) => break key,
-                Err(_) => continue,
+            if let Ok(key) = SigningKey::from_slice(&bytes) {
+                break key;
             }
         };
         let jwk = ec_jwk(account_key.verifying_key());
