@@ -514,3 +514,6 @@ A test can pass a context with a simulated clock to the observer.
 The allowlist entry is gone.
 The guard reports 17 direct reads in 10 files, 0 violations, and no stale entry.
 The observer test and the seven desktop Hello cases pass on X11 and Wayland on Dark Tower.
+The macOS observer test did not run. The shared macOS volume stalled on input and output.
+Peer Cargo processes held the package-cache lock, and large recursive `du` and `rg` scans kept the volume busy.
+Do not scan the whole worktree on the shared volume while a Cargo build runs.
