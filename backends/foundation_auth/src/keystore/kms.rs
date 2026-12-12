@@ -18,7 +18,9 @@ use std::sync::Arc;
 use base64::Engine as _;
 use foundation_compact::crypto::chacha::{open_with, seal_with, ChaChaKey};
 use foundation_compact::crypto::SecureBytes;
-use foundation_context::env::{EntropySource, EntropySourceExt as _, Env};
+use foundation_context::env::{EntropySourceExt as _, Env};
+#[cfg(feature = "testing")]
+use foundation_context::env::EntropySource;
 use zeroize::Zeroizing;
 
 #[cfg(not(target_family = "wasm"))]

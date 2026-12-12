@@ -176,14 +176,15 @@ impl WgNode {
         // Load a persisted identity if configured (F09 persistence), otherwise
         // generate a fresh one. The identity_path from config tells us where.
         let identity = match self.config.node.identity_path {
-            Some(ref path) => match load_identity_from_file(path) {
-                Some(identity) => identity,
-                None => {
+            Some(ref path) => {
+                if let Some(identity) = load_identity_from_file(path) {
+                    identity
+                } else {
                     let kp = IdentityKeypair::generate(entropy)?;
                     save_identity_to_file(path, &kp);
                     kp
                 }
-            },
+            }
             None => IdentityKeypair::generate(entropy)?,
         };
         self.join_with_identity(&identity)
