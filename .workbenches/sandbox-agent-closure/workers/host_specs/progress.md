@@ -1,6 +1,6 @@
 # host_specs progress
 
-13 December 2026 · 60 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+13 December 2026 · 61 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
 Use `release-producer` on branch `fix/two-sandbox-executables`. Integrate through pull request 2121.
 The tables use original issue titles from GitHub.
@@ -225,6 +225,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
+| [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144) | high | Repair in verification | Preserve guest-root path containment under Linux emulation |
 | [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Draft image and command tests pass | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
 | [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Mac Create tests passed | macOS sandbox Create tests hang in the CLI profile |
 | [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Mac downstream check passed | Malformed sandbox create arguments break dependent package builds |

@@ -53,7 +53,7 @@ Keep cancellation guards for operations that require a live caller.
 | Worker | Mac directory | Branch | Issues |
 | --- | --- | --- | --- |
 | [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/operator-private-firmware` | 79 |
-| [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `release-producer` | `fix/two-sandbox-executables` | 60 |
+| [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `release-producer` | `fix/two-sandbox-executables` | 61 |
 | [import_1637](../sandbox-agent-closure/workers/import_1637/progress.md) | `fix-stop-dropped-future` | `fix/1637-libkrun-image-import` | 26 |
 
 ## Completion rules
@@ -264,6 +264,7 @@ The master evidence closes #1704, #1705, and #1707. The current Arm64 package an
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
+| [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144) | high | Repair in verification | Preserve guest-root path containment under Linux emulation |
 | [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Draft image and command tests pass | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
 | [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Mac Create tests passed | macOS sandbox Create tests hang in the CLI profile |
 | [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Mac downstream check passed | Malformed sandbox create arguments break dependent package builds |
