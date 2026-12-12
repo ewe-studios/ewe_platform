@@ -3019,3 +3019,10 @@ report instead of the shutdown-limit error.
 A separate archive keeps the two Linux guides beside the operator packages.
 The release signs the archive digest and its checksum file with the other assets.
 This gives the examples the same release version as the verified operator.
+
+## 2026-12-12. Distinguish Docker state in the startup sweep proof
+
+Docker uses the sandbox identifier for its run directory and stores `slave.sock` there.
+The Firecracker sweep requires `vmm.log` before it removes a stale directory.
+The former sibling fixture had no runtime file, so it did not name the Docker case.
+The updated test adds the socket and proves that another driver's state survives.
