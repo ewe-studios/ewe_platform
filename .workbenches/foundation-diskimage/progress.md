@@ -8,7 +8,7 @@ Review the prototype and compare it with guest extraction.
 
 ## Done
 
-- Opened [the overlay copy repair](https://github.com/ewe-studios/ewe_platform/pull/2142).
+- Merged [the overlay copy repair](https://github.com/ewe-studios/ewe_platform/pull/2142).
 - Ran the overlay and prototype test suites on macOS, Linux, and Windows.
 - Booted the generated images under Firecracker and libkrun.
 - Verified all 143 files and matched the exact-capacity disk digest across hosts.
@@ -16,7 +16,8 @@ Review the prototype and compare it with guest extraction.
 
 ## Next
 
-Record the Linux guest-extraction diagnostic and complete separate review.
+Complete the remaining staged Firecracker guest-extraction trials and record the results.
+Review [the prototype pull request](https://github.com/ewe-studios/ewe_platform/pull/2143).
 
 ## Blockers
 

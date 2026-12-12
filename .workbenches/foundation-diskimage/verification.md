@@ -61,7 +61,10 @@ Host elapsed times include verification. The boot measurements above use separat
 The Mac allocates 150,044,672 bytes for each temporary builder disk.
 Its anonymous payload file stores 149,946,368 bytes. The sampled paths exclude that file.
 The guest temporary disks allocate 170,377,216, 171,175,936, and 170,377,216 bytes.
-The Mac process accounting returns zero output blocks. Actual Mac bytes written remain open.
+The Mac process accounting returns zero output blocks in these runs.
+Separate host process samples record 300,023,808 bytes written in each of three builder runs.
+One profiled guest extraction completes and records at least 149,614,592 bytes written.
+Two profiled guest extractions reach the call deadline during upload and have no complete write measurement.
 
 The Linux builder reports 299,986,944 bytes written and 299,986,944 bytes of peak physical temporary allocation on all three runs.
 The Windows builder reports 299,977,882 bytes written on each run.
@@ -69,6 +72,11 @@ Its visible scratch file reaches 268,435,456 logical bytes. The unnamed payload 
 
 The configured Linux guest import stops before unpack when the jailer cannot write the blank disk.
 Track the default-path comparison in [issue 2135](https://github.com/ewe-studios/ewe_platform/issues/2135).
+A separate staged Firecracker operator with the jail fix, revision `7e966fa08`, completes one diagnostic trial in 191.718 seconds.
+The consistency check passes and all 143 files match. The whole control-group memory peaks at 625,647,616 bytes.
+The operator reports 370,601,984 input/output bytes written.
+The image and jail staging together peak at 373,448,704 allocated bytes.
+Two more trials are pending. The diagnostic differs from the configured Linux import path.
 
 ## Automatic sizing and file distribution
 
@@ -78,6 +86,7 @@ The Linux run takes 0.689 seconds and peaks at 3,644 KiB.
 
 The Linux builder processes one 143 MiB file in 0.520 seconds at 3,508 KiB RSS.
 It processes 9,152 files of 16 KiB each in 0.590 seconds at 6,000 KiB RSS.
+The Mac peaks at 6,963,200 resident bytes for one file and 7,045,120 resident bytes for 9,152 files.
 The payload buffer stays at 32 KiB.
 
 ## Overlay copy repair
@@ -103,6 +112,7 @@ It accepts byte paths and Linux device records through its archive overlay.
 The generic virtual filesystem interface uses Unicode strings and does not represent device records.
 The sandbox importer continues to use the guest path.
 
+The local continuous integration plan selects `foundation_diskimage` for the topic change.
 Run [the native image check](stories/01-build-image/checks/01-native-image/check.md) to repeat the tests.
 See the [Linux ext4 format](https://www.kernel.org/doc/html/latest/filesystems/ext4/) and
 [the independent reader](https://docs.rs/ext4-view/1.0.0/ext4_view/) for the two implementations.
