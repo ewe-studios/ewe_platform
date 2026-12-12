@@ -163,7 +163,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Signing and install fixtures pass | Keep Sandbox releases private until signature verification passes |
 | [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Blocked on preset producer | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
 | [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Draft dependency graph passed | Windows operator profile reports libloading as an unused dependency |
-| [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Needs approved plan | Expose the installed sandbox operator version |
+| [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Operator version approved | Expose the installed sandbox operator version |
 | [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Historical package passed | Install the required LLVM linker for static sandbox packages |
 | [#1842](https://github.com/ewe-studios/ewe_platform/issues/1842) | high | Historical package passed | Supply Linux UAPI headers for the static sandbox release operator |
 | [#1840](https://github.com/ewe-studios/ewe_platform/issues/1840) | medium | Public endpoint absent | Public Sandbox Pages installer still serves the old sample-script path |

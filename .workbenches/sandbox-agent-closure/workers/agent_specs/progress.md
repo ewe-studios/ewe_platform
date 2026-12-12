@@ -59,8 +59,8 @@ It ran the native configuration, access secret, and model catalog test targets.
 | Scope | Evidence | Next action |
 | --- | --- | --- |
 | [#2100](https://github.com/ewe-studios/ewe_platform/issues/2100) | Both Git trees contain one specification 83 learnings file. Commit `c54d97aaa` removes the case duplicate on master. | Review the issue for closure. |
-| [#802](https://github.com/ewe-studios/ewe_platform/issues/802) | The current native host installs the core enrollment service. The legacy certificate service still implements enrollment only. | Resolve whether to remove the legacy service or preserve its interface. |
-| [#682](https://github.com/ewe-studios/ewe_platform/issues/682) | The native host installs the mutual Transport Layer Security (mTLS) request provider. The legacy host test still expects no last-seen update. | Check a native call and settle the legacy behavior with #802. |
+| [#802](https://github.com/ewe-studios/ewe_platform/issues/802) | The current native host installs the core enrollment service. The legacy certificate service still implements enrollment only. | Preserve existing certificate clients. Direct new deployments to the current authentication service. |
+| [#682](https://github.com/ewe-studios/ewe_platform/issues/682) | The native host installs the mutual Transport Layer Security (mTLS) request provider. The legacy host test still expects no last-seen update. | Record authenticated activity and check the configurable minimum interval between writes. |
 | [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | The public key type exposes `list_from_json`. The existing RSA key-list regression passed on Apple Silicon. | Review the issue for closure. |
 | [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | The constructors explain isolate memory and durable storage. The feature record now states which mode preserves instances and revocations after a restart. | Verify the published documentation commit and review the issue for closure. |
 | [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004) | The test reset endpoint still looks up an instance by name. | Add the caller scope to the test reset request and verify two owners with the same name. |
@@ -195,12 +195,12 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | --- | --- | --- | --- |
 | [#905](https://github.com/ewe-studios/ewe_platform/issues/905) | medium | Existing proof | foundation_agent_rpc: the enroll CSR comes from OS entropy, so a DST run is not replayable |
 | [#906](https://github.com/ewe-studios/ewe_platform/issues/906) | medium | Existing proof | foundation_agent_rpc: accept_access_secrets has no test |
-| [#802](https://github.com/ewe-studios/ewe_platform/issues/802) | medium | Scope decision | foundation_agent_rpc: the legacy certificate service refuses RefreshAccess |
-| [#682](https://github.com/ewe-studios/ewe_platform/issues/682) | low | Scope decision | foundation_agent_rpc no longer records a client's last-seen time |
+| [#802](https://github.com/ewe-studios/ewe_platform/issues/802) | medium | Certificate compatibility approved | foundation_agent_rpc: the legacy certificate service refuses RefreshAccess |
+| [#682](https://github.com/ewe-studios/ewe_platform/issues/682) | low | Activity recording approved | foundation_agent_rpc no longer records a client's last-seen time |
 | [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | medium | Existing proof | foundation_auth hides the key-list parser that a Worker needs for AGENT_RPC_SECRET_PUBLIC_KEYS |
 | [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | medium | Topic verified | foundation_agent_rpc: the thin orchestrator keeps instances per isolate |
 | [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | low | Gap confirmed | foundation_agent_rpc: the D1 object_key index needs a migration note |
-| [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004) | low | Plan pending | foundation_agent_rpc: the test reset hook needs one owner |
+| [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004) | low | Explicit owner selection approved | foundation_agent_rpc: the test reset hook needs one owner |
 
 ### Model catalog and inference
 
