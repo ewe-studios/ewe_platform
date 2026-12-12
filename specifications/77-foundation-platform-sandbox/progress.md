@@ -2137,3 +2137,9 @@ The Linux diagnostic workflow installs the pinned Protocol Buffers compiler befo
 Dark Tower passes the archive checksum, tool version, and Durable Streams descriptor generation.
 The hosted named sandbox diagnostic still needs a replay.
 [#1693](https://github.com/ewe-studios/ewe_platform/issues/1693)
+
+### Check the first container process through procfs
+
+The Cloudflare product test reads the first process command line through the sandbox file service.
+The focused Apple Silicon test target compiles. The runtime case needs the product fixture.
+[Process identifier issue](https://github.com/ewe-studios/ewe_platform/issues/960)

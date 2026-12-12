@@ -3111,3 +3111,8 @@ List has no side effect. The demo starts each guest once after List succeeds.
 
 The diagnostic job uses the same pinned compiler installation as the package workflow.
 The installer adds the verified tool to the next step's executable path.
+
+### Read process arguments directly from Linux
+
+`/proc/1/cmdline` contains the process arguments separated by zero bytes.
+The product fixture verifies the executable and guest command without requiring a `ps` binary.
