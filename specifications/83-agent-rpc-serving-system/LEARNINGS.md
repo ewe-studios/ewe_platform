@@ -1563,3 +1563,11 @@ Use the full host for a restart test that must preserve those records.
 The original key parser sent both help flags to the unknown-command path.
 The native operator now replies to help before it loads a host configuration.
 The process test checks the exit status and both output streams.
+
+
+## Keep the personal Worker proof within the future size limit
+
+Owner checks, streamed replies, and cleanup share a future of 23,144 bytes.
+Pin the fixture future on the heap at its call site.
+The default profile compiles the fixture. The minimal profile does not enable it.
+The GGUF lint command needs the pinned llama.cpp source and a working native compiler launcher.
