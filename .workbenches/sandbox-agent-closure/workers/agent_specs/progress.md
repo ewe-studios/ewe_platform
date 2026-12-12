@@ -199,8 +199,8 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) | medium | Queued | The AWS and GCP KMS backends read credentials from global variables |
 | [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) | medium | Queued | foundation-ci live-kms duplicates the KMS test-resource deployment |
 | [#1122](https://github.com/ewe-studios/ewe_platform/issues/1122) | medium | Queued | Cloud KMS gRPC path: H2Transport is h2c only, so the real Cloud KMS endpoint (TLS) is unreachable |
-| [#1119](https://github.com/ewe-studios/ewe_platform/issues/1119) | low | Queued | Spec 92 feature 03: the task table names GenerateDataKey and ScheduleKeyDeletion, which Cloud KMS v1 does not define |
+| [#1119](https://github.com/ewe-studios/ewe_platform/issues/1119) | low | Draft documentation verified | Spec 92 feature 03: the task table names GenerateDataKey and ScheduleKeyDeletion, which Cloud KMS v1 does not define |
 | [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117) | low | Queued | localgcp Cloud KMS: Encrypt ignores additional_authenticated_data and Decrypt returns garbage instead of an error for a wrong key |
 | [#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) | low | Queued | live-kms teardown fails on a transient GCP error right after the billing link |
 | [#1110](https://github.com/ewe-studios/ewe_platform/issues/1110) | medium | Queued | foundation_deployment_docker: the Docker probe cannot reach the OrbStack daemon that the CLI reaches |
-| [#1901](https://github.com/ewe-studios/ewe_platform/issues/1901) | medium | Queued | Declare secret as a required feature for native KMS test targets |
+| [#1901](https://github.com/ewe-studios/ewe_platform/issues/1901) | medium | Draft compile check passed | Declare secret as a required feature for native KMS test targets |
