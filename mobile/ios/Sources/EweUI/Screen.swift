@@ -31,7 +31,7 @@ import SwiftUI
     node.children.compactMap(store.record).filter { $0.props[.hidden] != .bool(true) }
   }
   private func children(_ n: NodeRecord) -> some View {
-    ForEach(n.children.compactMap(store.record), id: \.identity) { child in
+    ForEach(n.children.compactMap(store.record), id: \.renderIdentity) { child in
       RecordView(screen: self, n: child)
     }
   }
@@ -212,6 +212,19 @@ import SwiftUI
   }
 }
 extension NodeRecord {
+  enum RenderIdentity: Hashable {
+    case namedInput(NodeKind, String)
+    case instance(ObjectIdentifier)
+  }
+
+  /// Keep a named editor mounted when a swap changes its properties.
+  var renderIdentity: RenderIdentity {
+    if kind == .textInput || kind == .searchInput, case .text(let name) = props[.id] {
+      return .namedInput(kind, name)
+    }
+    return .instance(identity)
+  }
+
   fileprivate var horizontalAlignment: HorizontalAlignment {
     switch props[.align] {
     case .alignment("Start"): .leading

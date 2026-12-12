@@ -1,39 +1,23 @@
-//! Check content negotiation on the same registered Hello route.
+//! Check the same index through transport negotiation and local native rendering.
 
-#[allow(
-    dead_code,
-    unused_imports,
-    reason = "The other Hello hosts use the shared application"
-)]
-#[path = "shared.rs"]
-mod shared;
-
+use crate::infra::fixtures::media_route;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
-use foundation_context::Ctx;
 use foundation_core::valtron::valtron_test;
 use foundation_netio::{shared::http::SimpleHeader, PreparedRequestBuilder};
 use foundation_ui_native::{test_infrastructure::ServerStub, NativePlatform};
-use foundation_ui_runtime::{network::client_hello, view::ViewIds};
+use foundation_ui_runtime::network::client_hello;
 use foundation_ui_wire::{
     read_frame, writer::ClientCaps, Frame, PlacementKind, Platform, PropId, WireLimits,
 };
 use futures_lite::StreamExt;
 
+// Clients request the same view through different representations.
+// Check status, content type, and body for documents, frames, and unsupported media.
 #[valtron_test]
-async fn one_hello_route_negotiates_documents_and_frames() {
-    let ctx = Ctx::host();
-    foundation_core::env::install(&ctx, foundation_core::env::system)
-        .expect("install the fixture effects");
-    ctx.store(ViewIds::range(1, u32::MAX));
-    let mut stub = ServerStub::start(ctx, None).expect("start the fixture server");
-    shared::register_index(
-        &stub,
-        shared::application::IndexView::new(
-            "alternate media",
-            shared::application::IndexSource::ServerBacked,
-        ),
-        false,
-    );
+async fn one_index_route_negotiates_documents_and_frames() {
+    let mut stub =
+        ServerStub::start(media_route::context(), None).expect("start the fixture server");
+    media_route::register_index(&stub);
     let endpoint = format!("{}/", stub.endpoint());
     let caps = URL_SAFE_NO_PAD.encode(client_hello(&ClientCaps::native_current(Platform::Desktop)));
     let client = foundation_netio::default_http_client();
@@ -47,7 +31,7 @@ async fn one_hello_route_negotiates_documents_and_frames() {
         ),
         ("image/png", 406, None),
     ] {
-        let mut response = client
+        let response = client
             .send_async(
                 PreparedRequestBuilder::get(&endpoint)
                     .expect("build the request for the same index")
@@ -75,7 +59,7 @@ async fn one_hello_route_negotiates_documents_and_frames() {
             Some("text/html; charset=utf-8") => {
                 let text = std::str::from_utf8(&bytes).expect("decode the HTML document");
                 assert!(text.starts_with("<!DOCTYPE html><html"));
-                assert!(text.contains("alternate media"));
+                assert!(text.contains(media_route::PRIMARY_TEXT));
                 assert!(text.contains("id=\"application\""));
             }
             Some("application/vnd.ewe.frame") => {
@@ -85,13 +69,14 @@ async fn one_hello_route_negotiates_documents_and_frames() {
                     .kind_as_frame_message()
                     .and_then(|message| message.messages())
                     .expect("read the frame message");
-                let greeting = messages
+                let renders_text = messages
                     .iter()
                     .filter_map(|message| message.operation()?.ui_as_place()?.operations())
                     .flat_map(|operations| operations.iter())
                     .filter_map(|operation| operation.ui_as_set_text()?.text())
-                    .any(|text| text == "alternate media");
-                assert!(greeting, "the native frame renders the same greeting");
+                    .any(|text| text == media_route::PRIMARY_TEXT);
+                assert!(renders_text, "the native frame renders the same text");
+                assert!(has_live_mount(&frame), "the remote view requests updates");
             }
             _ => assert!(bytes.is_empty()),
         }
@@ -99,33 +84,56 @@ async fn one_hello_route_negotiates_documents_and_frames() {
     stub.shutdown().await.expect("stop the fixture server");
 }
 
+// An embedded view has no remote subscription to open.
+// Check both named text elements and the absence of a live mount on every native platform.
 #[valtron_test]
-async fn embedded_native_frame_contains_both_greetings_without_a_live_mount() {
+async fn embedded_native_frame_contains_both_named_elements_without_a_live_mount() {
     for platform in [
         NativePlatform::Desktop,
         NativePlatform::Ios,
         NativePlatform::Android,
     ] {
-        let bytes = shared::embedded_frame(platform).await;
+        let bytes = media_route::embedded_frame(platform).await;
         let frame = read_frame(&bytes, &WireLimits::default()).expect("decode the shared frame");
-        let messages = frame
-            .kind_as_frame_message()
-            .and_then(|message| message.messages())
-            .expect("the embedded shared view produces frame operations");
         assert!(
-            messages
-                .iter()
-                .filter_map(|message| message.operation()?.ui_as_live_mount())
-                .next()
-                .is_none(),
-            "embedded views do not mount remote channels on {platform:?}"
+            !has_live_mount(&frame),
+            "embedded views omit remote channels on {platform:?}"
         );
-        assert_eq!(frame_greeting_text(&frame, "local-hello"), "hello");
-        assert_eq!(frame_greeting_text(&frame, "shared-hello"), "hello");
+        assert_eq!(
+            frame_text(&frame, media_route::PRIMARY_NAME),
+            media_route::PRIMARY_TEXT,
+            "{platform:?}"
+        );
+        assert_eq!(
+            frame_text(&frame, media_route::SECONDARY_NAME),
+            media_route::SECONDARY_TEXT,
+            "{platform:?}"
+        );
     }
 }
 
-fn frame_greeting_text<'a>(frame: &Frame<'a>, name: &str) -> &'a str {
+fn has_live_mount(frame: &Frame<'_>) -> bool {
+    let messages = frame
+        .kind_as_frame_message()
+        .and_then(|message| message.messages())
+        .expect("the view produces frame operations");
+    messages
+        .iter()
+        .filter_map(|message| message.operation())
+        .any(|operation| {
+            operation.ui_as_live_mount().is_some()
+                || operation
+                    .ui_as_place()
+                    .and_then(|place| place.operations())
+                    .is_some_and(|operations| {
+                        operations
+                            .iter()
+                            .any(|operation| operation.ui_as_live_mount().is_some())
+                    })
+        })
+}
+
+fn frame_text<'a>(frame: &Frame<'a>, name: &str) -> &'a str {
     let placements = frame
         .kind_as_frame_message()
         .and_then(|message| message.messages())

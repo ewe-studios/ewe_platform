@@ -27,6 +27,15 @@ public enum ObservationError: Error {
   case timedOut([String], application: String)
 }
 
+/// Keep a named screenshot in the test result bundle.
+@MainActor
+public func attachScreenshot(_ image: XCUIScreenshot, named name: String, to testCase: XCTestCase) {
+  let attachment = XCTAttachment(screenshot: image)
+  attachment.name = name
+  attachment.lifetime = .keepAlways
+  testCase.add(attachment)
+}
+
 /// Keeps one accessibility-bound window for later observations.
 /// XCTest can leave the window identifier empty. The observer keeps the bound
 /// element and does not select another window if that reference disappears.
@@ -110,10 +119,8 @@ public enum ObservationError: Error {
     attachment.name = name
     attachment.lifetime = .keepAlways
     testCase.add(attachment)
-    let screen = XCTAttachment(screenshot: image)
-    screen.name = name == "EweRenderedText" ? "EweRenderedScreen" : "\(name)Screen"
-    screen.lifetime = .keepAlways
-    testCase.add(screen)
+    let screenName = name == "EweRenderedText" ? "EweRenderedScreen" : "\(name)Screen"
+    attachScreenshot(image, named: screenName, to: testCase)
   }
 
   private struct InspectionElement: Encodable {

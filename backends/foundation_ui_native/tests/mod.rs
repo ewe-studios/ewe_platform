@@ -29,10 +29,7 @@ mod server_stub_tests;
 ))]
 mod desktop_observer_tests;
 
-#[cfg(all(
-    feature = "hello-server",
-    feature = "test-infrastructure",
-    not(target_family = "wasm")
-))]
-#[path = "acceptance/hello/media_route_tests.rs"]
-mod hello_media_route_tests;
+#[cfg(all(feature = "test-infrastructure", not(target_family = "wasm")))]
+mod infra;
+#[cfg(all(feature = "test-infrastructure", not(target_family = "wasm")))]
+mod integration;

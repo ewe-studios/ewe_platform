@@ -1,196 +1,258 @@
 #!/usr/bin/env bash
-# Manage local build storage: targets and the shared cargo cache on the internal SSD.
-#
-# Commands:
-#   status           Show sizes, stale entries and the size limit.
-#   prune            Remove targets and Cargo homes that no worktree uses.
-#   clean NAME       Remove the target of one worktree.
-#   clean --all      Remove every target. Builds start again from scratch.
-#   migrate-cache    Copy the old MacMaster cargo cache to the SSD and repoint it.
-#
-# The limit is EWE_CACHE_MAX_GB (default 80). `status` exits with code 1 above it.
-# `prune` and `clean` skip a directory with file activity in the last 10 minutes,
-# so they do not delete an active build. Pass --force to override.
 set -euo pipefail
 
-cache_root=${EWE_CACHE_ROOT:-$HOME/Library/Caches/ewe-platform}
-targets=$cache_root/targets
-cargo_cache=$cache_root/cargo
-cargo_homes=/Volumes/MacMaster/cargoHomes
-ssd_homes=$cache_root/cargoHomes
-old_cache=/Volumes/MacMaster/cargo-home
+storage_root=${EWE_STORAGE_ROOT:-/Volumes/MacSSD}
+stores=$storage_root/worktrees
+shared_cache=$storage_root/rust/cache
 max_gb=${EWE_CACHE_MAX_GB:-80}
 force=0
 
-repo=$(git rev-parse --show-toplevel)
-main_root=$(git -C "$repo" worktree list --porcelain | awk '/^worktree /{print $2; exit}')
-
-worktree_names() {
-  git -C "$repo" worktree list --porcelain | awk '/^worktree /{print $2}' | while read -r p; do
-    basename "$p"
-  done
-}
-
-size_mb() {
-  [ -e "$1" ] && du -sm "$1" 2>/dev/null | awk '{print $1}' || echo 0
-}
-
-recent() {
-  [ -d "$1" ] && find "$1" -newermt '-10 minutes' -print -quit 2>/dev/null | grep -q .
-}
-
-# A Cargo home is stale when its marker points at a missing worktree.
-# A home without a marker is never removed unless --force is given, because a
-# custom name cannot be matched to a worktree safely.
-home_stale() {
-  local dir=$1 marker=$1/.ewe-worktree wt
-  if [ -f "$marker" ]; then
-    wt=$(cat "$marker")
-    [ ! -d "$wt" ]
-    return
-  fi
-  [ "$force" -eq 1 ]
+fail() {
+  echo "$*" >&2
+  exit 1
 }
 
 usage() {
-  sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+  cat <<'HELP'
+Manage the MacSSD Cargo storage for this repository.
+
+  setup            Prepare this worktree and print its Cargo home.
+  status           Show sizes, stale entries and the size limit.
+  prune            Remove unused targets and Cargo homes.
+  clean NAME       Remove the target of one worktree.
+  clean --all      Remove every managed target.
+
+Pass --force before prune or clean to override the recent activity check.
+Prune and clean only remove storage owned by this repository.
+HELP
 }
 
-cmd_status() {
-  local names stale=0 total
-  names=$(worktree_names)
-  echo "cache root:  $cache_root"
-  echo "cargo home:  ${CARGO_HOME:-unset}"
-  echo "targets size: $(size_mb "$targets") MB"
-  echo "cargo cache:  $(size_mb "$cargo_cache") MB"
-  [ -d "$old_cache" ] && echo "old cache:    $(size_mb "$old_cache") MB ($old_cache)"
-  echo "worktrees:    $(wc -w <<<"$names" | tr -d ' ')"
-  if [ -d "$targets" ]; then
-    for d in "$targets"/*; do
-      [ -d "$d" ] || continue
-      if ! grep -qx "$(basename "$d")" <<<"$names"; then
-        echo "stale target: $(basename "$d") ($(size_mb "$d") MB)"
-        stale=$((stale + 1))
-      fi
-    done
+require_storage() {
+  if [[ "$storage_root" == /Volumes/MacSSD ]] &&
+      ! mount | grep -Fq ' on /Volumes/MacSSD ('; then
+    fail "Mount /Volumes/MacSSD before using build storage."
   fi
-  echo "stale targets: $stale"
-  total=$(( $(size_mb "$cargo_cache") + $(size_mb "$targets") ))
-  echo "total:        $total MB (limit ${max_gb} GB)"
-  if [ "$total" -gt $((max_gb * 1024)) ]; then
-    echo "over limit: run scripts/build-storage.sh prune or clean" >&2
-    exit 1
+  [[ -d "$storage_root" && ! -L "$storage_root" ]] ||
+    fail "Build storage is not a directory: $storage_root"
+}
+
+valid_name() {
+  [[ -n "$1" && "$1" != . && "$1" != .. && "$1" != */* ]]
+}
+
+real_directory() {
+  [[ -d "$1" && ! -L "$1" ]]
+}
+
+ensure_directory() {
+  if [[ -e "$1" || -L "$1" ]]; then
+    real_directory "$1" || fail "Expected a directory: $1"
+  else
+    mkdir "$1"
   fi
 }
 
-cmd_prune() {
-  local names name dir
-  names=$(worktree_names)
-  for dir in "$targets"/*; do
-    [ -d "$dir" ] || continue
-    name=$(basename "$dir")
-    if grep -qx "$name" <<<"$names"; then
-      continue
+ensure_link() {
+  local link=$1 destination=$2
+  if [[ -L "$link" ]]; then
+    [[ "$(readlink "$link")" == "$destination" ]] ||
+      fail "Move the existing link after its users exit: $link"
+  elif [[ -e "$link" ]]; then
+    fail "Move the existing path after its users exit: $link"
+  else
+    ln -s "$destination" "$link"
+  fi
+}
+
+registered_name() {
+  local line
+  while IFS= read -r line; do
+    if [[ "$line" == 'worktree '* && "${line##*/}" == "$1" ]]; then
+      return 0
     fi
-    if [ "$force" -eq 0 ] && recent "$dir"; then
-      echo "skip $name: file activity in the last 10 minutes"
-      continue
-    fi
-    echo "remove target $name ($(size_mb "$dir") MB)"
-    rm -rf "$dir"
+  done <<<"$registered_worktrees"
+  return 1
+}
+
+owned_store() {
+  local marker=$1/cache/.ewe-repository owner
+  [[ ! -L "$1/cache" && ! -L "$marker" && -f "$marker" ]] || return 1
+  IFS= read -r owner < "$marker" && [[ "$owner" == "$common_dir" ]]
+}
+
+registered_store() {
+  local marker=$1/cache/.ewe-worktree worktree
+  owned_store "$1" && [[ ! -L "$marker" && -f "$marker" ]] || return 1
+  IFS= read -r worktree < "$marker" &&
+    [[ "$worktree" == /* && "${worktree##*/}" == "${1##*/}" ]] &&
+    grep -Fxq -- "worktree $worktree" <<<"$registered_worktrees"
+}
+
+size_mb() {
+  if real_directory "$1"; then
+    du -sm "$1" | awk '{print $1}'
+  else
+    echo 0
+  fi
+}
+
+recent() {
+  local changed
+  changed=$(find "$1" -newermt '-10 minutes' -print -quit) || return 0
+  [[ -n "$changed" ]]
+}
+
+setup() {
+  local name store home target part marker owner
+  name=$(basename "$repo")
+  valid_name "$name" || fail "Invalid worktree name: $name"
+  store=$stores/$name
+  home=$store/cache
+  target=$store/target
+  marker=$home/.ewe-worktree
+  owner=$home/.ewe-repository
+
+  if [[ -L "$repo/target" ]]; then
+    [[ "$(readlink "$repo/target")" == "$target" ]] ||
+      fail "Move the existing link after its users exit: $repo/target"
+  elif [[ -e "$repo/target" ]]; then
+    fail "Move the existing path after its users exit: $repo/target"
+  fi
+  if [[ -e "$store" && ! -f "$marker" && ! -L "$repo/target" ]]; then
+    fail "Build storage has no worktree marker: $store"
+  fi
+
+  ensure_directory "$stores"
+  ensure_directory "$store"
+  ensure_directory "$home"
+  if [[ -L "$marker" ]] || {
+    [[ -e "$marker" ]] && { [[ ! -f "$marker" ]] || [[ "$(cat "$marker")" != "$repo" ]]; }
+  }; then
+    fail "The Cargo home belongs to another worktree: $home"
+  fi
+  if [[ -L "$owner" ]] || { [[ -e "$owner" ]] && ! owned_store "$store"; }; then
+    fail "The Cargo storage belongs to another repository: $store"
+  fi
+
+  ensure_directory "$storage_root/rust"
+  ensure_directory "$shared_cache"
+  for part in registry git; do
+    ensure_directory "$shared_cache/$part"
+    ensure_link "$home/$part" "$shared_cache/$part"
   done
-  if [ -d "$cargo_homes" ] || [ -d "$ssd_homes" ]; then
-    for dir in "$cargo_homes"/* "$ssd_homes"/*; do
-      [ -d "$dir" ] || continue
-      name=$(basename "$dir")
-      if grep -qx "$name" <<<"$names"; then
-        continue
-      fi
-      if ! home_stale "$dir"; then
-        echo "skip home $name: no marker or its worktree still exists"
-        continue
-      fi
-      if [ "$force" -eq 0 ] && recent "$dir"; then
-        echo "skip home $name: file activity in the last 10 minutes"
-        continue
-      fi
-      echo "remove cargo home $name"
-      rm -rf "$dir"
-    done
+  ensure_directory "$target"
+  ensure_link "$repo/target" "$target"
+  if [[ ! -e "$marker" ]]; then
+    printf '%s\n' "$repo" > "$marker"
   fi
+  if [[ ! -e "$owner" ]]; then
+    printf '%s\n' "$common_dir" > "$owner"
+  fi
+  printf '%s\n' "$home"
 }
 
-cmd_clean() {
-  local name=${1:?clean needs a worktree name or --all}
-  local removed=0 dir
-  if [ "$name" = "--all" ]; then
-    for dir in "$targets"/*; do
-      [ -d "$dir" ] || continue
-      if [ "$force" -eq 0 ] && recent "$dir"; then
-        echo "skip $(basename "$dir"): file activity in the last 10 minutes"
+status() {
+  local store name targets_mb=0 homes_mb=0 shared_mb total stale=0
+  echo "storage root: $storage_root"
+  echo "cargo home:   ${CARGO_HOME:-unset}"
+  for store in "$stores"/*; do
+    real_directory "$store" || continue
+    name=$(basename "$store")
+    targets_mb=$((targets_mb + $(size_mb "$store/target")))
+    homes_mb=$((homes_mb + $(size_mb "$store/cache")))
+    if ! registered_store "$store"; then
+      echo "unregistered storage: $name"
+      stale=$((stale + 1))
+    fi
+  done
+  shared_mb=$(size_mb "$shared_cache")
+  total=$((targets_mb + homes_mb + shared_mb))
+  echo "targets:      $targets_mb MB"
+  echo "cargo homes:  $homes_mb MB"
+  echo "shared cache: $shared_mb MB"
+  echo "unregistered: $stale"
+  echo "total:        $total MB (limit $max_gb GB)"
+  [[ "$max_gb" =~ ^[1-9][0-9]*$ ]] || fail "Invalid EWE_CACHE_MAX_GB: $max_gb"
+  [[ "$total" -le $((max_gb * 1024)) ]] ||
+    fail "Over limit: run scripts/build-storage.sh prune or clean."
+}
+
+stale_store() {
+  local marker=$1/cache/.ewe-worktree worktree
+  owned_store "$1" && [[ ! -L "$marker" && -f "$marker" ]] || return 1
+  IFS= read -r worktree < "$marker" &&
+    [[ "$worktree" == /* && "${worktree##*/}" == "${1##*/}" && ! -d "$worktree" ]]
+}
+
+remove_storage() {
+  local path=$1
+  real_directory "$path" || return 1
+  if [[ "$force" -eq 0 ]] && recent "$path"; then
+    echo "skip $path: file activity in the last 10 minutes" >&2
+    return 1
+  fi
+  echo "remove $path ($(size_mb "$path") MB)"
+  rm -rf "$path"
+}
+
+prune() {
+  local store name
+  for store in "$stores"/*; do
+    real_directory "$store" || continue
+    name=$(basename "$store")
+    if registered_name "$name" || ! stale_store "$store"; then
+      continue
+    fi
+    # Keep the marker while an active target keeps this storage in use.
+    if [[ -e "$store/target" || -L "$store/target" ]]; then
+      if ! remove_storage "$store/target"; then
         continue
       fi
-      echo "remove target $(basename "$dir") ($(size_mb "$dir") MB)"
-      rm -rf "$dir"
-      removed=1
+    fi
+    if real_directory "$store/cache"; then
+      if ! remove_storage "$store/cache"; then
+        continue
+      fi
+    fi
+    if [[ -z "$(ls -A "$store")" ]]; then
+      rmdir "$store"
+    fi
+  done
+}
+
+clean() {
+  local name=${1:-} store
+  if [[ "$name" == --all ]]; then
+    for store in "$stores"/*; do
+      if real_directory "$store" && registered_store "$store" && real_directory "$store/target"; then
+        remove_storage "$store/target" || continue
+      fi
     done
-    [ "$removed" -eq 0 ] && echo "nothing removed"
     return 0
   fi
-  dir=$targets/$name
-  [ -d "$dir" ] || { echo "no target for $name" >&2; exit 1; }
-  if [ "$force" -eq 0 ] && recent "$dir"; then
-    echo "skip $name: file activity in the last 10 minutes" >&2
-    exit 1
-  fi
-  echo "remove target $name ($(size_mb "$dir") MB)"
-  rm -rf "$dir"
+  valid_name "$name" || fail "Supply a worktree name or --all."
+  store=$stores/$name
+  real_directory "$store" && registered_store "$store" && real_directory "$store/target" ||
+    fail "No registered target for $name."
+  remove_storage "$store/target"
 }
 
-cmd_migrate_cache() {
-  local stamp shared_old name
-  stamp=$(date +%Y%m%d%H%M%S)
-  [ -d "$old_cache" ] || { echo "no old cache at $old_cache"; return 0; }
-  for d in registry git; do
-    if [ -L "$old_cache/$d" ]; then
-      echo "$d already points at $(readlink "$old_cache/$d")"
-      continue
-    fi
-    [ -d "$old_cache/$d" ] || continue
-    mkdir -p "$cargo_cache/$d"
-    echo "copy $d to $cargo_cache/$d"
-    rsync -aH "$old_cache/$d/" "$cargo_cache/$d/"
-    shared_old=$old_cache/$d.old-$stamp
-    mv "$old_cache/$d" "$shared_old"
-    ln -s "$cargo_cache/$d" "$old_cache/$d"
-    echo "old copy kept at $shared_old"
-  done
-  if [ -d "$cargo_homes" ]; then
-    for name in "$cargo_homes"/*; do
-      [ -d "$name" ] || continue
-      for d in registry git; do
-        if [ -L "$name/$d" ]; then
-          ln -sfn "$cargo_cache/$d" "$name/$d"
-        fi
-      done
-    done
-  fi
-  echo "old copies: remove them after all builds stop:"
-  echo "  rm -rf $old_cache/*.old-$stamp"
-}
-
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --force) force=1; shift ;;
-    *) break ;;
-  esac
-done
+if [[ "${1:-}" == --force ]]; then
+  force=1
+  shift
+fi
 
 case "${1:-}" in
-  status) cmd_status ;;
-  prune) cmd_prune ;;
-  clean) shift; cmd_clean "${1:-}" ;;
-  migrate-cache) cmd_migrate_cache ;;
+  setup|status|prune|clean)
+    repo=$(git rev-parse --show-toplevel)
+    common_dir=$(git rev-parse --path-format=absolute --git-common-dir)
+    require_storage
+    if [[ -e "$stores" || -L "$stores" ]]; then
+      real_directory "$stores" || fail "Expected a directory: $stores"
+    fi
+    registered_worktrees=$(git -C "$repo" worktree list --porcelain)
+    "$@"
+    ;;
   ""|-h|--help|help) usage ;;
-  *) echo "unknown command: $1" >&2; usage >&2; exit 2 ;;
+  *) fail "Unknown command: $1" ;;
 esac

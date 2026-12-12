@@ -348,6 +348,19 @@ async fn observe_once(
         }
         let png = window.capture(command_timeout).await?;
         let pixels = image::load_from_memory_with_format(&png, image::ImageFormat::Png)?.to_rgb8();
+        // Sway can report accessible text before it presents the first painted frame.
+        if matches!(display, Display::Sway)
+            && request.capture.is_some()
+            && request.pixels.is_empty()
+            && !border_requested
+            && request
+                .required
+                .iter()
+                .any(|selector| selector.role == ElementRole::Text)
+            && is_uniform(&pixels)
+        {
+            return Err(format!("Window {} has not painted the requested text", window.id).into());
+        }
         for sample in &request.pixels {
             let x = u64::from(pixels.width()) * u64::from(sample.x_percent) / 100;
             let y = u64::from(pixels.height()) * u64::from(sample.y_percent) / 100;
@@ -378,6 +391,13 @@ async fn observe_once(
         window: window.id,
         elements,
     })
+}
+
+fn is_uniform(image: &image::RgbImage) -> bool {
+    let mut pixels = image.pixels();
+    pixels
+        .next()
+        .is_some_and(|first| pixels.all(|pixel| pixel == first))
 }
 
 /// Sample the left border of each requested element in the window capture.

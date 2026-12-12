@@ -1,5 +1,6 @@
 //! Run and supervise an iOS simulator user-interface test.
 use super::{cleanup, TaskContext, TaskEnv, TaskError, TaskResult};
+use crate::tasks::NativeBuildEnv;
 use foundation_tasks::{Cancellation, ProcessCommand};
 use futures_util::future::{select, Either};
 use std::{
@@ -35,7 +36,9 @@ impl Simulator {
     }
 
     /// Build an `xcodebuild test` command for one named test and result bundle.
-    #[must_use]
+    ///
+    /// # Errors
+    /// Returns an error when the native build environment is missing.
     pub fn test_command(
         &self,
         project: &Path,
@@ -43,8 +46,9 @@ impl Simulator {
         test: &str,
         derived_data: &Path,
         result_bundle: &Path,
-    ) -> ProcessCommand {
-        ProcessCommand::new("xcodebuild")
+    ) -> Result<ProcessCommand, TaskError> {
+        Ok(self
+            .apple_command("xcodebuild")?
             .args(["-quiet", "-project"])
             .arg(project)
             .args(["-scheme", scheme, "-destination"])
@@ -54,7 +58,7 @@ impl Simulator {
             .arg(derived_data)
             .arg("-resultBundlePath")
             .arg(result_bundle)
-            .args(["CODE_SIGN_IDENTITY=-", "test"])
+            .args(["CODE_SIGN_IDENTITY=-", "test"]))
     }
 
     /// Run a simulator test while the supplied observations complete.
@@ -115,6 +119,67 @@ impl Simulator {
     /// Returns an error when the process cannot start or exits unsuccessfully.
     pub async fn run(&self, command: ProcessCommand) -> TaskResult {
         self.ctx.exec(command).await
+    }
+
+    /// Export matching test attachments to a directory.
+    ///
+    /// # Errors
+    /// Returns a directory or tool error.
+    pub async fn export_attachments(
+        &self,
+        directory: &Path,
+        result: &Path,
+        filter: &str,
+    ) -> TaskResult {
+        let command = self
+            .apple_command("xcrun")?
+            .args(["xcresulttool", "export", "attachments", "--path"])
+            .arg(result)
+            .arg("--output-path")
+            .arg(directory)
+            .args(["--filter", filter]);
+        let directory = directory.to_path_buf();
+        blocking::unblock(move || fs::create_dir_all(directory))
+            .await
+            .map_err(TaskError::operation)?;
+        self.run(command).await
+    }
+
+    /// Export one attachment that matches `filter` from an Xcode result bundle.
+    ///
+    /// # Errors
+    /// Returns a tool error, an unreadable export directory, or a count mismatch.
+    pub async fn export_attachment(
+        &self,
+        directory: &Path,
+        result: &Path,
+        filter: &str,
+    ) -> Result<PathBuf, TaskError> {
+        self.export_attachments(directory, result, filter).await?;
+        let directory = directory.to_path_buf();
+        let exported = blocking::unblock(move || {
+            let mut exported = Vec::new();
+            for entry in fs::read_dir(directory)? {
+                let entry = entry?;
+                if entry.file_name() != "manifest.json" {
+                    exported.push(entry.path());
+                }
+            }
+            Ok::<_, std::io::Error>(exported)
+        })
+        .await
+        .map_err(TaskError::operation)?;
+        let [attachment] = exported.as_slice() else {
+            return Err(TaskError::operation(format!(
+                "expected one attachment matching {filter}, got {exported:?}"
+            )));
+        };
+        Ok(attachment.clone())
+    }
+
+    fn apple_command(&self, program: &str) -> Result<ProcessCommand, TaskError> {
+        let environment = self.ctx.require::<NativeBuildEnv>()?;
+        Ok(environment.with_apple_environment(ProcessCommand::new(program)))
     }
 }
 
@@ -205,39 +270,4 @@ pub fn stage_project(root: &Path, files: &[(&str, &[u8])]) -> Result<(), TaskErr
         fs::write(path, bytes).map_err(TaskError::operation)?;
     }
     Ok(())
-}
-
-/// Export one attachment that matches `filter` from an Xcode result bundle.
-///
-/// # Errors
-/// Returns a tool error, an unreadable export directory, or a count mismatch.
-pub fn export_attachment(
-    directory: &Path,
-    result: &Path,
-    filter: &str,
-) -> Result<PathBuf, TaskError> {
-    let status = Command::new("xcrun")
-        .args(["xcresulttool", "export", "attachments", "--path"])
-        .arg(result)
-        .arg("--output-path")
-        .arg(directory)
-        .args(["--filter", filter])
-        .status()
-        .map_err(TaskError::operation)?;
-    if !status.success() {
-        return Err(TaskError::operation("Xcode did not export the observation"));
-    }
-    let mut exported = Vec::new();
-    for entry in fs::read_dir(directory).map_err(TaskError::operation)? {
-        let path = entry.map_err(TaskError::operation)?.path();
-        if path.file_name().is_some_and(|name| name != "manifest.json") {
-            exported.push(path);
-        }
-    }
-    let [observation] = exported.as_slice() else {
-        return Err(TaskError::operation(format!(
-            "expected one attachment matching {filter}, got {exported:?}"
-        )));
-    };
-    Ok(observation.clone())
 }

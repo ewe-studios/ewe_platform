@@ -168,6 +168,14 @@ public static class DesktopWindowApi
     [DllImport("user32.dll")]
     private static extern uint SendInput(uint count, Input[] inputs, int size);
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetKeyboardLayout(uint thread);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern short VkKeyScanExW(char character, IntPtr layout);
+
+    private static readonly ushort[] ModifierKeys = { 0x10, 0x11, 0x12 };
+
     public static void Activate(IntPtr window)
     {
         ShowWindow(window, 9);
@@ -195,40 +203,43 @@ public static class DesktopWindowApi
         SendInput(2, inputs, Marshal.SizeOf<Input>());
     }
 
-    public static void TypeText(string text)
+    public static void TypeText(IntPtr window, string text)
     {
+        uint processId;
+        var thread = GetWindowThreadProcessId(window, out processId);
+        var layout = GetKeyboardLayout(thread);
         foreach (var character in text)
         {
-            if (character == ' ')
-            {
-                SendVirtualKey(0x20, false);
-            }
-            else if (character >= 'a' && character <= 'z')
-            {
-                SendVirtualKey((ushort) (character - 'a' + 'A'), false);
-            }
-            else if (character >= 'A' && character <= 'Z')
-            {
-                SendVirtualKey((ushort) character, true);
-            }
-            else if (character >= '0' && character <= '9')
-            {
-                SendVirtualKey((ushort) character, false);
-            }
-            else
+            var key = VkKeyScanExW(character, layout);
+            var modifiers = (key >> 8) & 0xff;
+            if (key == -1 || (modifiers & ~0x07) != 0)
             {
                 TypeUnicodeChar(character);
+                continue;
             }
+            SendVirtualKey((ushort) (key & 0xff), modifiers);
         }
     }
 
-    private static void SendVirtualKey(ushort virtualKey, bool shift)
+    private static void SendVirtualKey(ushort virtualKey, int modifiers)
     {
         var inputs = new List<Input>();
-        if (shift) { inputs.Add(KeyInput(0x10, false)); }
+        for (var index = 0; index < ModifierKeys.Length; index++)
+        {
+            if ((modifiers & (1 << index)) != 0)
+            {
+                inputs.Add(KeyInput(ModifierKeys[index], false));
+            }
+        }
         inputs.Add(KeyInput(virtualKey, false));
         inputs.Add(KeyInput(virtualKey, true));
-        if (shift) { inputs.Add(KeyInput(0x10, true)); }
+        for (var index = ModifierKeys.Length - 1; index >= 0; index--)
+        {
+            if ((modifiers & (1 << index)) != 0)
+            {
+                inputs.Add(KeyInput(ModifierKeys[index], true));
+            }
+        }
         var events = inputs.ToArray();
         var sent = SendInput((uint) events.Length, events, Marshal.SizeOf<Input>());
         if (sent != events.Length)
@@ -404,7 +415,7 @@ function Invoke-Steps([IntPtr] $Handle, $Request) {
             }
             'type_text' {
                 if ($null -ne $step.text) {
-                    [DesktopWindowApi]::TypeText([string] $step.text)
+                    [DesktopWindowApi]::TypeText($Handle, [string] $step.text)
                 }
             }
             default { throw "Unsupported input step '$($step.kind)'." }

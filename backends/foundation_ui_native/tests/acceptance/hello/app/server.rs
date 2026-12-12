@@ -18,11 +18,9 @@ use foundation_wasm_ui::server::{BacklogConfig, LiveChannel};
 
 #[allow(
     dead_code,
-    unused_imports,
-    reason = "The embedded application uses the local action and theme"
+    reason = "The hosts share the same embedded and server views"
 )]
 mod application;
-#[path = "web/document.rs"]
 mod web;
 use application::{greeting_update, Error, IndexView, LIVE_ROUTE, STREAM_ID};
 
@@ -35,7 +33,7 @@ fn publish_input(ctx: Ctx, channel: LiveChannel) -> Result<(), Error> {
 }
 
 fn hello_document(view: foundation_ui_http::Html) -> foundation_ui_http::Html {
-    web::document(view, "/", "bundle.js")
+    web::document::document(view, "/", "bundle.js")
 }
 
 #[foundation_core::valtron::valtron(seed = 0)]
@@ -67,7 +65,7 @@ fn main() -> Result<(), Error> {
     ));
     let route = MediaHtmlRoute::new(move |request| {
         let index = Arc::clone(&index);
-        async move { web::render(&index, request).await }
+        async move { web::document::render(&index, request).await }
     })
     .with_document(hello_document);
     let mut app: HttpApp<Arc<dyn foundation_http::Serve>> = HttpApp::with_context(ctx.clone());

@@ -1,102 +1,63 @@
-# Cargo storage on this Mac
+# Cargo storage on the local Mac
 
-## Layout
+The working copy is `~/Dev/ewe_platform` on the internal solid-state disk (SSD).
+`/Volumes/MacMaster/Dev/ewe_platform` is a read-only backup; do not edit it or build in it.
 
-| Data | Location | Disk |
-| --- | --- | --- |
-| Shared Cargo registry and git cache | `~/Library/Caches/ewe-platform/cargo/` | Internal solid-state disk (SSD) |
-| Per-worktree target | `~/Library/Caches/ewe-platform/targets/<worktree-name>` | Internal SSD |
-| Per-worktree Cargo home (locks only) | `/Volumes/MacMaster/cargoHomes/<worktree-name>` | Shared MacMaster volume |
-| Every other artefact | Inside the worktree, for example `.artefacts/` | Shared MacMaster volume |
+Mount the MacSSD solid-state disk (SSD) at `/Volumes/MacSSD` before building.
+Each Git worktree keeps its own target and Cargo home.
 
-The internal SSD is much faster than the external MacMaster volume.
-The external volume is a USB hard-disk enclosure with about 17 megabytes per second (MB/s) of read throughput under load.
-Random small-file writes, which Cargo makes in quantity, saturate it.
+| Data | Path |
+| --- | --- |
+| Shared registry and Git caches | `/Volumes/MacSSD/rust/cache/{registry,git}` |
+| Target files | `/Volumes/MacSSD/worktrees/<worktree-name>/target` |
+| Cargo home and lock files | `/Volumes/MacSSD/worktrees/<worktree-name>/cache` |
+| Captures, logs, screenshots, bundles, and fixtures | Inside the source worktree on MacMaster |
 
-Only the two cache rows belong on the internal SSD.
-Captures, logs, screenshots, reports, app bundles and fixtures stay on MacMaster.
-They are large files with sequential writes, and the shared volume has space for them.
+The Cargo home links its `registry` and `git` entries to the shared caches.
+Cargo uses separate package and global cache lock files in each home.
+Two worktrees must have distinct directory names.
 
-## Target directory
+## Set up a worktree
 
-Each worktree keeps a `target` directory at its own path.
-The directory is a symlink to the internal SSD:
-
-```bash
-ln -s ~/Library/Caches/ewe-platform/targets/<worktree-name> <worktree>/target
-```
-
-Cargo follows the symlink.
-`cargo metadata --locked --no-deps --format-version 1` reports the worktree path in `target_directory`.
-The worktree still owns its target, and no two worktrees share one target.
-Do not set `CARGO_TARGET_DIR`, `CARGO_BUILD_TARGET_DIR`, or `--target-dir`.
-
-If a worktree already has a real `target` directory, the local environment file leaves it alone.
-Remove that directory when the worktree is idle, and the next environment load creates the symlink.
-
-`foundation-ci linux` mounts the worktree target into the Linux container and selects the Linux target triple.
-The mount follows the symlink.
-
-## Cargo home
-
-Each worktree uses its own Cargo home:
+Load the root `.envrc` with direnv. It performs this setup when the environment loads.
+In a shell without direnv, run this command from the worktree.
 
 ```bash
-mkdir -p /Volumes/MacMaster/cargoHomes/<worktree-name>
-ln -s ~/Library/Caches/ewe-platform/cargo/registry /Volumes/MacMaster/cargoHomes/<worktree-name>/registry
-ln -s ~/Library/Caches/ewe-platform/cargo/git /Volumes/MacMaster/cargoHomes/<worktree-name>/git
+storage_home=$(scripts/build-storage.sh setup) && export CARGO_HOME="$storage_home"
 ```
 
-The symlinks share one physical cache on the SSD.
-The separate home gives the worktree its own package and global cache locks.
-Do not use one shared Cargo home for parallel builds.
-The local environment file (`<worktree>/.envrc`) creates the home and the symlinks.
+The setup command links the worktree's `target` path to its MacSSD target.
+Cargo metadata continues to report the target path inside the worktree.
+Leave `CARGO_TARGET_DIR` and `CARGO_BUILD_TARGET_DIR` unset. Do not use `--target-dir`.
 
-## Cleanup
+Setup reports an error if a real directory or an old link occupies one of the required link paths.
+Wait for all users of the old path to exit before moving it or changing its link.
+Keep unique contents until you verify the MacSSD copy.
+Run setup again after the path is available.
 
-The internal SSD holds about 106 gigabytes (GB) free.
-Build targets are large, so they must not stay after their worktree is gone.
+The `foundation-ci linux` command mounts the worktree target in the Linux container.
+Select the Linux target triple for those builds.
+Hosted jobs and other machines use their own Cargo configuration.
+
+## Inspect and clean storage
 
 | Command | Effect |
 | --- | --- |
-| `scripts/build-storage.sh status` | Shows the sizes and the stale targets. Fails above the limit. |
-| `scripts/build-storage.sh prune` | Removes targets and Cargo homes that no current worktree uses. |
-| `scripts/build-storage.sh clean <name>` | Removes one worktree target. |
-| `scripts/build-storage.sh clean --all` | Removes every target. |
-| `scripts/build-storage.sh migrate-cache` | Copies an old MacMaster cache to the SSD and repoints it. |
+| `scripts/build-storage.sh status` | Show sizes for targets, Cargo homes, and shared cache files. List storage names absent from Git's worktree list. |
+| `scripts/build-storage.sh prune` | Remove targets and Cargo homes for removed worktrees. |
+| `scripts/build-storage.sh clean <name>` | Remove the target for one registered worktree in this repository. Keep its Cargo home. |
+| `scripts/build-storage.sh clean --all` | Remove all idle targets for registered worktrees in this repository. |
 
-`prune` and `clean` skip a directory with file activity in the last 10 minutes.
-This protects an active build. Pass `--force` to override.
+Run `prune` after removing a worktree.
+The Cargo home records the source worktree path and the shared Git directory for its repository.
+Prune keeps storage if the registered worktree or marker path still exists.
+Both commands preserve unmarked storage and storage owned by another repository.
 
-The environment file writes `<home>/.ewe-worktree` with the worktree path.
-`prune` removes a Cargo home only when that path no longer exists.
-A home without the marker is kept unless you pass `--force`, because a custom home name cannot be matched to a worktree safely.
+Prune and clean skip directories with file activity in the last ten minutes.
+Use `--force` before the command only after all users of the affected storage exit.
+These commands leave the shared registry and Git caches in place.
 
-The size limit is `EWE_CACHE_MAX_GB`, default 80.
-Raise it only when the internal disk has space for more.
-Remove stale targets before you raise it.
-
-When you remove a worktree with `git worktree remove`, the `target` symlink goes with it.
-The SSD target directory remains, so run `prune` in the same step.
-
-## Migration from the old layout
-
-The old shared cache is `/Volumes/MacMaster/cargo-home`.
-`scripts/build-storage.sh migrate-cache` copies `registry` and `git` to the SSD.
-It renames the old directories to `*.old-<timestamp>` and replaces them with symlinks to the SSD.
-After all builds stop, remove the old copies:
-
-```bash
-rm -rf /Volumes/MacMaster/cargo-home/*.old-*
-```
-
-Do not use `/Volumes/Outside`; that volume is not available.
-
-## Known product build constraint
-
-Some product build producers still set targets internally.
-The browser build script invokes another Cargo build while the outer build holds its lock.
-Changing that directory alone can make the build wait for itself.
-Move the browser build before the outer build or use the existing prepared artifact handoff.
-Native packaging and testbed output layouts also need verification before they change.
-See [issue 1396](https://github.com/ewe-studios/ewe_platform/issues/1396).
+The status check fails above 80 gigabytes (GB).
+Use `EWE_CACHE_MAX_GB` to select a different limit.
+A storage-helper test can use `EWE_STORAGE_ROOT` to select an existing test directory.
+The test directory uses the same `worktrees` and `rust/cache` layout.

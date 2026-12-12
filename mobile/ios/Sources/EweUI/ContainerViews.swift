@@ -11,12 +11,12 @@ import SwiftUI
     VStack(alignment: alignment, spacing: spacing) {
       if let panel = nodes.last, panel.kind == .bottomSheet {
         VStack(alignment: alignment, spacing: spacing) {
-          ForEach(nodes.dropLast(), id: \.identity, content: child)
+          ForEach(nodes.dropLast(), id: \.renderIdentity, content: child)
         }
         .frame(maxHeight: .infinity, alignment: .top)
         child(panel).layoutPriority(1)
       } else {
-        ForEach(nodes, id: \.identity, content: child)
+        ForEach(nodes, id: \.renderIdentity, content: child)
       }
     }
   }
@@ -202,7 +202,7 @@ extension EnvironmentValues {
     let pair = zip(nodes, nodes.dropFirst()).first { first, second in
       Set([first.kind, second.kind]) == [.cancelButton, .submitButton]
     }
-    ForEach(nodes, id: \.identity) { node in
+    ForEach(nodes, id: \.renderIdentity) { node in
       if let (first, second) = pair, node === first {
         let cancelFirst = first.kind == .cancelButton
         let cancel = cancelFirst ? first : second

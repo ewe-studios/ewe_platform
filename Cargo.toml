@@ -78,9 +78,11 @@ keywords = ["ewe_platform", "ewestudios-platform", "ewestudios_platform"]
 [workspace.dependencies]
 ewe_specs = "0.4.2"
 foundation_gpui = { path = "backends/foundation_gpui", version = "0.0.1", default-features = false }
-gpui = "=0.3.0"
-gpui_platform = "=0.3.0"
-gpui_platform_apple = "=0.3.0"
+# Use one GPUI revision so Cargo passes the selected core source to the Apple shader build.
+# GPUI requires jiff 1. Buffa Types still requires jiff 0.2.
+gpui = { version = "=0.3.0", git = "https://github.com/zed-industries/gpui", rev = "fea8ce27073b335f000ebc81ffcea82dd0711a47" }
+gpui_platform = { version = "=0.3.0", git = "https://github.com/zed-industries/gpui", rev = "fea8ce27073b335f000ebc81ffcea82dd0711a47" }
+gpui_platform_apple = { version = "=0.3.0", git = "https://github.com/zed-industries/gpui", rev = "fea8ce27073b335f000ebc81ffcea82dd0711a47" }
 foundation_inspect = { path = "backends/foundation_inspect", version = "0.1.0", default-features = false }
 foundation_mobile = { path = "backends/foundation_mobile", version = "0.0.1", default-features = false }
 foundation_theme = { path = "backends/foundation_theme", version = "0.0.6" }
@@ -332,17 +334,10 @@ fuser = { version = "0.16", default-features = false }
 # the link use the dynamic runtime (`/MD`); a Windows binary that uses it fails
 # to link (issue #772). The patch lets `cc` follow the target. The upstream note
 # is in patches/esaxx-rs/UPSTREAM.md.
-# Published gpui_platform_apple 0.3.0 with the build script fix, in
-# ewe-studios/gpui_platform_apple. The original build script ran `cargo metadata`
-# as a nested process. The parent Cargo process holds the package-cache lock, so
-# the nested process waited for the same lock and the build deadlocked
-# (issue #1968). The repository reads the gpui source path from the Cargo
-# environment and the registry layout. Upstream: zed-industries/gpui#402.
 [patch.crates-io]
 esaxx-rs = { path = "patches/esaxx-rs" }
 gemm-common = { path = "patches/gemm-common" }
 gemm-f16 = { path = "patches/gemm-f16" }
-gpui_platform_apple = { git = "https://github.com/ewe-studios/gpui_platform_apple", rev = "cac0bd4c02e8dc63d4eb6e603de6c25938a167f5" }
 
 [workspace.lints.rust]
 missing_docs = { level = "allow" }

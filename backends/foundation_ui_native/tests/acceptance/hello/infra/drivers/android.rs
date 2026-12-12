@@ -1,3 +1,8 @@
+#![cfg(not(feature = "hello-desktop-only"))]
+#![cfg(all(
+    any(target_os = "macos", target_os = "linux", target_os = "windows"),
+    feature = "tasks"
+))]
 //! Observe the shared frame through Android's accessibility tree.
 
 use std::{
@@ -19,17 +24,17 @@ use foundation_ui_native::test_infrastructure::{
     IndexRepresentation, RemoteApplication, ServerStub,
 };
 
-use super::{
-    shared::{self, application::IndexView},
-    HelloObservation, HelloProtocol, PreparationError, PrepareHello, RemoteObservation,
-};
+use crate::app::application::IndexView;
+use crate::hosts::{PreparationError, PrepareHello};
+use crate::protocol::{HelloObservation, HelloProtocol, RemoteObservation};
+use crate::shared;
 
 const PACKAGE: &str = "ewe.fixture.framehost";
 const ACTIVITY: &str = "ewe.fixture.framehost.MainActivity";
 const LOCAL_GREETING: &str = "local-hello";
 const SHARED_GREETING: &str = "shared-hello";
 
-pub(super) struct AndroidDriver {
+pub(crate) struct AndroidDriver {
     fixture: android_device::StagedFixture,
     ctx: TaskContext,
     adb: ProcessCommand,
@@ -38,7 +43,7 @@ pub(super) struct AndroidDriver {
 }
 
 impl AndroidDriver {
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let workspace = PathBuf::from(env!("EWE_HELLO_WORKSPACE"));
         let runs = workspace.join(".artefacts/hello/android");
         let fixture = android_device::StagedFixture::stage(
@@ -127,12 +132,16 @@ impl AndroidDriver {
         .await?;
         copy_prepared(&output, &self.fixture.path().join("src/main")).await?;
         let manifest = self.fixture.path().join("src/main/assets/theme.json");
-        let theme = shared::application::hello_theme().native_manifest();
+        let theme = crate::app::theme::hello_theme().native_manifest();
         blocking::unblock(move || fs::write(manifest, theme))
             .await
             .map_err(TaskError::operation)?;
-        android_device::build_apk(
+        android_device::build_apk_with(
             &self.ctx,
+            ProcessCommand::new("gradle").arg(format!(
+                "-PeweAndroidLibrary={}",
+                workspace.join("mobile/android").display()
+            )),
             self.fixture.path(),
             self.fixture.suffix(),
             Path::new("build/outputs/apk/debug/FrameHost-debug.apk"),
@@ -217,7 +226,7 @@ impl HelloProtocol for AndroidDriver {
 }
 
 #[derive(Default)]
-pub(super) struct RemoteAndroidDriver {
+pub(crate) struct RemoteAndroidDriver {
     prepared: Option<AndroidDriver>,
     session: Option<AndroidSession>,
 }

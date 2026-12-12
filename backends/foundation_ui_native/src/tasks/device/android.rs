@@ -106,8 +106,29 @@ pub async fn build_apk(
     suffix: &str,
     relative_output: &Path,
 ) -> Result<PathBuf, TaskError> {
+    build_apk_with(
+        ctx,
+        ProcessCommand::new("gradle"),
+        root,
+        suffix,
+        relative_output,
+    )
+    .await
+}
+
+/// Build the staged application with the supplied Gradle command and library settings.
+///
+/// # Errors
+/// Returns a Gradle failure or a missing output package.
+pub async fn build_apk_with(
+    ctx: &TaskContext,
+    gradle: ProcessCommand,
+    root: &Path,
+    suffix: &str,
+    relative_output: &Path,
+) -> Result<PathBuf, TaskError> {
     ctx.exec(
-        ProcessCommand::new("gradle")
+        gradle
             .current_dir(root)
             .arg("--console=plain")
             .arg(format!("-PeweFixtureSuffix={suffix}"))
@@ -247,6 +268,57 @@ impl ApplicationSession {
         self.screen()
             .observe_named(&self.report, names, changed)
             .await
+    }
+
+    /// Tap the center of a named element in the active window.
+    ///
+    /// # Errors
+    /// Returns observation or input errors.
+    pub async fn tap_named(&self, name: &str) -> TaskResult {
+        let observed = self.observe_named(&[name], None).await?;
+        let [left, top, right, bottom] = observed.elements[name].bounds;
+        self.screen()
+            .shell(&[
+                "input",
+                "tap",
+                &i32::midpoint(left, right).to_string(),
+                &i32::midpoint(top, bottom).to_string(),
+            ])
+            .await?;
+        Ok(())
+    }
+
+    /// Observe named elements and their screenshot until a measurement is available.
+    ///
+    /// # Errors
+    /// Returns an observation, capture, measurement, timer, or timeout error.
+    pub async fn wait_for_capture<T>(
+        &self,
+        names: &[&str],
+        timeout: Duration,
+        mut measure: impl FnMut(&NamedObservation, &[u8]) -> Result<Option<T>, TaskError>,
+    ) -> Result<(T, Vec<u8>), TaskError> {
+        let clock = self.ctx.context().clock();
+        let start = clock.elapsed();
+        let remaining = || timeout.saturating_sub(clock.elapsed().saturating_sub(start));
+        let expired = || TaskError::operation(format!("Timed out measuring {names:?}"));
+        loop {
+            let mut screen = self.screen();
+            screen.timeout = screen.timeout.min(remaining());
+            if screen.timeout.is_zero() {
+                return Err(expired());
+            }
+            let observation = screen.observe_named(&self.report, names, None).await?;
+            let deadline = async {
+                sleep(&self.ctx, remaining()).await?;
+                Err(expired())
+            };
+            let image = futures_lite::future::race(screen.screenshot(), deadline).await?;
+            if let Some(result) = measure(&observation, &image)? {
+                return Ok((result, image));
+            }
+            sleep(&self.ctx, self.interval.min(remaining())).await?;
+        }
     }
 
     /// Save a selected-device screenshot as a Portable Network Graphics file.
@@ -1011,7 +1083,7 @@ async fn emulator_image(
         arch => {
             return Err(TaskError::operation(format!(
                 "Unsupported emulator architecture: {arch}"
-            )))
+            )));
         }
     };
     if cfg!(target_os = "linux") {

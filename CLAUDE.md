@@ -9,6 +9,15 @@ version: 1.0.0
 Claude Code follows the mandatory coordinator workflow in [AGENTS.md](AGENTS.md).
 That project workflow takes precedence over conflicting guidance in this file.
 
+## Cargo storage on the local Mac
+
+Use the worktree directory name for `<name>`.
+Link `<worktree>/target` to `/Volumes/MacSSD/worktrees/<name>/target`.
+Set `CARGO_HOME` to `/Volumes/MacSSD/worktrees/<name>/cache`.
+Each worktree keeps its own Cargo package locks and global cache database in that directory.
+Link `$CARGO_HOME/registry` to `/Volumes/MacSSD/rust/cache/registry`.
+Link `$CARGO_HOME/git` to `/Volumes/MacSSD/rust/cache/git`.
+
 ## ⚠️ Important Notice
 
 This file is maintained for **backward compatibility only**.

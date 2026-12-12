@@ -4,7 +4,7 @@ use foundation_tasks::{TaskContext, TaskError};
 use foundation_ui_native::tasks::fixture::{prepare_target, FixtureTarget, PreparedTarget};
 use std::path::{Path, PathBuf};
 
-pub(super) async fn prepare(
+pub(in crate::infra) async fn prepare(
     ctx: &TaskContext,
     target: FixtureTarget,
 ) -> Result<PathBuf, TaskError> {

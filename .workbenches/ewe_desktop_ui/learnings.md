@@ -4,6 +4,14 @@
 
 | ID | Topic | Unit | Date |
 | --- | --- | --- | --- |
+| 53 | Live mounts can be inside view placement operations | Native integration | 2026-12-12 |
+| 50 | Wait for visible text to paint in Sway captures | Story 01 | 2026-12-12 |
+| 48 | Cargo supplies the selected GPUI source to the Apple build | GPUI migration | 2026-12-12 |
+| 47 | Use one Xcode configuration for the test and its captures | Story 02 | 2026-12-12 |
+| 46 | Reuse desktop form controls and observations | Story 02 | 2026-12-12 |
+| 45 | Give each greeting fixture its own name | Story 02 | 2026-12-12 |
+| 44 | Register desktop checks without mobile report files | Stories 01 and 02 | 2026-12-12 |
+| 43 | Cargo selects the greeting hosts by feature | Story 02 | 2026-12-12 |
 | 01 | Scenario parity accepted Python in a Rust workbench | Specification checks | 2026-12-08 |
 | 02 | Fixed acceptance paths became stale | Specification checks | 2026-12-08 |
 | 03 | Story structure and executable evidence need separate checks | Story review | 2026-12-08 |
@@ -29,6 +37,15 @@
 | 37 | Named forms span the shared hosts | Story 02 | 2026-12-12 |
 | 38 | The web greeting exposed serializer and edit races | Story 02 | 2026-12-12 |
 | 39 | The Linux desktop needs explicit frame, layout, and value support | Story 02 | 2026-12-12 |
+| 41 | Recheck accessibility before a macOS window capture | Story 02 | 2026-12-12 |
+| 42 | Select desktop window inspection cases | Story 02 | 2026-12-12 |
+
+## 43. Cargo selects the greeting hosts by feature
+
+Two Cargo targets that share one Rust source give a duplicate target warning.
+One target can select all available hosts or the desktop alone.
+The desktop feature takes priority when both features are active.
+The feature document maps each host module to its four test names.
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -491,7 +508,7 @@ Upstream pull request [zed-industries/gpui#402](https://github.com/zed-industrie
 The macOS desktop check completes without a lock wait.
 The build log names the patched crate for `gpui_platform_apple`.
 A process sample during the build shows no `cargo metadata` child.
-Remove the patch when upstream publishes a release without the nested call.
+Learning 48 records the official replacement for this temporary patch.
 [Issue #1968](https://github.com/ewe-studios/ewe_platform/issues/1968)
 
 The build also needs a trusted mise configuration in this environment.
@@ -612,3 +629,136 @@ The observer now attaches its thread input, activates the window, and focuses th
 It types virtual-key events so GPUI builds a keystroke and reports the edit.
 The value wait and the border sample then pass on Windows.
 The Windows four-case run finished in 8.49 seconds.
+
+
+## 41. Recheck accessibility before a macOS window capture
+
+The greeting correction case loses its accessibility match before capture in window 18113.
+ScreenCaptureKit still lists the selected window. Its process and native window identifier match.
+The previous observer stops the case at this point.
+The observer now checks the same window again within the existing deadline.
+It reads the requested elements again before capture. It sends the input actions only once.
+The correction case passes three repeated runs and the complete greeting suite. [Window capture issue](https://github.com/ewe-studios/ewe_platform/issues/1874)
+
+## 42. Select desktop window inspection cases
+
+The first Linux inspection run starts all six platform cases without the desktop application and server paths.
+The two desktop cases stop before launch. Four mobile cases stop because their device reports are absent.
+Build the matching Hello application and server. Set `FOUNDATION_INSPECT_GPUI_APP` and `FOUNDATION_INSPECT_HELLO_SERVER` to their paths.
+Select `window::gpui::` to run the two desktop cases.
+Both cases pass on X11, Wayland, and the Windows console.
+
+## 44. Register desktop checks without mobile report files
+
+The full Hello suite needs four hosts. Its desktop job needs two cases and a visible window.
+The `hello-desktop-only` feature selects the desktop cases in the same Cargo target.
+The desktop inspection job uses this feature with `window-inspection-tests`.
+Cargo supplies the Hello application and server paths. An explicit path overrides the Cargo path.
+The Linux inspection module adds five window checks when Cargo builds the desktop application.
+The full inspection target still accepts the Android and iOS reports.
+
+A standalone Cargo binary resolves a module from its entry file directory.
+Put each native entry file beside the shared application modules.
+The host tests and the binaries then use the same application sources through normal module declarations.
+
+Cargo needs an explicit `--test` argument for these acceptance targets.
+An unfiltered crate test build includes the general integration target and omits the acceptance targets.
+Check full names when selecting host tests. The shared Hello method name includes the names of all three hosts.
+Use full test names with `--exact` for the two Chromium cases.
+Run the desktop acceptance tests in an isolated display session because Greeting sends native input.
+
+## 45. Give each greeting fixture its own name
+
+The fixed name let separate fixtures accept the same field value.
+Give each fixture a host context (Ctx) with a fresh source of test values.
+Resolve the name alias in the domain-specific language (DSL).
+Use that value for keyboard input, the field assertion, and the exact modal assertion.
+The alias uses lowercase letters, digits, and hyphens that the macOS key map supports.
+[Issue 2107](https://github.com/ewe-studios/ewe_platform/issues/2107)
+
+## 47. Use one Xcode configuration for the test and its captures
+
+The test and attachment export started Xcode tools through separate paths.
+The simulator runner now configures both commands and exports captures after the test succeeds.
+[Pull request 2086 review](https://github.com/ewe-studios/ewe_platform/pull/2086#discussion_r4897832430)
+
+## 48. Cargo supplies the selected GPUI source to the Apple build
+
+Version 0.3.0 remains the latest stable GPUI release. The Apple build fix is available in Zed's repository.
+The GPUI build publishes its source directory in Cargo metadata. The Apple build uses that path to generate the Metal shader header.
+Pin both crates to the same upstream revision so Cargo supplies the source of the compiled GPUI package.
+[Upstream pull request 431](https://github.com/zed-industries/gpui/pull/431)
+
+## 46. Reuse desktop form controls and observations
+
+The desktop driver builds an action service and supplies a command for its address.
+Move that launch sequence into the desktop test library.
+The form handle presses the named button or types into the named field.
+It sends each input once and checks the resulting text in the same window.
+The handle creates the capture directory and attempts a diagnostic capture after an observation failure.
+The browser form handle already scopes the controls to the supplied selector.
+The browser page uses the supplied clock and timer to wait for the caller's observation.
+
+The first Windows run drops both hyphens from the name.
+The observer sends the hyphens as Unicode key packets. The field does not receive those packets.
+Use the selected window's active layout to find the correct key and modifiers.
+The Greeting tests keep their generated aliases and exact field assertions.
+[Issue 2109](https://github.com/ewe-studios/ewe_platform/issues/2109) · [Windows key translation](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-vkkeyscanexw)
+
+## 49. Keep a named iPhone editor mounted during an update
+
+The simulator recording shows the caret after the field receives the tap.
+The first character clears the error border. The field then loses keyboard focus.
+The named swap replaces the node record. SwiftUI treated the record as a new editor.
+Give named editors a render identity made from their name and kind.
+The editor keeps keyboard focus while it receives the replacement node data.
+
+The shared `ApplicationForm` handles control readiness, input, and observation.
+The Greeting test supplies the control names, border color, and expected observations.
+The capture export writes one manifest per result bundle in a separate directory.
+
+[Keyboard focus issue](https://github.com/ewe-studios/ewe_platform/issues/2105) · [Capture export issue](https://github.com/ewe-studios/ewe_platform/issues/2104)
+
+## 52. Keep the Android editor mounted in server mode
+
+The Greeting package contains its fixture library. The server launch asked for the default library name.
+Set the Kotlin binding library before both launch paths.
+
+Android rebuilt the editor when the first character caused a named swap.
+Keep the Compose key for a named editor when the node record changes.
+The key contains the declared name and editor kind.
+
+An Android System UI dialog blocked the first Hello observation.
+The same case passed after the dialog closed.
+
+[Library issue](https://github.com/ewe-studios/ewe_platform/issues/2111) · [Editor issue](https://github.com/ewe-studios/ewe_platform/issues/2113) · [Observation diagnostics](https://github.com/ewe-studios/ewe_platform/issues/2112)
+
+## 50. Wait for visible text to paint in Sway captures
+
+The accessibility service reports the named text before Sway presents the first painted frame.
+The reference capture has one color and reports red, green, and blue (RGB) values of zero.
+The next capture has 478 colors and reports RGB values of 250, 246, and 249 at the same position.
+The previous GPUI dependency fails the same check on the same machine.
+The observer retries a one-color Sway capture when named text must be visible.
+Requests with explicit pixel or border conditions keep those conditions.
+Requests without required text can capture a uniform frame.
+[Issue 2110](https://github.com/ewe-studios/ewe_platform/issues/2110)
+
+## 53. Live mounts can be inside view placement operations
+
+The previous embedded frame check only inspected top-level operations.
+The view can carry a live mount inside a placement.
+The native integration check inspects both levels.
+The remote frame includes a live mount. The embedded frame has two named text elements and omits the mount.
+Both cases use their own fixture and the native crate's test infrastructure.
+
+[Integration tests](../../backends/foundation_ui_native/tests/integration/media_route_tests.rs) · [Coverage issue](https://github.com/ewe-studios/ewe_platform/issues/2114).
+
+## 54. Keep the platform iOS lockfile current
+
+The audit checks all tracked nested lockfiles before it starts the package jobs.
+The platform iOS example uses `foundation_platform` from the checkout.
+Its lockfile did not include the local JavaScript runtime for WebAssembly.
+Cargo adds that package and its dependency entry. The other resolved versions stay the same.
+
+[Lockfile issue](https://github.com/ewe-studios/ewe_platform/issues/2115)

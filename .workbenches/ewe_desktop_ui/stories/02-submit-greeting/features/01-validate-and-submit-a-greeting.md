@@ -1,5 +1,5 @@
 ---
-acceptance-source: backends/foundation_ui_native/tests/acceptance/greeting/greeting_spec.rs
+acceptance-source: backends/foundation_ui_native/tests/acceptance/greeting/mod.rs
 acceptance-package: foundation_ui_native
 acceptance-target: greeting_spec
 ---
@@ -134,25 +134,26 @@ The target must cover the same outcomes on all four rendering hosts.
 
 | Scenario | Rust test |
 | --- | --- |
-| Open the greeting form [desktop] | `desktop::open_the_greeting_form` |
-| Open the greeting form [web] | `web::open_the_greeting_form` |
-| Open the greeting form [iOS] | `ios::open_the_greeting_form` |
-| Open the greeting form [Android] | `android::open_the_greeting_form` |
-| Submit an empty input [desktop] | `desktop::submit_an_empty_input` |
-| Submit an empty input [web] | `web::submit_an_empty_input` |
-| Submit an empty input [iOS] | `ios::submit_an_empty_input` |
-| Submit an empty input [Android] | `android::submit_an_empty_input` |
-| Correct the empty input [desktop] | `desktop::correct_the_empty_input` |
-| Correct the empty input [web] | `web::correct_the_empty_input` |
-| Correct the empty input [iOS] | `ios::correct_the_empty_input` |
-| Correct the empty input [Android] | `android::correct_the_empty_input` |
-| Submit the entered value [desktop] | `desktop::submit_the_entered_value` |
-| Submit the entered value [web] | `web::submit_the_entered_value` |
-| Submit the entered value [iOS] | `ios::submit_the_entered_value` |
-| Submit the entered value [Android] | `android::submit_the_entered_value` |
+| Open the greeting form [desktop] | `desktop::desktop::open_the_greeting_form` |
+| Open the greeting form [web] | `web::web::open_the_greeting_form` |
+| Open the greeting form [iOS] | `ios::ios::open_the_greeting_form` |
+| Open the greeting form [Android] | `android::android::open_the_greeting_form` |
+| Submit an empty input [desktop] | `desktop::desktop::submit_an_empty_input` |
+| Submit an empty input [web] | `web::web::submit_an_empty_input` |
+| Submit an empty input [iOS] | `ios::ios::submit_an_empty_input` |
+| Submit an empty input [Android] | `android::android::submit_an_empty_input` |
+| Correct the empty input [desktop] | `desktop::desktop::correct_the_empty_input` |
+| Correct the empty input [web] | `web::web::correct_the_empty_input` |
+| Correct the empty input [iOS] | `ios::ios::correct_the_empty_input` |
+| Correct the empty input [Android] | `android::android::correct_the_empty_input` |
+| Submit the entered value [desktop] | `desktop::desktop::submit_the_entered_value` |
+| Submit the entered value [web] | `web::web::submit_the_entered_value` |
+| Submit the entered value [iOS] | `ios::ios::submit_the_entered_value` |
+| Submit the entered value [Android] | `android::android::submit_the_entered_value` |
 
 The `greeting_spec` target registers the four scenario methods for each host module.
-The iPhone and Android modules build only with the `mobile-greeting-acceptance` feature.
+The `greeting-acceptance` feature selects every host available on this system.
+The `greeting-desktop-only` feature selects only the desktop, including when both features are active.
 That feature needs an iPhone simulator or an Android emulator and their prepared fixtures.
 The desktop and web modules run on this machine.
 

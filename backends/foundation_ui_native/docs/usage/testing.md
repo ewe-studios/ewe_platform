@@ -32,6 +32,11 @@ Both paths use the same selected device and generic screen support.
 `EweTheme.fromAsset` reads a theme from an Android asset path.
 It delegates to `fromManifest` and reports missing files or invalid JSON to its caller.
 
+Use `ApplicationSession::tap_named` to tap a named control at its center.
+Use `ApplicationSession::wait_for_capture` to read the named controls and a screenshot.
+Supply a measurement function and a timeout. The function returns a value when the observation meets the condition.
+Use `build_apk_with` to pass the Android library location to a Gradle fixture.
+
 ## Build Swift sources from Cargo
 
 Enable the `tasks` feature on a Cargo build dependency on `foundation_ui_native`.
@@ -86,6 +91,11 @@ It throws when the resource is missing and returns JSON decoding errors to the c
 Use `ApplicationWindow.waitForText` to bind named text and bounds to one application window.
 Use `ApplicationWindow.attach` to save those values with a screenshot of that same window.
 Use a simulator display screenshot only when the test needs the full display, and label it as a display capture.
+
+Use `ApplicationForm` with a simulator application and named text field and submit button.
+Supply a result label and a border color when the test needs those observations.
+Use `waitUntilReady`, `pressSubmit`, or `enter` to drive the form.
+Use `observe` for its current state and `waitFor` to poll for a condition.
 
 Use `stage_application` to copy the shared Swift package and the prepared simulator framework.
 Pass the workspace, artifact directory, fixture root, core source name, and framework name.
@@ -144,6 +154,15 @@ Pass a process command to `launch`. The fixture launcher delegates to `foundatio
 Await `observe` with a window request. Select elements by their accessibility identifiers and roles.
 The result returns the native window identifier, measured text, and bounds when the host supplies them.
 
+Use `DesktopApplication::launch_with_actions` to start a local action service before the desktop process.
+Supply the action registry and a command builder that receives the service address.
+Keep the returned service alive until the application exits.
+
+Use `DesktopForm` for a server-backed form with a named text field and button.
+Await `open`, `press`, or `enter` to measure the same window before and after input.
+`enter` clicks the field, types the value once, and waits for the exact text.
+Set `DesktopFormOptions::captures` to retain successful captures and a capture after a failure.
+
 Use `WindowInspector` directly when a test needs the smaller capability methods.
 It finds or selects a window, reads named text, measures bounds, captures a PNG, samples a pixel, and presses or types input.
 The arguments are element selectors, timeouts, capture paths, and values.
@@ -163,8 +182,8 @@ Windows uses PowerShell and User Interface (UI) Automation.
 Run the desktop Hello examples in a visible session:
 
 ```sh
-cargo test -p foundation_ui_native --features desktop-test,hello-server \
-  --test desktop_hello_spec -- --test-threads=1
+cargo test -p foundation_ui_native --features hello-desktop-only \
+  --test hello_spec -- --test-threads=1
 ```
 
 Each case checks its captures. Set `EWE_DESKTOP_HELLO_SCREENSHOT` to keep the embedded capture

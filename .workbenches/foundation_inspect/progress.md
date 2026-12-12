@@ -71,7 +71,7 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 
 ## Related work
 
-- The application packager stages both scripts and selects one in the generated page. [Issue 1879](https://github.com/ewe-studios/ewe_platform/issues/1879)
+- The application packager stages both scripts and selects one in the generated page. The clean starter test is verified: both standalone starters built from the final native candidate. Swift passed 11 package tests, and Android completed all 36 build tasks with an empty Gradle cache. [Issue 1879](https://github.com/ewe-studios/ewe_platform/issues/1879)
 - The Cargo build hook copies nested inspection modules. Both Cargo build-hook tests pass. [Issue 1899](https://github.com/ewe-studios/ewe_platform/issues/1899)
 - Body copy capture needs to report partial separator evidence when an observation limit applies. [Issue 1885](https://github.com/ewe-studios/ewe_platform/issues/1885)
 - This pilot owns host inspection. The renderer branch tracks the GPUI dependency migration. [Issue 1878](https://github.com/ewe-studios/ewe_platform/issues/1878)

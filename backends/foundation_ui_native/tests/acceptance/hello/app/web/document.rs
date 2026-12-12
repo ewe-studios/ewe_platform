@@ -1,6 +1,6 @@
 //! Wrap the rendered Hello view for the browser.
 
-use super::application::IndexView;
+use super::super::application::IndexView;
 use foundation_ui_http::{Html, ViewError, ViewRequest};
 use foundation_ui_runtime::view::render_index;
 

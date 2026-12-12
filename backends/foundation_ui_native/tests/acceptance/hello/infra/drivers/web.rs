@@ -1,13 +1,11 @@
+#![cfg(not(feature = "hello-desktop-only"))]
+#![cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
 //! Observe the shared view through the production runtime in Chromium.
 
-use super::{
-    shared::{
-        self,
-        application::{hello_theme, IndexView},
-        register_index_with_runtime,
-    },
-    HelloObservation, HelloProtocol, PreparationError, PrepareHello, RemoteObservation,
-};
+use crate::app::{application::IndexView, theme::hello_theme};
+use crate::hosts::{PreparationError, PrepareHello};
+use crate::protocol::{HelloObservation, HelloProtocol, RemoteObservation};
+use crate::shared::{self, register_index_with_runtime};
 use std::{panic::AssertUnwindSafe, time::Duration};
 
 use foundation_browser::{BrowserDriver, BrowserError, LaunchConfig, Page};
@@ -19,7 +17,7 @@ use foundation_wasm_jsruntime::{DirectoryData, Embedded};
 use futures_util::FutureExt;
 
 #[derive(Default)]
-pub(super) struct BrowserHelloDriver {
+pub(crate) struct BrowserHelloDriver {
     browser: Option<BrowserDriver<'static>>,
 }
 
@@ -48,10 +46,7 @@ impl HelloProtocol for BrowserHelloDriver {
         };
         register_index_with_runtime(
             &server,
-            IndexView::new(
-                "hello",
-                super::shared::application::IndexSource::ServerBacked,
-            ),
+            IndexView::new("hello", crate::app::application::IndexSource::ServerBacked),
             false,
             runtime,
         );
@@ -136,7 +131,7 @@ fn observe_local(browser: &BrowserDriver<'_>, endpoint: &str, runtime: &str) -> 
 }
 
 #[derive(Default)]
-pub(super) struct RemoteBrowserDriver {
+pub(crate) struct RemoteBrowserDriver {
     session: Option<BrowserSession>,
 }
 

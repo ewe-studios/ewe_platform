@@ -2,9 +2,126 @@
 
 Updated 2026-12-12.
 
+## Native route integration
+
+The media route and embedded frame tests have an independent fixture under the native crate's integration suite.
+The route case checks document and frame negotiation and an unsupported media type.
+The embedded case checks both named elements and the absence of live mounts on desktop, iOS, and Android frame targets.
+The route case confirms that the frame reader finds a live mount inside the remote view.
+
+On macOS, both focused tests and all 17 integration tests pass with the `test-infrastructure` feature.
+All 11 default integration tests pass.
+
+```sh
+cargo test --locked -p foundation_ui_native --features test-infrastructure --test integration integration::media_route_tests::
+cargo test --locked -p foundation_ui_native --features test-infrastructure --test integration
+cargo test --locked -p foundation_ui_native --test integration
+```
+
 ## Active unit
 
 [Story 02: Submit a greeting](stories/02-submit-greeting/greeting-test-plan.md). The owner approves the plan and its design.
+
+## Greeting module checks
+
+The `greeting_spec` target starts in `tests/acceptance/greeting/mod.rs`.
+Its four host modules use the same scenario methods and step functions.
+The desktop jobs enable `greeting-desktop-only`. The complete check enables `greeting-acceptance`.
+Each mobile driver uses the fixture preparation in `infra/shared/mobile.rs`.
+
+Dark Tower runs the desktop target on X11, Wayland, and Windows.
+Four scenarios pass on each desktop.
+The macOS test harness lists all 16 approved cases. Each name matches the feature document.
+Chromium passes all four browser cases.
+The Linux test harness lists only four desktop cases when both host features are active.
+The logs use the prefix `.artefacts/greeting/module-layout-` in the greeting worktree.
+The captures are in `.artefacts/greeting/module-captures/`.
+The complete workbench document check finds five old runtime links.
+[Issue 2103](https://github.com/ewe-studios/ewe_platform/issues/2103) tracks the repair.
+
+### Greeting fixture names
+
+Each fixture creates a host context (Ctx) with a fresh source of test values.
+The domain-specific language (DSL) uses one name alias for input, field checks, and the modal text.
+Headless Chromium passes the four cases with the production runtime.
+The correction, submission, and repeat submission captures show three different names.
+Both submissions show the same name in the field and the modal.
+The harness lists all 16 cases in the full build and four cases in the desktop build.
+The captures and logs are in `.artefacts/hello/extraction/alias-captures/` and `.artefacts/hello/extraction/alias-*.log`.
+[Issue 2107](https://github.com/ewe-studios/ewe_platform/issues/2107)
+
+### Desktop form helpers
+
+The desktop Greeting driver uses the shared form handle for input, measurements, and captures.
+The handle keeps the observed native window for later actions.
+The browser driver uses the shared launcher and capture method.
+All four cases pass on X11, Wayland, the Windows console, and headless Chromium.
+The Windows rerun preserves both hyphens in the generated name.
+All 63 native integration cases pass.
+The full Greeting harness lists 16 cases. The desktop-only harness lists four cases.
+The checks use logs and captures under `.artefacts/hello/extraction/desktop-review-*`.
+[Desktop review](https://github.com/ewe-studios/ewe_platform/pull/2086#discussion_r4897825858)
+[Windows input issue](https://github.com/ewe-studios/ewe_platform/issues/2109)
+
+## Hello and greeting test refactoring
+
+The Hello suite uses one Cargo test target, `hello_spec`. Its four host files use standard Rust module declarations.
+The `hello-desktop-only` feature selects its two desktop cases. The complete suite registers eight cases.
+The desktop job also runs the inspection target. Linux adds five checks for the desktop window.
+
+The browser library measures a named form and checks the requested scripts.
+The desktop transport reads one bounded action frame from the response stream.
+The Android and iOS fixtures use shared session, input, measurement, and capture helpers.
+The Gradle driver supplies the path to the Android library.
+
+### Wayland paint check
+
+The exact pixel case fails three times with the previous GPUI dependency on Dark Tower.
+The official dependency also fails before the observer repair.
+The first capture is black. The next capture shows the painted interface.
+The Rust observer retries a uniform Sway image when the request requires visible text.
+The exact positive and negative pixel assertions stay in place.
+With the repair, X11 and Wayland each pass two Hello cases, four Greeting cases, and seven inspection cases.
+The recovered Windows console passes two Hello cases, four Greeting cases, and two inspection cases with the official dependency.
+The test logs and captures use paths that start with `.artefacts/hello/extraction/gpui-upstream-`.
+[Issue 2110](https://github.com/ewe-studios/ewe_platform/issues/2110)
+
+### iOS review follow-up
+
+The simulator session waits for the test to finish before it exports the requested captures.
+Both Xcode commands use the same native build configuration.
+The greeting driver supplies the capture directory and attachment filter.
+The Swift greeting test and window observer use the same named screenshot helper.
+The Hello and Greeting Swift tests pass type checking against the iOS simulator software development kit (SDK).
+The Rust acceptance harnesses compile on macOS. All four simulator integration checks pass.
+The simulator checks use a test process. The live mobile cases remain pending.
+
+### Refactor verification
+
+The full Hello harness lists all eight names in the feature document.
+The desktop harness lists both Hello cases and all four Greeting cases.
+The Hello server case observes the startup image and the update in the same open window.
+The combined native integration target passes all 63 cases.
+
+| Session | Hello | Greeting | Window inspection |
+| --- | ---: | ---: | ---: |
+| Dark Tower Linux X11 | 2 of 2 | 4 of 4 | 7 of 7 |
+| Dark Tower Linux Wayland | 2 of 2 | 4 of 4 | 7 of 7 |
+| Dark Tower Windows console | 2 of 2 | 4 of 4 | 2 of 2 |
+| Local macOS desktop | 2 of 2 | 2 of 4 before the run stops | 2 of 2 |
+
+The five additional Linux cases cover window selection, named text, bounds, capture, and a sampled color.
+Headless Chromium passes both Hello cases and all four Greeting cases.
+The Android fixture crates pass a Rust check for the 64-bit Arm Android target.
+The Swift observation package type-checks against the iOS simulator software development kit (SDK).
+The local Greeting run stops when the owner requests a pause on tests that use the keyboard and pointer.
+The two unverified macOS cases submit an empty input and submit the entered value.
+The complete Hello scenario check still requires both live mobile hosts.
+
+The desktop sessions on Dark Tower use one source archive.
+Its Secure Hash Algorithm 256 (SHA-256) digest is `94d363a0ee03adf15d9d99d9d8d5bab9ce44ec661b31f85ab9d1560d20e0185e`.
+The logs and captures are in `.artefacts/hello/extraction/worker-tower/`.
+The local logs use the prefix `.artefacts/hello/extraction/refactor-worker-`.
 
 ## Greeting acceptance
 
@@ -22,7 +139,7 @@ The four web cases pass on Chromium.
 The desktop window case runs on X11 and Wayland.
 The Linux desktop runs pass four cases on each display server.
 The Windows desktop runs pass four cases in the Dark Tower Windows guest.
-The macOS desktop case still needs a Mac build and an unlocked session.
+All four macOS greeting cases pass in an unlocked session.
 The iPhone and Android modules need the `mobile-greeting-acceptance` feature and their devices.
 The Windows desktop guest uses the prepared source archive and the interactive console session.
 The HTML serializer now writes script and style text without escaping.
@@ -34,36 +151,62 @@ The desktop view applies stack spacing and carries the text field value as its a
 The Linux observer reads the value from the description and invokes an accessibility action on Sway.
 The scenario parity check runs every host without a filter.
 
-### Linux desktop evidence
+### macOS desktop evidence
 
-The Dark Tower checkout is `feature/greeting-acceptance`, commit `af1b31251`.
-The tooling used the checkout target and the normal Cargo home.
+The four greeting cases pass on macOS. Both window inspection cases and both desktop Hello cases also pass.
+The correction case passes three additional runs after the observer change.
+The observer reads fresh measurements from the same native window when the accessibility match changes before capture.
 
-| Session | Command | Result |
-| --- | --- | --- |
-| X11 | `bash ci/run-desktop-linux.sh x11 cargo test --locked -p foundation_ui_native --profile uat --test desktop_greeting_spec --features desktop-test,greeting-desktop-only -- --test-threads=1` | 4 passed |
-| Wayland | `bash ci/run-desktop-linux.sh wayland cargo test ...` | 4 passed |
+| Cargo test target | Cases | Log under `.artefacts/greeting/` |
+| --- | ---: | --- |
+| `desktop_greeting_spec` | 4 | `mac-desktop-fixed.log` |
+| `inspection_spec` with `gpui::` | 2 | `mac-inspect-fixed.log` |
+| `desktop_hello_spec` | 2 | `mac-hello-fixed.log` |
 
-The X11 captures are in `.artefacts/greeting/captures/tower-x11-final` on this worktree.
-The Wayland captures are in `.artefacts/greeting/captures/tower-wayland-final`.
-The run logs are `.artefacts/greeting/greeting-linux-x11-final3.log` and `.artefacts/greeting/greeting-linux-wayland-final.log`.
+The greeting captures are in `.artefacts/greeting/captures/mac-desktop/`.
+The failure report identifies the affected window and process. [Window capture issue](https://github.com/ewe-studios/ewe_platform/issues/1874)
 
-### Windows desktop evidence
+### Linux and Windows desktop evidence
 
-The Windows Server 2022 guest runs from the Dark Tower image `ewestudios/ewe-platform-ci-windows@sha256:1530b43300538eb400742162ac86bbcb07446f5ef5c2bde9f7c2ae9f307af528`.
-The source is commit `8f1385276` plus the observer fixes in this change.
-The archive SHA-256 is `8f8d4fdf84dfe1e9d0003df43a305c4dccb229ddf9032ced3716514e8f8d87fe`.
-The test runs in the interactive console session, not the SSH service session.
+Dark Tower runs both desktop suites from the source archive for commit `7cb8fc58c`.
+The archive digest is `bfa6231f3220ed75cc7aec7141687a06c86df0a5106301274767ed276735f9d0` (Secure Hash Algorithm 256).
+Commit `a941da3bc` changes the macOS observer and the workbench records.
+The Linux and Windows source stays the same.
 
-| Run | Result |
-| --- | --- |
-| `desktop_greeting_spec.exe --test-threads=1 --nocapture` | 4 passed |
+| Host | Greeting cases | Window inspection cases | Greeting time | Inspection time |
+| --- | ---: | ---: | ---: | ---: |
+| Linux X11 | 4 of 4 | 2 of 2 | 5.91 seconds | 1.40 seconds |
+| Linux Wayland | 4 of 4 | 2 of 2 | 7.85 seconds | 1.55 seconds |
+| Windows Server 2022 | 4 of 4 | 2 of 2 | 9.19 seconds | 1.52 seconds |
 
-The captures are in `.artefacts/greeting/captures/tower-windows`.
-The run log is `.artefacts/greeting/greeting-windows-run.log`.
-The greeting capture shows `Sam` and `hello stranger, Sam`.
+The greeting cases use the keyboard and observe the field, border, and greeting.
+The two desktop inspection cases use the same selected window before and after a server update.
 
-The Mac desktop, web, iPhone, Android, and parity runs remain.
+Run these commands from the Linux source directory.
+Set `display` to `x11` or `wayland`.
+
+```bash
+features=desktop-test,greeting-desktop-only,window-inspection-tests,hello-server
+cargo build --locked --profile uat -p foundation_ui_native --features desktop-test,hello-server \
+  --bin hello-demo-server --bin foundation-desktop-hello
+export FOUNDATION_INSPECT_GPUI_APP="$PWD/target/uat/foundation-desktop-hello"
+export FOUNDATION_INSPECT_HELLO_SERVER="$PWD/target/uat/hello-demo-server"
+bash ci/run-desktop-linux.sh "$display" cargo test --locked --profile uat -p foundation_ui_native \
+  --features "$features" --test desktop_greeting_spec -- --test-threads=1 --nocapture
+bash ci/run-desktop-linux.sh "$display" cargo test --locked --profile uat -p foundation_ui_native \
+  --features "$features" --test inspection_spec -- window::gpui:: --test-threads=1 --nocapture
+```
+
+The Windows guest uses the image `ewestudios/ewe-platform-ci-windows@sha256:1530b43300538eb400742162ac86bbcb07446f5ef5c2ae9f307af528`.
+Cargo builds the same two test targets with the same features.
+The Windows console runs the resulting executables with the same test arguments.
+Both inspection variables point to the matching Windows executables.
+
+The six logs and corresponding captures are under `.artefacts/greeting/dark-tower-7cb8fc58c/`.
+The Linux log names start with `x11-` or `wayland-`.
+The Windows logs are `windows/desktop_greeting_spec.log` and `windows/inspection_spec.log`.
+
+The cross-host run still needs results for web, iPhone, Android, and scenario parity.
 A stuck Cargo process on the shared package cache stopped the Mac build.
 The owner stopped it to free the cache for the operator build.
 
@@ -136,19 +279,26 @@ The older Apple file system (HFS+) volume unmounted during the first build. It r
 
 ## Next
 
-- Review the rendering and input evidence for Stories 02 and 03 before choosing acceptance drivers.
-- Continue reviewing target conditions and trace the desktop entry points.
-- Map direct GPUI coverage on macOS, Linux, and Windows.
-- Confirm negative examples for hello and the gallery with the owner. Confirm the gallery rules for the first and last images.
-- Register the Rust test targets for Stories 02 and 03. Map each scenario to its test.
-- Obtain an independent syntax review when the feature documents and acceptance sources are ready.
-- Run the registered Rust acceptance tests after implementation.
+Story 01 is done. Its eight cases pass on macOS, Chromium, Android, and iOS.
+
+Story 02 is in progress. The per-host matrix is:
+
+| Host | Cases | Status |
+| --- | --- | --- |
+| macOS desktop | four | Pending the local run. |
+| Web (Chromium) | four | Pending the local run. |
+| iOS (iPhone 17e) | four | Pending the local run. |
+| Android (Ewe_Review_Pixel) | four | Pending the local run. |
+| Linux X11 | four | Passed at commit `af1b31251`. |
+| Linux Wayland | four | Passed at commit `af1b31251`. |
+| Windows | four | Passed at commit `af1b31251`. |
+
+Story 03 (browse image gallery) awaits the owner's decisions.
 
 ## Blockers
 
-The Hello host cases pass. The aggregate check still has two build failures.
-Stories 02 and 03 still need Rust acceptance results and consumer demonstrations.
-The specification lock remains pending until the executable scenarios are ready.
+Story 03 needs the owner's decisions on the gallery rules and the acceptance drivers.
+The macOS, web, iOS, and Android runs need the local package-cache build to finish.
 
 ## Last check report
 
@@ -718,7 +868,7 @@ It reports the expected source files for the four observation targets.
 The simulator run with the current source still needs to finish.
 [Clean fixture issue](https://github.com/ewe-studios/ewe_platform/issues/1958)
 
-## Remove the shared Cargo lock deadlock
+## Previous workaround for the shared Cargo lock deadlock
 
 Issue 1968 blocked a macOS desktop build.
 The `gpui_platform_apple` build script ran `cargo metadata` while the parent Cargo process held the package-cache lock.
@@ -739,6 +889,20 @@ Pending:
 - The macOS non-GUI test run is pending. The shared `/Volumes/Outside` target volume returned I/O errors, then unmounted during the build. The device `/dev/disk4s1` no longer exists.
 - The Linux X11, Linux Wayland, and Windows desktop runs on Dark Tower.
 - Close issue 1968 after the consolidated pull request merges.
+
+## Use the official GPUI build fix
+
+The workspace pins GPUI and its platform crates to Zed's revision `fea8ce27073b335f000ebc81ffcea82dd0711a47`.
+Cargo resolves each of the 18 GPUI packages once from that revision. The packages remain at version 0.3.0.
+The Apple build script receives the selected GPUI source path from Cargo. Runtime shader compilation remains enabled.
+The locked macOS build links the Hello and Greeting desktop binaries for 64-bit Arm.
+The Hello, Greeting, and inspection test harnesses also compile on macOS.
+Linux X11 passes two Hello, four Greeting, and seven inspection cases.
+Linux Wayland passes the same cases with the separate frame readiness repair.
+The Windows binaries link. A host storage error pauses the guest before the console checks finish.
+The build log and shader evidence are in `.artefacts/gpui-upstream-431/`.
+[Upstream pull request 431](https://github.com/zed-industries/gpui/pull/431)
+[Wayland frame readiness issue](https://github.com/ewe-studios/ewe_platform/issues/2110)
 
 ## Close the upstream GPUI migration
 
@@ -792,3 +956,38 @@ The time-source allowlist no longer names `backends/foundation_gpui/src/inspecti
 The Linux observer test passes on X11 and Wayland on Dark Tower.
 The desktop Hello suite passes seven cases on X11 and seven on Wayland.
 The macOS build compiled the two changed crates. The observer test did not run because the shared macOS volume stalled and the environment terminated the build.
+
+## Share the simulator form observer
+
+`EweIOSObservations.ApplicationForm` observes the named field, button, and optional result.
+Named editors keep their SwiftUI identity when a swap changes the field properties.
+The Greeting driver exports each result bundle into its own capture directory.
+
+Both Hello cases pass on the iPhone 17e simulator with iOS 27.0 and Xcode 27.2.
+All four Greeting cases pass on the same device with capture export enabled.
+The Greeting capture directory contains four manifests and four screenshots.
+The Swift observation package and both fixture test files pass simulator type checking.
+The mobile fixture build uses the shared Cargo registry with a temporary UniFFI compiler wrapper.
+The wrapper resolves the registry path for the generator and works around issue 2101.
+
+[Registry path issue](https://github.com/ewe-studios/ewe_platform/issues/2101) · [Swift form review](https://github.com/ewe-studios/ewe_platform/pull/2086#discussion_r4897864162)
+
+## Verify the Android greeting form
+
+The Android fixture uses its packaged Kotlin binding library in both launch modes.
+The Compose renderer keeps a named editor mounted across a field update.
+Both Hello cases pass on the Android 16 emulator without a host window.
+The local Hello case passes on retry after the Android System UI dialog closes.
+All four Greeting cases pass on the same emulator.
+The run retains captures of the open form, empty submission, entered value, and greeting.
+
+[Library issue](https://github.com/ewe-studios/ewe_platform/issues/2111) · [Editor issue](https://github.com/ewe-studios/ewe_platform/issues/2113)
+
+## Prepare the hosted macOS audit
+
+The audit Plan job stops at the platform iOS example lockfile.
+The lockfile now records the local JavaScript runtime dependency that `foundation_platform` uses.
+Cargo metadata passes with the lockfile fixed and updates disabled.
+The hosted macOS audit remains pending.
+
+[Audit Plan failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48982872775/job/150661817340) · [Lockfile issue](https://github.com/ewe-studios/ewe_platform/issues/2115)

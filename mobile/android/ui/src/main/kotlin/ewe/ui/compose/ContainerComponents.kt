@@ -118,7 +118,7 @@ internal object BottomSheetComponent {
             setOf(first.kind, second.kind) ==
                 setOf(NodeKind.CANCEL_BUTTON, NodeKind.SUBMIT_BUTTON)
         }
-        for (node in nodes) key(node.id) {
+        for (node in nodes) key(node.renderIdentity) {
             when (node) {
                 pair?.first -> {
                     val cancelFirst = node.kind == NodeKind.CANCEL_BUTTON

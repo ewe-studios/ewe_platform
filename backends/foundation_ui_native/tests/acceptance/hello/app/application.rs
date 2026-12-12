@@ -8,10 +8,6 @@ use foundation_ui_runtime::{
 };
 use foundation_ui_wire::{MessageT, MountSurface, PlacementKind};
 
-#[path = "theme.rs"]
-mod theme;
-pub(crate) use theme::hello_theme;
-
 pub(crate) const STREAM_ID: u64 = 1;
 pub(crate) const LIVE_ROUTE: &str = "/live";
 pub(crate) type Error = Box<dyn std::error::Error + Send + Sync>;

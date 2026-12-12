@@ -1,3 +1,5 @@
+#![cfg(not(feature = "hello-desktop-only"))]
+#![cfg(target_os = "macos")]
 //! Observe the shared frame in an iOS simulator through `XCTest`.
 
 use std::{
@@ -11,10 +13,10 @@ use std::{
     },
 };
 
-use super::{
-    shared::{self, application::IndexView},
-    HelloObservation, HelloProtocol, PreparationError, PrepareHello, RemoteObservation,
-};
+use crate::app::application::IndexView;
+use crate::hosts::{PreparationError, PrepareHello};
+use crate::protocol::{HelloObservation, HelloProtocol, RemoteObservation};
+use crate::shared;
 use foundation_context::Ctx;
 use foundation_core::env as host_env;
 use foundation_mobile::inspection::read_text_attachment;
@@ -22,8 +24,7 @@ use foundation_tasks::{TaskContext, TaskEnv, TaskError, TaskResult};
 use foundation_testing::http::{HttpResponse, TestHttpServer};
 use foundation_ui_native::tasks::{
     device::ios::{
-        destination_id, export_attachment, stage_application, stage_project, Simulator,
-        SimulatorApplication,
+        destination_id, stage_application, stage_project, Simulator, SimulatorApplication,
     },
     fixture::{lock_prepared, prepare_target, FixtureTarget, PreparedTarget},
     NativeBuildEnv,
@@ -32,7 +33,7 @@ use foundation_ui_native::test_infrastructure::{
     IndexRepresentation, RemoteApplication, ServerStub,
 };
 
-pub(super) struct IosDriver {
+pub(crate) struct IosDriver {
     destination: String,
     ctx: TaskContext,
     artifacts: Option<SimulatorArtifacts>,
@@ -40,7 +41,7 @@ pub(super) struct IosDriver {
 }
 
 impl IosDriver {
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let destination = std::env::var("EWE_IOS_DESTINATION")
             .unwrap_or_else(|_| "platform=iOS Simulator,name=iPhone 17e".to_owned());
         Self {
@@ -203,7 +204,7 @@ fn stage_fixture(artifacts: &Path, endpoint: &str, mailbox: &str) -> SimulatorFi
     .expect("write the fixture project");
     fs::write(
         root.join("theme.json"),
-        shared::application::hello_theme().native_manifest(),
+        crate::app::theme::hello_theme().native_manifest(),
     )
     .expect("write the shared native theme");
     SimulatorFixture(Some(fixture))
@@ -217,25 +218,31 @@ async fn observe_simulator(
     let root = fixture.path();
     let result = root.join("Render.xcresult");
     let simulator = Simulator::new(ctx.clone(), destination);
-    let command = simulator.test_command(
-        &root.join("FrameHost.xcodeproj"),
-        "FrameHost",
-        "RenderTests/RenderTests/testObserveRenderedText",
-        &root.join("build"),
-        &result,
-    );
+    let command = simulator
+        .test_command(
+            &root.join("FrameHost.xcodeproj"),
+            "FrameHost",
+            "RenderTests/RenderTests/testObserveRenderedText",
+            &root.join("build"),
+            &result,
+        )
+        .map_err(|error| error.to_string())?;
     simulator
         .run(command)
         .await
         .map_err(|error| format!("the simulator observation failed: {error}"))?;
 
-    let observation = export_attachment(&root.join("text"), &result, "EweRenderedText*")
+    let observation = simulator
+        .export_attachment(&root.join("text"), &result, "EweRenderedText*")
+        .await
         .expect("export the visible text");
     if let Some(output) = std::env::var_os("EWE_HELLO_CAPTURES") {
         let output = PathBuf::from(output);
         fs::create_dir_all(&output).expect("create the capture directory");
         fs::copy(
-            export_attachment(&root.join("screenshot"), &result, "EweRenderedScreen*")
+            simulator
+                .export_attachment(&root.join("screenshot"), &result, "EweRenderedScreen*")
+                .await
                 .expect("export the host screenshot"),
             output.join("hello-ios.png"),
         )
@@ -270,7 +277,7 @@ struct Greetings {
     window_bounds: [f64; 4],
 }
 
-pub(super) struct RemoteIosDriver {
+pub(crate) struct RemoteIosDriver {
     ctx: TaskContext,
     prepared: Option<(String, SimulatorArtifacts)>,
     session: Option<SimulatorSession>,
@@ -291,6 +298,7 @@ impl Default for RemoteIosDriver {
 type SimulatorRunner = Pin<Box<dyn std::future::Future<Output = TaskResult> + Send>>;
 
 struct SimulatorSession {
+    simulator: Simulator,
     _mailbox: TestHttpServer,
     observations: async_channel::Receiver<Greetings>,
     finished: Arc<AtomicBool>,
@@ -366,19 +374,22 @@ impl RemoteApplication for RemoteIosDriver {
         let root = fixture.path();
         let result = root.join("Render.xcresult");
         let simulator = Simulator::new(self.ctx.clone(), destination.clone());
-        let command = simulator.test_command(
-            &root.join("FrameHost.xcodeproj"),
-            "FrameHost",
-            "RenderTests/RenderTests/testReceiveServerUpdate",
-            &root.join("build"),
-            &result,
-        );
+        let command = simulator
+            .test_command(
+                &root.join("FrameHost.xcodeproj"),
+                "FrameHost",
+                "RenderTests/RenderTests/testReceiveServerUpdate",
+                &root.join("build"),
+                &result,
+            )
+            .expect("configure the iOS simulator test");
         let (done, finished_work) = async_channel::bounded::<()>(1);
-        let runner = Box::pin(simulator.supervise(command, async move {
+        let runner = Box::pin(simulator.clone().supervise(command, async move {
             finished_work.recv().await.map_err(TaskError::operation)?;
             Ok(())
         }));
         let session = self.session.insert(SimulatorSession {
+            simulator,
             _mailbox: mailbox,
             observations,
             finished,
@@ -423,7 +434,10 @@ impl RemoteApplication for RemoteIosDriver {
                 ("server-ios-updated.png", "EweServerUpdatedScreen_*.png"),
             ] {
                 let directory = root.join(format!("export-{name}"));
-                let attachment = export_attachment(&directory, &result, filter)
+                let attachment = session
+                    .simulator
+                    .export_attachment(&directory, &result, filter)
+                    .await
                     .expect("export the selected-window screenshot");
                 fs::copy(attachment, output.join(name)).expect("save selected-window screenshot");
             }

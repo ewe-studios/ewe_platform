@@ -78,7 +78,7 @@ Keep generic input, event routing, rendering, and observations in their existing
 
 ## Executable specification
 
-Put the acceptance entry point in `greeting_spec.rs` with the registered Cargo target `greeting_spec`.
+Put the acceptance entry point in `mod.rs` with the registered Cargo target `greeting_spec`.
 Use `ewe_specs` asynchronous fixtures. Register the same four scenario methods for desktop, web, iOS, and Android.
 The domain-specific language (DSL) sends one operation for each Gherkin action and checks the observable results.
 The driver starts the host, enters text, clicks the controls, and returns visible observations.
