@@ -223,7 +223,10 @@ fn verify_traffic(
     assert_eq!(after, before, "the update needs no additional request");
     let view_requests: Vec<_> = requests
         .iter()
-        .filter(|request| matches!(request.request_url.path(), "/" | live_route))
+        .filter(|request| {
+            let path = request.request_url.path();
+            path == "/" || path == live_route
+        })
         .collect();
     let routes: Vec<_> = view_requests
         .iter()
