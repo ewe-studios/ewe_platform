@@ -2580,3 +2580,12 @@ It stopped the first instance and confirmed the second still answered. Then it s
 No live provider was used.
 
 [#1487](https://github.com/ewe-studios/ewe_platform/issues/1487)
+
+### Upstream emulator limitation
+
+The localgcp 0.6.0 release and upstream main still have the behavior reported in #1117.
+The existing wrong-key regression remains in the Google Cloud Key Management Service (KMS) backend tests.
+The test verifies the application's envelope integrity check. Cloud service refusal is a separate requirement.
+No matching upstream issue was found. This repository's issue remains open.
+
+[#1117](https://github.com/ewe-studios/ewe_platform/issues/1117) · [Upstream release](https://github.com/slokam-ai/localgcp/releases/tag/v0.6.0)

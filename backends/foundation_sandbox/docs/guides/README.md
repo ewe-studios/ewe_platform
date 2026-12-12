@@ -80,7 +80,7 @@ index or the guide. Include the machines, prerequisites, direct commands,
 expected output, and cleanup. State which commands ran and which configuration
 they used. Identify staged assets, simulated checks, and pending live evidence.
 
-[Deploy a Worker to a Cloudflare project](how-to-deploy-worker-to-project.md).
+[Deploy a Worker to a Cloudflare project](how-to-deploy-worker-to-project.md). The hosted route receipt records the initial provider error and the application response.
 This preview covers the prepared Worker format and the project publication authority.
 Hosted named publication still needs its acceptance checks.
 

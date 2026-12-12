@@ -2277,3 +2277,17 @@ Windows GNU cross-checks pass for the native filesystem and HTTP libraries.
 The Windows operator graph no longer selects the libkrun loader. Linux and macOS retain it.
 The current hosted Windows package and physical client results remain open.
 [#2056](https://github.com/ewe-studios/ewe_platform/issues/2056) · [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) · [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058)
+
+### Hosted Worker route response
+
+The temporary JavaScript Worker uses a separate name and disables preview URLs.
+Using the publisher's request headers, the first probe after deployment returns HTTP 404 with Cloudflare error 1042.
+The response includes a ray identifier. It has no provider error type header.
+The next probe returns HTTP 200 and the expected marker.
+The application's separate error path returns HTTP 404 with its own body.
+The deployment identifier is `c869b075-6940-4e86-afa0-5ae699dd1352`.
+The Worker version is `ba267f19-ee5e-4d14-b88b-ff9c4fae4ced`.
+Provider readback confirms no Worker scripts, Access applications, or container applications remain.
+This check uses Wrangler for the provider deployment. The ordinary named command still needs the two control plane projects.
+
+[Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects) · [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) · [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784)
