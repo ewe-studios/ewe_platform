@@ -2837,6 +2837,13 @@ The image limits supply the format time. The artifact limits cover downloads.
 A direct disk commit and a source import can use different keys for the same disk digest.
 Native file operations preserve archive modes and discard the download after extraction.
 
+### Docker command identity and stream ownership
+
+The Engine can report a process identifier after the command starts.
+The handle retains a started command when inspection fails.
+The Docker Engine command to send a signal targets the container main process. [Docker Engine reference](https://docs.docker.com/reference/api/engine/version/v1.57/operations/ContainerKill/)
+The stream wrapper pins its inner field. Polling borrows that field in place.
+
 ## Feature 19 package scope
 
 Verify an example with the package named in the guide.

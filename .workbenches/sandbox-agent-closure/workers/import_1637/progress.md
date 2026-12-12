@@ -136,6 +136,14 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - The artifact feature now links to the native streaming fetch code. Its tests check the status and bounded reads.
 - On macOS, 76 image tests, five tar tests, and six fetch tests pass.
 
+### Container execution checks
+
+- The Docker fixture returns process identifier 42 from Exec Inspect. The handle reports zero before the fix and 42 afterward.
+- All 16 Docker simulation tests pass on Apple Silicon. [Docker guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#docker-on-linux)
+- Docker Engine signals the container main process. Per-command signaling needs a separate command owner. [Docker signal operation](https://docs.docker.com/reference/api/engine/version/v1.57/operations/ContainerKill/)
+- The stream projection comment now names its pinned field contract. The local fetch stream test passes.
+- The existing execution service forwards the request identifier. The local test uses that identifier to signal the scripted guest.
+
 ### Image import and storage
 
 | Issue | Severity | State | Source title |
@@ -169,11 +177,11 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#1498](https://github.com/ewe-studios/ewe_platform/issues/1498) | medium | Named cases verified | foundation_sandbox: the serve and slave tests fail intermittently under the parallel CI test step |
 | [#1137](https://github.com/ewe-studios/ewe_platform/issues/1137) | low | Queued | sandbox slave tests fail under emulation on a fixed 5 s call deadline |
 | [#945](https://github.com/ewe-studios/ewe_platform/issues/945) | low | Queued | foundation_sandbox: DockerHandle::container() reports stale creation time and state |
-| [#944](https://github.com/ewe-studios/ewe_platform/issues/944) | low | Queued | foundation_sandbox: DockerContainerOps::exec reports pid 0 and refuses signal |
+| [#944](https://github.com/ewe-studios/ewe_platform/issues/944) | low | Process ID fixed; signal design open | foundation_sandbox: DockerContainerOps::exec reports pid 0 and refuses signal |
 | [#923](https://github.com/ewe-studios/ewe_platform/issues/923) | low | Queued | foundation_sandbox: the terminate grace is a fixed 1 second in two drivers |
-| [#902](https://github.com/ewe-studios/ewe_platform/issues/902) | low | Queued | foundation_sandbox: SendStream uses unsafe pin projection with a safety comment about boxing |
+| [#902](https://github.com/ewe-studios/ewe_platform/issues/902) | low | Pin contract verified | foundation_sandbox: SendStream uses unsafe pin projection with a safety comment about boxing |
 | [#900](https://github.com/ewe-studios/ewe_platform/issues/900) | low | Fix verified | foundation_sandbox: the slave ignores the timeout_ms of an exec request |
-| [#891](https://github.com/ewe-studios/ewe_platform/issues/891) | low | Queued | foundation_sandbox: ContainerControlService::exec rebuilds the Command and discards exec_id |
+| [#891](https://github.com/ewe-studios/ewe_platform/issues/891) | low | Existing fix verified | foundation_sandbox: ContainerControlService::exec rebuilds the Command and discards exec_id |
 | [#884](https://github.com/ewe-studios/ewe_platform/issues/884) | low | Existing fix verified | foundation_sandbox: the Unix socket bind deletes the socket file on any connect error |
 | [#872](https://github.com/ewe-studios/ewe_platform/issues/872) | medium | Fix verified | foundation_sandbox: SandboxSpec::validate does not enforce Capabilities::max_vcpus |
 | [#867](https://github.com/ewe-studios/ewe_platform/issues/867) | medium | Serial path verified | The Linux test run with --test-threads=1 hangs at the first slave test |

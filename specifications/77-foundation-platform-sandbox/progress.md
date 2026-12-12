@@ -1742,6 +1742,13 @@ The image guide provides the formatter setup. The format deadline is independent
 On Apple Silicon, 76 image tests, five archive tests, and six fetch tests pass.
 [Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#image-guards-and-formatter-setup)
 
+### Container execution identity
+
+Docker execution handles report the process identifier supplied by the Engine.
+The 16 Docker simulations and two local RPC stream tests pass on Apple Silicon.
+The per-command signal design remains open.
+[Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#container-execution-checks)
+
 ## Feature 19 direct command guide
 
 The operator guide uses the installed command after the driver check.

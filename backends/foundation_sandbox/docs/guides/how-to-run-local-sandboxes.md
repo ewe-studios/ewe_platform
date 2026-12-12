@@ -38,6 +38,9 @@ agent_sandbox run --driver docker --image alpine:3.22 -- /bin/echo hello
 
 The guest prints `hello`. The one-shot command stops the container on exit.
 
+In Rust, `ContainerHandle::exec` reports the process identifier from the Docker Engine when it is available.
+The [Docker simulation](../../tests/docker/sim.rs) verifies the identifier and output on Apple Silicon.
+
 ## Firecracker on AMD64 Linux
 
 Use a host with Kernel-based Virtual Machine (KVM) and tunnel device access.

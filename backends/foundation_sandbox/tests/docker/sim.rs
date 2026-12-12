@@ -780,6 +780,7 @@ fn docker_container_control_sim() {
 
     let mut exec = crate::pool::block_on(handle.exec(Command::new(["echo", "hello"])))
         .expect("the exec starts");
+    assert_eq!(exec.pid(), 42, "the handle reports the inspected process");
     let mut stdout = Vec::new();
     let mut exit = None;
     let mut events = exec.events();
