@@ -2522,3 +2522,10 @@ unwrap the optional Env timer. The host builders install through one helper.
 - `foundation_netio`: the chunked trailer parser keeps later trailer fields
   after a stray blank line. It does not consume the next response. A regression
   test covers the case. The full `foundation_netio_tests` target passes.
+
+
+## December 12 Cloud KMS method names
+
+Feature 03 now names the Cloud KMS methods that the gRPC adapter calls.
+The implemented method names match the vendored protocol.
+[Issue #1119](https://github.com/ewe-studios/ewe_platform/issues/1119).
