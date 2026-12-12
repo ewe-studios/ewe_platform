@@ -43,7 +43,8 @@ They also check path rejection, cancellation, truncated input, capacity, and pub
 
 Each row gives three sequential runs with a fresh local destination.
 The builder validates the image and hashes it before publication.
-The guest path includes its store commit and the same read-only consistency check.
+Both guest paths include hashing and the image store commit.
+The Mac guest timings include the filesystem check. Linux checks the published guest disk after the timer stops.
 The Windows reader verifies the image before publication. Linux runs the full filesystem and payload checks afterward.
 
 | Host and path | Each run in seconds | Median in seconds | Peak memory for each run |
@@ -51,12 +52,14 @@ The Windows reader verifies the image before publication. Linux runs the full fi
 | Apple M5 host builder | 2.195, 2.202, 2.180 | 2.195 | 7,028,736, 7,028,736, 7,012,352 bytes |
 | Apple M5 guest extraction | 19.735, 19.421, 19.715 | 19.715 | 448,741,376, 448,331,776, 448,888,832 bytes |
 | AMD64 Linux host builder, release profile | 0.5202, 0.5185, 0.5182 | 0.5185 | 3,548, 3,688, 3,560 KiB |
+| AMD64 Linux guest extraction, staged Firecracker fix | 191.7180, 202.3240, 226.3451 | 202.3240 | 233,896, 231,504, 227,388 KiB |
 | AMD64 Windows host builder, test profile | 5.3386, 5.3166, 5.1554 | 5.3166 | 5,328, 5,324, 5,084 KiB working set |
 
 The Mac uses native `e2fsck` 1.47.4 for both paths.
 Its guest operator binary has SHA-256 `481daa5339eb7edc55ce2673ae07babcfda9c864ae83fe4f94fa95f1e6fbc8e2`.
 The Mac builder uses the workspace test profile. Linux uses an optimized builder.
-Host elapsed times include verification. The boot measurements above use separate runs.
+Linux process accounting gives the largest resident set size for a reaped process.
+The guest boot proof uses separate runs.
 
 The Mac allocates 150,044,672 bytes for each temporary builder disk.
 Its anonymous payload file stores 149,946,368 bytes. The sampled paths exclude that file.
@@ -70,17 +73,22 @@ The Linux builder reports 299,986,944 bytes written and 299,986,944 bytes of pea
 The Windows builder reports 299,977,882 bytes written on each run.
 Its visible scratch file reaches 268,435,456 logical bytes. The unnamed payload file is outside that sample.
 
-The configured Linux guest import stops before unpack when the jailer cannot write the blank disk.
-Track the default-path comparison in [issue 2135](https://github.com/ewe-studios/ewe_platform/issues/2135).
-A separate staged Firecracker operator with the jail fix completes diagnostic trials in 191.718 and 202.324 seconds.
-Each consistency check passes and all 143 files match.
-Whole control-group memory peaks at 625,647,616 and 623,669,248 bytes.
-The operator runs record 370,601,984 and 370,647,040 bytes written.
-The image and jail staging together peak at 373,448,704 and 374,497,280 allocated bytes.
-The operator uses the fix files from `81e28c2f9`, integrated at `7e966fa08` on a scratch branch.
+The earlier staged operator stops before unpack because the jail identity cannot write the blank disk.
+The repaired staging build completes all three Linux guest runs. [Issue 2135](https://github.com/ewe-studios/ewe_platform/issues/2135)
+
+| Linux guest measure | First run | Second run | Third run |
+| --- | ---: | ---: | ---: |
+| Filesystem bytes written | 370,601,984 | 370,647,040 | 370,675,712 |
+| Peak combined image and jail allocation, in bytes | 373,448,704 | 374,497,280 | 374,497,280 |
+| Peak control-group memory, in bytes | 625,647,616 | 623,669,248 | 619,876,352 |
+
+The whole control group includes the operator, guest monitor, and charged file cache.
+The consistency checker passes all three published disks. The reader verifies all 143 payload files on each disk.
+The operator uses the fix files from `81e28c2f9`, which the integration branch includes at `7e966fa08`.
 The executable SHA-256 is `8685825f9461c071e8341d861c6ea22c8fdcf54c94633ba668421fd4d16089e1`.
-The complete scratch base revision is unavailable. The third trial remains active.
-The diagnostic uses the repaired operator. The configured Linux import still fails before unpack.
+The complete source revision of the staging build is unavailable.
+An early 150-second test limit stops a separate run at 137,363,456 bytes of input progress.
+The table includes only complete runs with the repaired staging build.
 
 ## Automatic sizing and file distribution
 

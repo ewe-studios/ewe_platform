@@ -13,17 +13,16 @@ Review the prototype and compare it with guest extraction.
 - Booted the generated images under Firecracker and libkrun.
 - Verified all 143 files and matched the exact-capacity disk digest across hosts.
 - Ran three paired exact-capacity comparisons on the Mac.
+- Ran three paired exact-capacity comparisons on Linux with the staged Firecracker repair.
 
 ## Next
 
-Complete the remaining staged Firecracker guest-extraction trials and record the results.
 Review [the prototype pull request](https://github.com/ewe-studios/ewe_platform/pull/2143).
 
 ## Blockers
 
-The configured Linux guest importer stops before extraction in
-[issue 2135](https://github.com/ewe-studios/ewe_platform/issues/2135).
-The performance decision remains open until the required comparisons and review finish.
+The Linux comparison uses the staged repair for the earlier guest import failure.
+The performance decision remains open for review. [Issue 2135](https://github.com/ewe-studios/ewe_platform/issues/2135)
 
 ## Last check report
 

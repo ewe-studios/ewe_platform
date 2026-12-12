@@ -26,4 +26,6 @@ A read-only libkrun guest needs the working directory in its input image.
 
 The Mac result measures validation, hashing, and publication on both paths.
 The native builder writes a second copy of file data in its anonymous payload file.
-The [verification record](verification.md) identifies the measurements and the unavailable Linux default baseline.
+The repaired Firecracker path needs more than 150 seconds to import the fixture on Linux.
+Measure the Linux filesystem check after the timed import. The host builder checks its image before publication.
+The [verification record](verification.md) identifies the staging build, timing limits, and memory measurements.
