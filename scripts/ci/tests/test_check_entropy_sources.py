@@ -18,6 +18,13 @@ PATTERNS = (
     "libc::getentropy(buf.as_mut_ptr().cast(), buf.len())",
     "SigningKey::random(&mut rand_core::OsRng)",
     "entropy::fill(&mut bytes)",
+    "foundation_compact::rng::rng().fill_bytes(&mut bytes)",
+    "crate::rng::rng()",
+    "uuid::new_v4()",
+    "entropy::fill_uninit(&mut bytes)",
+    "UuidV4::from_entropy(crate::entropy::fill)",
+    "rcgen::KeyPair::generate()",
+    "KeyPair::generate()",
 )
 
 
