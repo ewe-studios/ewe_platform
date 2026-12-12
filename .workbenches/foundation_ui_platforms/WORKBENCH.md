@@ -74,4 +74,4 @@ Write one Rust specification per outcome. Run every scenario through each host i
 Keep technical setup in the drivers. Use role, accessible name, state, focus and action counts as observations.
 Verify both themes, text direction, scaling and assistive input. Record missing host evidence explicitly.
 Use isolated graphical sessions. Never take control of the owner's pointer.
-See [release conditions](RELEASE.md), [progress](progress.md) and [findings](learnings.md).
+See [release conditions](RELEASE.md), [progress](progress.md), [findings](learnings.md) and the [delivery handoff](handoff.md).
