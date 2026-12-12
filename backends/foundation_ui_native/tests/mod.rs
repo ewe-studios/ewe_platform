@@ -1,5 +1,8 @@
 mod core_tests;
-#[cfg(feature = "desktop")]
+#[cfg(all(
+    any(feature = "desktop", feature = "test-infrastructure"),
+    any(target_os = "macos", target_os = "linux", target_os = "windows")
+))]
 #[path = "acceptance/choose/mod.rs"]
 mod choose;
 

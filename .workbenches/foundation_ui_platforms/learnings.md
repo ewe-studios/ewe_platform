@@ -32,6 +32,10 @@ The Android and browser hosts send different text values for a switch change. Th
 An ordinary checkbox keeps its form value. A portable switch changes only its action value.
 See the [desktop switch issue](https://github.com/ewe-studios/ewe_platform/issues/2152) and [portable switch issue](https://github.com/ewe-studios/ewe_platform/issues/2153).
 
+The browser changes the visible check state during native input, before the named action reply arrives.
+Wait for the applied frame count to change before checking focus and the resulting state.
+The browser check uses the same Rust fixture and the production script for both initial representations.
+
 Keep authorship with each markup text value. Replacing a label with private text then removes authorship, even when the spelling is identical.
 A named swap takes one catalog snapshot. A catalog change during property conversion takes effect on the next swap.
 An option without an explicit value uses its body text as form data. Keep that text and text area contents literal.
