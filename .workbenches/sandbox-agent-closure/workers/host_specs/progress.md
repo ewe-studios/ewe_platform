@@ -89,6 +89,17 @@ The Sandboxfile replay does not require that import path. Track the writable imp
 Apple Silicon passes nine signing and 38 installer fixtures with OpenSSL 4.1.1.
 The fixtures use disposable keys. They do not publish a release.
 
+## Hosted follow-up and test results
+
+The branch package rehearsal runs at revision `07eaaaa82`.
+It only stages workflow artifacts. The release task requires a tag, and the Worker build uses dry-run mode.
+Verify the current Arm64 package job and the AMD64 installed boot when the run completes.
+[Sandbox package rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114)
+
+The Apple Silicon parallel Create group passes all 30 tests, including the three cases from #1736.
+The Linux diagnostic compiler check uses the configured test selector in the hosted job.
+[Diagnostic run](https://github.com/ewe-studios/ewe_platform/actions/runs/49003116610)
+
 ## Evidence log
 
 Record the issue, machine, revision, check, result and next action after each batch.
@@ -158,7 +169,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Check evidence | macOS sandbox Create tests hang in the CLI profile |
+| [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Mac Create tests passed | macOS sandbox Create tests hang in the CLI profile |
 | [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Mac downstream check passed | Malformed sandbox create arguments break dependent package builds |
 | [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) | medium | Draft runner Clippy passed | Sandbox Clippy fails in feature combinations without the CLI |
 | [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) | high | Draft minimal Clippy passed | Sandbox finite feature profiles expose strict Clippy failures |

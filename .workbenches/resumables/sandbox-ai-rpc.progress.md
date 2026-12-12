@@ -145,7 +145,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#2125](https://github.com/ewe-studios/ewe_platform/issues/2125) | high | Draft hosted smoke passed | Fix the missing timer build error in the Cloudflare demo |
 | [#1802](https://github.com/ewe-studios/ewe_platform/issues/1802) | low | Needs platform proof | Synchronize the generated Cloudflare public import order |
 | [#1702](https://github.com/ewe-studios/ewe_platform/issues/1702) | medium | Needs platform proof | Cloudflare generation removes the typed DNS patch |
-| [#1695](https://github.com/ewe-studios/ewe_platform/issues/1695) | medium | Gap confirmed | Generate a usable Cloudflare DNS batch patch item |
+| [#1695](https://github.com/ewe-studios/ewe_platform/issues/1695) | medium | Draft wire regression passed | Generate a usable Cloudflare DNS batch patch item |
 | [#1656](https://github.com/ewe-studios/ewe_platform/issues/1656) | low | Draft Mac verification passed | Focused macOS sandbox tests report unused Cloudflare helpers |
 | [#1632](https://github.com/ewe-studios/ewe_platform/issues/1632) | low | Draft verification passed | Remove WebAssembly warnings surfaced by the sandbox Worker build |
 | [#1628](https://github.com/ewe-studios/ewe_platform/issues/1628) | medium | Needs platform proof | Standalone Cloudflare examples use a missing Cargo profile |
@@ -253,7 +253,7 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Check evidence | macOS sandbox Create tests hang in the CLI profile |
+| [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Mac Create tests passed | macOS sandbox Create tests hang in the CLI profile |
 | [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629) | high | Mac downstream check passed | Malformed sandbox create arguments break dependent package builds |
 | [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) | medium | Draft runner Clippy passed | Sandbox Clippy fails in feature combinations without the CLI |
 | [#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) | high | Draft minimal Clippy passed | Sandbox finite feature profiles expose strict Clippy failures |
