@@ -28,15 +28,20 @@ use crate::native::readiness::io_or_deadline;
 #[cfg(unix)]
 use crate::native::readiness::SocketReadiness;
 use crate::native::readiness::{DeadlineReadiness, IoInterest};
-#[cfg(any(
-    feature = "ssl-rustls",
-    feature = "ssl-openssl",
-    feature = "ssl-native-tls"
+#[cfg(all(
+    unix,
+    any(
+        feature = "ssl-rustls",
+        feature = "ssl-openssl",
+        feature = "ssl-native-tls"
+    )
 ))]
 use crate::netcap::ssl::{ClientSSLStream, SSLConnector};
 #[cfg(unix)]
+use crate::netcap::Connection;
+#[cfg(unix)]
 use crate::netcap::PendingConnect;
-use crate::netcap::{Connection, RawStream};
+use crate::netcap::RawStream;
 use crate::shared::client::{redirects, ClientConfig, DnsResolver};
 use crate::shared::http::{
     ensure_chunked_transfer_encoding, BodyReadiness, Http11, Http11RequestBodyIterator,
@@ -45,14 +50,19 @@ use crate::shared::http::{
     Status,
 };
 use foundation_context::Ctx;
-use foundation_core::io::ioutils::{ReadTimeoutOperations, SharedByteBufferStream};
-use foundation_core::valtron::{
-    queue_waker, AnyReadiness, EventQueue, TaskIterator, TaskStatus, WakeToken,
-};
+use foundation_core::io::ioutils::ReadTimeoutOperations;
+#[cfg(unix)]
+use foundation_core::io::ioutils::SharedByteBufferStream;
+#[cfg(unix)]
+use foundation_core::valtron::{queue_waker, EventQueue, WakeToken};
+use foundation_core::valtron::{AnyReadiness, TaskIterator, TaskStatus};
+#[cfg(unix)]
 use std::future::Future;
 use std::io::Write;
+#[cfg(unix)]
 use std::pin::Pin;
 use std::sync::Arc;
+#[cfg(unix)]
 use std::task::{Context, Poll};
 use std::time::Instant;
 
@@ -141,9 +151,12 @@ struct PendingExchange<R: DnsResolver + Send + 'static> {
     config: ClientConfig,
     descriptor: RequestDescriptor,
     remaining_redirects: u8,
+    #[cfg(unix)]
     host: String,
+    #[cfg(unix)]
     port: u16,
     /// The target is HTTPS/WSS: a TLS handshake must follow the TCP connect.
+    #[cfg(unix)]
     use_tls: bool,
     /// The caller reads the response body on a non-blocking socket and parks on
     /// readiness (see [`GetHttpRequestRedirectTask::new`]).
@@ -580,6 +593,12 @@ impl<R: DnsResolver + Send + 'static> GetHttpRequestRedirectTask<R> {
         let use_tls =
             descriptor.request_uri.scheme().is_https() || descriptor.request_uri.scheme().is_wss();
 
+        // The non-blocking connect below is Unix-only, so Windows has no reader
+        // for these three values. Keep them computed for the shared
+        // `PendingExchange` shape and mark them used here.
+        #[cfg(not(unix))]
+        let _ = (target_host, target_port, use_tls);
+
         // Determine effective proxy configuration.
         let env_proxy = if config.proxy_from_env {
             crate::shared::client::ProxyConfig::from_env(descriptor.request_uri.scheme())
@@ -589,6 +608,7 @@ impl<R: DnsResolver + Send + 'static> GetHttpRequestRedirectTask<R> {
         let proxy_config = env_proxy.as_ref().or(config.proxy.as_ref());
 
         // A proxy is in the way unless NO_PROXY bypasses it for this host.
+        #[cfg(unix)]
         let proxy_applies = proxy_config
             .is_some_and(|_| !crate::shared::client::ProxyConfig::should_bypass(&target_host));
 
@@ -647,8 +667,11 @@ impl<R: DnsResolver + Send + 'static> GetHttpRequestRedirectTask<R> {
                 config,
                 descriptor,
                 remaining_redirects,
+                #[cfg(unix)]
                 host: target_host,
+                #[cfg(unix)]
                 port: target_port,
+                #[cfg(unix)]
                 use_tls,
                 async_body_reader,
             },

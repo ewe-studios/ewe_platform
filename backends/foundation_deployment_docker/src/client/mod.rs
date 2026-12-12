@@ -553,10 +553,13 @@ impl DockerClient {
             #[cfg(unix)]
             return Ok(Self::connect_unix(path));
             #[cfg(not(unix))]
-            return Err(DockerError::Unavailable(
-                "the unix:// Docker transport is not available on this operating system"
-                    .to_string(),
-            ));
+            {
+                let _ = path;
+                return Err(DockerError::Unavailable(
+                    "the unix:// Docker transport is not available on this operating system"
+                        .to_string(),
+                ));
+            }
         }
         if let Some(addr) = host.strip_prefix("tcp://") {
             // TLS when DOCKER_TLS_VERIFY is set, or a DOCKER_CERT_PATH is given.
