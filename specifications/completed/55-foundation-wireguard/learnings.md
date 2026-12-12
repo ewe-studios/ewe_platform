@@ -17,3 +17,9 @@ _What an agent learned that the next agent needs. Newest first._
     WebRTC offerer and signaling codec, and config parsing.
   - **A function item bound to `_name` triggers a Clippy lint.** Bind a type
     assertion to `_` instead of a named underscore variable. See issue #2094.
+
+## Gate native dependencies at the feature boundary
+
+The network interface and executor belong to the native mesh feature.
+WebTransport enables Quick UDP Internet Connections (QUIC) on the network dependency when the mesh selects it.
+The minimal configuration and key types have no native mesh dependency.

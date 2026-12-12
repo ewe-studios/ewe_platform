@@ -207,7 +207,7 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 | [#1828](https://github.com/ewe-studios/ewe_platform/issues/1828) | high | Draft offline repair verified | Use the trusted private libkrun library directory during the host probe |
 | [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | Needs packaged replay | Released v0.0.8 guest rejects Sandboxfile ADD |
 | [#1665](https://github.com/ewe-studios/ewe_platform/issues/1665) | medium | Master support verified | Let automated sandbox installs authenticate release metadata |
-| [#1663](https://github.com/ewe-studios/ewe_platform/issues/1663) | low | Queued | Firecracker build reports an unused network error helper |
+| [#1663](https://github.com/ewe-studios/ewe_platform/issues/1663) | low | Unused helper absent | Firecracker build reports an unused network error helper |
 | [#1660](https://github.com/ewe-studios/ewe_platform/issues/1660) | low | Import warning absent | Gate the SandboxHost CLI import for macOS installer builds |
 | [#1701](https://github.com/ewe-studios/ewe_platform/issues/1701) | low | Import warning absent | Gate the sandbox host import by its command users |
 
@@ -216,8 +216,8 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
 | [#1598](https://github.com/ewe-studios/ewe_platform/issues/1598) | Unspecified | In progress | Build a self-contained sandbox host with vendored Firecracker source |
-| [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) | low | Queued | Firecracker cannot reattach an existing guest after a daemon restart |
-| [#1430](https://github.com/ewe-studios/ewe_platform/issues/1430) | medium | Queued | foundation_sandbox: the test host cannot find the agent-fc-net binary |
+| [#1580](https://github.com/ewe-studios/ewe_platform/issues/1580) | low | Reattachment still absent | Firecracker cannot reattach an existing guest after a daemon restart |
+| [#1430](https://github.com/ewe-studios/ewe_platform/issues/1430) | medium | Linked route supersedes helper | foundation_sandbox: the test host cannot find the agent-fc-net binary |
 | [#981](https://github.com/ewe-studios/ewe_platform/issues/981) | low | Queued | foundation_sandbox: the kernel name resolves only the pinned Firecracker name |
 | [#1792](https://github.com/ewe-studios/ewe_platform/issues/1792) | medium | Historical package passed | Keep the Firecracker demo build usable when a runner has no Ubuntu package sources |
 | [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686) | medium | Queued | Keep KVM permissions during the hosted sandbox agent demo build |
@@ -239,13 +239,13 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#2095](https://github.com/ewe-studios/ewe_platform/issues/2095) | low | Queued | foundation_wireguard reports unused native dependencies without features |
+| [#2095](https://github.com/ewe-studios/ewe_platform/issues/2095) | low | Draft profiles passed | foundation_wireguard reports unused native dependencies without features |
 | [#1249](https://github.com/ewe-studios/ewe_platform/issues/1249) | low | Queued | foundation_nativeapis: the TUN data plane does not build for musl (ioctl request type) |
-| [#529](https://github.com/ewe-studios/ewe_platform/issues/529) | medium | Queued | foundation_wireguard: does not compile on Windows (Unix-only fd and socket paths) |
-| [#331](https://github.com/ewe-studios/ewe_platform/issues/331) | low | Queued | foundation_wireguard dataplane_tests has unused imports on non-Linux hosts |
-| [#225](https://github.com/ewe-studios/ewe_platform/issues/225) | low | Queued | wireguard poll timeouts are constants instead of configuration |
-| [#224](https://github.com/ewe-studios/ewe_platform/issues/224) | low | Queued | wireguard RelayFrame encode panics on a payload over 2048 bytes |
-| [#222](https://github.com/ewe-studios/ewe_platform/issues/222) | low | Queued | foundation_wireguard build reports an irrefutable if let warning in netio |
+| [#529](https://github.com/ewe-studios/ewe_platform/issues/529) | medium | Needs native Windows check | foundation_wireguard: does not compile on Windows (Unix-only fd and socket paths) |
+| [#331](https://github.com/ewe-studios/ewe_platform/issues/331) | low | Mac data-plane check passed | foundation_wireguard dataplane_tests has unused imports on non-Linux hosts |
+| [#225](https://github.com/ewe-studios/ewe_platform/issues/225) | low | Gap confirmed | wireguard poll timeouts are constants instead of configuration |
+| [#224](https://github.com/ewe-studios/ewe_platform/issues/224) | low | Gap confirmed | wireguard RelayFrame encode panics on a payload over 2048 bytes |
+| [#222](https://github.com/ewe-studios/ewe_platform/issues/222) | low | Warning absent on Mac | foundation_wireguard build reports an irrefutable if let warning in netio |
 | [#115](https://github.com/ewe-studios/ewe_platform/issues/115) | medium | Queued | foundation_wireguard + netstack: tunnel flapping, misrouting, dead endpoint discovery, socket lifetime, const limits |
 
 ### Host creation and builds
@@ -268,11 +268,11 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
 | [#447](https://github.com/ewe-studios/ewe_platform/issues/447) | high | Minimum fixed; alerts remain | Dependencies: a stale rust-version makes the resolver hold back security fixes, so Dependabot fails on every run |
-| [#2056](https://github.com/ewe-studios/ewe_platform/issues/2056) | low | Queued | Windows build reports an unused mut in the native staging directory helper |
-| [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) | low | Queued | Windows build leaves ShutdownRequested unused in the HTTP server |
-| [#1820](https://github.com/ewe-studios/ewe_platform/issues/1820) | low | Queued | Investigate Cargo dependency metadata mismatches between shared target snapshots |
+| [#2056](https://github.com/ewe-studios/ewe_platform/issues/2056) | low | Windows source gap confirmed | Windows build reports an unused mut in the native staging directory helper |
+| [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) | low | Windows source gap confirmed | Windows build leaves ShutdownRequested unused in the HTTP server |
+| [#1820](https://github.com/ewe-studios/ewe_platform/issues/1820) | low | Isolated targets in use | Investigate Cargo dependency metadata mismatches between shared target snapshots |
 | [#1693](https://github.com/ewe-studios/ewe_platform/issues/1693) | medium | Draft compiler check passed | Install the Protocol Buffers compiler for Linux diagnostic tests |
-| [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) | medium | Queued | Installer Linux test helpers fail the strict lint gate |
+| [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) | medium | Source repair present | Installer Linux test helpers fail the strict lint gate |
 
 ## import_1637
 

@@ -10,3 +10,10 @@ _Newest first. One entry per change: date, issue, result._
   - Checks on Linux: the feature powerset Clippy run passes all 20
     combinations. The feature powerset test run passes. The tests pass with and
     without `native-mesh`.
+
+## Minimal native dependency profile
+
+The minimal WireGuard build no longer pulls the native mesh dependencies.
+Apple Silicon compiles the minimal and WebTransport profile combinations.
+Twelve configuration tests, three key tests, and the native data-plane test pass.
+[#2095](https://github.com/ewe-studios/ewe_platform/issues/2095) · [#331](https://github.com/ewe-studios/ewe_platform/issues/331)
