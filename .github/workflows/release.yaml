@@ -332,10 +332,12 @@ jobs:
         run: |
           set -euo pipefail
           upload="$RUNNER_TEMP/worker.multipart"
+          mkdir -p "$RUNNER_TEMP/worker-out"
           (
             cd infrastructure/sandbox_worker
             RUSTUP_TOOLCHAIN="$WORKER_TOOLCHAIN" worker-build --release
-            wrangler deploy --dry-run --outfile "$upload" --config wrangler.preset.toml
+            wrangler deploy --dry-run --outdir "$RUNNER_TEMP/worker-out" \
+              --outfile "$upload" --config wrangler.preset.toml
           )
           test -s "$upload"
           cargo run --locked --profile uat -p foundation_ci -- sandbox-worker-archive \

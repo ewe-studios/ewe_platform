@@ -27,10 +27,5 @@ class_name = "AgentDo"
 [ai]
 binding = "AI"
 
-[[migrations]]
-tag = "v1"
-new_sqlite_classes = ["SandboxDo", "SandboxIndexDo", "ModelSlaveDo"]
-
-[[migrations]]
-tag = "v2"
-renamed_classes = [{ from = "ModelSlaveDo", to = "AgentDo" }]
+# The registered project plan supplies the Durable Object migrations. Do not
+# name them here: the release upload is a module bundle, not a deploy plan.
