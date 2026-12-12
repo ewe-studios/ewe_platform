@@ -1695,7 +1695,7 @@ The test removes the temporary disk, the duplicate package, and its credential f
 The Arm64 `ChatStream` call returns a typed transport timeout from the workload relay.
 The outer Debian host also times out before receiving an HTTP response from the hosted model endpoint.
 Arm64 hosted model streaming remains open. The successful Tower model receipt does not close it.
-The named Cloudflare preset also remains open. The current client explicitly rejects its missing startup path.
+The named Cloudflare preset passed on x86_64 through the project task; see [the live pass](#live-cloudflare-named-preset-on-master-3f39418f3-2026-12-12). This Arm64 host did not run the Cloudflare path.
 The second-preset scenario remains open because the catalog currently accepts only the agent service base.
 
 ### Create the implicit Unix listener directory
@@ -1902,7 +1902,7 @@ Five generator tests and three native provider tests pass. See issue #1952.
 
 The release task verifies the compressed digest and parses the prepared Worker upload before it replaces the catalog.
 Four release task tests pass on Linux. One test gives invalid bytes their correct checksum and verifies that the previous catalog survives.
-Named deployment through the project publisher remains open in #1939.
+The live named deployment through the project publisher passed on master `3f39418f3`; see [the live pass](#live-cloudflare-named-preset-on-master-3f39418f3-2026-12-12).
 
 The Firecracker artifact job builds the publication client without the control feature.
 The client now uses its injected idle timer in that feature profile.
@@ -1975,9 +1975,8 @@ Checks on Dark Tower, feature branch head:
 
 Remaining gaps:
 
-- The registered project task now applies the Cloudflare preset artifacts. Issue #1939 stays open
-  until the owner runs the live Cloudflare test.
-- The live Access deployment test needs a real account and owner sign-in.
+- The registered project task now applies the Cloudflare preset artifacts. The live Cloudflare test
+  passed on master `3f39418f3`; see [the live pass](#live-cloudflare-named-preset-on-master-3f39418f3-2026-12-12).
 - The external preset producer must add libkrun presets for both architectures before the next rehearsal.
 - The Windows guest check did not run. Another session held the Windows platform guest on Dark Tower.
 
@@ -2060,10 +2059,13 @@ Checks on Dark Tower, feature branch head:
 
 Remaining gaps:
 
-- The live Cloudflare preset test needs a real account and owner sign-in. Issue #1939 stays open.
-- The external preset producer must publish `agent-rpc-worker.tar.gz` in the release envelope.
+- The live Cloudflare preset test passed on master `3f39418f3`; see [the live pass](#live-cloudflare-named-preset-on-master-3f39418f3-2026-12-12).
+- The external preset producer must publish `agent-rpc-worker.tar.gz` in the release envelope. The
+  test used the prior proof archive. #2076 stays open.
+- The installed catalog cache is still absent. The test used the project catalog fixture. #2076
+  stays open.
 - The placement check compares the Cloudflare container image readback with `repository@digest`.
-  The live test must confirm that form.
+  The live test confirmed that form.
 - The Windows guest check did not run. Another session held the Windows platform guest on Dark
   Tower.
 
@@ -2091,7 +2093,7 @@ Tests on Dark Tower, feature branch head:
 
 Remaining gaps:
 
-- The live Cloudflare preset test needs a real account and owner sign-in. Issue #1939 stays open.
+- The live Cloudflare preset test passed on master `3f39418f3`; see [the live pass](#live-cloudflare-named-preset-on-master-3f39418f3-2026-12-12).
 
 
 ### Split the libkrun preset install test (#2023) (2026-12-12)
@@ -2135,3 +2137,27 @@ Remaining gaps:
 
 - `cli` alone still does not compile, so the powerset keeps it excluded.
 - The powerset itself was not run locally. The pull request CI runs it.
+
+### Live Cloudflare named preset on master 3f39418f3 (2026-12-12)
+
+Dark Tower ran the `agent_rpc` preset in the `worker` form through the project deploy task.
+The run used master `3f39418f3d702fb74f1a249a887acc21d020ce85`. It includes #2087, #2080 and #2078.
+The test used the version 6 project catalog fixture and the prior proof `agent-worker.tar.gz`.
+The first deployment and its replacement both reached the model contract.
+The first stream returned 3 text frames and one completion. The replacement returned 10 text frames and one completion.
+Both returned the end frame. `GetCapabilities` reported `smollm2-135m-instruct`.
+`DestroyInstance` returned 200 and the instance list was empty.
+
+The preset-aware verification skipped the sandbox control-plane probe.
+The address, placement and `repository@digest` image readback checks passed.
+The earlier "verify the selected control plane" failure did not return.
+
+Cleanup deleted the container application and the Worker. Both provider lists were empty.
+The shared pinned registry image remains.
+
+The installed catalog cache at `<config>/cache/verified-release/sandbox-release-catalog.json` is still absent.
+The published `agent-rpc-worker.tar.gz` is still absent.
+The test used the project catalog fixture and the prior proof archive.
+[#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) stays open for the release producer.
+
+[Evidence comment](https://github.com/ewe-studios/ewe_platform/issues/1939#issuecomment-7648888118)
