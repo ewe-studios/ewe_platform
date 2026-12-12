@@ -7,11 +7,13 @@ The tables use original issue titles from GitHub.
 
 ## Current work
 
+Nine Mac tests pass for #905 through #907. Review each result before closure.
+
 Apple Silicon installs signed firmware from an operator-only fixture.
 Repeat installation reuses the generation and Alpine boots. Update and repair verification continue.
 The branch contains the signed downloader and self-execution changes at `978046a77` and `6cbd2e4ec`.
 
-Check enrollment and catalog tests for #905 through #907. Verify hosted streams and access separation with two owners.
+Nine Mac tests pass for #905 through #907. Review the evidence before closure. Verify hosted streams and access separation with two owners.
 
 ## Evidence log
 

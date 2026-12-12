@@ -7,6 +7,8 @@ The tables use original issue titles from GitHub.
 
 ## Current work
 
+The guest reports 30,114 readable bytes during the stall. Check the notification registration window.
+
 The Mac reproduces #1637 with 150,026,240 bytes. A fresh two-mebibyte control succeeds. The failure offset varies.
 
 Trace transfer and unpack operations. Repeat the original import and both controls with fresh stores before starting the next issue.

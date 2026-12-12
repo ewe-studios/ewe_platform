@@ -1,21 +1,24 @@
 # host_specs progress
 
-12 December 2026 · 47 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+12 December 2026 · 48 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
 Use `release-producer` on branch `proof/two-sandbox-executables`. Integrate through pull request 2108.
 The tables use original issue titles from GitHub.
 
 ## Current work
 
-Dark Tower installs the linked operator. The relocated operator passes the driver check. Verify guest startup and release contents.
+Dark Tower boots both guest types and verifies firmware repair. Three startup tests pass for #1707.
 
-Check the processor limit conversion. Verify #1704 and #1705 against the installed operator.
+Check the processor limit conversion. Review the enrollment evidence for #1704 and #1705.
 
 ## Dark Tower on 12 December 2026
 
 The static operator at `6cbd2e4ec` boots a jailed Firecracker guest and a libkrun guest.
 Two clients enroll and list hosts while the listener runs. Strict certificate checks pass for both clients and the server.
 Check the remote revision before closing #1704 and #1705.
+
+The package branch contains the #2118 repair at `4952b1097`. All eight release tool tests pass on Dark Tower.
+Verify the signed release before closure. See the [sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md).
 
 ## Evidence log
 
@@ -28,7 +31,8 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Queued | Report the native libkrun virtual processor limit on Linux |
+| [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Check evidence | Accept the canonical sandbox guest asset in the signed release gate |
+| [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Reproduced | Report the native libkrun virtual processor limit on Linux |
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Check evidence | Keep Sandbox releases private until signature verification passes |
 | [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | In progress | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
 | [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Queued | Windows operator profile reports libloading as an unused dependency |
