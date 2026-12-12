@@ -1,7 +1,8 @@
 # Closure progress
 
 [Task 01](tasks/01-private-libkrun/task.md) is in progress. Static libkrun is the default where the target passes link and boot checks.
-Keep a verified private shared-library fallback for other targets. The implementation worker is preparing the candidate.
+The release build owns compilation and static linking. Task 01 requires the installer to select and download prebuilt host packages.
+The current private runtime checks cover staged packages and repair. A clean download from the operator alone remains open.
 
 ## Private libkrun baseline on version 0.0.9
 

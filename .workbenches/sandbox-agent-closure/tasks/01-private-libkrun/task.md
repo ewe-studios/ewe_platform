@@ -3,19 +3,24 @@ id: task-01
 status: in-progress
 depends-on: []
 blocks: ["#1828"]
-checks: [install, doctor, boot, repair, isolation, windows-capabilities]
+checks: [download, update, install, doctor, boot, repair, isolation, windows-capabilities]
 ---
 
 # Install libkrun in the private sandbox directory
 
 ## Outcome
 
-`ewe_sandbox install` prepares the host's default tools without a driver flag.
+The release build compiles the runner and links supported libraries statically.
+It publishes prebuilt packages for each supported operating system and processor.
+
+`ewe_sandbox install` detects the host platform and selects the required packages without a driver flag.
+It checks the latest compatible stable releases and downloads missing or outdated packages.
+It verifies the packages before installation. Installation never invokes a compiler, linker, or source build.
+An existing verified package can satisfy the selected version. A clean install requires only the operator and access to the releases.
 On each supported libkrun host, the private libkrun installation lives under `~/.config/ewe_sandbox/infra/`.
 The directory contains the runner, firmware, and the selected libkrun runtime for that host.
 The runtime is static where supported. The verified shared-library fallback includes its private dependencies.
 The runner is the program that checks libkrun and starts a guest.
-Link each library statically when the supported platform allows it.
 Open each remaining shared library by its verified absolute path.
 Resolve every remaining dynamic dependency inside the private installation.
 Open the private firmware before libkrun needs the bundled kernel.
@@ -52,7 +57,7 @@ The following paths start at `backends/foundation_sandbox/src/native/`.
 2. In `install.rs`, stage the verified runtime for the detected platform. Remove the global Homebrew installation step for libkrun.
 3. Check file digests, architecture, dependency paths, and platform signatures before activation.
 4. In `libkrun/ffi.rs`, load the selected library by absolute path. Reject missing private dependencies with a specific error.
-5. Link each supported dependency statically by default. Keep every remaining shared dependency inside the private installation.
+5. Check the prebuilt inventory for the selected platform. Keep required private shared dependencies inside the installation.
 6. Resolve each dynamic dependency from its owning file. Verify the dependency chain on Linux and macOS.
 7. Open private firmware before libkrun loads its bundled kernel. Keep the external library override absolute and explicit.
 8. In `libkrun/driver.rs`, remove loader path injection. Give the probe and guest runner the same verified paths.
@@ -61,6 +66,18 @@ The following paths start at `backends/foundation_sandbox/src/native/`.
 11. Update the [local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md) and its index with verified commands and cleanup.
 
 ## Checks
+
+### Download and update
+
+Start with only the operator in a clean account on each supported execution host.
+Keep compilers, source trees, package archives, and cached runtime copies out of the fixture.
+Run `ewe_sandbox install`. Verify the selected release, processor, downloaded files, signatures, and installed versions.
+Repeat with an older installed version and a newer compatible release. Check that the installer activates the newer package.
+Repeat with a newer incompatible package. Check that the installer uses the latest compatible version.
+Check the child process list for any compiler or linker invocation. Fail the check if either runs.
+Interrupt a download and verify that the previous runtime still boots.
+
+### Platform checks
 
 Use the public 0.0.9 release package and verify its published checksum before execution.
 Use a disposable account on Dark Tower Linux and an Apple Silicon Mac M5.
@@ -86,6 +103,8 @@ Check that an invalid signature or digest also preserves the working installatio
 ## Done when
 
 - A fresh worker verifies Linux, macOS, and Windows checks and records package versions and results.
+- A clean install downloads a compatible signed package and never invokes a compiler or linker.
+- An upgrade selects the latest compatible stable package and preserves the active runtime if download or verification fails.
 - Linux and macOS use private or static libraries without loader search variables.
 - The Windows guide records its execution-host behavior and unsupported local libkrun capability.
 - The guide includes prerequisites, commands, expected results, and cleanup for each supported host.

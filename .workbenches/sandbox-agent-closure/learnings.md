@@ -1,5 +1,8 @@
 # Verification findings
 
+The release build compiles the runner. Task 01 requires the installer to download verified binaries for the host platform.
+Moving the source package checks runtime independence. A clean first install needs a separate download check.
+
 [Task 01](tasks/01-private-libkrun/task.md) replaces the proposed loader environment change for [issue 1828](https://github.com/ewe-studios/ewe_platform/issues/1828).
 The owner requires direct loading from the private infrastructure directory.
 The owner approves a static-first runner for each target that passes link and boot checks.
