@@ -2053,3 +2053,10 @@ Public delivery still needs owner authorization for the release tag.
 
 Two independent archive builds on macOS produced identical files.
 The checksum check passed. The package task verified both archived guides.
+
+
+### Check the donor image layer
+
+Feature 17 now matches the product check. The script saves the image and lists its first layer.
+The earlier hosted Cloudflare job passed in under 25 minutes with the existing script.
+[Hosted product check](https://github.com/ewe-studios/ewe_platform/actions/runs/48936866223/job/150512265136)

@@ -3026,3 +3026,11 @@ Docker uses the sandbox identifier for its run directory and stores `slave.sock`
 The Firecracker sweep requires `vmm.log` before it removes a stale directory.
 The former sibling fixture had no runtime file, so it did not name the Docker case.
 The updated test adds the socket and proves that another driver's state survives.
+
+
+### Use the image layer to check donor contents
+
+A container export adds runtime files to the archive.
+The product check uses the layer named in the saved image manifest.
+This keeps the entry list specific to the donor image.
+[Donor check issue](https://github.com/ewe-studios/ewe_platform/issues/959)
