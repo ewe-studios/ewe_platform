@@ -465,9 +465,11 @@ restores that file.
 
 All 31 installer tests pass on macOS with OpenSSL 4.1.1.
 Dark Tower passes all 31 tests with OpenSSL 3.6.4.
-The no-cargo-or-rustup test uses a private PATH with only the required tools.
+The no-cargo-or-rustup test uses a private bin directory with symlinks to the
+required tools. It keeps the rest of PATH without cargo or rustup.
 A host that puts bash and python3 beside cargo no longer loses them.
-[Test environment limit](https://github.com/ewe-studios/ewe_platform/issues/2044)
+Master #2054 adds this fix.
+[Test environment limit](https://github.com/ewe-studios/ewe_platform/issues/2044) is closed.
 Each test uses a throwaway ML-DSA-65 key and local files.
 
 Run the new tests against the old installer to prove the red state.

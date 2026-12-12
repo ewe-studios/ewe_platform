@@ -605,8 +605,10 @@ This branch adds four key tests:
 The complete 31-test suite passes on macOS 27.2.1 (Arm64) with OpenSSL 4.1.1.
 Dark Tower runs Linux 7.2.3 (AMD64) with OpenSSL 3.6.4 and Python 3.14.7.
 It passes all 31 tests.
-The no-cargo-or-rustup test uses a private PATH with only the required tools.
-[Test environment limit](https://github.com/ewe-studios/ewe_platform/issues/2044)
+The no-cargo-or-rustup test uses a private bin directory with symlinks to the
+required tools. It keeps the rest of PATH without cargo or rustup.
+Master #2054 adds this fix.
+[Test environment limit](https://github.com/ewe-studios/ewe_platform/issues/2044) is closed.
 The tests use throwaway ML-DSA-65 keys and local files.
 They never contact 1Password or GitHub.
 

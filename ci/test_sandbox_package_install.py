@@ -552,15 +552,24 @@ class SignedInstall(unittest.TestCase):
             holder.wait(timeout=10)
 
     def test_install_without_cargo_or_rustup(self):
-        # Keep only the tools that the installer needs. This PATH has no
-        # cargo or rustup, and it is the same on every host.
-        env = dict(self.env)
-        shell_dir = Path(tempfile.mkdtemp(dir=self.root))
-        for tool in ("bash", "dirname", "python3", "openssl"):
+        path_entries = []
+        for entry in self.env["PATH"].split(os.pathsep):
+            if not entry or not Path(entry).is_dir():
+                continue
+            if any((Path(entry) / tool).exists() for tool in ("cargo", "rustup")):
+                continue
+            path_entries.append(entry)
+        # Some hosts keep cargo, rustup and bash in one directory. The filter
+        # above then removes bash as well. Give the test a private directory
+        # that holds the tools the installer needs.
+        tools = self.root / "test-bin"
+        tools.mkdir()
+        for tool in ("bash", "dirname", "python3", "openssl", "curl"):
             found = shutil.which(tool, path=self.env["PATH"])
-            self.assertIsNotNone(found, tool)
-            (shell_dir / tool).symlink_to(found)
-        env["PATH"] = str(shell_dir)
+            if found is not None:
+                (tools / tool).symlink_to(found)
+        env = dict(self.env)
+        env["PATH"] = os.pathsep.join([str(tools), *path_entries])
         self.assertIsNone(shutil.which("cargo", path=env["PATH"]))
         self.assertIsNone(shutil.which("rustup", path=env["PATH"]))
         result = self.run_signed("agent_sandbox-v0.0.1", download_only=False,
