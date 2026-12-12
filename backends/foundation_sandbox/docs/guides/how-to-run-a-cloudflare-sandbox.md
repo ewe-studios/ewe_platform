@@ -66,6 +66,10 @@ It waits for Cloudflare to report the requested image, instance size, and a heal
 If the command stops, run it again with the same image.
 It resumes a matching update. A conflicting update returns an error and keeps its current owner.
 
+If the Docker image push fails, read the reported stage and failure category.
+An interrupted or timed out layer commit reports a retryable error.
+The message contains no signed upload address or registry credential.
+
 The Cloudflare scheduler must first distribute a newly published image.
 The default placement deadline is ten minutes. The default polling interval is two seconds.
 A project can configure both values with `SandboxLimits::with_cloudflare_placement`.

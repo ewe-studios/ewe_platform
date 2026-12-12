@@ -1508,3 +1508,10 @@ The Linux package build ran before assembly of the complete preset catalog.
 The tagged binary could embed version 3 and select it before the published catalog.
 The package now keeps its release tag and loads the catalog for that tag during setup.
 The staged proof checks the cached catalog against the verified release asset.
+
+
+### Keep registry failure details private
+
+The Docker progress stream can contain a signed upload address.
+Classify the known registry failure before returning the deployment error.
+Return its stage and category. Leave the Docker message out of the diagnostic.
