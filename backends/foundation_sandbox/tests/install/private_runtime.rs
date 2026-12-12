@@ -1,4 +1,5 @@
 //! Check the packaged private runtime on a host with libkrun virtualization.
+//! See docs/guides/how-to-run-local-sandboxes.md for the operator steps.
 
 use std::ffi::OsStr;
 use std::fs;

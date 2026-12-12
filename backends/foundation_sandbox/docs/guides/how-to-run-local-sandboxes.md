@@ -73,6 +73,10 @@ Existing sandbox data and named host settings stay in their existing locations.
 The one-shot guest stops itself. To remove the infrastructure from a disposable account, first stop all its libkrun guests.
 Remove only that account's `infra` directory.
 
+Dark Tower Linux passed these steps with a preview operator and the verified v0.0.9 runtime.
+Both runner processes had an empty environment. The kernel trace showed that firmware loaded from the private directory.
+The same guest booted after moving the extracted package and after repairing a missing firmware file.
+
 The [packaged runtime check](../../tests/install/private_runtime.rs) repeats install, diagnosis, boot, and repair in a disposable home.
 For a root directory or a custom kernel, see [Run guests with a selected kernel](how-to-run-guests-with-a-selected-kernel.md).
 
