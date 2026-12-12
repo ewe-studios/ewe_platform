@@ -12,8 +12,9 @@ Can the same call produce the correct text on web, Android, iOS, and desktop wit
 Can Ewe translate author text in `html!` by default and keep user data and element names intact?
 
 The latest discussion proposes a processor in the render context. It resolves text immediately before the renderer sends an instruction.
-The design below is a proposal. The cited code describes observed behavior.
+The owner-approved rule applies to all translation designs. The remaining design is a proposal. The cited code describes observed behavior.
 
+- [Approved translation unit](#approved-translation-unit)
 - [Existing code](#existing-code)
 - [Lessons from fbtee](#lessons-from-fbtee)
 - [Extraction and translation files](#extraction-and-translation-files)
@@ -22,6 +23,34 @@ The design below is a proposal. The cited code describes observed behavior.
 - [Catalog sources and caches](#catalog-sources-and-caches)
 - [One phrase on four hosts](#one-phrase-on-four-hosts)
 - [Checks and open decisions](#checks-and-open-decisions)
+
+## Approved translation unit
+
+The owner confirms this architecture rule.
+
+> A translation unit represents a complete semantic message, regardless of how many text nodes or dynamic expressions compose it.
+
+Extract `Photo {current} of {total}` once. Pass the named values `current` and `total` with the same key at runtime.
+With values 2 and 5, the source displays `Photo 2 of 5`.
+The Japanese pattern `{total}枚中{current}枚目` displays `5枚中2枚目`.
+The renderer fills both arguments after it selects the complete pattern.
+
+A message can span markup. For example, use `Photo <count>{current}</count> of <limit>{total}</limit>`.
+The names `count` and `limit` identify the inline elements. Keep their attributes and behavior when translation moves them.
+Use separate messages for separate controls. For example, the Previous button and the Next button each have a complete label.
+
+The shared scanner and runtime code derive one key from the same message definition.
+If a boundary or inline name is ambiguous, report the source location and require an explicit message boundary or name.
+Never look up incomplete phrases, separate nodes, or dynamic values from within the message.
+The marker syntax and diagnostic implementation remain open.
+
+| Check | Required result |
+| --- | --- |
+| Extract a mixed counter | Emit one pattern and key for the whole counter, even when several nodes and expressions form it. Use that key for one runtime lookup. |
+| Reorder the arguments | Render `Photo 2 of 5` and `5枚中2枚目` from the same named values and message key. |
+| Reorder named inline elements | Move `count` and `limit` with their values. Preserve their attributes and behavior. |
+| Check control boundaries | Extract separate keys for Previous and Next. Keep their targets and actions stable. |
+| Check ambiguity | Report a source location for an unclear message boundary or inline name. Do not emit fragment keys or perform fragment lookups. |
 
 ## Existing code
 
@@ -246,7 +275,7 @@ Keep the field name `name-input` stable in both languages. [Greeting author text
 For a mixed sentence, use a full pattern such as “{name} is ready”. Give translators the named `name` slot and its meaning.
 Do not export “is ready” as a separate suffix. Keep the actual file name local and render it as text.
 Use a typed count for plural patterns such as “1 image” and “3 images”. Distinguish unrelated uses of “File” by a key or translator description.
-A future rich template can preserve inline controls as named values so a translation can change their order safely.
+The [approved translation unit](#approved-translation-unit) applies when inline elements form part of the sentence.
 
 ### Keep styles separate from messages
 
