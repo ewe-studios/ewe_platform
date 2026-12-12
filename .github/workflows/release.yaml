@@ -323,7 +323,7 @@ jobs:
           set -euo pipefail
           installer=scripts/sandbox/install-release.sh
           bash -n "$installer"
-          expected='Usage: install-release.sh [--tag RELEASE_TAG] [--bin-dir DIRECTORY] [--package-dir DIRECTORY] [--archive FILE] [--manifest FILE] [--signature FILE] [--public-key FILE] [--target TARGET] [--download-only] [--allow-downgrade] [--rollback] [--prune] [--keep N] [--lock-seconds N] [--download-seconds N] [--download-retries N] [--max-archive-bytes N] [--max-member-bytes N] [--max-manifest-bytes N]'
+          expected='Usage: install-release.sh [--tag RELEASE_TAG] [--bin-dir DIRECTORY] [--package-dir DIRECTORY] [--archive FILE] [--manifest FILE] [--signature FILE] [--public-key FILE|DIRECTORY]... [--target TARGET] [--download-only] [--allow-downgrade] [--rollback] [--prune] [--keep N] [--lock-seconds N] [--download-seconds N] [--download-retries N] [--max-archive-bytes N] [--max-member-bytes N] [--max-manifest-bytes N]'
           test "$(bash "$installer" --help)" = "$expected"
           if bash "$installer" --run-firecracker-sample > "$RUNNER_TEMP/installer-unsupported.log" 2>&1; then
             echo 'The installer accepted the unavailable sample option.' >&2
