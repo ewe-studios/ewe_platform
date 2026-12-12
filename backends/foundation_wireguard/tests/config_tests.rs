@@ -7,15 +7,19 @@
 
 use std::io::Write;
 use std::net::SocketAddr;
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 use std::sync::Arc;
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 use std::time::Duration;
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 use foundation_context::{Ctx, MonotonicClock};
 use foundation_wireguard::{NetworkId, SeedBits, WgConfig, WgSeed};
 use std::sync::Mutex;
 use tracing_test::traced_test;
 
 /// The real clock for this host-level test.
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 fn test_ctx() -> Ctx {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -293,6 +297,7 @@ fn identity_persistence_round_trip() {
 // Two-node mesh from config (end-to-end F09 verification)
 // ---------------------------------------------------------------------------
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 #[traced_test]
 #[test]
 fn two_nodes_join_from_config() {

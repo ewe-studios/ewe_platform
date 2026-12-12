@@ -3,7 +3,7 @@
 //! WHY: Proves a joiner reaches a member over a real TCP + Noise-PSK channel keyed by the
 //! seed-derived `channel_psk`, is admitted, and receives the membership — while a wrong seed
 //! fails the handshake and a revoked seed is rejected.
-#![cfg(not(target_family = "wasm"))]
+#![cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 
 use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};

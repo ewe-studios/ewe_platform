@@ -7,10 +7,14 @@
 #![cfg(not(target_family = "wasm"))]
 
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 use std::sync::Arc;
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 use std::time::{Duration, Instant};
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 use foundation_context::{Ctx, MonotonicClock};
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 use foundation_wireguard::native::relay::{HolePuncher, RelayClient, RelayServer};
 use foundation_wireguard::shared::membership::{Capabilities, MemberState, PeerId, PeerRecord};
 use foundation_wireguard::shared::relay::{
@@ -20,6 +24,7 @@ use foundation_wireguard::WgError;
 use tracing_test::traced_test;
 
 /// The real clock for this host-level test.
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 fn test_ctx() -> Ctx {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -90,6 +95,7 @@ fn frame_rejects_wrong_version() {
 
 // ── RelayServer ──
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 #[traced_test]
 #[test]
 fn server_attach_and_forward() {
@@ -108,6 +114,7 @@ fn server_attach_and_forward() {
     assert_eq!(fwd.dst, dst);
 }
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 #[traced_test]
 #[test]
 fn server_rejects_unattached_sender() {
@@ -117,6 +124,7 @@ fn server_rejects_unattached_sender() {
     assert!(server.forward(test_peer(99), &frame.encode()).is_none());
 }
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 #[traced_test]
 #[test]
 fn server_rejects_unknown_dst() {
@@ -126,6 +134,7 @@ fn server_rejects_unknown_dst() {
     assert!(server.forward(test_peer(10), &frame.encode()).is_none());
 }
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 #[traced_test]
 #[test]
 fn server_gc_removes_stale() {
@@ -137,6 +146,7 @@ fn server_gc_removes_stale() {
     assert_eq!(server.session_count(), 0);
 }
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 #[traced_test]
 #[test]
 fn server_detach_removes_peer() {
@@ -304,6 +314,7 @@ fn a_failed_punch_with_a_relay_falls_back() {
 
 // ── RelayClient ──
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 #[traced_test]
 #[test]
 fn client_tracks_peer_paths() {
@@ -323,6 +334,7 @@ fn client_tracks_peer_paths() {
 
 // ── HolePuncher ──
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 #[traced_test]
 #[test]
 fn hole_punch_flow_syn_ack() {
@@ -346,6 +358,7 @@ fn hole_punch_flow_syn_ack() {
     assert_eq!(confirmed, vec![peer]);
 }
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 #[traced_test]
 #[test]
 fn hole_punch_timeout_cleans_up() {
@@ -362,6 +375,7 @@ fn hole_punch_timeout_cleans_up() {
     assert!(!puncher.has_pending(&peer));
 }
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 #[traced_test]
 #[test]
 fn hole_punch_syn_contains_magic() {
@@ -370,6 +384,7 @@ fn hole_punch_syn_contains_magic() {
     assert_eq!(syn[4], 0x01);
 }
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 #[traced_test]
 #[test]
 fn hole_punch_ack_contains_magic() {
@@ -380,6 +395,7 @@ fn hole_punch_ack_contains_magic() {
 
 // ── Integration: 3-node mesh with one relay-capable member ──
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 #[traced_test]
 #[test]
 fn three_node_mesh_with_relay() {
@@ -488,6 +504,7 @@ fn selector_multi_relay_returns_top_n() {
 // frames, the relay decodes and forwards. Uses real TCP + WS handshake.
 // This is the same flow a real browser peer uses through web_sys::WebSocket.
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 #[traced_test]
 #[test]
 fn browser_ws_relay_frame_encoding_and_forward() {
@@ -541,6 +558,7 @@ fn browser_ws_relay_frame_encoding_and_forward() {
 }
 
 /// A deterministic entropy source with a new seed for each call.
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 fn test_entropy() -> foundation_context::env::SeededEntropy {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(1);

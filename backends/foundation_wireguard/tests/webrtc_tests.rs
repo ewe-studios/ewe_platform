@@ -6,9 +6,12 @@
 
 #![cfg(not(target_family = "wasm"))]
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 use foundation_wireguard::native::webrtc::WebRtcAnswerer;
 use foundation_wireguard::shared::membership::PeerId;
-use foundation_wireguard::shared::webrtc::{AnswererState, OffererState, WebRtcSignal};
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
+use foundation_wireguard::shared::webrtc::AnswererState;
+use foundation_wireguard::shared::webrtc::{OffererState, WebRtcSignal};
 use foundation_wireguard::wasm::webrtc::WebRtcOfferer;
 use tracing_test::traced_test;
 
@@ -66,6 +69,7 @@ fn offerer_failure() {
 
 // ── Answerer tests ──
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 #[traced_test]
 #[test]
 fn answerer_receives_offer_and_generates_answer() {
@@ -80,6 +84,7 @@ fn answerer_receives_offer_and_generates_answer() {
     assert!(answerer.peer().is_some());
 }
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 #[traced_test]
 #[test]
 fn answerer_ice_exchange_and_connected() {
@@ -107,6 +112,7 @@ fn answerer_ice_exchange_and_connected() {
     assert_eq!(answerer.state, AnswererState::Connected);
 }
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 #[traced_test]
 #[test]
 fn answerer_failure() {
@@ -144,6 +150,7 @@ fn webrtc_signal_codec_round_trip() {
 
 // ── Browser peer e2e relay + WebRTC upgrade test ──
 
+#[cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 #[traced_test]
 #[test]
 fn browser_peer_ws_relay_and_webrtc_upgrade() {
