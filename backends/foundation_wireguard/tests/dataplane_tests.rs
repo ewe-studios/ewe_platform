@@ -10,7 +10,7 @@
 //! delivering the peer's overlay address locally and short-circuiting the `WireGuard` path
 //! (which would be test theater). That netns harness is tracked as a follow-up; these cover
 //! the TUN plane up to a live single node.
-#![cfg(not(target_family = "wasm"))]
+#![cfg(all(not(target_family = "wasm"), feature = "native-mesh"))]
 
 use std::net::{IpAddr, Ipv4Addr};
 use std::sync::Arc;
