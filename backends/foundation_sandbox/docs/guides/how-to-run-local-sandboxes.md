@@ -102,6 +102,22 @@ The final command stops the owned process. Press Ctrl-C in the control-plane ter
 
 See the [local acceptance record](README.md#local-operations) for verified release and preview paths.
 
+## Set a command deadline from Rust
+
+Use a running Linux guest and a preview build with guest deadline support.
+On the execution host, set the `timeout` field before you pass a `Command` to the sandbox.
+
+```rust
+let mut command = Command::new(["/bin/sleep", "3"]);
+command.timeout = Some(std::time::Duration::from_millis(100));
+let execution = sandbox.exec(command).await?;
+let result = execution.wait().await;
+```
+
+An overdue command returns `SandboxError::ExecTimeout`. The guest stops and reaps it.
+Stop the sandbox when no other command needs it.
+The [Linux Arm64 check](../../tests/slave/exec.rs) verifies expiry with the response stream open.
+
 ## Find the local control plane
 
 Start the local management listener with `ewe_sandbox serve`. Use another terminal for client commands.

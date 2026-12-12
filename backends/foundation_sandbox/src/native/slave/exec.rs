@@ -12,9 +12,11 @@ use std::path::Path;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
+use std::time::Duration;
 
+use foundation_compact::Instant;
 use foundation_context::Ctx;
-use foundation_core::valtron::timer::sleep_for;
+use foundation_core::valtron::timer::{sleep_for, sleep_until};
 use foundation_errstacks::ErrorTrace;
 use foundation_reactor::fd_readiness::FdReadiness;
 use futures::Stream;
@@ -342,6 +344,7 @@ struct SessionState {
     finished: bool,
     caller_gone: bool,
     stopped: bool,
+    timed_out: bool,
 }
 
 /// A part of the state that a watcher reads.
@@ -432,6 +435,22 @@ impl Session {
     /// Marks the session complete.
     fn mark_finished(&self) {
         self.lock().finished = true;
+    }
+
+    pub(super) fn timed_out(&self) -> bool {
+        self.lock().timed_out
+    }
+
+    fn expire(&self) {
+        let mut state = self.lock();
+        if state.caller_gone || state.exit.is_some() {
+            return;
+        }
+        match self.signal_group(libc::SIGKILL) {
+            Ok(()) => state.timed_out = true,
+            Err(error) if error.raw_os_error() == Some(libc::ESRCH) => {}
+            Err(error) => tracing::warn!(%error, "cannot stop the command at its deadline"),
+        }
     }
 
     /// Sends `signal` to the process group of the program.
@@ -702,6 +721,10 @@ pub(crate) async fn start(
         .into());
     }
 
+    let deadline = request
+        .timeout_ms
+        .and_then(|millis| ctx.clock().now().checked_add(Duration::from_millis(millis)));
+
     // `Started` is sequence number zero, so it goes before any pump starts.
     let started = spawned
         .session
@@ -715,7 +738,7 @@ pub(crate) async fn start(
         return Err(SandboxError::StreamLost.into());
     }
 
-    spawn_pumps(&spawned, table);
+    spawn_pumps(&spawned, table, deadline);
     let stream = SessionStream {
         session: Arc::clone(&spawned.session),
         table: Arc::clone(table),
@@ -1255,7 +1278,7 @@ fn pointer_list(values: &[CString]) -> Vec<*const libc::c_char> {
 // ── Watches ─────────────────────────────────────────────────────────────────
 
 /// Starts the pumps and the exit watch of one session.
-fn spawn_pumps(spawned: &Spawned, table: &Arc<SessionTable>) {
+fn spawn_pumps(spawned: &Spawned, table: &Arc<SessionTable>, deadline: Option<Instant>) {
     let stdout = Arc::clone(&spawned.stdout);
     let session = Arc::clone(&spawned.session);
     send_task(async move { output_pump(stdout, true, session).await });
@@ -1269,7 +1292,7 @@ fn spawn_pumps(spawned: &Spawned, table: &Arc<SessionTable>) {
     }
     let session = Arc::clone(&spawned.session);
     let table = Arc::clone(table);
-    send_task(async move { exit_watch(session, table).await });
+    send_task(async move { exit_watch(session, table, deadline).await });
 }
 
 fn send_task<F>(future: F)
@@ -1427,7 +1450,21 @@ enum ExitWait {
 }
 
 /// Waits for the exit status, then sends the one `Exit` event.
-async fn exit_watch(session: Arc<Session>, table: Arc<SessionTable>) {
+async fn exit_watch(session: Arc<Session>, table: Arc<SessionTable>, deadline: Option<Instant>) {
+    if let Some(deadline) = deadline {
+        let completed = super::wait::until(Arc::clone(&session.changed), || {
+            let state = session.snapshot();
+            state.caller_gone || state.exit.is_some()
+        });
+        let timer = sleep_until(deadline, &session.ctx);
+        futures::pin_mut!(completed, timer);
+        if matches!(
+            futures::future::select(completed, timer).await,
+            futures::future::Either::Right(_)
+        ) {
+            session.expire();
+        }
+    }
     let waited = wait_for_exit(&session).await;
     if waited == ExitWait::CallerGone {
         session.mark_finished();

@@ -317,6 +317,9 @@ impl EventsState {
             }
             Some(Err(error)) => {
                 self.done = true;
+                if matches!(error.current_context(), SandboxError::ExecTimeout) {
+                    self.shared.timed_out.store(true, Ordering::SeqCst);
+                }
                 // Keep the reported error; a bare `StreamLost` hid its cause.
                 (Some(Err(error)), self)
             }

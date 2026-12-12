@@ -1688,6 +1688,7 @@ A new Linux profile must measure the guest transfer and writes before the host c
 
 The store resolve path reads the manifest. A portable export checks the staged disk digest.
 The resolve verification scope and cost remain under review.
+[Image worker record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#image-phase-checks)
 
 ### Guest processor limit and Unix socket checks
 
@@ -1696,7 +1697,13 @@ The new case rejects a request above the limit and accepts a request at the limi
 On Apple Silicon, 11 contract tests and 110 control tests pass.
 The existing Unix socket fix passes all five socket tests on the same host.
 [Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#guest-processor-and-socket-checks)
-[Image worker record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#image-phase-checks)
+
+### Guest execution deadline
+
+The guest uses the request deadline to stop and reap an overdue command.
+The execution stream reports the existing typed timeout error when the guest stops the command.
+Linux Arm64 passes all 18 guest execution tests and all 18 host execution tests.
+[Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#guest-command-deadline)
 
 ## Feature 19 direct command guide
 

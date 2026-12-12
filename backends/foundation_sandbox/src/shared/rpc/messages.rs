@@ -250,8 +250,8 @@ pub struct ExecRequest {
     pub stdin: bool,
     /// The time limit in milliseconds, or `None` for no time limit.
     ///
-    /// The slave may use it. The field is additive and defaults to `None`, so
-    /// an older peer ignores it.
+    /// The guest stops the process group when the time limit expires.
+    /// An older guest ignores this field.
     #[serde(default)]
     pub timeout_ms: Option<u64>,
     /// The user of the program, in the forms of feature 12. `None` runs as

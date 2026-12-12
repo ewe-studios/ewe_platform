@@ -82,7 +82,14 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - The prior socket changes `48c3028d9` and `6d949f0f6` restrict removal to a refused connection and the original socket identity.
 - Five Unix control socket tests pass on the Apple M5. They include stale, live, regular file, and replacement file cases. [Local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md)
 - Commit `783268f36` removes the nested host and its acceptance test. The associated #1616 and #1667 checks are retired with feature 11.
-- The Linux command deadline regression runs separately. The Linux build uses the Rust toolchain linker.
+
+### Guest command deadline
+
+- The Linux Arm64 check uses the local OrbStack engine and Rust 1.98.0 with its bundled linker.
+- The existing guest lets a three-second command exit normally after a 100-millisecond request deadline.
+- The repaired guest stops the process group at the request deadline and reaps the command.
+- The connected caller receives a terminal `ExecTimeout` error. The host keeps its timer for older guests.
+- All 18 guest execution tests and all 18 host execution tests pass on Linux Arm64. [Local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#set-a-command-deadline-from-rust)
 
 ### Image import and storage
 
@@ -120,7 +127,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#944](https://github.com/ewe-studios/ewe_platform/issues/944) | low | Queued | foundation_sandbox: DockerContainerOps::exec reports pid 0 and refuses signal |
 | [#923](https://github.com/ewe-studios/ewe_platform/issues/923) | low | Queued | foundation_sandbox: the terminate grace is a fixed 1 second in two drivers |
 | [#902](https://github.com/ewe-studios/ewe_platform/issues/902) | low | Queued | foundation_sandbox: SendStream uses unsafe pin projection with a safety comment about boxing |
-| [#900](https://github.com/ewe-studios/ewe_platform/issues/900) | low | Queued | foundation_sandbox: the slave ignores the timeout_ms of an exec request |
+| [#900](https://github.com/ewe-studios/ewe_platform/issues/900) | low | Fix verified | foundation_sandbox: the slave ignores the timeout_ms of an exec request |
 | [#891](https://github.com/ewe-studios/ewe_platform/issues/891) | low | Queued | foundation_sandbox: ContainerControlService::exec rebuilds the Command and discards exec_id |
 | [#884](https://github.com/ewe-studios/ewe_platform/issues/884) | low | Existing fix verified | foundation_sandbox: the Unix socket bind deletes the socket file on any connect error |
 | [#872](https://github.com/ewe-studios/ewe_platform/issues/872) | medium | Fix verified | foundation_sandbox: SandboxSpec::validate does not enforce Capabilities::max_vcpus |
