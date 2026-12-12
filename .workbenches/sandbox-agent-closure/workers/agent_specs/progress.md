@@ -1,6 +1,6 @@
 # agent_specs progress
 
-12 December 2026 · 79 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+13 December 2026 · 79 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
 Use `fix-personal-grants` on branch `fix/operator-private-firmware`. Integrate through pull request 2121.
 The tables use original issue titles from GitHub.
@@ -93,7 +93,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#1901](https://github.com/ewe-studios/ewe_platform/issues/1901) | Cargo gives a missing-feature error when the KMS test target excludes `secret`. Both native test targets compile with `secret` on Apple Silicon. | Review the remote fix. The compile check uses no cloud credentials. |
 | [#1119](https://github.com/ewe-studios/ewe_platform/issues/1119) | Feature 03 now matches the method names in the vendored Cloud Key Management Service (KMS) protocol and the official reference. | Verify the documentation commit. |
 | [#888](https://github.com/ewe-studios/ewe_platform/issues/888) | The internal client sends command input, signals, and the timeout field. Ten container tests passed on Apple Silicon, including input and signal. | Review the current timeout proof and issue closure. |
-| [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | The broad strict Clippy command rejects 51 warnings in the llama bindings build script. The package-only command passes. | Track the build script warnings under their existing report. |
+| [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | Strict Clippy reports 51 build-script problems on the old source. The Apple Silicon check for all crate targets passes with the pinned native source after the cleanup. | Check the consolidated strict Continuous Integration (CI) run. |
 | [#1582](https://github.com/ewe-studios/ewe_platform/issues/1582) | Live creation uses the `cryptoKeys` collection. Spec 92 records two new versions, successful encryption and decryption, and independent cleanup readback. | Review the issue for closure. |
 | [#1499](https://github.com/ewe-studios/ewe_platform/issues/1499), [#1592](https://github.com/ewe-studios/ewe_platform/issues/1592) | A Git checkout with automatic line ending conversion preserves all ten vendored protocol digests. The Git attribute disables text conversion for those files. | The manifest test also passes on Apple Silicon. Find a Windows hosted receipt before closure. |
 | [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | The router extracts paths from absolute URLs. The existing test checks HTTP and HTTPS URLs, query strings, and root paths. | All four extraction tests passed on Apple Silicon. Review closure. |
@@ -123,7 +123,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | A local socket fixture reproduced an early Create. The corrected runner waits for List and issues Create once. A hung List ends within ten seconds. | Repeat on the physical guest workflow when its build bundle is available. |
 | [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | Local Workerd reproduced a hang on an error stream whose first chunk exceeded its configured limit. The fixed demo returns the 32-byte prefix, decodes a small JSON reply, and rejects an oversized success. | Review closure after integration. |
 | [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | The local Docker fixture reproduced the general push error. The corrected publisher reports a retryable layer commit timeout and excludes the fixture credentials. All seven preset-engine tests passed. | Review closure with the tested adapter change. |
-| [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | The owner deliberately deleted the original Worker. The probe returned status 404 and error 1042 after deletion. GitHub workflows contain no scheduled check. | Set the expected status and alert destination with the service owner. |
+| [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | The owner deliberately deleted the original Worker. The probe returned status 404 and error 1042 after deletion. GitHub workflows contain no scheduled check. | Monitoring needs an owner decision for a future persistent Worker. |
 | [#961](https://github.com/ewe-studios/ewe_platform/issues/961) | The job allows 90 minutes and uses a Cargo cache. Hosted Linux job 150512265136 passed in 24 minutes and 41 seconds. | Review closure against a passing hosted run. |
 | [#960](https://github.com/ewe-studios/ewe_platform/issues/960), [#959](https://github.com/ewe-studios/ewe_platform/issues/959) | The product test reads `/proc/1/cmdline` directly and the exact test target compiles. The donor proof and Spec 77 both inspect the saved image layer. | Verify the process assertion in the hosted product fixture. |
 | [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | The private port client documents the four unsupported methods. Its only consumer calls open_exchange. Four transport tests passed on Apple Silicon. | Review closure using the issue's documentation acceptance path. |
@@ -178,7 +178,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | Scope | Evidence | Next action |
 | --- | --- | --- |
 | [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | The shell tool returns on timeout while a detached thread still owns the process. The shared task runner already manages process trees on Unix and Windows. | Decide how the tool receives the process and timer bundle. Verify no child remains after timeout. |
-| [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | The package still opts out of strict Clippy under #441. A separate Windows build opt-out remains under #526. | Check current build-script warnings with the pinned native source before changing the gate. |
+| [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | The build script passes strict Clippy. The package inherits the strict default. The separate Windows build opt-out remains under #526. | Keep the Windows build receipt separate from this lint fix. |
 
 ### Planned check for issue 1004
 
@@ -214,7 +214,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | low | Gap confirmed | foundation_ai: BashTool timeout stops waiting but never kills the child process |
 | [#470](https://github.com/ewe-studios/ewe_platform/issues/470) | low | Gap confirmed | foundation_ai keeps two #[deprecated] builder shims |
 | [#626](https://github.com/ewe-studios/ewe_platform/issues/626) | medium | Existing proof | gemm-f16 inline assembly fails on macOS arm64: instruction requires fullfp16 |
-| [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | low | Gap confirmed | infrastructure_llama_bindings: build.rs produces 51 clippy warnings under -D warnings |
+| [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | low | Topic verified | infrastructure_llama_bindings: build.rs produces 51 clippy warnings under -D warnings |
 
 ### Agent builds and tests
 
@@ -305,3 +305,8 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | [#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) | low | Gap confirmed | live-kms teardown fails on a transient GCP error right after the billing link |
 | [#1110](https://github.com/ewe-studios/ewe_platform/issues/1110) | medium | Needs platform proof | foundation_deployment_docker: the Docker probe cannot reach the OrbStack daemon that the CLI reaches |
 | [#1901](https://github.com/ewe-studios/ewe_platform/issues/1901) | medium | Topic verified | Declare secret as a required feature for native KMS test targets |
+
+### Follow-up findings
+
+| Issue | Severity | State | Source title |
+| --- | --- | --- | --- |
