@@ -129,6 +129,46 @@ fn unified_image_list_runs_with_native_context() {
     }
 }
 
+#[cfg(all(unix, feature = "images"))]
+#[test]
+fn image_verify_rejects_corruption_with_manual_policy() {
+    use foundation_sandbox::shared::{images::ImageManifest, spec::GuestArch};
+    use sha2::{Digest as _, Sha256};
+
+    let cache = crate::image_directory::TempDir::new("image-verify");
+    let key = "0123456789abcdef0123456789abcdef";
+    let image = cache.path().join("images/store").join(key);
+    std::fs::create_dir_all(&image).expect("image directory");
+    let disk = image.join("rootfs.ext4");
+    std::fs::write(&disk, b"good").expect("valid image");
+    let manifest = ImageManifest::new(
+        key.to_owned(),
+        GuestArch::host(),
+        format!("{:x}", Sha256::digest(b"good")),
+        4,
+    );
+    std::fs::write(
+        image.join("manifest.json"),
+        serde_json::to_vec(&manifest).expect("manifest encodes"),
+    )
+    .expect("write manifest");
+    let verify = || {
+        Command::new(UNIFIED)
+            .args(["image", "verify", key])
+            .env("EWE_SANDBOX_CACHE_DIR", cache.path())
+            .env("EWE_SANDBOX_IMAGE_VERIFICATION", "manual")
+            .output()
+            .expect("the sandbox executable starts")
+    };
+    let intact = verify();
+    assert!(intact.status.success(), "{intact:?}");
+    assert!(String::from_utf8_lossy(&intact.stdout).contains("Verified image"));
+    std::fs::write(&disk, b"bad!").expect("same-length corruption");
+    let corrupt = verify();
+    assert_eq!(corrupt.status.code(), Some(125), "{corrupt:?}");
+    assert!(String::from_utf8_lossy(&corrupt.stderr).contains("hash"), "{corrupt:?}");
+}
+
 #[cfg(all(target_os = "linux", feature = "slave"))]
 #[test]
 fn kernel_init_and_explicit_slave_use_distinct_entry_paths() {

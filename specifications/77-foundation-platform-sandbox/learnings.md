@@ -3173,3 +3173,11 @@ The linked jail grants the reserved identity access to that disk through the sam
 The supervisor restores ownership on its open file descriptor after it stops the guest.
 The importer validates the restored file identity, owner, mode, and link count before publication.
 When cleanup fails, the supervisor retains the identity reservation.
+
+## Stored image verification
+
+The default policy hashes an image on first use and after a file stamp changes.
+The stamp includes device, inode, size and both file change times.
+The verifier streams and checks the same open file. It updates the receipt only after the digest matches.
+An unchanged receipt avoids reading the disk again. Use explicit verification to hash the current bytes.
+Portable export hashes its staged disk before publication under every policy.

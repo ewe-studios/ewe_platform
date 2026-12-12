@@ -23,10 +23,13 @@ use crate::native::publication::{
 };
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::host::{ProcessSpec, SandboxHost};
+use crate::shared::limits::ImageVerification;
 use crate::shared::images::{check_arch, is_image_key, ImageManifest, ImageResolver, IMAGE_SCHEMA};
 use crate::shared::release_name::ReleaseGuestName;
 use crate::shared::spec::{GuestArch, ImageRef};
 use crate::shared::BoxFuture;
+
+mod verification;
 
 /// The importer that turns a Docker image, a tar file or the Alpine archive
 /// into a sandbox image (feature 13).
@@ -75,6 +78,8 @@ pub struct ImageStore {
     host: SandboxHost,
     root: PathBuf,
     ready: Arc<futures::lock::Mutex<bool>>,
+    #[cfg(feature = "testing")]
+    verification_reads: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl std::fmt::Debug for ImageStore {
@@ -98,7 +103,17 @@ impl ImageStore {
             host,
             root,
             ready: Arc::new(futures::lock::Mutex::new(false)),
+            #[cfg(feature = "testing")]
+            verification_reads: Arc::default(),
         }
+    }
+
+    /// Counts full image verification reads started by this store and its clones.
+    #[cfg(feature = "testing")]
+    #[must_use]
+    pub fn verification_reads(&self) -> usize {
+        self.verification_reads
+            .load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Creates the cache directories and removes expired temporary outputs.
@@ -565,6 +580,24 @@ impl ImageStore {
     /// [`SandboxError::NotFound`] for an unknown tag or key, and
     /// [`SandboxError::Io`] when a file cannot be read or parsed.
     pub async fn resolve(&self, image: &ImageRef) -> SandboxResult<(PathBuf, ImageManifest)> {
+        let (disk, manifest) = self.resolve_entry(image).await?;
+        let mode = self.limits().verification;
+        if mode != ImageVerification::Manual {
+            self.verify_disk(&disk, &manifest, mode).await?;
+        }
+        Ok((disk, manifest))
+    }
+
+    /// Verifies the complete disk independently of the selected policy.
+    ///
+    /// # Errors
+    /// Returns an error if the disk is missing, changes, or fails its integrity check.
+    pub async fn verify(&self, image: &ImageRef) -> SandboxResult<()> {
+        let (disk, manifest) = self.resolve_entry(image).await?;
+        self.verify_disk(&disk, &manifest, ImageVerification::Always).await
+    }
+
+    async fn resolve_entry(&self, image: &ImageRef) -> SandboxResult<(PathBuf, ImageManifest)> {
         let key = self.key_of(image).await?;
         let files = files(&self.ctx)?;
         let store = self.store_dir().join(&key);
@@ -643,7 +676,7 @@ impl ImageStore {
         image: &ImageRef,
         directory: &Path,
     ) -> SandboxResult<ImageManifest> {
-        let (source, manifest) = self.resolve(image).await?;
+        let (source, manifest) = self.resolve_entry(image).await?;
         let files = crate::native::driver_files::files(&self.ctx)?;
         files
             .create_directory_tree_async(directory.to_path_buf(), 0o755)

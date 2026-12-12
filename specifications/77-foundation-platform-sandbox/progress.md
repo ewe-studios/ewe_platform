@@ -2211,3 +2211,10 @@ The failed paths leave no image, work disk, control group, or identity reservati
 The operator digest is `8685825f9461c071e8341d861c6ea22c8fdcf54c94633ba668421fd4d16089e1`.
 The jailed Sandboxfile build and file readback pass. Apple Silicon passes all 12 importer tests.
 [Import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#import-on-a-linked-firecracker-host) · [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135)
+
+## Stored image verification
+
+Apple Silicon passes all 92 image tests and the explicit image verification command test.
+The suite checks receipt reuse, byte changes, file replacement and a rejected corrupt portable export.
+The command reports failure for corrupt data under the manual policy.
+See the [verification guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#verify-a-stored-image) and [issue #980](https://github.com/ewe-studios/ewe_platform/issues/980).

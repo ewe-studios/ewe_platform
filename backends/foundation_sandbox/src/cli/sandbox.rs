@@ -506,6 +506,11 @@ pub enum ImageCommand {
     List,
     /// Remove one image by tag or key.
     Rm(ImageRmArgs),
+    /// Verify the complete disk of one stored image.
+    Verify {
+        /// The tag or the 32-character key of the image.
+        image: String,
+    },
     /// Build an image from a Sandboxfile (feature 14).
     Build(ImageBuildArgs),
 }
@@ -2262,6 +2267,7 @@ async fn image_command(ctx: Ctx, args: ImageArgs, limits: &SandboxLimits) -> i32
         ImageCommand::Import(args) => image_import(&ctx, args, limits.max_message_bytes).await,
         ImageCommand::List => image_list(&ctx).await,
         ImageCommand::Rm(args) => image_remove(&ctx, &args.image).await,
+        ImageCommand::Verify { image } => image_verify(&ctx, &image).await,
         ImageCommand::Build(args) => image_build(&ctx, args).await,
     }
 }
@@ -2815,6 +2821,26 @@ async fn image_list(ctx: &Ctx) -> i32 {
                     manifest.source
                 );
             }
+            0
+        }
+        Err(error) => failure(&error),
+    }
+}
+
+#[cfg(all(unix, feature = "images"))]
+async fn image_verify(ctx: &Ctx, name: &str) -> i32 {
+    let store = match image_store(ctx) {
+        Ok(store) => store,
+        Err(code) => return code,
+    };
+    let image = if is_image_key(name) {
+        ImageRef::Key(name.to_owned())
+    } else {
+        ImageRef::Tag(name.to_owned())
+    };
+    match store.verify(&image).await {
+        Ok(()) => {
+            println!("Verified image {name}");
             0
         }
         Err(error) => failure(&error),

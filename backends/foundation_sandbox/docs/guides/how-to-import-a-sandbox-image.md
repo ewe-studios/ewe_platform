@@ -52,6 +52,22 @@ ewe_sandbox image rm imported-alpine
 The guest prints the Alpine version, then stops. The final command removes the imported image.
 Press Ctrl-C during import to request cancellation. The command waits for the temporary guest and disk cleanup.
 
+## Verify a stored image
+
+On the execution host, use a tag or the image key from `ewe_sandbox image list`.
+
+```sh
+ewe_sandbox image verify imported-root
+```
+
+The command prints `Verified image imported-root` on success. A corrupt disk returns a nonzero status and reports the size or hash mismatch.
+
+The execution host uses `EWE_SANDBOX_IMAGE_VERIFICATION=on-change` by default.
+It reads the full disk on the first use without a trusted receipt, or after the file identity, size, or timestamps change.
+A matching receipt confirms those attributes only. It cannot prove that the current bytes are intact.
+Set the host variable to `always` to read the full disk before every use.
+Set it to `manual` to check only when you run `image verify`. Import and portable export retain their integrity checks.
+
 ## Verification
 
 An Apple M5 on macOS 27.2.1 uses the signed operator package and its embedded Arm64 guest.

@@ -972,6 +972,16 @@ impl HostConfig {
             .map(PathBuf::from)
             .or_else(|| find_on_path(fs, &env, "mkfs.ext4"))
             .or_else(|| existing_program(fs, PathBuf::from("/usr/sbin/mkfs.ext4")));
+        use crate::shared::limits::{ImageLimits, ImageVerification};
+        let image_verification = match env("EWE_SANDBOX_IMAGE_VERIFICATION").as_deref() {
+            None | Some("on-change") => ImageVerification::OnChange,
+            Some("manual") => ImageVerification::Manual,
+            Some("always") => ImageVerification::Always,
+            Some(_) => {
+                tracing::warn!("unknown image verification policy; verifying every use");
+                ImageVerification::Always
+            }
+        };
         let driver_order = env("EWE_SANDBOX_DRIVERS")
             .map(|list| parse_driver_order(&list))
             .filter(|order| !order.is_empty())
@@ -989,7 +999,7 @@ impl HostConfig {
             mkfs_ext4_path,
             driver_order,
             artifact_limits: crate::shared::limits::ArtifactLimits::default(),
-            image_limits: crate::shared::limits::ImageLimits::default(),
+            image_limits: ImageLimits::default().with_verification(image_verification),
         }
     }
 }

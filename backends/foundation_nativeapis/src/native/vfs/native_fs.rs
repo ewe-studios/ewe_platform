@@ -714,6 +714,39 @@ impl NativeFs {
             .await
     }
 
+    /// Opens a regular file for reading without following its final link.
+    /// # Errors
+    /// Returns an error for links, special files, and filesystem failures.
+    #[cfg(unix)]
+    pub async fn open_regular_read_async(&self, path: PathBuf) -> VfsResult<NativeFile> {
+        use std::os::unix::fs::OpenOptionsExt as _;
+
+        let root = self.root.clone();
+        let pool = self.pool.clone();
+        self.pool
+            .offload(move || {
+                let native = root.resolve_native(&path, false)?;
+                let file = std::fs::OpenOptions::new()
+                    .read(true)
+                    .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+                    .open(&native)
+                    .map_err(io_err)?;
+                if !file.metadata().map_err(io_err)?.is_file() {
+                    return Err(ErrorTrace::new(VfsError::NotAFile {
+                        path: path.to_string_lossy().into_owned(),
+                    }));
+                }
+                Ok(NativeFile {
+                    file,
+                    path: native,
+                    mode: OpenMode::Read,
+                    pool,
+                    stage: root.stage.clone(),
+                })
+            })
+            .await
+    }
+
     fn open_path(&self, path: &Path, mode: OpenMode) -> VfsResult<NativeFile> {
         let fs_path = self.root.resolve_native(path, true)?;
         check_is_file(&fs_path, &path.to_string_lossy())?;
@@ -1408,6 +1441,31 @@ impl NativeFile {
         let mut reader = self.into_reader();
         pool.offload(move || parse(&mut reader).map_err(io_err))
             .await
+    }
+
+    /// Runs a streaming reader and inspects the same descriptor before and after.
+    /// # Errors
+    /// Returns an error if descriptor inspection, reading, or the offload fails.
+    pub async fn read_with_metadata_async<T, F>(
+        self,
+        read: F,
+    ) -> VfsResult<(std::fs::Metadata, T, std::fs::Metadata)>
+    where
+        T: Send + 'static,
+        F: FnOnce(&mut dyn std::io::Read) -> std::io::Result<T> + Send + 'static,
+    {
+        let pool = self.pool.clone();
+        let mut reader = NativeFileReader {
+            file: self.file,
+            _stage: self.stage,
+        };
+        pool.offload(move || {
+            let before = reader.file.metadata().map_err(io_err)?;
+            let value = read(&mut reader).map_err(io_err)?;
+            let after = reader.file.metadata().map_err(io_err)?;
+            Ok((before, value, after))
+        })
+        .await
     }
 
     /// Obtains an exclusive lock on this open file without blocking the caller.
