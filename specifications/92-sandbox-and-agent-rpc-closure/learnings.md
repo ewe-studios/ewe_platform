@@ -1613,3 +1613,8 @@ Issue #1986 tracks the `bindgen` `syn` edge. Pull request #1975 fixes it.
 - **The target chooses the backend at one place.** `host` uses the operating
   system on native and `WebCrypto` on wasm. A host entry point no longer names
   `system` or `wasm`.
+- **The optional timer broke one test.** `foundation_tasks/tests/runner.rs`
+  called `Env::timer().sleep_until`. The test now unwraps the option and proves
+  the host installs the timer. Issue #2081 records the finding.
+- **One clippy warning remains.** `foundation_ai` reports `unused_self` under
+  the `multi` feature set. Issue #2082 records it. It is not the current work.
