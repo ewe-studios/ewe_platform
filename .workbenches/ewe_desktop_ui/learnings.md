@@ -4,6 +4,7 @@
 
 | ID | Topic | Unit | Date |
 | --- | --- | --- | --- |
+| 50 | Wait for visible text to paint in Sway captures | Story 01 | 2026-12-12 |
 | 48 | Cargo supplies the selected GPUI source to the Apple build | GPUI migration | 2026-12-12 |
 | 47 | Use one Xcode configuration for the test and its captures | Story 02 | 2026-12-12 |
 | 46 | Reuse desktop form controls and observations | Story 02 | 2026-12-12 |
@@ -702,3 +703,14 @@ The observer sends the hyphens as Unicode key packets. The field does not receiv
 Use the selected window's active layout to find the correct key and modifiers.
 The Greeting tests keep their generated aliases and exact field assertions.
 [Issue 2109](https://github.com/ewe-studios/ewe_platform/issues/2109) · [Windows key translation](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-vkkeyscanexw)
+
+## 50. Wait for visible text to paint in Sway captures
+
+The accessibility service reports the named text before Sway presents the first painted frame.
+The reference capture has one color and reports red, green, and blue (RGB) values of zero.
+The next capture has 478 colors and reports RGB values of 250, 246, and 249 at the same position.
+The previous GPUI dependency fails the same check on the same machine.
+The observer retries a one-color Sway capture when named text must be visible.
+Requests with explicit pixel or border conditions keep those conditions.
+Requests without required text can capture a uniform frame.
+[Issue 2110](https://github.com/ewe-studios/ewe_platform/issues/2110)

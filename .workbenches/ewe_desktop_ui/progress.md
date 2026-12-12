@@ -58,6 +58,18 @@ The desktop transport reads one bounded action frame from the response stream.
 The Android and iOS fixtures use shared session, input, measurement, and capture helpers.
 The Gradle driver supplies the path to the Android library.
 
+### Wayland paint check
+
+The exact pixel case fails three times with the previous GPUI dependency on Dark Tower.
+The official dependency also fails before the observer repair.
+The first capture is black. The next capture shows the painted interface.
+The Rust observer retries a uniform Sway image when the request requires visible text.
+The exact positive and negative pixel assertions stay in place.
+With the repair, X11 and Wayland each pass two Hello cases, four Greeting cases, and seven inspection cases.
+The recovered Windows console passes two Hello cases, four Greeting cases, and two inspection cases with the official dependency.
+The test logs and captures use paths that start with `.artefacts/hello/extraction/gpui-upstream-`.
+[Issue 2110](https://github.com/ewe-studios/ewe_platform/issues/2110)
+
 ### iOS review follow-up
 
 The simulator session waits for the test to finish before it exports the requested captures.
