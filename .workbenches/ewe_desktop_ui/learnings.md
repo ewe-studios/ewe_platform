@@ -4,6 +4,7 @@
 
 | ID | Topic | Unit | Date |
 | --- | --- | --- | --- |
+| 43 | Cargo selects the greeting hosts by feature | Story 02 | 2026-12-12 |
 | 01 | Scenario parity accepted Python in a Rust workbench | Specification checks | 2026-12-08 |
 | 02 | Fixed acceptance paths became stale | Specification checks | 2026-12-08 |
 | 03 | Story structure and executable evidence need separate checks | Story review | 2026-12-08 |
@@ -31,6 +32,13 @@
 | 39 | The Linux desktop needs explicit frame, layout, and value support | Story 02 | 2026-12-12 |
 | 41 | Recheck accessibility before a macOS window capture | Story 02 | 2026-12-12 |
 | 42 | Select desktop window inspection cases | Story 02 | 2026-12-12 |
+
+## 43. Cargo selects the greeting hosts by feature
+
+Two Cargo targets that share one Rust source give a duplicate target warning.
+One target can select all available hosts or the desktop alone.
+The desktop feature takes priority when both features are active.
+The feature document maps each host module to its four test names.
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 

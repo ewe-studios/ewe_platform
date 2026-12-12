@@ -5,7 +5,7 @@ edition.workspace = true
 publish = false
 
 [lib]
-path = "lib.rs"
+path = "../android.rs"
 crate-type = ["cdylib"]
 
 [dependencies]

@@ -6,6 +6,23 @@ Updated 2026-12-12.
 
 [Story 02: Submit a greeting](stories/02-submit-greeting/greeting-test-plan.md). The owner approves the plan and its design.
 
+## Greeting module checks
+
+The `greeting_spec` target starts in `tests/acceptance/greeting/mod.rs`.
+Its four host modules use the same scenario methods and step functions.
+The desktop jobs enable `greeting-desktop-only`. The complete check enables `greeting-acceptance`.
+Each mobile driver uses the fixture preparation in `infra/shared/mobile.rs`.
+
+Dark Tower runs the desktop target on X11, Wayland, and Windows.
+Four scenarios pass on each desktop.
+The macOS test harness lists all 16 approved cases. Each name matches the feature document.
+Chromium passes all four browser cases.
+The Linux test harness lists only four desktop cases when both host features are active.
+The logs use the prefix `.artefacts/greeting/module-layout-` in the greeting worktree.
+The captures are in `.artefacts/greeting/module-captures/`.
+The complete workbench document check finds five old runtime links.
+[Issue 2103](https://github.com/ewe-studios/ewe_platform/issues/2103) tracks the repair.
+
 ## Greeting acceptance
 
 The greeting feature has one Cargo target, `greeting_spec`, in `foundation_ui_native`.

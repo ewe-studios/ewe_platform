@@ -4,12 +4,6 @@ use std::sync::Arc;
 
 use foundation_ui_native::{CoreError, NativeCore, NativePlatform};
 
-#[path = "../application.rs"]
-#[allow(
-    dead_code,
-    unused_imports,
-    reason = "The server and browser use the other shared views"
-)]
 mod application;
 
 uniffi::setup_scaffolding!();

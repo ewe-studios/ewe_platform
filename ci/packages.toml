@@ -352,7 +352,7 @@ clippy-runs = ["", "install,scripts"]
 runs = ["", "app", "tasks", "android-device-host,tasks"]
 desktop-tests = [
   { target = "desktop_hello_spec", features = ["desktop-test", "hello-server"] },
-  { target = "desktop_greeting_spec", features = ["desktop-test", "greeting-desktop-only"] },
+  { target = "greeting_spec", features = ["greeting-desktop-only"] },
 ]
 wasm = "off"
 reason = "Swift and Kotlin use this crate on native devices."

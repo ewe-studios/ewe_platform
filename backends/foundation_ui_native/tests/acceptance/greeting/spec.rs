@@ -1,22 +1,16 @@
-#[cfg(feature = "mobile-greeting-acceptance")]
-#[path = "infra/drivers/android.rs"]
-mod android_driver;
-#[path = "infra/drivers/desktop.rs"]
-mod desktop_driver;
-#[cfg(feature = "mobile-greeting-acceptance")]
-#[path = "infra/drivers/ios.rs"]
-mod ios_driver;
-#[cfg(feature = "mobile-greeting-acceptance")]
-#[path = "infra/drivers/prepared_mobile.rs"]
-mod prepared_mobile;
-#[path = "infra/drivers/web.rs"]
-mod web_driver;
+//! Define the greeting fixture and its executable specification.
 
+use crate::dsl::{GreetingDsl, ENTERED_VALUE};
+use crate::protocol::GreetingProtocol;
 use ewe_specs::{scenario, specification, AsyncFixture};
 
-type PreparationError = Box<dyn std::error::Error + Send + Sync>;
+pub(crate) mod valtron {
+    pub use foundation_core::valtron::valtron_test as test;
+}
 
-trait PrepareGreeting {
+pub(crate) type PreparationError = Box<dyn std::error::Error + Send + Sync>;
+
+pub(crate) trait PrepareGreeting {
     async fn prepare(&mut self) -> Result<(), PreparationError> {
         Ok(())
     }
@@ -48,7 +42,7 @@ impl<D: Default + PrepareGreeting> AsyncFixture for HostFixture<D> {
     }
 }
 
-struct GreetingSpec<'a, F: AsyncFixture> {
+pub(crate) struct GreetingSpec<'a, F: AsyncFixture> {
     fixture: &'a mut F,
 }
 
@@ -58,7 +52,7 @@ where
     F: AsyncFixture,
     F::ProtocolDriver: GreetingProtocol,
 {
-    fn new(fixture: &'a mut F) -> Self {
+    pub(crate) fn new(fixture: &'a mut F) -> Self {
         Self { fixture }
     }
 
@@ -101,20 +95,4 @@ where
     }
 }
 
-type DesktopGreetingFixture = HostFixture<desktop_driver::DesktopGreetingDriver>;
-#[cfg(not(feature = "greeting-desktop-only"))]
-type BrowserGreetingFixture = HostFixture<web_driver::BrowserGreetingDriver>;
-
-greeting_cases!(desktop, DesktopGreetingFixture);
-#[cfg(not(feature = "greeting-desktop-only"))]
-greeting_cases!(web, BrowserGreetingFixture);
-
-#[cfg(feature = "mobile-greeting-acceptance")]
-type IosGreetingFixture = HostFixture<ios_driver::IosGreetingDriver>;
-#[cfg(feature = "mobile-greeting-acceptance")]
-type AndroidGreetingFixture = HostFixture<android_driver::AndroidGreetingDriver>;
-
-#[cfg(feature = "mobile-greeting-acceptance")]
-greeting_cases!(ios, IosGreetingFixture);
-#[cfg(feature = "mobile-greeting-acceptance")]
-greeting_cases!(android, AndroidGreetingFixture);
+pub(crate) use greeting_cases;

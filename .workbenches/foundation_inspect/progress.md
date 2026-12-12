@@ -55,8 +55,9 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 - The `{{ewe_bundle}}` marker also works with the application mount as the asset directory (`.`).
 - This change removes an unused environment variable (`EWE_RESOURCE_OFFLINE_OUTPUT`). No code read it.
 - The formatter found one import-order drift in `examples/ui_todo/src/shared/countdown.rs`. This change applies the formatter order.
-- The local checks did not run. The host detached `/Volumes/Outside` during the first test build. That volume held the assigned target and the Cargo home. The run paused before compile.
-- Next checks: run the commands in the "Remaining verification" section on a host with both volumes.
+- The clean starter check builds both profiles. Both standalone starters built from the final native candidate.
+- Swift passed 11 package tests. Android completed all 36 build tasks with an empty Gradle cache.
+- Each worktree uses its own target and Cargo home. The removed Outside volume is no longer required.
 
 ## Remaining verification
 

@@ -26,7 +26,7 @@ The check follows `include!("filename.rs");`, `mod name;` (`name.rs` or `name/mo
 It skips a module file that does not exist and does not fail on it; Cargo reports that error.
 An async scenario can place `#[tokio::test]` or `#[valtron::test]` between `#[scenario]` and its method.
 A test name in the table must match its method name and the name that the test harness reports.
-A scenario method inside a module has that module path in its test name, for example `greeting_desktop::desktop::open_the_greeting_form`.
+A scenario method inside a module has that module path in its test name, for example `desktop::desktop::open_the_greeting_form`.
 Each mapped test must pass.
 Each feature needs a dedicated target. A test in that target without a mapping fails the check.
 
