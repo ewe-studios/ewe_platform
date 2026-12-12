@@ -304,7 +304,7 @@ Trace transfer and unpack operations. Repeat the original import and both contro
 | --- | --- | --- | --- |
 | [#1631](https://github.com/ewe-studios/ewe_platform/issues/1631) | medium | Draft native verification passed | Metadata-only Sandboxfile builds require a runnable VM driver |
 | [#1016](https://github.com/ewe-studios/ewe_platform/issues/1016) | low | Draft Linux and Mac tests passed | foundation_sandbox: the build cache eviction uses wall time |
-| [#1015](https://github.com/ewe-studios/ewe_platform/issues/1015) | low | Queued | foundation_sandbox: dropping a BuildStream cancels only between steps |
+| [#1015](https://github.com/ewe-studios/ewe_platform/issues/1015) | low | Draft cancellation tests passed | foundation_sandbox: dropping a BuildStream cancels only between steps |
 | [#1014](https://github.com/ewe-studios/ewe_platform/issues/1014) | low | Verified error format | foundation_sandbox: the build errors carry the line only as an attachment |
 | [#1616](https://github.com/ewe-studios/ewe_platform/issues/1616) | medium | Feature removed | Nested host image selects x86-64 artifacts on ARM64 |
 | [#1667](https://github.com/ewe-studios/ewe_platform/issues/1667) | medium | Feature removed | Nested sandbox acceptance times out starting the parent container |
