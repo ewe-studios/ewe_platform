@@ -96,6 +96,8 @@ MAC_MEMBERS = {
     "bin/agent-sandbox-krun": 0o755,
     "lib/ewe-sandbox/libkrunfw.5.dylib": 0o644,
     "LICENSE.libkrun": 0o644,
+    "LICENSE.libkrunfw-GPL-2.0-only": 0o644,
+    "LICENSE.libkrunfw-LGPL-2.1-only": 0o644,
 }
 VERSIONED_DIRS = ("", "bin", "lib", "lib/ewe-sandbox", ".install")
 METADATA = ("install.json", "SHA256SUMS", ".install/operator-release.json",
