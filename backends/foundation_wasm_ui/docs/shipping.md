@@ -39,7 +39,7 @@ Depend on `foundation_wasm_jsruntime`. Read a runtime file by name through its
 `Embedded` handle. The named constants give compile-time access.
 
 ```rust
-use foundation_wasm_jsruntime::{EmbeddableDirectory, Embedded};
+use foundation_wasm_jsruntime::{DirectoryData, Embedded};
 
 let frames = Embedded::default()
     .read_utf8_for("foundation-ui-frames.js")

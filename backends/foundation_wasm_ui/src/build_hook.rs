@@ -32,7 +32,7 @@ pub fn generate_from_cargo() -> io::Result<()> {
         core.join("foundation-wasm.js"),
         foundation_wasm_jsruntime::FOUNDATION_WASM_JS,
     )?;
-    copy_runtime(&runtime, &inputs)?;
+    copy_runtime(runtime, &inputs)?;
     let inputs = inputs.canonicalize()?;
     for input in generate(&inputs, Path::new(&output), false)? {
         if let Ok(relative) = input.strip_prefix(&inputs) {
@@ -75,7 +75,7 @@ fn copy_runtime(runtime: &Path, destination: &Path) -> io::Result<()> {
 pub fn application_sources(destination: &Path) -> io::Result<()> {
     let runtime = Path::new(foundation_wasm_jsruntime::RUNTIMES_DIR);
     fs::create_dir_all(destination)?;
-    copy_runtime(&runtime, destination)?;
+    copy_runtime(runtime, destination)?;
     fs::write(
         destination.join("foundation-wasm.js"),
         foundation_wasm_jsruntime::FOUNDATION_WASM_JS,

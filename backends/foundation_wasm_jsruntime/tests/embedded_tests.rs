@@ -5,13 +5,13 @@
 //! the checked-in bundle files.
 
 use foundation_wasm_jsruntime::{
-    EmbeddableDirectory, Embedded, BROWSER_MODULES, FOUNDATION_WASM_JS, FOUNDATION_WASM_UI_JS,
+    DirectoryData, Embedded, BROWSER_MODULES, FOUNDATION_WASM_JS, FOUNDATION_WASM_UI_JS,
     INSPECTION_TOOL_MODULES,
 };
 
 #[test]
 fn embedded_returns_the_greeting_bundles() {
-    let embedded = Embedded::default();
+    let embedded = Embedded;
     for (name, expected) in [
         ("bundle.js", &include_bytes!("../runtimes/bundle.js")[..]),
         (
@@ -23,13 +23,13 @@ fn embedded_returns_the_greeting_bundles() {
             .read_utf8_for(name)
             .unwrap_or_else(|| panic!("missing embedded runtime {name}"));
         assert_eq!(actual, expected, "embedded bytes differ for {name}");
-        assert!(!actual.is_empty(), "embedded runtime {name} is empty");
+        assert_ne!(actual, Vec::<u8>::new(), "embedded runtime {name} is empty");
     }
 }
 
 #[test]
 fn embedded_returns_every_browser_module() {
-    let embedded = Embedded::default();
+    let embedded = Embedded;
     for &(name, contents) in BROWSER_MODULES {
         let actual = embedded
             .read_utf8_for(name)
@@ -48,7 +48,7 @@ fn embedded_returns_every_browser_module() {
 
 #[test]
 fn embedded_returns_every_inspection_module() {
-    let embedded = Embedded::default();
+    let embedded = Embedded;
     for &(name, contents) in INSPECTION_TOOL_MODULES {
         let actual = embedded
             .read_utf8_for(name)
@@ -63,5 +63,5 @@ fn embedded_returns_every_inspection_module() {
 
 #[test]
 fn core_runtime_is_available() {
-    assert!(!FOUNDATION_WASM_JS.is_empty());
+    assert_ne!(FOUNDATION_WASM_JS, "");
 }
