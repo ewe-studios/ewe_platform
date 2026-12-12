@@ -83,6 +83,15 @@ fun EweScreen(
 internal fun NodeRecord.flag(key: UShort, fallback: Boolean = false) =
     (props[key] as? Property.Flag)?.value ?: fallback
 
+/** Keep a named editor mounted when a swap changes its properties. */
+internal val NodeRecord.renderIdentity: Any
+    get() {
+        val name = props[PropId.ID]?.label
+        return if (name != null && (kind == NodeKind.TEXT_INPUT || kind == NodeKind.SEARCH_INPUT)) {
+            kind to name
+        } else id
+    }
+
 private fun NodeRecord.length(key: UShort) = (props[key] as? Property.Length)?.number ?: 0f
 
 private fun Modifier.sizeProp(value: Property?, width: Boolean): Modifier {
@@ -182,7 +191,9 @@ private fun RenderNode(
         val web = record.webView
         val children: @Composable () -> Unit = {
             record.children.forEach { child ->
-                key(child) { RenderNode(store, bridge, child, style) }
+                key(store.record(child)?.renderIdentity ?: child) {
+                    RenderNode(store, bridge, child, style)
+                }
             }
         }
         val gap = record.length(PropId.SPACING).dp
@@ -205,7 +216,9 @@ private fun RenderNode(
                                 actions = { actions.forEach { RenderNode(store, bridge, it.id, style) } },
                             )
                             nodes.filter { it !== title && it !in actions }.forEach { child ->
-                                key(child.id) { RenderNode(store, bridge, child.id, style, Modifier.padding(horizontal = 16.dp)) }
+                                key(child.renderIdentity) {
+                                    RenderNode(store, bridge, child.id, style, Modifier.padding(horizontal = 16.dp))
+                                }
                             }
                         }
                     } else if (record.kind == NodeKind.SEGMENTED_CONTROL && nodes.all { it.kind == NodeKind.BUTTON }) {
@@ -231,7 +244,9 @@ private fun RenderNode(
                             leading = {
                                 Column(verticalArrangement = spacing) {
                                     record.children.dropLast(1).forEach { child ->
-                                        key(child) { RenderNode(store, bridge, child, style) }
+                                        key(store.record(child)?.renderIdentity ?: child) {
+                                            RenderNode(store, bridge, child, style)
+                                        }
                                     }
                                 }
                             },

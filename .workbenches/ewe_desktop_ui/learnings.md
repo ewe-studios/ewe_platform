@@ -718,6 +718,20 @@ The capture export writes one manifest per result bundle in a separate directory
 
 [Keyboard focus issue](https://github.com/ewe-studios/ewe_platform/issues/2105) · [Capture export issue](https://github.com/ewe-studios/ewe_platform/issues/2104)
 
+## 52. Keep the Android editor mounted in server mode
+
+The Greeting package contains its fixture library. The server launch asked for the default library name.
+Set the Kotlin binding library before both launch paths.
+
+Android rebuilt the editor when the first character caused a named swap.
+Keep the Compose key for a named editor when the node record changes.
+The key contains the declared name and editor kind.
+
+An Android System UI dialog blocked the first Hello observation.
+The same case passed after the dialog closed.
+
+[Library issue](https://github.com/ewe-studios/ewe_platform/issues/2111) · [Editor issue](https://github.com/ewe-studios/ewe_platform/issues/2113) · [Observation diagnostics](https://github.com/ewe-studios/ewe_platform/issues/2112)
+
 ## 50. Wait for visible text to paint in Sway captures
 
 The accessibility service reports the named text before Sway presents the first painted frame.

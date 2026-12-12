@@ -27,10 +27,8 @@ class MainActivity : ComponentActivity() {
         val actions = intent.getStringExtra("actions").orEmpty()
             .split(",").filter(String::isNotBlank)
         val theme = EweTheme.fromAsset(assets, "theme.json")
-        if (endpoint == null) {
-            System.setProperty(
-                "uniffi.component.foundation_ui_native.libraryOverride", "greeting_android_app")
-        }
+        System.setProperty(
+            "uniffi.component.foundation_ui_native.libraryOverride", "greeting_android_app")
         setContent {
             MaterialTheme {
                 when {

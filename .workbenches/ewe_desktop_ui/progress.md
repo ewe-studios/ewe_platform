@@ -955,3 +955,14 @@ The mobile fixture build uses the shared Cargo registry with a temporary UniFFI 
 The wrapper resolves the registry path for the generator and works around issue 2101.
 
 [Registry path issue](https://github.com/ewe-studios/ewe_platform/issues/2101) · [Swift form review](https://github.com/ewe-studios/ewe_platform/pull/2086#discussion_r4897864162)
+
+## Verify the Android greeting form
+
+The Android fixture uses its packaged Kotlin binding library in both launch modes.
+The Compose renderer keeps a named editor mounted across a field update.
+Both Hello cases pass on the Android 16 emulator without a host window.
+The local Hello case passes on retry after the Android System UI dialog closes.
+All four Greeting cases pass on the same emulator.
+The run retains captures of the open form, empty submission, entered value, and greeting.
+
+[Library issue](https://github.com/ewe-studios/ewe_platform/issues/2111) · [Editor issue](https://github.com/ewe-studios/ewe_platform/issues/2113)
