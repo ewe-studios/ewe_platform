@@ -1548,3 +1548,11 @@ Cloudflare ContainerHandle::fetch uses HTTP/1.1 to call the native process. Both
 Wait for a browser acknowledgment before the provider sends the second event.
 A reply assembled before the promise resolves could otherwise pass a text-only assertion.
 A successful Node run does not exercise IndexedDB. The Chromium proof checks the browser context.
+
+
+## Worker storage and restart
+
+A shared remote procedure call (RPC) interface does not give both Worker modes the same storage.
+The thin orchestrator uses an in-memory instance registry and an in-memory trust store.
+The full host uses SQL-backed trust and a separate Durable Object for each session.
+Use the full host for a restart test that must preserve those records.

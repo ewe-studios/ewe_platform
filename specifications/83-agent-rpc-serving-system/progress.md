@@ -525,3 +525,12 @@ The Worker database contains zero instance rows after the test.
 The two personal Worker check verifies distinct Access applications and identity denials.
 It needs two approved sign-ins and independently provisioned model routes for the hosted run.
 [Personal Worker proof](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#verify-two-personal-agent-workers)
+
+
+## December 12 Worker storage modes
+
+Feature 05 now records where each Worker mode keeps instances and revocations.
+The thin orchestrator keeps those records in one isolate.
+The full host uses the D1 database and Durable Objects for records that must survive a restart.
+The existing constructors and the demo guide describe this behavior.
+[Issue #1002](https://github.com/ewe-studios/ewe_platform/issues/1002).

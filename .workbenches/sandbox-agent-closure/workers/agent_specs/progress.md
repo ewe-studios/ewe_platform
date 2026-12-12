@@ -11,7 +11,8 @@ Apple Silicon installs signed firmware from an operator-only fixture.
 Repeat installation reuses the generation and Alpine boots.
 The installer selected a compatible older archive when the latest archive used an unsupported firmware format.
 A corrupted signature left the active runtime usable. Offline repair restored firmware and a fresh guest boot passed.
-The expanded fixture interrupted an archive download. The previous generation still booted.
+The expanded Apple Silicon fixture passed, including an interrupted archive download.
+The previous generation still booted. The final repair installed firmware offline and the guest booted again.
 The branch contains the signed downloader and self-execution changes at `978046a77` and `6cbd2e4ec`.
 
 The first enrollment and catalog batch passes. Check remaining model, authentication, and Worker issues by crate.
@@ -46,8 +47,8 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#2100](https://github.com/ewe-studios/ewe_platform/issues/2100) | Both Git trees contain one specification 83 learnings file. Commit `c54d97aaa` removes the case duplicate on master. | Review the issue for closure. |
 | [#802](https://github.com/ewe-studios/ewe_platform/issues/802) | The current native host installs the core enrollment service. The legacy certificate service still implements enrollment only. | Resolve whether to remove the legacy service or preserve its interface. |
 | [#682](https://github.com/ewe-studios/ewe_platform/issues/682) | The native host installs the mutual Transport Layer Security (mTLS) request provider. The legacy host test still expects no last-seen update. | Check a native call and settle the legacy behavior with #802. |
-| [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | The public key type exposes `list_from_json`. A regression checks the public parser. | Run the existing test in the key crate. |
-| [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | The constructors explain isolate memory and durable storage. The demo guide states that a Worker restart clears its in-memory record. | Check the feature record before closure. |
+| [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | The public key type exposes `list_from_json`. The existing RSA key-list regression passed on Apple Silicon. | Review the issue for closure. |
+| [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | The constructors explain isolate memory and durable storage. The feature record now states which mode preserves instances and revocations after a restart. | Verify the published documentation commit and review the issue for closure. |
 | [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004) | The test reset endpoint still looks up an instance by name. | Add the caller scope to the test reset request and verify two owners with the same name. |
 | [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | The index initialization creates the new key only for a new table. | Check deployed database versions before planning any migration. |
 
