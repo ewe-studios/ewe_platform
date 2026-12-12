@@ -210,7 +210,10 @@ pub(in crate::shared) async fn current_countdown(
                 let env = ctx
                     .get::<Env>()
                     .ok_or_else(|| error("Missing countdown timer"))?;
-                env.timer().sleep_until(ctx.inner().clone(), deadline).await;
+                let timer = env
+                    .timer()
+                    .ok_or_else(|| error("Missing countdown timer"))?;
+                timer.sleep_until(ctx.inner().clone(), deadline).await;
                 Update::Released {
                     scope,
                     id: block.id,

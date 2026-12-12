@@ -2489,5 +2489,6 @@ builders and the installation logic now live in `foundation_context::env`.
 `host`, `try_host`, `simulated_ctx`, `system`, `wasm`, `simulated` and
 `install`. Every host entry point calls `foundation_core::env::host()` or
 `foundation_core::env::try_host()`. A caller that builds a custom bundle keeps
-the two-step form with `install`. The `foundation_tasks` runner test now
-unwraps the optional Env timer and proves that the host installs it.
+the two-step form with `install`. The `foundation_tasks` runner test and the
+`foundation_ui_native` task sleep now unwrap the optional Env timer. The host
+builders install through one helper.
