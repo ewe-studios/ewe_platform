@@ -2809,3 +2809,27 @@ Checks:
   profiles.
 - `Cargo.lock` needs no update.
 - The pull request is #2046.
+
+## 2026-12-12. Represent local QUIC readiness without the non-Send Arc lint
+
+Issue #1905.
+
+- `foundation_core`: add `valtron::share_readiness`. It builds the
+  `EventReadinessPtr` for the active runtime profile. Under `multi` the value
+  must be `Send + Sync`. Under the single-threaded profile the value stays on
+  one thread.
+- `foundation_netio`: use the constructor in `native/readiness.rs` and the
+  QUIC driver. The three `arc_with_non_send_sync` errors are gone. There is no
+  broad allow.
+- `foundation_netio`: the parked-driver test checks that the composed signal
+  keeps the QUIC timer deadline.
+
+Checks on Dark Tower:
+
+- Red on `origin/master`: the minimal library lint reports three
+  `arc_with_non_send_sync` errors at `readiness.rs:246` and
+  `quinn_driver.rs:608,615`. Exit 101.
+- Green on the branch: the same command reports no error. Exit 0.
+- `foundation_core` clippy passes with the default features and with `multi`.
+- `foundation_netio` all-targets clippy with the minimal QUIC profile passes.
+- The QUIC runtime target passes 10 tests.
