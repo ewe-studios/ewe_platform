@@ -3,13 +3,9 @@
 mod accessibility;
 mod display;
 
-use std::{
-    error::Error,
-    fmt,
-    time::{Duration, Instant},
-};
+use std::{error::Error, fmt, time::Duration};
 
-use async_io::Timer;
+use foundation_context::{timer::sleep_until, Ctx};
 
 use self::{accessibility::Accessibility, display::Display};
 use super::{ElementBounds, ElementObservation, ElementRole, WindowObservation, WindowRequest};
@@ -97,6 +93,11 @@ impl Error for LinuxInspectionError {
 
 /// Wait for the requested Linux window, elements, and capture.
 ///
+/// All time comes from `ctx`: the deadline and the poll interval use
+/// [`Ctx::clock`], and the waits use [`foundation_context::timer::sleep_until`].
+/// The host entry builds a real [`Ctx`]. A test can pass a context with a
+/// simulated clock.
+///
 /// # Errors
 /// Returns an error if the request is invalid, the observer cannot connect, or
 /// the requested observation is not available before its deadline.
@@ -104,6 +105,7 @@ pub async fn observe(
     pid: u32,
     request: &WindowRequest,
     timing: LinuxInspectionTiming,
+    ctx: &Ctx,
 ) -> Result<WindowObservation, LinuxInspectionError> {
     if pid == 0
         || request.timeout_millis == 0
@@ -120,7 +122,9 @@ pub async fn observe(
     {
         return Err(LinuxInspectionError::InvalidRequest);
     }
-    let deadline = Instant::now()
+    let deadline = ctx
+        .clock()
+        .now()
         .checked_add(Duration::from_millis(request.timeout_millis))
         .ok_or(LinuxInspectionError::InvalidRequest)?;
     let display =
@@ -132,7 +136,7 @@ pub async fn observe(
                 .map_err(LinuxInspectionError::Setup)
         },
         async {
-            Timer::at(deadline).await;
+            sleep_until(deadline, ctx).await;
             Err(LinuxInspectionError::TimedOut {
                 detail: "The accessibility service did not connect".into(),
             })
@@ -140,7 +144,7 @@ pub async fn observe(
     )
     .await?;
     let mut detail = String::from("The process has no visible window");
-    while Instant::now() < deadline {
+    while ctx.clock().now() < deadline {
         let result = futures_lite::future::race(
             async {
                 Some(
@@ -155,7 +159,7 @@ pub async fn observe(
                 )
             },
             async {
-                Timer::at(deadline).await;
+                sleep_until(deadline, ctx).await;
                 None
             },
         )
@@ -165,10 +169,12 @@ pub async fn observe(
             Some(Err(error)) => detail = error.to_string(),
             None => return Err(LinuxInspectionError::TimedOut { detail }),
         }
-        let next_poll = Instant::now()
+        let next_poll = ctx
+            .clock()
+            .now()
             .checked_add(timing.poll_interval)
             .unwrap_or(deadline);
-        Timer::at(next_poll.min(deadline)).await;
+        sleep_until(next_poll.min(deadline), ctx).await;
     }
     Err(LinuxInspectionError::TimedOut { detail })
 }

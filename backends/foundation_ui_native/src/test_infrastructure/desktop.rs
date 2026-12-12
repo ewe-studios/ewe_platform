@@ -13,6 +13,8 @@ use std::{
 };
 
 #[cfg(target_os = "linux")]
+use foundation_context::Ctx;
+#[cfg(target_os = "linux")]
 use foundation_gpui::inspection::linux::{self, LinuxInspectionError, LinuxInspectionTiming};
 pub use foundation_gpui::inspection::{
     ElementBounds, ElementObservation, ElementRole, ElementSelector, PixelSample, TextChange,
@@ -169,7 +171,11 @@ impl DesktopApplication {
         let pid = self.id();
         #[cfg(target_os = "linux")]
         {
-            linux::observe(pid, &request, LinuxInspectionTiming::default())
+            // The test host is the one place that builds the real context. The
+            // window poll below is a host boundary.
+            let ctx = Ctx::host();
+            ctx.assert_minimum();
+            linux::observe(pid, &request, LinuxInspectionTiming::default(), &ctx)
                 .await
                 .map_err(DesktopError::Linux)
         }
