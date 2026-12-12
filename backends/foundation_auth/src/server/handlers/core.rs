@@ -759,7 +759,8 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             self.config.device_code_ttl,
             self.config.device_code_interval,
             &self.ctx,
-        );
+        )
+        .map_err(|e| IdpError::Internal(e.to_string()))?;
         storage::store_device_code(self.storage.query_store.as_ref(), &device_code).await?;
 
         let base = self.config.issuer_url.trim_end_matches('/');
@@ -1046,7 +1047,8 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
                 pending.nonce.clone(),
                 self.config.auth_code_ttl,
                 &self.ctx,
-            );
+            )
+            .map_err(|e| IdpError::Internal(e.to_string()))?;
             storage::store_auth_code(self.storage.query_store.as_ref(), &auth_code)
                 .await
                 .map_err(|e| IdpError::Internal(format!("store auth code: {e}")))?;
@@ -2127,8 +2129,16 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
             )));
         }
 
-        let mut client =
-            UpstreamOidcClient::new(provider.clone(), self.upstream_callback_url(provider_id));
+        let entropy = self
+            .ctx
+            .require_env()
+            .map_err(|e| IdpError::Internal(e.to_string()))?
+            .entropy();
+        let mut client = UpstreamOidcClient::new(
+            provider.clone(),
+            self.upstream_callback_url(provider_id),
+            Arc::clone(&entropy),
+        );
         if provider.discovery_url.is_some() {
             let mut dc = crate::shared::discovery::DiscoveryClient::default();
             client
@@ -2144,12 +2154,16 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
         // The nonce is made here and stored in the session, so the upstream
         // authorize request and the ID token check use the same value.
         let nonce = if provider.provider_type == ProviderType::Oidc {
-            Some(crate::shared::oauth::OAuthManager::generate_nonce())
+            Some(
+                crate::shared::oauth::OAuthManager::generate_nonce(entropy.as_ref())
+                    .map_err(|e| IdpError::Internal(e.to_string()))?,
+            )
         } else {
             None
         };
 
-        let upstream_state = crate::shared::oauth::OAuthManager::generate_state();
+        let upstream_state = crate::shared::oauth::OAuthManager::generate_state(entropy.as_ref())
+            .map_err(|e| IdpError::Internal(e.to_string()))?;
         let (auth_url, pkce) = client
             .authorize_url_with_nonce(&upstream_state, nonce.as_deref())
             .map_err(|e| IdpError::Internal(format!("authorize url: {e}")))?;
@@ -2211,9 +2225,15 @@ impl<KV: KeyValueStore + Clone> IdpHandlerCore<KV> {
 
         // Build configured client, exchange code, fetch userinfo. The token
         // form must carry the same redirect URI as the authorize request.
+        let entropy = self
+            .ctx
+            .require_env()
+            .map_err(|e| IdpError::Internal(e.to_string()))?
+            .entropy();
         let mut client = UpstreamOidcClient::new(
             provider.clone(),
             self.upstream_callback_url(&session.provider_id),
+            entropy,
         );
         if provider.discovery_url.is_some() {
             let mut dc = crate::shared::discovery::DiscoveryClient::default();

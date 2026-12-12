@@ -14,6 +14,10 @@ fn test_clock() -> Ctx {
     Ctx::fixed(Arc::new(MonotonicClock::new()))
 }
 
+fn entropy() -> foundation_context::env::SeededEntropy {
+    foundation_context::env::SeededEntropy::new(7)
+}
+
 #[test]
 fn test_oauth_config_builder() {
     let config = OAuthConfig::builder()
@@ -50,7 +54,7 @@ fn test_oauth_config_validation() {
 
 #[test]
 fn test_pkce_challenge_generation() {
-    let challenge = PkceChallenge::generate();
+    let challenge = PkceChallenge::generate(&entropy()).expect("seeded");
     assert_eq!(challenge.code_verifier.len(), 43);
     assert_eq!(challenge.code_challenge.len(), 43);
     assert_eq!(challenge.challenge_method, "S256");
@@ -58,8 +62,9 @@ fn test_pkce_challenge_generation() {
 
 #[test]
 fn test_state_generation() {
-    let state1 = OAuthManager::generate_state();
-    let state2 = OAuthManager::generate_state();
+    let entropy = entropy();
+    let state1 = OAuthManager::generate_state(&entropy).expect("seeded");
+    let state2 = OAuthManager::generate_state(&entropy).expect("seeded");
     assert_ne!(state1, state2);
     assert!(state1.len() > 30);
 }
@@ -83,8 +88,12 @@ fn test_authorization_url_generation() {
         .build();
 
     let manager = NativeOAuth::new(config);
-    let state = OAuthManager::generate_state();
-    let (url, pkce) = manager.manager().get_authorization_url(&state).unwrap();
+    let entropy = entropy();
+    let state = OAuthManager::generate_state(&entropy).expect("seeded");
+    let (url, pkce) = manager
+        .manager()
+        .get_authorization_url(&state, &entropy)
+        .unwrap();
 
     assert!(url.contains("response_type=code"));
     assert!(url.contains("client_id=test_client"));

@@ -21,6 +21,9 @@
 //! 3. `exchange_code()` — exchanges the auth code for tokens at the token endpoint
 //! 4. `fetch_userinfo()` — fetches the standardized profile from userinfo
 
+use std::sync::Arc;
+
+use foundation_context::env::EntropySource;
 use foundation_netio::shared::http::SimpleHeader;
 use foundation_netio::{DynNetClient, HttpClientBuilder, PreparedRequestBuilder};
 
@@ -45,6 +48,8 @@ pub enum UpstreamClientError {
     NoEndpoints,
     /// Invalid provider configuration.
     InvalidConfig(String),
+    /// The effect environment is missing or an entropy source failed.
+    Env(String),
 }
 
 impl core::fmt::Display for UpstreamClientError {
@@ -58,6 +63,7 @@ impl core::fmt::Display for UpstreamClientError {
                 write!(f, "provider has no discovery URL and no explicit endpoints")
             }
             Self::InvalidConfig(s) => write!(f, "invalid provider config: {s}"),
+            Self::Env(s) => write!(f, "effect environment error: {s}"),
         }
     }
 }
@@ -93,6 +99,8 @@ pub struct UpstreamOidcClient {
     discovery: Option<OidcDiscovery>,
     /// Redirect URI for the authorization code flow.
     redirect_uri: String,
+    /// Entropy source for PKCE, state and nonce values.
+    entropy: Arc<dyn EntropySource>,
     max_error_body: usize,
 }
 
@@ -104,8 +112,17 @@ impl UpstreamOidcClient {
     /// The token and userinfo requests use the platform's default HTTP client
     /// ([`HttpClientBuilder`]); [`Self::with_client`] takes another one.
     #[must_use]
-    pub fn new(provider: UpstreamProvider, redirect_uri: String) -> Self {
-        Self::with_client(HttpClientBuilder::new().build(), provider, redirect_uri)
+    pub fn new(
+        provider: UpstreamProvider,
+        redirect_uri: String,
+        entropy: Arc<dyn EntropySource>,
+    ) -> Self {
+        Self::with_client(
+            HttpClientBuilder::new().build(),
+            provider,
+            redirect_uri,
+            entropy,
+        )
     }
 
     /// Create a new client for the given provider that sends its token and
@@ -117,6 +134,7 @@ impl UpstreamOidcClient {
         http: DynNetClient,
         provider: UpstreamProvider,
         redirect_uri: String,
+        entropy: Arc<dyn EntropySource>,
     ) -> Self {
         Self {
             http,
@@ -124,6 +142,7 @@ impl UpstreamOidcClient {
             oauth: OAuthManager::new(OAuthConfig::default()),
             discovery: None,
             redirect_uri,
+            entropy,
             max_error_body: DEFAULT_MAX_ERROR_BODY,
         }
     }
@@ -171,7 +190,10 @@ impl UpstreamOidcClient {
 
         // For OIDC providers, add nonce support
         if provider.provider_type == ProviderType::Oidc {
-            builder = builder.nonce(OAuthManager::generate_nonce());
+            builder = builder.nonce(
+                OAuthManager::generate_nonce(self.entropy.as_ref())
+                    .map_err(|e| UpstreamClientError::Env(e.to_string()))?,
+            );
         }
 
         self.oauth = OAuthManager::new(builder.build());
@@ -237,7 +259,9 @@ impl UpstreamOidcClient {
         config.nonce = nonce.map(String::from);
         config.validate().map_err(UpstreamClientError::OAuth)?;
         let oauth = OAuthManager::new(config);
-        let (url, pkce) = oauth.get_authorization_url(state)?;
+        let (url, pkce) = oauth
+            .get_authorization_url(state, self.entropy.as_ref())
+            .map_err(UpstreamClientError::OAuth)?;
         let challenge = pkce.ok_or(UpstreamClientError::OAuth(OAuthError::PkceFailed))?;
         Ok((url, challenge))
     }
@@ -257,7 +281,9 @@ impl UpstreamOidcClient {
         let mut cfg = self.oauth.config().clone();
         cfg.pkce_enabled = false;
         let tmp_oauth = OAuthManager::new(cfg);
-        let (url, _) = tmp_oauth.get_authorization_url(state)?;
+        let (url, _) = tmp_oauth
+            .get_authorization_url(state, self.entropy.as_ref())
+            .map_err(UpstreamClientError::OAuth)?;
         Ok(url)
     }
 

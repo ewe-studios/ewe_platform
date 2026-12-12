@@ -122,7 +122,7 @@ pub async fn create(
     }
     let now = wall_now_utc(ctx.ctx());
     let org = OrgRow {
-        uuid: crypto::new_uuid_v4()?.to_string(),
+        uuid: crypto::new_uuid_v4(ctx.ctx())?.to_string(),
         name: req.name,
         billing_email: req.billing_email.or_else(|| Some(email.to_string())),
         enabled: true,
@@ -135,7 +135,7 @@ pub async fn create(
     store::insert_membership(
         ctx.db(),
         &MembershipRow {
-            uuid: crypto::new_uuid_v4()?.to_string(),
+            uuid: crypto::new_uuid_v4(ctx.ctx())?.to_string(),
             org_uuid: org.uuid.clone(),
             user_uuid: Some(user_uuid.to_string()),
             email: email.to_string(),
@@ -151,7 +151,7 @@ pub async fn create(
     store::insert_collection(
         ctx.db(),
         &CollectionRow {
-            uuid: crypto::new_uuid_v4()?.to_string(),
+            uuid: crypto::new_uuid_v4(ctx.ctx())?.to_string(),
             org_uuid: org.uuid.clone(),
             name: req
                 .collection_name
@@ -234,7 +234,7 @@ pub async fn create_collection(
     }
     let now = wall_now_utc(ctx.ctx());
     let row = CollectionRow {
-        uuid: crypto::new_uuid_v4()?.to_string(),
+        uuid: crypto::new_uuid_v4(ctx.ctx())?.to_string(),
         org_uuid: org_id.to_string(),
         name: req.name,
         created_at: now,
@@ -301,7 +301,7 @@ pub async fn invite_member(
     }
     let now = wall_now_utc(ctx.ctx());
     let row = MembershipRow {
-        uuid: crypto::new_uuid_v4()?.to_string(),
+        uuid: crypto::new_uuid_v4(ctx.ctx())?.to_string(),
         org_uuid: org_id.to_string(),
         user_uuid: None,
         email,

@@ -90,7 +90,11 @@ fn exchange_code_posts_grant_and_parses_token() {
 
     let mut provider = test_provider();
     provider.token_url = Some(server.url("/token"));
-    let mut client = UpstreamOidcClient::new(provider, "https://app.example/callback".into());
+    let mut client = UpstreamOidcClient::new(
+        provider,
+        "https://app.example/callback".into(),
+        std::sync::Arc::new(foundation_context::env::SeededEntropy::new(1)),
+    );
     client.configure().expect("configure");
 
     let token = drive(async move {
@@ -130,7 +134,11 @@ fn exchange_code_surfaces_endpoint_error() {
 
     let mut provider = test_provider();
     provider.token_url = Some(server.url("/token"));
-    let mut client = UpstreamOidcClient::new(provider, "https://app.example/callback".into());
+    let mut client = UpstreamOidcClient::new(
+        provider,
+        "https://app.example/callback".into(),
+        std::sync::Arc::new(foundation_context::env::SeededEntropy::new(1)),
+    );
     client.configure().expect("configure");
 
     let result = drive(async move { client.exchange_code("bad-code", None, None).await });
@@ -157,7 +165,11 @@ fn fetch_userinfo_sends_bearer_and_maps_profile() {
     let mut provider = test_provider();
     provider.userinfo_url = Some(server.url("/userinfo"));
     // fetch_userinfo reads provider.userinfo_url directly — no configure() needed.
-    let client = UpstreamOidcClient::new(provider, "https://app.example/callback".into());
+    let client = UpstreamOidcClient::new(
+        provider,
+        "https://app.example/callback".into(),
+        std::sync::Arc::new(foundation_context::env::SeededEntropy::new(1)),
+    );
 
     let profile = drive(async move { client.fetch_userinfo("access-tok-xyz").await })
         .expect("userinfo fetch succeeds");
@@ -206,7 +218,11 @@ fn discover_and_configure_reads_endpoints_from_discovery_doc() {
     provider.authorization_url = None;
     provider.discovery_url = Some(server.url("/.well-known/openid-configuration"));
 
-    let mut client = UpstreamOidcClient::new(provider, "https://app.example/callback".into());
+    let mut client = UpstreamOidcClient::new(
+        provider,
+        "https://app.example/callback".into(),
+        std::sync::Arc::new(foundation_context::env::SeededEntropy::new(1)),
+    );
 
     let configured = drive(async move {
         let mut discovery = DiscoveryClient::new();
@@ -232,7 +248,11 @@ fn discover_and_configure_reads_endpoints_from_discovery_doc() {
 #[valtron_test]
 fn fetch_userinfo_without_endpoint_errors() {
     // Provider has no userinfo_url and no discovery — fetch must fail, not panic.
-    let client = UpstreamOidcClient::new(test_provider(), "https://app.example/callback".into());
+    let client = UpstreamOidcClient::new(
+        test_provider(),
+        "https://app.example/callback".into(),
+        std::sync::Arc::new(foundation_context::env::SeededEntropy::new(1)),
+    );
     let result = drive(async move { client.fetch_userinfo("tok").await });
     assert!(result.is_err(), "missing userinfo endpoint must error");
 }

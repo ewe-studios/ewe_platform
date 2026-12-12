@@ -18,7 +18,6 @@ use std::time::Duration;
 
 use crate::shared::clock::now_millis;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
-use foundation_compact::rng::Rng;
 use foundation_context::Ctx;
 use sha2::{Digest, Sha256};
 
@@ -215,11 +214,16 @@ impl<KV: KeyValueStore> TosService<KV> {
             return Ok(None);
         }
 
-        // 256 random bits. The thread-local RNG is not `Send`: it is dropped
-        // before the first await.
+        // 256 random bits from the injected entropy source.
+        let env = self
+            .ctx
+            .require_env()
+            .map_err(|error| StorageOpError::Query(error.to_string()))?;
         let code = {
             let mut bytes = [0u8; 32];
-            foundation_compact::rng::rng().fill_bytes(&mut bytes);
+            env.entropy()
+                .fill(&mut bytes)
+                .map_err(|error| StorageOpError::Query(error.to_string()))?;
             URL_SAFE_NO_PAD.encode(bytes)
         };
         let record = TosCodeRecord {

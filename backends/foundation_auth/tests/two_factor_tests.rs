@@ -4,16 +4,21 @@
 use std::sync::Arc;
 
 use foundation_auth::{BackupCodeSet, TOTPSecret, TwoFactorChallenge};
+use foundation_context::env::SeededEntropy;
 use foundation_context::{Ctx, MonotonicClock};
 
 fn test_clock() -> Ctx {
     Ctx::fixed(Arc::new(MonotonicClock::new()))
 }
 
+fn entropy() -> SeededEntropy {
+    SeededEntropy::new(7)
+}
+
 #[test]
 fn test_totp_secret_generation() {
     let ctx = test_clock();
-    let secret = TOTPSecret::generate();
+    let secret = TOTPSecret::generate(&entropy()).expect("seeded");
     let code = secret.now(&ctx);
     assert_eq!(code.len(), 6);
     assert!(code.chars().all(char::is_numeric));
@@ -22,7 +27,7 @@ fn test_totp_secret_generation() {
 #[test]
 fn test_totp_verify_current_code() {
     let ctx = test_clock();
-    let secret = TOTPSecret::generate();
+    let secret = TOTPSecret::generate(&entropy()).expect("seeded");
     let code = secret.now(&ctx);
     assert!(secret.verify(&code, 1, &ctx));
 }
@@ -30,7 +35,7 @@ fn test_totp_verify_current_code() {
 #[test]
 fn test_totp_verify_wrong_code() {
     let ctx = test_clock();
-    let secret = TOTPSecret::generate();
+    let secret = TOTPSecret::generate(&entropy()).expect("seeded");
     assert!(!secret.verify("000000", 1, &ctx));
 }
 
@@ -45,7 +50,7 @@ fn test_totp_deterministic() {
 
 #[test]
 fn test_totp_base32() {
-    let secret = TOTPSecret::generate();
+    let secret = TOTPSecret::generate(&entropy()).expect("seeded");
     let b32 = secret.to_base32();
     assert_ne!(b32, "");
     assert!(b32.chars().all(|c| c.is_ascii_alphanumeric()));
@@ -53,7 +58,7 @@ fn test_totp_base32() {
 
 #[test]
 fn test_totp_debug_redacted() {
-    let secret = TOTPSecret::generate();
+    let secret = TOTPSecret::generate(&entropy()).expect("seeded");
     let debug = format!("{secret:?}");
     assert!(debug.contains("redacted"));
     assert!(!debug.contains("secret: ["));
@@ -61,14 +66,14 @@ fn test_totp_debug_redacted() {
 
 #[test]
 fn test_backup_code_generation() {
-    let (codes, stored) = BackupCodeSet::generate(10, 8);
+    let (codes, stored) = BackupCodeSet::generate(10, 8, &entropy()).expect("seeded");
     assert_eq!(codes.len(), 10);
     assert_eq!(stored.remaining(), 10);
 }
 
 #[test]
 fn test_backup_code_validation() {
-    let (codes, mut stored) = BackupCodeSet::generate(5, 8);
+    let (codes, mut stored) = BackupCodeSet::generate(5, 8, &entropy()).expect("seeded");
     let first = &codes[0];
     stored.validate(first).unwrap();
     assert_eq!(stored.remaining(), 4);
@@ -76,7 +81,7 @@ fn test_backup_code_validation() {
 
 #[test]
 fn test_backup_code_single_use() {
-    let (codes, mut stored) = BackupCodeSet::generate(5, 8);
+    let (codes, mut stored) = BackupCodeSet::generate(5, 8, &entropy()).expect("seeded");
     let first = &codes[0];
     stored.validate(first).unwrap();
     assert!(stored.validate(first).is_err());
@@ -84,7 +89,7 @@ fn test_backup_code_single_use() {
 
 #[test]
 fn test_backup_code_invalid() {
-    let (_, mut stored) = BackupCodeSet::generate(5, 8);
+    let (_, mut stored) = BackupCodeSet::generate(5, 8, &entropy()).expect("seeded");
     assert!(stored.validate("invalidcode").is_err());
 }
 

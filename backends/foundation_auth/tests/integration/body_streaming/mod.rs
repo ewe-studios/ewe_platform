@@ -179,7 +179,11 @@ fn upstream_token_exchange_parses_token() {
 
     let mut provider = test_provider();
     provider.token_url = Some(server.url("/token"));
-    let mut client = UpstreamOidcClient::new(provider, "https://app.example/callback".into());
+    let mut client = UpstreamOidcClient::new(
+        provider,
+        "https://app.example/callback".into(),
+        std::sync::Arc::new(foundation_context::env::SeededEntropy::new(1)),
+    );
     client.configure().expect("configure");
 
     let token = drive(async move { client.exchange_code("code", Some("verifier"), None).await })
@@ -310,7 +314,11 @@ fn upstream_token_exchange_error_body_is_capped() {
 
     let mut provider = test_provider();
     provider.token_url = Some(server.url("/token"));
-    let mut client = UpstreamOidcClient::new(provider, "https://app.example/callback".into());
+    let mut client = UpstreamOidcClient::new(
+        provider,
+        "https://app.example/callback".into(),
+        std::sync::Arc::new(foundation_context::env::SeededEntropy::new(1)),
+    );
     client.configure().expect("configure");
 
     let err = drive(async move { client.exchange_code("code", None, None).await })
@@ -461,8 +469,12 @@ fn upstream_token_exchange_error_body_uses_configured_cap() {
 
     let mut provider = test_provider();
     provider.token_url = Some(server.url("/token"));
-    let mut client = UpstreamOidcClient::new(provider, "https://app.example/callback".into())
-        .with_max_error_body(CUSTOM_CAP);
+    let mut client = UpstreamOidcClient::new(
+        provider,
+        "https://app.example/callback".into(),
+        std::sync::Arc::new(foundation_context::env::SeededEntropy::new(1)),
+    )
+    .with_max_error_body(CUSTOM_CAP);
     client.configure().expect("configure");
 
     let err = drive(async move { client.exchange_code("code", None, None).await })
