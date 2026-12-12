@@ -27,7 +27,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         "http://127.0.0.1:7443",
         ClientOptions::new().with_connect(),
     )?;
-    let rpc = || RpcCtx::background().with_deadline(Duration::from_secs(10));
+    let rpc = || RpcCtx::client(host.clone()).with_deadline(Duration::from_secs(10));
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
         [command] if command == "ready" => {
