@@ -15,7 +15,6 @@
 
 use foundation_auth::shared::password_hash::pbkdf2_derive;
 use foundation_compact::uuid::{Uuid, UuidV4};
-use foundation_context::env::EntropySource as _;
 use foundation_context::Ctx;
 
 use crate::core::error::{AppError, AppResult};
