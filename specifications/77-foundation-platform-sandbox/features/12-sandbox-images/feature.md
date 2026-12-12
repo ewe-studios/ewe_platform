@@ -64,7 +64,7 @@ slave, which this feature extends in small, named ways.
 | Entity | Meaning | Owner (the one writer) |
 |---|---|---|
 | Image | A directory `<cache_dir>/images/store/<key>/` with `manifest.json` and `rootfs.ext4`. Immutable after commit. | `ImageStore` |
-| Image key | 32 hex characters: the first half of a SHA-256 over the image's source identity. | the tool that commits |
+| Image key | 32 hexadecimal characters. A direct commit uses the disk digest. An import supplies its source key. | the tool that commits |
 | Tag | A file `<cache_dir>/images/tags/<name>` with a key. | `ImageStore` |
 | Work image | An ext4 file in `<cache_dir>/images/work/`, not yet an image. | the tool that made it |
 | `ImageManifest` | Architecture, command, environment, work directory, user, kernel reference, source. | the tool that commits |
@@ -269,11 +269,13 @@ impl ImageStore {
   `EWE_MKFS_EXT4`; `mkfs.ext4` on `PATH`; `/sbin/mkfs.ext4`; `/usr/sbin/mkfs.ext4`;
   `/opt/homebrew/opt/e2fsprogs/sbin/mkfs.ext4`; `/usr/local/opt/e2fsprogs/sbin/mkfs.ext4`.
   Not found: `BinaryNotFound { name: "mkfs.ext4" }`; the message for macOS says
-  `brew install e2fsprogs`. `mkfs.ext4` writes only metadata, so the file is sparse.
+  `brew install e2fsprogs`. `ImageLimits.format_timeout` sets the formatter deadline.
+  `mkfs.ext4` writes only metadata, so the file is sparse.
 - `snapshot`: tries a reflink (`ioctl FICLONE` on Linux, `clonefile` on macOS); if the file
   system refuses, a copy that keeps holes (`SEEK_DATA` / `SEEK_HOLE`). Both are in
   `native/host.rs` as `HostFs::clone_file(from, to)`.
-- `commit`: compute the SHA-256 and the size of the work file (streamed); if
+- `commit`: stream the work file into SHA-256 and count its bytes. Use the first 32 hexadecimal characters of the digest as the key.
+  `commit_keyed` uses the supplied key and records the same disk digest. If
   `store/<key>/` exists, remove the work file and return the existing reference; if not,
   make `store/<key>.tmp-<random>/`, move the file in as `rootfs.ext4`, write
   `manifest.json`, rename the directory, then write the tag file (temporary file and

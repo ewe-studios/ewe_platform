@@ -1185,7 +1185,7 @@ fn check_alpine_version(version: &str) -> SandboxResult<()> {
     } else {
         Err(SandboxError::InvalidSpec {
             field: "version".to_string(),
-            reason: format!("the Alpine version {version} is not the pinned {pinned}"),
+            reason: format!("Alpine {version} is unavailable. Use {pinned} or {short}."),
         }
         .into())
     }

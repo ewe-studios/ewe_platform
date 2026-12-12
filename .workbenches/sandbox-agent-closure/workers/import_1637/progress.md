@@ -125,6 +125,17 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - The test confirms that only the original base remains. The build keeps snapshots from earlier completed steps.
 - All 31 Sandboxfile tests pass on Linux Arm64 and macOS. [Build cancellation guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#cancel-a-build-from-rust)
 
+### Image guards and formatter setup
+
+- The Alpine error names both supported versions. The Apple M5 rejection test fails before the fix and passes afterward.
+- A direct commit uses the first 32 characters of the disk digest. The test checks the stored key for known bytes.
+- Imports use the source key and also record the disk digest.
+- The Homebrew package contains `sbin/mkfs.ext4`. The Apple M5 build proof uses its staged formatter. [Image import guide](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md)
+- `ImageLimits.format_timeout` supplies the existing independent format deadline.
+- Native file operations apply archive modes and remove the downloaded archive before publication. The test checks both results.
+- The artifact feature now links to the native streaming fetch code. Its tests check the status and bounded reads.
+- On macOS, 76 image tests, five tar tests, and six fetch tests pass.
+
 ### Image import and storage
 
 | Issue | Severity | State | Source title |
@@ -133,12 +144,12 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685) | medium | Linux host proof pending | Profile the slow Sandboxfile import of a local Docker image |
 | [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799) | medium | External HFS Plus proof pending | Measure slow macOS image commit fallback on external HFS Plus |
 | [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Resolve policy review | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
-| [#999](https://github.com/ewe-studios/ewe_platform/issues/999) | low | Queued | foundation_sandbox: a real image import needs mkfs.ext4, which a macOS host lacks |
-| [#998](https://github.com/ewe-studios/ewe_platform/issues/998) | low | Queued | foundation_sandbox: ImageSource::Alpine accepts only two pinned versions |
-| [#995](https://github.com/ewe-studios/ewe_platform/issues/995) | medium | Queued | foundation_sandbox: the image key derivation differs between feature 12 and the code |
-| [#979](https://github.com/ewe-studios/ewe_platform/issues/979) | low | Queued | foundation_sandbox: create_blank borrows the artifact idle timeout for mkfs |
-| [#855](https://github.com/ewe-studios/ewe_platform/issues/855) | low | Queued | spec 77 feature 03: the download example points at a curl caller |
-| [#854](https://github.com/ewe-studios/ewe_platform/issues/854) | low | Queued | sandbox: HostFs has no set_mode or remove_file for the artifact unpack |
+| [#999](https://github.com/ewe-studios/ewe_platform/issues/999) | low | Formatter setup documented | foundation_sandbox: a real image import needs mkfs.ext4, which a macOS host lacks |
+| [#998](https://github.com/ewe-studios/ewe_platform/issues/998) | low | Fix verified | foundation_sandbox: ImageSource::Alpine accepts only two pinned versions |
+| [#995](https://github.com/ewe-studios/ewe_platform/issues/995) | medium | Key contract verified | foundation_sandbox: the image key derivation differs between feature 12 and the code |
+| [#979](https://github.com/ewe-studios/ewe_platform/issues/979) | low | Existing limit verified | foundation_sandbox: create_blank borrows the artifact idle timeout for mkfs |
+| [#855](https://github.com/ewe-studios/ewe_platform/issues/855) | low | Stream example updated | spec 77 feature 03: the download example points at a curl caller |
+| [#854](https://github.com/ewe-studios/ewe_platform/issues/854) | low | Existing fix verified | sandbox: HostFs has no set_mode or remove_file for the artifact unpack |
 
 ### Image builds and nested guests
 

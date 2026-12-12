@@ -2830,6 +2830,13 @@ The progress stream now sends a cancellation signal on drop.
 The active guest step uses its existing work disk cleanup after cancellation.
 The finished snapshots stay available for a later build.
 
+### Image formatting and artifact storage
+
+The formatter package contains the executable in its `sbin` directory.
+The image limits supply the format time. The artifact limits cover downloads.
+A direct disk commit and a source import can use different keys for the same disk digest.
+Native file operations preserve archive modes and discard the download after extraction.
+
 ## Feature 19 package scope
 
 Verify an example with the package named in the guide.

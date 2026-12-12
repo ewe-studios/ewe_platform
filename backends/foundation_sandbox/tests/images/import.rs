@@ -181,6 +181,22 @@ impl Harness {
 // ── configuration to manifest (invariant I7, section 6.3) ──────────────────
 
 #[test]
+fn unsupported_alpine_names_the_accepted_versions() {
+    let harness = Harness::new(163);
+    let error = crate::pool::block_on(harness.importer.import(
+        ImageSource::Alpine("3.20".to_string()),
+        ImportOptions::default(),
+    ))
+    .expect_err("the unsupported Alpine version is rejected");
+    let SandboxError::InvalidSpec { field, reason } = error.current_context() else {
+        panic!("the error names an invalid field: {error}");
+    };
+    assert_eq!(field, "version");
+    assert!(reason.contains("Use 3.22.8 or 3.22."), "{reason}");
+    assert_eq!(harness.driver.launch_calls(), 0);
+}
+
+#[test]
 fn config_to_manifest() {
     let options = ImportOptions::default();
     let config = ImageConfig {

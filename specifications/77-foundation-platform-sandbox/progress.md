@@ -1734,6 +1734,14 @@ The regression checks that the guest stops, the work disk disappears, and the ba
 All 31 Sandboxfile tests pass on Apple Silicon and Linux Arm64.
 [Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#sandboxfile-cancellation)
 
+### Image guard and formatter checks
+
+The Alpine version error lists the exact version and its shorter alias.
+A direct commit uses the disk digest prefix, and an import supplies its source key.
+The image guide provides the formatter setup. The format deadline is independent of downloads.
+On Apple Silicon, 76 image tests, five archive tests, and six fetch tests pass.
+[Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#image-guards-and-formatter-setup)
+
 ## Feature 19 direct command guide
 
 The operator guide uses the installed command after the driver check.

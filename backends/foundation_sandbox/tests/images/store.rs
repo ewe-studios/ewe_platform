@@ -62,6 +62,11 @@ fn commit_same_key_keeps_first() {
     let first =
         crate::pool::block_on(store.commit(work, support::manifest(GuestArch::host()), None))
             .expect("the first commit");
+    assert_eq!(
+        first,
+        ImageRef::Key("7ad5509fac1a1be4a59ae87959468840".to_string()),
+        "the direct commit uses the first half of the disk SHA-256"
+    );
     let work = dir.path().join("cache/images/work/second.ext4");
     std::fs::write(&work, b"same-bytes").expect("the second work file");
     let second_path = work.clone();

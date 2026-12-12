@@ -290,6 +290,11 @@ agent-sandbox run --image <tag-or-key> [...] [-- <program> ...]     # with no pr
 
 ## 8. Verify
 
+Install the formatter on the execution host before a live import.
+On macOS, run `brew install e2fsprogs` and add the package `sbin` directory to the command path.
+On Debian, run `sudo apt-get install e2fsprogs`.
+[Homebrew formula](https://formulae.brew.sh/formula/e2fsprogs) · [Debian package](https://packages.debian.org/bookworm/e2fsprogs)
+
 ```bash
 cargo fmt --all --check
 cargo clippy -p foundation_sandbox --features "images docker testing slave" --all-targets --profile uat --no-deps -- -D warnings

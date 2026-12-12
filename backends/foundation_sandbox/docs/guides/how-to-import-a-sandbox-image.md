@@ -4,7 +4,7 @@
 
 - An Apple Silicon Mac with hardware virtualization support.
 - A signed `ewe_sandbox` preview package with private libkrun firmware and its matching `ewe_sandbox_slave` guest.
-- The `mkfs.ext4` formatter on the Mac's command path. The formatter prepares the guest disk.
+- The `mkfs.ext4` formatter on the Mac. Run `brew install e2fsprogs` and add `$(brew --prefix e2fsprogs)/sbin` to the command path. [Homebrew formula](https://formulae.brew.sh/formula/e2fsprogs)
 - An uncompressed tar archive of a Linux root file system. This example uses `rootfs.tar`.
 
 ## Import the archive on the Mac
