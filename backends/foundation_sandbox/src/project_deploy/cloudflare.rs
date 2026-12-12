@@ -48,16 +48,19 @@ pub struct CloudflareRegistryCredentials {
 
 /// The native Cloudflare adapter for the project deployment service.
 pub struct CloudflareRegistryProvider {
-    engine: DockerClient,
+    engine: Option<DockerClient>,
     http: DynNetClient,
     limits: SandboxLimits,
     prepared: Option<PreparedWorkerBundle>,
 }
 
 impl CloudflareRegistryProvider {
-    /// Use the caller's Docker Engine client, HTTPS transport, and limits.
+    /// Use the caller's optional Docker Engine client, HTTPS transport, and limits.
+    ///
+    /// A digest-pinned registry image needs no Docker Engine. A local image
+    /// needs the client to inspect the image before publication.
     #[must_use]
-    pub fn new(engine: DockerClient, http: DynNetClient, limits: SandboxLimits) -> Self {
+    pub fn new(engine: Option<DockerClient>, http: DynNetClient, limits: SandboxLimits) -> Self {
         Self {
             engine,
             http,

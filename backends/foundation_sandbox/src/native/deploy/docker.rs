@@ -213,7 +213,7 @@ pub async fn cloudflare_project_host(
     image: &str,
 ) -> Result<CloudflareProjectHost, CloudflareDeploymentError> {
     cloudflare_project_host_for_image(
-        engine,
+        Some(engine),
         http,
         account,
         worker_name,
@@ -228,6 +228,9 @@ pub async fn cloudflare_project_host(
 /// image is pinned by its digest and needs no local image. A Dockerfile image
 /// is not part of the project deployment task.
 ///
+/// The caller supplies a Docker Engine client only when it has a local image.
+/// A registry image uses no client, so the call works on a host without Docker.
+///
 /// # Errors
 /// Returns an invalid input, a Docker Engine error, or a Cloudflare access error.
 #[expect(
@@ -235,7 +238,7 @@ pub async fn cloudflare_project_host(
     reason = "the public error keeps the deployment outcome and the provider error"
 )]
 pub async fn cloudflare_project_host_for_image(
-    engine: DockerClient,
+    engine: Option<DockerClient>,
     http: DynNetClient,
     account: CloudflareAccount,
     worker_name: &str,
@@ -249,6 +252,11 @@ pub async fn cloudflare_project_host_for_image(
     if !valid_token(&account.token) {
         return Err(CloudflareDeploymentError::Input(
             "CLOUDFLARE_API_TOKEN must contain visible ASCII characters",
+        ));
+    }
+    if matches!(image, ContainerImage::LocalImage(_)) && engine.is_none() {
+        return Err(CloudflareDeploymentError::Input(
+            "Docker Engine is required to inspect the local guest image",
         ));
     }
     let api = Arc::new(GeneratedCloudflareApi::new(
@@ -273,6 +281,11 @@ pub async fn cloudflare_project_host_for_image(
                     "the Docker guest image is empty",
                 ));
             }
+            let Some(engine) = engine else {
+                return Err(CloudflareDeploymentError::Input(
+                    "Docker Engine is required to inspect the local guest image",
+                ));
+            };
             let config = engine.image_inspect(image).await.map_err(|_| {
                 CloudflareDeploymentError::Input(
                     "Docker Engine cannot inspect the staged guest image",
