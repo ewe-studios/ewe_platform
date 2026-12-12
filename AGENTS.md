@@ -28,6 +28,13 @@ Send gaps back to a worker and review the result again.
 
 This mandatory project rule takes precedence over conflicting instructions in `.agents/AGENTS.md` and its guides.
 
+## Permanent sandbox executable boundary
+
+The platform has two sandbox executable types. The host operator is `ewe_sandbox`. The slim guest is `ewe_sandbox_slave`.
+Link Firecracker and libkrun into the operator on supported targets. Use the operator itself for isolated driver processes.
+Keep host drivers and installation code out of the guest. Reject additional driver executables in release packages.
+Release builds compile and link code. Installation downloads and verifies prebuilt packages for the host platform.
+
 ## Cargo storage on the local Mac
 
 The working copy is `~/Dev/ewe_platform` on the internal solid-state disk (SSD).

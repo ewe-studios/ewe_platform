@@ -32,6 +32,7 @@ downloads, driver requirements, and supported platforms are in the
 | --- | --- |
 | [Run the linked Firecracker host](how-to-run-linked-firecracker.md) | Build a staged Linux package and check the linked monitor and production filters. |
 | [Install staged release artifacts](how-to-install-staged-release-artifacts.md) | The AMD64 guest and Firecracker kernel installed into a clean Linux home. A named guest using both versioned references reported Linux 6.1.155 and Alpine 3.22.8. [Install tests](../../tests/install/) cover catalog acceptance and verification failures. |
+| [Install private libkrun on Apple Silicon](how-to-install-staged-release-artifacts.md#apple-silicon-execution-host) | The Apple M5 check verifies installation, reuse, boot after a package move, and repair. |
 
 ## Cloudflare
 
@@ -51,6 +52,8 @@ A hosted check for the same progress sequence remains open.
 | --- | --- |
 | [Docker integration tests](../../tests/docker/) | [Local Docker](how-to-run-local-sandboxes.md#docker-on-linux). The tests exercise container execution. |
 | [Firecracker integration tests](../../tests/firecracker/) | [Local Firecracker](how-to-run-local-sandboxes.md#firecracker-on-amd64-linux). Live microVM checks require Linux with KVM. |
+| [Signed private firmware test](../../tests/install/private_runtime_download.py) | [Local libkrun](how-to-run-local-sandboxes.md#libkrun-on-linux-and-apple-silicon-macos). The test covers first install, version selection, reuse, repair, and guest boot. |
+| [Local package installation test](../../tests/install/private_runtime.rs) | [Local libkrun](how-to-run-local-sandboxes.md#libkrun-on-linux-and-apple-silicon-macos). The test covers package relocation, firmware repair, and guest boot. |
 | [Guest image tests](../../tests/e2e_images/) | [Selected kernels](how-to-run-guests-with-a-selected-kernel.md). The tests exercise the image build path. |
 | [Release guest tests](../../tests/slave/release.rs) | [Staged installation](how-to-install-staged-release-artifacts.md). The tests exercise the release guest path. |
 | [Host client tests](../../tests/host_client/) | [Managed enrollment](how-to-enroll-a-linux-host.md). The tests cover saved host records and credentials. |
@@ -79,3 +82,6 @@ they used. Identify staged assets, simulated checks, and pending live evidence.
 [Deploy a Worker to a Cloudflare project](how-to-deploy-worker-to-project.md).
 This preview covers the prepared Worker format and the project publication authority.
 Hosted named publication still needs its acceptance checks.
+
+[Provision and verify two personal agent Workers](how-to-provision-a-personal-cloudflare-worker.md#verify-two-personal-agent-workers).
+This check uses two approved identities and verifies cross-owner denial before the model call.

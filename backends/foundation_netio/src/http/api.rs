@@ -355,6 +355,11 @@ impl<R: DnsResolver + 'static> ClientRequest<R> {
         self
     }
 
+    pub(crate) fn without_redirects(mut self) -> Self {
+        self.config.max_redirects = 0;
+        self
+    }
+
     pub fn get_pool(&self) -> Arc<HttpConnectionPool<R>> {
         self.pool.clone()
     }

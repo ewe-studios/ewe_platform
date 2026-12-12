@@ -7924,6 +7924,7 @@ dependencies = [
  "futures",
  "libc",
  "libloading 0.9.1",
+ "ml-dsa",
  "proptest",
  "serde",
  "serde-wasm-bindgen",

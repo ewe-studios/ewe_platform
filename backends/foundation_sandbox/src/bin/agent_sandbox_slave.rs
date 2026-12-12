@@ -7,6 +7,6 @@ fn main() {
 
 #[cfg(not(target_os = "linux"))]
 fn main() {
-    eprintln!("agent-sandbox-slave requires a Linux guest");
+    eprintln!("ewe_sandbox_slave requires a Linux guest");
     std::process::exit(1);
 }

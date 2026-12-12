@@ -116,6 +116,30 @@ class SignRelease(unittest.TestCase):
                 arguments.extend([name, str(value)])
         return arguments
 
+    def test_resumes_partial_draft_envelopes(self):
+        self.write("app.tar.gz", b"archive")
+        signing = (*self.common(), "--key-file", str(self.key), "--resume")
+        first = self.run_script(*signing)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        signature = self.manifest.with_suffix(".json.sig")
+        original = signature.read_bytes()
+
+        self.manifest.unlink()
+        reused = self.run_script(*signing)
+        self.assertEqual(reused.returncode, 0, reused.stderr)
+        self.assertEqual(signature.read_bytes(), original)
+
+        signature.unlink()
+        resumed = self.run_script(*signing)
+        self.assertEqual(resumed.returncode, 0, resumed.stderr)
+        verified = self.run_script(*self.common(), "--verify-only")
+        self.assertEqual(verified.returncode, 0, verified.stderr)
+
+        self.write("app.tar.gz", b"new archive")
+        changed = self.run_script(*signing)
+        self.assertNotEqual(changed.returncode, 0)
+        self.assertIn("draft manifest does not match", changed.stderr)
+
     def test_signs_a_sorted_manifest_and_verifies_the_signature(self):
         self.write("b.txt", b"beta\n")
         self.write("a.txt", b"alpha\n")
@@ -170,6 +194,19 @@ class SignRelease(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("public key", result.stderr)
         self.assertFalse(self.manifest.exists())
+
+    def test_wrong_signing_key_leaves_no_envelope(self):
+        self.write("a.txt", b"alpha")
+        wrong = self.root / "wrong.pem"
+        subprocess.run(
+            [OPENSSL, "genpkey", "-algorithm", "ML-DSA-65", "-out", str(wrong)],
+            check=True, capture_output=True,
+        )
+        result = self.run_script(*self.common(), "--key-file", str(wrong), "--resume")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("signature did not verify", result.stderr)
+        self.assertFalse(self.manifest.exists())
+        self.assertFalse(self.manifest.with_suffix(".json.sig").exists())
 
     def test_changed_asset_fails_verification(self):
         self.write("a.txt", b"alpha\n")

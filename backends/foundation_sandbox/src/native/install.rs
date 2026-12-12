@@ -2,7 +2,9 @@
 
 #[cfg(unix)]
 pub mod artifact;
-#[cfg(unix)]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+pub(crate) mod runtime_release;
+#[cfg(target_os = "linux")]
 mod system;
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -144,6 +146,8 @@ async fn check_remote(
 async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
     use std::sync::Arc;
 
+    use super::operator::package;
+
     let ctx = task.context();
 
     let (arch, selected, driver) = install_driver(args.driver, args.build_tools)?;
@@ -154,6 +158,7 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
     .await?;
     let mut host = SandboxHost::from_ctx(ctx)?;
     let (files, _lock, stage) = stage_install(ctx, host.config.cache_dir.join("tools")).await?;
+    #[cfg(target_os = "linux")]
     let tools = system::SystemTools::discover();
 
     async {
@@ -182,27 +187,35 @@ async fn local(task: &TaskContext, args: &LocalInstall) -> InstallResult {
         }
         if !args.check {
             match install_guest(task, &files, &host, &stage, arch).await {
-                Ok(Some(path)) if config.slave_path.is_none() => config.slave_path = Some(path),
+                Ok(Some(path))
+                    if config
+                        .slave_path
+                        .as_ref()
+                        .is_none_or(|current| current == &path.with_file_name("agent_sandbox")) =>
+                {
+                    config.slave_path = Some(path);
+                }
                 Ok(_) => {}
                 Err(error) => errors.push(error.to_string()),
             }
         }
         host.config = Arc::new(config);
         scoped.store(host.clone());
-        #[cfg(target_os = "macos")]
-        if selected == InstallDriver::Krun {
-            errors.extend(
-                prepare_krun(
-                    task,
-                    &host,
-                    &stage,
-                    &tools,
-                    args.check,
-                    driver.as_ref(),
-                    &scoped,
-                )
-                .await,
-            );
+        let wants_krun = args.driver.is_none() || selected == InstallDriver::Krun;
+        if wants_krun {
+            let installed = if args.check {
+                package::use_private_runtime(&scoped).await?
+            } else {
+                let installed = package::install_private_runtime(&scoped, &host).await?;
+                if installed {
+                    package::use_private_runtime(&scoped).await?;
+                    message(task, "ok: verified the private libkrun runtime").await?;
+                }
+                installed
+            };
+            if !installed && ctx.get::<package::RuntimeLocation>().is_some() && !args.check {
+                errors.push("no verified libkrun firmware is available".to_string());
+            }
         }
         let report = driver.probe(scoped).await;
         print_report(task, &report).await?;
@@ -259,63 +272,6 @@ async fn stage_install(
         .await?;
     let files = files.with_staging_lifetime(&staging);
     Ok((files, lock, stage))
-}
-
-#[cfg(target_os = "macos")]
-async fn prepare_krun(
-    task: &TaskContext,
-    host: &SandboxHost,
-    stage: &Path,
-    tools: &system::SystemTools,
-    check: bool,
-    driver: &dyn crate::shared::driver::SandboxDriver,
-    ctx: &foundation_context::Ctx,
-) -> Vec<String> {
-    let mut errors = Vec::new();
-    if !check {
-        let before = driver.probe(ctx.clone()).await;
-        if before
-            .checks
-            .iter()
-            .any(|check| check.name == "libkrun" && !check.ok)
-        {
-            let result = if let Some(brew) = tools.find("brew") {
-                tools
-                    .run(
-                        task,
-                        host,
-                        stage,
-                        brew,
-                        vec!["install".into(), "libkrun".into()],
-                    )
-                    .await
-                    .map(|_| ())
-            } else {
-                Err(failure(
-                    "install Homebrew, then retry to install its libkrun package",
-                ))
-            };
-            if let Err(error) = result {
-                errors.push(error.to_string());
-            }
-        }
-    }
-    if let Some(path) = &host.config.krun_runner_path {
-        let args = vec![
-            "--verify".into(),
-            "--strict".into(),
-            path.display().to_string(),
-        ];
-        if let Err(error) = tools
-            .run(task, host, stage, "/usr/bin/codesign".into(), args)
-            .await
-        {
-            errors.push(format!(
-                "the libkrun runner signature is invalid. Install the signed package. {error}"
-            ));
-        }
-    }
-    errors
 }
 
 #[cfg(all(feature = "images", any(target_os = "linux", target_os = "macos")))]

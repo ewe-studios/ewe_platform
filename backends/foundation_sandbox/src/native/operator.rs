@@ -38,8 +38,8 @@ pub fn require_local_operation(operation: LocalOperation) -> SandboxResult<()> {
 }
 
 #[cfg(all(
-    feature = "firecracker",
-    feature = "libkrun-runner",
-    target_os = "linux"
+    feature = "control",
+    any(feature = "libkrun-runner", feature = "installer-runtime"),
+    any(target_os = "linux", target_os = "macos")
 ))]
 pub(crate) mod package;

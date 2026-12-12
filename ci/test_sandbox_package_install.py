@@ -25,7 +25,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 INSTALLER = ROOT / "scripts/sandbox/install-release.sh"
 TARGET = "x86_64-unknown-linux-gnu"
-NAMES = (
+LEGACY_LINUX_NAMES = (
     "bin/ewe_sandbox",
     "bin/agent-sandbox-krun",
     "lib/ewe-sandbox/libkrun.so.1",
@@ -37,6 +37,28 @@ NAMES = (
     "LICENSE.libkrun",
     "COPYRIGHT.libkrunfw",
 )
+NEW_LINUX_NAMES = (
+    "bin/ewe_sandbox",
+    "lib/ewe-sandbox/libkrunfw.so.5",
+    "lib/ewe-sandbox/runtime.toml",
+    "LICENSE.libkrun",
+    "COPYRIGHT.libkrunfw",
+    "LICENSE.firecracker",
+    "NOTICE.firecracker",
+    "THIRD-PARTY.firecracker",
+    "LICENSE.vmm-sys-util",
+)
+LEGACY_MAC_NAMES = (
+    "bin/ewe_sandbox", "bin/agent-sandbox-krun", "LICENSE.libkrun",
+    "lib/ewe-sandbox/libkrunfw.5.dylib", "LICENSE.libkrunfw-GPL-2.0-only",
+    "LICENSE.libkrunfw-LGPL-2.1-only",
+)
+NEW_MAC_NAMES = (
+    "bin/ewe_sandbox", "lib/ewe-sandbox/libkrunfw.5.dylib",
+    "lib/ewe-sandbox/runtime.toml", "LICENSE.libkrun",
+    "LICENSE.libkrunfw-GPL-2.0-only", "LICENSE.libkrunfw-LGPL-2.1-only",
+)
+NAMES = LEGACY_LINUX_NAMES
 MODES = {
     "bin/ewe_sandbox": 0o755,
     "bin/agent-sandbox-krun": 0o755,
@@ -155,10 +177,30 @@ class SignedInstall(unittest.TestCase):
 
     def make_archive(self, tag, *, target=TARGET, bad_digest=None,
                      extra_member=False, single=False, exit_code=None,
-                     member_override=None, traversal_member=False):
+                     member_override=None, traversal_member=False, static=False,
+                     legacy=None, runtime_mode=None):
         name = f"agent_sandbox-{tag}-{target}"
         archive = self.assets / f"{name}.tar.gz"
         contents = {}
+        if legacy is None:
+            match = re.fullmatch(r"agent_sandbox-v([0-9]+)\.([0-9]+)\.([0-9]+)", tag)
+            legacy = not match or tuple(map(int, match.groups())) <= (0, 0, 9)
+        if target == "aarch64-apple-darwin":
+            names = LEGACY_MAC_NAMES if legacy else NEW_MAC_NAMES
+            shared = "lib/ewe-sandbox/libkrun.1.dylib"
+            firmware = "lib/ewe-sandbox/libkrunfw.5.dylib"
+        elif legacy:
+            names = LEGACY_LINUX_NAMES
+            shared = "lib/ewe-sandbox/libkrun.so.1"
+            firmware = "lib/ewe-sandbox/libkrunfw.so.5"
+        else:
+            names = NEW_LINUX_NAMES
+            shared = "lib/ewe-sandbox/libkrun.so.1"
+            firmware = "lib/ewe-sandbox/libkrunfw.so.5"
+        if static and shared in names:
+            names = tuple(member for member in names if member != shared)
+        if not legacy and not static:
+            names = (*names, shared)
         if single:
             data = runtime_script(self.marker)
             if member_override is not None:
@@ -169,8 +211,15 @@ class SignedInstall(unittest.TestCase):
             if member_override is not None:
                 data = member_override
             contents["bin/ewe_sandbox"] = data
-            for member in NAMES[1:]:
+            for member in names[1:]:
                 contents[member] = f"{tag} {member}\n".encode()
+        if not legacy and not single:
+            mode = runtime_mode or ("static" if static else "shared")
+            contents["lib/ewe-sandbox/runtime.toml"] = (
+                f'mode = "{mode}"\nfirmware_abi = 5\n'.encode()
+            )
+        if not legacy and not single and static:
+            contents.pop(shared, None)
         if exit_code is not None:
             contents["bin/ewe_sandbox"] = (
                 "#!/bin/sh\n"
@@ -181,7 +230,7 @@ class SignedInstall(unittest.TestCase):
         with tarfile.open(archive, "w:gz") as tar:
             if not single:
                 sums = []
-                for member in NAMES:
+                for member in names:
                     digest = digest_bytes(contents[member])
                     if bad_digest == member:
                         digest = "0" * 64
@@ -330,6 +379,104 @@ class SignedInstall(unittest.TestCase):
         self.assertEqual(resolved, expected)
         self.assertTrue((self.versions / "agent_sandbox-v0.0.1/install.json").is_file())
         self.assertFalse(self.gh_log.exists(), "the installer must not call gh")
+
+    def test_static_private_runtime_installs_on_linux_and_macos(self):
+        for target, firmware in (
+            (TARGET, "libkrunfw.so.5"),
+            ("aarch64-apple-darwin", "libkrunfw.5.dylib"),
+        ):
+            with self.subTest(target=target):
+                tag = "agent_sandbox-v0.0.2" if target == TARGET else "agent_sandbox-v0.0.3"
+                archive, manifest, signature = self.signed_archive(tag, target=target, static=True)
+                result = self.run_install(tag, archive, manifest, signature, "--target", target)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                version = self.versions / tag
+                self.assertEqual(self.current(), Path(tag))
+                self.assertTrue((version / "bin/agent-sandbox-krun").is_file())
+                libraries = version / "lib/ewe-sandbox"
+                self.assertEqual(sorted(path.name for path in libraries.iterdir()), [firmware])
+
+    def test_new_signed_package_has_only_the_operator_executable(self):
+        for version, target, firmware in (
+            (10, TARGET, "libkrunfw.so.5"),
+            (11, "aarch64-apple-darwin", "libkrunfw.5.dylib"),
+        ):
+            tag = f"agent_sandbox-v0.0.{version}"
+            with self.subTest(target=target):
+                archive, manifest, signature = self.signed_archive(
+                    tag, target=target, static=True, legacy=False)
+                result = self.run_install(tag, archive, manifest, signature,
+                                          "--target", target)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                version_dir = self.versions / tag
+                self.assertEqual(sorted(path.name for path in (version_dir / "bin").iterdir()),
+                                 ["ewe_sandbox"])
+                self.assertFalse((version_dir / "bin/agent-sandbox-krun").exists())
+                runtime = (version_dir / "lib/ewe-sandbox/runtime.toml").read_text()
+                self.assertEqual(runtime, 'mode = "static"\nfirmware_abi = 5\n')
+                self.assertTrue((version_dir / "lib/ewe-sandbox" / firmware).is_file())
+
+    def test_new_shared_package_requires_its_runtime_library(self):
+        for version, target, library in (
+            (12, TARGET, "libkrun.so.1"),
+            (13, "aarch64-apple-darwin", "libkrun.1.dylib"),
+        ):
+            tag = f"agent_sandbox-v0.0.{version}"
+            with self.subTest(target=target):
+                archive, manifest, signature = self.signed_archive(
+                    tag, target=target, static=False, legacy=False)
+                result = self.run_install(tag, archive, manifest, signature,
+                                          "--target", target)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                version_dir = self.versions / tag
+                self.assertTrue((version_dir / "lib/ewe-sandbox" / library).is_file())
+
+    def test_new_release_rejects_legacy_runner_inventory(self):
+        tag = "agent_sandbox-v0.0.10"
+        archive, manifest, signature = self.signed_archive(
+            tag, static=True, legacy=True)
+        result = self.run_install(tag, archive, manifest, signature)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Unexpected member in the versioned sandbox package",
+                      result.stderr)
+        self.assertFalse((self.versions / "current").exists())
+
+    def test_last_published_runner_release_remains_installable(self):
+        tag = "agent_sandbox-v0.0.9"
+        archive, manifest, signature = self.signed_archive(
+            tag, static=True, legacy=True)
+        result = self.run_install(tag, archive, manifest, signature)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue((self.versions / tag / "bin/agent-sandbox-krun").is_file())
+
+    def test_upgrade_preserves_legacy_release_for_verified_rollback(self):
+        old_tag = "agent_sandbox-v0.0.9"
+        old_archive, old_manifest, old_signature = self.signed_archive(
+            old_tag, static=True, legacy=True)
+        old_install = self.run_install(old_tag, old_archive, old_manifest, old_signature)
+        self.assertEqual(old_install.returncode, 0, old_install.stderr)
+
+        new_tag = "agent_sandbox-v0.0.10"
+        new_archive, new_manifest, new_signature = self.signed_archive(
+            new_tag, static=True, legacy=False)
+        new_install = self.run_install(new_tag, new_archive, new_manifest, new_signature)
+        self.assertEqual(new_install.returncode, 0, new_install.stderr)
+        self.assertEqual(self.current(), Path(new_tag))
+        self.assertFalse((self.versions / new_tag / "bin/agent-sandbox-krun").exists())
+        self.assertTrue((self.versions / old_tag / "bin/agent-sandbox-krun").is_file())
+
+        rolled_back = self.run_rollback()
+        self.assertEqual(rolled_back.returncode, 0, rolled_back.stderr)
+        self.assertEqual(self.current(), Path(old_tag))
+
+    def test_new_runtime_metadata_must_match_the_library_inventory(self):
+        tag = "agent_sandbox-v0.0.10"
+        archive, manifest, signature = self.signed_archive(
+            tag, static=True, legacy=False, runtime_mode="shared")
+        result = self.run_install(tag, archive, manifest, signature)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("runtime mode does not match", result.stderr)
+        self.assertFalse((self.versions / "current").exists())
 
     def test_adjacent_public_key_is_used_by_default(self):
         archive, manifest, signature = self.signed_archive("agent_sandbox-v0.0.1")

@@ -181,7 +181,7 @@ For each supported architecture, build these artifacts from the same commit, too
 Record the build flags, target, checksums, and compression settings beside the measurements.
 Measure package and image changes separately.
 The Linux release has the full operator archive and a lightweight standalone `agent-sandbox-slave` asset.
-The full archive includes one static linked operator, a private GNU libkrun runner, and its verified libraries.
+The full archive includes the operator with linked host drivers and verified runtime assets. Each isolated driver process uses the operator executable.
 Install each version into a separate directory and verify all its files before replacing the command link.
 The [package plan](full-operator-package.md) defines the archive and runtime checks.
 The standalone slave serves commands inside containers and guest operating systems.
@@ -227,7 +227,7 @@ Keep the previous supported release available until the upgrade passes.
 
 | # | Question | Decision |
 |---|---|---|
-| 1 | Linux library baseline and package inputs | Debian 13 with GNU C Library (glibc) 2.41 on x86-64 and Arm64. The operator is static musl. Only the libkrun runner and its libraries link glibc. The host kernel minimum is Linux 6.1 Long Term Support (LTS). Arm64 also requires Kernel-based Virtual Machine (KVM) application programming interface (API) version 12. Runtime packages: `e2fsprogs`, `libc6` 2.41 or later, `libgcc-s1`, `python3`, `curl`, `ca-certificates`, and `openssl` 3.5 or later for signed releases. Correct the Firecracker guest-config pin to 1.18.0 and the libkrunfw config pin to the 5.5.0 source. |
+| 1 | Linux library baseline and package inputs | Debian 13 with GNU C Library (glibc) 2.41 on x86-64 and Arm64. The permanent two-executable rule supersedes the separate libkrun runner. Link private libraries statically where supported. Keep the guest independent of host libraries. The host kernel minimum is Linux 6.1 Long Term Support (LTS). Arm64 also requires Kernel-based Virtual Machine (KVM) application programming interface (API) version 12. Runtime packages: `e2fsprogs`, `libc6` 2.41 or later, `libgcc-s1`, `python3`, `curl`, `ca-certificates`, and `openssl` 3.5 or later for signed releases. Correct the Firecracker guest-config pin to 1.18.0 and the libkrunfw config pin to the 5.5.0 source. |
 | 2 | Release verification and protected update | Sign `operator-release.json` with ML-DSA-65. The private key stays in the 1Password vault `ewe-platform-release`, item `ewe-platform-release-signing-key`, key ID `58299b457800e7e0a3a6b696b5c5f2fa09f1fbef28d334ffc1058c16108f14cc`. A read-only service account serves the continuous integration (CI) release job. The installer verifies the signature before extraction, verifies every member, switches one `current` symlink atomically, records the install, and supports a verified `--rollback`. A lower version is rejected unless `--allow-downgrade` is given. Old versions stay unless `--prune --keep N` is given. A runtime setup failure keeps the verified package and reports the error. Limits are options: archive 256 MiB, member 256 MiB, manifest 1 MiB, lock 60 seconds, download 300 seconds with 3 retries. |
 | 3 | Public release tag | The owner authorizes each tag. No tag is authorized yet. |
 

@@ -299,7 +299,7 @@ fn project_publisher_streams_through_authenticated_http() {
     use foundation_http::{Serve, ShutdownSignal};
     use foundation_sandbox::project_deploy::workload_authority::WorkerPublicationRpc;
     use foundation_sandbox::shared::rpc::worker_publication::{
-        procedure, register_worker_publication_service, WorkerPublicationBegin,
+        WorkerPublicationBegin, procedure, register_worker_publication_service,
     };
     use foundation_sandbox::shared::worker_publication_client::WorkerPublisher;
     use foundation_sandbox::shared::worker_workload::WorkerPublicationTarget;
@@ -404,8 +404,9 @@ mod provider {
         connector::{WebSocketConnector, WsExchangeTask},
         error::WebSocketError,
     };
-    use std::collections::VecDeque;
+    use std::collections::{BTreeSet, VecDeque};
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     pub(super) struct FixtureCredential;
 
@@ -427,7 +428,11 @@ mod provider {
 
     pub(super) struct Provider {
         pub(super) exchanges: Mutex<VecDeque<(String, &'static str)>>,
+        pub(super) live: Mutex<BTreeSet<String>>,
         pub(super) put: Mutex<Option<PutGate>>,
+        pub(super) route: Mutex<Option<PutGate>>,
+        pub(super) route_checks: AtomicUsize,
+        pub(super) unavailable_routes: usize,
     }
 
     #[async_trait::async_trait]
@@ -436,10 +441,52 @@ mod provider {
             &self,
             request: PreparedRequest,
         ) -> Result<SimpleResponse<SendSafeBody>, HttpClientError> {
+            if let Some(script) = request
+                .url
+                .host_str()
+                .as_deref()
+                .and_then(|host| host.strip_suffix(".test-account.workers.dev"))
+            {
+                assert!(
+                    self.live
+                        .lock()
+                        .unwrap()
+                        .iter()
+                        .any(|path| path.ends_with(script))
+                );
+                assert_eq!(request.method.to_string(), "GET");
+                assert_eq!(request.url.path(), "/");
+                assert!(
+                    !request
+                        .headers
+                        .contains_key(&foundation_netio::shared::http::SimpleHeader::AUTHORIZATION)
+                );
+                let attempt = self.route_checks.fetch_add(1, Ordering::Relaxed);
+                let gate = self.route.lock().unwrap().take();
+                if let Some(gate) = gate {
+                    gate.entered.send(()).unwrap();
+                    gate.resume.await.unwrap();
+                }
+                let mut headers = SimpleHeaders::new();
+                headers.insert(
+                    foundation_netio::shared::http::SimpleHeader::custom("cf-ray"),
+                    vec!["fixture-ray".into()],
+                );
+                let body = if attempt < self.unavailable_routes {
+                    "error code: 1042\n"
+                } else {
+                    "application returned 404"
+                };
+                return Ok(SimpleResponse::new(
+                    Status::NotFound,
+                    headers,
+                    SendSafeBody::Bytes(body.as_bytes().to_vec()),
+                ));
+            }
             let (expected, body) = self.exchanges.lock().unwrap().pop_front().unwrap();
             let path = format!("{} {}", request.method, request.url.path());
             assert_eq!(path, expected);
-            if path.starts_with("PUT ") {
+            if let Some(script) = path.strip_prefix("PUT ") {
                 let mut request = request.into_simple_incoming_request()?;
                 let bytes = collect_bytes_async(request.take_async_body().unwrap())
                     .await
@@ -450,6 +497,9 @@ mod provider {
                     gate.entered.send(()).unwrap();
                     gate.resume.await.unwrap();
                 }
+                assert!(self.live.lock().unwrap().insert(script.into()));
+            } else if let Some(script) = path.strip_prefix("DELETE ") {
+                assert!(self.live.lock().unwrap().remove(script));
             }
             let response =
                 format!(r#"{{"success":true,"errors":[],"messages":[],"result":{body}}}"#);
@@ -513,12 +563,19 @@ enum PublicationTiming {
     Active,
     Idle,
     Deadline,
+    RouteUnavailable,
 }
 
 #[cfg(feature = "native-lan")]
 #[test]
 fn project_publisher_enables_the_scoped_workers_dev_route() {
-    verify_publication(PublicationTiming::Immediate);
+    verify_publication(PublicationTiming::Immediate, 1);
+}
+
+#[cfg(feature = "native-lan")]
+#[test]
+fn route_timeout_removes_the_unselected_worker() {
+    verify_publication(PublicationTiming::RouteUnavailable, usize::MAX);
 }
 
 #[cfg(feature = "native-lan")]
@@ -529,12 +586,12 @@ fn worker_publication_distinguishes_idle_from_total_time() {
         PublicationTiming::Idle,
         PublicationTiming::Deadline,
     ] {
-        verify_publication(timing);
+        verify_publication(timing, 0);
     }
 }
 
 #[cfg(feature = "native-lan")]
-fn verify_publication(timing: PublicationTiming) {
+fn verify_publication(timing: PublicationTiming, unavailable_routes: usize) {
     use foundation_auth::server_credential::StaticToken;
     use foundation_connectrpc::{ConnectRpcServe, H1Transport, Router};
     use foundation_connectrpc_auth::ClientAuthInterceptor;
@@ -554,7 +611,7 @@ fn verify_publication(timing: PublicationTiming) {
         std::env::temp_dir().join(format!("ewe-worker-provider-{}", SandboxId::generate(&ctx)));
     std::fs::create_dir(&root).unwrap();
     ctx.store(NativeFs::for_host(&root).unwrap());
-    let provider = provider_fixture();
+    let provider = provider_fixture(unavailable_routes);
     let mut app = HttpApp::with_ctx(ctx.clone());
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
@@ -571,7 +628,12 @@ fn verify_publication(timing: PublicationTiming) {
     let authority = authority_with_limits(
         Arc::new(provider::FixtureCredential),
         provider.clone(),
-        SandboxLimits::default().with_upload_idle_timeout(idle),
+        SandboxLimits::default()
+            .with_upload_idle_timeout(idle)
+            .with_cloudflare_route_readiness(
+                std::time::Duration::from_millis(200),
+                std::time::Duration::from_millis(20),
+            ),
     );
     register_worker_publication_service(
         &mut router,
@@ -603,11 +665,19 @@ fn verify_publication(timing: PublicationTiming) {
         .unwrap()
         .with_upload_idle_timeout(idle);
     block_on_future(async move { publish_then_clean(&caller, timing, ctx).await });
-    if matches!(
+    if !matches!(
         timing,
-        PublicationTiming::Immediate | PublicationTiming::Active
+        PublicationTiming::Idle | PublicationTiming::Deadline
     ) {
         assert!(provider.exchanges.lock().unwrap().is_empty());
+        let checks = provider
+            .route_checks
+            .load(std::sync::atomic::Ordering::Relaxed);
+        if matches!(timing, PublicationTiming::RouteUnavailable) {
+            assert!(checks > 1);
+        } else {
+            assert_eq!(checks, unavailable_routes + 1);
+        }
     }
     shutdown.turn_on();
     thread.join().unwrap();
@@ -616,36 +686,43 @@ fn verify_publication(timing: PublicationTiming) {
 }
 
 #[cfg(feature = "native-lan")]
-fn provider_fixture() -> Arc<provider::Provider> {
-    let script =
-        "/client/v4/accounts/test-account/workers/scripts/test-project-candidate-0123456789ab";
+fn provider_fixture(unavailable_routes: usize) -> Arc<provider::Provider> {
+    Arc::new(provider::Provider {
+        put: std::sync::Mutex::new(None),
+        route: std::sync::Mutex::new(None),
+        live: std::sync::Mutex::default(),
+        route_checks: std::sync::atomic::AtomicUsize::new(0),
+        unavailable_routes,
+        exchanges: std::sync::Mutex::new(provider_exchanges("0123456789ab").into()),
+    })
+}
+
+#[cfg(feature = "native-lan")]
+fn provider_exchanges(receipt: &str) -> [(String, &'static str); 6] {
+    let script = format!(
+        "/client/v4/accounts/test-account/workers/scripts/test-project-candidate-{receipt}"
+    );
     let subdomain = (
         "GET /client/v4/accounts/test-account/workers/subdomain".into(),
         r#"{"subdomain":"test-account"}"#,
     );
-    Arc::new(provider::Provider {
-        put: std::sync::Mutex::new(None),
-        exchanges: std::sync::Mutex::new(
-            [
-                subdomain.clone(),
-                (
-                    "GET /client/v4/accounts/test-account/workers/scripts".into(),
-                    "[]",
-                ),
-                (
-                    format!("PUT {script}"),
-                    r#"{"id":"candidate","deployment_id":"first","startup_time_ms":1}"#,
-                ),
-                subdomain,
-                (
-                    format!("POST {script}/subdomain"),
-                    r#"{"enabled":true,"previews_enabled":false}"#,
-                ),
-                (format!("DELETE {script}"), "null"),
-            ]
-            .into(),
+    [
+        subdomain.clone(),
+        (
+            "GET /client/v4/accounts/test-account/workers/scripts".into(),
+            "[]",
         ),
-    })
+        (
+            format!("PUT {script}"),
+            r#"{"id":"candidate","deployment_id":"first","startup_time_ms":1}"#,
+        ),
+        subdomain,
+        (
+            format!("POST {script}/subdomain"),
+            r#"{"enabled":true,"previews_enabled":false}"#,
+        ),
+        (format!("DELETE {script}"), "null"),
+    ]
 }
 
 #[cfg(feature = "native-lan")]
@@ -677,7 +754,9 @@ async fn publish_then_clean(
         },
     };
     let delay = match timing {
-        PublicationTiming::Immediate => std::time::Duration::ZERO,
+        PublicationTiming::Immediate | PublicationTiming::RouteUnavailable => {
+            std::time::Duration::ZERO
+        }
         PublicationTiming::Active | PublicationTiming::Deadline => {
             std::time::Duration::from_millis(1050)
         }
@@ -697,6 +776,15 @@ async fn publish_then_clean(
         }
     });
     let result = caller.publish(begin, Box::pin(chunks)).await;
+    if matches!(timing, PublicationTiming::RouteUnavailable) {
+        let error = result.unwrap_err();
+        assert_eq!(
+            error.current_context().code(),
+            foundation_connectrpc::Code::DeadlineExceeded
+        );
+        assert!(error.to_string().contains("Worker route"), "{error}");
+        return;
+    }
     if matches!(
         timing,
         PublicationTiming::Idle | PublicationTiming::Deadline
@@ -749,6 +837,128 @@ async fn publish_then_clean(
 #[cfg(feature = "native-lan")]
 #[test]
 fn cleanup_waits_for_the_receipt_owned_put() {
+    verify_canceled_publication(false);
+}
+
+#[cfg(feature = "native-lan")]
+#[test]
+fn canceled_route_probe_removes_the_candidate_before_the_probe_can_finish() {
+    verify_canceled_publication(true);
+}
+
+#[cfg(feature = "native-lan")]
+#[test]
+fn overlapping_receipts_keep_independent_candidates_and_cleanup() {
+    use foundation_connectrpc::Request;
+    use foundation_sandbox::project_deploy::workload_authority::WorkerPublicationRpc;
+    use foundation_sandbox::shared::rpc::worker_publication::{
+        WorkerPublicationBegin, WorkerPublicationCleanup, WorkerPublicationInput,
+        WorkerPublicationService,
+    };
+    use futures::future::{Either, select};
+
+    let _pool = foundation_core::valtron::initialize_pool(155, Some(4));
+    let ctx = Ctx::host();
+    ctx.store(foundation_core::env::system(&ctx).unwrap());
+    let root = tempfile::tempdir().expect("stage independent receipts");
+    ctx.store(NativeFs::for_host(root.path()).unwrap());
+    let provider = provider_fixture(0);
+    let mut first_exchanges = provider_exchanges("0123456789ab").into_iter();
+    let mut second_exchanges = provider_exchanges("0123456789ac").into_iter();
+    {
+        let mut exchanges = provider.exchanges.lock().unwrap();
+        exchanges.clear();
+        exchanges.extend(first_exchanges.by_ref().take(3));
+        exchanges.extend(second_exchanges.by_ref().take(5));
+        exchanges.extend(first_exchanges);
+        exchanges.extend(second_exchanges);
+    }
+    let (entered, started) = futures::channel::oneshot::channel();
+    let (release, resume) = futures::channel::oneshot::channel();
+    *provider.put.lock().unwrap() = Some(provider::PutGate { entered, resume });
+    let authority = authority_with_client(Arc::new(provider::FixtureCredential), provider.clone());
+    let rpc = WorkerPublicationRpc::new(
+        ctx.clone(),
+        Arc::new(authority),
+        "publisher".into(),
+        root.path().into(),
+    );
+    let check = provider.clone();
+
+    block_on_future(async move {
+        let bytes = b"export default {};";
+        let first = receipt();
+        let second: SandboxId = "0123456789ac".parse().unwrap();
+        let request_context = || rpc_context(&ctx, "publisher");
+        let frames = |id: SandboxId| {
+            futures::stream::iter([
+                Ok(WorkerPublicationInput::Begin(Box::new(
+                    WorkerPublicationBegin {
+                        receipt: id,
+                        workload: workload(bytes, WorkerBase::Wrangler("4.168.0".into())),
+                        archive: WorkloadMember {
+                            length: bytes.len() as u64,
+                            sha256: format!("{:x}", Sha256::digest(bytes)),
+                        },
+                    },
+                ))),
+                Ok(WorkerPublicationInput::Chunk(bytes.to_vec())),
+            ])
+        };
+        let cleanup = |id: SandboxId| {
+            rpc.cleanup(
+                request_context(),
+                Request::new(WorkerPublicationCleanup {
+                    project: identity('a'),
+                    receipt: id,
+                }),
+            )
+        };
+
+        let publish_first = Box::pin(rpc.publish(request_context(), frames(first.clone())));
+        let Either::Right((Ok(()), pending_first)) = select(publish_first, Box::pin(started)).await
+        else {
+            panic!("the first receipt must reach its paused publication");
+        };
+        drop(pending_first);
+        let mut clean_first = Box::pin(cleanup(first.clone()));
+        assert!(futures::poll!(&mut clean_first).is_pending());
+
+        let publish_second = Box::pin(rpc.publish(request_context(), frames(second.clone())));
+        let deadline = ctx.clock().now() + std::time::Duration::from_secs(5);
+        let wake = Box::pin(ctx.timer().sleep_until(ctx.clone(), deadline));
+        let Either::Left((Ok(published), _)) = select(publish_second, wake).await else {
+            panic!("the second receipt must publish while the first receipt is paused");
+        };
+        assert!(
+            published
+                .msg
+                .address
+                .contains("test-project-candidate-0123456789ac.")
+        );
+        let second_only = check.live.lock().unwrap().clone();
+        assert_eq!(second_only.len(), 1);
+        assert!(
+            second_only
+                .iter()
+                .all(|path| path.ends_with("0123456789ac"))
+        );
+        assert!(futures::poll!(&mut clean_first).is_pending());
+
+        release.send(()).unwrap();
+        clean_first.await.unwrap();
+        cleanup(first).await.unwrap();
+        assert_eq!(*check.live.lock().unwrap(), second_only);
+        cleanup(second.clone()).await.unwrap();
+        cleanup(second).await.unwrap();
+    });
+    assert!(provider.live.lock().unwrap().is_empty());
+    assert!(provider.exchanges.lock().unwrap().is_empty());
+    assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 0);
+}
+
+#[cfg(feature = "native-lan")]
+fn verify_canceled_publication(during_route: bool) {
     use foundation_connectrpc::Code;
     use foundation_sandbox::project_deploy::workload_authority::WorkerPublicationRpc;
 
@@ -761,10 +971,15 @@ fn cleanup_waits_for_the_receipt_owned_put() {
     ));
     std::fs::create_dir(&root).unwrap();
     ctx.store(NativeFs::for_host(&root).unwrap());
-    let provider = provider_fixture();
+    let provider = provider_fixture(0);
     let (entered, put_started) = futures::channel::oneshot::channel();
     let (release_put, resume) = futures::channel::oneshot::channel();
-    *provider.put.lock().unwrap() = Some(provider::PutGate { entered, resume });
+    let gate = if during_route {
+        &provider.route
+    } else {
+        &provider.put
+    };
+    *gate.lock().unwrap() = Some(provider::PutGate { entered, resume });
     let authority = authority_with_client(Arc::new(provider::FixtureCredential), provider.clone());
     let rpc = WorkerPublicationRpc::new(
         ctx.clone(),
@@ -777,9 +992,19 @@ fn cleanup_waits_for_the_receipt_owned_put() {
         ctx,
         put_started,
         release_put,
+        during_route,
     ));
     assert_eq!(replay, Code::FailedPrecondition);
     assert!(provider.exchanges.lock().unwrap().is_empty());
+    assert!(provider.live.lock().unwrap().is_empty());
+    if during_route {
+        assert_eq!(
+            provider
+                .route_checks
+                .load(std::sync::atomic::Ordering::Relaxed),
+            1
+        );
+    }
     assert_eq!(std::fs::read_dir(&root).unwrap().count(), 0);
     std::fs::remove_dir(&root).unwrap();
 }
@@ -790,13 +1015,14 @@ async fn cancel_publish_and_cleanup(
     ctx: Ctx,
     put_started: futures::channel::oneshot::Receiver<()>,
     release_put: futures::channel::oneshot::Sender<()>,
+    during_route: bool,
 ) -> foundation_connectrpc::Code {
     use foundation_connectrpc::Request;
     use foundation_sandbox::shared::rpc::worker_publication::{
         WorkerPublicationBegin, WorkerPublicationCleanup, WorkerPublicationInput,
         WorkerPublicationService,
     };
-    use futures::future::{select, Either};
+    use futures::future::{Either, select};
 
     let bytes = b"export default {};";
     let workload = workload(bytes, WorkerBase::Wrangler("4.168.0".into()));
@@ -818,7 +1044,7 @@ async fn cancel_publish_and_cleanup(
     let publish = Box::pin(rpc.publish(request_context(), frames()));
     let Either::Right((Ok(()), pending_publish)) = select(publish, Box::pin(put_started)).await
     else {
-        panic!("the paused provider must receive PUT before publication completes");
+        panic!("the provider must reach its pause before publication completes");
     };
     drop(pending_publish);
 
@@ -829,9 +1055,30 @@ async fn cancel_publish_and_cleanup(
             receipt: receipt(),
         }),
     ));
-    assert!(futures::poll!(&mut cleanup).is_pending());
-    release_put.send(()).unwrap();
-    cleanup.await.unwrap();
+    if during_route {
+        let start = ctx.clock().now();
+        cleanup.await.unwrap();
+        assert!(
+            ctx.clock().now().saturating_duration_since(start) < std::time::Duration::from_secs(5)
+        );
+        assert!(
+            release_put.send(()).is_err(),
+            "the probe drops its pending provider request"
+        );
+    } else {
+        assert!(futures::poll!(&mut cleanup).is_pending());
+        release_put.send(()).unwrap();
+        cleanup.await.unwrap();
+    }
+    rpc.cleanup(
+        request_context(),
+        Request::new(WorkerPublicationCleanup {
+            project: identity('a'),
+            receipt: receipt(),
+        }),
+    )
+    .await
+    .expect("repeated cleanup needs no second provider deletion");
     rpc.publish(request_context(), frames())
         .await
         .unwrap_err()

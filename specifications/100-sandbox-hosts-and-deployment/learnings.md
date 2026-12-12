@@ -860,7 +860,11 @@ The corrected fixture verifies the saved route before name-only Exec and Stop.
 
 A two-peer Linux fixture moved Create onto the overlay before Lookup.
 Both managed mutual Transport Layer Security and explicit bearer credentials returned terminal Create results.
-Issue #1808 still reproduces on the physical Mac and Tower path.
+An earlier run reproduced issue #1808 on the physical Mac and Tower path.
+The December 12 stock replay completed four local and four saved-route calls with the same final events.
+The stock Docker launcher expects the combined operator's `slave` subcommand.
+The separate guest executable in run 48435304479 does not accept that subcommand.
+Use the matching combined Linux operator inside the Ubuntu test image to compare Create event delivery.
 
 ## Verify Cloudflare program compatibility before upload
 
@@ -1097,6 +1101,10 @@ The provider could create the candidate after cleanup reported success.
 
 The authority now owns the verified modules and the provider write.
 The publication request waits for a result. Cleanup waits for the receipt's operation.
+Distinct script names establish scope.
+An overlapping upload test checks that a second receipt can complete while the first receipt waits.
+The fixture tracks live provider candidates separately from the expected requests.
+Repeated cleanup must neither issue a new delete nor leave a candidate in that inventory.
 The Durable Object serializes expiry with activation so the alarm cannot remove a selected candidate.
 The native regression controls the provider response with two signals and does not require account credentials.
 
@@ -1157,6 +1165,23 @@ A delayed authority response can still change the selected Worker after the call
 The Worker request can stop waiting while the Durable Object still waits for the publication authority.
 Passing the original abort signal alone did not prevent late selection in the Workerd replay.
 The Durable Object also checks its remote procedure call deadline after publication settles and before it changes selection.
+
+### Confirm the public route from the native authority
+
+Cloudflare can return status 404 before a deployed route serves requests.
+The removed candidate returned the exact plain-text error 1042 and a Cloudflare ray identifier.
+It returned no error type header.
+
+A request between Workers on the same zone can also report error 1042.
+The native authority checks from outside the Worker runtime to avoid that result.
+It matches the routing diagnostic and allows an ordinary application status 404.
+It caps the error-body read and follows no redirects.
+
+The Rust fixture must use the Cloudflare deployer's package version in its source recipe.
+A build dependency has a separate version in the same manifest.
+The source snapshot check rejects a recipe that selects that different version.
+
+[Cloudflare Worker errors](https://developers.cloudflare.com/workers/observability/errors/) · [Cloudflare diagnostic headers](https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-error-headers/)
 It cleans only the candidate associated with the interrupted receipt.
 A receipt that already completed selection remains available for retry.
 [#1880](https://github.com/ewe-studios/ewe_platform/issues/1880)
@@ -1476,3 +1501,10 @@ The release kernels are the only kernel source. The producer supplies the agent 
 Check a digest-pinned image at manifest construction. A later catalog check is too late
 for a clear producer error.
 A missing Worker archive needs its own message. A generic checksum error hides the missing step.
+
+### Load the complete preset catalog after package assembly
+
+The Linux package build ran before assembly of the complete preset catalog.
+The tagged binary could embed version 3 and select it before the published catalog.
+The package now keeps its release tag and loads the catalog for that tag during setup.
+The staged proof checks the cached catalog against the verified release asset.

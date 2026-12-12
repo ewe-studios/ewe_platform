@@ -50,7 +50,7 @@ pub fn managed_guest(cache: &Path, arch: crate::shared::spec::GuestArch) -> Path
     cache
         .join("tools/guest")
         .join(arch.as_str())
-        .join("agent_sandbox")
+        .join("ewe_sandbox_slave")
 }
 
 /// The side effects of the native control plane.

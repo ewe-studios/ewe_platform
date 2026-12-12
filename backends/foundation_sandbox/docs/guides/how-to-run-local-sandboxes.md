@@ -50,19 +50,34 @@ ewe_sandbox run --driver firecracker -- /bin/echo 'Hello from a Firecracker gues
 
 The driver reports `firecracker: ok`. The guest prints the exact line and stops.
 
-## libkrun on Apple Silicon macOS
+## libkrun on Linux and Apple Silicon macOS
 
-Install the signed host command. Use a verified Arm64 Linux root directory with `/bin/sh`.
-Place the directory at the path below or substitute your own path.
+On the execution host, start with the verified `ewe_sandbox` operator and access to signed releases.
+Use a preview with the private firmware installer. Linux needs read and write access to `/dev/kvm`.
+Apple Silicon macOS needs the signed operator and hardware virtualization support.
 
 ```sh
-agent_sandbox install --driver krun
-agent_sandbox run --driver libkrun --rootfs "$HOME/sandbox/alpine-arm64" \
-  -- /bin/sh -c 'uname -sm; printf "%s\n" "guest is ready"'
+ewe_sandbox install
+ewe_sandbox doctor --driver libkrun
+ewe_sandbox run --driver libkrun --image ewe/alpine:3.22.8 -- /bin/echo ready
 ```
 
-The Linux guest reports `aarch64` and prints `guest is ready`. The command stops it afterward.
-For the preview's explicit kernel form, see [Run guests with a selected kernel](how-to-run-guests-with-a-selected-kernel.md).
+Install selects the latest compatible signed operator archive for the host.
+It verifies the archive and installs its firmware and any required libraries under `~/.config/ewe_sandbox/infra/`.
+On Linux, plain install also prepares Firecracker.
+Diagnosis shows the current operator as the executable. It reports static libkrun when the operator includes it.
+The guest prints `ready` and stops when the command ends.
+
+If diagnosis reports a missing private file, run `ewe_sandbox install --driver libkrun` and repeat diagnosis.
+Install uses the verified repair copy when the release endpoint is unavailable.
+It checks the staged runtime before it activates the replacement.
+To remove the infrastructure from a disposable account, first stop all its libkrun guests.
+Remove only that account's `infra` directory.
+
+The [signed download check](../../tests/install/private_runtime_download.py) starts with only the operator in a disposable home.
+It serves prebuilt runtime data from a signed loopback fixture and checks compatibility, reuse, rollback, repair, and boot.
+The [local package check](../../tests/install/private_runtime.rs) verifies an existing package and repairs its runtime after relocation.
+For a root directory or a custom kernel, see [Run guests with a selected kernel](how-to-run-guests-with-a-selected-kernel.md).
 
 ## Named host processes on Linux
 

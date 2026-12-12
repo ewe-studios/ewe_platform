@@ -81,6 +81,9 @@ struct KrunArgs {
     /// Use this libkrun library for the probe.
     #[arg(long, requires = "probe")]
     libkrun: Option<std::path::PathBuf>,
+    /// Use this verified absolute firmware path for the probe.
+    #[arg(long, requires = "probe")]
+    firmware: Option<std::path::PathBuf>,
 }
 
 /// Select the command before starting its runtime. Return its process exit code.
@@ -169,7 +172,11 @@ fn run_with(runtime: Runtime) -> i32 {
             feature = "libkrun-runner",
             any(target_os = "linux", target_os = "macos")
         ))]
-        Role::Krun(args) => run_krun(args.config, args.libkrun.as_deref()),
+        Role::Krun(args) => run_krun(
+            args.config,
+            args.libkrun.as_deref(),
+            args.firmware.as_deref(),
+        ),
         #[cfg(all(feature = "firecracker", target_os = "linux"))]
         Role::FcNet(args) => crate::native::firecracker_network::run_cli(args),
         #[cfg(all(feature = "firecracker", target_os = "linux"))]
@@ -181,11 +188,15 @@ fn run_with(runtime: Runtime) -> i32 {
     feature = "libkrun-runner",
     any(target_os = "linux", target_os = "macos")
 ))]
-fn run_krun(config: Option<std::path::PathBuf>, library: Option<&std::path::Path>) -> i32 {
+fn run_krun(
+    config: Option<std::path::PathBuf>,
+    library: Option<&std::path::Path>,
+    firmware: Option<&std::path::Path>,
+) -> i32 {
     use crate::native::{host::native_host_file_system, libkrun::runner};
 
     let Some(config) = config else {
-        return runner::probe_library(library);
+        return runner::probe_library(library, firmware);
     };
     let ctx = foundation_context::Ctx::host();
     let files = match native_host_file_system() {
@@ -274,18 +285,22 @@ fn host_command(command: HostCommand, runtime: Runtime) -> i32 {
     let fs = foundation_nativeapis::shared::vfs::dynfs::DynFs::from_async(native_fs.clone());
     ctx.store(native_fs);
     let config = HostConfig::discover(&fs, |name| std::env::var(name).ok(), directory);
+    #[cfg(all(
+        feature = "libkrun-runner",
+        any(target_os = "linux", target_os = "macos")
+    ))]
+    let config = {
+        let mut config = config;
+        config.krun_runner_path = Some(executable.clone());
+        ctx.store(crate::native::operator::package::RuntimeLocation::discover(
+            &executable,
+            |name| std::env::var(name).ok(),
+        ));
+        config
+    };
     #[cfg(all(feature = "firecracker", target_os = "linux"))]
     let config = if let Some(entry) = runtime.monitor {
         let mut config = config;
-        #[cfg(feature = "libkrun-runner")]
-        if cfg!(target_feature = "crt-static") {
-            ctx.store(crate::native::operator::package::LinkedPackage {
-                executable: executable.clone(),
-                runner_override: std::env::var_os("EWE_SANDBOX_KRUN").is_some(),
-            });
-        } else if std::env::var_os("EWE_SANDBOX_KRUN").is_none() {
-            config.krun_runner_path = Some(executable.clone());
-        }
         if std::env::var_os("EWE_FIRECRACKER").is_none() {
             config.firecracker_net_path = Some(executable.clone());
             ctx.store(LinkedRuntime {
@@ -310,6 +325,25 @@ fn host_command(command: HostCommand, runtime: Runtime) -> i32 {
     #[cfg(feature = "deploy-cloudflare-cli")]
     if let Some(selection) = runtime.personal_selection {
         ctx.store(selection);
+    }
+    #[cfg(all(feature = "installer", any(target_os = "linux", target_os = "macos")))]
+    ctx.store(
+        foundation_netio::HttpClientBuilder::new()
+            .connect_timeout(config.artifact_limits.connect_timeout)
+            .build(),
+    );
+    #[cfg(all(
+        feature = "installer",
+        feature = "testing",
+        any(target_os = "linux", target_os = "macos")
+    ))]
+    match crate::native::install::runtime_release::ReleaseEndpoints::testing_from_env() {
+        Ok(Some(release)) => ctx.store(release),
+        Ok(None) => {}
+        Err(error) => {
+            eprintln!("ewe_sandbox: {error}");
+            return 125;
+        }
     }
     ctx.store(SandboxHost::native(config));
     ctx.store(fs.clone());
@@ -346,13 +380,21 @@ async fn run_host(
     command: HostCommand,
 ) -> i32 {
     #[cfg(all(
-        feature = "firecracker",
         feature = "libkrun-runner",
-        target_os = "linux"
+        any(target_os = "linux", target_os = "macos")
     ))]
-    if let Err(error) = crate::native::operator::package::use_packaged_runner(&ctx).await {
-        eprintln!("ewe_sandbox: {error}");
-        return 125;
+    {
+        use crate::native::operator::package;
+        #[cfg(feature = "installer")]
+        let installing = matches!(&command, HostCommand::Install(_));
+        #[cfg(not(feature = "installer"))]
+        let installing = false;
+        if !installing {
+            if let Err(error) = package::use_private_runtime(&ctx).await {
+                eprintln!("ewe_sandbox: {error}");
+                return 125;
+            }
+        }
     }
     match command {
         HostCommand::Sandbox(command) => {

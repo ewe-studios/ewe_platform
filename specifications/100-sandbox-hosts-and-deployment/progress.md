@@ -1286,6 +1286,16 @@ Each final List was empty and the test removed the fixture.
 The test retained the 30-second Create silence limit.
 The original intermittent failures remain open in [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794) and [#1808](https://github.com/ewe-studios/ewe_platform/issues/1808).
 
+### December 12 stock WireGuard replay
+
+The signed packages from run 48435304479 used the same Docker guest on Dark Tower.
+Four Unix socket calls and four saved WireGuard calls all showed the final `SlaveReady` event.
+The Unix socket calls finished in 2.33 to 2.51 seconds. The WireGuard calls finished in 2.94 to 4.79 seconds.
+A ninth call verified name-only Exec and Stop from fresh Mac processes.
+After each stop, List showed no sandbox. Docker showed no container for any of the nine sandbox identifiers.
+Two fresh Mac processes listed the host 122 seconds after invitation creation. They took 0.95 and 0.76 seconds.
+The replay used the local network. Issues #1794 and #1808 remain open.
+
 ### Feature 05 prepared Worker publication
 
 The native client builds a private copy of the project before it transfers the modules.
@@ -1583,6 +1593,15 @@ The timed repeat returned after 11.834 seconds. The authority received Publish a
 Both authority responses completed 547 milliseconds later.
 The paired winner check stays open under [#1873](https://github.com/ewe-studios/ewe_platform/issues/1873).
 
+The original native authority suite passes ten consecutive runs on macOS.
+The overlap regression pauses the first provider upload, disconnects its caller, and starts cleanup.
+The second receipt publishes while the first receipt still holds its lock.
+First cleanup removes only the first candidate. The second candidate remains available.
+Repeating cleanup for either receipt makes no extra provider delete request.
+The simulated provider inventory and the staging directory are empty after both cleanups.
+All eleven tests in the expanded suite pass. The overlap case also passes 25 consecutive runs.
+[Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects)
+
 ### Native Cloudflare transport lint
 
 The Linux audit builds the package but fails strict lint in the `cloudflare,testing` profile.
@@ -1631,6 +1650,28 @@ The check retries transient provider status 404 during registration of the publi
 [Issue #1881](https://github.com/ewe-studios/ewe_platform/issues/1881) tracks that provider readiness gap.
 A separate controlled replacement crosses the caller deadline before publication returns.
 The canceled call still replaces the old winner in Workerd. [Issue #1880](https://github.com/ewe-studios/ewe_platform/issues/1880) tracks that lifecycle gap.
+
+### Check a staged Worker route before selection
+
+The disposable preset address returns HTTP status 404 when no Worker serves it.
+Cloudflare's response contains a ray identifier and the text `error code: 1042`.
+It omits the error type header.
+
+The native publication authority checks the expected address before returning the candidate.
+It sends no provider credentials and follows no redirects.
+It retries the provider route error within the configured deadline.
+An application response with status 404 passes the route check.
+When the candidate stays unavailable, the authority removes it before returning an error.
+The control plane can only select a candidate after the authenticated publication call succeeds.
+
+Pinned Wrangler 4.170.0 serves plain JavaScript and JavaScript with a separate WebAssembly module on macOS.
+A locked Rust Worker also serves its distinct reply through the same local runtime.
+Thirteen native publication and build tests pass on macOS.
+They cover the route timeout, cancellation, separate project scope, and both source snapshot selectors.
+The route retry regression fails with zero probes if the authority skips verification.
+The restored path passes with the two expected probes.
+The ordinary operator proof requires two disposable registered hosted projects for all four source formats.
+[Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects)
 
 ### Keep the selected Worker after an interrupted replacement
 
@@ -2189,3 +2230,20 @@ Remaining gaps:
 
 - The producer run must supply the Firecracker and libkrun agent disks and the two image digests.
 - No real release run has published the archive yet.
+
+### Require the complete preset catalog for a stable release
+
+The stable Sandbox workflow requires a producer run and both pinned image references.
+Draft staging and promotion both reject a catalog without the version 6 preset map.
+The workflow keeps verified native preset archives for tagged runs and manual rehearsals.
+The tagged operator loads its release catalog during setup.
+The staged install compares the verified release catalog with the cached file.
+
+The hosted proof still needs a producer run with both libkrun disks and the image references.
+Dark Tower verified the older two Firecracker disk archives and the earlier Worker archive.
+Those files are from a version 4 fixture.
+See [issue #2076](https://github.com/ewe-studios/ewe_platform/issues/2076).
+
+The eight release tool integration tests pass on macOS.
+The tests verify the complete version 6 inventory and reject missing inputs.
+The attachment test rejects a version 3 catalog before any draft write.

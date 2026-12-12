@@ -14,7 +14,7 @@
 ))]
 use std::sync::Arc;
 
-use foundation_ai_agentrpc::core::registry::{object_key, Scope};
+use foundation_ai_agentrpc::core::registry::{Scope, object_key};
 #[cfg(any(
     feature = "model",
     feature = "multi",
@@ -76,6 +76,15 @@ const INSTANCE_VAR: &str = "CF_AGENT_RPC_INSTANCE";
     feature = "web-client"
 ))]
 const MODEL_VAR: &str = "CF_AGENT_RPC_MODEL";
+
+#[cfg(any(
+    feature = "model",
+    feature = "multi",
+    feature = "worker",
+    feature = "web-client"
+))]
+#[path = "personal_worker.rs"]
+mod personal_worker;
 
 #[test]
 fn cf_agent_rpc_object_name_includes_the_scope() {
@@ -211,7 +220,7 @@ fn cf_agent_rpc_two_owners_one_name_see_two_instances() {
         std::process::id(),
         foundation_compact::time::unix_millis(first.ctx.clock().wall_now())
     );
-    futures_lite::future::block_on(verify_owner_pair(first, second, name, model));
+    futures_lite::future::block_on(verify_owner_pair(first, second, name, model, None));
 }
 
 #[cfg(any(
@@ -243,7 +252,13 @@ fn fixture_owner(url: &str, token_var: &str) -> FixtureOwner {
     feature = "worker",
     feature = "web-client"
 ))]
-async fn verify_owner_pair(first: FixtureOwner, second: FixtureOwner, name: String, model: String) {
+async fn verify_owner_pair(
+    first: FixtureOwner,
+    second: FixtureOwner,
+    name: String,
+    model: String,
+    expected_replies: Option<[String; 2]>,
+) {
     use futures::FutureExt as _;
     use std::panic::AssertUnwindSafe;
 
@@ -280,7 +295,20 @@ async fn verify_owner_pair(first: FixtureOwner, second: FixtureOwner, name: Stri
                 .name,
             name
         );
-        verify_independent_histories(&first, &second, &name).await;
+        if let Some([first_reply, second_reply]) = expected_replies {
+            assert!(fixture_has_instance(&first, &name).await);
+            assert!(fixture_has_instance(&second, &name).await);
+            for (owner, expected) in [(&first, first_reply), (&second, second_reply)] {
+                let (text, completions) =
+                    smoke_workers_ai_turn(&owner.client, RpcCtx::client(owner.ctx.clone()), &name)
+                        .await
+                        .expect("read the complete personal Worker reply");
+                assert_eq!(text, expected);
+                assert_eq!(completions, 1);
+            }
+        } else {
+            verify_independent_histories(&first, &second, &name).await;
+        }
     })
     .catch_unwind()
     .await;

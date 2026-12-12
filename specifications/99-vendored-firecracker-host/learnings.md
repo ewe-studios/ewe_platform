@@ -478,3 +478,40 @@ The single-key test passes because the default behavior stays the same.
 Two of the four key tests fail there: the missing-key test and the wrong-key-type
 test. The adjacent-key and override tests pass because the default key path was
 already adjacent.
+
+### Keep the release draft through signature verification
+
+The attachment command previously made the release public before the signing step.
+A later signing failure could leave the installer without a verified manifest.
+Draft staging and public promotion now use separate commands.
+A retry verifies an existing signature against the rebuilt manifest.
+This works when the signature upload succeeds before the manifest upload.
+See [issue #2102](https://github.com/ewe-studios/ewe_platform/issues/2102).
+
+### Link libkrun without a loader search variable
+
+The private runner can link libkrun statically on Linux and macOS.
+Link-time optimization combines the Rust runtime with libkrun in one object.
+The application then defines some of the same symbols.
+Disable link-time optimization for the archive and the runner to keep the symbols separate.
+
+The macOS libkrun build embeds a Linux initialization program.
+The macOS C compiler cannot build that Linux program without a cross compiler.
+The release verifies Zig and uses its Linux Arm64 target for initialization.
+The release archive omits the compiler and cache.
+
+The pinned libkrun source still loads firmware by its shared library name.
+The runner first opens the verified firmware sibling by absolute path.
+The macOS firmware uses the same install name as the upstream loader request.
+
+### Observe the private runtime on Apple Silicon
+
+The installed runner loads firmware from the private runtime after the extracted package moves.
+The process environment has no loader search variables.
+The macOS open-file listing shows the absolute private firmware path in the running process.
+This verifies the path that the loader uses during guest boot.
+
+The doctor detects a missing firmware file before it starts the runner.
+It reports the full private path and returns command failure status 125.
+The standalone operator restores the file from the private repair copy.
+The operator verifies the file digest before it selects the replacement runtime.

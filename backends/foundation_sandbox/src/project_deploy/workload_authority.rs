@@ -31,6 +31,7 @@ use crate::shared::rpc::worker_publication::{
 use crate::shared::sandboxfile::WorkerBase;
 use crate::shared::worker_workload::{WorkerPublication, WorkerPublicationTarget, WorkerWorkload};
 
+mod route;
 mod stage;
 
 /// Cloudflare account and namespace chosen by the authority's operator.
@@ -245,6 +246,7 @@ struct ReceiptOperation {
     claim: Option<Box<WorkerPublicationBegin>>,
     publication: Option<WorkerPublication>,
     revoked: bool,
+    removed: bool,
 }
 
 impl WorkerPublicationRpc {
@@ -368,11 +370,19 @@ impl WorkerPublicationService for WorkerPublicationRpc {
         )
         .await?;
         let authority = Arc::clone(&self.authority);
-        let (reply, result) = futures::channel::oneshot::channel();
+        let (mut reply, result) = futures::channel::oneshot::channel();
         // The authority owns the verified directory and the provider request.
         // A disconnected RPC drops only its response receiver.
         send(from_future(async move {
-            let published = publish_owned(&authority, &ctx.ctx, begin, staged, operation).await;
+            let published = publish_owned(
+                &authority,
+                &ctx,
+                begin,
+                staged,
+                operation,
+                reply.cancellation(),
+            )
+            .await;
             drop(reply.send(published));
         }))
         .map_err(|_| ConnectError::new(Code::Unavailable, "cannot start the publisher"))?;
@@ -398,6 +408,9 @@ impl WorkerPublicationService for WorkerPublicationRpc {
         }
         let operation = self.receipt(&target.receipt)?;
         let mut state = operation.lock().await;
+        if state.removed {
+            return Ok(Response::new(Empty {}));
+        }
         *state = ReceiptOperation {
             revoked: true,
             ..ReceiptOperation::default()
@@ -415,16 +428,18 @@ impl WorkerPublicationService for WorkerPublicationRpc {
                     "the publisher could not remove the candidate",
                 ),
             })?;
+        state.removed = true;
         Ok(Response::new(Empty {}))
     }
 }
 
 async fn publish_owned(
     authority: &WorkerPublicationAuthority,
-    ctx: &Ctx,
+    ctx: &RpcCtx,
     begin: Box<WorkerPublicationBegin>,
     staged: stage::VerifiedModules,
     operation: Arc<futures::lock::Mutex<ReceiptOperation>>,
+    response_closed: impl Future<Output = ()> + Send,
 ) -> ConnectResult<WorkerPublication> {
     let mut state = operation.lock().await;
     if state.revoked {
@@ -439,7 +454,7 @@ async fn publish_owned(
     state.claim = Some(begin.clone());
     let (bundle, directory) = staged.into_parts();
     let result = authority
-        .publish(ctx, &begin.workload, &begin.receipt, bundle)
+        .publish(&ctx.ctx, &begin.workload, &begin.receipt, bundle)
         .await;
     drop(directory);
     let outcome = result.map_err(|error| match error {
@@ -451,6 +466,25 @@ async fn publish_owned(
             "the project publisher could not activate the Worker",
         ),
     })?;
+    if let Err(error) = authority
+        .wait_for_route(ctx, &outcome.worker_url, response_closed)
+        .await
+    {
+        state.revoked = true;
+        if authority
+            .cleanup_candidate(&begin.workload.project, &begin.receipt)
+            .await
+            .is_err()
+        {
+            return Err(ConnectError::new(
+                Code::Unavailable,
+                "the Worker route was unavailable and the publisher could not remove its candidate",
+            )
+            .into());
+        }
+        state.removed = true;
+        return Err(error);
+    }
     let publication = WorkerPublication {
         deployment: outcome.id.to_string(),
         address: outcome.worker_url,

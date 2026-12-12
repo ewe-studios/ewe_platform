@@ -7,7 +7,7 @@
 use clap::Parser;
 
 use crate::cli::parse_listen;
-use crate::native::slave::{run as run_slave, ListenAddr, SlaveArgs};
+use crate::native::slave::{ListenAddr, SlaveArgs, run as run_slave};
 
 /// The `agent_sandbox slave` program.
 #[derive(Debug, Parser)]
@@ -66,7 +66,7 @@ pub fn is_kernel_init(program: Option<&str>, process_id: i32) -> bool {
 /// Run the hidden unpack child before starting any threads.
 #[must_use]
 pub fn unpack_child(args: &[std::ffi::OsString]) -> Option<i32> {
-    use crate::native::slave::unpack::{run_unpack_child, UNPACK_CHILD_FLAG};
+    use crate::native::slave::unpack::{UNPACK_CHILD_FLAG, run_unpack_child};
 
     if args.get(1).and_then(|arg| arg.to_str()) != Some(UNPACK_CHILD_FLAG) {
         return None;
@@ -87,7 +87,7 @@ pub fn unpack_child(args: &[std::ffi::OsString]) -> Option<i32> {
 pub fn run_standalone() -> i32 {
     use clap::{CommandFactory as _, FromArgMatches as _};
 
-    let args: Vec<_> = std::env::args_os().take(4).collect();
+    let mut args: Vec<_> = std::env::args_os().collect();
     if is_kernel_init(
         args.first().and_then(|arg| arg.to_str()),
         crate::native::slave::sys::getpid(),
@@ -98,10 +98,14 @@ pub fn run_standalone() -> i32 {
         return code;
     }
 
+    // Older operators pass an explicit slave role to the guest executable.
+    if args.get(1).is_some_and(|argument| argument == "slave") {
+        args.remove(1);
+    }
     let matches = SlaveCli::command()
-        .name("agent-sandbox-slave")
-        .bin_name("agent-sandbox-slave")
-        .get_matches();
+        .name("ewe_sandbox_slave")
+        .bin_name("ewe_sandbox_slave")
+        .get_matches_from(args);
     run_process(SlaveCli::from_arg_matches(&matches).unwrap_or_else(|error| error.exit()))
 }
 

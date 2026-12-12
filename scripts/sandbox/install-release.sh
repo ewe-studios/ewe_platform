@@ -80,10 +80,12 @@ DEFAULT_DOWNLOAD_RETRIES = 3
 DEFAULT_VERIFY_SECONDS = 120.0
 DEFAULT_KEEP = 5
 
-LINUX_MEMBERS = {
+# Version 0.0.9 is the last published archive with a separate libkrun runner.
+# Keep its signed layout usable for rollback. Later tags use the two-executable layout.
+LEGACY_MAX_VERSION = (0, 0, 9)
+LEGACY_LINUX_MEMBERS = {
     "bin/ewe_sandbox": 0o755,
     "bin/agent-sandbox-krun": 0o755,
-    "lib/ewe-sandbox/libkrun.so.1": 0o644,
     "lib/ewe-sandbox/libkrunfw.so.5": 0o644,
     "LICENSE.firecracker": 0o644,
     "NOTICE.firecracker": 0o644,
@@ -91,6 +93,33 @@ LINUX_MEMBERS = {
     "LICENSE.vmm-sys-util": 0o644,
     "LICENSE.libkrun": 0o644,
     "COPYRIGHT.libkrunfw": 0o644,
+}
+LEGACY_MAC_MEMBERS = {
+    "bin/ewe_sandbox": 0o755,
+    "bin/agent-sandbox-krun": 0o755,
+    "lib/ewe-sandbox/libkrunfw.5.dylib": 0o644,
+    "LICENSE.libkrun": 0o644,
+    "LICENSE.libkrunfw-GPL-2.0-only": 0o644,
+    "LICENSE.libkrunfw-LGPL-2.1-only": 0o644,
+}
+LINUX_MEMBERS = {
+    "bin/ewe_sandbox": 0o755,
+    "lib/ewe-sandbox/libkrunfw.so.5": 0o644,
+    "lib/ewe-sandbox/runtime.toml": 0o644,
+    "LICENSE.libkrun": 0o644,
+    "COPYRIGHT.libkrunfw": 0o644,
+    "LICENSE.firecracker": 0o644,
+    "NOTICE.firecracker": 0o644,
+    "THIRD-PARTY.firecracker": 0o644,
+    "LICENSE.vmm-sys-util": 0o644,
+}
+MAC_MEMBERS = {
+    "bin/ewe_sandbox": 0o755,
+    "lib/ewe-sandbox/libkrunfw.5.dylib": 0o644,
+    "lib/ewe-sandbox/runtime.toml": 0o644,
+    "LICENSE.libkrun": 0o644,
+    "LICENSE.libkrunfw-GPL-2.0-only": 0o644,
+    "LICENSE.libkrunfw-LGPL-2.1-only": 0o644,
 }
 VERSIONED_DIRS = ("", "bin", "lib", "lib/ewe-sandbox", ".install")
 METADATA = ("install.json", "SHA256SUMS", ".install/operator-release.json",
@@ -571,30 +600,41 @@ def check_member(entry, directory):
     return relative
 
 
-def extract_versioned(tar, entries, directory, staged, limits):
-    prefix = directory + "/"
-    expected = {prefix + name for name in (*LINUX_MEMBERS, "SHA256SUMS")}
+def extract_versioned(tar, entries, directory, staged, target, limits, tag):
+    version = parse_version(tag)
+    if version is None:
+        fail("The release tag is not a supported version")
+    legacy = version <= LEGACY_MAX_VERSION
+    if target == "aarch64-apple-darwin":
+        required = LEGACY_MAC_MEMBERS if legacy else MAC_MEMBERS
+        shared = "lib/ewe-sandbox/libkrun.1.dylib"
+    elif target.endswith("-linux-gnu"):
+        required = LEGACY_LINUX_MEMBERS if legacy else LINUX_MEMBERS
+        shared = "lib/ewe-sandbox/libkrun.so.1"
+    else:
+        fail("This target does not support a versioned sandbox package")
     regular = []
     for entry in entries:
         if entry.isdir():
             check_member(entry, directory)
             continue
         if not entry.isreg():
-            fail(f"Unexpected member in the Linux sandbox package: {entry.name}")
+            fail(f"Unexpected member in the sandbox package: {entry.name}")
         relative = check_member(entry, directory)
         regular.append((relative, entry))
     names = [relative for relative, _ in regular]
-    if len(names) != len(set(names)) or set(names) != {*LINUX_MEMBERS, "SHA256SUMS"}:
-        fail("Unexpected member in the Linux sandbox package")
-    if {prefix + name for name in names} != expected:
-        fail("Unexpected member in the Linux sandbox package")
+    modes = dict(required)
+    if shared in names:
+        modes[shared] = 0o644
+    if len(names) != len(set(names)) or set(names) != {*modes, "SHA256SUMS"}:
+        fail("Unexpected member in the versioned sandbox package")
     for relative, entry in regular:
-        mode = LINUX_MEMBERS.get(relative, 0o644)
+        mode = modes.get(relative, 0o644)
         extract_regular(tar, entry, staged / relative, mode, limits.max_member_bytes)
-    checksums = parse_checksums(staged / "SHA256SUMS", LINUX_MEMBERS.keys(),
+    checksums = parse_checksums(staged / "SHA256SUMS", modes.keys(),
                                 limits.max_manifest_bytes)
     members = []
-    for name, mode in LINUX_MEMBERS.items():
+    for name, mode in modes.items():
         path = staged / name
         info = path.lstat()
         if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o777 != mode:
@@ -604,6 +644,21 @@ def extract_versioned(tar, entries, directory, staged, limits):
             fail(f"Sandbox package checksum mismatch for {name}")
         members.append({"name": name, "size": info.st_size,
                         "sha256": digest, "mode": mode})
+    if not legacy:
+        runtime_path = staged / "lib/ewe-sandbox/runtime.toml"
+        if runtime_path.stat().st_size > 128:
+            fail("Private libkrun runtime metadata is too large")
+        try:
+            runtime = runtime_path.read_text(encoding="ascii")
+        except (OSError, UnicodeDecodeError):
+            fail("Private libkrun runtime metadata is not valid ASCII")
+        match = re.fullmatch(
+            r'mode = "(static|shared)"\r?\nfirmware_abi = 5\r?\n', runtime)
+        if not match:
+            fail("Invalid private libkrun runtime metadata")
+        has_shared = shared in modes
+        if (match[1] == "shared") != has_shared:
+            fail("The runtime mode does not match its libkrun library inventory")
     return members
 
 
@@ -1057,12 +1112,11 @@ def install(args, limits, target, extension, protected):
             tar_entries = list(tar)
             versioned = any(
                 entry.name == f"{directory}/SHA256SUMS" for entry in tar_entries)
-            if versioned and not target.endswith("-linux-gnu"):
-                fail("A versioned sandbox package requires a Linux target")
             if versioned:
                 for relative in ("bin", "lib/ewe-sandbox", ".install"):
                     (stage / relative).mkdir(mode=0o755, parents=True)
-                members = extract_versioned(tar, tar_entries, directory, stage, limits)
+                members = extract_versioned(
+                    tar, tar_entries, directory, stage, target, limits, tag)
             else:
                 members = extract_single(tar, tar_entries, directory, stage,
                                          "agent_sandbox" + extension, target, limits)

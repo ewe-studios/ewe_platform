@@ -608,6 +608,16 @@ impl ArtifactStore {
         self
     }
 
+    /// Reuse the transport supplied for the signed runtime release.
+    #[cfg(all(
+        any(target_os = "linux", target_os = "macos"),
+        feature = "installer-runtime"
+    ))]
+    pub(super) fn with_release_client(mut self, client: DynNetClient) -> Self {
+        self.client = client;
+        self
+    }
+
     /// Serve release assets from a test address.
     #[cfg(feature = "testing")]
     #[must_use]

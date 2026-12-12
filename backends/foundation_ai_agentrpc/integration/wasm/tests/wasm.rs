@@ -24,6 +24,10 @@ fn signed_capabilities(auth_modes: &[&str]) -> pb::Capabilities {
     }
 }
 
+#[cfg(feature = "miniflare-turn")]
+#[path = "wasm/miniflare_turn.rs"]
+mod miniflare_turn;
+
 /// A payload with an access token for [`URL`].
 fn access_payload(capabilities: pb::Capabilities, fingerprint: &str) -> String {
     let key = SigningKey::from_seed([7u8; 32], Some("k1".to_string()));

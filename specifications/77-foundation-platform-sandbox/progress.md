@@ -1709,6 +1709,13 @@ The sweep removed a dead process directory and an old Firecracker directory with
 A live process, the record and enrollment directories, and a sibling driver directory survived.
 This verifies [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707).
 
+### #1707 Docker run-directory regression (2026-12-12)
+
+The focused test passed on master `626ddba82` on Dark Tower Linux.
+The test keeps a stale Docker-shaped directory with `slave.sock` and no `vmm.log`.
+It also keeps the directory and socket after the Firecracker sweep.
+The test passed with one case and 318 filtered cases.
+
 ### macOS Create fixture replay
 
 The hosted `cli,testing` profile at `8d2b06e2a` stopped reporting three Create results.
@@ -2035,3 +2042,14 @@ A second stop reads the completed gate and gets the report.
   report, because the manager task completes the gate.
 - All 10 `control::stop` tests pass.
 - Strict Clippy passes.
+
+### Stage the named host slave examples with the release
+
+The release workflow packages the existing Linux registration and creation guides.
+The archive contains both guide files and has a SHA-256 checksum file.
+The package task compares each archived guide with its source.
+The release inventory includes both the archive and its checksum.
+Public delivery still needs owner authorization for the release tag.
+
+Two independent archive builds on macOS produced identical files.
+The checksum check passed. The package task verified both archived guides.

@@ -753,6 +753,12 @@ async fn prepare_plan(
         }
 
         let config = KrunRunnerConfig {
+            firmware_path: private_firmware(ctx, &host).map_err(|reason| {
+                SandboxError::InvalidSpec {
+                    field: "libkrun firmware".to_string(),
+                    reason,
+                }
+            })?,
             libkrun_path: host.config.libkrun_path.clone(),
             kernel,
             vcpus: spec.vcpus,
@@ -781,23 +787,20 @@ async fn prepare_plan(
     .await;
 
     match prepared {
-        Ok((config, mounts)) => {
-            let env = runner_env(&config);
-            Ok(KrunPlan {
-                id: id.clone(),
-                run_dir,
-                boot_root,
-                runner,
-                config,
-                root_mode: spec.root_mode,
-                root,
-                mounts,
-                env,
-                limits: spec.limits.clone(),
-                started: None,
-                lock,
-            })
-        }
+        Ok((config, mounts)) => Ok(KrunPlan {
+            id: id.clone(),
+            run_dir,
+            boot_root,
+            runner,
+            config,
+            root_mode: spec.root_mode,
+            root,
+            mounts,
+            env: Vec::new(),
+            limits: spec.limits.clone(),
+            started: None,
+            lock,
+        }),
         Err(error) => {
             remove_run_dir_logged(&files, run_dir).await;
             Err(error)
@@ -813,24 +816,6 @@ fn lifeline_fd() -> Option<i32> {
     } else {
         None
     }
-}
-
-/// The loader environment of the runner, from the library directory.
-fn runner_env(config: &KrunRunnerConfig) -> Vec<(String, String)> {
-    let Some(library) = &config.libkrun_path else {
-        return Vec::new();
-    };
-    let Some(directory) = library.parent() else {
-        return Vec::new();
-    };
-    // The runner gets an empty environment, so this is the one entry. It lets
-    // the loader find `libkrun` and `libkrunfw` beside the given library.
-    let key = if cfg!(target_os = "macos") {
-        "DYLD_LIBRARY_PATH"
-    } else {
-        "LD_LIBRARY_PATH"
-    };
-    vec![(key.to_string(), directory.display().to_string())]
 }
 
 /// Resolves one configured program and checks that it exists.
@@ -1296,6 +1281,24 @@ async fn check_runner_signed(ctx: &Ctx, host: &SandboxHost, deadline: Instant) -
     }
 }
 
+fn private_firmware(ctx: &Ctx, host: &SandboxHost) -> Result<Option<PathBuf>, String> {
+    #[cfg(all(
+        feature = "control",
+        any(feature = "libkrun-runner", feature = "installer-runtime")
+    ))]
+    {
+        use crate::native::operator::package::{RuntimeLibrary, RuntimeLocation};
+        if let Some(runtime) = ctx.get::<RuntimeLibrary>() {
+            return Ok(Some(runtime.firmware.clone()));
+        }
+        if ctx.get::<RuntimeLocation>().is_some() && host.config.libkrun_path.is_none() {
+            return Err("private libkrun firmware is missing. Run ewe_sandbox install".to_string());
+        }
+    }
+    let _ = (ctx, host);
+    Ok(None)
+}
+
 /// Runs `agent_sandbox krun --probe` and reads its one JSON line.
 async fn probe_library(
     ctx: &Ctx,
@@ -1312,6 +1315,10 @@ async fn probe_library(
         args.push("--libkrun".to_string());
         args.push(library.display().to_string());
     }
+    if let Some(firmware) = private_firmware(ctx, host)? {
+        args.push("--firmware".to_string());
+        args.push(firmware.display().to_string());
+    }
     let capture = run_capture(ctx, host, "libkrun", runner.clone(), args, deadline).await?;
     if capture.code != Some(0) {
         return Err(format!(
@@ -1322,17 +1329,34 @@ async fn probe_library(
             String::from_utf8_lossy(&capture.output),
         ));
     }
-    String::from_utf8_lossy(&capture.output)
+    let probe = String::from_utf8_lossy(&capture.output)
         .lines()
         .find_map(|line| serde_json::from_str::<KrunProbe>(line.trim()).ok())
-        .map(|probe| (probe, capture.elapsed_ms))
         .ok_or_else(|| {
             format!(
                 "{} --probe printed no JSON line after {} ms",
                 runner.display(),
                 capture.elapsed_ms
             )
-        })
+        })?;
+    #[cfg(all(
+        feature = "control",
+        any(feature = "libkrun-runner", feature = "installer-runtime")
+    ))]
+    if let Some(runtime) = ctx.get::<crate::native::operator::package::RuntimeLibrary>() {
+        let expected = runtime.library.as_deref();
+        let matches = expected.map_or_else(
+            || probe.library == "statically linked libkrun",
+            |path| Path::new(&probe.library) == path,
+        );
+        if !matches {
+            return Err(format!(
+                "the private runner reports an unverified library path: {}",
+                probe.library
+            ));
+        }
+    }
+    Ok((probe, capture.elapsed_ms))
 }
 
 struct CapturedProbe {

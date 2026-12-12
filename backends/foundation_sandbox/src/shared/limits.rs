@@ -29,6 +29,12 @@ pub struct SandboxLimits {
     /// Interval between Cloudflare placement requests. The default matches container rollout polling.
     #[serde(with = "duration_millis", default = "default_placement_poll_interval")]
     pub cloudflare_placement_poll_interval: Duration,
+    /// Time to verify a published Worker route. The ten-second default matches the sandbox boot budget.
+    #[serde(with = "duration_millis", default = "default_route_timeout")]
+    pub cloudflare_route_timeout: Duration,
+    /// Interval between route checks. The default matches Cloudflare container rollout polling.
+    #[serde(with = "duration_millis", default = "default_placement_poll_interval")]
+    pub cloudflare_route_poll_interval: Duration,
     /// How many times a create starts a substrate again after an early exit or
     /// a start error.
     ///
@@ -191,6 +197,10 @@ fn default_placement_poll_interval() -> Duration {
     Duration::from_secs(2)
 }
 
+fn default_route_timeout() -> Duration {
+    Duration::from_secs(10)
+}
+
 /// The default number of personal Worker grant reconcile rounds.
 fn default_grant_attempts() -> usize {
     8
@@ -202,6 +212,8 @@ impl Default for SandboxLimits {
             boot_timeout: Duration::from_secs(10),
             cloudflare_placement_timeout: default_placement_timeout(),
             cloudflare_placement_poll_interval: default_placement_poll_interval(),
+            cloudflare_route_timeout: default_route_timeout(),
+            cloudflare_route_poll_interval: default_placement_poll_interval(),
             start_retry_attempts: default_start_retry_attempts(),
             start_retry_backoff: default_start_retry_backoff(),
             start_settle: default_start_settle(),
@@ -506,6 +518,14 @@ impl ImageLimits {
 /// [`HostConfig`](crate::shared::host::HostConfig)`::artifact_limits`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ArtifactLimits {
+    /// The most bytes in a private runtime checksum manifest.
+    /// The release installer uses the same one mebibyte limit.
+    #[serde(default = "default_runtime_manifest_limit")]
+    pub max_runtime_manifest_bytes: usize,
+    /// The most bytes in one page of the release index.
+    /// The release bootstrap uses the same sixteen mebibyte limit.
+    #[serde(default = "default_runtime_index_limit")]
+    pub max_runtime_index_bytes: usize,
     /// The largest body that one download writes.
     ///
     /// Default 1 GiB. The largest pinned artifact is the Firecracker kernel at
@@ -552,6 +572,14 @@ pub struct ArtifactLimits {
     pub progress_interval: Duration,
 }
 
+fn default_runtime_index_limit() -> usize {
+    16 * 1024 * 1024
+}
+
+fn default_runtime_manifest_limit() -> usize {
+    1024 * 1024
+}
+
 fn default_artifact_progress_interval() -> Duration {
     Duration::from_millis(250)
 }
@@ -559,6 +587,8 @@ fn default_artifact_progress_interval() -> Duration {
 impl Default for ArtifactLimits {
     fn default() -> Self {
         Self {
+            max_runtime_manifest_bytes: default_runtime_manifest_limit(),
+            max_runtime_index_bytes: default_runtime_index_limit(),
             max_download_bytes: 1024 * 1024 * 1024,
             max_unpacked_bytes: 4 * 1024 * 1024 * 1024,
             max_entries: 1_000_000,
@@ -576,6 +606,20 @@ impl ArtifactLimits {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Replaces [`Self::max_runtime_index_bytes`].
+    #[must_use]
+    pub fn with_max_runtime_index_bytes(mut self, value: usize) -> Self {
+        self.max_runtime_index_bytes = value;
+        self
+    }
+
+    /// Replaces [`Self::max_runtime_manifest_bytes`].
+    #[must_use]
+    pub fn with_max_runtime_manifest_bytes(mut self, value: usize) -> Self {
+        self.max_runtime_manifest_bytes = value;
+        self
     }
 
     /// Replaces [`Self::max_download_bytes`].
@@ -637,7 +681,9 @@ impl ArtifactLimits {
     /// Whether every time and every size limit is more than zero.
     #[must_use]
     pub fn all_positive(&self) -> bool {
-        self.max_download_bytes > 0
+        self.max_runtime_manifest_bytes > 0
+            && self.max_runtime_index_bytes > 0
+            && self.max_download_bytes > 0
             && self.max_unpacked_bytes > 0
             && self.max_entries > 0
             && self.max_error_message > 0
@@ -654,6 +700,18 @@ impl SandboxLimits {
     pub fn with_cloudflare_placement(mut self, timeout: Duration, poll_interval: Duration) -> Self {
         self.cloudflare_placement_timeout = timeout;
         self.cloudflare_placement_poll_interval = poll_interval;
+        self
+    }
+
+    /// Set the deadline and polling interval for a published Cloudflare Worker route.
+    #[must_use]
+    pub fn with_cloudflare_route_readiness(
+        mut self,
+        timeout: Duration,
+        poll_interval: Duration,
+    ) -> Self {
+        self.cloudflare_route_timeout = timeout;
+        self.cloudflare_route_poll_interval = poll_interval;
         self
     }
 
@@ -884,6 +942,8 @@ impl SandboxLimits {
         !self.boot_timeout.is_zero()
             && !self.cloudflare_placement_timeout.is_zero()
             && !self.cloudflare_placement_poll_interval.is_zero()
+            && !self.cloudflare_route_timeout.is_zero()
+            && !self.cloudflare_route_poll_interval.is_zero()
             && !self.shutdown_grace.is_zero()
             && !self.rpc_timeout.is_zero()
             && self.max_message_bytes > 0
