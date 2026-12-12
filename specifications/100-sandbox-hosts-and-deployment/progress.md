@@ -2115,7 +2115,7 @@ No blanket `allow(dead_code)` is added.
 The `cli` feature stays excluded because it has no command role.
 The `guest_upload` test helper now needs the `testing` feature, because only the serve tests call it (#2042).
 
-Checks on Dark Tower at `bb6299b35`, strict Clippy (`--all-targets --no-deps -D warnings`):
+Checks on Dark Tower at the merge commit, strict Clippy (`--all-targets --no-deps -D warnings`):
 
 | Profile | Result |
 | --- | --- |
@@ -2134,5 +2134,4 @@ The exact command `cargo clippy -p foundation_sandbox --no-default-features --fe
 Remaining gaps:
 
 - `cli` alone still does not compile, so the powerset keeps it excluded.
-- The unused `blocking` dependency stays in issue #2026 (low).
 - The powerset itself was not run locally. The pull request CI runs it.
