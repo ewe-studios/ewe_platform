@@ -1,6 +1,35 @@
 # Progress
 
-Updated 2026-12-12.
+Updated 2026-12-13.
+
+## Active unit
+
+[Story 03: Browse an image gallery](stories/03-browse-image-gallery/STORY.md).
+The owner approves the revised story, scenarios, documentation, and design.
+The scope approval is “Get it done, consider it approved”.
+The owner then authorizes the documentation commit and implementation.
+The story approval checker matches the scope quote to the owner’s message.
+
+The [feature](stories/03-browse-image-gallery/features/01-show-and-browse-the-gallery.md) records 43 scenarios.
+The [plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md) records the design and test approach.
+Use `examples/ui_gallery` for the `ui_gallery` package.
+The executable specification and per-host test mappings are pending.
+No Gallery lock record exists yet.
+
+### Start the executable specification
+
+1. Register `tests/acceptance/gallery/mod.rs` as the `gallery_spec` test target.
+2. Reuse the Hello and Greeting shared host setup. Give each host module its fixture and protocol driver.
+3. Keep one shared scenario suite. Give each scenario a fresh service, files, saved gallery state, and host session.
+4. Use the fixture context to resolve a unique image or gallery alias for each role. Reuse each alias across steps.
+5. Collect named image, thumbnail, control, message, and transition evidence through the real host.
+6. Use controlled time and each fixture’s own Server and Local data to check retries, sync, and message dismissal.
+7. Register and run each approved scenario before implementing its behavior.
+8. Review the executable specification, map the tests, and lock the approved files after their commit.
+
+The Greeting form shows how to use `ContextualAlias` in shared steps.
+Its fixture gives each scenario its own context, driver, and cleanup.
+Use acceptance results for visible outcomes. Check file metadata, cache bounds, and scheduling rules at their own boundaries.
 
 ## Native route integration
 
@@ -18,10 +47,6 @@ cargo test --locked -p foundation_ui_native --features test-infrastructure --tes
 cargo test --locked -p foundation_ui_native --test integration
 ```
 
-## Active unit
-
-[Story 02: Submit a greeting](stories/02-submit-greeting/greeting-test-plan.md). The owner approves the plan and its design.
-
 ## Greeting module checks
 
 The `greeting_spec` target starts in `tests/acceptance/greeting/mod.rs`.
@@ -36,8 +61,8 @@ Chromium passes all four browser cases.
 The Linux test harness lists only four desktop cases when both host features are active.
 The logs use the prefix `.artefacts/greeting/module-layout-` in the greeting worktree.
 The captures are in `.artefacts/greeting/module-captures/`.
-The complete workbench document check finds five old runtime links.
-[Issue 2103](https://github.com/ewe-studios/ewe_platform/issues/2103) tracks the repair.
+The complete workbench document check passes after commit `697a7122e` repairs five browser runtime links.
+[Issue 2103](https://github.com/ewe-studios/ewe_platform/issues/2103) tracks the repair until the pull request merges.
 
 ### Greeting fixture names
 

@@ -4,6 +4,7 @@
 
 | ID | Topic | Unit | Date |
 | --- | --- | --- | --- |
+| 57 | Keep Gallery selection separate from source order | Story 03 | 2026-12-13 |
 | 53 | Live mounts can be inside view placement operations | Native integration | 2026-12-12 |
 | 50 | Wait for visible text to paint in Sway captures | Story 01 | 2026-12-12 |
 | 48 | Cargo supplies the selected GPUI source to the Apple build | GPUI migration | 2026-12-12 |
@@ -788,3 +789,14 @@ The Swift package copies that directory into the test bundle.
 The binding task continues to check the complete generated `Fixtures` directory.
 
 [Native binding sync failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48989854632/job/150681654377) · [Fixture ownership issue](https://github.com/ewe-studios/ewe_platform/issues/2126)
+
+## 57. Keep Gallery selection separate from source order
+
+A Server refresh can move an image within the combined list.
+The gallery restores the same image when it is still available.
+If the image is gone, the gallery uses the former position when available. Otherwise, it uses the first image.
+A refresh replaces the Server group and preserves the Local group.
+Check a Server insertion ahead of a selected Local image to see if the large image and thumbnail remain in sync.
+
+The story originally covered browsing from a fixed list. The revised feature also covers source order, recovery, and import.
+Keep the design in its feature plan. Use visible outcomes in the story and scenarios.

@@ -1,93 +1,738 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Image gallery design</title>
+  <title>Gallery</title>
   <style>
-    :root { font-family: system-ui, sans-serif; color: #352347; background: #f1eaf0; }
-    * { box-sizing: border-box; }
-    body { margin: 0; padding: 24px; }
-    main { display: grid; grid-template-columns: 2fr minmax(290px, 1fr); gap: 20px; }
-    figure { min-inline-size: 0; margin: 0; }
-    figcaption { margin-block-end: 10px; font-size: 14px; font-weight: 650; }
-
-    .screen {
-      display: grid;
-      place-items: center;
-      min-block-size: 435px;
-      padding: 14px;
-      border: 1px solid #ddd1df;
-      border-radius: 15px;
-      background: #faf6f9;
+    :root {
+      color-scheme: light;
+      font-family: system-ui, sans-serif;
+      --canvas: #f5f1f4;
+      --chrome: #fbf8fa;
+      --ink: #30243d;
+      --quiet: #65576f;
+      --line: #dfd5df;
+      --control: #ede4ef;
+      --control-hover: #e4d7e9;
+      --surface: #ece4ec;
+      --panel: #fffafd;
+      --accent: #764aa3;
+      --ring: #8b58b7;
+      --ring-off: #716178;
+      --ring-shadow: rgb(120 70 168 / 28%);
+      --moon: #704990;
+      --badge: rgb(247 241 248 / 84%);
+      --badge-ink: #31263b;
+      --shadow: 0 12px 30px rgb(53 35 54 / 12%);
+      --ease: cubic-bezier(.22, 1, .36, 1);
     }
 
-    .gallery { display: grid; gap: 14px; inline-size: min(100%, 560px); }
-    .row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
-    .stage { display: flex; flex-wrap: nowrap; aspect-ratio: 3 / 2; overflow: hidden; border-radius: 14px; }
-    .stage img { flex: 0 0 100%; inline-size: 100%; object-fit: cover; }
-    .sliding img { translate: -44% 0; }
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --canvas: #1b1720;
+      --chrome: #231e29;
+      --ink: #f1e9f2;
+      --quiet: #bdb0c5;
+      --line: #3d3345;
+      --control: #362b40;
+      --control-hover: #493754;
+      --surface: #28202f;
+      --panel: #312639;
+      --accent: #d9b5f5;
+      --ring: #ce9bf3;
+      --ring-off: #93839f;
+      --ring-shadow: rgb(199 140 248 / 32%);
+      --moon: #d7b4ef;
+      --badge: rgb(26 19 31 / 76%);
+      --badge-ink: #fff5ff;
+      --shadow: 0 12px 30px rgb(12 7 19 / 40%);
+    }
 
-    button { border: 0; cursor: pointer; }
-    .arrow {
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--canvas); color: var(--ink); }
+    ::selection { background: var(--accent); color: var(--canvas); }
+
+    button {
+      color: inherit;
+      font: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    button:disabled { cursor: default; }
+    .icon-library { position: absolute; inline-size: 0; block-size: 0; }
+    .icon { inline-size: 20px; block-size: 20px; display: block; flex: none; }
+
+    .app { display: grid; grid-template-rows: auto 1fr; min-block-size: 100svh; }
+    .chrome { background: var(--chrome); border-block-end: 1px solid var(--line); z-index: 2; }
+    .toolbar {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      inline-size: min(100% - 64px, 1280px);
+      min-block-size: 66px;
+      margin-inline: auto;
+    }
+
+    .toolbar-start, .toolbar-end, .gallery-name, .file-toggle {
+      display: flex;
+      align-items: center;
+    }
+
+    .toolbar-start { gap: 18px; }
+    .gallery-name { gap: 9px; margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.025em; }
+    .gallery-name .icon { color: var(--accent); }
+    .file { position: relative; }
+    .file::before { content: ""; position: absolute; inset: 11px auto 11px -9px; inline-size: 1px; background: var(--line); }
+    .file-toggle {
+      gap: 7px;
+      min-block-size: 44px;
+      padding-inline: 10px;
+      border: 0;
+      border-radius: 8px;
+      background: transparent;
+      font-size: 14px;
+      font-weight: 580;
+    }
+
+    .file-toggle .icon { inline-size: 12px; block-size: 12px; color: var(--quiet); }
+    .file-toggle:hover, .file-toggle[aria-expanded="true"] { background: var(--control); }
+    .file-menu {
+      position: absolute;
+      inset: calc(100% + 9px) auto auto 0;
+      z-index: 1;
+      display: grid;
+      gap: 2px;
+      inline-size: max-content;
+      min-inline-size: 190px;
+      padding: 6px;
+      border-radius: 12px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+    }
+
+    .menu-action {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-block-size: 44px;
+      padding: 8px 12px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      text-align: start;
+      font-size: 14px;
+    }
+
+    .menu-action .icon { inline-size: 17px; block-size: 17px; color: var(--accent); }
+    .menu-action:hover, .menu-action:focus-visible { background: var(--control); }
+
+    .toolbar-end { gap: 4px; }
+    .toolbar-button, .arrow {
       display: grid;
       place-items: center;
-      inline-size: 36px;
-      block-size: 36px;
+      inline-size: 44px;
+      block-size: 44px;
+      padding: 0;
+      border: 0;
+      background: var(--control);
+    }
+
+    .toolbar-button { border-radius: 11px; }
+    .toolbar-button:hover, .arrow:not(:disabled):hover { background: var(--control-hover); }
+    .toolbar-button:active, .arrow:not(:disabled):active { scale: .96; }
+    .sync-disc {
+      inline-size: 19px;
+      block-size: 19px;
+      border: 5px solid var(--ring);
       border-radius: 50%;
-      color: #352347;
-      background: #e8dcfb;
-      font: 600 20px/1 system-ui, sans-serif;
+      filter: drop-shadow(0 1px 2px var(--ring-shadow));
     }
 
-    .thumbnails { display: flex; justify-content: center; gap: 8px; }
-    .thumbnail { padding: 0; overflow: hidden; border-radius: 7px; background: transparent; }
-    .thumbnail img { display: block; inline-size: 66px; aspect-ratio: 3 / 2; object-fit: cover; opacity: 0.54; }
-    .thumbnail[aria-current="true"] { outline: 2px solid #5c4179; outline-offset: 2px; }
+    .sync[data-sync="syncing"] .sync-disc { animation: pulse-ring 1s ease-in-out infinite; }
+    .sync[data-sync="offline"] .sync-disc { border-color: var(--ring-off); filter: none; }
+    @keyframes pulse-ring { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
 
-    @media (max-width: 760px) {
-      body { padding: 16px; }
-      main { grid-template-columns: 1fr; }
-      .screen { min-block-size: 270px; }
+    .crescent { inline-size: 22px; block-size: 22px; color: var(--moon); }
+
+    .viewport {
+      display: grid;
+      place-items: center;
+      padding-block: 30px 42px;
+    }
+
+    .gallery {
+      inline-size: min(960px, calc(100% - 168px), max(560px, calc((100svh - 245px) * 1.5)));
+    }
+
+    .photo-row { position: relative; }
+    .stage {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      aspect-ratio: 3 / 2;
+      border-radius: 15px;
+      background: var(--surface);
+    }
+
+    .slide { position: absolute; inset: 0; overflow: hidden; }
+    .photo { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
+    .detail-crop { transform: scale(1.45); transform-origin: 16% 29%; }
+
+    .source-tag {
+      position: absolute;
+      inset: auto 13px 13px auto;
+      display: grid;
+      place-items: center;
+      inline-size: 35px;
+      block-size: 30px;
+      border-radius: 8px;
+      color: var(--badge-ink);
+      background: var(--badge);
+      box-shadow: 0 2px 6px rgb(16 10 22 / 15%);
+    }
+
+    .source-tag .icon { inline-size: 17px; block-size: 17px; }
+
+    .arrow {
+      position: absolute;
+      inset-block-start: 50%;
+      z-index: 1;
+      translate: 0 -50%;
+      border-radius: 50%;
+    }
+
+    .arrow.previous { inset-inline-end: calc(100% + 15px); }
+    .arrow.next { inset-inline-start: calc(100% + 15px); }
+    .arrow:disabled { opacity: .34; }
+    .arrow .icon { inline-size: 22px; block-size: 22px; }
+
+    .photo-info {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      padding-block: 14px 12px;
+      border-block-end: 1px solid var(--line);
+    }
+
+    .photo-title { margin: 0; font-size: clamp(19px, 2.4vw, 26px); font-weight: 650; letter-spacing: -.035em; overflow-wrap: anywhere; }
+    .photo-count { margin: 0; color: var(--quiet); white-space: nowrap; font-size: 13px; font-variant-numeric: tabular-nums; }
+
+    .thumbnails {
+      display: flex;
+      gap: 10px;
+      inline-size: max-content;
+      max-inline-size: 100%;
+      margin-inline: auto;
+      padding: 14px 5px 5px;
+      overflow-x: auto;
+      scrollbar-width: thin;
+      scrollbar-color: var(--line) transparent;
+    }
+
+    .thumbnail {
+      position: relative;
+      flex: none;
+      inline-size: clamp(66px, 9vw, 100px);
+      aspect-ratio: 3 / 2;
+      overflow: hidden;
+      padding: 0;
+      border: 0;
+      border-radius: 8px;
+      background: var(--surface);
+    }
+
+    .thumbnail img { opacity: .53; }
+    .thumbnail:hover img, .thumbnail[aria-current="true"] img { opacity: 1; }
+    .thumbnail[aria-current="true"] { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .thumbnail:focus-visible { outline: 2px dashed var(--accent); outline-offset: 3px; }
+    .thumbnail .source-tag { inset: auto 3px 3px auto; inline-size: 18px; block-size: 16px; border-radius: 4px; box-shadow: none; }
+    .thumbnail .source-tag .icon { inline-size: 11px; block-size: 11px; }
+
+    .empty {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-content: center;
+      justify-items: center;
+      gap: 15px;
+      padding: 26px;
+      text-align: center;
+    }
+
+    .empty > .icon { inline-size: 34px; block-size: 34px; color: var(--accent); }
+    .empty p { margin: 0; color: var(--quiet); text-wrap: balance; }
+    .load {
+      padding: 0 0 2px;
+      min-block-size: 44px;
+      border: 0;
+      background: none;
+      color: var(--ink);
+      font-weight: 650;
+      text-decoration: underline;
+      text-decoration-color: var(--accent);
+      text-underline-offset: 3px;
+    }
+
+    .toast {
+      position: absolute;
+      inset: calc(100% + 12px) 0 auto auto;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      max-inline-size: min(340px, calc(100vw - 32px));
+      min-block-size: 44px;
+      padding: 9px 11px;
+      border: 0;
+      border-radius: 11px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      text-align: start;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .toast > .icon { inline-size: 17px; block-size: 17px; color: var(--accent); }
+    .toast .close { inline-size: 13px; block-size: 13px; margin-inline-start: 4px; color: var(--quiet); }
+    .sr-only {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    @media (max-width: 680px) {
+      .toolbar { inline-size: calc(100% - 32px); min-block-size: 60px; }
+      .toolbar-start { gap: 12px; }
+      .gallery-name { font-size: 17px; }
+      .file::before { inset-inline-start: -6px; }
+      .viewport { padding-block: 22px 44px; }
+      .gallery { inline-size: calc(100% - 32px); max-inline-size: 540px; }
+      .stage { border-radius: 13px; }
+      .arrow, .arrow:not(:disabled):hover { color: #fff8ff; background: rgb(28 19 35 / 80%); }
+      .arrow.previous { inset-inline: 8px auto; }
+      .arrow.next { inset-inline: auto 8px; }
+      .arrow:disabled {
+        opacity: 1;
+        color: rgb(255 248 255 / 74%);
+        background: rgb(28 19 35 / 64%);
+      }
+      .source-tag { inset: auto 9px 9px auto; }
+      .thumbnails { gap: 9px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .sync[data-sync="syncing"] .sync-disc { animation: none; border-style: dotted; }
     }
   </style>
 </head>
 <body>
-  <main>
-    <figure>
-      <figcaption>Gallery at an interior image</figcaption>
-      <div class="screen">
-        <div class="gallery">
-          <div class="row">
-            <button class="arrow" type="button" aria-label="Previous image">←</button>
-            <div class="stage"><img src="dunes.jpg" alt="Desert dunes"></div>
-            <button class="arrow" type="button" aria-label="Next image">→</button>
-          </div>
-          <div class="thumbnails">
-            <button class="thumbnail" type="button" aria-label="Show Atlantic coast"><img src="coast.jpg" alt=""></button>
-            <button class="thumbnail" type="button" aria-label="Show desert dunes" aria-current="true"><img src="dunes.jpg" alt=""></button>
-            <button class="thumbnail" type="button" aria-label="Show forest creek"><img src="forest.jpg" alt=""></button>
+  <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="image-icon" viewBox="0 0 24 24">
+      <g fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+        <rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/>
+        <path d="m4 16 5-5 3.5 3.5 2.5-2.5 5 5"/><circle cx="15.5" cy="8.6" r=".8"/>
+      </g>
+    </symbol>
+    <symbol id="cloud-icon" viewBox="0 0 24 24">
+      <path d="M6.6 17.5a4 4 0 0 1-.6-7.9 6 6 0 0 1 11.5 1.1 3.5 3.5 0 0 1-.2 6.9Z"
+        fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="folder-icon" viewBox="0 0 24 24">
+      <path d="M3.5 8a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"
+        fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="down-icon" viewBox="0 0 24 24">
+      <path d="m5 9 7 7 7-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="left-icon" viewBox="0 0 24 24">
+      <path d="M20 12H5m6-6-6 6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="right-icon" viewBox="0 0 24 24">
+      <path d="M4 12h15m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
+    <symbol id="close-icon" viewBox="0 0 24 24">
+      <path d="m6 6 12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
+    </symbol>
+    <symbol id="offline-icon" viewBox="0 0 24 24">
+      <path d="M3.5 12a4 4 0 0 0 3.1 5.5h8m3.7-.3a3.5 3.5 0 0 0-.8-6.5 6 6 0 0 0-9.1-4.2M4 4l16 16"
+        fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+    </symbol>
+  </svg>
+
+  <div class="app">
+    <header class="chrome">
+      <div class="toolbar">
+        <div class="toolbar-start">
+          <h1 class="gallery-name"><svg class="icon" aria-hidden="true"><use href="#image-icon"/></svg>Gallery</h1>
+          <div class="file">
+            <button class="file-toggle" id="file" type="button" aria-expanded="false" aria-controls="file-menu" aria-haspopup="menu">
+              File <svg class="icon" aria-hidden="true"><use href="#down-icon"/></svg>
+            </button>
+            <div class="file-menu" id="file-menu" role="menu" aria-label="File" hidden>
+              <button class="menu-action" type="button" role="menuitem" tabindex="-1" id="add-images">
+                <svg class="icon" aria-hidden="true"><use href="#image-icon"/></svg>Add Images…
+              </button>
+              <button class="menu-action" type="button" role="menuitem" tabindex="-1" id="add-folder">
+                <svg class="icon" aria-hidden="true"><use href="#folder-icon"/></svg>Add Folder…
+              </button>
+            </div>
           </div>
         </div>
-      </div>
-    </figure>
-    <figure>
-      <figcaption>Next image during the slide</figcaption>
-      <div class="screen">
-        <div class="gallery">
-          <div class="row">
-            <button class="arrow" type="button" aria-label="Previous image">←</button>
-            <div class="stage sliding"><img src="dunes.jpg" alt="Desert dunes"><img src="forest.jpg" alt="Forest creek"></div>
-            <button class="arrow" type="button" aria-label="Next image">→</button>
-          </div>
-          <div class="thumbnails">
-            <button class="thumbnail" type="button" aria-label="Show Atlantic coast"><img src="coast.jpg" alt=""></button>
-            <button class="thumbnail" type="button" aria-label="Show desert dunes"><img src="dunes.jpg" alt=""></button>
-            <button class="thumbnail" type="button" aria-label="Show forest creek" aria-current="true"><img src="forest.jpg" alt=""></button>
-          </div>
+        <div class="toolbar-end">
+          <button class="toolbar-button sync" id="sync" type="button" data-sync="synced" aria-label="Synced. Sync now" title="Synced. Sync now">
+            <span class="sync-disc" aria-hidden="true"></span>
+          </button>
+          <button class="toolbar-button" id="theme" type="button" aria-label="Dark theme" aria-pressed="false" title="Dark theme">
+            <svg class="crescent" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="currentColor" d="M20.8 14.2A8.7 8.7 0 0 1 9.8 3.2a9 9 0 1 0 11 11Z"/>
+              <path d="M9.8 3.35a8.65 8.65 0 0 0 10.8 10.9" fill="none" stroke="#fff" stroke-width=".8" stroke-linecap="round"/>
+            </svg>
+          </button>
         </div>
+        <button class="toast" id="toast" type="button" hidden>
+          <svg class="icon" aria-hidden="true"><use id="toast-icon" href="#cloud-icon"/></svg>
+          <span id="toast-message"></span>
+          <svg class="icon close" aria-hidden="true"><use href="#close-icon"/></svg>
+        </button>
+        <span class="sr-only" id="announcement" role="status"></span>
       </div>
-    </figure>
-  </main>
+    </header>
+
+    <main class="viewport">
+      <section class="gallery" aria-label="Image gallery">
+        <div class="photo-row">
+          <div class="stage" id="stage">
+            <div class="empty" id="empty" hidden>
+              <svg class="icon" aria-hidden="true"><use href="#image-icon"/></svg>
+              <p>No images available, <button class="load" id="load" type="button">load them</button></p>
+            </div>
+          </div>
+          <button class="arrow previous" id="previous" type="button" aria-label="Previous image">
+            <svg class="icon" aria-hidden="true"><use href="#left-icon"/></svg>
+          </button>
+          <button class="arrow next" id="next" type="button" aria-label="Next image">
+            <svg class="icon" aria-hidden="true"><use href="#right-icon"/></svg>
+          </button>
+        </div>
+        <div class="photo-info" id="photo-info">
+          <h2 class="photo-title" id="photo-title" aria-live="polite"></h2>
+          <p class="photo-count" id="photo-count"></p>
+        </div>
+        <div class="thumbnails" id="thumbnails" role="group" aria-label="Image thumbnails"></div>
+      </section>
+    </main>
+  </div>
+
+  <input id="file-picker" type="file" accept="image/*" multiple hidden>
+  <input id="folder-picker" type="file" webkitdirectory hidden>
+
+  <script>
+    const query = new URLSearchParams(location.search);
+    const savedTheme = readTheme();
+    const requestedTheme = query.get("theme") ?? savedTheme;
+    const startup = query.get("state");
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    const folderDepthLimit = 15;
+    const view = Object.fromEntries([
+      "announcement", "empty", "stage", "photo-info", "photo-title", "photo-count", "thumbnails",
+      "previous", "next", "theme", "sync", "toast", "toast-icon", "toast-message",
+      "file", "file-menu", "add-images", "add-folder", "file-picker", "folder-picker", "load",
+    ].map((id) => [id, document.getElementById(id)]));
+
+    const stock = [
+      { id: "coast", name: "Atlantic coast", src: "coast.jpg", origin: "server" },
+      { id: "dunes", name: "Desert dunes", src: "dunes.jpg", origin: "server" },
+      { id: "forest", name: "Forest creek", src: "forest.jpg", origin: "local" },
+    ];
+    const serverAddition = {
+      id: "headland", name: "Rocky headland", src: "coast.jpg", origin: "server", detail: true,
+    };
+
+    let images = startup === "empty" ? [] : [...stock];
+    let current = images.some(({ id }) => id === query.get("image")) ? query.get("image") : images[1]?.id;
+    let displayed;
+    let toastTimer;
+
+    function readTheme() {
+      try { return localStorage.getItem("gallery-preview-theme"); }
+      catch { return null; }
+    }
+
+    function setTheme(theme, remember) {
+      const dark = theme === "dark";
+      document.documentElement.dataset.theme = dark ? "dark" : "light";
+      view.theme.setAttribute("aria-pressed", String(dark));
+      view.theme.title = dark ? "Use light theme" : "Use dark theme";
+      if (remember) {
+        try { localStorage.setItem("gallery-preview-theme", theme); }
+        catch { /* The preview also runs without browser storage. */ }
+      }
+    }
+
+    function makeImage(entry, decorative) {
+      const element = document.createElement("img");
+      element.className = entry.detail ? "photo detail-crop" : "photo";
+      element.alt = decorative ? "" : entry.name;
+      element.src = entry.src;
+      element.draggable = false;
+      return element;
+    }
+
+    function makeBadge(origin, decorative) {
+      const badge = document.createElement("span");
+      badge.className = "source-tag";
+      if (decorative) {
+        badge.setAttribute("aria-hidden", "true");
+      } else {
+        badge.setAttribute("role", "img");
+        badge.setAttribute("aria-label", origin === "server" ? "Server image" : "Local image");
+      }
+      badge.title = origin === "server" ? "Server image" : "Local image";
+      badge.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#' +
+        (origin === "server" ? "cloud" : "folder") + '-icon"/></svg>';
+      return badge;
+    }
+
+    function makeSlide(entry) {
+      const slide = document.createElement("div");
+      slide.className = "slide";
+      slide.dataset.image = entry.id;
+      slide.append(makeImage(entry, false), makeBadge(entry.origin, false));
+      return slide;
+    }
+
+    function renderImage(entry, direction) {
+      const previous = displayed;
+      view.stage.querySelectorAll(".slide").forEach((slide) => {
+        slide.getAnimations().forEach((animation) => animation.cancel());
+        if (slide === previous && entry) return;
+        slide.remove();
+      });
+      displayed = entry ? makeSlide(entry) : undefined;
+      if (!displayed) return;
+      view.stage.append(displayed);
+      if (!previous || !direction || reducedMotion.matches) {
+        previous?.remove();
+        return;
+      }
+
+      previous.setAttribute("aria-hidden", "true");
+      const offsets = { duration: 380, easing: "cubic-bezier(.22, 1, .36, 1)", fill: "both" };
+      const outgoing = previous.animate(
+        [{ transform: "translateX(0)" }, { transform: `translateX(${-100 * direction}%)` }],
+        offsets,
+      );
+      const incoming = displayed.animate(
+        [{ transform: `translateX(${100 * direction}%)` }, { transform: "translateX(0)" }],
+        offsets,
+      );
+      incoming.finished.then(() => {
+        previous.remove();
+        outgoing.cancel();
+        incoming.cancel();
+      }).catch(() => {});
+    }
+
+    function buildThumbnails() {
+      view.thumbnails.replaceChildren(...images.map((entry) => {
+        const button = document.createElement("button");
+        button.className = "thumbnail";
+        button.type = "button";
+        button.dataset.image = entry.id;
+        button.setAttribute("aria-label", `Show ${entry.name}`);
+        button.append(makeImage(entry, true), makeBadge(entry.origin, true));
+        button.addEventListener("click", () => select(entry.id));
+        return button;
+      }));
+    }
+
+    function updateSelection(direction = 0) {
+      const index = images.findIndex(({ id }) => id === current);
+      const entry = images[index];
+      view.empty.hidden = Boolean(entry);
+      view["photo-info"].hidden = !entry;
+      view.thumbnails.hidden = !entry;
+      view.previous.disabled = index <= 0;
+      view.next.disabled = index < 0 || index === images.length - 1;
+      view["photo-title"].textContent = entry?.name ?? "";
+      view["photo-count"].textContent = entry ? `${index + 1} of ${images.length}` : "";
+      for (const thumbnail of view.thumbnails.children) {
+        if (thumbnail.dataset.image === current) {
+          thumbnail.setAttribute("aria-current", "true");
+          const strip = view.thumbnails.getBoundingClientRect();
+          const item = thumbnail.getBoundingClientRect();
+          const clipped = item.left < strip.left || item.right > strip.right;
+          if (clipped) view.thumbnails.scrollLeft += item.left - strip.left - 5;
+        } else {
+          thumbnail.removeAttribute("aria-current");
+        }
+      }
+      if (displayed?.dataset.image !== current) renderImage(entry, direction);
+    }
+
+    function select(id) {
+      if (id === current) return;
+      const oldPosition = images.findIndex((entry) => entry.id === current);
+      const position = images.findIndex((entry) => entry.id === id);
+      if (position < 0) return;
+      current = id;
+      updateSelection(Math.sign(position - oldPosition));
+    }
+
+    function step(offset) {
+      const index = images.findIndex(({ id }) => id === current);
+      const destination = images[index + offset];
+      if (index >= 0 && destination) select(destination.id);
+    }
+
+    function dismissToast() {
+      clearTimeout(toastTimer);
+      view.toast.hidden = true;
+    }
+
+    function showToast(message, icon) {
+      clearTimeout(toastTimer);
+      view["toast-message"].textContent = message;
+      view["toast-icon"].setAttribute("href", `#${icon}-icon`);
+      view.toast.setAttribute("aria-label", `${message}. Dismiss notification`);
+      view.announcement.textContent = message;
+      view.toast.hidden = false;
+      toastTimer = setTimeout(dismissToast, 2600);
+    }
+
+    const syncLabels = {
+      synced: "Synced. Sync now",
+      syncing: "Syncing with server",
+      offline: "Offline. Retry sync",
+    };
+
+    function setSync(state) {
+      view.sync.dataset.sync = state;
+      view.sync.title = syncLabels[state];
+      view.sync.setAttribute("aria-label", syncLabels[state]);
+      view.sync.setAttribute("aria-busy", String(state === "syncing"));
+    }
+
+    function addServerImage() {
+      if (images.some(({ id }) => id === serverAddition.id)) return;
+      const firstLocal = images.findIndex(({ origin }) => origin === "local");
+      images.splice(firstLocal < 0 ? images.length : firstLocal, 0, serverAddition);
+      current ??= serverAddition.id;
+      buildThumbnails();
+      updateSelection();
+      showToast("1 new image added", "cloud");
+    }
+
+    function retrySync() {
+      if (view.sync.dataset.sync === "syncing") return;
+      dismissToast();
+      setSync("syncing");
+      setTimeout(() => {
+        setSync("synced");
+        addServerImage();
+      }, 1200);
+    }
+
+    function setMenu(open, focusItem = false) {
+      view["file-menu"].hidden = !open;
+      view.file.setAttribute("aria-expanded", String(open));
+      if (open && focusItem) view["add-images"].focus();
+    }
+
+    function attachPicker(action, picker) {
+      action.addEventListener("click", () => {
+        setMenu(false);
+        view.file.focus();
+        picker.click();
+      });
+      picker.addEventListener("change", () => {
+        const known = new Set(images.map(({ id }) => id));
+        const additions = [...picker.files].flatMap((file) => {
+          const path = file.webkitRelativePath || file.name;
+          const parts = path.split("/");
+          const folderDepth = parts.length - 2;
+          const hidden = parts.some((part) => part.startsWith("."));
+          const id = `local:${path}:${file.size}:${file.lastModified}`;
+          if (!file.type.startsWith("image/") || hidden || folderDepth > folderDepthLimit || known.has(id)) return [];
+          known.add(id);
+          return [{ id, name: file.name.replace(/\.[^.]+$/, ""), src: URL.createObjectURL(file), origin: "local" }];
+        });
+        images.push(...additions);
+        if (additions.length) {
+          current ??= additions[0].id;
+          buildThumbnails();
+          updateSelection();
+          const count = additions.length;
+          showToast(count === 1 ? "1 image added" : `${count} images added`, "folder");
+        }
+        picker.value = "";
+      });
+    }
+
+    view.previous.addEventListener("click", () => step(-1));
+    view.next.addEventListener("click", () => step(1));
+    view.theme.addEventListener("click", () => {
+      setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark", true);
+    });
+    view.sync.addEventListener("click", retrySync);
+    view.toast.addEventListener("click", dismissToast);
+    view.file.addEventListener("click", () => setMenu(view["file-menu"].hidden, true));
+    view.file.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowDown") return;
+      event.preventDefault();
+      setMenu(true, true);
+    });
+    view["file-menu"].addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        (document.activeElement === view["add-images"] ? view["add-folder"] : view["add-images"]).focus();
+      }
+    });
+    view["file-menu"].addEventListener("focusout", (event) => {
+      if (!view["file-menu"].contains(event.relatedTarget)) setMenu(false);
+    });
+    view.load.addEventListener("click", () => setMenu(true, true));
+    attachPicker(view["add-images"], view["file-picker"]);
+    attachPicker(view["add-folder"], view["folder-picker"]);
+    document.addEventListener("pointerdown", (event) => {
+      if (!event.target.closest(".file")) setMenu(false);
+    });
+    document.addEventListener("keydown", (event) => {
+      if (!view["file-menu"].hidden) {
+        if (event.key === "Escape") {
+          event.preventDefault();
+          setMenu(false);
+          view.file.focus();
+        }
+        return;
+      }
+      if (event.key === "Escape" && !view.toast.hidden) dismissToast();
+      const direction = event.key === "ArrowLeft" ? -1 : event.key === "ArrowRight" ? 1 : 0;
+      if (direction && !event.altKey && !event.ctrlKey && !event.metaKey) {
+        event.preventDefault();
+        step(direction);
+      }
+    });
+
+    setTheme(requestedTheme === "dark" ? "dark" : "light", false);
+    buildThumbnails();
+    updateSelection();
+    if (startup === "offline") {
+      setSync("offline");
+      showToast("unable to sync with server, retry later", "offline");
+    } else if (startup === "syncing") {
+      retrySync();
+    } else if (startup === "new") {
+      addServerImage();
+    }
+  </script>
 </body>
 </html>

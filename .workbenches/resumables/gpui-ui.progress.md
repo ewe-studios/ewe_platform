@@ -50,7 +50,7 @@ These names identify workbench ownership. The issue tables record GitHub state s
 | --- | --- | --- |
 | Coordinator | `.worktrees/consolidated-ui`, old consolidated branch at `4c814e1f3` with local drafts | Own follow-up review, push coordination, Gallery decisions, and the desktop input isolation draft. Verified #2109 and #2110 closures. |
 | finish_sol | `.worktrees/hello-test-extraction`, `feature/gpui-ui-followup` | Own the hosted audit and mobile acceptance. Review closure evidence for #2093. Triage #2101, #2106, and #2112. |
-| kit_study | `.worktrees/gpui-renderer`, detached checkout at `b05625f84` | Own workbench links #2103 and Gallery and GPUI Kit research. Verified the media route fix for #2114. Triage #2117 after active work. |
+| kit_study | `.worktrees/gpui-renderer`, detached checkout at `b05625f84` | Own Gallery and GPUI Kit research. Verified the media route fix for #2114. Triage #2117 after active work. |
 | handoff | `.worktrees/hello-test-extraction` for this update | Maintain this inventory and resume record. Coordinate checkout changes with finish_sol. |
 | Unassigned | No checkout assigned | Review the older issue groups below with the owner before handoff. |
 
@@ -111,7 +111,7 @@ GitHub issue states below reflect the merge of pull request 2086. Check each ope
 | Android fixture isolation | [#2106][2106] | Medium | Open and reproduced. One emulator used explicit fresh staging directories. Two concurrent emulator runs still need verification. |
 | Android timeout evidence | [#2112][2112] | Low | Open for triage. Include the focused window with the timeout report. |
 | Nested media placement | [#2114][2114] | Low | Closed on merge. The tests landed from `dc1980e30`. |
-| Workbench links | [#2103][2103] | Low | Open. Five old Markdown paths remain for kit_study to check. |
+| Workbench links | [#2103][2103] | Low | Verified fix on #2123 in `697a7122e`. The full document check passes. GitHub closure follows merge. |
 | Native test lint | [#2117][2117] | Low | Open for triage. Two feature-gated dependencies emit unused-dependency warnings. |
 | Windows desktop input | [#2109][2109] | — | Closed after verification on the official GPUI matrix. |
 | Wayland frame readiness | [#2110][2110] | — | Closed after verification on the official GPUI matrix. |
@@ -144,19 +144,20 @@ Keep their test records when auditing regressions.
 
 ### Gallery
 
-The owner selects Domain-Driven Design (DDD), which structures code around the collection's rules and operations.
-The Backend Model Controller (BMC) acts as the collection's Application Service. It coordinates collection actions.
-One ordered collection shows Server images before private Local images. A cached Server item keeps its Server origin.
-Use cursors to load a visible range and keep memory bounded. Restore the prior image by identity.
-If the identity is missing, restore the previous position if available. Otherwise, select the first image.
-The native store uses the Turso backend for SQLite to restore selection and theme.
-ViewModel holds presentation state, such as whether the Back control is available.
-Discuss the Frontend Model Controller (FMC) and ViewModel boundary next. Take one concept at a time.
-Cursor format, source sort keys, cache policy, browser-local storage, and first and last arrow behavior still need decisions.
-Review the research and examples with the owner before recording a design decision or starting implementation.
+The owner approves the Gallery documentation and design and authorizes implementation after the documentation commit.
+Read the [story](../ewe_desktop_ui/stories/03-browse-image-gallery/STORY.md) and its [feature](../ewe_desktop_ui/stories/03-browse-image-gallery/features/01-show-and-browse-the-gallery.md).
+Use the [feature plan](../ewe_desktop_ui/stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md) for the screenshots and technical design.
 
-The four GPUI Kit research notes pass an independent review and their source checks. All 89 pinned links resolve.
-Both Gallery research files pass the targeted documentation check. The five research drafts still need owner review.
+The Gallery Backend Service coordinates collection operations. The Gallery View Service owns each gallery's selection and theme.
+The Server group comes first. New Local batches follow earlier Local images.
+A Server refresh preserves the Local group. A cached Server image still shows its Server badge.
+Restore the selected image by identity, then restore its previous position when available. Otherwise, select the first available image.
+The sync ring supports scheduled and manual refreshes. The File menu supports adding selected images and scanning a folder.
+
+Implement in the `ui_gallery` package under `examples/ui_gallery`.
+The pending executable specification is `gallery_spec` at `tests/acceptance/gallery/mod.rs`.
+Reuse the shared host fixtures and keep per-case files, server data, and aliases independent.
+The separate GPUI Kit research drafts remain in the `gpui-renderer` worktree.
 
 ### Desktop input and remaining validation
 

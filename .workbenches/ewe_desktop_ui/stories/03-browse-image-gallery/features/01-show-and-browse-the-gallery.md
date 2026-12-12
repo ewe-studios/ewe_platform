@@ -1,9 +1,7 @@
 # Feature: Show and browse the gallery
 
-## Context
-
-I see the current image at a large size.
-I use the controls beside the current image to move through the images. Each thumbnail leads me to its image.
+Context: I browse Server images and private Local images in one gallery.
+I can return to my place, add Local images, and keep browsing when a Server update fails.
 See [Browse an image gallery](../STORY.md).
 
 ## Scenarios
@@ -11,105 +9,351 @@ See [Browse an image gallery](../STORY.md).
 ```gherkin
 Feature: Show and browse the gallery
 
-  Rule: The gallery shows the current image, side controls, and thumbnails below
+  Rule: The gallery shows the current image, side arrows, and thumbnails
 
     Scenario: Open the gallery
+      Given the gallery has three images
       When I open the gallery
       Then I see one large current image
-      And I see a left arrow on its left
-      And I see a right arrow on its right
-      And I see a horizontal row of faded thumbnails below the gallery
+      And I see Previous to its left and Next to its right
+      And I see one horizontal row of faded thumbnails below the current image
+      And I see the sync ring and crescent next to each other in the top-right corner
 
-  Rule: Selecting the right arrow slides the next image into view when it exists
+    Scenario: Open a gallery without images
+      Given the gallery has no Server or Local images available
+      When I open the gallery
+      Then I see "No images available, load them"
+      And there is no current image
+
+  Rule: Arrows move one image and thumbnails open their images
 
     Scenario: Move to the next image
-      Given there is an image after the current image
-      When I select the right arrow
-      Then the next image slides into view as the current image
-
-  Rule: Selecting the left arrow shows the previous image when it exists
+      Given I am viewing the first of three images
+      When I select Next
+      Then the second image slides in from the right and becomes current
 
     Scenario: Move to the previous image
-      Given there is an image before the current image
-      When I select the left arrow
-      Then the previous image becomes the current image
-
-  Rule: Selecting any thumbnail shows the image it represents
+      Given I am viewing the second of three images
+      When I select Previous
+      Then the first image slides in from the left and becomes current
 
     Scenario: Select an image by its thumbnail
-      Given the gallery shows thumbnails for its images
-      When I select any thumbnail
-      Then its corresponding image becomes the current image
+      Given I am viewing the first of three images
+      When I select the third thumbnail
+      Then the third image becomes current
+      And the third thumbnail indicates the current image
+
+    Scenario: Select the current thumbnail again
+      Given I am viewing the image for the selected thumbnail
+      When I select that thumbnail again
+      Then the same image stays in place without a slide
+
+    Scenario: Select an image beyond the first visible thumbnails
+      Given the gallery holds more thumbnails than the row can show at one time
+      When I browse the row and select a thumbnail beyond the initial view
+      Then its corresponding image becomes current
+      And its thumbnail indicates the current image
+
+  Rule: The gallery disables arrows at the ends
+
+    Scenario: Previous is unavailable at the first image
+      Given I am viewing the first of three images
+      When I try to select Previous
+      Then Previous is faded and disabled
+      And the first image remains current
+
+    Scenario: Next is unavailable at the last image
+      Given I am viewing the last of three images
+      When I try to select Next
+      Then Next is faded and disabled
+      And the last image remains current
+
+    Scenario: Both arrows are unavailable for a single image
+      Given the gallery has one image
+      When I open the gallery
+      Then both arrows are faded and disabled
+      And the image remains current
+
+  Rule: The gallery keeps the order and source of each image
+
+    Scenario: Browse Server images before Local images
+      Given the server lists Coast then Forest
+      And my Local images are Dunes then Lake
+      When I browse from the first image to the last
+      Then I see Coast, Forest, Dunes, and Lake in that order
+
+    Scenario: Recognise the source of an image
+      Given the gallery has a cached copy of Coast and a Local image named Dunes
+      When I select Coast and then Dunes
+      Then Coast has a translucent cloud badge in its lower-right corner
+      And Dunes has a translucent folder badge in its lower-right corner
+
+    Scenario: Read the source badge after a theme change
+      Given I am viewing a Local image in the light theme
+      When I select the crescent control
+      Then the folder badge remains visible in the dark theme
+      And its background matches the dark theme
+
+  Rule: The gallery restores the theme and the closest available selection
+
+    Scenario: Change the theme with the crescent
+      Given I am browsing in the light theme
+      When I select the crescent control
+      Then the gallery shows the dark theme
+      And the current image remains selected
+
+    Scenario: Restore the same image after its position changes
+      Given I closed the gallery with Forest selected in the dark theme
+      And Forest is now at a different position in the gallery
+      When I reopen the gallery
+      Then Forest is current in the dark theme
+
+    Scenario: Restore the previous position when the image is gone
+      Given I closed the gallery with Forest selected at the second position
+      And Forest is gone but the gallery still has a second image
+      When I reopen the gallery
+      Then the image now in the second position is current
+
+    Scenario: Restore the first image when the previous position is gone
+      Given I closed the gallery with its third image selected
+      And the gallery now has only two images and neither is that image
+      When I reopen the gallery
+      Then the first available image is current
+
+    Scenario: Keep my place in each gallery
+      Given I close one gallery with Forest selected and another with Dunes selected
+      When I reopen both galleries
+      Then Forest is current in the first gallery
+      And Dunes is current in the second gallery
+
+  Rule: The sync ring shows status and lets me request a refresh
+
+    Scenario: Refresh when the gallery opens
+      Given the gallery has saved copies of Server images
+      When I reopen the gallery
+      Then I can browse the available copies while the sync ring pulses
+      And the ring glows steadily after the Server update succeeds
+
+    Scenario: Refresh every fifteen minutes
+      Given the gallery stays open after a successful refresh
+      When 15 minutes pass
+      Then the gallery checks for Server changes
+      And the ring pulses during the check
+
+    Scenario: Request a refresh from the sync ring
+      Given the gallery is open between scheduled checks
+      When I select the sync ring
+      Then the gallery checks for Server changes at once
+      And I can continue browsing during the check
+
+  Rule: A refresh changes the Server group together and preserves Local images
+
+    Scenario: Replace the Server image group
+      Given I see Server images Coast and Forest followed by my Local image Dunes
+      When the gallery receives the replacement Server list Forest then Canyon
+      Then the Server group changes in one update to Forest then Canyon
+      And Dunes remains after the Server group
+
+    Scenario: Keep the selected thumbnail when the Server group grows
+      Given I am viewing my Local image Dunes after the Server images
+      When a refresh inserts a new Server image ahead of Dunes
+      Then Dunes stays current
+      And its thumbnail stays selected at its new position
+
+    Scenario: Keep a Server copy visible while its replacement arrives
+      Given a saved Server copy of Coast is current
+      When the server supplies a changed Coast image
+      Then I see the saved copy while the new image loads
+      And the gallery shows the new Coast image when it is ready
+
+    Scenario: Keep an unchanged Server copy visible
+      Given a saved Server copy of Coast is current
+      When the gallery refreshes and Coast is unchanged
+      Then Coast remains current without a blank image
+
+    Scenario: See that new Server images are available
+      Given the gallery is open
+      When a refresh adds new Server images
+      Then I see a message that new images are available
+      And I can continue using the gallery while the message is visible
+
+  Rule: Sync failure leaves available images and browsing controls available
+
+    Scenario: Continue browsing during a Server outage
+      Given the gallery has saved Server image copies and available Local images
+      When the gallery cannot sync with the server
+      Then I can still browse the available Server and Local images
+      And the sync ring stays unlit
+      And I see "unable to sync with server, retry later"
+
+    Scenario: Recover through an automatic retry
+      Given a Server refresh fails
+      And the server becomes available before the next automatic retry
+      When the gallery retries
+      Then the sync ring glows steadily after the update
+      And my Local images remain in the gallery
+
+    Scenario: Hide a Server image that still cannot load
+      Given a Server image cannot load after the permitted retries
+      And the server can now supply it
+      When I continue browsing without closing the gallery
+      Then that image stays out of the available images
+      And my Local images are still available
+
+    Scenario: Try a hidden Server image again on reopen
+      Given a Server image is hidden after its load attempts fail
+      And the server can now supply it
+      When I close and reopen the gallery
+      Then the gallery makes the Server image available again
+
+  Rule: I can dismiss a gallery message or wait for it to disappear
+
+    Scenario: Dismiss a message by selecting it
+      Given the gallery shows a message about new images
+      When I select that message
+      Then the message disappears
+      And the current image stays selected
+
+    Scenario: Dismiss a sync failure message by selecting it
+      Given the gallery shows a sync failure message
+      When I select that message
+      Then the message disappears
+      And the current image stays selected
+
+    Scenario: Let a message disappear on its own
+      Given the gallery shows a message about new images
+      When I leave the message alone
+      Then the message disappears after two to three seconds
+      And the current image stays selected
+
+    Scenario: Let a sync failure message disappear
+      Given the gallery shows a sync failure message
+      When I leave the message alone
+      Then the message disappears after two to three seconds
+      And the current image stays selected
+
+  Rule: Add Images adds the files I select from one folder
+
+    Scenario: Add several selected images
+      Given one folder contains Cliff, Beach, and Canyon
+      And my gallery already has the Local image Dunes
+      When I choose Add Images from the File menu and select Cliff and Beach
+      Then the gallery adds Cliff and Beach after its existing Local images
+      And Canyon stays out of the gallery
+      And my current image stays selected
+
+    Scenario: Exclude a selected Local file that cannot load
+      Given one eligible Local image and one image that cannot load are in the same folder
+      When I choose both images with Add Images
+      Then I see an error for the image that cannot load
+      And only the eligible image appears in my gallery
+
+  Rule: Add Folder scans eligible images within a configurable depth
+
+    Scenario: Keep browsing during a folder scan
+      Given the gallery is open and a folder contains new images
+      When I choose Add Folder from the File menu and select the folder
+      Then I can select another available image while the scan runs
+      And the new images appear after the existing Local images
+      And the image I selected during the scan stays current
+
+    Scenario: Apply the default depth limit for a folder scan
+      Given one image is 15 folder levels below the folder I select
+      And another image is 16 folder levels below it
+      When I add the folder with the default scan settings
+      Then the gallery adds the image at level 15
+      And the image at level 16 stays out of the gallery
+
+    Scenario: Apply a different depth limit for a folder scan
+      Given the folder scan limit is set to two levels below the selected folder
+      And the folder contains one eligible image at level two and one at level three
+      When I add the folder
+      Then the gallery adds the image at level two
+      And the image at level three stays out of the gallery
+
+    Scenario: Skip symbolic links, hidden names, and existing images
+      Given the folder holds a symbolic link to an image and a symbolic link back to the folder
+      And it holds a dot-prefixed file and an image inside a dot-prefixed folder
+      And it holds a picture that is already in my gallery and one eligible new image
+      When I add the folder
+      Then the scan finishes and adds only the eligible new image
+      And the existing image appears once
+
+    Scenario: Append each Local batch in the order received
+      Given my gallery has the Local image Dunes
+      When the gallery receives a Local batch with Cliff then Beach
+      And it receives another Local batch with Lake
+      Then the Local images are Dunes, Cliff, Beach, and Lake in that order
+
+  Rule: A change to a nearby Local file updates its picture in place
+
+    Scenario: Show a changed Local picture when I return to it
+      Given I viewed a Local picture and browsed several images away
+      And I changed the Local file while I was away from it
+      When I browse back to that picture
+      Then I see its updated picture in the same gallery position
+      And its thumbnail still opens that picture
+
+    Scenario: Open the gallery after deleting its selected Local file
+      Given I closed the gallery with a Local picture selected at the second position
+      And I deleted that file while the gallery was closed
+      And another image is now at the second position
+      When I reopen the gallery
+      Then the deleted file is absent from the gallery
+      And the other image at the second position becomes current
 ```
 
-## Verbs (actions)
+## Verbs
 
-| Action | Trigger | Observable result |
-| --- | --- | --- |
-| Open the gallery | I open the gallery. | I see the large current image, side controls, and thumbnails below. |
-| Move forward | I select the right arrow when a next image exists. | The next image slides into view. |
-| Move back | I select the left arrow when a previous image exists. | The previous image becomes current. |
-| Select an image | I select one of the thumbnails. | The image it represents becomes current. |
+| Action | Observable result |
+| --- | --- |
+| Open or reopen | The gallery shows the available images and restores my selection and theme. |
+| Move or jump | An available arrow or a thumbnail changes the current image. |
+| Change the theme | The crescent switches the gallery between light and dark. |
+| Refresh the gallery | The ring shows sync status. A successful update replaces only the Server group. |
+| Add images or a folder | New Local images follow the existing Local images. |
+| Dismiss a message | The message disappears and leaves browsing available. |
 
 ## Scope
 
-The consumer example owns its images, their order, their presentation, and the selection state.
-The framework owns shared image rendering, control events, and view updates.
-The behaviour at the first and last images needs the owner's decision.
+These outcomes apply to the Gallery example on desktop, web, iOS, and Android.
+The gallery displays private Local images alongside Server images. The gallery keeps the origin of each image visible.
+The sync ring and crescent sit next to each other in the top-right corner. The theme also applies to the translucent source badges.
 
 ## Laws
 
 | Law | Kind | Statement |
 | --- | --- | --- |
-| L1 | Layout | The gallery shows the current image, side controls, and thumbnails below. |
-| L2 | Ordering | Selecting the right arrow slides the next image into view when it exists. |
-| L3 | Ordering | Selecting the left arrow shows the previous image when it exists. |
-| L4 | Linkage | Selecting any thumbnail shows the image it represents. |
+| L1 | Layout | One current image sits between its arrows, above one row of thumbnails. An empty gallery shows its empty message. |
+| L2 | Selection | An available arrow slides one image into view. A thumbnail selects its exact image. The current thumbnail causes no movement. |
+| L3 | Bounds | An unavailable arrow is faded and disabled. A single image disables both arrows. |
+| L4 | Order and origin | Server order comes first. Local images follow. The badge identifies each image's origin. |
+| L5 | Restore | Restore the theme. Restore the selected image by identity, previous position, or first available image in that order. |
+| L6 | Refresh | Refresh on open, every 15 minutes, and on demand. The ring shows the current sync status. |
+| L7 | Update | Replace Server images together. Keep Local images and keep a saved Server copy visible until its replacement is ready. |
+| L8 | Recovery | Continue browsing available images through a failed update. Retry and hide a Server image that still cannot load until reopen. |
+| L9 | Message lifetime | A new-image or failure message leaves browsing available and dismisses on selection or after two to three seconds. |
+| L10 | File selection | Add Images adds only the images I select from one folder. A file that fails to load gives an error and stays out. |
+| L11 | Folder selection | Add Folder scans in the background and appends eligible images in received batch order. |
+| L12 | Local refresh | A changed Local file keeps its entry and shows its updated picture. On reopen, a deleted Local file is absent. |
 
 ## Invariants
 
 | Invariant | Statement |
 | --- | --- |
-| I1 | The open gallery has one current image from its ordered set. |
-| I2 | Each thumbnail refers to its corresponding gallery image. |
+| I1 | When at least one image is available, the gallery has one current image and its matching thumbnail. |
+| I2 | Server updates preserve Local images. Cached Server images keep their Server origin. |
+| I3 | Adding Local images preserves my current selection. |
+| I4 | The selected folder is level zero. The default scan visits folders through level 15. |
+| I5 | The folder scan skips symbolic links, dot-prefixed names, and images already in the gallery. It visits each directory once. |
 
 ## Verification
 
-### Deterministic checks
-
-- Formal proof is not applicable to the observed rendering, slide, and selection results. The executable specification checks the laws.
-- Run [scenario parity](../../../checks/03-scenario-parity/check.md) after the Rust source and its Cargo test target have registrations. Expect one pass per scenario.
-- Run the [Rust stack checks](../../../checks/10-stack-rust/check.md) after the scenario tests have a registered target.
-
-### Agentic checks
-
-Open the gallery that the server supplies through `ewe_ui` on web, mobile, and desktop. Observe the current image, control placement, and the horizontal row of faded thumbnails.
-Select the right arrow when a next image exists. Observe that it slides into view.
-Select the left arrow when a previous image exists. Observe the previous image.
-Select thumbnails and observe that each corresponding image becomes current.
-
-## Code layout
-
-| Item | Location |
-| --- | --- |
-| Images, gallery view, and selection state | Consumer example production source. The package and path are pending. |
-| Shared image rendering and control tests | Relevant framework crates' `tests/` directories. |
-| Rust executable specification and its protocol driver | Consumer example's `tests/` directory. The test target is pending. |
-
-## Implementation
-
-The Rust executable specification must exercise the scenario actions through a protocol driver in `tests/`.
-Each scenario needs its own `ewe_specs` test and a mapping to the test name that Cargo reports.
-The target must cover the same outcomes on the three rendering targets.
-
-| Scenario | Rust test |
-| --- | --- |
-| Open the gallery | Pending |
-| Move to the next image | Pending |
-| Move to the previous image | Pending |
-| Select an image by its thumbnail | Pending |
-
-No Rust acceptance source or target is registered. No scenario has executable acceptance evidence.
+The [feature plan](../plans/01-show-and-browse-the-gallery.md) records the design and acceptance approach.
+Run [scenario parity](../../../checks/03-scenario-parity/check.md) and the [Rust stack checks](../../../checks/10-stack-rust/check.md) after the host tests are registered.
+The expected evidence is one passing result per scenario on each supported host, with capture evidence for the visual cases.
+The planned executable specification is the `gallery_spec` Cargo test in the `ui_gallery` package.
+The acceptance entry point is `examples/ui_gallery/tests/acceptance/gallery/mod.rs`. Registration and scenario mappings are pending.
 
 ## Research
 

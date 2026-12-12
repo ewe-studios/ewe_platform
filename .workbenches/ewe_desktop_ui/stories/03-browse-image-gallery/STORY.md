@@ -2,18 +2,19 @@
 status: approved
 approved: true
 approved-by: user
-approval-quote: "ok, approving research and stories, lets commit nad sign, then lets write the tests for the executable specification"
-session-id: 01a20c97-a390-7911-819a-b54cd6877fce
-approval-time: 2026-12-08T15:13:08.595Z
-content-sha256: bdbf5005e5775e26c03ca92e34d52ea0cb332409a936037843874bc3467d1c96
+approval-quote: "Get it done, consider it approved"
+session-id: 01a26a02-e2fb-7a62-8213-71ed47aee563
+approval-time: 2026-12-12T18:29:05.412Z
+content-sha256: d132273eff241dfea2b144f7c85c2bbf1f3b89c0a5cf4b7d13e3e71b25fa17ff
 ---
 
 # Browse an image gallery
 
 ## Context
 
-I open an image gallery. I see one large image at a time.
-I can move through the images with the controls beside the large image. I can also choose an image from the thumbnails below.
+The gallery shows one large current image and a row of smaller pictures called thumbnails.
+Server images come from the gallery's server. Cached copies stay on the device and still count as Server images.
+Local images come from files I select on my device. They remain private to my gallery.
 
 ## Product goal
 
@@ -21,41 +22,99 @@ I can move through the images with the controls beside the large image. I can al
 
 ## Owner's outcome
 
-I want to browse the images in order and jump to an image by selecting its thumbnail.
+I want to browse Server and Local images together and return to the image and theme I last used.
+I want to keep browsing available images when the server cannot update my gallery.
 
-## Examples
+## Start
 
-### I browse in order and jump to an image
-
-I open a gallery with three images. I see a large image, arrows beside it, and a row of faded thumbnails below.
-I click the right arrow and see the next image slide into view. I click the left arrow to return to the prior image.
-I select the third thumbnail and see its image.
-
-#### Activity — Open the gallery
-
-1. I open the gallery.
-2. I see the large current image and the controls beside it.
-3. I see the row of faded thumbnails below the gallery.
-
-#### Activity — Browse the images in order
-
-4. I click the right arrow.
-5. I see the next image slide into view.
-6. I click the left arrow.
-7. I see the previous image.
-
-#### Activity — Jump to an image
-
-8. I select the third thumbnail.
-9. I see the image for that thumbnail.
+I open a gallery. It can contain Server images, Local images, both sources, or no images.
 
 ## Behaviours
 
-- The gallery shows one large current image, a left arrow on its left, and a right arrow on its right.
-- The gallery shows a horizontal row of faded thumbnails below the gallery.
-- The gallery slides the next image into view when I select the right arrow and a next image exists.
-- The gallery shows the previous image when I select the left arrow and a previous image exists.
-- The gallery shows the image for any thumbnail I select.
+- The gallery shows the current image between Previous and Next, with faded thumbnails in one row below.
+- Next brings the following image in from the right. Previous brings the preceding image in from the left.
+- A thumbnail opens its image. Selecting the current thumbnail leaves the image in place.
+- An empty gallery shows `No images available, load them` and has no current image.
+- At each end, the unavailable arrow is faded and disabled. A single image disables both arrows.
+- Server images appear first in server order. Each new batch of Local images follows the existing Local images.
+- A cloud badge identifies a Server image, including a cached copy. A folder badge identifies a Local image.
+- The crescent control changes the theme. The gallery restores its theme and selected image when I return.
+- If the selected image is gone, the gallery uses the previous position when it exists. Otherwise, it opens the first available image.
+- The gallery checks for Server changes when I open it, every 15 minutes, and when I select the sync ring.
+- The ring pulses during sync, glows steadily after success, and stays unlit while offline.
+- A refresh replaces the Server group in one change and preserves my Local images.
+- I can browse cached Server images and available Local images while the gallery refreshes or retries.
+- I can add selected files or scan a folder from the File menu. Adding images preserves my current selection.
+- When a nearby Local file changes, the gallery reloads the picture in place.
+- The gallery reports that a selected Local file cannot load and excludes it.
+- On reopen, a deleted Local file is absent and the gallery restores the closest available selection.
+
+## Examples
+
+### I browse Server and Local images and return to my place
+
+#### Narrative
+
+I see Coast and Forest from the server, followed by Dunes from my device.
+Coast has a cloud badge. Dunes has a folder badge.
+I choose Dunes and set the dark theme. The next time I open the gallery, Dunes is still selected in the dark theme.
+
+#### Activities
+
+1. I open the gallery and see Coast.
+2. I use Next to see Forest, then use Previous to return to Coast.
+3. I select the Dunes thumbnail and change to the dark theme.
+4. I reopen the gallery after the server puts Forest before Coast.
+5. I see Dunes in the dark theme. I can browse the Server images in their new order.
+
+### I add images from my device
+
+#### Narrative
+
+I want to see two files from one folder and the new pictures in another folder.
+The second folder contains a picture already in my gallery and a folder with a name that starts with a dot.
+The gallery adds the eligible new pictures after my older Local images.
+
+#### Activities
+
+1. I open **File**, select **Add Images…**, and choose two pictures from one folder.
+2. I see only the two selected pictures added to my Local images.
+3. I open **File**, select **Add Folder…**, and choose the other folder.
+4. I keep browsing while the gallery scans.
+5. I see its eligible new pictures once each. Pictures in the dot-prefixed folder stay out of the gallery.
+
+### The server is unavailable
+
+#### Narrative
+
+I reopen the gallery while the server is unavailable.
+I still see my Local images and any available Server copies from earlier visits.
+A short message reports the sync failure and leaves the controls available.
+
+#### Activities
+
+1. I reopen the gallery with an unavailable server.
+2. I select a cached Server image and then a Local image.
+3. I see `unable to sync with server, retry later`.
+4. I dismiss the message by selecting it, or I continue browsing until it disappears.
+5. When the server is available again, the gallery can sync by retrying or when I select the sync ring.
+
+### I reach an end of the gallery
+
+#### Narrative
+
+I return to the last available picture. Next is faded, so I cannot move past the end.
+When only one picture is available, neither arrow moves me away from it.
+
+#### Activities
+
+1. I select the last thumbnail.
+2. I see a faded Next arrow. Selecting it leaves the same picture in view.
+3. I use Previous to go back when another image is available.
+
+## End
+
+I finish browsing and close the gallery. On return, I see my saved theme and the closest available image to my saved selection.
 
 ## Features
 
@@ -65,9 +124,9 @@ I select the third thumbnail and see its image.
 
 | Order | Check | Trigger | Purpose |
 | --- | --- | --- | --- |
-| 01 | Framework tests | after-feature | Exercise shared image rendering, control events, and view updates. |
-| 02 | Consumer demonstration | after-story | Observe the gallery layout, slide, and thumbnail selection on web, mobile, and desktop. |
+| 01 | Executable specification | after-feature | Verify browsing, refresh, recovery, theme, and file selection through real hosts. |
+| 02 | Consumer demonstration | after-story | Observe the same outcomes on desktop, web, iOS, and Android. |
 
 ## Pending
 
-The negative example and the behaviour at the first and last images need the owner's decision.
+The scenario mappings and executable acceptance results are pending.
