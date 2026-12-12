@@ -80,3 +80,12 @@ function" hints. Rust names the closest replacement in each error.
 
 **How to apply:** default `LLAMA_DIR`, delete `TOOLS_DIR`, and make `EMSDK_DIR`
 optional. Then the same `build.rs` serves the repository and a consumer.
+
+### Apple Silicon build script lint
+
+The old build script fails strict Clippy with 51 diagnostics.
+The Apple Silicon check uses the pinned llama.cpp source and strict lint on all crate targets.
+The build script keeps its platform configuration order and allows its length at the entry point.
+The native build required a local CMake cache setting because the shell found an unavailable compiler cache command.
+
+[#405](https://github.com/ewe-studios/ewe_platform/issues/405)
