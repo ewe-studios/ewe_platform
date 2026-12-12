@@ -2076,3 +2076,37 @@ The test now uses focused helpers: `preset_disk`, `write_guest_archive`, `write_
 `write_preset_catalog`, and `install_libkrun_fixture`.
 The test keeps both assertions and the libkrun-only staging behavior.
 The strict `operator-cli,testing --all-targets --no-deps -- -D warnings` run passes on Dark Tower.
+
+### Standalone native transport profiles (#1980) (2026-12-12)
+
+The standalone `native-lan` and `native-wireguard` Clippy profiles reported 31 and 32 dead items.
+The operator CLI roles read the transport helpers.
+A standalone library profile compiles no role, so the helpers stay unused.
+Every helper, type, constant, and trait import is now gated on the role feature that reads it.
+`deploy-cloudflare-cli` covers the operator CLI. `installer-runtime` covers the installer.
+No blanket `allow(dead_code)` is added.
+`ci/packages.toml` removes both features from `powerset-exclude`.
+The `cli` feature stays excluded because it has no command role.
+The `guest_upload` test helper now needs the `testing` feature, because only the serve tests call it (#2042).
+
+Checks on Dark Tower at `bb6299b35`, strict Clippy (`--all-targets --no-deps -D warnings`):
+
+| Profile | Result |
+| --- | --- |
+| `--no-default-features --features native-lan` | pass |
+| `--no-default-features --features native-wireguard` | pass |
+| `--no-default-features --features "native-lan deploy-cloudflare-cli"` | pass |
+| `--no-default-features --features "native-lan installer-runtime"` | pass |
+| `--no-default-features --features "native-lan cli"` | pass |
+| `--no-default-features --features operator-cli` | pass |
+| `--no-default-features --features "operator-cli testing"` | pass |
+| `--no-default-features --features workload-delivery` | pass |
+| default features | pass |
+
+The exact command `cargo clippy -p foundation_sandbox --no-default-features --features native-lan --all-targets -- -D warnings` also passes.
+
+Remaining gaps:
+
+- `cli` alone still does not compile, so the powerset keeps it excluded.
+- The unused `blocking` dependency stays in issue #2026 (low).
+- The powerset itself was not run locally. The pull request CI runs it.
