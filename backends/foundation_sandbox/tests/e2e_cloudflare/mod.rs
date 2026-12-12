@@ -85,6 +85,47 @@ fn skip(name: &str) -> bool {
     true
 }
 
+/// A request with no body must reach the route.
+///
+/// The Worker entry reads the body before it routes. A GET has no body. The
+/// read must return an empty body, not an I/O error.
+#[test]
+fn e2e_cloudflare_request_without_body_reaches_the_route() {
+    if skip("request without a body") {
+        return;
+    }
+    run(async {
+        let url = worker_url().expect("the test skipped without a URL");
+        let request = PreparedRequestBuilder::get(&format!(
+            "{}/ewe.sandbox.control.v1.SandboxService/Probe",
+            url.trim_end_matches('/')
+        ))
+        .expect("the probe URL builds")
+        .header(
+            SimpleHeader::AUTHORIZATION,
+            format!("Bearer {}", token()),
+        )
+        .build();
+        let response = HttpClientBuilder::new()
+            .build()
+            .send_async(request)
+            .await
+            .expect("the Worker answers the GET");
+        let status = response.get_status().into_usize();
+        let mut body = Vec::new();
+        let mut stream = response.take_async_body();
+        while let Some(chunk) = stream.next().await {
+            body.extend_from_slice(&chunk.expect("the Worker response body"));
+        }
+        assert_eq!(
+            status,
+            200,
+            "the Worker must accept a request with no body: {}",
+            String::from_utf8_lossy(&body)
+        );
+    });
+}
+
 /// Runs one call, and returns `None` when it hits the cross-Durable-Object
 /// limit.
 ///

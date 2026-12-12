@@ -184,6 +184,56 @@ pub type EventReadinessPtr = Arc<dyn EventReadiness + Send + Sync>;
 #[cfg(not(feature = "multi"))]
 pub type EventReadinessPtr = Arc<dyn EventReadiness>;
 
+/// Share a readiness signal with the executor in the pointer type of this
+/// runtime profile.
+///
+/// WHY: [`EventReadinessPtr`] is an `Arc` in both profiles. Under `multi` the
+/// trait object is `Send + Sync`, because the global task queue moves it
+/// between workers. Under the single-threaded profile the trait object is
+/// local: it never crosses a thread, and a composed signal such as
+/// [`AnyReadiness`] holds other readiness pointers. Clippy cannot see the
+/// single-thread promise, so it reports `arc_with_non_send_sync` at every
+/// `Arc::new` that wraps such a value. This constructor owns the one measured
+/// exception, so call sites use the profile pointer and stay clean.
+///
+/// WHAT: returns the shared pointer for `readiness`.
+///
+/// HOW: `Arc::new` in both profiles. The `multi` bounds prove the value is
+/// `Send + Sync`; the single-threaded profile moves it only on its own thread.
+///
+/// # Panics
+/// Never panics.
+#[cfg(feature = "multi")]
+#[must_use]
+pub fn share_readiness<R>(readiness: R) -> EventReadinessPtr
+where
+    R: EventReadiness + Send + Sync + 'static,
+{
+    Arc::new(readiness)
+}
+
+/// The single-threaded form of [`share_readiness`].
+///
+/// The value stays on one thread, so this form does not require `Send + Sync`.
+/// See the `multi` form for the reason.
+///
+/// # Panics
+/// Never panics.
+#[cfg(not(feature = "multi"))]
+#[must_use]
+pub fn share_readiness<R>(readiness: R) -> EventReadinessPtr
+where
+    R: EventReadiness + 'static,
+{
+    // The single-threaded executor polls this pointer on the thread that built
+    // it, so a local-only value in a shared `Arc` is safe. One central
+    // exception replaces a copy at every call site. This is an `allow`, not an
+    // `expect`: clippy cannot prove that a type parameter is not `Send`, so the
+    // lint does not fire here, and an unfulfilled expectation is a warning.
+    #[allow(clippy::arc_with_non_send_sync)]
+    Arc::new(readiness)
+}
+
 /// A simple readiness signal backed by an `Arc<AtomicBool>`.
 ///
 /// The task considers itself ready when the atomic bool is `true`.

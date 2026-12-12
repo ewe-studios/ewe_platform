@@ -173,9 +173,9 @@ impl SandboxHost {
     /// Select a run root where the given relative socket path fits.
     /// # Errors
     /// Returns an error if the private run directory cannot be opened.
+    #[cfg(unix)]
     pub async fn run_root_for(&self, ctx: &Ctx, socket: &Path) -> SandboxResult<PathBuf> {
         let state = &self.config.state_dir;
-        #[cfg(unix)]
         if crate::shared::ids::check_socket_path(&state.join(socket)).is_err() {
             use sha2::{Digest, Sha256};
 
@@ -200,9 +200,20 @@ impl SandboxHost {
                 })?;
             return Ok(path);
         }
-        #[cfg(not(unix))]
-        let _ = (ctx, socket);
         Ok(state.clone())
+    }
+
+    /// Select the state directory as the run root.
+    ///
+    /// A non-Unix host has no socket-path limit. The method keeps the async
+    /// shape of the Unix version.
+    #[cfg(not(unix))]
+    pub fn run_root_for(
+        &self,
+        _ctx: &Ctx,
+        _socket: &Path,
+    ) -> std::future::Ready<SandboxResult<PathBuf>> {
+        std::future::ready(Ok(self.config.state_dir.clone()))
     }
 
     /// The real processes, connector and configuration.

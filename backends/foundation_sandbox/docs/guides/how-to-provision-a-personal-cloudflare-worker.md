@@ -80,6 +80,8 @@ ewe_sandbox create cloudflare --name alice --with-cf-access --email alice@exampl
 ```
 
 Complete the Access sign-in in the browser for that command.
+The command waits 180 seconds for the sign-in by default.
+Add `--login-timeout SECONDS` to change the wait. The value must be from 1 to 3600.
 The email seeds the initial exact allow policy.
 The identity key is `(control plane, email)`.
 Repeat the command from the same project to reuse the recorded deployment.
@@ -110,6 +112,8 @@ ewe_sandbox list --host personal-test
 ```
 
 Select the invited email in the browser.
+The command waits 180 seconds for the sign-in by default.
+Add `--login-timeout SECONDS` to change the wait. The value must be from 1 to 3600.
 
 ## Register the Worker from another device
 

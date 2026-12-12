@@ -344,7 +344,7 @@ impl Rule {
                         continue;
                     }
 
-                    let r = register(&options.identifier, im.clone());
+                    let r = register(&options.identifier, im.clone(), ctx);
                     match r {
                         Ok((io_hub, bus_sender, eid)) => {
                             let (tx, rx) = std::sync::mpsc::channel();

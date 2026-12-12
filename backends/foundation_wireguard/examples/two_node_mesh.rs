@@ -16,13 +16,15 @@ use foundation_wireguard::{SeedBits, WgConfig, WgSeed};
 
 /// The host context: this example is the host entry point that builds it.
 fn host_ctx() -> Ctx {
-    Ctx::host()
+    let ctx = Ctx::host();
+    ctx.store(foundation_core::env::system(&ctx).expect("host effects"));
+    ctx
 }
 
 fn main() {
     tracing_subscriber::fmt::init();
 
-    let seed = WgSeed::generate(SeedBits::Bits256).expect("random seed");
+    let seed = WgSeed::generate(SeedBits::Bits256, &test_entropy()).expect("random seed");
     let net = seed.derive_network_id();
     tracing::info!(network = %net);
 
@@ -123,4 +125,11 @@ fn main() {
     handle_a.shutdown();
     handle_b.shutdown();
     tracing::info!("done");
+}
+
+/// A deterministic entropy source with a new seed for each call.
+fn test_entropy() -> foundation_context::env::SeededEntropy {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    foundation_context::env::SeededEntropy::new(NEXT.fetch_add(1, Ordering::Relaxed))
 }

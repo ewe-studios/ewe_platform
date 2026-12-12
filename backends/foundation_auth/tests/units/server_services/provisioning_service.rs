@@ -10,6 +10,12 @@ use foundation_core::valtron::{valtron_test, BlockingFutureExt};
 use foundation_db::{StorageBackend, StorageProvider};
 use std::sync::Arc;
 
+fn test_ctx() -> foundation_context::Ctx {
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
+    ctx
+}
+
 fn test_provider() -> UpstreamProvider {
     UpstreamProvider {
         id: "google".into(),
@@ -71,7 +77,7 @@ fn make_store() -> (Arc<StorageProvider>, tempfile::TempDir) {
 #[valtron_test]
 async fn new_profile_creates_user_and_link() {
     let (store, _tmp) = make_store();
-    let svc = ProvisioningService::new(store);
+    let svc = ProvisioningService::new(store, test_ctx());
     let provider = test_provider();
     let profile = test_profile();
 
@@ -90,7 +96,7 @@ async fn new_profile_creates_user_and_link() {
 #[valtron_test]
 async fn same_profile_provisions_once_and_links_twice() {
     let (store, _tmp) = make_store();
-    let svc = ProvisioningService::new(store);
+    let svc = ProvisioningService::new(store, test_ctx());
     let provider = test_provider();
     let profile = test_profile();
 
@@ -115,7 +121,7 @@ async fn same_profile_provisions_once_and_links_twice() {
 #[valtron_test]
 async fn different_providers_with_same_verified_email_share_user() {
     let (store, _tmp) = make_store();
-    let svc = ProvisioningService::new(store);
+    let svc = ProvisioningService::new(store, test_ctx());
 
     // Google: first login
     let google = test_provider();
@@ -150,7 +156,7 @@ async fn different_providers_with_same_verified_email_share_user() {
 #[valtron_test]
 async fn disabled_auto_link_creates_separate_users() {
     let (store, _tmp) = make_store();
-    let mut svc = ProvisioningService::new(store);
+    let mut svc = ProvisioningService::new(store, test_ctx());
     svc.disable_auto_link();
 
     let provider = test_provider();
@@ -176,7 +182,7 @@ async fn disabled_auto_link_creates_separate_users() {
 #[valtron_test]
 async fn link_exists_detects_existing_link() {
     let (store, _tmp) = make_store();
-    let svc = ProvisioningService::new(store);
+    let svc = ProvisioningService::new(store, test_ctx());
     let provider = test_provider();
     let profile = test_profile();
 

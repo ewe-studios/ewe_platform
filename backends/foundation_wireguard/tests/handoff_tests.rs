@@ -15,13 +15,18 @@ use tracing_test::traced_test;
 
 /// The real clock for this host-level test.
 fn test_ctx() -> Ctx {
-    Ctx::fixed(Arc::new(MonotonicClock::new()))
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    let seed = NEXT.fetch_add(1, Ordering::Relaxed);
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_core::env::simulated(&ctx, seed).expect("simulated env"));
+    ctx
 }
 
 #[test]
 #[traced_test]
 fn identity_persists_across_restart() {
-    let identity = IdentityKeypair::generate().expect("gen");
+    let identity = IdentityKeypair::generate(&test_entropy()).expect("gen");
     let secret_bytes = identity.to_secret_bytes();
 
     // Simulate a restart: reconstruct from the persisted secret.
@@ -88,14 +93,14 @@ fn saved_identity_resumes_after_seed_revocation() {
 
     let seed = WgSeed::from_bytes(&[0x79; 32]).expect("mesh credential");
     let network = seed.derive_network_id();
-    let host_key = IdentityKeypair::generate().expect("host identity");
+    let host_key = IdentityKeypair::generate(&test_entropy()).expect("host identity");
     let saved_host_key = host_key.to_secret_bytes();
     let mut server_config = WgConfig::seed(seed.clone(), network);
     let server = WgNode::from_config(server_config.clone(), test_ctx())
         .join_with_identity(&host_key)
         .expect("start the server");
     let config = WgConfig::joiner(seed, network, vec![server.bootstrap_addr()]);
-    let identity = IdentityKeypair::generate().expect("device identity");
+    let identity = IdentityKeypair::generate(&test_entropy()).expect("device identity");
     let saved_key = identity.to_secret_bytes();
     let original = WgNode::from_config(config.clone(), test_ctx())
         .join_with_identity(&identity)
@@ -148,8 +153,8 @@ fn authorized_peer_removal_denies_a_new_connection() {
 
     let seed = WgSeed::from_bytes(&[0x58; 32]).expect("mesh credential");
     let config = WgConfig::seed(seed.clone(), seed.derive_network_id());
-    let host_key = IdentityKeypair::generate().expect("host identity");
-    let device_key = IdentityKeypair::generate().expect("device identity");
+    let host_key = IdentityKeypair::generate(&test_entropy()).expect("host identity");
+    let device_key = IdentityKeypair::generate(&test_entropy()).expect("device identity");
     let saved_device = device_key.to_secret_bytes();
     let device_id = PeerId(*device_key.public().as_bytes());
     let overlay_address = derive_tunnel_ip(&device_id);
@@ -251,4 +256,11 @@ fn fresh_devices_use_distinct_connections_to_one_running_host() {
         restarted.shutdown();
         drop(connection);
     }
+}
+
+/// A deterministic entropy source with a new seed for each call.
+fn test_entropy() -> foundation_context::env::SeededEntropy {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    foundation_context::env::SeededEntropy::new(NEXT.fetch_add(1, Ordering::Relaxed))
 }

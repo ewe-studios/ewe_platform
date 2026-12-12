@@ -5,7 +5,9 @@ use foundation_context::{Ctx, MonotonicClock};
 use std::sync::Arc;
 
 fn test_clock() -> Ctx {
-    Ctx::fixed(Arc::new(MonotonicClock::new()))
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
+    ctx
 }
 
 #[test]
@@ -17,7 +19,8 @@ fn test_create_client_record() {
         vec!["openid".into()],
         false,
         &test_clock(),
-    );
+    )
+    .expect("create client");
 
     assert_ne!(client.id, "");
     assert_eq!(client.name, "My App");

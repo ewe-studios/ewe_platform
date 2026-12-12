@@ -26,11 +26,12 @@
 //! The fd is borrowed, not owned. A task only parks on a connection it still
 //! holds, so the fd stays open for as long as the signal can be polled.
 
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use foundation_context::Ctx;
-use foundation_core::valtron::{AnyReadiness, EventReadiness, EventReadinessPtr, ReadinessWaker};
+use foundation_core::valtron::{
+    share_readiness, AnyReadiness, EventReadiness, EventReadinessPtr, ReadinessWaker,
+};
 
 /// Which direction of I/O a parked task is waiting for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -243,9 +244,9 @@ impl EventReadiness for DeadlineReadiness {
 /// Compose an I/O readiness signal with a deadline: ready when either is.
 #[must_use]
 pub fn io_or_deadline(io: EventReadinessPtr, deadline: Instant, ctx: Ctx) -> EventReadinessPtr {
-    Arc::new(AnyReadiness::either(
+    share_readiness(AnyReadiness::either(
         io,
-        Arc::new(DeadlineReadiness::at(deadline, ctx)),
+        share_readiness(DeadlineReadiness::at(deadline, ctx)),
     ))
 }
 

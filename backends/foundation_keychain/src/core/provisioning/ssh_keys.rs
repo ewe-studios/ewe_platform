@@ -76,7 +76,16 @@ pub async fn create(
         return Err(AppError::BadRequest("key name is required".into()).into());
     }
     let comment = req.comment.clone().unwrap_or_default();
-    let generated = keygen::generate(req.key_type.as_deref().unwrap_or("ed25519"), &comment)?;
+    let entropy = ctx
+        .ctx()
+        .require_env()
+        .map_err(|e| AppError::Internal(format!("effect environment: {e}")))?
+        .entropy();
+    let generated = keygen::generate(
+        req.key_type.as_deref().unwrap_or("ed25519"),
+        &comment,
+        entropy.as_ref(),
+    )?;
 
     let now = wall_now_utc(ctx.ctx());
     let expires_at = req

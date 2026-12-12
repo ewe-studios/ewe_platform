@@ -62,7 +62,7 @@ fn relay_client_send_recv_round_trip() {
 // ── BrowserWgNode ──
 
 fn make_tunnel() -> WgTunnel {
-    let seed = WgSeed::generate(SeedBits::Bits256).expect("seed");
+    let seed = WgSeed::generate(SeedBits::Bits256, &test_entropy()).expect("seed");
     let net = NetworkId::from_bytes([0xAB; 16]);
     let boot = seed.derive_bootstrap(&net);
     WgTunnel::new(boot.static_secret, boot.public, None, None, 1)
@@ -74,4 +74,11 @@ fn browser_node_tick_does_not_panic() {
     let tunnel = make_tunnel();
     let mut node = BrowserWgNode::new(tunnel, 1380, IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1)));
     node.tick();
+}
+
+/// A deterministic entropy source with a new seed for each call.
+fn test_entropy() -> foundation_context::env::SeededEntropy {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    foundation_context::env::SeededEntropy::new(NEXT.fetch_add(1, Ordering::Relaxed))
 }

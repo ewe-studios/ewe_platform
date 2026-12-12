@@ -42,7 +42,7 @@ fn sealed_ctx_with(kek_id: &str, master: [u8; 32]) -> Ctx {
         .expect("the host effects");
     let sealer: Arc<dyn KeySealer> = Arc::new(EnvelopeSealer::new(
         kek_id,
-        Arc::new(FakeKms::new(kek_id, master)),
+        Arc::new(FakeKms::new(kek_id, master, env.entropy())),
         env,
     ));
     ctx.insert(Arc::new(ArchiveSealer::new(sealer)));

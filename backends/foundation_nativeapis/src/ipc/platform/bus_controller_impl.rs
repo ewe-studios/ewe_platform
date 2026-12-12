@@ -191,7 +191,19 @@ impl BusController {
             return false;
         }
 
-        let endpoint_id = EndpointID::new();
+        let endpoint_id = match self.ctx.require_env() {
+            Ok(env) => match EndpointID::new(env.entropy().as_ref()) {
+                Ok(endpoint_id) => endpoint_id,
+                Err(error) => {
+                    tracing::error!("endpoint id: {error}");
+                    return false;
+                }
+            },
+            Err(error) => {
+                tracing::error!("endpoint id: {error}");
+                return false;
+            }
+        };
 
         // Send ack
         if let Err(err) = Message::new(

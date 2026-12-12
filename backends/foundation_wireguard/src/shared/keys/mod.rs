@@ -15,6 +15,7 @@ use base64::engine::general_purpose::{STANDARD as B64_STD, URL_SAFE_NO_PAD};
 use base64::Engine as _;
 use blake2::Blake2s256;
 use foundation_boringtun::x25519::{PublicKey, StaticSecret};
+use foundation_context::env::EntropySource;
 use hkdf::SimpleHkdf;
 use serde::{Deserialize, Serialize};
 use zeroize::Zeroizing;
@@ -153,13 +154,15 @@ impl WgSeed {
     ///
     /// WHAT: Generate a random seed of the requested strength.
     ///
-    /// HOW: Fills 16 or 32 bytes from the OS CSPRNG via `getrandom`.
+    /// HOW: Fills 16 or 32 bytes from the entropy source supplied by the caller.
     ///
     /// # Errors
-    /// Returns [`WgError::Random`] if the OS random source is unavailable.
-    pub fn generate(bits: SeedBits) -> WgResult<Self> {
+    /// Returns [`WgError::Random`] if the entropy source is unavailable.
+    pub fn generate(bits: SeedBits, entropy: &dyn EntropySource) -> WgResult<Self> {
         let mut bytes = vec![0u8; bits.bytes()];
-        getrandom::getrandom(&mut bytes).map_err(WgError::from)?;
+        entropy
+            .fill(&mut bytes)
+            .map_err(|error| WgError::Random(error.to_string()))?;
         Ok(Self {
             bytes: Zeroizing::new(bytes),
         })
@@ -329,13 +332,15 @@ impl IdentityKeypair {
     ///
     /// WHAT: Generate a fresh random x25519 keypair.
     ///
-    /// HOW: 32 OS-random bytes → clamped x25519 static secret → public key.
+    /// HOW: 32 bytes from the caller's entropy source → clamped x25519 static secret → public key.
     ///
     /// # Errors
-    /// Returns [`WgError::Random`] if the OS random source is unavailable.
-    pub fn generate() -> WgResult<Self> {
+    /// Returns [`WgError::Random`] if the entropy source is unavailable.
+    pub fn generate(entropy: &dyn EntropySource) -> WgResult<Self> {
         let mut bytes = [0u8; 32];
-        getrandom::getrandom(&mut bytes).map_err(WgError::from)?;
+        entropy
+            .fill(&mut bytes)
+            .map_err(|error| WgError::Random(error.to_string()))?;
         clamp_x25519(&mut bytes);
         let secret = StaticSecret::from(bytes);
         let public = PublicKey::from(&secret);

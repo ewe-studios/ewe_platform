@@ -36,7 +36,7 @@ async fn an_envelope_sealer_debug_holds_no_key_bytes() {
     let (_ctx, env) = test_ctx();
     let cipher = EnvelopeSealer::new(
         "kms-key",
-        Arc::new(FakeKms::new("kms-key", [0xCD; 32])),
+        Arc::new(FakeKms::new("kms-key", [0xCD; 32], env.entropy())),
         env,
     );
     let debug = format!("{cipher:?}");

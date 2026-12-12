@@ -1563,3 +1563,21 @@ Issue #1986 tracks the `bindgen` `syn` edge. Pull request #1975 fixes it.
   0.23.49.
 - **libSQL 0.10.0 is the latest release.** It still uses `hyper-rustls` 0.25,
   which selects rustls 0.22.4 and `rustls-webpki` 0.102.8.
+
+## Entropy injection findings (#453, 2026-12-12)
+
+- **A `dyn` trait method needs no trait import.** A call on
+  `Arc<dyn EntropySource>` resolves without `use ... as _`. An import for the
+  method alone is an unused import, and strict Clippy fails it.
+- **`foundation_compact` cannot name `EntropySource`.** `foundation_context`
+  depends on `foundation_compact`. The key helper takes a `fill` closure, and
+  the callers pass the context entropy.
+- **`ssh-key` hides its RNG.** `PrivateKey::random` matches the guard and takes
+  a `CryptoRng`. Build the key data instead: `Ed25519Keypair::from_seed` for
+  Ed25519, and `RsaKeypair::random` with a seeded `ChaCha12Rng` for RSA.
+- **A WebAuthn user handle must be stable.** A version four UUID user id is its
+  own handle. A user id in another format gets a stable hash, not a new random
+  UUID for each registration.
+- **The guard has gaps.** The regex misses `foundation_compact::rng::rng()`,
+  `entropy::fill_uninit`, `uuid::new_v4()` and `rcgen::KeyPair::generate`.
+  These calls still read a global source. Issue #2055 records the gap.
