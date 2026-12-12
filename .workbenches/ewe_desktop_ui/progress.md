@@ -23,6 +23,17 @@ The captures are in `.artefacts/greeting/module-captures/`.
 The complete workbench document check finds five old runtime links.
 [Issue 2103](https://github.com/ewe-studios/ewe_platform/issues/2103) tracks the repair.
 
+### Greeting fixture names
+
+Each fixture creates a host context (Ctx) with a fresh source of test values.
+The domain-specific language (DSL) uses one name alias for input, field checks, and the modal text.
+Headless Chromium passes the four cases with the production runtime.
+The correction, submission, and repeat submission captures show three different names.
+Both submissions show the same name in the field and the modal.
+The harness lists all 16 cases in the full build and four cases in the desktop build.
+The captures and logs are in `.artefacts/hello/extraction/alias-captures/` and `.artefacts/hello/extraction/alias-*.log`.
+[Issue 2107](https://github.com/ewe-studios/ewe_platform/issues/2107)
+
 ## Hello and greeting test refactoring
 
 The Hello suite uses one Cargo test target, `hello_spec`. Its four host files use standard Rust module declarations.

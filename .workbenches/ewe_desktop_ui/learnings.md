@@ -4,6 +4,7 @@
 
 | ID | Topic | Unit | Date |
 | --- | --- | --- | --- |
+| 45 | Give each greeting fixture its own name | Story 02 | 2026-12-12 |
 | 44 | Register desktop checks without mobile report files | Stories 01 and 02 | 2026-12-12 |
 | 43 | Cargo selects the greeting hosts by feature | Story 02 | 2026-12-12 |
 | 01 | Scenario parity accepted Python in a Rust workbench | Specification checks | 2026-12-08 |
@@ -660,3 +661,12 @@ An unfiltered crate test build includes the general integration target and omits
 Check full names when selecting host tests. The shared Hello method name includes the names of all three hosts.
 Use full test names with `--exact` for the two Chromium cases.
 Run the desktop acceptance tests in an isolated display session because Greeting sends native input.
+
+## 45. Give each greeting fixture its own name
+
+The fixed name let separate fixtures accept the same field value.
+Give each fixture a host context (Ctx) with a fresh source of test values.
+Resolve the name alias in the domain-specific language (DSL).
+Use that value for keyboard input, the field assertion, and the exact modal assertion.
+The alias uses lowercase letters, digits, and hyphens that the macOS key map supports.
+[Issue 2107](https://github.com/ewe-studios/ewe_platform/issues/2107)

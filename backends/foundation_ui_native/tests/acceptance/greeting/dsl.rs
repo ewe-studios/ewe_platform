@@ -1,16 +1,20 @@
 //! Define the steps for the greeting form.
 
+use foundation_context::{ContextualAlias, Ctx};
+
 use crate::protocol::{BorderState, FormObservation, GreetingProtocol};
 
 pub(crate) struct GreetingDsl<'a, D> {
     driver: &'a mut D,
+    name: ContextualAlias,
     observed: Option<FormObservation>,
 }
 
 impl<'a, D: GreetingProtocol> GreetingDsl<'a, D> {
-    pub(crate) fn new(driver: &'a mut D) -> Self {
+    pub(crate) fn new(ctx: &Ctx, driver: &'a mut D) -> Self {
         Self {
             driver,
+            name: ctx.alias("name"),
             observed: None,
         }
     }
@@ -56,8 +60,8 @@ impl<'a, D: GreetingProtocol> GreetingDsl<'a, D> {
         self.then_i_see_a_red_border_around_the_input();
     }
 
-    pub(crate) async fn when_i_enter_a_nonempty_value_with_the_keyboard(&mut self, value: &str) {
-        self.observed = Some(self.driver.enter_and_observe(value).await);
+    pub(crate) async fn when_i_enter_a_nonempty_value_with_the_keyboard(&mut self) {
+        self.observed = Some(self.driver.enter_and_observe(self.name.value()).await);
     }
 
     pub(crate) fn then_the_red_border_clears(&self) {
@@ -68,22 +72,25 @@ impl<'a, D: GreetingProtocol> GreetingDsl<'a, D> {
         );
     }
 
-    pub(crate) fn then_the_value_is_ready_to_submit(&self, value: &str) {
-        assert_eq!(self.observe().value, value, "The typed value is present");
+    pub(crate) fn then_the_value_is_ready_to_submit(&self) {
+        assert_eq!(
+            self.observe().value,
+            self.name.value(),
+            "The typed value is present"
+        );
     }
 
-    pub(crate) async fn given_i_entered_a_nonempty_value_with_the_keyboard(&mut self, value: &str) {
+    pub(crate) async fn given_i_entered_a_nonempty_value_with_the_keyboard(&mut self) {
         self.when_i_open_the_form().await;
-        self.when_i_enter_a_nonempty_value_with_the_keyboard(value)
-            .await;
+        self.when_i_enter_a_nonempty_value_with_the_keyboard().await;
     }
 
     pub(crate) async fn when_i_click_the_submit_button_for_the_value(&mut self) {
         self.observed = Some(self.driver.submit_and_observe().await);
     }
 
-    pub(crate) fn then_i_see_the_greeting_in_a_modal(&self, value: &str) {
-        let expected = format!("hello stranger, {value}");
+    pub(crate) fn then_i_see_the_greeting_in_a_modal(&self) {
+        let expected = format!("hello stranger, {}", self.name.value());
         assert_eq!(
             self.observe().greeting.as_deref(),
             Some(expected.as_str()),
@@ -91,6 +98,3 @@ impl<'a, D: GreetingProtocol> GreetingDsl<'a, D> {
         );
     }
 }
-
-/// The value that the test enters with the keyboard.
-pub(crate) const ENTERED_VALUE: &str = "Sam";
