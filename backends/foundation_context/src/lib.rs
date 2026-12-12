@@ -284,6 +284,10 @@ impl Ctx {
     /// Two contexts with the same seed draw the same values. A DST uses this to
     /// choose the seed, so it can replay a run. The context installs a default
     /// [`Env`] with the same seed.
+    ///
+    /// # Panics
+    /// Panics when the seeded entropy source fails. A seeded source does not
+    /// fail in practice.
     #[must_use]
     pub fn with_seed(clock: Arc<dyn Clock>, seed: u64) -> Self {
         let ctx = Self::with_rng(clock, ChaCha8Rng::seed_from_u64(seed));
