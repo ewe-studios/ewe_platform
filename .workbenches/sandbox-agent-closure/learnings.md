@@ -2,6 +2,15 @@
 
 [Task 01](tasks/01-private-libkrun/task.md) replaces the proposed loader environment change for [issue 1828](https://github.com/ewe-studios/ewe_platform/issues/1828).
 The owner requires direct loading from the private infrastructure directory.
+The owner approves a static-first runner for each target that passes link and boot checks.
+macOS still uses system frameworks. A packaged fallback supplies libkrun and its private dependencies.
+The runtime inventory records static mode, the runner, and the firmware.
+Every remaining dynamic dependency resolves inside `~/.config/ewe_sandbox/infra/`.
+The install and runner do not use `LD_LIBRARY_PATH` or `DYLD_LIBRARY_PATH`.
+
+The Windows release binary is named `agent_sandbox.exe`.
+Windows local install needs a configured execution host. Its libkrun doctor reports the platform limit.
+Keep these capability checks separate from the Linux and macOS private library checks.
 
 Check individual test steps when a workflow permits a credential skip.
 The December 6 live key management workflow succeeds while the live test step skips.

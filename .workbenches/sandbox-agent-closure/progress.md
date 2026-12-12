@@ -1,6 +1,42 @@
 # Closure progress
 
-[Task 01](tasks/01-private-libkrun/task.md) defines private libkrun installation. Implementation and platform checks remain pending.
+[Task 01](tasks/01-private-libkrun/task.md) is approved. Static libkrun is the default where the target passes link and boot checks.
+Keep a verified private shared-library fallback for other targets. Implementation remains pending.
+
+## Private libkrun baseline on version 0.0.9
+
+The Mac M5 default install enters the Homebrew path and is blocked.
+`ewe_sandbox install --driver libkrun` also exits 1 through the blocked Homebrew path.
+After `libepoxy.0.dylib` is removed in the disposable Mac account, `ewe_sandbox doctor --driver libkrun` exits 1 with a generic dynamic-loader error.
+The failed install does not restore the library. Restoring it by hand restores its recorded digest and makes the doctor pass.
+
+An explicit `EWE_LIBKRUN` control installs and probes the external library on the Mac.
+The Alpine guest reports `aarch64` and prints `ready`.
+The child process still receives `DYLD_LIBRARY_PATH` when the parent starts without it.
+This result does not verify a private installation.
+
+On Dark Tower Linux, `ewe_sandbox install` exits 0 and selects Firecracker.
+Two `ewe_sandbox install --driver libkrun` runs, the libkrun doctor, and the Alpine `ready` boot pass under the explicit `EWE_LIBKRUN` control.
+System tracing shows libkrun and firmware load from the unpacked release archive.
+No `~/.config/ewe_sandbox/infra/` directory is created.
+
+In the isolated Linux repair check, moving `libkrun.so.1` aside makes doctor and install exit 125.
+Install does not restore the missing file. Restoring the original file restores its digest and makes doctor pass.
+The current path does not repair its private installation.
+
+## Windows capability baseline on version 0.0.9
+
+The Windows guest runs the verified public release archive `agent_sandbox-agent_sandbox-v0.0.9-x86_64-pc-windows-msvc.tar.gz`.
+Its SHA-256 digest is `389e9bb41c287363ea5f1ea9225e87c7b7e37b3d086ed5c36ec3706b9aa48a7f`.
+The guest is Windows Server 2022 on Dark Tower.
+[Windows guest procedure](../../ci/platform-images/tower-windows-native.md)
+
+`agent_sandbox.exe install` exits 1 and asks for a configured execution host.
+`agent_sandbox.exe doctor` exits 0. Docker is not usable without `DOCKER_HOST`, and nested support is available.
+`agent_sandbox.exe doctor --driver libkrun` exits 1 and reports that libkrun needs a Linux or macOS build.
+`agent_sandbox.exe install --driver libkrun` exits 1 and asks for a configured execution host.
+The explicit local libkrun check does not change the supported Windows behavior.
+The isolated guest directory remains available for the candidate regression check.
 
 The secure client, agent host separation, and Firecracker example have separate worker assignments.
 The sections below record the Cloudflare stream repair and the current Firecracker proof.
