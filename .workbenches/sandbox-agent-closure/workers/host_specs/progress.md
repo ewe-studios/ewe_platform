@@ -15,9 +15,9 @@ Check the processor limit conversion. Review the enrollment evidence for #1704 a
 
 The static operator at `6cbd2e4ec` boots a jailed Firecracker guest and a libkrun guest.
 Two clients enroll and list hosts while the listener runs. Strict certificate checks pass for both clients and the server.
-Check the remote revision before closing #1704 and #1705.
+Master retains the tested enrollment, certificate, and Firecracker startup code. Issues #1704, #1705, and #1707 are ready for closure review.
 
-The package branch contains the #2118 repair at `4952b1097`. All eight release tool tests pass on Dark Tower.
+Draft #2121 contains the package fixes for #2118 and #2120. All eight release tool tests pass on Dark Tower.
 The full Apple Silicon package check passes with the Cloudflare command included for #2120. Verify the hosted signed release before closure. See the [sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md).
 
 ## Evidence log
@@ -31,8 +31,8 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#2120](https://github.com/ewe-studios/ewe_platform/issues/2120) | high | Check evidence | Include Cloudflare administration in the sandbox package smoke check |
-| [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Check evidence | Accept the canonical sandbox guest asset in the signed release gate |
+| [#2120](https://github.com/ewe-studios/ewe_platform/issues/2120) | high | Draft verification passed | Include Cloudflare administration in the sandbox package smoke check |
+| [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Draft verification passed | Accept the canonical sandbox guest asset in the signed release gate |
 | [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Reproduced | Report the native libkrun virtual processor limit on Linux |
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Check evidence | Keep Sandbox releases private until signature verification passes |
 | [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | In progress | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
@@ -41,7 +41,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Queued | Install the required LLVM linker for static sandbox packages |
 | [#1842](https://github.com/ewe-studios/ewe_platform/issues/1842) | high | Queued | Supply Linux UAPI headers for the static sandbox release operator |
 | [#1840](https://github.com/ewe-studios/ewe_platform/issues/1840) | medium | Queued | Public Sandbox Pages installer still serves the old sample-script path |
-| [#1828](https://github.com/ewe-studios/ewe_platform/issues/1828) | high | In progress | Use the trusted private libkrun library directory during the host probe |
+| [#1828](https://github.com/ewe-studios/ewe_platform/issues/1828) | high | Draft offline repair verified | Use the trusted private libkrun library directory during the host probe |
 | [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | Queued | Released v0.0.8 guest rejects Sandboxfile ADD |
 | [#1665](https://github.com/ewe-studios/ewe_platform/issues/1665) | medium | Queued | Let automated sandbox installs authenticate release metadata |
 | [#1663](https://github.com/ewe-studios/ewe_platform/issues/1663) | low | Queued | Firecracker build reports an unused network error helper |
@@ -58,14 +58,14 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#981](https://github.com/ewe-studios/ewe_platform/issues/981) | low | Queued | foundation_sandbox: the kernel name resolves only the pinned Firecracker name |
 | [#1792](https://github.com/ewe-studios/ewe_platform/issues/1792) | medium | Queued | Keep the Firecracker demo build usable when a runner has no Ubuntu package sources |
 | [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686) | medium | Queued | Keep KVM permissions during the hosted sandbox agent demo build |
-| [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707) | high | Check evidence | Preserve durable sandbox state during the Firecracker startup sweep |
+| [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707) | high | Master evidence verified | Preserve durable sandbox state during the Firecracker startup sweep |
 
 ### Enrollment and readiness
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#1704](https://github.com/ewe-studios/ewe_platform/issues/1704) | high | Check evidence | Issue sandbox invites while the service runs |
-| [#1705](https://github.com/ewe-studios/ewe_platform/issues/1705) | high | Check evidence | Set the issuer key identifier on managed enrollment certificates |
+| [#1704](https://github.com/ewe-studios/ewe_platform/issues/1704) | high | Master evidence verified | Issue sandbox invites while the service runs |
+| [#1705](https://github.com/ewe-studios/ewe_platform/issues/1705) | high | Master evidence verified | Set the issuer key identifier on managed enrollment certificates |
 | [#1594](https://github.com/ewe-studios/ewe_platform/issues/1594) | medium | Queued | Legacy native enrollment helper omits the required nonce |
 | [#1967](https://github.com/ewe-studios/ewe_platform/issues/1967) | low | Queued | Host credentials reuse the error-message size limit |
 | [#1808](https://github.com/ewe-studios/ewe_platform/issues/1808) | medium | Check evidence | WireGuard Create stream can miss the ready guest update |

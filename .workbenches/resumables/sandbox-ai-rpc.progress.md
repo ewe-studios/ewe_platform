@@ -31,7 +31,9 @@ git show origin/master:.workbenches/resumables/sandbox-ai-rpc.progress.md
 
 - The [Linux run](https://github.com/ewe-studios/ewe_platform/actions/runs/48936866223/job/150512265136) passes #1517 and #1559 with a local Worker. Separate live deployment checks remain open.
 - Dark Tower boots Firecracker and libkrun with the same static operator. Two clients enroll while the listener runs.
-- Strict certificate checks pass for the server and both clients. Review #1704 and #1705 for closure.
+- Dark Tower passes concurrent enrollment, strict certificate verification, and three Firecracker startup sweep tests. The affected code is on master. Issues #1704, #1705, and #1707 are ready for closure review.
+- Apple Silicon verifies signed offline firmware repair and guest boot with both release services unavailable. The offline repair change is in #2121.
+- The full Apple Silicon package smoke and eight Dark Tower release tool tests pass. The package fixes for #2118 and #2120 are in #2121. Hosted signed release verification remains open.
 - For #1637, the guest reports 30,114 readable bytes during a stalled read. Check when the server registers for notifications.
 
 ## Ownership
@@ -61,18 +63,18 @@ git show origin/master:.workbenches/resumables/sandbox-ai-rpc.progress.md
 
 The Mac passes installation, repeat installation, update and offline repair with a signed test archive.
 
-Nine Mac tests pass for #905 through #907. Review the evidence before closure. Verify hosted streams and access separation with two owners.
+Mac enrollment and bearer tests pass for the code on master. The new model catalog failure regression passes on #2121. Continue live access separation checks with two owners.
 
 ### Agent enrollment and access
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#905](https://github.com/ewe-studios/ewe_platform/issues/905) | medium | Check evidence | foundation_agent_rpc: the enroll CSR comes from OS entropy, so a DST run is not replayable |
-| [#906](https://github.com/ewe-studios/ewe_platform/issues/906) | medium | Check evidence | foundation_agent_rpc: accept_access_secrets has no test |
+| [#905](https://github.com/ewe-studios/ewe_platform/issues/905) | medium | Master evidence verified | foundation_agent_rpc: the enroll CSR comes from OS entropy, so a DST run is not replayable |
+| [#906](https://github.com/ewe-studios/ewe_platform/issues/906) | medium | Master evidence verified | foundation_agent_rpc: accept_access_secrets has no test |
 | [#802](https://github.com/ewe-studios/ewe_platform/issues/802) | medium | Queued | foundation_agent_rpc: the legacy certificate service refuses RefreshAccess |
 | [#682](https://github.com/ewe-studios/ewe_platform/issues/682) | low | Queued | foundation_agent_rpc no longer records a client's last-seen time |
-| [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | medium | Queued | foundation_auth hides the key-list parser that a Worker needs for AGENT_RPC_SECRET_PUBLIC_KEYS |
-| [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | medium | Queued | foundation_agent_rpc: the thin orchestrator keeps instances per isolate |
+| [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | medium | Master evidence verified | foundation_auth hides the key-list parser that a Worker needs for AGENT_RPC_SECRET_PUBLIC_KEYS |
+| [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | medium | Draft verification passed | foundation_agent_rpc: the thin orchestrator keeps instances per isolate |
 | [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | low | Queued | foundation_agent_rpc: the D1 object_key index needs a migration note |
 | [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004) | low | Queued | foundation_agent_rpc: the test reset hook needs one owner |
 
@@ -80,9 +82,9 @@ Nine Mac tests pass for #905 through #907. Review the evidence before closure. V
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#907](https://github.com/ewe-studios/ewe_platform/issues/907) | low | Check evidence | foundation_agent_rpc: LocalCatalog and BackgroundLoader have no test |
-| [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | medium | Queued | agent-rpc: the remote catalog cannot serve Workers AI through the Worker AI binding |
-| [#1271](https://github.com/ewe-studios/ewe_platform/issues/1271) | medium | Queued | cf-sandbox-demo: the third model path is a deterministic echo, not a model |
+| [#907](https://github.com/ewe-studios/ewe_platform/issues/907) | low | Draft verification passed | foundation_agent_rpc: LocalCatalog and BackgroundLoader have no test |
+| [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | medium | Hosted evidence verified | agent-rpc: the remote catalog cannot serve Workers AI through the Worker AI binding |
+| [#1271](https://github.com/ewe-studios/ewe_platform/issues/1271) | medium | Hosted evidence verified | cf-sandbox-demo: the third model path is a deterministic echo, not a model |
 | [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | medium | Queued | ApiModelConfig.api_key_secret is a String and cannot name a Secrets Store binding |
 | [#677](https://github.com/ewe-studios/ewe_platform/issues/677) | medium | Queued | foundation_ai: provider backends still mint IDs from the global scru128 generator |
 | [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | low | Queued | foundation_ai: BashTool timeout stops waiting but never kills the child process |
@@ -94,24 +96,24 @@ Nine Mac tests pass for #905 through #907. Review the evidence before closure. V
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#2100](https://github.com/ewe-studios/ewe_platform/issues/2100) | medium | Queued | Case-duplicate spec 83 learnings files break checkouts on macOS |
+| [#2100](https://github.com/ewe-studios/ewe_platform/issues/2100) | medium | Master evidence verified | Case-duplicate spec 83 learnings files break checkouts on macOS |
 | [#1906](https://github.com/ewe-studios/ewe_platform/issues/1906) | medium | Queued | Restore the strict AgentRPC package check |
-| [#1843](https://github.com/ewe-studios/ewe_platform/issues/1843) | low | Queued | Make cf-agent-loop pass standalone strict Wasm Clippy |
+| [#1843](https://github.com/ewe-studios/ewe_platform/issues/1843) | low | Draft verification passed | Make cf-agent-loop pass standalone strict Wasm Clippy |
 | [#1684](https://github.com/ewe-studios/ewe_platform/issues/1684) | low | Queued | macOS native SSE reconnect fixture can stall with default test threads |
 | [#1671](https://github.com/ewe-studios/ewe_platform/issues/1671) | medium | Queued | Agent RPC strict lint fails for default and minimal features |
-| [#1652](https://github.com/ewe-studios/ewe_platform/issues/1652) | low | Queued | Gate the agent RPC QR code dependency with its host feature |
-| [#1643](https://github.com/ewe-studios/ewe_platform/issues/1643) | low | Queued | ai_agentrpc exits with an error for top-level help |
-| [#1635](https://github.com/ewe-studios/ewe_platform/issues/1635) | low | Queued | Agent RPC API-only build warns about disabled local models |
-| [#1584](https://github.com/ewe-studios/ewe_platform/issues/1584) | low | Queued | Remote-only native agent build emits local model warnings |
+| [#1652](https://github.com/ewe-studios/ewe_platform/issues/1652) | low | Draft verification passed | Gate the agent RPC QR code dependency with its host feature |
+| [#1643](https://github.com/ewe-studios/ewe_platform/issues/1643) | low | Draft verification passed | ai_agentrpc exits with an error for top-level help |
+| [#1635](https://github.com/ewe-studios/ewe_platform/issues/1635) | low | Native profile verified | Agent RPC API-only build warns about disabled local models |
+| [#1584](https://github.com/ewe-studios/ewe_platform/issues/1584) | low | Native profile verified | Remote-only native agent build emits local model warnings |
 | [#1180](https://github.com/ewe-studios/ewe_platform/issues/1180) | medium | Queued | Time-source guard rejects the documented agent shutdown clock |
-| [#1007](https://github.com/ewe-studios/ewe_platform/issues/1007) | low | Queued | foundation_db: pre-existing wasm warnings break a strict consumer |
+| [#1007](https://github.com/ewe-studios/ewe_platform/issues/1007) | low | Draft verification passed | foundation_db: pre-existing wasm warnings break a strict consumer |
 
 ### Hosted streams and connections
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#1517](https://github.com/ewe-studios/ewe_platform/issues/1517) | high | Check evidence | sandbox-cloudflare: e2e_cf_json_unary fails on master with a non-JSON answer |
-| [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | high | Check evidence | Cloudflare product stream test times out during the sandbox proof |
+| [#1517](https://github.com/ewe-studios/ewe_platform/issues/1517) | high | Local Worker verified | sandbox-cloudflare: e2e_cf_json_unary fails on master with a non-JSON answer |
+| [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | high | Local Worker verified | Cloudflare product stream test times out during the sandbox proof |
 | [#866](https://github.com/ewe-studios/ewe_platform/issues/866) | medium | Queued | HTTP/1.1 streaming path loses a wake: frames wait while the connection stays parked |
 | [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | low | Queued | foundation_connectrpc: the router treats request_url.url as a path and answers an empty 404 |
 | [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | medium | Queued | Stop pending ConnectRPC unary calls when the caller cancels |
@@ -189,8 +191,8 @@ Check the processor limit conversion. Review the enrollment evidence for #1704 a
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#2120](https://github.com/ewe-studios/ewe_platform/issues/2120) | high | Check evidence | Include Cloudflare administration in the sandbox package smoke check |
-| [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Check evidence | Accept the canonical sandbox guest asset in the signed release gate |
+| [#2120](https://github.com/ewe-studios/ewe_platform/issues/2120) | high | Draft verification passed | Include Cloudflare administration in the sandbox package smoke check |
+| [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Draft verification passed | Accept the canonical sandbox guest asset in the signed release gate |
 | [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Reproduced | Report the native libkrun virtual processor limit on Linux |
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Check evidence | Keep Sandbox releases private until signature verification passes |
 | [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | In progress | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
@@ -199,7 +201,7 @@ Check the processor limit conversion. Review the enrollment evidence for #1704 a
 | [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Queued | Install the required LLVM linker for static sandbox packages |
 | [#1842](https://github.com/ewe-studios/ewe_platform/issues/1842) | high | Queued | Supply Linux UAPI headers for the static sandbox release operator |
 | [#1840](https://github.com/ewe-studios/ewe_platform/issues/1840) | medium | Queued | Public Sandbox Pages installer still serves the old sample-script path |
-| [#1828](https://github.com/ewe-studios/ewe_platform/issues/1828) | high | In progress | Use the trusted private libkrun library directory during the host probe |
+| [#1828](https://github.com/ewe-studios/ewe_platform/issues/1828) | high | Draft offline repair verified | Use the trusted private libkrun library directory during the host probe |
 | [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | Queued | Released v0.0.8 guest rejects Sandboxfile ADD |
 | [#1665](https://github.com/ewe-studios/ewe_platform/issues/1665) | medium | Queued | Let automated sandbox installs authenticate release metadata |
 | [#1663](https://github.com/ewe-studios/ewe_platform/issues/1663) | low | Queued | Firecracker build reports an unused network error helper |
@@ -216,14 +218,14 @@ Check the processor limit conversion. Review the enrollment evidence for #1704 a
 | [#981](https://github.com/ewe-studios/ewe_platform/issues/981) | low | Queued | foundation_sandbox: the kernel name resolves only the pinned Firecracker name |
 | [#1792](https://github.com/ewe-studios/ewe_platform/issues/1792) | medium | Queued | Keep the Firecracker demo build usable when a runner has no Ubuntu package sources |
 | [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686) | medium | Queued | Keep KVM permissions during the hosted sandbox agent demo build |
-| [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707) | high | Check evidence | Preserve durable sandbox state during the Firecracker startup sweep |
+| [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707) | high | Master evidence verified | Preserve durable sandbox state during the Firecracker startup sweep |
 
 ### Enrollment and readiness
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#1704](https://github.com/ewe-studios/ewe_platform/issues/1704) | high | Check evidence | Issue sandbox invites while the service runs |
-| [#1705](https://github.com/ewe-studios/ewe_platform/issues/1705) | high | Check evidence | Set the issuer key identifier on managed enrollment certificates |
+| [#1704](https://github.com/ewe-studios/ewe_platform/issues/1704) | high | Master evidence verified | Issue sandbox invites while the service runs |
+| [#1705](https://github.com/ewe-studios/ewe_platform/issues/1705) | high | Master evidence verified | Set the issuer key identifier on managed enrollment certificates |
 | [#1594](https://github.com/ewe-studios/ewe_platform/issues/1594) | medium | Queued | Legacy native enrollment helper omits the required nonce |
 | [#1967](https://github.com/ewe-studios/ewe_platform/issues/1967) | low | Queued | Host credentials reuse the error-message size limit |
 | [#1808](https://github.com/ewe-studios/ewe_platform/issues/1808) | medium | Check evidence | WireGuard Create stream can miss the ready guest update |
