@@ -2,7 +2,7 @@
 
 12 December 2026 · [Pull request 2108](https://github.com/ewe-studios/ewe_platform/pull/2108) · `consolidation/sandbox-agent-reliability`
 
-The initial review covers 149 open GitHub issues. The Linux check adds #2116. The total is 150. Each issue has one owner.
+The initial review covers 149 open GitHub issues. The platform checks add #2116 and #2118. The total is 151. Each issue has one owner.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
 
@@ -10,10 +10,10 @@ A report can describe an old failure. Check the current code before a repair.
 
 1. Open `.workbenches/resumables/sandbox-ai-rpc.progress.md` in the main checkout.
 2. Check local changes and the current branch before you resume work.
-3. Fetch the integration branch. Read the latest worker record and check its evidence.
+3. Fetch master and the assigned branch. Read the latest worker record and check its evidence.
 4. Use the assigned worktree. Keep the current Cargo storage and its locks.
 5. Record the machine, revision, test, result, blocker and next check after each batch.
-6. Update this backlog on master and the worker record on the integration branch. Verify both remote files.
+6. Submit the backlog and worker records in a separate pull request to master. Verify the remote files.
 7. Refresh both machine copies. Preserve any newer local evidence.
 
 The Mac uses `.worktrees/closure-integration` for integration. The table lists worker directories under `.worktrees`.
@@ -32,17 +32,21 @@ git show origin/master:.workbenches/resumables/sandbox-ai-rpc.progress.md
 - The [Linux run](https://github.com/ewe-studios/ewe_platform/actions/runs/48936866223/job/150512265136) passes #1517 and #1559 with a local Worker. Separate live deployment checks remain open.
 - Dark Tower boots Firecracker and libkrun with the same static operator. Two clients enroll while the listener runs.
 - Strict certificate checks pass for the server and both clients. Review #1704 and #1705 for closure.
-- The guest accepts the connection for #1637. Request processing starts five seconds later. Check message delivery before unpacking.
+- For #1637, the guest reports 30,114 readable bytes during a stalled read. Check when the server registers for notifications.
 
 ## Ownership
 
 | Worker | Mac directory | Branch | Issues |
 | --- | --- | --- | --- |
-| [agent_specs](https://github.com/ewe-studios/ewe_platform/blob/consolidation/sandbox-agent-reliability/.workbenches/sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/operator-private-firmware` | 76 |
-| [host_specs](https://github.com/ewe-studios/ewe_platform/blob/consolidation/sandbox-agent-reliability/.workbenches/sandbox-agent-closure/workers/host_specs/progress.md) | `release-producer` | `proof/two-sandbox-executables` | 47 |
-| [import_1637](https://github.com/ewe-studios/ewe_platform/blob/consolidation/sandbox-agent-reliability/.workbenches/sandbox-agent-closure/workers/import_1637/progress.md) | `fix-stop-dropped-future` | `fix/1637-libkrun-image-import` | 27 |
+| [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/operator-private-firmware` | 76 |
+| [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `release-producer` | `proof/two-sandbox-executables` | 48 |
+| [import_1637](../sandbox-agent-closure/workers/import_1637/progress.md) | `fix-stop-dropped-future` | `fix/1637-libkrun-image-import` | 27 |
 
 ## Completion rules
+
+- Work only in the assigned worktree. Keep the main checkout free of worker edits.
+- Use a separate branch for handoff changes. Never push directly to master.
+- Keep product changes in pull request 2108. Wait for owner approval before any merge.
 
 - Check high severity issues first within each related group. Keep the image import worker on #1637 until it passes.
 - Coordinate shared source files before edits. Only the integration owner updates the shared branch.
@@ -55,9 +59,9 @@ git show origin/master:.workbenches/resumables/sandbox-ai-rpc.progress.md
 
 ## agent_specs
 
-The Mac installs signed firmware from a staged archive. Check repeat installation, updates and repair.
+The Mac passes installation, repeat installation, update and offline repair with a signed test archive.
 
-Check enrollment and catalog tests for #905 through #907. Verify hosted streams and access separation with two owners.
+Nine Mac tests pass for #905 through #907. Review the evidence before closure. Verify hosted streams and access separation with two owners.
 
 ### Agent enrollment and access
 
@@ -177,15 +181,16 @@ Check enrollment and catalog tests for #905 through #907. Verify hosted streams 
 
 ## host_specs
 
-Dark Tower installs the linked operator. The relocated operator passes the driver check. Verify guest startup and release contents.
+Dark Tower boots both guest types and verifies firmware repair. Three startup tests pass for #1707.
 
-Check the processor limit conversion. Verify #1704 and #1705 against the installed operator.
+Check the processor limit conversion. Review the enrollment evidence for #1704 and #1705.
 
 ### Operator and release packages
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Queued | Report the native libkrun virtual processor limit on Linux |
+| [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Check evidence | Accept the canonical sandbox guest asset in the signed release gate |
+| [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Reproduced | Report the native libkrun virtual processor limit on Linux |
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Check evidence | Keep Sandbox releases private until signature verification passes |
 | [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | In progress | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
 | [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Queued | Windows operator profile reports libloading as an unused dependency |
