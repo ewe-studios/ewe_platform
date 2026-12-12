@@ -123,7 +123,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2129](https://github.com/ewe-studios/ewe_platform/issues/2129) | high | Draft Clippy passed | Remove redundant must-use from the pinned sandbox image result |
 | [#2130](https://github.com/ewe-studios/ewe_platform/issues/2130) | high | Draft Clippy passed | Document the errors from the no-TLS HTTPS fallback methods |
 | [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) | high | Draft Clippy passed | Initialize the retained libkrun firmware handle |
-| [#1572](https://github.com/ewe-studios/ewe_platform/issues/1572) | medium | Queued | Local sandbox run requires a remote address |
+| [#1572](https://github.com/ewe-studios/ewe_platform/issues/1572) | medium | Mac dispatch tests passed | Local sandbox run requires a remote address |
 
 ### Platform dependencies
 

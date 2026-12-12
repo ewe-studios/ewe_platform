@@ -130,7 +130,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) | medium | Check evidence | Handle initial Workers route propagation after named deployment |
 | [#1847](https://github.com/ewe-studios/ewe_platform/issues/1847) | high | Check evidence | Order Worker publication cleanup after the receipt settles |
 | [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | medium | Gap confirmed | Report the registry stage when a Cloudflare image push times out |
-| [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | low | Gap confirmed | Two-agent demo can call Create before its control socket accepts requests |
+| [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | low | Draft fixture verified | Two-agent demo can call Create before its control socket accepts requests |
 | [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | low | Gap confirmed | The Cloudflare demo buffers a control error before applying its limit |
 | [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | medium | Gap confirmed | The persistent Cloudflare demo has no scheduled probe |
 | [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | medium | Gap confirmed | cf-sandbox-demo: mise run deploy ignores EWE_DEMO_NAME and overwrites the persistent demo |
@@ -260,7 +260,7 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 | [#2129](https://github.com/ewe-studios/ewe_platform/issues/2129) | high | Draft Clippy passed | Remove redundant must-use from the pinned sandbox image result |
 | [#2130](https://github.com/ewe-studios/ewe_platform/issues/2130) | high | Draft Clippy passed | Document the errors from the no-TLS HTTPS fallback methods |
 | [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) | high | Draft Clippy passed | Initialize the retained libkrun firmware handle |
-| [#1572](https://github.com/ewe-studios/ewe_platform/issues/1572) | medium | Queued | Local sandbox run requires a remote address |
+| [#1572](https://github.com/ewe-studios/ewe_platform/issues/1572) | medium | Mac dispatch tests passed | Local sandbox run requires a remote address |
 
 ### Platform dependencies
 
