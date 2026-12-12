@@ -22,7 +22,11 @@ pub struct AuthorizationCode {
 }
 
 impl AuthorizationCode {
-    #[must_use]
+    /// Build an authorization code for the OAuth flow.
+    ///
+    /// # Errors
+    /// Returns [`EnvError`] when the context holds no effect environment or the
+    /// entropy source fails.
     // An authorization code names each OAuth field explicitly, so the
     // constructor stays in one place with the stored row.
     #[expect(
@@ -84,7 +88,11 @@ pub struct DeviceCode {
 }
 
 impl DeviceCode {
-    #[must_use]
+    /// Build a device code pair.
+    ///
+    /// # Errors
+    /// Returns [`EnvError`] when the context holds no effect environment or the
+    /// entropy source fails.
     pub fn new(
         client_id: String,
         scope: String,
