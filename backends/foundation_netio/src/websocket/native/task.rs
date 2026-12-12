@@ -466,7 +466,22 @@ where
                 let url = Uri::parse(&info.url).ok()?;
 
                 // Generate WebSocket key for this connection
-                let ws_key = generate_websocket_key();
+                let env = match ctx.require_env() {
+                    Ok(env) => env,
+                    Err(error) => {
+                        return Some(TaskStatus::Ready(Err(WebSocketError::Entropy(
+                            error.to_string(),
+                        ))));
+                    }
+                };
+                let ws_key = match generate_websocket_key(env.entropy().as_ref()) {
+                    Ok(key) => key,
+                    Err(error) => {
+                        return Some(TaskStatus::Ready(Err(WebSocketError::Entropy(
+                            error.to_string(),
+                        ))));
+                    }
+                };
 
                 debug!(ws_key = %ws_key, "Generated WebSocket key");
 

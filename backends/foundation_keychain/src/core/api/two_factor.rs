@@ -47,8 +47,11 @@ pub struct EnableAuthenticatorResponse {
     pub recovery_code: String,
 }
 
-fn new_secret_base32() -> AppResult<String> {
-    Ok(base32::encode(ALPHABET, &crypto::random_bytes(32)?))
+fn new_secret_base32(ctx: &KeychainContext) -> AppResult<String> {
+    Ok(base32::encode(
+        ALPHABET,
+        &crypto::random_bytes(32, ctx.ctx())?,
+    ))
 }
 
 fn totp_from_base32(secret: &str) -> AppResult<TOTPSecret> {
@@ -77,7 +80,7 @@ pub async fn get_authenticator(
     let now = wall_now_utc(ctx.ctx());
     let row = TwoFactorRow {
         user_uuid: user_uuid.to_string(),
-        secret: new_secret_base32()?,
+        secret: new_secret_base32(ctx)?,
         enabled: false,
         recovery_code: None,
         created_at: now,
@@ -109,7 +112,7 @@ pub async fn enable_authenticator(
         return Err(AppError::BadRequest("invalid verification code".into()).into());
     }
 
-    let recovery_code = crypto::new_uuid_v4()?.to_string().replace('-', "");
+    let recovery_code = crypto::new_uuid_v4(ctx.ctx())?.to_string().replace('-', "");
     row.enabled = true;
     row.recovery_code = Some(recovery_code.clone());
     row.updated_at = wall_now_utc(ctx.ctx());

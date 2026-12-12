@@ -1,7 +1,7 @@
 //! OAuth 2.0 flows module with PKCE support.
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
-use foundation_compact::rng::Rng;
+use foundation_context::env::{EntropySource, EnvError};
 use foundation_core::url::Query;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -194,12 +194,17 @@ pub struct PkceChallenge {
 }
 
 impl PkceChallenge {
-    /// Generate a new PKCE challenge pair.
-    #[must_use]
-    pub fn generate() -> Self {
+    /// Generate a new PKCE challenge pair from `entropy`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the entropy source.
+    pub fn generate(entropy: &dyn EntropySource) -> Result<Self, EnvError> {
         // Generate a random code verifier (43-128 characters)
         let mut bytes = [0u8; 32];
-        foundation_compact::rng::rng().fill_bytes(&mut bytes);
+        entropy
+            .fill(&mut bytes)
+            .map_err(|error| EnvError::source(&error))?;
         let code_verifier = URL_SAFE_NO_PAD.encode(bytes);
 
         // Generate code challenge (SHA256 hash of verifier)
@@ -208,11 +213,11 @@ impl PkceChallenge {
         let hash = hasher.finalize();
         let code_challenge = URL_SAFE_NO_PAD.encode(hash);
 
-        Self {
+        Ok(Self {
             code_verifier,
             code_challenge,
             challenge_method: "S256".to_string(),
-        }
+        })
     }
 }
 
@@ -238,31 +243,43 @@ impl OAuthManager {
         &self.config
     }
 
-    /// Generate a random state parameter for CSRF protection.
-    #[must_use]
-    pub fn generate_state() -> String {
+    /// Generate a random state parameter for CSRF protection from `entropy`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the entropy source.
+    pub fn generate_state(entropy: &dyn EntropySource) -> Result<String, EnvError> {
         let mut bytes = [0u8; 32];
-        foundation_compact::rng::rng().fill_bytes(&mut bytes);
-        URL_SAFE_NO_PAD.encode(bytes)
+        entropy
+            .fill(&mut bytes)
+            .map_err(|error| EnvError::source(&error))?;
+        Ok(URL_SAFE_NO_PAD.encode(bytes))
     }
 
     // Feature 07: Generate a random nonce for OIDC anti-replay protection.
-    /// Generates 32 random bytes, base64url encoded.
-    #[must_use]
-    pub fn generate_nonce() -> String {
+    /// Generates 32 random bytes from `entropy`, base64url encoded.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the entropy source.
+    pub fn generate_nonce(entropy: &dyn EntropySource) -> Result<String, EnvError> {
         let mut bytes = [0u8; 32];
-        foundation_compact::rng::rng().fill_bytes(&mut bytes);
-        URL_SAFE_NO_PAD.encode(bytes)
+        entropy
+            .fill(&mut bytes)
+            .map_err(|error| EnvError::source(&error))?;
+        Ok(URL_SAFE_NO_PAD.encode(bytes))
     }
 
     /// Generate the authorization URL with PKCE and nonce support.
     ///
     /// # Errors
     ///
-    /// Returns an `OAuthError` if the configuration is invalid or the URL cannot be parsed.
+    /// Returns an `OAuthError` if the configuration is invalid, the entropy
+    /// source fails, or the URL cannot be parsed.
     pub fn get_authorization_url(
         &self,
         state: &str,
+        entropy: &dyn EntropySource,
     ) -> Result<(String, Option<PkceChallenge>), OAuthError> {
         self.config.validate()?;
 
@@ -278,7 +295,7 @@ impl OAuthManager {
         }
 
         let pkce = if self.config.pkce_enabled {
-            let challenge = PkceChallenge::generate();
+            let challenge = PkceChallenge::generate(entropy).map_err(|_| OAuthError::PkceFailed)?;
             query.append("code_challenge", &challenge.code_challenge);
             query.append("code_challenge_method", &challenge.challenge_method);
             Some(challenge)

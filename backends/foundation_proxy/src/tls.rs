@@ -146,6 +146,7 @@ impl AcmeCertManager {
     fn provision(&self) -> ProxyResult<CertPair> {
         use base64::Engine;
         use p256::ecdsa::{signature::Signer, Signature, SigningKey};
+        use p256::pkcs8::EncodePrivateKey as _;
 
         // Account key (P-256) → JWK + ES256 JWS signer. The scalar comes from
         // the injected entropy source. A value outside the curve order is
@@ -171,9 +172,25 @@ impl AcmeCertManager {
             Ok(base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(sig.to_bytes()))
         };
 
-        // Certificate key + CSR for the requested domains.
-        let cert_key = rcgen::KeyPair::generate()
-            .map_err(|e| ProxyError::Ssl(format!("generate cert key: {e}")))?;
+        // Certificate key + CSR for the requested domains. The key material
+        // also comes from the injected entropy source, so a replay repeats it.
+        let cert_signing_key = loop {
+            let mut bytes = [0u8; 32];
+            entropy
+                .fill(&mut bytes)
+                .map_err(|e| ProxyError::Ssl(format!("entropy source unavailable: {e}")))?;
+            if let Ok(key) = SigningKey::from_slice(&bytes) {
+                break key;
+            }
+        };
+        let cert_pem = cert_signing_key
+            .to_pkcs8_pem(p256::pkcs8::LineEnding::LF)
+            .map_err(|e| ProxyError::Ssl(format!("encode cert key: {e}")))?;
+        let cert_key = rcgen::KeyPair::from_pkcs8_pem_and_sign_algo(
+            cert_pem.as_str(),
+            &rcgen::PKCS_ECDSA_P256_SHA256,
+        )
+        .map_err(|e| ProxyError::Ssl(format!("load cert key: {e}")))?;
         let params = rcgen::CertificateParams::new(self.domains.clone())
             .map_err(|e| ProxyError::Ssl(format!("build CSR params: {e}")))?;
         let csr = params

@@ -2467,3 +2467,22 @@ The 24 direct reads in the 14 remaining files use the context effects.
 `fill` closure, so it names no context type.
 The IPC endpoint identifier and the ACME account key return the typed error
 when the entropy source or the effect environment is missing.
+
+## Indirect entropy APIs are guarded (#2055, 2026-12-12)
+
+The entropy guard now matches `rng::rng`, `uuid::new_v4`,
+`entropy::fill` as a value, `entropy::fill_uninit` and `KeyPair::generate`.
+The new fixtures fail on the old guard (red) and pass on the new guard (green).
+
+The remaining reads moved to the injected effects:
+
+- The authentication services use `EntropySource` for the session key, PKCE,
+  state, nonce, TOTP secret, backup codes, device codes and ToS codes.
+- `IdpConfig::new`, `TOTPSecret::generate`, `BackupCodeSet::generate` and the
+  OAuth client take a `Ctx` or an `EntropySource`.
+- The keychain crypto helpers take a `Ctx` for UUIDs, salts and keys.
+- The HTTP request ID and the WebSocket handshake key use `EntropySource`.
+- `foundation_compact::uuid::new_v4` is removed; callers use
+  `UuidV4::from_entropy`.
+- The ACME certificate key is a P-256 key from `EntropySource`, loaded into
+  `rcgen` as PKCS#8 PEM.

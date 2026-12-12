@@ -8,7 +8,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 fn test_clock() -> Ctx {
-    Ctx::fixed(Arc::new(MonotonicClock::new()))
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
+    ctx
 }
 
 #[test]
@@ -22,7 +24,8 @@ fn test_auth_code_not_expired() {
         None,
         Duration::from_secs(600),
         &test_clock(),
-    );
+    )
+    .expect("env");
     assert!(!code.is_expired(&test_clock()));
     assert_ne!(code.code, "");
 }
@@ -43,7 +46,8 @@ fn test_auth_code_pkce_verify() {
         None,
         Duration::from_secs(600),
         &test_clock(),
-    );
+    )
+    .expect("env");
 
     assert!(code.verify_pkce(verifier));
     assert!(!code.verify_pkce("wrong_verifier"));
@@ -60,7 +64,8 @@ fn test_auth_code_pkce_none() {
         None,
         Duration::from_secs(600),
         &test_clock(),
-    );
+    )
+    .expect("env");
     assert!(code.verify_pkce("anything"));
 }
 
@@ -72,7 +77,8 @@ fn test_device_code_creation() {
         Duration::from_secs(600),
         5,
         &test_clock(),
-    );
+    )
+    .expect("env");
     assert!(!dc.is_expired(&test_clock()));
     assert!(!dc.is_approved());
     assert!(dc.user_code.contains('-'));

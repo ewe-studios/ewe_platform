@@ -41,18 +41,19 @@ pub fn compute_accept_key(client_key: &str) -> String {
 ///
 /// WHAT: Generates a random 16-byte Sec-WebSocket-Key, Base64 encoded.
 ///
-/// HOW: Uses `foundation_compact`'s vendored entropy/RNG to generate 16 random
-/// bytes (no upstream `rand`/`getrandom`, so it stays wasm-clean), then Base64
-/// encodes them.
+/// HOW: Fills 16 bytes from the caller's entropy source, then Base64 encodes
+/// them. The bytes never come from a global source.
 ///
-/// # Panics
-/// Never panics.
-#[must_use]
-pub fn generate_websocket_key() -> String {
-    use foundation_compact::rng::Rng;
+/// # Errors
+/// Returns the error of the entropy source.
+pub fn generate_websocket_key(
+    entropy: &dyn foundation_context::env::EntropySource,
+) -> Result<String, foundation_context::env::EnvError> {
     let mut bytes = [0u8; 16];
-    foundation_compact::rng::rng().fill_bytes(&mut bytes);
-    base64::engine::general_purpose::STANDARD.encode(bytes)
+    entropy
+        .fill(&mut bytes)
+        .map_err(|error| foundation_context::env::EnvError::source(&error))?;
+    Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
 }
 
 /// WHY: The client must send a properly formatted HTTP upgrade request to initiate WebSocket.

@@ -201,7 +201,7 @@ fn bw_e2e_full_lifecycle(containers: ContainerGroup) {
     let store: Arc<dyn QueryStore> = Arc::new(p);
     let sdb = Arc::clone(&store);
     block_on_future(async move { apply_schema(sdb.as_ref()).await }).expect("schema");
-    let srv = KeychainServer::new(KeychainContext::new(store, foundation_context::Ctx::host()))
+    let srv = KeychainServer::new(KeychainContext::new(store, test_ctx()))
         .http_app()
         .server_with_config(
             &addr.to_string(),
@@ -430,4 +430,10 @@ fn bw_e2e_full_lifecycle(containers: ContainerGroup) {
     println!(
         "✓ bw e2e: config → register → prelogin → login → sync → folders → ciphers → CLI login → unlock → list → create folder → list folders → create item → get item — all passed"
     );
+}
+
+fn test_ctx() -> foundation_context::Ctx {
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
 }

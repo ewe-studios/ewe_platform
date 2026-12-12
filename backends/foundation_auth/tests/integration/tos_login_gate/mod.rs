@@ -129,8 +129,14 @@ pub(crate) fn test_keys() -> TotpKeyRing {
     TotpKeyRing::new("k1", [7u8; 32])
 }
 
+fn config_ctx() -> Ctx {
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
+    ctx
+}
+
 pub(crate) fn config() -> IdpConfig {
-    IdpConfig::new("https://auth.example.com".into())
+    IdpConfig::new("https://auth.example.com".into(), &config_ctx()).expect("env")
 }
 
 fn read_body(body: SendSafeBody) -> String {
@@ -254,7 +260,8 @@ impl Env {
 
     /// Store a TOTP secret for the user; returns a second handle on the secret.
     pub(crate) fn enroll(&self, user_id: &str) -> TOTPSecret {
-        let secret = TOTPSecret::generate();
+        let entropy = self.storage.ctx.require_env().expect("env").entropy();
+        let secret = TOTPSecret::generate(entropy.as_ref()).expect("entropy");
         let copy = TOTPSecret::from_base32(&secret.to_base32()).expect("base32 round trip");
         let service = MfaService::new(
             Arc::clone(&self.storage),

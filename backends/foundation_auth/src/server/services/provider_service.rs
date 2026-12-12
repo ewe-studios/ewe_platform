@@ -20,7 +20,6 @@ use chacha20poly1305::{
     aead::{Aead, KeyInit},
     ChaCha20Poly1305, Key, Nonce,
 };
-use foundation_compact::rng::Rng;
 use foundation_context::Ctx;
 
 use crate::shared::clock::now_millis;
@@ -131,10 +130,16 @@ impl ProviderCrypto {
     }
 
     /// Encrypt plaintext → `nonce || ciphertext`.
-    fn encrypt(&self, plaintext: &[u8]) -> Result<Vec<u8>> {
+    fn encrypt(
+        &self,
+        plaintext: &[u8],
+        entropy: &dyn foundation_context::env::EntropySource,
+    ) -> Result<Vec<u8>> {
         let cipher = ChaCha20Poly1305::new(&self.key);
         let mut nonce_bytes = [0u8; NONCE_LEN];
-        foundation_compact::rng::rng().fill_bytes(&mut nonce_bytes);
+        entropy
+            .fill(&mut nonce_bytes)
+            .map_err(|e| ProviderServiceError::Crypto(format!("entropy: {e}")))?;
         let nonce = Nonce::from_slice(&nonce_bytes);
         let ciphertext = cipher
             .encrypt(nonce, plaintext)
@@ -426,7 +431,14 @@ impl<QS: QueryStore + ?Sized + 'static> ProviderService<QS> {
         if self.find_by_id(id).await?.is_none() {
             return Err(ProviderServiceError::NotFound);
         }
-        let ciphertext = self.crypto.encrypt(plaintext_secret.as_bytes())?;
+        let entropy = self
+            .ctx
+            .require_env()
+            .map_err(|e| ProviderServiceError::Crypto(e.to_string()))?
+            .entropy();
+        let ciphertext = self
+            .crypto
+            .encrypt(plaintext_secret.as_bytes(), entropy.as_ref())?;
         self.query_store
             .execute(
                 "UPDATE upstream_providers SET client_secret_ciphertext = ?, encryption_key_id = ?, \

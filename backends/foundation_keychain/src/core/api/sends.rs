@@ -106,7 +106,7 @@ pub async fn create(
     let expiration_date = req.expiration_date.as_deref().map(parse_date).transpose()?;
 
     let row = SendRow {
-        uuid: crypto::new_uuid_v4()?.to_string(),
+        uuid: crypto::new_uuid_v4(ctx.ctx())?.to_string(),
         user_uuid: user_uuid.to_string(),
         atype: req.send_type as i64,
         name: req.name,

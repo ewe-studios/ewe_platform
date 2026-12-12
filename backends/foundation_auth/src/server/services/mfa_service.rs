@@ -22,7 +22,6 @@ use zeroize::Zeroizing;
 
 use crate::shared::clock::now_millis;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
-use foundation_compact::rng::Rng;
 use foundation_context::Ctx;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -90,16 +89,22 @@ fn encrypt_secret(
     ring: &TotpKeyRing,
     user_id: &str,
     secret: &TOTPSecret,
+    ctx: &Ctx,
 ) -> Result<EncryptedSecret, StorageOpError> {
     let (key_id, key) = ring
         .active()
         .ok_or_else(|| StorageOpError::Query("no TOTP encryption key is configured".into()))?;
     // The zero array is only the buffer. The next line fills all 12 bytes from
-    // the CSPRNG, so every call gets a fresh random 96-bit nonce, as
-    // ChaCha20-Poly1305 requires. The nonce is stored with the ciphertext.
-    // If the fill is removed or made conditional, this becomes a nonce reuse bug.
+    // the injected entropy source, so every call gets a fresh random 96-bit
+    // nonce, as ChaCha20-Poly1305 requires. The nonce is stored with the
+    // ciphertext. If the fill is removed or made conditional, this becomes a
+    // nonce reuse bug.
     let mut nonce_bytes = [0u8; 12];
-    foundation_compact::rng::rng().fill_bytes(&mut nonce_bytes);
+    ctx.require_env()
+        .map_err(|error| StorageOpError::Query(error.to_string()))?
+        .entropy()
+        .fill(&mut nonce_bytes)
+        .map_err(|error| StorageOpError::Query(error.to_string()))?;
     let plaintext = Zeroizing::new(secret.to_base32().into_bytes());
     let ciphertext = ChaCha20Poly1305::new(Key::from_slice(key))
         .encrypt(
@@ -229,7 +234,7 @@ impl<KV: KeyValueStore> MfaService<KV> {
         secret: &TOTPSecret,
         last_step: u64,
     ) -> Result<(), StorageOpError> {
-        let encrypted = encrypt_secret(&self.keys, user_id, secret)?;
+        let encrypted = encrypt_secret(&self.keys, user_id, secret, &self.ctx)?;
         let cache_err =
             |e: foundation_db::StorageError| StorageOpError::Query(format!("cache set: {e}"));
         self.storage
@@ -334,9 +339,16 @@ impl<KV: KeyValueStore> MfaService<KV> {
         user_id: &str,
         ttl: Duration,
     ) -> Result<TotpEnrollment, StorageOpError> {
-        let secret = TOTPSecret::generate().with_algorithm(self.algorithm);
+        let entropy = self
+            .ctx
+            .require_env()
+            .map_err(|error| StorageOpError::Query(error.to_string()))?
+            .entropy();
+        let secret = TOTPSecret::generate(entropy.as_ref())
+            .map_err(|error| StorageOpError::Query(error.to_string()))?
+            .with_algorithm(self.algorithm);
         let pending = PendingEnrollment {
-            secret: encrypt_secret(&self.keys, user_id, &secret)?,
+            secret: encrypt_secret(&self.keys, user_id, &secret, &self.ctx)?,
             expires_at: now_millis(&self.ctx)
                 .saturating_add(i64::try_from(ttl.as_millis()).unwrap_or(i64::MAX)),
         };
@@ -401,7 +413,12 @@ impl<KV: KeyValueStore> MfaService<KV> {
     ) -> Result<String, StorageOpError> {
         let id = {
             let mut bytes = [0u8; 32];
-            foundation_compact::rng::rng().fill_bytes(&mut bytes);
+            self.ctx
+                .require_env()
+                .map_err(|error| StorageOpError::Query(error.to_string()))?
+                .entropy()
+                .fill(&mut bytes)
+                .map_err(|error| StorageOpError::Query(error.to_string()))?;
             URL_SAFE_NO_PAD.encode(bytes)
         };
         let record = MfaChallengeRecord {
