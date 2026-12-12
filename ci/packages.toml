@@ -373,6 +373,16 @@ wasm = "enforce"
 wasm = "enforce"
 fmt = "enforce"
 
+[packages.foundation_i18n_build]
+wasm = "off"
+reason = "This library reads package sources on the Cargo build host."
+fmt = "enforce"
+
+[packages.foundation_i18n_consumer]
+wasm = "off"
+reason = "This integration package runs the catalog build proof on the Cargo build host."
+fmt = "enforce"
+
 [packages.foundation_ui_wire]
 runs = ["", "reference"]
 wasm = "enforce"

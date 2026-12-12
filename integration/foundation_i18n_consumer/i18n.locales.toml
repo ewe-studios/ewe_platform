@@ -1,0 +1,8 @@
+version = 1
+
+[locales.fr]
+File = "Fichier"
+Hidden = ""
+
+[locales.ja]
+photo-counter = "{total}枚中{current}枚目"

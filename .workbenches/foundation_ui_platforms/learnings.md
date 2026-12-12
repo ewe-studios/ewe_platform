@@ -17,3 +17,9 @@ An empty catalog pattern is a valid translation. A missing pattern uses the sour
 A catalog pattern that adds an unknown placeholder uses the source. Doubled braces in a catalog pattern display literal braces.
 Look up the complete author pattern before inserting values. A file name that contains braces then displays those braces unchanged.
 Use the same pattern parser for catalog validation and rendering. Both paths then agree on literal braces and named arguments.
+
+The explicit catalog export and build use the same source scanner.
+A source walk sees both sides of Rust conditions. It cannot expand macros that generate code.
+The catalog checks the package namespace and the source pattern before it selects a translation.
+An explicit namespace keeps package identity when the checkout moves.
+Writing one compiled table removes deleted locale entries on the next successful build.

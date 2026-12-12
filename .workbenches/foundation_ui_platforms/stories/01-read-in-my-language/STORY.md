@@ -15,3 +15,5 @@ The command keeps focus and works once. The application keeps my file name and m
 If a translation is missing, I can still read the original command.
 
 [Feature](features/01-command.md) · [Plan](plans/01-command.md) · [Goal](../../GOAL.md)
+
+[Translated messages](features/02-catalog.md) · [Catalog plan](plans/02-catalog.md)

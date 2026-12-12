@@ -19,3 +19,10 @@ The next change carries authored messages through full frames, named updates, an
 
 The resolver now shares its pattern parser with the catalog build. All ten resolver tests and linting pass on macOS.
 Consuming packages can supply a catalog namespace through their build script.
+
+The explicit message catalog builds and resolves translations in the consumer package.
+Six build tests and two consumer tests pass on macOS. Formatting and linting pass.
+A Cargo build observes source additions, edits and deletions, and catalog changes.
+The compiled output keeps sorted keys. Restoring the inputs restores the original output bytes.
+The source map check passes for eight stories, 28 scenarios, 83 Kit panels and 45 Base examples.
+Automatic template extraction needs the shared classifier and a matching consumer proof.
