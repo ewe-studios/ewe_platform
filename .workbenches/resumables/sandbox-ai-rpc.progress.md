@@ -2,7 +2,7 @@
 
 12 December 2026 · [Draft pull request 2121](https://github.com/ewe-studios/ewe_platform/pull/2121) · `consolidation/sandbox-ai-rpc-followup`
 
-The initial review covers 149 open GitHub issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2131. The total is 157. Each issue has one owner.
+The initial review covers 149 open GitHub issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2132. The total is 158. Each issue has one owner.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
 
@@ -131,7 +131,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#1847](https://github.com/ewe-studios/ewe_platform/issues/1847) | high | Check evidence | Order Worker publication cleanup after the receipt settles |
 | [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | medium | Gap confirmed | Report the registry stage when a Cloudflare image push times out |
 | [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | low | Draft fixture verified | Two-agent demo can call Create before its control socket accepts requests |
-| [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | low | Gap confirmed | The Cloudflare demo buffers a control error before applying its limit |
+| [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | low | Draft fixture verified | The Cloudflare demo buffers a control error before applying its limit |
 | [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | medium | Gap confirmed | The persistent Cloudflare demo has no scheduled probe |
 | [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | medium | Gap confirmed | cf-sandbox-demo: mise run deploy ignores EWE_DEMO_NAME and overwrites the persistent demo |
 | [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | medium | Needs platform proof | foundation_deployment_platform: the CLI image flow test is missing |
@@ -208,8 +208,8 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 | [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | Needs packaged replay | Released v0.0.8 guest rejects Sandboxfile ADD |
 | [#1665](https://github.com/ewe-studios/ewe_platform/issues/1665) | medium | Master support verified | Let automated sandbox installs authenticate release metadata |
 | [#1663](https://github.com/ewe-studios/ewe_platform/issues/1663) | low | Queued | Firecracker build reports an unused network error helper |
-| [#1660](https://github.com/ewe-studios/ewe_platform/issues/1660) | low | Queued | Gate the SandboxHost CLI import for macOS installer builds |
-| [#1701](https://github.com/ewe-studios/ewe_platform/issues/1701) | low | Queued | Gate the sandbox host import by its command users |
+| [#1660](https://github.com/ewe-studios/ewe_platform/issues/1660) | low | Import warning absent | Gate the SandboxHost CLI import for macOS installer builds |
+| [#1701](https://github.com/ewe-studios/ewe_platform/issues/1701) | low | Import warning absent | Gate the sandbox host import by its command users |
 
 ### Firecracker startup and recovery
 
@@ -229,8 +229,8 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 | --- | --- | --- | --- |
 | [#1704](https://github.com/ewe-studios/ewe_platform/issues/1704) | high | Master evidence verified | Issue sandbox invites while the service runs |
 | [#1705](https://github.com/ewe-studios/ewe_platform/issues/1705) | high | Master evidence verified | Set the issuer key identifier on managed enrollment certificates |
-| [#1594](https://github.com/ewe-studios/ewe_platform/issues/1594) | medium | Queued | Legacy native enrollment helper omits the required nonce |
-| [#1967](https://github.com/ewe-studios/ewe_platform/issues/1967) | low | Queued | Host credentials reuse the error-message size limit |
+| [#1594](https://github.com/ewe-studios/ewe_platform/issues/1594) | medium | Legacy gap confirmed | Legacy native enrollment helper omits the required nonce |
+| [#1967](https://github.com/ewe-studios/ewe_platform/issues/1967) | low | Gap confirmed | Host credentials reuse the error-message size limit |
 | [#1808](https://github.com/ewe-studios/ewe_platform/issues/1808) | medium | Check evidence | WireGuard Create stream can miss the ready guest update |
 | [#1250](https://github.com/ewe-studios/ewe_platform/issues/1250) | medium | Queued | create_with_progress has no readiness, so the create stream waits on a timer |
 | [#1794](https://github.com/ewe-studios/ewe_platform/issues/1794) | medium | Check evidence | Diagnose intermittent saved WireGuard probe timeout |
@@ -260,6 +260,7 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 | [#2129](https://github.com/ewe-studios/ewe_platform/issues/2129) | high | Draft Clippy passed | Remove redundant must-use from the pinned sandbox image result |
 | [#2130](https://github.com/ewe-studios/ewe_platform/issues/2130) | high | Draft Clippy passed | Document the errors from the no-TLS HTTPS fallback methods |
 | [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) | high | Draft Clippy passed | Initialize the retained libkrun firmware handle |
+| [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) | high | Gap reproduced | Restore strict lint checks for two sandbox CLI profiles |
 | [#1572](https://github.com/ewe-studios/ewe_platform/issues/1572) | medium | Mac dispatch tests passed | Local sandbox run requires a remote address |
 
 ### Platform dependencies
@@ -270,7 +271,7 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 | [#2056](https://github.com/ewe-studios/ewe_platform/issues/2056) | low | Queued | Windows build reports an unused mut in the native staging directory helper |
 | [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) | low | Queued | Windows build leaves ShutdownRequested unused in the HTTP server |
 | [#1820](https://github.com/ewe-studios/ewe_platform/issues/1820) | low | Queued | Investigate Cargo dependency metadata mismatches between shared target snapshots |
-| [#1693](https://github.com/ewe-studios/ewe_platform/issues/1693) | medium | Queued | Install the Protocol Buffers compiler for Linux diagnostic tests |
+| [#1693](https://github.com/ewe-studios/ewe_platform/issues/1693) | medium | Draft compiler check passed | Install the Protocol Buffers compiler for Linux diagnostic tests |
 | [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) | medium | Queued | Installer Linux test helpers fail the strict lint gate |
 
 ## import_1637

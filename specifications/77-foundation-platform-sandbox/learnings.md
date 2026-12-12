@@ -3092,3 +3092,8 @@ It checks the shared firmware handle initializer. Keep the handle in the library
 A control socket can exist before the control plane reads requests.
 The agent demo polls List during its existing ten-second startup budget.
 List has no side effect. The demo starts each guest once after List succeeds.
+
+## Linux diagnostic compiler setup
+
+The diagnostic job uses the same pinned compiler installation as the package workflow.
+The installer adds the verified tool to the next step's executable path.

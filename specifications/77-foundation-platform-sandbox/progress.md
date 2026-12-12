@@ -2116,3 +2116,10 @@ The two-agent check waits for a successful List response before it creates a gue
 A local fixture proves that a failed readiness check remains within the startup budget.
 The Create operation runs once after readiness.
 [Control readiness issue](https://github.com/ewe-studios/ewe_platform/issues/1659)
+
+## Linux diagnostic compiler setup
+
+The Linux diagnostic workflow installs the pinned Protocol Buffers compiler before Cargo.
+Dark Tower passes the archive checksum, tool version, and Durable Streams descriptor generation.
+The hosted named sandbox diagnostic still needs a replay.
+[#1693](https://github.com/ewe-studios/ewe_platform/issues/1693)
