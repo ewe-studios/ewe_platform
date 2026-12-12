@@ -1428,7 +1428,10 @@ impl NativeFile {
         }
         let io = self.duplicate_for_io()?;
         self.pool
-            .offload(move || write_all_native_at(&io.0, data.as_slice(), offset))
+            .offload(move || {
+                let held = io;
+                write_all_native_at(&held.0, data.as_slice(), offset)
+            })
             .await
     }
 }

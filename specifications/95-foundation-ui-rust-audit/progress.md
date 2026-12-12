@@ -138,3 +138,47 @@ The Linux Todo job at `436f3321` passes build, Clippy, and test.
 The runner prepares browser assets for all three phases.
 The job records all 25 executable tests and a successful Rustdoc phase with zero documentation tests.
 [Linux Todo job](https://github.com/ewe-studios/ewe_platform/actions/runs/46352419396/job/141629946826)
+
+## 12 December 2026
+
+The Linux replay on Dark Tower closes the two remaining `foundation_nativeapis` recipes.
+The host is `x86_64` Linux 7.2.3. The toolchain is `nightly-2026-09-20`.
+The checkout is `~/Dev/ewe_platform-audit` on branch `fix/ui-audit-vfs-preload` from master `f7eb34f8c`.
+It uses its own `target` directory.
+
+The first test replay fails in `canceled_staging_write_closes_the_file_before_cleanup`.
+`NativeFile::write_all_at_async` moved only the file handle into the offload closure.
+Rust 2021 then dropped the staging-directory guard before the queued write ran.
+The correction keeps the whole tuple alive, like the read and write paths already do.
+[Staging guard issue 2067](https://github.com/ewe-studios/ewe_platform/issues/2067)
+
+### Test recipe
+
+```
+$ cargo test --locked --profile uat -p foundation_nativeapis --features vfs-preload
+...
+test canceled_staging_write_closes_the_file_before_cleanup ... ok
+...
+test result: ok. 0 passed; 0 failed; 5 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+=== exit code: 0 ===
+```
+
+The run executes 29 test binaries.
+283 tests pass, none fail, and five documentation tests stay ignored.
+The transcript starts at `04:48:16 UTC` and exits at `04:48:33 UTC`.
+
+### Strict lint recipe
+
+```
+$ cargo clippy --locked --profile uat -p foundation_nativeapis --all-targets --features vfs-preload --no-deps -- -D warnings
+    Checking foundation_nativeapis v0.0.18 (/home/darkvoid/Dev/ewe_platform-audit/backends/foundation_nativeapis)
+    Finished `uat` profile [unoptimized + debuginfo] target(s) in 9.42s
+
+=== exit code: 0 ===
+```
+
+The transcript has no warning.
+It starts at `04:48:43 UTC` and exits at `04:48:53 UTC`.
+
+Both required commands pass. [Linux preload issue 1237](https://github.com/ewe-studios/ewe_platform/issues/1237) and [tracking issue 1389](https://github.com/ewe-studios/ewe_platform/issues/1389) close.
