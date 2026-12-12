@@ -2,14 +2,15 @@
 
 12 December 2026 · 27 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
-Use `fix-stop-dropped-future` on branch `fix/sandbox-image-followup` for the next image issues.
+Use `fix-stop-dropped-future` on branch `fix/sandbox-guest-followup` for the next guest and image issues.
 Integrate through pull request 2121.
 The tables use original issue titles from GitHub.
 
 ## Current work
 
 Pull request 2121 contains the #1637 fix and guide at `451f9744b`. The remote files match the reviewed files.
-The next checks cover #1685, #1799, and #980. Keep all three issues open.
+Pull request 2121 contains the image phase evidence at `6246b6d31`.
+The active guest checks cover command deadlines, processor limits, and Unix socket binding.
 
 ## Evidence log
 
@@ -73,13 +74,23 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - A verified public resolve reads the entire image. The default disk is four gibibytes. A build can resolve a base image more than once.
 - Review when to pay for verification. Preserve the staged export check and cover same-length corruption in a resolve test.
 
+### Guest processor and socket checks
+
+- Baseline `53dcbb7cc` accepts requests above the driver processor limit. The new contract case fails before the repair.
+- `SandboxSpec::validate` accepts the exact limit and rejects a larger request before driver preparation.
+- The Apple M5 passes 11 contract and 110 control tests after the repair.
+- The prior socket changes `48c3028d9` and `6d949f0f6` restrict removal to a refused connection and the original socket identity.
+- Five Unix control socket tests pass on the Apple M5. They include stale, live, regular file, and replacement file cases. [Local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md)
+- Commit `783268f36` removes the nested host and its acceptance test. The associated #1616 and #1667 checks are retired with feature 11.
+- The Linux command deadline regression runs separately. The Linux build uses the Rust toolchain linker.
+
 ### Image import and storage
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
 | [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637) | high | Verified on Mac | Native libkrun image tar import times out during transfer |
-| [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685) | medium | Evidence checked | Profile the slow Sandboxfile import of a local Docker image |
-| [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799) | medium | Evidence checked | Measure slow macOS image commit fallback on external HFS Plus |
+| [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685) | medium | Linux host proof pending | Profile the slow Sandboxfile import of a local Docker image |
+| [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799) | medium | External HFS Plus proof pending | Measure slow macOS image commit fallback on external HFS Plus |
 | [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Resolve policy review | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
 | [#999](https://github.com/ewe-studios/ewe_platform/issues/999) | low | Queued | foundation_sandbox: a real image import needs mkfs.ext4, which a macOS host lacks |
 | [#998](https://github.com/ewe-studios/ewe_platform/issues/998) | low | Queued | foundation_sandbox: ImageSource::Alpine accepts only two pinned versions |
@@ -96,8 +107,8 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#1016](https://github.com/ewe-studios/ewe_platform/issues/1016) | low | Queued | foundation_sandbox: the build cache eviction uses wall time |
 | [#1015](https://github.com/ewe-studios/ewe_platform/issues/1015) | low | Queued | foundation_sandbox: dropping a BuildStream cancels only between steps |
 | [#1014](https://github.com/ewe-studios/ewe_platform/issues/1014) | low | Queued | foundation_sandbox: the build errors carry the line only as an attachment |
-| [#1616](https://github.com/ewe-studios/ewe_platform/issues/1616) | medium | Queued | Nested host image selects x86-64 artifacts on ARM64 |
-| [#1667](https://github.com/ewe-studios/ewe_platform/issues/1667) | medium | Queued | Nested sandbox acceptance times out starting the parent container |
+| [#1616](https://github.com/ewe-studios/ewe_platform/issues/1616) | medium | Feature removed | Nested host image selects x86-64 artifacts on ARM64 |
+| [#1667](https://github.com/ewe-studios/ewe_platform/issues/1667) | medium | Feature removed | Nested sandbox acceptance times out starting the parent container |
 
 ### Guest control and execution
 
@@ -111,6 +122,6 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#902](https://github.com/ewe-studios/ewe_platform/issues/902) | low | Queued | foundation_sandbox: SendStream uses unsafe pin projection with a safety comment about boxing |
 | [#900](https://github.com/ewe-studios/ewe_platform/issues/900) | low | Queued | foundation_sandbox: the slave ignores the timeout_ms of an exec request |
 | [#891](https://github.com/ewe-studios/ewe_platform/issues/891) | low | Queued | foundation_sandbox: ContainerControlService::exec rebuilds the Command and discards exec_id |
-| [#884](https://github.com/ewe-studios/ewe_platform/issues/884) | low | Queued | foundation_sandbox: the Unix socket bind deletes the socket file on any connect error |
-| [#872](https://github.com/ewe-studios/ewe_platform/issues/872) | medium | Queued | foundation_sandbox: SandboxSpec::validate does not enforce Capabilities::max_vcpus |
+| [#884](https://github.com/ewe-studios/ewe_platform/issues/884) | low | Existing fix verified | foundation_sandbox: the Unix socket bind deletes the socket file on any connect error |
+| [#872](https://github.com/ewe-studios/ewe_platform/issues/872) | medium | Fix verified | foundation_sandbox: SandboxSpec::validate does not enforce Capabilities::max_vcpus |
 | [#867](https://github.com/ewe-studios/ewe_platform/issues/867) | medium | Queued | The Linux test run with --test-threads=1 hangs at the first slave test |

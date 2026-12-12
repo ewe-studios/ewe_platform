@@ -1688,6 +1688,14 @@ A new Linux profile must measure the guest transfer and writes before the host c
 
 The store resolve path reads the manifest. A portable export checks the staged disk digest.
 The resolve verification scope and cost remain under review.
+
+### Guest processor limit and Unix socket checks
+
+The guest specification checks the selected driver's processor limit before preparation.
+The new case rejects a request above the limit and accepts a request at the limit.
+On Apple Silicon, 11 contract tests and 110 control tests pass.
+The existing Unix socket fix passes all five socket tests on the same host.
+[Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#guest-processor-and-socket-checks)
 [Image worker record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#image-phase-checks)
 
 ## Feature 19 direct command guide

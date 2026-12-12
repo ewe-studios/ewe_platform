@@ -2786,6 +2786,16 @@ The disk image can check the fallback path. Timing on the original external medi
 Public image resolution currently checks the manifest schema and architecture.
 Rechecking the disk digest adds one full read per resolution. A build can resolve the same base more than once.
 The portable export already hashes its staged copy.
+
+### Guest processor limit and socket ownership
+
+Driver probing reports the supported virtual processor count.
+Shared validation can reject a larger request before the driver allocates resources.
+Firecracker also checks its driver-specific processor rules.
+
+The control listener considers a socket stale only after the connection is refused.
+The listener checks the original file identity before removal.
+The existing tests cover a live listener and a different file at the same path.
 [Image worker record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#image-phase-checks)
 
 ## Feature 19 package scope
