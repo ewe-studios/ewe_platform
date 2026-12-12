@@ -8,7 +8,7 @@ A report can describe an old failure. Check the current code before a repair.
 
 ## Resume on either machine
 
-1. Open `.workbench/resumables/sandbox-ai-rpc.progress.md` in the main checkout.
+1. Open `.workbenches/resumables/sandbox-ai-rpc.progress.md` in the main checkout.
 2. Check local changes and the current branch before you resume work.
 3. Fetch the integration branch. Read the latest worker record and check its evidence.
 4. Use the assigned worktree. Keep the current Cargo storage and its locks.
@@ -19,12 +19,12 @@ A report can describe an old failure. Check the current code before a repair.
 The Mac uses `.worktrees/closure-integration` for integration. The table lists worker directories under `.worktrees`.
 Dark Tower uses `~/Dev/ewe_platform` for the main checkout and `~/Dev/ewe-worktrees/release-producer` for package checks.
 Use Dark Tower for Linux and Windows checks. Windows covers the client and installation. Native Windows libkrun stays outside this scope.
-Use the latest committed copy at `.workbench/resumables/sandbox-ai-rpc.progress.md` if a local copy is missing.
+Use the latest committed copy at `.workbenches/resumables/sandbox-ai-rpc.progress.md` if a local copy is missing.
 Run this command from a checkout with the integration remote to read that copy.
 
 ```sh
 git fetch origin consolidation/sandbox-agent-reliability
-git show origin/consolidation/sandbox-agent-reliability:.workbench/resumables/sandbox-ai-rpc.progress.md
+git show origin/consolidation/sandbox-agent-reliability:.workbenches/resumables/sandbox-ai-rpc.progress.md
 ```
 
 ## Evidence on 12 December 2026

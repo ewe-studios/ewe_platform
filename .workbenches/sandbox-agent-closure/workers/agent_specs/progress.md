@@ -1,6 +1,6 @@
 # agent_specs progress
 
-12 December 2026 · 76 issues · [Shared backlog](../../../../.workbench/resumables/sandbox-ai-rpc.progress.md)
+12 December 2026 · 76 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
 Use `fix-personal-grants` on branch `fix/operator-private-firmware`. Integrate through pull request 2108.
 The tables use original issue titles from GitHub.

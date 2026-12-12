@@ -1,6 +1,6 @@
 # host_specs progress
 
-12 December 2026 · 47 issues · [Shared backlog](../../../../.workbench/resumables/sandbox-ai-rpc.progress.md)
+12 December 2026 · 47 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
 Use `release-producer` on branch `proof/two-sandbox-executables`. Integrate through pull request 2108.
 The tables use original issue titles from GitHub.
