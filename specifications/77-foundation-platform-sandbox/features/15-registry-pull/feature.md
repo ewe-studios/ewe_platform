@@ -1,6 +1,6 @@
 ---
 feature: "Registry pull"
-status: "pending"
+status: "implemented and verified"
 priority: "low"
 model: "sonnet"
 phase: "3"

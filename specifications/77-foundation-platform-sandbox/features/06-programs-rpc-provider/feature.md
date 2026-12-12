@@ -1,6 +1,6 @@
 ---
 feature: "Programs, RPC and Provider"
-status: "pending"
+status: "implemented and verified"
 priority: "high"
 model: "sonnet"
 phase: "MVP-A"

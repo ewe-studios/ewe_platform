@@ -2929,3 +2929,29 @@ Both dependencies are optional, and the `cli` feature enables them.
 Remove one unused dependency at a time and rerun the lint.
 Cargo reported `foundation_context` after the `foundation_core` removal, and
 `foundation_compact` after the `foundation_context` fix.
+
+## 2026-12-12. Spec 77 status pass and feature 24 publication
+
+- Every feature from 00 to 18 has a recorded proof, except feature 17.
+  Features 00 to 10, 12 to 15 and 18 are `implemented and verified`.
+- Feature 17 keeps `implemented; verification pending`.
+  Its full acceptance case in the local `wrangler dev` runtime skips under issue #1526.
+  The local runtime binds container input and output to the wrong DO.
+  The deployed Worker path passes, and the hosted product job passes the route, shell, JSON
+  stream and missing-guest checks.
+  The pending state stays until the local check runs without a skip.
+- The shipped command is `ewe_sandbox`. The source binary is `agent_sandbox`.
+  The operator guides use `ewe_sandbox` because the installer publishes that name.
+- `slave --name` requires `--token-file`. `serve --slave` takes
+  `address=ADDRESS,token-file=PATH`.
+  The Linux control plane adds the host driver in `local_manager_configured` without a
+  `--driver` option, so the create workflow needs no driver flag.
+- The default local socket lets the client commands omit `--connect`.
+  A second control plane on the same account needs a different configuration directory.
+- Feature 24 has two operator workflows: register an existing named slave, and create a
+  named slave on the control-plane host.
+  Each workflow has one guide, and the sandbox guide index links both guides.
+- Feature 24's release attachment is an owner action.
+  The guides and the index are in the tree, but the release archive adds the examples only
+  with the release tag.
+  No code can verify that attachment before the tag.

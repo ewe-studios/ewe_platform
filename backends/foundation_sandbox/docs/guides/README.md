@@ -12,6 +12,7 @@ downloads, driver requirements, and supported platforms are in the
 | [Enroll a Linux host](how-to-enroll-a-linux-host.md) | The same Mac enrollment accepted a signed invitation. [Enrollment tests](../../tests/serve/enrollment.rs) cover reuse, expiration, and invalid signatures. |
 | [Connect to a host over WireGuard](how-to-connect-over-wireguard.md) | Linux commands on a Mac enrolled and reconnected to the same native Dark Tower service. Docker create, execute, stop, and device revocation passed. |
 | [Register a Linux host with a bearer token](how-to-register-a-host-with-a-bearer-token.md) | A fresh Mac registration used an explicit certificate and token to run and stop a named Docker sandbox on Linux. [Server tests](../../tests/serve/mod.rs) check certificate trust and token rejection. |
+| [Register an existing named host slave](how-to-register-a-named-host-slave.md) | A hosted Linux run used private Unix sockets for two named slaves. Duplicate names, a credential mismatch, a control-plane restart, and cleanup passed. [Named slave tests](../../tests/named_slaves/) cover these cases. |
 | [Forward a private control socket](how-to-forward-a-private-control-socket.md) | A Mac client used a private Secure Shell (SSH) forward to run and stop a Docker sandbox on Linux. |
 | [Deploy a workload to a named host](how-to-deploy-a-remote-workload.md) | Separate virtual filesystem roots check staged file digests. A physical Firecracker check used independent client and host directories on Linux. |
 | [Deploy the versioned agent preset](how-to-deploy-agent-rpc-preset.md) | Staged Docker and Firecracker images stream three model events through the authenticated service route. Both selectors and failed startup credential checks preserve the named service. A Cloudflare project task applies the catalog modules and pinned image through the project authority. |
@@ -22,6 +23,7 @@ downloads, driver requirements, and supported platforms are in the
 | Guide | Verification |
 | --- | --- |
 | [Run local sandboxes](how-to-run-local-sandboxes.md) | A fresh Linux home ran a named Docker create, execute, and stop. [Native host tests](../../tests/native_host/) and [named lifecycle tests](../../tests/named_slaves/) cover local driver and routing behavior. |
+| [Create a named host slave](how-to-create-a-named-host-slave.md) | A hosted Linux run created, executed in, and stopped an owned host process. Duplicate names, a failed launch with no stale reservation, and cleanup passed. [Named slave tests](../../tests/named_slaves/) cover these cases. |
 | [Run guests with a selected kernel](how-to-run-guests-with-a-selected-kernel.md) | The [Firecracker demo](../../../../examples/firecracker-sandbox-demo/README.md) checks two guests, guest identity, published services, and clean stop. The [agent demo](../../../../examples/sandbox-agent-demo/README.md) checks two-guest workloads on Firecracker and libkrun. [libkrun tests](../../tests/libkrun/e2e.rs) cover the runtime directly. |
 
 ## Release and builds
