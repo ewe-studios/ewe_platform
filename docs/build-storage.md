@@ -4,8 +4,19 @@ Each local worktree builds into its own target directory: `<worktree>/target`.
 The worktree owns that directory, so removing the worktree removes its build output.
 There is no central target directory and no shared target lock.
 
-Set `CARGO_HOME=/Volumes/MacMaster/cargo-home` for every local build.
-The local environment file sets this value.
+Each worktree also uses its own Cargo home: `/Volumes/MacMaster/cargoHomes/<worktree-name>`.
+Create `registry` and `git` symlinks in that home:
+
+```bash
+mkdir -p /Volumes/MacMaster/cargoHomes/<worktree-name>
+ln -s /Volumes/MacMaster/cargo-home/registry /Volumes/MacMaster/cargoHomes/<worktree-name>/registry
+ln -s /Volumes/MacMaster/cargo-home/git /Volumes/MacMaster/cargoHomes/<worktree-name>/git
+```
+
+The symlinks share one physical cache.
+The separate home gives the worktree its own package and global cache locks.
+Do not use one shared Cargo home for parallel builds.
+The local environment file creates the home and symlinks for the current worktree.
 Do not use `/Volumes/Outside`; that volume is not available.
 Do not set `CARGO_TARGET_DIR`, `CARGO_BUILD_TARGET_DIR`, or `--target-dir`.
 
@@ -15,9 +26,9 @@ Read the `target_directory` field. It is the worktree `target` directory.
 `foundation-ci run` uses Cargo's selected directory unchanged.
 `foundation-ci linux` mounts the worktree target into the Linux container and selects the Linux target triple.
 
-Cargo holds a lock for each worktree target.
-A second build in the same worktree waits for that lock.
-Run independent work in another worktree while the lock is held.
+Cargo holds a lock for each worktree target and each cache home.
+A second build in the same worktree waits for the target lock.
+A build in another worktree uses its own cache home and does not wait.
 Keep hosted jobs and other machines on their own portable settings.
 
 Some product build producers still set targets internally. The browser build script invokes another Cargo build while the outer build holds its lock.

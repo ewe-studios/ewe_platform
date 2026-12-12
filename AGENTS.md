@@ -33,7 +33,10 @@ This mandatory project rule takes precedence over conflicting instructions in `.
 Each local worktree builds into its own target directory: `<worktree>/target`.
 The worktree owns that directory, so removing the worktree removes its build output.
 There is no central target directory.
-Set `CARGO_HOME=/Volumes/MacMaster/cargo-home` for every local build.
+Give each worktree its own Cargo home: `/Volumes/MacMaster/cargoHomes/<worktree-name>`.
+Create `registry` and `git` symlinks in it to `/Volumes/MacMaster/cargo-home/registry` and `/Volumes/MacMaster/cargo-home/git`.
+The symlinks share one physical cache. The separate home gives the worktree its own package and global cache locks.
+Do not use one shared Cargo home for parallel builds.
 Do not use `/Volumes/Outside`; that volume is not available.
 Do not set `CARGO_TARGET_DIR`, `CARGO_BUILD_TARGET_DIR`, or `--target-dir`.
 A fixture can use separate sources and registry configuration.
