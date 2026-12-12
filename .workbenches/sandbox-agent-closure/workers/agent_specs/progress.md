@@ -1,6 +1,6 @@
 # agent_specs progress
 
-12 December 2026 · 76 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+12 December 2026 · 77 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
 Use `fix-personal-grants` on branch `fix/operator-private-firmware`. Integrate through pull request 2121.
 The tables use original issue titles from GitHub.
@@ -18,6 +18,18 @@ Install repaired the firmware, reused verified guest archives, and booted Alpine
 The branch contains the signed downloader and self-execution changes at `978046a77` and `6cbd2e4ec`.
 
 The first enrollment and catalog batch passes. Check remaining model, authentication, and Worker issues by crate.
+
+## December 13 hosted demo check
+
+The owner deliberately deleted the original demo and approved one temporary restoration.
+The pinned Worker build passed with the injected timer fix in draft commit `defa5b847`.
+The hosted smoke passed the homepage, probe, Linux sandbox create and execute, file round trip, Workers AI chat, and scoped stop.
+The temporary Worker version was `58cfac7b-98e8-442f-8f4e-2d6fb35a6814`.
+
+The temporary Worker and its run-owned container app had to be deleted after the smoke.
+Provider readback confirms both deletions. The public probe returns status 404 and error 1042.
+The older app remains pending owner direction.
+See [the sandbox demo guide](../../../../examples/cf-sandbox-demo/README.md).
 
 ## Evidence log
 
@@ -109,7 +121,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | The two-agent demo checks that the control socket exists before Create. | Check readiness with a bounded List call. Keep Create to one attempt. |
 | [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | The demo reads the full response body before shortening its error text. | Use the response stream and apply the configured byte limit as data arrives. Test a body larger than the limit. |
 | [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | The image publisher replaces the Docker push completion error with one general message. | Preserve a safe error stage and test a layer commit timeout. |
-| [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | A public probe returned status 404 and error 1042 on December 12. GitHub workflows contain no scheduled check. | Set the expected status and alert destination with the service owner. |
+| [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | The owner deliberately deleted the original Worker. The probe returned status 404 and error 1042 after deletion. GitHub workflows contain no scheduled check. | Set the expected status and alert destination with the service owner. |
 | [#961](https://github.com/ewe-studios/ewe_platform/issues/961) | The job allows 90 minutes and uses a Cargo cache. Hosted Linux job 150512265136 passed in 24 minutes and 41 seconds. | Review closure against a passing hosted run. |
 | [#960](https://github.com/ewe-studios/ewe_platform/issues/960), [#959](https://github.com/ewe-studios/ewe_platform/issues/959) | The process identifier test still executes `ps` first. The donor proof reads the saved image layer. Spec 77 still describes Docker export. | Use `/proc/1/cmdline` for the process assertion and align the donor example with the script. |
 | [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | The private port client still rejects four send methods. Its only caller opens an exchange. Four transport tests passed on Apple Silicon. | Confirm the required public capability before adding methods to this private client. |
@@ -205,6 +217,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
+| [#2125](https://github.com/ewe-studios/ewe_platform/issues/2125) | high | Draft hosted smoke passed | Fix the missing timer build error in the Cloudflare demo |
 | [#1802](https://github.com/ewe-studios/ewe_platform/issues/1802) | low | Needs platform proof | Synchronize the generated Cloudflare public import order |
 | [#1702](https://github.com/ewe-studios/ewe_platform/issues/1702) | medium | Needs platform proof | Cloudflare generation removes the typed DNS patch |
 | [#1695](https://github.com/ewe-studios/ewe_platform/issues/1695) | medium | Gap confirmed | Generate a usable Cloudflare DNS batch patch item |
