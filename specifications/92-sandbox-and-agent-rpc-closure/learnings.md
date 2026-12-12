@@ -1581,3 +1581,21 @@ Issue #1986 tracks the `bindgen` `syn` edge. Pull request #1975 fixes it.
 - **The guard has gaps.** The regex misses `foundation_compact::rng::rng()`,
   `entropy::fill_uninit`, `uuid::new_v4()` and `rcgen::KeyPair::generate`.
   These calls still read a global source. Issue #2055 records the gap.
+
+## Indirect entropy findings (#2055, 2026-12-12)
+
+- **A pathspec scan can miss files.** A `git grep` with `backends/*/src/**/*.rs`
+  missed `foundation_netio/src/websocket/shared/handshake.rs`. Scan all tracked
+  `.rs` files and filter the paths in the shell.
+- **`rcgen` accepts an injected key.** Generate a P-256 key from
+  `EntropySource`, encode it as PKCS#8 PEM, and pass it to
+  `KeyPair::from_pkcs8_pem_and_sign_algo`.
+- **`UuidV4::from_entropy` replaces the global UUID helper.**
+  `foundation_compact::uuid::new_v4` is gone. A caller passes the context
+  entropy, and `into_uuid` gives the plain value.
+- **Public generators need the effect source.** `IdpConfig::new`,
+  `OAuthManager::generate_state`, `UpstreamOidcClient`, `TOTPSecret::generate`
+  and `BackupCodeSet::generate` now take a `Ctx` or an `EntropySource`.
+- **Test contexts need the effect environment.** Keychain and HTTP tests call
+  `Ctx::store(env::simulated(..))` before they use a service that generates an
+  identifier or a key.
