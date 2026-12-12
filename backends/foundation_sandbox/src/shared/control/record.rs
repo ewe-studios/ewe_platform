@@ -8,7 +8,7 @@ use foundation_context::Ctx;
 
 use crate::shared::control::{ExitReport, SandboxInfo, SandboxState};
 use crate::shared::driver::{SlaveEndpoint, StoredRecord, SubstrateHandle};
-use crate::shared::error::SandboxResult;
+use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::ids::{DriverId, SandboxId};
 use crate::shared::rpc::messages::SlaveInfo;
 use crate::shared::spec::SandboxSpec;
@@ -437,6 +437,8 @@ pub struct StopGate {
 #[derive(Debug, Default)]
 struct StopGateState {
     report: Option<ExitReport>,
+    /// The clean-up error of the stop that completed the gate.
+    cleanup_error: Option<SandboxError>,
     wakers: Vec<Waker>,
 }
 
@@ -449,6 +451,13 @@ impl StopGate {
 
     /// Stores the report and wakes every waiter. The first report wins.
     pub fn complete(&self, report: ExitReport) {
+        self.complete_with(report, None);
+    }
+
+    /// Stores the report and its clean-up error, and wakes every waiter.
+    ///
+    /// The first result wins.
+    pub(crate) fn complete_with(&self, report: ExitReport, cleanup_error: Option<SandboxError>) {
         let mut state = self
             .inner
             .lock()
@@ -457,6 +466,7 @@ impl StopGate {
             return;
         }
         state.report = Some(report);
+        state.cleanup_error = cleanup_error;
         for waker in state.wakers.drain(..) {
             waker.wake();
         }
@@ -483,6 +493,32 @@ impl StopGate {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(report) = state.report {
             return Poll::Ready(report);
+        }
+        // Register the waker while the lock is held, so a completion that
+        // happens between the check and the park cannot lose the wake.
+        state.wakers.push(context.waker().clone());
+        Poll::Pending
+    }
+
+    /// Waits for the first `ExitReport` and its clean-up result.
+    ///
+    /// # Errors
+    /// The clean-up error of the stop that completed the gate.
+    pub async fn wait_result(&self) -> SandboxResult<ExitReport> {
+        futures::future::poll_fn(|context| self.poll_result(context)).await
+    }
+
+    fn poll_result(&self, context: &mut Context<'_>) -> Poll<SandboxResult<ExitReport>> {
+        let mut state = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(report) = state.report {
+            let result = match &state.cleanup_error {
+                Some(error) => Err(error.clone().into()),
+                None => Ok(report),
+            };
+            return Poll::Ready(result);
         }
         // Register the waker while the lock is held, so a completion that
         // happens between the check and the park cannot lose the wake.

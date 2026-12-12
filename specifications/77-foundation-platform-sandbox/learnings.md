@@ -2991,3 +2991,25 @@ before the fix and passes after it.
 A record whose stop handler was abandoned may still hold a live substrate.
 The second stop reports the expiry and does not force-kill it.
 That separate risk is recorded in issue #2074.
+
+## 2026-12-12. A dropped stop still completes
+
+The stop work ran inside the caller future.
+A caller can drop that future, and the work ended with it.
+The record stayed in `Stopping`, and its gate never completed.
+The substrate stayed alive with no record that could stop it (issue #2074).
+
+`stop_record` and `kill_record` now start the work as a manager task.
+The task runs on the host coroutine when the host installs a spawner, else on
+the shared executor.
+The caller waits on the stop gate, so its own drop cannot cancel the work.
+The gate also carries the clean-up error of the stop.
+The task removes the stored record before it completes the gate, so a caller
+still sees the record store clean-up.
+The #1838 bound stays as a fallback for a lost host task.
+
+`control::stop::dropped_stop_future_still_stops_the_substrate` drops the
+caller future before the substrate exits.
+It checks the forced exit and the clean-up.
+`control::stop::a_second_stop_of_a_dropped_stop_finishes` now expects the
+report instead of the shutdown-limit error.
