@@ -2179,8 +2179,13 @@ An empty, tag-only, or digest-free image reference fails the task.
 The catalog task rejects a missing Worker archive and names a missing target and architecture.
 The installed catalog cache path `<config>/cache/verified-release/sandbox-release-catalog.json` is unchanged.
 
+Dark Tower built the real Worker with the pinned `worker-build` and Wrangler versions.
+Wrangler wrote a valid dry-run upload.
+The `sandbox-worker-archive` task packaged it as `agent-rpc-worker.tar.gz`.
+The archive SHA-256 is `4e835e311f22bc6553f94acdffea60540d17a3aea6491548e8856a8de6eb28b9`.
+The Worker build reported a Wrangler warning about the new `exports` entries. The upload is still valid.
+
 Remaining gaps:
 
 - The producer run must supply the Firecracker and libkrun agent disks and the two image digests.
 - No real release run has published the archive yet.
-- The workflow Worker build and its Wrangler dry run need a hosted run.
