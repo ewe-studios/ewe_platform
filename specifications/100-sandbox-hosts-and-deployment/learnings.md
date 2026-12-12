@@ -1097,6 +1097,10 @@ The provider could create the candidate after cleanup reported success.
 
 The authority now owns the verified modules and the provider write.
 The publication request waits for a result. Cleanup waits for the receipt's operation.
+Distinct script names establish scope.
+An overlapping upload test checks that a second receipt can complete while the first receipt waits.
+The fixture tracks live provider candidates separately from the expected requests.
+Repeated cleanup must neither issue a new delete nor leave a candidate in that inventory.
 The Durable Object serializes expiry with activation so the alarm cannot remove a selected candidate.
 The native regression controls the provider response with two signals and does not require account credentials.
 
