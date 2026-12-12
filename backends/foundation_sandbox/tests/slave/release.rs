@@ -4,13 +4,13 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use super::support::{
-    drain, exec_request, exit_of, plain_prepare, stdout_of, wait_until, SlaveProcess, TempDir,
+    SlaveProcess, TempDir, drain, exec_request, exit_of, plain_prepare, stdout_of, wait_until,
 };
 
 #[test]
 fn packaged_slave_runs_commands_and_declared_services() {
     let program = std::env::var_os("EWE_STANDALONE_SLAVE").map_or_else(
-        || PathBuf::from(env!("CARGO_BIN_EXE_agent-sandbox-slave")),
+        || PathBuf::from(env!("CARGO_BIN_EXE_ewe_sandbox_slave")),
         PathBuf::from,
     );
     let work = TempDir::new("release-service");

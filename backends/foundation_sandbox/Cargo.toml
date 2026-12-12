@@ -245,7 +245,7 @@ installer-runtime = ["control", "artifacts-remote", "libkrun", "dep:foundation_t
 # (`artifacts`) and the Docker Engine client (`docker`). The store itself stays
 # under `control`, so a default build keeps it.
 images = ["control", "artifacts", "docker"]
-# The runner program: it loads libkrun and becomes the virtual machine.
+# The operator's private process mode loads libkrun and runs the virtual machine.
 libkrun-runner = ["cli", "dep:libloading"]
 # The `Provider` facade over any control plane (feature 06). The `Provider`
 # trait itself stays in `foundation_deployment_platform` (decision D1).
@@ -271,7 +271,7 @@ required-features = ["cli"]
 [[bin]]
 name = "ewe_sandbox"
 path = "src/bin/ewe_sandbox.rs"
-required-features = ["installer"]
+required-features = ["cli"]
 
 [[bin]]
 name = "sandbox-address-reporter"
@@ -279,7 +279,7 @@ path = "src/bin/sandbox_address_reporter.rs"
 required-features = ["address-reporter-service"]
 
 [[bin]]
-name = "agent-sandbox-slave"
+name = "ewe_sandbox_slave"
 path = "src/bin/agent_sandbox_slave.rs"
 required-features = ["slave-cli"]
 

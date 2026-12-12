@@ -24,30 +24,24 @@ fn report(result: Result<i32, (i32, String)>) -> i32 {
 
 /// Report the configured library and its supported CPU count.
 #[must_use]
-pub fn probe_library(library: Option<&Path>) -> i32 {
-    report(probe(library))
+pub fn probe_library(library: Option<&Path>, firmware: Option<&Path>) -> i32 {
+    report(probe(library, firmware))
 }
 
 fn load_runtime(
     library: Option<&Path>,
+    firmware: Option<&Path>,
     with_disks: bool,
 ) -> Result<ffi::KrunLibrary, ffi::LoadError> {
-    let directory = std::env::current_exe()
-        .ok()
-        .filter(|runner| {
-            runner
-                .file_name()
-                .is_some_and(|name| name == "agent-sandbox-krun")
-        })
-        .and_then(|runner| Some(runner.parent()?.parent()?.join("lib/ewe-sandbox")));
-    match directory {
-        Some(directory) => ffi::KrunLibrary::load_private(&directory, library, with_disks),
+    match firmware {
+        Some(firmware) => ffi::KrunLibrary::load_private(firmware, library, with_disks),
         None => ffi::KrunLibrary::load(library, with_disks),
     }
 }
 
-fn probe(library: Option<&Path>) -> Result<i32, (i32, String)> {
-    let loaded = load_runtime(library, false).map_err(|error| (EXIT_LIBRARY, error.to_string()))?;
+fn probe(library: Option<&Path>, firmware: Option<&Path>) -> Result<i32, (i32, String)> {
+    let loaded = load_runtime(library, firmware, false)
+        .map_err(|error| (EXIT_LIBRARY, error.to_string()))?;
     let answer = loaded
         .probe()
         .map_err(|error| (EXIT_LIBRARY, error.to_string()))?;
@@ -104,8 +98,12 @@ pub async fn prepare(files: &NativeFs, path: &Path) -> Result<PreparedGuest, (i3
                 format!("bad JSON in {}: {error}", path.display()),
             )
         })?;
-    let loaded = load_runtime(config.libkrun_path.as_deref(), !config.disks.is_empty())
-        .map_err(|error| (EXIT_LIBRARY, error.to_string()))?;
+    let loaded = load_runtime(
+        config.libkrun_path.as_deref(),
+        config.firmware_path.as_deref(),
+        !config.disks.is_empty(),
+    )
+    .map_err(|error| (EXIT_LIBRARY, error.to_string()))?;
     let input = files
         .open_path_async(config.slave_path.clone(), OpenMode::Read)
         .await
