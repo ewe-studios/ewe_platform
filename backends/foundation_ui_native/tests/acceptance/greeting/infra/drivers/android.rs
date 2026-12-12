@@ -16,10 +16,11 @@ use foundation_ui_native::tasks::{
     NativeBuildEnv,
 };
 
-use super::prepared_mobile;
+use crate::infra::shared::mobile;
 use crate::{
+    app,
     protocol::{BorderState, FormObservation, GreetingProtocol},
-    shared, PreparationError, PrepareGreeting,
+    spec::{PreparationError, PrepareGreeting},
 };
 
 const PACKAGE: &str = "ewe.fixture.greetinghost.greeting";
@@ -96,8 +97,8 @@ impl GreetingProtocol for AndroidGreetingDriver {
         })
         .await
         .expect("start the fixture server");
-        shared::register_index(&server, "bundle.tools.js");
-        let (_, actions) = shared::application::action_registry();
+        app::server::register_index(&server, "bundle.tools.js");
+        let (_, actions) = app::application::action_registry();
         server
             .register_actions(actions)
             .expect("register the greeting actions");
@@ -231,9 +232,9 @@ impl AndroidGreetingDriver {
         ] {
             fs::write(path, bytes).map_err(TaskError::operation)?;
         }
-        let prepared = prepared_mobile::prepare(&self.ctx, FixtureTarget::Android).await?;
+        let prepared = mobile::prepare(&self.ctx, FixtureTarget::Android).await?;
         copy_prepared(&prepared, &sources).await?;
-        let theme = shared::application::greeting_theme().native_manifest();
+        let theme = app::theme::greeting_theme().native_manifest();
         fs::write(sources.join("assets/theme.json"), theme).map_err(TaskError::operation)?;
         let apk = app.join("build/outputs/apk/debug/GreetingHost-debug.apk");
         let gradle =

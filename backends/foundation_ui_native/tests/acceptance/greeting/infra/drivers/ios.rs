@@ -16,10 +16,11 @@ use foundation_testing::http::{HttpResponse, TestHttpServer};
 use foundation_ui_native::tasks::{device::ios::Simulator, fixture::FixtureTarget, NativeBuildEnv};
 use foundation_ui_native::test_infrastructure::ServerStub;
 
-use super::prepared_mobile;
+use crate::infra::shared::mobile;
 use crate::{
+    app,
     protocol::{BorderState, FormObservation, GreetingProtocol},
-    shared, PreparationError, PrepareGreeting,
+    spec::{PreparationError, PrepareGreeting},
 };
 
 const SIMULATOR: &str = "platform=iOS Simulator,id=D2FD93BD-F247-4A7D-B610-1F6C05B6C56C";
@@ -45,7 +46,7 @@ impl Default for IosGreetingDriver {
 
 impl PrepareGreeting for IosGreetingDriver {
     async fn prepare(&mut self) -> Result<(), PreparationError> {
-        self.artifacts = Some(prepared_mobile::prepare(&self.ctx, FixtureTarget::Ios).await?);
+        self.artifacts = Some(mobile::prepare(&self.ctx, FixtureTarget::Ios).await?);
         Ok(())
     }
 
@@ -294,7 +295,7 @@ fn stage_fixture(workspace: &Path, artifacts: &Path) -> PathBuf {
     );
     fs::write(
         root.join("theme.json"),
-        shared::application::greeting_theme().native_manifest(),
+        app::theme::greeting_theme().native_manifest(),
     )
     .expect("write the greeting native theme");
     fs::write(
@@ -382,8 +383,8 @@ async fn start_server() -> (ServerStub, String) {
     let server = blocking::unblock(move || ServerStub::start(ctx, None))
         .await
         .expect("start the fixture server");
-    shared::register_index(&server, "bundle.tools.js");
-    let (_, actions) = shared::application::action_registry();
+    app::server::register_index(&server, "bundle.tools.js");
+    let (_, actions) = app::application::action_registry();
     server
         .register_actions(actions)
         .expect("register the greeting actions");

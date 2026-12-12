@@ -1,3 +1,5 @@
+//! Define the steps for the greeting form.
+
 use crate::protocol::{BorderState, FormObservation, GreetingProtocol};
 
 pub(crate) struct GreetingDsl<'a, D> {
@@ -17,11 +19,11 @@ impl<'a, D: GreetingProtocol> GreetingDsl<'a, D> {
         self.observed.as_ref().expect("observe the greeting form")
     }
 
-    async fn when_i_open_the_form(&mut self) {
+    pub(crate) async fn when_i_open_the_form(&mut self) {
         self.observed = Some(self.driver.open_and_observe().await);
     }
 
-    fn then_i_see_an_empty_text_input_above_the_submit_button(&self) {
+    pub(crate) fn then_i_see_an_empty_text_input_above_the_submit_button(&self) {
         let observed = self.observe();
         assert_eq!(observed.value, "", "The text input starts empty");
         assert!(
@@ -30,17 +32,17 @@ impl<'a, D: GreetingProtocol> GreetingDsl<'a, D> {
         );
     }
 
-    async fn given_i_see_the_empty_text_input(&mut self) {
+    pub(crate) async fn given_i_see_the_empty_text_input(&mut self) {
         self.when_i_open_the_form().await;
         let observed = self.observe();
         assert_eq!(observed.value, "", "The text input starts empty");
     }
 
-    async fn when_i_click_the_submit_button(&mut self) {
+    pub(crate) async fn when_i_click_the_submit_button(&mut self) {
         self.observed = Some(self.driver.submit_empty_and_observe().await);
     }
 
-    fn then_i_see_a_red_border_around_the_input(&self) {
+    pub(crate) fn then_i_see_a_red_border_around_the_input(&self) {
         assert_eq!(
             self.observe().border,
             BorderState::Error,
@@ -48,17 +50,17 @@ impl<'a, D: GreetingProtocol> GreetingDsl<'a, D> {
         );
     }
 
-    async fn given_i_see_a_red_border_around_the_empty_input(&mut self) {
+    pub(crate) async fn given_i_see_a_red_border_around_the_empty_input(&mut self) {
         self.given_i_see_the_empty_text_input().await;
         self.when_i_click_the_submit_button().await;
         self.then_i_see_a_red_border_around_the_input();
     }
 
-    async fn when_i_enter_a_nonempty_value_with_the_keyboard(&mut self, value: &str) {
+    pub(crate) async fn when_i_enter_a_nonempty_value_with_the_keyboard(&mut self, value: &str) {
         self.observed = Some(self.driver.enter_and_observe(value).await);
     }
 
-    fn then_the_red_border_clears(&self) {
+    pub(crate) fn then_the_red_border_clears(&self) {
         assert_eq!(
             self.observe().border,
             BorderState::Neutral,
@@ -66,21 +68,21 @@ impl<'a, D: GreetingProtocol> GreetingDsl<'a, D> {
         );
     }
 
-    fn then_the_value_is_ready_to_submit(&self, value: &str) {
+    pub(crate) fn then_the_value_is_ready_to_submit(&self, value: &str) {
         assert_eq!(self.observe().value, value, "The typed value is present");
     }
 
-    async fn given_i_entered_a_nonempty_value_with_the_keyboard(&mut self, value: &str) {
+    pub(crate) async fn given_i_entered_a_nonempty_value_with_the_keyboard(&mut self, value: &str) {
         self.when_i_open_the_form().await;
         self.when_i_enter_a_nonempty_value_with_the_keyboard(value)
             .await;
     }
 
-    async fn when_i_click_the_submit_button_for_the_value(&mut self) {
+    pub(crate) async fn when_i_click_the_submit_button_for_the_value(&mut self) {
         self.observed = Some(self.driver.submit_and_observe().await);
     }
 
-    fn then_i_see_the_greeting_in_a_modal(&self, value: &str) {
+    pub(crate) fn then_i_see_the_greeting_in_a_modal(&self, value: &str) {
         let expected = format!("hello stranger, {value}");
         assert_eq!(
             self.observe().greeting.as_deref(),

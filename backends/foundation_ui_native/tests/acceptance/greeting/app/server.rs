@@ -7,23 +7,20 @@ use foundation_ui_http::MediaHtmlRoute;
 use foundation_ui_native::test_infrastructure::{ServerStub, APP_ASSET_PREFIX};
 use foundation_wasm_jsruntime::{DirectoryData, Embedded};
 
-#[path = "app/application.rs"]
-pub(crate) mod application;
-#[path = "app/web/document.rs"]
-mod web;
+use super::{application, web};
 
 pub(crate) fn register_index(server: &ServerStub, runtime: &'static str) {
     let index = Arc::new(application::GreetingView::new());
     let document: fn(foundation_ui_http::Html) -> foundation_ui_http::Html =
         if runtime == "bundle.js" {
-            |view| web::document(view, APP_ASSET_PREFIX, "bundle.js")
+            |view| web::document::document(view, APP_ASSET_PREFIX, "bundle.js")
         } else {
-            |view| web::document(view, APP_ASSET_PREFIX, "bundle.tools.js")
+            |view| web::document::document(view, APP_ASSET_PREFIX, "bundle.tools.js")
         };
     let route = Arc::new(
         MediaHtmlRoute::new(move |request| {
             let index = Arc::clone(&index);
-            async move { web::render(&index, request).await }
+            async move { web::document::render(&index, request).await }
         })
         .with_document(document),
     );
@@ -62,7 +59,9 @@ pub(crate) async fn register_assets(server: &ServerStub, runtime: &str) {
         .register_asset(
             "theme.json",
             "application/json",
-            application::greeting_theme().native_manifest().into_bytes(),
+            super::theme::greeting_theme()
+                .native_manifest()
+                .into_bytes(),
         )
         .expect("register the fixture theme");
     let status = server
@@ -76,7 +75,7 @@ pub(crate) async fn register_assets(server: &ServerStub, runtime: &str) {
 }
 
 pub(crate) fn stylesheet() -> String {
-    let theme = application::greeting_theme();
+    let theme = super::theme::greeting_theme();
     format!(
         "html,body,#application{{height:100%;margin:0;font-family:system-ui,sans-serif}}
 *,*::before,*::after{{box-sizing:border-box}}
