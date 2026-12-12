@@ -38,6 +38,30 @@ The guest is Windows Server 2022 on Dark Tower.
 The explicit local libkrun check does not change the supported Windows behavior.
 The isolated guest directory remains available for the candidate regression check.
 
+## Private libkrun candidate checks
+
+Task 01 remains in progress. The Linux and macOS candidate checks pass on the static runner.
+The Windows record below is a version 0.0.9 baseline. It does not verify the candidate.
+
+On Dark Tower Linux, the candidate uses a statically linked libkrun runner and private firmware.
+Two default installs reuse the verified generation. The operator still boots after its source package moves.
+The doctor reports the exact missing firmware path. Install repairs it without the source package.
+The repaired runtime passes doctor and Alpine guest boot. Tracing shows no loader environment variables.
+See the [local sandbox guide](../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#libkrun-on-linux-and-apple-silicon-macos)
+and [packaged runtime regression](../../backends/foundation_sandbox/tests/install/private_runtime.rs).
+
+On an Apple M5 with macOS 27.2.1, the signed candidate install succeeds and reuses its generation.
+The standalone operator works after its source package moves. The Alpine guest prints `ready`.
+Doctor reports a missing firmware path with status 125. Install repairs the runtime without the source package.
+Doctor and guest boot pass after repair. The process maps private firmware and has no loader variables.
+See the [Apple Silicon guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host)
+and [Spec 99 proof record](../../specifications/99-vendored-firecracker-host/progress.md).
+
+Windows Server 2022 still has only the recorded version 0.0.9 capability baseline above.
+Candidate commands have not run on Windows. The guest is retained for a candidate check.
+The targeted [workflow dispatch](https://github.com/ewe-studios/ewe_platform/actions/runs/48981815511)
+is pending; it has not produced Windows results.
+
 The secure client, agent host separation, and Firecracker example have separate worker assignments.
 The sections below record the Cloudflare stream repair and the current Firecracker proof.
 

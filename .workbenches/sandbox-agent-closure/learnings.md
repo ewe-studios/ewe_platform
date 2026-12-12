@@ -12,6 +12,13 @@ The Windows release binary is named `agent_sandbox.exe`.
 Windows local install needs a configured execution host. Its libkrun doctor reports the platform limit.
 Keep these capability checks separate from the Linux and macOS private library checks.
 
+### Task 01 candidate checks
+
+The static libkrun runner passed install, reuse, relocation, firmware repair, doctor, and guest boot on Dark Tower Linux and Apple M5.
+Both platforms loaded firmware from the private installation without loader environment variables.
+The Windows Server 2022 evidence still covers only the public version 0.0.9 baseline.
+Keep Task 01 open until the candidate runs on Windows and the results are recorded.
+
 Check individual test steps when a workflow permits a credential skip.
 The December 6 live key management workflow succeeds while the live test step skips.
 [Workflow evidence](https://github.com/ewe-studios/ewe_platform/actions/runs/47647385909)
