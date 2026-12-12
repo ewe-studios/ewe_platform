@@ -179,13 +179,17 @@ impl<S: AuthStore + Send + Sync, KV: KeyValueStore> WebAuthnService<S, KV> {
                 .ctx
                 .require_env()
                 .map_err(|e| StorageOpError::Query(format!("effect environment: {e}")))?;
+            // A user handle must stay the same for one user across registrations.
+            // A UUID user id is its own handle; any other id gets a stable hash.
             let uid = match uuid::Uuid::parse_str(user_id) {
                 Ok(uid) => uid,
                 Err(_) => {
+                    use sha2::{Digest as _, Sha256};
+                    let digest = Sha256::digest(user_id.as_bytes());
                     let mut bytes = [0u8; 16];
-                    env.entropy()
-                        .fill(&mut bytes)
-                        .map_err(|e| StorageOpError::Query(format!("entropy: {e}")))?;
+                    bytes.copy_from_slice(&digest[..16]);
+                    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+                    bytes[8] = (bytes[8] & 0x3f) | 0x80;
                     uuid::Uuid::from_bytes(bytes)
                 }
             };

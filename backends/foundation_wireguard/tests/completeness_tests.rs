@@ -13,7 +13,9 @@ use tracing_test::traced_test;
 /// The real clock for this host-level test. Production hosts pass their engine
 /// clock instead; the node never falls back to the global.
 fn test_ctx() -> Ctx {
-    Ctx::fixed(Arc::new(MonotonicClock::new()))
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
 }
 
 fn fresh_seed() -> (WgSeed, NetworkId) {
