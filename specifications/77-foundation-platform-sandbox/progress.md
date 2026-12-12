@@ -1674,6 +1674,22 @@ The guest ran `RUN --network host wget` and reached the isolated host endpoint.
 The image catalog contained Arm64 image `e65dcefbca265a23a01e594ea333a9e0` after the build.
 The full image build took 11,322.48 seconds. The record below tracks the slow commit separately.
 
+### Image phase checks on the Apple M5
+
+Baseline `c91d48b5f` passes 75 image tests and 28 Sandboxfile tests on macOS.
+Nine store tests pass on Apple File System (APFS) and on a disposable HFS Plus disk image.
+APFS accepts the clone call. The HFS Plus image rejects the clone and extent seek calls.
+The disk image uses internal storage. Timing on a physical HFS Plus drive remains open.
+
+The two-mebibyte import control stops its guest and reaches commit at 28.183 seconds.
+The command finishes at 170.537 seconds. The host sample shows the disk hash during commit.
+The Dark Tower run reports guest writes after 17 minutes. Its original import log is unavailable.
+A new Linux profile must measure the guest transfer and writes before the host commit.
+
+The store resolve path reads the manifest. A portable export checks the staged disk digest.
+The resolve verification scope and cost remain under review.
+[Image worker record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#image-phase-checks)
+
 ## Feature 19 direct command guide
 
 The operator guide uses the installed command after the driver check.

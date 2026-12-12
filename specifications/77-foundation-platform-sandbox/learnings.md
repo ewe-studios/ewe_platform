@@ -2771,6 +2771,23 @@ The copy finished and the image registered successfully.
 Track the image commit time separately in [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799).
 The signed package reports total doctor time. It does not report elapsed time for each individual check.
 
+### Image transfer, copy, and digest checks
+
+The Sandboxfile progress event for commit comes before the final snapshot copy.
+The store then reads the disk for its digest and publishes it with a rename.
+A portable export copies the image to its destination and checks the staged digest.
+A Docker image import writes the guest disk before commit.
+The import then stops the guest, hashes the work disk, and publishes it with a rename.
+
+The Apple M5 control samples the disk digest after guest shutdown.
+The HFS Plus disk image rejects cloning and file extent seeking. The native copy uses its full stream fallback.
+The disk image can check the fallback path. Timing on the original external medium remains open.
+
+Public image resolution currently checks the manifest schema and architecture.
+Rechecking the disk digest adds one full read per resolution. A build can resolve the same base more than once.
+The portable export already hashes its staged copy.
+[Image worker record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#image-phase-checks)
+
 ## Feature 19 package scope
 
 Verify an example with the package named in the guide.

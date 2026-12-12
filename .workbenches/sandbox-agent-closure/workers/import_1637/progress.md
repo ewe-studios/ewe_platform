@@ -2,13 +2,14 @@
 
 12 December 2026 · 27 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
-Use `fix-stop-dropped-future` on branch `fix/1637-libkrun-image-import`. Integrate through pull request 2121.
+Use `fix-stop-dropped-future` on branch `fix/sandbox-image-followup` for the next image issues.
+Integrate through pull request 2121.
 The tables use original issue titles from GitHub.
 
 ## Current work
 
-The #1637 repair passes the Apple Silicon checks. Send the fix and guide to pull request 2121.
-Keep the issue open until the integrated change is verified.
+Pull request 2121 contains the #1637 fix and guide at `451f9744b`. The remote files match the reviewed files.
+The next checks cover #1685, #1799, and #980. Keep all three issues open.
 
 ## Evidence log
 
@@ -51,14 +52,35 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 - The packaged two- and sixteen-mebibyte controls commit and pass the file checks. The truncated archive returns a request error and leaves no state.
 - Reproduce the workflow with the staged package on Apple Silicon. [Import guide](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md)
 
+### Image phase checks
+
+- The checks use pull request 2121 baseline `c91d48b5f` and the existing Apple M5 archive replay.
+- After the 2 MiB replay stops its guest, the 256 MiB work disk begins commit at 28.183 seconds. The command ends at 170.537 seconds.
+- A host process sample records the SHA-256 compression function in the commit hash. [Import guide](../../../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md)
+- The historical #1685 record describes guest writes after 17 minutes. The Docker export comparison reads a merged archive without writing a guest disk.
+- Dark Tower no longer has the original log. Its Docker tag is present. The exported archive size is unverified.
+- The hosted job at the historical revision stops at the Firecracker access check before import. [Hosted job](https://github.com/ewe-studios/ewe_platform/actions/runs/48126279843/job/147690026811)
+- For #1685, measure Docker export, guest transfer and writes, guest shutdown, disk hash, and publication during one replay.
+- The historical #1799 build takes 11,322.48 seconds. A sample records a four-gibibyte clone fallback during commit.
+- The Sandboxfile commit starts with a snapshot copy. The store then hashes and publishes the disk.
+- The import commit hashes its work disk and renames it into the store. A portable build export can also copy and hash the disk.
+- The two attached physical external drives use Apple File System (APFS). A mounted HFS Plus disk image exercises the copy fallback on internal storage.
+- The APFS control accepts the clone call. The HFS Plus disk image rejects clone and extent seeking. The native copy code then uses a full stream copy.
+- Nine store tests pass on each control volume. The disk image unmounts, and its file is removed.
+- On APFS, 75 image tests and 28 Sandboxfile tests pass. These tests use local fixtures and simulated guests. [Guest image guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md)
+- For #1799, time the clone and copy on a disposable physical HFS Plus drive. Check the source and published disks after a failed copy.
+- For #980, `ImageStore::resolve` checks the manifest format and architecture. Portable export also hashes the staged disk and rejects changed bytes.
+- A verified public resolve reads the entire image. The default disk is four gibibytes. A build can resolve a base image more than once.
+- Review when to pay for verification. Preserve the staged export check and cover same-length corruption in a resolve test.
+
 ### Image import and storage
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
 | [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637) | high | Verified on Mac | Native libkrun image tar import times out during transfer |
-| [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685) | medium | Queued | Profile the slow Sandboxfile import of a local Docker image |
-| [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799) | medium | Queued | Measure slow macOS image commit fallback on external HFS Plus |
-| [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Queued | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
+| [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685) | medium | Evidence checked | Profile the slow Sandboxfile import of a local Docker image |
+| [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799) | medium | Evidence checked | Measure slow macOS image commit fallback on external HFS Plus |
+| [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Resolve policy review | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
 | [#999](https://github.com/ewe-studios/ewe_platform/issues/999) | low | Queued | foundation_sandbox: a real image import needs mkfs.ext4, which a macOS host lacks |
 | [#998](https://github.com/ewe-studios/ewe_platform/issues/998) | low | Queued | foundation_sandbox: ImageSource::Alpine accepts only two pinned versions |
 | [#995](https://github.com/ewe-studios/ewe_platform/issues/995) | medium | Queued | foundation_sandbox: the image key derivation differs between feature 12 and the code |
