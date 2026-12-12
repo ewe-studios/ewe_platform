@@ -612,3 +612,19 @@ The observer now attaches its thread input, activates the window, and focuses th
 It types virtual-key events so GPUI builds a keystroke and reports the edit.
 The value wait and the border sample then pass on Windows.
 The Windows four-case run finished in 8.49 seconds.
+
+## Move builds to the internal SSD
+
+The MacMaster volume measured three megabytes per second under load.
+The Cargo target and cache now live on the internal SSD.
+The worktree `target` is a symbolic link to the SSD target.
+The Cargo home registry and git links point at the SSD cache.
+The first SSD build downloads the crates again into the empty cache.
+Later builds finish in about two minutes.
+
+## The parity check reads include files only
+
+The requested per-platform module layout uses real `mod` declarations.
+The scenario parity check follows direct `include!` sources only.
+The task forbids check edits.
+The module layout needs a check update before it can pass parity.

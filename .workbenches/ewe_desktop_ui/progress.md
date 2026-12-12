@@ -772,15 +772,31 @@ The desktop observer now uses the canonical Swift sources from `ewe_apple_observ
 
 Verification:
 - `cargo check -p foundation_gpui --features inspection`: pass.
-- Desktop Hello cases: pending.
-- Web Hello cases: pending.
-- iOS Hello cases: pending.
-- Android Hello cases: pending.
-- Scenario parity: pending.
+- Desktop Hello cases: 2 passed on the consolidated and master merge `3cae66d88`.
+- `foundation_mobile` inspection tests: 2 passed.
+- `foundation_browser` web helper tests: 3 passed.
+- Web Hello cases: not completed. The all-host run builds the Android fixture first.
+- iOS Hello cases: not completed.
+- Android Hello cases: the fixture Gradle build ran; the case did not finish before the requested merge.
+- Scenario parity: not rerun after the final merges.
+
+## Share the greeting driver capabilities
+
+The greeting prepared-mobile cache now calls `foundation_ui_native::tasks::fixture::prepare_target`.
+`foundation_mobile::inspection` owns PNG pixel sampling and color classification with a library test.
+The greeting Android border reads use the `foundation_mobile` helpers.
+`foundation_browser` has library tests for the runtime names, runtime sources, and stylesheet helper.
+The merge chain is `3cae66d88` (consolidated plus master) and `71a93dad8` (shared helpers).
 
 Remaining:
+- The per-platform `mod` layout is blocked. The scenario parity check follows direct `include!` sources only. The task forbids check edits.
 - The desktop press and type steps need the observer change from the concurrent inspection branch.
 - The Linux inspection capability cases run only on a Linux display session.
+- Desktop launch from supplied bytes and URL, the upload helper, and the wait-for-value loop are missing.
+- Web form, border, and async deadline helpers are missing.
+- Android observation handle, tap, shell, close, and wait helpers still live in the driver or in `foundation_ui_native`.
+- The iOS XCTest harness, session runner, and attachment export still live in `foundation_ui_native`, not `foundation_mobile`.
+- Library tests for `WindowInspector`, `ApplicationPage`, `ApplicationSession`, `prepare_target`, and `RemoteFixture` are missing.
 
 ## Inject the context clock into the Linux inspection
 
