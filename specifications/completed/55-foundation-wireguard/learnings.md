@@ -21,5 +21,5 @@ _What an agent learned that the next agent needs. Newest first._
 ## Gate native dependencies at the feature boundary
 
 The network interface and executor belong to the native mesh feature.
-WebTransport enables Quick UDP Internet Connections (QUIC) on the network dependency when the mesh selects it.
+WebTransport enables the QUIC transport on the network dependency when the mesh selects it.
 The minimal configuration and key types have no native mesh dependency.

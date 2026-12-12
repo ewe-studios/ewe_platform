@@ -3123,3 +3123,8 @@ The installer adds the verified tool to the next step's executable path.
 
 `/proc/1/cmdline` contains the process arguments separated by zero bytes.
 The product fixture verifies the executable and guest command without requiring a `ps` binary.
+
+## Installer fixture feature boundary
+
+The private runtime release fixture also runs in installer builds that have no image support.
+Gate its guest download location with the image installer that reads it.

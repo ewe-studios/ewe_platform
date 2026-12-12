@@ -2150,3 +2150,10 @@ The hosted named sandbox diagnostic still needs a replay.
 The Cloudflare product test reads the first process command line through the sandbox file service.
 The focused Apple Silicon test target compiles. The runtime case needs the product fixture.
 [Process identifier issue](https://github.com/ewe-studios/ewe_platform/issues/960)
+
+## Installer fixture feature boundary
+
+The Apple Silicon test installer compiles with and without the images feature.
+Three control service tests verify wake, no-spin, and progress delivery.
+Dark Tower passes all eight Linux kernel recipe tests, including named kernel verification.
+[#2134](https://github.com/ewe-studios/ewe_platform/issues/2134)
