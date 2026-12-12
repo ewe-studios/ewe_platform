@@ -5,7 +5,7 @@
 //! Only this module and `src/bin/sandbox_krun.rs` name a `krun_*` symbol
 //! (invariant I1).
 
-use std::ffi::{c_char, CStr, CString, OsString};
+use std::ffi::{CStr, CString, OsString, c_char};
 use std::path::{Path, PathBuf};
 
 use libloading::Library;
@@ -183,21 +183,26 @@ impl KrunLibrary {
     /// # Errors
     /// Returns the path and loader error for a missing private dependency.
     pub fn load_private(
-        directory: &Path,
+        path: &Path,
         library: Option<&Path>,
         with_disks: bool,
     ) -> Result<Self, LoadError> {
-        let path = directory.join(FIRMWARE_NAME);
-        if !directory.is_absolute() {
+        let Some(directory) = path.parent().filter(|_| path.is_absolute()) else {
             return Err(LoadError::Dependency {
-                path,
-                message: "expected an absolute private directory".into(),
+                path: path.into(),
+                message: "expected an absolute private firmware path".into(),
+            });
+        };
+        if path.file_name() != Some(FIRMWARE_NAME.as_ref()) {
+            return Err(LoadError::Dependency {
+                path: path.into(),
+                message: format!("expected firmware named {FIRMWARE_NAME}"),
             });
         }
         // SAFETY: the caller verifies the installed library inventory. Keep
         // this handle open while libkrun uses its firmware symbols.
-        let firmware = unsafe { Library::new(&path) }.map_err(|error| LoadError::Dependency {
-            path,
+        let firmware = unsafe { Library::new(path) }.map_err(|error| LoadError::Dependency {
+            path: path.into(),
             message: error.to_string(),
         })?;
         #[cfg(sandbox_static_libkrun)]
