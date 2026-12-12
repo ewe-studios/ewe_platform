@@ -3,10 +3,16 @@
 // The full suite uses additional methods on the shared scenario types.
 #![allow(dead_code)]
 
-include!("hello_tests.rs");
+mod app;
+mod dsl;
+mod hello_desktop;
+mod hosts;
+mod infra;
+mod protocol;
+mod shared;
+mod spec;
+
+pub(crate) use spec::valtron;
 
 #[cfg(target_os = "linux")]
 mod inspection_capabilities;
-
-desktop_hello_tests!(desktop, DesktopHelloFixture);
-server_hello_tests!(desktop_example, CombinedDesktopFixture);

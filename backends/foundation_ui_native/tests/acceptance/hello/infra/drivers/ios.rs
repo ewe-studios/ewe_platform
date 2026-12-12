@@ -11,10 +11,10 @@ use std::{
     },
 };
 
-use super::{
-    shared::{self, application::IndexView},
-    HelloObservation, HelloProtocol, PreparationError, PrepareHello, RemoteObservation,
-};
+use crate::app::application::IndexView;
+use crate::shared;
+use crate::protocol::{HelloObservation, HelloProtocol, RemoteObservation};
+use crate::hosts::{PreparationError, PrepareHello};
 use foundation_context::Ctx;
 use foundation_core::env as host_env;
 use foundation_mobile::inspection::read_text_attachment;
@@ -32,7 +32,7 @@ use foundation_ui_native::test_infrastructure::{
     IndexRepresentation, RemoteApplication, ServerStub,
 };
 
-pub(super) struct IosDriver {
+pub(crate) struct IosDriver {
     destination: String,
     ctx: TaskContext,
     artifacts: Option<SimulatorArtifacts>,
@@ -40,7 +40,7 @@ pub(super) struct IosDriver {
 }
 
 impl IosDriver {
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let destination = std::env::var("EWE_IOS_DESTINATION")
             .unwrap_or_else(|_| "platform=iOS Simulator,name=iPhone 17e".to_owned());
         Self {
@@ -203,7 +203,7 @@ fn stage_fixture(artifacts: &Path, endpoint: &str, mailbox: &str) -> SimulatorFi
     .expect("write the fixture project");
     fs::write(
         root.join("theme.json"),
-        shared::application::hello_theme().native_manifest(),
+        crate::app::application::hello_theme().native_manifest(),
     )
     .expect("write the shared native theme");
     SimulatorFixture(Some(fixture))
@@ -270,7 +270,7 @@ struct Greetings {
     window_bounds: [f64; 4],
 }
 
-pub(super) struct RemoteIosDriver {
+pub(crate) struct RemoteIosDriver {
     ctx: TaskContext,
     prepared: Option<(String, SimulatorArtifacts)>,
     session: Option<SimulatorSession>,

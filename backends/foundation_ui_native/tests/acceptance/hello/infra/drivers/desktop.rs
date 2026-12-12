@@ -18,19 +18,19 @@ use foundation_ui_native::{
 };
 use foundation_ui_wire::{OwnedFrame, WireLimits};
 
-use super::{
-    shared::{self, application::IndexView},
-    HelloObservation, HelloProtocol, PrepareHello, RemoteObservation,
-};
+use crate::app::application::IndexView;
+use crate::shared;
+use crate::protocol::{HelloObservation, HelloProtocol, RemoteObservation};
+use crate::hosts::PrepareHello;
 
 const LOCAL_GREETING: &str = "local-hello";
 const SHARED_GREETING: &str = "shared-hello";
 const STARTUP_ARTWORK: &str = "foundation-splash";
 
-pub(super) struct DesktopDriver;
+pub(crate) struct DesktopDriver;
 
 impl DesktopDriver {
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self
     }
 }

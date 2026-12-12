@@ -5,7 +5,12 @@
     unused_imports,
     reason = "The other Hello hosts use the shared application"
 )]
-#[path = "shared.rs"]
+mod app;
+#[allow(
+    dead_code,
+    unused_imports,
+    reason = "The other Hello hosts use the shared application"
+)]
 mod shared;
 
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
@@ -28,9 +33,9 @@ async fn one_hello_route_negotiates_documents_and_frames() {
     let mut stub = ServerStub::start(ctx, None).expect("start the fixture server");
     shared::register_index(
         &stub,
-        shared::application::IndexView::new(
+        app::application::IndexView::new(
             "alternate media",
-            shared::application::IndexSource::ServerBacked,
+            app::application::IndexSource::ServerBacked,
         ),
         false,
     );
