@@ -1,6 +1,6 @@
 # host_specs progress
 
-12 December 2026 · 47 issues · [Shared backlog](../../sandbox-ai-rpc.progress.md)
+12 December 2026 · 47 issues · [Shared backlog](../../../../.workbench/resumables/sandbox-ai-rpc.progress.md)
 
 Use `release-producer` on branch `proof/two-sandbox-executables`. Integrate through pull request 2108.
 The tables use original issue titles from GitHub.
@@ -10,6 +10,12 @@ The tables use original issue titles from GitHub.
 Dark Tower installs the linked operator. The relocated operator passes the driver check. Verify guest startup and release contents.
 
 Check the processor limit conversion. Verify #1704 and #1705 against the installed operator.
+
+## Dark Tower on 12 December 2026
+
+The static operator at `6cbd2e4ec` boots a jailed Firecracker guest and a libkrun guest.
+Two clients enroll and list hosts while the listener runs. Strict certificate checks pass for both clients and the server.
+Check the remote revision before closing #1704 and #1705.
 
 ## Evidence log
 

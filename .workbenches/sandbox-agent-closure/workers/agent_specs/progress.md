@@ -1,13 +1,15 @@
 # agent_specs progress
 
-12 December 2026 · 76 issues · [Shared backlog](../../sandbox-ai-rpc.progress.md)
+12 December 2026 · 76 issues · [Shared backlog](../../../../.workbench/resumables/sandbox-ai-rpc.progress.md)
 
 Use `fix-personal-grants` on branch `fix/operator-private-firmware`. Integrate through pull request 2108.
 The tables use original issue titles from GitHub.
 
 ## Current work
 
-The Mac installs signed firmware from a staged archive. Check repeat installation, updates and repair.
+Apple Silicon installs signed firmware from an operator-only fixture.
+Repeat installation reuses the generation and Alpine boots. Update and repair verification continue.
+The branch contains the signed downloader and self-execution changes at `978046a77` and `6cbd2e4ec`.
 
 Check enrollment and catalog tests for #905 through #907. Verify hosted streams and access separation with two owners.
 
@@ -16,6 +18,20 @@ Check enrollment and catalog tests for #905 through #907. Verify hosted streams 
 Record the issue, machine, revision, check, result and next action after each batch.
 Link the user guide for each sandbox workflow. Report any shared file before you change it.
 Keep blocked issues open. Confirm the remote change and GitHub state before you mark an issue complete.
+
+### December 12. Enrollment, model catalog, and hosted streams
+
+| Scope | Evidence | Next action |
+| --- | --- | --- |
+| [#905](https://github.com/ewe-studios/ewe_platform/issues/905) | The native enrollment code calls the seeded certificate request generator. The same-seed regression compares both request and key bytes. | Run the native configuration test before closure. |
+| [#906](https://github.com/ewe-studios/ewe_platform/issues/906) | The native bearer test enrolls and calls health without a client certificate. This test checks the accepted secret. | Verify rejection of an incorrect bearer secret on the same listener. |
+| [#907](https://github.com/ewe-studios/ewe_platform/issues/907) | The native catalog tests cover one load per model, lazy resolution, and preloading. | Add a test for a failed load and the reported failed state. |
+| [#1517](https://github.com/ewe-studios/ewe_platform/issues/1517) | The hosted Linux runner passed the unary JSON test at `9aee08fbe`. The fixture runs the local Worker path and checks status 200 before parsing. | Send this issue and the receipt to the coordinator for closure review. |
+| [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | The same runner passed the Create and Exec JSON stream test. The log shows neither test-specific skip. | Send this issue and the receipt to the coordinator for closure review. |
+
+[Hosted runner receipt](https://github.com/ewe-studios/ewe_platform/actions/runs/48936866223/job/150512265136).
+[Sandbox usage guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md).
+
 
 
 ### Agent enrollment and access
@@ -65,8 +81,8 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#1517](https://github.com/ewe-studios/ewe_platform/issues/1517) | high | Queued | sandbox-cloudflare: e2e_cf_json_unary fails on master with a non-JSON answer |
-| [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | high | Queued | Cloudflare product stream test times out during the sandbox proof |
+| [#1517](https://github.com/ewe-studios/ewe_platform/issues/1517) | high | Check evidence | sandbox-cloudflare: e2e_cf_json_unary fails on master with a non-JSON answer |
+| [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | high | Check evidence | Cloudflare product stream test times out during the sandbox proof |
 | [#866](https://github.com/ewe-studios/ewe_platform/issues/866) | medium | Queued | HTTP/1.1 streaming path loses a wake: frames wait while the connection stays parked |
 | [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | low | Queued | foundation_connectrpc: the router treats request_url.url as a path and answers an empty 404 |
 | [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | medium | Queued | Stop pending ConnectRPC unary calls when the caller cancels |

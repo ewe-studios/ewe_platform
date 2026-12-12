@@ -8,7 +8,7 @@ A report can describe an old failure. Check the current code before a repair.
 
 ## Resume on either machine
 
-1. Open `.agents/sandbox-ai-rpc.progress.md` in the main checkout.
+1. Open `.workbench/resumables/sandbox-ai-rpc.progress.md` in the main checkout.
 2. Check local changes and the current branch before you resume work.
 3. Fetch the integration branch. Read the latest worker record and check its evidence.
 4. Use the assigned worktree. Keep the current Cargo storage and its locks.
@@ -19,21 +19,28 @@ A report can describe an old failure. Check the current code before a repair.
 The Mac uses `.worktrees/closure-integration` for integration. The table lists worker directories under `.worktrees`.
 Dark Tower uses `~/Dev/ewe_platform` for the main checkout and `~/Dev/ewe-worktrees/release-producer` for package checks.
 Use Dark Tower for Linux and Windows checks. Windows covers the client and installation. Native Windows libkrun stays outside this scope.
-Use the latest committed copy at `.workbenches/sandbox-agent-closure/sandbox-ai-rpc.progress.md` if a local link is missing.
+Use the latest committed copy at `.workbench/resumables/sandbox-ai-rpc.progress.md` if a local copy is missing.
 Run this command from a checkout with the integration remote to read that copy.
 
 ```sh
 git fetch origin consolidation/sandbox-agent-reliability
-git show origin/consolidation/sandbox-agent-reliability:.workbenches/sandbox-agent-closure/sandbox-ai-rpc.progress.md
+git show origin/consolidation/sandbox-agent-reliability:.workbench/resumables/sandbox-ai-rpc.progress.md
 ```
+
+## Evidence on 12 December 2026
+
+- The [Linux run](https://github.com/ewe-studios/ewe_platform/actions/runs/48936866223/job/150512265136) passes #1517 and #1559 with a local Worker. Separate live deployment checks remain open.
+- Dark Tower boots Firecracker and libkrun with the same static operator. Two clients enroll while the listener runs.
+- Strict certificate checks pass for the server and both clients. Review #1704 and #1705 for closure.
+- The guest accepts the connection for #1637. Request processing starts five seconds later. Check message delivery before unpacking.
 
 ## Ownership
 
 | Worker | Mac directory | Branch | Issues |
 | --- | --- | --- | --- |
-| [agent_specs](workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/operator-private-firmware` | 76 |
-| [host_specs](workers/host_specs/progress.md) | `release-producer` | `proof/two-sandbox-executables` | 47 |
-| [import_1637](workers/import_1637/progress.md) | `fix-stop-dropped-future` | `fix/1637-libkrun-image-import` | 27 |
+| [agent_specs](../../.workbenches/sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/operator-private-firmware` | 76 |
+| [host_specs](../../.workbenches/sandbox-agent-closure/workers/host_specs/progress.md) | `release-producer` | `proof/two-sandbox-executables` | 47 |
+| [import_1637](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md) | `fix-stop-dropped-future` | `fix/1637-libkrun-image-import` | 27 |
 
 ## Completion rules
 
@@ -99,8 +106,8 @@ Check enrollment and catalog tests for #905 through #907. Verify hosted streams 
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#1517](https://github.com/ewe-studios/ewe_platform/issues/1517) | high | Queued | sandbox-cloudflare: e2e_cf_json_unary fails on master with a non-JSON answer |
-| [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | high | Queued | Cloudflare product stream test times out during the sandbox proof |
+| [#1517](https://github.com/ewe-studios/ewe_platform/issues/1517) | high | Check evidence | sandbox-cloudflare: e2e_cf_json_unary fails on master with a non-JSON answer |
+| [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | high | Check evidence | Cloudflare product stream test times out during the sandbox proof |
 | [#866](https://github.com/ewe-studios/ewe_platform/issues/866) | medium | Queued | HTTP/1.1 streaming path loses a wake: frames wait while the connection stays parked |
 | [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | low | Queued | foundation_connectrpc: the router treats request_url.url as a path and answers an empty 404 |
 | [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | medium | Queued | Stop pending ConnectRPC unary calls when the caller cancels |

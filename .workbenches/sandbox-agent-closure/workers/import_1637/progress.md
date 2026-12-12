@@ -1,6 +1,6 @@
 # import_1637 progress
 
-12 December 2026 · 27 issues · [Shared backlog](../../sandbox-ai-rpc.progress.md)
+12 December 2026 · 27 issues · [Shared backlog](../../../../.workbench/resumables/sandbox-ai-rpc.progress.md)
 
 Use `fix-stop-dropped-future` on branch `fix/1637-libkrun-image-import`. Integrate through pull request 2108.
 The tables use original issue titles from GitHub.
@@ -17,6 +17,19 @@ Record the issue, machine, revision, check, result and next action after each ba
 Link the user guide for each sandbox workflow. Report any shared file before you change it.
 Keep blocked issues open. Confirm the remote change and GitHub state before you mark an issue complete.
 
+
+### Apple Silicon image import diagnosis
+
+- Machine: Apple M5, macOS 27.2.1. The assigned branch starts at `20cac7479`. The investigation has no code commit.
+- The 150,026,240-byte archive matches Secure Hash Algorithm 256 (SHA-256) digest `7548bbdd3d2760890416eb4e0d8d3b0e339656424628ae2a9d975c56158e996d`.
+- The previous packaged operator returns exit code 125 after 8,388,608 bytes of read progress. A fresh store repeats the deadline near three mebibytes.
+- The signed operator at `978046a77` starts libkrun through its own executable. Two fresh original imports fail during transfer at different read offsets.
+- Fresh two-mebibyte controls reach commit. Fresh sixteen-mebibyte controls also reproduce the transfer deadline. An eight-mebibyte prefix reproduces with the previous operator.
+- The five-second remote procedure call (RPC) limit, 64-kibibyte request size, and 256-mebibyte work disk stay at their defaults.
+- The first diagnostic guest build rejects the existing `slave` argument. The probe uses the argument handling already present in `978046a77`.
+- The diagnostic guest completes the eight-mebibyte prefix with the combined operator. The host and guest trace for the original archive is in progress.
+- Raw operator and console records are in `.tmp/issue-1637/evidence` in the assigned worktree. The local guide gives the libkrun prerequisites. [Local sandbox guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#libkrun-on-linux-and-apple-silicon-macos)
+- Next check: correlate host send, guest receipt, child write, guest reply, and host acknowledgment. Submit a repair plan after the first missing event is known.
 
 ### Image import and storage
 

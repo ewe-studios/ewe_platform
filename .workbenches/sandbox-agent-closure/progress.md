@@ -2,7 +2,7 @@
 
 ## Issue assignments on 12 December 2026
 
-[Shared backlog](sandbox-ai-rpc.progress.md) lists 150 issues. Each issue has one worker.
+[Shared backlog](../../.workbench/resumables/sandbox-ai-rpc.progress.md) lists 150 issues. Each issue has one worker.
 
 - [agent_specs](workers/agent_specs/progress.md) owns 76 issues. The Mac installs signed firmware from a staged archive. Check repeat installation, updates and repair.
 - [host_specs](workers/host_specs/progress.md) owns 47 issues. Dark Tower installs the linked operator. The relocated operator passes the driver check. Verify guest startup and release contents.
