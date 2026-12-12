@@ -14,9 +14,7 @@ const URL: &str = "https://agents.example.com";
 /// A host context with the browser `Env` installed: the issuer reads entropy
 /// and time from it.
 fn ctx() -> Ctx {
-    let ctx = Ctx::host();
-    foundation_core::env::install(&ctx, foundation_core::env::system).expect("install the Env");
-    ctx
+    foundation_core::env::host()
 }
 
 fn signed_capabilities(auth_modes: &[&str]) -> pb::Capabilities {
@@ -148,11 +146,7 @@ async fn the_memory_store_round_trips_an_identity() {
     };
     let store = MemoryCredentialStore::default();
     store.save(URL, &identity).await.expect("save");
-    let loaded = store
-        .load(URL)
-        .await
-        .expect("load")
-        .expect("an identity");
+    let loaded = store.load(URL).await.expect("load").expect("an identity");
     assert_eq!(loaded.client_id, "client-1");
     assert_eq!(loaded.public_key, key.public_key());
     assert_eq!(loaded.alg, key.alg());
@@ -188,7 +182,10 @@ async fn indexed_db_round_trips_when_the_host_has_it() {
         private_key: key.private_key().clone(),
     };
     let store = IndexedDbCredentials;
-    store.save(&url, &identity).await.expect("save to IndexedDB");
+    store
+        .save(&url, &identity)
+        .await
+        .expect("save to IndexedDB");
     let loaded = store
         .load(&url)
         .await

@@ -1,25 +1,10 @@
 //! Version four universally unique identifiers (UUIDs).
 //!
 //! Use [`UuidV4::from_entropy`] with the entropy source from the host context.
-//! Use [`new_v4`] for platform entropy.
 
 use ::uuid::Builder;
 
 pub use ::uuid::Uuid;
-
-/// Generate a random version-4 UUID from the platform entropy source.
-///
-/// The 16 bytes come from [`crate::entropy::fill`]; [`Builder::from_random_bytes`]
-/// sets the version-4 and RFC 4122 variant bits. The result is a plain value, so
-/// callers that need the canonical string call `.to_string()`.
-///
-/// # Errors
-///
-/// Returns [`crate::entropy::Error`] if the platform entropy source is
-/// unavailable.
-pub fn new_v4() -> Result<Uuid, crate::entropy::Error> {
-    Ok(UuidV4::from_entropy(crate::entropy::fill)?.0)
-}
 
 /// A version four UUID with the standard variant.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -36,6 +21,12 @@ impl UuidV4 {
         let mut bytes = [0; 16];
         fill(&mut bytes)?;
         Ok(Self(Builder::from_random_bytes(bytes).into_uuid()))
+    }
+
+    /// The inner UUID value.
+    #[must_use]
+    pub fn into_uuid(self) -> Uuid {
+        self.0
     }
 }
 

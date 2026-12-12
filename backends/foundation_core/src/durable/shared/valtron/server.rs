@@ -247,6 +247,9 @@ async fn producer_step(
 /// # Errors
 ///
 /// Returns an error when the valtron engine is not live.
+///
+/// # Panics
+/// Panics when the host effect environment cannot be installed.
 pub fn producer_task(
     writer: DurableStreamWriter,
     chunks: Vec<Chunk>,
@@ -256,7 +259,8 @@ pub fn producer_task(
         queue: Arc::new(Mutex::new(chunks.into())),
         fenced: Arc::new(AtomicBool::new(false)),
     };
-    drive_iterator(producer_step::new(state), Ctx::host())
+    let ctx = crate::env::host();
+    drive_iterator(producer_step::new(state), ctx)
 }
 
 impl WakeableStream for DurableStreamReader {

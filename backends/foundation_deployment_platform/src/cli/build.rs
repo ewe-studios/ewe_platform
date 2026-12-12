@@ -10,8 +10,8 @@ use clap::ArgMatches;
 use foundation_context::Ctx;
 
 use crate::bootstrap::BootstrapLogger;
-use crate::config::{DisplayMode, GuestOs, get_profile};
-use crate::providers::{ResolvedPorts, default_provider};
+use crate::config::{get_profile, DisplayMode, GuestOs};
+use crate::providers::{default_provider, ResolvedPorts};
 use crate::state;
 use crate::winrm::WinRM;
 

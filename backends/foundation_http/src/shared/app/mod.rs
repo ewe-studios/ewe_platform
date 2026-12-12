@@ -148,7 +148,7 @@ impl<S> HttpApp<S> {
     where
         S: Default,
     {
-        Self::with_ctx(Ctx::host())
+        Self::with_ctx(host_ctx())
     }
 
     /// Get a reference to the shared context.
@@ -186,7 +186,7 @@ impl HttpApp<Arc<dyn crate::shared::serve::ServeWriter>> {
     /// [`HttpApp::with_ctx`] in a deterministic test.
     #[must_use]
     pub fn new_writer() -> Self {
-        Self::with_ctx(Ctx::host())
+        Self::with_ctx(host_ctx())
     }
 
     /// Register a writer handler for a specific HTTP method and path.
@@ -223,4 +223,8 @@ where
     fn default() -> Self {
         Self::new()
     }
+}
+
+fn host_ctx() -> Ctx {
+    foundation_core::env::host()
 }

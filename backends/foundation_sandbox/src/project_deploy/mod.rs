@@ -28,14 +28,15 @@ pub(crate) use files::RegistryFiles;
 mod template;
 
 #[cfg(all(not(target_family = "wasm"), feature = "deployment-registry-files"))]
-pub use template::{ProjectTemplateReport, setup_project};
+pub use template::{setup_project, ProjectTemplateReport};
 
 #[cfg(all(not(target_family = "wasm"), feature = "deploy-cloudflare"))]
 mod cloudflare;
 
 #[cfg(all(not(target_family = "wasm"), feature = "deploy-cloudflare"))]
 pub use cloudflare::{
-    CloudflareRegistryCredentials, CloudflareRegistryProvider, connect_cloudflare_host,
+    connect_cloudflare_host, verify_deployment_address, CloudflareRegistryCredentials,
+    CloudflareRegistryProvider, DeploymentVerification,
 };
 
 /// Map a resolved Cloudflare preset to the project deployer inputs.

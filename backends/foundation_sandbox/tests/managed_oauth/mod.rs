@@ -170,7 +170,7 @@ impl Authority {
         let grant = form["grant_type"].as_ref();
         self.writes.lock().unwrap().push(grant.to_owned());
         // The mock refuses a token request that omits the exact resource.
-        if form.get("resource").map(|value| value.as_ref()) != Some(RESOURCE_ID) {
+        if form.get("resource").map(std::convert::AsRef::as_ref) != Some(RESOURCE_ID) {
             return Ok((
                 Status::BadRequest,
                 r#"{"error":"invalid_target","error_description":"No resource parameter found"}"#,

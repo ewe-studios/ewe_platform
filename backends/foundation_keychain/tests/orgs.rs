@@ -55,7 +55,7 @@ fn fresh_ctx() -> (KeychainContext, TempDir) {
     let db_for_schema = Arc::clone(&db);
     drive(async move { apply_schema(db_for_schema.as_ref()).await }).expect("apply schema");
     (
-        KeychainContext::new(db, foundation_context::Ctx::host()),
+        KeychainContext::new(db, test_ctx()),
         dir,
     )
 }
@@ -242,4 +242,10 @@ fn non_members_are_forbidden() {
     drive(async move { orgs::delete(&c, OWNER, &oid).await }).expect("delete org");
     let c = ctx.clone();
     assert!(drive(async move { orgs::get(&c, OWNER, &org_id).await }).is_err());
+}
+
+fn test_ctx() -> foundation_context::Ctx {
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
 }

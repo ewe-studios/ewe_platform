@@ -2,6 +2,7 @@
 
 use base64::Engine;
 use foundation_netio::shared::http::{SimpleHeader, SimpleHeaders, Status};
+use foundation_context::env::SeededEntropy;
 use foundation_netio::websocket::{
     build_upgrade_request, compute_accept_key, generate_websocket_key, validate_upgrade_response,
 };
@@ -18,7 +19,8 @@ fn test_compute_accept_key_rfc6455_vector() {
 // Test 2: generate_websocket_key produces valid base64 encoding of 16 bytes
 #[test]
 fn test_generate_websocket_key_valid_base64() {
-    let key = generate_websocket_key();
+    let entropy = SeededEntropy::new(7);
+    let key = generate_websocket_key(&entropy).expect("seeded");
 
     // 16 bytes base64-encoded = 24 characters (with padding)
     assert_eq!(key.len(), 24, "base64-encoded 16 bytes should be 24 chars");
@@ -30,7 +32,7 @@ fn test_generate_websocket_key_valid_base64() {
     assert_eq!(decoded.len(), 16, "decoded key should be 16 bytes");
 
     // Two generated keys should differ (probabilistic but virtually certain)
-    let key2 = generate_websocket_key();
+    let key2 = generate_websocket_key(&entropy).expect("seeded");
     assert_ne!(key, key2, "two generated keys should differ");
 }
 

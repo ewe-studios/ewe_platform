@@ -144,7 +144,7 @@ pub async fn run_service(ctx: &Ctx, files: ServiceFiles) -> Result<(), ServiceEr
             Arc::new(linux_router_wan_discovery(
                 ctx,
                 (*files).clone(),
-                environment.timer(),
+                environment.timer().ok_or(ServiceError::Environment)?,
                 manifest.router_timeout(),
                 state_storage.max_record_bytes,
             ))
@@ -172,7 +172,7 @@ pub async fn run_service(ctx: &Ctx, files: ServiceFiles) -> Result<(), ServiceEr
             storage: state_storage,
             name: state_file.name,
         }),
-        environment.timer(),
+        environment.timer().ok_or(ServiceError::Environment)?,
     ));
     run(ctx, &manifest).await.map_err(ServiceError::Runtime)
 }

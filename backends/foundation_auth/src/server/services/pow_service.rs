@@ -6,7 +6,6 @@
 
 use crate::shared::clock::now_seconds;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
-use foundation_compact::rng::Rng;
 use foundation_context::Ctx;
 use foundation_db::{KeyValueStore, StorageError};
 use serde::{Deserialize, Serialize};
@@ -79,9 +78,14 @@ impl<KV: KeyValueStore> PowService<KV> {
     ///
     /// Returns [`StorageError`] if the cache write fails.
     pub async fn generate_challenge(&self) -> Result<PowChallenge, StorageError> {
-        // The thread-local RNG isn't `Send`: drop it before the first await.
+        // The injected entropy source is used before the first await.
         let mut bytes = [0u8; 16];
-        foundation_compact::rng::rng().fill_bytes(&mut bytes);
+        self.ctx
+            .require_env()
+            .map_err(|error| StorageError::Backend(error.to_string()))?
+            .entropy()
+            .fill(&mut bytes)
+            .map_err(|error| StorageError::Backend(error.to_string()))?;
         let challenge = URL_SAFE_NO_PAD.encode(bytes);
 
         let issued_at = now_seconds(&self.ctx);

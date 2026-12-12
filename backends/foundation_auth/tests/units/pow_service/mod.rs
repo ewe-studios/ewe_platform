@@ -8,7 +8,9 @@ use sha2::{Digest, Sha256};
 use std::sync::Arc;
 
 fn test_clock() -> Ctx {
-    Ctx::fixed(Arc::new(MonotonicClock::new()))
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
 }
 
 fn count_leading_zero_bytes(hash: &[u8]) -> u32 {

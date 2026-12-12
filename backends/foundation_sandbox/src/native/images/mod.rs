@@ -306,7 +306,7 @@ impl ImageStore {
         let deadline = self.ctx.clock().now() + self.limits().format_timeout;
         let mut tail = Vec::new();
         let exit = {
-            let timer = self.ctx.require_env().ok().map(|env| env.timer());
+            let timer = self.ctx.require_env().ok().and_then(|env| env.timer());
             match timer {
                 Some(timer) => {
                     match select(child.wait(), timer.sleep_until(self.ctx.clone(), deadline)).await

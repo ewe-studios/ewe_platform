@@ -78,7 +78,7 @@ fn websocket_delayed_uses_the_sleep_timeout() {
     )
     .expect("task with a valid URL");
 
-    let ctx = Ctx::host();
+    let ctx = super::test_ctx();
     establish(&mut task, &ctx);
 
     let status = task.next_status(ctx);
@@ -116,7 +116,7 @@ fn websocket_wait_uses_the_idle_timeout() {
     )
     .expect("task with a valid URL");
 
-    let ctx = Ctx::host();
+    let ctx = super::test_ctx();
     establish(&mut task, &ctx);
 
     // The server stays silent. On Unix the task parks at once (issue #610); on

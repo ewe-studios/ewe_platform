@@ -45,8 +45,7 @@ async fn run() -> DemoResult<()> {
     if identity_a.is_empty() || identity_b.is_empty() {
         return Err("both ingress identity tokens are required".into());
     }
-    let ctx = Ctx::try_host()?;
-    foundation_core::env::install(&ctx, foundation_core::env::system)?;
+    let ctx = foundation_core::env::try_host()?;
     let mut http = HttpClientBuilder::new();
     if let Ok(fingerprint) = std::env::var("EWE_INGRESS_CERT_SHA256") {
         let config = foundation_auth::mtls::client_config_pinned_default(&fingerprint)?;

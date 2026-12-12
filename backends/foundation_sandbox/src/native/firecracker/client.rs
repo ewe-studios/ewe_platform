@@ -227,7 +227,8 @@ impl FirecrackerClient {
         let timer = ctx
             .require_env()
             .map_err(|_| SandboxError::HostNotConfigured)?
-            .timer();
+            .timer()
+            .ok_or(SandboxError::HostNotConfigured)?;
         let http = HttpClientBuilder::new()
             .unix_socket(socket)
             .read_timeout(limits.transport_timeout)

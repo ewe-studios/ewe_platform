@@ -19,7 +19,9 @@ use foundation_db::StorageProvider;
 use tempfile::TempDir;
 
 fn test_clock() -> Ctx {
-    Ctx::fixed(Arc::new(MonotonicClock::new()))
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
+    ctx
 }
 
 fn make_service() -> (ProviderService<StorageProvider>, TempDir) {
@@ -47,7 +49,7 @@ async fn extended_discovery_lists_active_providers() {
     let providers = svc.find_active().await.expect("find_active");
     assert_eq!(providers.len(), 1, "only google is active");
 
-    let config = IdpConfig::new("https://auth.example.com".into());
+    let config = IdpConfig::new("https://auth.example.com".into(), &test_clock()).expect("env");
     let resp = provider_admin::extended_discovery(&config, "/idp", &providers).expect("discovery");
     assert_eq!(resp.status, 200);
 

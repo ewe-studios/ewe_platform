@@ -122,7 +122,11 @@ pub async fn sleep(ctx: &TaskContext, duration: Duration) -> TaskResult {
         .now()
         .checked_add(duration)
         .ok_or_else(|| TaskError::operation("Timer deadline exceeds the clock range"))?;
-    let timer = host.require_env().map_err(TaskError::operation)?.timer();
+    let timer = host
+        .require_env()
+        .map_err(TaskError::operation)?
+        .timer()
+        .ok_or_else(|| TaskError::operation("the host installed no timer"))?;
     let wait = async {
         timer.sleep_until(host.clone(), deadline).await;
         Ok(())

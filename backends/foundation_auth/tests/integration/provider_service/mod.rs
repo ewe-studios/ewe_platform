@@ -17,7 +17,9 @@ use foundation_db::StorageProvider;
 use tempfile::TempDir;
 
 fn test_clock() -> Ctx {
-    Ctx::fixed(Arc::new(MonotonicClock::new()))
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
 }
 
 /// Build a real Turso-backed query store with all migrations applied.

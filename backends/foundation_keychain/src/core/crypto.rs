@@ -14,8 +14,8 @@
 //! derivation is recomputed and compared in constant time.
 
 use foundation_auth::shared::password_hash::pbkdf2_derive;
-use foundation_compact::entropy;
-use foundation_compact::uuid::{self, Uuid};
+use foundation_compact::uuid::{Uuid, UuidV4};
+use foundation_context::Ctx;
 
 use crate::core::error::{AppError, AppResult};
 
@@ -80,39 +80,46 @@ pub async fn verify_password_hash(
 /// re-exported here for the existing callers.
 pub use foundation_auth::shared::constant_time_eq;
 
-/// `len` random bytes from the platform entropy source (rule 11).
+/// `len` random bytes from the injected entropy source (rule 11).
 ///
 /// # Errors
 ///
-/// Returns `AppError::Internal` if the platform entropy source is unavailable.
-pub fn random_bytes(len: usize) -> AppResult<Vec<u8>> {
-    // `fill_uninit` writes every byte before it hands the slice back, so the
-    // buffer needs no zero pass. That also keeps a zeroed literal away from the
-    // key material, which a static scanner reads as a hard-coded value.
-    let mut bytes = vec![std::mem::MaybeUninit::<u8>::uninit(); len];
-    let filled = entropy::fill_uninit(&mut bytes)
+/// Returns `AppError::Internal` if the effect environment is missing or the
+/// entropy source is unavailable.
+pub fn random_bytes(len: usize, ctx: &Ctx) -> AppResult<Vec<u8>> {
+    let env = ctx
+        .require_env()
+        .map_err(|e| AppError::Internal(format!("effect environment unavailable: {e}")))?;
+    let mut bytes = vec![0u8; len];
+    env.entropy()
+        .fill(&mut bytes)
         .map_err(|e| AppError::Internal(format!("entropy source unavailable: {e}")))?;
-    Ok(filled.to_vec())
+    Ok(bytes)
 }
 
-/// A fresh random version-4 UUID from the `foundation_compact` entropy seam.
+/// A fresh random version-4 UUID from the injected entropy source.
 ///
 /// # Errors
 ///
-/// Returns `AppError::Internal` if the platform entropy source is unavailable.
-pub fn new_uuid_v4() -> AppResult<Uuid> {
-    uuid::new_v4()
-        .map_err(|e| AppError::Internal(format!("entropy source unavailable: {e}")))
-        .map_err(Into::into)
+/// Returns `AppError::Internal` if the effect environment is missing or the
+/// entropy source is unavailable.
+pub fn new_uuid_v4(ctx: &Ctx) -> AppResult<Uuid> {
+    let env = ctx
+        .require_env()
+        .map_err(|e| AppError::Internal(format!("effect environment unavailable: {e}")))?;
+    let uuid = UuidV4::from_entropy(|bytes| env.entropy().fill(bytes))
+        .map_err(|e| AppError::Internal(format!("entropy source unavailable: {e}")))?;
+    Ok(uuid.into_uuid())
 }
 
-/// A fresh 16-byte random salt from the platform entropy source.
+/// A fresh 16-byte random salt from the injected entropy source.
 ///
 /// # Errors
 ///
-/// Returns `AppError::Internal` if the platform entropy source is unavailable.
-pub fn random_salt() -> AppResult<Vec<u8>> {
-    random_bytes(16)
+/// Returns `AppError::Internal` if the effect environment is missing or the
+/// entropy source is unavailable.
+pub fn random_salt(ctx: &Ctx) -> AppResult<Vec<u8>> {
+    random_bytes(16, ctx)
 }
 
 /// Compute the Bitwarden client-side master password hash from a raw password.
@@ -157,7 +164,7 @@ pub async fn derive_client_hash(
     Ok(Some(base64::engine::general_purpose::STANDARD.encode(&lh)))
 }
 
-/// A fresh 32-byte random key (base64-encoded string) from the platform
+/// A fresh 32-byte random key (base64-encoded string) from the injected
 /// entropy source.
 ///
 /// Used as a placeholder `akey` when no client-provided key is sent at
@@ -166,8 +173,9 @@ pub async fn derive_client_hash(
 ///
 /// # Errors
 ///
-/// Returns `AppError::Internal` if the platform entropy source is unavailable.
-pub fn random_key() -> AppResult<String> {
+/// Returns `AppError::Internal` if the effect environment is missing or the
+/// entropy source is unavailable.
+pub fn random_key(ctx: &Ctx) -> AppResult<String> {
     use base64::Engine;
-    Ok(base64::engine::general_purpose::STANDARD.encode(random_bytes(32)?))
+    Ok(base64::engine::general_purpose::STANDARD.encode(random_bytes(32, ctx)?))
 }

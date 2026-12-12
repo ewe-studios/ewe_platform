@@ -14,7 +14,7 @@ fn test_clock() -> Ctx {
 }
 
 fn test_config() -> Arc<IdpConfig> {
-    Arc::new(IdpConfig::new("https://auth.test.com".into()))
+    Arc::new(IdpConfig::new("https://auth.test.com".into(), &test_clock()).expect("env"))
 }
 
 fn test_user() -> User {

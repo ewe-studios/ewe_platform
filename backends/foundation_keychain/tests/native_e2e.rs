@@ -66,7 +66,7 @@ fn start_server() -> TestServer {
     drive(async move { apply_schema(d.as_ref()).await }).expect("apply schema");
 
     let app =
-        KeychainServer::new(KeychainContext::new(db, foundation_context::Ctx::host())).http_app();
+        KeychainServer::new(KeychainContext::new(db, test_ctx())).http_app();
 
     let shutdown = Arc::new(ShutdownSignal::new());
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
@@ -220,4 +220,10 @@ fn register_login_sync_and_create_over_http() {
     let sync_json: serde_json::Value = serde_json::from_str(&read_body(body)).unwrap();
     assert_eq!(sync_json["folders"].as_array().unwrap().len(), 1);
     assert_eq!(sync_json["ciphers"].as_array().unwrap().len(), 1);
+}
+
+fn test_ctx() -> foundation_context::Ctx {
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
 }

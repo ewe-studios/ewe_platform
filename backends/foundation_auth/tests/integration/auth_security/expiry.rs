@@ -13,7 +13,9 @@ use foundation_db::{KeyValueStore, MemoryStorage, QueryStore};
 use futures_lite::StreamExt;
 
 fn test_clock() -> Ctx {
-    Ctx::fixed(Arc::new(MonotonicClock::new()))
+    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
 }
 
 fn storage() -> Arc<HandlerStorage<MemoryStorage>> {

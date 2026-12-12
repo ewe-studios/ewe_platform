@@ -2,6 +2,9 @@
 
 use std::time::Duration;
 
+use foundation_context::env::EnvError;
+use foundation_context::Ctx;
+
 use crate::shared::jwt::JwtSigningKey;
 
 // One public flag per password rule; grouping them would change the config API.
@@ -169,9 +172,18 @@ pub struct IdpConfig {
 pub const DEFAULT_MAX_REQUEST_BODY_BYTES: usize = 1024 * 1024;
 
 impl IdpConfig {
-    #[must_use]
-    pub fn new(issuer_url: String) -> Self {
-        Self {
+    /// A configuration with a random session key from `ctx`.
+    ///
+    /// # Errors
+    /// [`EnvError`] when the context holds no effect environment or the
+    /// entropy source fails.
+    pub fn new(issuer_url: String, ctx: &Ctx) -> Result<Self, EnvError> {
+        let env = ctx.require_env()?;
+        let mut session_key = vec![0u8; 32];
+        env.entropy()
+            .fill(&mut session_key)
+            .map_err(|error| EnvError::source(&error))?;
+        Ok(Self {
             issuer_url,
             signing_key: JwtSigningKey::generate_ed25519(),
             access_token_ttl: Duration::from_mins(15),
@@ -193,13 +205,8 @@ impl IdpConfig {
             sweep_interval: Duration::from_secs(300),
             allow_non_atomic_cache: false,
             tos_page_url: None,
-            session_key: {
-                use foundation_compact::rng::Rng;
-                let mut key = vec![0u8; 32];
-                foundation_compact::rng::rng().fill_bytes(&mut key);
-                key
-            },
-        }
+            session_key,
+        })
     }
 
     #[must_use]

@@ -25,7 +25,7 @@ use foundation_errstacks::ErrorTrace;
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFile as _, OpenMode};
 use futures::channel::mpsc::UnboundedSender;
-use futures::future::{Either, select};
+use futures::future::{select, Either};
 use futures::{Stream, StreamExt};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -33,22 +33,22 @@ use sha2::{Digest as _, Sha256};
 
 use crate::native::driver_files::files;
 use crate::native::publication::{file_error, hash_output};
-use crate::shared::BoxByteStream;
 use crate::shared::control::{SandboxHandle, SandboxProvider};
 use crate::shared::error::{SandboxError, SandboxResult, SlaveErrorCode};
 use crate::shared::host::SandboxHost;
 use crate::shared::ids::DriverId;
-use crate::shared::images::{IMAGE_SCHEMA, ImageManifest};
+use crate::shared::images::{ImageManifest, IMAGE_SCHEMA};
 use crate::shared::limits::ImageLimits;
 use crate::shared::spec::{GuestArch, ImageRef, NetworkMode, RootFs, RootMode, SandboxSpec};
 use crate::shared::unpack::UnpackOptions;
+use crate::shared::BoxByteStream;
 
 use crate::native::artifacts::ArtifactStore;
-use crate::native::docker::api::{DockerApi, LABEL_IMPORT, create_body, is_not_found, map_error};
-use crate::native::images::ImageStore;
+use crate::native::docker::api::{create_body, is_not_found, map_error, DockerApi, LABEL_IMPORT};
 use crate::native::images::registry::{
-    LayerKind, OciDescriptor, OciReference, RegistryClient, RegistryOptions, digest_hex, layer_kind,
+    digest_hex, layer_kind, LayerKind, OciDescriptor, OciReference, RegistryClient, RegistryOptions,
 };
+use crate::native::images::ImageStore;
 
 /// The prefix of the text that a source identity is hashed with.
 const KEY_PREFIX: &str = "ewe-image-v1";
@@ -648,7 +648,7 @@ impl ImageImporter {
         size_mib: u32,
     ) -> SandboxResult<ImageManifest> {
         use crate::shared::release_catalog::{
-            RELEASE_PYTHON_OCI, ReleaseGuest, release_python_platform_digest,
+            release_python_platform_digest, ReleaseGuest, RELEASE_PYTHON_OCI,
         };
 
         let options = ImportOptions {
@@ -1268,7 +1268,7 @@ async fn read_pull(
         Ok(())
     };
     let timer = match ctx.require_env() {
-        Ok(env) => Some(env.timer()),
+        Ok(env) => env.timer(),
         Err(_) => None,
     };
     match timer {
