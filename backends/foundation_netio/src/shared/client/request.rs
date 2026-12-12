@@ -11,6 +11,11 @@ use foundation_core::url::Uri;
 
 pub use crate::shared::http::Extensions;
 
+/// Request extension that makes the native async client stop at a redirect.
+///
+/// A redirect response returns `HttpClientError::TooManyRedirects`.
+pub struct NoRedirects;
+
 /// Prepared HTTP request ready to send.
 pub struct PreparedRequest {
     pub method: SimpleMethod,

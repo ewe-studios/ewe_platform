@@ -29,6 +29,12 @@ pub struct SandboxLimits {
     /// Interval between Cloudflare placement requests. The default matches container rollout polling.
     #[serde(with = "duration_millis", default = "default_placement_poll_interval")]
     pub cloudflare_placement_poll_interval: Duration,
+    /// Time to verify a published Worker route. The ten-second default matches the sandbox boot budget.
+    #[serde(with = "duration_millis", default = "default_route_timeout")]
+    pub cloudflare_route_timeout: Duration,
+    /// Interval between route checks. The default matches Cloudflare container rollout polling.
+    #[serde(with = "duration_millis", default = "default_placement_poll_interval")]
+    pub cloudflare_route_poll_interval: Duration,
     /// How many times a create starts a substrate again after an early exit or
     /// a start error.
     ///
@@ -191,6 +197,10 @@ fn default_placement_poll_interval() -> Duration {
     Duration::from_secs(2)
 }
 
+fn default_route_timeout() -> Duration {
+    Duration::from_secs(10)
+}
+
 /// The default number of personal Worker grant reconcile rounds.
 fn default_grant_attempts() -> usize {
     8
@@ -202,6 +212,8 @@ impl Default for SandboxLimits {
             boot_timeout: Duration::from_secs(10),
             cloudflare_placement_timeout: default_placement_timeout(),
             cloudflare_placement_poll_interval: default_placement_poll_interval(),
+            cloudflare_route_timeout: default_route_timeout(),
+            cloudflare_route_poll_interval: default_placement_poll_interval(),
             start_retry_attempts: default_start_retry_attempts(),
             start_retry_backoff: default_start_retry_backoff(),
             start_settle: default_start_settle(),
@@ -657,6 +669,18 @@ impl SandboxLimits {
         self
     }
 
+    /// Set the deadline and polling interval for a published Cloudflare Worker route.
+    #[must_use]
+    pub fn with_cloudflare_route_readiness(
+        mut self,
+        timeout: Duration,
+        poll_interval: Duration,
+    ) -> Self {
+        self.cloudflare_route_timeout = timeout;
+        self.cloudflare_route_poll_interval = poll_interval;
+        self
+    }
+
     /// A set of limits with every default.
     #[must_use]
     pub fn new() -> Self {
@@ -884,6 +908,8 @@ impl SandboxLimits {
         !self.boot_timeout.is_zero()
             && !self.cloudflare_placement_timeout.is_zero()
             && !self.cloudflare_placement_poll_interval.is_zero()
+            && !self.cloudflare_route_timeout.is_zero()
+            && !self.cloudflare_route_poll_interval.is_zero()
             && !self.shutdown_grace.is_zero()
             && !self.rpc_timeout.is_zero()
             && self.max_message_bytes > 0
