@@ -1542,3 +1542,9 @@ The test verified this process with two distinct binaries and the same applicati
 ### Allow authenticated HTTP/1.1 container ingress
 
 Cloudflare ContainerHandle::fetch uses HTTP/1.1 to call the native process. Both protocol routes share the same authentication interceptor.
+
+## Browser streaming needs a provider pause
+
+Wait for a browser acknowledgment before the provider sends the second event.
+A reply assembled before the promise resolves could otherwise pass a text-only assertion.
+A successful Node run does not exercise IndexedDB. The Chromium proof checks the browser context.

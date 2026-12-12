@@ -12,6 +12,9 @@ version = "0.0.1"
 publish = false
 edition = "2024"
 
+[features]
+miniflare-turn = []
+
 [dependencies]
 foundation_ai_agentrpc = { path = "../..", default-features = false, features = ["web-client"] }
 foundation_auth = { path = "../../../foundation_auth", default-features = false, features = ["secret", "wasm"] }
