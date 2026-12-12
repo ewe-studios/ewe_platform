@@ -200,7 +200,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 
 Dark Tower boots both guest types and verifies firmware repair. Three startup tests pass for #1707.
 
-Review the verified master evidence for #1704, #1705, and #1707. Run the current Arm64 package and installed boot.
+The master evidence closes #1704, #1705, and #1707. The current Arm64 package and installed boot still need verification.
 
 ### Operator and release packages
 
@@ -233,14 +233,14 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 | [#981](https://github.com/ewe-studios/ewe_platform/issues/981) | low | Tower kernel tests passed | foundation_sandbox: the kernel name resolves only the pinned Firecracker name |
 | [#1792](https://github.com/ewe-studios/ewe_platform/issues/1792) | medium | Historical package passed | Keep the Firecracker demo build usable when a runner has no Ubuntu package sources |
 | [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686) | medium | Rule present; hosted replay pending | Keep KVM permissions during the hosted sandbox agent demo build |
-| [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707) | high | Master evidence verified | Preserve durable sandbox state during the Firecracker startup sweep |
+| [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707) | high | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1707#issuecomment-7657764916) | Preserve durable sandbox state during the Firecracker startup sweep |
 
 ### Enrollment and readiness
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#1704](https://github.com/ewe-studios/ewe_platform/issues/1704) | high | Master evidence verified | Issue sandbox invites while the service runs |
-| [#1705](https://github.com/ewe-studios/ewe_platform/issues/1705) | high | Master evidence verified | Set the issuer key identifier on managed enrollment certificates |
+| [#1704](https://github.com/ewe-studios/ewe_platform/issues/1704) | high | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1704#issuecomment-7657763123) | Issue sandbox invites while the service runs |
+| [#1705](https://github.com/ewe-studios/ewe_platform/issues/1705) | high | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1705#issuecomment-7657764047) | Set the issuer key identifier on managed enrollment certificates |
 | [#1594](https://github.com/ewe-studios/ewe_platform/issues/1594) | medium | Legacy gap confirmed | Legacy native enrollment helper omits the required nonce |
 | [#1967](https://github.com/ewe-studios/ewe_platform/issues/1967) | low | Gap confirmed | Host credentials reuse the error-message size limit |
 | [#1808](https://github.com/ewe-studios/ewe_platform/issues/1808) | medium | Check evidence | WireGuard Create stream can miss the ready guest update |
