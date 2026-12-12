@@ -1,14 +1,12 @@
 //! The foreign function interface (FFI) of libkrun 1.x.
 //!
-//! The runner loads the library at run time with `libloading`, so no build
-//! needs the library, `pkg-config` or `clang` (feature 09, section 3.2). Every
-//! `unsafe` block in this module has a `SAFETY` comment.
+//! Release runners can link libkrun at build time. Other builds load it at run time.
 //!
 //! Only this module and `src/bin/sandbox_krun.rs` name a `krun_*` symbol
 //! (invariant I1).
 
 use std::ffi::{c_char, CStr, CString, OsString};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use libloading::Library;
 
@@ -29,7 +27,7 @@ pub const SLAVE_FILE_MODE: u32 = 0o100_755;
 /// The libkrun disk format number of a raw image (`KRUN_DISK_FORMAT_RAW`).
 pub const KRUN_DISK_FORMAT_RAW: u32 = 0;
 /// The libkrun feature number of block device support (`KRUN_FEATURE_BLK`).
-pub const KRUN_FEATURE_BLK: u32 = 1;
+pub const KRUN_FEATURE_BLK: u64 = 1;
 
 type SetLogLevel = unsafe extern "C" fn(u32) -> i32;
 type CreateCtx = unsafe extern "C" fn() -> i32;
@@ -37,7 +35,7 @@ type SetKernel = unsafe extern "C" fn(u32, *const c_char, u32, *const c_char, *c
 type SetVmConfig = unsafe extern "C" fn(u32, u8, u32) -> i32;
 type AddVirtiofs3 = unsafe extern "C" fn(u32, *const c_char, *const c_char, u64, bool) -> i32;
 type AddDisk2 = unsafe extern "C" fn(u32, *const c_char, *const c_char, u32, bool) -> i32;
-type HasFeature = unsafe extern "C" fn(u32) -> bool;
+type HasFeature = unsafe extern "C" fn(u64) -> i32;
 type FsAddOverlayFile =
     unsafe extern "C" fn(u32, *const c_char, *const c_char, *const u8, usize, u32, bool) -> i32;
 type DisableImplicitVsock = unsafe extern "C" fn(u32) -> i32;
@@ -47,7 +45,7 @@ type SetPortMap = unsafe extern "C" fn(u32, *const *const c_char) -> i32;
 type SetExec =
     unsafe extern "C" fn(u32, *const c_char, *const *const c_char, *const *const c_char) -> i32;
 type StartEnter = unsafe extern "C" fn(u32) -> i32;
-type GetMaxVcpus = unsafe extern "C" fn() -> u8;
+type GetMaxVcpus = unsafe extern "C" fn() -> i32;
 
 /// The symbols that one run needs.
 struct Symbols {
@@ -64,6 +62,9 @@ struct Symbols {
     set_port_map: SetPortMap,
     set_exec: SetExec,
     start_enter: StartEnter,
+    max_vcpus: Option<GetMaxVcpus>,
+    has_feature: Option<HasFeature>,
+    set_kernel: Option<SetKernel>,
 }
 
 /// Why the library did not load.
@@ -76,6 +77,13 @@ pub enum LoadError {
         /// The loader message of the last attempt.
         message: String,
     },
+    /// A required private library could not be opened.
+    Dependency {
+        /// Absolute path of the dependency.
+        path: PathBuf,
+        /// Loader error for the dependency.
+        message: String,
+    },
     /// The library loaded, but it has no named symbol.
     MissingSymbol(String),
 }
@@ -85,6 +93,13 @@ impl std::fmt::Display for LoadError {
         match self {
             Self::NotFound { message, .. } => {
                 write!(formatter, "libkrun not found: {message}")
+            }
+            Self::Dependency { path, message } => {
+                write!(
+                    formatter,
+                    "cannot load private dependency {}: {message}",
+                    path.display()
+                )
             }
             Self::MissingSymbol(name) => {
                 write!(formatter, "libkrun has no symbol {name}")
@@ -130,7 +145,8 @@ impl std::error::Error for RunError {}
 /// The loaded libkrun library and its symbols.
 pub struct KrunLibrary {
     /// The loaded library. The field keeps it loaded; the symbols point into it.
-    library: Library,
+    _library: Option<Library>,
+    _firmware: Option<Library>,
     /// The path or name that loaded.
     loaded: String,
     symbols: Symbols,
@@ -153,6 +169,131 @@ fn library_names() -> &'static [&'static str] {
     #[cfg(not(any(target_os = "linux", target_os = "macos")))]
     {
         &[]
+    }
+}
+
+#[cfg(target_os = "linux")]
+const FIRMWARE_NAME: &str = "libkrunfw.so.5";
+#[cfg(target_os = "macos")]
+const FIRMWARE_NAME: &str = "libkrunfw.5.dylib";
+
+impl KrunLibrary {
+    /// Open the matching firmware and libkrun inside a verified installation.
+    ///
+    /// # Errors
+    /// Returns the path and loader error for a missing private dependency.
+    pub fn load_private(
+        directory: &Path,
+        library: Option<&Path>,
+        with_disks: bool,
+    ) -> Result<Self, LoadError> {
+        let path = directory.join(FIRMWARE_NAME);
+        if !directory.is_absolute() {
+            return Err(LoadError::Dependency {
+                path,
+                message: "expected an absolute private directory".into(),
+            });
+        }
+        // SAFETY: the caller verifies the installed library inventory. Keep
+        // this handle open while libkrun uses its firmware symbols.
+        let firmware = unsafe { Library::new(&path) }.map_err(|error| LoadError::Dependency {
+            path,
+            message: error.to_string(),
+        })?;
+        #[cfg(sandbox_static_libkrun)]
+        if library.is_none() {
+            return Ok(Self {
+                _library: None,
+                _firmware: Some(firmware),
+                loaded: "statically linked libkrun".into(),
+                symbols: linked::symbols(with_disks),
+            });
+        }
+        let default = directory.join(library_names()[0]);
+        let selected = library.unwrap_or(&default);
+        if !selected.is_absolute() {
+            return Err(LoadError::Dependency {
+                path: selected.to_path_buf(),
+                message: "expected an absolute library path".into(),
+            });
+        }
+        let mut krun = Self::load(Some(selected), with_disks)?;
+        krun._firmware = Some(firmware);
+        Ok(krun)
+    }
+}
+
+#[cfg(sandbox_static_libkrun)]
+mod linked {
+    use super::*;
+
+    unsafe extern "C" {
+        fn krun_set_log_level(level: u32) -> i32;
+        fn krun_create_ctx() -> i32;
+        fn krun_set_vm_config(ctx: u32, vcpus: u8, memory: u32) -> i32;
+        fn krun_add_virtiofs3(
+            ctx: u32,
+            tag: *const c_char,
+            path: *const c_char,
+            shm: u64,
+            read_only: bool,
+        ) -> i32;
+        fn krun_add_disk2(
+            ctx: u32,
+            id: *const c_char,
+            path: *const c_char,
+            format: u32,
+            read_only: bool,
+        ) -> i32;
+        fn krun_fs_add_overlay_file(
+            ctx: u32,
+            tag: *const c_char,
+            path: *const c_char,
+            data: *const u8,
+            length: usize,
+            mode: u32,
+            one_shot: bool,
+        ) -> i32;
+        fn krun_disable_implicit_vsock(ctx: u32) -> i32;
+        fn krun_add_vsock(ctx: u32, flags: u32) -> i32;
+        fn krun_add_vsock_port2(ctx: u32, port: u32, path: *const c_char, listen: bool) -> i32;
+        fn krun_set_port_map(ctx: u32, ports: *const *const c_char) -> i32;
+        fn krun_set_exec(
+            ctx: u32,
+            path: *const c_char,
+            args: *const *const c_char,
+            env: *const *const c_char,
+        ) -> i32;
+        fn krun_start_enter(ctx: u32) -> i32;
+        fn krun_get_max_vcpus() -> i32;
+        fn krun_has_feature(feature: u64) -> i32;
+        fn krun_set_kernel(
+            ctx: u32,
+            path: *const c_char,
+            format: u32,
+            cmdline: *const c_char,
+            initramfs: *const c_char,
+        ) -> i32;
+    }
+
+    pub(super) fn symbols(with_disks: bool) -> Symbols {
+        Symbols {
+            set_log_level: krun_set_log_level,
+            create_ctx: krun_create_ctx,
+            set_vm_config: krun_set_vm_config,
+            add_virtiofs3: krun_add_virtiofs3,
+            add_disk2: with_disks.then_some(krun_add_disk2),
+            fs_add_overlay_file: krun_fs_add_overlay_file,
+            disable_implicit_vsock: krun_disable_implicit_vsock,
+            add_vsock: krun_add_vsock,
+            add_vsock_port2: krun_add_vsock_port2,
+            set_port_map: krun_set_port_map,
+            set_exec: krun_set_exec,
+            start_enter: krun_start_enter,
+            max_vcpus: Some(krun_get_max_vcpus),
+            has_feature: Some(krun_has_feature),
+            set_kernel: Some(krun_set_kernel),
+        }
     }
 }
 
@@ -211,9 +352,13 @@ impl KrunLibrary {
                 set_port_map: symbol(&loaded, "krun_set_port_map")?,
                 set_exec: symbol(&loaded, "krun_set_exec")?,
                 start_enter: symbol(&loaded, "krun_start_enter")?,
+                max_vcpus: symbol(&loaded, "krun_get_max_vcpus").ok(),
+                has_feature: symbol(&loaded, "krun_has_feature").ok(),
+                set_kernel: symbol(&loaded, "krun_set_kernel").ok(),
             };
             return Ok(Self {
-                library: loaded,
+                _library: Some(loaded),
+                _firmware: None,
                 loaded: candidate.to_string_lossy().into_owned(),
                 symbols,
             });
@@ -236,10 +381,13 @@ impl KrunLibrary {
     /// [`LoadError::MissingSymbol`] when the library has no
     /// `krun_get_max_vcpus`.
     pub fn max_vcpus(&self) -> Result<u8, LoadError> {
-        let get: GetMaxVcpus = symbol(&self.library, "krun_get_max_vcpus")?;
+        let get = self
+            .symbols
+            .max_vcpus
+            .ok_or_else(|| LoadError::MissingSymbol("krun_get_max_vcpus".into()))?;
         // SAFETY: the symbol has the signature in `include/libkrun.h` line
         // 1140. It takes no argument and reads no state of the caller.
-        Ok(unsafe { get() })
+        Ok(u8::try_from(unsafe { get() }).unwrap_or(0))
     }
 
     /// The one line of `agent_sandbox krun --probe`.
@@ -260,12 +408,12 @@ impl KrunLibrary {
     /// A library without `krun_has_feature` is an older library with no block
     /// support that this driver can trust, so the answer is `false`.
     fn has_blk(&self) -> bool {
-        let Ok(has_feature) = symbol::<HasFeature>(&self.library, "krun_has_feature") else {
+        let Some(has_feature) = self.symbols.has_feature else {
             return false;
         };
         // SAFETY: the symbol takes one feature number and reads no state of the
         // caller.
-        unsafe { has_feature(KRUN_FEATURE_BLK) }
+        unsafe { has_feature(KRUN_FEATURE_BLK) > 0 }
     }
 
     /// Configures one virtual machine and becomes it (feature 09, section 3.3).
@@ -303,11 +451,10 @@ impl KrunLibrary {
             )?;
 
             if let Some(path) = &config.kernel {
-                let set_kernel: SetKernel =
-                    symbol(&self.library, "krun_set_kernel").map_err(|error| RunError::Io {
-                        op: "load the external kernel interface",
-                        message: error.to_string(),
-                    })?;
+                let set_kernel = symbols.set_kernel.ok_or_else(|| RunError::Io {
+                    op: "load the external kernel interface",
+                    message: LoadError::MissingSymbol("krun_set_kernel".into()).to_string(),
+                })?;
                 let path = cstring_path(path)?;
                 // libkrun uses 1 for ELF and 0 for raw kernels.
                 let format = u32::from(cfg!(target_arch = "x86_64"));
