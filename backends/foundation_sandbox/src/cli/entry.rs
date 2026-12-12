@@ -274,6 +274,14 @@ fn host_command(command: HostCommand, runtime: Runtime) -> i32 {
     let fs = foundation_nativeapis::shared::vfs::dynfs::DynFs::from_async(native_fs.clone());
     ctx.store(native_fs);
     let config = HostConfig::discover(&fs, |name| std::env::var(name).ok(), directory);
+    #[cfg(all(
+        feature = "libkrun-runner",
+        any(target_os = "linux", target_os = "macos")
+    ))]
+    ctx.store(crate::native::operator::package::RuntimeLocation::discover(
+        &executable,
+        |name| std::env::var(name).ok(),
+    ));
     #[cfg(all(feature = "firecracker", target_os = "linux"))]
     let config = if let Some(entry) = runtime.monitor {
         let mut config = config;
@@ -346,13 +354,27 @@ async fn run_host(
     command: HostCommand,
 ) -> i32 {
     #[cfg(all(
-        feature = "firecracker",
         feature = "libkrun-runner",
-        target_os = "linux"
+        any(target_os = "linux", target_os = "macos")
     ))]
-    if let Err(error) = crate::native::operator::package::use_packaged_runner(&ctx).await {
-        eprintln!("ewe_sandbox: {error}");
-        return 125;
+    {
+        use crate::native::operator::package;
+        #[cfg(feature = "installer")]
+        let installing = matches!(&command, HostCommand::Install(_));
+        #[cfg(not(feature = "installer"))]
+        let installing = false;
+        if !installing {
+            let runtime = package::use_private_runtime(&ctx).await;
+            #[cfg(all(feature = "firecracker", target_os = "linux"))]
+            let runtime = match runtime {
+                Ok(false) => package::use_packaged_runner(&ctx).await.map(|()| false),
+                result => result,
+            };
+            if let Err(error) = runtime {
+                eprintln!("ewe_sandbox: {error}");
+                return 125;
+            }
+        }
     }
     match command {
         HostCommand::Sandbox(command) => {

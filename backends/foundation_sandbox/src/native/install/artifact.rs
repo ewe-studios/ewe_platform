@@ -2,12 +2,12 @@
 
 use std::path::Path;
 
-use sha2::{Digest, Sha256};
-
 use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::spec::GuestArch;
 use foundation_nativeapis::native::vfs::NativeFs;
-use foundation_nativeapis::shared::vfs::{OpenMode, VfsError};
+use foundation_nativeapis::shared::vfs::VfsError;
+
+use crate::native::driver_files::sha256_file;
 
 /// Firecracker's pinned release for one processor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -65,7 +65,7 @@ pub async fn matches_executable(
     if !metadata.is_file() || metadata.permissions().mode() & 0o111 == 0 {
         return Ok(false);
     }
-    Ok(file_hash(files, path).await? == expected)
+    Ok(sha256_file(files, path).await? == expected)
 }
 
 /// Verify a staged executable and atomically replace the destination.
@@ -84,7 +84,7 @@ pub async fn activate_executable(
     if !metadata.is_file() {
         return Err(file_error(stage, &"the staged executable must be a regular file").into());
     }
-    let actual = file_hash(files, stage).await?;
+    let actual = sha256_file(files, stage).await?;
     if actual != expected {
         return Err(SandboxError::ArtifactHashMismatch {
             expected: expected.to_string(),
@@ -100,21 +100,6 @@ pub async fn activate_executable(
         .rename_entry_async(stage.to_path_buf(), destination.to_path_buf())
         .await
         .map_err(|error| file_error(destination, &error).into())
-}
-
-async fn file_hash(files: &NativeFs, path: &Path) -> SandboxResult<String> {
-    let source = files
-        .open_path_async(path.to_path_buf(), OpenMode::Read)
-        .await
-        .map_err(|error| file_error(path, &error))?;
-    source
-        .read_with_async(|source| {
-            let mut hasher = Sha256::new();
-            std::io::copy(source, &mut hasher)?;
-            Ok(format!("{:x}", hasher.finalize()))
-        })
-        .await
-        .map_err(|error| file_error(path, &error).into())
 }
 
 fn file_error(path: &Path, error: &impl std::fmt::Display) -> SandboxError {

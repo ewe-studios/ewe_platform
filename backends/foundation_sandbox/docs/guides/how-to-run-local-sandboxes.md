@@ -50,19 +50,31 @@ ewe_sandbox run --driver firecracker -- /bin/echo 'Hello from a Firecracker gues
 
 The driver reports `firecracker: ok`. The guest prints the exact line and stops.
 
-## libkrun on Apple Silicon macOS
+## libkrun on Linux and Apple Silicon macOS
 
-Install the signed host command. Use a verified Arm64 Linux root directory with `/bin/sh`.
-Place the directory at the path below or substitute your own path.
+On the execution host, use a verified operator package that includes the private libkrun runner.
+Use a preview with the private runtime installer. Linux requires read and write access to `/dev/kvm`.
+Apple Silicon macOS requires the signed package and hardware virtualization support.
 
 ```sh
-agent_sandbox install --driver krun
-agent_sandbox run --driver libkrun --rootfs "$HOME/sandbox/alpine-arm64" \
-  -- /bin/sh -c 'uname -sm; printf "%s\n" "guest is ready"'
+ewe_sandbox install
+ewe_sandbox doctor --driver libkrun
+ewe_sandbox run --driver libkrun --image ewe/alpine:3.22.8 -- /bin/echo ready
 ```
 
-The Linux guest reports `aarch64` and prints `guest is ready`. The command stops it afterward.
-For the preview's explicit kernel form, see [Run guests with a selected kernel](how-to-run-guests-with-a-selected-kernel.md).
+The installer reports that it verified the private libkrun runtime.
+On Linux, plain install also prepares Firecracker.
+The diagnosis reports a runner under `~/.config/ewe_sandbox/infra/`.
+The guest prints `ready` and stops when the command ends.
+
+If diagnosis reports a missing or damaged runtime file, run `ewe_sandbox install --driver libkrun` and repeat diagnosis.
+The installer keeps a verified repair copy and activates a complete replacement after it checks the staged runner.
+Existing sandbox data and named host settings stay in their existing locations.
+The one-shot guest stops itself. To remove the infrastructure from a disposable account, first stop all its libkrun guests.
+Remove only that account's `infra` directory.
+
+The [packaged runtime check](../../tests/install/private_runtime.rs) repeats install, diagnosis, boot, and repair in a disposable home.
+For a root directory or a custom kernel, see [Run guests with a selected kernel](how-to-run-guests-with-a-selected-kernel.md).
 
 ## Named host processes on Linux
 
