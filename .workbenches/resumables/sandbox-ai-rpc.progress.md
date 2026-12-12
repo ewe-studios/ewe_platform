@@ -277,7 +277,7 @@ Review the verified master evidence for #1704, #1705, and #1707. Run the current
 | [#2056](https://github.com/ewe-studios/ewe_platform/issues/2056) | low | Draft Windows cross-check passed | Windows build reports an unused mut in the native staging directory helper |
 | [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) | low | Draft Windows cross-check passed | Windows build leaves ShutdownRequested unused in the HTTP server |
 | [#1820](https://github.com/ewe-studios/ewe_platform/issues/1820) | low | Isolated targets in use | Investigate Cargo dependency metadata mismatches between shared target snapshots |
-| [#1693](https://github.com/ewe-studios/ewe_platform/issues/1693) | medium | Draft compiler check passed | Install the Protocol Buffers compiler for Linux diagnostic tests |
+| [#1693](https://github.com/ewe-studios/ewe_platform/issues/1693) | medium | Hosted and Tower checks passed | Install the Protocol Buffers compiler for Linux diagnostic tests |
 | [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) | medium | Tower strict check passed | Installer Linux test helpers fail the strict lint gate |
 
 ## import_1637

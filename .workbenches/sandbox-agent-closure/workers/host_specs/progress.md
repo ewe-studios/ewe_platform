@@ -32,8 +32,8 @@ A rehearsal needs a producer artifact with its run identifier, Docker image, and
 See the [staged release guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md).
 
 The Pages installer returns HTTP 404. The master script accepts a read-only token for official GitHub metadata.
-The script passes the token by standard input and disables redirects on authenticated metadata requests.
-Check the published installer separately for #1665. Rebuild no public resources for this check.
+The released script passes the token by standard input and disables redirects on authenticated metadata requests.
+The local stub verifies anonymous requests, bearer input, and rejection of the asset host.
 
 The workspace and test crate use Rust 1.98. Open alerts remain for 13 root Cargo lock entries and five Firecracker host lock entries.
 Compare each alert with its dependency path before closing #447.
@@ -50,7 +50,7 @@ They still fail strict Clippy on five other checks. Track their repair in #2132.
 
 The Linux diagnostic job now calls the shared pinned compiler installer.
 Dark Tower verifies its archive, runs compiler version 36.2, and generates the service descriptor.
-The hosted named sandbox test still needs a replay with the diagnostic selector.
+Dark Tower runs all seven tests from the original named sandbox selector.
 
 
 ## Native dependency checks on 13 December 2026
@@ -223,5 +223,5 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2056](https://github.com/ewe-studios/ewe_platform/issues/2056) | low | Draft Windows cross-check passed | Windows build reports an unused mut in the native staging directory helper |
 | [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) | low | Draft Windows cross-check passed | Windows build leaves ShutdownRequested unused in the HTTP server |
 | [#1820](https://github.com/ewe-studios/ewe_platform/issues/1820) | low | Isolated targets in use | Investigate Cargo dependency metadata mismatches between shared target snapshots |
-| [#1693](https://github.com/ewe-studios/ewe_platform/issues/1693) | medium | Draft compiler check passed | Install the Protocol Buffers compiler for Linux diagnostic tests |
+| [#1693](https://github.com/ewe-studios/ewe_platform/issues/1693) | medium | Hosted and Tower checks passed | Install the Protocol Buffers compiler for Linux diagnostic tests |
 | [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) | medium | Tower strict check passed | Installer Linux test helpers fail the strict lint gate |

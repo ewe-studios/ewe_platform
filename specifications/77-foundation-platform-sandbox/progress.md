@@ -2165,7 +2165,7 @@ The Create operation runs once after readiness.
 
 The Linux diagnostic workflow installs the pinned Protocol Buffers compiler before Cargo.
 Dark Tower passes the archive checksum, tool version, and Durable Streams descriptor generation.
-The hosted named sandbox diagnostic still needs a replay.
+The hosted diagnostic passes its current selector. Dark Tower passes all seven tests from the original named selector.
 [#1693](https://github.com/ewe-studios/ewe_platform/issues/1693)
 
 ### Check the first container process through procfs
