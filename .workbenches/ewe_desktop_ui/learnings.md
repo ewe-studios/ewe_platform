@@ -44,6 +44,8 @@
 | 41 | Recheck accessibility before a macOS window capture | Story 02 | 2026-12-12 |
 | 42 | Select desktop window inspection cases | Story 02 | 2026-12-12 |
 
+- [62. Count exported types and view parts separately](#62-count-exported-types-and-view-parts-separately)
+
 ## 43. Cargo selects the greeting hosts by feature
 
 Two Cargo targets that share one Rust source give a duplicate target warning.
@@ -849,3 +851,13 @@ The host reports the failed resource with the image identity and the asset key i
 The view service checks that key, reads the file state again, and uses the saved position if the selected file is gone.
 The test confirms that a report for an old asset leaves the current image in place.
 [Issue #2148](https://github.com/ewe-studios/ewe_platform/issues/2148).
+
+## 62. Count exported types and view parts separately
+
+A plain public declaration in a private Rust file needs a re-export for callers to reach it.
+A root export can be a state type, an event, a trait, a helper, or a render part.
+An example can use an engine element directly. ImageStory uses the GPUI image primitive.
+Compare the root paths, file declarations, and example registry before deciding what behavior to reuse.
+Check each host separately. The Kit mobile guide reports limited chat evidence.
+
+[Base inventory](research/gpui-kit-base.md) · [Component inventory](research/gpui-kit-components.md)

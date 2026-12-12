@@ -53,8 +53,8 @@ test "$(git rev-parse HEAD)" = e4017e99e9bf629be9122f70dd29906b9c702b71 || exit 
 test -z "$(git status --porcelain)" || exit 1
 git show -s --format='%H %aI %s' HEAD
 rg -n '^(name|version|default|gpui-pre|gpui-fast) *=' crates/{base,story,assets,component,fps}/Cargo.toml
-rg -n '^(pub )?mod [a-z_]+;' crates/base/src/lib.rs
-rg -n '^(pub )?mod [a-z_]+;' crates/component/src/lib.rs
+rg -n '^(pub )?mod [a-z0-9_]+;' crates/base/src/lib.rs
+rg -n '^(pub )?mod [a-z0-9_]+;' crates/component/src/lib.rs
 rg -n 'StoryContainer::panel' crates/story/src/gallery.rs
 git ls-files 'crates/assets/assets/icons/*.svg' | wc -l
 awk 'NF && !seen[$0]++ { n++ } END { print n }' crates/assets/default-icons.txt
@@ -62,7 +62,7 @@ rg -n 'assert_eq!.*106' crates/assets/tests/icons.rs
 rg -n 'FrameTimingCollector|frame_trace|profiler' crates/fps/{Cargo.toml,src/lib.rs,src/monitor.rs}
 ```
 
-Expect 80 Base file modules and 86 Component file modules. Component has 71 public and 15 private file modules.
+Expect 81 Base file modules and 86 Component file modules. Component has 71 public and 15 private file modules.
 Expect 1,830 tracked SVGs and 106 distinct default paths.
 Run these commands in the Ewe worktree to compare the window and renderer entry points.
 

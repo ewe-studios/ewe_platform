@@ -1114,3 +1114,13 @@ Both focused Swift theme tests pass with Xcode.
 The tests verify bundle lookup, missing resources, invalid data, and platform class overrides.
 
 [Native binding sync failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48989854632/job/150681654377) · [Fixture ownership issue](https://github.com/ewe-studios/ewe_platform/issues/2126)
+
+## Verify the GPUI Kit control inventory
+
+The owner confirms the local source findings on 13 December 2026.
+The pinned Kit source has 81 Base file modules and 86 Component file modules.
+The checks cover 45 Base showcase modules and 83 Component Story registrations.
+The notes identify reusable behavior, the styled parts, and the limits of the host evidence.
+The study leaves the Ewe dependency choice open. No Kit build or host test runs in this study.
+
+[Study index](research/gpui-kit.md) · [Base inventory](research/gpui-kit-base.md) · [Component inventory](research/gpui-kit-components.md)
