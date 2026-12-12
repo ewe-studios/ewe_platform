@@ -1515,3 +1515,11 @@ The staged proof checks the cached catalog against the verified release asset.
 The Docker progress stream can contain a signed upload address.
 Classify the known registry failure before returning the deployment error.
 Return its stage and category. Leave the Docker message out of the diagnostic.
+
+### Batch Domain Name System record patches
+
+The generated batch item used an empty shape because the source combines a record union with an identifier.
+A partial patch must omit absent fields. A JSON null can carry a different meaning.
+The overlay declares the writable fields and marks the optional properties for omission.
+
+[#1695](https://github.com/ewe-studios/ewe_platform/issues/1695)

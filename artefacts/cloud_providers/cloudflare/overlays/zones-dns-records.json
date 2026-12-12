@@ -21,7 +21,68 @@
           "type": "object"
         },
         "dns_records_dns_record_batch_patch": {
-          "$ref": "#/components/schemas/dns_records_dns_record_patch_raw"
+          "allOf": null,
+          "description": "Update supplied fields on an existing DNS record.",
+          "properties": {
+            "comment": {
+              "$ref": "#/components/schemas/dns_records_comment",
+              "x-ewe-omit-if-absent": true
+            },
+            "content": {
+              "description": "The formatted content of the DNS record.",
+              "type": "string",
+              "x-ewe-omit-if-absent": true
+            },
+            "data": {
+              "additionalProperties": true,
+              "description": "Record data with fields that depend on the record type.",
+              "type": "object",
+              "x-ewe-omit-if-absent": true
+            },
+            "id": {
+              "$ref": "#/components/schemas/dns_records_identifier"
+            },
+            "name": {
+              "$ref": "#/components/schemas/dns_records_name",
+              "x-ewe-omit-if-absent": true
+            },
+            "priority": {
+              "$ref": "#/components/schemas/dns_records_priority",
+              "x-ewe-omit-if-absent": true
+            },
+            "private_routing": {
+              "description": "Whether private routing is enabled.",
+              "type": "boolean",
+              "x-ewe-omit-if-absent": true
+            },
+            "proxied": {
+              "$ref": "#/components/schemas/dns_records_proxied",
+              "x-ewe-omit-if-absent": true
+            },
+            "settings": {
+              "additionalProperties": true,
+              "description": "Record settings with fields that depend on the record type.",
+              "type": "object",
+              "x-ewe-omit-if-absent": true
+            },
+            "tags": {
+              "$ref": "#/components/schemas/dns_records_tags",
+              "x-ewe-omit-if-absent": true
+            },
+            "ttl": {
+              "$ref": "#/components/schemas/dns_records_ttl",
+              "x-ewe-omit-if-absent": true
+            },
+            "type": {
+              "description": "The DNS record type.",
+              "type": "string",
+              "x-ewe-omit-if-absent": true
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "type": "object"
         },
         "dns_records_dns_record_patch": {
           "anyOf": null,
@@ -46,6 +107,22 @@
           ],
           "description": "The existing record patch body for arbitrary record types and fields.",
           "type": "object"
+        },
+        "dns_records_dns_request_batch_object": {
+          "properties": {
+            "deletes": {
+              "x-ewe-omit-if-absent": true
+            },
+            "patches": {
+              "x-ewe-omit-if-absent": true
+            },
+            "posts": {
+              "x-ewe-omit-if-absent": true
+            },
+            "puts": {
+              "x-ewe-omit-if-absent": true
+            }
+          }
         },
         "dns_records_dns_record_response": {
           "allOf": null,
