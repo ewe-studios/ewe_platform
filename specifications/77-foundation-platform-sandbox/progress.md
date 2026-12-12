@@ -2060,3 +2060,10 @@ The checksum check passed. The package task verified both archived guides.
 Feature 17 now matches the product check. The script saves the image and lists its first layer.
 The earlier hosted Cloudflare job passed in under 25 minutes with the existing script.
 [Hosted product check](https://github.com/ewe-studios/ewe_platform/actions/runs/48936866223/job/150512265136)
+
+
+### Match test file helpers to their driver
+
+The focused Apple Silicon installer test build has no warnings.
+The retry test group passes all three cases.
+The file probe compiles with its Linux Firecracker callers.

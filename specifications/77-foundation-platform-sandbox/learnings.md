@@ -3034,3 +3034,10 @@ A container export adds runtime files to the archive.
 The product check uses the layer named in the saved image manifest.
 This keeps the entry list specific to the donor image.
 [Donor check issue](https://github.com/ewe-studios/ewe_platform/issues/959)
+
+
+### Gate the simulation file probe with Firecracker
+
+The shared driver file fixture supports more than one driver.
+Only two Linux Firecracker tests use its file probe.
+The same feature condition on the probe keeps the Apple Silicon test build clean.
