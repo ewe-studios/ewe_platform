@@ -61,12 +61,12 @@ fn the_bootstrap_secret_is_never_logged() {
         let config = MtlsConfig::from_state_dir_with(
             &state,
             &SigningKeyConfig::in_state_dir(&state).without_env_var(),
-            foundation_context::Ctx::host(),
+            test_ctx(),
         )
         .await
         .expect("state");
         let server = AgentRpcServer::builder()
-            .with_ctx(foundation_context::Ctx::host())
+            .with_ctx(test_ctx())
             .with_model(ModelHandle::from_router(
                 "mock",
                 ModelKind::Api,
@@ -91,7 +91,7 @@ fn the_bootstrap_secret_is_never_logged() {
 
         let bootstrap = server.bootstrap_url().expect("bootstrap url");
         let fingerprint = server.tls_fingerprint().expect("fingerprint").to_string();
-        let wrong = BootstrapSecrets::new(SigningKey::generate().expect("key"), Ctx::host())
+        let wrong = BootstrapSecrets::new(SigningKey::generate().expect("key"), test_ctx())
             .issue()
             .expect("issue");
         enroll(&bootstrap, &fingerprint, &wrong.encode(), "laptop")
@@ -138,4 +138,10 @@ fn the_bootstrap_secret_is_never_logged() {
         !captured.contains(&key_body),
         "the signing key leaked into the logs"
     );
+}
+
+fn test_ctx() -> Ctx {
+    let ctx = Ctx::host();
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
 }

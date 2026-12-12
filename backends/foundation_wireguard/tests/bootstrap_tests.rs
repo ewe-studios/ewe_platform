@@ -81,7 +81,7 @@ fn parse_dispatches_token_vs_bare_seed() {
     }
 
     // Bare seed — base64url form.
-    let seed = WgSeed::generate(SeedBits::Bits256).unwrap();
+    let seed = WgSeed::generate(SeedBits::Bits256, &test_entropy()).unwrap();
     let b64 = seed.to_base64url();
     match WgBootstrap::parse(&b64).expect("parse base64url seed") {
         WgBootstrap::Seed(s) => assert_eq!(s.as_bytes(), seed.as_bytes()),
@@ -123,4 +123,11 @@ fn token_requires_endpoints_and_honours_expiry() {
     .with_expiry(1000);
     assert!(!token.is_expired(999), "not yet expired");
     assert!(token.is_expired(1001), "expired past TTL");
+}
+
+/// A deterministic entropy source with a new seed for each call.
+fn test_entropy() -> foundation_context::env::SeededEntropy {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    foundation_context::env::SeededEntropy::new(NEXT.fetch_add(1, Ordering::Relaxed))
 }

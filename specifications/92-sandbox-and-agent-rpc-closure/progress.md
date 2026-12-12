@@ -2443,3 +2443,27 @@ Three upstream pins stay in the lock:
 
 The Deno pins clear with the Deno cutover in issue #139.
 Issue #447 stays open for the three upstream pins.
+
+## Entropy reads moved to the injected sources (#453, 2026-12-12)
+
+The entropy allowlist holds only the real backends now.
+The 24 direct reads in the 14 remaining files use the context effects.
+
+| Area | File | Injected source |
+|---|---|---|
+| Crypto key | `foundation_compact/src/crypto/key.rs` | caller `fill` closure; no panic |
+| Native IPC identifiers | `foundation_nativeapis/src/shared/ipc/util.rs` | `EntropySource` |
+| Native IPC reply pipe | `foundation_nativeapis/src/ipc/platform/windows.rs` | `EntropySource` |
+| Authentication identifiers | `foundation_auth` handler and services | `IdSource` |
+| Password salt | `foundation_auth/src/server/services/user_service.rs` | `EntropySource` |
+| WebAuthn handles | `foundation_auth/src/server/services/webauthn_service.rs` | `IdSource`; stable hash for the user handle |
+| WireGuard keys | `foundation_wireguard/src/shared/keys/mod.rs` | `EntropySource` from `Ctx` |
+| SSH key | `foundation_keychain/src/core/provisioning/keygen.rs` | `EntropySource` seeds `ChaCha12Rng` |
+| ACME account key | `foundation_proxy/src/tls.rs` | `EntropySource` gives the P-256 scalar |
+| Agent RPC secret | `foundation_ai_agentrpc/src/secret.rs` | `EntropySource` |
+| Database nonce | `foundation_db/src/core/crypto/encryption.rs` | `EntropySource` from `Ctx` |
+
+`foundation_compact` sits below `foundation_context`. Its key helper takes a
+`fill` closure, so it names no context type.
+The IPC endpoint identifier and the ACME account key return the typed error
+when the entropy source or the effect environment is missing.

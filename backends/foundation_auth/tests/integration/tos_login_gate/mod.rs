@@ -91,6 +91,7 @@ pub(crate) fn start(config: IdpConfig) -> Env {
 /// A server with exactly this config (dev mode on).
 pub(crate) fn start_raw(config: IdpConfig) -> Env {
     let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
+    ctx.store(foundation_testing::dst::simulated_env(&ctx, 1));
     let storage = make_storage(ctx.clone());
     let shutdown = Arc::new(ShutdownSignal::new());
     let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind failed");

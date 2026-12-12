@@ -8,6 +8,8 @@ use std::sync::Arc;
 // Only the `server-native` build records a passkey timestamp.
 #[cfg(feature = "server-native")]
 use crate::shared::clock::now_millis;
+#[cfg(feature = "server-native")]
+use foundation_context::env::{EntropySource as _, IdSource as _};
 use foundation_context::Ctx;
 use foundation_db::{AuthStore, KeyValueStore, StoredPasskey};
 use futures_lite::StreamExt;
@@ -173,13 +175,30 @@ impl<S: AuthStore + Send + Sync, KV: KeyValueStore> WebAuthnService<S, KV> {
     ) -> Result<WebAuthnRegistrationOptions, StorageOpError> {
         #[cfg(feature = "server-native")]
         {
-            let uid = uuid::Uuid::parse_str(user_id).unwrap_or_else(|_| uuid::Uuid::new_v4());
+            let env = self
+                .ctx
+                .require_env()
+                .map_err(|e| StorageOpError::Query(format!("effect environment: {e}")))?;
+            // A user handle must stay the same for one user across registrations.
+            // A UUID user id is its own handle; any other id gets a stable hash.
+            let uid = match uuid::Uuid::parse_str(user_id) {
+                Ok(uid) => uid,
+                Err(_) => {
+                    use sha2::{Digest as _, Sha256};
+                    let digest = Sha256::digest(user_id.as_bytes());
+                    let mut bytes = [0u8; 16];
+                    bytes.copy_from_slice(&digest[..16]);
+                    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+                    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+                    uuid::Uuid::from_bytes(bytes)
+                }
+            };
             let (challenge, reg) = self
                 .webauthn
                 .start_passkey_registration(uid, email, email, None)
                 .map_err(|e| StorageOpError::Query(format!("WebAuthn register start: {e}")))?;
 
-            let session = uuid::Uuid::new_v4().to_string();
+            let session = env.ids().next_id().to_string();
             self.cache
                 .set(
                     &reg_key(&session),
@@ -259,8 +278,15 @@ impl<S: AuthStore + Send + Sync, KV: KeyValueStore> WebAuthnService<S, KV> {
             let passkey_cbor = serde_cbor::to_vec(&passkey)
                 .map_err(|e| StorageOpError::Query(format!("Serialize passkey: {e}")))?;
 
+            let passkey_id = self
+                .ctx
+                .require_env()
+                .map_err(|e| StorageOpError::Query(format!("effect environment: {e}")))?
+                .ids()
+                .next_id()
+                .to_string();
             let our_passkey = Passkey {
-                id: uuid::Uuid::new_v4().to_string(),
+                id: passkey_id,
                 user_id: state.user_id,
                 name: req.name.clone().unwrap_or_else(|| "Passkey".into()),
                 credential_id: cred_id_bytes,
@@ -328,7 +354,13 @@ impl<S: AuthStore + Send + Sync, KV: KeyValueStore> WebAuthnService<S, KV> {
                 .start_passkey_authentication(&webauthn_passkeys)
                 .map_err(|e| StorageOpError::Query(format!("WebAuthn auth start: {e}")))?;
 
-            let session = uuid::Uuid::new_v4().to_string();
+            let session = self
+                .ctx
+                .require_env()
+                .map_err(|e| StorageOpError::Query(format!("effect environment: {e}")))?
+                .ids()
+                .next_id()
+                .to_string();
             self.cache
                 .set(
                     &auth_key(&session),

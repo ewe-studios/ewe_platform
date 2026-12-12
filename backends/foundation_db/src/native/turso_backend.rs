@@ -230,7 +230,7 @@ impl TursoStorage {
     fn maybe_encrypt(&self, json_str: &str) -> StorageResult<String> {
         match &self.encryption_key {
             Some(key) => {
-                let encrypted = encrypt(key, json_str.as_bytes())?;
+                let encrypted = encrypt(key, json_str.as_bytes(), self.gate.ctx())?;
                 Ok(STANDARD.encode(&encrypted))
             }
             None => Ok(json_str.to_string()),
