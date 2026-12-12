@@ -402,6 +402,9 @@ impl Content {
                 regions: BTreeMap::new(),
                 mounted: Some(Rc::clone(&mounted)),
                 utilities: Rc::clone(&utilities),
+                inputs: BTreeMap::new(),
+                focus: BTreeMap::new(),
+                focused_once: false,
                 pending: false,
                 error: None,
                 streams: None,
@@ -422,6 +425,9 @@ impl Content {
             regions,
             mounted: None,
             utilities,
+            inputs: BTreeMap::new(),
+            focus: BTreeMap::new(),
+            focused_once: false,
             pending: false,
             error: None,
             streams: self.streams,
@@ -443,6 +449,9 @@ struct Surface {
     regions: BTreeMap<String, MountedRegion>,
     mounted: Option<Rc<Cell<bool>>>,
     utilities: Rc<NativeUtilities>,
+    inputs: BTreeMap<u32, String>,
+    focus: BTreeMap<u32, gpui::FocusHandle>,
+    focused_once: bool,
     pending: bool,
     error: Option<String>,
     streams: Option<Rc<DesktopStreams>>,
@@ -491,6 +500,63 @@ impl Surface {
             });
         })
         .detach();
+    }
+
+    fn input_value(&self, id: u32) -> String {
+        self.inputs.get(&id).cloned().unwrap_or_default()
+    }
+
+    fn edit_input(
+        &mut self,
+        id: u32,
+        value: String,
+        change: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.inputs.insert(id, value.clone());
+        cx.notify();
+        if let Some(reference) = change {
+            self.activate(
+                reference,
+                EventInput {
+                    node_id: id,
+                    event_name: "change".to_owned(),
+                    value,
+                    checked: false,
+                    parent_node: 0,
+                    state: Vec::new(),
+                },
+                window,
+                cx,
+            );
+        }
+    }
+
+    fn submit_input(
+        &mut self,
+        id: u32,
+        submit: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(reference) = submit else {
+            return;
+        };
+        let value = self.input_value(id);
+        self.activate(
+            reference,
+            EventInput {
+                node_id: id,
+                event_name: "submit".to_owned(),
+                value,
+                checked: false,
+                parent_node: 0,
+                state: Vec::new(),
+            },
+            window,
+            cx,
+        );
     }
 
     fn apply_update(
@@ -620,6 +686,17 @@ impl Render for View {
 
 impl Render for Surface {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let mut inputs = Vec::new();
+        collect_input_ids(self.view.root(), &mut inputs);
+        for id in &inputs {
+            self.focus.entry(*id).or_insert_with(|| cx.focus_handle());
+        }
+        if !self.focused_once {
+            if let Some(handle) = inputs.first().and_then(|id| self.focus.get(id)) {
+                window.focus(handle, cx);
+                self.focused_once = true;
+            }
+        }
         div()
             .relative()
             .size_full()
@@ -655,12 +732,153 @@ fn element(
     if node.is_hidden() {
         return None;
     }
+    if node.kind() == NodeKind::OVERLAY {
+        if node.children().iter().all(DesktopNode::is_hidden) {
+            return None;
+        }
+        let mut layer = div()
+            .id(node.id() as usize)
+            .absolute()
+            .top_0()
+            .left_0()
+            .size_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(gpui::rgba(0x261A3161));
+        if let Some(name) = node.name() {
+            layer = layer.accessibility_id(name.to_owned());
+        }
+        return Some(
+            layer
+                .children(
+                    node.children()
+                        .iter()
+                        .filter_map(|child| element(child, surface, dark, cx)),
+                )
+                .into_any_element(),
+        );
+    }
+    if node.kind() == NodeKind::MODAL {
+        let mut card = style::apply(
+            div()
+                .id(node.id() as usize)
+                .p_5()
+                .rounded_lg()
+                .bg(gpui::white())
+                .border_1()
+                .border_color(gpui::rgb(0xDDD1DF)),
+            node,
+            &surface.utilities,
+            dark,
+        )
+        .flex()
+        .flex_col();
+        if let Some(name) = node.name() {
+            card = card.accessibility_id(name.to_owned());
+        }
+        if let Some(label) = node.label() {
+            card = card.role(Role::Group).aria_label(label.to_owned());
+        }
+        return Some(
+            card.children(
+                node.children()
+                    .iter()
+                    .filter_map(|child| element(child, surface, dark, cx)),
+            )
+            .into_any_element(),
+        );
+    }
     // Foundation allocates the numeric handle. Use it as the internal identity only.
     let mut view = div().id(node.id() as usize);
     if let Some(name) = node.name() {
         view = view.accessibility_id(name.to_owned());
     }
-    if node.kind() == NodeKind::BUTTON {
+    if node.kind() == NodeKind::TEXT_INPUT {
+        let id = node.id();
+        let value = surface
+            .inputs
+            .get(&id)
+            .cloned()
+            .or_else(|| node.value().map(str::to_owned))
+            .unwrap_or_default();
+        let shown = if value.is_empty() {
+            node.placeholder().unwrap_or_default().to_owned()
+        } else {
+            value.clone()
+        };
+        let change = node.change_action().map(str::to_owned);
+        let submit = node.submit_action().map(str::to_owned);
+        let mut field = style::apply(
+            view.px_3()
+                .py_2()
+                .rounded_md()
+                .border_2()
+                .border_color(gpui::rgb(0x776985)),
+            node,
+            &surface.utilities,
+            dark,
+        )
+        .role(Role::TextInput)
+        .aria_label(node.label().unwrap_or("Text field").to_owned())
+        .aria_value(value.clone())
+        .cursor_text()
+        .focusable()
+        .track_focus(
+            surface
+                .focus
+                .get(&id)
+                .expect("track the text field focus handle"),
+        )
+        .on_click(cx.listener(move |view, _, window, cx| {
+            if let Some(handle) = view.focus.get(&id) {
+                window.focus(handle, cx);
+            }
+        }))
+        .child(shown)
+        .on_key_down(
+            cx.listener(move |view, key: &gpui::KeyDownEvent, window, cx| {
+                if key.is_held {
+                    return;
+                }
+                let name = key.keystroke.key.as_str();
+                match name {
+                    "enter" => {
+                        view.submit_input(id, submit.clone(), window, cx);
+                        cx.stop_propagation();
+                    }
+                    "backspace" => {
+                        let mut value = view.input_value(id);
+                        value.pop();
+                        view.edit_input(id, value, change.clone(), window, cx);
+                    }
+                    "space" => {
+                        let mut value = view.input_value(id);
+                        value.push(' ');
+                        view.edit_input(id, value, change.clone(), window, cx);
+                    }
+                    _ => {
+                        let text = key
+                            .keystroke
+                            .key_char
+                            .clone()
+                            .filter(|text| !text.is_empty())
+                            .or_else(|| (name.chars().count() == 1).then(|| name.to_owned()));
+                        if let Some(text) = text {
+                            let mut value = view.input_value(id);
+                            value.push_str(&text);
+                            view.edit_input(id, value, change.clone(), window, cx);
+                        }
+                    }
+                }
+            }),
+        );
+        if !node.is_enabled() {
+            field = field.opacity(0.6);
+        }
+        return Some(field.into_any_element());
+    }
+    if matches!(node.kind(), NodeKind::BUTTON | NodeKind::SUBMIT_BUTTON) {
         let text = node.text().unwrap_or_default();
         let mut button = style::apply(
             view.px_3()
@@ -675,7 +893,31 @@ fn element(
         .role(Role::Button)
         .aria_label(node.label().unwrap_or(text).to_owned())
         .child(text.to_owned());
-        if let Some((reference, event)) = node
+        let field = if node.kind() == NodeKind::SUBMIT_BUTTON {
+            find_input_in_parent(surface.view.root(), node.parent())
+        } else {
+            None
+        };
+        if let Some(field) = field {
+            let field_id = field.id();
+            let submit = field.submit_action().map(str::to_owned);
+            let click_submit = submit.clone();
+            let key_submit = submit;
+            button = button
+                .cursor_pointer()
+                .focusable()
+                .on_click(cx.listener(move |view, _, window, cx| {
+                    view.submit_input(field_id, click_submit.clone(), window, cx);
+                }))
+                .on_key_down(
+                    cx.listener(move |view, key: &gpui::KeyDownEvent, window, cx| {
+                        if !key.is_held && matches!(key.keystroke.key.as_str(), "enter" | "space") {
+                            view.submit_input(field_id, key_submit.clone(), window, cx);
+                            cx.stop_propagation();
+                        }
+                    }),
+                );
+        } else if let Some((reference, event)) = node
             .tap_action()
             .filter(|_| !surface.pending && surface.core.is_some())
         {
@@ -731,6 +973,28 @@ fn element(
             )
             .into_any_element(),
     )
+}
+
+fn collect_input_ids(node: &DesktopNode, out: &mut Vec<u32>) {
+    if node.kind() == NodeKind::TEXT_INPUT && !node.is_hidden() {
+        out.push(node.id());
+    }
+    for child in node.children() {
+        collect_input_ids(child, out);
+    }
+}
+
+/// Find the one enabled text field that shares the submit button's parent.
+fn find_input_in_parent<'a>(node: &'a DesktopNode, parent: u32) -> Option<&'a DesktopNode> {
+    if node.kind() == NodeKind::TEXT_INPUT
+        && node.parent() == parent
+        && node.submit_action().is_some()
+    {
+        return Some(node);
+    }
+    node.children()
+        .iter()
+        .find_map(|child| find_input_in_parent(child, parent))
 }
 
 // The host can render this content before an application or server has replied.

@@ -1,10 +1,33 @@
 # Progress
 
-Updated 2026-12-11.
+Updated 2026-12-12.
 
 ## Active unit
 
-[Story 01: Render hello](stories/01-render-hello/hello-test-plan.md). The owner approves implementation in `foundation_ui_native`.
+[Story 02: Submit a greeting](stories/02-submit-greeting/greeting-test-plan.md). The owner approves the plan and its design.
+
+## Greeting acceptance
+
+The greeting feature has one Cargo target, `greeting_spec`, in `foundation_ui_native`.
+It has one executable Rust specification and one host module for desktop, web, iOS, and Android.
+Each host module has a fixture and a protocol driver.
+The shared view is named `greeting_form`.
+The form has a named `TextInput`, a `SubmitButton`, and a modal `Overlay`.
+The service writes the red or neutral border to the named field.
+The desktop host renders the field, the button, the overlay, and the modal.
+The macOS observer clicks a named element, types keyboard text, and samples a field border.
+The web runtime sends a submit gesture from a named form to its one field.
+The iOS and Android hosts treat a named stack as a form.
+The four web cases pass on Chromium.
+The desktop window case needs an unlocked macOS session.
+The current macOS session is locked, so the window observer finds no onscreen window.
+The iPhone and Android modules need the `mobile-greeting-acceptance` feature and their devices.
+The Windows and Linux desktop cases need the Dark Tower hosts.
+The HTML serializer now writes script and style text without escaping.
+A text field change binding uses the input event on web.
+The fixture action route uses the buffered test response.
+The scenario parity check maps each scenario to each host.
+Set `EWE_ACCEPTANCE_HOSTS=desktop,web` for the local run.
 
 ## Linux package check for foundation_ai
 

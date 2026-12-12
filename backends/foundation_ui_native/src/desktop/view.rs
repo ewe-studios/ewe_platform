@@ -51,6 +51,9 @@ pub struct DesktopNode {
     classes: Option<String>,
     hidden: bool,
     tap: Option<String>,
+    change: Option<String>,
+    submit: Option<String>,
+    placeholder: Option<String>,
     parent: u32,
     enabled: bool,
     value: Option<String>,
@@ -157,12 +160,33 @@ impl DesktopView {
             .ok_or_else(|| malformed("Missing desktop placement tree"))?;
         let target = at_path(&mut self.0, &path);
         if placement.kind == PlacementKind::Swap {
+            // A named control keeps its node identity and focus when only its properties change.
+            if target.kind == NodeKind::TEXT_INPUT
+                && content.kind == NodeKind::TEXT_INPUT
+                && target.name.as_deref().is_some()
+                && target.name == content.name
+            {
+                target.classes = content.classes;
+                target.placeholder = content.placeholder;
+                target.label = content.label;
+                target.enabled = content.enabled;
+                target.hidden = content.hidden;
+                target.width = content.width;
+                target.height = content.height;
+                if content.value.is_some() {
+                    target.value = content.value;
+                }
+                return Ok(());
+            }
             content.parent = target.parent;
             *target = content;
             return Ok(());
         }
-        if target.kind != NodeKind::STACK {
-            return Err(malformed("Only a stack accepts placed child controls"));
+        if !matches!(
+            target.kind,
+            NodeKind::STACK | NodeKind::OVERLAY | NodeKind::MODAL
+        ) {
+            return Err(malformed("Only a container accepts placed child controls"));
         }
         let child = placement
             .child
@@ -419,6 +443,9 @@ fn register_node(
                 classes: None,
                 hidden: false,
                 tap: None,
+                change: None,
+                submit: None,
+                placeholder: None,
                 parent: 0,
                 enabled: true,
                 value: None,
@@ -439,7 +466,13 @@ fn apply(
         UiOperationT::CreateNode(node) => {
             if !matches!(
                 node.kind,
-                NodeKind::STACK | NodeKind::TEXT | NodeKind::BUTTON
+                NodeKind::STACK
+                    | NodeKind::TEXT
+                    | NodeKind::BUTTON
+                    | NodeKind::TEXT_INPUT
+                    | NodeKind::SUBMIT_BUTTON
+                    | NodeKind::OVERLAY
+                    | NodeKind::MODAL
             ) {
                 return Err(DesktopError::Unsupported {
                     operation: node.kind.variant_name().unwrap_or("Unknown node kind"),
@@ -492,8 +525,15 @@ fn apply(
                 (PropId::UTILITY_CLASSES, PropValueT::Text(value)) => node.classes = value.v,
                 (PropId::HIDDEN, PropValueT::Bool(value)) => node.hidden = value.v,
                 (PropId::ENABLED, PropValueT::Bool(value)) => node.enabled = value.v,
-                (PropId::VALUE, PropValueT::Text(value)) if node.kind == NodeKind::BUTTON => {
+                (PropId::VALUE, PropValueT::Text(value))
+                    if matches!(node.kind, NodeKind::BUTTON | NodeKind::TEXT_INPUT) =>
+                {
                     node.value = value.v;
+                }
+                (PropId::PLACEHOLDER, PropValueT::Text(value))
+                    if node.kind == NodeKind::TEXT_INPUT =>
+                {
+                    node.placeholder = value.v;
                 }
                 (prop, _) => {
                     return Err(DesktopError::Unsupported {
@@ -504,23 +544,29 @@ fn apply(
         }
         UiOperationT::BindAction(row) => {
             let node = &mut find(nodes, row.node_id)?.node;
-            if node.kind != NodeKind::BUTTON || row.event != EventId::TAP {
-                return Err(DesktopError::Unsupported {
-                    operation: "Expected a button tap binding",
-                });
+            let reference = row.action.ok_or_else(|| malformed("Missing action"))?;
+            ActionRef::parse(&reference).map_err(|_| malformed("Invalid action reference"))?;
+            match (node.kind, row.event) {
+                (NodeKind::BUTTON | NodeKind::SUBMIT_BUTTON, EventId::TAP) => {
+                    node.tap = Some(reference);
+                }
+                (NodeKind::TEXT_INPUT, EventId::CHANGE) => node.change = Some(reference),
+                (NodeKind::TEXT_INPUT, EventId::SUBMIT) => node.submit = Some(reference),
+                _ => {
+                    return Err(DesktopError::Unsupported {
+                        operation: "Expected a button tap or text field edit binding",
+                    });
+                }
             }
-            let reference = row
-                .action
-                .ok_or_else(|| malformed("Missing button action"))?;
-            ActionRef::parse(&reference)
-                .map_err(|_| malformed("Invalid button action reference"))?;
-            node.tap = Some(reference);
         }
         UiOperationT::AppendChild(row) => {
             find(nodes, row.child_id)?;
             let parent = find(nodes, row.parent_id)?;
-            if parent.node.kind != NodeKind::STACK {
-                return Err(malformed("Only a stack can contain child controls"));
+            if !matches!(
+                parent.node.kind,
+                NodeKind::STACK | NodeKind::OVERLAY | NodeKind::MODAL
+            ) {
+                return Err(malformed("Only a container can contain child controls"));
             }
             parent.children.push(row.child_id);
         }
@@ -667,6 +713,42 @@ impl DesktopNode {
                 state: Vec::new(),
             },
         ))
+    }
+
+    /// The registered change action for an enabled text field.
+    #[must_use]
+    pub fn change_action(&self) -> Option<&str> {
+        self.change.as_deref().filter(|_| self.enabled)
+    }
+
+    /// The registered submit action for an enabled text field.
+    #[must_use]
+    pub fn submit_action(&self) -> Option<&str> {
+        self.submit.as_deref().filter(|_| self.enabled)
+    }
+
+    /// The current text value of a text field or button.
+    #[must_use]
+    pub fn value(&self) -> Option<&str> {
+        self.value.as_deref()
+    }
+
+    /// The placeholder text of a text field.
+    #[must_use]
+    pub fn placeholder(&self) -> Option<&str> {
+        self.placeholder.as_deref()
+    }
+
+    /// Whether this node is enabled.
+    #[must_use]
+    pub fn is_enabled(&self) -> bool {
+        self.enabled
+    }
+
+    /// The internal parent identifier.
+    #[must_use]
+    pub fn parent(&self) -> u32 {
+        self.parent
     }
 
     /// The child nodes, in render order.

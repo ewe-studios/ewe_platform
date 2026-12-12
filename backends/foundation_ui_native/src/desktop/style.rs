@@ -39,6 +39,11 @@ pub(super) fn apply<E: Styled>(
                         element = element.text_color(color);
                     }
                 }
+                "border-color" => {
+                    if let Ok(color) = Rgba::try_from(value) {
+                        element = element.border_color(color);
+                    }
+                }
                 "padding" | "border-radius" | "font-size" | "line-height" => {
                     if let Some(points) = points(value) {
                         element = match property {

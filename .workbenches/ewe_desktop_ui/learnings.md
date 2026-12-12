@@ -26,6 +26,8 @@
 | 33 | Generated view names affect existing action references | Story 01 | 2026-12-11 |
 | 34 | CUDA combinations need the CUDA image | Linux package check | 2026-12-11 |
 | 35 | Swift build scripts need a running Valtron pool | Story 01 | 2026-12-11 |
+| 37 | Named forms span the shared hosts | Story 02 | 2026-12-12 |
+| 38 | The web greeting exposed serializer and edit races | Story 02 | 2026-12-12 |
 
 ## 01. Scenario parity accepted Python in a Rust workbench
 
@@ -496,3 +498,48 @@ That failure is separate from issue 1968.
 The issue 1968 test build hit the target volume failure.
 The volume returned `SIGBUS` and input/output errors, then `/Volumes/Outside` and `/dev/disk4s1` disappeared.
 Run the non-GUI tests after the owner reconnects the volume or reboots.
+
+## 37. Named forms span the shared hosts
+
+The web, iOS, and Android hosts already routed a submit button to one sibling text field.
+The rule required a bottom sheet ancestor.
+A named form needs the same rule without the bottom sheet.
+A named stack now owns one form scope on each host.
+The submit button uses the one enabled sibling field with a submit action.
+The web runtime also sends a change event when the keyboard edits a text field.
+The desktop view model rejected text fields, submit buttons, overlays, and modals.
+It now accepts them and binds their edit, submit, and tap events.
+The desktop host keeps the text of each field in the window state.
+The desktop view model keeps a named text field when a swap has the same name.
+The field keeps its node identity, focus, and text.
+The web runtime keeps a named input element in the same case.
+The theme maps a border color utility on each host.
+The macOS observer clicks a named element, types Unicode text, and samples a left border pixel.
+The greeting fixture owns the strings, colors, and the exact greeting format.
+The four web cases prove the shared behavior on Chromium.
+The desktop window case needs an unlocked macOS session.
+The current session is locked, so the observer finds no onscreen window.
+The iPhone and Android cases need the `mobile-greeting-acceptance` feature and their real devices.
+The Windows and Linux desktop cases need the Dark Tower hosts.
+The scenario parity check accepts one scenario with a test for each host.
+Set `EWE_ACCEPTANCE_HOSTS` to the host modules that a machine can run.
+
+## 38. The web greeting exposed serializer and edit races
+
+The HTML serializer escaped `&`, `<` and `>` in every text node.
+An inline script with `=>` became `=&gt;`.
+The browser rejected the module and did not import the runtime bundle.
+The serializer now writes `script` and `style` text without escaping.
+[Issue #2035](https://github.com/ewe-studios/ewe_platform/issues/2035)
+A text field change binding now uses the input event on web.
+The native change event on blur raced the submit click.
+The action manager returned `Busy` and dropped the submit.
+The field reports each keyboard edit on input.
+The fixture action route uses the buffered test response.
+The streaming action response did not complete in the fixture.
+The fixture response carries one length-prefixed frame.
+The desktop transport removes the length prefix.
+The macOS desktop run needs an unlocked login session.
+The current session is locked.
+The window observer reports no matching onscreen window.
+Run the desktop case after the owner unlocks the session or on the Dark Tower hosts.

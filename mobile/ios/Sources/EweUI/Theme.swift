@@ -55,7 +55,7 @@ public struct EweTheme {
 
   private static func supports(_ property: String, _ value: String) -> Bool {
     switch property {
-    case "color", "background": color(value) != nil
+    case "color", "background", "border-color": color(value) != nil
     case "justify-content": value == "center"
     case "max-width", "max-height": value == "100%"
     default: length(value) != nil
@@ -119,6 +119,7 @@ struct EweNodeStyle: ViewModifier {
     var font = fontSize.map { Font.system(size: $0 * fontScale) }
     if case .font(let token) = node.props[.font] { font = theme.fonts[token] }
     let radius = values["border-radius"].flatMap(EweTheme.length) ?? 0
+    let border = values["border-color"].flatMap(EweTheme.color)
     let lineHeight = node.kind == .text ? values["line-height"].flatMap(EweTheme.length) : nil
     var view = AnyView(content)
     if let lineHeight {
@@ -147,6 +148,11 @@ struct EweNodeStyle: ViewModifier {
         background ?? Color.clear, in: RoundedRectangle(cornerRadius: radius, style: .circular)))
     } else {
       view = AnyView(styled.background(background ?? Color.clear))
+    }
+    if let border {
+      view = AnyView(view.overlay(
+        RoundedRectangle(cornerRadius: radius, style: .circular)
+          .stroke(border, lineWidth: 2)))
     }
     return view.transformEnvironment(\.font) { if let font { $0 = font } }
   }

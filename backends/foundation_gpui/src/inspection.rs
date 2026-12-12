@@ -21,6 +21,19 @@ pub enum ElementRole {
     Text,
     /// An image with an accessible name.
     Image,
+    /// An editable text field.
+    TextField,
+    /// A push button.
+    Button,
+}
+
+/// Compare a sampled border pixel with any of the accepted colors.
+#[derive(Clone, Debug, Serialize)]
+pub struct BorderSample {
+    /// Accepted colors as red, green, and blue channels.
+    pub colors: Vec<[u8; 3]>,
+    /// Maximum difference in any color channel.
+    pub tolerance: u8,
 }
 
 /// Find an element by its application-defined identifier and role.
@@ -32,6 +45,25 @@ pub struct ElementSelector {
     pub role: ElementRole,
     /// Require the accessibility service to report nonempty bounds.
     pub require_bounds: bool,
+    /// Require this color at the left edge of the element.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub border: Option<BorderSample>,
+}
+
+/// One input action before an observation.
+#[derive(Clone, Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum WindowStep {
+    /// Click the center of a named element.
+    Press {
+        /// The accessibility identifier.
+        id: String,
+    },
+    /// Type text with the keyboard.
+    TypeText {
+        /// The text to type.
+        text: String,
+    },
 }
 
 /// Wait for a required element to show different text.
@@ -71,6 +103,8 @@ pub struct WindowRequest {
     pub capture: Option<PathBuf>,
     /// Conditions to check against pixels in the same window capture.
     pub pixels: Vec<PixelSample>,
+    /// Input actions to run before the observation starts.
+    pub steps: Vec<WindowStep>,
     /// Maximum observation time in milliseconds. The default is eight seconds.
     pub timeout_millis: u64,
 }
@@ -84,6 +118,7 @@ impl Default for WindowRequest {
             text_change: None,
             capture: None,
             pixels: Vec::new(),
+            steps: Vec::new(),
             timeout_millis: 8_000,
         }
     }
@@ -109,6 +144,9 @@ pub struct ElementObservation {
     pub text: String,
     /// Bounds when available.
     pub bounds: Option<ElementBounds>,
+    /// The sampled left-edge border color when requested.
+    #[serde(default)]
+    pub border: Option<[u8; 3]>,
 }
 
 /// Measurements from one native window.

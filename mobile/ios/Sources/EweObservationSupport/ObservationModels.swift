@@ -46,6 +46,19 @@ public struct NamedTextRequest: Sendable {
 public enum ElementRole: String, Codable, Sendable {
   case text
   case image
+  case textField = "text_field"
+  case button
+}
+
+/// Compare a sampled border pixel with accepted colors.
+public struct BorderSample: Codable, Equatable, Sendable {
+  public let colors: [[UInt8]]
+  public let tolerance: UInt8
+
+  public init(colors: [[UInt8]], tolerance: UInt8) {
+    self.colors = colors
+    self.tolerance = tolerance
+  }
 }
 
 /// Select an element by its application-defined name and role.
@@ -53,17 +66,38 @@ public struct ElementSelector: Codable, Equatable, Sendable {
   public let id: String
   public let role: ElementRole
   public let requireBounds: Bool
+  public let border: BorderSample?
 
-  public init(id: String, role: ElementRole, requireBounds: Bool) {
+  public init(id: String, role: ElementRole, requireBounds: Bool, border: BorderSample? = nil) {
     self.id = id
     self.role = role
     self.requireBounds = requireBounds
+    self.border = border
   }
 
   enum CodingKeys: String, CodingKey {
     case id
     case role
     case requireBounds = "require_bounds"
+    case border
+  }
+}
+
+/// One input action before an observation.
+public struct WindowStep: Decodable, Sendable {
+  public enum Kind: String, Decodable, Sendable {
+    case press
+    case typeText = "type_text"
+  }
+
+  public let kind: Kind
+  public let id: String?
+  public let text: String?
+
+  public init(kind: Kind, id: String? = nil, text: String? = nil) {
+    self.kind = kind
+    self.id = id
+    self.text = text
   }
 }
 
@@ -113,6 +147,7 @@ public struct DesktopObservationRequest: Decodable, Sendable {
   public let textChange: TextChange?
   public let capture: String?
   public let pixels: [PixelSample]
+  public let steps: [WindowStep]
   public let timeoutMillis: Int64
 
   public init(
@@ -122,6 +157,7 @@ public struct DesktopObservationRequest: Decodable, Sendable {
     textChange: TextChange?,
     capture: String?,
     pixels: [PixelSample],
+    steps: [WindowStep] = [],
     timeoutMillis: Int64
   ) {
     self.window = window
@@ -130,6 +166,7 @@ public struct DesktopObservationRequest: Decodable, Sendable {
     self.textChange = textChange
     self.capture = capture
     self.pixels = pixels
+    self.steps = steps
     self.timeoutMillis = timeoutMillis
   }
 
@@ -140,7 +177,20 @@ public struct DesktopObservationRequest: Decodable, Sendable {
     case textChange = "text_change"
     case capture
     case pixels
+    case steps
     case timeoutMillis = "timeout_millis"
+  }
+
+  public init(from decoder: Decoder) throws {
+    let values = try decoder.container(keyedBy: CodingKeys.self)
+    window = try values.decodeIfPresent(UInt32.self, forKey: .window)
+    required = try values.decode([ElementSelector].self, forKey: .required)
+    absent = try values.decode([ElementSelector].self, forKey: .absent)
+    textChange = try values.decodeIfPresent(TextChange.self, forKey: .textChange)
+    capture = try values.decodeIfPresent(String.self, forKey: .capture)
+    pixels = try values.decodeIfPresent([PixelSample].self, forKey: .pixels) ?? []
+    steps = try values.decodeIfPresent([WindowStep].self, forKey: .steps) ?? []
+    timeoutMillis = try values.decode(Int64.self, forKey: .timeoutMillis)
   }
 
   /// Check the selectors, update condition, pixel coordinates, and timeout.
@@ -195,10 +245,12 @@ public struct ObservationBounds: Codable, Equatable, Sendable {
 public struct ObservedElement: Codable, Equatable, Sendable {
   public let text: String
   public let bounds: ObservationBounds?
+  public let border: [UInt8]?
 
-  public init(text: String, bounds: ObservationBounds?) {
+  public init(text: String, bounds: ObservationBounds?, border: [UInt8]? = nil) {
     self.text = text
     self.bounds = bounds
+    self.border = border
   }
 }
 

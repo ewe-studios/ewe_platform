@@ -148,5 +148,9 @@ async fn element(node: &AccessibleProxy<'_>) -> Result<ElementObservation, BoxEr
     } else {
         None
     };
-    Ok(ElementObservation { text, bounds })
+    Ok(ElementObservation {
+        text,
+        bounds,
+        border: None,
+    })
 }

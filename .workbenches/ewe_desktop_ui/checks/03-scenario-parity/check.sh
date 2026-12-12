@@ -23,6 +23,12 @@ fi
 
 read_mappings() {
     awk '
+        BEGIN {
+            split(ENVIRON["EWE_ACCEPTANCE_HOSTS"], hosts, ",")
+            for (index_host in hosts) allowed[hosts[index_host]] = 1
+            filter_hosts = (ENVIRON["EWE_ACCEPTANCE_HOSTS"] != "")
+        }
+
         function trim(value) {
             sub(/^[[:space:]]+/, "", value)
             sub(/[[:space:]]+$/, "", value)
@@ -116,8 +122,12 @@ read_mappings() {
                 reject("invalid scenario or Rust test name: " $0)
                 next
             }
-            if (title in mappings) reject("duplicate mapping for: " title)
-            mappings[title] = substr(test, 2, length(test) - 2)
+            name = substr(test, 2, length(test) - 2)
+            module = name
+            sub(/::.*/, "", module)
+            if (filter_hosts && !(module in allowed)) next
+            if (title in mappings) mappings[title] = mappings[title] "\n" name
+            else mappings[title] = name
             next
         }
 
@@ -234,7 +244,7 @@ verify_target() (
                 bad = 1
             }
             for (name in required) {
-                if (defined[name] != 1) {
+                if (defined[name] < 1) {
                     print FILENAME ": expected one #[scenario] method for " name > "/dev/stderr"
                     bad = 1
                 }
@@ -253,8 +263,21 @@ verify_target() (
     if [[ -n "$required_features" ]]; then
         test_command+=(--features "$required_features")
     fi
+    local -a test_filters=()
+    if [[ -n "${EWE_ACCEPTANCE_HOSTS:-}" ]]; then
+        local host wanted found
+        local -a requested
+        IFS=',' read -r -a requested <<< "$EWE_ACCEPTANCE_HOSTS"
+        for host in desktop web ios android; do
+            found=0
+            for wanted in "${requested[@]}"; do
+                [[ $host == "$wanted" ]] && found=1
+            done
+            [[ $found -eq 0 ]] && test_filters+=(--skip "${host}::")
+        done
+    fi
     if ! output=$("${test_command[@]}" -- \
-        --test-threads=1 --format pretty --color never); then
+        --test-threads=1 --format pretty --color never ${test_filters[@]+"${test_filters[@]}"}); then
         printf '%s\n' "$output"
         echo "The acceptance test target $package/$target failed" >&2
         exit 1
@@ -276,7 +299,8 @@ verify_target() (
 
         /^test result:/ {
             summaries++
-            summary = "^test result: ok\\. " count " passed; 0 failed; 0 ignored; 0 measured; 0 filtered out(;|$)"
+            filtered = ENVIRON["EWE_ACCEPTANCE_HOSTS"] == "" ? "0" : "[0-9]+"
+            summary = "^test result: ok\\. " count " passed; 0 failed; 0 ignored; 0 measured; " filtered " filtered out(;|$)"
             if ($0 !~ summary) {
                 print "Expected " count " Rust tests to pass with no failures, ignored tests, or filters" > "/dev/stderr"
                 bad = 1

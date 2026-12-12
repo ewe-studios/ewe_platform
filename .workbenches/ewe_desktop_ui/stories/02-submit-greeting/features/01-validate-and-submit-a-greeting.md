@@ -1,3 +1,9 @@
+---
+acceptance-source: backends/foundation_ui_native/tests/acceptance/greeting/greeting_spec.rs
+acceptance-package: foundation_ui_native
+acceptance-target: greeting_spec
+---
+
 # Feature: Validate and submit a greeting
 
 ## Context
@@ -88,24 +94,39 @@ Observe the red border, its removal, and the exact greeting in the modal.
 
 | Item | Location |
 | --- | --- |
-| Greeting form and its state | Consumer example production source. The package and path are pending. |
-| Shared rendering and event tests | Relevant framework crates' `tests/` directories. |
-| Rust executable specification and its protocol driver | Consumer example's `tests/` directory. The test target is pending. |
+| Greeting form and its state | `backends/foundation_ui_native/tests/acceptance/greeting/app/application.rs` |
+| Shared rendering and event tests | The framework crates' `tests/` and `integration/test/` directories. |
+| Rust executable specification and its protocol drivers | `backends/foundation_ui_native/tests/acceptance/greeting/` |
 
-## Implementation
+## Executable specification
 
 The Rust executable specification must exercise the scenario actions through a protocol driver in `tests/`.
 Each scenario needs its own `ewe_specs` test and a mapping to the test name that Cargo reports.
-The target must cover the same outcomes on the three rendering targets.
+The target must cover the same outcomes on all four rendering hosts.
 
 | Scenario | Rust test |
 | --- | --- |
-| Open the greeting form | Pending |
-| Submit an empty input | Pending |
-| Correct the empty input | Pending |
-| Submit the entered value | Pending |
+| Open the greeting form | `desktop::open_the_greeting_form` |
+| Open the greeting form | `web::open_the_greeting_form` |
+| Open the greeting form | `ios::open_the_greeting_form` |
+| Open the greeting form | `android::open_the_greeting_form` |
+| Submit an empty input | `desktop::submit_an_empty_input` |
+| Submit an empty input | `web::submit_an_empty_input` |
+| Submit an empty input | `ios::submit_an_empty_input` |
+| Submit an empty input | `android::submit_an_empty_input` |
+| Correct the empty input | `desktop::correct_the_empty_input` |
+| Correct the empty input | `web::correct_the_empty_input` |
+| Correct the empty input | `ios::correct_the_empty_input` |
+| Correct the empty input | `android::correct_the_empty_input` |
+| Submit the entered value | `desktop::submit_the_entered_value` |
+| Submit the entered value | `web::submit_the_entered_value` |
+| Submit the entered value | `ios::submit_the_entered_value` |
+| Submit the entered value | `android::submit_the_entered_value` |
 
-No Rust acceptance source or target is registered. No scenario has executable acceptance evidence.
+The `greeting_spec` target registers the four scenario methods for each host module.
+The iPhone and Android modules build only with the `mobile-greeting-acceptance` feature.
+That feature needs an iPhone simulator or an Android emulator and their prepared fixtures.
+The desktop and web modules run on this machine.
 
 ## Research
 
