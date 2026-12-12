@@ -1661,3 +1661,11 @@ Issue #1986 tracks the `bindgen` `syn` edge. Pull request #1975 fixes it.
   reads the next buffered line after a blank line. It continues when that line
   is a trailer field (it has a colon). It stops for any other line, such as the
   next response status line. The next response stays unread.
+
+
+## Cloud KMS method names
+
+The Rust key interface and the provider use different method names.
+The Cloud KMS adapter passes a caller-provided data key to Encrypt.
+Its key metadata call uses GetCryptoKey.
+Use the vendored protocol to verify names in the operator specification.

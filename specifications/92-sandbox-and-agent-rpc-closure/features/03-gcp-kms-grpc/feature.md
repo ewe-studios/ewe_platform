@@ -29,10 +29,12 @@ protobuf messages and a protocol choice in the backend.
 |---|---|
 | T1 | Vendor the Cloud KMS protos under `backends/foundation_auth/proto/google/cloud/kms/v1/`: `service.proto` and `resources.proto`, with the `google.protobuf` imports. Record the commit or release tag they come from in a `README.md` beside them. |
 | T2 | Generate the messages with `buffa-build` in `foundation_auth`'s build script, behind the `kms-grpc` feature (native only). Add a drift check that the committed output matches the vendored protos, as `foundation_registrar` does. |
-| T3 | `GcpKmsBackend` gains a protocol: `KmsProtocol::Rest { base_url }` (today) and `KmsProtocol::Grpc { endpoint }`. gRPC calls `KeyManagementService/Encrypt`, `Decrypt`, `CreateKey`, `DescribeKey`, `GenerateDataKey` and `ScheduleKeyDeletion`, with the bearer token in the `authorization` metadata. |
+| T3 | The backend selects REST or gRPC. The gRPC adapter uses `Encrypt` and `Decrypt` to wrap and unwrap a data encryption key. It uses `CreateCryptoKey`, `GetCryptoKey`, `GetCryptoKeyVersion`, `DestroyCryptoKeyVersion`, and `DeleteCryptoKey` for key operations. It sends the bearer token in the `authorization` metadata. |
 | T4 | The localgcp runner is a `foundation_ci` `TaskSet` task, `services localgcp` (the owner chose the task system over `mise` on 2026-11-27): it downloads the pinned release (v0.6.0) for the host, checks the sha256 from the release `checksums.txt`, starts `localgcp up`, saves the PID file, waits for the KMS port, and stops by that PID. `services localgcp --keep-running` leaves it up. |
 | T5 | Tests in `foundation_auth/tests/kms/gcp_grpc.rs`: with `GCP_KMS_ENDPOINT` set (for example `http://127.0.0.1:8091`) they create a key ring and a key, seal and open, refuse a wrong key, and destroy. Without it they print `skip: set GCP_KMS_ENDPOINT` and return. |
 | T6 | A separate workflow `.github/workflows/kms-gcp-local.yaml` (its own concurrency group, per rule 16): run `foundation-ci services localgcp --keep-running`, then T5, then stop the task. No secret, free tier. Do not edit `check.yaml`. |
+
+[Cloud Key Management Service (KMS) gRPC methods](https://docs.cloud.google.com/kms/docs/reference/rpc).
 
 ## 3. Configuration
 
