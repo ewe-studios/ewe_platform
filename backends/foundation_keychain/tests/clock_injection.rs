@@ -69,7 +69,7 @@ fn fresh_context(clock: Arc<SimulatedClock>) -> (KeychainContext, TempDir) {
     let db: Arc<dyn QueryStore> = Arc::new(provider);
     let db_for_schema = Arc::clone(&db);
     drive(async move { apply_schema(db_for_schema.as_ref()).await }).expect("apply schema");
-    (KeychainContext::new(db, Ctx::fixed(clock)), dir)
+    (KeychainContext::new(db, test_ctx(clock)), dir)
 }
 
 fn send_request(expiration_date: Option<String>) -> SendCreateRequest {
@@ -152,4 +152,10 @@ fn the_keychain_context_reads_its_clock_through_the_ctx_it_holds() {
     clock.advance_wall(StdDuration::from_secs(90));
     let after = unix_seconds(ctx.ctx().clock().wall_now());
     assert_eq!(after - before, 90, "the context must see the advance");
+}
+
+fn test_ctx(clock: std::sync::Arc<foundation_core::valtron::SimulatedClock>) -> Ctx {
+    let ctx = Ctx::fixed(clock);
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
 }

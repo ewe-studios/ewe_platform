@@ -5,6 +5,12 @@ use foundation_http::shared::handlers::RequestIdMiddleware;
 use foundation_http::shared::middleware::{MiddlewareResult, RequestMiddleware};
 use foundation_http::{SimpleHeader, SimpleIncomingRequest, SimpleMethod};
 
+fn test_ctx() -> foundation_context::Ctx {
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
+}
+
 fn request() -> SimpleIncomingRequest {
     SimpleIncomingRequest::builder()
         .with_plain_url("/")
@@ -26,7 +32,7 @@ fn values_for<'a>(req: &'a SimpleIncomingRequest, name: &str) -> Option<&'a Vec<
 #[test]
 fn generates_a_version_4_id_when_the_client_sends_none() {
     let mw = RequestIdMiddleware;
-    let ctx = foundation_context::Ctx::host();
+    let ctx = test_ctx();
     let mut req = request();
 
     assert!(matches!(
@@ -43,7 +49,7 @@ fn generates_a_version_4_id_when_the_client_sends_none() {
 #[test]
 fn keeps_a_client_supplied_id() {
     let mw = RequestIdMiddleware;
-    let ctx = foundation_context::Ctx::host();
+    let ctx = test_ctx();
     let mut req = SimpleIncomingRequest::builder()
         .with_plain_url("/")
         .with_method(SimpleMethod::GET)
@@ -69,7 +75,7 @@ fn keeps_a_client_supplied_id() {
 #[test]
 fn matches_the_client_header_case_insensitively() {
     let mw = RequestIdMiddleware;
-    let ctx = foundation_context::Ctx::host();
+    let ctx = test_ctx();
     let mut req = SimpleIncomingRequest::builder()
         .with_plain_url("/")
         .with_method(SimpleMethod::GET)

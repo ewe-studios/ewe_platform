@@ -46,7 +46,7 @@ fn fresh_ctx() -> (KeychainContext, TempDir) {
     let db_for_schema = Arc::clone(&db);
     drive(async move { apply_schema(db_for_schema.as_ref()).await }).expect("apply schema");
     (
-        KeychainContext::new(db, foundation_context::Ctx::host()),
+        KeychainContext::new(db, test_ctx()),
         dir,
     )
 }
@@ -89,4 +89,10 @@ fn collect_then_list() {
     assert!(drive(async move { events::list(&c, "other").await })
         .expect("list other")
         .is_empty());
+}
+
+fn test_ctx() -> foundation_context::Ctx {
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(foundation_core::env::simulated(&ctx, 1).expect("simulated env"));
+    ctx
 }
