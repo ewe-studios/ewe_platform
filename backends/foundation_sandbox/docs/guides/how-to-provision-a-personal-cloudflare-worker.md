@@ -153,3 +153,34 @@ ewe_sandbox --host-owner bob@example.com stop --host lab --name build
 ```
 
 Add `--host-user EMAIL` if you have several sign-ins to one owner's Worker.
+
+## Verify two personal agent Workers
+
+Use a preview build with the agent route and a project plan that includes the agent bindings.
+Use two identities approved for the Cloudflare account. Sign in as each owner in a separate browser profile.
+On the operator machine, run the personal provisioning command for each email with a separate deployment name.
+Use an isolated model service for each project. Configure the same model name and a distinct fixture reply in each.
+
+Keep each short-lived Access session token in a separate private file.
+Set the following inputs on the verification machine. The test reads each token from its file.
+
+| Inputs | Value |
+| --- | --- |
+| `CF_PERSONAL_AGENT_A_URL` and `CF_PERSONAL_AGENT_B_URL` | The two confirmed HTTPS addresses. |
+| `CF_PERSONAL_AGENT_A_EMAIL` and `CF_PERSONAL_AGENT_B_EMAIL` | The two approved owner emails. |
+| `CF_PERSONAL_AGENT_A_TOKEN_FILE` and `CF_PERSONAL_AGENT_B_TOKEN_FILE` | The corresponding private credential files. |
+| `CF_PERSONAL_AGENT_A_EXPECTED_TEXT` and `CF_PERSONAL_AGENT_B_EXPECTED_TEXT` | The two exact fixture replies. |
+| `CF_PERSONAL_AGENT_MODEL` | The common fixture model name. |
+
+Run the check from the repository root on the verification machine.
+
+```sh
+cargo test --locked -p foundation_ai_agentrpc --test mod \
+  two_personal_workers_reject_cross_access_and_stream_distinct_replies -- --ignored
+```
+
+The check confirms the two Access applications and refuses anonymous and cross-owner calls.
+Both deployments stream a distinct reply for the same instance name.
+The check destroys both instances and confirms their removal.
+Remove both disposable deployments and their Access applications from the approved provider account.
+Verify that neither application or Worker remains. Remove the two local credential files.
