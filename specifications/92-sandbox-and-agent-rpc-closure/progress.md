@@ -2533,3 +2533,14 @@ unwrap the optional Env timer. The host builders install through one helper.
 Feature 03 now names the Cloud KMS methods that the gRPC adapter calls.
 The implemented method names match the vendored protocol.
 [Issue #1119](https://github.com/ewe-studios/ewe_platform/issues/1119).
+
+
+## Persistent demo account readback on December 13
+
+The public root and health probe return Cloudflare error 1042.
+The account inventory lacks the Worker script. Its named container application remains.
+The audit query is denied. The deletion cause remains unknown.
+The preview fixture can send a delete for the persistent name after deploy fails.
+The fixture replay uses a local Wrangler stub and makes no provider changes.
+The native route authority passes all 11 local tests on Apple Silicon.
+[Outage issue](https://github.com/ewe-studios/ewe_platform/issues/1482) · [Acceptance plan](../../.workbenches/sandbox-agent-closure/agent-service-acceptance-plan.md#proposed-persistent-demo-safeguards)

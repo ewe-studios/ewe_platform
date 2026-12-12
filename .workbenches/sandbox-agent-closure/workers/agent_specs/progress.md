@@ -135,11 +135,14 @@ A local Wrangler stub shows that the preview trap also targets it if the caller 
 The reproduced preview deploy fails before the trap calls delete. The test performs no provider calls.
 The acceptance plan proposes a reserved-name guard and a separate monitoring check.
 
+The fresh Apple Silicon authority build passes all 11 tests.
+Transient route propagation, deadline cleanup, caller cancellation, and overlapping cleanup all pass.
 The named format script passes all four cases with a local operator stub and leaves both stub inventories empty.
 Pinned local Workerd returns the expected JavaScript, JavaScript with WebAssembly, and Rust replies.
 Both hosted named project registrations are absent from this fixture environment.
 The public sandbox release remains at `agent_sandbox-v0.0.9`. Its published operator lacks the preview workload path.
 The two personal Worker endpoints, owner identities, credential files, model name, and exact reply values are unavailable here.
+Hosted proof must also confirm preview addresses are disabled and all provider resources are removed.
 
 ### Planned check for issue 1004
 

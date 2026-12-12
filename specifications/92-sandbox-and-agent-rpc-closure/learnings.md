@@ -1671,3 +1671,10 @@ The Rust key interface and the provider use different method names.
 The Cloud KMS adapter passes a caller-provided data key to Encrypt.
 Its key metadata call uses GetCryptoKey.
 Use the vendored protocol to verify names in the operator specification.
+
+
+## Check the account before diagnosing error 1042
+
+The public error also occurs when a Worker script is absent.
+Read the script and container inventories before deciding which resource needs attention.
+A preview failure still executes its cleanup trap. Accept only preview names for that flow.
