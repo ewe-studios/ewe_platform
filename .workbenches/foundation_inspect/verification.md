@@ -13,7 +13,7 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 | Fresh findings after a heading edit | `browser_live_edit::chromium::observes_a_heading_edit_and_replays_the_previous_snapshot` | Chromium clears the live finding after the edit. Replay preserves the first finding. The direct path requests no WebAssembly (Wasm). | `.artefacts/inspect/live-current-acceptance.log` and `a34fe4db4`. |
 | Named browser text, bounds, and image | `named_elements::chromium::observes_named_text_bounds_and_capture_after_a_live_edit` | Chromium keeps the element identity and 240 by 48 pixel bounds through the edit. The image covers the 800 by 600 pixel viewport. | `.artefacts/inspect/live-browser-direct.log` and `.artefacts/inspect/chromium-named-elements.png`. |
 | Package delivery and evaluator fallback | `delivery::chromium::installed_package_imports_independently`, `delivery`, and `browser_evaluator_fallback` | Chromium starts both application profiles. Production omits inspection tooling. The JavaScript package works without Wasm. Missing evaluators return unknown and keep the snapshot. | `.artefacts/inspect/cdp-acceptance-and-benchmark.log` and `9940e2b0a`. |
-| Named desktop text, bounds, and image | `window::gpui` | Both scenarios pass on macOS, Linux X11, Linux Wayland, and Windows. The observer keeps the same window while the greeting changes. | `.artefacts/inspect/live-native-final-direct.log`, `.artefacts/inspect/gpui-live-edit/`, and `.artefacts/inspect/tower-2060dec8/`. |
+| Named desktop text, bounds, and image | `window::gpui` | Both scenarios pass on macOS, Linux X11, Linux Wayland, and Windows. The observer keeps the same window while the greeting changes. The Linux and Windows checks use GPUI 0.3.0. | `.artefacts/inspect/live-native-final-direct.log`, `.artefacts/inspect/gpui-live-edit/`, and `.artefacts/inspect/tower-gpui030/`. |
 | Named Android text, bounds, and image | `window::android` | The Android emulator keeps the selected window and bounds when its greeting changes. The image covers the full display. The Rust tests read the device reports. The packaged Gradle observer repeats the same measurements. | `.artefacts/inspect/android-packaged-rust-report.log`, `.artefacts/android-inspection/kotlin/`, Kotlin commit `b4fbee2515`, and Rust decoder commit `39bd82ec3`. |
 | Named iOS text, bounds, and image | iPhone 17e XCTest and `window::ios` | Both Rust cases and the live XCTest pass. The shared greeting changes in `FrameHost:0`. Both images cover the selected 1170 by 2532 pixel window. | `.artefacts/ios-inspection/`, `.artefacts/inspect/live-ios-rust-direct.log`, and Swift commit `80c96e5f`. |
 
@@ -23,23 +23,44 @@ The local protocol-only refactor also passes all 21 cases. Its module layout rem
 
 ## Dark Tower inspection build
 
-The Linux and Windows checks use source commit `2060dec803c74d7cfe7fe63403a313fcbe56f6f7` from pull request 1910.
-The locked build uses `gpui-pre` and its platform packages at version 0.3.16.
-The registry archives match the Cargo lock checksums. The archives supply no source revision metadata.
-The Cargo lock Secure Hash Algorithm (SHA-256) digest is `a030c3b0b50c1b74fe529403e6478d187a12d2d472f6495462d5a2b68b854eec`.
+The Linux and Windows checks use the `fix/inspection-gpui-030` branch from `origin/master`.
+The code under test is revision `7cedf5b7c`. This record is the next commit on the same branch.
+The workspace uses upstream `gpui`, `gpui_platform`, and `gpui_platform_apple` at version 0.3.0.
+The registry archives match the Cargo lock checksums.
+The `gpui_platform_apple` patch uses the repository revision `cac0bd4c02e8dc63d4eb6e603de6c25938a167f5`.
+The Linux and Windows builds do not compile that Apple-only package.
+The Cargo lock Secure Hash Algorithm (SHA-256) digest is `1d39a577f23612eace27c1b27350d480c9a77b888df4587b36d916796e4f26ea`.
 
 Build both Hello binaries and the `inspection_spec` target with `desktop-test,hello-server,window-inspection-tests`.
+
+```bash
+cargo build -p foundation_ui_native --features desktop-test,hello-server,window-inspection-tests --bin foundation-desktop-hello --bin hello-demo-server
+cargo test -p foundation_ui_native --features desktop-test,hello-server,window-inspection-tests --test inspection_spec --no-run
+```
+
 Set `FOUNDATION_INSPECT_GPUI_APP` and `FOUNDATION_INSPECT_HELLO_SERVER` to those binaries.
 Run the linked test target with the filter `window::gpui::` in each display session.
+Use one test thread so the two cases do not open windows at the same time.
+
+```bash
+FOUNDATION_INSPECT_GPUI_APP=$PWD/target/debug/foundation-desktop-hello \
+FOUNDATION_INSPECT_HELLO_SERVER=$PWD/target/debug/hello-demo-server \
+bash ci/run-desktop-linux.sh x11 cargo test -p foundation_ui_native --features desktop-test,hello-server,window-inspection-tests --test inspection_spec -- window::gpui:: --nocapture --test-threads=1
+```
+
+The Wayland command uses `wayland` in place of `x11`.
+The Windows build uses the `uat` profile, the `+nightly-2026-09-20` toolchain, and the `--locked` option.
+The Windows run uses the interactive console session.
 
 | Display session | Result | Selected window capture size |
 | --- | --- | --- |
-| X11 with Openbox | Two cases pass. | 570 by 600 pixels |
-| Wayland with Sway | Two cases pass. | 1278 by 958 pixels |
-| Windows interactive console | Two cases pass. | 586 by 639 pixels |
+| X11 with Openbox | Two cases pass, zero fail, and four filter out. | 570 by 600 pixels |
+| Wayland with Sway | Two cases pass, zero fail, and four filter out. | 1278 by 958 pixels |
+| Windows interactive console | Two cases pass, zero fail, and four filter out. | 586 by 639 pixels |
 
 Each session retains two before and after capture pairs. The images in each pair have the same dimensions.
-The run logs and image hashes are in `.artefacts/inspect/tower-2060dec8/`.
+The Linux observer waits for the first painted frame before it accepts a capture.
+The run logs, image sizes, and image hashes are in `.artefacts/inspect/tower-gpui030/`.
 
 ## Recorded inputs
 
