@@ -52,7 +52,7 @@ async fn state(dir: &Path) -> MtlsConfig {
     MtlsConfig::from_state_dir_with(
         dir,
         &SigningKeyConfig::in_state_dir(dir).without_env_var(),
-        foundation_context::test_ctx(),
+        test_ctx(),
     )
     .await
     .expect("state dir")
@@ -60,7 +60,7 @@ async fn state(dir: &Path) -> MtlsConfig {
 
 fn serve(config: MtlsConfig) -> RunningServer {
     AgentRpcServer::builder()
-        .with_ctx(foundation_context::test_ctx())
+        .with_ctx(test_ctx())
         .with_model(mock_model())
         .with_mtls(config)
         .build()
@@ -348,7 +348,7 @@ async fn losing_the_signing_key_invalidates_outstanding_secrets_only() {
 #[valtron_test(threads = 4)]
 async fn the_server_must_choose_its_auth() {
     let err = AgentRpcServer::builder()
-        .with_ctx(foundation_context::test_ctx())
+        .with_ctx(test_ctx())
         .with_model(mock_model())
         .build()
         .expect_err("no auth chosen");
@@ -356,7 +356,7 @@ async fn the_server_must_choose_its_auth() {
 
     let dir = tempfile::tempdir().expect("tempdir");
     let err = AgentRpcServer::builder()
-        .with_ctx(foundation_context::test_ctx())
+        .with_ctx(test_ctx())
         .with_model(mock_model())
         .with_mtls(state(dir.path()).await)
         .insecure_plaintext()
@@ -391,7 +391,7 @@ async fn the_server_must_choose_its_auth() {
         test_ctx(),
     );
     AgentRpcServer::builder()
-        .with_ctx(foundation_context::test_ctx())
+        .with_ctx(test_ctx())
         .with_model(mock_model())
         .with_mtls(config)
         .build()

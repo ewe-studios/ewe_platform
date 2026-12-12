@@ -61,12 +61,12 @@ fn the_bootstrap_secret_is_never_logged() {
         let config = MtlsConfig::from_state_dir_with(
             &state,
             &SigningKeyConfig::in_state_dir(&state).without_env_var(),
-            foundation_context::test_ctx(),
+            test_ctx(),
         )
         .await
         .expect("state");
         let server = AgentRpcServer::builder()
-            .with_ctx(foundation_context::test_ctx())
+            .with_ctx(test_ctx())
             .with_model(ModelHandle::from_router(
                 "mock",
                 ModelKind::Api,

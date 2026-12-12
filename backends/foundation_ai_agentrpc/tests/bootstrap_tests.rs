@@ -105,12 +105,12 @@ async fn a_client_connects_from_the_payload_alone() {
     let config = MtlsConfig::from_state_dir_with(
         dir.path(),
         &SigningKeyConfig::in_state_dir(dir.path()).without_env_var(),
-        foundation_context::test_ctx(),
+        test_ctx(),
     )
     .await
     .expect("state");
     let server = AgentRpcServer::builder()
-        .with_ctx(foundation_context::test_ctx())
+        .with_ctx(test_ctx())
         .with_model(ModelHandle::from_router(
             "mock",
             ModelKind::Api,
