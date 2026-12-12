@@ -282,23 +282,12 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             bc binutils bison cpio e2fsprogs flex gcc libelf-dev libssl-dev make uidmap xz-utils
           if [[ "$EWE_SANDBOX_LINKED_FIRECRACKER" == 1 || "$EWE_SANDBOX_FULL_LINUX_PACKAGE" == 1 ]]; then
-            sudo apt-get install -y --no-install-recommends libseccomp-dev lld musl-tools
+            sudo apt-get install -y --no-install-recommends libseccomp-dev lld
             # GCC can require a linker name with its target prefix.
             linkers=$(mktemp -d "$RUNNER_TEMP/sandbox-linkers.XXXXXXXX")
             target_linker="$(gcc -dumpmachine)-ld.lld"
             ln -s "$(command -v ld.lld)" "$linkers/$target_linker"
             printf '%s\n' "$linkers" >> "$GITHUB_PATH"
-          fi
-          if [[ "$EWE_SANDBOX_FULL_LINUX_PACKAGE" == 1 ]]; then
-            sudo apt-get install -y --no-install-recommends linux-libc-dev
-            # Give musl the Linux kernel headers without the glibc headers.
-            headers=$(mktemp -d "$RUNNER_TEMP/sandbox-linux-headers.XXXXXXXX")
-            arch=$(uname -m)
-            triple=$(gcc -dumpmachine)
-            test -f "/usr/include/$triple/asm/types.h"
-            ln -s /usr/include/linux /usr/include/asm-generic "$headers/"
-            ln -s "/usr/include/$triple/asm" "$headers/asm"
-            printf 'CFLAGS_%s_unknown_linux_musl=-isystem%s\n' "$arch" "$headers" >> "$GITHUB_ENV"
           fi
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           unshare --map-auto --map-root-user true
@@ -410,7 +399,9 @@ jobs:
             test "$?" -eq 2
           fi
           cp scripts/sandbox/install-release.sh dist/
-          cp scripts/sandbox/release-key.pub dist/
+          trust_key=scripts/sandbox/release-key.pub
+          cmp "$trust_key" backends/foundation_sandbox/src/native/install/release-key.pub
+          cp "$trust_key" dist/release-key.pub
           cd dist
           sha256sum install-release.sh > install-release.sh.sha256
           sha256sum release-key.pub > release-key.pub.sha256
@@ -607,8 +598,7 @@ jobs:
           if [[ "$SANDBOX_LINKED_PREVIEW" == true ]]; then
             (cd dist && sha256sum -c "$package.tar.gz.sha256")
             tar -xzf "$archive" -C "$proof"
-            operator="$proof/$package/ewe_sandbox"
-            cp "$proof/$package/agent_sandbox" "$operator"
+            operator="$proof/$package/bin/ewe_sandbox"
             export EWE_SANDBOX_ALLOW_UNJAILED=1
             launch=(--unjailed)
           else

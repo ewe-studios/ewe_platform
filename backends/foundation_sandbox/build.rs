@@ -51,7 +51,7 @@ fn configure_static_libkrun() {
     };
     assert!(
         cfg!(feature = "libkrun-runner"),
-        "static libkrun needs the runner feature"
+        "static libkrun needs the operator's libkrun process mode"
     );
     let directory = std::path::PathBuf::from(directory);
     let library = directory.join("libkrun.a");
