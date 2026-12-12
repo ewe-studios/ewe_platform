@@ -313,7 +313,7 @@ Trace transfer and unpack operations. Repeat the original import and both contro
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#1498](https://github.com/ewe-studios/ewe_platform/issues/1498) | medium | Queued | foundation_sandbox: the serve and slave tests fail intermittently under the parallel CI test step |
+| [#1498](https://github.com/ewe-studios/ewe_platform/issues/1498) | medium | Draft named parallel cases passed | foundation_sandbox: the serve and slave tests fail intermittently under the parallel CI test step |
 | [#1137](https://github.com/ewe-studios/ewe_platform/issues/1137) | low | Queued | sandbox slave tests fail under emulation on a fixed 5 s call deadline |
 | [#945](https://github.com/ewe-studios/ewe_platform/issues/945) | low | Queued | foundation_sandbox: DockerHandle::container() reports stale creation time and state |
 | [#944](https://github.com/ewe-studios/ewe_platform/issues/944) | low | Queued | foundation_sandbox: DockerContainerOps::exec reports pid 0 and refuses signal |
@@ -323,4 +323,4 @@ Trace transfer and unpack operations. Repeat the original import and both contro
 | [#891](https://github.com/ewe-studios/ewe_platform/issues/891) | low | Queued | foundation_sandbox: ContainerControlService::exec rebuilds the Command and discards exec_id |
 | [#884](https://github.com/ewe-studios/ewe_platform/issues/884) | low | Existing fix verified | foundation_sandbox: the Unix socket bind deletes the socket file on any connect error |
 | [#872](https://github.com/ewe-studios/ewe_platform/issues/872) | medium | Fix verified | foundation_sandbox: SandboxSpec::validate does not enforce Capabilities::max_vcpus |
-| [#867](https://github.com/ewe-studios/ewe_platform/issues/867) | medium | Queued | The Linux test run with --test-threads=1 hangs at the first slave test |
+| [#867](https://github.com/ewe-studios/ewe_platform/issues/867) | medium | Draft serial slave checks passed | The Linux test run with --test-threads=1 hangs at the first slave test |
