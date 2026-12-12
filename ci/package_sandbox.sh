@@ -134,11 +134,15 @@ if [[ "$private_krun" == 1 ]]; then
     operator_build_env=("FOUNDATION_SANDBOX_STATIC_LIBKRUN_DIR=$stage/libkrun"
         CARGO_PROFILE_UAT_LTO=false CARGO_PROFILE_RELEASE_LTO=false)
 fi
+if [[ "$target" == *-linux-gnu ]]; then
+    # The jail starts the operator after changing root. Keep the GNU C library
+    # static, with dynamic loading available for the dependency-free firmware.
+    operator_build_env+=("RUSTFLAGS=${RUSTFLAGS:+$RUSTFLAGS }-C target-feature=+crt-static")
+fi
 
 build_operator() {
     if [[ "$linked_firecracker" == 1 ]]; then
         local product=infrastructure/sandbox_firecracker_host
-        # The GNU system loader opens the separately verified firmware.
         "${cargo[@]}" run --locked --profile uat -p foundation_ci -- sandbox-prepare-firecracker
         env "${operator_build_env[@]}" "${cargo[@]}" build --locked --release --target "$target" \
             --manifest-path "$product/Cargo.toml"
@@ -223,21 +227,15 @@ import sys
 
 arch, operator, firmware = sys.argv[1:]
 machine = {"x86_64": "Advanced Micro Devices X86-64", "aarch64": "AArch64"}[arch]
-loader = {"x86_64": "ld-linux-x86-64.so.2", "aarch64": "ld-linux-aarch64.so.1"}[arch]
-allowed = {"libc.so.6", "libgcc_s.so.1", "libdl.so.2", "libm.so.6", "libpthread.so.0", loader}
 for file in (operator, firmware):
-    elf = subprocess.check_output(["readelf", "-WhldV", file], text=True)
+    elf = subprocess.check_output(["readelf", "-Whld", file], text=True)
     if not re.search(rf"Machine:\s+{machine}\s*$", elf, re.MULTILINE):
         raise SystemExit(f"Wrong architecture for {file}")
-    if file == operator and not re.search(rf"interpreter: /[^]]*/{re.escape(loader)}\]", elf):
-        raise SystemExit(f"Wrong GNU interpreter for {file}")
-    needed = set(re.findall(r"NEEDED.*\[([^]]+)\]", elf))
-    if needed - allowed:
-        raise SystemExit(f"Unbundled libraries for {file}: {needed - allowed}")
-    for version in re.findall(r"Name: GLIBC_([0-9]+(?:[.][0-9]+)+)", elf):
-        if tuple(map(int, version.split("."))) > (2, 39):
-            raise SystemExit(f"{file} needs GNU C library {version}, above the Ubuntu 24.04 baseline")
-    print(f"Verified system-only Linux runtime dependencies for {file}: {', '.join(sorted(needed))}")
+    if re.search(r"\(NEEDED\)|^\s*INTERP\s", elf, re.MULTILINE):
+        raise SystemExit(f"Unexpected dynamic dependency for {file}")
+    if file == firmware and not re.search(r"\(SONAME\).*\[libkrunfw\.so\.5\]", elf):
+        raise SystemExit(f"Wrong firmware shared object name for {file}")
+    print(f"Verified Linux architecture and no dynamic dependencies for {file}")
 ELF
 fi
 if "$binary" --help > "$stage/operator-help.log" 2>&1; then
