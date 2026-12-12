@@ -5,6 +5,7 @@
 | ID | Topic | Unit | Date |
 | --- | --- | --- | --- |
 | 47 | Use one Xcode configuration for the test and its captures | Story 02 | 2026-12-12 |
+| 46 | Reuse desktop form controls and observations | Story 02 | 2026-12-12 |
 | 45 | Give each greeting fixture its own name | Story 02 | 2026-12-12 |
 | 44 | Register desktop checks without mobile report files | Stories 01 and 02 | 2026-12-12 |
 | 43 | Cargo selects the greeting hosts by feature | Story 02 | 2026-12-12 |
@@ -677,3 +678,19 @@ The alias uses lowercase letters, digits, and hyphens that the macOS key map sup
 The test and attachment export started Xcode tools through separate paths.
 The simulator runner now configures both commands and exports captures after the test succeeds.
 [Pull request 2086 review](https://github.com/ewe-studios/ewe_platform/pull/2086#discussion_r4897832430)
+
+## 46. Reuse desktop form controls and observations
+
+The desktop driver builds an action service and supplies a command for its address.
+Move that launch sequence into the desktop test library.
+The form handle presses the named button or types into the named field.
+It sends each input once and checks the resulting text in the same window.
+The handle creates the capture directory and attempts a diagnostic capture after an observation failure.
+The browser form handle already scopes the controls to the supplied selector.
+The browser page uses the supplied clock and timer to wait for the caller's observation.
+
+The first Windows run drops both hyphens from the name.
+The observer sends the hyphens as Unicode key packets. The field does not receive those packets.
+Use the selected window's active layout to find the correct key and modifiers.
+The Greeting tests keep their generated aliases and exact field assertions.
+[Issue 2109](https://github.com/ewe-studios/ewe_platform/issues/2109) · [Windows key translation](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-vkkeyscanexw)

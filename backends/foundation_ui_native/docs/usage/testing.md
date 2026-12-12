@@ -149,6 +149,15 @@ Pass a process command to `launch`. The fixture launcher delegates to `foundatio
 Await `observe` with a window request. Select elements by their accessibility identifiers and roles.
 The result returns the native window identifier, measured text, and bounds when the host supplies them.
 
+Use `DesktopApplication::launch_with_actions` to start a local action service before the desktop process.
+Supply the action registry and a command builder that receives the service address.
+Keep the returned service alive until the application exits.
+
+Use `DesktopForm` for a server-backed form with a named text field and button.
+Await `open`, `press`, or `enter` to measure the same window before and after input.
+`enter` clicks the field, types the value once, and waits for the exact text.
+Set `DesktopFormOptions::captures` to retain successful captures and a capture after a failure.
+
 Use `WindowInspector` directly when a test needs the smaller capability methods.
 It finds or selects a window, reads named text, measures bounds, captures a PNG, samples a pixel, and presses or types input.
 The arguments are element selectors, timeouts, capture paths, and values.

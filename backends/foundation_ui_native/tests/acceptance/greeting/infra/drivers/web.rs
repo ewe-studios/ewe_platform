@@ -3,7 +3,7 @@
 use std::{path::Path, time::Duration};
 
 use foundation_browser::web::{self, Runtime};
-use foundation_browser::{BrowserDriver, BrowserError, LaunchConfig, Page};
+use foundation_browser::{BrowserDriver, Page};
 use foundation_context::Ctx;
 use foundation_ui_native::test_infrastructure::ServerStub;
 
@@ -31,14 +31,11 @@ impl Default for BrowserGreetingDriver {
 
 impl PrepareGreeting for BrowserGreetingDriver {
     async fn prepare(&mut self) -> Result<(), PreparationError> {
-        let browser = blocking::unblock(try_launch_browser).await?;
+        let ctx = foundation_core::env::host();
+        let browser = blocking::unblock(move || web::launch(ctx)).await?;
         self.browser = Some(browser);
         Ok(())
     }
-}
-
-fn try_launch_browser() -> Result<BrowserDriver<'static>, BrowserError> {
-    BrowserDriver::launch(LaunchConfig::default().ctx(foundation_core::env::host()))
 }
 
 enum Command {
@@ -87,9 +84,6 @@ impl GreetingProtocol for BrowserGreetingDriver {
         let worker = std::thread::spawn(move || {
             let page = browser.new_page().expect("open the greeting tab");
             let captures = std::env::var_os("EWE_GREETING_CAPTURES").map(std::path::PathBuf::from);
-            if let Some(directory) = &captures {
-                std::fs::create_dir_all(directory).expect("create the greeting capture directory");
-            }
             let captures = captures.as_deref();
             page.goto(&format!("{endpoint}/"))
                 .expect("open the greeting page");

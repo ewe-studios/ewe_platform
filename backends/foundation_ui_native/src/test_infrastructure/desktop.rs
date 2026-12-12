@@ -2,6 +2,16 @@
 
 use std::process::{Command, ExitStatus};
 
+use foundation_context::Ctx;
+use foundation_ui_runtime::{action::ActionRegistry, view::ViewIds};
+
+use super::ServerStub;
+
+mod form;
+pub use form::{DesktopForm, DesktopFormOptions, FormObservation};
+
+type Error = Box<dyn std::error::Error + Send + Sync>;
+
 pub use foundation_gpui::inspection::{
     BorderSample, DesktopError, ElementBounds, ElementObservation, ElementRole, ElementSelector,
     PixelSample, TextChange, WindowCapture, WindowInspector, WindowObservation, WindowRequest,
@@ -25,6 +35,24 @@ impl DesktopApplication {
         Ok(Self {
             inspector: WindowInspector::launch(command).await?,
         })
+    }
+
+    /// Serve the actions on a loopback address and launch the command for that address.
+    /// Keep the returned server alive for the application session.
+    ///
+    /// # Errors
+    /// The fixture server, action registration, or desktop launch failed.
+    pub async fn launch_with_actions(
+        ctx: &Ctx,
+        actions: ActionRegistry,
+        command: impl FnOnce(&str) -> Command,
+    ) -> Result<(Self, ServerStub), Error> {
+        ctx.store(ViewIds::range(1, u32::MAX));
+        let ctx = ctx.clone();
+        let server = blocking::unblock(move || ServerStub::start(ctx, None)).await?;
+        server.register_actions(actions)?;
+        let application = Self::launch(command(server.endpoint())).await?;
+        Ok((application, server))
     }
 
     /// Return the owned process identifier.

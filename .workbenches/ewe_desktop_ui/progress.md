@@ -34,6 +34,19 @@ The harness lists all 16 cases in the full build and four cases in the desktop b
 The captures and logs are in `.artefacts/hello/extraction/alias-captures/` and `.artefacts/hello/extraction/alias-*.log`.
 [Issue 2107](https://github.com/ewe-studios/ewe_platform/issues/2107)
 
+### Desktop form helpers
+
+The desktop Greeting driver uses the shared form handle for input, measurements, and captures.
+The handle keeps the observed native window for later actions.
+The browser driver uses the shared launcher and capture method.
+All four cases pass on X11, Wayland, the Windows console, and headless Chromium.
+The Windows rerun preserves both hyphens in the generated name.
+All 63 native integration cases pass.
+The full Greeting harness lists 16 cases. The desktop-only harness lists four cases.
+The checks use logs and captures under `.artefacts/hello/extraction/desktop-review-*`.
+[Desktop review](https://github.com/ewe-studios/ewe_platform/pull/2086#discussion_r4897825858)
+[Windows input issue](https://github.com/ewe-studios/ewe_platform/issues/2109)
+
 ## Hello and greeting test refactoring
 
 The Hello suite uses one Cargo test target, `hello_spec`. Its four host files use standard Rust module declarations.
