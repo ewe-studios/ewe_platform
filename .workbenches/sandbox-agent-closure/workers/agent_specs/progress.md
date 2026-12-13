@@ -1,6 +1,6 @@
 # agent_specs progress
 
-13 December 2026 · 84 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+13 December 2026 · 86 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
 Use `fix-personal-grants`. Integrate the current receipts through pull request 2177.
 The tables use original issue titles from GitHub.
@@ -17,7 +17,10 @@ A separate Apple Silicon check made both release services unavailable.
 Install repaired the firmware, reused verified guest archives, and booted Alpine.
 The branch contains the signed downloader and self-execution changes at `978046a77` and `6cbd2e4ec`.
 
-The first enrollment and catalog batch passes. Check remaining model, authentication, and Worker issues by crate.
+Check the current pull request 2177 jobs before repeating previous checks.
+After merge, verify master before closing #802, #1005, #2174, #2175, #2183, and #2193.
+On Dark Tower, verify the pinned generator preserves the typed DNS patch and import order for #1702 and #1802.
+Use the approved [Cloudflare capability checks](../../tasks/05-cloudflare/task.md#capability-checks) and [cloud key lifecycle](../../tasks/06-release-and-safety/task.md) for independent work.
 
 ## December 13 hosted demo check
 
@@ -28,7 +31,8 @@ The temporary Worker version was `58cfac7b-98e8-442f-8f4e-2d6fb35a6814`.
 
 The temporary Worker and its run-owned container app had to be deleted after the smoke.
 Provider readback confirms both deletions. The public probe returns status 404 and error 1042.
-The older app remains pending owner direction.
+The later Task 05 cleanup removes all four remaining container applications. Provider readback confirms an empty inventory.
+[Cleanup receipt](../../tasks/05-cloudflare/task.md#cleanup-receipt)
 See [the sandbox demo guide](../../../../examples/cf-sandbox-demo/README.md).
 
 ## Master issue review
@@ -57,19 +61,14 @@ The paired winner proof stays open under #1873.
 GitHub closed #1656 and #1573 after checking the feature gates and regression receipts.
 The focused Apple Silicon harness passes without the reported warnings. The equivalent helper gate passed Linux strict lint.
 
-GitHub reports 28 open issues and 56 closed issues across these 84 assignments.
+GitHub reports 30 open issues and 56 closed issues across these 86 assignments.
 Pull request 2177 contains the verified migration and key enrollment changes for #1005 and #802.
 Both issues stay open until master contains those changes.
 
-Issue #191 needs approval for the public context boundary before a change to shell tool execution.
+The owner approves the #191 timeout outcome in Task 04. The public context boundary and compatibility design still need a decision.
 The existing task runner can stop a process tree. The shell tool needs its injected timer and task context.
 Issue #931 still needs a typed model secret field and an agreed migration for existing configuration.
 The current structured string already maps to a Secrets Store binding.
-
-| Issue | Severity | State | Source title |
-| --- | --- | --- | --- |
-| [#2174](https://github.com/ewe-studios/ewe_platform/issues/2174) | low | Regression verified on Apple Silicon | The runtime ownership guard scans the prepared Firecracker submodule |
-| [#2183](https://github.com/ewe-studios/ewe_platform/issues/2183) | low | Guard verified on Apple Silicon | Clock parameter guard retains a stale environment example entry |
 
 The old guard reports 25 violations after it reads the pinned Firecracker submodule.
 The updated guard passes with 17 allowlisted reads and zero violations in that prepared checkout.
@@ -108,12 +107,12 @@ It ran the native configuration, access secret, and model catalog test targets.
 | Scope | Evidence | Next action |
 | --- | --- | --- |
 | [#2100](https://github.com/ewe-studios/ewe_platform/issues/2100) | Both Git trees contain one specification 83 learnings file. Commit `c54d97aaa` removes the case duplicate on master. | Review the issue for closure. |
-| [#802](https://github.com/ewe-studios/ewe_platform/issues/802) | Seven legacy certificate tests and eleven current enrollment and host tests pass. The operator guide directs client-key refresh to the current native service. | Integrate the compatibility guide. |
+| [#802](https://github.com/ewe-studios/ewe_platform/issues/802) | Seven legacy certificate tests and eleven current enrollment and host tests pass. The operator guide directs client-key refresh to the current native service. | The guide is in pull request 2177. Verify master after merge. |
 | [#682](https://github.com/ewe-studios/ewe_platform/issues/682) | The current native host records authenticated certificate calls. Its 60-second interval test preserves the first value at 59 seconds and updates it at 60 seconds. | Closed after master verification. |
 | [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | The public key type exposes `list_from_json`. The existing RSA key-list regression passed on Apple Silicon. | Review the issue for closure. |
 | [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | The exact master Worker at `11ac769c1` keeps its D1 client registration and credential revocation after a Miniflare restart. Master already documents the thin and durable modes. | Closed after master verification. |
 | [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004) | The Apple Silicon Miniflare check resets the exact signed fixture owner when both owners hold the same instance name. Both instances survive their resets and are removed independently. | Pull request 2172 merged the verified fix. GitHub closed the issue. |
-| [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | The candidate migrates the composite and scoped layouts in one D1 batch. The restart test verifies owner records, old object addresses and scoped recreation. | Integrate the versioned index change. |
+| [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | The candidate migrates the composite and scoped layouts in one D1 batch. The restart test verifies owner records, old object addresses and scoped recreation. | The combined check passes in pull request 2177. Verify master after merge. |
 | [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | The deployed Worker used the real Workers AI binding over both client protocols. The receipt records the Worker version, module digest, terminal events, and cleanup. | Closed on master and hosted evidence. |
 | [#1271](https://github.com/ewe-studios/ewe_platform/issues/1271) | The Linux container ran the pinned local language model. A later Cloudflare deployment returned 19 model text events and one completion. | Closed on master and hosted evidence. |
 
@@ -130,7 +129,6 @@ The Apple Silicon run passes five native configuration checks and one connection
 | [#1684](https://github.com/ewe-studios/ewe_platform/issues/1684) | On Apple Silicon, two reconnect tests passed ten runs with default threads and one serial run. All 108 event-source tests passed together. | Closed with the bounded fixture commit, the prior Linux receipt, and the macOS runs. |
 | [#1671](https://github.com/ewe-studios/ewe_platform/issues/1671), [#1906](https://github.com/ewe-studios/ewe_platform/issues/1906) | Strict lint passed in the minimal profile. It rejected a 23,144-byte future in the personal Worker proof in the default profile. The default profile passed after boxing that future. | The exact master package passes default, GGUF and no-default all-target Clippy on Apple Silicon. The GGUF run uses the pinned llama.cpp sources and the installed compiler cache executable. Both issues are closed. |
 | [#1643](https://github.com/ewe-studios/ewe_platform/issues/1643) | The original operator returned status 2 for top-level help. The new operator accepts both help flags. All five native configuration tests passed on Apple Silicon. | Verify the remote fix and review the issue for closure. |
-| [#2155](https://github.com/ewe-studios/ewe_platform/issues/2155) | medium | Closed on master | Refresh the AgentRPC WebAssembly integration lockfile |
 | [#1652](https://github.com/ewe-studios/ewe_platform/issues/1652) | The dependency graph now excludes the Quick Response (QR) code crate from the deployment profile. The native host graph still includes it. Both Apple Silicon build profiles passed. | Verify the remote dependency change. |
 | [#1007](https://github.com/ewe-studios/ewe_platform/issues/1007) | The standalone WebAssembly consumer compiles both dependencies without the reported warnings. Its locked offline all-target Clippy check passes. | Closed on master evidence. |
 | [#1843](https://github.com/ewe-studios/ewe_platform/issues/1843) | Standalone strict WebAssembly (Wasm) Clippy reproduced two thread-local initializer errors. It passed after both initializers became constant. | Verify the remote example fix. |
@@ -158,16 +156,14 @@ The Apple Silicon run passes five native configuration checks and one connection
 | --- | --- | --- |
 | [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | Apple Silicon passes the unary cancellation regression for GET and POST. It checks the unopened transport and the closed response pipe. The deadline and server cancellation suites also pass. | Closed on master. |
 | [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | The release graph orders the shared types before the deployment and gRPC crates. The registry holds the shared types at 0.0.1 and the old gRPC crate at 0.0.1. | Closed for the graph repair. Registry publication is a separate release step. |
-| [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) | The live key service task still uses AWS and Google Cloud command-line clients for resource management. | The live workflow already uses typed test deployments. Choose one owner for provisioning in the manual command. See [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133). |
-| [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133) | medium | Needs owner decision | Manual live KMS task provisions keys before selecting disabled tests |
-| [#2136](https://github.com/ewe-studios/ewe_platform/issues/2136) | medium | Closed on master | Keep the runtime release fixture key at the test boundary |
+| [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) | The live key service task still uses AWS and Google Cloud command-line clients for resource management. | The live workflow already uses typed test deployments. Use the approved Task 06 lifecycle. Select tests before provisioning and check one cleanup per resource. See [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133). |
 | [#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) | Both backends can take supplied credentials. Both still look up credentials in the process environment as a fallback. | Trace all callers before moving fallback resolution to the host. |
 | [#1485](https://github.com/ewe-studios/ewe_platform/issues/1485) | The current planner includes deployment, the Google Cloud key service, and its types crate in all three operating system matrices. | Review closure. A package can inherit the default test settings. |
 | [#1487](https://github.com/ewe-studios/ewe_platform/issues/1487) | On Apple Silicon, the second default localgcp process exited at port 4443. With unused ports assigned by the operating system, the provider started two instances, provisioned their keys, and removed them independently. | Verify the topic on the consolidated branch. |
 | [#1122](https://github.com/ewe-studios/ewe_platform/issues/1122) | The Google Cloud gRPC key service backend constructs a cleartext HTTP/2 transport and an `http://` procedure URL. | Verify secure transport against a local certificate fixture before asking for a live run. |
-| [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117) | The emulator test proves wrong-key refusal at the envelope authentication layer. That fixture does not prove the emulator rejects the decrypt request. | The latest stable localgcp is 0.6.0. Its handlers pass only plaintext or ciphertext to the store. Upstream must fix this before a new version can prove rejection. |
+| [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117) | The emulator test proves wrong-key refusal at the envelope authentication layer. That fixture does not prove the emulator rejects the decrypt request. | The December 13 check uses localgcp 0.6.0. Track the upstream defect and retain the envelope regression as Task 06 approves. |
 | [#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) | The live task still sends the Google Cloud teardown version-list command once. | Defer legacy retry until the manual command has one provisioning owner. Enabling its missing test features can create duplicate keys. See [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133). |
-| [#1110](https://github.com/ewe-studios/ewe_platform/issues/1110) | On Apple Silicon, Docker selects OrbStack. Its socket is absent and both the Docker command and socket ping fail. | Repeat with a running OrbStack daemon and a Docker-enabled operator. |
+| [#1110](https://github.com/ewe-studios/ewe_platform/issues/1110) | On Apple Silicon, Docker selects OrbStack. Its socket is absent and both the Docker command and socket ping fail. | Keep the historical issue open. Use Kiri for new Mac container checks. |
 
 ### December 12. Cloudflare deployment and generated APIs
 
@@ -176,7 +172,7 @@ The Apple Silicon run passes five native configuration checks and one connection
 | [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | A local socket fixture reproduced an early Create. The corrected runner waits for List and issues Create once. A hung List ends within ten seconds. | Repeat on the physical guest workflow when its build bundle is available. |
 | [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | Local Workerd reproduced a hang on an error stream whose first chunk exceeded its configured limit. The fixed demo returns the 32-byte prefix, decodes a small JSON reply, and rejects an oversized success. | Review closure after integration. |
 | [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | The local Docker fixture reproduced the general push error. The corrected publisher reports a retryable layer commit timeout and excludes the fixture credentials. All seven preset-engine tests passed. | Review closure with the tested adapter change. |
-| [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | The owner deliberately deleted the original Worker. The probe returned status 404 and error 1042 after deletion. GitHub workflows contain no scheduled check. | Monitoring needs an owner decision for a future persistent Worker. |
+| [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | The owner deliberately deleted the original Worker. The probe returned status 404 and error 1042 after deletion. GitHub workflows contain no scheduled check. | The owner retires the persistent demo. Task 05 requires a health probe during temporary demonstrations. |
 | [#961](https://github.com/ewe-studios/ewe_platform/issues/961) | The job allows 90 minutes and uses a Cargo cache. Hosted Linux job 150512265136 passed in 24 minutes and 41 seconds. | Review closure against a passing hosted run. |
 | [#960](https://github.com/ewe-studios/ewe_platform/issues/960), [#959](https://github.com/ewe-studios/ewe_platform/issues/959) | The product test reads `/proc/1/cmdline` directly and the exact test target compiles. The donor proof and Spec 77 both inspect the saved image layer. | Verify the process assertion in the hosted product fixture. |
 | [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | The private port client documents the four unsupported methods. Its only consumer calls open_exchange. Four transport tests passed on Apple Silicon. | Closed. The documented private client has one consumer. |
@@ -214,7 +210,7 @@ The OpenRouter secret is set privately. This run does not exercise an OpenRouter
 
 The Worker and run-owned application are deleted. Independent readback returns HTTP 404 for both.
 The public probe returns HTTP 404 and error 1042 after teardown, as expected.
-The pre-existing container application remains in the account. The owner did not include it in this run's cleanup.
+At the end of this run, the pre-existing application remains. The later Task 05 cleanup deletes it and verifies absence.
 The owner does not require the persistent monitoring proposal for the retired demo.
 [Worker build issue](https://github.com/ewe-studios/ewe_platform/issues/2125)
 
@@ -233,7 +229,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | The shell tool returns on timeout while a detached thread still owns the process. The shared task runner already manages process trees on Unix and Windows. | Decide how the shell tool receives the process and timer bundle. The current tool execution API carries arguments only. The constructor and tool-dispatch changes need owner review. |
 | [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | The build script passes strict Clippy. The package inherits the strict default. The separate Windows build opt-out remains under #526. | Keep the Windows build receipt separate from this lint fix. |
 
-### Planned check for issue 1004
+### December 13. Verified reset check for issue 1004
 
 1. Read the existing scope key from a test reset request.
 2. Use both scope and name to find the record. Keep the unique-name path for the existing test client.
@@ -244,127 +240,129 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 
 ### Agent enrollment and access
 
-| Issue | Severity | State | Source title |
-| --- | --- | --- | --- |
-| [#905](https://github.com/ewe-studios/ewe_platform/issues/905) | medium | Closed on master | foundation_agent_rpc: the enroll CSR comes from OS entropy, so a DST run is not replayable |
-| [#906](https://github.com/ewe-studios/ewe_platform/issues/906) | medium | Closed on master | foundation_agent_rpc: accept_access_secrets has no test |
-| [#802](https://github.com/ewe-studios/ewe_platform/issues/802) | medium | Compatibility verified; guide pending integration | foundation_agent_rpc: the legacy certificate service refuses RefreshAccess |
-| [#682](https://github.com/ewe-studios/ewe_platform/issues/682) | low | Closed on master evidence | foundation_agent_rpc no longer records a client's last-seen time |
-| [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | medium | Closed on master | foundation_auth hides the key-list parser that a Worker needs for AGENT_RPC_SECRET_PUBLIC_KEYS |
-| [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | medium | Closed on master evidence | foundation_agent_rpc: the thin orchestrator keeps instances per isolate |
-| [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | low | Verified in pull request 2177 | foundation_agent_rpc: the D1 object_key index needs a migration note |
-| [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004) | low | Closed on master | foundation_agent_rpc: the test reset hook needs one owner |
-| [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | low | Verified in Miniflare | foundation_agent_rpc: the D1 object_key index needs a migration note |
+| Issue | Severity | GitHub | Work state | Source title |
+| --- | --- | --- | --- | --- |
+| [#905](https://github.com/ewe-studios/ewe_platform/issues/905) | medium | Closed | Closed on master | foundation_agent_rpc: the enroll CSR comes from OS entropy, so a DST run is not replayable |
+| [#906](https://github.com/ewe-studios/ewe_platform/issues/906) | medium | Closed | Closed on master | foundation_agent_rpc: accept_access_secrets has no test |
+| [#802](https://github.com/ewe-studios/ewe_platform/issues/802) | medium | Open | Compatibility guide and credential checks are in draft #2177. | foundation_agent_rpc: the legacy certificate service refuses RefreshAccess |
+| [#682](https://github.com/ewe-studios/ewe_platform/issues/682) | low | Closed | GitHub closed this issue. See the report for its disposition. | foundation_agent_rpc no longer records a client's last-seen time |
+| [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | medium | Closed | Closed on master | foundation_auth hides the key-list parser that a Worker needs for AGENT_RPC_SECRET_PUBLIC_KEYS |
+| [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | medium | Closed | GitHub closed this issue. See the report for its disposition. | foundation_agent_rpc: the thin orchestrator keeps instances per isolate |
+| [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | low | Open | Migration verified in #2177 on fresh, composite, and scoped databases. Existing object addresses remain. | foundation_agent_rpc: the D1 object_key index needs a migration note |
+| [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004) | low | Closed | Completed on master #2172. Combined registry migration and scoped reset pass in local Miniflare. | foundation_agent_rpc: the test reset hook needs one owner |
 
 ### Model catalog and inference
 
-| Issue | Severity | State | Source title |
-| --- | --- | --- | --- |
-| [#907](https://github.com/ewe-studios/ewe_platform/issues/907) | low | Closed on master | foundation_agent_rpc: LocalCatalog and BackgroundLoader have no test |
-| [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | medium | Closed on master and hosted evidence | agent-rpc: the remote catalog cannot serve Workers AI through the Worker AI binding |
-| [#1271](https://github.com/ewe-studios/ewe_platform/issues/1271) | medium | Closed on master and hosted evidence | cf-sandbox-demo: the third model path is a deterministic echo, not a model |
-| [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | medium | Typed model field still needs a plan | ApiModelConfig.api_key_secret is a String and cannot name a Secrets Store binding |
-| [#677](https://github.com/ewe-studios/ewe_platform/issues/677) | medium | Gap confirmed | foundation_ai: provider backends still mint IDs from the global scru128 generator |
-| [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | low | Gap confirmed | foundation_ai: BashTool timeout stops waiting but never kills the child process |
-| [#470](https://github.com/ewe-studios/ewe_platform/issues/470) | low | Gap confirmed | foundation_ai keeps two #[deprecated] builder shims |
-| [#626](https://github.com/ewe-studios/ewe_platform/issues/626) | medium | Closed on master | gemm-f16 inline assembly fails on macOS arm64: instruction requires fullfp16 |
-| [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | low | Closed on master | infrastructure_llama_bindings: build.rs produces 51 clippy warnings under -D warnings |
+| Issue | Severity | GitHub | Work state | Source title |
+| --- | --- | --- | --- | --- |
+| [#907](https://github.com/ewe-studios/ewe_platform/issues/907) | low | Closed | Closed on master | foundation_agent_rpc: LocalCatalog and BackgroundLoader have no test |
+| [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | medium | Closed | GitHub closed this issue. See the report for its disposition. | agent-rpc: the remote catalog cannot serve Workers AI through the Worker AI binding |
+| [#1271](https://github.com/ewe-studios/ewe_platform/issues/1271) | medium | Closed | GitHub closed this issue. See the report for its disposition. | cf-sandbox-demo: the third model path is a deterministic echo, not a model |
+| [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | medium | Open | Structured string references already use Cloudflare Secrets Store. The typed model configuration and old-config migration need an owner decision. | ApiModelConfig.api_key_secret is a String and cannot name a Secrets Store binding |
+| [#677](https://github.com/ewe-studios/ewe_platform/issues/677) | medium | Open | Gap confirmed | foundation_ai: provider backends still mint IDs from the global scru128 generator |
+| [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | low | Open | BashTool leaves a process tree alive after timeout. Reuse cross-platform termination after resolving where to inject task and timer effects. | foundation_ai: BashTool timeout stops waiting but never kills the child process |
+| [#470](https://github.com/ewe-studios/ewe_platform/issues/470) | low | Open | Gap confirmed | foundation_ai keeps two #[deprecated] builder shims |
+| [#626](https://github.com/ewe-studios/ewe_platform/issues/626) | medium | Closed | Closed on master | gemm-f16 inline assembly fails on macOS arm64: instruction requires fullfp16 |
+| [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | low | Closed | Closed on master | infrastructure_llama_bindings: build.rs produces 51 clippy warnings under -D warnings |
 
 ### Agent builds and tests
 
-| Issue | Severity | State | Source title |
-| --- | --- | --- | --- |
-| [#2100](https://github.com/ewe-studios/ewe_platform/issues/2100) | medium | Closed on master | Case-duplicate spec 83 learnings files break checkouts on macOS |
-| [#1906](https://github.com/ewe-studios/ewe_platform/issues/1906) | medium | Closed on master | Restore the strict AgentRPC package check |
-| [#1843](https://github.com/ewe-studios/ewe_platform/issues/1843) | low | Closed on master | Make cf-agent-loop pass standalone strict Wasm Clippy |
-| [#1684](https://github.com/ewe-studios/ewe_platform/issues/1684) | low | Closed on master evidence | macOS native SSE reconnect fixture can stall with default test threads |
-| [#1671](https://github.com/ewe-studios/ewe_platform/issues/1671) | medium | Closed on master | Agent RPC strict lint fails for default and minimal features |
-| [#1652](https://github.com/ewe-studios/ewe_platform/issues/1652) | low | Closed on master | Gate the agent RPC QR code dependency with its host feature |
-| [#1643](https://github.com/ewe-studios/ewe_platform/issues/1643) | low | Closed on master | ai_agentrpc exits with an error for top-level help |
-| [#1635](https://github.com/ewe-studios/ewe_platform/issues/1635) | low | Closed on master | Agent RPC API-only build warns about disabled local models |
-| [#1584](https://github.com/ewe-studios/ewe_platform/issues/1584) | low | Closed on master | Remote-only native agent build emits local model warnings |
-| [#1180](https://github.com/ewe-studios/ewe_platform/issues/1180) | medium | Closed on clean master evidence | Time-source guard rejects the documented agent shutdown clock |
-| [#1007](https://github.com/ewe-studios/ewe_platform/issues/1007) | low | Closed on master | foundation_db: pre-existing wasm warnings break a strict consumer |
+| Issue | Severity | GitHub | Work state | Source title |
+| --- | --- | --- | --- | --- |
+| [#2155](https://github.com/ewe-studios/ewe_platform/issues/2155) | medium | Closed | Draft standalone locks pass | Refresh the AgentRPC WebAssembly integration lockfile |
+| [#2100](https://github.com/ewe-studios/ewe_platform/issues/2100) | medium | Closed | Closed on master | Case-duplicate spec 83 learnings files break checkouts on macOS |
+| [#1906](https://github.com/ewe-studios/ewe_platform/issues/1906) | medium | Closed | GitHub closed this issue. See the report for its disposition. | Restore the strict AgentRPC package check |
+| [#1843](https://github.com/ewe-studios/ewe_platform/issues/1843) | low | Closed | GitHub closed this issue. See the report for its disposition. | Make cf-agent-loop pass standalone strict Wasm Clippy |
+| [#1684](https://github.com/ewe-studios/ewe_platform/issues/1684) | low | Closed | GitHub closed this issue. See the report for its disposition. | macOS native SSE reconnect fixture can stall with default test threads |
+| [#1671](https://github.com/ewe-studios/ewe_platform/issues/1671) | medium | Closed | GitHub closed this issue. See the report for its disposition. | Agent RPC strict lint fails for default and minimal features |
+| [#1652](https://github.com/ewe-studios/ewe_platform/issues/1652) | low | Closed | GitHub closed this issue. See the report for its disposition. | Gate the agent RPC QR code dependency with its host feature |
+| [#1643](https://github.com/ewe-studios/ewe_platform/issues/1643) | low | Closed | GitHub closed this issue. See the report for its disposition. | ai_agentrpc exits with an error for top-level help |
+| [#1635](https://github.com/ewe-studios/ewe_platform/issues/1635) | low | Closed | GitHub closed this issue. See the report for its disposition. | Agent RPC API-only build warns about disabled local models |
+| [#1584](https://github.com/ewe-studios/ewe_platform/issues/1584) | low | Closed | GitHub closed this issue. See the report for its disposition. | Remote-only native agent build emits local model warnings |
+| [#1180](https://github.com/ewe-studios/ewe_platform/issues/1180) | medium | Closed | GitHub closed this issue. See the report for its disposition. | Time-source guard rejects the documented agent shutdown clock |
+| [#1007](https://github.com/ewe-studios/ewe_platform/issues/1007) | low | Closed | GitHub closed this issue. See the report for its disposition. | foundation_db: pre-existing wasm warnings break a strict consumer |
+| [#2175](https://github.com/ewe-studios/ewe_platform/issues/2175) | low | Open | Fixture catalog repair in draft #2177. Five native configuration and six bootstrap checks pass. | Native key diagnostic test requires a local model in the remote-only profile |
+| [#2174](https://github.com/ewe-studios/ewe_platform/issues/2174) | low | Open | Guard fix in draft #2177. Prepared upstream paths are excluded. The linked host remains checked. | The runtime ownership guard scans the prepared Firecracker submodule |
+| [#2183](https://github.com/ewe-studios/ewe_platform/issues/2183) | low | Open | The stale clock allowlist repair passes on the guard topic in draft #2177. | Clock parameter guard retains a stale environment example entry |
+| [#2193](https://github.com/ewe-studios/ewe_platform/issues/2193) | low | Open | Pinned Rust formatter repair verified in draft #2177. | Deployment platform imports fail pinned CI formatting |
 
 ### Hosted streams and connections
 
-| Issue | Severity | State | Source title |
-| --- | --- | --- | --- |
-| [#1517](https://github.com/ewe-studios/ewe_platform/issues/1517) | high | Closed on hosted master evidence | sandbox-cloudflare: e2e_cf_json_unary fails on master with a non-JSON answer |
-| [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | high | Closed on hosted master evidence | Cloudflare product stream test times out during the sandbox proof |
-| [#866](https://github.com/ewe-studios/ewe_platform/issues/866) | medium | Needs platform proof | HTTP/1.1 streaming path loses a wake: frames wait while the connection stays parked |
-| [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | low | Closed on master | foundation_connectrpc: the router treats request_url.url as a path and answers an empty 404 |
-| [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | medium | Closed on master | Stop pending ConnectRPC unary calls when the caller cancels |
-| [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | medium | Closed on master | foundation_sandbox: the port client send and send_sse methods return unsupported |
-| [#888](https://github.com/ewe-studios/ewe_platform/issues/888) | medium | Closed on master | foundation_sandbox: the internal ContainerService cannot feed or signal a remote command |
+| Issue | Severity | GitHub | Work state | Source title |
+| --- | --- | --- | --- | --- |
+| [#1517](https://github.com/ewe-studios/ewe_platform/issues/1517) | high | Closed | GitHub closed this issue. See the report for its disposition. | sandbox-cloudflare: e2e_cf_json_unary fails on master with a non-JSON answer |
+| [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | high | Closed | GitHub closed this issue. See the report for its disposition. | Cloudflare product stream test times out during the sandbox proof |
+| [#866](https://github.com/ewe-studios/ewe_platform/issues/866) | medium | Open | Needs current Linux proof | HTTP/1.1 streaming path loses a wake: frames wait while the connection stays parked |
+| [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | low | Closed | Closed on master | foundation_connectrpc: the router treats request_url.url as a path and answers an empty 404 |
+| [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | medium | Closed | Verified unary transport cancellation on master through #2169. Accepted background work is separate. | Stop pending ConnectRPC unary calls when the caller cancels |
+| [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | medium | Closed | GitHub closed the issue. See the linked report for its disposition. | foundation_sandbox: the port client send and send_sse methods return unsupported |
+| [#888](https://github.com/ewe-studios/ewe_platform/issues/888) | medium | Closed | GitHub closed the issue. See the linked report for its disposition. | foundation_sandbox: the internal ContainerService cannot feed or signal a remote command |
 
 ### Worker deployment and routes
 
-| Issue | Severity | State | Source title |
-| --- | --- | --- | --- |
-| [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167) | high | Local Worker and native checks pass; hosted Access unavailable | Pass the verified Access principal to named Cloudflare workload handlers |
-| [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784) | high | Needs hosted proof | Connect named sandbox deploy to Cloudflare workload formats |
-| [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) | medium | Needs hosted proof | Handle initial Workers route propagation after named deployment |
-| [#1847](https://github.com/ewe-studios/ewe_platform/issues/1847) | high | Closed on master | Order Worker publication cleanup after the receipt settles |
-| [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | medium | Closed on master | Report the registry stage when a Cloudflare image push times out |
-| [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | low | Closed on master | Two-agent demo can call Create before its control socket accepts requests |
-| [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | low | Closed on master | The Cloudflare demo buffers a control error before applying its limit |
-| [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | medium | Closed as obsolete | The persistent Cloudflare demo has no scheduled probe |
-| [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | medium | Closed on master | cf-sandbox-demo: mise run deploy ignores EWE_DEMO_NAME and overwrites the persistent demo |
-| [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | medium | Needs platform proof | foundation_deployment_platform: the CLI image flow test is missing |
-| [#924](https://github.com/ewe-studios/ewe_platform/issues/924) | medium | Closed on master | foundation_sandbox: the provider id maps Docker and Cloudflare drivers to Firecracker |
-| [#913](https://github.com/ewe-studios/ewe_platform/issues/913) | medium | Closed on master | spec77: the plans name ewe_deployables::cloudflare, which spec 70 deleted |
+| Issue | Severity | GitHub | Work state | Source title |
+| --- | --- | --- | --- | --- |
+| [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167) | high | Open | Authority handoff is on master #2172. Local two-project tests pass. Hosted Access returns HTTP 403 and has no identity providers. | Pass the verified Access principal to named Cloudflare workload handlers |
+| [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784) | high | Open | Needs hosted proof | Connect named sandbox deploy to Cloudflare workload formats |
+| [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) | medium | Open | Check evidence | Handle initial Workers route propagation after named deployment |
+| [#1847](https://github.com/ewe-studios/ewe_platform/issues/1847) | high | Closed | GitHub closed the issue. See the linked report for its disposition. | Order Worker publication cleanup after the receipt settles |
+| [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | medium | Closed | Closed on master | Report the registry stage when a Cloudflare image push times out |
+| [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | low | Closed | Closed on master | Two-agent demo can call Create before its control socket accepts requests |
+| [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | low | Closed | Closed on master | The Cloudflare demo buffers a control error before applying its limit |
+| [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | medium | Closed, retired | Closed as obsolete | The persistent Cloudflare demo has no scheduled probe |
+| [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | medium | Closed | Closed on master | cf-sandbox-demo: mise run deploy ignores EWE_DEMO_NAME and overwrites the persistent demo |
+| [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | medium | Open | Needs platform proof | foundation_deployment_platform: the CLI image flow test is missing |
+| [#924](https://github.com/ewe-studios/ewe_platform/issues/924) | medium | Closed | GitHub closed the issue. See the linked report for its disposition. | foundation_sandbox: the provider id maps Docker and Cloudflare drivers to Firecracker |
+| [#913](https://github.com/ewe-studios/ewe_platform/issues/913) | medium | Closed | Closed on master | spec77: the plans name ewe_deployables::cloudflare, which spec 70 deleted |
 
 ### Cloudflare builds and generation
 
-| Issue | Severity | State | Source title |
-| --- | --- | --- | --- |
-| [#2125](https://github.com/ewe-studios/ewe_platform/issues/2125) | high | Closed on master | Fix the missing timer build error in the Cloudflare demo |
-| [#1802](https://github.com/ewe-studios/ewe_platform/issues/1802) | low | Needs platform proof | Synchronize the generated Cloudflare public import order |
-| [#1702](https://github.com/ewe-studios/ewe_platform/issues/1702) | medium | Needs platform proof | Cloudflare generation removes the typed DNS patch |
-| [#1695](https://github.com/ewe-studios/ewe_platform/issues/1695) | medium | Closed on master | Generate a usable Cloudflare DNS batch patch item |
-| [#1656](https://github.com/ewe-studios/ewe_platform/issues/1656) | low | Closed on master | Focused macOS sandbox tests report unused Cloudflare helpers |
-| [#1632](https://github.com/ewe-studios/ewe_platform/issues/1632) | low | Closed on master | Remove WebAssembly warnings surfaced by the sandbox Worker build |
-| [#1628](https://github.com/ewe-studios/ewe_platform/issues/1628) | medium | Closed on master | Standalone Cloudflare examples use a missing Cargo profile |
-| [#1573](https://github.com/ewe-studios/ewe_platform/issues/1573) | medium | Closed on master | Gate Cloudflare test helpers by their sandbox consumers |
-| [#961](https://github.com/ewe-studios/ewe_platform/issues/961) | low | Closed on master | ci: the sandbox-cloudflare job may need more than 60 minutes |
-| [#960](https://github.com/ewe-studios/ewe_platform/issues/960) | low | Closed on master | foundation_sandbox: the product PID 1 test depends on /bin/ps, which ubuntu:24.04 may omit |
-| [#959](https://github.com/ewe-studios/ewe_platform/issues/959) | low | Closed on master | foundation_sandbox: the product donor check uses the image layer, not docker export |
+| Issue | Severity | GitHub | Work state | Source title |
+| --- | --- | --- | --- | --- |
+| [#524](https://github.com/ewe-studios/ewe_platform/issues/524) | low | Closed | Native Windows verified 155 generated files and all four generator tests. The repair is on master. GitHub closed the issue. | foundation_codegentools: generated Cloudflare types look stale on Windows |
+| [#2125](https://github.com/ewe-studios/ewe_platform/issues/2125) | high | Closed | Closed on master | Fix the missing timer build error in the Cloudflare demo |
+| [#1802](https://github.com/ewe-studios/ewe_platform/issues/1802) | low | Open | Needs platform proof | Synchronize the generated Cloudflare public import order |
+| [#1702](https://github.com/ewe-studios/ewe_platform/issues/1702) | medium | Open | Needs platform proof | Cloudflare generation removes the typed DNS patch |
+| [#1695](https://github.com/ewe-studios/ewe_platform/issues/1695) | medium | Closed | Closed on master | Generate a usable Cloudflare DNS batch patch item |
+| [#1656](https://github.com/ewe-studios/ewe_platform/issues/1656) | low | Closed | GitHub closed the issue. See the linked report for its disposition. | Focused macOS sandbox tests report unused Cloudflare helpers |
+| [#1632](https://github.com/ewe-studios/ewe_platform/issues/1632) | low | Closed | GitHub closed this issue. See the report for its disposition. | Remove WebAssembly warnings surfaced by the sandbox Worker build |
+| [#1628](https://github.com/ewe-studios/ewe_platform/issues/1628) | medium | Closed | GitHub closed the issue. See the linked report for its disposition. | Standalone Cloudflare examples use a missing Cargo profile |
+| [#1573](https://github.com/ewe-studios/ewe_platform/issues/1573) | medium | Closed | GitHub closed the issue. See the linked report for its disposition. | Gate Cloudflare test helpers by their sandbox consumers |
+| [#961](https://github.com/ewe-studios/ewe_platform/issues/961) | low | Closed | Closed on master | ci: the sandbox-cloudflare job may need more than 60 minutes |
+| [#960](https://github.com/ewe-studios/ewe_platform/issues/960) | low | Closed | Draft test compiles | foundation_sandbox: the product PID 1 test depends on /bin/ps, which ubuntu:24.04 may omit |
+| [#959](https://github.com/ewe-studios/ewe_platform/issues/959) | low | Closed | GitHub closed the issue. See the linked report for its disposition. | foundation_sandbox: the product donor check uses the image layer, not docker export |
 
 ### Cloudflare capabilities
 
-| Issue | Severity | State | Source title |
-| --- | --- | --- | --- |
-| [#952](https://github.com/ewe-studios/ewe_platform/issues/952) | low | Scope decision | Cloudflare product: one image for each container class is not supported |
-| [#953](https://github.com/ewe-studios/ewe_platform/issues/953) | low | Scope decision | Cloudflare product: an exec with a terminal (pty) is not supported |
-| [#954](https://github.com/ewe-studios/ewe_platform/issues/954) | low | Scope decision | Cloudflare product: a caller cannot fetch a TCP port inside a sandbox |
-| [#955](https://github.com/ewe-studios/ewe_platform/issues/955) | low | Scope decision | Cloudflare product: container snapshots are not supported |
-| [#956](https://github.com/ewe-studios/ewe_platform/issues/956) | low | Scope decision | Cloudflare product: an outbound HTTP allow list is not supported |
-| [#957](https://github.com/ewe-studios/ewe_platform/issues/957) | low | Scope decision | Cloudflare product: bucket mounts and directory backups are not supported |
+| Issue | Severity | GitHub | Work state | Source title |
+| --- | --- | --- | --- | --- |
+| [#952](https://github.com/ewe-studios/ewe_platform/issues/952) | low | Open | [Scope approved](../../tasks/05-cloudflare/task.md) | Cloudflare product: one image for each container class is not supported |
+| [#953](https://github.com/ewe-studios/ewe_platform/issues/953) | low | Open | [Scope approved](../../tasks/05-cloudflare/task.md) | Cloudflare product: an exec with a terminal (pty) is not supported |
+| [#954](https://github.com/ewe-studios/ewe_platform/issues/954) | low | Open | [Scope approved](../../tasks/05-cloudflare/task.md) | Cloudflare product: a caller cannot fetch a TCP port inside a sandbox |
+| [#955](https://github.com/ewe-studios/ewe_platform/issues/955) | low | Open | [Scope approved](../../tasks/05-cloudflare/task.md) | Cloudflare product: container snapshots are not supported |
+| [#956](https://github.com/ewe-studios/ewe_platform/issues/956) | low | Open | [Scope approved](../../tasks/05-cloudflare/task.md) | Cloudflare product: an outbound HTTP allow list is not supported |
+| [#957](https://github.com/ewe-studios/ewe_platform/issues/957) | low | Open | [Scope approved](../../tasks/05-cloudflare/task.md) | Cloudflare product: bucket mounts and directory backups are not supported |
 
 ### Key services and cloud dependencies
 
-| Issue | Severity | State | Source title |
-| --- | --- | --- | --- |
-| [#1592](https://github.com/ewe-studios/ewe_platform/issues/1592) | medium | Closed on master | Windows checkout changes vendored Cloud KMS protocol hashes |
-| [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | high | Closed on master | Shared Cloud KMS bindings create a package publishing cycle |
-| [#1582](https://github.com/ewe-studios/ewe_platform/issues/1582) | high | Closed on master | Live Google key creation omits the cryptoKeys collection path |
-| [#1499](https://github.com/ewe-studios/ewe_platform/issues/1499) | medium | Closed on master | foundation_gcp_kms proto_manifest test fails on Windows |
-| [#1487](https://github.com/ewe-studios/ewe_platform/issues/1487) | low | Closed on master | The localgcp provider cannot run two deployments in one process |
-| [#1485](https://github.com/ewe-studios/ewe_platform/issues/1485) | medium | Closed on master | foundation_deployment and foundation_gcp_kms are absent from the CI matrix |
-| [#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) | medium | Gap confirmed | The AWS and GCP KMS backends read credentials from global variables |
-| [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) | medium | Gap confirmed | foundation-ci live-kms duplicates the KMS test-resource deployment |
-| [#1122](https://github.com/ewe-studios/ewe_platform/issues/1122) | medium | Gap confirmed | Cloud KMS gRPC path: H2Transport is h2c only, so the real Cloud KMS endpoint (TLS) is unreachable |
-| [#1119](https://github.com/ewe-studios/ewe_platform/issues/1119) | low | Closed on master | Spec 92 feature 03: the task table names GenerateDataKey and ScheduleKeyDeletion, which Cloud KMS v1 does not define |
-| [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117) | low | Needs platform proof | localgcp Cloud KMS: Encrypt ignores additional_authenticated_data and Decrypt returns garbage instead of an error for a wrong key |
-| [#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) | low | Gap confirmed | live-kms teardown fails on a transient GCP error right after the billing link |
-| [#1110](https://github.com/ewe-studios/ewe_platform/issues/1110) | medium | Needs platform proof | foundation_deployment_docker: the Docker probe cannot reach the OrbStack daemon that the CLI reaches |
-| [#1901](https://github.com/ewe-studios/ewe_platform/issues/1901) | medium | Closed on master | Declare secret as a required feature for native KMS test targets |
-
-### Follow-up findings
-
-| Issue | Severity | State | Source title |
-| --- | --- | --- | --- |
+| Issue | Severity | GitHub | Work state | Source title |
+| --- | --- | --- | --- | --- |
+| [#1592](https://github.com/ewe-studios/ewe_platform/issues/1592) | medium | Closed | GitHub closed the issue. See the linked report for its disposition. | Windows checkout changes vendored Cloud KMS protocol hashes |
+| [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | high | Closed | GitHub closed the issue. See the linked report for its disposition. | Shared Cloud KMS bindings create a package publishing cycle |
+| [#1582](https://github.com/ewe-studios/ewe_platform/issues/1582) | high | Closed | Closed on master | Live Google key creation omits the cryptoKeys collection path |
+| [#1499](https://github.com/ewe-studios/ewe_platform/issues/1499) | medium | Closed | GitHub closed the issue. See the linked report for its disposition. | foundation_gcp_kms proto_manifest test fails on Windows |
+| [#1487](https://github.com/ewe-studios/ewe_platform/issues/1487) | low | Closed | Closed on master | The localgcp provider cannot run two deployments in one process |
+| [#1485](https://github.com/ewe-studios/ewe_platform/issues/1485) | medium | Closed | Closed on master | foundation_deployment and foundation_gcp_kms are absent from the CI matrix |
+| [#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) | medium | Open | Gap confirmed | The AWS and GCP KMS backends read credentials from global variables |
+| [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) | medium | Open | Task 06 decision 22 approves one resource lifecycle. Select tests before provisioning and verify one cleanup per resource. | foundation-ci live-kms duplicates the KMS test-resource deployment |
+| [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133) | medium | Open | [Lifecycle repair approved](../../tasks/06-release-and-safety/task.md) | Manual live KMS task provisions keys before selecting disabled tests |
+| [#2136](https://github.com/ewe-studios/ewe_platform/issues/2136) | medium | Closed | Closed on master | Keep the runtime release fixture key at the test boundary |
+| [#1122](https://github.com/ewe-studios/ewe_platform/issues/1122) | medium | Open | Gap confirmed | Cloud KMS gRPC path: H2Transport is h2c only, so the real Cloud KMS endpoint (TLS) is unreachable |
+| [#1119](https://github.com/ewe-studios/ewe_platform/issues/1119) | low | Closed | GitHub closed the issue. See the linked report for its disposition. | Spec 92 feature 03: the task table names GenerateDataKey and ScheduleKeyDeletion, which Cloud KMS v1 does not define |
+| [#1117](https://github.com/ewe-studios/ewe_platform/issues/1117) | low | Open | Task 06 decision 23 approves upstream defect tracking and retaining the regression. | localgcp Cloud KMS: Encrypt ignores additional_authenticated_data and Decrypt returns garbage instead of an error for a wrong key |
+| [#1114](https://github.com/ewe-studios/ewe_platform/issues/1114) | low | Open | Gap confirmed | live-kms teardown fails on a transient GCP error right after the billing link |
+| [#1110](https://github.com/ewe-studios/ewe_platform/issues/1110) | medium | Open | The historical OrbStack report remains open. Use the approved Kiri runtime for new Mac checks. | foundation_deployment_docker: the Docker probe cannot reach the OrbStack daemon that the CLI reaches |
+| [#1901](https://github.com/ewe-studios/ewe_platform/issues/1901) | medium | Closed | GitHub closed the issue. See the linked report for its disposition. | Declare secret as a required feature for native KMS test targets |
 
 ### Hosted Worker route and owner prerequisites
 
@@ -399,7 +397,7 @@ The permanent Cloudflare demo is retired. The repository closes its monitoring r
 
 The generated Cloudflare groups now have separate packages. Strict lint passes for their shared types.
 The repository closes #325 and #323.
-The Windows line-ending conversion reproduces the generated types assertion in #524. That issue stays open.
+The initial Windows line-ending conversion reproduces the #524 assertion. The subsequent native Windows check confirms the fix.
 The login example issue #1469 and Foundation DB issue #1076 belong to separate package scopes.
 The Cloudflare test file still holds inline modules under #457. The original #1421 lint findings have both been corrected in master.
 
@@ -416,22 +414,22 @@ The sandbox Cloudflare job has a 90-minute budget. The repository closes #930, #
 The three local Google Cloud ownership and cleanup scenarios pass against the required collection request.
 The repository closes #1582 and the exact historical strict lint finding in #1421.
 
-### Current Python named deployment
+### December 13. Hosted Python deployment and current acceptance
 
-The signed preview provisions an actual Python control plane and registers its bearer endpoint.
+The earlier signed preview provisions an actual Python control plane and registers its bearer endpoint.
 Ordinary named deployment refuses legacy bearer credentials. Scoped Worker, container, and registry cleanup passes.
-Master carries the verified Access principal into private stage and activation dispatch. Hosted named Python and two-owner checks still require authorized Access identities.
+Master carries the verified Access principal into private stage and activation dispatch. Hosted acceptance requires an authorized Access organization, two approved identities, and two reachable HTTPS control planes.
+The personal Worker turn also requires separate model routes.
 
 [Remote workload guide](../../../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#register-an-access-control-plane)
 
 
-| Issue | Severity | State | Source title |
-| --- | --- | --- | --- |
-| [#524](https://github.com/ewe-studios/ewe_platform/issues/524) | medium | Closed on master | foundation_codegentools: generated Cloudflare types look stale on Windows |
+### December 13. Native Windows generator proof
 
 Automatic checkout conversion reproduced the original generated-types assertion.
 The corrected checkout preserves all 155 Cloudflare source and manifest files byte for byte.
-The actual Windows runner check remains open.
+Windows Server 2022 with Git 2.56.0 preserves all 155 files. All four native generator tests pass.
+GitHub closes #524 after master verification.
 
 ### Remote-only native configuration test
 
