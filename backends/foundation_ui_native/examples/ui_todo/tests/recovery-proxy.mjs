@@ -9,14 +9,25 @@ const backend = spawn(process.env.EWE_TODO_REPLAY_BIN ?? "target/uat/examples/to
   stdio:["ignore","pipe","inherit"],
 });
 const [line] = await once(createInterface({input:backend.stdout}),"line");
-const upstream = new URL(line.match(/http:\/\/\S+/)[0]);
+const upstreamAddress = line.match(/^Open http:\/\/127\.0\.0\.1:(\d+)\/$/);
+const upstreamPort = Number(upstreamAddress?.[1]);
+if (!Number.isInteger(upstreamPort) || upstreamPort < 1 || upstreamPort > 65535) {
+  backend.kill();
+  throw new Error("The Todo fixture did not report a loopback port");
+}
 const feeds = new Map(), waiting = new Map(), snapshots = new Set();
 const blocked = new Set();
 const heldActions = new Set(), actions = new Map();
 let holdSnapshots = false, loads = 0, resumes = 0;
 function release(queue) { for (const run of queue) run(); queue.clear(); }
 const proxy = http.createServer((req,res) => {
-  const url = new URL(req.url,"http://localhost");
+  const requestTarget = req.url ?? "";
+  if (!requestTarget.startsWith("/") || requestTarget.startsWith("//") || requestTarget.includes("\\")) {
+    req.resume();
+    res.writeHead(400).end();
+    return;
+  }
+  const url = new URL(requestTarget, "http://127.0.0.1");
   const path = url.pathname;
   const agent = req.headers["user-agent"] ?? "";
   const client = agent.includes("Chrome/") ? "web" : agent.includes("CFNetwork/") ? "ios"
@@ -63,7 +74,13 @@ const proxy = http.createServer((req,res) => {
   }
   function forward() {
     if (res.destroyed) return;
-    const out = http.request(new URL(req.url,upstream),{method:req.method,headers:req.headers}, reply => {
+    const out = http.request({
+      hostname: "127.0.0.1",
+      port: upstreamPort,
+      path: url.pathname + url.search,
+      method: req.method,
+      headers: {...req.headers, host: `127.0.0.1:${upstreamPort}`},
+    }, reply => {
       if (path === "/initial") loads++;
       if (path === "/live" && req.method === "POST") resumes++;
       if (path === "/live" && req.method === "GET") {
