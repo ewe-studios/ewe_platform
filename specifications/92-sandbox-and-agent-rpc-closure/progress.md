@@ -2600,3 +2600,12 @@ A direct remote procedure call on Apple Silicon confirms the localgcp 0.6.0 limi
 The right key returns the original message when the caller changes the authenticated data.
 The wrong key returns different bytes with a successful status.
 The existing envelope test still rejects the wrong-key result. The test stops the emulator.
+
+### AgentRPC standalone lockfiles
+
+The Plan check stops on the browser workspace lockfile after the QR code dependency becomes conditional.
+Cargo removes the same unused package from the browser and simulation lockfiles.
+Locked metadata passes for both standalone manifests.
+The full Plan check reaches a separate stale lockfile in the native file adapter integration.
+
+[#2155](https://github.com/ewe-studios/ewe_platform/issues/2155)
