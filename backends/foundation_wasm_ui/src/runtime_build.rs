@@ -89,9 +89,7 @@ fn sync_inspection(runtime: &Path, check: bool) -> io::Result<()> {
         write_script(&modules, module, &fs::read(package.join(module))?, check)?;
     }
     let mut legacy = fs::read(package.join("named-elements.js"))?;
-    legacy.extend_from_slice(
-        b"\nglobalThis.FoundationUiObservation = Object.freeze({ observeElements, waitForTextChange });\n",
-    );
+    legacy.extend_from_slice(b"\nglobalThis.FoundationUiObservation = createObservationTools();\n");
     write_script(runtime, STATS_MODULE, &legacy, check)
 }
 

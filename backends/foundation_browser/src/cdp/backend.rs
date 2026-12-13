@@ -14,6 +14,7 @@ use foundation_context::Ctx;
 use serde_json::{json, Value};
 
 use crate::backend::Backend;
+use crate::browser::{BrowserRequest, RequestRecording};
 use crate::cdp::attach_page;
 use crate::error::{BrowserError, Result};
 use crate::jsonrpc::{RpcEngine, WireProtocol};
@@ -55,6 +56,45 @@ impl<'e> CdpBackend<'e> {
 }
 
 impl Backend for CdpBackend<'_> {
+    fn set_viewport(&self, width: u32, height: u32) -> Result<()> {
+        self.call(
+            "Emulation.setDeviceMetricsOverride",
+            json!({ "width": width, "height": height, "deviceScaleFactor": 1, "mobile": false }),
+        )?;
+        Ok(())
+    }
+
+    fn add_init_script(&self, script: &str) -> Result<()> {
+        self.call(
+            "Page.addScriptToEvaluateOnNewDocument",
+            json!({ "source": script }),
+        )?;
+        Ok(())
+    }
+
+    fn record_requests(&self) -> Result<RequestRecording<'_>> {
+        #[derive(serde::Deserialize)]
+        struct RequestEvent {
+            request: BrowserRequest,
+        }
+
+        let events = self
+            .engine
+            .subscribe_session("Network.requestWillBeSent", &self.session);
+        self.call("Network.enable", json!({}))?;
+        Ok(RequestRecording::new(move || {
+            self.evaluate("void 0")?;
+            events
+                .receiver
+                .try_iter()
+                .map(|event| {
+                    let event: RequestEvent = serde_json::from_value(event)?;
+                    Ok(event.request)
+                })
+                .collect()
+        }))
+    }
+
     fn navigate(&self, url: &str) -> Result<()> {
         // Chromium can send the load event before it answers the command.
         let events = self

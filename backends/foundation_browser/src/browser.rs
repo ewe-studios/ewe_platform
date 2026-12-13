@@ -64,6 +64,82 @@ pub struct DocumentObservation {
     pub elements: Vec<Option<ElementObservation>>,
 }
 
+/// A named item in an observed collection.
+#[derive(Debug, Deserialize)]
+pub struct CollectionElement {
+    /// The element's label or identifier.
+    pub name: String,
+    /// Text, geometry, and document-local identity.
+    #[serde(flatten)]
+    pub element: ElementObservation,
+}
+
+/// Measurements of a collection in display order.
+#[derive(Debug, Deserialize)]
+pub struct CollectionObservation {
+    /// Items in document order.
+    pub elements: Vec<CollectionElement>,
+    /// The index of the first item that matches the selection selector.
+    pub selected: Option<usize>,
+}
+
+/// Readiness, layout and content measurements of an image.
+#[derive(Debug, Deserialize)]
+pub struct ImageObservation {
+    /// Bounds in viewport pixels.
+    pub bounds: crate::Rect,
+    /// An identity token scoped to this document and runtime instance.
+    pub identity: u64,
+    /// Whether the browser has loaded an image with nonzero dimensions.
+    pub decoded: bool,
+    /// The selected image source.
+    pub source: String,
+    /// The natural image width in pixels.
+    pub natural_width: u32,
+    /// The natural image height in pixels.
+    pub natural_height: u32,
+    /// The image's computed opacity.
+    pub opacity: f64,
+    /// The image's computed filter.
+    pub filter: String,
+    /// An optional eight-pixel-square color and alpha sample in row order.
+    pub pixels: Option<Vec<u8>>,
+}
+
+/// One request sent by the observed page.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrowserRequest {
+    /// The request address.
+    pub url: String,
+    /// The Hypertext Transfer Protocol (HTTP) method.
+    pub method: String,
+    /// Whether the request carries a body.
+    #[serde(default)]
+    pub has_post_data: bool,
+}
+
+/// A page-scoped request recording.
+pub struct RequestRecording<'page> {
+    collect: Box<dyn FnOnce() -> Result<Vec<BrowserRequest>> + 'page>,
+}
+
+impl<'page> RequestRecording<'page> {
+    pub(crate) fn new(collect: impl FnOnce() -> Result<Vec<BrowserRequest>> + 'page) -> Self {
+        Self {
+            collect: Box::new(collect),
+        }
+    }
+
+    /// Finish the recording and return requests in the order the browser reports them.
+    ///
+    /// # Errors
+    /// Returns a protocol or request decoding error.
+    pub fn finish(self) -> Result<Vec<BrowserRequest>> {
+        (self.collect)()
+    }
+}
+
 /// A launched browser: the process + the JSON-RPC engine over its socket.
 ///
 /// Drop order (fields, declaration order): `engine` (close socket / stop reader)
@@ -270,6 +346,30 @@ impl Page<'_> {
         self.backend.evaluate(expression)
     }
 
+    /// Record requests from this page, including requests during later navigation.
+    ///
+    /// # Errors
+    /// Returns a protocol error or an unsupported-operation error.
+    pub fn record_requests(&self) -> Result<RequestRecording<'_>> {
+        self.backend.record_requests()
+    }
+
+    /// Run a fixture script before application scripts in each new document on this page.
+    ///
+    /// # Errors
+    /// Returns a protocol error or an unsupported-operation error.
+    pub fn add_init_script(&self, script: &str) -> Result<()> {
+        self.backend.add_init_script(script)
+    }
+
+    /// Set the desktop viewport in pixels at a device scale factor of one.
+    ///
+    /// # Errors
+    /// Returns a protocol error or an unsupported-operation error.
+    pub fn set_viewport(&self, width: u32, height: u32) -> Result<()> {
+        self.backend.set_viewport(width, height)
+    }
+
     /// Run the user action that opens a file input chooser and select the given paths.
     ///
     /// Supply absolute paths without parent components. Use a directory path for a directory input.
@@ -296,6 +396,88 @@ impl Page<'_> {
             "FoundationUiObservation.observeElements({selectors})"
         ))?;
         Ok(serde_json::from_value(value)?)
+    }
+
+    /// Read the named collection and its selection through the browser tools.
+    ///
+    /// # Errors
+    /// Returns a protocol, tools, or result decoding error.
+    pub fn observe_collection(
+        &self,
+        selector: &str,
+        selected_selector: &str,
+    ) -> Result<CollectionObservation> {
+        let selector = json!(selector);
+        let selected = json!(selected_selector);
+        let value = self.eval(&format!(
+            "FoundationUiObservation.observeCollection({selector}, {selected})"
+        ))?;
+        Ok(serde_json::from_value(value)?)
+    }
+
+    /// Read images in document order through the browser tools.
+    ///
+    /// Cross-origin images can provide layout and readiness without a pixel sample.
+    ///
+    /// # Errors
+    /// Returns a protocol, tools, or result decoding error.
+    pub fn observe_images(
+        &self,
+        selector: &str,
+        sample_pixels: bool,
+    ) -> Result<Vec<ImageObservation>> {
+        let selector = json!(selector);
+        let value = self.eval(&format!(
+            "FoundationUiObservation.observeImages({selector}, {{samplePixels: {sample_pixels}}})"
+        ))?;
+        Ok(serde_json::from_value(value)?)
+    }
+
+    /// Wait for each matching image to decode through the browser tools.
+    ///
+    /// # Errors
+    /// Returns an error if the tools are unavailable or an image fails to decode.
+    pub fn decode_images(&self, selector: &str) -> Result<()> {
+        self.eval(&format!(
+            "FoundationUiObservation.decodeImages({})",
+            json!(selector)
+        ))?;
+        Ok(())
+    }
+
+    /// Pause the matching animations at a capture time.
+    ///
+    /// The count applies to both elements and animations. Returns false if the
+    /// requested count does not occur before the deadline.
+    ///
+    /// # Errors
+    /// Returns a protocol or browser tools error.
+    pub fn pause_animations(
+        &self,
+        selector: &str,
+        count: usize,
+        at: Duration,
+        timeout: Duration,
+    ) -> Result<bool> {
+        let selector = json!(selector);
+        let options = json!({
+            "count": count,
+            "atMs": u64::try_from(at.as_millis()).unwrap_or(u64::MAX),
+            "timeoutMs": u64::try_from(timeout.as_millis()).unwrap_or(u64::MAX),
+        });
+        let value = self.eval(&format!(
+            "FoundationUiObservation.pauseAnimations({selector}, {options})"
+        ))?;
+        Ok(serde_json::from_value(value)?)
+    }
+
+    /// Resume animations paused for capture.
+    ///
+    /// # Errors
+    /// Returns a protocol or browser tools error.
+    pub fn resume_animations(&self) -> Result<()> {
+        self.eval("FoundationUiObservation.resumeAnimations()")?;
+        Ok(())
     }
 
     /// Wait for a named element to expose text different from `previous`.

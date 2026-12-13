@@ -8,7 +8,7 @@ use std::sync::mpsc;
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use foundation_browser::{BrowserDriver, BrowserError, LaunchConfig};
+use foundation_browser::{web, BrowserDriver, BrowserError, LaunchConfig};
 use foundation_context::Ctx;
 
 fn reply(stream: &mut TcpStream, content_type: &str, body: &str) {
@@ -177,6 +177,88 @@ fn reload_fragment_navigation_and_connection_failure() {
     assert_eq!(page.eval("document.title").unwrap(), "Peer");
 }
 
+#[test]
+fn request_recording_and_init_script_stay_with_the_page() {
+    let service = ScratchService::start();
+    let driver =
+        BrowserDriver::launch(LaunchConfig::chromium().ctx(Ctx::host())).expect("launch Chromium");
+    let page = driver.new_page().expect("attach the observed tab");
+    let peer = driver.new_page().expect("attach the peer tab");
+    page.add_init_script("globalThis.fixtureStarted = true")
+        .expect("install the initialization script");
+    let recording = page.record_requests().expect("record the page requests");
+    let first = service.url("/first");
+    let second = service.url("/second");
+    let peer_url = service.url("/peer");
+
+    page.goto(&first).expect("load the first document");
+    assert_eq!(page.eval("globalThis.fixtureStarted").unwrap(), true);
+    peer.goto(&peer_url).expect("load the peer tab");
+    assert_eq!(
+        peer.eval("Boolean(globalThis.fixtureStarted)").unwrap(),
+        false
+    );
+    page.eval("fetch('/first', {method:'POST', body:'fixture'}).then(response => response.ok)")
+        .expect("send a request with a body");
+    page.goto(&second).expect("load the next document");
+    assert_eq!(page.eval("globalThis.fixtureStarted").unwrap(), true);
+
+    let requests = recording.finish().expect("read the recorded requests");
+    assert!(requests
+        .iter()
+        .any(|request| request.url == first && request.method == "GET"));
+    assert!(requests.iter().any(|request| {
+        request.url == first && request.method == "POST" && request.has_post_data
+    }));
+    assert!(requests
+        .iter()
+        .any(|request| request.url == second && request.method == "GET"));
+    assert!(requests.iter().all(|request| request.url != peer_url));
+}
+
+#[test]
+fn observes_named_items_images_and_a_paused_animation() {
+    let service = ScratchService::start();
+    let driver =
+        BrowserDriver::launch(LaunchConfig::chromium().ctx(Ctx::host())).expect("launch Chromium");
+    let page = driver.new_page().expect("attach the observed tab");
+    page.goto(&service.url("/observe")).expect("load the tools");
+    page.decode_images("img").expect("decode the fixture image");
+    let images = page.observe_images("img", true).expect("read image facts");
+    assert_eq!(images.len(), 1);
+    assert!(images[0].decoded);
+    assert_eq!(
+        (images[0].natural_width, images[0].natural_height),
+        (16, 16)
+    );
+    assert_eq!(images[0].bounds.width, 16.0);
+    assert_eq!(
+        images[0].pixels.as_ref().expect("read the pixels").len(),
+        256
+    );
+
+    let items = page
+        .observe_collection("button", "[aria-current=true]")
+        .expect("read the collection");
+    assert_eq!(items.selected, Some(1));
+    assert_eq!(items.elements[0].name, "First");
+    assert_eq!(items.elements[1].name, "Second");
+    assert!(page
+        .pause_animations(
+            ".moving",
+            2,
+            Duration::from_millis(85),
+            Duration::from_secs(2)
+        )
+        .expect("pause both animations"));
+    assert_eq!(
+        page.eval("document.getAnimations().map(animation => animation.currentTime)")
+            .unwrap(),
+        serde_json::json!([85, 85])
+    );
+    page.resume_animations().expect("resume both animations");
+}
+
 fn serve(mut stream: TcpStream, requested: &mpsc::Sender<(String, TcpStream)>) {
     stream
         .set_read_timeout(Some(Duration::from_secs(10)))
@@ -196,6 +278,28 @@ fn serve(mut stream: TcpStream, requested: &mpsc::Sender<(String, TcpStream)>) {
         }
     }
     match path.as_str() {
+        "/observe" => reply(
+            &mut stream,
+            "text/html",
+            r#"<script src="/observe-tools.js"></script>
+                <style>
+                  @keyframes motion { to { transform: translateX(20px) } }
+                  .moving { animation: motion 30s linear both; }
+                </style>
+                <button class="moving" aria-label="First"></button>
+                <button class="moving" aria-label="Second" aria-current="true"></button>
+                <img src="/observe-image.svg">"#,
+        ),
+        "/observe-tools.js" => reply(
+            &mut stream,
+            "text/javascript",
+            std::str::from_utf8(web::runtime_source(web::Runtime::Tools)).expect("read the tools"),
+        ),
+        "/observe-image.svg" => reply(
+            &mut stream,
+            "image/svg+xml",
+            r#"<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><rect width="16" height="16" fill="red"/></svg>"#,
+        ),
         "/slow" => reply(&mut stream, "text/html", "<script src='/gate'></script>"),
         "/redirect-before-load" => reply(
             &mut stream,

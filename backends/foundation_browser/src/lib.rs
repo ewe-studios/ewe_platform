@@ -35,7 +35,10 @@ pub mod supervisor;
 pub mod test;
 pub mod web;
 
-pub use browser::{BrowserDriver, DocumentObservation, ElementObservation, Page};
+pub use browser::{
+    BrowserDriver, BrowserRequest, CollectionElement, CollectionObservation, DocumentObservation,
+    ElementObservation, ImageObservation, Page, RequestRecording,
+};
 pub use cdp::launch::{resolve_browser, Browser, LaunchConfig};
 pub use error::{BrowserError, Result};
 pub use geometry::Rect;

@@ -15692,9 +15692,7 @@
         }
         return identity;
     }
-    function readElement(root, selector) {
-        const element = root.querySelector(selector);
-        if (!element) return null;
+    function elementFacts(element) {
         const { x, y, width, height } = element.getBoundingClientRect();
         return {
             text: element.textContent,
@@ -15711,8 +15709,57 @@
         const doc = root.ownerDocument ?? root;
         return {
             document: String(doc.defaultView.performance.timeOrigin),
-            elements: selectors.map((selector)=>readElement(root, selector))
+            elements: selectors.map((selector)=>{
+                const element = root.querySelector(selector);
+                return element ? elementFacts(element) : null;
+            })
         };
+    }
+    function observeCollection(selector, selectedSelector, root = document) {
+        const matches = [
+            ...root.querySelectorAll(selector)
+        ];
+        const selected = matches.findIndex((element)=>element.matches(selectedSelector));
+        return {
+            elements: matches.map((element)=>({
+                    ...elementFacts(element),
+                    name: element.getAttribute("aria-label") ?? element.id
+                })),
+            selected: selected === -1 ? null : selected
+        };
+    }
+    function imageFingerprint(image) {
+        try {
+            const canvas = image.ownerDocument.createElement("canvas");
+            canvas.width = canvas.height = 8;
+            const pixels = canvas.getContext("2d");
+            if (!pixels) return null;
+            pixels.drawImage(image, 0, 0, 8, 8);
+            return Array.from(pixels.getImageData(0, 0, 8, 8).data);
+        } catch (error) {
+            if (error.name !== "SecurityError") throw error;
+            return null;
+        }
+    }
+    function observeImages(selector, { samplePixels = false, root = document } = {}) {
+        return [
+            ...root.querySelectorAll(selector)
+        ].map((image)=>{
+            const { bounds, identity } = elementFacts(image);
+            const style = image.ownerDocument.defaultView.getComputedStyle(image);
+            const decoded = image.complete && image.naturalWidth > 0;
+            return {
+                bounds,
+                identity,
+                decoded,
+                source: image.currentSrc,
+                natural_width: image.naturalWidth,
+                natural_height: image.naturalHeight,
+                opacity: Number(style.opacity),
+                filter: style.filter,
+                pixels: decoded && samplePixels ? imageFingerprint(image) : null
+            };
+        });
     }
     function waitForTextChange(selector, previous, { timeoutMs = 5000, root = document } = {}) {
         const hasChanged = ()=>{
@@ -15743,10 +15790,58 @@
             check();
         });
     }
-    globalThis.FoundationUiObservation = Object.freeze({
-        observeElements,
-        waitForTextChange
-    });
+    async function decodeImages(selector, root = document) {
+        await Promise.all([
+            ...root.querySelectorAll(selector)
+        ].map((image)=>image.decode()));
+    }
+    function pauseAnimations(selector, { count, atMs, timeoutMs, root = document }) {
+        const view = (root.ownerDocument ?? root).defaultView;
+        return new Promise((resolve)=>{
+            let frame;
+            const timer = view.setTimeout(()=>{
+                view.cancelAnimationFrame(frame);
+                resolve(null);
+            }, timeoutMs);
+            function sample() {
+                const elements = [
+                    ...root.querySelectorAll(selector)
+                ];
+                const animations = elements.flatMap((element)=>element.getAnimations());
+                if (elements.length === count && animations.length === count) {
+                    view.clearTimeout(timer);
+                    for (const animation of animations){
+                        animation.pause();
+                        animation.currentTime = atMs;
+                    }
+                    resolve(()=>animations.forEach((animation)=>animation.play()));
+                } else {
+                    frame = view.requestAnimationFrame(sample);
+                }
+            }
+            frame = view.requestAnimationFrame(sample);
+        });
+    }
+    function createObservationTools() {
+        let resumeCapture;
+        return Object.freeze({
+            decodeImages,
+            observeCollection,
+            observeElements,
+            observeImages,
+            waitForTextChange,
+            async pauseAnimations (selector, options) {
+                resumeCapture?.();
+                resumeCapture = await pauseAnimations(selector, options);
+                return resumeCapture !== null;
+            },
+            resumeAnimations () {
+                resumeCapture?.();
+                resumeCapture = undefined;
+            }
+        });
+    }
+    globalThis.FoundationUiObservation = createObservationTools();
     function installPrimalTest(win = globalThis) {
         const now = ()=>typeof performance !== "undefined" ? performance.now() : Date.now();
         const frames = ()=>win.__primalFrames ?? {
