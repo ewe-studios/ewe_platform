@@ -282,3 +282,18 @@ The focused registry suite passes 7 tests, including both blob-retention cases.
 These results cover the timestamp reader and registry cache fixes present at the candidate base.
 The Linux-only release layer check and Windows output comparison still need their host lanes.
 See [issue 2260](https://github.com/ewe-studios/ewe_platform/issues/2260).
+
+## Master checks for issues 2218, 2228, and 2234
+
+Master revision [`c090346bcc07ddcfc483bcea092292d3f8973edc`](https://github.com/ewe-studios/ewe_platform/commit/c090346bcc07ddcfc483bcea092292d3f8973edc) passes the focused importer suite on Apple Silicon.
+The run passes 15 tests in 48.91 seconds, including signed times, epoch-extended times, invalid timestamp rejection, and stalled-source cancellation.
+The registry suite passes 7 tests in 57.67 seconds, including recent-blob retention, old-blob removal, and unchanged retention assertions.
+The same 15 importer tests pass on Dark Tower Linux at candidate [`1217d48b6714d902bd32c51136b4e08a6e03a02d`](https://github.com/ewe-studios/ewe_platform/commit/1217d48b6714d902bd32c51136b4e08a6e03a02d) in 8.41 seconds.
+The candidate changes only the asynchronous wait inside `build_and_commit`.
+The Linux release layer method and its cached-blob reader are unchanged from master.
+The explicit Linux compile check passes in 41.87 seconds.
+The Linux test and compile logs are in `/home/darkvoid/EweStore/workspace-tests/task02-2260-1217d48/`.
+Three Windows guests were active on Dark Tower during this check. They were left running.
+The Windows output comparison remains open.
+
+These checks verify [issue 2218](https://github.com/ewe-studios/ewe_platform/issues/2218), [issue 2228](https://github.com/ewe-studios/ewe_platform/issues/2228), and [issue 2234](https://github.com/ewe-studios/ewe_platform/issues/2234) on the master code.
