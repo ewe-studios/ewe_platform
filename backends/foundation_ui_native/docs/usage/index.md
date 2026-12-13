@@ -88,7 +88,7 @@ Use the open-window check in the [Hello walkthrough](../getting-started/index.md
 
 ## Create a remote core
 
-For an action-backed server, use `NativeCore::remote` with the platform, server action names, and a `HostTransport`. Pass the capability reply to the core, then forward renderer events with `trigger`. [Transport and event types](../../src/host.rs) · [Action-backed Todo bridge](../../../../examples/ui_todo/src/mobile.rs)
+For an action-backed server, use `NativeCore::remote` with the platform, server action names, and a `HostTransport`. Pass the capability reply to the core, then forward renderer events with `trigger`. [Transport and event types](../../src/host.rs) · [Action-backed Todo bridge](../../examples/ui_todo/src/mobile.rs)
 
 To keep both on-device and service actions in one core, supply the sender with `with_host_transport` or await `with_service` on the builder. Stateful actions need the same signer and render settings when you draw the view and handle its events.
 

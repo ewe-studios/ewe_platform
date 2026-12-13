@@ -115,7 +115,7 @@ Use different response text in the two projects for every format.
 Set `EWE_NAMED_HOST_A`, `EWE_NAMED_HOST_B`, and `EWE_NAMED_WORKLOAD_FIXTURES` in the verification shell.
 
 ```sh
-bash examples/cf-sandbox-demo/test/named-workload-formats.sh
+bash backends/foundation_sandbox/examples/cf-sandbox-demo/test/named-workload-formats.sh
 ```
 
 The check deploys each format with the same name on both hosts.

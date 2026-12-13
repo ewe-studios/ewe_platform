@@ -1,5 +1,5 @@
 ---
-acceptance-source: examples/ui_gallery/tests/acceptance/gallery/mod.rs
+acceptance-source: backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/mod.rs
 acceptance-package: ui_gallery
 acceptance-target: gallery_spec
 ---
@@ -393,7 +393,7 @@ The [feature plan](../plans/01-show-and-browse-the-gallery.md) records the desig
 Run [scenario parity](../../../checks/03-scenario-parity/check.md) and the [Rust stack checks](../../../checks/10-stack-rust/check.md) after the host tests are registered.
 The expected evidence is one passing result per scenario on each supported host, with capture evidence for the visual cases.
 The `gallery_spec` Cargo test in the `ui_gallery` package uses the `browser-tests` feature.
-The acceptance entry point is `examples/ui_gallery/tests/acceptance/gallery/mod.rs`.
+The acceptance entry point is `backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/mod.rs`.
 The Rust host passes 96 tests in headless Chromium on macOS.
 The table lists all 48 scenario methods. Each runs with the `local::web::web::` and `remote::web::web::` prefixes.
 The local browser mounts the named view. The remote browser loads the initial frame from the same Rust view.
@@ -409,7 +409,7 @@ It measures motion, image readiness, and pixel samples through the shared browse
 
 Desktop, iOS, and Android still need host registrations.
 The scenario parity check requires one Rust test name for each scenario title. It cannot account for both browser modes. [Issue #2188](https://github.com/ewe-studios/ewe_platform/issues/2188).
-See the [browser run guide](../../../../../examples/ui_gallery/web/README.md) for exact commands.
+See the [browser run guide](../../../../../backends/foundation_ui_native/examples/ui_gallery/web/README.md) for exact commands.
 
 | Scenario | Shared browser test method |
 | --- | --- |

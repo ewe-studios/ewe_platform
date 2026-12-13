@@ -5,7 +5,7 @@
   </component>
   <component name="CargoProjects">
     <cargoProject FILE="$PROJECT_DIR$/Cargo.toml">
-      <package file="$PROJECT_DIR$/examples/web/counter">
+      <package file="$PROJECT_DIR$/backends/foundation_wasm_ui/examples/counter">
         <feature name="default" enabled="true" />
       </package>
       <package file="$PROJECT_DIR$/crates/async-utils">
@@ -119,7 +119,7 @@
       <package file="$PROJECT_DIR$/backends/foundation_wasm">
         <feature name="default" enabled="true" />
       </package>
-      <package file="$PROJECT_DIR$/examples/template/hello">
+      <package file="$PROJECT_DIR$/crates/template-macro/examples/hello">
         <feature name="default" enabled="true" />
       </package>
       <package file="$PROJECT_DIR$/infrastructure/llama-bindings">
@@ -128,16 +128,16 @@
       <package file="$PROJECT_DIR$/infrastructure/llama-cpp">
         <feature name="default" enabled="true" />
       </package>
-      <package file="$PROJECT_DIR$/examples/intro">
+      <package file="$PROJECT_DIR$/backends/foundation_wasm/examples/intro">
         <feature name="default" enabled="true" />
       </package>
-      <package file="$PROJECT_DIR$/examples/template/multi_template">
+      <package file="$PROJECT_DIR$/crates/template-macro/examples/multi_template">
         <feature name="default" enabled="true" />
       </package>
       <package file="$PROJECT_DIR$/crates/system_operations">
         <feature name="default" enabled="true" />
       </package>
-      <package file="$PROJECT_DIR$/examples/web/wello">
+      <package file="$PROJECT_DIR$/backends/foundation_http/examples/wello">
         <feature name="default" enabled="true" />
       </package>
     </cargoProject>
@@ -151,7 +151,7 @@
         <feature name="default" enabled="true" />
       </package>
     </cargoProject>
-    <cargoProject FILE="$PROJECT_DIR$/examples/todo/Cargo.toml" />
+    <cargoProject FILE="$PROJECT_DIR$/backends/foundation_wasm_ui/examples/todo/Cargo.toml" />
     <cargoProject FILE="$PROJECT_DIR$/target/debug/build/ewe_platform-0c7cc28be9ad305a/out/templates/api-app/Cargo.toml" />
     <cargoProject FILE="$PROJECT_DIR$/target/debug/build/ewe_platform-0c7cc28be9ad305a/out/templates/static-html-app/Cargo.toml" />
     <cargoProject FILE="$PROJECT_DIR$/target/debug/build/ewe_platform-0c7cc28be9ad305a/out/templates/web-app/Cargo.toml" />

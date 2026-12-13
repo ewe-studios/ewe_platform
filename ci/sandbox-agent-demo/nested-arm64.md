@@ -65,7 +65,7 @@ Use the Arm64 operator, matching static guest helper, verified Firecracker
 binary, and Arm64 kernel export. The script expects `arm64/Image`, the
 kernel receipt and checksums, and the three guest disk files in the bundle.
 The guest disk must contain the two Arm64 agent programs from the
-[agent example](../../examples/sandbox-agent-demo/README.md).
+[agent example](../../backends/foundation_sandbox/examples/sandbox-agent-demo/README.md).
 
 The verified run used the Arm64 operator and kernel exported by the
 [package workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/48351773132).

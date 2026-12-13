@@ -28,8 +28,6 @@ on:
   pull_request:
     paths:
       - 'backends/foundation_sandbox/**'
-      - 'examples/firecracker-sandbox-demo/**'
-      - 'examples/sandbox-agent-demo/**'
       - 'ci/sandbox-agent-demo/**'
       - 'backends/foundation_api_common/**'
       - 'backends/foundation_netio/**'
@@ -45,8 +43,6 @@ on:
       - master
     paths:
       - 'backends/foundation_sandbox/**'
-      - 'examples/firecracker-sandbox-demo/**'
-      - 'examples/sandbox-agent-demo/**'
       - 'ci/sandbox-agent-demo/**'
       - 'backends/foundation_api_common/**'
       - 'backends/foundation_netio/**'
@@ -525,7 +521,7 @@ jobs:
         env:
           EWE_DEMO_NAMED_KERNEL: "1"
           EWE_DEMO_REUSE_GUESTS: ${{ inputs.demo_reuse_run != '' && format('{0}/firecracker-demo-prior', runner.temp) || '' }}
-        run: examples/firecracker-sandbox-demo/build.sh --source "$RUNNER_TEMP/firecracker-demo-built"
+        run: backends/foundation_sandbox/examples/firecracker-sandbox-demo/build.sh --source "$RUNNER_TEMP/firecracker-demo-built"
 
       - name: Upload the kernel, image, and checksums
         id: upload
@@ -581,7 +577,7 @@ jobs:
           ARTIFACT_URL: ${{ needs.firecracker-demo-build.outputs.artifact-url }}
         run: |
           printf 'Using build artifact %s\n' "$ARTIFACT_URL"
-          examples/firecracker-sandbox-demo/run.sh "$RUNNER_TEMP/firecracker-demo-downloaded"
+          backends/foundation_sandbox/examples/firecracker-sandbox-demo/run.sh "$RUNNER_TEMP/firecracker-demo-downloaded"
 
   sandbox-agent-demo:
     if: ${{ inputs.agent_demo_only }}
@@ -615,12 +611,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends bc bison cpio e2fsprogs flex libelf-dev libssl-dev
-          examples/sandbox-agent-demo/build.sh
+          backends/foundation_sandbox/examples/sandbox-agent-demo/build.sh
 
       - name: Build the explicit libkrun kernel
         run: |
           bundle="$RUNNER_TEMP/agent-demo/libkrun"
-          builds="$PWD/examples/sandbox-agent-demo/builds"
+          builds="$PWD/backends/foundation_sandbox/examples/sandbox-agent-demo/builds"
           mkdir -p "$bundle"
           for file in guest.ext4 guest.json guest.sha256; do
             cp --sparse=always "$builds/$file" "$bundle/$file"
@@ -642,7 +638,7 @@ jobs:
 
       - name: Boot and check two Firecracker agent services
         run: |
-          bundle="$PWD/examples/sandbox-agent-demo/builds"
+          bundle="$PWD/backends/foundation_sandbox/examples/sandbox-agent-demo/builds"
           export AGENT_SANDBOX="$bundle/tools/agent_sandbox"
           export EWE_SANDBOX_SLAVE="$bundle/tools/agent_sandbox-guest"
           ci/sandbox-agent-demo/run.sh firecracker "$bundle"

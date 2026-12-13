@@ -26,7 +26,7 @@ This extracts the first part of `init_todo_host`. The production entry returns s
 The `foundation_core` feature `js-foundation-wasm` selects the `foundation_wasm` web interface. Todo enables it with feature `web`.
 Build the guest for `wasm32-unknown-unknown` with default features off.
 The browser loader supplies the imports and calls the export. The export then uses the context to register Todo's actions.
-[Todo Rust entry](../../examples/ui_todo/src/web.rs) · [Browser loader and host setup](../../examples/ui_todo/web/app.js) · [Todo features](../../examples/ui_todo/Cargo.toml)
+[Todo Rust entry](../foundation_ui_native/examples/ui_todo/src/web.rs) · [Browser loader and host setup](../foundation_ui_native/examples/ui_todo/web/app.js) · [Todo features](../foundation_ui_native/examples/ui_todo/Cargo.toml)
 
 [Manual](doc/index.md)
 

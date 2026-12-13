@@ -15,13 +15,13 @@ members = [
   "backends/foundation_ui_native/tests/acceptance/greeting/app/android",
   "backends/cloudflare/*",
   "infrastructure/*",
-  "examples/platform_demo",
-  "examples/ui_gallery",
-  "examples/ui_todo",
-  "examples/ui_todo/tools/tasks",
+  "backends/foundation_platform/examples/platform_demo",
+  "backends/foundation_ui_native/examples/ui_gallery",
+  "backends/foundation_ui_native/examples/ui_todo",
+  "backends/foundation_ui_native/examples/ui_todo/tools/tasks",
   "apps/answerme-agent",
-  # "examples/platform_android/src-tauri",  # excluded: has its own workspace root
-  # "examples/platform_android",  # excluded: has its own workspace root in src-tauri/
+  # "backends/foundation_platform/examples/platform_android/src-tauri",  # excluded: has its own workspace root
+  # "backends/foundation_platform/examples/platform_android",  # excluded: has its own workspace root in src-tauri/
   "tests",  # Workspace integration tests
   "integration/*", # Standalone integration packages that prove a feature boundary
   # Build the DOM return fixture with the workspace lock for the JavaScript tests.
@@ -51,8 +51,32 @@ exclude = [
   # (spec 92 feature 00, task T3).
   "infrastructure/kms",
   # examples are self-contained crates — build individually as needed
-  "examples/*",
-  "examples/*/src-tauri",
+  "backends/foundation_ai/examples/cf-agent-loop",
+  "backends/foundation_ai/examples/cf-cloud-provider",
+  "backends/foundation_ai_agentrpc/examples/agent-rpc-web",
+  "backends/foundation_ai_agentrpc/examples/cf-agent-rpc",
+  "backends/foundation_auth/examples/cf-login-app",
+  "backends/foundation_core/examples/cf-valtron-counter",
+  "backends/foundation_http/examples/wello",
+  "backends/foundation_platform/examples/platform_android",
+  "backends/foundation_platform/examples/platform_android/src-tauri",
+  "backends/foundation_platform/examples/platform_ios",
+  "backends/foundation_platform/examples/platform_ios/src-tauri",
+  "backends/foundation_sandbox/examples/cf-sandbox-demo",
+  "backends/foundation_testbed/examples/testbed/tauri-app",
+  "backends/foundation_toolings/examples/devbinary",
+  "backends/foundation_ui/examples/gpui",
+  "backends/foundation_ui_native/examples/ui_todo/src-tauri",
+  "backends/foundation_ui_wire/examples/wire_text_update",
+  "backends/foundation_wasm/examples/intro",
+  "backends/foundation_wasm_ui/examples/counter",
+  "backends/foundation_wasm_ui/examples/todo",
+  "crates/template-macro/examples/hello",
+  "crates/template-macro/examples/multi_template",
+  "infrastructure/llama-cpp/examples/embeddings",
+  "infrastructure/llama-cpp/examples/mtmd",
+  "infrastructure/llama-cpp/examples/reranker",
+  "infrastructure/llama-cpp/examples/simple",
   "backends/docs",
   "backends/docs/*",
   "backends/node_modules",

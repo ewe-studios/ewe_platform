@@ -29,7 +29,7 @@ The temporary Worker version was `58cfac7b-98e8-442f-8f4e-2d6fb35a6814`.
 The temporary Worker and its run-owned container app had to be deleted after the smoke.
 Provider readback confirms both deletions. The public probe returns status 404 and error 1042.
 The older app remains pending owner direction.
-See [the sandbox demo guide](../../../../examples/cf-sandbox-demo/README.md).
+See [the sandbox demo guide](../../../../backends/foundation_sandbox/examples/cf-sandbox-demo/README.md).
 
 ## Evidence log
 

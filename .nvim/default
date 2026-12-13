@@ -39,10 +39,10 @@ badd +1 crates/temple/src/error.rs
 badd +335 crates/temple/src/files.rs
 badd +1 crates/temple/src/lib.rs
 badd +151 crates/temple/src/package.rs
-badd +1 examples/llama-cpp/embeddings/Cargo.toml
-badd +17 examples/llama-cpp/mtmd/Cargo.toml
-badd +8 examples/llama-cpp/reranker/Cargo.toml
-badd +21 examples/llama-cpp/simple/Cargo.toml
+badd +1 infrastructure/llama-cpp/examples/embeddings/Cargo.toml
+badd +17 infrastructure/llama-cpp/examples/mtmd/Cargo.toml
+badd +8 infrastructure/llama-cpp/examples/reranker/Cargo.toml
+badd +21 infrastructure/llama-cpp/examples/simple/Cargo.toml
 badd +5 crates/html/Cargo.toml
 badd +237 ~/boxxed/@dev/ewe_platform/backends/foundation_nostd/src/embeddable.rs
 badd +653 ~/boxxed/@dev/ewe_platform/backends/foundation_macros/src/embedders.rs

@@ -4,12 +4,12 @@
 //! These tests exercise the full VM lifecycle:
 //! 1. Launch a VM (Linux, Windows, or macOS guest)
 //! 2. Verify SSH/WinRM connectivity
-//! 3. Build the example Tauri app (`examples/testbed/tauri-app/`) inside the VM
+//! 3. Build the example Tauri app (`backends/foundation_testbed/examples/testbed/tauri-app/`) inside the VM
 //! 4. Launch the resulting binary headlessly
 //! 5. Verify the app runs without crashing
 //! 6. Stop the VM cleanly
 //!
-//! The example Tauri project lives in `examples/testbed/tauri-app/` and is
+//! The example Tauri project lives in `backends/foundation_testbed/examples/testbed/tauri-app/` and is
 //! excluded from the workspace so it can be built independently inside VMs.
 //! It ships with `mise.toml`, `build.sh`, and `build.ps1` for in-guest builds.
 //!
@@ -42,7 +42,7 @@ const WINDOWS_MOUNT: &str = "C:\\Users\\vagrant\\project";
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(300); // 5 min
 
 /// Path to the example Tauri app relative to the workspace root.
-const TAURI_APP: &str = "examples/testbed/tauri-app";
+const TAURI_APP: &str = "backends/foundation_testbed/examples/testbed/tauri-app";
 
 fn project_dir() -> PathBuf {
     // Get the workspace root (2 levels up from foundation_testbed crate)
@@ -61,7 +61,7 @@ fn tauri_app_host_path() -> PathBuf {
 }
 
 /// Path to the example Tauri app inside the guest, relative to the mount point.
-const TAURI_APP_GUEST: &str = "examples/testbed/tauri-app";
+const TAURI_APP_GUEST: &str = "backends/foundation_testbed/examples/testbed/tauri-app";
 
 // ── 10.3 VM Lifecycle Tests ──────────────────────────────────────────────────
 

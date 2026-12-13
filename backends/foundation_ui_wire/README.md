@@ -28,7 +28,7 @@ fn encode_native_update(
 ```
 
 This extracts the write and verify steps from `NativeCore`. The core owns the client capabilities, delivery header, and writer limits. The reader borrows the bytes while it checks them. The native bridge passes the owned bytes to the renderer in one frame. Keep the default `std` feature for this example.
-[Native core writer and reader](../foundation_ui_native/src/core.rs) · [Todo native entry](../../examples/ui_todo/src/mobile.rs)
+[Native core writer and reader](../foundation_ui_native/src/core.rs) · [Todo native entry](../foundation_ui_native/examples/ui_todo/src/mobile.rs)
 
 [Manual](doc/index.md)
 
@@ -188,10 +188,10 @@ cargo run --locked -p foundation_ui_wire --profile uat --example frame_writer
 
 ## Write a wire message by hand
 
-Run the [standalone Rust consumer](../../examples/wire_text_update/src/main.rs) from the repository root:
+Run the [standalone Rust consumer](examples/wire_text_update/src/main.rs) from the repository root:
 
 ```bash
-cargo run --locked --manifest-path examples/wire_text_update/Cargo.toml
+cargo run --locked --manifest-path backends/foundation_ui_wire/examples/wire_text_update/Cargo.toml
 ```
 
 The program exits successfully when the decoded node and text match. This Rust example writes a reply that changes node 42 to the text “Hello”. The generated owned types end in `T`.
@@ -408,7 +408,7 @@ WebSocket carries the request on the open socket. Other live transports send an 
 Version 11 adds a shared text property named `ID`.
 Placement uses `Id` for one name, `TypedId` for a tag and name, and `View` for a registered view.
 The `Receiving` selector appends to the receiving view. A `FullView` placement replaces that view's contents.
-Run the [Todo server](../../examples/ui_todo/README.md#run-the-example) and request `/open-count`. The route sends the same shared view format to browser and mobile renderers.
+Run the [Todo server](../foundation_ui_native/examples/ui_todo/README.md#run-the-example) and request `/open-count`. The route sends the same shared view format to browser and mobile renderers.
 
 ## Doc
 

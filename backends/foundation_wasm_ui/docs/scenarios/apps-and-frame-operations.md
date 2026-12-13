@@ -8,7 +8,7 @@ The router sends one complete snapshot and can send later frames on a separate f
 
 Pass the generated theme to the application before you mount its first view.
 The browser uses its stylesheet when the view appears.
-See [theme setup](../theming.md) and the [shared Todo theme](../../../../examples/ui_todo/src/theme.rs).
+See [theme setup](../theming.md) and the [shared Todo theme](../../../foundation_ui_native/examples/ui_todo/src/theme.rs).
 
 ## Mount content before a script
 

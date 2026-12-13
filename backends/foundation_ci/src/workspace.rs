@@ -1,8 +1,6 @@
 //! Build the workspace dependency graph from Cargo metadata.
 use crate::{config::Policy, CiEnvironment, Settings};
-use foundation_tasks::{
-    OutputStream, ProcessCommand, TaskContext, TaskEnv, TaskError, TaskOutput,
-};
+use foundation_tasks::{OutputStream, ProcessCommand, TaskContext, TaskEnv, TaskError, TaskOutput};
 use futures_util::future::BoxFuture;
 use serde::Deserialize;
 use std::{
@@ -22,6 +20,7 @@ pub struct Package {
     /// its own workflow job. It has no directory and is never a matrix entry.
     pub gate: Option<crate::GateRecipe>,
     pub build_members: Vec<String>,
+    pub(crate) example_dirs: Vec<String>,
     pub dependents: BTreeSet<String>,
     pub external: BTreeSet<String>,
     pub direct_deps: BTreeSet<String>,
@@ -222,6 +221,7 @@ impl Metadata {
                     recipe: None,
                     gate: None,
                     build_members: Vec::new(),
+                    example_dirs: Vec::new(),
                     dir: if dir.as_os_str().is_empty() {
                         ".".into()
                     } else {
@@ -243,6 +243,46 @@ impl Metadata {
         Ok(packages)
     }
 }
+fn group_directory(
+    packages: &BTreeMap<String, Package>,
+    root: &Path,
+    name: &str,
+    directory: &Path,
+) -> Result<String, TaskError> {
+    if directory.as_os_str().is_empty()
+        || !directory
+            .components()
+            .all(|c| matches!(c, std::path::Component::Normal(_)))
+    {
+        return Err(TaskError::operation(format!(
+            "Build group {name} needs a relative directory inside the checkout"
+        )));
+    }
+    let canonical = root
+        .join(directory)
+        .canonicalize()
+        .map_err(|e| TaskError::operation(format!("Group {name} directory: {e}")))?;
+    let relative = canonical
+        .strip_prefix(root)
+        .ok()
+        .filter(|dir| !dir.as_os_str().is_empty() && canonical.is_dir())
+        .ok_or_else(|| {
+            TaskError::operation(format!(
+                "Group {name} directory is outside the checkout or is not a directory"
+            ))
+        })?;
+    let dir = relative.to_string_lossy().replace('\\', "/");
+    if let Some(owner) = packages
+        .values()
+        .find(|p| p.dir == dir || p.example_dirs.contains(&dir))
+    {
+        return Err(TaskError::operation(format!(
+            "Group {name} directory already belongs to {}",
+            owner.name
+        )));
+    }
+    Ok(dir)
+}
 impl Workspace {
     fn add_groups(
         packages: &mut BTreeMap<String, Package>,
@@ -256,36 +296,42 @@ impl Workspace {
                     "Build group {name} conflicts with a Cargo package"
                 )));
             }
-            if group.directory.as_os_str().is_empty()
-                || !group
-                    .directory
-                    .components()
-                    .all(|c| matches!(c, std::path::Component::Normal(_)))
-            {
-                return Err(TaskError::operation(format!(
-                    "Build group {name} needs a relative directory inside the checkout"
-                )));
-            }
-            let canonical = root
-                .join(&group.directory)
-                .canonicalize()
-                .map_err(|e| TaskError::operation(format!("Group {name} directory: {e}")))?;
-            let relative = canonical
-                .strip_prefix(root)
-                .ok()
-                .filter(|dir| !dir.as_os_str().is_empty() && canonical.is_dir())
-                .ok_or_else(|| {
-                    TaskError::operation(format!(
-                        "Group {name} directory is outside the checkout or is not a directory"
-                    ))
-                })?;
-            let dir = relative.to_string_lossy().replace('\\', "/");
-            if let Some(owner) = packages.values().find(|p| p.dir == dir) {
-                return Err(TaskError::operation(format!(
-                    "Group {name} directory already belongs to {}",
-                    owner.name
-                )));
-            }
+            let (dir, example_dirs) = if group.recipe == crate::GroupRecipe::ExampleApplications {
+                if group.manifests.is_empty() || !group.directory.as_os_str().is_empty() {
+                    return Err(TaskError::operation(format!(
+                        "Group {name} requires explicit application manifests only"
+                    )));
+                }
+                let mut dirs = Vec::new();
+                for manifest in &group.manifests {
+                    let parent = manifest
+                        .parent()
+                        .filter(|_| manifest.ends_with("Cargo.toml"))
+                        .ok_or_else(|| {
+                            TaskError::operation(format!("Group {name} needs a Cargo.toml path"))
+                        })?;
+                    let dir = group_directory(packages, root, name, parent)?;
+                    let file = root.join(&dir).join("Cargo.toml");
+                    if !file.is_file() || file.is_symlink() || dirs.contains(&dir) {
+                        return Err(TaskError::operation(format!(
+                            "Group {name} needs a unique regular manifest at {}",
+                            file.display()
+                        )));
+                    }
+                    dirs.push(dir);
+                }
+                (String::new(), dirs)
+            } else {
+                if !group.manifests.is_empty() {
+                    return Err(TaskError::operation(format!(
+                        "Group {name} does not use application manifests"
+                    )));
+                }
+                (
+                    group_directory(packages, root, name, &group.directory)?,
+                    Vec::new(),
+                )
+            };
             let mut needs_llama = false;
             for dependency in &group.build_members {
                 if !members.contains(dependency) {
@@ -304,6 +350,7 @@ impl Workspace {
                     recipe: Some(group.recipe),
                     gate: None,
                     build_members: group.build_members.clone(),
+                    example_dirs,
                     dependents: BTreeSet::new(),
                     external: BTreeSet::new(),
                     direct_deps: BTreeSet::new(),
@@ -338,6 +385,7 @@ impl Workspace {
                     recipe: None,
                     gate: Some(gate.recipe),
                     build_members: Vec::new(),
+                    example_dirs: Vec::new(),
                     dependents: BTreeSet::new(),
                     external: BTreeSet::new(),
                     direct_deps: BTreeSet::new(),

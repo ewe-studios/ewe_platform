@@ -74,7 +74,7 @@ See [response formats and actions](../usage/index.md) for the next step.
 ## Follow the Todo count route
 
 Todo creates its application with `HttpApp::with_context(ctx)`.
-It installs a shared `TodoStore` and mounts `count_screen` in [the route registration](../../../../examples/ui_todo/src/server.rs#L129-L133).
+It installs a shared `TodoStore` and mounts `count_screen` in [the route registration](../../../foundation_ui_native/examples/ui_todo/src/server.rs#L129-L133).
 The route reads the store, counts open records, and passes the view from `screens::starter(count)` to `Response::frame`.
 The Todo response goes to a Foundation renderer.
-[Todo server and count handler](../../../../examples/ui_todo/src/server.rs#L47-L52)
+[Todo server and count handler](../../../foundation_ui_native/examples/ui_todo/src/server.rs#L47-L52)

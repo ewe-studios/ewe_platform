@@ -28,7 +28,7 @@ Build the Gallery web assets in the assigned worktree. Use an installed Google C
 export PRIMAL_TEST_HEADFUL=0
 export PRIMAL_TEST_CHROMIUM_BIN='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 export EWE_GALLERY_WASM_DIR="$PWD/.gallery-acceptance.local/rusqlite-gallery/pkg-notification"
-bash examples/ui_gallery/web/build.sh "$EWE_GALLERY_WASM_DIR"
+bash backends/foundation_ui_native/examples/ui_gallery/web/build.sh "$EWE_GALLERY_WASM_DIR"
 cargo test --locked --offline --profile uat -p ui_gallery --features browser-tests --test gallery_spec -- \
   thumbnail_stays_under_pointer select_an_image_beyond_the_first_visible_thumbnails \
   next_is_unavailable_at_the_last_image dismiss_a_message_by_selecting_it \

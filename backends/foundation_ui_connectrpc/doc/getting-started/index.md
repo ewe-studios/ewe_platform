@@ -112,4 +112,4 @@ Register application actions before calling them. See [action registration and o
 Todo registers the same Actions service beside its own `Todos.GetTodo` procedure.
 The iOS or Android host supplies its network client. Rust wraps it in `PlatformHttpTransport` and calls the generated `TodosClient`.
 The procedure returns a record identifier and its title. The client sends this data call directly.
-[Todo server registration](../../../../examples/ui_todo/src/server.rs#L105-L125), [native get_todo](../../../../examples/ui_todo/src/mobile.rs#L142-L183), [Todo schema](../../../../examples/ui_todo/proto/todos.proto)
+[Todo server registration](../../../foundation_ui_native/examples/ui_todo/src/server.rs#L105-L125), [native get_todo](../../../foundation_ui_native/examples/ui_todo/src/mobile.rs#L142-L183), [Todo schema](../../../foundation_ui_native/examples/ui_todo/proto/todos.proto)

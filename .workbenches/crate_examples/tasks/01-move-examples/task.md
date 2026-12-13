@@ -1,6 +1,6 @@
 ---
 id: task-01
-status: pending
+status: active
 depends-on: []
 blocks: []
 checks: [inventory, workspace, packages, automation, gallery]
@@ -24,7 +24,7 @@ Use the existing Gallery screen references for visual checks.
 Finish the Gallery database change before moving its files. Wait for active builds to finish.
 No story depends on this move.
 
-## Proposed destinations
+## Approved destinations
 
 Use `backends/<crate>/examples/<name>` unless the table gives a full crate path.
 Keep each name. Split the web, template and llama-cpp groups into separate example directories.
@@ -49,7 +49,7 @@ Keep the testbed guide with its application.
 | `foundation_http` | `web/wello` |
 | `foundation_wasm_ui` | `web/counter`, `todo` |
 
-The proposed homes for standalone counters and starter applications follow their purpose.
+The homes for standalone counters and starter applications follow their purpose.
 They do not add a dependency on the parent crate.
 
 The diagram shows how tools find each application after the move.

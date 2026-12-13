@@ -9,7 +9,7 @@ license = "Apache-2.0"
 [lib]
 crate-type = ["cdylib", "rlib"]
 
-# This crate is its own workspace root, like `examples/cf-agent-loop`. The root
+# This crate is its own workspace root, like `backends/foundation_ai/examples/cf-agent-loop`. The root
 # workspace excludes `infrastructure/sandbox_worker`, because it builds for
 # wasm32 only.
 [workspace]
@@ -44,7 +44,7 @@ foundation_netio = { path = "../../backends/foundation_netio", default-features 
 foundation_connectrpc = { path = "../../backends/foundation_connectrpc", default-features = false }
 # The typed error trace that the error writer renders.
 foundation_errstacks = { path = "../../backends/foundation_errstacks" }
-# The same wasm HTTP features that `examples/cf-agent-loop` uses.
+# The same wasm HTTP features that `backends/foundation_ai/examples/cf-agent-loop` uses.
 foundation_http = { path = "../../backends/foundation_http", default-features = false, features = ["wasm-bindgen-http"] }
 futures = "0.3"
 serde = { version = "1", features = ["derive"] }

@@ -103,10 +103,7 @@ class Package:
     gate_recipe: str | None = None
     gate_packages: tuple[str, ...] = ()
     gate_paths: tuple[str, ...] = ()
-    # A group whose checks are its recipe's build and clippy steps, not a
-    # `cargo test` run. A shard selects it for that build even when its test
-    # step is off (issue #1461).
-    wasm_group: bool = False
+    example_dirs: tuple[str, ...] = ()
 
 
 @dataclass
@@ -257,18 +254,6 @@ def load_workspace() -> dict[str, Package]:
             if dep_name in packages and dep_name != name:
                 packages[dep_name].dependents.add(name)
 
-    # The `examples/` directory holds self-contained workspaces (excluded from
-    # this workspace), so cargo metadata never lists them. Add one synthetic
-    # package that owns that directory; its build step (see `examples_commands`)
-    # compiles every `examples/cf-*` to wasm32 and the native `answerme-agent`.
-    # It builds answerme-agent, so it inherits that app's llama.cpp need.
-    packages["examples"] = Package(
-        name="examples",
-        dir="examples",
-        needs_llama=packages["answerme-agent"].needs_llama,
-        wasm_group=True,
-    )
-
     # The wasm runtime test suites live in wasm32-only test targets and in a
     # self-contained crate outside the root workspace, so cargo metadata's
     # library-only view never exercises them. Add one synthetic package whose
@@ -295,7 +280,10 @@ def load_workspace() -> dict[str, Package]:
         if name not in packages:
             packages[name] = Package(
                 name=name,
-                dir=group["directory"],
+                dir=group.get("directory", ""),
+                example_dirs=tuple(
+                    Path(path).parent.as_posix() for path in group.get("manifests", [])
+                ),
                 needs_llama=any(
                     packages[member].needs_llama for member in group.get("build-members", [])
                 ),
@@ -505,17 +493,14 @@ def owning_package(path: str, packages: dict[str, Package]) -> str | None:
     A gate (empty directory) owns no path: its paths only select it.
     """
     best: str | None = None
+    depth = 0
     for pkg in packages.values():
-        if pkg.dir == "":
-            continue
-        if pkg.dir == ".":
-            if best is None and path.split("/", 1)[0] in ("src", "tests", "benches"):
-                best = pkg.name
-            continue
-        if not path.startswith(pkg.dir + "/"):
-            continue
-        if best is None or packages[best].dir in ("", ".") or len(pkg.dir) > len(packages[best].dir):
-            best = pkg.name
+        for directory in (pkg.dir, *pkg.example_dirs):
+            if directory == ".":
+                if best is None and path.split("/", 1)[0] in ("src", "tests", "benches"):
+                    best = pkg.name
+            elif len(directory) > depth and path.startswith(directory + "/"):
+                best, depth = pkg.name, len(directory)
     return best
 
 
@@ -785,19 +770,16 @@ def feature_flags(spec: str) -> list[str]:
 
 
 def examples_commands(profile: str) -> dict[str, list[list[str]]]:
-    """Build commands for the synthetic `examples` package.
-
-    The `examples/cf-*` directories are self-contained wasm32 workspaces (the
-    workspace `[workspace] exclude`s them), so they are compiled directly by
-    manifest rather than by `-p`. The `answerme-agent` app is a workspace
-    member and gets a normal native build.
-    """
+    """Build each configured application and the native workspace members."""
     plan: dict[str, list[list[str]]] = {step: [] for step in STEPS}
-    for manifest in sorted((ROOT / "examples").glob("cf-*/Cargo.toml")):
+    group = tomllib.loads(CONFIG_PATH.read_text())["groups"]["examples"]
+    for path in group["manifests"]:
+        manifest = ROOT / path
         plan["build"].append(
             ["cargo", "build", "--target", "wasm32-unknown-unknown", "--manifest-path", manifest.as_posix()]
         )
-    plan["build"].append(["cargo", "build", "--profile", profile, "-p", "answerme-agent"])
+    for member in group["build-members"]:
+        plan["build"].append(["cargo", "build", "--profile", profile, "-p", member])
     return plan
 
 

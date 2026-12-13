@@ -1323,11 +1323,13 @@ fn android_public_starter_uses_the_signed_release_version() {
 
 fn run_android_starter(candidate: bool) {
     let root = android_root();
-    let fixture = root.path().join("examples/mobile_starter");
+    let fixture = root
+        .path()
+        .join("backends/foundation_ui_native/examples/mobile_starter");
     std::fs::create_dir_all(&fixture).unwrap();
     std::fs::write(
         fixture.join("starter-check.toml"),
-        include_str!("../../../examples/mobile_starter/starter-check.toml"),
+        include_str!("../examples/mobile_starter/starter-check.toml"),
     )
     .unwrap();
     std::fs::write(

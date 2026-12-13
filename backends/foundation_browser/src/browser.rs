@@ -293,7 +293,15 @@ pub struct Page<'d> {
     ctx: &'d Ctx,
 }
 
-impl Page<'_> {
+impl<'d> Page<'d> {
+    #[cfg(target_os = "macos")]
+    pub(crate) fn from_chromium(backend: CdpBackend<'d>, ctx: &'d Ctx) -> Self {
+        Self {
+            backend: Box::new(backend),
+            ctx,
+        }
+    }
+
     /// The protocol backend — used by [`crate::locator`] for trusted input.
     pub(crate) fn backend(&self) -> &dyn Backend {
         self.backend.as_ref()

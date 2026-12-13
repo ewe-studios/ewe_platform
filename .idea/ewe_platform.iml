@@ -55,11 +55,11 @@
       <sourceFolder url="file://$MODULE_DIR$/crates/watch_utils/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/crates/watchers/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/crates/web/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/examples/intro/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/examples/template/hello/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/examples/template/multi_template/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/examples/web/counter/src" isTestSource="false" />
-      <sourceFolder url="file://$MODULE_DIR$/examples/web/wello/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/backends/foundation_wasm/examples/intro/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/template-macro/examples/hello/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/crates/template-macro/examples/multi_template/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/backends/foundation_wasm_ui/examples/counter/src" isTestSource="false" />
+      <sourceFolder url="file://$MODULE_DIR$/backends/foundation_http/examples/wello/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/infrastructure/llama-bindings/src" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/infrastructure/llama-cpp/examples" isTestSource="false" />
       <sourceFolder url="file://$MODULE_DIR$/infrastructure/llama-cpp/src" isTestSource="false" />

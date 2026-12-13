@@ -1,6 +1,6 @@
 # Android WebView Debugging Guide
 
-Practical techniques for debugging the Foundation Platform Android WASM app (`examples/platform_android/`). Package: `com.ewe.platform`.
+Practical techniques for debugging the Foundation Platform Android WASM app (`backends/foundation_platform/examples/platform_android/`). Package: `com.ewe.platform`.
 
 ## 1. Logcat monitoring
 
@@ -47,7 +47,7 @@ adb logcat -d | grep "platform_android"
 
 ### Rust-side logging
 
-Any `println!()` in the Tauri app (e.g. in `examples/platform_android/src-tauri/src/lib.rs`) will appear under the `RustStdoutStderr` tag. The startup log at line 92 is a good canary:
+Any `println!()` in the Tauri app (e.g. in `backends/foundation_platform/examples/platform_android/src-tauri/src/lib.rs`) will appear under the `RustStdoutStderr` tag. The startup log at line 92 is a good canary:
 
 ```rust
 println!("[platform_android] Session: {:?}", session.session_id());
@@ -272,7 +272,7 @@ adb shell ps -A | grep com.ewe.platform
 
 ### The problem
 
-The `EmbedDirectoryAs` derive macro (used at `examples/platform_android/src-tauri/src/generated/app.rs` and `app_hello.rs`) has different behavior in debug vs release builds:
+The `EmbedDirectoryAs` derive macro (used at `backends/foundation_platform/examples/platform_android/src-tauri/src/generated/app.rs` and `app_hello.rs`) has different behavior in debug vs release builds:
 
 - **Debug builds** (`cfg(debug_assertions)`): The `FILES_DATA` constant is set to `&[]` (empty). File contents are read from disk at runtime using `std::fs::File::open()`. This works on the dev machine where the `public/` directory exists, but **fails on the Android device** because the file paths refer to the build machine's filesystem.
 
@@ -296,7 +296,7 @@ The Tauri build pipeline for Android (`cargo tauri android build`) produces a re
 
 ### How to verify
 
-Check the generated code at `examples/platform_android/src-tauri/src/generated/app.rs`. In a release build, you should see large `&[1u8, 2u8, ...]` byte arrays for `FILES_DATA`. In debug, you will see `&[]` and the `read_utf8_for` method will use `std::fs::File::open`.
+Check the generated code at `backends/foundation_platform/examples/platform_android/src-tauri/src/generated/app.rs`. In a release build, you should see large `&[1u8, 2u8, ...]` byte arrays for `FILES_DATA`. In debug, you will see `&[]` and the `read_utf8_for` method will use `std::fs::File::open`.
 
 ## 6. Release APK signing for emulator
 
@@ -321,7 +321,7 @@ keytool -genkey -v \
 The APK is produced by `cargo tauri android build` at:
 
 ```
-examples/platform_android/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
+backends/foundation_platform/examples/platform_android/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release-unsigned.apk
 ```
 
 Sign with `apksigner` (preferred, comes with Android SDK build-tools):
@@ -494,14 +494,14 @@ cargo tauri android build --target aarch64               # ARM64 device (release
 
 | File | Purpose |
 |---|---|
-| `examples/platform_android/src-tauri/src/lib.rs` | App entry point, route configuration, WASM app responders |
-| `examples/platform_android/src-tauri/src/generated/app.rs` | `EmbedDirectoryAs`-derived `AppAssets` (auto-generated) |
-| `examples/platform_android/src-tauri/src/generated/app_hello.rs` | `EmbedDirectoryAs`-derived second app (auto-generated) |
-| `examples/platform_android/src-tauri/tauri.conf.json` | Tauri configuration (window URL, identifier) |
-| `examples/platform_android/src-tauri/gen/android/app/src/main/java/com/ewe/platform/MainActivity.kt` | Android Activity subclass |
-| `examples/platform_android/src-tauri/gen/android/app/src/main/java/com/ewe/platform/generated/RustWebViewClient.kt` | WebView intercept handler (custom scheme routing) |
-| `examples/platform_android/src-tauri/gen/android/app/build.gradle.kts` | Android build config (namespace, SDK versions) |
-| `examples/platform_android/src-tauri/build.rs` | Build script (calls codegen, builds WASM apps) |
+| `backends/foundation_platform/examples/platform_android/src-tauri/src/lib.rs` | App entry point, route configuration, WASM app responders |
+| `backends/foundation_platform/examples/platform_android/src-tauri/src/generated/app.rs` | `EmbedDirectoryAs`-derived `AppAssets` (auto-generated) |
+| `backends/foundation_platform/examples/platform_android/src-tauri/src/generated/app_hello.rs` | `EmbedDirectoryAs`-derived second app (auto-generated) |
+| `backends/foundation_platform/examples/platform_android/src-tauri/tauri.conf.json` | Tauri configuration (window URL, identifier) |
+| `backends/foundation_platform/examples/platform_android/src-tauri/gen/android/app/src/main/java/com/ewe/platform/MainActivity.kt` | Android Activity subclass |
+| `backends/foundation_platform/examples/platform_android/src-tauri/gen/android/app/src/main/java/com/ewe/platform/generated/RustWebViewClient.kt` | WebView intercept handler (custom scheme routing) |
+| `backends/foundation_platform/examples/platform_android/src-tauri/gen/android/app/build.gradle.kts` | Android build config (namespace, SDK versions) |
+| `backends/foundation_platform/examples/platform_android/src-tauri/build.rs` | Build script (calls codegen, builds WASM apps) |
 | `backends/foundation_platform/src/codegen.rs` | Code generation (generates AppAssets structs, patches tauri.conf.json) |
 | `backends/foundation_macros/src/embedders.rs` | `EmbedDirectoryAs` macro (debug vs release file embedding) |
 | `backends/foundation_platform/src/builder.rs` | `PlatformBuilder` with `route_with()` API |

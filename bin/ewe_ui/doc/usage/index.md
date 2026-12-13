@@ -17,7 +17,7 @@ The third lists commands from the project. Run `ewe_ui help --llm` to see the co
 
 For a generated web project, the build command prepares the browser files and writes `web/dist`.
 For an application with its own Cargo server, prepare the browser files first. Run preparation from the repository root.
-Follow the [Todo preparation and start commands](../../../../examples/ui_todo/README.md#run-the-example).
+Follow the [Todo preparation and start commands](../../../../backends/foundation_ui_native/examples/ui_todo/README.md#run-the-example).
 The preparation command prints the receipt path. The receipt is a file that records the inputs and prepared browser files.
 
 If the receipt is missing or out of date, prepare the same package again with the same build options.
@@ -108,7 +108,7 @@ ewe_ui task run notes:show Notebook
 
 The list contains `notes:show`. The help explains that you must give a label.
 The last command prints `Notebook` and succeeds. The runner passes each value to the Rust task as its own argument.
-See the [Todo task registry](../../../../examples/ui_todo/tools/tasks/src/lib.rs) for a working group of build and device tasks.
+See the [Todo task registry](../../../../backends/foundation_ui_native/examples/ui_todo/tools/tasks/src/lib.rs) for a working group of build and device tasks.
 See the [task library guide](../../../../backends/foundation_tasks/README.md) for additional task types.
 
 [Command manual](../index.md)

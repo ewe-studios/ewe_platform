@@ -59,7 +59,7 @@ Open the preview in your browser. [Local web preview](http://127.0.0.1:8080/)
 
 ## Run the shared Todo example
 
-Prepare the Todo browser files before you build the server. [Todo preparation steps](../../../../examples/ui_todo/README.md#run-the-example)
+Prepare the Todo browser files before you build the server. [Todo preparation steps](../../../../backends/foundation_ui_native/examples/ui_todo/README.md#run-the-example)
 Use the same build mode for both steps. If the browser inputs change, prepare the files again.
 
 From the repository root, start the example server on the loopback interface with a separate database.
@@ -79,9 +79,9 @@ cargo run --locked --profile uat -p ui_todo --bin ui_todo -- 127.0.0.1:0 --store
 
 Open the printed address in a browser. Keep the server running while you use the page.
 For the mobile examples, follow the host setup for the platform.
-[Todo server and browser](../../../../examples/ui_todo/README.md) · [Android hosts](../../../../examples/ui_todo/android/README.md) · [iPhone server host](../../../../examples/ui_todo/ios/todo_server/README.md) · [iPhone on-device host](../../../../examples/ui_todo/ios/todo_on_device/README.md)
+[Todo server and browser](../../../../backends/foundation_ui_native/examples/ui_todo/README.md) · [Android hosts](../../../../backends/foundation_ui_native/examples/ui_todo/android/README.md) · [iPhone server host](../../../../backends/foundation_ui_native/examples/ui_todo/ios/todo_server/README.md) · [iPhone on-device host](../../../../backends/foundation_ui_native/examples/ui_todo/ios/todo_on_device/README.md)
 
-Run application tasks from `examples/ui_todo`. The command reads the task declarations in its manifest.
+Run application tasks from `backends/foundation_ui_native/examples/ui_todo`. The command reads the task declarations in its manifest.
 
 ```sh
 ewe_ui task list
@@ -91,7 +91,7 @@ ewe_ui task run todo:test-android --help
 ```
 
 Use `ewe_ui help --llm` for the complete command inventory from the current directory.
-[Todo task declarations](../../../../examples/ui_todo/ewe-ui.toml) · [Todo task implementation](../../../../examples/ui_todo/tools/tasks/src/lib.rs)
+[Todo task declarations](../../../../backends/foundation_ui_native/examples/ui_todo/ewe-ui.toml) · [Todo task implementation](../../../../backends/foundation_ui_native/examples/ui_todo/tools/tasks/src/lib.rs)
 
 ## Open the Todo desktop window
 
@@ -100,8 +100,8 @@ In a second shell at the repository root, run the desktop shell with the address
 Replace the example port with the one your server prints.
 
 ```sh
-cargo run --locked --manifest-path examples/ui_todo/src-tauri/Cargo.toml -- http://127.0.0.1:57841/
+cargo run --locked --manifest-path backends/foundation_ui_native/examples/ui_todo/src-tauri/Cargo.toml -- http://127.0.0.1:57841/
 ```
 
 The desktop shell displays the page from the shared server.
-[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) · [Todo desktop example](../../../../examples/ui_todo/README.md#tauri-desktop-check)
+[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) · [Todo desktop example](../../../../backends/foundation_ui_native/examples/ui_todo/README.md#tauri-desktop-check)

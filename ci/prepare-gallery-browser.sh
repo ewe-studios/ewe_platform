@@ -12,4 +12,4 @@ fi
 export WASM_BINDGEN="$bindgen"
 
 "$WASM_BINDGEN" --version
-bash examples/ui_gallery/web/build.sh
+bash backends/foundation_ui_native/examples/ui_gallery/web/build.sh

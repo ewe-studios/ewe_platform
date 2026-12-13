@@ -82,13 +82,13 @@ class WorktreeRootSyncTest(unittest.TestCase):
         script = load_script()
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / ".worktrees" / "release-pins"
-            crate = root / "examples" / "devbinary"
+            crate = root / "backends" / "foundation_toolings" / "examples" / "devbinary"
             crate.mkdir(parents=True)
             manifest = crate / "Cargo.toml"
             manifest.write_text(
                 '[package]\nname = "devbinary"\nversion = "0.1.0"\n\n'
                 "[dependencies]\n"
-                'foundation_toolings = { path = "../../backends/foundation_toolings", '
+                'foundation_toolings = { path = "../..", '
                 'version = "0.0.12" }\n'
             )
             versions = {"foundation_toolings": "0.0.13"}

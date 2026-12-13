@@ -363,7 +363,7 @@ jobs:
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
 
       - name: Install the pinned Todo browser binding tool
-        # The build script of examples/ui_todo runs the wasm-bindgen CLI
+        # The build script of backends/foundation_ui_native/examples/ui_todo runs the wasm-bindgen CLI
         # (spec 69 feature 27). Install the CLI that mise.toml pins, so the
         # tool and the wasm-bindgen crate in Cargo.lock match even when the
         # image still holds an earlier tool (issue #1304). The macOS and
@@ -1412,7 +1412,7 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/master' }}
 
       - name: Install the browser build tools
-        # The build script of examples/ui_todo builds a wasm32 module and runs the
+        # The build script of backends/foundation_ui_native/examples/ui_todo builds a wasm32 module and runs the
         # wasm-bindgen CLI on it (spec 69 feature 27). The hosted macOS runner has
         # no wasm32 target and no wasm-bindgen, so the build failed with
         # "Generate browser bindings for ui_todo: No such file or directory".
@@ -1427,7 +1427,7 @@ jobs:
 
       - name: Build
         run: |
-          cargo run --locked --profile uat -p ewe_ui -- browser-prepare --manifest-path examples/ui_todo/Cargo.toml
+          cargo run --locked --profile uat -p ewe_ui -- browser-prepare --manifest-path backends/foundation_ui_native/examples/ui_todo/Cargo.toml
           cargo build --profile uat --workspace
 
       - name: Check the iOS target

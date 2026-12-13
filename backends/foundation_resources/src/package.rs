@@ -20,12 +20,14 @@ enum BrowserBuild {
 
 /// Package settings for a Cargo application that has a WebAssembly library target.
 pub struct BrowserPackage<'a> {
-    entry: &'a Path,
+    entry: Option<&'a Path>,
+    binding_output: Option<&'a str>,
     feature: &'a str,
     module_path: &'a str,
     connect: bool,
     resources: bool,
     companions: Vec<(&'a str, &'a str)>,
+    workspace_companions: Vec<WorkspaceCompanion<'a>>,
     generated: Vec<(&'a str, Vec<u8>)>,
     browser: BrowserBuild,
     publish_dev_preview: bool,
@@ -35,17 +37,42 @@ pub struct BrowserPackage<'a> {
     service_base: &'a str,
 }
 
+/// A separate workspace package that provides a browser module.
+#[derive(serde::Serialize)]
+pub struct WorkspaceCompanion<'a> {
+    /// Name of the Cargo package.
+    pub package: &'a str,
+    /// Optional Cargo feature selection. An empty value selects no features.
+    pub feature: &'a str,
+    /// Stem of the generated JavaScript and WebAssembly files.
+    pub output_name: &'a str,
+    /// Relative output directory. Use `.` for the root.
+    pub destination: &'a str,
+}
+
 impl<'a> BrowserPackage<'a> {
     /// Select a package-relative JavaScript entry and the default Cargo feature `web`.
     #[must_use]
     pub fn new(entry: &'a Path) -> Self {
+        Self::outputs(Some(entry), None)
+    }
+
+    /// Package the generated application bindings without a JavaScript entry.
+    #[must_use]
+    pub fn bindings_only(output: &'a str) -> Self {
+        Self::outputs(None, Some(output))
+    }
+
+    fn outputs(entry: Option<&'a Path>, binding_output: Option<&'a str>) -> Self {
         Self {
             entry,
+            binding_output,
             feature: "web",
             module_path: "module.wasm",
             connect: false,
             resources: false,
             companions: Vec::new(),
+            workspace_companions: Vec::new(),
             generated: Vec::new(),
             browser: BrowserBuild::IncludeApplication,
             publish_dev_preview: true,
@@ -151,6 +178,13 @@ impl<'a> BrowserPackage<'a> {
         self
     }
 
+    /// Add another workspace package and publish its web bindings.
+    #[must_use]
+    pub fn with_workspace_companion(mut self, companion: WorkspaceCompanion<'a>) -> Self {
+        self.workspace_companions.push(companion);
+        self
+    }
+
     /// Supply bytes for a generated input declared in the resource manifest.
     #[must_use]
     pub fn with_generated(mut self, name: &'a str, bytes: impl Into<Vec<u8>>) -> Self {
@@ -181,10 +215,9 @@ impl<'a> BrowserPackage<'a> {
             .map(drop)
         }
         #[cfg(not(feature = "browser-package"))]
-        Err(io::Error::other(format!(
-            "Enable browser-package to build {}",
-            self.entry.display()
-        )))
+        Err(io::Error::other(
+            "Enable browser-package to build browser assets",
+        ))
     }
 
     /// Prepare assets for a later host build with the same browser settings.
@@ -198,6 +231,40 @@ impl<'a> BrowserPackage<'a> {
 
     fn validate_browser(&self) -> io::Result<()> {
         ResourceName::new(self.module_path).map_err(io::Error::other)?;
+        if let Some(binding) = self.binding_output {
+            ResourceName::new(binding).map_err(io::Error::other)?;
+            if !binding.ends_with(".js") || !self.module_path.ends_with(".wasm") {
+                return Err(io::Error::other(
+                    "Bindings mode requires .js and .wasm outputs",
+                ));
+            }
+            if self.connect
+                || self.resources
+                || self.npm_lock.is_some()
+                || self.page.is_some()
+                || !self.companions.is_empty()
+            {
+                return Err(io::Error::other(
+                    "Bindings mode requires a standalone application module",
+                ));
+            }
+        }
+        for companion in &self.workspace_companions {
+            if companion.package.is_empty()
+                || companion.output_name.is_empty()
+                || !companion
+                    .output_name
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+            {
+                return Err(io::Error::other(
+                    "Invalid workspace companion package or output name",
+                ));
+            }
+            if companion.destination != "." {
+                ResourceName::new(companion.destination).map_err(io::Error::other)?;
+            }
+        }
         for script in ["bundle.js", "bundle.min.js", "bundle.tools.js"] {
             if self
                 .module_path
@@ -211,6 +278,8 @@ impl<'a> BrowserPackage<'a> {
                 )));
             }
         }
+        #[cfg(feature = "browser-package")]
+        browser::validate_outputs(browser::required_outputs(self).iter().map(String::as_str))?;
         Ok(())
     }
 
@@ -256,11 +325,40 @@ impl<'a> BrowserPackage<'a> {
     }
 }
 
+impl WorkspaceCompanion<'_> {
+    fn output(&self, name: &str) -> String {
+        if self.destination == "." {
+            name.to_owned()
+        } else {
+            format!("{}/{name}", self.destination)
+        }
+    }
+}
+
+#[cfg(feature = "browser-package")]
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BindingsSettings {
+    output: String,
+}
+
+#[cfg(feature = "browser-package")]
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WorkspaceCompanionSettings {
+    package: String,
+    #[serde(default)]
+    feature: String,
+    output_name: String,
+    destination: String,
+}
+
 #[cfg(feature = "browser-package")]
 #[derive(serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct BrowserSettings {
-    entry: PathBuf,
+    entry: Option<PathBuf>,
+    bindings: Option<BindingsSettings>,
     feature: Option<String>,
     module_path: Option<String>,
     #[serde(default)]
@@ -269,6 +367,8 @@ struct BrowserSettings {
     resources: bool,
     #[serde(default)]
     companions: Vec<[String; 2]>,
+    #[serde(default)]
+    workspace_companion: Vec<WorkspaceCompanionSettings>,
     npm_lock: Option<PathBuf>,
     page: Option<PathBuf>,
     asset_directory: Option<String>,
@@ -281,12 +381,16 @@ impl BrowserSettings {
         toml::from_str(&fs::read_to_string(path)?).map_err(io::Error::other)
     }
 
-    fn package(&self) -> BrowserPackage<'_> {
-        let mut package = BrowserPackage::new(&self.entry)
-            .with_feature(self.feature.as_deref().unwrap_or("web"))
-            .with_module_path(self.module_path.as_deref().unwrap_or("module.wasm"))
-            .with_asset_directory(self.asset_directory.as_deref().unwrap_or("pkg"))
-            .with_service_base(self.service_base.as_deref().unwrap_or("./"));
+    fn package(&self) -> io::Result<BrowserPackage<'_>> {
+        let mut package = match (&self.entry, &self.bindings) {
+            (Some(entry), None) => BrowserPackage::new(entry),
+            (None, Some(bindings)) => BrowserPackage::bindings_only(&bindings.output),
+            _ => return Err(io::Error::other("Choose an entry or a bindings output")),
+        }
+        .with_feature(self.feature.as_deref().unwrap_or("web"))
+        .with_module_path(self.module_path.as_deref().unwrap_or("module.wasm"))
+        .with_asset_directory(self.asset_directory.as_deref().unwrap_or("pkg"))
+        .with_service_base(self.service_base.as_deref().unwrap_or("./"));
         package.connect = self.connect;
         package.resources = self.resources;
         package.page = self.page.as_deref();
@@ -294,7 +398,15 @@ impl BrowserSettings {
         for [feature, directory] in &self.companions {
             package = package.with_companion(feature, directory);
         }
-        package
+        for companion in &self.workspace_companion {
+            package = package.with_workspace_companion(WorkspaceCompanion {
+                package: &companion.package,
+                feature: &companion.feature,
+                output_name: &companion.output_name,
+                destination: &companion.destination,
+            });
+        }
+        Ok(package)
     }
 }
 
@@ -306,7 +418,7 @@ impl BrowserSettings {
 #[cfg(feature = "browser-package")]
 pub fn prepare_browser(manifest: &Path, release: bool, offline: bool) -> io::Result<PathBuf> {
     let settings = BrowserSettings::read(&manifest.with_file_name("browser.toml"))?;
-    settings.package().prepare(manifest, release, offline)
+    settings.package()?.prepare(manifest, release, offline)
 }
 
 #[cfg(feature = "browser-package")]
@@ -318,7 +430,7 @@ pub(crate) fn stage_browser(target: TargetBundler<'_>) -> io::Result<Staged> {
     let settings = BrowserSettings::read(&manifest)?;
     WebBundler {
         target,
-        browser: settings.package(),
+        browser: settings.package()?,
     }
     .build()
 }

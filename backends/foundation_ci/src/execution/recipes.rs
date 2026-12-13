@@ -362,23 +362,11 @@ fn example_commands(
     s: &Settings,
     profile: &str,
     step: &str,
-) -> Result<Vec<CommandStep>, TaskError> {
+) -> Vec<CommandStep> {
     let mut out = Vec::new();
     if step == "build" {
-        let mut manifests = Vec::new();
-        for entry in root
-            .join(&pkg.dir)
-            .read_dir()
-            .map_err(TaskError::operation)?
-        {
-            let entry = entry.map_err(TaskError::operation)?;
-            let manifest = entry.path().join("Cargo.toml");
-            if entry.file_name().to_string_lossy().starts_with("cf-") && manifest.is_file() {
-                manifests.push(manifest);
-            }
-        }
-        manifests.sort();
-        for path in manifests {
+        for dir in &pkg.example_dirs {
+            let path = root.join(dir).join("Cargo.toml");
             let manifest = path.to_string_lossy().to_string();
             let mut c = cargo(&[
                 "build",
@@ -406,7 +394,7 @@ fn example_commands(
             out.extend(powerset_commands(member, s, profile, "build", None, None));
         }
     }
-    Ok(out)
+    out
 }
 /// The behaviour groups of the valtron layer suite.
 ///
@@ -801,7 +789,7 @@ pub(super) fn commands(
     // step is off, so the host that selects them runs these commands as a
     // build step (issue #1461).
     if pkg.recipe == Some(GroupRecipe::ExampleApplications) {
-        return example_commands(root, pkg, s, profile, step);
+        return Ok(example_commands(root, pkg, s, profile, step));
     }
     if pkg.recipe == Some(GroupRecipe::SandboxWorker) {
         return Ok(sandbox_worker_commands(root, pkg, s, profile, step));

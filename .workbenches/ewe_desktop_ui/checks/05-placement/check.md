@@ -43,9 +43,9 @@ For Gallery, run these searches from the repository root. Review all matches and
 A match identifies a review location. The searches cannot prove that the application uses the shared runtime.
 
 ```sh
-rg -n '#\[path|include!\(' examples/ui_gallery -g '*.rs'
-rg -n 'node:|Command::new\("node"\)|--remote-debugging|Runtime\.evaluate|Page\.navigate|DOM\.setFileInputFiles' examples/ui_gallery
-rg -n 'foundation_browser|ServerStub|MediaHtmlRoute|render_index|observe_elements|FoundationUiBootstrap' examples/ui_gallery
+rg -n '#\[path|include!\(' backends/foundation_ui_native/examples/ui_gallery -g '*.rs'
+rg -n 'node:|Command::new\("node"\)|--remote-debugging|Runtime\.evaluate|Page\.navigate|DOM\.setFileInputFiles' backends/foundation_ui_native/examples/ui_gallery
+rg -n 'foundation_browser|ServerStub|MediaHtmlRoute|render_index|observe_elements|FoundationUiBootstrap' backends/foundation_ui_native/examples/ui_gallery
 ```
 
 Block release if the example bypasses a shared capability. List the missing capability and its owner in the handoff.

@@ -32,7 +32,7 @@ fn install_todo_host(ctx: Ctx, skip_root_migration: u32) -> Result<(), u32> {
 ```
 
 This extracts the body of `init_todo_host`. The export calls `Ctx::try_host()` and passes whether the service has a different origin. This keeps the legacy migration on its original service. Build Todo with `--target wasm32-unknown-unknown --no-default-features --features web`. The browser then routes local events such as opening the add dialog through the installed host.
-[Todo Rust browser export](../../examples/ui_todo/src/web.rs) · [Application boot](../../examples/ui_todo/web/app.js) · [Todo features](../../examples/ui_todo/Cargo.toml)
+[Todo Rust browser export](../foundation_ui_native/examples/ui_todo/src/web.rs) · [Application boot](../foundation_ui_native/examples/ui_todo/web/app.js) · [Todo features](../foundation_ui_native/examples/ui_todo/Cargo.toml)
 
 [Manual](doc/index.md)
 

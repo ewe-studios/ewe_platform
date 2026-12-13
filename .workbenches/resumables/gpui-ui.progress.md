@@ -100,8 +100,8 @@ The registry and Git links point to their directories under `/Volumes/MacSSD/rus
 
 ### Worker restart instructions
 
-**Gallery owner** — `gallery_owner` works in `examples/ui_gallery` and `.workbenches/ewe_desktop_ui`.
-Read the [browser guide](../../examples/ui_gallery/web/README.md) and the [desktop progress record](../ewe_desktop_ui/progress.md).
+**Gallery owner** — `gallery_owner` works in `backends/foundation_ui_native/examples/ui_gallery` and `.workbenches/ewe_desktop_ui`.
+Read the [browser guide](../../backends/foundation_ui_native/examples/ui_gallery/web/README.md) and the [desktop progress record](../ewe_desktop_ui/progress.md).
 Preserve existing captures before another run. Give each run a separate evidence directory.
 Start with the standalone host gap #2185. Coordinate shared browser changes with `browser_stack`.
 
@@ -354,7 +354,7 @@ A Server refresh preserves the Local group. A cached Server image still shows it
 Restore the selected image by identity, then restore its previous position when available. Otherwise, select the first available image.
 The sync ring supports scheduled and manual refreshes. The File menu supports adding selected images and scanning a folder.
 
-Continue in the `ui_gallery` package under `examples/ui_gallery`. Complete the Gallery lock record with the host evidence.
+Continue in the `ui_gallery` package under `backends/foundation_ui_native/examples/ui_gallery`. Complete the Gallery lock record with the host evidence.
 The package registers `gallery_spec` at `tests/acceptance/gallery/mod.rs`. The current acceptance drivers cover the browser.
 Reuse the shared host fixtures and keep per-case files, server data, and aliases independent.
 See the [GPUI Kit research](https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/ewe_desktop_ui/research/gpui-kit.md) in the platform checkout.

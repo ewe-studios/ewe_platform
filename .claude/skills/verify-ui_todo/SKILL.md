@@ -1,11 +1,11 @@
 ---
 name: verify-ui_todo
-description: "Drive the ui_todo web example in a real Chrome browser and capture proof. Use for changes in examples/ui_todo, or to prove add, complete, delete, filter, search or live-count behavior."
+description: "Drive the ui_todo web example in a real Chrome browser and capture proof. Use for changes in backends/foundation_ui_native/examples/ui_todo, or to prove add, complete, delete, filter, search or live-count behavior."
 ---
 
 # Verify ui_todo
 
-Drive the Todo example (`examples/ui_todo`) in a real Chrome browser.
+Drive the Todo example (`backends/foundation_ui_native/examples/ui_todo`) in a real Chrome browser.
 Prove the user flow: add, complete, delete, filter, search and live count.
 Capture screenshots, a JSON record and the stored rows.
 Read [features/README.md](./features/README.md) first, then the matching feature file.
@@ -32,7 +32,7 @@ The server rejects other addresses.
 Source build (slow, needs browser preparation):
 
 ```sh
-cargo run --locked --profile uat -p ewe_ui -- browser-prepare --manifest-path examples/ui_todo/Cargo.toml
+cargo run --locked --profile uat -p ewe_ui -- browser-prepare --manifest-path backends/foundation_ui_native/examples/ui_todo/Cargo.toml
 cargo run --profile uat -p ui_todo -- 127.0.0.1:0 --store /tmp/verify-todo/todo.sqlite3
 ```
 

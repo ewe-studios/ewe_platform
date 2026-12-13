@@ -51,7 +51,7 @@ Follow the Rust action from its registered name to the receiving screen. [Define
 
 ## Run the desktop Hello application
 
-Install the desktop build tools before you run Hello. [GPUI build requirements](../../../../examples/gpui/README.md#build-requirements)
+Install the desktop build tools before you run Hello. [GPUI build requirements](../../../foundation_ui/examples/gpui/README.md#build-requirements)
 
 From the repository root, open the desktop app with the embedded Rust core. Check that the upper greeting reads **hello**.
 
@@ -97,6 +97,6 @@ Use the LLVM backend for the simulator build if the checkout selects Cranelift. 
 
 ## Follow a full example
 
-- Android [server host](../../../../examples/ui_todo/android/todo_server/README.md) and [on-device host](../../../../examples/ui_todo/android/todo_on_device/README.md).
-- iOS [server host](../../../../examples/ui_todo/ios/todo_server/README.md) and [on-device host](../../../../examples/ui_todo/ios/todo_on_device/README.md).
+- Android [server host](../../examples/ui_todo/android/todo_server/README.md) and [on-device host](../../examples/ui_todo/android/todo_on_device/README.md).
+- iOS [server host](../../examples/ui_todo/ios/todo_server/README.md) and [on-device host](../../examples/ui_todo/ios/todo_on_device/README.md).
 - Desktop and browser [shared Hello view](../../tests/acceptance/hello/app/application.rs) and [acceptance tests](../../tests/acceptance/hello/hello_tests.rs).

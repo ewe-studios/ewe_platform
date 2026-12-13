@@ -20,7 +20,7 @@ let targets = resources.selected_targets()?;
 
 The script supplies the version text and styles. The manifest says what to call them and which packages need them.
 The build copies these files and the static files into the directory for that platform. The browser and native packages use those copies.
-[Todo build script](../../examples/ui_todo/build.rs) · [Todo resource declarations](../../examples/ui_todo/resources.toml)
+[Todo build script](../foundation_ui_native/examples/ui_todo/build.rs) · [Todo resource declarations](../foundation_ui_native/examples/ui_todo/resources.toml)
 
 [Open the crate manual](doc/index.md).
 

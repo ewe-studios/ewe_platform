@@ -28,7 +28,6 @@ on:
       - 'backends/foundation_platform/**'
       - 'backends/foundation_testbed/**'
       - 'backends/foundation_macros/**'
-      - 'examples/platform_*/**'
       - 'docker-compose.yaml'
       - 'backends/foundation_ci/src/execution/vm_host.rs'
       - '.github/workflows/platform-docker-tests.yml'

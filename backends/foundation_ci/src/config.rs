@@ -254,7 +254,11 @@ pub enum GroupRecipe {
 #[derive(Deserialize)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 pub(crate) struct Group {
+    #[serde(default)]
     pub directory: std::path::PathBuf,
+    /// Each application owns its directory and builds from its own manifest.
+    #[serde(default)]
+    pub manifests: Vec<std::path::PathBuf>,
     pub recipe: GroupRecipe,
     pub build_members: Vec<String>,
 }

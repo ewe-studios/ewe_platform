@@ -214,7 +214,7 @@ Run the profile checks against the regenerated bundle.
 - `cargo test -p foundation_inspect --features browser-tests`.
 - `python3 backends/foundation_resources/tests/browser_module_path.py --chrome "$CHROME"`.
 - `python3 bin/ewe_ui/tests/web.py <ewe_ui> "$CHROME" --archive <runtime.tgz> --workspace .`.
-- Prepare `examples/ui_todo/Cargo.toml`. Then run the `browser_resources` and `todo_browser_tests` targets.
+- Prepare `backends/foundation_ui_native/examples/ui_todo/Cargo.toml`. Then run the `browser_resources` and `todo_browser_tests` targets.
 - Run `cargo fmt --check` and clippy for the touched crates.
 - Run the Linux (X11 and Wayland) and Windows commands in the task report.
 

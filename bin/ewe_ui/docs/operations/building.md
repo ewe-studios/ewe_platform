@@ -52,7 +52,7 @@ Use the checkout's `native-task` command for framework builds.
 
 ## Build and validate the Todo example
 
-Prepare the Todo browser files before you build the server. [Todo preparation steps](../../../../examples/ui_todo/README.md#run-the-example)
+Prepare the Todo browser files before you build the server. [Todo preparation steps](../../../../backends/foundation_ui_native/examples/ui_todo/README.md#run-the-example)
 Use the same build mode for both steps. If the browser inputs change, prepare the files again.
 
 Build the example server from the repository root.
@@ -64,7 +64,7 @@ cargo build --locked --profile uat -p ui_todo --bin ui_todo
 Start the server and open its page in a browser. Add a Todo and check that the new row appears.
 [Start the Todo service](running.md#run-the-shared-todo-example)
 
-From `examples/ui_todo`, run the preparation commands for your native host. Use each platform's required tools.
+From `backends/foundation_ui_native/examples/ui_todo`, run the preparation commands for your native host. Use each platform's required tools.
 
 ```sh
 ewe_ui task run todo:prepare-ios
@@ -73,4 +73,4 @@ ewe_ui task run todo:build-android --with-todo
 ```
 
 Use the platform guide to build and install the application.
-[Android build and install](../../../../examples/ui_todo/android/README.md#build) · [iOS on-device application](../../../../examples/ui_todo/ios/todo_on_device/README.md) · [Task arguments](../../../../examples/ui_todo/ewe-ui.toml)
+[Android build and install](../../../../backends/foundation_ui_native/examples/ui_todo/android/README.md#build) · [iOS on-device application](../../../../backends/foundation_ui_native/examples/ui_todo/ios/todo_on_device/README.md) · [Task arguments](../../../../backends/foundation_ui_native/examples/ui_todo/ewe-ui.toml)

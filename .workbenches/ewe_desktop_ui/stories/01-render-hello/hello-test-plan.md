@@ -90,7 +90,7 @@ Check the Foundation text operation at the framework boundary as supporting evid
 An empty window, an inaccessible host, or a view that displays different text cannot pass.
 Record the test name, host, and result for each case. Record any host that cannot run.
 
-[Host research](../../tasks/02-research-rendering-and-input/observations.md) · [Browser fixture](../../../../examples/ui_todo/tests/support/browser_server.rs#L15) · [iOS test](../../../../examples/ui_todo/ios/todo_server/UITests/TodoTests.swift#L275)
+[Host research](../../tasks/02-research-rendering-and-input/observations.md) · [Browser fixture](../../../../backends/foundation_ui_native/examples/ui_todo/tests/support/browser_server.rs#L15) · [iOS test](../../../../backends/foundation_ui_native/examples/ui_todo/ios/todo_server/UITests/TodoTests.swift#L275)
 
 ## Approved desktop crate layout
 

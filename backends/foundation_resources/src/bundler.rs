@@ -10,6 +10,7 @@ use std::{
     ffi::{OsStr, OsString},
     fs, io,
     path::{Path, PathBuf},
+    process::Command,
     sync::Mutex,
 };
 
@@ -81,6 +82,49 @@ impl ResourceTargets {
     }
 }
 
+/// Workspace paths supplied to a Cargo build.
+pub struct ProjectWorkspace {
+    root: PathBuf,
+}
+
+impl ProjectWorkspace {
+    /// Emit the workspace root as a compile-time environment variable.
+    ///
+    /// # Errors
+    /// Returns an error when the variable name or workspace path cannot be emitted.
+    pub fn emit_root(&self, variable: &str) -> io::Result<()> {
+        emit_workspace_path(variable, &self.root)
+    }
+
+    /// Emit a path relative to the workspace. A variable of the same name overrides it.
+    ///
+    /// # Errors
+    /// Returns an error when the variable name or path cannot be emitted.
+    pub fn emit_path(&self, variable: &str, default: impl AsRef<Path>) -> io::Result<()> {
+        let path = env::var_os(variable)
+            .map_or_else(|| self.root.join(default), |value| self.root.join(value));
+        emit_workspace_path(variable, &path)?;
+        println!("cargo:rerun-if-env-changed={variable}");
+        Ok(())
+    }
+}
+
+fn emit_workspace_path(variable: &str, path: &Path) -> io::Result<()> {
+    if variable.is_empty()
+        || !variable
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+    {
+        return Err(invalid("Invalid workspace environment variable name"));
+    }
+    let path = path
+        .to_str()
+        .filter(|path| !path.contains(['\r', '\n']))
+        .ok_or_else(|| invalid("Workspace path cannot be emitted to Cargo"))?;
+    println!("cargo:rustc-env={variable}={path}");
+    Ok(())
+}
+
 /// Resolve one application resource manifest before preparing target outputs.
 pub struct ResourceBundler {
     path: PathBuf,
@@ -100,6 +144,43 @@ struct ResourceEnv {
 }
 
 impl ResourceBundler {
+    /// Resolve the workspace reported by Cargo for this build.
+    ///
+    /// # Errors
+    /// Returns an error if Cargo does not report a valid workspace manifest.
+    pub fn workspace(&self) -> io::Result<ProjectWorkspace> {
+        let cargo =
+            env::var_os("CARGO").ok_or_else(|| invalid("Cargo executable is unavailable"))?;
+        let package = env::var_os("CARGO_MANIFEST_DIR")
+            .map(PathBuf::from)
+            .or_else(|| self.path.parent().map(Path::to_owned))
+            .ok_or_else(|| invalid("Cargo package directory is unavailable"))?;
+        let output = Command::new(cargo)
+            .current_dir(package)
+            .args(["locate-project", "--workspace", "--message-format", "plain"])
+            .output()?;
+        if !output.status.success() {
+            return Err(io::Error::other(
+                String::from_utf8_lossy(&output.stderr).into_owned(),
+            ));
+        }
+        let stdout = String::from_utf8(output.stdout).map_err(io::Error::other)?;
+        let manifest = Path::new(stdout.trim_end_matches(['\r', '\n']));
+        if !manifest.is_absolute()
+            || manifest.file_name() != Some(OsStr::new("Cargo.toml"))
+            || stdout.trim_end_matches(['\r', '\n']).contains(['\r', '\n'])
+        {
+            return Err(invalid("Cargo did not report a workspace manifest"));
+        }
+        let root = manifest
+            .parent()
+            .ok_or_else(|| invalid("Workspace manifest has no directory"))?;
+        println!("cargo:rerun-if-changed={}", manifest.display());
+        Ok(ProjectWorkspace {
+            root: root.to_owned(),
+        })
+    }
+
     /// Read a manifest. Resolve relative paths against the Cargo package or current directory.
     ///
     /// # Errors
@@ -553,7 +634,7 @@ pub(super) fn write_receipt(receipt: &Path, staged: &Staged) -> io::Result<()> {
             if info.len() == directory.len() as u64
                 && fs::read(&receipt)? == directory.as_bytes() =>
         {
-            return Ok(())
+            return Ok(());
         }
         Ok(_) => {}
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}

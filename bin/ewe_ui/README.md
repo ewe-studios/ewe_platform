@@ -39,8 +39,8 @@ description = "Todo server URL"
 ```
 
 The command passes the address to the task as one value. The task sends the request that adds a record.
-Start the Todo server. Then run `ewe_ui task run todo:seed-starter http://127.0.0.1:8180/` from `examples/ui_todo`.
-Reload the Todo page. The list contains the new entry. [Task declaration](../../examples/ui_todo/ewe-ui.toml) · [Rust task registration](../../examples/ui_todo/tools/tasks/src/lib.rs)
+Start the Todo server. Then run `ewe_ui task run todo:seed-starter http://127.0.0.1:8180/` from `backends/foundation_ui_native/examples/ui_todo`.
+Reload the Todo page. The list contains the new entry. [Task declaration](../../backends/foundation_ui_native/examples/ui_todo/ewe-ui.toml) · [Rust task registration](../../backends/foundation_ui_native/examples/ui_todo/tools/tasks/src/lib.rs)
 
 [Open the crate manual](doc/index.md).
 

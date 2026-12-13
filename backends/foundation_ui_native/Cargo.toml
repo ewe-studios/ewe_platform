@@ -9,6 +9,7 @@ license.workspace = true
 description = "Native UI actions, local frames, and mobile commands."
 autotests = false
 autoexamples = false
+exclude = ["/examples/mobile_starter"]
 
 [lib]
 crate-type = ["lib", "staticlib", "cdylib"]

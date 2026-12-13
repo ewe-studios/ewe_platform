@@ -35,7 +35,7 @@ Use the three approved ring states and the crescent outline from the [design dis
 Use the same light and dark theme for the controls and the badge backgrounds.
 Provide exactly the File actions **Add Images…** and **Add Folder…**.
 
-Put the shared application in `examples/ui_gallery`, package `ui_gallery`, with `examples/ui_todo` as the package precedent.
+Put the shared application in `backends/foundation_ui_native/examples/ui_gallery`, package `ui_gallery`, with `backends/foundation_ui_native/examples/ui_todo` as the package precedent.
 Use the same model, services, and view actions in all hosts. Add native adapters at the host entry points.
 Use the existing local application and remote service transport paths.
 In local mode, the host creates the shared view. In remote mode, the service supplies the shared rendered view and Server references.
@@ -284,7 +284,7 @@ Skip duplicate Local references. Keep the input order and append each eligible b
 ## Acceptance and implementation order
 
 The [feature](../features/01-show-and-browse-the-gallery.md) is the source for scenario names and observable outcomes.
-Use one shared `ewe_specs` suite in `examples/ui_gallery/tests/acceptance/gallery/mod.rs`.
+Use one shared `ewe_specs` suite in `backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/mod.rs`.
 Register the suite in the package's acceptance target. Keep the specification, domain-specific language (DSL), and observation protocol shared.
 Put the test modules at `tests/acceptance/gallery/{local,remote}/{desktop,web,ios,android}.rs` inside the package.
 Keep host registrations thin. Place reusable host drivers under `tests/acceptance/gallery/infra/drivers/`.
@@ -312,3 +312,27 @@ Record the test commands, outcome, host, revision, and screenshot paths. Run des
 4. Add focused model and storage tests for revision races, cursor boundaries, version handoff, and Local validation.
 5. Run the [scenario parity check](../../../checks/03-scenario-parity/check.md), [Rust checks](../../../checks/10-stack-rust/check.md), and [document check](../../../checks/02-docs/check.md).
 6. Record any remaining checks and the actual evidence in the workbench.
+
+## Rapid thumbnail selection
+
+Review the [click sequence and expected screens](../design/rapid-selection.md) for [issue 2212](https://github.com/ewe-studios/ewe_platform/issues/2212).
+The owner requests immediate selection and permits one pending selection when the application is busy.
+This plan change awaits approval.
+
+- Use the same selection action for all visible points on a thumbnail.
+- Start the first selection immediately. Do not add a timer.
+- Let the Gallery select an explicit latest-input policy for thumbnail actions only.
+- Keep one pending image identity per live Gallery view while the action runs.
+- Replace that identity on each new thumbnail click.
+- When the action ends, use the current view to select the pending image.
+- Discard obsolete input when the view closes. Never use a detached element or a previous list position.
+- Report action failures. Release the pending state after success or failure.
+- Preserve the existing protection for repeated saves and other actions.
+- Keep application logic and acceptance tests in Rust. Use the shared browser runtime for input delivery.
+- Verify the visible image, title, selection marker and saved selection in Local and Remote modes.
+- Check each click position against the image bounds. Include the source badge.
+- Compare single clicks and rapid clicks with the Chrome DevTools Protocol (CDP).
+- Report the time to the decoded visible image, processor use and memory use.
+- Measure empty and populated reloads separately.
+
+CDP is the browser interface that sends test input and returns measurements.

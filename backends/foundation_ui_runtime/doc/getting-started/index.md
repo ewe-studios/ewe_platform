@@ -4,10 +4,10 @@
 
 ## Use it in an application
 
-Start the [Todo example](../../../../examples/ui_todo/README.md#run-the-example) and open its web page. Add a new item. The application replaces the footer named `open-count` with the new number of incomplete items.
+Start the [Todo example](../../../foundation_ui_native/examples/ui_todo/README.md#run-the-example) and open its web page. Add a new item. The application replaces the footer named `open-count` with the new number of incomplete items.
 Follow the [count replacement](../../README.md#replace-todos-open-count) from the action context to the receiving view.
 Declare an identifier on the initial tree and use the same identifier on the replacement. Register any new action with the registry for the host that owns it.
-[Todo action registration and replacement](../../../../examples/ui_todo/src/shared/mod.rs)
+[Todo action registration and replacement](../../../foundation_ui_native/examples/ui_todo/src/shared/mod.rs)
 
 For a small application, copy the following counter into a Rust binary with the stated direct dependencies. The binary verifies the queued replacement.
 
@@ -102,6 +102,6 @@ This action demonstrates one change from `0` to `1`. Use an event or shared stat
 Add `on:tap={increment}` to a button in the receiving view and register `increment` with `registry.register(increment)?`.
 The leading `#` selects a portable element identifier. A plain string uses the browser selector path.
 The swap targets `entry-count` in the receiving view. The separate label stays in place.
-[Named target implementation](../../src/view/render.rs) · [Todo update](../../../../examples/ui_todo/src/shared/mod.rs)
+[Named target implementation](../../src/view/render.rs) · [Todo update](../../../foundation_ui_native/examples/ui_todo/src/shared/mod.rs)
 
 Run `cargo run --profile uat`. The program exits successfully when the only queued swap updates `entry-count` to `1`.

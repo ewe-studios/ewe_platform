@@ -36,7 +36,15 @@ impl<'e> CdpBackend<'e> {
         ctx: &'e Ctx,
         navigate_timeout: Duration,
     ) -> Result<Self> {
-        let session = attach_page(engine)?;
+        Self::for_session(engine, ctx, navigate_timeout, attach_page(engine)?)
+    }
+
+    pub(crate) fn for_session(
+        engine: &'e RpcEngine,
+        ctx: &'e Ctx,
+        navigate_timeout: Duration,
+        session: String,
+    ) -> Result<Self> {
         engine.call(
             "Page.setLifecycleEventsEnabled",
             json!({ "enabled": true }),

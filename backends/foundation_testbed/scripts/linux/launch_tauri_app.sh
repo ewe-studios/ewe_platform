@@ -3,7 +3,7 @@
 
 set -e
 
-APP_PATH="${1:-/mnt/project/examples/testbed/tauri-app/target/release/tauri-e2e-test}"
+APP_PATH="${1:-/mnt/project/backends/foundation_testbed/examples/testbed/tauri-app/target/release/tauri-e2e-test}"
 DISPLAY_NUM="${DISPLAY:-:0}"
 
 # Check if app exists

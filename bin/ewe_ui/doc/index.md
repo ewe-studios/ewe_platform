@@ -12,5 +12,5 @@ Choose where a mobile project runs its Rust actions. It can use a server or run 
 | [Operations](../docs/README.md) | Install tools, run on a device, build, or publish. |
 | [Package readme](../README.md) | Return to the command introduction. |
 
-Open the Todo example in its own desktop window. [Desktop example](../../../examples/ui_todo/README.md#tauri-desktop-check)
+Open the Todo example in its own desktop window. [Desktop example](../../../backends/foundation_ui_native/examples/ui_todo/README.md#tauri-desktop-check)
 Follow the separate plan for desktop project generation. [Desktop generator plan](../../../specifications/92-desktop-renderer-decision/features/03-desktop-generator/feature.md)

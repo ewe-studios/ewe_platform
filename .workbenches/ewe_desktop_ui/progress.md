@@ -12,7 +12,7 @@ The story approval checker matches the scope quote to the owner’s message.
 
 The [feature](stories/03-browse-image-gallery/features/01-show-and-browse-the-gallery.md) records 48 scenarios.
 The [plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md) records the design and test approach.
-Use `examples/ui_gallery` for the `ui_gallery` package.
+Use `backends/foundation_ui_native/examples/ui_gallery` for the `ui_gallery` package.
 The package registers the `gallery_spec` target.
 The first macOS run compiles and executes two empty Gallery cases. Both fail because the product launcher is absent.
 After the HTTP shell exists, real Chromium opens both modes. Both fail because the empty state stays hidden.
@@ -58,7 +58,7 @@ Prepare the browser host from the assigned worktree on macOS.
 
 ```sh
 export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-ui-platforms/cache
-bash examples/ui_gallery/web/build.sh
+bash backends/foundation_ui_native/examples/ui_gallery/web/build.sh
 cargo test --offline --locked --profile uat -p ui_gallery --features browser-tests --test gallery_spec -- --test-threads=1
 ```
 

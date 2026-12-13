@@ -9,4 +9,4 @@ tools/emsdk
 **/.git/**
 **/tools/emsdk/**
 
-examples/sandbox-agent-demo/builds
+backends/foundation_sandbox/examples/sandbox-agent-demo/builds

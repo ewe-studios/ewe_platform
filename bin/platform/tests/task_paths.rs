@@ -187,7 +187,8 @@ fn repository_todo_aliases_forward_arguments_to_the_application() {
     )
     .unwrap();
     let capture = root.join("cargo arguments");
-    let manifest = root.join("examples/ui_todo/tools/tasks/Cargo.toml");
+    let manifest =
+        root.join("backends/foundation_ui_native/examples/ui_todo/tools/tasks/Cargo.toml");
     for (task, project_task, arguments) in [
         (
             "native:build-android",

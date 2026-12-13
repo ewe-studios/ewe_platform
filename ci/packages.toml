@@ -130,7 +130,14 @@
 
 # Build groups own checks outside individual Cargo workspace packages.
 [groups.examples]
-directory = "examples"
+manifests = [
+  "backends/foundation_ai/examples/cf-agent-loop/Cargo.toml",
+  "backends/foundation_ai_agentrpc/examples/cf-agent-rpc/Cargo.toml",
+  "backends/foundation_ai/examples/cf-cloud-provider/Cargo.toml",
+  "backends/foundation_auth/examples/cf-login-app/Cargo.toml",
+  "backends/foundation_sandbox/examples/cf-sandbox-demo/Cargo.toml",
+  "backends/foundation_core/examples/cf-valtron-counter/Cargo.toml",
+]
 recipe = "example-applications"
 build-members = ["answerme-agent"]
 
@@ -965,7 +972,7 @@ wasm = "off"
 windows-tests = "none"
 reason = "The wasm32 example workspaces need the wasm32-unknown-unknown target and wrangler. The Windows runner has no wrangler."
 env = { CARGO_PROFILE_UAT_INHERITS = "dev" }
-# The `examples/cf-*` directories are self-contained wasm32 workspaces excluded
+# The listed Cloudflare manifests are standalone WebAssembly workspaces excluded
 # from the main workspace, so cargo metadata never lists them. The synthetic
 # `examples` package (see the Rust example recipe) compiles each
 # of them for wasm32-unknown-unknown and builds the native `answerme-agent` app.

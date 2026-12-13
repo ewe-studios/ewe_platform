@@ -10,7 +10,9 @@ pub use desktop_launch::DesktopLaunch;
 
 #[path = "bundler.rs"]
 mod bundler;
-pub use bundler::{ResourceBundler, ResourceTarget, ResourceTargets, TargetBundler};
+pub use bundler::{
+    ProjectWorkspace, ResourceBundler, ResourceTarget, ResourceTargets, TargetBundler,
+};
 
 use crate::ResourceName;
 use serde::Deserialize;
@@ -412,7 +414,7 @@ impl StageRequest<'_> {
                     return Err(invalid(format!(
                         "Resource {} needs one path or generated input",
                         entry.name
-                    )))
+                    )));
                 }
             }
             .map_err(|err| {

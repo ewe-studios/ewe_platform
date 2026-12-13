@@ -84,7 +84,7 @@ Mobile and desktop can reuse its web method. The selected host determines how to
 | Path | Current responsibility |
 | --- | --- |
 | Desktop, iOS and Android | [NativeCore](../../backends/foundation_ui_native/src/core.rs) selects one of these three platforms and delivers frames. |
-| Browser with local actions | The [browser application](../../examples/ui_todo/src/web.rs) uses `foundation_wasm_ui::actions::LocalApp`. |
+| Browser with local actions | The [browser application](../../backends/foundation_ui_native/examples/ui_todo/src/web.rs) uses `foundation_wasm_ui::actions::LocalApp`. |
 | Server delivery | The [Hello server](../../backends/foundation_ui_native/tests/acceptance/hello/app/server.rs) uses `foundation_ui_http` to serve a browser document or a native frame. |
 
 Keep all three paths during the refactor. Use the existing hosts to verify each component.

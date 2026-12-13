@@ -164,7 +164,7 @@ pub(super) async fn run(ctx: TaskContext, args: Starter) -> TaskResult {
     let stage = temp.path();
     let consumer = stage.join("consumer");
     fs::create_dir(&consumer).map_err(TaskError::operation)?;
-    let example = root.join("examples/mobile_starter/ios");
+    let example = root.join("backends/foundation_ui_native/examples/mobile_starter/ios");
     ctx.exec(
         env.apple_command(&root, "cp")
             .arg("-R")

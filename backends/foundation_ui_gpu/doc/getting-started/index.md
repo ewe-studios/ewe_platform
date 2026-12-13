@@ -76,6 +76,6 @@ The Mathalley screen in Todo draws a scene into a native target instead of retur
 Its `draw` method hands a closure to `NativeDrawingSurface::present`.
 That bridge calls `GpuService::run` and `owner.present`. Mathalley's renderer submits the draw commands to the queue.
 The graphics owner presents the target after drawing finishes.
-[Todo native drawing callback](../../../../examples/ui_todo/src/mathalley/native.rs#L72-L101), [queue submission](../../../../examples/ui_todo/src/mathalley/gpu.rs#L272-L280), [native service bridge](../../../foundation_ui_native/src/graphics/mod.rs#L261-L279)
+[Todo native drawing callback](../../../foundation_ui_native/examples/ui_todo/src/mathalley/native.rs#L72-L101), [queue submission](../../../foundation_ui_native/examples/ui_todo/src/mathalley/gpu.rs#L272-L280), [native service bridge](../../../foundation_ui_native/src/graphics/mod.rs#L261-L279)
 
 See [surface setup and browser leases](../usage/index.md) to draw on a named surface or use a device owned by the host.

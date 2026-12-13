@@ -45,7 +45,7 @@ The game keeps the session active if the surface is temporarily suspended.
 
 Launch a Todo native host and select **Play Mathalley**. The game draws its title, then changes the scene when you start.
 Use the [first GPU consumer](doc/getting-started/index.md) to submit and read back a compute job without a view.
-[Launch Mathalley](../../examples/ui_todo/README.md#play-mathalley), [draw call](../../examples/ui_todo/src/mathalley/native.rs#L72-L101), [surface bridge](../foundation_ui_native/src/graphics/mod.rs#L261-L279), [queue submission](../../examples/ui_todo/src/mathalley/gpu.rs#L272-L280)
+[Launch Mathalley](../foundation_ui_native/examples/ui_todo/README.md#play-mathalley), [draw call](../foundation_ui_native/examples/ui_todo/src/mathalley/native.rs#L72-L101), [surface bridge](../foundation_ui_native/src/graphics/mod.rs#L261-L279), [queue submission](../foundation_ui_native/examples/ui_todo/src/mathalley/gpu.rs#L272-L280)
 
 ## Run a shader from Rust
 
@@ -119,7 +119,7 @@ On Windows, use `py -3` in place of `python3`.
 
 Use a secure browser context with WebGPU support. Pass the same graphics object to the frame renderer.
 
-See the [browser host setup](../../examples/ui_todo/web/app.js).
+See the [browser host setup](../foundation_ui_native/examples/ui_todo/web/app.js).
 
 A browser application built in Rust calls `BrowserGraphics::install(&ctx, config)` and passes that object to JavaScript.
 An existing canvas can also call `await graphics.attach("preview", canvas)`. Call `remove()` when the application removes it.

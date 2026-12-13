@@ -152,19 +152,20 @@ impl Workspace {
     fn owner(&self, path: &str) -> Option<&str> {
         self.packages
             .values()
-            .filter(|p| {
-                if p.gate.is_some() {
-                    // A gate owns no directory: its paths are selection rules.
-                    false
-                } else if p.dir == "." {
-                    matches!(path.split('/').next(), Some("src" | "tests" | "benches"))
-                } else {
-                    path.strip_prefix(&p.dir)
-                        .is_some_and(|rest| rest.starts_with('/'))
-                }
+            .flat_map(|p| {
+                std::iter::once(&p.dir)
+                    .chain(&p.example_dirs)
+                    .map(move |dir| (p, dir))
             })
-            .max_by_key(|p| p.dir.len())
-            .map(|p| p.name.as_str())
+            .filter(|(_, dir)| match dir.as_str() {
+                "" => false,
+                "." => matches!(path.split('/').next(), Some("src" | "tests" | "benches")),
+                dir => path
+                    .strip_prefix(dir)
+                    .is_some_and(|rest| rest.starts_with('/')),
+            })
+            .max_by_key(|(_, dir)| dir.len())
+            .map(|(p, _)| p.name.as_str())
     }
     async fn changed_files(
         &self,

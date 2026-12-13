@@ -40,7 +40,7 @@ fn application_command(
                 "uat",
                 "--manifest-path",
             ])
-            .arg(root.join("examples/ui_todo/tools/tasks/Cargo.toml"))
+            .arg(root.join("backends/foundation_ui_native/examples/ui_todo/tools/tasks/Cargo.toml"))
             .args(["--", "task", "run", local]);
         for argument in arguments {
             match argument {

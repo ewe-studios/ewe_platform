@@ -1,7 +1,7 @@
 # =============================================================================
 # EWE Platform - mise configuration
 # =============================================================================
-# Replaces: root Makefile, assets/public/Makefile, examples/todo/Makefile,
+# Replaces: root Makefile, assets/public/Makefile, backends/foundation_wasm_ui/examples/todo/Makefile,
 #           backends/foundation_nostd/Makefile
 #
 # Usage:
@@ -1253,17 +1253,17 @@ wasm2wat intro.wasm > intro.wat
 """
 
 # =============================================================================
-# Tasks - Examples (from examples/todo/Makefile)
+# Tasks - Examples (from backends/foundation_wasm_ui/examples/todo/Makefile)
 # =============================================================================
 
 [tasks."examples:todo:serve"]
 description = "Serve todo example on localhost:8080"
-dir = "examples/todo"
+dir = "backends/foundation_wasm_ui/examples/todo"
 run = "localserver ./web 8080"
 
 [tasks."examples:todo:tailwind"]
 description = "Watch and rebuild Tailwind CSS for todo example"
-dir = "examples/todo"
+dir = "backends/foundation_wasm_ui/examples/todo"
 run = "npx tailwindcss -i ./web/css/main.tailwind -o ./web/css/main.css --watch"
 
 # =============================================================================

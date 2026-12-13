@@ -1,0 +1,25 @@
+# Opt out of parent workspace — this crate targets wasm32,
+# which is incompatible with the host-target workspace builds.
+[workspace]
+
+[package]
+name = "platform_android_wasm"
+version = "0.1.0"
+publish = false
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+foundation_wasm = { path = "../../../../foundation_wasm", features = ["web"] }
+foundation_wasm_ui = { path = "../../../../foundation_wasm_ui" }
+foundation_ui_traits = { path = "../../../../foundation_ui_traits" }
+foundation_macros = { path = "../../../../foundation_macros" }
+
+[profile.uat]
+inherits = "release"
+
+[[bin]]
+name = "platform_dashboard"
+path = "bin/platform_dashboard/main.rs"

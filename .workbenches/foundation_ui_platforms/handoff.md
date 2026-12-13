@@ -12,7 +12,7 @@ Use Dark Tower for Linux and Windows. Use only Kiri for local Mac containers.
 
 | Owner | Scope | Completion evidence |
 | --- | --- | --- |
-| `gallery_owner` | Finish [Gallery Story 03](../ewe_desktop_ui/stories/03-browse-image-gallery/STORY.md) in `examples/ui_gallery`. Maintain the desktop workbench. | Record all 48 scenarios, local and server results on each host, captures and the story lock record. |
+| `gallery_owner` | Finish [Gallery Story 03](../ewe_desktop_ui/stories/03-browse-image-gallery/STORY.md) in `backends/foundation_ui_native/examples/ui_gallery`. Maintain the desktop workbench. | Record all 48 scenarios, local and server results on each host, captures and the story lock record. |
 | `browser_stack` | Support shared browser tests and inspection. | Verify shared capabilities in Chromium with a fresh profile. |
 | `ui_foundations` | Implement the [shared component foundations](runtime-catalog.md) and consolidate crates. Maintain the platform workbench. | Verify portable rules, existing web consumers, platform boundaries, optional inspection and generated applications. |
 
