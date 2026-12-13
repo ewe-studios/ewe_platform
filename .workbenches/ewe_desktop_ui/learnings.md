@@ -997,3 +997,9 @@ Chrome reload uses GET. Track HEAD behavior separately from browser cache valida
 The Foundation server stub can stop a held response after its headers. Use its interrupted response to send part of the body.
 The stub declares the full length, writes the selected prefix, and closes the connection.
 The Gallery regression receives the exact prefix from the real command. The next read reports a missing chunk size. [Issue #2217](https://github.com/ewe-studios/ewe_platform/issues/2217).
+
+## Gallery storage selection, 13 December 2026
+
+The owner requests explicit storage selection. A browser memory store must retain its connection between requests.
+A private browser store must release its file handles before another tab opens it.
+Check native library combinations before enabling the new provider. See [issue 2221](https://github.com/ewe-studios/ewe_platform/issues/2221).

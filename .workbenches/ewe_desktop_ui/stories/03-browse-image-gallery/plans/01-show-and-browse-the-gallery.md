@@ -59,6 +59,12 @@ Use [Greeting's Rust route](../../../../../backends/foundation_ui_native/tests/a
 Use the shared tools bundle for inspection. Verify that the production bundle works without measurement code.
 Remove each duplicate path after the shared implementation passes its corresponding checks. Preserve the original evidence for comparison.
 
+## Proposed native and browser SQLite switch
+
+The [shared Rust SQLite plan](01-show-and-browse-the-gallery-rusqlite.md) covers the next storage change.
+See the [storage diagram and screen comparisons](../design/sqlite-storage.md).
+The previous Turso decision below describes the existing release.
+
 ## Approved browser storage change
 
 The owner approves the Turso browser storage change on 13 December 2026.
