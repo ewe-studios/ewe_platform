@@ -22,7 +22,7 @@ import {
   reconnectDelay,
   resolveMountTarget,
   MountDataComponent,
-} from "../../runtimes/foundation-wasm-ui.js";
+} from "../../../foundation_wasm_jsruntime/runtimes/foundation-wasm-ui.js";
 import { MockDocument } from "../mock-dom.js";
 
 /** Minimal Response stand-in. */

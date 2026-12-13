@@ -11,7 +11,7 @@ import {
   WorkerBatchQueue,
   probeBatching,
   parseBatchEntry,
-} from "../../runtimes/foundation-wasm-ui.js";
+} from "../../../foundation_wasm_jsruntime/runtimes/foundation-wasm-ui.js";
 
 /// Spec tests 1-3 — probe detection.
 test("probeBatching: 200 enables, 404/throw disable", async () => {

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {JsActionRegistry, WebActionManager, installActionRuntime} from "../../runtimes/foundation-ui-actions.js";
-import * as wire from "../../runtimes/foundation-ui-wire.js";
+import {JsActionRegistry, WebActionManager, installActionRuntime} from "../../../foundation_wasm_jsruntime/runtimes/foundation-ui-actions.js";
+import * as wire from "../../../foundation_wasm_jsruntime/runtimes/foundation-ui-wire.js";
 
 function element(id, state, root) {
   const attrs = new Map([["primal-id", String(id)]]);
@@ -144,7 +144,7 @@ test("caps mark missing controls and reject server requests before sending", asy
 });
 
 test("server-only installation wires an existing control", async () => {
-  const ui = await import("../../runtimes/foundation-wasm-ui.js");
+  const ui = await import("../../../foundation_wasm_jsruntime/runtimes/foundation-wasm-ui.js");
   const {MockDocument} = await import("../mock-dom.js");
   const doc = new MockDocument();
   doc.body = doc.createElement("body");

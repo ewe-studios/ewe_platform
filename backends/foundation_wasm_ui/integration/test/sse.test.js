@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-import { SseParser, FetchEventSource, SSETransport } from "../../runtimes/foundation-wasm-ui.js";
+import { SseParser, FetchEventSource, SSETransport } from "../../../foundation_wasm_jsruntime/runtimes/foundation-wasm-ui.js";
 
 const enc = new TextEncoder();
 

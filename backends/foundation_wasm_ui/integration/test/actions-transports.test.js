@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {ChunkedTransport, FetchTransport} from "../../runtimes/foundation-wasm-ui.js";
-import {FetchActionTransport, WasmActionTransport, WebSocketActionTransport} from "../../runtimes/foundation-ui-actions.js";
+import {ChunkedTransport, FetchTransport} from "../../../foundation_wasm_jsruntime/runtimes/foundation-wasm-ui.js";
+import {FetchActionTransport, WasmActionTransport, WebSocketActionTransport} from "../../../foundation_wasm_jsruntime/runtimes/foundation-ui-actions.js";
 
 test("fetch reads split prefixes and frames, including multiple frames per chunk", async () => {
   let sent;

@@ -49,3 +49,7 @@ The legacy receiver writes raw static text. The scanner leaves that automatic te
 The Kit crate roots declare the file modules. The gallery and Base showcase declare the demonstrations.
 A name can appear in several layers. Match the layer and the name before checking its story and source line.
 A complete inventory can still assign two rows to the wrong stories. Compare each delivery list with its source map group.
+
+The browser test files kept their old runtime import paths after the JavaScript source moved.
+Node could not load any of the 17 test files. The package jobs now run those tests against the source crate.
+See [issue 2156](https://github.com/ewe-studios/ewe_platform/issues/2156).

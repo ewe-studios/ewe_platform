@@ -52,3 +52,6 @@ Qualified template paths take part in extraction. Legacy receiver translation an
 The eight [delivery lists](source-map.md) specify behavior, source lines, rules and checks for every item in the inventory.
 The [offline check](checks/source-map/check.md) passes on macOS for 81 Base modules, 86 Component modules, 83 panels, and 45 examples.
 It also checks 28 Gherkin scenarios and links in 43 documents. Fifteen temporary changes verify that invalid entries fail the check.
+
+The browser integration command passes on macOS with 206 tests. One test skips because the legacy fixture is absent.
+The component suite passes all 15 tests with a mock document. The test imports use the actual JavaScript runtime crate.

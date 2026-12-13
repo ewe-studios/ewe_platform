@@ -2,8 +2,8 @@ import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync, readdirSync} from "node:fs";
 import {MockDocument} from "../mock-dom.js";
-import {NodeRegistry} from "../../runtimes/foundation-wasm-ui.js";
-import {FrameApplicator} from "../../runtimes/foundation-ui-frames.js";
+import {NodeRegistry} from "../../../foundation_wasm_jsruntime/runtimes/foundation-wasm-ui.js";
+import {FrameApplicator} from "../../../foundation_wasm_jsruntime/runtimes/foundation-ui-frames.js";
 
 const directory = new URL("../fixtures/frames/", import.meta.url);
 const reference = JSON.parse(readFileSync(new URL("legacy-operation-snapshots.json", directory), "utf8"));

@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ConnectionManager } from "../../runtimes/foundation-ui-connections.js";
+import { ConnectionManager } from "../../../foundation_wasm_jsruntime/runtimes/foundation-ui-connections.js";
 
 function setup(protocol) {
   const opened = [];
@@ -70,10 +70,10 @@ test("the embedded UI runtime loads without companion modules", async (t) => {
   const directory = await mkdtemp(join(tmpdir(), "ewe-ui-runtime-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const copy = join(directory, "foundation-wasm-ui.mjs");
-  await copyFile(new URL("../../runtimes/foundation-wasm-ui.js", import.meta.url), copy);
+  await copyFile(new URL("../../../foundation_wasm_jsruntime/runtimes/foundation-wasm-ui.js", import.meta.url), copy);
 
   const standalone = await import(pathToFileURL(copy));
-  const shared = await import("../../runtimes/foundation-wasm-ui.js");
+  const shared = await import("../../../foundation_wasm_jsruntime/runtimes/foundation-wasm-ui.js");
   assert.equal(shared.ConnectionManager, ConnectionManager);
   assert.ok(shared.frameConnections() instanceof ConnectionManager);
   const manager = standalone.frameConnections();
