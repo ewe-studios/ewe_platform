@@ -5,7 +5,7 @@
 ## Active unit
 
 `tower_checks` owns the production integration in the assigned `foundation-diskimage` worktree.
-[Task 02](https://github.com/ewe-studios/ewe_platform/blob/6a835841f268de7a876a30ca029164f596a55f27/.workbenches/foundation-diskimage/tasks/02-integrate-sandbox-import/task.md) awaits owner approval.
+The owner approved [Task 02](https://github.com/ewe-studios/ewe_platform/blob/6a835841f268de7a876a30ca029164f596a55f27/.workbenches/foundation-diskimage/tasks/02-integrate-sandbox-import/task.md) in plan commit `6a835841f`. `tower_checks` starts production work on `feature/sandbox-diskimage-integration`.
 The plan covers offline composition for supported archives, metadata, containment, bounded memory, and cancellation.
 It defines explicit handling of unsupported archive metadata and sparse formats.
 Sandboxfile `RUN` stays inside an isolated guest.
@@ -40,7 +40,6 @@ The version 6 producer input and approved registry digests remain open under [#2
 ## Next
 
 Keep [the Task 02 topic](https://github.com/ewe-studios/ewe_platform/tree/feature/sandbox-diskimage-integration) in the same worktree.
-Wait for explicit owner approval before changing the production importer.
-Use the current importer, native image, and guest boot checks as the comparison baseline.
+Implement the approved production importer on `feature/sandbox-diskimage-integration`. Use the current importer, native image, and guest boot checks as the comparison baseline.
 
 [Historical prototype results](verification.md)

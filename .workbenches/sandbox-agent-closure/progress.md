@@ -29,7 +29,7 @@ The #2076 hosted preset producer and approved pinned inputs remain missing.
 ### Decisions and remaining gates
 
 - [Task 01](tasks/01-private-libkrun/task.md) keeps two executable types. Signed standalone download, update, offline repair, and boot succeeded on supported hosts in the local proofs.
-- [Task 02](tasks/02-image-verification/task.md) approves the three verification modes. #980 is closed. The separate [disk import integration plan](https://github.com/ewe-studios/ewe_platform/blob/6a835841f268de7a876a30ca029164f596a55f27/.workbenches/foundation-diskimage/tasks/02-integrate-sandbox-import/task.md) still needs owner approval.
+- [Task 02](tasks/02-image-verification/task.md) approves the three image verification modes. #980 is closed. The owner approved the separate [disk import integration plan](https://github.com/ewe-studios/ewe_platform/blob/6a835841f268de7a876a30ca029164f596a55f27/.workbenches/foundation-diskimage/tasks/02-integrate-sandbox-import/task.md) in commit `6a835841f`. `tower_checks` starts work on `feature/sandbox-diskimage-integration`.
 - [Task 03](tasks/03-operator-and-runtime/task.md) approves inspection, managed command cancellation, and safe runtime recovery. Keep the remaining restart checks visible.
 - [Task 04](tasks/04-agent-lifecycle/task.md) preserves accepted creation across disconnect. The #191 execution timeout needs the agreed task runner and a decision on effect injection.
 - [Task 05](tasks/05-cloudflare/task.md) records the authorized provider cleanup and its verified results.
