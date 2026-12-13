@@ -1,10 +1,12 @@
 # Verification findings
 
-## Follow-up checks on 13 December 2026
+## Follow-up checks on 14 December 2026
 
-The curated queue has 185 unique issues. It has 81 open issues and 104 closed issues, including three retired reports. Follow-up work adds #2196 through #2204. The coordinator assigns them to `agent_specs`, `tower_checks`, and `host_specs`.
+The curated queue has 188 unique issues. It has 84 open issues and 104 closed issues, including three retired reports. Follow-ups #2196 through #2204 and #2218, #2226, and #2228 belong to `agent_specs`, `tower_checks`, and `host_specs`.
 
-Tower's saved #2195 receipts confirm 16 passing invalid-listener trials. The invalid CLI argument and ordinary command checks also pass. The hosted run at `d2461ebd7` exposed a missing standalone diagnostic before listener parsing. A patched static guest built from source checkpoint `5fad9ac22` has SHA-256 `12726a5babf57f67ab80faea37bd6fd3174ecf32ace802a104ace725db1d55c7`. The standalone assertion, bad-listener guest test, and healthy command test pass with that guest. The replacement hosted run remains pending.
+Tower's saved #2195 receipts confirm 16 passing invalid-listener trials. The patched guest and standalone checks pass. Hosted run `49116859306` passes the repaired standalone diagnostic assertion, both Firecracker guest cases, and all 454 tests. Release rehearsal `49106191533` passes the protected-home boot. The Android audit failure came from an unguarded binding-provider test module. The provider itself is already gated to `multi` and WebAssembly. Applying the same gate to the test module preserves binding coverage for those supported targets and removes it from native profiles without the API. The exact local Android Clippy profile, three Worker REST tests, and three multi-feature binding tests pass. The audit run still has queued jobs.
+
+The first local Android build could not find the linked `llama.cpp` submodule. After restoring the pinned gitlink, the C++ build required pinned `sccache` from `mise exec`. The assigned worktree target and Cargo cache worked without overrides. The `foundation_ai_agentrpc` WebAssembly Worker package also passes its check with the provider test gate in place.
 
 The Tower minimal and libkrun Clippy logs pass. An earlier combined test-target log fails with six lint errors. Keep #2132 open until its exact hosted profiles finish.
 

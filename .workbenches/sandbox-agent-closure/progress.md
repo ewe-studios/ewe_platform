@@ -1,31 +1,31 @@
 # Closure progress
 
-## Current delivery on 13 December 2026
+## Current delivery on 14 December 2026
 
 The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
-It tracks 185 unique issues: 81 open and 104 closed, including three retired.
+It tracks 188 unique issues: 84 open and 104 closed, including three retired.
 
 | Worker | Assigned | Open | Closed |
 | --- | --- | --- | --- |
 | [Agent and Cloudflare](workers/agent_specs/progress.md) | 88 | 30 | 58 |
-| [Host and sandbox integration](workers/host_specs/progress.md) | 66 | 42 | 24 |
-| [Dark Tower release, guest, and disk checks](workers/import_1637/progress.md) | 31 | 9 | 22 |
+| [Host and sandbox integration](workers/host_specs/progress.md) | 67 | 43 | 24 |
+| [Dark Tower release, guest, and disk checks](workers/import_1637/progress.md) | 33 | 11 | 22 |
 
 Master `f8b59f815` includes [#2172](https://github.com/ewe-studios/ewe_platform/pull/2172).
 It includes the BlobDelta repair, managed command cancellation, scoped Worker reset, and verified Access ownership handoff.
-Hosted two-owner acceptance remains open for #2167. New follow-ups stay open: #2196 and #2197 belong to `agent_specs`, #2198 belongs to `tower_checks`, and #2199 and #2204 belong to `host_specs`.
+Hosted two-owner acceptance remains open for #2167. New follow-ups stay open: #2196 and #2197 belong to `agent_specs`, #2198, #2218, and #2228 belong to `tower_checks`, and #2199, #2204, and #2226 belong to `host_specs`.
 
 The integration branch is `consolidation/sandbox-inspection-and-agent-persistence` in the existing Mac `closure-integration` worktree.
 [Draft #2177](https://github.com/ewe-studios/ewe_platform/pull/2177) carries Docker live inspection, the Worker index migration, and the native key diagnostic fixture.
 It also carries the runtime guards, deployment formatter, #2195 guest console handling, and #2194 protected release staging.
 The exact changes pass the local Docker, Worker, and native agent checks.
-The draft merged master in `b688bdd7d`. Tower records landed in `511340bb8`. The latest committed checkpoint is `5fad9ac22` on master `f8b59f815`. The hosted replay at `d2461ebd7` failed the standalone debug and trace assertion. Tower rebuilt the patched static guest at source checkpoint `5fad9ac22`. Its SHA-256 is `12726a5babf57f67ab80faea37bd6fd3174ecf32ace802a104ace725db1d55c7`. The standalone log-level assertion, bad-listener guest startup, and healthy Firecracker command pass with the patched source and guest. The replacement hosted run remains pending. The #2076 producer artifact, approved run, and pinned Docker and Worker image digests remain missing.
+The draft merged master in `b688bdd7d`. Tower records landed in `511340bb8`. The latest committed source checkpoint is `f21b74625` on master `f8b59f815`. Hosted run `49116859306` passes the #2204 standalone log-level assertion, both Firecracker guest cases, and 454 tests. Its Firecracker artifact demo passes. The #2194 release rehearsal `49106191533` also passes, including the protected-home boot. The `foundation_ai` job in audit run `49116859324` fails on the Android feature set because the binding provider tests import cfg-gated types. The local #2226 module gate passes the exact Android Clippy profile, all three Worker REST tests, all three binding tests with `multi`, and the `foundation_ai_agentrpc` WebAssembly Worker check. The audit run remains queued. The #2076 producer artifact, approved run, and pinned Docker and Worker image digests remain missing.
 
 The owner orders `host_specs` to finish specification 77 before specification 99. `agent_specs` handles specification 83 before specification 92. `tower_checks` handles disk builder Task 02 before Task 100. These are ordered assignments, not active implementation claims.
 [Sandbox end-to-end run](https://github.com/ewe-studios/ewe_platform/actions/runs/49108921792) · [Audit run](https://github.com/ewe-studios/ewe_platform/actions/runs/49108921781) · [Analyze run](https://github.com/ewe-studios/ewe_platform/actions/runs/49108917501)
 
 All four packages and catalog assembly pass in the [master rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975).
-The signed Tower replay verifies boot with a protected home. The #2194 [replacement rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533) waits for its plan.
+The signed Tower replay verifies boot with a protected home. The #2194 [replacement rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533) passes its plan and hosted boot.
 The owner approved the automated #2076 version 6 preset producer in [Task 06](tasks/06-release-and-safety/task.md#automated-preset-production-for-issue-2076). `host_specs` owns production after specification 77. `tower_checks` verifies the packages. The producer artifact, run, and pinned image digests remain missing.
 
 ### Decisions and remaining gates
