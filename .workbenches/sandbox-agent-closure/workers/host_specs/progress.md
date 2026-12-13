@@ -3,8 +3,8 @@
 14 December 2026 · 67 issues · 43 open · 24 closed · [Shared handoff](../../../resumables/sandbox-ai-rpc.progress.md)
 
 Use Mac worktree `release-producer`. Its last topic is `fix/944-managed-command-cancellation` at `0578dd171`.
-Use `closure-integration` for the consolidated [draft #2177](https://github.com/ewe-studios/ewe_platform/pull/2177).
-The current master checkpoint is `f8b59f815`. Preserve local fixtures when fetching or switching branches.
+Use `closure-integration` for follow-up branch `consolidation/sandbox-ai-rpc-followup-2226` at `a62c3d609`.
+The current master checkpoint is `e3772ac4d`. Preserve local fixtures when fetching or switching branches.
 The tables use original issue titles from GitHub.
 
 ## Build and test hosts

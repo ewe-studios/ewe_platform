@@ -1,6 +1,6 @@
 # Sandbox, artificial intelligence (AI) and agent remote procedure call (RPC) backlog
 
-14 December 2026 · master `f8b59f815` · [Draft #2177](https://github.com/ewe-studios/ewe_platform/pull/2177) remote at `f21b74625` · `consolidation/sandbox-inspection-and-agent-persistence`
+14 December 2026 · master `e3772ac4d` · #2177 merged · follow-up branch `consolidation/sandbox-ai-rpc-followup-2226` at `a62c3d609`
 
 The initial review covers 149 open issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2139. The guest, package, storage, and lockfile checks add #2141, #2144 through #2146, #2154, #2155, and #2167. The Windows generator audit adds #524. The Docker build audit adds #2168. Follow-up checks add #2174, #2175, #2183, and #2193 through #2204. New checks add #2218, #2226, and #2228. This queue has 188 unique issues: 84 open and 104 closed, including three retired. Each issue has one owner.
 The table uses original GitHub titles. Each link opens the source report.
@@ -28,21 +28,19 @@ git fetch origin master consolidation/sandbox-inspection-and-agent-persistence
 git show origin/consolidation/sandbox-inspection-and-agent-persistence:.workbenches/resumables/sandbox-ai-rpc.progress.md
 ```
 
-## Current baseline on 13 December 2026
+## Current baseline on 14 December 2026
 
-Master `f8b59f815` includes [#2172](https://github.com/ewe-studios/ewe_platform/pull/2172), which merges #2141, #944, #1004, and #2167.
-It also contains the earlier disk builder [#2143](https://github.com/ewe-studios/ewe_platform/pull/2143), release follow-up [#2157](https://github.com/ewe-studios/ewe_platform/pull/2157), and unary cancellation [#2169](https://github.com/ewe-studios/ewe_platform/pull/2169).
+Master `e3772ac4d` includes [#2177](https://github.com/ewe-studios/ewe_platform/pull/2177), merged from head `f21b74625`. It also includes [#2176](https://github.com/ewe-studios/ewe_platform/pull/2176).
+It contains [#2172](https://github.com/ewe-studios/ewe_platform/pull/2172), which merges #2141, #944, #1004, and #2167. It also contains the earlier disk builder [#2143](https://github.com/ewe-studios/ewe_platform/pull/2143), release follow-up [#2157](https://github.com/ewe-studios/ewe_platform/pull/2157), and unary cancellation [#2169](https://github.com/ewe-studios/ewe_platform/pull/2169).
 
-Draft #2177 contains the Docker information snapshot and inspection, the Worker index migration, and the #2175 native key diagnostic fixture.
-Kiri passes managed Docker acceptance on Apple Silicon. The same revision passes all 19 Docker simulation tests.
-Local Miniflare passes the combined Worker migration and scoped reset.
-Draft #2177 includes the master merge `b688bdd7d` and Tower records `511340bb8`.
-The verified checkpoint is `511340bb8` on master `f8b59f815`. GitHub reports the pull request as mergeable.
-At 12:40 UTC, sandbox end-to-end run `49108921792` runs the sandbox tests. Its Firecracker artifact job builds the kernel and guest image. The Cloudflare job remains queued. The Vault Transit test and static slave build pass.
-Audit run `49108921781` runs the Linux image job. Plan and Durable conformance remain queued. Its macOS job is skipped. Analyze run `49108917501` has six queued language jobs. No hosted run has finished.
-Analyze run `49108917501` queues six language jobs. No hosted check has completed.
+Merged #2177 carried the Docker information snapshot and inspection, the Worker index migration, and the #2175 native key diagnostic fixture.
+Kiri passed managed Docker acceptance on Apple Silicon. The same revision passed all 19 Docker simulation tests.
+Local Miniflare passed the combined Worker migration and scoped reset.
+The merged change includes master merge `b688bdd7d` and Tower records `511340bb8`.
+End-to-end run `49116859306` passed at `f21b74625`, including the #2204 assertion, both Firecracker guest cases, and 454 tests. Its Firecracker artifact demo passed. Release rehearsal `49106191533` passed the protected-home boot.
+Audit run `49116859324` remains queued. Its completed `foundation_ai` job failed on the Android feature set. The local #2226 gate passes that profile, the enabled Worker tests, multi-feature binding tests, and the WebAssembly Worker consumer check.
 The verified Tower receipts contain 16 passing invalid-listener trials, one passing CLI argument check, and one passing normal command check.
-Dark Tower passes the focused Cloudflare zones check at draft `511340bb8` and master `f8b59f815`. Both generated hashes match, and the typed patch remains at `zones/mod.rs:3528`. Wider Clippy checks remain separate.
+Dark Tower passes the focused Cloudflare zones check at verified checkpoint `511340bb8` on master `f8b59f815`. Both generated hashes match, and the typed patch remains at `zones/mod.rs:3528`. Wider Clippy checks remain separate.
 The owner approved automated version 6 preset production in Task 06. `host_specs` owns the producer. `tower_checks` verifies the packages. The producer artifact, approved run, and pinned Docker and Worker image digests remain missing. Implementation is queued after specification 77.
 
 The Mac cleanup removed four completed checkouts and their empty MacSSD scaffolding.
@@ -101,7 +99,7 @@ Current remote references and readbacks take priority over the last known values
 
 | Lane | Worktree and last known branch or revision | Start here and stop condition |
 | --- | --- | --- |
-| Integration, `host_specs` | `closure-integration`, `consolidation/sandbox-inspection-and-agent-persistence` remote at `f21b74625`, with approved records commit `36f556ece` local. Master `f8b59f815`. | Finish specification 77 through #2226. The Android audit profile and enabled Worker tests pass locally. Review the pending test gate and workbench records before commit and push. Then verify the hosted result and master gate. Start approved specification 99 for #2076 after that gate. Keep the physical guest receipts. |
+| Integration, `host_specs` | `closure-integration`, `consolidation/sandbox-ai-rpc-followup-2226` at `a62c3d609`, based on master `e3772ac4d`. | Deliver the approved #2226 gate and records. Then verify the hosted result and master gate. Start approved specification 99 for #2076 after specification 77 passes. Keep the physical guest receipts. |
 | Host, operator, and sandbox runtime, `host_specs` | `release-producer`, `fix/944-managed-command-cancellation` at `0578dd171`. Preserve its untracked `.libkrun-import-proof.7VDmRc/`. The old Tower `$HOME/Dev/ewe-worktrees/release-producer` checkout contains dirty historical release work. | Keep #2195 proof on Tower. Review exact master before closing verified issues. #447 residual upgrades need a reviewed compatibility plan. Use a current isolated Tower source copy under EweStore for Linux instead of modifying the old checkout. |
 | Agent, API, and Cloudflare, `agent_specs` | `fix-personal-grants`, `docs/agent-backlog-master-evidence` at `4fdf55964`. | The focused zones check passes on master. #1702 and #1802 are closed. Keep #2196 and #2197 open for assigned follow-up. Hosted #2167, #1784, and #1881 still need approved Access, two authorized owners, and two working control planes. Implement specification 83 for #931, then specification 92. |
 | Release package, guest backlog, and disk integration, `tower_checks` | `foundation-diskimage`, release topic `fix/sandbox-release-proof-home` at `57f53c18f` and disk topic `feature/sandbox-diskimage-integration` at `05b3f3df5`. These topics share one worktree. Use them in sequence. | Verify #2076 packages after `host_specs` produces the approved version 6 artifacts. Complete approved disk integration Task 02 before Task 100. Keep release proof and disk baseline receipts separate. Monitor #2194. |

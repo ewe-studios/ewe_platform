@@ -11,18 +11,17 @@ It tracks 188 unique issues: 84 open and 104 closed, including three retired.
 | [Host and sandbox integration](workers/host_specs/progress.md) | 67 | 43 | 24 |
 | [Dark Tower release, guest, and disk checks](workers/import_1637/progress.md) | 33 | 11 | 22 |
 
-Master `f8b59f815` includes [#2172](https://github.com/ewe-studios/ewe_platform/pull/2172).
+Master `e3772ac4d` includes [#2177](https://github.com/ewe-studios/ewe_platform/pull/2177) and [#2176](https://github.com/ewe-studios/ewe_platform/pull/2176). It also includes [#2172](https://github.com/ewe-studios/ewe_platform/pull/2172).
 It includes the BlobDelta repair, managed command cancellation, scoped Worker reset, and verified Access ownership handoff.
 Hosted two-owner acceptance remains open for #2167. New follow-ups stay open: #2196 and #2197 belong to `agent_specs`, #2198, #2218, and #2228 belong to `tower_checks`, and #2199, #2204, and #2226 belong to `host_specs`.
 
-The integration branch is `consolidation/sandbox-inspection-and-agent-persistence` in the existing Mac `closure-integration` worktree.
-[Draft #2177](https://github.com/ewe-studios/ewe_platform/pull/2177) carries Docker live inspection, the Worker index migration, and the native key diagnostic fixture.
-It also carries the runtime guards, deployment formatter, #2195 guest console handling, and #2194 protected release staging.
-The exact changes pass the local Docker, Worker, and native agent checks.
-The draft merged master in `b688bdd7d`. Tower records landed in `511340bb8`. The latest committed source checkpoint is `f21b74625` on master `f8b59f815`. Hosted run `49116859306` passes the #2204 standalone log-level assertion, both Firecracker guest cases, and 454 tests. Its Firecracker artifact demo passes. The #2194 release rehearsal `49106191533` also passes, including the protected-home boot. The `foundation_ai` job in audit run `49116859324` fails on the Android feature set because the binding provider tests import cfg-gated types. The local #2226 module gate passes the exact Android Clippy profile, all three Worker REST tests, all three binding tests with `multi`, and the `foundation_ai_agentrpc` WebAssembly Worker check. The audit run remains queued. The #2076 producer artifact, approved run, and pinned Docker and Worker image digests remain missing.
+The new integration branch is `consolidation/sandbox-ai-rpc-followup-2226` in the existing Mac `closure-integration` worktree.
+It starts from master `e3772ac4d` with the approved records and the #2226 test gate.
+Merged #2177 delivered Docker live inspection, the Worker index migration, the native key diagnostic fixture, runtime guards, deployment formatting, #2195 guest console handling, and #2194 protected release staging.
+Hosted run `49116859306` passes the #2204 standalone log-level assertion, both Firecracker guest cases, and 454 tests. Its Firecracker artifact demo passes. The #2194 release rehearsal `49106191533` passes, including the protected-home boot. The `foundation_ai` job in audit run `49116859324` fails on the Android feature set because the binding provider tests import cfg-gated types. The local #2226 module gate passes the exact Android Clippy profile, all three Worker REST tests, all three binding tests with `multi`, and the `foundation_ai_agentrpc` WebAssembly Worker check. The audit run remains queued. The #2076 producer artifact, approved run, and pinned Docker and Worker image digests remain missing.
 
 The owner orders `host_specs` to finish specification 77 before specification 99. `agent_specs` handles specification 83 before specification 92. `tower_checks` handles disk builder Task 02 before Task 100. These are ordered assignments, not active implementation claims.
-[Sandbox end-to-end run](https://github.com/ewe-studios/ewe_platform/actions/runs/49108921792) · [Audit run](https://github.com/ewe-studios/ewe_platform/actions/runs/49108921781) · [Analyze run](https://github.com/ewe-studios/ewe_platform/actions/runs/49108917501)
+[Sandbox end-to-end run](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859306) · [Audit run](https://github.com/ewe-studios/ewe_platform/actions/runs/49116859324) · [Release rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533)
 
 All four packages and catalog assembly pass in the [master rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975).
 The signed Tower replay verifies boot with a protected home. The #2194 [replacement rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533) passes its plan and hosted boot.
