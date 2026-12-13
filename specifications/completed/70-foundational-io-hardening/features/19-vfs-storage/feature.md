@@ -39,6 +39,17 @@ on it.
 - **Test:** `blob_delta_small_writes_touch_one_chunk` (write 1 MiB in 4 KiB pieces; assert bytes
   written to the store ≈ 1 MiB + overhead, not ~128 MiB).
 
+### Follow-up 2141. Bound memory for file operations
+
+- Read the requested range from the blocks that cover it.
+- Update only overlapping blocks for a partial write. Keep gaps zero-filled.
+- Keep stored data keys stable when a name changes. Publish the namespace choice as one metadata change.
+- Keep existing files readable. Check old metadata and files with more than one block.
+- Verify that failure and retry preserve the visible data and remove obsolete blocks.
+- Compare resident memory at 16, 64, and 143 mebibytes with the same configured block size.
+
+[Blob delta follow-up](https://github.com/ewe-studios/ewe_platform/issues/2141)
+
 ## E3. The VFS shim never uses the D1/R2 deltas
 
 - **Where:** `src/native/vfs/shim/mod.rs` logs "impls pending" and falls back to the memory delta.

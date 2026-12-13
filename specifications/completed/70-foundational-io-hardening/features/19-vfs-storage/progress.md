@@ -25,3 +25,15 @@ At 143 mebibytes, the read adds 147,148 kibibytes of peak resident memory.
 The write adds 293,692 kibibytes. The rename adds 293,748 kibibytes.
 The synthetic memory provider uses fixed 64-kibibyte chunks. All 15 existing tests pass.
 [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141)
+
+### Bounded blob delta operations
+
+The repair builds from master revision `60469ec6c`.
+It reads and writes file ranges by block. Rename keeps the data keys and publishes a name record.
+The old block layout stays readable. Regression tests cover interrupted writes, rename retry, and obsolete block cleanup.
+The final build passes 41 tests on native Linux and Windows.
+A macOS build passes the same 41 tests before the final lint adjustment.
+The Dark Tower memory trial compares the same 16, 64, and 143 mebibyte files on master and the repair.
+The 143 mebibyte control adds 147,436 kibibytes for read, 293,788 for write, and 293,724 for rename.
+The repair adds 128 kibibytes for each of those operations. All nine repair samples add at most 184 kibibytes.
+[#2141](https://github.com/ewe-studios/ewe_platform/issues/2141)
