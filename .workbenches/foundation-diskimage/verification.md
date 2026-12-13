@@ -128,3 +128,145 @@ The local continuous integration plan selects `foundation_diskimage` for the top
 Run [the native image check](stories/01-build-image/checks/01-native-image/check.md) to repeat the tests.
 See the [Linux ext4 format](https://www.kernel.org/doc/html/latest/filesystems/ext4/) and
 [the independent reader](https://docs.rs/ext4-view/1.0.0/ext4_view/) for the two implementations.
+
+## Production integration baseline
+
+Tests use master revision `00b57f3599967652d68168891b371de8c5caaea6` before Task 02 implementation.
+Dark Tower verifies the archive digest and the 150,026,240-byte size.
+The three fixtures contain 143 files, one file, and 9,152 files.
+Each fixture contains 149,946,368 payload bytes.
+
+| Native host | Checks | Result |
+| --- | --- | --- |
+| AMD64 Arch Linux | Image builder acceptance | 10 pass |
+| AMD64 Arch Linux | Image and importer tests, excluding end-to-end tests | 80 pass |
+| AMD64 Arch Linux | Sandboxfile tests | 31 pass |
+| AMD64 Windows Server 2022 | Image builder acceptance | 10 pass |
+| Apple Silicon macOS | Image builder acceptance | 10 pass |
+
+All three hosts produce byte-identical 256 MiB disks from the fixed archive.
+Linux checks all five filesystem stages and all 143 file digests and metadata values on both AMD64 disks.
+The macOS tools perform the same filesystem and payload checks on the native output.
+The builder records 7.387 seconds on Linux, 5.112 seconds on Windows, and 6.184 seconds on macOS.
+Each builder uses the workspace test profile. The Mac process peaks at 7,028,736 resident bytes.
+These are single fixture checks. Use the comparison above for paired measurements.
+
+The Mac also composes a fresh boot disk with the Arm64 Alpine base, payload, and workspace layers.
+The signed staged macOS operator starts and stops that disk with libkrun in 3.31 seconds.
+The guest reports `aarch64`, Alpine 3.22.8, and 143 payload files.
+It reads the expected first file digest, owner, group, and mode.
+The read-only boot keeps the disk digest unchanged.
+
+Dark Tower keeps the logs in the assigned lane at `integration-baseline-00b57f359`.
+[Repeat the image check](stories/01-build-image/checks/01-native-image/check.md) · [Sandbox image guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md)
+
+## Task 02 native archive metadata check
+
+On Apple Silicon macOS, all 13 crate acceptance tests pass with the pinned Rust nightly.
+The fixture checks binary Linux file capabilities and user attributes through a second hard link.
+It also checks binary Portable Operating System Interface (POSIX) access control lists and nanosecond modification times.
+Three older sparse map forms and the GNU version 1.0 sparse format preserve data and holes.
+Malformed metadata and limit failures preserve the previous disk.
+
+Independent tools from `e2fsprogs` 1.47.4 confirm a clean fourth extended filesystem (ext4) image.
+The tools read binary capability and user attribute values from the image and match them to the input bytes.
+The tests also verify that input read requests respect the configured 31-byte buffer limit.
+Unknown metadata and attributes that cannot fit one 4,096-byte attribute block return an unsupported data error.
+
+Run the following commands in the assigned Mac worktree.
+Set `EWE_TEST_E2FSPROGS_DIR` to the native tools directory to run the external checks.
+Use the configured Cargo home for this worktree.
+
+```sh
+cargo +nightly-2026-09-20 test --locked --offline --profile uat -p foundation_diskimage
+cargo +nightly-2026-09-20 clippy --locked --offline --profile uat -p foundation_diskimage --all-targets --no-deps -- -D warnings
+cargo +nightly-2026-09-20 fmt -p foundation_diskimage -- --check
+```
+
+All three commands pass.
+The production importer, native Linux and Windows checks, and integrated guest boots remain open.
+See the [metadata acceptance tests](../../backends/foundation_diskimage/tests/acceptance/scenarios.rs).
+
+## Task 02 importer integration checks
+
+The focused importer tests ran on Apple Silicon macOS with the pinned Rust nightly.
+They use a fake Docker Engine and do not start a guest.
+
+| Check | Result |
+| --- | --- |
+| `cargo check --offline -p foundation_sandbox --features images` | Pass |
+| Importer tests with `images testing` | 14 passed |
+| Registry `pull_import_ok` test | Pass |
+| Registry `pull_fault_matrix` test | Pass |
+| `git diff --check` | Pass |
+
+The importer tests cover cache reuse, nested file read-back, invalid archive cleanup, staged publication, cancellation during a stalled Docker response, and typed timestamp rejection.
+The registry import test uses the native builder and independent ext4 read-back.
+The full registry filter was stopped during its first large blob-cache fixture after five minutes of CPU-bound work.
+The 16 MiB cache test replacement passes all seven registry tests in 162.42 seconds on Apple Silicon.
+The native Linux importer and guest proofs are recorded below. Windows output comparison remains open.
+
+The whole workspace format check reports pre-existing differences in unrelated crates.
+The changed Rust files were formatted directly with rustfmt.
+
+## Registry cache test size check
+
+The registry cache retention tests now use a 16 MiB image size.
+The recent-blob test passes in 20.21 seconds on Apple Silicon macOS.
+All seven registry tests pass in 162.42 seconds.
+The retention assertions remain unchanged.
+[Issue 2228](https://github.com/ewe-studios/ewe_platform/issues/2228) records the original test cost.
+
+## Linux release-layer repair
+
+Candidate commit `cb0da4755bc25e79af480080128dcc9af4ca0f6d` restores cached-layer reading in Linux release Python staging.
+The route applies the configured archive limit and decodes gzip layers.
+The Mac-focused importer suite passes 14 tests in 73.37 seconds.
+The native Linux UAT importer suite passes 14 tests in 8.41 seconds after compilation.
+Both runs use the `images testing` feature set and one test thread.
+The Linux run uses the isolated EweStore lane and the host e2fsprogs tools.
+The changed Rust file passes `rustfmt --check` and `git diff --check`.
+The workspace-wide format check still reports unrelated existing differences.
+Issues [2228](https://github.com/ewe-studios/ewe_platform/issues/2228) and [2234](https://github.com/ewe-studios/ewe_platform/issues/2234) remain open until integration reaches master.
+
+The native Linux guest proof passes on candidate `eb8ee827c` and is recorded below.
+Windows output comparison remains open.
+
+## Apple Silicon guest import
+
+The Apple M5 runs macOS 27.2.1 and the signed operator from candidate `dec946bd06439779aa3ac222e33338809f98efdb`.
+The operator imports and independently verifies `alpine-arm64.tar`.
+The libkrun guest prints Alpine version `3.22.8`. Image removal removes the temporary tag.
+This proof predates the signed timestamp patch.
+
+## Signed importer timestamps
+
+With the timestamp patch, the 15 focused importer tests pass on Apple Silicon with the pinned nightly and locked dependencies.
+The accepted modification times include a negative fraction and both sides of the 2038 boundary.
+An invalid archive timestamp returns a typed error before publication.
+The independent reader still verifies the complete file tree.
+
+The native `debugfs` tool checks the exact on-disk timestamp words on each published image.
+It adds an invalid nanosecond value to a private copy, which the reader rejects.
+No emulator or Docker Engine is necessary for this check.
+The focused suite also passes all 15 tests on Dark Tower Linux in 9.23 seconds.
+Both hosts run the external filesystem checks.
+[Issue 2218](https://github.com/ewe-studios/ewe_platform/issues/2218)
+
+## Native Linux guest import
+
+Dark Tower runs the 7.2.3-arch1-3 Linux kernel on Arch Linux x86_64.
+The importer and Firecracker checks use candidate `eb8ee827c1680058fd42948cee90924c8d9681a8`.
+The isolated EweStore lane imports `alpine-amd64-base.tar` with a 256 MiB capacity.
+Its SHA-256 digest is `8f31d09c90eae5e60fa8d6f193c919a9007b3a9d51e4d1341ef623f7a4aa2a7a`.
+The image store records key `bc7b4a612e3ccac8b6ac7b9dbb1a215e`.
+The independent image verifier accepts the published image.
+`e2fsck` 1.47.4 passes all five filesystem checks.
+It reports 534 of 544 files and 2,232 of 65,536 blocks.
+`debugfs` reads `/etc/alpine-release` as `3.22.8`.
+Firecracker 1.18.0 boots the image through the kernel-based virtual machine (KVM).
+The guest prints `3.22.8` and exits in three seconds.
+The image tag, temporary jail, and control group are removed after the boot.
+No Docker service was used.
+Evidence is in `/home/darkvoid/EweStore/workspace-tests/task02-accept-dec946bd0/evidence/`.
+The active Windows guests were left untouched. Windows output comparison remains open.

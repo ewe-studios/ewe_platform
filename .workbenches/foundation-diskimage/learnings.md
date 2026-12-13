@@ -3,6 +3,9 @@
 ## Index
 
 - [Bounded overlay copy](#bounded-overlay-copy)
+- [Native archive metadata](#native-archive-metadata)
+- [Production importer integration](#production-importer-integration)
+- [Keep cache tests small](#keep-cache-tests-small)
 
 ## Bounded overlay copy
 
@@ -29,3 +32,70 @@ The native builder writes a second copy of file data in its anonymous payload fi
 The repaired Firecracker path needs more than 150 seconds to import the fixture on Linux.
 Measure the Linux filesystem check after the timed import. The host builder checks its image before publication.
 The [verification record](verification.md) identifies the staging build, timing limits, and memory measurements.
+
+## Production format review
+
+The guest extractor preserves the security capability attribute and ignores other extended attribute records.
+It rejects old GNU sparse headers.
+The original prototype rejected sparse archives and discarded fractional modification time.
+Add explicit format checks before making the host builder the default.
+
+## Production importer approval
+
+The owner approved Task 02 revision `6a835841f268de7a876a30ca029164f596a55f27` on 13 December 2026.
+The production route must preserve the current store, cache, cancellation, and verification boundaries.
+The next check maps source formats and cache keys before source changes.
+
+## Native archive metadata
+
+An extended attribute stores a named byte value on a file.
+Linux stores file privileges in the `security.capability` attribute.
+The tape archive (tar) extension declares the length of each record.
+Read each record by that length because a binary value can contain a line break or a zero byte.
+Apply these values only to the image.
+
+A sparse file stores data ranges and leaves holes that read as zeros.
+Validate the ordered ranges and charge the logical size against the expansion limit before writing blocks.
+A hard link uses the target inode, so both names retain the same attributes, times, and ranges.
+
+The fourth extended filesystem (ext4) uses one 4,096-byte attribute block per inode in this writer.
+Attribute headers, names, and padding occupy part of that block.
+The builder returns an unsupported data error when a file's attributes do not fit.
+Unknown archive encodings also return an unsupported data error.
+
+## Production importer integration
+
+Tar, gzip, Docker, and registry layers can feed the native disk builder as ordered streams.
+Docker export needs a private bounded spool because its response stream must finish before the builder reads the archive.
+The spool and builder output must stay private until independent verification succeeds.
+
+The ext4 reader returns `.` and `..` entries during directory traversal.
+Skip those entries or traversal follows parent paths until the path limit fails.
+Read every regular file in bounded chunks so nested extents receive independent checks.
+
+The released ext4-view 1.0.0 reader treated the base time word as an unsigned number.
+The base word holds signed seconds. The extra word adds two epoch bits and stores the nanoseconds.
+The workspace patch reads signed seconds before it adds the epoch. Invalid nanoseconds still fail verification.
+The importer continues to inspect the entire tree before publication.
+See [issue 2218](https://github.com/ewe-studios/ewe_platform/issues/2218).
+
+## Keep cache tests small
+
+The registry retention checks need small images because they test cache eviction, not capacity.
+The default image size is 4,096 MiB, so two default imports build eight GiB of disks.
+Use an explicit test capacity while keeping the blob retention assertions unchanged.
+See [issue 2228](https://github.com/ewe-studios/ewe_platform/issues/2228).
+
+Linux-only release staging must be compiled on Linux.
+macOS importer tests do not compile that conditional route.
+The release path previously called a removed reader helper.
+Open each cached layer through the native file system, enforce the archive limit, and decode gzip layers.
+The Linux importer suite caught a moved-path error in the first repair attempt.
+The corrected route passes the focused Linux importer suite.
+See [issue 2234](https://github.com/ewe-studios/ewe_platform/issues/2234).
+
+The 143 MiB fixture `archive-143.tar` contains payload blocks, not a Linux root file system.
+It is suitable for file-tree parity checks but cannot boot commands such as `/bin/cat`.
+Use `alpine-arm64.tar` for the Apple Silicon guest proof.
+Its imported image passes independent verification, boots with libkrun, and prints Alpine `3.22.8`.
+Remove the tagged image after the proof to keep the private test state small.

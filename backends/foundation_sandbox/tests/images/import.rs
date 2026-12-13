@@ -11,9 +11,7 @@
 
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
-use foundation_core::valtron::{execute, StreamIteratorExt as _};
 use foundation_deployment_docker::generated::json::ImageConfig;
 use foundation_sandbox::native::images::import::{
     config_to_manifest as manifest_from_config, export_unpack_options, image_key, ImageImporter,
@@ -39,16 +37,12 @@ const IMAGE: &str = "python:3.12-slim";
 
 /// One import harness: a fake host, a fake Engine and a simulated control plane.
 struct Harness {
-    /// The clock that the killed-stop case advances.
-    clock: Arc<foundation_core::valtron::SimulatedClock>,
     /// The importer under test.
     importer: ImageImporter,
     /// The fake Engine.
     docker: FakeDockerApi,
     /// The simulated driver.
     driver: Arc<SimDriver>,
-    /// The scripted slave.
-    slave: Arc<ScriptedSlave>,
     /// The disposable host filesystem root.
     directory: super::support::TempDir,
     /// The image store.
@@ -61,7 +55,7 @@ impl Harness {
         Self::build(
             seed,
             Arc::new(SimDriver::new(DriverId::Firecracker)),
-            Arc::new(ScriptedSlave::new()),
+            &Arc::new(ScriptedSlave::new()),
             FakeDockerApi::new(),
             Some("/bin/mkfs.ext4"),
             true,
@@ -72,12 +66,12 @@ impl Harness {
     fn build(
         seed: u64,
         driver: Arc<SimDriver>,
-        slave: Arc<ScriptedSlave>,
+        slave: &Arc<ScriptedSlave>,
         docker: FakeDockerApi,
         mkfs: Option<&str>,
         shutdown_exits: bool,
     ) -> Self {
-        let (ctx, clock) = crate::control::support::ctx(seed);
+        let (ctx, _clock) = crate::control::support::ctx(seed);
         if shutdown_exits {
             slave.with_shutdown_exit(driver.substrate());
         }
@@ -120,7 +114,7 @@ impl Harness {
         let manager: Arc<dyn SandboxProvider> = Arc::new(SandboxManager::new(
             ctx.clone(),
             vec![Arc::clone(&driver) as Arc<dyn SandboxDriver>],
-            in_memory_connector(Arc::clone(&slave)),
+            in_memory_connector(Arc::clone(slave)),
             Arc::new(MemoryRecordStore::new()),
             foundation_sandbox::shared::control::ManagerConfig::default(),
         ));
@@ -138,11 +132,9 @@ impl Harness {
             GuestArch::Aarch64 => "arm64",
         });
         Self {
-            clock,
             importer,
             docker,
             driver,
-            slave,
             directory,
             store,
         }
@@ -152,6 +144,7 @@ impl Harness {
     fn options() -> ImportOptions {
         ImportOptions {
             tag: Some("python".to_string()),
+            size_mib: 64,
             ..ImportOptions::default()
         }
     }
@@ -178,6 +171,51 @@ impl Harness {
         self.docker
             .count(|call| matches!(call, Call::Create { .. }))
     }
+}
+
+fn archive_bytes() -> Vec<u8> {
+    let mut builder = tar::Builder::new(Vec::new());
+    let data = b"sandbox image import fixture\n";
+    let mut header = tar::Header::new_gnu();
+    header.set_size(data.len() as u64);
+    header.set_mode(0o644);
+    header.set_uid(0);
+    header.set_gid(0);
+    header.set_mtime(0);
+    header.set_cksum();
+    builder
+        .append_data(&mut header, "etc/import-marker", &data[..])
+        .expect("the fixture entry is written");
+    builder.finish().expect("the fixture archive ends");
+    builder
+        .into_inner()
+        .expect("the fixture archive is returned")
+}
+
+fn archive_with_modified_time(time: &[u8]) -> Vec<u8> {
+    let mut builder = tar::Builder::new(Vec::new());
+    builder
+        .append_pax_extensions([("mtime", time)])
+        .expect("the fractional time is added");
+    let data = b"timestamp fixture\n";
+    let mut header = tar::Header::new_gnu();
+    header.set_size(data.len() as u64);
+    header.set_mode(0o644);
+    header.set_uid(0);
+    header.set_gid(0);
+    header.set_mtime(0);
+    header.set_cksum();
+    builder
+        .append_data(&mut header, "etc/timestamp", &data[..])
+        .expect("the timestamp fixture is written");
+    builder.finish().expect("the timestamp fixture ends");
+    builder.into_inner().expect("the timestamp archive returns")
+}
+
+fn archive_with_corrupt_nested_header() -> Vec<u8> {
+    let mut archive = archive_bytes();
+    archive[0] ^= 0xff;
+    archive
 }
 
 // ── configuration to manifest (invariant I7, section 6.3) ──────────────────
@@ -313,7 +351,7 @@ fn import_sim_ok() {
     );
     harness
         .docker
-        .set_export(ExportBody::Bytes(vec![0_u8; 1024]));
+        .set_export(ExportBody::Bytes(archive_bytes()));
 
     let report = harness.import().expect("the import succeeds");
     assert!(!report.cached);
@@ -336,18 +374,22 @@ fn import_sim_ok() {
             .starts_with("docker:python:3.12-slim@"),
         "the source names the image identifier"
     );
-    assert_eq!(
-        report.manifest.rootfs_size, 0,
-        "the fake work file is empty"
-    );
+    assert_eq!(report.manifest.rootfs_size, 64 * 1024 * 1024);
 
     // The tag resolves to the committed image.
     let (rootfs, manifest) =
         crate::pool::block_on(harness.store.resolve(&report.image)).expect("the tag resolves");
     assert!(rootfs.ends_with("rootfs.ext4"));
     assert_eq!(manifest.key, report.manifest.key);
+    let image = ext4_view::Ext4::load_from_path(&rootfs).expect("the committed ext4 image loads");
+    assert_eq!(
+        image
+            .read("/etc/import-marker")
+            .expect("the nested file reads"),
+        b"sandbox image import fixture\n"
+    );
 
-    // The temporary container was removed; the fill sandbox ran one time.
+    // The temporary container was removed; image preparation starts no guest.
     assert_eq!(harness.create_calls(), 1);
     assert_eq!(harness.export_calls(), 1);
     assert!(
@@ -357,7 +399,7 @@ fn import_sim_ok() {
             >= 1,
         "the temporary container is removed"
     );
-    assert_eq!(harness.driver.launch_calls(), 1, "one fill sandbox");
+    assert_eq!(harness.driver.launch_calls(), 0, "the host builds the disk");
 }
 
 #[test]
@@ -367,7 +409,7 @@ fn cancelled_import_never_publishes_the_work_image() {
     harness.docker.add_image(IMAGE);
     harness
         .docker
-        .set_export(ExportBody::Bytes(vec![0_u8; 1024]));
+        .set_export(ExportBody::Bytes(archive_bytes()));
     crate::pool::block_on(async {
         let mut stream = harness
             .importer
@@ -386,7 +428,7 @@ fn cancelled_import_never_publishes_the_work_image() {
                 ImportEvent::Progress(_) => {}
             }
         }
-        assert_eq!(harness.store.list().await.expect("store list").len(), 0);
+        assert_eq!(harness.store.list().await.expect("store list"), Vec::new());
     });
     assert_eq!(
         harness
@@ -407,7 +449,9 @@ fn import_cache_hit() {
     let _serial = crate::control::support::serial();
     let harness = Harness::new(302);
     harness.docker.add_image(IMAGE);
-    harness.docker.set_export(ExportBody::Bytes(vec![0_u8; 64]));
+    harness
+        .docker
+        .set_export(ExportBody::Bytes(archive_bytes()));
 
     let first = harness.import().expect("the first import");
     let second = harness.import().expect("the second import");
@@ -419,7 +463,7 @@ fn import_cache_hit() {
     assert_eq!(harness.export_calls(), 1, "a cache hit exports nothing");
     assert_eq!(
         harness.driver.launch_calls(),
-        1,
+        0,
         "a cache hit starts nothing"
     );
 }
@@ -443,50 +487,106 @@ fn import_arch_mismatch() {
 }
 
 #[test]
-fn import_streams() {
+fn import_cancels_during_bounded_docker_spool() {
     let _serial = crate::control::support::serial();
     let harness = Harness::new(304);
     harness.docker.add_image(IMAGE);
-    // 200 MiB in 64 KiB chunks: the fake makes each chunk as it is read, so the
-    // export is never held whole.
     let chunk = 64 * 1024;
-    let count = 200 * 1024 * 1024 / chunk;
-    harness
-        .docker
-        .set_export(ExportBody::Chunks { count, size: chunk });
+    harness.docker.set_export(ExportBody::Chunks {
+        count: 200 * 1024 * 1024 / chunk,
+        size: chunk,
+    });
 
     let mut stream = harness
         .importer
         .import_with_progress(ImageSource::Docker(IMAGE.to_string()), Harness::options());
-    let mut filling = Vec::new();
-    let report = crate::pool::block_on(async {
-        while let Some(event) = stream.next().await {
-            match event {
-                ImportEvent::Progress(ImportProgress::Filling { bytes }) => filling.push(bytes),
+    crate::pool::block_on(async {
+        let mut requested = false;
+        loop {
+            match stream.next().await.expect("the import reports cleanup") {
+                ImportEvent::Progress(ImportProgress::Filling { bytes }) if bytes > 0 => {
+                    assert!(!requested, "one transfer progress is enough to cancel");
+                    requested = true;
+                    stream.cancel();
+                }
                 ImportEvent::Progress(_) => {}
-                ImportEvent::Done(result) => return *result,
+                ImportEvent::Done(result) => {
+                    assert!(requested, "the import received a transfer chunk");
+                    let error = result.expect_err("cancelled import must fail");
+                    assert!(matches!(
+                        error.current_context(),
+                        SandboxError::Io { message, .. } if message == "the import was cancelled"
+                    ));
+                    break;
+                }
             }
         }
-        panic!("the import stream ended without a result");
-    })
-    .expect("the import succeeds");
-
-    assert!(!report.cached);
+        assert_eq!(harness.store.list().await.expect("store list"), Vec::new());
+    });
     assert_eq!(harness.export_calls(), 1);
-    // The importer reports one step per MiB, and one step can carry at most one
-    // extra chunk. Its peak buffer stays below 1 MiB plus one 64 KiB chunk.
-    assert!(!filling.is_empty(), "the fill sends progress");
-    for (index, bytes) in filling.iter().enumerate() {
-        let previous = if index == 0 { 0 } else { filling[index - 1] };
-        assert!(
-            bytes - previous <= 1024 * 1024 + chunk as u64,
-            "a progress step stays within one MiB and one chunk: {bytes} - {previous}"
-        );
-    }
+    assert_eq!(harness.driver.launch_calls(), 0);
     assert_eq!(
-        *filling.last().expect("the last step"),
-        200 * 1024 * 1024,
-        "the export streamed 200 MiB"
+        harness
+            .docker
+            .count(|call| matches!(call, Call::Remove(_, true))),
+        1
+    );
+    assert!(
+        std::fs::read_dir(harness.directory.path().join("cache/images/work"))
+            .expect("work directory")
+            .next()
+            .is_none()
+    );
+}
+
+#[test]
+fn import_cancels_while_docker_body_is_stalled() {
+    let _serial = crate::control::support::serial();
+    let harness = Harness::new(305);
+    harness.docker.add_image(IMAGE);
+    let polls = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    harness
+        .docker
+        .set_export(ExportBody::Stalled(Arc::clone(&polls)));
+    let mut stream = harness
+        .importer
+        .import_with_progress(ImageSource::Docker(IMAGE.to_string()), Harness::options());
+
+    let mut attempts = 0;
+    while polls.load(std::sync::atomic::Ordering::Relaxed) == 0 && attempts < 100_000 {
+        std::thread::yield_now();
+        attempts += 1;
+    }
+    assert!(polls.load(std::sync::atomic::Ordering::Relaxed) > 0);
+    stream.cancel();
+    crate::pool::block_on(async {
+        loop {
+            match stream.next().await.expect("the import reports cleanup") {
+                ImportEvent::Done(result) => {
+                    let error = result.expect_err("cancelled import must fail");
+                    assert!(matches!(
+                        error.current_context(),
+                        SandboxError::Io { message, .. } if message == "the import was cancelled"
+                    ));
+                    break;
+                }
+                ImportEvent::Progress(_) => {}
+            }
+        }
+        assert_eq!(harness.store.list().await.expect("store list"), Vec::new());
+    });
+    assert_eq!(
+        harness
+            .docker
+            .count(|call| matches!(call, Call::Remove(_, true))),
+        1
+    );
+    assert_eq!(harness.driver.launch_calls(), 0);
+    assert!(
+        std::fs::read_dir(harness.directory.path().join("cache/images/work"))
+            .expect("work directory")
+            .next()
+            .is_none()
     );
 }
 
@@ -498,9 +598,8 @@ fn import_fault_matrix() {
     fault_identify_missing();
     fault_identify_missing_tar();
     fault_export();
-    fault_mkfs();
-    fault_start();
-    fault_full_image();
+    import_without_mkfs();
+    fault_invalid_archive();
 }
 
 /// Identify: the daemon does not have the image, and the pull is off.
@@ -559,134 +658,53 @@ fn fault_export() {
             >= 1,
         "the temporary container is removed"
     );
-    assert!(
-        crate::pool::block_on(harness.store.list())
-            .expect("the store lists")
-            .is_empty(),
+    assert_eq!(
+        crate::pool::block_on(harness.store.list()).expect("the store lists"),
+        Vec::new(),
         "no image is committed"
     );
 }
 
-/// `create_blank` fails: no `mkfs.ext4` and no container left.
-fn fault_mkfs() {
-    let driver = Arc::new(SimDriver::new(DriverId::Firecracker));
-    let slave = Arc::new(ScriptedSlave::new());
+/// The native builder does not require a host formatter or a fill guest.
+fn import_without_mkfs() {
     let docker = FakeDockerApi::new();
     docker.add_image(IMAGE);
-    let harness = Harness::build(314, driver, slave, docker, None, true);
-    let error = crate::control::support::expect_error(harness.import(), "no mkfs");
-    assert!(matches!(error, SandboxError::BinaryNotFound { .. }));
-    assert!(
-        harness
-            .docker
-            .count(|call| matches!(call, Call::Remove(_, true)))
-            >= 1,
-        "the temporary container is removed"
+    docker.set_export(ExportBody::Bytes(archive_bytes()));
+    let harness = Harness::build(
+        314,
+        Arc::new(SimDriver::new(DriverId::Firecracker)),
+        &Arc::new(ScriptedSlave::new()),
+        docker,
+        None,
+        true,
     );
+    let report = harness.import().expect("the host builds the image");
+    assert_eq!(report.manifest.rootfs_size, 64 * 1024 * 1024);
+    assert_eq!(harness.driver.launch_calls(), 0);
 }
 
-/// The fill sandbox does not start: the work file is removed.
-fn fault_start() {
-    let driver = Arc::new(SimDriver::new(DriverId::Firecracker).with_launch_error(
-        SandboxError::Io {
-            op: "start".to_string(),
-            message: "the substrate did not start".to_string(),
-        },
-    ));
-    let slave = Arc::new(ScriptedSlave::new());
-    let docker = FakeDockerApi::new();
-    docker.add_image(IMAGE);
-    let harness = Harness::build(315, driver, slave, docker, Some("/bin/mkfs.ext4"), true);
-    let error = crate::control::support::expect_error(harness.import(), "a start failure");
-    assert!(matches!(error, SandboxError::Io { .. }));
-    assert!(
-        std::fs::read_dir(harness.directory.path().join("cache/images/work"))
-            .expect("the work directory")
-            .next()
-            .is_none(),
-        "the work file is removed"
-    );
-    assert!(
-        harness
-            .docker
-            .count(|call| matches!(call, Call::Remove(_, true)))
-            >= 1,
-        "the temporary container is removed"
-    );
-}
-
-/// An unpack that fills the image: the error names the size limit.
-fn fault_full_image() {
+/// Invalid archive bytes return a typed error and publish no image.
+fn fault_invalid_archive() {
     let harness = Harness::new(316);
     harness.docker.add_image(IMAGE);
-    harness.slave.with_unpack_error(SandboxError::SlaveError {
-        code: foundation_sandbox::shared::error::SlaveErrorCode::Io,
-        errno: Some(libc::ENOSPC),
-        message: "the unpack of big failed: no space left on device".to_string(),
-    });
-    let error = crate::control::support::expect_error(harness.import(), "a full image");
-    match error {
-        SandboxError::ArtifactTooLarge { message, .. } => {
-            assert!(
-                message.contains("size_mib"),
-                "the error names the size limit: {message}"
-            );
-        }
-        other => panic!("the error is ArtifactTooLarge: {other:?}"),
-    }
+    harness
+        .docker
+        .set_export(ExportBody::Bytes(b"invalid".to_vec()));
+    let error = crate::control::support::expect_error(harness.import(), "invalid archive data");
     assert!(
-        crate::pool::block_on(harness.store.list())
-            .expect("the store lists")
-            .is_empty(),
-        "no image is committed"
+        matches!(error, SandboxError::InvalidSpec { ref field, .. } if field == "image archive")
+            || matches!(error, SandboxError::Io { .. }),
+        "invalid archives return a typed error: {error:?}"
     );
-}
-
-#[test]
-fn import_stop_killed() {
-    let _serial = crate::control::support::serial();
-    let driver = Arc::new(SimDriver::new(DriverId::Firecracker));
-    let slave = Arc::new(ScriptedSlave::new());
-    // No `with_shutdown_exit`: the stop reaches the grace and forces the
-    // substrate down.
-    let docker = FakeDockerApi::new();
-    docker.add_image(IMAGE);
-    let harness = Harness::build(
-        317,
-        driver,
-        slave.clone(),
-        docker,
-        Some("/bin/mkfs.ext4"),
-        false,
-    );
-
-    let importer = harness.importer.clone();
-    let task = execute(
-        foundation_core::valtron::from_future(async move {
-            importer
-                .import(ImageSource::Docker(IMAGE.to_string()), Harness::options())
-                .await
-        }),
-        None,
-    )
-    .expect("the import is scheduled");
-    let mut attempts = 0;
-    while slave.call_count("shutdown") == 0 && attempts < 100_000 {
-        std::thread::yield_now();
-        attempts += 1;
-    }
-    harness.clock.advance(Duration::from_secs(6));
-    let (result, _rest) = crate::pool::block_on(task.into_ready_future()).expect("ready");
-    let error = crate::control::support::expect_error(result, "a forced stop");
-    assert!(
-        matches!(error, SandboxError::Io { ref op, .. } if op == "unmount image"),
-        "the error names the unmount: {error:?}"
+    assert_eq!(
+        crate::pool::block_on(harness.store.list()).expect("the store lists"),
+        Vec::new()
     );
     assert!(
-        crate::pool::block_on(harness.store.list())
-            .expect("the store lists")
-            .is_empty(),
-        "no image is committed"
+        harness
+            .docker
+            .count(|call| matches!(call, Call::Remove(_, true)))
+            >= 1
     );
 }
 
@@ -698,10 +716,11 @@ fn import_tar_source() {
     let harness = Harness::new(318);
     // The scripted slave accepts any bytes; the tar reader is feature 12's.
     let tar = harness.directory.path().join("root.tar");
-    std::fs::write(&tar, b"archive").expect("the tar file");
+    std::fs::write(&tar, archive_bytes()).expect("the tar file");
     let options = ImportOptions {
         tag: Some("tar-image".to_string()),
         cmd: Some(vec!["/bin/sh".to_string()]),
+        size_mib: 64,
         ..ImportOptions::default()
     };
     let report = crate::pool::block_on(harness.importer.import(ImageSource::Tar(tar), options))
@@ -715,6 +734,163 @@ fn import_tar_source() {
     assert_eq!(report.manifest.arch, GuestArch::host());
     // A tar source needs no Docker call.
     assert_eq!(harness.export_calls(), 0);
+}
+
+#[test]
+fn importer_preserves_signed_and_epoch_extended_timestamps() {
+    for (seed, time, seconds, nanos, encoded) in [
+        (
+            319,
+            b"-1.25".as_slice(),
+            -2,
+            750_000_000,
+            "0xfffffffe:b2d05e00",
+        ),
+        (
+            321,
+            b"2147483647.999999999".as_slice(),
+            2_147_483_647,
+            999_999_999,
+            "0x7fffffff:ee6b27fc",
+        ),
+        (
+            322,
+            b"2147483648.125".as_slice(),
+            2_147_483_648,
+            125_000_000,
+            "0x80000000:1dcd6501",
+        ),
+    ] {
+        let harness = Harness::new(seed);
+        let archive = harness.directory.path().join("timestamp.tar");
+        std::fs::write(&archive, archive_with_modified_time(time)).expect("the tar is written");
+        let report = crate::pool::block_on(harness.importer.import(
+            ImageSource::Tar(archive),
+            ImportOptions {
+                tag: Some("timestamp".into()),
+                size_mib: 1,
+                ..ImportOptions::default()
+            },
+        ))
+        .expect("the timestamp image passes full tree verification");
+        let (rootfs, _) = crate::pool::block_on(harness.store.resolve(&report.image))
+            .expect("the imported tag resolves");
+        let disk = ext4_view::Ext4::load_from_path(&rootfs).expect("the committed disk opens");
+        let file = "/etc/timestamp";
+        assert_eq!(
+            disk.read(file).expect("the nested file reads"),
+            b"timestamp fixture\n"
+        );
+        let modified = disk.metadata(file).expect("the inode reads").modified();
+        assert_eq!(
+            (modified.seconds(), modified.nanoseconds()),
+            (seconds, nanos)
+        );
+        assert_eq!(harness.driver.launch_calls(), 0);
+        check_timestamp_with_debugfs(&rootfs, harness.directory.path(), encoded);
+    }
+}
+
+fn check_timestamp_with_debugfs(
+    rootfs: &std::path::Path,
+    scratch: &std::path::Path,
+    encoded: &str,
+) {
+    let Some(tools) = std::env::var_os("EWE_TEST_E2FSPROGS_DIR") else {
+        return;
+    };
+    let debugfs = PathBuf::from(tools).join("debugfs");
+    let stat = std::process::Command::new(&debugfs)
+        .args(["-R", "stat /etc/timestamp"])
+        .arg(rootfs)
+        .output()
+        .expect("debugfs reads the published inode");
+    assert!(stat.status.success(), "{stat:?}");
+    let text = String::from_utf8_lossy(&stat.stdout);
+    assert!(
+        text.lines().any(|line| {
+            line.trim_start()
+                .strip_prefix("mtime:")
+                .and_then(|fields| fields.split_whitespace().next())
+                == Some(encoded)
+        }),
+        "{text}"
+    );
+
+    // Change only a private copy to prove that the reader still rejects a malformed inode.
+    let malformed = scratch.join("invalid-nanoseconds.ext4");
+    std::fs::copy(rootfs, &malformed).expect("the published image is copied");
+    let changed = std::process::Command::new(&debugfs)
+        .args([
+            "-w",
+            "-R",
+            "set_inode_field /etc/timestamp mtime_extra 4000000000",
+        ])
+        .arg(&malformed)
+        .output()
+        .expect("debugfs changes the private inode");
+    assert!(changed.status.success(), "{changed:?}");
+    let disk = ext4_view::Ext4::load_from_path(malformed).expect("the private disk opens");
+    let error = disk
+        .metadata("/etc/timestamp")
+        .expect_err("nanoseconds out of range");
+    assert!(error.to_string().contains("timestamp"), "{error:?}");
+}
+
+#[test]
+fn importer_rejects_invalid_timestamps_before_publication() {
+    for time in [b"1.0000000001".as_slice(), b"15032385536".as_slice()] {
+        let harness = Harness::new(323);
+        let archive = harness.directory.path().join("invalid-timestamp.tar");
+        std::fs::write(&archive, archive_with_modified_time(time)).expect("the tar is written");
+        let error = crate::pool::block_on(harness.importer.import(
+            ImageSource::Tar(archive),
+            ImportOptions {
+                tag: Some("invalid-timestamp".into()),
+                size_mib: 1,
+                ..ImportOptions::default()
+            },
+        ))
+        .expect_err("the invalid timestamp is rejected");
+        assert!(
+            matches!(
+                error.current_context(),
+                SandboxError::InvalidSpec { field, reason }
+                    if field == "image archive" && reason.contains("modification time")
+            ),
+            "{error:?}"
+        );
+        assert!(crate::pool::block_on(harness.store.list())
+            .expect("the store lists")
+            .is_empty());
+        assert_eq!(harness.driver.launch_calls(), 0);
+    }
+}
+
+#[test]
+fn corrupt_nested_header_is_rejected_before_publication() {
+    let harness = Harness::new(320);
+    let archive = harness.directory.path().join("corrupt-nested.tar");
+    std::fs::write(&archive, archive_with_corrupt_nested_header())
+        .expect("the corrupt tar is written");
+    let error = crate::pool::block_on(harness.importer.import(
+        ImageSource::Tar(archive),
+        ImportOptions {
+            tag: Some("corrupt-nested".into()),
+            size_mib: 64,
+            ..ImportOptions::default()
+        },
+    ))
+    .expect_err("corrupt nested archive data is rejected");
+    assert!(
+        matches!(error.current_context(), SandboxError::Io { .. })
+            || matches!(error.current_context(), SandboxError::InvalidSpec { .. }),
+        "corrupt archive data returns a typed error: {error:?}"
+    );
+    assert_eq!(
+        crate::pool::block_on(harness.store.list()).expect("the store lists"),
+        Vec::new()
+    );
 }
 
 // ── the command line (section 6.5) ─────────────────────────────────────────

@@ -4,8 +4,12 @@ use std::io::{self, Read, Seek};
 use std::sync::Arc;
 
 use flate2::read::MultiGzDecoder;
-use tar::Archive;
+use tar::{GnuExtSparseHeader, Header};
 
+use crate::metadata::{
+    read_bounded, unsupported, verify_ranges, Budget, DataRange, Extended, Sparse, Timestamp,
+    TAR_BLOCK,
+};
 use crate::{copy_exact, BuildError, Compression, Layer, Limits};
 
 pub(crate) type Tree = BTreeMap<Vec<u8>, Arc<Node>>;
@@ -15,16 +19,27 @@ pub(crate) struct Node {
     pub(crate) permissions: u16,
     pub(crate) uid: u32,
     pub(crate) gid: u32,
-    pub(crate) modified: u64,
+    pub(crate) modified: Timestamp,
+    pub(crate) attrs: BTreeMap<Vec<u8>, Vec<u8>>,
     pub(crate) kind: Kind,
 }
 
 pub(crate) enum Kind {
     Directory,
-    File { start: u64, size: u64 },
+    File {
+        start: u64,
+        size: u64,
+        ranges: Vec<DataRange>,
+    },
     Symlink(Vec<u8>),
-    Character { major: u32, minor: u32 },
-    Block { major: u32, minor: u32 },
+    Character {
+        major: u32,
+        minor: u32,
+    },
+    Block {
+        major: u32,
+        minor: u32,
+    },
     Fifo,
 }
 
@@ -35,7 +50,8 @@ impl Node {
             permissions: 0o755,
             uid: 0,
             gid: 0,
-            modified: 0,
+            modified: Timestamp::default(),
+            attrs: BTreeMap::new(),
             kind: Kind::Directory,
         }
     }
@@ -62,7 +78,8 @@ pub(crate) fn compose(
         entries: BTreeMap::from([(Vec::new(), Arc::new(Node::directory(0)))]),
         entries_seen: 0,
         next_id: 1,
-        limits,
+        expanded: 0,
+        metadata_budget: Budget::new(limits),
     };
     for layer in layers {
         let input: Box<dyn Read> = match layer.compression {
@@ -74,19 +91,27 @@ pub(crate) fn compose(
     Ok(overlay.entries)
 }
 
+struct PayloadStream<'a, R, C> {
+    input: &'a mut R,
+    file: &'a mut File,
+    buffer: &'a mut [u8],
+    check: &'a C,
+}
+
 struct Overlay<'a> {
     entries: Tree,
     entries_seen: u32,
     next_id: u32,
-    limits: &'a Limits,
+    expanded: u64,
+    metadata_budget: Budget<'a>,
 }
 
 impl Overlay<'_> {
     fn next_id(&mut self) -> Result<u32, BuildError> {
-        if self.next_id > self.limits.entries {
+        if self.next_id > self.metadata_budget.limits.entries {
             return Err(BuildError::Limit {
                 resource: "overlay nodes",
-                limit: self.limits.entries.into(),
+                limit: self.metadata_budget.limits.entries.into(),
             });
         }
         let id = self.next_id;
@@ -101,36 +126,56 @@ impl Overlay<'_> {
         buffer: &mut [u8],
         check: &impl Fn() -> Result<(), BuildError>,
     ) -> Result<(), BuildError> {
-        let mut archive = Archive::new(input);
+        let mut input = input;
         let mut updates = Vec::new();
         let mut masks = Vec::new();
         let mut extended = Extended::default();
-        for entry in archive.entries()?.raw(true) {
+        loop {
             check()?;
-            if self.entries_seen == self.limits.entries {
+            let mut header = Header::new_old();
+            read_bounded(&mut input, header.as_mut_bytes(), buffer.len(), check)?;
+            if header.as_bytes().iter().all(|byte| *byte == 0) {
+                break;
+            }
+            check_checksum(&header)?;
+            if self.entries_seen == self.metadata_budget.limits.entries {
                 return Err(BuildError::Limit {
                     resource: "archive entries",
-                    limit: self.limits.entries.into(),
+                    limit: self.metadata_budget.limits.entries.into(),
                 });
             }
             self.entries_seen += 1;
-            let mut entry = entry?;
-            let kind = entry.header().entry_type();
+            let kind = header.entry_type();
             if kind.is_gnu_longname() || kind.is_gnu_longlink() || kind.is_pax_local_extensions() {
-                extended.read(&mut entry, self.limits.path_bytes)?;
+                extended.read(
+                    &header,
+                    &mut input,
+                    &mut self.metadata_budget,
+                    buffer,
+                    check,
+                )?;
+                skip_entry_padding(&mut input, header.entry_size()?, buffer, check)?;
                 continue;
             }
-            if !kind.is_file() && entry.size() != 0 {
+            let size = header.entry_size()?;
+            if extended.size.is_some_and(|length| size != length) {
+                return Err(unsupported("conflicting archive payload sizes"));
+            }
+            if !kind.is_file() && !kind.is_gnu_sparse() && size != 0 {
                 return Err(unsupported("payload on a non-regular entry"));
             }
             let path = extended
                 .path
                 .take()
-                .unwrap_or_else(|| entry.path_bytes().into_owned());
-            let path = normalize(&path, self.limits.path_bytes)?;
+                .unwrap_or_else(|| header.path_bytes().into_owned());
+            let path = normalize(&path, self.metadata_budget.limits.path_bytes)?;
             let (parent, name) = split(&path);
             if let Some(removed) = name.strip_prefix(b".wh.") {
-                if !kind.is_file() || entry.size() != 0 {
+                if !kind.is_file()
+                    || size != 0
+                    || !extended.attrs.is_empty()
+                    || extended.sparse.is_present()
+                {
                     return Err(unsupported("invalid deletion marker"));
                 }
                 let mask = match removed {
@@ -144,7 +189,14 @@ impl Overlay<'_> {
             }
 
             let metadata = std::mem::take(&mut extended);
-            updates.push(self.read_update(path, metadata, entry, payloads, buffer, check)?);
+            let mut stream = PayloadStream {
+                input: &mut input,
+                file: payloads,
+                buffer,
+                check,
+            };
+            updates.push(self.read_update(path, metadata, &header, &mut stream)?);
+            skip_entry_padding(&mut input, size, buffer, check)?;
         }
         if extended != Extended::default() {
             return Err(io::Error::new(
@@ -155,9 +207,9 @@ impl Overlay<'_> {
         }
 
         check_padding(
-            archive.into_inner(),
+            input,
             buffer,
-            self.limits.archive_padding_bytes,
+            self.metadata_budget.limits.archive_padding_bytes,
             check,
         )?;
         for mask in masks {
@@ -174,55 +226,77 @@ impl Overlay<'_> {
         &mut self,
         path: Vec<u8>,
         metadata: Extended,
-        mut entry: tar::Entry<'_, impl Read>,
-        payloads: &mut File,
-        buffer: &mut [u8],
-        check: &impl Fn() -> Result<(), BuildError>,
+        header: &Header,
+        stream: &mut PayloadStream<'_, impl Read, impl Fn() -> Result<(), BuildError>>,
     ) -> Result<Update, BuildError> {
-        let kind = entry.header().entry_type();
-        let mode = entry.header().mode()?;
-        let uid = metadata.uid.unwrap_or(entry.header().uid()?);
-        let gid = metadata.gid.unwrap_or(entry.header().gid()?);
-        let modified = metadata.modified.unwrap_or(entry.header().mtime()?);
+        let kind = header.entry_type();
+        let mode = header.mode()?;
+        let uid = metadata.uid.unwrap_or(header.uid()?);
+        let gid = metadata.gid.unwrap_or(header.gid()?);
+        let modified = match metadata.modified {
+            Some(time) => time,
+            None => Timestamp {
+                seconds: i64::try_from(header.mtime()?)
+                    .map_err(|_| unsupported("modification time is out of range"))?,
+                nanos: 0,
+            },
+        };
         let destination = metadata
             .link
-            .or_else(|| entry.link_name_bytes().map(std::borrow::Cow::into_owned));
+            .or_else(|| header.link_name_bytes().map(std::borrow::Cow::into_owned));
+
+        if metadata.sparse.is_present() && !kind.is_file() {
+            return Err(unsupported("sparse map on a non-regular entry"));
+        }
+        if metadata
+            .attrs
+            .contains_key(b"security.capability".as_slice())
+            && !kind.is_file()
+            && !kind.is_gnu_sparse()
+        {
+            return Err(unsupported("file capability on a non-regular entry"));
+        }
+
+        if metadata
+            .attrs
+            .contains_key(b"system.posix_acl_default".as_slice())
+            && !kind.is_dir()
+        {
+            return Err(unsupported(
+                "default access control list on a non-directory entry",
+            ));
+        }
 
         if kind.is_hard_link() {
+            if !metadata.attrs.is_empty() {
+                return Err(unsupported("extended attributes on a hard link entry"));
+            }
             let destination = destination.ok_or_else(|| unsupported("missing hard link target"))?;
-            let destination = normalize(&destination, self.limits.path_bytes)?;
+            let destination = normalize(&destination, self.metadata_budget.limits.path_bytes)?;
             return Ok(Update::Link(path, destination));
         }
         if path.is_empty() && !kind.is_dir() {
             return Err(BuildError::Path { path });
         }
 
-        let node_kind = if kind.is_file() {
-            let size = entry.size();
-            let start = payloads.stream_position()?;
-            if size > self.limits.expanded_bytes.saturating_sub(start) {
-                return Err(BuildError::Limit {
-                    resource: "expanded payload bytes",
-                    limit: self.limits.expanded_bytes,
-                });
-            }
-            copy_exact(&mut entry, payloads, size, buffer, check)?;
-            Kind::File { start, size }
+        let node_kind = if kind.is_file() || kind.is_gnu_sparse() {
+            self.read_file(header, metadata.sparse, stream)?
         } else if kind.is_dir() {
             Kind::Directory
         } else if kind.is_symlink() {
             let target = destination.ok_or_else(|| unsupported("missing symbolic link target"))?;
-            if target.is_empty() || target.contains(&0) || target.len() > self.limits.path_bytes {
+            if target.is_empty()
+                || target.contains(&0)
+                || target.len() > self.metadata_budget.limits.path_bytes
+            {
                 return Err(BuildError::Path { path: target });
             }
             Kind::Symlink(target)
         } else if kind.is_character_special() || kind.is_block_special() {
-            let major = entry
-                .header()
+            let major = header
                 .device_major()?
                 .ok_or_else(|| unsupported("missing device major number"))?;
-            let minor = entry
-                .header()
+            let minor = header
                 .device_minor()?
                 .ok_or_else(|| unsupported("missing device minor number"))?;
             if major > 0xfff || minor > 0xfffff {
@@ -244,9 +318,71 @@ impl Overlay<'_> {
             uid: u32::try_from(uid).map_err(|_| unsupported("owner is out of range"))?,
             gid: u32::try_from(gid).map_err(|_| unsupported("group is out of range"))?,
             modified,
+            attrs: metadata.attrs,
             kind: node_kind,
         });
         Ok(Update::Entry(path, node))
+    }
+
+    fn read_file(
+        &mut self,
+        header: &Header,
+        sparse: Sparse,
+        stream: &mut PayloadStream<'_, impl Read, impl Fn() -> Result<(), BuildError>>,
+    ) -> Result<Kind, BuildError> {
+        let PayloadStream {
+            input,
+            file: payloads,
+            buffer,
+            check,
+        } = stream;
+        let kind = header.entry_type();
+        let stored = header.entry_size()?;
+        let start = payloads.stream_position()?;
+        let (size, mut ranges, payload_size) = if kind.is_gnu_sparse() {
+            let (size, ranges) = old_sparse_map(
+                header,
+                input,
+                &mut self.metadata_budget,
+                buffer.len(),
+                check,
+            )?;
+            (size, ranges, stored)
+        } else if sparse.is_present() {
+            let mut entry = (&mut **input).take(stored);
+            let (size, ranges, map_size) =
+                sparse.read_map(&mut entry, &mut self.metadata_budget, buffer.len(), check)?;
+            let payload_size = stored
+                .checked_sub(map_size)
+                .ok_or_else(|| unsupported("sparse map exceeds the entry size"))?;
+            (size, ranges, payload_size)
+        } else {
+            let ranges = if stored == 0 {
+                Vec::new()
+            } else {
+                vec![DataRange {
+                    offset: 0,
+                    length: stored,
+                }]
+            };
+            (stored, ranges, stored)
+        };
+        verify_ranges(size, payload_size, &mut ranges)?;
+        let expanded_limit = self.metadata_budget.limits.expanded_bytes;
+        self.expanded = self
+            .expanded
+            .checked_add(size)
+            .filter(|total| *total <= expanded_limit)
+            .ok_or(BuildError::Limit {
+                resource: "expanded payload bytes",
+                limit: expanded_limit,
+            })?;
+        copy_exact(input, payloads, payload_size, buffer, check)?;
+        Ok(Kind::File {
+            start,
+            size,
+            ranges,
+        })
     }
 
     fn apply_updates(
@@ -360,71 +496,82 @@ impl Overlay<'_> {
     }
 }
 
-#[derive(Default, PartialEq)]
-struct Extended {
-    path: Option<Vec<u8>>,
-    link: Option<Vec<u8>>,
-    uid: Option<u64>,
-    gid: Option<u64>,
-    modified: Option<u64>,
+fn check_checksum(header: &Header) -> Result<(), BuildError> {
+    let bytes = header.as_bytes();
+    let checksum = bytes[..148]
+        .iter()
+        .chain(&bytes[156..])
+        .map(|byte| u32::from(*byte))
+        .sum::<u32>()
+        + 8 * 32;
+    if checksum != header.cksum()? {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "archive header checksum mismatch",
+        )
+        .into());
+    }
+    Ok(())
 }
 
-impl Extended {
-    fn read(
-        &mut self,
-        entry: &mut tar::Entry<'_, impl Read>,
-        limit: usize,
-    ) -> Result<(), BuildError> {
-        let maximum = limit.checked_mul(3).ok_or(BuildError::Space)?;
-        if entry.size() > maximum as u64 {
-            return Err(BuildError::Limit {
-                resource: "archive extension bytes",
-                limit: maximum as u64,
+fn skip_entry_padding(
+    reader: &mut impl Read,
+    size: u64,
+    buffer: &mut [u8],
+    check: &impl Fn() -> Result<(), BuildError>,
+) -> Result<(), BuildError> {
+    let block = TAR_BLOCK as u64;
+    let mut bytes = usize::try_from((block - size % block) % block)?;
+    while bytes != 0 {
+        check()?;
+        let count = bytes.min(buffer.len());
+        reader.read_exact(&mut buffer[..count])?;
+        bytes -= count;
+    }
+    Ok(())
+}
+
+fn old_sparse_map(
+    header: &Header,
+    input: &mut impl Read,
+    budget: &mut Budget<'_>,
+    buffer_size: usize,
+    check: &impl Fn() -> Result<(), BuildError>,
+) -> Result<(u64, Vec<DataRange>), BuildError> {
+    let gnu = header
+        .as_gnu()
+        .ok_or_else(|| unsupported("sparse entry needs a GNU header"))?;
+    let mut ranges = Vec::new();
+    let mut append = |records: &[tar::GnuSparseHeader]| -> Result<(), BuildError> {
+        for record in records.iter().filter(|record| !record.is_empty()) {
+            ranges.push(DataRange {
+                offset: record.offset()?,
+                length: record.length()?,
             });
         }
-        let kind = entry.header().entry_type();
-        if kind.is_pax_local_extensions() {
-            let records = entry
-                .pax_extensions()?
-                .ok_or_else(|| unsupported("missing archive extensions"))?;
-            for record in records {
-                let record = record?;
-                let value = record.value_bytes();
-                match record.key_bytes() {
-                    b"path" => self.path = Some(value.to_vec()),
-                    b"linkpath" => self.link = Some(value.to_vec()),
-                    b"uid" => self.uid = Some(number(value)?),
-                    b"gid" => self.gid = Some(number(value)?),
-                    b"mtime" => {
-                        self.modified = Some(number(
-                            value.split(|byte| *byte == b'.').next().unwrap_or_default(),
-                        )?);
-                    }
-                    b"atime" | b"ctime" | b"uname" | b"gname" => (),
-                    _ => return Err(unsupported("archive extension key")),
-                }
-            }
-        } else {
-            let mut data = Vec::new();
-            let actual = entry.read_to_end(&mut data)?;
-            if actual as u64 != entry.size() {
-                return Err(io::Error::new(
-                    io::ErrorKind::UnexpectedEof,
-                    "truncated archive extension",
-                )
-                .into());
-            }
-            if data.last() == Some(&0) {
-                data.pop();
-            }
-            if kind.is_gnu_longname() {
-                self.path = Some(data);
-            } else {
-                self.link = Some(data);
-            }
-        }
         Ok(())
+    };
+    let limit = budget.limits.archive_metadata_entry_bytes as u64;
+    let mut consumed = TAR_BLOCK as u64;
+    budget.charge(consumed)?;
+    append(&gnu.sparse)?;
+    let mut extended = gnu.is_extended();
+    while extended {
+        check()?;
+        consumed += TAR_BLOCK as u64;
+        if consumed > limit {
+            return Err(BuildError::Limit {
+                resource: "archive metadata entry bytes",
+                limit,
+            });
+        }
+        budget.charge(TAR_BLOCK as u64)?;
+        let mut block = GnuExtSparseHeader::new();
+        read_bounded(input, block.as_mut_bytes(), buffer_size, check)?;
+        append(block.sparse())?;
+        extended = block.is_extended();
     }
+    Ok((gnu.real_size()?, ranges))
 }
 
 fn check_padding(
@@ -457,13 +604,6 @@ fn check_padding(
     }
 }
 
-fn number(bytes: &[u8]) -> Result<u64, BuildError> {
-    std::str::from_utf8(bytes)
-        .ok()
-        .and_then(|value| value.parse().ok())
-        .ok_or_else(|| unsupported("invalid numeric archive extension"))
-}
-
 fn normalize(raw: &[u8], limit: usize) -> Result<Vec<u8>, BuildError> {
     if raw.len() > limit || raw.starts_with(b"/") || raw.contains(&0) {
         return Err(BuildError::Path { path: raw.to_vec() });
@@ -494,11 +634,5 @@ fn join(parent: &[u8], name: &[u8]) -> Vec<u8> {
         name.to_vec()
     } else {
         [parent, b"/", name].concat()
-    }
-}
-
-fn unsupported(detail: &str) -> BuildError {
-    BuildError::Unsupported {
-        detail: detail.into(),
     }
 }

@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use std::fs::File;
 use std::io::{Seek, SeekFrom, Write};
 
+use crate::metadata::{unsupported, xattr_name, DataRange, Timestamp};
 use crate::overlay::{split, Kind, Node, Tree};
 use crate::{copy_exact, BuildError, Capacity};
 
@@ -37,7 +38,14 @@ pub(crate) fn write(
         .map_err(|_| BuildError::Space)?
         .checked_add(FIRST_INODE - 2)
         .ok_or(BuildError::Space)?;
-    let data_blocks = records.iter().map(Record::blocks).sum::<u64>();
+    let data_blocks = records.iter().try_fold(0_u64, |total, record| {
+        let metadata = u64::from(!record.node.attrs.is_empty());
+        let leaves = record.extent_budget();
+        total
+            .checked_add(record.blocks())
+            .and_then(|total| total.checked_add(metadata + leaves))
+            .ok_or(BuildError::Space)
+    })?;
     let mut layout = Layout::select(allocated_inodes, data_blocks, capacity, limit)?;
     let capacity_bytes = u64::from(layout.blocks) * BLOCK_BYTES;
     image.set_len(capacity_bytes)?;
@@ -52,7 +60,8 @@ pub(crate) fn write(
             return Err(BuildError::Space);
         }
     }
-    layout.finish(image, allocated_inodes, check)?;
+    let has_attributes = records.iter().any(|record| !record.node.attrs.is_empty());
+    layout.finish(image, allocated_inodes, has_attributes, check)?;
     Ok((capacity_bytes, free_bytes))
 }
 
@@ -66,7 +75,9 @@ struct Record<'a> {
 impl Record<'_> {
     fn blocks(&self) -> u64 {
         match &self.node.kind {
-            Kind::File { size, .. } => size.div_ceil(BLOCK_BYTES),
+            Kind::File { ranges, .. } => block_runs(ranges)
+                .map(|range| range.end - range.start)
+                .sum(),
             Kind::Directory => directory_blocks(&self.entries).into(),
             Kind::Symlink(target) if target.len() >= 60 => {
                 (target.len() as u64).div_ceil(BLOCK_BYTES)
@@ -74,6 +85,40 @@ impl Record<'_> {
             _ => 0,
         }
     }
+
+    fn extent_budget(&self) -> u64 {
+        let Kind::File { ranges, .. } = &self.node.kind else {
+            return 0;
+        };
+        let runs = block_runs(ranges).count() as u64;
+        if runs <= ROOT_EXTENTS as u64 {
+            return 0;
+        }
+        let leaves = runs.div_ceil(LEAF_EXTENTS as u64);
+        leaves
+            + if leaves > ROOT_EXTENTS as u64 {
+                leaves.div_ceil(LEAF_EXTENTS as u64)
+            } else {
+                0
+            }
+    }
+}
+
+fn block_runs(ranges: &[DataRange]) -> impl Iterator<Item = std::ops::Range<u64>> + '_ {
+    let mut ranges = ranges.iter().peekable();
+    std::iter::from_fn(move || {
+        let first = ranges.next()?;
+        let start = first.offset / BLOCK_BYTES;
+        let mut end = (first.offset + first.length).div_ceil(BLOCK_BYTES);
+        while let Some(next) = ranges.peek() {
+            if next.offset / BLOCK_BYTES > end {
+                break;
+            }
+            end = (next.offset + next.length).div_ceil(BLOCK_BYTES);
+            ranges.next();
+        }
+        Some(start..end)
+    })
 }
 
 struct DirEntry<'a> {
@@ -323,7 +368,13 @@ impl Layout {
         Ok(extents)
     }
 
-    fn finish(&self, image: &mut File, inodes: u32, check: Check<'_>) -> Result<(), BuildError> {
+    fn finish(
+        &self,
+        image: &mut File,
+        inodes: u32,
+        has_attributes: bool,
+        check: Check<'_>,
+    ) -> Result<(), BuildError> {
         let mut descriptors = vec![0; self.descriptor_blocks as usize * BLOCK_SIZE];
         for (index, group) in self.groups.iter().enumerate() {
             check()?;
@@ -377,6 +428,9 @@ impl Layout {
         put32(&mut superblock, 0x4c, 1);
         put32(&mut superblock, 0x54, FIRST_INODE);
         put16(&mut superblock, 0x58, u16::try_from(INODE_SIZE)?);
+        if has_attributes {
+            put32(&mut superblock, 0x5c, 0x08);
+        }
         put32(&mut superblock, 0x60, 0x42);
         put32(&mut superblock, 0x64, 0x42);
         put16(&mut superblock, 0x15c, 32);
@@ -418,20 +472,32 @@ fn write_record(
     let mut inode = [0; INODE_SIZE];
     let mut block_fork = [0; 60];
     let blocks = record.blocks();
-    let extents = layout.allocate(blocks)?;
+    let extents = if let Kind::File { ranges, .. } = &node.kind {
+        let mut extents = Vec::new();
+        for run in block_runs(ranges) {
+            check()?;
+            let start = u32::try_from(run.start)?;
+            let mut allocated = layout.allocate(run.end - run.start)?;
+            for extent in &mut allocated {
+                extent.logical = extent.logical.checked_add(start).ok_or(BuildError::Space)?;
+            }
+            extents.extend(allocated);
+        }
+        extents
+    } else {
+        layout.allocate(blocks)?
+    };
     let mut uses_extents = false;
 
     let size = match &node.kind {
-        Kind::File { start, size } => {
+        Kind::File {
+            start,
+            size,
+            ranges,
+        } => {
             uses_extents = true;
             payloads.seek(SeekFrom::Start(*start))?;
-            let mut remaining = *size;
-            for extent in &extents {
-                image.seek(SeekFrom::Start(block_offset(extent.physical)))?;
-                let count = remaining.min(BLOCK_BYTES * u64::from(extent.blocks));
-                copy_exact(payloads, image, count, buffer, check)?;
-                remaining -= count;
-            }
+            write_file_ranges(image, payloads, ranges, &extents, buffer, check)?;
             *size
         }
         Kind::Directory => {
@@ -473,6 +539,14 @@ fn write_record(
         put32(&mut inode, 0x20, 0x0008_0000);
     }
 
+    if !node.attrs.is_empty() {
+        let data = xattr_block(&node.attrs)?;
+        let block = layout.allocate(1)?[0].physical;
+        write_at(image, block_offset(block), &data)?;
+        put32(&mut inode, 0x68, block);
+        total_blocks += 1;
+    }
+
     put16(&mut inode, 0x00, file_type(&node.kind).0 | node.permissions);
     inode[0x02..0x04].copy_from_slice(&node.uid.to_le_bytes()[..2]);
     inode[0x04..0x08].copy_from_slice(&size.to_le_bytes()[..4]);
@@ -495,13 +569,13 @@ fn write_record(
     write_at(image, offset, &inode)
 }
 
-fn put_mtime(inode: &mut [u8], seconds: u64) -> Result<(), BuildError> {
+fn put_mtime(inode: &mut [u8], time: Timestamp) -> Result<(), BuildError> {
     // The base time is signed. The extra field carries two epoch bits.
-    let [a, b, c, d, ..] = seconds.to_le_bytes();
+    let [a, b, c, d, ..] = time.seconds.to_le_bytes();
     let low = [a, b, c, d];
     let base = i64::from(i32::from_le_bytes(low));
-    let seconds_wide = i64::try_from(seconds).map_err(|_| BuildError::Space)?;
-    let epoch = seconds_wide
+    let epoch = time
+        .seconds
         .checked_sub(base)
         .and_then(|delta| u32::try_from(delta >> 32).ok())
         .filter(|epoch| *epoch <= 3)
@@ -511,9 +585,10 @@ fn put_mtime(inode: &mut [u8], seconds: u64) -> Result<(), BuildError> {
     inode[0x08..0x0c].copy_from_slice(&low);
     inode[0x0c..0x10].copy_from_slice(&low);
     inode[0x10..0x14].copy_from_slice(&low);
-    put32(inode, 0x84, epoch);
-    put32(inode, 0x88, epoch);
-    put32(inode, 0x8c, epoch);
+    let extra = epoch | (time.nanos << 2);
+    put32(inode, 0x84, extra);
+    put32(inode, 0x88, extra);
+    put32(inode, 0x8c, extra);
     Ok(())
 }
 
@@ -528,21 +603,126 @@ fn write_extents(
         return Ok(0);
     }
 
-    let leaves = entries.len().div_ceil(LEAF_EXTENTS);
-    if leaves > ROOT_EXTENTS {
-        return Err(BuildError::Space);
+    let mut written = 0;
+    let mut depth = 0;
+    let mut level = entries.to_vec();
+    while level.len() > ROOT_EXTENTS {
+        let mut parents = Vec::new();
+        for entries in level.chunks(LEAF_EXTENTS) {
+            let pointer = layout.allocate(1)?[0].physical;
+            let mut leaf = [0; BLOCK_SIZE];
+            if depth == 0 {
+                extent_leaf(&mut leaf, LEAF_EXTENTS, entries)?;
+            } else {
+                extent_index(&mut leaf, LEAF_EXTENTS, entries, depth)?;
+            }
+            write_at(image, block_offset(pointer), &leaf)?;
+            parents.push(Extent {
+                logical: entries[0].logical,
+                physical: pointer,
+                blocks: 0,
+            });
+            written += 1;
+        }
+        level = parents;
+        depth += 1;
     }
-    extent_header(block_fork, leaves, ROOT_EXTENTS, 1)?;
-    for (index, entries) in entries.chunks(LEAF_EXTENTS).enumerate() {
-        let pointer = layout.allocate(1)?[0].physical;
-        let mut leaf = [0; BLOCK_SIZE];
-        extent_leaf(&mut leaf, LEAF_EXTENTS, entries)?;
-        write_at(image, block_offset(pointer), &leaf)?;
+    extent_index(block_fork, ROOT_EXTENTS, &level, depth)?;
+    Ok(written)
+}
+
+fn extent_index(
+    out: &mut [u8],
+    slots: usize,
+    entries: &[Extent],
+    depth: u16,
+) -> Result<(), BuildError> {
+    extent_header(out, entries.len(), slots, depth)?;
+    for (index, entry) in entries.iter().enumerate() {
         let offset = EXTENT_HEADER_SIZE + index * EXTENT_ITEM_SIZE;
-        put32(block_fork, offset, entries[0].logical);
-        put32(block_fork, offset + 4, pointer);
+        put32(out, offset, entry.logical);
+        put32(out, offset + 4, entry.physical);
     }
-    Ok(u32::try_from(leaves)?)
+    Ok(())
+}
+
+fn write_file_ranges(
+    image: &mut File,
+    payloads: &mut File,
+    ranges: &[DataRange],
+    extents: &[Extent],
+    buffer: &mut [u8],
+    check: Check<'_>,
+) -> Result<(), BuildError> {
+    let mut mapped = extents.iter().peekable();
+    for range in ranges {
+        let mut cursor = range.offset;
+        let end = cursor + range.length;
+        while cursor < end {
+            let extent = mapped.peek().ok_or(BuildError::Space)?;
+            let start = block_offset(extent.logical);
+            let extent_end = start + u64::from(extent.blocks) * BLOCK_BYTES;
+            if extent_end <= cursor {
+                mapped.next();
+                continue;
+            }
+            let offset = cursor.checked_sub(start).ok_or(BuildError::Space)?;
+            image.seek(SeekFrom::Start(block_offset(extent.physical) + offset))?;
+            let count = end.min(extent_end) - cursor;
+            copy_exact(payloads, image, count, buffer, &check)?;
+            cursor += count;
+        }
+    }
+    Ok(())
+}
+
+fn xattr_block(attrs: &BTreeMap<Vec<u8>, Vec<u8>>) -> Result<[u8; BLOCK_SIZE], BuildError> {
+    let mut out = [0; BLOCK_SIZE];
+    put32(&mut out, 0, 0xea02_0000);
+    put32(&mut out, 4, 1);
+    put32(&mut out, 8, 1);
+    let mut entries = attrs
+        .iter()
+        .map(|(name, value)| {
+            let (index, name) = xattr_name(name)?;
+            Ok((index, name, value.as_slice()))
+        })
+        .collect::<Result<Vec<_>, BuildError>>()?;
+    entries.sort_unstable_by(|a, b| (a.0, a.1.len(), a.1).cmp(&(b.0, b.1.len(), b.1)));
+    let mut head = 32;
+    let mut tail: usize = BLOCK_SIZE;
+    let mut block_hash = 0_u32;
+    let mut hashable = true;
+    for (index, name, value) in entries {
+        let entry_size = (16 + name.len()).next_multiple_of(4);
+        let value_size = value.len().next_multiple_of(4);
+        tail = tail
+            .checked_sub(value_size)
+            .filter(|tail| head + entry_size + 4 <= *tail)
+            .ok_or_else(|| unsupported("extended attributes exceed one ext4 block"))?;
+        out[head] = u8::try_from(name.len())?;
+        out[head + 1] = index;
+        put16(&mut out, head + 2, u16::try_from(tail)?);
+        put32(&mut out, head + 8, u32::try_from(value.len())?);
+        out[head + 16..head + 16 + name.len()].copy_from_slice(name);
+        out[tail..tail + value.len()].copy_from_slice(value);
+
+        let mut hash = 0_u32;
+        for byte in name {
+            hash = hash.rotate_left(5) ^ u32::from(*byte);
+        }
+        for word in out[tail..tail + value_size].as_chunks::<4>().0 {
+            hash = hash.rotate_left(16) ^ u32::from_le_bytes(*word);
+        }
+        put32(&mut out, head + 12, hash);
+        block_hash = block_hash.rotate_left(16) ^ hash;
+        hashable &= hash != 0;
+        head += entry_size;
+    }
+    if hashable {
+        put32(&mut out, 12, block_hash);
+    }
+    Ok(out)
 }
 
 fn extent_header(out: &mut [u8], count: usize, slots: usize, depth: u16) -> Result<(), BuildError> {
