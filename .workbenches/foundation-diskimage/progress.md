@@ -88,3 +88,17 @@ They now select 16 MiB images and retain the same blob assertions.
 ## Last check report
 
 See [native prototype results and the production baseline](verification.md).
+
+## CLI export path repair on 14 December 2026
+
+The `image build` command now writes portable guest files under the selected context.
+Its regression test passes with both relative and absolute context paths.
+Both command runs use a file provider rooted at a different working directory.
+The user guide and index link to the regression and describe the output location.
+Issue [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) awaits master verification.
+
+## Verification receipt limit on 14 December 2026
+
+`ImageLimits` now configures the cached receipt read limit with a 2,048-byte default.
+The focused receipt test passes one case, and the image store suite passes 11 cases.
+Issue [#2198](https://github.com/ewe-studios/ewe_platform/issues/2198) awaits master verification.

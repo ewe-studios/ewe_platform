@@ -2265,3 +2265,12 @@ The rebuilt static guest reports the invalid listener in 16 concurrent trials, a
 The command-line fixture retains exit code 64 for a process that does not run as the guest init.
 See [the Firecracker guide](../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#firecracker-on-amd64-linux).
 [Issue #2195](https://github.com/ewe-studios/ewe_platform/issues/2195)
+
+## Image receipt limit and context export on 14 December 2026
+
+The image store receipt limit now uses `ImageLimits` with a 2,048-byte default.
+The focused test passes one case, and all 11 image store tests pass.
+The image build command now writes portable files under its selected context.
+The CLI regression passes for relative and absolute contexts outside the file provider root.
+The import guide and guide index link to this workflow and test.
+Issues [#2198](https://github.com/ewe-studios/ewe_platform/issues/2198) and [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) await master verification.

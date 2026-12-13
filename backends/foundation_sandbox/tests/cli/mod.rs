@@ -32,6 +32,75 @@ fn run_parses_a_program_after_two_hyphens() {
     );
 }
 
+/// The guide is `docs/guides/how-to-import-a-sandbox-image.md`.
+#[cfg(all(unix, feature = "images"))]
+#[test]
+fn image_build_exports_under_relative_and_absolute_contexts() {
+    use foundation_nativeapis::native::vfs::NativeFs;
+    use foundation_sandbox::native::images::ImageStore;
+    use foundation_sandbox::shared::host::{HostConfig, SandboxHost};
+    use foundation_sandbox::shared::images::ImageManifest;
+    use foundation_sandbox::shared::spec::GuestArch;
+
+    let temporary = tempfile::tempdir().expect("the build fixture directory is made");
+    let working = temporary.path();
+    let ctx = foundation_context::Ctx::host();
+    ctx.store(NativeFs::for_host(working).expect("the working file system opens"));
+    let config = HostConfig {
+        state_dir: working.join("state"),
+        cache_dir: working.join("cache"),
+        driver_order: Vec::new(),
+        ..HostConfig::default()
+    };
+    let host = SandboxHost::native(config);
+    ctx.store(host.clone());
+
+    let base_path = working.join("base.ext4");
+    let mut base = vec![0_u8; 2048];
+    base[1080] = 0x53;
+    base[1081] = 0xef;
+    std::fs::write(&base_path, base).expect("the base image is written");
+    let store = ImageStore::new(ctx.clone(), host);
+    crate::pool::block_on(store.commit(
+        base_path,
+        ImageManifest::new(String::new(), GuestArch::host(), String::new(), 0),
+        Some("base"),
+    ))
+    .expect("the base image commits");
+
+    for (name, absolute) in [("relative-context", false), ("absolute-context", true)] {
+        let context = working.join(name);
+        std::fs::create_dir_all(&context).expect("the build context is made");
+        std::fs::write(
+            context.join("Sandboxfile"),
+            "FROM image:base\nENV BUILD_CONTEXT=selected\n",
+        )
+        .expect("the Sandboxfile is written");
+        let selected_context = if absolute {
+            context.clone()
+        } else {
+            std::path::PathBuf::from(name)
+        };
+        let cli = SandboxCli::try_parse_from([
+            "agent_sandbox",
+            "image",
+            "build",
+            "--tag",
+            name,
+            selected_context.to_str().expect("the context path is text"),
+        ])
+        .expect("the build command parses");
+
+        assert_eq!(crate::pool::block_on(run(ctx.clone(), cli)), 0);
+        assert!(context.join("builds/guest.ext4").is_file());
+        assert!(context.join("builds/guest.json").is_file());
+        assert!(
+            !working.join("builds").exists(),
+            "the export stays out of the process working directory"
+        );
+    }
+}
+
 #[test]
 fn create_and_run_parse_published_ports() {
     for command in ["create", "run"] {

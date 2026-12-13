@@ -108,3 +108,17 @@ It is suitable for file-tree parity checks but cannot boot commands such as `/bi
 Use `alpine-arm64.tar` for the Apple Silicon guest proof.
 Its imported image passes independent verification, boots with libkrun, and prints Alpine `3.22.8`.
 Remove the tagged image after the proof to keep the private test state small.
+
+## Keep portable build exports inside the selected context
+
+The file provider resolves relative paths from its working root.
+The output lock and exported files must use the build context path.
+Anchor `builds` to the context so relative and absolute contexts stay together.
+The CLI regression runs both forms with a provider rooted outside the context.
+
+## Configure the cached receipt read bound
+
+The receipt limit bounds reading, not receipt creation.
+Read at most one byte beyond the configured maximum to detect an oversized receipt.
+Use saturating addition after checked conversion so the read bound cannot overflow.
+An oversized receipt triggers a full disk verification.

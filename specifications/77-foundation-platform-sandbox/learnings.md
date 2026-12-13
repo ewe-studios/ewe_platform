@@ -3224,3 +3224,13 @@ When the guest init process exits, Linux panics before the serial console finish
 Check the listener before tracing starts. Print the argument error, drain the serial output, and power off.
 Orderly power-off alone still truncated the error in one concurrent test.
 The physical test uses the normal kernel options and changes only the guest listener.
+
+## Image receipt limits and build context exports
+
+The cached verification receipt has a configured read limit.
+Read at most one extra byte to identify an oversized receipt.
+An oversized receipt must trigger a full image check.
+
+The image build file provider resolves relative paths from its working root.
+The portable output path must share the selected build context.
+Test relative and absolute contexts while the provider root stays elsewhere.
