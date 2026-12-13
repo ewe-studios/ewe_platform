@@ -7,7 +7,8 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 - All five navigation tests pass in visible Chrome on macOS. The window observer confirms five on-screen windows.
 - The Gallery route passes 20 Hypertext Transfer Protocol (HTTP) integration tests on macOS.
 - The socket test verifies isolation headers for the streamed browser document. It also decodes a native frame and checks the empty rejection.
-- The standalone Gallery host still needs an independent startup run in a visible Chromium window. [Issue 2185](https://github.com/ewe-studios/ewe_platform/issues/2185)
+- The first standalone run opens two visible windows. Startup fails in both modes when SQLite starts its nested worker.
+- The static file route can opt into the worker isolation header. The standalone startup still needs fresh proof. [Issue 2200](https://github.com/ewe-studios/ewe_platform/issues/2200)
 
 ## Current validation on master
 

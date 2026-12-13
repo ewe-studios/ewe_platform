@@ -7,6 +7,8 @@
 - Native clients still receive the full view frame selected by the request.
 - Set `PRIMAL_TEST_HEADFUL=1` for a visible browser test window.
 - Use the installed Chrome application on the Mac. The cached executable can complete the tests without an on-screen window.
+- SQLite starts a second worker for private file storage. Give its script response the Cross-Origin-Embedder-Policy header.
+- The static route adds the worker header without changing the media type, file length, or body stream.
 
 ## Android device evidence
 
