@@ -94,3 +94,13 @@ The `cli` feature is not a standalone build: it omits the command roles.
 The `native-lan` and `native-wireguard` features compile alone.
 Their transport helpers are gated on the operator CLI role that reads them (#1980).
 The powerset excludes only `cli`; the `operator-cli` profile checks the transport features with the roles.
+
+
+## Runtime ownership after Firecracker preparation
+
+Firecracker preparation installs upstream source under `infrastructure/firecracker`.
+The first-party time guard then reports 25 upstream reads with the original scanner.
+The guard excludes this exact path and still checks the linked host source.
+The prepared checkout passes with 17 allowlisted reads and zero violations.
+The integration test checks both submodule states and rejects a first-party direct read.
+[Issue 2174](https://github.com/ewe-studios/ewe_platform/issues/2174)

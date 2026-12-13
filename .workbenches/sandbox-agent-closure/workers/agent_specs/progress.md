@@ -57,6 +57,10 @@ The paired winner proof stays open under #1873.
 GitHub closed #1656 and #1573 after checking the feature gates and regression receipts.
 The focused Apple Silicon harness passes without the reported warnings. The equivalent helper gate passed Linux strict lint.
 
+GitHub reports 27 open issues and 56 closed issues across these 83 assignments.
+Pull request 2177 contains the verified migration and key enrollment changes for #1005 and #802.
+Both issues stay open until master contains those changes.
+
 Issue #191 needs approval for the public context boundary before a change to shell tool execution.
 The existing task runner can stop a process tree. The shell tool needs its injected timer and task context.
 Issue #931 still needs a typed model secret field and an agreed migration for existing configuration.
@@ -64,7 +68,12 @@ The current structured string already maps to a Secrets Store binding.
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#2174](https://github.com/ewe-studios/ewe_platform/issues/2174) | low | Verification in progress | The runtime ownership guard scans the prepared Firecracker submodule |
+| [#2174](https://github.com/ewe-studios/ewe_platform/issues/2174) | low | Regression verified on Apple Silicon | The runtime ownership guard scans the prepared Firecracker submodule |
+
+The old guard reports 25 violations after it reads the pinned Firecracker submodule.
+The updated guard passes with 17 allowlisted reads and zero violations in that prepared checkout.
+The new integration fixture also tests an empty submodule and rejects a direct read in the first-party linked host.
+Issue #2174 stays open until the verified code reaches master.
 
 ## Evidence log
 
@@ -94,12 +103,12 @@ It ran the native configuration, access secret, and model catalog test targets.
 | Scope | Evidence | Next action |
 | --- | --- | --- |
 | [#2100](https://github.com/ewe-studios/ewe_platform/issues/2100) | Both Git trees contain one specification 83 learnings file. Commit `c54d97aaa` removes the case duplicate on master. | Review the issue for closure. |
-| [#802](https://github.com/ewe-studios/ewe_platform/issues/802) | The current native host installs the core enrollment service. The legacy certificate service still implements enrollment only. | Preserve existing certificate clients. Direct new deployments to the current authentication service. |
+| [#802](https://github.com/ewe-studios/ewe_platform/issues/802) | The current native host installs the core enrollment service. Pull request 2177 verifies enrollment and refresh with the legacy certificate preserved. | Check the merged master before closure. |
 | [#682](https://github.com/ewe-studios/ewe_platform/issues/682) | The native host installs the mutual Transport Layer Security (mTLS) request provider. The legacy host test still expects no last-seen update. | Record authenticated activity and check the configurable minimum interval between writes. |
 | [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | The public key type exposes `list_from_json`. The existing RSA key-list regression passed on Apple Silicon. | Review the issue for closure. |
 | [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | The constructors explain isolate memory and durable storage. The feature record now states which mode preserves instances and revocations after a restart. | Verify the published documentation commit and review the issue for closure. |
 | [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004) | The Apple Silicon Miniflare check resets the exact signed fixture owner when both owners hold the same instance name. Both instances survive their resets and are removed independently. | Pull request 2172 merged the verified fix. GitHub closed the issue. |
-| [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | The index initializer creates the key on a new table. The scoped key also names the durable object. | Confirm whether older databases and their named objects exist. A table backfill alone cannot migrate object storage. |
+| [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | Pull request 2177 verifies the migrated index with the original durable object name. The combined Worker test covers the owner reset from master. | Check the merged master before closure. |
 | [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | The deployed Worker called the real Workers AI binding over both client protocols. The receipt records the Worker version, module digest, terminal events, and cleanup. | Review the issue for closure. |
 | [#1271](https://github.com/ewe-studios/ewe_platform/issues/1271) | The Linux container ran the pinned local language model. A later Cloudflare deployment returned 19 model text events and one completion. | Review the issue for closure. |
 
@@ -118,20 +127,20 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#1007](https://github.com/ewe-studios/ewe_platform/issues/1007) | The standalone Worker build reported three dependency warnings. The same strict Wasm Clippy command now finishes without warnings. | Verify the remote dependency fixes. |
 | [#1843](https://github.com/ewe-studios/ewe_platform/issues/1843) | Standalone strict WebAssembly (Wasm) Clippy reproduced two thread-local initializer errors. It passed after both initializers became constant. | Verify the remote example fix. |
 | [#626](https://github.com/ewe-studios/ewe_platform/issues/626) | `cargo build --locked -p gemm-f16` compiled the vendored kernels on Apple Silicon. | Review the original assembly error for closure. |
-| [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | The existing plan test maps a structured model reference to a Cloudflare Secrets Store binding. It passed on Apple Silicon. The Worker resolves the binding through its Secrets Store API. | Confirm a deployed secret binding if the closure requires a live model turn. |
-| [#1656](https://github.com/ewe-studios/ewe_platform/issues/1656) | The focused installer build reports no warnings after the last file probe becomes Linux Firecracker only. Three retry tests passed on Apple Silicon. | Check the Linux Firecracker compilation before closure. |
+| [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | The existing plan test maps a structured model reference to a Cloudflare Secrets Store binding. It passed on Apple Silicon. The Worker resolves the binding through its Secrets Store API. | Keep open for a typed field and compatible configuration migration. |
+| [#1656](https://github.com/ewe-studios/ewe_platform/issues/1656) | The focused installer build reports no warnings after the last file probe becomes Linux Firecracker only. Three retry tests passed on Apple Silicon. | Closed after the native warning check. The file probe remains available to its Linux Firecracker callers. |
 | [#1635](https://github.com/ewe-studios/ewe_platform/issues/1635), [#1584](https://github.com/ewe-studios/ewe_platform/issues/1584) | The remote-only native host build passed on Apple Silicon without warnings. | Review the issues for closure. |
 
 ### December 12. Key and service records
 
 | Scope | Evidence | Next action |
 | --- | --- | --- |
-| [#1901](https://github.com/ewe-studios/ewe_platform/issues/1901) | Cargo gives a missing-feature error when the KMS test target excludes `secret`. Both native test targets compile with `secret` on Apple Silicon. | Review the remote fix. The compile check uses no cloud credentials. |
-| [#1119](https://github.com/ewe-studios/ewe_platform/issues/1119) | Feature 03 now matches the method names in the vendored Cloud Key Management Service (KMS) protocol and the official reference. | Verify the documentation commit. |
-| [#888](https://github.com/ewe-studios/ewe_platform/issues/888) | The internal client sends command input, signals, and the timeout field. Ten container tests passed on Apple Silicon, including input and signal. | Review the current timeout proof and issue closure. |
+| [#1901](https://github.com/ewe-studios/ewe_platform/issues/1901) | Cargo gives a missing-feature error when the KMS test target excludes `secret`. Both native test targets compile with `secret` on Apple Silicon. | Closed after the master declaration and native compile checks. |
+| [#1119](https://github.com/ewe-studios/ewe_platform/issues/1119) | Feature 03 now matches the method names in the vendored Cloud Key Management Service (KMS) protocol and the official reference. | Closed after the master Feature 03 text check. |
+| [#888](https://github.com/ewe-studios/ewe_platform/issues/888) | The internal client sends command input, signals, and the timeout field. Ten container tests passed on Apple Silicon, including input and signal. | Closed. The service applies the timeout the client supplies. |
 | [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | Strict Clippy reports 51 build-script problems on the old source. The Apple Silicon check for all crate targets passes with the pinned native source after the cleanup. | Check the consolidated strict Continuous Integration (CI) run. |
 | [#1582](https://github.com/ewe-studios/ewe_platform/issues/1582) | Live creation uses the `cryptoKeys` collection. Spec 92 records two new versions, successful encryption and decryption, and independent cleanup readback. | Review the issue for closure. |
-| [#1499](https://github.com/ewe-studios/ewe_platform/issues/1499), [#1592](https://github.com/ewe-studios/ewe_platform/issues/1592) | A Git checkout with automatic line ending conversion preserves all ten vendored protocol digests. The Git attribute disables text conversion for those files. | The manifest test also passes on Apple Silicon. Find a Windows hosted receipt before closure. |
+| [#1499](https://github.com/ewe-studios/ewe_platform/issues/1499), [#1592](https://github.com/ewe-studios/ewe_platform/issues/1592) | A Git checkout with automatic line ending conversion preserves all ten vendored protocol digests. The Git attribute disables text conversion for those files. | Closed. The native Windows checkout preserves all ten SHA-256 digests. |
 | [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | The router extracts paths from absolute URLs. The existing test checks HTTP and HTTPS URLs, query strings, and root paths. | All four extraction tests passed on Apple Silicon. Review closure. |
 | [#1180](https://github.com/ewe-studios/ewe_platform/issues/1180) | Commit `1e2548a80` records the process shutdown exception in the time-source guard. | The guard passed with 17 allowlisted reads and zero violations. Review closure. |
 
@@ -139,8 +148,8 @@ It ran the native configuration, access secret, and model catalog test targets.
 
 | Scope | Evidence | Next action |
 | --- | --- | --- |
-| [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | Apple Silicon passes the unary cancellation regression for GET and POST. It checks the unopened transport and the closed response pipe. The deadline and server cancellation suites also pass. | Integrate the verified fix. |
-| [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | The release graph orders the shared types before the deployment and gRPC crates. The registry holds the shared types at 0.0.1 and the old gRPC crate at 0.0.1. | Verify registry publication for the deployment crate at 0.0.1 and the current gRPC crate at 0.0.2. |
+| [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | Apple Silicon passes the unary cancellation regression for GET and POST. It checks the unopened transport and the closed response pipe. The deadline and server cancellation suites also pass. | Closed on master. |
+| [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | The release graph orders the shared types before the deployment and gRPC crates. The registry holds the shared types at 0.0.1 and the old gRPC crate at 0.0.1. | Closed for the graph repair. Registry publication is a separate release step. |
 | [#1483](https://github.com/ewe-studios/ewe_platform/issues/1483) | The live key service task still uses AWS and Google Cloud command-line clients for resource management. | The live workflow already uses typed test deployments. Choose one owner for provisioning in the manual command. See [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133). |
 | [#2133](https://github.com/ewe-studios/ewe_platform/issues/2133) | medium | Needs owner decision | Manual live KMS task provisions keys before selecting disabled tests |
 | [#2136](https://github.com/ewe-studios/ewe_platform/issues/2136) | medium | Closed on master | Keep the runtime release fixture key at the test boundary |
@@ -162,11 +171,11 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#1482](https://github.com/ewe-studios/ewe_platform/issues/1482) | The owner deliberately deleted the original Worker. The probe returned status 404 and error 1042 after deletion. GitHub workflows contain no scheduled check. | Monitoring needs an owner decision for a future persistent Worker. |
 | [#961](https://github.com/ewe-studios/ewe_platform/issues/961) | The job allows 90 minutes and uses a Cargo cache. Hosted Linux job 150512265136 passed in 24 minutes and 41 seconds. | Review closure against a passing hosted run. |
 | [#960](https://github.com/ewe-studios/ewe_platform/issues/960), [#959](https://github.com/ewe-studios/ewe_platform/issues/959) | The product test reads `/proc/1/cmdline` directly and the exact test target compiles. The donor proof and Spec 77 both inspect the saved image layer. | Verify the process assertion in the hosted product fixture. |
-| [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | The private port client documents the four unsupported methods. Its only consumer calls open_exchange. Four transport tests passed on Apple Silicon. | Review closure using the issue's documentation acceptance path. |
+| [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | The private port client documents the four unsupported methods. Its only consumer calls open_exchange. Four transport tests passed on Apple Silicon. | Closed. The documented private client has one consumer. |
 | [#997](https://github.com/ewe-studios/ewe_platform/issues/997) | The current image suite tests the parser and simulated importer separately. The command handler constructs Docker and the local manager directly. | Agree on a small host injection point for the combined command-line proof. |
 | [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | The local Wrangler stub reproduced the persistent target with a supplied demo name. The patched task passes named, default, and failed-deploy cases. Each named call targets the separate Worker, container, and agent address. | Review closure after integration. |
 | [#924](https://github.com/ewe-studios/ewe_platform/issues/924), [#913](https://github.com/ewe-studios/ewe_platform/issues/913) | The Docker and Cloudflare driver identities map to their provider identities. Spec 77 names the generated deployment crate. | Review closure. |
-| [#1628](https://github.com/ewe-studios/ewe_platform/issues/1628) | The independent examples use the `dev` feature-check profile. Workspace members still receive the workspace profile. | Check a Linux recipe receipt. |
+| [#1628](https://github.com/ewe-studios/ewe_platform/issues/1628) | The independent examples use the `dev` feature-check profile. Workspace members still receive the workspace profile. | Closed after checking the standalone Cargo development profile on master. |
 | [#1632](https://github.com/ewe-studios/ewe_platform/issues/1632) | This report lists the same three warnings as issue 1007. The standalone strict WebAssembly Clippy check passes after the two dependency changes. | Review both issues with the same proof. |
 | [#1802](https://github.com/ewe-studios/ewe_platform/issues/1802) | The pinned Cloudflare generator checked the public import file during a fresh Apple Silicon deployment build. No regeneration warning or generated-file change occurred. | Confirm the independent Linux check before closure. |
 | [#1695](https://github.com/ewe-studios/ewe_platform/issues/1695), [#1702](https://github.com/ewe-studios/ewe_platform/issues/1702) | The local deployment crate build checks regenerated bytes without rewriting the typed individual Domain Name System (DNS) patch. The offline batch request first sent empty items. After regeneration, it preserved identifiers, address fields, and structured data. All 23 macOS address reporter tests passed. | Verify the topic on the consolidated branch. Confirm the independent Linux check for the individual patch. |
@@ -176,7 +185,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 | Scope | Evidence | Next action |
 | --- | --- | --- |
 | [#866](https://github.com/ewe-studios/ewe_platform/issues/866) | Dark Tower runs the cached Linux slave suite with default test threads. All 67 tests pass, including `exec_output_property` and `input_model`. The binary was not rebuilt from current master. | Keep the intermittent failure open until a current Linux receipt and a targeted wake regression exist. The related #1637 body-read correction is in the draft. |
-| [#1573](https://github.com/ewe-studios/ewe_platform/issues/1573) | Master gates the port-limit and retry helpers with their Cloudflare callers. Strict Apple Silicon Docker/testing lint reports no helper warnings when the known #2128 constant assertion lint is allowed. | Verify the Linux profile after #2128 lands. |
+| [#1573](https://github.com/ewe-studios/ewe_platform/issues/1573) | Master gates the port-limit and retry helpers with their Cloudflare callers. Strict Apple Silicon Docker/testing lint reports no helper warnings when the known #2128 constant assertion lint is allowed. | Closed after checking the master gates and the equivalent strict Docker lint receipt. |
 
 ### December 13. Temporary demo restoration and teardown
 
@@ -231,11 +240,11 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | --- | --- | --- | --- |
 | [#905](https://github.com/ewe-studios/ewe_platform/issues/905) | medium | Closed on master | foundation_agent_rpc: the enroll CSR comes from OS entropy, so a DST run is not replayable |
 | [#906](https://github.com/ewe-studios/ewe_platform/issues/906) | medium | Closed on master | foundation_agent_rpc: accept_access_secrets has no test |
-| [#802](https://github.com/ewe-studios/ewe_platform/issues/802) | medium | Certificate compatibility approved | foundation_agent_rpc: the legacy certificate service refuses RefreshAccess |
+| [#802](https://github.com/ewe-studios/ewe_platform/issues/802) | medium | Verified in pull request 2177 | foundation_agent_rpc: the legacy certificate service refuses RefreshAccess |
 | [#682](https://github.com/ewe-studios/ewe_platform/issues/682) | low | Closed on master | foundation_agent_rpc no longer records a client's last-seen time |
 | [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | medium | Closed on master | foundation_auth hides the key-list parser that a Worker needs for AGENT_RPC_SECRET_PUBLIC_KEYS |
 | [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | medium | Closed on master | foundation_agent_rpc: the thin orchestrator keeps instances per isolate |
-| [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | low | Gap confirmed | foundation_agent_rpc: the D1 object_key index needs a migration note |
+| [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | low | Verified in pull request 2177 | foundation_agent_rpc: the D1 object_key index needs a migration note |
 | [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004) | low | Closed on master | foundation_agent_rpc: the test reset hook needs one owner |
 
 ### Model catalog and inference
