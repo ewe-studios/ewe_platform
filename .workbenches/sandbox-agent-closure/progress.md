@@ -1,16 +1,43 @@
 # Closure progress
 
-## Issue assignments on 12 December 2026
+## Current delivery on 13 December 2026
 
-[Shared backlog](../../.workbenches/resumables/sandbox-ai-rpc.progress.md) lists 150 issues. Each issue has one worker.
+The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
+It tracks 180 unique issues. GitHub reports 78 open and 102 closed, including three retired.
 
-- [agent_specs](workers/agent_specs/progress.md) owns 76 issues. The Mac installs signed firmware from a staged archive. Check repeat installation, updates and repair.
-- [host_specs](workers/host_specs/progress.md) owns 47 issues. Dark Tower installs the linked operator. The relocated operator passes the driver check. Verify guest startup and release contents.
-- [import_1637](workers/import_1637/progress.md) owns 27 issues. The Mac reproduces #1637 with 150,026,240 bytes. A fresh two-mebibyte control succeeds. The failure offset varies.
+| Worker | Assigned | Open | Closed |
+| --- | --- | --- | --- |
+| [Agent and Cloudflare](workers/agent_specs/progress.md) | 86 | 30 | 56 |
+| [Host and sandbox integration](workers/host_specs/progress.md) | 64 | 40 | 24 |
+| [Dark Tower release, guest, and disk checks](workers/import_1637/progress.md) | 30 | 8 | 22 |
 
-[Task 01](tasks/01-private-libkrun/task.md) is in progress. Static libkrun is the default where the target passes link and boot checks.
-The release build owns compilation and static linking. Task 01 requires the installer to select and download prebuilt host packages.
-The current private runtime checks cover staged packages and repair. A clean download from the operator alone remains open.
+Master `00b57f359` includes [#2172](https://github.com/ewe-studios/ewe_platform/pull/2172).
+It includes the BlobDelta repair, managed command cancellation, scoped Worker reset, and verified Access ownership handoff.
+Hosted two-owner acceptance remains open for #2167.
+
+The integration branch is `consolidation/sandbox-inspection-and-agent-persistence` in the existing Mac `closure-integration` worktree.
+[Draft #2177](https://github.com/ewe-studios/ewe_platform/pull/2177) carries Docker live inspection, the Worker index migration, and the native key diagnostic fixture.
+It also carries the runtime guards, deployment formatter, #2195 guest console handling, and #2194 protected release staging.
+The exact changes pass the local Docker, Worker, and native agent checks.
+At observed head `242434ad1`, the hosted checks wait for assignment or audit startup.
+[Sandbox end-to-end run](https://github.com/ewe-studios/ewe_platform/actions/runs/49107823967) · [Audit run](https://github.com/ewe-studios/ewe_platform/actions/runs/49107824116)
+
+All four packages and catalog assembly pass in the [master rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975).
+The signed Tower replay verifies boot with a protected home. The #2194 [replacement rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533) waits for its plan.
+The #2076 hosted preset producer and approved pinned inputs remain missing.
+
+### Decisions and remaining gates
+
+- [Task 01](tasks/01-private-libkrun/task.md) keeps two executable types. Signed standalone download, update, offline repair, and boot succeeded on supported hosts in the local proofs.
+- [Task 02](tasks/02-image-verification/task.md) approves the three verification modes. #980 is closed. The separate [disk import integration plan](https://github.com/ewe-studios/ewe_platform/blob/6a835841f268de7a876a30ca029164f596a55f27/.workbenches/foundation-diskimage/tasks/02-integrate-sandbox-import/task.md) still needs owner approval.
+- [Task 03](tasks/03-operator-and-runtime/task.md) approves inspection, managed command cancellation, and safe runtime recovery. Keep the remaining restart checks visible.
+- [Task 04](tasks/04-agent-lifecycle/task.md) preserves accepted creation across disconnect. The #191 execution timeout needs the agreed task runner and a decision on effect injection.
+- [Task 05](tasks/05-cloudflare/task.md) records the authorized provider cleanup and its verified results.
+- [Task 06](tasks/06-release-and-safety/task.md) records the approved key lifecycle, emulator, and dependency decisions. #447 retains residual updates after the compatible subset merged.
+- Use Tower EweStore for Linux and Windows. Use native macOS and Kiri only for the appropriate Mac checks.
+- Keep owner-assisted verification until the other gates finish. Run the external WireGuard handshake and authenticated request last.
+
+The sections below preserve historical observations. Read current states from the shared restart handoff.
 
 ## Private libkrun baseline on version 0.0.9
 
@@ -47,10 +74,10 @@ The guest is Windows Server 2022 on Dark Tower.
 The explicit local libkrun check does not change the supported Windows behavior.
 The isolated guest directory remains available for the candidate regression check.
 
-## Private libkrun candidate checks
+## Private libkrun candidate checks on 12 December 2026
 
-Task 01 remains in progress. The Linux and macOS candidate checks pass on the static runner.
-The Windows record below is a version 0.0.9 baseline. It does not verify the candidate.
+At this checkpoint, the Linux and macOS checks passed on the earlier static runner candidate.
+The Windows observation in this section records version 0.0.9 capability behavior.
 
 On Dark Tower Linux, the candidate uses a statically linked libkrun runner and private firmware.
 Two default installs reuse the verified generation. The operator still boots after its source package moves.
@@ -66,10 +93,8 @@ Doctor and guest boot pass after repair. The process maps private firmware and h
 See the [Apple Silicon guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host)
 and [Spec 99 proof record](../../specifications/99-vendored-firecracker-host/progress.md).
 
-Windows Server 2022 still has only the recorded version 0.0.9 capability baseline above.
-Candidate commands have not run on Windows. The guest is retained for a candidate check.
-The targeted [workflow dispatch](https://github.com/ewe-studios/ewe_platform/actions/runs/48981815511)
-is pending; it has not produced Windows results.
+The earlier [workflow dispatch](https://github.com/ewe-studios/ewe_platform/actions/runs/48981815511) failed its plan and skipped the Windows matrix.
+The later master release rehearsal passed the Windows archive job. Windows retains its client and configuration behavior.
 
 The secure client, agent host separation, and Firecracker example have separate worker assignments.
 The sections below record the Cloudflare stream repair and the current Firecracker proof.
@@ -86,7 +111,7 @@ The workflow limits its token to repository read access. [Issue 1038](https://gi
 The Worker readiness check uses a service probe. [Issue 1045](https://github.com/ewe-studios/ewe_platform/issues/1045)
 The demo table matches the names and states of all six buttons. [Issue 1366](https://github.com/ewe-studios/ewe_platform/issues/1366)
 
-## Active checks and repairs
+## Earlier service and runner checks
 
 | Item | Next proof |
 | --- | --- |
@@ -150,7 +175,7 @@ All eight product tests pass on the hosted runner, including the wire stream tes
 
 ## Spec 77 acceptance audit
 
-The combined pull request lands the feature code. The feature files still say `pending` except feature 16.
+The combined pull request landed the feature code. This table preserves the earlier feature evidence and gaps.
 This table reports the evidence and gaps for the required scenarios in each row. [Combined feature merge](https://github.com/ewe-studios/ewe_platform/pull/1009)
 
 | Feature | State | Evidence or remaining check |
@@ -242,4 +267,4 @@ The depth-one powerset applies to the Clippy step only; the named runs keep the 
 The sandbox Clippy step passes in the CI image with a 16 GB memory cap on Dark Tower.
 The plan and the four powerset tests pass on Dark Tower.
 [Pull request 1981](https://github.com/ewe-studios/ewe_platform/pull/1981)
-The hosted Linux package job remains the final proof.
+The current hosted package and end-to-end checkpoints are listed above.
