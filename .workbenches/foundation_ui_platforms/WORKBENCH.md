@@ -7,6 +7,8 @@ stack: [rust, swift, kotlin, javascript]
 
 # Foundation user interfaces across platforms
 
+[Foundation runtime catalog](runtime-catalog.md) · Find the package that owns each operation and the checks for each delivery path.
+
 ## Component and Base catalog
 
 [Full component list with named parts](catalog.md) · [Source map](source-map.md) · [Web component review](web-components.md) · [Verification status](handoff.md)
@@ -68,6 +70,10 @@ The package name and code layout remain unchanged until migration.
 | `foundation_ui/ios` | Map controls to Apple components and accessibility services. |
 | `foundation_ui/android` | Map controls to Android components and accessibility services. |
 | Application hosting | Keep local and server delivery for the browser, desktop, iOS and Android. Reuse the same views and named actions. |
+
+The [platform inspection plan](runtime-catalog.md#platform-inspection-in-foundation_ui) places each adapter inside its `foundation_ui` platform module.
+The GPUI core absorbs `foundation_gpui`. Keep `foundation_browser`, `foundation_testbed` and `foundation_inspect` independent.
+Extend the [native libraries and tools](runtime-catalog.md#native-libraries-and-tools) for device capabilities.
 
 ### Current host paths
 

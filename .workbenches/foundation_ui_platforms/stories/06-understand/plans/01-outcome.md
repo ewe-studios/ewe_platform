@@ -16,6 +16,13 @@ The [feature](../features/01-outcome.md) defines the required result. The exampl
 
 Give each item a stable name and text alternative. Expose the position, direction and available actions. Check chart summaries and image failures. Keep this example separate from Gallery loading rules.
 
+## Foundation integration
+
+Pass the description and navigation actions through the ordinary view path. Keep image loading separate from `foundation_ui_gpu` surface management.
+Test a failed image with no graphics acceleration requirement. Check its description and advance to the next image on each host.
+
+Use the [runtime catalog](../../../runtime-catalog.md) to check local and server delivery.
+
 ## Host candidates
 
 | Host | First capability to verify |

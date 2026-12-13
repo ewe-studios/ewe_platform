@@ -16,6 +16,14 @@ The [feature](../features/01-outcome.md) defines the required result. The exampl
 
 Use a named Boolean value and a disabled flag. Commit one accepted change. Reject duplicate activation and restore focus after menu dismissal.
 
+## Foundation integration
+
+Use the [existing switch fixture](../../../../../backends/foundation_ui_native/tests/acceptance/choose/mod.rs) as the baseline.
+Map the switch through `foundation_ui_wire`. Bind its named action once in `foundation_ui_runtime`.
+Compare the browser input with each native control. Verify one accepted change and zero changes when locked.
+
+Use the [runtime catalog](../../../runtime-catalog.md) to check local and server delivery.
+
 ## Host candidates
 
 | Host | First capability to verify |

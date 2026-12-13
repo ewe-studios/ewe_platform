@@ -861,3 +861,8 @@ Compare the root paths, file declarations, and example registry before deciding 
 Check each host separately. The Kit mobile guide reports limited chat evidence.
 
 [Base inventory](research/gpui-kit-base.md) · [Component inventory](research/gpui-kit-components.md)
+
+## Inspection ownership
+
+The current `foundation_gpui` package supplies window inspection. The native desktop host uses upstream GPUI for rendering.
+Platform adapters can share measurements without duplicating browser sessions, test runners or design rules.

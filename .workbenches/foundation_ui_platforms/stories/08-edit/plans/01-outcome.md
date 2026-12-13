@@ -16,6 +16,14 @@ The [feature](../features/01-outcome.md) defines the required result. The exampl
 
 Track attachment identity and attempt separately. Ignore late completion after removal. Test draft recovery, undo and accessible navigation between changes.
 
+## Foundation integration
+
+Keep attachment attempts in application state. Route removal through a named action in `foundation_ui_runtime`.
+Deliver an old completion after removal. Check the next full view and named update on each host.
+Neither output can restore the attachment or erase the draft.
+
+Use the [runtime catalog](../../../runtime-catalog.md) to check local and server delivery.
+
 ## Host candidates
 
 | Host | First capability to verify |

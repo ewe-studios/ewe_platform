@@ -117,6 +117,14 @@ Use the same scanner for translator export and the build. See [the examples](../
 Use the [catalog guide](../../../../../backends/foundation_i18n_build/README.md) for the input format and scan limits.
 The [consumer](../../../../../integration/foundation_i18n_consumer) loads the generated resolver in its render context.
 
+## Foundation integration
+
+Use `foundation_ui_template` for the syntax that `foundation_macros` and `foundation_i18n_build` share.
+Compare both generated files with the consumer output for English, Chinese, French, Japanese and Cantonese.
+Check that `foundation_i18n` resolves the same complete message on each host. Keep the parser out of the host.
+
+Use the [runtime catalog](../../../runtime-catalog.md) to check local and server delivery.
+
 ## Template extraction
 
 Use one host library for the parser and author text rules in both compilation and extraction.

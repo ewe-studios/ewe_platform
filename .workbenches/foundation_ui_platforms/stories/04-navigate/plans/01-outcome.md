@@ -16,6 +16,13 @@ The [feature](../features/01-outcome.md) defines the required result. The exampl
 
 Store selected names separately from visible positions. Preserve history and focus when the layout changes. Test back navigation and narrow widths.
 
+## Foundation integration
+
+Bind the tab action to the document name in `foundation_ui_runtime`. Let each host control focus.
+Resize the window and replace the tab strip by name. Check that one Notes tab remains active with its original content.
+
+Use the [runtime catalog](../../../runtime-catalog.md) to check local and server delivery.
+
 ## Host candidates
 
 | Host | First capability to verify |

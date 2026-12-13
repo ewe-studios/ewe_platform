@@ -78,3 +78,8 @@ The shared view can serve all four platforms. The `NativePlatform` enumeration l
 A shared web method does not imply a browser target in `NativeCore`. See the [decision](WORKBENCH.md#component-ownership).
 
 Sharing the rendering runtime lets applications adopt cross-platform controls without changing their host.
+
+## Inspection ownership
+
+The current `foundation_gpui` package supplies window inspection. The native desktop host uses upstream GPUI for rendering.
+Platform adapters can share measurements without duplicating browser sessions, test runners or design rules.

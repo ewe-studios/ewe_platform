@@ -41,6 +41,8 @@ The component library owns control behavior and its platform presentation.
 **Can the shared layer use the current browser signals directly?** The existing switch requires a browser receiver and specific signal types.
 Keep those connections in the web adapter so that other hosts can use the same rules.
 
+See the [runtime catalog](runtime-catalog.md) for the browser entry points and the checks before moving a control.
+
 ## Keep the boundary between shared views and the browser
 
 Keep the [functions, configuration, signals and slots](../../backends/foundation_ui_components/docs/conventions.md) that existing browser callers use.

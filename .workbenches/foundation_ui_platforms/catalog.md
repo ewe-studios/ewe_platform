@@ -2,6 +2,8 @@
 
 [Workbench](WORKBENCH.md) · [Source map](source-map.md) · [Web component review](web-components.md) · [Test evidence](handoff.md)
 
+Use the [runtime catalog](runtime-catalog.md) to trace each control from its definition to the host and back.
+
 Find the component or shared behavior below. Open the story heading to see its source, required behavior, rules and validation.
 The Component column in the workbench lists module names. The tables below list the controls and parts each module supplies.
 The workbench assigns each shared function to one primary story. Other stories reuse it.

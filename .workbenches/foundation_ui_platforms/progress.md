@@ -77,3 +77,10 @@ The browser suites still pass 206 tests with one legacy fixture skip. See [issue
 ## Component ownership
 
 The owner agrees that `foundation_ui` owns shared components and platform adapters. The design keeps browser, server and native delivery. The owner confirms that `foundation_ui_native` stays separate and retains its current responsibilities. The rename and migration remain pending. See the [decision](WORKBENCH.md#component-ownership).
+
+## Platform inspection plan
+
+The [runtime catalog](runtime-catalog.md) assigns inspection to four platform modules in `foundation_ui`.
+Hello and Greeting retain their application checks. The implementation and live host checks remain open.
+
+All nine feature plans now identify their runtime checks. The catalog covers mobile libraries, device tools and generated applications.

@@ -16,6 +16,14 @@ The [feature](../features/01-outcome.md) defines the required result. The exampl
 
 Keep draft text separate from the accepted number. Parse with the current locale. Keep composition and selection during validation. Test cancellation and denied speech permission.
 
+## Foundation integration
+
+Keep numeric validation in the shared component. Keep browser form bindings in the web adapter.
+Use a named update in `foundation_ui_runtime` for the error.
+Check that the browser and native hosts preserve the draft and selection. Submit the corrected value once.
+
+Use the [runtime catalog](../../../runtime-catalog.md) to check local and server delivery.
+
 ## Host candidates
 
 | Host | First capability to verify |

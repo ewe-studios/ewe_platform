@@ -16,6 +16,13 @@ The [feature](../features/01-outcome.md) defines the required result. The exampl
 
 Track the opener by name. Isolate modal focus and restore it after dismissal. Distinguish cancellation, success and failure. Check announcement priority.
 
+## Foundation integration
+
+Use the shared cancellation action in `foundation_ui_runtime`. Keep browser focus handling and native dismissal callbacks in their adapters.
+Dismiss once during an announcement. Check one cancellation, the unchanged draft and focus on the named opener.
+
+Use the [runtime catalog](../../../runtime-catalog.md) to check local and server delivery.
+
 ## Host candidates
 
 | Host | First capability to verify |

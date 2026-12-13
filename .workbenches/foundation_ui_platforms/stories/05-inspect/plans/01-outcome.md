@@ -16,6 +16,13 @@ The [feature](../features/01-outcome.md) defines the required result. The exampl
 
 Use stable row keys and bounded pages. Preserve the logical selection when a row leaves the visible range. Check focus across page boundaries and data replacement.
 
+## Foundation integration
+
+Keep row identity in the shared component. Use named targets in `foundation_ui_runtime` when the visible page changes.
+Scroll away from row 50 and insert a row before it. Compare the selected item across browser and native hosts.
+
+Use the [runtime catalog](../../../runtime-catalog.md) to check local and server delivery.
+
 ## Host candidates
 
 | Host | First capability to verify |

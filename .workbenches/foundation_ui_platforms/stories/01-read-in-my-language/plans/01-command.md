@@ -24,6 +24,14 @@ Capture each actual host before accepting its appearance.
 8. Check `frame_tree`, full views, named placement, initial browser document capture and reactive updates separately.
 9. Invalidate all affected mounted labels when the locale changes. Keep focus and selection. Never mix revisions within one render.
 
+## Foundation integration
+
+Keep complete messages in `foundation_ui_traits` until the render context selects the language.
+Compare the first browser document with a full frame and a named update from `foundation_ui_runtime`.
+Check that the command changes in all three outputs. The file name and action stay the same.
+
+Use the [runtime catalog](../../../runtime-catalog.md) to check local and server delivery.
+
 ## Delivery order
 
 First test contextual resolution, then authored metadata, frame output and the initial browser document.
