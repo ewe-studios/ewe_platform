@@ -799,3 +799,10 @@ The branch also holds these changes:
   limitation only.
 - #290 is proven by the soak: 1000 attempts passed after the fix, and 500 more in a second
   run. The same test failed at attempt 101 before the fix.
+
+## Wasmtime security maintenance
+
+The workspace and both mobile example locks select Wasmtime 36.0.24.
+On Apple Silicon, 18 Wasmtime tests and 232 platform tests pass. Eleven existing cases stay ignored.
+The Android target and the full iOS example dependency graph resolve the patched engine.
+The fixed database revision reports zero Wasmtime findings. Other dependencies remain open under [#447](https://github.com/ewe-studios/ewe_platform/issues/447).
