@@ -459,12 +459,32 @@ fn standalone_two_tabs<const REMOTE: bool>() -> Result<(), DriverError> {
                 .ctx(ctx.clone()),
         )
     };
+    let clock = ctx.clock();
+    let open = |page: &Page<'_>, url: &str, phase: &str| -> Result<(), DriverError> {
+        let started = clock.now();
+        let result = open_gallery(page, url);
+        let elapsed = clock.now().saturating_duration_since(started);
+        if let Err(error) = result {
+            let app = page.locator("#application");
+            return Err(format!(
+                "{phase} at {url} after {elapsed:?}: {error}. Visible {:?}, focused {:?}, \
+                 ready {:?}, startup error {:?}, held and pending Web Locks {:?}",
+                page.is_document_visible(),
+                page.has_document_focus(),
+                app.attribute("data-ready"),
+                app.attribute("data-error"),
+                page.origin_storage().lock_counts(),
+            )
+            .into());
+        }
+        tracing::info!(phase, url, ?elapsed, "Gallery tab ready");
+        wait_for_sync(page).map_err(|error| format!("{phase} failed to sync: {error}").into())
+    };
     let browser = launch()?;
     let first = browser.new_page()?;
     first.set_viewport(DESKTOP_WIDTH, DESKTOP_HEIGHT)?;
     let first_url = standalone_url::<REMOTE>(&endpoint);
-    open_gallery(&first, &first_url)?;
-    wait_for_sync(&first)?;
+    open(&first, &first_url, "Open first tab")?;
 
     let second = browser.new_page()?;
     let second_url = if REMOTE {
@@ -472,8 +492,7 @@ fn standalone_two_tabs<const REMOTE: bool>() -> Result<(), DriverError> {
     } else {
         standalone_url::<true>(&endpoint)
     };
-    open_gallery(&second, &second_url)?;
-    wait_for_sync(&second)?;
+    open(&second, &second_url, "Open second tab")?;
 
     // Drive the selected tab. The other tab keeps its database connection.
     let select_tab = |page: &Page<'_>, background: &Page<'_>| -> Result<(), DriverError> {
@@ -506,8 +525,7 @@ fn standalone_two_tabs<const REMOTE: bool>() -> Result<(), DriverError> {
     }
 
     select_tab(&first, &second)?;
-    open_gallery(&first, &first_url)?;
-    wait_for_sync(&first)?;
+    open(&first, &first_url, "Reload first tab")?;
     expect_shared_local_images(&first)?;
     select_tab(&second, &first)?;
     second.locator("#file").click()?;
@@ -521,8 +539,7 @@ fn standalone_two_tabs<const REMOTE: bool>() -> Result<(), DriverError> {
     let browser = launch()?;
     let reopened = browser.new_page()?;
     reopened.set_viewport(DESKTOP_WIDTH, DESKTOP_HEIGHT)?;
-    open_gallery(&reopened, &first_url)?;
-    wait_for_sync(&reopened)?;
+    open(&reopened, &first_url, "Restart browser")?;
     expect_shared_local_images(&reopened)?;
     capture::<REMOTE>(&reopened, "standalone-after-browser-restart")?;
     drop(reopened);

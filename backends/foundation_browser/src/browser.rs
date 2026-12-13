@@ -378,6 +378,14 @@ impl<'d> Page<'d> {
         )?)
     }
 
+    /// Check whether this document has input focus.
+    ///
+    /// # Errors
+    /// The browser cannot report focus for this document.
+    pub fn has_document_focus(&self) -> Result<bool> {
+        Ok(serde_json::from_value(self.eval("document.hasFocus()")?)?)
+    }
+
     /// Navigate to `url` and wait for load to complete.
     ///
     /// # Errors

@@ -41,7 +41,15 @@ The browser library compiles all 11 test targets with browser checks enabled on 
 Both browser protocol implementations compile. The default test suite passes 23 checks.
 
 The Mac passes both mode orders with the new Gallery builder.
-The full Mac run and performance measurements remain open.
+The Mac performance check completes. A later Mac startup run passes 24 of 26 checks.
+Both two-tab checks reach the readiness deadline again.
+The same 26 startup checks pass with diagnostic logging on Linux and the Mac.
+The readiness deadline remains 15 seconds.
+The Mac takes 246 milliseconds to reload the Local tab and 4.469 seconds to reload the Remote tab.
+Three further runs pass both mode orders. Remote reloads take 375 to 1,343 milliseconds.
+A temporary Linux failure after the second tab opens verifies the error details.
+Both tabs share one origin with one held Web Lock and one pending Web Lock.
+[Issue 2233](https://github.com/ewe-studios/ewe_platform/issues/2233) remains open. The later runs do not explain the earlier readiness failures.
 
 ### Standalone builds
 
@@ -60,8 +68,12 @@ The [backend initialization fix](https://github.com/ewe-studios/ewe_platform/iss
 All targets in the [llama.cpp example workspace](../../infrastructure/llama-cpp/examples/.workspace/Cargo.toml) build on Dark Tower Linux.
 Each of the four applications prints its help text. These checks do not run a model.
 
+### Automation
+
+The Mac passes all 76 Rust automation checks and all 150 Python checks after the master merge.
+The Linux platform runner passes both Todo command alias tests with the pinned submodule.
+
 ### Open checks
 
-The automation suite passes 75 checks before the master merge. Repeat it with the new source guards.
-Repeat the platform alias test after the submodule setup.
+Keep the diagnostic output if the Mac readiness issue returns. Repeat the full Mac Gallery checks.
 Refresh the Todo browser assets after workspace changes.

@@ -14,6 +14,16 @@ impl<'page> OriginStorage<'page> {
         Self { page }
     }
 
+    /// Count held and pending Web Locks across this origin, in that order.
+    ///
+    /// # Errors
+    /// The browser does not support lock queries or cannot return the counts.
+    pub fn lock_counts(&self) -> Result<(usize, usize)> {
+        Ok(serde_json::from_value(self.page.eval(
+            "navigator.locks.query().then(({held, pending}) => [held.length, pending.length])",
+        )?)?)
+    }
+
     /// Stream the resource at `url` into a file in the page's private storage.
     ///
     /// An empty directory name selects the storage root.

@@ -42,3 +42,12 @@ The [multimodal application](../../infrastructure/llama-cpp/examples/mtmd/Cargo.
 A default workspace build skips it. Use `--all-targets` to link it.
 The static helper needs the hash archive from the CMake build directory.
 CMake does not install that archive with the public libraries.
+
+## Diagnose the readiness deadline
+
+The Gallery readiness check waits 15 seconds.
+The browser database allows 30 seconds for startup and 30 seconds for lock acquisition.
+A failed readiness assertion cannot identify a database timeout by itself.
+Record which navigation failed, elapsed time, document focus, visibility, startup state and origin lock counts.
+A held Web Lock and a pending Web Lock are normal when one tab owns the database and another waits.
+These origin totals do not identify the connection owner.
