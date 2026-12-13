@@ -1,5 +1,13 @@
 # Foundation Inspect learnings
 
+## Distinguish loader and image copies
+
+Turso packages a WebAssembly (Wasm) binary as Base64 text inside its browser module.
+The raw binary compiles with browser host imports absent. A usable database still needs the packaged host and worker.
+Gallery uses Blob URLs for the displayed images. Warm selections of validated Local images send small view frames.
+Local import hashes each file before append. Reconciliation then reads the same files again. [Issue #2216](https://github.com/ewe-studios/ewe_platform/issues/2216)
+Normal Chrome reloads request the asset bodies with GET. The responses lack validators and a cache policy. [Issue #2214](https://github.com/ewe-studios/ewe_platform/issues/2214)
+
 ## Measure startup and image input separately
 
 Largest contentful paint can measure an empty placeholder before the Remote browser database is ready.

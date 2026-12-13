@@ -60,6 +60,33 @@ mkdir -p "$GALLERY_PERF_OUTPUT"
 PRIMAL_TEST_HEADFUL=0 cargo test --locked --profile uat -p ui_gallery --features browser-tests --test gallery_performance -- --ignored --nocapture --test-threads=1
 ```
 
+### WebAssembly startup and image copies
+
+- The final-order Gallery WebAssembly (Wasm) module uses 7,439,061 bytes. Both manual addresses serve revision `713de7662b57`.
+- The Turso package uses 15,994,351 bytes. Its Base64 literal decodes to the 11,611,277-byte upstream Wasm binary.
+- Four cold raw samples give median compile times of 13.65 milliseconds for Gallery and 18.30 milliseconds for Turso.
+- The actual Gallery stream combines transfer, compile and link. The synchronous Gallery initializer runs in 11 to 15 milliseconds.
+- A packaged Turso import takes 386 milliseconds in the reproduced sample. Opening persistent storage takes 76 milliseconds.
+- A normal Chrome reload uses GET with status 200. The Wasm and Turso responses lack validators and cache policy.
+- The reload transfers both full module bodies. [Asset startup #2214](https://github.com/ewe-studios/ewe_platform/issues/2214)
+- Warm Local-image thumbnail navigation copies 384 input bytes and 12,528 output bytes in both delivery modes.
+- The three-image import copies 1,566,848 image bytes into Gallery Wasm. Reload copies 783,424 image bytes once for validation.
+- At 2,457,600 bytes the worker medians are 1.072 milliseconds for clone, 0.072 for transfer and 0.067 for shared memory.
+- Those worker times include the message receipt and two byte reads. They exclude allocation and worker initialization.
+- Both opt-in checks pass on macOS. Strict Clippy passes for the test target.
+- The private evidence directory is `.gallery-acceptance.local/wasm-measurements/`.
+- It contains `reproduce.md`, the scoped production probe, module hashes, sample durations and the separate copy results.
+
+```sh
+export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-ui-platforms/cache
+export PRIMAL_TEST_CHROMIUM_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+export FOUNDATION_WASM_DIAGNOSTICS_DIR="$PWD/.gallery-acceptance.local/wasm-measurements"
+export FOUNDATION_WASM_DIAGNOSTICS_BINARIES=gallery-final.wasm,turso-embedded.wasm
+export FOUNDATION_WASM_DIAGNOSTICS_PAYLOADS=158648,258064,366712,2457600,7439061,11611277
+export FOUNDATION_WASM_DIAGNOSTICS_SAMPLES=4
+cargo test --locked -p foundation_browser --features browser-tests --test wasm_diagnostics -- --ignored --nocapture --test-threads=1
+```
+
 ### Visible Mac pointer proof
 
 - Headless preflight confirms that the installed Chrome supports opening a window without requesting focus.

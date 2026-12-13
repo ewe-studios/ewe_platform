@@ -1,6 +1,6 @@
 # Resume desktop, browser and mobile user interface work
 
-13 December 2026, Hong Kong time. The latest verified delivery in this record is `db491db06`.
+13 December 2026, Hong Kong time. The verified performance delivery is `0c75a075f`.
 This record also covers the user interface (UI) package rename.
 GPUI is the desktop renderer. The Apple mobile operating system is iOS. HTTP means Hypertext Transfer Protocol. HTML means Hypertext Markup Language.
 
@@ -21,10 +21,14 @@ See the [delivery handoff](../foundation_ui_platforms/handoff.md#parallel-assign
 
 | Owner | Delivered on #2178 | Next action |
 | --- | --- | --- |
-| `gallery_owner` | `7fac425b6` renders registered images on desktop. `d77460dc6` records the approved Turso browser plan. | Finish the standalone Rust Gallery for #2185. Verify readiness in both modes and add the Gallery regression for #2205. |
-| `browser_stack` | `d4759d4f3` adds typed browser controls and test profiles. `db491db06` adds the directory picker fixture. | Return the inspection workbench review and retain the separate guarded Mac evidence. |
-| `ui_foundations` | `8916f9510` moves desktop inspection. `591ebd949` moves native test fixtures. `fa8b80ded` adds browser Turso. | Fix shared browser database access for [#2205](https://github.com/ewe-studios/ewe_platform/issues/2205). |
-| Coordinator | Reviews the shared browser, native inspection and Gallery tracks separately. | Review inspection records and the proposed shared driver plan. Keep remaining platform implementation subject to owner approval. |
+| `gallery_owner` | [`0f3916eac`](https://github.com/ewe-studios/ewe_platform/commit/0f3916eac) delivers the standalone Rust Gallery and browser regressions. | Keep the rapid selection change subject to owner approval. Continue the remaining native and mobile Gallery checks. |
+| `browser_stack` | [`81959cee9`](https://github.com/ewe-studios/ewe_platform/commit/81959cee9) adds locator scrolling. [`0c75a075f`](https://github.com/ewe-studios/ewe_platform/commit/0c75a075f) adds Gallery performance diagnostics. | Retain the browser measurements and the separate guarded Mac evidence. |
+| `ui_foundations` | [`487bd53c3`](https://github.com/ewe-studios/ewe_platform/commit/487bd53c3) shares browser Turso storage across tabs. | Resume native and platform checks. |
+| Coordinator | Reviews the shared browser, native inspection and Gallery tracks separately. | Review the proposed rapid selection and shared driver plans. Keep implementation subject to owner approval. |
+
+The acceptance performance skills update is signed at `e335c9a95`. [Skills pull request #21](https://github.com/ewe-studios/ewe-skills/pull/21)
+The platform still pins skills revision `e1a767167`. The coordinator assigns the later pointer update separately.
+`ui_foundations` returns to the Foundation UI platform checks.
 
 ## Restart the team
 
@@ -163,10 +167,16 @@ The 108-test browser result precedes the Turso migration. The new standalone Rus
 The Turso adapter contract passes on macOS and in Kiri. It opens an earlier SQLite database and verifies browser restart.
 The manual host serves both [Local](http://127.0.0.1:54682/?mode=local) and [Remote](http://127.0.0.1:54682/?mode=remote).
 
-1. Finish standalone Gallery verification for [#2185](https://github.com/ewe-studios/ewe_platform/issues/2185).
-   Fix [#2205](https://github.com/ewe-studios/ewe_platform/issues/2205) before claiming same-origin multi-tab readiness.
-   In a fresh profile, Local opens File. The second Remote tab reports an exclusive database file access error.
-   Releasing the first tab and reloading Remote restores File. This check uses default permissions.
+1. Retain standalone Gallery evidence for [#2185](https://github.com/ewe-studios/ewe_platform/issues/2185).
+   The shared Turso adapter serializes access across tabs. Older open workers can still hold an exclusive file handle.
+   Reload after the old worker unloads. The new startup screen reports the storage error and gives a Retry link.
+   Headless Chrome verifies decoded pixels after image-center and source-badge clicks on both manual ports.
+   The final-order deployment passes four focused cases on each port. Three two-order stress repeats pass.
+   The final headless browser suite passes all 118 cases and 50 ten-position thumbnail sweeps.
+   The log is `cargo-final-candidate/run.log` under the same evidence directory.
+   Logs are in `.gallery-acceptance.local/turso-gallery/mac-headless/` under `manual-order-54682` and `manual-order-64085`.
+   Normal reloads transfer the full Gallery and Turso modules. [Asset startup #2214](https://github.com/ewe-studios/ewe_platform/issues/2214)
+   Review duplicate Local image validation during import. [Issue #2216](https://github.com/ewe-studios/ewe_platform/issues/2216)
    See [inspection progress](../foundation_inspect/progress.md#delivered-revisions-and-local-review).
 
 2. Verify the desktop image change [#2181](https://github.com/ewe-studios/ewe_platform/issues/2181) in a live window. Keep input off the owner's desktop.
