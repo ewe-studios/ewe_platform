@@ -1,0 +1,130 @@
+# Native prototype results
+
+## Terms
+
+The fourth extended filesystem (ext4) holds the guest file tree.
+A mebibyte (MiB) is 1,048,576 bytes. A kibibyte (KiB) is 1,024 bytes.
+Resident set size (RSS) is the process memory in physical memory.
+Secure Hash Algorithm 256-bit (SHA-256) gives the disk and file digests.
+
+## Source and input
+
+The image tests run on prototype revision `da302b7d76d739e05794385fd2a8f707b78b5c57`.
+The copy repair is revision `9c5a11ed033433b55c74634cab75f01bd4d8b629`.
+See [the copy repair](https://github.com/ewe-studios/ewe_platform/pull/2142).
+
+The comparison archive contains 143 files, 150,026,240 archive bytes, and 149,946,368 payload bytes.
+Its SHA-256 is `7548bbdd3d2760890416eb4e0d8d3b0e339656424628ae2a9d975c56158e996d`.
+The explicit disks contain 268,435,456 bytes.
+All three hosts produce SHA-256 `5875cab984d20ff9c847a6f2ed95b6d5332e4ac38d01481d3aa70e1768468eac`.
+
+## Correctness and boots
+
+| Host | Native image tests | Overlay tests | Observation |
+| --- | --- | --- | --- |
+| Apple M5 macOS | 10 passed | 98 passed | Native filesystem check and all 143 file contents, modes and ownership values match. |
+| AMD64 Linux | 10 passed | 98 passed | Linux filesystem check passes. The reader verifies the Linux and Windows disks. |
+| AMD64 Windows Server 2022 | 10 passed | 99 passed | The fixed and automatic disk digests match Linux. The Windows-only positional input/output case passes. |
+
+Apple Silicon libkrun boots the composed Arm64 disk in 1.41 seconds, including the guest command and stop.
+It reports Alpine 3.22.8, `aarch64`, and the expected payload metadata and digest.
+AMD64 Firecracker 1.18.0 boots the Linux and Windows outputs in 0.869 and 0.864 seconds.
+Both report Linux 6.1.155, `x86_64`, Alpine 3.22.8, and the expected 143 files.
+The Firecracker boot does not change either disk's digest.
+
+The first file has owner and group `0:0`, mode `644`, and 1,048,576 bytes.
+Its SHA-256 is `0d8e8aaf6691eb643a9f9348b7a9bfcafe6595d5965e2cee1fa71acf01cbce44`.
+
+The automated cases compare layered files, opaque directories, case, and byte names.
+They check numeric ownership, mode, modification time, hard links, symbolic links, and device numbers.
+They also check path rejection, cancellation, truncated input, capacity, and publication.
+
+## Exact 256 MiB comparison
+
+Each row gives three sequential runs with a fresh local destination.
+The builder validates the image and hashes it before publication.
+Both guest paths include hashing and the image store commit.
+The Mac guest timings include the filesystem check. Linux checks the published guest disk after the timer stops.
+The Windows reader verifies the image before publication. Linux runs the full filesystem and payload checks afterward.
+
+| Host and path | Each run in seconds | Median in seconds | Peak memory for each run |
+| --- | --- | --- | --- |
+| Apple M5 host builder | 2.195, 2.202, 2.180 | 2.195 | 7,028,736, 7,028,736, 7,012,352 bytes |
+| Apple M5 guest extraction | 19.735, 19.421, 19.715 | 19.715 | 448,741,376, 448,331,776, 448,888,832 bytes |
+| AMD64 Linux host builder, release profile | 0.5202, 0.5185, 0.5182 | 0.5185 | 3,548, 3,688, 3,560 KiB |
+| AMD64 Linux guest extraction, staged Firecracker fix | 191.7180, 202.3240, 226.3451 | 202.3240 | 233,896, 231,504, 227,388 KiB |
+| AMD64 Windows host builder, test profile | 5.3386, 5.3166, 5.1554 | 5.3166 | 5,328, 5,324, 5,084 KiB working set |
+
+The Mac uses native `e2fsck` 1.47.4 for both paths.
+Its guest operator binary has SHA-256 `481daa5339eb7edc55ce2673ae07babcfda9c864ae83fe4f94fa95f1e6fbc8e2`.
+The Mac builder uses the workspace test profile. Linux uses an optimized builder.
+Linux process accounting gives the largest resident set size for a reaped process.
+The guest boot proof uses separate runs.
+
+The Mac allocates 150,044,672 bytes for each temporary builder disk.
+Its anonymous payload file stores 149,946,368 bytes. The sampled paths exclude that file.
+The guest temporary disks allocate 170,377,216, 171,175,936, and 170,377,216 bytes.
+The Mac process accounting returns zero output blocks in these runs.
+Separate host process samples record 300,023,808 bytes written in each of three builder runs.
+One profiled guest extraction completes and records at least 149,614,592 bytes written.
+Two profiled guest extractions reach the call deadline during upload and have no complete write measurement.
+
+The Linux builder reports 299,986,944 bytes written and 299,986,944 bytes of peak physical temporary allocation on all three runs.
+The Windows builder reports 299,977,882 bytes written on each run.
+Its visible scratch file reaches 268,435,456 logical bytes. The unnamed payload file is outside that sample.
+
+The earlier staged operator stops before unpack because the jail identity cannot write the blank disk.
+The repaired staging build completes all three Linux guest runs. [Issue 2135](https://github.com/ewe-studios/ewe_platform/issues/2135)
+
+| Linux guest measure | First run | Second run | Third run |
+| --- | ---: | ---: | ---: |
+| Filesystem bytes written | 370,601,984 | 370,647,040 | 370,675,712 |
+| Peak combined image and jail allocation, in bytes | 373,448,704 | 374,497,280 | 374,497,280 |
+| Peak control-group memory, in bytes | 625,647,616 | 623,669,248 | 619,876,352 |
+
+The whole control group includes the operator, guest monitor, and charged file cache.
+The consistency checker passes all three published disks. The reader verifies all 143 payload files on each disk.
+The operator uses the fix files from `81e28c2f9`, which the integration branch includes at `7e966fa08`.
+The executable SHA-256 is `8685825f9461c071e8341d861c6ea22c8fdcf54c94633ba668421fd4d16089e1`.
+The complete source revision of the staging build is unavailable.
+An early 150-second test limit stops a separate run at 137,363,456 bytes of input progress.
+The table includes only complete runs with the repaired staging build.
+
+## Automatic sizing and file distribution
+
+The exact archive produces a 159,383,552-byte disk and 9,342,976 free bytes with automatic sizing.
+The prototype compares that sizing in its own run. It does not mix it with the exact capacity timings.
+The Linux run takes 0.689 seconds and peaks at 3,644 KiB.
+
+The Linux builder processes one 143 MiB file in 0.520 seconds at 3,508 KiB RSS.
+It processes 9,152 files of 16 KiB each in 0.590 seconds at 6,000 KiB RSS.
+The Mac peaks at 6,963,200 resident bytes for one file and 7,045,120 resident bytes for 9,152 files.
+The payload buffer stays at 32 KiB.
+
+## Overlay copy repair
+
+The old implementation requests the entire 34-byte fixture when the base file sets a seven-byte limit.
+The new tests check short reads, preserve the mode, and verify visibility and cleanup after a failed or cancelled copy.
+
+| Host | Baseline peak | Repair peak | Sample |
+| --- | --- | --- | --- |
+| Apple M5 macOS | 155,074,560 bytes | 5,111,808 bytes | One 143 MiB copy per revision. |
+| AMD64 Linux | 152,804 KiB | 6,552 KiB | Median of three copies per revision. |
+| AMD64 Windows | 152,888 KiB | 6,568 KiB | Median of three peak working sets per revision. |
+
+These tests use a native base and a directory-backed writable layer.
+See [backend buffering](https://github.com/ewe-studios/ewe_platform/issues/2141) for the BlobDelta follow-up.
+
+## Prototype boundary
+
+The crate accepts regular and gzip-compressed archives and reports unsupported metadata.
+Extended attributes, archive sparse-file formats, and global archive extensions remain outside the prototype.
+The image uses extents and has no journal. Unknown archive extensions fail before publication.
+It accepts byte paths and Linux device records through its archive overlay.
+The generic virtual filesystem interface uses Unicode strings and does not represent device records.
+The sandbox importer continues to use the guest path.
+
+The local continuous integration plan selects `foundation_diskimage` for the topic change.
+Run [the native image check](stories/01-build-image/checks/01-native-image/check.md) to repeat the tests.
+See the [Linux ext4 format](https://www.kernel.org/doc/html/latest/filesystems/ext4/) and
+[the independent reader](https://docs.rs/ext4-view/1.0.0/ext4_view/) for the two implementations.
