@@ -148,6 +148,18 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
     if let Some(error) = mount_error {
         eprintln!("agent_sandbox slave: the kernel file systems did not mount: {error}");
     }
+    let level = cli
+        .log_level
+        .or_else(|| kernel_arg("ewe.log-level=").and_then(|level| level.parse().ok()))
+        .or_else(|| {
+            std::env::var(crate::native::SLAVE_LOG_LEVEL_ENV)
+                .ok()
+                .and_then(|level| level.parse().ok())
+        })
+        .unwrap_or(tracing::level_filters::LevelFilter::DEBUG);
+    initialize_diagnostics(level);
+    foundation_logging::debug!(target: "sandbox_slave", stage = "startup", "sandbox slave");
+    foundation_logging::trace!(target: "sandbox_slave", stage = "configuration", "resolve listener");
     let value = if let Some(value) = cli.listen {
         value
     } else if let Some(value) = cmdline_value {
@@ -161,18 +173,6 @@ pub fn run(ctx: foundation_context::Ctx, cli: SlaveCli) -> i32 {
         Ok(crate::shared::listen::ListenAddress::Vsock { port }) => ListenAddr::Vsock { port },
         Err(error) => return listener_error(&error, guest_init),
     };
-    let level = cli
-        .log_level
-        .or_else(|| kernel_arg("ewe.log-level=").and_then(|level| level.parse().ok()))
-        .or_else(|| {
-            std::env::var(crate::native::SLAVE_LOG_LEVEL_ENV)
-                .ok()
-                .and_then(|level| level.parse().ok())
-        })
-        .unwrap_or(tracing::level_filters::LevelFilter::DEBUG);
-    initialize_diagnostics(level);
-    foundation_logging::debug!(target: "sandbox_slave", stage = "startup", "sandbox slave");
-    foundation_logging::trace!(target: "sandbox_slave", stage = "configuration", "resolve listener");
     let identity = cli.name.zip(cli.token_file);
     #[cfg(feature = "guest-services")]
     let services = if let Some(path) = cli

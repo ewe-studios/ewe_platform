@@ -2,9 +2,9 @@
 
 ## Follow-up checks on 13 December 2026
 
-The curated queue has 184 unique issues. It has 80 open issues and 104 closed issues, including three retired reports. Four source reviews add #2196 through #2199. The coordinator assigns them to `agent_specs`, `tower_checks`, and `host_specs`.
+The curated queue has 185 unique issues. It has 81 open issues and 104 closed issues, including three retired reports. Follow-up work adds #2196 through #2204. The coordinator assigns them to `agent_specs`, `tower_checks`, and `host_specs`.
 
-Tower's saved #2195 receipts confirm 16 passing invalid-listener trials. The invalid CLI argument and ordinary command checks also pass. The hosted replay runs at draft head `511340bb8`.
+Tower's saved #2195 receipts confirm 16 passing invalid-listener trials. The invalid CLI argument and ordinary command checks also pass. The hosted run at `d2461ebd7` exposed a missing standalone diagnostic before listener parsing. A patched static guest built from source checkpoint `5fad9ac22` has SHA-256 `12726a5babf57f67ab80faea37bd6fd3174ecf32ace802a104ace725db1d55c7`. The standalone assertion, bad-listener guest test, and healthy command test pass with that guest. The replacement hosted run remains pending.
 
 The Tower minimal and libkrun Clippy logs pass. An earlier combined test-target log fails with six lint errors. Keep #2132 open until its exact hosted profiles finish.
 

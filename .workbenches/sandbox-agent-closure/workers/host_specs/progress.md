@@ -1,6 +1,6 @@
 # host_specs progress
 
-13 December 2026 · 65 issues · 41 open · 24 closed · [Shared handoff](../../../resumables/sandbox-ai-rpc.progress.md)
+13 December 2026 · 66 issues · 42 open · 24 closed · [Shared handoff](../../../resumables/sandbox-ai-rpc.progress.md)
 
 Use Mac worktree `release-producer`. Its last topic is `fix/944-managed-command-cancellation` at `0578dd171`.
 Use `closure-integration` for the consolidated [draft #2177](https://github.com/ewe-studios/ewe_platform/pull/2177).
@@ -280,8 +280,9 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#1792](https://github.com/ewe-studios/ewe_platform/issues/1792) | medium | Open | Historical package passed | Keep the Firecracker demo build usable when a runner has no Ubuntu package sources |
 | [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686) | medium | Open | Rule present; hosted replay pending | Keep KVM permissions during the hosted sandbox agent demo build |
 | [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707) | high | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1707#issuecomment-7657764916) | Preserve durable sandbox state during the Firecracker startup sweep |
-| [#2195](https://github.com/ewe-studios/ewe_platform/issues/2195) | high | Open | Draft #2177 contains the console drain and power-off fix at `a2f67561b`. All 16 Tower trials pass. Hosted replay runs at `511340bb8`. | Keep Firecracker guest listener errors visible during startup |
-| [#2199](https://github.com/ewe-studios/ewe_platform/issues/2199) | low | Open | Assigned to `host_specs`. Link the listener check and user guide in both directions. | Link the Firecracker listener test to its usage guide |
+| [#2195](https://github.com/ewe-studios/ewe_platform/issues/2195) | high | Open | The earlier console drain and power-off fix remains. Tower built the patched guest from a source snapshot based on `5fad9ac22` with nightly-2026-09-20, profile `agent`, and target `x86_64-unknown-linux-musl`. Features: `slave,cli,control,firecracker`. SHA-256: `12726a5babf57f67ab80faea37bd6fd3174ecf32ace802a104ace725db1d55c7`. Both physical Firecracker cases pass with this guest. Hosted run `49110959071` failed before this fix at `d2461ebd7`. | Keep Firecracker guest listener errors visible during startup |
+| [#2204](https://github.com/ewe-studios/ewe_platform/issues/2204) | high | Open | Restore standalone debug and trace output before listener parsing. The standalone stderr assertion and both physical Firecracker cases pass with the patched guest. Replacement hosted verification remains pending. | Restore standalone slave debug and trace output before listener parsing |
+| [#2199](https://github.com/ewe-studios/ewe_platform/issues/2199) | low | Open | The user guide links to `e2e_bad_listen_arg`, and the test links back to the guide. | Link the Firecracker listener test to its usage guide |
 
 ### Enrollment and readiness
 

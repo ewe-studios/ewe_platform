@@ -2,7 +2,7 @@
 
 13 December 2026 · master `f8b59f815` · [Draft #2177](https://github.com/ewe-studios/ewe_platform/pull/2177) at `511340bb8` · `consolidation/sandbox-inspection-and-agent-persistence`
 
-The initial review covers 149 open issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2139. The guest, package, storage, and lockfile checks add #2141, #2144 through #2146, #2154, #2155, and #2167. The Windows generator audit adds #524. The Docker build audit adds #2168. Follow-up checks add #2174, #2175, #2183, and #2193 through #2199. This queue has 184 unique issues: 80 open and 104 closed, including three retired. Each issue has one owner.
+The initial review covers 149 open issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2139. The guest, package, storage, and lockfile checks add #2141, #2144 through #2146, #2154, #2155, and #2167. The Windows generator audit adds #524. The Docker build audit adds #2168. Follow-up checks add #2174, #2175, #2183, and #2193 through #2204. This queue has 185 unique issues: 81 open and 104 closed, including three retired. Each issue has one owner.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
 
@@ -101,9 +101,9 @@ Current remote references and readbacks take priority over the last known values
 
 | Lane | Worktree and last known branch or revision | Start here and stop condition |
 | --- | --- | --- |
-| Integration, `host_specs` | `closure-integration`, `consolidation/sandbox-inspection-and-agent-persistence` at `511340bb8`. Master `f8b59f815`. | Review draft #2177, check exact job revisions, and preserve the approved topic. Wait for hosted results. The owner merges. |
+| Integration, `host_specs` | `closure-integration`, `consolidation/sandbox-inspection-and-agent-persistence` at `5fad9ac22`. Master `f8b59f815`. | Finish specification 77 through #2204. Then verify its hosted result and master gate. Keep the physical guest receipts. |
 | Host, operator, and sandbox runtime, `host_specs` | `release-producer`, `fix/944-managed-command-cancellation` at `0578dd171`. Preserve its untracked `.libkrun-import-proof.7VDmRc/`. The old Tower `$HOME/Dev/ewe-worktrees/release-producer` checkout contains dirty historical release work. | Keep #2195 proof on Tower. Review exact master before closing verified issues. #447 residual upgrades need a reviewed compatibility plan. Use a current isolated Tower source copy under EweStore for Linux instead of modifying the old checkout. |
-| Agent, API, and Cloudflare, `agent_specs` | `fix-personal-grants`, `docs/agent-backlog-master-evidence` at `4fdf55964`. | The focused zones check passes on master. #1702 and #1802 are closed. Keep #2196 and #2197 open for assigned follow-up. Hosted #2167, #1784, and #1881 still need approved Access, two authorized owners, and two working control planes. Keep #931 open until the owner approves the typed field and compatibility plan. |
+| Agent, API, and Cloudflare, `agent_specs` | `fix-personal-grants`, `docs/agent-backlog-master-evidence` at `4fdf55964`. | The focused zones check passes on master. #1702 and #1802 are closed. Keep #2196 and #2197 open for assigned follow-up. Hosted #2167, #1784, and #1881 still need approved Access, two authorized owners, and two working control planes. Implement specification 83 for #931, then specification 92. |
 | Release package, guest backlog, and disk integration, `tower_checks` | `foundation-diskimage`, release topic `fix/sandbox-release-proof-home` at `57f53c18f` and disk topic `feature/sandbox-diskimage-integration` at `05b3f3df5`. These topics share one worktree. Use them in sequence. | Owner approved disk integration Task 02 in plan commit `6a835841f`. `tower_checks` starts production implementation on `feature/sandbox-diskimage-integration`. Keep the release proof and disk baseline receipts separate. Monitor #2194 and #2076. |
 | Historical guest and image work, `import_1637` | `fix-stop-dropped-future`, `fix/sandbox-guest-followup` at local `92374f6d5`. Original #1637 fix `331b33e6d`. | `tower_checks` succeeds this worker. Preserve the local topic and ignored `.tmp/issue-1637/`, `.tmp/sandbox-guest-followup/`, and `.tmp/sandbox-image-followup/`. Consult the historical proof before replaying a guest change. |
 | Historical disk builder, `diskimage` | Prototype [#2143](https://github.com/ewe-studios/ewe_platform/pull/2143) on master and separate [overlay repair #2142](https://github.com/ewe-studios/ewe_platform/pull/2142). | `tower_checks` succeeds the prototype owner. Use the same Mac worktree in the disk row for pending integration. Keep the overlay and BlobDelta receipts separate. |
@@ -202,8 +202,8 @@ Keep owner-assisted checks until the other work finishes. Run the public-network
 The owner can see the same sandbox identity and its creation progress through `ewe_sandbox list`.
 A client wait deadline does not stop an accepted creation. Execution deadlines and explicit owner cancellation stay separate.
 Keep cancellation guards for operations that require a live caller.
-The owner approves the existing cross-platform task runner for #191. Resolve where to inject task and timer effects before changing its public contract.
-For #931, keep the current working binding syntax until the owner approves a typed configuration and migration.
+The owner approves a breaking public tool interface for #191. Pass Valtron context through every tool call. Read process controls and timers from context. Use the existing cross-platform runner. Kill only the timed-out command tree and return one timeout result. Verify native tests on three platforms and deterministic tests. Implementation is queued and the issue stays open.
+For #931, require typed `SecretRef` objects with `worker_secret` names or `secrets_store` bindings. Reject string inputs and migrate callers and fixtures. Specification 83 owns implementation and verification.
 The sandbox image verification Task 02 is approved and complete. The owner approved disk builder integration Task 02 in plan commit `6a835841f`. `tower_checks` starts implementation on `feature/sandbox-diskimage-integration`.
 
 ## Ownership
@@ -215,14 +215,15 @@ Open issues remain eligible for their assigned worker. The work state records ap
 | Worker | Mac directory | Active branch | Total | Open | Closed |
 | --- | --- | --- | --- | --- | --- |
 | [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `docs/agent-backlog-master-evidence` | 88 | 30 | 58 |
-| [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `release-producer` | `fix/944-managed-command-cancellation` | 65 | 41 | 24 |
+| [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `release-producer` | `fix/944-managed-command-cancellation` | 66 | 42 | 24 |
 | [tower_checks](../sandbox-agent-closure/workers/import_1637/progress.md) | `foundation-diskimage` | `fix/sandbox-release-proof-home` | 31 | 9 | 22 |
 
 ### Next actions by worker
 
 - `agent_specs` owns #2196 and #2197. Track the hosted AgentRPC audit and #2174 and #2183 guards. Keep #2167 open until two authorized Access owners can run the hosted proof.
-- `host_specs` owns #2199 and the #2177 checks. Keep the physical #2195 receipts and verify the hosted replay.
-- `tower_checks` owns #2198 and #2194. It starts the approved disk builder Task 02 on `feature/sandbox-diskimage-integration`. Obtain the #2076 producer artifact and approved Docker and Worker image digests.
+- `host_specs` owns #2199, #2204, and the #2177 checks. Finish specification 77 before specification 99. Keep the physical #2195 receipts and verify the hosted replay.
+- `agent_specs` owns specification 83 before specification 92. It also owns #2196 and #2197. Keep #2167 open until two authorized Access owners can run the hosted proof.
+- `tower_checks` owns #2198 and #2194. It completes approved disk builder Task 02 before Task 100 on `feature/sandbox-diskimage-integration`. Obtain the #2076 producer artifact and approved Docker and Worker image digests.
 
 ## Completion rules
 
@@ -278,9 +279,9 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#907](https://github.com/ewe-studios/ewe_platform/issues/907) | low | Closed | Closed on master | foundation_agent_rpc: LocalCatalog and BackgroundLoader have no test |
 | [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | medium | Closed | GitHub closed this issue. See the report for its disposition. | agent-rpc: the remote catalog cannot serve Workers AI through the Worker AI binding |
 | [#1271](https://github.com/ewe-studios/ewe_platform/issues/1271) | medium | Closed | GitHub closed this issue. See the report for its disposition. | cf-sandbox-demo: the third model path is a deterministic echo, not a model |
-| [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | medium | Open | Structured string references already use Cloudflare Secrets Store. The typed model configuration and old-config migration need an owner decision. | ApiModelConfig.api_key_secret is a String and cannot name a Secrets Store binding |
+| [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | medium | Open | Owner decision is recorded in [Task 04](../sandbox-agent-closure/tasks/04-agent-lifecycle/task.md#model-secret-references-for-issue-931). Use typed `SecretRef` objects, reject string forms, and migrate callers and fixtures. `agent_specs` owns specification 83. | ApiModelConfig.api_key_secret is a String and cannot name a Secrets Store binding |
 | [#677](https://github.com/ewe-studios/ewe_platform/issues/677) | medium | Open | Gap confirmed | foundation_ai: provider backends still mint IDs from the global scru128 generator |
-| [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | low | Open | BashTool leaves a process tree alive after timeout. Reuse cross-platform termination after resolving where to inject task and timer effects. | foundation_ai: BashTool timeout stops waiting but never kills the child process |
+| [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | low | Open | Owner approved a breaking public tool interface in Task 04. Valtron context supplies process controls and timers. Use the cross-platform runner. Kill only the timed-out command tree and return one timeout result. Native three-platform and deterministic verification remain queued. | foundation_ai: BashTool timeout stops waiting but never kills the child process |
 | [#470](https://github.com/ewe-studios/ewe_platform/issues/470) | low | Open | Gap confirmed | foundation_ai keeps two #[deprecated] builder shims |
 | [#626](https://github.com/ewe-studios/ewe_platform/issues/626) | medium | Closed | Closed on master | gemm-f16 inline assembly fails on macOS arm64: instruction requires fullfp16 |
 | [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | low | Closed | Closed on master | infrastructure_llama_bindings: build.rs produces 51 clippy warnings under -D warnings |
@@ -424,8 +425,9 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#1792](https://github.com/ewe-studios/ewe_platform/issues/1792) | medium | Open | Historical package passed | Keep the Firecracker demo build usable when a runner has no Ubuntu package sources |
 | [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686) | medium | Open | Rule present; hosted replay pending | Keep KVM permissions during the hosted sandbox agent demo build |
 | [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707) | high | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1707#issuecomment-7657764916) | Preserve durable sandbox state during the Firecracker startup sweep |
-| [#2195](https://github.com/ewe-studios/ewe_platform/issues/2195) | high | Open | Draft #2177 contains the console drain and power-off fix at `a2f67561b`. Tower receipts show 16 passing listener trials, one passing CLI argument check, and one passing normal command check. Hosted run `49108921792` is active at `511340bb8`. | Keep Firecracker guest listener errors visible during startup |
-| [#2199](https://github.com/ewe-studios/ewe_platform/issues/2199) | low | Open | Assigned to `host_specs`. Link the listener check and user guide in both directions. No documentation change is included in this handoff. | Link the Firecracker listener test to its usage guide |
+| [#2195](https://github.com/ewe-studios/ewe_platform/issues/2195) | high | Open | The earlier console drain and power-off fix remains. Tower built the patched guest from a source snapshot based on `5fad9ac22` with nightly-2026-09-20, profile `agent`, and target `x86_64-unknown-linux-musl`. Features: `slave,cli,control,firecracker`. SHA-256: `12726a5babf57f67ab80faea37bd6fd3174ecf32ace802a104ace725db1d55c7`. Both physical Firecracker cases and the standalone log-level test pass with this guest. Hosted run `49110959071` failed before this fix at `d2461ebd7`. | Keep Firecracker guest listener errors visible during startup |
+| [#2204](https://github.com/ewe-studios/ewe_platform/issues/2204) | high | Open | Assigned to `host_specs`. Restore standalone debug and trace output before listener parsing. Tower passes the standalone stderr assertion and both physical Firecracker checks with the rebuilt patched guest. The implementation is in progress in `closure-integration`. | Restore standalone slave debug and trace output before listener parsing |
+| [#2199](https://github.com/ewe-studios/ewe_platform/issues/2199) | low | Open | The user guide links to `e2e_bad_listen_arg`, and the test links back to the guide. | Link the Firecracker listener test to its usage guide |
 
 ### Enrollment and readiness
 

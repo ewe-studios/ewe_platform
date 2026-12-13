@@ -507,6 +507,7 @@ fn e2e_host_network() {
 }
 
 #[test]
+// User steps and expected output are in the [local sandbox guide](../../docs/guides/how-to-run-local-sandboxes.md#firecracker-on-amd64-linux).
 fn e2e_bad_listen_arg() {
     let Some((ctx, host)) = usable_host() else {
         return;

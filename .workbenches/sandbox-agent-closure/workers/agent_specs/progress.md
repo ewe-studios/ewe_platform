@@ -65,10 +65,8 @@ GitHub reports 30 open issues and 58 closed issues across these 88 assignments.
 Pull request 2177 contains the verified migration and key enrollment changes for #1005 and #802.
 Both issues stay open until master contains those changes.
 
-The owner approves the #191 timeout outcome in Task 04. The public context boundary and compatibility design still need a decision.
-The existing task runner can stop a process tree. The shell tool needs its injected timer and task context.
-Issue #931 still needs a typed model secret field and an agreed migration for existing configuration.
-The current structured string already maps to a Secrets Store binding.
+The owner approves the breaking #191 public tool interface in Task 04. Pass Valtron context through every tool call. Read process controls and timers from context. Use the existing cross-platform runner. Kill only the timed-out command tree and return one timeout result. Implementation is queued and the issue stays open.
+Owner decision for #931 is recorded in [Task 04](../../tasks/04-agent-lifecycle/task.md#model-secret-references-for-issue-931). Use typed `SecretRef` objects with `worker_secret` names or `secrets_store` bindings. Reject strings and migrate callers and fixtures. `agent_specs` owns implementation and verification in specification 83, before specification 92.
 
 The old guard reports 25 violations after it reads the pinned Firecracker submodule.
 The updated guard passes with 17 allowlisted reads and zero violations in that prepared checkout.
@@ -133,7 +131,7 @@ The Apple Silicon run passes five native configuration checks and one connection
 | [#1007](https://github.com/ewe-studios/ewe_platform/issues/1007) | The standalone WebAssembly consumer compiles both dependencies without the reported warnings. Its locked offline all-target Clippy check passes. | Closed on master evidence. |
 | [#1843](https://github.com/ewe-studios/ewe_platform/issues/1843) | Standalone strict WebAssembly (Wasm) Clippy reproduced two thread-local initializer errors. It passed after both initializers became constant. | Verify the remote example fix. |
 | [#626](https://github.com/ewe-studios/ewe_platform/issues/626) | `cargo build --locked -p gemm-f16` compiled the vendored kernels on Apple Silicon. | Review the original assembly error for closure. |
-| [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | The existing plan test maps a structured model reference to a Cloudflare Secrets Store binding. It passed on Apple Silicon. The Worker resolves the binding through its Secrets Store API. | The model field on master still uses a string. The requested typed contract needs a plan and approval. |
+| [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | The existing plan test maps a structured model reference to a Cloudflare Secrets Store binding. It passed on Apple Silicon. The Worker resolves the binding through its Secrets Store API. | Owner approved typed `SecretRef` objects and a breaking migration. Specification 83 must reject string inputs and update callers and fixtures. Keep the issue open until implementation passes. |
 | [#1656](https://github.com/ewe-studios/ewe_platform/issues/1656) | The focused installer build reports no warnings after the last file probe becomes Linux Firecracker only. Three retry tests passed on Apple Silicon. | Closed after the native warning check. The file probe remains available to its Linux Firecracker callers. |
 | [#1635](https://github.com/ewe-studios/ewe_platform/issues/1635), [#1584](https://github.com/ewe-studios/ewe_platform/issues/1584) | The remote-only native package passes strict Clippy without warnings on Apple Silicon. | Both issues are closed. |
 
@@ -226,7 +224,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 
 | Scope | Evidence | Next action |
 | --- | --- | --- |
-| [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | The shell tool returns on timeout while a detached thread still owns the process. The shared task runner already manages process trees on Unix and Windows. | Decide how the shell tool receives the process and timer bundle. The current tool execution API carries arguments only. The constructor and tool-dispatch changes need owner review. |
+| [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | The shell tool returns on timeout while a detached thread still owns the process. The shared task runner manages process trees on Unix and Windows. | Owner approved a breaking interface. Pass Valtron context through every call. Read process controls and timers from context. Kill only the timed-out command tree. Return one timeout result. Implement and verify on three native platforms and with deterministic tests. |
 | [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | The build script passes strict Clippy. The package inherits the strict default. The separate Windows build opt-out remains under #526. | Keep the Windows build receipt separate from this lint fix. |
 
 ### December 13. Verified reset check for issue 1004
@@ -258,9 +256,9 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | [#907](https://github.com/ewe-studios/ewe_platform/issues/907) | low | Closed | Closed on master | foundation_agent_rpc: LocalCatalog and BackgroundLoader have no test |
 | [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | medium | Closed | GitHub closed this issue. See the report for its disposition. | agent-rpc: the remote catalog cannot serve Workers AI through the Worker AI binding |
 | [#1271](https://github.com/ewe-studios/ewe_platform/issues/1271) | medium | Closed | GitHub closed this issue. See the report for its disposition. | cf-sandbox-demo: the third model path is a deterministic echo, not a model |
-| [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | medium | Open | Structured string references already use Cloudflare Secrets Store. The typed model configuration and old-config migration need an owner decision. | ApiModelConfig.api_key_secret is a String and cannot name a Secrets Store binding |
+| [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | medium | Open | Owner decision is recorded in Task 04. Use typed `SecretRef` objects, reject string forms, and migrate callers and fixtures in specification 83. | ApiModelConfig.api_key_secret is a String and cannot name a Secrets Store binding |
 | [#677](https://github.com/ewe-studios/ewe_platform/issues/677) | medium | Open | Gap confirmed | foundation_ai: provider backends still mint IDs from the global scru128 generator |
-| [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | low | Open | BashTool leaves a process tree alive after timeout. Reuse cross-platform termination after resolving where to inject task and timer effects. | foundation_ai: BashTool timeout stops waiting but never kills the child process |
+| [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | low | Open | Owner approved the breaking public tool interface. Implementation and native three-platform plus deterministic verification remain queued. | foundation_ai: BashTool timeout stops waiting but never kills the child process |
 | [#470](https://github.com/ewe-studios/ewe_platform/issues/470) | low | Open | Gap confirmed | foundation_ai keeps two #[deprecated] builder shims |
 | [#626](https://github.com/ewe-studios/ewe_platform/issues/626) | medium | Closed | Closed on master | gemm-f16 inline assembly fails on macOS arm64: instruction requires fullfp16 |
 | [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | low | Closed | Closed on master | infrastructure_llama_bindings: build.rs produces 51 clippy warnings under -D warnings |

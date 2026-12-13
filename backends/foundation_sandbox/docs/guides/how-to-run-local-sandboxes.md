@@ -72,7 +72,7 @@ ewe_sandbox run --driver firecracker -- /bin/echo 'Hello from a Firecracker gues
 
 The driver reports `firecracker: ok`. The guest prints the exact line and stops.
 The guest reports an invalid listen address on its serial console and powers off.
-The [Firecracker startup test](../../tests/firecracker/e2e.rs) verifies the diagnostic on Linux.
+The [bad-listener startup test](../../tests/firecracker/e2e.rs#L511) verifies the diagnostic on Linux.
 
 ## libkrun on Linux and Apple Silicon macOS
 
