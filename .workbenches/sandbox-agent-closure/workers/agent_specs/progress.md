@@ -1,6 +1,6 @@
 # agent_specs progress
 
-13 December 2026 · 79 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+13 December 2026 · 80 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
 Use `fix-personal-grants` on branch `fix/operator-private-firmware`. Integrate through pull request 2121.
 The tables use original issue titles from GitHub.
@@ -78,6 +78,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#1684](https://github.com/ewe-studios/ewe_platform/issues/1684) | On Apple Silicon, two reconnect tests passed ten runs with default threads and one serial run. All 108 event-source tests passed together. | Review closure with the bounded fixture commit, the prior Linux receipt, and the new macOS runs. |
 | [#1671](https://github.com/ewe-studios/ewe_platform/issues/1671), [#1906](https://github.com/ewe-studios/ewe_platform/issues/1906) | Strict lint passed in the minimal profile. It rejected a 23,144-byte future in the personal Worker proof in the default profile. The default profile passed after boxing that future. | Strict GGUF lint also passes on Apple Silicon with the pinned llama.cpp sources. Check the Linux audit receipt before closure. |
 | [#1643](https://github.com/ewe-studios/ewe_platform/issues/1643) | The original operator returned status 2 for top-level help. The new operator accepts both help flags. All five native configuration tests passed on Apple Silicon. | Verify the remote fix and review the issue for closure. |
+| [#2155](https://github.com/ewe-studios/ewe_platform/issues/2155) | medium | Draft standalone locks pass | Refresh the AgentRPC WebAssembly integration lockfile |
 | [#1652](https://github.com/ewe-studios/ewe_platform/issues/1652) | The dependency graph now excludes the Quick Response (QR) code crate from the deployment profile. The native host graph still includes it. Both Apple Silicon build profiles passed. | Verify the remote dependency change. |
 | [#1007](https://github.com/ewe-studios/ewe_platform/issues/1007) | The standalone Worker build reported three dependency warnings. The same strict Wasm Clippy command now finishes without warnings. | Verify the remote dependency fixes. |
 | [#1843](https://github.com/ewe-studios/ewe_platform/issues/1843) | Standalone strict WebAssembly (Wasm) Clippy reproduced two thread-local initializer errors. It passed after both initializers became constant. | Verify the remote example fix. |

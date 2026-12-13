@@ -755,7 +755,9 @@ The staged operator reports static libkrun and passes the ordinary install and r
 See the [Apple Silicon installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host).
 
 All eight release tools tests pass with the canonical standalone guest asset name.
-The hosted signed release and Arm64 Linux boot still need verification.
+The owner accepts the earlier Debian Arm64 boot on Apple M5 with nested virtualization.
+Verify installation and clean boot with the current signed release.
+See the [accepted Arm64 boot](../100-sandbox-hosts-and-deployment/progress.md#feature-06-ordinary-arm64-activation-on-apple-m5).
 
 ### Verify the native libkrun processor limit
 

@@ -1,10 +1,21 @@
 # import_1637 progress
 
-12 December 2026 · 26 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+12 December 2026 · 29 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
 Use `fix-stop-dropped-future` on branch `fix/sandbox-guest-followup` for the next guest and image issues.
 Integrate through pull request 2121.
 The tables use original issue titles from GitHub.
+
+## Current owner
+
+Tower checks owns these records. Finish the release installation fixes before resuming the inherited guest and image queue.
+The remaining sections keep the original test evidence.
+
+| Issue | Severity | State | Source title |
+| --- | --- | --- |
+| [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Release installation repair in progress | Staged AMD64 operator crashes in host name resolution on Arch Linux |
+| [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Release archive validation in progress | Sandbox installer rejects the packaged archive root directory |
+| [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Storage repair and memory proof open | Bound memory use in BlobDelta file operations |
 
 ## Current work
 
@@ -177,8 +188,8 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#1016](https://github.com/ewe-studios/ewe_platform/issues/1016) | low | Fix verified | foundation_sandbox: the build cache eviction uses wall time |
 | [#1015](https://github.com/ewe-studios/ewe_platform/issues/1015) | low | Fix verified | foundation_sandbox: dropping a BuildStream cancels only between steps |
 | [#1014](https://github.com/ewe-studios/ewe_platform/issues/1014) | low | Format verified and documented | foundation_sandbox: the build errors carry the line only as an attachment |
-| [#1616](https://github.com/ewe-studios/ewe_platform/issues/1616) | medium | Feature removed | Nested host image selects x86-64 artifacts on ARM64 |
-| [#1667](https://github.com/ewe-studios/ewe_platform/issues/1667) | medium | Feature removed | Nested sandbox acceptance times out starting the parent container |
+| [#1616](https://github.com/ewe-studios/ewe_platform/issues/1616) | medium | [Closed as retired](https://github.com/ewe-studios/ewe_platform/issues/1616#issuecomment-7663540591) | Nested host image selects x86-64 artifacts on ARM64 |
+| [#1667](https://github.com/ewe-studios/ewe_platform/issues/1667) | medium | [Closed as retired](https://github.com/ewe-studios/ewe_platform/issues/1667#issuecomment-7663541226) | Nested sandbox acceptance times out starting the parent container |
 
 ### Guest control and execution
 
