@@ -250,10 +250,16 @@ impl WorkerHost {
                 return worker::Response::error("this host has no instance index", 404)
                     .map_err(|error| worker::Error::RustError(format!("the reply: {error}")));
             };
-            let object_name = registry
-                .object_key_for_name(&name)
-                .await
-                .map_err(|error| worker::Error::RustError(error.to_string()))?;
+            let scope = req.headers().get("x-ewe-instance-scope")?;
+            let object_name = match registry.object_key_for_reset(&name, scope.as_deref()).await {
+                Ok(key) => key,
+                Err(error)
+                    if matches!(error.current_context(), AgentRpcError::InstanceNotFound(_)) =>
+                {
+                    return worker::Response::error("no unique instance for reset", 404);
+                }
+                Err(error) => return Err(worker::Error::RustError(error.to_string())),
+            };
             InstanceStub::new(&self.env, &object_name, "reset")
                 .map_err(|error| worker::Error::RustError(error.to_string()))?
                 .reset()
