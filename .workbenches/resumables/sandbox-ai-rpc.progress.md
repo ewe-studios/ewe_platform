@@ -2,7 +2,7 @@
 
 14 December 2026 · master `c090346bc` · Merged changes [#2240](https://github.com/ewe-studios/ewe_platform/pull/2240)
 
-The initial review covers 149 open issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2139. The guest, package, storage, and lockfile checks add #2141, #2144 through #2146, #2154, #2155, and #2167. The Windows generator audit adds #524. The Docker build audit adds #2168. Follow-up checks add #2174, #2175, #2183, and #2193 through #2204. New checks add #2218, #2226, and #2228. Include #2234, #2006, #2260, #2262, #2264, and #2197. This queue has 193 issues. GitHub lists 77 open and 116 closed.
+The initial review covers 149 open issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2139. The guest, package, storage, and lockfile checks add #2141, #2144 through #2146, #2154, #2155, and #2167. The Windows generator audit adds #524. The Docker build audit adds #2168. Follow-up checks add #2174, #2175, #2183, and #2193 through #2204. New checks add #2218, #2226, and #2228. Include #2234, #2006, #2260, #2262, #2264, #2197, and #1005. This queue has 193 issues. GitHub lists 75 open and 118 closed.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
 
@@ -228,8 +228,8 @@ Open issues remain eligible for their assigned worker. The work state records ap
 
 | Worker | Mac directory | Active branch | Total | Open | Closed |
 | --- | --- | --- | --- | --- | --- |
-| [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/931-typed-model-secret-ref` | 90 | 27 | 63 |
-| [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `closure-integration` | `fix/2006-nested-firecracker-lockfile` | 68 | 41 | 27 |
+| [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/931-typed-model-secret-ref` | 90 | 26 | 64 |
+| [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `closure-integration` | `fix/2006-nested-firecracker-lockfile` | 68 | 40 | 28 |
 | [tower_checks](../sandbox-agent-closure/workers/import_1637/progress.md) | `foundation-diskimage` | `feature/sandbox-diskimage-integration` | 35 | 9 | 26 |
 
 ### Next actions by worker
@@ -283,7 +283,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#682](https://github.com/ewe-studios/ewe_platform/issues/682) | low | Closed | GitHub closed this issue. See the report for its disposition. | foundation_agent_rpc no longer records a client's last-seen time |
 | [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | medium | Closed | Closed on master | foundation_auth hides the key-list parser that a Worker needs for AGENT_RPC_SECRET_PUBLIC_KEYS |
 | [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | medium | Closed | GitHub closed this issue. See the report for its disposition. | foundation_agent_rpc: the thin orchestrator keeps instances per isolate |
-| [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | low | Open | Migration verified in #2177 on fresh, composite, and scoped databases. Existing object addresses remain. | foundation_agent_rpc: the D1 object_key index needs a migration note |
+| [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | low | Closed | Verified on unmodified master `c090346bc`. The Worker persistence check passed with Wrangler 4.170.0. Composite and scoped index addresses stayed unchanged, a fresh database started at version one, and a second Worker kept the client while rejecting revoked credentials. [Evidence](https://github.com/ewe-studios/ewe_platform/issues/1005#issuecomment-7682473421). | foundation_agent_rpc: the D1 object_key index needs a migration note |
 | [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004) | low | Closed | Completed on master #2172. Combined registry migration and scoped reset pass in local Miniflare. | foundation_agent_rpc: the test reset hook needs one owner |
 
 ### Model catalog and inference
@@ -413,7 +413,7 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 
 | Issue | Severity | GitHub | Work state | Source title |
 | --- | --- | --- | --- | --- |
-| [#2226](https://github.com/ewe-studios/ewe_platform/issues/2226) | high | Open | Assigned to `host_specs`. Gate the binding provider tests with the same `multi` or WebAssembly condition as the API. The `android` audit Clippy profile and three Worker REST tests pass locally. All three binding tests pass with `multi`. The `foundation_ai_agentrpc` WebAssembly Worker check passes. | Gate Worker AI binding tests behind provider feature support |
+| [#2226](https://github.com/ewe-studios/ewe_platform/issues/2226) | high | Closed | On unchanged master `c090346bc`, full Android all-targets Clippy passes with `no-default-features --features android,testing`. All three Worker REST tests pass without `multi`, and all three binding tests pass with `multi`. CI allows the existing warning debt under #441, including the `Instant::now` test timer. | Gate Worker AI binding tests behind provider feature support |
 | [#2006](https://github.com/ewe-studios/ewe_platform/issues/2006) | high | Open | `host_specs` adds the missing image packages and local `ext4-view` patch to the linked Firecracker workspace. Targeted locked metadata, source-tree resolution, and full CI lockfile checks pass. Keep open until this fix reaches master. | Plan job fails on the nested sandbox_firecracker_host lockfile |
 | [#2120](https://github.com/ewe-studios/ewe_platform/issues/2120) | high | Closed | Completed after the package smoke included Cloudflare administration. Current staged release gates remain separate. | Include Cloudflare administration in the sandbox package smoke check |
 | [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Closed | Completed after the release gate accepts the canonical guest asset. | Accept the canonical sandbox guest asset in the signed release gate |
