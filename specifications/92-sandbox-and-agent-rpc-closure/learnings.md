@@ -1726,3 +1726,11 @@ Cloud Key Management Service (KMS) requires the same AAD for encryption and decr
 A direct decrypt check distinguishes the emulator's successful response from the application's envelope rejection.
 The same test uses the right key with changed authenticated data and the wrong key with the original data.
 Both calls return a successful response from localgcp 0.6.0.
+
+### Unary call cancellation
+
+A deadline and a caller cancellation can wake the same request.
+Poll caller cancellation before opening a transport.
+A deadline detected inside the request still returns its deadline error.
+
+[#1564](https://github.com/ewe-studios/ewe_platform/issues/1564)

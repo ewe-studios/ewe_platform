@@ -722,3 +722,41 @@ fn client_config_debug() {
     assert!(debug_str.contains("ClientOptions"));
     assert!(debug_str.contains("timeout"));
 }
+
+/// A caller can stop either unary method before it sends or while it waits for headers.
+#[valtron_test(timeout = 5_000)]
+async fn caller_cancellation_stops_unary_get_and_post() {
+    for expected_method in [SimpleMethod::GET, SimpleMethod::POST] {
+        let transport = Arc::new(QueuedTransport::new());
+        let codecs = ProcedureCodecs::<Vec<u8>, Vec<u8>>::only(IdentityCodec);
+        let mut options = ClientOptions::new();
+        if expected_method == SimpleMethod::GET {
+            options = options
+                .with_http_get()
+                .with_idempotency(IdempotencyLevel::NoSideEffects);
+        }
+        let client = Client::new(transport.clone(), "http://localhost:8080", codecs, options)
+            .expect("build client");
+
+        let canceled = RpcCtx::background();
+        canceled.cancel_signal().cancel();
+        let error = client
+            .unary(canceled, Request::new(b"ping".to_vec()))
+            .await
+            .expect_err("the caller already canceled");
+        assert_eq!(error.current_context().code(), Code::Canceled);
+        assert!(transport.methods().is_empty());
+
+        let peer = transport.prepare();
+        let ctx = RpcCtx::background();
+        let mut call = Box::pin(client.unary(ctx.clone(), Request::new(b"ping".to_vec())));
+        assert!(futures::poll!(&mut call).is_pending());
+        assert_eq!(transport.methods(), [expected_method]);
+        ctx.cancel_signal().cancel();
+        let error = call
+            .await
+            .expect_err("the caller stopped waiting for headers");
+        assert_eq!(error.current_context().code(), Code::Canceled);
+        assert!(peer.head_tx.is_closed());
+    }
+}
