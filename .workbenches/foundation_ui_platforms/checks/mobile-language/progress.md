@@ -30,11 +30,11 @@ All four Android property tests pass on the Java Virtual Machine (JVM).
 Both suites check that a replacement with the same command name keeps its identity.
 Both check left-to-right and right-to-left direction and an unspecified direction.
 
-## Apple server check
+## Apple simulator checks
 
-A private simulator app uses the current Rust core and Swift renderer.
-The server sends language and direction with vocabulary 14.
-The test reads the named command through the simulator accessibility tree.
+The server and local apps use the current Rust core and Swift renderer.
+Both modes send language and direction with vocabulary 14.
+The simulator accessibility tree gives the same command positions in both modes.
 
 | Language | Command | Left edge in points |
 | --- | --- | ---: |
@@ -44,7 +44,9 @@ The test reads the named command through the simulator accessibility tree.
 | French again | Fichier | 51.67 |
 
 The private name stays File. One tap opens the translated menu once.
-See `ios-server-steps2.log` and `ios-server-activated.png`.
+See `ios-server-steps2.log`, `ios-local-steps.log` and both activation captures.
+The local check uses the on-device Rust library and a separate simulator app identifier.
+After the test, the preview again shows the French menu and the refreshed file list.
 
 The simulator accepts key events with Full Keyboard Access enabled.
 The check cannot confirm that Tab selects the command or Space opens its menu.
