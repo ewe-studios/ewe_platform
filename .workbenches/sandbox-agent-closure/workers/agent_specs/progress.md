@@ -44,8 +44,8 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#905](https://github.com/ewe-studios/ewe_platform/issues/905) | The native enrollment code calls the seeded certificate request generator. The same-seed regression compares both request and key bytes. It passed on Apple Silicon. | Review the issue for closure. |
 | [#906](https://github.com/ewe-studios/ewe_platform/issues/906) | The native bearer test enrolls and calls health without a client certificate. The signing rotation test rejects a bearer from an untrusted issuer. Both tests passed on Apple Silicon. | Review the issue for closure. |
 | [#907](https://github.com/ewe-studios/ewe_platform/issues/907) | The new test verifies the reported failed state after a model load error. All three catalog tests passed on Apple Silicon. | Verify the remote coverage commit before closure. |
-| [#1517](https://github.com/ewe-studios/ewe_platform/issues/1517) | The hosted Linux runner passed the unary JSON test at `9aee08fbe`. The fixture runs the local Worker path and checks status 200 before parsing. | Send this issue and the receipt to the coordinator for closure review. |
-| [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | The same runner passed the Create and Exec JSON stream test. The log shows neither test-specific skip. | Send this issue and the receipt to the coordinator for closure review. |
+| [#1517](https://github.com/ewe-studios/ewe_platform/issues/1517) | The hosted Linux runner passed the unary JSON test at `9aee08fbe`. The fixture runs the local Worker path and checks status 200 before parsing. | Closed after confirming the archived test result and the unchanged test on master. |
+| [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | The same runner passed the Create and Exec JSON stream test. The log shows neither test-specific skip. | Closed after confirming the archived test result and the unchanged test on master. |
 
 The default native test batch passed nine checks.
 It ran the native configuration, access secret, and model catalog test targets.
@@ -65,8 +65,8 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | The exact master Worker at `11ac769c1` keeps its D1 client registration and credential revocation after a Miniflare restart. Master already documents the thin and durable modes. | Closed after master verification. |
 | [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004) | The test reset endpoint still looks up an instance by name. | Add the caller scope to the test reset request and verify two owners with the same name. |
 | [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | The candidate migrates the composite and scoped layouts in one D1 batch. The restart test verifies owner records, old object addresses and scoped recreation. | Integrate the versioned index change. |
-| [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | The deployed Worker called the real Workers AI binding over both client protocols. The receipt records the Worker version, module digest, terminal events, and cleanup. | Review the issue for closure. |
-| [#1271](https://github.com/ewe-studios/ewe_platform/issues/1271) | The Linux container ran the pinned local language model. A later Cloudflare deployment returned 19 model text events and one completion. | Review the issue for closure. |
+| [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | The deployed Worker used the real Workers AI binding over both client protocols. The receipt records the Worker version, module digest, terminal events, and cleanup. | Closed on master and hosted evidence. |
+| [#1271](https://github.com/ewe-studios/ewe_platform/issues/1271) | The Linux container ran the pinned local language model. A later Cloudflare deployment returned 19 model text events and one completion. | Closed on master and hosted evidence. |
 
 [Workers AI and container receipts](../../../../specifications/83-agent-rpc-serving-system/progress.md#feature-06-acceptance-receipts).
 [Hosted Linux model guest check](https://github.com/ewe-studios/ewe_platform/actions/runs/47992915759/job/147229210854).
@@ -75,17 +75,17 @@ It ran the native configuration, access secret, and model catalog test targets.
 
 | Scope | Evidence | Next action |
 | --- | --- | --- |
-| [#1684](https://github.com/ewe-studios/ewe_platform/issues/1684) | On Apple Silicon, two reconnect tests passed ten runs with default threads and one serial run. All 108 event-source tests passed together. | Review closure with the bounded fixture commit, the prior Linux receipt, and the new macOS runs. |
+| [#1684](https://github.com/ewe-studios/ewe_platform/issues/1684) | On Apple Silicon, two reconnect tests passed ten runs with default threads and one serial run. All 108 event-source tests passed together. | Closed with the bounded fixture commit, the prior Linux receipt, and the macOS runs. |
 | [#1671](https://github.com/ewe-studios/ewe_platform/issues/1671), [#1906](https://github.com/ewe-studios/ewe_platform/issues/1906) | Strict lint passed in the minimal profile. It rejected a 23,144-byte future in the personal Worker proof in the default profile. The default profile passed after boxing that future. | Strict GGUF lint also passes on Apple Silicon with the pinned llama.cpp sources. Check the Linux audit receipt before closure. |
 | [#1643](https://github.com/ewe-studios/ewe_platform/issues/1643) | The original operator returned status 2 for top-level help. The new operator accepts both help flags. All five native configuration tests passed on Apple Silicon. | Verify the remote fix and review the issue for closure. |
 | [#2155](https://github.com/ewe-studios/ewe_platform/issues/2155) | medium | Draft standalone locks pass | Refresh the AgentRPC WebAssembly integration lockfile |
 | [#1652](https://github.com/ewe-studios/ewe_platform/issues/1652) | The dependency graph now excludes the Quick Response (QR) code crate from the deployment profile. The native host graph still includes it. Both Apple Silicon build profiles passed. | Verify the remote dependency change. |
-| [#1007](https://github.com/ewe-studios/ewe_platform/issues/1007) | The standalone Worker build reported three dependency warnings. The same strict Wasm Clippy command now finishes without warnings. | Verify the remote dependency fixes. |
+| [#1007](https://github.com/ewe-studios/ewe_platform/issues/1007) | The standalone WebAssembly consumer compiles both dependencies without the reported warnings. Its locked offline all-target Clippy check passes. | Closed on master evidence. |
 | [#1843](https://github.com/ewe-studios/ewe_platform/issues/1843) | Standalone strict WebAssembly (Wasm) Clippy reproduced two thread-local initializer errors. It passed after both initializers became constant. | Verify the remote example fix. |
 | [#626](https://github.com/ewe-studios/ewe_platform/issues/626) | `cargo build --locked -p gemm-f16` compiled the vendored kernels on Apple Silicon. | Review the original assembly error for closure. |
-| [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | The existing plan test maps a structured model reference to a Cloudflare Secrets Store binding. It passed on Apple Silicon. The Worker resolves the binding through its Secrets Store API. | Confirm a deployed secret binding if the closure requires a live model turn. |
+| [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | The existing plan test maps a structured model reference to a Cloudflare Secrets Store binding. It passed on Apple Silicon. The Worker resolves the binding through its Secrets Store API. | The model field on master still uses a string. The requested typed contract needs a plan and approval. |
 | [#1656](https://github.com/ewe-studios/ewe_platform/issues/1656) | The focused installer build reports no warnings after the last file probe becomes Linux Firecracker only. Three retry tests passed on Apple Silicon. | Check the Linux Firecracker compilation before closure. |
-| [#1635](https://github.com/ewe-studios/ewe_platform/issues/1635), [#1584](https://github.com/ewe-studios/ewe_platform/issues/1584) | The remote-only native host build passed on Apple Silicon without warnings. | Review the issues for closure. |
+| [#1635](https://github.com/ewe-studios/ewe_platform/issues/1635), [#1584](https://github.com/ewe-studios/ewe_platform/issues/1584) | The remote-only native package passes strict Clippy without warnings on Apple Silicon. | Both issues are closed. |
 
 ### December 12. Key and service records
 
@@ -98,7 +98,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#1582](https://github.com/ewe-studios/ewe_platform/issues/1582) | Live creation uses the `cryptoKeys` collection. Spec 92 records two new versions, successful encryption and decryption, and independent cleanup readback. | Review the issue for closure. |
 | [#1499](https://github.com/ewe-studios/ewe_platform/issues/1499), [#1592](https://github.com/ewe-studios/ewe_platform/issues/1592) | A Git checkout with automatic line ending conversion preserves all ten vendored protocol digests. The Git attribute disables text conversion for those files. | The manifest test also passes on Apple Silicon. Find a Windows hosted receipt before closure. |
 | [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | The router extracts paths from absolute URLs. The existing test checks HTTP and HTTPS URLs, query strings, and root paths. | All four extraction tests passed on Apple Silicon. Review closure. |
-| [#1180](https://github.com/ewe-studios/ewe_platform/issues/1180) | Commit `1e2548a80` records the process shutdown exception in the time-source guard. | The guard passed with 17 allowlisted reads and zero violations. Review closure. |
+| [#1180](https://github.com/ewe-studios/ewe_platform/issues/1180) | Commit `1e2548a80` records the process shutdown exception in the time-source guard. | The clean master snapshot has 17 allowlisted reads and zero violations. Closed. [#2174](https://github.com/ewe-studios/ewe_platform/issues/2174) tracks the separate scan of prepared upstream Firecracker sources. |
 
 ### December 12. Key service gaps
 
@@ -132,7 +132,7 @@ It ran the native configuration, access secret, and model catalog test targets.
 | [#1266](https://github.com/ewe-studios/ewe_platform/issues/1266) | The local Wrangler stub reproduced the persistent target with a supplied demo name. The patched task passes named, default, and failed-deploy cases. Each named call targets the separate Worker, container, and agent address. | Review closure after integration. |
 | [#924](https://github.com/ewe-studios/ewe_platform/issues/924), [#913](https://github.com/ewe-studios/ewe_platform/issues/913) | The Docker and Cloudflare driver identities map to their provider identities. Spec 77 names the generated deployment crate. | Review closure. |
 | [#1628](https://github.com/ewe-studios/ewe_platform/issues/1628) | The independent examples use the `dev` feature-check profile. Workspace members still receive the workspace profile. | Check a Linux recipe receipt. |
-| [#1632](https://github.com/ewe-studios/ewe_platform/issues/1632) | This report lists the same three warnings as issue 1007. The standalone strict WebAssembly Clippy check passes after the two dependency changes. | Review both issues with the same proof. |
+| [#1632](https://github.com/ewe-studios/ewe_platform/issues/1632) | This report lists the same three warnings as issue 1007. The standalone strict WebAssembly Clippy check passes after the two dependency changes. | Closed both issues after the standalone locked offline check passed. |
 | [#1802](https://github.com/ewe-studios/ewe_platform/issues/1802) | The pinned Cloudflare generator checked the public import file during a fresh Apple Silicon deployment build. No regeneration warning or generated-file change occurred. | Confirm the independent Linux check before closure. |
 | [#1695](https://github.com/ewe-studios/ewe_platform/issues/1695), [#1702](https://github.com/ewe-studios/ewe_platform/issues/1702) | The local deployment crate build checks regenerated bytes without rewriting the typed individual Domain Name System (DNS) patch. The offline batch request first sent empty items. After regeneration, it preserved identifiers, address fields, and structured data. All 23 macOS address reporter tests passed. | Verify the topic on the consolidated branch. Confirm the independent Linux check for the individual patch. |
 
@@ -208,9 +208,9 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
 | [#907](https://github.com/ewe-studios/ewe_platform/issues/907) | low | Closed on master | foundation_agent_rpc: LocalCatalog and BackgroundLoader have no test |
-| [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | medium | Existing proof | agent-rpc: the remote catalog cannot serve Workers AI through the Worker AI binding |
-| [#1271](https://github.com/ewe-studios/ewe_platform/issues/1271) | medium | Existing proof | cf-sandbox-demo: the third model path is a deterministic echo, not a model |
-| [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | medium | Existing proof | ApiModelConfig.api_key_secret is a String and cannot name a Secrets Store binding |
+| [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | medium | Closed on master and hosted evidence | agent-rpc: the remote catalog cannot serve Workers AI through the Worker AI binding |
+| [#1271](https://github.com/ewe-studios/ewe_platform/issues/1271) | medium | Closed on master and hosted evidence | cf-sandbox-demo: the third model path is a deterministic echo, not a model |
+| [#931](https://github.com/ewe-studios/ewe_platform/issues/931) | medium | Typed model field still needs a plan | ApiModelConfig.api_key_secret is a String and cannot name a Secrets Store binding |
 | [#677](https://github.com/ewe-studios/ewe_platform/issues/677) | medium | Gap confirmed | foundation_ai: provider backends still mint IDs from the global scru128 generator |
 | [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | low | Gap confirmed | foundation_ai: BashTool timeout stops waiting but never kills the child process |
 | [#470](https://github.com/ewe-studios/ewe_platform/issues/470) | low | Gap confirmed | foundation_ai keeps two #[deprecated] builder shims |
@@ -223,22 +223,22 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | --- | --- | --- | --- |
 | [#2100](https://github.com/ewe-studios/ewe_platform/issues/2100) | medium | Closed on master | Case-duplicate spec 83 learnings files break checkouts on macOS |
 | [#1906](https://github.com/ewe-studios/ewe_platform/issues/1906) | medium | Topic verified | Restore the strict AgentRPC package check |
-| [#1843](https://github.com/ewe-studios/ewe_platform/issues/1843) | low | Topic verified | Make cf-agent-loop pass standalone strict Wasm Clippy |
-| [#1684](https://github.com/ewe-studios/ewe_platform/issues/1684) | low | Existing proof | macOS native SSE reconnect fixture can stall with default test threads |
+| [#1843](https://github.com/ewe-studios/ewe_platform/issues/1843) | low | Closed on master | Make cf-agent-loop pass standalone strict Wasm Clippy |
+| [#1684](https://github.com/ewe-studios/ewe_platform/issues/1684) | low | Closed on master evidence | macOS native SSE reconnect fixture can stall with default test threads |
 | [#1671](https://github.com/ewe-studios/ewe_platform/issues/1671) | medium | Topic verified | Agent RPC strict lint fails for default and minimal features |
-| [#1652](https://github.com/ewe-studios/ewe_platform/issues/1652) | low | Topic verified | Gate the agent RPC QR code dependency with its host feature |
-| [#1643](https://github.com/ewe-studios/ewe_platform/issues/1643) | low | Topic verified | ai_agentrpc exits with an error for top-level help |
-| [#1635](https://github.com/ewe-studios/ewe_platform/issues/1635) | low | Existing proof | Agent RPC API-only build warns about disabled local models |
-| [#1584](https://github.com/ewe-studios/ewe_platform/issues/1584) | low | Existing proof | Remote-only native agent build emits local model warnings |
-| [#1180](https://github.com/ewe-studios/ewe_platform/issues/1180) | medium | Existing proof | Time-source guard rejects the documented agent shutdown clock |
-| [#1007](https://github.com/ewe-studios/ewe_platform/issues/1007) | low | Topic verified | foundation_db: pre-existing wasm warnings break a strict consumer |
+| [#1652](https://github.com/ewe-studios/ewe_platform/issues/1652) | low | Closed on master | Gate the agent RPC QR code dependency with its host feature |
+| [#1643](https://github.com/ewe-studios/ewe_platform/issues/1643) | low | Closed on master | ai_agentrpc exits with an error for top-level help |
+| [#1635](https://github.com/ewe-studios/ewe_platform/issues/1635) | low | Closed on master | Agent RPC API-only build warns about disabled local models |
+| [#1584](https://github.com/ewe-studios/ewe_platform/issues/1584) | low | Closed on master | Remote-only native agent build emits local model warnings |
+| [#1180](https://github.com/ewe-studios/ewe_platform/issues/1180) | medium | Closed on clean master evidence | Time-source guard rejects the documented agent shutdown clock |
+| [#1007](https://github.com/ewe-studios/ewe_platform/issues/1007) | low | Closed on master | foundation_db: pre-existing wasm warnings break a strict consumer |
 
 ### Hosted streams and connections
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#1517](https://github.com/ewe-studios/ewe_platform/issues/1517) | high | Existing proof | sandbox-cloudflare: e2e_cf_json_unary fails on master with a non-JSON answer |
-| [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | high | Existing proof | Cloudflare product stream test times out during the sandbox proof |
+| [#1517](https://github.com/ewe-studios/ewe_platform/issues/1517) | high | Closed on hosted master evidence | sandbox-cloudflare: e2e_cf_json_unary fails on master with a non-JSON answer |
+| [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | high | Closed on hosted master evidence | Cloudflare product stream test times out during the sandbox proof |
 | [#866](https://github.com/ewe-studios/ewe_platform/issues/866) | medium | Needs platform proof | HTTP/1.1 streaming path loses a wake: frames wait while the connection stays parked |
 | [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | low | Closed on master | foundation_connectrpc: the router treats request_url.url as a path and answers an empty 404 |
 | [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | medium | Verified on Apple Silicon | Stop pending ConnectRPC unary calls when the caller cancels |
@@ -271,7 +271,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | [#1702](https://github.com/ewe-studios/ewe_platform/issues/1702) | medium | Needs platform proof | Cloudflare generation removes the typed DNS patch |
 | [#1695](https://github.com/ewe-studios/ewe_platform/issues/1695) | medium | Closed on master | Generate a usable Cloudflare DNS batch patch item |
 | [#1656](https://github.com/ewe-studios/ewe_platform/issues/1656) | low | Topic verified | Focused macOS sandbox tests report unused Cloudflare helpers |
-| [#1632](https://github.com/ewe-studios/ewe_platform/issues/1632) | low | Topic verified | Remove WebAssembly warnings surfaced by the sandbox Worker build |
+| [#1632](https://github.com/ewe-studios/ewe_platform/issues/1632) | low | Closed on master | Remove WebAssembly warnings surfaced by the sandbox Worker build |
 | [#1628](https://github.com/ewe-studios/ewe_platform/issues/1628) | medium | Needs platform proof | Standalone Cloudflare examples use a missing Cargo profile |
 | [#1573](https://github.com/ewe-studios/ewe_platform/issues/1573) | medium | Needs platform proof | Gate Cloudflare test helpers by their sandbox consumers |
 | [#961](https://github.com/ewe-studios/ewe_platform/issues/961) | low | Closed on master | ci: the sandbox-cloudflare job may need more than 60 minutes |
@@ -383,3 +383,11 @@ The Access handler verifies the principal. Stage and activation still require a 
 Automatic checkout conversion reproduced the original generated-types assertion.
 The corrected checkout preserves all 155 Cloudflare source and manifest files byte for byte.
 The actual Windows runner check remains open.
+
+### Remote-only native configuration test
+
+The key diagnostic test on master `11ac769c1` fails before it reads the signing key.
+The test omits the catalog. The remote-only profile has no local backend.
+The corrected test supplies an empty remote catalog and checks the original key diagnostic.
+All five native configuration tests and all six bootstrap tests pass on Apple Silicon.
+[#2175](https://github.com/ewe-studios/ewe_platform/issues/2175)

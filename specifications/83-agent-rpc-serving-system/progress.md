@@ -580,3 +580,12 @@ Seven legacy certificate tests and eleven current enrollment and host tests pass
 The operator guide directs new client-key enrollment and access refresh to the current native host.
 
 [#682](https://github.com/ewe-studios/ewe_platform/issues/682) · [#802](https://github.com/ewe-studios/ewe_platform/issues/802)
+
+### Remote-only key diagnostic fixture
+
+The remote-only Apple Silicon package passes strict Clippy with `multi`.
+The native configuration and bootstrap suites pass all eleven tests after the diagnostic fixture correction.
+The standalone WebAssembly Worker passes locked offline all-target Clippy.
+The hosted Linux runner passed the original unary and streaming sandbox checks at `9aee08fbe`.
+
+[#2175](https://github.com/ewe-studios/ewe_platform/issues/2175)
