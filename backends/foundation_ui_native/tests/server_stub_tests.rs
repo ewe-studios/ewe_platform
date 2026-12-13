@@ -430,6 +430,87 @@ async fn held_view_sends_headers_before_releasing_the_body() {
     stub.shutdown().await.expect("stop the fixture server");
 }
 
+#[valtron_test]
+async fn interrupted_response_sends_the_requested_prefix_before_the_error() {
+    use foundation_netio::{
+        http::NativeHttpClient,
+        shared::{
+            client::{HttpClient, SystemDnsResolver},
+            http::{SimpleHeaders, SimpleResponse},
+        },
+    };
+    use foundation_ui_native::infrastructure::testing::StubError;
+    use std::sync::Arc;
+
+    const PATH: &str = "/interrupted";
+    const BODY: &[u8] = b"complete fixture body";
+    const PREFIX: &[u8] = b"comple";
+    let mut stub =
+        ServerStub::start(foundation_core::env::host(), None).expect("start the fixture server");
+    let response = |status| SimpleResponse::new(status, SimpleHeaders::new(), Arc::from(BODY));
+    for length in [0, BODY.len(), BODY.len() + 1] {
+        assert!(matches!(
+            stub.register_interrupted_response(
+                SimpleMethod::GET,
+                PATH,
+                response(Status::OK),
+                length
+            ),
+            Err(StubError::InvalidResponse(_))
+        ));
+    }
+    for (method, status) in [
+        (SimpleMethod::HEAD, Status::OK),
+        (SimpleMethod::CONNECT, Status::OK),
+        (SimpleMethod::GET, Status::Continue),
+        (SimpleMethod::GET, Status::NoContent),
+        (SimpleMethod::GET, Status::ResetContent),
+        (SimpleMethod::GET, Status::NotModified),
+    ] {
+        assert!(matches!(
+            stub.register_interrupted_response(method, PATH, response(status), PREFIX.len()),
+            Err(StubError::InvalidResponse(_))
+        ));
+    }
+    stub.register_interrupted_response(SimpleMethod::GET, PATH, response(Status::OK), PREFIX.len())
+        .expect("register a response with an interrupted body");
+
+    let request = PreparedRequestBuilder::get(&format!("{}{PATH}", stub.endpoint()))
+        .expect("build the fixture request")
+        .build();
+    let (status, headers, mut body) = NativeHttpClient::new(SystemDnsResolver)
+        .full_body_threshold(0)
+        .send_async(request)
+        .await
+        .expect("read the fixture response head")
+        .into_async_parts();
+    assert_eq!(status, Status::OK);
+    assert_eq!(
+        headers[&SimpleHeader::CONTENT_LENGTH],
+        [BODY.len().to_string()]
+    );
+
+    let mut received = Vec::new();
+    let error = loop {
+        match body.next().await {
+            Some(Ok(bytes)) => received.extend(bytes),
+            Some(Err(error)) => break error,
+            None => panic!("the fixture reported a complete body after the interruption"),
+        }
+    };
+    assert_eq!(received, PREFIX);
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "body truncated: expected {} bytes per Content-Length, got {}",
+            BODY.len(),
+            PREFIX.len()
+        )
+    );
+    assert_response(&stub.exchanges()[0], PATH, 200, PREFIX);
+    stub.shutdown().await.expect("stop the fixture server");
+}
+
 async fn request_body(stub: &ServerStub, path: &str) -> (usize, Vec<u8>) {
     let url = format!("{}{path}", stub.endpoint());
     let response = default_http_client()

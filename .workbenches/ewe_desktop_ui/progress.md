@@ -1264,3 +1264,9 @@ The final-order WebAssembly module runs on both macOS loopback addresses. Four f
 All 118 browser checks pass with headless Chrome on macOS. The shared scenarios perform 50 ten-position thumbnail checks.
 All eleven Gallery unit checks and 22 Foundation document and route checks pass. Strict package lint passes for native Rust and WebAssembly.
 The interrupted response test preserves an error when the Server closes a transfer after sending part of the body. [Issue #2209](https://github.com/ewe-studios/ewe_platform/issues/2209).
+
+The Gallery relay test uses the Foundation server stub to send 13 of 32 declared bytes.
+The real Gallery command forwards those 13 bytes. The client reports the missing chunk size before the transfer can succeed.
+The shared stub checks cover invalid prefixes, bodyless responses, a complete response, and a held response. [Issue #2217](https://github.com/ewe-studios/ewe_platform/issues/2217).
+The four server stub tests and 22 Gallery startup and relay checks pass on macOS.
+The native integration lint reports two existing empty-value assertions. [Issue #2219](https://github.com/ewe-studios/ewe_platform/issues/2219).

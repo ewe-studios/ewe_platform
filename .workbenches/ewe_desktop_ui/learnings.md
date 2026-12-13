@@ -994,5 +994,6 @@ The default snapshot returns an entity tag (ETag). A matching conditional GET re
 The routes do not register HEAD. Foundation already has a body-free HEAD path for streamed files.
 Chrome reload uses GET. Track HEAD behavior separately from browser cache validation. [Issue #2215](https://github.com/ewe-studios/ewe_platform/issues/2215) · [Issue #2214](https://github.com/ewe-studios/ewe_platform/issues/2214).
 
-The Foundation server stub can stop a held response after its headers. It does not have a fault that sends a partial body.
-The relay regression uses a direct HTTP handler to send a prefix and close. Record the fixture reuse separately. [Issue #2217](https://github.com/ewe-studios/ewe_platform/issues/2217).
+The Foundation server stub can stop a held response after its headers. Use its interrupted response to send part of the body.
+The stub declares the full length, writes the selected prefix, and closes the connection.
+The Gallery regression receives the exact prefix from the real command. The next read reports a missing chunk size. [Issue #2217](https://github.com/ewe-studios/ewe_platform/issues/2217).

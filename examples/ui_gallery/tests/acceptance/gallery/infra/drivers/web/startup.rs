@@ -384,10 +384,10 @@ fn standalone_two_tabs<const REMOTE: bool>() -> Result<(), DriverError> {
     capture::<REMOTE>(&first, "standalone-two-tabs")
 }
 
-struct GalleryProcess(Child);
+pub(super) struct GalleryProcess(Child);
 
 impl GalleryProcess {
-    fn start(snapshot: Option<&str>) -> Result<(Self, String), DriverError> {
+    pub(super) fn start(snapshot: Option<&str>) -> Result<(Self, String), DriverError> {
         let mut command = Command::new(env!("CARGO_BIN_EXE_gallery"));
         command.args(["--port", "0"]);
         if let Some(snapshot) = snapshot {

@@ -28,7 +28,9 @@ use foundation_core::valtron::{Pipe, PipeReceiver, PipeSender};
 use foundation_http::{
     native::{
         handlers::buffered::BufferedResponse,
-        writer::{render_message, ResponseWriter, WriterConfig as ResponseWriterConfig},
+        writer::{
+            render_message, write_response, ResponseWriter, WriterConfig as ResponseWriterConfig,
+        },
     },
     shared::{
         app::HttpApp,
@@ -409,6 +411,31 @@ impl SelectedRoute {
     }
 }
 
+struct InterruptedRoute {
+    response: Arc<TypedResponse>,
+    head: Vec<u8>,
+}
+
+impl Serve for InterruptedRoute {
+    fn serve(
+        &self,
+        ctx: Ctx,
+        _request: SimpleIncomingRequest,
+        conn: Connection,
+    ) -> ConnectionResult {
+        select(&ctx, Selection::Response(Arc::clone(&self.response)));
+        let writer = ResponseWriter::new(conn, ResponseWriterConfig::default(), ctx);
+        let head = self.head.clone();
+        let response = Arc::clone(&self.response);
+        ConnectionResult::Async(Box::pin(async move {
+            match write_response(writer, head, response.get_body_ref()).await {
+                ServeOutcome::Keep => ServeOutcome::Close(None),
+                outcome => outcome,
+            }
+        }))
+    }
+}
+
 struct ViewRoute<F> {
     respond: Arc<F>,
     release: Option<PipeReceiver<()>>,
@@ -617,6 +644,61 @@ impl ServerStub {
         let handler = SelectedRoute::new(response, hold.then(|| self.initial_release.clone()))
             .map_err(StubError::InvalidResponse)?;
         add_route(&self.router, method, path, handler)
+    }
+
+    /// Declare the full response length, send a prefix, and close the connection.
+    ///
+    /// The response history records the declared length and the sent prefix.
+    ///
+    /// # Errors
+    /// Returns an error for an invalid prefix, a response without a body, an invalid route,
+    /// or a stopped stub.
+    pub fn register_interrupted_response(
+        &self,
+        method: SimpleMethod,
+        path: &str,
+        response: TypedResponse,
+        prefix_length: usize,
+    ) -> Result<(), StubError> {
+        self.ensure_open()?;
+        let (status, mut headers, body) = response.into_parts();
+        let code = status.clone().into_usize();
+        if method == SimpleMethod::HEAD
+            || !(200..600).contains(&code)
+            || matches!(code, 204 | 205 | 304)
+            || (method == SimpleMethod::CONNECT && code < 300)
+        {
+            return Err(StubError::InvalidResponse(
+                "The interrupted response must permit a body.".into(),
+            ));
+        }
+        if prefix_length == 0 || prefix_length >= body.len() {
+            return Err(StubError::InvalidResponse(format!(
+                "The prefix length {prefix_length} must be greater than zero and less than {} bytes.",
+                body.len()
+            )));
+        }
+        headers.remove(&SimpleHeader::TRANSFER_ENCODING);
+        headers.insert(SimpleHeader::CONTENT_LENGTH, vec![body.len().to_string()]);
+        headers.insert(SimpleHeader::CONNECTION, vec!["close".into()]);
+        let head = SimpleOutgoingResponse::builder()
+            .with_status(status.clone())
+            .with_headers(headers.clone())
+            .build()
+            .map_err(|error| error.to_string())
+            .and_then(render_message)
+            .map_err(StubError::InvalidResponse)?;
+        let response = Arc::new(SimpleResponse::new(
+            status,
+            headers,
+            Arc::<[u8]>::from(&body[..prefix_length]),
+        ));
+        add_route(
+            &self.router,
+            method,
+            path,
+            InterruptedRoute { response, head },
+        )
     }
 
     /// Register a responder that selects a typed reply from the real request.
