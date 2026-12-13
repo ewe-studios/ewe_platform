@@ -1,7 +1,7 @@
 # How to run guests with a selected kernel
 
 Use matching preview host and guest programs for a custom kernel and a Sandboxfile `ADD` build.
-Use an AMD64 Linux execution host for the procedures below.
+Use an AMD64 Linux execution host for the guest boot procedures.
 Prepare the required kernel and guest files before you start a sandbox.
 
 ## Start a Firecracker Python guest
@@ -62,6 +62,75 @@ ewe_sandbox run --driver libkrun --kernel ./builds/libkrun/amd64/vmlinux \
 
 Here the libkrun profile output is in a separate directory. The checked kernel reports Linux 6.12.62.
 The agent acceptance check verifies streamed replies and teardown in two guests.
+It waits for the managed control plane to answer `list` before starting either guest.
+A local operator fixture verifies that a delayed or unresponsive control plane cannot trigger an early Create.
+
+## Record a kernel name for a local image
+
+Use a preview operator with the metadata build fix and a `mkfs.ext4` formatter on the host command path.
+Run in a new directory on the host. This build can run on an Apple Silicon Mac without a guest driver.
+
+```sh
+mkdir rootfs
+printf 'sandbox\n' > rootfs/hello.txt
+ewe_sandbox image create --from-dir rootfs --size-mib 16 --tag local-base
+cat > Sandboxfile <<'EOF'
+FROM image:local-base
+KERNEL packet-capture
+EOF
+ewe_sandbox image build --size-mib 16 --tag local-meta .
+ewe_sandbox image list
+```
+
+The build prints `local-meta`. The list shows the new image key and its Sandboxfile source.
+The `builds` directory contains `guest.ext4`, `guest.json`, and `guest.sha256`.
+The manifest names `packet-capture`. Install that kernel before booting an image that uses it.
+
+```sh
+ewe_sandbox image rm local-meta
+ewe_sandbox image rm local-base
+ewe_sandbox image list
+```
+
+The list omits both images. Remove the example directory when you finish with the exported files.
+On an Apple M5, the preview build passes this sequence with no registered driver.
+The check verifies the checksum, file contents, file system, and image cleanup. [Worker check record](../../../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#sandboxfile-metadata-and-error-messages)
+
+## Build a sandbox image from a local Docker image
+
+Use a Linux execution host with a ready Firecracker driver and a matching installed guest and kernel.
+The image must already exist in the host Docker store.
+Use a new working directory as the build context.
+
+```sh
+cat > Sandboxfile <<'EOF'
+FROM docker:local-demo:base
+EOF
+ewe_sandbox image build --no-cache --tag local-docker-image .
+ewe_sandbox image list
+```
+
+Replace `local-demo:base` with your Docker image name and tag.
+The build prints `local-docker-image` and writes the portable guest disk, manifest, and checksum to `builds`.
+Run from the context directory so the output stays inside the build workspace.
+Dark Tower verifies the workflow with its staged AMD64 operator, Firecracker 1.18.0, and a local 251,666,944-byte Docker export.
+The cold build takes 143.14 seconds. The read-only ext4 check passes. [Native replay](https://github.com/ewe-studios/ewe_platform/issues/1685)
+
+Remove the sandbox image when you finish. The original Docker image remains in Docker.
+
+```sh
+ewe_sandbox image rm local-docker-image
+```
+
+Remove the three portable files in `builds` when you no longer need the export.
+
+## Cancel a build from Rust
+
+Use a preview build with `BuildStream` cancellation support.
+On the execution host, drop the stream from `ImageBuilder::build_with_progress` to cancel your build.
+The builder stops active guest work and removes the current work disk.
+The image cache keeps snapshots from completed steps.
+The [blocked command test](../../tests/sandboxfile/sim.rs) verifies cleanup on Linux Arm64 and Apple Silicon.
 
 ## Start a named sandbox on a remote host
 
@@ -86,3 +155,15 @@ The client streams the files. The execution host verifies and stores them before
 That transfer is pending.
 
 See the [release and build acceptance record](README.md#release-and-builds) for the scope of each proof.
+
+## Published package check
+
+The Linux AMD64 v0.0.9 package verifies against its published and internal checksums.
+On Dark Tower, the installed operator creates an Alpine base with `image create`.
+`image build` adds the marker and commits the output image.
+The test uses the host's local developer policy and passes `--unjailed` to build and run.
+The guest prints the marker text and stops. The test removes both image tags.
+[Released ADD issue](https://github.com/ewe-studios/ewe_platform/issues/1666)
+
+The linked preview uses a private writable disk lease for the default jail.
+See [how to import on a linked Firecracker host](how-to-import-a-sandbox-image.md#import-on-a-linked-firecracker-host).

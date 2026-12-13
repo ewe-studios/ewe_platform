@@ -104,6 +104,7 @@ impl Harness {
             krun_runner_path: None,
             libkrun_path: None,
             libkrun_probe_timeout: HostConfig::default().libkrun_probe_timeout,
+            terminate_grace: foundation_sandbox::shared::host::HostConfig::default().terminate_grace,
             mkfs_ext4_path: mkfs_path.or_else(|| Some(directory.path().join("missing-mkfs"))),
             driver_order: vec![DriverId::Firecracker],
             artifact_limits: ArtifactLimits::default(),
@@ -179,6 +180,22 @@ impl Harness {
 }
 
 // ── configuration to manifest (invariant I7, section 6.3) ──────────────────
+
+#[test]
+fn unsupported_alpine_names_the_accepted_versions() {
+    let harness = Harness::new(163);
+    let error = crate::pool::block_on(harness.importer.import(
+        ImageSource::Alpine("3.20".to_string()),
+        ImportOptions::default(),
+    ))
+    .expect_err("the unsupported Alpine version is rejected");
+    let SandboxError::InvalidSpec { field, reason } = error.current_context() else {
+        panic!("the error names an invalid field: {error}");
+    };
+    assert_eq!(field, "version");
+    assert!(reason.contains("Use 3.22.8 or 3.22."), "{reason}");
+    assert_eq!(harness.driver.launch_calls(), 0);
+}
 
 #[test]
 fn config_to_manifest() {
@@ -340,6 +357,45 @@ fn import_sim_ok() {
         "the temporary container is removed"
     );
     assert_eq!(harness.driver.launch_calls(), 1, "one fill sandbox");
+}
+
+#[test]
+fn cancelled_import_never_publishes_the_work_image() {
+    let _serial = crate::control::support::serial();
+    let harness = Harness::new(320);
+    harness.docker.add_image(IMAGE);
+    harness.docker.set_export(ExportBody::Bytes(vec![0_u8; 1024]));
+    crate::pool::block_on(async {
+        let mut stream = harness.importer.import_with_progress(
+            ImageSource::Docker(IMAGE.to_owned()),
+            Harness::options(),
+        );
+        stream.cancel();
+        loop {
+            match stream.next().await.expect("the import reports cleanup") {
+                ImportEvent::Done(result) => {
+                    let error = result.expect_err("cancelled import must fail");
+                    assert!(matches!(
+                        error.current_context(),
+                        SandboxError::Io { message, .. } if message == "the import was cancelled"
+                    ));
+                    break;
+                }
+                ImportEvent::Progress(_) => {}
+            }
+        }
+        assert!(harness.store.list().await.expect("store list").is_empty());
+    });
+    assert_eq!(
+        harness.docker.count(|call| matches!(call, Call::Remove(_, true))),
+        1
+    );
+    assert!(
+        std::fs::read_dir(harness.directory.path().join("cache/images/work"))
+            .expect("work directory")
+            .next()
+            .is_none()
+    );
 }
 
 #[test]

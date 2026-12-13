@@ -242,7 +242,7 @@ impl Page<'_> {
                 });
             }
             let deadline = now
-                .checked_add(interval.min(timeout - elapsed))
+                .checked_add(interval.min(timeout.saturating_sub(elapsed)))
                 .ok_or_else(|| std::io::Error::other("Invalid browser observation interval"))?;
             timer.sleep_until(self.ctx.clone(), deadline).await;
         }

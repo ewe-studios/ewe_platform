@@ -1,0 +1,143 @@
+---
+workbench: foundation_ui_platforms
+created: 2026-12-13
+status: active
+stack: [rust, swift, kotlin, javascript]
+---
+
+# Foundation user interfaces across platforms
+
+[Foundation runtime catalog](runtime-catalog.md) · Find the package that owns each operation and the checks for each delivery path.
+
+## Component and Base catalog
+
+[Full component list with named parts](catalog.md) · [Source map](source-map.md) · [Web component review](web-components.md) · [Verification status](handoff.md)
+
+Open a story number for its rules, source lines and validation steps. The columns list the exact Kit module names.
+One module can supply several controls. For example, `button` supplies Button, ButtonGroup, DropdownButton, Toggle and ToggleGroup.
+
+| Story | Components | Base layer |
+| --- | --- | --- |
+| [01 Read in my language](stories/01-read-in-my-language/catalog.md) | `component_traits`, `element_ext`, `global_state`, `inspector`, `label`, `live_region`, `root`, `sizing`, `styled`, `text`, `theme` | `a11y_disabled`, `actions`, `animation`, `async_util`, `component_traits`, `element_ext`, `event`, `global_state`, `layout_direction`, `macos_accessibility`, `measure`, `motion`, `observe`, `reduce_motion`, `root`, `state_style`, `styled`, `text`, `theme`, `theme_tokens`, `test_support` |
+| [02 Change a setting](stories/02-choose/catalog.md) | `button`, `checkbox`, `combobox`, `command`, `kbd`, `menu`, `native_menu`, `radio`, `searchable_list`, `select`, `setting`, `slider`, `switch`, `toolbar` | `button`, `checkbox`, `combobox`, `radio`, `radio_group`, `select`, `slider`, `switch`, `toggle`, `toggle_group`, `toolbar`, `value_mapping` |
+| [03 Correct a value](stories/03-enter/catalog.md) | `color_picker`, `form`, `input`, `questionnaire`, `rating`, `speech`, `stepper`, `time` | `calendar`, `color_picker`, `date_picker`, `input`, `number_input`, `otp_input`, `questionnaire`, `time_field` |
+| [04 Return to my workspace](stories/04-navigate/catalog.md) | `title_bar`, `window_border`, `accordion`, `breadcrumb`, `collapsible`, `dock`, `grid_layout`, `group_box`, `link`, `resizable`, `separator`, `sidebar`, `status_bar`, `tab` | `accordion`, `collapsible`, `dock`, `grid_layout`, `link`, `nav_stack`, `resizable`, `tabs` |
+| [05 Find a row in a long list](stories/05-inspect/catalog.md) | `index_path`, `virtual_list`, `empty`, `list`, `pagination`, `scroll`, `table`, `tree` | `auto_scroll`, `index_path`, `list_settings`, `overscroll`, `pagination`, `scroll_bounce`, `scrollable_mask`, `scrollbar`, `table`, `tree`, `virtual_list` |
+| [06 Browse visual information](stories/06-understand/catalog.md) | `icon`, `avatar`, `badge`, `carousel`, `chart`, `description_list`, `marker`, `plot`, `tag` | `avatar`, `geometry`, `plot` |
+| [07 Dismiss a dialog](stories/07-interrupt/catalog.md) | `beyond_window`, `window_ext`, `alert`, `dialog`, `hover_card`, `notification`, `popover`, `progress`, `sheet`, `shimmer`, `skeleton`, `spinner`, `tooltip` | `alert_dialog`, `beyond_window`, `dialog`, `focus_trap`, `hover_card`, `popover`, `popup`, `positioner`, `progress`, `sheet`, `toast`, `tooltip` |
+| [08 Recover a message](stories/08-edit/catalog.md) | `touch_selection`, `attachment`, `bubble`, `clipboard`, `diff`, `highlighter`, `history`, `message`, `message_scroller` | `history`, `selectable_text`, `text_boundary`, `text_selection`, `touch_selection`, `undo_history` |
+
+## Purpose
+
+[Give people the same application outcomes on each platform](GOAL.md).
+The owner approves the plan and implementation on 13 December 2026.
+The owner requests a separate worktree and an independent review without tools.
+Approval covers the work. Each result still needs evidence.
+
+## Terms
+
+- User interface (UI) means the controls and content that people use.
+- GPUI is the Rust window and rendering library for desktop applications.
+- Internationalization (i18n) lets applications use different languages and local conventions.
+- A host presents a view and reports actions. A primitive describes one basic operation.
+- A component combines primitives into a control. A named target identifies a control across updates.
+
+## Inputs
+
+Read the local Kit checkout at `/Volumes/MacSSD/GitSources/src.Rust/src.gpui/gpui-kit`.
+Use revision `e4017e99e9bf629be9122f70dd29906b9c702b71`.
+Use the [study](../ewe_desktop_ui/research/gpui-kit.md), [Base](../ewe_desktop_ui/research/gpui-kit-base.md),
+[Components](../ewe_desktop_ui/research/gpui-kit-components.md) and [language study](../ewe_desktop_ui/research/gpui-kit-i18n.md).
+Read each demonstration before assigning an outcome. A demonstration supplies examples. A host test supplies evidence.
+
+## Design
+
+### Component ownership
+
+`foundation_ui` is the cross-platform component library for web, desktop, iOS and Android.
+It builds on the existing Foundation runtimes for rendering, state and named actions.
+`foundation_ui_native` remains a separate package and keeps all its current responsibilities.
+The component refactor leaves its application entry points and delivery paths intact.
+The current `foundation_ui_components` package becomes `foundation_ui` in the target design.
+The [web component review](web-components.md) describes the current code and the proposed boundaries.
+The package name and code layout remain unchanged until migration.
+
+| Target owner | Responsibility |
+| --- | --- |
+| `foundation_ui/shared/ui_base` | Define component states, allowed transitions, validation, named actions and accessibility requirements. |
+| `foundation_ui/web` | Adapt the existing browser components. Preserve form submission, keyboard handling and styling hooks. |
+| `foundation_ui/gpui` | Map controls to desktop elements and manage focus, pointer and keyboard interaction. |
+| `foundation_ui/ios` | Map controls to Apple components and accessibility services. |
+| `foundation_ui/android` | Map controls to Android components and accessibility services. |
+| Application hosting | Keep local and server delivery for the browser, desktop, iOS and Android. Reuse the same views and named actions. |
+
+The [platform inspection plan](runtime-catalog.md#platform-inspection-in-foundation_ui) places each adapter inside its `foundation_ui` platform module.
+The GPUI core absorbs `foundation_gpui`. Keep `foundation_browser`, `foundation_testbed` and `foundation_inspect` independent.
+Extend the [native libraries and tools](runtime-catalog.md#native-libraries-and-tools) for device capabilities.
+
+### Current host paths
+
+The [application guide](../../backends/foundation_ui_native/README.md) covers all four platforms.
+The [shared runtime](../../backends/foundation_ui_runtime/src/view/platform.rs) dispatches the view for each platform.
+Mobile and desktop can reuse its web method. The selected host determines how to present the result.
+
+| Path | Current responsibility |
+| --- | --- |
+| Desktop, iOS and Android | [NativeCore](../../backends/foundation_ui_native/src/core.rs) selects one of these three platforms and delivers frames. |
+| Browser with local actions | The [browser application](../../examples/ui_todo/src/web.rs) uses `foundation_wasm_ui::actions::LocalApp`. |
+| Server delivery | The [Hello server](../../backends/foundation_ui_native/tests/acceptance/hello/app/server.rs) uses `foundation_ui_http` to serve a browser document or a native frame. |
+
+Keep all three paths during the refactor. Use the existing hosts to verify each component.
+
+These paths identify responsibilities. The migration plan must specify which packages compile the adapters.
+Keep browser receivers, desktop window types and mobile framework types outside the shared rules.
+Reuse the existing rendering context, wire format and action registry.
+Keep dependencies one way. The component library must not import the native host that consumes it.
+
+### Rendering and actions
+
+```mermaid
+flowchart TD
+    A[Application state and named actions] --> B[Foundation primitives and components]
+    B --> C[Resolve author messages in one language]
+    C --> D[Verified view or named update]
+    D --> W[Browser controls]
+    D --> I[Apple controls]
+    D --> K[Android controls]
+    D --> G[Desktop GPUI controls]
+    W & I & K & G --> E[Structured action]
+    E --> A
+```
+
+Each host renders the same named state and returns one action for each accepted input.
+
+Keep the committed value in the application. Keep focus, composition and transient gestures on the host.
+Use browser elements, SwiftUI or UIKit, Android Compose or platform controls, and desktop GPUI.
+Prefer the native capability that supplies the required semantics. Document missing behavior and test any substitute.
+Keep Kit types out of shared libraries. Check existing Foundation capabilities before adding a type.
+
+## Order
+
+The [delivery index](source-map.md) assigns every Base and Component module to one primary story.
+Read the story catalog before changing a control. It pairs each rule with source evidence and a validation step.
+The feature files describe the user outcomes. The plans describe implementation. The handoff records actual results.
+
+| Step | User outcome | First evidence |
+| --- | --- | --- |
+| 01 | [Read in my language](stories/01-read-in-my-language/STORY.md) | Change a command while the file name stays intact |
+| 02 | [Change a setting](stories/02-choose/STORY.md) | Activate once and keep a disabled choice unchanged |
+| 03 | [Correct a value](stories/03-enter/STORY.md) | Keep entered values during correction |
+| 04 | [Return to my workspace](stories/04-navigate/STORY.md) | Restore the selected view and focus |
+| 05 | [Find a row in a long list](stories/05-inspect/STORY.md) | Follow a selection across pages |
+| 06 | [Browse visual information](stories/06-understand/STORY.md) | Read an alternative when content fails |
+| 07 | [Dismiss a dialog](stories/07-interrupt/STORY.md) | Return focus after dismissal |
+| 08 | [Recover a message](stories/08-edit/STORY.md) | Recover a draft and retry a failed attachment |
+
+## Verification
+
+Run the [offline source map check](checks/source-map/check.md) to verify the story records and local source coverage.
+Write one Rust specification per outcome. Run every scenario through each host in local and server modes.
+Keep technical setup in the drivers. Use role, accessible name, state, focus and action counts as observations.
+Verify both themes, text direction, scaling and assistive input. Record missing host evidence explicitly.
+Use isolated graphical sessions. Never take control of the owner's pointer.
+See [release conditions](RELEASE.md), [progress](progress.md), [findings](learnings.md) and the [delivery handoff](handoff.md).

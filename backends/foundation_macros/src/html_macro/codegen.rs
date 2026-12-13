@@ -34,10 +34,12 @@
 use proc_macro2::TokenStream;
 use quote::{format_ident, quote};
 
-use super::parser::{core_tag, ActionTarget, ParseError, ParsedAttr, ParsedNode};
 use super::scoped_css::transform_scoped_css;
 use crate::crate_paths::{
     foundation_ui_runtime_path, foundation_ui_traits_path, foundation_wasm_ui_path,
+};
+use foundation_ui_template::{
+    core_tag, mark_authored_text, ActionTarget, ParseError, ParsedAttr, ParsedNode,
 };
 
 /// A compile-time-transformed scoped style block (feature 09, decision 019):
@@ -84,6 +86,7 @@ fn extract_styles_walk(
             attrs: style_attrs,
             children: style_children,
             tag_span: style_span,
+            ..
         } = &child
         {
             let is_scoped_style = tag == "style"
@@ -103,7 +106,9 @@ fn extract_styles_walk(
                 };
                 for piece in style_children {
                     match piece {
-                        ParsedNode::Text(text) => combined.push_str(text),
+                        ParsedNode::Text(text, _) | ParsedNode::AuthoredText(text, _) => {
+                            combined.push_str(text);
+                        }
                         // `{"css"}` slots: a single string literal, taken at
                         // compile time (raw CSS does not tokenize as Rust).
                         ParsedNode::Slot(tokens) => {
@@ -158,14 +163,14 @@ fn extract_styles_walk(
 /// `#id`, else `.first-class`, else None (feature 09 §2 — id wins).
 fn parent_identity(attrs: &[ParsedAttr]) -> Option<String> {
     for attr in attrs {
-        if let ParsedAttr::Static { name, value } = attr {
+        if let ParsedAttr::Static { name, value, .. } = attr {
             if name == "id" {
                 return Some(format!("#{value}"));
             }
         }
     }
     for attr in attrs {
-        if let ParsedAttr::Static { name, value } = attr {
+        if let ParsedAttr::Static { name, value, .. } = attr {
             if name == "class" {
                 let first = value.split_whitespace().next()?;
                 return Some(format!(".{first}"));
@@ -307,8 +312,17 @@ fn build_plan(root: ParsedNode, start: u32, mode: BuildMode) -> (Plan, Numbered)
 }
 
 /// Generate the PURE form: one `Html` expression.
-pub(crate) fn generate_pure(root: ParsedNode, frame_view: bool) -> TokenStream {
+pub(crate) fn generate_pure(mut root: ParsedNode, frame_view: bool) -> TokenStream {
+    mark_authored_text(&mut root);
     pure_from(root, frame_view, &mut 0)
+}
+
+fn authored_text(ui: &TokenStream, source: &str) -> TokenStream {
+    quote! {
+        #ui::Html::message(#ui::__macro::Message::from_key(#ui::__macro::MessageKey::from_source(
+            #ui::__macro::package_namespace!(), #source,
+        )))
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -349,7 +363,8 @@ fn branch_value(
                 ),
                 BuildMode::Pure { frame_view } => match node {
                     ParsedNode::Slot(tokens) => quote!(#ui::IntoHtml::into_html((#tokens))),
-                    ParsedNode::Text(text) => quote!(#ui::Html::text(#text)),
+                    ParsedNode::Text(text, _) => quote!(#ui::Html::text(#text)),
+                    ParsedNode::AuthoredText(source, _) => authored_text(&ui, &source),
                     other => pure_from(other, frame_view, next_id),
                 },
             };
@@ -410,9 +425,8 @@ fn pure_from(mut root: ParsedNode, frame_view: bool, next_id: &mut u32) -> Token
     let style_children = styles.iter().enumerate().map(|(index, style)| {
         let id = (u64::from(plan.next_element) + u64::from(plan.next_runtime) + index as u64)
             .to_string();
-        let attr = frame_view.then(
-            || quote!((#ui::AttrName::from_static("primal-id"), #ui::__macro::Cow::Borrowed(#id)),),
-        );
+        let attr =
+            frame_view.then(|| quote!((#ui::AttrName::from_static("primal-id"), #id.into()),));
         let css = &style.css;
         quote! {
             __html.children.push(#ui::Html {
@@ -420,7 +434,7 @@ fn pure_from(mut root: ParsedNode, frame_view: bool, next_id: &mut u32) -> Token
                 tag: ::core::option::Option::Some(#ui::HtmlTag::from_static("style")),
                 attributes: #ui::__macro::vec![#attr (
                     #ui::AttrName::from_static("data-primal-scoped"),
-                    #ui::__macro::Cow::Borrowed("true"),
+                    "true".into(),
                 )],
                 children: #ui::__macro::vec![#ui::Html::text(#css)],
                 text: ::core::option::Option::None,
@@ -588,11 +602,11 @@ fn gen_html_node(
             let pid_value = match mode {
                 Mode::Pure { .. } => {
                     let s = element_id.to_string();
-                    quote! { #ui::__macro::Cow::Borrowed(#s) }
+                    quote! { #ui::__macro::Cow::<str>::Borrowed(#s) }
                 }
                 Mode::Reactive => {
                     let ridx = node.runtime_index;
-                    quote! { #ui::__macro::Cow::Owned(
+                    quote! { #ui::__macro::Cow::<str>::Owned(
                         #ui::__macro::ToString::to_string(&(__base + #ridx))
                     ) }
                 }
@@ -601,18 +615,28 @@ fn gen_html_node(
             let mut attr_stmts = vec![quote! {
                 __attrs.push((
                     #ui::AttrName::from_static("primal-id"),
-                    #pid_value,
+                    (#pid_value).into(),
                 ));
             }];
 
             for attr in attrs {
                 match attr {
                     ParsedAttr::StateMarker(_) => {}
-                    ParsedAttr::Static { name, value } => {
+                    ParsedAttr::Static {
+                        name,
+                        value,
+                        authored,
+                        ..
+                    } => {
+                        let value = if *authored {
+                            quote!(#ui::HtmlText::template_attribute(#name, #ui::__macro::package_namespace!(), #value))
+                        } else {
+                            quote!(#ui::HtmlText::from(#value))
+                        };
                         attr_stmts.push(quote! {
                             __attrs.push((
                                 #ui::AttrName::from_static(#name),
-                                #ui::__macro::Cow::Borrowed(#value),
+                                #value,
                             ));
                         });
                     }
@@ -627,7 +651,7 @@ fn gen_html_node(
                             if let ::core::option::Option::Some(__v) =
                                 #ui::IntoAttrValue::into_attr_value((#tokens))
                             {
-                                __attrs.push((#ui::AttrName::from_static(#name), __v));
+                                __attrs.push((#ui::AttrName::from_static(#name), __v.into()));
                             }
                         }),
                         // Reactive: the value is set on the wire (effect or
@@ -635,14 +659,15 @@ fn gen_html_node(
                         Mode::Reactive => attr_stmts.push(quote! {
                             __attrs.push((
                                 #ui::AttrName::from_static(#name),
-                                #ui::__macro::Cow::Borrowed(""),
+                                "".into(),
                             ));
                         }),
                     },
                     ParsedAttr::Action { event, target } => {
                         let (name, value) = action_attribute(tag, event, target, ui);
                         attr_stmts.push(quote! {
-                            __attrs.push((#ui::AttrName::from_static(#name), #value));
+                            let __value: #ui::__macro::Cow<'static, str> = #value;
+                            __attrs.push((#ui::AttrName::from_static(#name), __value.into()));
                         });
                     }
                     ParsedAttr::Event { event_name, .. } => {
@@ -652,14 +677,12 @@ fn gen_html_node(
                         attr_stmts.push(quote! {
                             __attrs.push((
                                 #ui::AttrName::from_static(#marker),
-                                #ui::__macro::Cow::Borrowed("true"),
+                                "true".into(),
                             ));
                             if let ::core::option::Option::Some(__id) = #cb {
                                 __attrs.push((
                                     #ui::AttrName::from_static("primal:setter"),
-                                    #ui::__macro::Cow::Owned(
-                                        #ui::__macro::ToString::to_string(&__id)
-                                    ),
+                                    #ui::__macro::ToString::to_string(&__id).into(),
                                 ));
                             }
                         });
@@ -704,7 +727,7 @@ fn gen_html_node(
             quote! {{
                 let mut __attrs: #ui::__macro::Vec<(
                     #ui::AttrName,
-                    #ui::__macro::Cow<'static, str>,
+                    #ui::HtmlText,
                 )> = #ui::__macro::Vec::new();
                 #(#attr_stmts)*
                 #ui::Html {
@@ -722,7 +745,8 @@ fn gen_html_node(
             Mode::Pure { .. } => group_value(values, ui),
             Mode::Reactive => quote!(#ui::Html::new()),
         },
-        ParsedNode::Text(text) => quote! { #ui::Html::text(#text) },
+        ParsedNode::Text(text, _) => quote! { #ui::Html::text(#text) },
+        ParsedNode::AuthoredText(source, _) => authored_text(ui, source),
         ParsedNode::Slot(tokens) => match mode {
             // Pure: text-shaped values wrap in the slot <span> (the morph
             // contract — spec-42 feature 00 §4: BOTH forms render text slots
@@ -730,7 +754,7 @@ fn gen_html_node(
             Mode::Pure { synthetic_base } => {
                 let attr = synthetic_base.map(|base| {
                     let id = (u64::from(base) + u64::from(node.runtime_index)).to_string();
-                    quote!((#ui::AttrName::from_static("primal-id"), #ui::__macro::Cow::Borrowed(#id)))
+                    quote!((#ui::AttrName::from_static("primal-id"), #id.into()))
                 });
                 quote! {{
                     let __v = #ui::IntoHtml::into_html((#tokens));
@@ -834,7 +858,7 @@ fn gen_mount_ops(
         ParsedNode::Element { tag, attrs, .. } => {
             // Class rides CreateElement (op 0's value column).
             let class_value = attrs.iter().find_map(|a| match a {
-                ParsedAttr::Static { name, value } if name == "class" => Some(value.clone()),
+                ParsedAttr::Static { name, value, .. } if name == "class" => Some(value.clone()),
                 _ => None,
             });
             let class = class_value.unwrap_or_default();
@@ -847,7 +871,7 @@ fn gen_mount_ops(
 
             for attr in attrs {
                 match attr {
-                    ParsedAttr::Static { name, value } if name != "class" => {
+                    ParsedAttr::Static { name, value, .. } if name != "class" => {
                         ops.extend(quote! {
                             __rcv.queue(#renderer::ops::set_attribute(__base + #ridx, &#ui::AttrName::from_static(#name), #value));
                         });
@@ -921,7 +945,7 @@ fn gen_mount_ops(
                 });
             }
         }
-        ParsedNode::Text(text) => {
+        ParsedNode::Text(text, _) | ParsedNode::AuthoredText(text, _) => {
             let parent = parent_runtime.expect("text under root element");
             ops.extend(quote! {
                 __rcv.queue(#renderer::ops::create_text_node(__base + #ridx, #text));

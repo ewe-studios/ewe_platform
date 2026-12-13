@@ -57,6 +57,7 @@ pub struct DesktopNode {
     placeholder: Option<String>,
     parent: u32,
     enabled: bool,
+    checked: bool,
     value: Option<String>,
     live: Option<LiveMountT>,
     children: Vec<DesktopNode>,
@@ -450,6 +451,7 @@ fn register_node(
                 placeholder: None,
                 parent: 0,
                 enabled: true,
+                checked: false,
                 value: None,
                 live,
                 children: Vec::new(),
@@ -471,6 +473,7 @@ fn apply(
                 NodeKind::STACK
                     | NodeKind::TEXT
                     | NodeKind::BUTTON
+                    | NodeKind::TOGGLE
                     | NodeKind::TEXT_INPUT
                     | NodeKind::SUBMIT_BUTTON
                     | NodeKind::OVERLAY
@@ -538,6 +541,9 @@ fn apply(
                 (PropId::UTILITY_CLASSES, PropValueT::Text(value)) => node.classes = value.v,
                 (PropId::HIDDEN, PropValueT::Bool(value)) => node.hidden = value.v,
                 (PropId::ENABLED, PropValueT::Bool(value)) => node.enabled = value.v,
+                (PropId::CHECKED, PropValueT::Bool(value)) if node.kind == NodeKind::TOGGLE => {
+                    node.checked = value.v;
+                }
                 (PropId::VALUE, PropValueT::Text(value))
                     if matches!(node.kind, NodeKind::BUTTON | NodeKind::TEXT_INPUT) =>
                 {
@@ -563,11 +569,13 @@ fn apply(
                 (NodeKind::BUTTON | NodeKind::SUBMIT_BUTTON, EventId::TAP) => {
                     node.tap = Some(reference);
                 }
-                (NodeKind::TEXT_INPUT, EventId::CHANGE) => node.change = Some(reference),
+                (NodeKind::TEXT_INPUT | NodeKind::TOGGLE, EventId::CHANGE) => {
+                    node.change = Some(reference);
+                }
                 (NodeKind::TEXT_INPUT, EventId::SUBMIT) => node.submit = Some(reference),
                 _ => {
                     return Err(DesktopError::Unsupported {
-                        operation: "Expected a button tap or text field edit binding",
+                        operation: "Invalid action binding for this desktop control",
                     });
                 }
             }
@@ -734,10 +742,31 @@ impl DesktopNode {
         ))
     }
 
-    /// The registered change action for an enabled text field.
+    /// The registered change action for an enabled text field or switch.
     #[must_use]
     pub fn change_action(&self) -> Option<&str> {
         self.change.as_deref().filter(|_| self.enabled)
+    }
+
+    /// The change action and next value for an enabled switch.
+    #[must_use]
+    pub fn switch_action(&self) -> Option<(&str, EventInput)> {
+        if self.kind != NodeKind::TOGGLE {
+            return None;
+        }
+        let reference = self.change_action()?;
+        let checked = !self.checked;
+        Some((
+            reference,
+            EventInput {
+                node_id: self.id,
+                event_name: "change".to_owned(),
+                value: checked.to_string(),
+                checked,
+                parent_node: self.parent,
+                state: Vec::new(),
+            },
+        ))
     }
 
     /// The registered submit action for an enabled text field.
@@ -762,6 +791,12 @@ impl DesktopNode {
     #[must_use]
     pub fn is_enabled(&self) -> bool {
         self.enabled
+    }
+
+    /// Whether the switch is on.
+    #[must_use]
+    pub fn is_checked(&self) -> bool {
+        self.checked
     }
 
     /// The internal parent identifier.

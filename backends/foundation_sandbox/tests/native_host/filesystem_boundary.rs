@@ -20,6 +20,10 @@ fn storage_adapters_use_the_injected_filesystem() {
         ("host_slave", include_str!("../../src/native/host_slave.rs")),
         ("slave_auth", include_str!("../../src/native/rpc_auth.rs")),
         ("local_tls", include_str!("../../src/native/local_tls.rs")),
+        (
+            "runtime_release",
+            include_str!("../../src/native/install/runtime_release.rs"),
+        ),
         ("record", include_str!("../../src/native/record.rs")),
     ];
     for (name, source) in modules {

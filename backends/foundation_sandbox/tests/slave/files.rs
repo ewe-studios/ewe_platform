@@ -315,6 +315,34 @@ fn symlink_resolves_in_root() {
     );
 }
 
+/// A guest link can find guest data without reading the fixture outside the guest.
+#[test]
+fn symlink_uses_the_guest_copy_of_an_absolute_path() {
+    let (slave, root) = SlaveProcess::start_prepared("symlink-absolute-copy");
+    let outside = TempDir::new("symlink-outside");
+    let outside_file = outside.join("private");
+    std::fs::write(&outside_file, b"outside-only").expect("the outside file");
+    let target = outside_file.to_str().expect("a text fixture path");
+    let guest_file = root_file(&root, target);
+    make_parent(&root, target);
+    std::fs::write(&guest_file, b"inside-only").expect("the guest file");
+    std::os::unix::fs::symlink(target, root.join("link")).expect("the guest link");
+
+    let chunks = slave.caller.file_read("/link").expect("the guest copy");
+    let bytes: Vec<_> = chunks.into_iter().flat_map(|chunk| chunk.data).collect();
+    assert_eq!(bytes, b"inside-only");
+
+    std::fs::remove_file(guest_file).expect("remove the guest copy");
+    let error = slave
+        .caller
+        .file_read("/link")
+        .expect_err("refuse the outside file");
+    assert_eq!(
+        slave_code(&error).map(|(code, _)| code),
+        Some(SlaveErrorCode::NotFound.to_string())
+    );
+}
+
 proptest! {
     #![proptest_config(ProptestConfig {
         rng_seed: RngSeed::Fixed(0x5eed_0003),

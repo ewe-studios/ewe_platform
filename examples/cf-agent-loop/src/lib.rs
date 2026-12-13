@@ -47,8 +47,8 @@ struct WorkersAiCreds {
 }
 
 thread_local! {
-    static CREDS: RefCell<Option<WorkersAiCreds>> = RefCell::new(None);
-    static SESSION: RefCell<Option<AgentSession>> = RefCell::new(None);
+    static CREDS: RefCell<Option<WorkersAiCreds>> = const { RefCell::new(None) };
+    static SESSION: RefCell<Option<AgentSession>> = const { RefCell::new(None) };
 }
 
 /// Read a Worker secret, falling back to an env var.

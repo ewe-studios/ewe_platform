@@ -55,6 +55,16 @@ Python services.
 Use the [native HTTPS guide](../../docs/sandbox.md#register-a-native-https-host-on-the-local-network)
 to register and use a named host on the local network.
 
+## Prepare the image formatter
+
+Install `mkfs.ext4` on the host that creates or imports disk images.
+
+- On macOS, run `brew install e2fsprogs`. Add `$(brew --prefix e2fsprogs)/sbin` to the command path. [Homebrew formula](https://formulae.brew.sh/formula/e2fsprogs)
+- On Debian, run `sudo apt-get install e2fsprogs`. [Debian package](https://packages.debian.org/bookworm/e2fsprogs)
+
+Use `EWE_MKFS_EXT4` to select an absolute formatter path.
+The [image import guide](docs/guides/how-to-import-a-sandbox-image.md) shows the verified Apple Silicon workflow.
+
 ## Build an image from a Sandboxfile
 
 A `Sandboxfile` is a small build file. Each step that changes the image runs in

@@ -39,3 +39,10 @@ reliably.
 **Fix.** Remove `#[traced_test]` from the 29 sync tests and remove the
 `use tracing_test::traced_test;` import. The sync tests do not assert on tracing output,
 so the valtron subscriber is enough for the process.
+
+### Separate block size from memory use
+
+The blob delta stores fixed-size blocks. Its range operation still collects all blocks before it selects the requested bytes.
+Partial writes copy the assembled file. Rename copies its blocks to a new path before it removes the old path.
+A bounded overlay caller therefore retains this independent memory cost when it uses the blob delta.
+[Blob delta issue](https://github.com/ewe-studios/ewe_platform/issues/2141)

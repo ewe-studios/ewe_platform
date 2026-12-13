@@ -1674,6 +1674,88 @@ The guest ran `RUN --network host wget` and reached the isolated host endpoint.
 The image catalog contained Arm64 image `e65dcefbca265a23a01e594ea333a9e0` after the build.
 The full image build took 11,322.48 seconds. The record below tracks the slow commit separately.
 
+### Image phase checks on the Apple M5
+
+Baseline `c91d48b5f` passes 75 image tests and 28 Sandboxfile tests on macOS.
+Nine store tests pass on Apple File System (APFS) and on a disposable HFS Plus disk image.
+APFS accepts the clone call. The HFS Plus image rejects the clone and extent seek calls.
+The disk image uses internal storage. Timing on a physical HFS Plus drive remains open.
+
+The two-mebibyte import control stops its guest and reaches commit at 28.183 seconds.
+The command finishes at 170.537 seconds. The host sample shows the disk hash during commit.
+The Dark Tower run reports guest writes after 17 minutes. Its original import log is unavailable.
+A new Linux profile must measure the guest transfer and writes before the host commit.
+
+The store resolve path reads the manifest. A portable export checks the staged disk digest.
+The resolve verification scope and cost remain under review.
+[Image worker record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#image-phase-checks)
+
+### Guest processor limit and Unix socket checks
+
+The guest specification checks the selected driver's processor limit before preparation.
+The new case rejects a request above the limit and accepts a request at the limit.
+On Apple Silicon, 11 contract tests and 110 control tests pass.
+The existing Unix socket fix passes all five socket tests on the same host.
+[Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#guest-processor-and-socket-checks)
+
+### Guest execution deadline
+
+The guest uses the request deadline to stop and reap an overdue command.
+The execution stream reports the existing typed timeout error when the guest stops the command.
+Linux Arm64 passes all 18 guest execution tests and all 18 host execution tests.
+[Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#guest-command-deadline)
+
+### Host timeout events under test load
+
+A guest timeout keeps the host stream's terminal signal exit. Waiting still returns `ExecTimeout`.
+The 19 host execution tests pass on Apple Silicon.
+The Linux Arm64 serial check reaches the end of the slave tests. Two separate source boundary checks fail.
+The scoped Linux Arm64 parallel run passes 386 tests. It excludes those two source boundary checks.
+[Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#host-timeout-events-and-linux-test-order)
+
+### Sandboxfile cache eviction order
+
+Snapshots with the same timestamp leave the cache in key order.
+The equal-timestamp case fails before the repair on Linux Arm64.
+The 29 Sandboxfile tests pass on Linux Arm64 and Apple Silicon.
+[Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#sandboxfile-cache-order)
+
+### Metadata builds with a local image
+
+On Apple Silicon, the preview operator builds the recipe with an empty driver registry.
+The exported disk checksum and file system check pass. The manifest contains the selected kernel name.
+The builder reports the line attachment with a missing network capability or a hash mismatch.
+[Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#sandboxfile-metadata-and-error-messages)
+
+### Cancel an active Sandboxfile step
+
+The build stream cancels the blocked guest command when the caller drops it.
+The regression checks that the guest stops, the work disk disappears, and the base remains.
+All 31 Sandboxfile tests pass on Apple Silicon and Linux Arm64.
+[Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#sandboxfile-cancellation)
+
+### Image guard and formatter checks
+
+The Alpine version error lists the exact version and its shorter alias.
+A direct commit uses the disk digest prefix, and an import supplies its source key.
+The image guide provides the formatter setup. The format deadline is independent of downloads.
+On Apple Silicon, 76 image tests, five archive tests, and six fetch tests pass.
+[Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#image-guards-and-formatter-setup)
+
+### Container execution identity
+
+Docker execution handles report the process identifier supplied by the Engine.
+The 16 Docker simulations and two local RPC stream tests pass on Apple Silicon.
+The per-command signal design remains open.
+[Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#container-execution-checks)
+
+### Driver stop limits and the emulated guest tests
+
+Firecracker and libkrun use the host process signal grace. The default is one second.
+The driver checks pass on Linux Arm64 and Apple Silicon.
+The slave tests accept a deadline override. The emulated Linux AMD64 run reports three separate confinement failures.
+[Worker check record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#driver-signal-grace-and-emulated-guest-tests)
+
 ## Feature 19 direct command guide
 
 The operator guide uses the installed command after the driver check.
@@ -2053,3 +2135,108 @@ Public delivery still needs owner authorization for the release tag.
 
 Two independent archive builds on macOS produced identical files.
 The checksum check passed. The package task verified both archived guides.
+
+### Apple Silicon tar import readiness
+
+The guest checks the socket after it registers its wake callback.
+The deterministic request-body test fails before this repair and passes after it.
+The signed operator installs the repaired guest on an Apple M5.
+Three fresh imports of the 150,026,240-byte archive pass.
+All 143 files in each image match the archive. The filesystem and cleanup checks pass.
+Both small controls pass. A truncated archive returns a request error and leaves no image or guest files.
+[Issue #1637](https://github.com/ewe-studios/ewe_platform/issues/1637) · [Import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md)
+
+
+### Check the donor image layer
+
+Feature 17 now matches the product check. The script saves the image and lists its first layer.
+The earlier hosted Cloudflare job passed in under 25 minutes with the existing script.
+[Hosted product check](https://github.com/ewe-studios/ewe_platform/actions/runs/48936866223/job/150512265136)
+
+
+### Match test file helpers to their driver
+
+The focused Apple Silicon installer test build has no warnings.
+The retry test group passes all three cases.
+The file probe compiles with its Linux Firecracker callers.
+
+## Strict minimal and runner lint profiles
+
+Apple Silicon passes strict Clippy for all targets of the minimal sandbox profile.
+The runner-only library profile also passes. The release crate passes 22 tests.
+The operator and deployment platform compile together with the locked dependencies.
+The full platform matrix remains open.
+[#1581](https://github.com/ewe-studios/ewe_platform/issues/1581) · [#1626](https://github.com/ewe-studios/ewe_platform/issues/1626) · [#1629](https://github.com/ewe-studios/ewe_platform/issues/1629)
+
+### Wait for the agent demo control plane to answer
+
+The two-agent check waits for a successful List response before it creates a guest.
+A local fixture proves that a failed readiness check remains within the startup budget.
+The Create operation runs once after readiness.
+[Control readiness issue](https://github.com/ewe-studios/ewe_platform/issues/1659)
+
+## Linux diagnostic compiler setup
+
+The Linux diagnostic workflow installs the pinned Protocol Buffers compiler before Cargo.
+Dark Tower passes the archive checksum, tool version, and Durable Streams descriptor generation.
+The hosted diagnostic passes its current selector. Dark Tower passes all seven tests from the original named selector.
+[#1693](https://github.com/ewe-studios/ewe_platform/issues/1693)
+
+### Check the first container process through procfs
+
+The Cloudflare product test reads the first process command line through the sandbox file service.
+The focused Apple Silicon test target compiles. The runtime case needs the product fixture.
+[Process identifier issue](https://github.com/ewe-studios/ewe_platform/issues/960)
+
+## Installer fixture feature boundary
+
+The Apple Silicon test installer compiles with and without the images feature.
+Three control service tests verify wake, no-spin, and progress delivery.
+Dark Tower passes all eight Linux kernel recipe tests, including named kernel verification.
+[#2134](https://github.com/ewe-studios/ewe_platform/issues/2134)
+
+## Released Sandboxfile ADD on Dark Tower
+
+The checksum-verified Linux AMD64 v0.0.9 package builds and boots a Sandboxfile with ADD on Dark Tower.
+The guest prints the added file in the local Firecracker mode. The default jailed Docker import remains open.
+See the [package proof](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#published-package-check).
+
+## Private writable disk for jailed import
+
+The linked GNU operator imports tar and Docker images on Dark Tower. Both guests boot and pass readback.
+The monitor uses the reserved non-root user and group. The private disk remains mode 0600.
+The supervisor restores ownership through its open descriptor before the importer commits the disk.
+The fixture verifies startup failure, cancellation, substituted files, links, and invalid access settings.
+The failed paths leave no image, work disk, control group, or identity reservation.
+The operator digest is `8685825f9461c071e8341d861c6ea22c8fdcf54c94633ba668421fd4d16089e1`.
+The jailed Sandboxfile build and file readback pass. Apple Silicon passes all 12 importer tests.
+[Import guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#import-on-a-linked-firecracker-host) · [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135)
+
+## Stored image verification
+
+Apple Silicon passes all 92 image tests and the explicit image verification command test.
+The suite checks receipt reuse, byte changes, file replacement and a rejected corrupt portable export.
+The command reports failure for corrupt data under the manual policy.
+See the [verification guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#verify-a-stored-image) and [issue #980](https://github.com/ewe-studios/ewe_platform/issues/980).
+
+## Guest path check under emulation
+
+Native Linux Arm64 and emulated AMD64 pass all 69 guest tests, including the three original link checks.
+A separate emulated check forces the kernel call to report unavailable. The resolver reads only the guest copy.
+A disposable root without the process descriptor filesystem returns an operation-not-supported error.
+[Guest link guide](../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#run-a-program-through-a-guest-link) · [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144)
+
+## File metadata boundary for image verification
+
+The Apple Silicon storage boundary check and all ten image store tests pass.
+The native virtual filesystem supplies the identity and change fields without changes to the receipt.
+[Image verification guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#verify-a-stored-image) · [#2154](https://github.com/ewe-studios/ewe_platform/issues/2154)
+
+### Native Docker source build
+
+Dark Tower builds the original #1685 Docker fixture with the static GNU preview and Firecracker 1.18.0.
+The cold command uses a fresh image store and the checked kernel and guest files.
+Build commit starts at 136.7895 seconds. The command publishes and exits at 143.1419 seconds.
+The resulting portable disk passes all five read-only file system checks.
+Removal keeps the original Docker image and leaves no private guest control group.
+[Local Docker build guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#build-a-sandbox-image-from-a-local-docker-image)

@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {decodeEnvelopeFrame, Patcher} from "../../runtimes/foundation-wasm-ui.js";
+import {decodeEnvelopeFrame, Patcher} from "../../../foundation_wasm_jsruntime/runtimes/foundation-wasm-ui.js";
 import {MockDocument} from "../mock-dom.js";
 
 function envelope(protocol, version, payload) {

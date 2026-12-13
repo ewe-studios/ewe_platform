@@ -302,9 +302,6 @@ fmt = "enforce"
 windows-tests = "none"
 windows-reason = "Known bug on Windows: #526: the cmake configure step of the llama.cpp build fails. Remove this opt-out when the issue is fixed."
 fmt = "enforce"
-# Generated bindings and their tests still carry pedantic warnings (issue #441).
-clippy-deny-warnings = false
-reason = "52 pedantic warnings in generated bindings; clear them and delete this override (#441)"
 
 # ---------------------------------------------------------------------------
 # Packages that still carry pedantic warnings from before the deny default.
@@ -368,6 +365,25 @@ reason = "The view handler implements the native HTTP Serve trait."
 
 [packages.foundation_ui_runtime]
 wasm = "enforce"
+
+[packages.foundation_ui_template]
+wasm = "off"
+reason = "The parser runs on the Cargo build host."
+fmt = "enforce"
+
+[packages.foundation_i18n]
+wasm = "enforce"
+fmt = "enforce"
+
+[packages.foundation_i18n_build]
+wasm = "off"
+reason = "This library reads package sources on the Cargo build host."
+fmt = "enforce"
+
+[packages.foundation_i18n_consumer]
+wasm = "off"
+reason = "This integration package runs the catalog build proof on the Cargo build host."
+fmt = "enforce"
 
 [packages.foundation_ui_wire]
 runs = ["", "reference"]
@@ -517,6 +533,14 @@ clippy-runs = ["", "browser-tests"]
 # dependency features but adds no module, so the powerset reports shared code
 # as dead. The native gate cannot exercise `web`.
 powerset-exclude = ["web"]
+
+[packages.ui_gallery]
+# Enable the browser test run with its runner preparation (issue #2149).
+runs = [""]
+clippy-runs = ["", "browser-tests"]
+test-args = ["--test-threads=1"]
+wasm = "enforce"
+wasm-runs = ["web"]
 
 [packages.foundation_signals]
 # The reactive graph is `no_std + alloc` (the wasm UI crates use it that way);
@@ -745,6 +769,10 @@ windows-reason = "Known bug on Windows: #531: tests fail and the kept log shows 
 # wasm build.
 wasm = "enforce"
 wasm-runs = [""]
+
+[packages.foundation_diskimage]
+runs = [""]
+wasm = "off"
 
 [packages.foundation_nativeapis]
 # The D1/R2 delta VFS tests skip without the local Cloudflare emulator; the

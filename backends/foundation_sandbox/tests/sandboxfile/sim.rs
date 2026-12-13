@@ -3,6 +3,7 @@
 
 use std::collections::HashSet;
 use std::sync::Arc;
+use std::time::Duration;
 
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_sandbox::native::images::build::cache::StepCache;
@@ -12,7 +13,7 @@ use foundation_sandbox::native::images::build::executor::{
 use foundation_sandbox::native::images::build::keys::step_key;
 use foundation_sandbox::native::images::build::BuildOptions;
 use foundation_sandbox::native::images::sandboxfile::Sandboxfile;
-use foundation_sandbox::shared::control::testing::SlaveCall;
+use foundation_sandbox::shared::control::testing::{SlaveCall, SubstrateOp};
 use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::limits::BuildLimits;
 use foundation_sandbox::shared::rpc::messages::ExecEventKind;
@@ -205,6 +206,22 @@ fn build_sim_run_fails() {
 }
 
 #[test]
+fn metadata_build_uses_a_local_image_without_a_guest_driver() {
+    let _serial = crate::control::support::serial();
+    let harness = Harness::unusable("metadata-no-driver");
+    harness.base(&base_name());
+
+    let image = harness
+        .build(&one_step("KERNEL packet-capture"))
+        .expect("the local base needs no guest driver");
+    let (_, manifest) = crate::pool::block_on(harness.store.resolve(&image))
+        .expect("the built image resolves");
+    assert_eq!(manifest.kernel.as_deref(), Some("packet-capture"));
+    assert_eq!(harness.driver.launch_calls(), 0);
+    work_is_empty(&harness);
+}
+
+#[test]
 fn build_network_needs_driver() {
     let _serial = crate::control::support::serial();
     let harness = Harness::without_network("network");
@@ -220,8 +237,12 @@ fn build_network_needs_driver() {
         Some(2),
         "the error names the step line"
     );
+    assert!(format!("{error:#}").contains("Attachment: line 2"));
     assert_eq!(harness.driver.launch_calls(), 0, "no sandbox started");
-    assert!(progress.is_empty(), "the build reports nothing");
+    assert!(!progress.iter().any(|value| matches!(
+        value,
+        BuildProgress::StepDone { index: 2, .. }
+    )));
 }
 
 #[test]
@@ -230,6 +251,7 @@ fn build_fault_matrix() {
 
     // Probe: no usable driver. Nothing starts.
     let harness = Harness::unusable("fault-nodriver");
+    harness.base(&base_name());
     let error = harness
         .build(&one_step("RUN one"))
         .expect_err("no driver is usable");
@@ -388,6 +410,32 @@ fn cache_evicts_oldest() {
 }
 
 #[test]
+fn cache_evicts_equal_access_times_by_key() {
+    let directory = TempDir::new("evict-tied");
+    let (ctx, _clock) = crate::control::support::ctx(19);
+    let fs = Arc::new(NativeFs::for_host(directory.path()).expect("the native file scope"));
+    let cache = crate::pool::block_on(StepCache::new(
+        ctx,
+        fs,
+        &directory.path().join("cache"),
+        BuildLimits::default().with_cache_max_bytes(10),
+    ))
+    .expect("the cache opens");
+    for key in ["z", "a"] {
+        std::fs::write(cache.snapshot_path(key), b"snapshot!").expect("write the snapshot");
+        crate::pool::block_on(cache.touch(key));
+    }
+    assert_eq!(
+        std::fs::read(cache.steps_dir().join("a.used")).expect("read the access time"),
+        std::fs::read(cache.steps_dir().join("z.used")).expect("read the access time"),
+    );
+
+    crate::pool::block_on(cache.evict(&HashSet::new()));
+    assert!(!cache.snapshot_path("a").exists());
+    assert!(cache.snapshot_path("z").exists());
+}
+
+#[test]
 fn cache_keeps_running_build() {
     let directory = TempDir::new("evict-protected");
     let (ctx, _clock) = crate::control::support::ctx(10);
@@ -491,6 +539,57 @@ fn build_asks_to_keep_an_existing_directory_mode() {
         )),
         "the build asks the guest to keep an existing directory's mode"
     );
+}
+
+#[test]
+fn dropping_build_progress_cancels_the_running_step() {
+    let _serial = crate::control::support::serial();
+    let harness = Harness::new("drop-running-build");
+    harness.base(&base_name());
+    harness.slave.with_gated_exec(
+        vec![
+            ExecEventKind::Started { pid: 7 },
+            ExecEventKind::Stdout {
+                data: b"running\n".to_vec(),
+            },
+        ],
+        ExecEventKind::Exit {
+            code: Some(0),
+            signal: None,
+        },
+    );
+    let file = Sandboxfile::parse(&one_step("RUN wait")).expect("the recipe parses");
+    let mut stream = harness.builder.build_with_progress(
+        file,
+        harness.cache.parent().expect("the context").to_path_buf(),
+        BuildOptions::default(),
+    );
+    crate::pool::block_on(async move {
+        loop {
+            match stream.next().await {
+                Some(BuildEvent::Progress(BuildProgress::Output { .. })) => break,
+                Some(BuildEvent::Progress(_)) => {}
+                other => panic!("the command did not start: {other:?}"),
+            }
+        }
+        drop(stream);
+    });
+
+    let work = harness.host.config.cache_dir.join("images/work");
+    let substrate = harness.driver.substrate();
+    let wait = foundation_context::Ctx::host();
+    let cleaned = crate::pool::block_on(async {
+        for _ in 0..200 {
+            let empty = std::fs::read_dir(&work).is_ok_and(|mut entries| entries.next().is_none());
+            if substrate.op_count(SubstrateOp::Kill) == 1 && empty {
+                return true;
+            }
+            foundation_context::timer::sleep_for(Duration::from_millis(10), &wait).await;
+        }
+        false
+    });
+    assert!(cleaned, "cancel kills the guest and removes its work disk");
+    assert_eq!(image_count(&harness), 1);
 }
 
 #[test]

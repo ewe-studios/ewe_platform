@@ -509,3 +509,21 @@ _Newest first. Updated after each batch. See
 - Nothing in `shared/` is "wasm unsafe". A `cfg` that deletes a code path on wasm means the
   code is native-only and belongs in `native/`. Do not gate it.
 - Issues #409, #411, #412 and #413 record the remaining places to move.
+
+## Wasmtime security maintenance
+
+Update Wasmtime and its system interface package together. Their internal packages share exact release versions.
+Standalone mobile examples each keep a lock. Refresh those locks with the workspace.
+Compare audit results with one advisory database revision to isolate the effect of a dependency change.
+
+## Compatible transport dependency updates
+
+The linked Linux operator has its own resolution. A workspace lock update does not repair this product.
+The updated Noise protocol library requires a newer ChaCha20-Poly1305 implementation.
+The older encryption consumers still select their supported version.
+The remaining linked findings come through elliptic-curve version 0.13 and the WireGuard key exchange dependency.
+
+## Property list dependency update
+
+The older XML parser comes from the property list package.
+A compatible plist update removes the older parser from both affected locks.

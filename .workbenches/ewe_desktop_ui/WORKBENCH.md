@@ -2,7 +2,7 @@
 workbench: ewe_desktop_ui
 created: 2026-12-08
 status: active
-stack: [rust]
+stack: [rust, swift, kotlin, javascript]
 ---
 
 # Ewe desktop user interface workbench
@@ -11,6 +11,18 @@ stack: [rust]
 
 Build desktop user interface (UI) experiences with `ewe_ui` and `foundation_ui_native`.
 Keep shared rendering across desktop, web, and mobile. Let applications select platform-specific experiences where needed.
+
+## Stack
+
+| Language | Role |
+| --- | --- |
+| Rust | The executable specification, shared application code, and native desktop host. [Greeting acceptance entry point](../../backends/foundation_ui_native/tests/acceptance/greeting/mod.rs) |
+| Swift | The iOS host and its device observations. [iOS screen](../../mobile/ios/Sources/EweUI/Screen.swift) · [Greeting observations](../../backends/foundation_ui_native/tests/acceptance/greeting/ios/RenderTests.swift) |
+| Kotlin | The Android host and its device observations. [Android screen](../../mobile/android/ui/src/main/kotlin/ewe/ui/compose/EweScreen.kt) |
+| JavaScript | The browser host runtime and its browser fixtures. [Browser frame runtime](../../backends/foundation_wasm_jsruntime/runtimes/foundation-ui-frames.js) |
+
+Write the feature scenarios in Gherkin. Implement the executable acceptance scenarios only in Rust.
+Use host languages to operate or observe the host for the shared Rust specification.
 
 ## Order
 
@@ -53,20 +65,14 @@ Skill paths are relative to `.agents/ewe-skills/skills/`.
 
 ## Current focus
 
-[Story 02: Submit a greeting](stories/02-submit-greeting/greeting-test-plan.md). The owner approves implementation in `foundation_ui_native`.
+[Story 03: Browse an image gallery](stories/03-browse-image-gallery/STORY.md) is active.
+Read the [Gallery outcomes](stories/03-browse-image-gallery/features/01-show-and-browse-the-gallery.md) and the [feature plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md).
 
-The acceptance approach follows Story 01.
-A story gives the outcome.
-A feature gives the Gherkin scenarios.
-One Cargo target holds one executable Rust specification and one module for each host.
-Each host module has a fixture and a protocol driver.
-The drivers open the real host and return typed evidence.
-The feature metadata registers the source, package, and target.
-The executable specification table maps each scenario to each host test.
-The scenario parity check runs the target for each available host.
-Record the result and the captures for each host.
-Set `EWE_ACCEPTANCE_HOSTS` to the host modules that the current machine can run.
-Record each host that cannot run and its missing tool or device.
+The acceptance approach follows the shared Hello and Greeting tests.
+One Cargo target holds a shared executable specification and one module for each host.
+Each module provides its fixture and driver. The driver opens the real host and returns observable evidence.
+Register the source, package, and target in the feature when the tests exist.
+Map each scenario to its exact host test. Record results and captures for each host.
 
 ## Notes
 

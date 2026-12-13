@@ -53,7 +53,7 @@ fn release_files(
 ) -> Result<Vec<PathBuf>, TaskError> {
     let sandbox = stable_tag(tag);
     let slave_names = ["x86_64-unknown-linux-musl", "aarch64-unknown-linux-musl"]
-        .map(|target| format!("agent-sandbox-slave-{tag}-{target}"));
+        .map(|target| format!("ewe_sandbox_slave-{tag}-{target}"));
     let catalog = sandbox_inventory
         .then(|| read_sandbox_catalog(dir, tag))
         .transpose()?;

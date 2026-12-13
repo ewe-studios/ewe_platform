@@ -2,7 +2,8 @@ use super::{
     properties::{core_kind, property},
     LowerError, LowerOptions,
 };
-use foundation_ui_traits::{AttrName, Html, HtmlTag};
+use foundation_i18n::RenderLanguage;
+use foundation_ui_traits::{accepts_author_text, AttrName, Html, HtmlTag};
 use foundation_ui_wire::{
     vocab::{is_web_behaviour, shared_behaviour, WEB_EVENTS},
     AppendChildT, BindActionT, CreateNodeT, EventId, OperationT, SetTextT, UiOperationT,
@@ -142,6 +143,7 @@ pub(super) struct Tree {
 
 struct Builder<'a> {
     options: LowerOptions<'a>,
+    language: Option<&'a RenderLanguage>,
     next_local: u64,
     used: BTreeSet<u32>,
     ops: Vec<OperationT>,
@@ -220,7 +222,7 @@ impl Builder<'_> {
             self.ops.push(foundation_ui_wire::ops::scoped_script(
                 id,
                 parent.unwrap_or(0),
-                text_content(&children),
+                text_content(&children, None),
             ));
             // ScriptNode attaches itself to its own parent.
             return Ok(parent.is_none().then_some(id));
@@ -259,21 +261,22 @@ impl Builder<'_> {
         }
         let core = kind.is_some();
         self.attributes(html, id, core)?;
+        let language = self.language.filter(|_| html.accepts_authored_body());
         if core && children.iter().any(|n| n.text.is_some()) {
             self.ops
                 .push(ui(UiOperationT::SetText(Box::new(table!(SetTextT {
                     node_id: id,
-                    text: Some(text_content(&children))
+                    text: Some(text_content(&children, language))
                 })))));
         }
         for child in children {
             let child_id = if child.tag.is_some() {
                 self.element(child, Some(id), None)?
-            } else if let Some(text) = child.text.as_deref().filter(|_| !core) {
+            } else if let Some(text) = child.text.as_ref().filter(|_| !core) {
                 let tid = self.next_id()?;
                 let node = table!(WebTextT {
                     node_id: tid,
-                    content: Some(text.into())
+                    content: Some(text.resolve(language).into_owned())
                 });
                 self.ops.push(web(WebOperationT::WebText(Box::new(node))));
                 self.ops.push(register(tid));
@@ -401,10 +404,12 @@ impl Builder<'_> {
                     .push(ui(UiOperationT::BindAction(Box::new(binding))));
             } else if core {
                 if !matches!(key, "primal-id" | "key") {
+                    let language = self.language.filter(|_| accepts_author_text(key));
+                    let value = value.resolve(language);
                     self.ops.push(ui(UiOperationT::SetProp(Box::new(property(
                         id,
                         key,
-                        value,
+                        &value,
                         self.options.tokens,
                     )?))));
                 }
@@ -412,7 +417,8 @@ impl Builder<'_> {
                 self.ops.push(if key == "primal-id" {
                     attribute(id, name, &id.to_string())
                 } else {
-                    attribute(id, name, value)
+                    let language = self.language.filter(|_| accepts_author_text(key));
+                    attribute(id, name, &value.resolve(language))
                 });
             }
         }
@@ -448,10 +454,10 @@ fn flattened(children: &[Html]) -> Vec<&Html> {
     out
 }
 
-fn text_content(children: &[&Html]) -> String {
+fn text_content(children: &[&Html], language: Option<&RenderLanguage>) -> String {
     children
         .iter()
-        .filter_map(|child| child.text.as_deref())
+        .filter_map(|child| child.text.as_ref().map(|text| text.resolve(language)))
         .collect()
 }
 
@@ -460,6 +466,7 @@ pub(super) fn build(
     options: &LowerOptions<'_>,
     layout: &Layout,
     root: Option<u32>,
+    language: Option<&RenderLanguage>,
 ) -> Result<Tree, LowerError> {
     if root.is_some_and(|id| {
         layout.anchors.contains(&id)
@@ -483,6 +490,7 @@ pub(super) fn build(
                 .ok_or(LowerError::NoRootElement)?,
         ) + 1,
         options: *options,
+        language,
         ops: Vec::new(),
         used: BTreeSet::new(),
         markers: Vec::new(),
@@ -502,7 +510,7 @@ pub(super) fn build(
 /// # Errors
 /// Reports invalid identifiers, bindings, properties, tokens or missing component state.
 pub fn lower(html: &Html, options: &LowerOptions<'_>) -> Result<Vec<OperationT>, LowerError> {
-    let tree = build(html, options, &Layout::new(html)?, None)?;
+    let tree = build(html, options, &Layout::new(html)?, None, None)?;
     if !tree.markers.is_empty() {
         return Err(LowerError::MissingState);
     }

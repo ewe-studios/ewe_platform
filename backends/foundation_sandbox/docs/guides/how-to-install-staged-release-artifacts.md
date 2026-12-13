@@ -2,6 +2,14 @@
 
 Use the staged operator for your execution host.
 
+On your execution host, verify the installed package version before you start a service.
+
+```sh
+ewe_sandbox --version
+```
+
+The command prints the operator version and exits without contacting a service.
+
 ## Linux execution host
 
 Firecracker needs Kernel-based Virtual Machine (KVM) and tunnel device access, unprivileged namespaces, and an ext4 formatter.
@@ -10,6 +18,11 @@ Use the AMD64 Linux operator for this Firecracker check.
 The public v0.0.8 release does not contain this catalog.
 
 The packaged operator installs published guest images and kernels without a Rust toolchain.
+The static GNU Linux operator uses the host's `/usr/bin/getent` for network host names.
+Install the distribution package for the GNU C Library (glibc) if this tool is absent.
+A network name lookup returns a typed Domain Name System (DNS) error if it cannot start the tool.
+A staged package can use its verified firmware and a local catalog when the release server is unreachable.
+Numeric Internet Protocol (IP) addresses resolve without the tool.
 Use `--build-tools` only when you prepare an Ubuntu AMD64 host for the optional source example.
 
 ```sh
@@ -39,7 +52,7 @@ The staged boot check covers AMD64 Firecracker. See the [acceptance record](READ
 
 ## Apple Silicon execution host
 
-Use a staged macOS Arm64 archive with the private libkrun runner, firmware, and `SHA256SUMS` file.
+Use a staged macOS Arm64 archive with the operator, private libkrun firmware, and `SHA256SUMS` file.
 Make sure the ext4 formatter `mkfs.ext4` is available. It formats Linux guest disks.
 Run the first command from the extracted package directory:
 
@@ -66,6 +79,11 @@ ewe_sandbox install --driver libkrun
 The installer keeps a verified runtime. If runtime files are missing, the installer uses its private repair copy.
 The test on Apple M5 with macOS 27.2.1 verifies install, boot, and repair after the package moves.
 The one-shot guest stops on exit. Keep the private runtime to run more guests.
+
+A standalone `ewe_sandbox` from a compatible release can also fetch the signed operator archive.
+Run `ewe_sandbox install` from the standalone operator.
+The executable verifies the archive and copies the firmware into private storage.
+The [loopback release check](../../tests/install/private_runtime_download.py) exercises this path on Apple Silicon.
 
 ## Repeat the Linux artifact tests
 
@@ -118,9 +136,31 @@ The tagged operator uses the catalog for its own release tag during runtime setu
 The release also includes `sandbox-named-host-slave-examples.tar.gz`.
 The archive has the verified registration and local creation guides.
 
+### Install the signed preview package
+
+On the Linux execution host, use the installer, package, manifest, signature, and public key from the same preview.
+For the manual release workflow, use its preview tag and the package for the host architecture.
+Run these commands from the directory that contains the files:
+
+```sh
+bash ./install-release.sh --tag agent_sandbox-v0.0.0 \
+  --archive ./agent_sandbox-agent_sandbox-v0.0.0-x86_64-unknown-linux-gnu.tar.gz \
+  --manifest ./operator-release.json --signature ./operator-release.json.sig \
+  --public-key ./release-key.pub --download-only
+ewe_sandbox --help
+```
+
+The installer reports the installed command path and selects the verified preview package.
+Use the [release installer options](../../../../docs/release-signing.md) to select a separate installation directory.
+Dark Tower verifies this command with the AMD64 archive from workflow run 49004728114 and a disposable signing key.
+Dark Tower also verifies the signed static GNU candidate on Arch Linux with GNU C Library (glibc) 2.44.
+The installed candidate resolves the release server, installs the staged catalog, and boots a libkrun guest.
+
 To check an assembled candidate directory locally, run the offline release task:
 
 ```sh
 cargo run --locked --profile uat -p foundation_ci -- attach-binaries \
   --verify-sandbox --tag agent_sandbox-v0.0.0 --dir dist
 ```
+
+The version command test passes on Apple Silicon. It runs the installed operator entry point without starting the sandbox service.

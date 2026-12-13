@@ -509,6 +509,9 @@ The physical check uses a signed Apple Silicon runner and builds an image with a
   runs as root in the guest. A root file system with correct owners is a sandbox image
   (feature 12), not a directory. The README says this.
 
+The host waits for `HostConfig.terminate_grace` between `SIGTERM` and `SIGKILL`.
+The default is one second.
+
 ## 7. Tests
 
 `backends/foundation_sandbox/tests/`. Each scenario of section D is one test.

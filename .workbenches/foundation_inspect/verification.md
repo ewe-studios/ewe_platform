@@ -4,6 +4,30 @@ The pilot covers browser inspection and the named window evidence that each nati
 A live observation records a running application state. Replay runs rules against a saved observation.
 The [approved specification](../../specifications/runtime-design-checks.md) defines both operations.
 
+## Current master validation
+
+The inspection source matches merged master commit `89f1b1a30` before this correction.
+The local suite runs on macOS with Chromium 157.0.8103.51 and the assigned Cargo storage.
+
+| Check | Result |
+| --- | --- |
+| Catalog and workbench links | All 62 identifiers match their pinned definitions, surfaces, and severities. The relative links resolve. |
+| List and nested search limits | Three new Chromium cases fail on the previous implementation and pass after the fix. Each replays the first result after a complete capture. |
+| Runtime delivery | Both profile cases fail on the old asset path. Both pass with the current path and generated tools bundle. Production requests one application script. The development collector reports its limit. |
+| Foundation Inspect suite | 25 acceptance cases, one live browser window case, and two native window contract cases pass. The benchmark requires a separate optimized build. |
+| Compiled rule replay | Two WebAssembly (Wasm) guest suites pass all nine shared examples in Chromium. |
+| macOS desktop target | The inspection target builds. The live cases require an isolated display session because the application takes foreground focus. |
+| Strict browser and inspection lint | Both crates pass strict Clippy. The browser observation smoke test and three runtime helper tests pass. |
+| Mobile image processing | Three Rust checks pass for image sampling and color classification. Fresh device reports are unavailable. |
+| Runtime assets | The runtime generation check passes. The production script and its compressed copy keep their bytes. |
+
+The pull request 2123 planning job stops at the agent remote procedure call guest lock file.
+The desktop and package jobs that depend on the plan do not run.
+The native packaging workflow passes Android examples and skips the live device job.
+Pull request 2150 contributes a Gallery workflow patch. Its follow-up jobs have no completed inspection results.
+The local browser capture and available logs are under `.inspection-verification.local/`.
+The iOS Hello export needs its two typed reports before it can feed the replay cases. [Issue 2164](https://github.com/ewe-studios/ewe_platform/issues/2164)
+
 ## Live checks
 
 | Capability | Executable case | Tested surface and result | Evidence and change |

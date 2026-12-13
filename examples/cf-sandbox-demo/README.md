@@ -37,6 +37,27 @@ Keep that operator endpoint behind your access controls.
 The existing browser matrix uses the configured remote model providers.
 The preview tests create and remove only their own generated names.
 
+## Check local control replies
+
+Build the release Worker with the pinned Worker build tool.
+Use the Miniflare package that ships with the pinned Wrangler installation.
+
+```sh
+node tests/control-replies.cjs ./build /path/to/node_modules/miniflare
+```
+
+The check uses local Workerd and a fixture Durable Object. It tests a capped error and two successful status responses.
+[Sandbox operator guide](../../backends/foundation_sandbox/docs/guides/how-to-run-a-cloudflare-sandbox.md)
+
+## Choose a separate name for a Wrangler deployment
+
+Set `EWE_DEMO_NAME` when you use `mise run deploy` for a distinct demo.
+The name applies to the Worker, container application, and agent public address.
+The task removes its temporary configuration after the command exits.
+Without `EWE_DEMO_NAME`, the task uses the configured persistent name.
+
+Run `python3 tests/test_deploy_names.py` for a local check with a Wrangler stub.
+
 ## Deploy the project with its Rust task
 
 Build the Worker bundle and prepare the container files with `mise run build`.

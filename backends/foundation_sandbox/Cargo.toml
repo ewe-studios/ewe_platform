@@ -40,13 +40,13 @@ futures = "0.3"
 tracing = { workspace = true }
 # The SHA-256 hasher for downloads, images and streamed workloads.
 sha2 = { version = "0.10" }
-# The run-time loader of libkrun (feature 09). Only the `agent_sandbox krun` role
-# uses it: the library is not linked at build time. This crate takes the latest
-# stable version; two upstream crates in the workspace still pin 0.7 and 0.8, so
-# `Cargo.lock` holds those versions too.
-libloading = { version = "0.9", optional = true }
 # The argument parser of the two programs (feature 06).
 clap = { workspace = true, optional = true }
+
+[target.'cfg(any(target_os = "linux", target_os = "macos"))'.dependencies]
+# The native libkrun role loads firmware and can load the shared library fallback.
+# Older upstream constraints retain libloading 0.7 and 0.8 in the workspace lock.
+libloading = { version = "0.9", optional = true }
 
 # The code-first service macro, `Request`/`Response`, `ConnectError` and the
 # context. The renderer's default features are not needed: this crate uses the

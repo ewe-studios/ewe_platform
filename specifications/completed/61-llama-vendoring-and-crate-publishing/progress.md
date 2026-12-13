@@ -27,3 +27,12 @@ The release PR records the live versions.
 
 The implementation is complete. The spec is completed and moved to
 `specifications/completed/`. The release follows the repository flow.
+
+### Strict lint for llama bindings
+
+The Apple Silicon build of the pinned native sources passes strict Clippy on all crate targets.
+The package test command builds and links the native library. The bindings crate has zero test cases.
+The bindings package now inherits strict lint from the continuous integration defaults.
+The Windows build still uses the opt-out tracked by #526.
+
+[#405](https://github.com/ewe-studios/ewe_platform/issues/405)

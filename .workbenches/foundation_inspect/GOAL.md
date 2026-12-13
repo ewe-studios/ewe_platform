@@ -6,3 +6,5 @@ They keep original observations to reproduce the earlier finding.
 
 - [Capture the running interface](stories/01-capture-the-running-interface/STORY.md)
 - [Approved architecture](../../specifications/runtime-design-checks.md)
+
+[Work order and owner](WORKBENCH.md) · [Rule coverage](coverage.md)

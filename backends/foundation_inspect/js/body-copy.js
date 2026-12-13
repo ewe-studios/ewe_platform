@@ -37,22 +37,43 @@ function withoutSeparators(text, document) {
   }).join("\n");
 }
 
-function ownTerm(item, term) {
+function ownTerm(item, term, limits, reachedLimits) {
   const pending = [...item.children].map(element => [element, 1]);
-  for (let visited = 0; pending.length && visited < 32; visited++) {
+  let depthLimited = false;
+  let visited = 0;
+  while (pending.length) {
     const [element, depth] = pending.pop();
+    if (depth > limits.termDepth) {
+      depthLimited = true;
+      continue;
+    }
+    if (visited >= limits.termElements) {
+      reachedLimits.add("term-elements");
+      break;
+    }
+    visited++;
     if (collapse(element.textContent) === term) return true;
-    if (depth < 3) {
+    if (depth < limits.termDepth) {
       for (const child of element.children) pending.push([child, depth + 1]);
+    } else if (element.children.length) {
+      depthLimited = true;
     }
   }
+  if (depthLimited) reachedLimits.add("term-depth");
   return false;
 }
 
-function listSeparators(document, rendered, limits) {
+function listSeparators(document, rendered, limits, reachedLimits) {
   const groups = new Map();
   const marked = collapse(rendered).toLowerCase();
-  for (const item of [...document.querySelectorAll("li")].slice(0, limits.listItems)) {
+  const items = document.querySelectorAll("li");
+  let visited = 0;
+  for (const item of items) {
+    if (visited >= limits.listItems) {
+      reachedLimits.add("list-items");
+      break;
+    }
+    visited++;
     if (item.querySelector("li") || !painted(item, document.defaultView)) continue;
     const text = collapse(item.textContent).replace(/^[^\p{Alphabetic}\p{Number}]*/u, "");
     const separator = text.indexOf("—");
@@ -61,11 +82,11 @@ function listSeparators(document, rendered, limits) {
     const rest = text.slice(separator + 1).trim();
     if (!term || !rest || [...term].length > limits.termCharacters
       || term.split(/\s+/u).length > limits.termWords || /[.!?。！？]/u.test(term)) continue;
-    const start = [...rest][0];
-    const description = /\p{Alphabetic}/u.test(start) && !/\p{Lowercase}/u.test(start);
-    if (!description && !ownTerm(item, term)) continue;
     const label = term.toLowerCase();
     if (!marked.includes(`${label} —`) && !marked.includes(`${label}—`)) continue;
+    const start = [...rest][0];
+    const description = /\p{Alphabetic}/u.test(start) && !/\p{Lowercase}/u.test(start);
+    if (!description && !ownTerm(item, term, limits, reachedLimits)) continue;
 
     const group = item.parentElement?.parentElement ?? null;
     groups.set(group, (groups.get(group) ?? 0) + 1);
@@ -81,8 +102,11 @@ export function measureBodyCopy(document, limits) {
   const text = body.innerText
     ? withoutSeparators(body.innerText, document)
     : (body.textContent ?? "");
+  const reachedLimits = new Set();
+  const separator_count = listSeparators(document, text, limits, reachedLimits);
   return {
     text: text.replace(/[\ud800-\udfff]/gu, "\ufffd"),
-    separator_count: listSeparators(document, text, limits),
+    separator_count,
+    ...(reachedLimits.size ? { separator_limits: [...reachedLimits] } : {}),
   };
 }

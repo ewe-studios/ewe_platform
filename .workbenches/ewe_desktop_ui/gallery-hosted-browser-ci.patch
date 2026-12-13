@@ -1,0 +1,101 @@
+From c0a66ef18a7d12a7c71059204de36b3aef4e5162 Mon Sep 17 00:00:00 2001
+From: Alexander Ewetumo <alex.ewetumo@gmail.com>
+Date: Sun, 13 Dec 2026 03:22:32 +0800
+Subject: [PATCH] Prepare hosted Gallery browser tests
+
+Prepare the browser tools and WebAssembly files before the Gallery package run.
+Enable the Chromium test run in the Gallery package matrix.
+
+Fixes #2149
+---
+ .github/workflows/check.yaml | 25 +++++++++++++++++++++----
+ ci/packages.toml             |  5 +++--
+ 2 files changed, 24 insertions(+), 6 deletions(-)
+
+diff --git a/.github/workflows/check.yaml b/.github/workflows/check.yaml
+index 9e4922738..05e1d8525 100644
+--- a/.github/workflows/check.yaml
++++ b/.github/workflows/check.yaml
+@@ -480,6 +480,11 @@ jobs:
+         if: matrix.package == 'foundation_ci'
+         run: foundation-ci run foundation_ci --step test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
+
++      - name: Prepare the Gallery browser
++        if: matrix.package == 'ui_gallery'
++        shell: bash
++        run: bash ci/prepare-gallery-browser.sh
++
+       - name: test
+         if: matrix.package != 'foundation_ci'
+         env:
+@@ -617,6 +622,10 @@ jobs:
+         if: matrix.package == 'foundation_ci'
+         run: docker exec --env CI_BASE_SHA --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' ci /tmp/foundation-ci/bin/foundation-ci run foundation_ci --step test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
+
++      - name: Prepare the Gallery browser
++        if: matrix.package == 'ui_gallery'
++        run: docker exec ci bash ci/prepare-gallery-browser.sh
++
+       - name: test
+         if: matrix.package != 'foundation_ci'
+         run: docker exec --env CI_BASE_SHA --env GIT_CONFIG_COUNT=1 --env GIT_CONFIG_KEY_0=safe.directory --env GIT_CONFIG_VALUE_0='*' ci cargo run --locked --profile uat -p foundation_ci -- run ${{ matrix.package }} --step test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }}
+@@ -776,9 +785,9 @@ jobs:
+           echo "$(dirname "$bindgen")" >> "$GITHUB_PATH"
+           echo "$(dirname "$deno")" >> "$GITHUB_PATH"
+
+-      - &todo-test-tool-manager
+-        name: Set up the Todo test tool manager
+-        if: contains(format(' {0} ', matrix.packages), ' ui_todo ')
++      - &ui-test-tool-manager
++        name: Set up the browser test tool manager
++        if: contains(format(' {0} ', matrix.packages), ' ui_todo ') || contains(format(' {0} ', matrix.packages), ' ui_gallery ')
+         uses: jdx/mise-action@v5.6.0
+         with:
+           install: false
+@@ -811,6 +820,12 @@ jobs:
+           rustup target add aarch64-apple-ios
+           cargo check --locked --profile uat -p foundation_ui_native --lib --target aarch64-apple-ios
+
++      - &gallery-browser-preparation
++        name: Prepare the Gallery browser
++        if: contains(format(' {0} ', matrix.packages), ' ui_gallery ')
++        shell: bash
++        run: bash ci/prepare-gallery-browser.sh
++
+       - name: test
+         # Run the package's macOS tests and its registered desktop suites.
+         run: cargo run --locked --profile uat -p foundation_ci -- run-many --step test --step desktop-test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }} ${{ matrix.packages }}
+@@ -943,7 +958,7 @@ jobs:
+         if: contains(format(' {0} ', matrix.packages), ' ui_todo ')
+         run: rustup target add wasm32-unknown-unknown
+
+-      - *todo-test-tool-manager
++      - *ui-test-tool-manager
+
+       - *todo-test-browser-binding
+
+@@ -955,6 +970,8 @@ jobs:
+           # Only master writes caches, so PR runs can't evict each other.
+           save-if: ${{ github.ref == 'refs/heads/master' }}
+
++      - *gallery-browser-preparation
++
+       - name: test
+         # Run the package's Windows tests and its registered desktop suites.
+         run: cargo run --locked --profile uat -p foundation_ci -- run-many --step test --step desktop-test ${{ github.event_name == 'pull_request' && '--if-affected' || '' }} ${{ matrix.packages }}
+diff --git a/ci/packages.toml b/ci/packages.toml
+index ec086df50..9aaf616de 100644
+--- a/ci/packages.toml
++++ b/ci/packages.toml
+@@ -519,8 +519,9 @@ clippy-runs = ["", "browser-tests"]
+ powerset-exclude = ["web"]
+
+ [packages.ui_gallery]
+-# Enable the browser test run with its runner preparation (issue #2149).
+-runs = [""]
++# Native service checks use the default run. The workflow prepares the
++# browser assets before the second run on each package runner.
++runs = ["", "browser-tests"]
+ clippy-runs = ["", "browser-tests"]
+ test-args = ["--test-threads=1"]
+ wasm = "enforce"

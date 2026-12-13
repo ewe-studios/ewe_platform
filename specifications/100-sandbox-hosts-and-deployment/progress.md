@@ -2247,3 +2247,89 @@ See [issue #2076](https://github.com/ewe-studios/ewe_platform/issues/2076).
 The eight release tool integration tests pass on macOS.
 The tests verify the complete version 6 inventory and reject missing inputs.
 The attachment test rejects a version 3 catalog before any draft write.
+
+
+### Report the Docker push failure stage
+
+A local Docker fixture sends a successful layer progress item and then a layer commit timeout.
+The deployment publisher reports the timeout as retryable without displaying the signed upload address.
+All seven native preset-engine tests pass on Apple Silicon.
+[Registry push issue](https://github.com/ewe-studios/ewe_platform/issues/1937)
+
+### Batch Domain Name System record patches
+
+The generated Cloudflare request preserves each record identifier and the supplied fields.
+A macOS test used the generated client and a local transport.
+The previous request sent two empty items. The corrected request sent the address patch and structured service record data.
+All 23 address reporter tests passed. No Cloudflare request was sent.
+
+[#1695](https://github.com/ewe-studios/ewe_platform/issues/1695)
+
+## Browser login settings at the command boundary
+
+Apple Silicon passes the command boundary test and five managed browser access tests.
+The browser login uses the same configured limits and checked duration as before.
+[#2137](https://github.com/ewe-studios/ewe_platform/issues/2137)
+
+## Windows operator dependency and compile checks
+
+Windows GNU cross-checks pass for the native filesystem and HTTP libraries.
+The Windows operator graph no longer selects the libkrun loader. Linux and macOS retain it.
+The current hosted Windows package and physical client results remain open.
+[#2056](https://github.com/ewe-studios/ewe_platform/issues/2056) · [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) · [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058)
+
+### Hosted Worker route response
+
+The temporary JavaScript Worker uses a separate name and disables preview URLs.
+Using the publisher's request headers, the first probe after deployment returns HTTP 404 with Cloudflare error 1042.
+The response includes a ray identifier. It has no provider error type header.
+The next probe returns HTTP 200 and the expected marker.
+The application's separate error path returns HTTP 404 with its own body.
+The deployment identifier is `c869b075-6940-4e86-afa0-5ae699dd1352`.
+The Worker version is `ba267f19-ee5e-4d14-b88b-ff9c4fae4ced`.
+Provider readback confirms no Worker scripts, Access applications, or container applications remain.
+This check uses Wrangler for the provider deployment. The ordinary named command still needs the two control plane projects.
+
+[Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects) · [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) · [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784)
+
+### Hosted prepared Worker formats
+
+Pinned Wrangler 4.170.0 publishes the prepared JavaScript with WebAssembly and locked Rust Worker artifacts.
+The JavaScript with WebAssembly fixture returns `separate-module-proof` under version `eed2d3c2-e52e-4e1e-88f3-d53a9cccd324`.
+The Rust fixture returns `rust-worker-proof` under version `0219a5a8-add2-42da-8b58-b61f23dad24a`.
+The test disables preview URLs, deletes each Worker, and verifies the empty account inventories.
+The ordinary named operator and the Python control plane still need their hosted project proof.
+
+[Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects) · [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784)
+
+### Paired hosted authority responses
+
+The native publication authority uses two project policies with separate prefixes and principals.
+Both policies publish the same workload name. Each hosted Worker returns its own marker.
+The authority refuses a different project and an unapproved replacement tool.
+A foreign cleanup request is denied. Both prior hosted replies remain available.
+Both cleanup calls succeed. The staging directory and the provider inventories are empty.
+The test invokes the native publication interface. The named client still requires two reachable HTTPS control planes.
+
+[#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) · [Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects)
+
+### Current hosted Python client identity
+
+A verified Apple Silicon preview from `07eaaaa82` provisions a disposable Python 3.12.16 control plane.
+The packaged Linux guest and Worker come from the same preview build.
+The client registers it with a legacy bearer. The ordinary named Deploy returns exit 1 and requires Cloudflare Access.
+The test removes the Worker, container application and owned registry image tags. Provider readback confirms their absence.
+
+The Access Worker removes the external bearer after it verifies the owner.
+The workload stage and activation handlers still require the bearer secret.
+The hosted named program and two-owner proofs both remain open.
+
+[Remote workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#register-an-access-control-plane) · [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167)
+
+### Cloudflare generator input on Windows
+
+A Git checkout with automatic Windows line ending conversion reproduces the old shared-types assertion failure.
+The corrected attributes preserve the original bytes of all 155 Cloudflare source and manifest files in that check.
+All four Cloudflare generator tests pass on Apple Silicon. The hosted Windows rerun remains pending.
+
+[#524](https://github.com/ewe-studios/ewe_platform/issues/524)

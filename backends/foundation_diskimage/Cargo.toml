@@ -1,0 +1,31 @@
+[package]
+name = "foundation_diskimage"
+version = "0.0.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "Build Linux disk images from ordered archive layers"
+publish = false
+
+[dependencies]
+blocking.workspace = true
+derive_more.workspace = true
+flate2.workspace = true
+sha2.workspace = true
+tar.workspace = true
+tempfile.workspace = true
+
+[dev-dependencies]
+ext4-view = { version = "1.0.0", features = ["std"] }
+futures-lite.workspace = true
+tracing.workspace = true
+tracing-test.workspace = true
+
+[[test]]
+name = "acceptance"
+path = "tests/acceptance/mod.rs"
+
+[lints]
+workspace = true

@@ -6,7 +6,7 @@
     reason = "Test DSL keeps receiver and fixture shapes uniform"
 )]
 
-use ewe_specs::{Fixture, scenario, specification};
+use ewe_specs::{scenario, specification, Fixture};
 use foundation_inspect::shared::{CheckResult, Snapshot};
 
 use serde::Deserialize;
@@ -22,6 +22,7 @@ use crate::protocol_drivers::inspection::EmDashProtocol;
 enum CopyFixture {
     Dense,
     Separators,
+    Partial,
     Sparse,
     Unavailable,
 }
@@ -70,6 +71,16 @@ where
         dsl.then_i_see_the_expected_punctuation_result();
     }
 
+    // WHY: A partial count cannot classify every list separator.
+    // WHAT: Replaying the snapshot preserves the unknown result and limit reasons.
+    #[scenario]
+    fn reports_unknown_for_partial_separator_evidence(&mut self) {
+        let mut dsl = BodyCopyDsl::new(self.fixture.protocol_driver());
+        dsl.given_a_recorded_snapshot(CopyFixture::Partial);
+        dsl.when_i_check_the_copy_for_em_dash_overuse();
+        dsl.then_i_see_the_expected_punctuation_result();
+    }
+
     // WHY: A missing observation cannot establish the density of punctuation.
     // WHAT: The result is unknown when no body copy is available.
     #[scenario]
@@ -100,6 +111,7 @@ impl<'a, D: EmDashProtocol> BodyCopyDsl<'a, D> {
         let record = match fixture {
             CopyFixture::Dense => include_str!("fixtures/em-dash-dense.json"),
             CopyFixture::Separators => include_str!("fixtures/em-dash-separators.json"),
+            CopyFixture::Partial => include_str!("fixtures/em-dash-partial.json"),
             CopyFixture::Sparse => include_str!("fixtures/em-dash-sparse.json"),
             CopyFixture::Unavailable => include_str!("fixtures/em-dash-missing.json"),
         };

@@ -799,3 +799,24 @@ The branch also holds these changes:
   limitation only.
 - #290 is proven by the soak: 1000 attempts passed after the fix, and 500 more in a second
   run. The same test failed at attempt 101 before the fix.
+
+## Wasmtime security maintenance
+
+The workspace and both mobile example locks select Wasmtime 36.0.24.
+On Apple Silicon, 18 Wasmtime tests and 232 platform tests pass. Eleven existing cases stay ignored.
+The Android target and the full iOS example dependency graph resolve the patched engine.
+The fixed database revision reports zero Wasmtime findings. Other dependencies remain open under [#447](https://github.com/ewe-studios/ewe_platform/issues/447).
+
+## Compatible transport dependency updates
+
+The workspace lock updates the compatible transport and format dependencies.
+Apple Silicon passes 1,765 network, WireGuard, and remote procedure call tests. Three existing cases stay ignored.
+The same audit reports 29 workspace findings after the update. The linked Linux lock reports two findings.
+The remaining packages require separate upstream dependency changes in [#447](https://github.com/ewe-studios/ewe_platform/issues/447).
+
+## Property list dependency update
+
+The workspace and standalone Android example resolve plist 1.10.5 with quick-xml 0.42.0.
+Apple Silicon passes 232 platform tests. Ten existing cases stay ignored.
+The locked Android dependency graph passes. The workspace audit falls to 27 findings, with none for quick-xml.
+[#447](https://github.com/ewe-studios/ewe_platform/issues/447)

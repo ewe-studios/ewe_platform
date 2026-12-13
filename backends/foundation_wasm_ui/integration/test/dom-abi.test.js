@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 import { FoundationWasm } from "../../../foundation_wasm/runtime/foundation-wasm.js";
-import { DomHeap, domAbi } from "../../runtimes/foundation-wasm-ui.js";
+import { DomHeap, domAbi } from "../../../foundation_wasm_jsruntime/runtimes/foundation-wasm-ui.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const wasmPath = join(here, "..", "fixtures", "foundation_wasm_ui_e2e.wasm");

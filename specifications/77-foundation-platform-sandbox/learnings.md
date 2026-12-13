@@ -2771,6 +2771,86 @@ The copy finished and the image registered successfully.
 Track the image commit time separately in [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799).
 The signed package reports total doctor time. It does not report elapsed time for each individual check.
 
+### Image transfer, copy, and digest checks
+
+The Sandboxfile progress event for commit comes before the final snapshot copy.
+The store then reads the disk for its digest and publishes it with a rename.
+A portable export copies the image to its destination and checks the staged digest.
+A Docker image import writes the guest disk before commit.
+The import then stops the guest, hashes the work disk, and publishes it with a rename.
+
+The Apple M5 control samples the disk digest after guest shutdown.
+The HFS Plus disk image rejects cloning and file extent seeking. The native copy uses its full stream fallback.
+The disk image can check the fallback path. Timing on the original external medium remains open.
+
+Public image resolution currently checks the manifest schema and architecture.
+Rechecking the disk digest adds one full read per resolution. A build can resolve the same base more than once.
+The portable export already hashes its staged copy.
+[Image worker record](../../.workbenches/sandbox-agent-closure/workers/import_1637/progress.md#image-phase-checks)
+
+### Guest processor limit and socket ownership
+
+Driver probing reports the supported virtual processor count.
+Shared validation can reject a larger request before the driver allocates resources.
+Firecracker also checks its driver-specific processor rules.
+
+The control listener considers a socket stale only after the connection is refused.
+The listener checks the original file identity before removal.
+The existing tests cover a live listener and a different file at the same path.
+
+### Guest command deadline ownership
+
+The guest and the host can reach a command deadline in either order.
+The guest sends the existing typed timeout error after it stops and reaps the program.
+The host can report the timeout before its own timer fires.
+The host timer still protects calls to an older guest.
+
+The host maps a guest timeout to a terminal signal exit and records that the deadline expires.
+This lets a build report its command exit and lets a direct wait report the typed timeout.
+A test waits for the gated terminal result before it checks that the host sends the signal.
+
+### Sandboxfile cache timestamps
+
+Cache use records contain Unix milliseconds from the injected clock.
+The file system can list equally recent records in different orders.
+The cache uses the key to choose between equal timestamps.
+It can use existing access records without conversion.
+
+### Driver selection for a Sandboxfile build
+
+The launcher can register zero guest drivers and still manage local images.
+A metadata-only build can publish a local base with no guest.
+The first uncached disk change needs a driver. Cached results can be reused before this point.
+A full build error message already prints the line attachment for a shared error type.
+
+### Cancellation during a Sandboxfile step
+
+A flag checked between steps cannot wake a build that waits on guest input or output.
+The progress stream now sends a cancellation signal on drop.
+The active guest step uses its existing work disk cleanup after cancellation.
+The finished snapshots stay available for a later build.
+
+### Image formatting and artifact storage
+
+The formatter package contains the executable in its `sbin` directory.
+The image limits supply the format time. The artifact limits cover downloads.
+A direct disk commit and a source import can use different keys for the same disk digest.
+Native file operations preserve archive modes and discard the download after extraction.
+
+### Docker command identity and stream ownership
+
+The Engine can report a process identifier after the command starts.
+The handle retains a started command when inspection fails.
+The Docker Engine command to send a signal targets the container main process. [Docker Engine reference](https://docs.docker.com/reference/api/engine/version/v1.57/operations/ContainerKill/)
+The stream wrapper pins its inner field. Polling borrows that field in place.
+
+### Guest stop and test deadlines
+
+The sandbox shutdown grace comes before the termination signal.
+The host process signal grace comes after that signal.
+One test setting controls the transport and call deadlines of the slave test client.
+The emulated test run exposes separate confinement failures after its deadline adjustment.
+
 ## Feature 19 package scope
 
 Verify an example with the package named in the guide.
@@ -3026,3 +3106,100 @@ Docker uses the sandbox identifier for its run directory and stores `slave.sock`
 The Firecracker sweep requires `vmm.log` before it removes a stale directory.
 The former sibling fixture had no runtime file, so it did not name the Docker case.
 The updated test adds the socket and proves that another driver's state survives.
+
+## 2026-12-12. Apple Silicon archive import readiness
+
+The host sends an `UnpackChunk` request over the libkrun socket.
+The guest can read part of its request body and then wait for more data.
+Data can arrive between the readiness check and wake registration.
+The guest socket has readable bytes, but the reader waits until the host call deadline.
+The unpack child writes the chunk when the handler receives it.
+
+Check readiness again after wake registration and before the reader waits.
+The regression makes the rest of the body available during wake registration.
+The reader consumes it and completes the request without a second notification. [Issue #1637](https://github.com/ewe-studios/ewe_platform/issues/1637)
+
+
+### Use the image layer to check donor contents
+
+A container export adds runtime files to the archive.
+The product check uses the layer named in the saved image manifest.
+This keeps the entry list specific to the donor image.
+[Donor check issue](https://github.com/ewe-studios/ewe_platform/issues/959)
+
+
+### Gate the simulation file probe with Firecracker
+
+The shared driver file fixture supports more than one driver.
+Only two Linux Firecracker tests use its file probe.
+The same feature condition on the probe keeps the Apple Silicon test build clean.
+
+## Check sandbox features individually
+
+The minimal profile checks the static archive guard and preset result.
+The runner-only profile also compiles the connection methods without a Transport Layer Security (TLS) backend.
+It checks the shared firmware handle initializer. Keep the handle in the library object while the guest uses it.
+
+### Check control readiness through the sandbox client
+
+A control socket can exist before the control plane reads requests.
+The agent demo polls List during its existing ten-second startup budget.
+List has no side effect. The demo starts each guest once after List succeeds.
+
+## Linux diagnostic compiler setup
+
+The diagnostic job uses the same pinned compiler installation as the package workflow.
+The installer adds the verified tool to the next step's executable path.
+
+### Read process arguments directly from Linux
+
+`/proc/1/cmdline` contains the process arguments separated by zero bytes.
+The product fixture verifies the executable and guest command without requiring a `ps` binary.
+
+## Installer fixture feature boundary
+
+The private runtime release fixture also runs in installer builds that have no image support.
+Gate its guest download location with the image installer that reads it.
+
+## Released Sandboxfile ADD on Dark Tower
+
+The test can create the base from a prepared directory before the Sandboxfile adds a file.
+The default jailed Docker import must lease its writable disk to the jail identity before the guest unpacks it.
+
+## Private writable disk for jailed import
+
+The importer creates a private work disk before it starts the fill guest.
+The linked jail grants the reserved identity access to that disk through the same checked lease as the Sandboxfile builder.
+The supervisor restores ownership on its open file descriptor after it stops the guest.
+The importer validates the restored file identity, owner, mode, and link count before publication.
+When cleanup fails, the supervisor retains the identity reservation.
+
+## Stored image verification
+
+The default policy hashes an image on first use and after a file stamp changes.
+The stamp includes device, inode, size and both file change times.
+The verifier streams and checks the same open file. It updates the receipt only after the digest matches.
+An unchanged receipt avoids reading the disk again. Use explicit verification to hash the current bytes.
+Portable export hashes its staged disk before publication under every policy.
+
+## Guest path check under emulation
+
+The old fallback resolved symbolic links through the process root when the confined kernel call was unavailable.
+The replacement opens each component without following links. It reads link targets through held descriptors.
+Absolute targets restart at the guest root. Parent components cannot leave that root.
+The resolver checks parent identities and uses a held object to reopen a file for reading.
+A missing process descriptor filesystem prevents that reopen and returns an explicit error.
+
+## File metadata boundary for image verification
+
+Keep operating system file stamp extraction inside the native virtual filesystem.
+The image store compares typed stamps and retains its portable receipt format.
+
+### Measure Docker export and sandbox build separately
+
+The 251,666,944-byte Docker export takes 1.3324 seconds on Dark Tower.
+The cold sandbox build imports the same data, stops its guest, commits the image, and publishes a portable disk.
+The successful run takes 143.1419 seconds.
+A working directory outside the context can fail at the output lock after image commit.
+Run from the context until the output path is checked before the build.
+[Output path issue](https://github.com/ewe-studios/ewe_platform/issues/2168)

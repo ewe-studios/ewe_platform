@@ -5,9 +5,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import * as wire from "../../../foundation_wasm_ui/runtimes/foundation-ui-wire.js";
-import * as ui from "../../../foundation_wasm_ui/runtimes/foundation-wasm-ui.js";
-import { installFrameRuntime } from "../../../foundation_wasm_ui/runtimes/foundation-ui-frames.js";
+import * as wire from "../../../foundation_wasm_jsruntime/runtimes/foundation-ui-wire.js";
+import * as ui from "../../../foundation_wasm_jsruntime/runtimes/foundation-wasm-ui.js";
+import { installFrameRuntime } from "../../../foundation_wasm_jsruntime/runtimes/foundation-ui-frames.js";
 
 // ─── Mock DOM ────────────────────────────────────────────────────────────────
 
@@ -400,7 +400,7 @@ test("M3 dismiss: data-dismiss-outside=false disables outside pointer", () => {
 
 test("every shipped matrix entry names a real browser binding", async () => {
   const { readFileSync } = await import("node:fs");
-  const { SHARED, WEB_ONLY } = await import("../../../foundation_wasm_ui/runtimes/foundation-ui-behaviours.js");
+  const { SHARED, WEB_ONLY } = await import("../../../foundation_wasm_jsruntime/runtimes/foundation-ui-behaviours.js");
   const text = readFileSync(new URL("../../behaviours.toml",import.meta.url),"utf8");
   const names = [...text.matchAll(/^\[behaviours\.(\w+)\]$/gm)].map(match => match[1]);
   const browser = [...Object.keys(SHARED).map(name => name.toLowerCase()), ...Object.keys(WEB_ONLY)];
@@ -410,7 +410,7 @@ test("every shipped matrix entry names a real browser binding", async () => {
 test("shared browser bindings retain the component machinery logic", async () => {
   const { readFile } = await import("node:fs/promises");
   const read = path => readFile(new URL(path, import.meta.url), "utf8");
-  const browser = await read("../../../foundation_wasm_ui/runtimes/foundation-ui-behaviours.js");
+  const browser = await read("../../../foundation_wasm_jsruntime/runtimes/foundation-ui-behaviours.js");
   for (const name of ["dialog", "dismiss", "scroll_lock", "transition"]) {
     const rust = await read(`../../src/machinery/${name}.rs`);
     const original = rust.match(/pub const \w+_JS: &str = r(#*)"(.*?)"\1;/s)[2];

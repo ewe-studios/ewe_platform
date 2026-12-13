@@ -4,8 +4,6 @@
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
-#[cfg(feature = "native-lan")]
-use std::time::Duration;
 
 use async_trait::async_trait;
 use clap::{Args, Subcommand};
@@ -592,11 +590,7 @@ pub(super) async fn register_cloudflare(
         let files = host_files(&ctx).await?;
         let registry = FileHostRegistry::new(&ctx, files.clone());
         let client = access_client(&limits);
-        let login = BrowserLogin {
-            request_limit: limits.max_error_message,
-            request_timeout: limits.rpc_timeout,
-            login_timeout: Duration::from_secs(login_timeout),
-        };
+        let login = BrowserLogin::from_limits(&limits, login_timeout);
         let grant = login
             .start(&ctx, &client, &endpoint)
             .await

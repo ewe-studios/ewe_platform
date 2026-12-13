@@ -3468,9 +3468,45 @@ pub type DnsRecordsDSRecord = DnsRecordsCAARecord;
 pub type DnsRecordsDnsRecordBatchDelete = super::shared::IdObject;
 
 /// `DnsRecordsDnsRecordBatchPatch` type.
-///
-/// Same shape as `super::shared::EmptyObject`.
-pub type DnsRecordsDnsRecordBatchPatch = super::shared::EmptyObject;
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
+pub struct DnsRecordsDnsRecordBatchPatch {
+    /// `comment` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub comment: Option<String>,
+    /// `content` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub content: Option<String>,
+    /// `data` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub data: Option<serde_json::Value>,
+    /// `id` property.
+    pub id: String,
+    /// `name` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// `priority` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub priority: Option<f64>,
+    /// `private_routing` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub private_routing: Option<bool>,
+    /// `proxied` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub proxied: Option<bool>,
+    /// `settings` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub settings: Option<serde_json::Value>,
+    /// `tags` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tags: Option<Vec<String>>,
+    /// `ttl` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ttl: Option<f64>,
+    /// `type` property.
+    #[serde(rename = "type")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub r#type: Option<String>,
+}
 
 /// `DnsRecordsDnsRecordBatchPost` type.
 ///
@@ -3583,12 +3619,16 @@ pub type DnsRecordsDnsRecordWithoutData = serde_json::Value;
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonHash)]
 pub struct DnsRecordsDnsRequestBatchObject {
     /// `deletes` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub deletes: Option<Vec<DnsRecordsDnsRecordBatchDelete>>,
     /// `patches` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub patches: Option<Vec<DnsRecordsDnsRecordBatchPatch>>,
     /// `posts` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub posts: Option<Vec<DnsRecordsDnsRecordBatchPost>>,
     /// `puts` property.
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub puts: Option<Vec<DnsRecordsDnsRecordBatchPut>>,
 }
 

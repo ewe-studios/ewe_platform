@@ -44,15 +44,15 @@ pub struct KeysArgs {
 #[display("{_0}")]
 pub struct CliError(#[error(not(source))] String);
 
+/// The commands and options printed by the top-level help flags.
+pub const USAGE: &str = "usage: ai_agentrpc serve [--manifest <file>]\n\
+    usage: ai_agentrpc keys migrate [--manifest <file>] [--state-dir <dir>] [--kek-file <file>]\n\
+    usage: ai_agentrpc keys <rotate|rotate-kek> --state-dir <dir> \
+    [--kek-file <file>] [--previous-kek-file <file>]...";
+
 impl CliError {
     fn usage() -> Self {
-        Self(
-            "usage: ai_agentrpc serve [--manifest <file>]\n\
-             usage: ai_agentrpc keys migrate [--manifest <file>] [--state-dir <dir>] [--kek-file <file>]\n\
-             usage: ai_agentrpc keys <rotate|rotate-kek> --state-dir <dir> \
-             [--kek-file <file>] [--previous-kek-file <file>]..."
-                .to_string(),
-        )
+        Self(USAGE.to_string())
     }
 }
 

@@ -4,6 +4,10 @@
 
 | ID | Topic | Unit | Date |
 | --- | --- | --- | --- |
+| 61 | Recover when an image cannot supply a resource | Story 03 | 2026-12-13 |
+| 59 | Separate the snapshot sequence from the display revision | Story 03 | 2026-12-13 |
+| 58 | Gallery browser checks need a prepared host and a tagged snapshot | Story 03 | 2026-12-13 |
+| 57 | Keep Gallery selection separate from source order | Story 03 | 2026-12-13 |
 | 53 | Live mounts can be inside view placement operations | Native integration | 2026-12-12 |
 | 50 | Wait for visible text to paint in Sway captures | Story 01 | 2026-12-12 |
 | 48 | Cargo supplies the selected GPUI source to the Apple build | GPUI migration | 2026-12-12 |
@@ -39,6 +43,8 @@
 | 39 | The Linux desktop needs explicit frame, layout, and value support | Story 02 | 2026-12-12 |
 | 41 | Recheck accessibility before a macOS window capture | Story 02 | 2026-12-12 |
 | 42 | Select desktop window inspection cases | Story 02 | 2026-12-12 |
+
+- [62. Count exported types and view parts separately](#62-count-exported-types-and-view-parts-separately)
 
 ## 43. Cargo selects the greeting hosts by feature
 
@@ -762,3 +768,101 @@ Its lockfile did not include the local JavaScript runtime for WebAssembly.
 Cargo adds that package and its dependency entry. The other resolved versions stay the same.
 
 [Lockfile issue](https://github.com/ewe-studios/ewe_platform/issues/2115)
+
+## 55. Install the tools that the Linux desktop observer calls
+
+The X11 input driver calls `xdotool` for clicks and text. The Wayland text driver calls `wtype`.
+The hosted Greeting tests report a missing file when a driver starts an absent command.
+The window observer uses `/usr/bin/python3` and imports GObject Introspection (GI) and Pillow.
+Pillow supplies the Python Imaging Library (PIL) module.
+
+The Access Technology Service Provider Interface (AT-SPI) service and its Python import require different packages.
+On Ubuntu 24.04, `gir1.2-atspi-2.0` supplies the AT-SPI definition that `python3-gi` loads.
+The observer also imports the image module from `python3-pil`.
+Install these packages explicitly on the runner because the package command excludes recommended packages.
+
+[Final pull request 2086 Linux job](https://github.com/ewe-studios/ewe_platform/actions/runs/48988161031/job/150705340257) · [Runner issue](https://github.com/ewe-studios/ewe_platform/issues/2124)
+
+## 56. Give hand-written Swift fixtures their own resource directory
+
+The binding task compares the complete generated Swift fixture directory with the source it stages.
+A hand-written file in that directory causes the check to report a difference.
+A sync without the check flag replaces the complete generated directory.
+
+The theme tests keep their valid and invalid files in `ThemeFixtures`.
+The Swift package copies that directory into the test bundle.
+The binding task continues to check the complete generated `Fixtures` directory.
+
+[Native binding sync failure](https://github.com/ewe-studios/ewe_platform/actions/runs/48989854632/job/150681654377) · [Fixture ownership issue](https://github.com/ewe-studios/ewe_platform/issues/2126)
+
+## 57. Keep Gallery selection separate from source order
+
+A Server refresh can move an image within the combined list.
+The gallery restores the same image when it is still available.
+If the image is gone, the gallery uses the former position when available. Otherwise, it uses the first image.
+A refresh replaces the Server group and preserves the Local group.
+Check a Server insertion ahead of a selected Local image to see if the large image and thumbnail remain in sync.
+
+The story originally covered browsing from a fixed list. The revised feature also covers source order, recovery, and import.
+Keep the design in its feature plan. Use visible outcomes in the story and scenarios.
+
+## 58. Gallery browser checks need a prepared host and a tagged snapshot
+
+A missing Node.js launcher stops the executable specification before the browser opens.
+Once the launcher starts, Chromium can open the shell before the Gallery can display its state.
+The test records these failures separately. It waits for the named ready state before it measures the Gallery.
+
+The browser requires an entity tag (ETag) on a successful Server snapshot response.
+Supply the entity tag with each fixture response. Use a distinct tag when the snapshot changes.
+
+## 59. Separate the snapshot sequence from the display revision
+
+A valid server can send the same entity tag after an intervening snapshot.
+An older response with that tag cannot identify which local snapshot the request observed.
+Use a local publication sequence in the same database transaction as the Server references and entity tag.
+Local imports can move display positions. They leave the snapshot sequence unchanged.
+
+The Turso test supplies two intervening snapshots and then submits a response for the first one.
+The database rejects the late response and keeps the current Server references and Local files.
+The paged service test also confirms that a refresh loads image bytes only for a bounded range.
+
+## 60. Prepare browser assets before the Gallery test
+
+The browser test needs the Gallery WebAssembly (Wasm) module and the locked Node.js packages.
+The test starts a fresh Chromium profile and a loopback Server.
+It waits for the complete thumbnail set and checks that the selected image decodes before it reads motion.
+
+The host reads image chunks and gives private file handles to the browser storage adapter.
+SQLite runs in a dedicated browser worker with Origin Private File System (OPFS) storage.
+The browser check reopens the database and verifies that a failed SQL batch leaves no partial write.
+
+Separate the default Rust service tests from the browser tests.
+Prepare the same browser assets in the workflow before the `browser-tests` run.
+
+## 61. Recover when an image cannot supply a resource
+
+The first bounded range can contain only failed Server images.
+When no image is ready, the view cannot issue a paging cursor.
+Continue with another bounded range until an image is ready or the pending ranges end.
+[Issue #2147](https://github.com/ewe-studios/ewe_platform/issues/2147).
+
+A Local file can disappear after the view validates its neighbours.
+The host reports the failed resource with the image identity and the asset key it tried to open.
+The view service checks that key, reads the file state again, and uses the saved position if the selected file is gone.
+The test confirms that a report for an old asset leaves the current image in place.
+[Issue #2148](https://github.com/ewe-studios/ewe_platform/issues/2148).
+
+## 62. Count exported types and view parts separately
+
+A plain public declaration in a private Rust file needs a re-export for callers to reach it.
+A root export can be a state type, an event, a trait, a helper, or a render part.
+An example can use an engine element directly. ImageStory uses the GPUI image primitive.
+Compare the root paths, file declarations, and example registry before deciding what behavior to reuse.
+Check each host separately. The Kit mobile guide reports limited chat evidence.
+
+[Base inventory](research/gpui-kit-base.md) · [Component inventory](research/gpui-kit-components.md)
+
+## Inspection ownership
+
+The current `foundation_gpui` package supplies window inspection. The native desktop host uses upstream GPUI for rendering.
+Platform adapters can share measurements without duplicating browser sessions, test runners or design rules.

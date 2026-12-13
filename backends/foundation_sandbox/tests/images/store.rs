@@ -62,6 +62,11 @@ fn commit_same_key_keeps_first() {
     let first =
         crate::pool::block_on(store.commit(work, support::manifest(GuestArch::host()), None))
             .expect("the first commit");
+    assert_eq!(
+        first,
+        ImageRef::Key("7ad5509fac1a1be4a59ae87959468840".to_string()),
+        "the direct commit uses the first half of the disk SHA-256"
+    );
     let work = dir.path().join("cache/images/work/second.ext4");
     std::fs::write(&work, b"same-bytes").expect("the second work file");
     let second_path = work.clone();
@@ -307,4 +312,63 @@ fn portable_image_export_checks_the_disk_and_preserves_the_kernel() {
         std::fs::read(kernel).expect("kernel survives"),
         b"independent kernel"
     );
+}
+
+#[test]
+fn verification_policies_check_the_current_disk() {
+    use foundation_sandbox::native::images::ImageStore;
+    use foundation_sandbox::shared::error::SandboxError;
+    use foundation_sandbox::shared::limits::{ImageLimits, ImageVerification};
+
+    let (store, dir, ctx) = support::store("verification");
+    let work = dir.path().join("verified.ext4");
+    std::fs::write(&work, b"known bytes").expect("work disk");
+    let image = crate::pool::block_on(store.commit(
+        work,
+        support::manifest(GuestArch::host()),
+        Some("verified"),
+    ))
+    .expect("committed image");
+    let (disk, _) = crate::pool::block_on(store.resolve(&image)).expect("first verification");
+    assert_eq!(store.verification_reads(), 1);
+    let receipt = disk.with_file_name(".verification-v1");
+    let receipt_inode = || std::fs::metadata(&receipt).expect("receipt exists").ino();
+    let first = receipt_inode();
+    let reopened = ImageStore::new(ctx.clone(), support::host(&dir, ImageLimits::default()));
+    crate::pool::block_on(reopened.resolve(&image)).expect("verified cache hit");
+    assert_eq!(first, receipt_inode(), "cache hit does not write a receipt");
+    assert_eq!(reopened.verification_reads(), 0);
+
+    let limits = ImageLimits::default().with_verification(ImageVerification::Always);
+    let always = ImageStore::new(ctx.clone(), support::host(&dir, limits));
+    crate::pool::block_on(always.resolve(&image)).expect("always verifies");
+    assert_ne!(first, receipt_inode());
+    let second = receipt_inode();
+    crate::pool::block_on(always.resolve(&image)).expect("always verifies again");
+    assert_ne!(second, receipt_inode());
+    assert_eq!(always.verification_reads(), 2);
+
+    std::fs::remove_file(&receipt).expect("remove receipt");
+    crate::pool::block_on(reopened.resolve(&image)).expect("rebuild missing receipt");
+    let previous = std::fs::read(&receipt).expect("verified receipt");
+    std::fs::write(&disk, b"other bytes").expect("same-size edit");
+    let error = crate::pool::block_on(reopened.resolve(&image)).expect_err("edited disk rejected");
+    assert!(matches!(error.current_context(), SandboxError::ArtifactHashMismatch { .. }));
+    assert_eq!(std::fs::read(&receipt).expect("receipt"), previous);
+
+    let limits = ImageLimits::default().with_verification(ImageVerification::Manual);
+    let manual = ImageStore::new(ctx, support::host(&dir, limits));
+    crate::pool::block_on(manual.resolve(&image)).expect("policy permits manual checking");
+    assert_eq!(manual.verification_reads(), 0);
+    assert!(crate::pool::block_on(manual.verify(&image)).is_err());
+    assert_eq!(manual.verification_reads(), 1);
+    std::fs::write(&disk, b"wrong size").expect("size change");
+    assert!(crate::pool::block_on(reopened.resolve(&image)).is_err());
+
+    let replacement = disk.with_file_name("replacement");
+    std::fs::write(&replacement, b"known bytes").expect("replacement disk");
+    std::fs::rename(replacement, &disk).expect("replace image inode");
+    crate::pool::block_on(reopened.resolve(&image)).expect("verify matching replacement");
+    assert_ne!(std::fs::read(&receipt).expect("receipt"), previous);
+    crate::pool::block_on(manual.verify(&image)).expect("explicit verify on intact disk");
 }

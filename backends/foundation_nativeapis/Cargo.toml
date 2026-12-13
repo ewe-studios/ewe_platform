@@ -68,7 +68,7 @@ smoltcp = { version = "0.12", default-features = false, features = [
 # the `native` module holds. A wasm build has no user of it, so the manifest
 # gates it to avoid an unused-dependency warning on that target.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-foundation_reactor = { path = "../foundation_reactor", version = "0.0.7" }
+foundation_reactor = { path = "../foundation_reactor", version = "0.0.7", optional = true }
 
 # Unix-only: libc for epoll/kqueue/eventfd syscalls
 [target.'cfg(unix)'.dependencies]
@@ -376,7 +376,7 @@ default = ["native", "signal"]
 multi = ["foundation_core/multi"]
 
 # I/O readiness layer — extracted from mio
-poll = []
+poll = ["dep:foundation_reactor"]
 
 # Cross-platform signal handling (SIGINT, SIGTERM, SIGHUP, SIGQUIT)
 signal = ["poll"]
@@ -402,7 +402,7 @@ uring = ["dep:io-uring", "foundation_reactor/uring"]
 ipc = ["dep:bincode", "dep:foundation_macros", "dep:serde_bytes", "dep:uuid"]
 
 # Virtual filesystem abstraction — core traits + in-memory impls + overlay
-vfs = ["dep:async-trait", "dep:foundation_errstacks", "dep:foundation_compact", "dep:foundation_vfs"]
+vfs = ["dep:async-trait", "dep:foundation_errstacks", "dep:foundation_compact", "dep:foundation_vfs", "dep:futures-util"]
 
 # VFS search — grep/find over any VfsFileSystem with CLI fallback cascade
 vfs-search = ["vfs", "dep:regex"]

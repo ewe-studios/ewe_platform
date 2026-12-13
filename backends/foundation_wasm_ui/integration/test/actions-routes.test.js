@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {JsActionRegistry, route} from "../../runtimes/foundation-ui-actions.js";
+import {JsActionRegistry, route} from "../../../foundation_wasm_jsruntime/runtimes/foundation-ui-actions.js";
 
 const vectors = JSON.parse(readFileSync(new URL("../../../foundation_ui_runtime/fixtures/action_routes.json", import.meta.url)));
 for (const [index, row] of vectors.entries()) {

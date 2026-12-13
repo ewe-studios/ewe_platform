@@ -1919,6 +1919,7 @@ pub struct FcHandle {
     fs: Arc<NativeFs>,
     run_dir: PathBuf,
     forced: AtomicBool,
+    terminate_grace: Duration,
     lock: std::sync::Mutex<Option<Arc<NativeFileLock>>>,
     /// The guest link. It stops when this handle stops it or drops.
     network: Mutex<Option<NetworkRuntime>>,
@@ -1937,12 +1938,14 @@ impl FcHandle {
         lock: Option<Arc<NativeFileLock>>,
         network: Option<NetworkRuntime>,
     ) -> Self {
+        let terminate_grace = super::super::host::terminate_grace(&ctx);
         Self {
             ctx,
             vmm,
             fs,
             run_dir,
             forced: AtomicBool::new(false),
+            terminate_grace,
             lock: std::sync::Mutex::new(lock),
             network_diagnostics: network.as_ref().and_then(NetworkRuntime::diagnostics),
             network: Mutex::new(network),
@@ -2024,7 +2027,7 @@ impl SubstrateHandle for FcHandle {
             }
             self.forced.store(true, Ordering::SeqCst);
             self.vmm.signal(libc::SIGTERM)?;
-            if let Some(exit) = self.wait_with_timeout(Duration::from_secs(1)).await {
+            if let Some(exit) = self.wait_with_timeout(self.terminate_grace).await {
                 self.stop_network().await;
                 return Ok(self.exit(exit));
             }

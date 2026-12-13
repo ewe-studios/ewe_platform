@@ -24,9 +24,9 @@ use foundation_deployment_docker::generated::json::{ContainerConfig, HostConfig,
 use foundation_errstacks::ErrorTrace;
 use foundation_nativeapis::native::vfs::NativeFs;
 use foundation_nativeapis::shared::vfs::{AsyncVfsFile as _, OpenMode};
-use futures::channel::mpsc::UnboundedSender;
-use futures::future::{select, Either};
-use futures::{Stream, StreamExt};
+use futures::channel::{mpsc::UnboundedSender, oneshot};
+use futures::future::{select, BoxFuture, Either, Shared};
+use futures::{FutureExt as _, Stream, StreamExt};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use sha2::{Digest as _, Sha256};
@@ -207,6 +207,7 @@ pub struct ImportReport {
 pub struct ImportStream {
     /// The events that the import sends.
     events: futures::channel::mpsc::UnboundedReceiver<ImportEvent>,
+    cancel: Option<oneshot::Sender<()>>,
 }
 
 impl std::fmt::Debug for ImportStream {
@@ -218,6 +219,14 @@ impl std::fmt::Debug for ImportStream {
 }
 
 impl ImportStream {
+    /// Request cancellation and retain the stream to wait for cleanup.
+    pub fn cancel(&mut self) {
+        if let Some(cancel) = self.cancel.take() {
+            let _ = cancel.send(());
+        }
+    }
+
+
     /// The next event, `None` after the stream ends.
     pub async fn next(&mut self) -> Option<ImportEvent> {
         StreamExt::next(self).await
@@ -330,9 +339,17 @@ impl ImageImporter {
         // A clone survives a failed schedule, so the caller still gets a typed
         // error instead of a stream that ends with no result.
         let on_failure = sender.clone();
+        let (cancel, cancelled) = oneshot::channel();
+        let cancelled = async move {
+            if cancelled.await.is_err() {
+                std::future::pending::<()>().await;
+            }
+        }
+        .boxed()
+        .shared();
         let importer = self.clone();
         let future = async move {
-            let sink = ProgressSink(Some(sender.clone()));
+            let sink = ProgressSink(sender.clone(), cancelled);
             let result = importer.import_inner(source, options, sink).await;
             let _ = sender.unbounded_send(ImportEvent::Done(Box::new(result)));
         };
@@ -346,7 +363,10 @@ impl ImageImporter {
             .into();
             let _ = on_failure.unbounded_send(ImportEvent::Done(Box::new(Err(error))));
         }
-        ImportStream { events }
+        ImportStream {
+            events,
+            cancel: Some(cancel),
+        }
     }
 
     /// The import story of section 6.2.
@@ -365,6 +385,7 @@ impl ImageImporter {
 
         // Step 2: the cache. A hit sets the tag and starts nothing.
         if let Some(manifest) = self.store.manifest_of(&key).await {
+            progress.check_cancelled()?;
             progress.progress(ImportProgress::CacheHit);
             if let Some(tag) = &options.tag {
                 self.store.set_tag(&key, tag).await?;
@@ -411,8 +432,8 @@ impl ImageImporter {
         }
         let stream = self.open_export(identified, fill, progress).await?;
         let sandbox = self.start_fill(size_mib, fill).await?;
-        sandbox
-            .unpack("/", stream, export_unpack_options())
+        progress
+            .until_cancelled(sandbox.unpack("/", stream, export_unpack_options()))
             .await
             .map_err(|error| map_unpack_error(error, size_mib))?;
         self.stop_and_commit(identified, options, key, fill, progress)
@@ -459,8 +480,8 @@ impl ImageImporter {
             });
             let reader = self.layer_reader(&path, *kind).await?;
             let stream = file_stream(files(&self.ctx)?, reader, max, progress.clone());
-            sandbox
-                .unpack("/", stream, oci_unpack_options())
+            progress
+                .until_cancelled(sandbox.unpack("/", stream, oci_unpack_options()))
                 .await
                 .map_err(|error| map_layer_unpack_error(error, index, size_mib))?;
         }
@@ -470,9 +491,30 @@ impl ImageImporter {
 
     /// Creates the blank work image and starts the fill sandbox on it.
     async fn start_fill(&self, size_mib: u32, fill: &mut Fill) -> SandboxResult<SandboxHandle> {
+        #[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
+        let work = if crate::native::firecracker::jailer::policy(&self.ctx, Default::default())
+            .is_ok_and(|policy| policy.is_some())
+        {
+            let (work, directory) = self.store.create_private_blank(size_mib).await?;
+            let metadata = files(&self.ctx)?
+                .inspect_path_async(work.clone())
+                .await
+                .map_err(|error| file_error("inspect the private import disk", &work, error))?;
+            let lease = crate::native::firecracker::jailer::BuildSnapshot::new(&metadata)
+                .map_err(|error| import_disk_error(&error))?;
+            fill.lease = Some((directory, lease));
+            work
+        } else {
+            self.store.create_blank(size_mib).await?
+        };
+        #[cfg(not(all(target_os = "linux", feature = "firecracker", feature = "cli")))]
         let work = self.store.create_blank(size_mib).await?;
         fill.work = Some(work.clone());
         let mut spec = SandboxSpec::new(RootFs::Ext4Image(work));
+        #[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
+        {
+            spec.build_snapshot = fill.lease.as_ref().map(|(_, snapshot)| *snapshot);
+        }
         spec.root_mode = RootMode::Writable;
         spec.network = NetworkMode::None;
         let sandbox = self.control.create(spec).await?;
@@ -496,6 +538,7 @@ impl ImageImporter {
             }
             .into());
         };
+        progress.check_cancelled()?;
         let report = sandbox.stop().await?;
         fill.sandbox = None;
         if report.killed {
@@ -505,7 +548,7 @@ impl ImageImporter {
             }
             .into());
         }
-        let Some(work) = fill.work.take() else {
+        let Some(work) = fill.work.as_ref() else {
             return Err(SandboxError::Io {
                 op: "fill an image".to_string(),
                 message: "the work image is gone".to_string(),
@@ -513,16 +556,29 @@ impl ImageImporter {
             .into());
         };
 
+        #[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
+        if let Some((_, snapshot)) = &fill.lease {
+            let metadata = files(&self.ctx)?
+                .inspect_path_async(work.clone())
+                .await
+                .map_err(|error| file_error("inspect the restored import disk", work, error))?;
+            snapshot
+                .verify_restored(&metadata)
+                .map_err(|error| import_disk_error(&error))?;
+        }
+
+        progress.check_cancelled()?;
         progress.progress(ImportProgress::Committing);
         let image = self
             .store
             .commit_keyed(
-                work,
+                work.clone(),
                 identified.manifest.clone(),
                 options.tag.as_deref(),
                 key.to_string(),
             )
             .await?;
+        fill.work = None;
         // The committed manifest has the size and the hash that the store read.
         let manifest = self
             .store
@@ -946,8 +1002,21 @@ impl OciPlan {
     }
 }
 
+#[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
+fn import_disk_error(error: &std::io::Error) -> SandboxError {
+    SandboxError::Io {
+        op: "verify the private import disk".into(),
+        message: error.to_string(),
+    }
+}
+
 /// The state that a failed import must undo.
 struct Fill {
+    #[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
+    lease: Option<(
+        foundation_nativeapis::native::vfs::native_fs::NativeStagingDirectory,
+        crate::native::firecracker::jailer::BuildSnapshot,
+    )>,
     /// The temporary container, until it is removed.
     container: Option<(Arc<dyn DockerApi>, String)>,
     /// The work image, until it is committed or removed.
@@ -959,6 +1028,8 @@ struct Fill {
 impl Fill {
     fn new() -> Self {
         Self {
+            #[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
+            lease: None,
             container: None,
             work: None,
             sandbox: None,
@@ -975,7 +1046,9 @@ impl Fill {
     /// Stops the fill sandbox and removes the work image.
     async fn discard(&mut self, files: &NativeFs) {
         if let Some(sandbox) = self.sandbox.take() {
-            let _ = sandbox.stop().await;
+            if sandbox.stop().await.is_err() {
+                let _ = sandbox.kill().await;
+            }
         }
         if let Some(work) = self.work.take() {
             if let Err(error) = files.remove_file_entry_async(work.clone()).await {
@@ -985,17 +1058,40 @@ impl Fill {
     }
 }
 
-/// A progress sink: a channel in [`ImageImporter::import_with_progress`], or
-/// none in [`ImageImporter::import`].
-#[derive(Clone, Default)]
-struct ProgressSink(Option<UnboundedSender<ImportEvent>>);
+/// The import reports progress and accepts an explicit cancellation request.
+#[derive(Clone)]
+struct ProgressSink(UnboundedSender<ImportEvent>, Shared<BoxFuture<'static, ()>>);
 
 impl ProgressSink {
     fn progress(&self, progress: ImportProgress) {
-        if let Some(sender) = &self.0 {
-            let _ = sender.unbounded_send(ImportEvent::Progress(progress));
+        let _ = self.0.unbounded_send(ImportEvent::Progress(progress));
+    }
+
+    fn check_cancelled(&self) -> SandboxResult<()> {
+        if self.1.clone().now_or_never().is_some() {
+            return Err(import_cancelled());
+        }
+        Ok(())
+    }
+
+    async fn until_cancelled<T>(
+        &self,
+        operation: impl std::future::Future<Output = SandboxResult<T>>,
+    ) -> SandboxResult<T> {
+        futures::pin_mut!(operation);
+        match select(self.1.clone(), operation).await {
+            Either::Left(_) => Err(import_cancelled()),
+            Either::Right((result, _)) => result,
         }
     }
+}
+
+fn import_cancelled() -> ErrorTrace<SandboxError> {
+    SandboxError::Io {
+        op: "import image".into(),
+        message: "the import was cancelled".into(),
+    }
+    .into()
 }
 
 /// The image key of a source identity (feature 13, section 4.1):
@@ -1185,7 +1281,7 @@ fn check_alpine_version(version: &str) -> SandboxResult<()> {
     } else {
         Err(SandboxError::InvalidSpec {
             field: "version".to_string(),
-            reason: format!("the Alpine version {version} is not the pinned {pinned}"),
+            reason: format!("Alpine {version} is unavailable. Use {pinned} or {short}."),
         }
         .into())
     }

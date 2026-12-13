@@ -19,8 +19,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_i18n"
+version = "0.0.1"
+
+[[package]]
 name = "foundation_ui_traits"
 version = "0.0.7"
+dependencies = [
+ "foundation_i18n",
+]
 
 [[package]]
 name = "foundation_ui_wire"

@@ -1508,3 +1508,56 @@ The Linux package build ran before assembly of the complete preset catalog.
 The tagged binary could embed version 3 and select it before the published catalog.
 The package now keeps its release tag and loads the catalog for that tag during setup.
 The staged proof checks the cached catalog against the verified release asset.
+
+
+### Keep registry failure details private
+
+The Docker progress stream can contain a signed upload address.
+Classify the known registry failure before returning the deployment error.
+Return its stage and category. Leave the Docker message out of the diagnostic.
+
+### Batch Domain Name System record patches
+
+The generated batch item used an empty shape because the source combines a record union with an identifier.
+A partial patch must omit absent fields. A JSON null can carry a different meaning.
+The overlay declares the writable fields and marks the optional properties for omission.
+
+[#1695](https://github.com/ewe-studios/ewe_platform/issues/1695)
+
+## Browser login settings at the command boundary
+
+The command parses the browser login time in seconds.
+The browser adapter constructs the duration using the configured sandbox limits.
+
+## Windows operator dependency and compile checks
+
+The Windows filesystem creates its staging directory without Unix file modes.
+Only the Unix HTTP receive path constructs the shutdown readiness helper.
+The libkrun loader belongs to the Linux and macOS operator roles.
+
+### Hosted route probe headers
+
+The default Python user agent receives HTTP 403 with Cloudflare error 1010.
+Using the operator's own user agent and cache-control header reproduces the initial HTTP 404 with error 1042.
+Cloudflare omits the error type header on that response.
+The application can also return HTTP 404, with its own body after the route is ready.
+
+[#1881](https://github.com/ewe-studios/ewe_platform/issues/1881)
+
+### Named deployment after Access enrollment
+
+The bearer control plane can start, pass its authenticated probe, and register in the client.
+The current named client requires a verified Cloudflare Access session.
+Personal Worker provisioning omits the legacy token. The workload handlers still require that token.
+The verified identity must reach both handlers through the internal Worker dispatch boundary.
+
+[#2167](https://github.com/ewe-studios/ewe_platform/issues/2167)
+
+### Line endings in generated Cloudflare packages
+
+The Windows checkout can convert the generated Rust source and package manifests to carriage return and line feed.
+The shared-types assertion and drift checker compare exact text.
+A checkout with automatic conversion reproduces the missing enumeration assertion.
+The Git attributes keep line feed for the Cloudflare source and manifest files.
+
+[#524](https://github.com/ewe-studios/ewe_platform/issues/524)

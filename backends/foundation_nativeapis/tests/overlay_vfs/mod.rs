@@ -521,3 +521,5 @@ fn test_path_normalization() {
     let data = overlay.read_file("/readme.md").unwrap();
     assert_eq!(data, b"# Project");
 }
+
+mod copy_up;

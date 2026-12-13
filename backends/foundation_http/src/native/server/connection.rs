@@ -100,8 +100,10 @@ impl EventReadiness for DeadlinePassed {
 }
 
 /// Ready once the server asks this connection to drain.
+#[cfg(unix)]
 struct ShutdownRequested(Arc<ShutdownSignal>);
 
+#[cfg(unix)]
 impl EventReadiness for ShutdownRequested {
     fn is_ready(&self, _dur: Option<Duration>) -> bool {
         self.0.probe()

@@ -23,7 +23,7 @@ import json, sys
 print(json.load(sys.stdin)["target_directory"])
 ')
 name="agent_sandbox-$tag-$target"
-stage=$(mktemp -d)
+stage=$(mktemp -d "${TMPDIR:-/tmp}/sandbox-package.XXXXXXXX")
 trap 'rm -rf -- "$stage"' EXIT
 mkdir -p "$stage/$name" dist
 ext=
@@ -246,10 +246,13 @@ else
     printf 'The archived operator --help command exited with status %s.\n' "$status" >&2
     exit "$status"
 fi
-expected='address-reporter create deploy doctor exec help hosts image install invite kernel kill list run serve stop'
+expected='address-reporter cloudflare create deploy doctor exec help hosts image install invite kernel kill list run serve stop'
 commands=$(awk '/^Commands:/{commands=1;next} /^Options:/{commands=0} commands && NF {print $1}' "$stage/operator-help.log" |
     LC_ALL=C sort | paste -sd ' ' -)
-test "$commands" = "$expected"
+if [[ "$commands" != "$expected" ]]; then
+    printf 'Unexpected operator commands.\nExpected: %s\nFound: %s\n' "$expected" "$commands" >&2
+    exit 1
+fi
 if [[ "$linked_firecracker" == 1 ]]; then
     status=0
     "$binary" fc_monitor > "$stage/direct-monitor.log" 2>&1 || status=$?

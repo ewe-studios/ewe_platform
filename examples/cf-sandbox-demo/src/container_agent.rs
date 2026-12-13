@@ -25,10 +25,7 @@ pub(crate) async fn wait_ready(
     id: &SandboxId,
 ) -> Result<(), String> {
     let ctx = crate::ctx();
-    let timer = ctx
-        .require_env()
-        .map_err(|error| error.to_string())?
-        .timer();
+    let timer = ctx.try_timer().map_err(|error| error.to_string())?;
     let deadline = ctx.clock().now() + Duration::from_millis(config.model_ready_timeout_ms);
     let retry = Duration::from_millis(config.model_ready_retry_ms.max(1));
     loop {

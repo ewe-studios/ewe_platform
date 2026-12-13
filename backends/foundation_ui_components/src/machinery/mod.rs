@@ -32,11 +32,8 @@ pub fn scoped_script(body: impl Into<Cow<'static, str>>) -> Html {
         text: None,
         children: vec![Html::text(body)],
         attributes: vec![
-            (
-                AttrName::from_static("primal:script"),
-                Cow::Borrowed("true"),
-            ),
-            (AttrName::from_static("scoped"), Cow::Borrowed("")),
+            (AttrName::from_static("primal:script"), "true".into()),
+            (AttrName::from_static("scoped"), "".into()),
         ],
         parts: Vec::new(),
         runtime_id: None,
