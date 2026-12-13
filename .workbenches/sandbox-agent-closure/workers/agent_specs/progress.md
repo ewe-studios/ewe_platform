@@ -59,10 +59,10 @@ It ran the native configuration, access secret, and model catalog test targets.
 | Scope | Evidence | Next action |
 | --- | --- | --- |
 | [#2100](https://github.com/ewe-studios/ewe_platform/issues/2100) | Both Git trees contain one specification 83 learnings file. Commit `c54d97aaa` removes the case duplicate on master. | Review the issue for closure. |
-| [#802](https://github.com/ewe-studios/ewe_platform/issues/802) | The current native host installs the core enrollment service. The legacy certificate service still implements enrollment only. | Preserve existing certificate clients. Direct new deployments to the current authentication service. |
-| [#682](https://github.com/ewe-studios/ewe_platform/issues/682) | The native host installs the mutual Transport Layer Security (mTLS) request provider. The legacy host test still expects no last-seen update. | Record authenticated activity and check the configurable minimum interval between writes. |
+| [#802](https://github.com/ewe-studios/ewe_platform/issues/802) | Seven legacy certificate tests and eleven current enrollment and host tests pass. The operator guide directs client-key refresh to the current native service. | Integrate the compatibility guide. |
+| [#682](https://github.com/ewe-studios/ewe_platform/issues/682) | The current native host records authenticated certificate calls. Its 60-second interval test preserves the first value at 59 seconds and updates it at 60 seconds. | Closed after master verification. |
 | [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | The public key type exposes `list_from_json`. The existing RSA key-list regression passed on Apple Silicon. | Review the issue for closure. |
-| [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | The exact master Worker at `11ac769c1` keeps its D1 client registration and credential revocation after a Miniflare restart. Master already documents the thin and durable modes. | Review closure on master. |
+| [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | The exact master Worker at `11ac769c1` keeps its D1 client registration and credential revocation after a Miniflare restart. Master already documents the thin and durable modes. | Closed after master verification. |
 | [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004) | The Apple Silicon Miniflare check resets the exact signed fixture owner when both owners hold the same instance name. Both instances survive their resets and are removed independently. | Integrate the verified fix. |
 | [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | The candidate migrates the composite and scoped layouts in one D1 batch. The restart test verifies owner records, old object addresses and scoped recreation. | Integrate the versioned index change. |
 | [#1232](https://github.com/ewe-studios/ewe_platform/issues/1232) | The deployed Worker called the real Workers AI binding over both client protocols. The receipt records the Worker version, module digest, terminal events, and cleanup. | Review the issue for closure. |
@@ -196,10 +196,10 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | --- | --- | --- | --- |
 | [#905](https://github.com/ewe-studios/ewe_platform/issues/905) | medium | Closed on master | foundation_agent_rpc: the enroll CSR comes from OS entropy, so a DST run is not replayable |
 | [#906](https://github.com/ewe-studios/ewe_platform/issues/906) | medium | Closed on master | foundation_agent_rpc: accept_access_secrets has no test |
-| [#802](https://github.com/ewe-studios/ewe_platform/issues/802) | medium | Certificate compatibility approved | foundation_agent_rpc: the legacy certificate service refuses RefreshAccess |
-| [#682](https://github.com/ewe-studios/ewe_platform/issues/682) | low | Activity recording approved | foundation_agent_rpc no longer records a client's last-seen time |
+| [#802](https://github.com/ewe-studios/ewe_platform/issues/802) | medium | Compatibility verified; guide pending integration | foundation_agent_rpc: the legacy certificate service refuses RefreshAccess |
+| [#682](https://github.com/ewe-studios/ewe_platform/issues/682) | low | Closed on master evidence | foundation_agent_rpc no longer records a client's last-seen time |
 | [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | medium | Closed on master | foundation_auth hides the key-list parser that a Worker needs for AGENT_RPC_SECRET_PUBLIC_KEYS |
-| [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | medium | Verified on master | foundation_agent_rpc: the thin orchestrator keeps instances per isolate |
+| [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | medium | Closed on master evidence | foundation_agent_rpc: the thin orchestrator keeps instances per isolate |
 | [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004) | low | Verified in Miniflare | foundation_agent_rpc: the test reset hook needs one owner |
 | [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | low | Verified in Miniflare | foundation_agent_rpc: the D1 object_key index needs a migration note |
 

@@ -7,8 +7,9 @@
 #![cfg(unix)]
 #![recursion_limit = "256"]
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use foundation_ai::agentic::testing::{mock_text, MockModelProvider};
 use foundation_ai_agentrpc::core::model::{
@@ -22,7 +23,7 @@ use foundation_ai_agentrpc::AgentRpcError;
 use foundation_auth::pki::{CaKey, KeyAlgorithm};
 use foundation_auth::secret::SigningKey;
 use foundation_connectrpc::{Code, Request, RpcCtx};
-use foundation_context::{Ctx, MonotonicClock};
+use foundation_context::{Clock, Ctx, MonotonicClock};
 use foundation_core::valtron::valtron_test;
 
 struct OneModel {
@@ -85,10 +86,36 @@ impl ModelCatalog for OneModel {
     }
 }
 
-fn ctx() -> Ctx {
-    let ctx = Ctx::fixed(Arc::new(MonotonicClock::new()));
-    foundation_core::env::install(&ctx, foundation_core::env::system).expect("Env");
-    ctx
+struct ActivityClock {
+    monotonic: MonotonicClock,
+    wall: SystemTime,
+    seconds: AtomicU64,
+}
+
+impl ActivityClock {
+    fn new() -> Self {
+        let monotonic = MonotonicClock::new();
+        let wall = monotonic.wall_now();
+        Self {
+            monotonic,
+            wall,
+            seconds: AtomicU64::new(0),
+        }
+    }
+}
+
+impl Clock for ActivityClock {
+    fn now(&self) -> foundation_compact::Instant {
+        self.monotonic.now()
+    }
+
+    fn elapsed(&self) -> Duration {
+        self.monotonic.elapsed()
+    }
+
+    fn wall_now(&self) -> SystemTime {
+        self.wall + Duration::from_secs(self.seconds.load(Ordering::Relaxed))
+    }
 }
 
 fn write_operator_keys(dir: &std::path::Path, ctx: &Ctx) {
@@ -108,7 +135,9 @@ fn write_operator_keys(dir: &std::path::Path, ctx: &Ctx) {
 #[valtron_test(threads = 8)]
 async fn native_revoked_client_fails_its_next_call_on_the_same_connection() {
     let dir = tempfile::tempdir().expect("tempdir");
-    let ctx = ctx();
+    let clock = Arc::new(ActivityClock::new());
+    let ctx = Ctx::fixed(clock.clone());
+    foundation_core::env::install(&ctx, foundation_core::env::system).expect("Env");
     write_operator_keys(dir.path(), &ctx);
     let mut config = NativeHostConfig::default()
         .with_state_dir(dir.path())
@@ -116,6 +145,7 @@ async fn native_revoked_client_fails_its_next_call_on_the_same_connection() {
         .with_catalog(Arc::new(OneModel::new()))
         .with_preload(false);
     config.http.shutdown_grace = Duration::from_millis(250);
+    config.trust = config.trust.with_touch_interval(Duration::from_secs(60));
     let server = NativeHost::start(config, ctx.clone())
         .await
         .expect("host starts");
@@ -128,25 +158,41 @@ async fn native_revoked_client_fails_its_next_call_on_the_same_connection() {
             .expect("connect");
 
     let rpc = || RpcCtx::background().with_deadline(Duration::from_secs(30));
-    let status = client
-        .health(rpc(), Request::new(HealthRequest::default()))
-        .await
-        .expect("first call");
-    assert_eq!(status.msg.status, "serving");
-
     let store = server
         .enrollment()
         .expect("secure")
         .trusted_clients()
         .clone();
-    let fingerprint = store
+    let registered = store
         .clients()
         .await
         .expect("clients")
         .into_iter()
         .next()
-        .expect("one client")
-        .fingerprint_sha256;
+        .expect("one client");
+    let fingerprint = registered.fingerprint_sha256;
+    assert!(registered.last_seen_at.is_none());
+
+    let seen_at = async |seconds| {
+        clock.seconds.store(seconds, Ordering::Relaxed);
+        let status = client
+            .health(rpc(), Request::new(HealthRequest::default()))
+            .await
+            .expect("authenticated call");
+        assert_eq!(status.msg.status, "serving");
+        store
+            .get(&fingerprint)
+            .await
+            .expect("read trust store")
+            .expect("registered client")
+            .last_seen_at
+            .expect("record authenticated activity")
+    };
+
+    let first_seen = seen_at(0).await;
+    assert_eq!(seen_at(59).await, first_seen);
+    assert_eq!(seen_at(60).await, first_seen + 60);
+
     assert!(store.revoke_client(&fingerprint).await.expect("revoke"));
 
     let error = client

@@ -99,3 +99,10 @@ Exercise two starts against the same D1 database and confirm owners still resolv
 The full Worker host stores client registration and credential revocation in D1.
 Use separate Worker instances over the same persisted database to verify both records after a restart.
 The thin orchestrator retains its documented per-isolate lifetime.
+
+## Native certificate activity
+
+Use the current native host and the existing certificate client.
+Set a sixty-second minimum between activity writes in the trust configuration.
+Use an injected wall clock to check a first authenticated call, a second call before the limit, and a call at the limit.
+Revoke the certificate and verify that the same connection cannot authenticate its next call.

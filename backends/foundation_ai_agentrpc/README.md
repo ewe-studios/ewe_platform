@@ -43,6 +43,16 @@ device. Relative paths start at the process working directory.
 }
 ```
 
+## Enroll and refresh credentials
+
+Use `ai_agentrpc serve` with the `signed_access` policy for new deployments that need access token refresh.
+Enroll the client with its public key. The client proves that it owns the enrolled key on each `RefreshAccess` call.
+Use the returned access token as the bearer credential.
+
+The legacy embedded `AgentRpcServer` enrolls certificates for mutual TLS.
+Existing certificate clients can continue to use that path. They do not need an access token.
+Use the current native host when a deployment needs client key enrollment and token refresh.
+
 ## Restart with migrated keys
 
 For mutual Transport Layer Security (mTLS), the server can read sealed keys

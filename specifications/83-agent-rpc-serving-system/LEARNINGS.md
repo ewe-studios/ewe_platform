@@ -1591,3 +1591,11 @@ The oldest objects kept the registration and session settings in memory but stor
 The index migration cannot recover settings or their links if that Worker never persisted them.
 
 [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) · [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002)
+
+### Native certificate activity and compatibility
+
+The current native host records last-seen activity on an authenticated call.
+The trust interval controls later writes. The certificate handshake only verifies trust.
+The legacy embedded host continues to enroll certificates. Client-key enrollment and access token refresh use the current native host.
+
+[#682](https://github.com/ewe-studios/ewe_platform/issues/682) · [#802](https://github.com/ewe-studios/ewe_platform/issues/802)
