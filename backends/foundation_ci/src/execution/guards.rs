@@ -111,6 +111,10 @@ fn source_files(root: &Path, kind: Guard) -> io::Result<Vec<PathBuf>> {
     Ok(files)
 }
 fn scanned(rel: &str, kind: Guard) -> bool {
+    // The pinned Firecracker submodule contains upstream source.
+    if rel.starts_with("infrastructure/firecracker/") {
+        return false;
+    }
     if kind == Guard::Wake {
         return !rel.starts_with("backends/foundation_core/src/valtron/");
     }
