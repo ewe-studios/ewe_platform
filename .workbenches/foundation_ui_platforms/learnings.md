@@ -99,3 +99,7 @@ The main branch now contains the inspection coverage and device evidence.
 A clean Git status can hide local captures and design drafts. Compare file paths and checksums before moving the evidence.
 
 See the [resume record](../resumables/gpui-ui.progress.md) for the checkout and local evidence paths.
+
+## Worker hosts
+
+The shell can find the OrbStack client even when Docker selects Kiri. Check the executable and socket before local container work.

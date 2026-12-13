@@ -210,7 +210,8 @@ The links point to the original MacMaster captures. Keep those destinations read
 1. Check the current branch and local changes before editing. Use the assigned checkout and its own Cargo home.
 2. Read the [desktop goal][goal], [Hello][hello], [Greeting][greeting], [Gallery][gallery] and [inspection goal][inspect] for the relevant work.
 3. Review the feature examples and existing evidence. Confirm the assignment with the coordinator.
-4. Keep desktop input off the owner's session. Use an isolated display, Dark Tower or hosted runners.
+4. Use Dark Tower for Linux and Windows by default. Keep desktop input off the owner's session.
+   Use [Kiri](../../docs/build-storage.md#local-mac-containers) for local Mac containers. Never use OrbStack.
 5. Record the revision, platform, delivery mode, result and capture location. Keep local and server results separate.
 6. Sign and push verified changes to the matching branch. Check the remote commit and file list.
 

@@ -3,6 +3,11 @@
 Docker-based reproducible dev environment for cross-platform ewe_platform
 development (spec-52 F29 Stage 1).
 
+## Worker hosts
+
+Use Dark Tower by default for Linux and Windows work.
+For local containers on macOS, follow the [Kiri setup and checks](build-storage.md#local-mac-containers).
+
 ## Prerequisites
 
 - Docker Engine 24+ with Compose v2

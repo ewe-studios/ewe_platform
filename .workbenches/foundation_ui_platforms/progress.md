@@ -101,3 +101,7 @@ The record separates the 20 passing Gallery browser cases from the 38 remaining 
 The platform checkout now holds the desktop, component and inspection workbenches. The resume record lists the preserved drafts and test evidence.
 
 See the [resume record](../resumables/gpui-ui.progress.md) for the checkout and local evidence paths.
+
+## Worker hosts
+
+Workers use Dark Tower for Linux and Windows by default. Local Mac containers use [Kiri](../../docs/build-storage.md#local-mac-containers).
