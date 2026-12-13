@@ -556,3 +556,12 @@ The manual tag `agent_sandbox-v0.0.0` uses the current package layout.
 Published releases through `agent_sandbox-v0.0.9` keep their legacy inventory rules.
 The installer fixture includes the root directory header.
 [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146)
+
+### Resolve host names with the host C library
+
+The static GNU operator can load an incompatible host Name Service Switch (NSS) module during network lookup.
+The GNU Linux resolver calls the host getent utility with an absolute path and an empty environment.
+The utility uses the host network lookup configuration and reads its own C library.
+The operator reads the results in order and waits for the utility to exit.
+A missing utility returns a typed input and output error. Numeric addresses still resolve.
+[#2145](https://github.com/ewe-studios/ewe_platform/issues/2145)

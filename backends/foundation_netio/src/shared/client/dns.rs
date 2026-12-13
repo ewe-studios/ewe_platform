@@ -3,7 +3,7 @@ use foundation_context::Ctx;
 #[cfg(not(target_family = "wasm"))]
 use foundation_core::valtron::Pipe;
 use std::collections::HashMap;
-use std::net::{SocketAddr, ToSocketAddrs};
+use std::net::SocketAddr;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
 use std::time::Duration;
@@ -191,9 +191,7 @@ impl DnsResolver for StaticSocketAddr {
     }
 }
 
-/// System DNS resolver using `std::net::ToSocketAddrs`.
-///
-/// This is the default resolver that uses the system's DNS resolver.
+/// The default resolver uses the host's name resolution configuration.
 #[derive(Debug, Clone, Default)]
 pub struct SystemDnsResolver;
 
@@ -204,13 +202,15 @@ impl SystemDnsResolver {
         Self
     }
 
-    /// Blocking lookup: `to_socket_addrs()` on the current thread.
-    ///
-    /// WHY: standard Rust has no async `getaddrinfo`. This is the only place
-    /// that calls it. Native offloads it to a blocking boundary; wasm runs it
-    /// inline because the platform never routes here (the wasm `DefaultResolver`
-    /// is [`NoopDnsResolver`]).
+    #[cfg(all(target_os = "linux", target_env = "gnu", target_feature = "crt-static"))]
     fn lookup_blocking(host: &str, port: u16) -> Result<Vec<SocketAddr>, DnsError> {
+        crate::native::dns::resolve_blocking(host, port)
+    }
+
+    #[cfg(not(all(target_os = "linux", target_env = "gnu", target_feature = "crt-static")))]
+    fn lookup_blocking(host: &str, port: u16) -> Result<Vec<SocketAddr>, DnsError> {
+        use std::net::ToSocketAddrs as _;
+
         let addr_str = format!("{host}:{port}");
         let addrs: Vec<SocketAddr> = addr_str
             .to_socket_addrs()

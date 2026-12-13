@@ -18,6 +18,10 @@ Use the AMD64 Linux operator for this Firecracker check.
 The public v0.0.8 release does not contain this catalog.
 
 The packaged operator installs published guest images and kernels without a Rust toolchain.
+The static GNU Linux operator uses the host's `/usr/bin/getent` for network host names.
+Install the distribution package for the GNU C Library (glibc) if this tool is absent.
+The operator reports a Domain Name System (DNS) input and output error when it cannot start the tool.
+Numeric Internet Protocol (IP) addresses resolve without the tool.
 Use `--build-tools` only when you prepare an Ubuntu AMD64 host for the optional source example.
 
 ```sh
