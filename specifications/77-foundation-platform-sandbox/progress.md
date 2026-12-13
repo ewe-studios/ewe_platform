@@ -2225,3 +2225,9 @@ Native Linux Arm64 and emulated AMD64 pass all 69 guest tests, including the thr
 A separate emulated check forces the kernel call to report unavailable. The resolver reads only the guest copy.
 A disposable root without the process descriptor filesystem returns an operation-not-supported error.
 [Guest link guide](../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#run-a-program-through-a-guest-link) · [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144)
+
+## File metadata boundary for image verification
+
+The Apple Silicon storage boundary check and all ten image store tests pass.
+The native virtual filesystem supplies the identity and change fields without changes to the receipt.
+[Image verification guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#verify-a-stored-image) · [#2154](https://github.com/ewe-studios/ewe_platform/issues/2154)

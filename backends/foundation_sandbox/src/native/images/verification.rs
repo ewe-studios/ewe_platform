@@ -1,10 +1,9 @@
 //! Point-in-time verification of stored image disks.
 
-use std::fs::Metadata;
 use std::io::Read as _;
-use std::os::unix::fs::MetadataExt as _;
 use std::path::Path;
 
+use foundation_nativeapis::native::vfs::native_fs::NativeFileStamp;
 use foundation_nativeapis::native::vfs::NativeFs;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
@@ -28,15 +27,15 @@ struct DiskStamp {
     changed: (i64, i64),
 }
 
-impl DiskStamp {
-    fn new(metadata: &Metadata) -> Option<Self> {
-        metadata.is_file().then(|| Self {
-            device: metadata.dev(),
-            inode: metadata.ino(),
-            size: metadata.len(),
-            modified: (metadata.mtime(), metadata.mtime_nsec()),
-            changed: (metadata.ctime(), metadata.ctime_nsec()),
-        })
+impl From<NativeFileStamp> for DiskStamp {
+    fn from(stamp: NativeFileStamp) -> Self {
+        Self {
+            device: stamp.device,
+            inode: stamp.inode,
+            size: stamp.size,
+            modified: stamp.modified,
+            changed: stamp.changed,
+        }
     }
 }
 
@@ -91,8 +90,14 @@ impl ImageStore {
             })
             .await
             .map_err(|error| file_error("hash the image disk", disk, error))?;
-        if DiskStamp::new(&before).as_ref() != Some(&receipt.disk)
-            || DiskStamp::new(&after).as_ref() != Some(&receipt.disk)
+        if NativeFileStamp::from_metadata(&before)
+            .map(DiskStamp::from)
+            .as_ref()
+            != Some(&receipt.disk)
+            || NativeFileStamp::from_metadata(&after)
+                .map(DiskStamp::from)
+                .as_ref()
+                != Some(&receipt.disk)
             || disk_stamp(&files, disk).await? != receipt.disk
             || size != receipt.disk.size
         {
@@ -155,7 +160,8 @@ async fn disk_stamp(files: &NativeFs, disk: &Path) -> SandboxResult<DiskStamp> {
         .inspect_path_async(disk.to_owned())
         .await
         .map_err(|error| file_error("inspect the image disk", disk, error))?;
-    DiskStamp::new(&metadata)
+    NativeFileStamp::from_metadata(&metadata)
+        .map(DiskStamp::from)
         .ok_or_else(|| file_error("inspect the image disk", disk, "expected a regular file").into())
 }
 

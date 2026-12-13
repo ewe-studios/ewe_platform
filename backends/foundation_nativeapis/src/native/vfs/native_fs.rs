@@ -34,6 +34,37 @@ use crate::shared::vfs::types::{
 #[cfg(unix)]
 use std::os::unix::fs::{FileExt, MetadataExt, PermissionsExt};
 
+/// Identity and change information for a regular file on a Unix filesystem.
+#[cfg(unix)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NativeFileStamp {
+    /// The filesystem device number.
+    pub device: u64,
+    /// The file identification number on this device.
+    pub inode: u64,
+    /// The logical size in bytes.
+    pub size: u64,
+    /// The modification time in seconds and nanoseconds.
+    pub modified: (i64, i64),
+    /// The metadata change time in seconds and nanoseconds.
+    pub changed: (i64, i64),
+}
+
+#[cfg(unix)]
+impl NativeFileStamp {
+    /// Converts metadata from a regular file. Other file types have no stamp.
+    #[must_use]
+    pub fn from_metadata(metadata: &std::fs::Metadata) -> Option<Self> {
+        metadata.is_file().then(|| Self {
+            device: metadata.dev(),
+            inode: metadata.ino(),
+            size: metadata.len(),
+            modified: (metadata.mtime(), metadata.mtime_nsec()),
+            changed: (metadata.ctime(), metadata.ctime_nsec()),
+        })
+    }
+}
+
 /// Configuration for [`NativeFs`]'s offload pool (rule 8: limits are config,
 /// not constants).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

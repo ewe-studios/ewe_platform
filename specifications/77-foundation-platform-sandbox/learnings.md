@@ -3189,3 +3189,8 @@ The replacement opens each component without following links. It reads link targ
 Absolute targets restart at the guest root. Parent components cannot leave that root.
 The resolver checks parent identities and uses a held object to reopen a file for reading.
 A missing process descriptor filesystem prevents that reopen and returns an explicit error.
+
+## File metadata boundary for image verification
+
+Keep operating system file stamp extraction inside the native virtual filesystem.
+The image store compares typed stamps and retains its portable receipt format.
