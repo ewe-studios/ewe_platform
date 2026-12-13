@@ -1,6 +1,6 @@
 # import_1637 progress
 
-14 December 2026 · 33 issues · 5 open · 28 closed · [Shared backlog](../../../resumables/sandbox-ai-rpc.progress.md)
+14 December 2026 · 33 issues · 4 open · 29 closed · [Shared backlog](../../../resumables/sandbox-ai-rpc.progress.md)
 
 ## Current assignment
 
@@ -21,7 +21,7 @@ Tower verified #2218 timestamp handling and #2228 registry-test sizing on master
 | [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Closed | Master #2157 accepts the package root directory. The signed installer and packaged operator boot pass in run 49106191533. See [hosted release verification](#hosted-release-verification-on-14-december-2026). | Sandbox installer rejects the packaged archive root directory |
 | [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) | low | Open | Reproduced; output path repair open | Sandboxfile export fails when the context differs from the working directory |
 | [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Closed | Completed on master #2172. Native macOS, Linux, and Windows each pass 41 checks. Measured peak is 128 KiB per operation. | Bound memory use in BlobDelta file operations |
-| [#2198](https://github.com/ewe-studios/ewe_platform/issues/2198) | low | Open | Assigned to `tower_checks`. Move the receipt limit into `ImageLimits` and test its default, custom value, and rejection behavior. | Configure the image verification receipt size limit |
+| [#2198](https://github.com/ewe-studios/ewe_platform/issues/2198) | low | Closed | `ImageLimits` now sets the receipt read limit. The default and custom limit tests pass, and oversized receipts trigger a full recheck. See [receipt-limit verification](#verification-receipt-limit-configuration-on-14-december-2026). | Configure the image verification receipt size limit |
 | [#2194](https://github.com/ewe-studios/ewe_platform/issues/2194) | high | Closed | Master includes the protected-home workflow. Replacement rehearsal `49106191533` passes the protected-home boot. See [hosted release verification](#hosted-release-verification-on-14-december-2026). | Use a protected home in the privileged sandbox release proof |
 
 ### Image import and storage
@@ -189,6 +189,15 @@ The static GNU resolver regression test passes 1 test with `--target x86_64-unkn
 The test log is `/home/darkvoid/EweStore/workspace-tests/task02-2260-1217d48/static-gnu-dns.log`.
 The operator log is `/home/darkvoid/EweStore/workspace-tests/task02-2260-1217d48/rehearsal/install-libkrun-complete.log`.
 This verifies [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) on the reported host.
+
+### Verification receipt limit configuration on 14 December 2026
+
+`ImageLimits` now sets `verification_receipt_max_bytes` to 2,048 bytes by default.
+The `with_verification_receipt_max_bytes` builder sets a custom read limit.
+The verifier reads at most the configured limit plus one byte and ignores a larger receipt.
+The new test proves that an oversized valid receipt triggers a full disk recheck.
+The image store test suite passes 11 tests with locked offline dependencies.
+See [issue 2198](https://github.com/ewe-studios/ewe_platform/issues/2198).
 
 ### Docker container information
 

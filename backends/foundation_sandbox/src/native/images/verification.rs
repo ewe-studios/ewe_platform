@@ -3,8 +3,8 @@
 use std::io::Read as _;
 use std::path::Path;
 
-use foundation_nativeapis::native::vfs::native_fs::NativeFileStamp;
 use foundation_nativeapis::native::vfs::NativeFs;
+use foundation_nativeapis::native::vfs::native_fs::NativeFileStamp;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 
@@ -16,7 +16,6 @@ use crate::shared::images::ImageManifest;
 use crate::shared::limits::ImageVerification;
 
 const RECEIPT: &str = ".verification-v1";
-const RECEIPT_LIMIT: usize = 2048;
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct DiskStamp {
@@ -65,12 +64,16 @@ impl ImageStore {
             .into());
         }
         let receipt_path = disk.with_file_name(RECEIPT);
+        let receipt_limit = self.limits().verification_receipt_max_bytes;
         let receipt = Receipt {
             disk: current,
             digest: manifest.rootfs_sha256.clone(),
         };
         if mode == ImageVerification::OnChange
-            && read_receipt(&files, &receipt_path).await.as_ref() == Some(&receipt)
+            && read_receipt(&files, &receipt_path, receipt_limit)
+                .await
+                .as_ref()
+                == Some(&receipt)
             && disk_stamp(&files, disk).await? == receipt.disk
         {
             return Ok(());
@@ -165,20 +168,21 @@ async fn disk_stamp(files: &NativeFs, disk: &Path) -> SandboxResult<DiskStamp> {
         .ok_or_else(|| file_error("inspect the image disk", disk, "expected a regular file").into())
 }
 
-async fn read_receipt(files: &NativeFs, path: &Path) -> Option<Receipt> {
+async fn read_receipt(files: &NativeFs, path: &Path, maximum_bytes: usize) -> Option<Receipt> {
+    let read_limit = u64::try_from(maximum_bytes)
+        .unwrap_or(u64::MAX)
+        .saturating_add(1);
     files
         .open_owned_read_async(path.to_str()?.to_owned())
         .await
         .ok()?
-        .read_with_async(|reader| {
+        .read_with_async(move |reader| {
             let mut bytes = Vec::new();
-            reader
-                .take(RECEIPT_LIMIT as u64 + 1)
-                .read_to_end(&mut bytes)?;
+            reader.take(read_limit).read_to_end(&mut bytes)?;
             Ok(bytes)
         })
         .await
         .ok()
-        .filter(|bytes| bytes.len() <= RECEIPT_LIMIT)
+        .filter(|bytes| bytes.len() <= maximum_bytes)
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
 }
