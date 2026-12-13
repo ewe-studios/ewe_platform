@@ -1197,3 +1197,32 @@ The focused macOS desktop renderer test resolves a host-approved image key and r
 The native frame carries the image key without its file path. [Issue #2181](https://github.com/ewe-studios/ewe_platform/issues/2181).
 The desktop renderer still has eight existing strict lint findings. [Issue #2192](https://github.com/ewe-studios/ewe_platform/issues/2192).
 The iOS host needs a private image lookup. The Android Gallery needs to supply the existing image loader. [Issue #2189](https://github.com/ewe-studios/ewe_platform/issues/2189).
+
+## Gallery standalone host and visible browser check
+
+The local change adds a `gallery` command that serves the local document and the Server frame through Foundation routes.
+Its preparation script verifies the pinned SQLite archive before it extracts the browser files.
+The local change removes the Node.js launcher and the duplicate view. These changes await review and delivery.
+The first Rust launch reaches Chrome in both modes. Both startup checks report that SQLite cannot open its browser database.
+The nested worker response lacks the embedder policy in that run. The updated Foundation file route sends the policy.
+A browser rerun of this change remains open.
+
+Chrome 158 on macOS 27.2.1 passes 48 local scenarios, two Server scenarios, and ten technical checks.
+The owner reports cursor interference during the visible run. The test stops during the third Server scenario.
+Core Graphics records 61 on-screen windows from the test profiles before shutdown.
+The Rust tests leave ten captures in `.gallery-acceptance.local/standalone-2185/browser/fixture-visible/`.
+The corresponding test and window logs are in `.gallery-acceptance.local/standalone-2185/logs/`.
+
+The preparation check and all ten Gallery unit tests pass.
+The standalone command returns both document forms, the Server frame, and the empty snapshot.
+Both SQLite worker responses carry the isolation policy. A second request for the same empty snapshot returns `304 Not Modified`.
+The Rust relay check passes. It verifies an unchanged snapshot, the exact image bytes, and the response for a missing image.
+Both production startup cases and 46 Server scenarios remain open.
+Verify that test input leaves the owner’s pointer and active window unchanged before resuming visible runs.
+
+## Browser database decision
+
+The owner selects Turso for browser storage. The [updated plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md#browser-storage-change-for-review) awaits implementation approval.
+The existing browser database and prepared files stay available for the migration check.
+Gallery still owns a bootstrap script, browser effect bindings, and a SQLite worker.
+The Rust browser tests still need shared controls for the clock, a held file read, private files, and the database checks.

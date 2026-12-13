@@ -946,3 +946,18 @@ The first Rust run replaced ten legacy files with identical names. Its later run
 Start browser startup and scenario cases with the same Valtron test entry.
 Run synchronous browser operations through the blocking boundary.
 The mixed integration run stopped progressing when the startup cases used the plain test entry. [Issue #2191](https://github.com/ewe-studios/ewe_platform/issues/2191).
+
+## Keep browser window tests off the owner's desktop
+
+An isolated Chrome profile separates browser storage. It still opens a window in the active desktop session.
+The Gallery driver sends input through the Chrome DevTools Protocol (CDP). The owner reports cursor interference during the visible run.
+Stop the test process and its own Chrome children when the owner reports interference. Keep the captured results.
+Verify that test input leaves the owner’s pointer and active window unchanged before resuming visible runs.
+
+## Keep browser database files during the Turso change
+
+The standalone Gallery needs isolation policy on the document and both SQLite worker scripts.
+The browser driver can confirm document isolation. An HTTP check also confirms the nested worker response and its unchanged bytes.
+The owner selects Turso for the browser. The browser package also uses shared memory and a worker for private storage.
+The rollout check must open a copy of an earlier database on the same site. Browser storage separates sites by scheme, host, and port.
+Keep the private image files and stored file handles with that browser profile.

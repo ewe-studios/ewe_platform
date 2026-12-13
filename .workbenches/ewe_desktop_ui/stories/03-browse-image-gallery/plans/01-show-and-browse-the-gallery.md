@@ -59,6 +59,40 @@ Use [Greeting's Rust route](../../../../../backends/foundation_ui_native/tests/a
 Use the shared tools bundle for inspection. Verify that the production bundle works without measurement code.
 Remove each duplicate path after the shared implementation passes its corresponding checks. Preserve the original evidence for comparison.
 
+## Browser storage change for review
+
+The owner selects Turso for the browser. This section awaits implementation approval.
+The earlier approval covers the original plan. This change keeps the controls and screen layouts unchanged.
+Use the existing [light](../design/gallery.png), [dark](../design/gallery-desktop-dark.png), and [empty](../design/gallery-empty.png) captures for comparison.
+
+```mermaid
+flowchart LR
+    A[Gallery Rust repository] --> B[foundation_db QueryStore]
+    B --> C[Turso browser package]
+    C --> D[Private storage for this site]
+```
+
+The local and server views use the same database on the device.
+
+1. Add a browser implementation of `QueryStore` to `foundation_db`. Keep the native Turso build separate.
+2. Bind directly to [Turso for browsers](https://www.npmjs.com/package/@tursodatabase/database-wasm) through the shared WebAssembly bindings.
+3. Pin [Turso 0.8.4](https://github.com/tursodatabase/turso/releases/tag/v0.8.4) and verify the package checksum. Serve the package assets locally without Node.js.
+4. Use `connect("ewe-gallery.sqlite3")` on the same site. Report storage errors without switching to memory.
+5. Keep browser handles on their owning thread. Return typed results to Rust callers.
+6. Bind parameters, stream query rows, and preserve integer, binary, text, real and null values.
+7. Use `batch(statements, "immediate")` for each transaction. Confirm rollback when a statement fails.
+8. Preserve existing data. Test an earlier Gallery database copy before changing its storage location or format.
+9. Replace Gallery's `BrowserSql`, database messages, SQLite worker and SQLite download with the shared adapter.
+10. Keep file permissions and cached image bytes separate from database rows.
+
+Use Rust and `foundation_browser` for acceptance. Keep script evaluation out of the Gallery tests.
+In both modes, import an image, select it, change the theme and close the browser.
+Reopen the same test profile and site. Check the selection, order, theme and local image access.
+Force a transaction failure and verify that no partial update survives a restart.
+Check private data stays on the device. Run the 48 Gallery scenarios in each mode.
+Use a separate test pointer and verify that the active application keeps focus.
+Keep automated builds headless.
+
 ## Services and data
 
 ```mermaid
@@ -192,7 +226,7 @@ See the [HTTP conditional request contract](https://www.rfc-editor.org/rfc/rfc91
 
 | Host or scope | Work |
 | --- | --- |
-| Web | Pick files and folders through a browser adapter. Keep origin-scoped SQLite data and image cache on the device. |
+| Web | Pick files and folders through a browser adapter. Keep Turso data and the image cache on the device for each site. |
 | Android | Use the native picker and retain access to selected resources when the provider supports it. Use native SQLite storage. |
 | iOS | Use the system picker and retain authorized access or an allowed app-private reference. Use native SQLite storage. |
 | Desktop | Use native file and directory pickers. Render the shared image node in the production GPUI host. Keep loading off the window thread. |
@@ -201,11 +235,11 @@ See the [HTTP conditional request contract](https://www.rfc-editor.org/rfc/rfc91
 
 The web adapter needs separate tests for picker capability, permission, and origin storage.
 Before reusing a handle, check the available permission. Request renewed access only through a supported user action.
-Test browser support for SQLite Wasm and the Origin Private File System (OPFS) in a worker.
+Test Turso persistence in the Origin Private File System (OPFS) for the current site.
 Check storage availability and reopening in the browser that runs the acceptance case.
 Use a supported file or directory selection input where the handle API is unavailable.
 Treat an inaccessible file as unavailable. Exercise the selection fallback when access cannot be restored.
-[Handle permission](https://developer.mozilla.org/en-US/docs/Web/API/FileSystemHandle/queryPermission) · [SQLite Wasm persistence](https://sqlite.org/wasm/doc/trunk/persistence.md).
+[Handle permission](https://developer.mozilla.org/en-US/docs/Web/API/FileSystemHandle/queryPermission) · [Turso browser package](https://www.npmjs.com/package/@tursodatabase/database-wasm).
 
 Scan folders asynchronously from level zero. Include entries through the configured depth.
 Skip symbolic links, track visited directory identities where available, and skip dot-prefixed files and directories.
