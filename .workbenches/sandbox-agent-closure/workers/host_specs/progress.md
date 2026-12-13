@@ -1,10 +1,10 @@
 # host_specs progress
 
-13 December 2026 · 64 issues · 40 open · 24 closed · [Shared handoff](../../../resumables/sandbox-ai-rpc.progress.md)
+13 December 2026 · 65 issues · 41 open · 24 closed · [Shared handoff](../../../resumables/sandbox-ai-rpc.progress.md)
 
 Use Mac worktree `release-producer`. Its last topic is `fix/944-managed-command-cancellation` at `0578dd171`.
 Use `closure-integration` for the consolidated [draft #2177](https://github.com/ewe-studios/ewe_platform/pull/2177).
-The current master checkpoint is `00b57f359`. Preserve local fixtures when fetching or switching branches.
+The current master checkpoint is `f8b59f815`. Preserve local fixtures when fetching or switching branches.
 The tables use original issue titles from GitHub.
 
 ## Build and test hosts
@@ -17,16 +17,16 @@ Use only Kiri for Mac containers. Kiri is ready on MacSSD. Verify the selected r
 ## Current checks
 
 Draft #2177 contains #2195 at `a2f67561b` and #2194 at `9590a72a3`.
-The latest observed draft revision `242434ad1` waits for Sandbox end-to-end and audit results.
+The verified checkpoint is `511340bb8` on master `f8b59f815`. At 12:40 UTC, end-to-end run `49108921792` runs sandbox tests and builds Firecracker artifacts. Its Vault Transit and static slave build steps pass. Cloudflare remains queued. Audit run `49108921781` runs the Linux image job and queues Plan and Durable conformance. Analyze run `49108917501` queues six language jobs. No hosted run has finished.
 The release rehearsal at `57f53c18f` waits for its plan job.
-[Sandbox end-to-end](https://github.com/ewe-studios/ewe_platform/actions/runs/49107823967) · [Audit](https://github.com/ewe-studios/ewe_platform/actions/runs/49107824116) · [Release rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533)
+[Sandbox end-to-end](https://github.com/ewe-studios/ewe_platform/actions/runs/49108921792) · [Audit](https://github.com/ewe-studios/ewe_platform/actions/runs/49108921781) · [Analyze](https://github.com/ewe-studios/ewe_platform/actions/runs/49108917501) · [Release rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533)
 
 ## Hosted failure repairs in draft #2177
 
 The pinned formatter and strict Linux Clippy profiles pass after the crate cleanup.
 For #2195, the old guest exits before its error reaches the serial console.
 Dark Tower verifies the rebuilt static guest with the hosted Firecracker version, kernel, and root file system.
-The invalid listener diagnostic passes all 16 concurrent trials. The ordinary CLI exit code and healthy guest command pass.
+Saved receipts show all 16 invalid-listener trials passing. The invalid CLI argument and ordinary guest command checks also pass. The hosted replay runs at `511340bb8`.
 See the [Firecracker guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#firecracker-on-amd64-linux).
 
 ## Verified and merged on 13 December 2026
@@ -256,7 +256,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2118](https://github.com/ewe-studios/ewe_platform/issues/2118) | high | Closed | Completed after the release gate accepts the canonical guest asset. | Accept the canonical sandbox guest asset in the signed release gate |
 | [#2116](https://github.com/ewe-studios/ewe_platform/issues/2116) | low | Closed | Completed after the Dark Tower probe reports 1024 virtual processors and preserves the configured scheduling limit. | Report the native libkrun virtual processor limit on Linux |
 | [#2102](https://github.com/ewe-studios/ewe_platform/issues/2102) | high | Open | Signing and install fixtures pass | Keep Sandbox releases private until signature verification passes |
-| [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Open | All four platform archives build. The boot proof has a separate #2194 repair. The hosted catalog still needs the preset producer artifact and pinned inputs. | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
+| [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076) | high | Open | All four platform archives build. The boot proof has a separate #2194 repair. The hosted catalog still needs the preset producer artifact, an approved producer run, and pinned Docker and Worker image digests. | Hosted preset catalog and worker archive do not match the version 6 catalog contract |
 | [#2058](https://github.com/ewe-studios/ewe_platform/issues/2058) | low | Closed | Draft dependency graph passed | Windows operator profile reports libloading as an unused dependency |
 | [#1848](https://github.com/ewe-studios/ewe_platform/issues/1848) | low | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1848#issuecomment-7663928142) | Expose the installed sandbox operator version |
 | [#1845](https://github.com/ewe-studios/ewe_platform/issues/1845) | high | Open | Staged package and Arm64 boot pass | Install the required LLVM linker for static sandbox packages |
@@ -280,7 +280,8 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#1792](https://github.com/ewe-studios/ewe_platform/issues/1792) | medium | Open | Historical package passed | Keep the Firecracker demo build usable when a runner has no Ubuntu package sources |
 | [#1686](https://github.com/ewe-studios/ewe_platform/issues/1686) | medium | Open | Rule present; hosted replay pending | Keep KVM permissions during the hosted sandbox agent demo build |
 | [#1707](https://github.com/ewe-studios/ewe_platform/issues/1707) | high | Closed | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1707#issuecomment-7657764916) | Preserve durable sandbox state during the Firecracker startup sweep |
-| [#2195](https://github.com/ewe-studios/ewe_platform/issues/2195) | high | Open | Draft #2177 contains the console drain and power-off fix at `a2f67561b`. All 16 concurrent Tower trials preserve the error. Hosted replay waits for a runner. | Keep Firecracker guest listener errors visible during startup |
+| [#2195](https://github.com/ewe-studios/ewe_platform/issues/2195) | high | Open | Draft #2177 contains the console drain and power-off fix at `a2f67561b`. All 16 Tower trials pass. Hosted replay runs at `511340bb8`. | Keep Firecracker guest listener errors visible during startup |
+| [#2199](https://github.com/ewe-studios/ewe_platform/issues/2199) | low | Open | Assigned to `host_specs`. Link the listener check and user guide in both directions. | Link the Firecracker listener test to its usage guide |
 
 ### Enrollment and readiness
 
@@ -323,7 +324,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#2129](https://github.com/ewe-studios/ewe_platform/issues/2129) | high | Closed | Draft Clippy passed | Remove redundant must-use from the pinned sandbox image result |
 | [#2130](https://github.com/ewe-studios/ewe_platform/issues/2130) | high | Closed | Draft Clippy passed | Document the errors from the no-TLS HTTPS fallback methods |
 | [#2131](https://github.com/ewe-studios/ewe_platform/issues/2131) | high | Open | Draft Clippy passed | Initialize the retained libkrun firmware handle |
-| [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) | high | Open | Draft #2177 passes pinned Linux combined, minimal, and libkrun strict checks. Keep open for the remaining exact hosted profiles. | Restore strict lint checks for two sandbox CLI profiles |
+| [#2132](https://github.com/ewe-studios/ewe_platform/issues/2132) | high | Open | An early combined run fails with six errors. Later pinned combined, minimal, and libkrun Clippy checks pass on Tower. Keep open for the remaining exact hosted profiles. | Restore strict lint checks for two sandbox CLI profiles |
 | [#2134](https://github.com/ewe-studios/ewe_platform/issues/2134) | high | Closed | Draft profile checks passed | Gate the guest download fixture by the image installer |
 | [#2135](https://github.com/ewe-studios/ewe_platform/issues/2135) | high | Closed | Draft physical verification passed | Lease the private writable disk for a jailed Firecracker image import |
 | [#2137](https://github.com/ewe-studios/ewe_platform/issues/2137) | high | Closed | Draft boundary check passed | Keep Cloudflare browser timeout construction out of the CLI boundary |

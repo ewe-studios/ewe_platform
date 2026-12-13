@@ -1,6 +1,6 @@
 # import_1637 progress
 
-13 December 2026 · 30 issues · 8 open · 22 closed · [Shared backlog](../../../resumables/sandbox-ai-rpc.progress.md)
+13 December 2026 · 31 issues · 9 open · 22 closed · [Shared backlog](../../../resumables/sandbox-ai-rpc.progress.md)
 
 ## Current assignment
 
@@ -20,6 +20,7 @@ It also owns [#2076](https://github.com/ewe-studios/ewe_platform/issues/2076). T
 | [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Open | Installer repair on master #2157. Exact signed archive install passes on Tower. Hosted package replay remains queued. | Sandbox installer rejects the packaged archive root directory |
 | [#2168](https://github.com/ewe-studios/ewe_platform/issues/2168) | low | Open | Reproduced; output path repair open | Sandboxfile export fails when the context differs from the working directory |
 | [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Closed | Completed on master #2172. Native macOS, Linux, and Windows each pass 41 checks. Measured peak is 128 KiB per operation. | Bound memory use in BlobDelta file operations |
+| [#2198](https://github.com/ewe-studios/ewe_platform/issues/2198) | low | Open | Assigned to `tower_checks`. Move the receipt limit into `ImageLimits` and test its default, custom value, and rejection behavior. | Configure the image verification receipt size limit |
 | [#2194](https://github.com/ewe-studios/ewe_platform/issues/2194) | high | Open | Tower replay passes. Draft #2177 contains the workflow fix at `9590a72a3`. The hosted replacement is queued. | Use a protected home in the privileged sandbox release proof |
 
 ### Image import and storage
@@ -161,7 +162,7 @@ The hosted Arm64 package installs the checked assets in Kiri. The Kiri guest lac
 The hosted proof rejects the runner-owned home when it starts the privileged libkrun installer.
 The repair gives privileged checks a root-owned home and preserves the unsafe-path test.
 The replacement rehearsal waits for its Ubuntu planner runner.
-The release issue still requires a version 6 producer artifact and approved Docker and Worker image digests.
+The release issue still requires the version 6 preset producer artifact, an approved producer run, and pinned Docker and Worker image digests.
 [Boot failure](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975/job/151002780087) · [Repair branch](https://github.com/ewe-studios/ewe_platform/commit/57f53c18f7dd54a4806f860dcefb5ade087cab23) · [Replacement rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533)
 
 ### Docker container information

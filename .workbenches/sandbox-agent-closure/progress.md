@@ -3,24 +3,24 @@
 ## Current delivery on 13 December 2026
 
 The [shared restart handoff](../resumables/sandbox-ai-rpc.progress.md) is the current source for issue states, approvals, and assignments.
-It tracks 180 unique issues. GitHub reports 78 open and 102 closed, including three retired.
+It tracks 184 unique issues: 80 open and 104 closed, including three retired.
 
 | Worker | Assigned | Open | Closed |
 | --- | --- | --- | --- |
-| [Agent and Cloudflare](workers/agent_specs/progress.md) | 86 | 30 | 56 |
-| [Host and sandbox integration](workers/host_specs/progress.md) | 64 | 40 | 24 |
-| [Dark Tower release, guest, and disk checks](workers/import_1637/progress.md) | 30 | 8 | 22 |
+| [Agent and Cloudflare](workers/agent_specs/progress.md) | 88 | 30 | 58 |
+| [Host and sandbox integration](workers/host_specs/progress.md) | 65 | 41 | 24 |
+| [Dark Tower release, guest, and disk checks](workers/import_1637/progress.md) | 31 | 9 | 22 |
 
-Master `00b57f359` includes [#2172](https://github.com/ewe-studios/ewe_platform/pull/2172).
+Master `f8b59f815` includes [#2172](https://github.com/ewe-studios/ewe_platform/pull/2172).
 It includes the BlobDelta repair, managed command cancellation, scoped Worker reset, and verified Access ownership handoff.
-Hosted two-owner acceptance remains open for #2167.
+Hosted two-owner acceptance remains open for #2167. New follow-ups stay open: #2196 and #2197 belong to `agent_specs`, #2198 belongs to `tower_checks`, and #2199 belongs to `host_specs`.
 
 The integration branch is `consolidation/sandbox-inspection-and-agent-persistence` in the existing Mac `closure-integration` worktree.
 [Draft #2177](https://github.com/ewe-studios/ewe_platform/pull/2177) carries Docker live inspection, the Worker index migration, and the native key diagnostic fixture.
 It also carries the runtime guards, deployment formatter, #2195 guest console handling, and #2194 protected release staging.
 The exact changes pass the local Docker, Worker, and native agent checks.
-At observed head `242434ad1`, the hosted checks wait for assignment or audit startup.
-[Sandbox end-to-end run](https://github.com/ewe-studios/ewe_platform/actions/runs/49107823967) · [Audit run](https://github.com/ewe-studios/ewe_platform/actions/runs/49107824116)
+The draft merged master in `b688bdd7d`. Tower records landed in `511340bb8`. The verified checkpoint is `511340bb8` on master `f8b59f815`. GitHub reports the pull request as mergeable. At 12:40 UTC, end-to-end run `49108921792` runs sandbox tests and builds Firecracker artifacts. Its Vault Transit and static slave build steps pass. Cloudflare remains queued. Audit run `49108921781` runs the Linux image job and queues Plan and Durable conformance. Analyze run `49108917501` queues six language jobs. No hosted run has finished. Tower receipts for #2195 contain 16 passing listener trials, one passing invalid-argument check, and one passing normal command check. The #2076 producer artifact, approved run, and pinned Docker and Worker image digests remain missing.
+[Sandbox end-to-end run](https://github.com/ewe-studios/ewe_platform/actions/runs/49108921792) · [Audit run](https://github.com/ewe-studios/ewe_platform/actions/runs/49108921781) · [Analyze run](https://github.com/ewe-studios/ewe_platform/actions/runs/49108917501)
 
 All four packages and catalog assembly pass in the [master rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975).
 The signed Tower replay verifies boot with a protected home. The #2194 [replacement rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49106191533) waits for its plan.

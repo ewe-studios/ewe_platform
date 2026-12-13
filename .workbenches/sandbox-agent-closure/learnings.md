@@ -1,5 +1,16 @@
 # Verification findings
 
+## Follow-up checks on 13 December 2026
+
+The curated queue has 184 unique issues. It has 80 open issues and 104 closed issues, including three retired reports. Four source reviews add #2196 through #2199. The coordinator assigns them to `agent_specs`, `tower_checks`, and `host_specs`.
+
+Tower's saved #2195 receipts confirm 16 passing invalid-listener trials. The invalid CLI argument and ordinary command checks also pass. The hosted replay runs at draft head `511340bb8`.
+
+The Tower minimal and libkrun Clippy logs pass. An earlier combined test-target log fails with six lint errors. Keep #2132 open until its exact hosted profiles finish.
+
+Dark Tower passes the focused Cloudflare zones check at `511340bb8` and master `f8b59f815`. Both generated hashes match, and the typed DNS patch remains. Wider Clippy checks remain separate.
+
+
 The release build compiles the runner. Task 01 requires the installer to download verified binaries for the host platform.
 Moving the source package checks runtime independence. A clean first install needs a separate download check.
 
