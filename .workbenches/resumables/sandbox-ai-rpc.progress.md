@@ -2,7 +2,7 @@
 
 12 December 2026 · [Draft pull request 2121](https://github.com/ewe-studios/ewe_platform/pull/2121) · `consolidation/sandbox-ai-rpc-followup`
 
-The initial review covers 149 open GitHub issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2139. The guest and file checks add #2144 and #2154. The total is 167. Each issue has one owner.
+The initial review covers 149 open GitHub issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2139. The guest, package, storage, and lockfile checks add #2141, #2144 through #2146, #2154, and #2155. The total is 171. Each issue has one owner.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
 
@@ -52,9 +52,9 @@ Keep cancellation guards for operations that require a live caller.
 
 | Worker | Mac directory | Branch | Issues |
 | --- | --- | --- | --- |
-| [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/operator-private-firmware` | 79 |
+| [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/operator-private-firmware` | 80 |
 | [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `release-producer` | `fix/two-sandbox-executables` | 62 |
-| [import_1637](../sandbox-agent-closure/workers/import_1637/progress.md) | `fix-stop-dropped-future` | `fix/1637-libkrun-image-import` | 26 |
+| [tower_checks](../sandbox-agent-closure/workers/import_1637/progress.md) | `foundation-diskimage` | `fix/sandbox-release-install-2145-2146` | 29 |
 
 ## Completion rules
 
@@ -70,6 +70,17 @@ Keep cancellation guards for operations that require a live caller.
 - Confirm GitHub closure before marking an issue complete. Keep every row for future checks.
 - Run the outside-network WireGuard handshake and authenticated request last. Continue local checks now.
 
+
+## Acceptance checks outside the issue queues
+
+| Check | State |
+| --- | --- |
+| Linux Arm64 execution | The owner accepts Debian Arm64 with nested virtualization on Apple M5. The historical package boots and cleans up. [Boot evidence](../../specifications/100-sandbox-hosts-and-deployment/progress.md#feature-06-ordinary-arm64-activation-on-apple-m5) |
+| Current staged release | Verify the exact signed candidate, catalog, installation and clean boot. The prior Debian boot validates the host path. [Rehearsal](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114) |
+| Sandbox consolidation | Check Plan, sandbox end-to-end and aggregate status at the latest revision. [Draft #2121](https://github.com/ewe-studios/ewe_platform/pull/2121/checks) |
+| Offline disk builder | Keep this prototype on its draft. Check containment, correctness, resource use, performance and hosted status. [Draft #2143](https://github.com/ewe-studios/ewe_platform/pull/2143/checks) |
+| External WireGuard | Run the outside-network handshake and authenticated request after the other checks. |
+| Packaging hygiene triage | #116 overlaps the WireGuard dependency and warning items only. Its separate macro, packager and filesystem work remains open. [Issue #116](https://github.com/ewe-studios/ewe_platform/issues/116) |
 
 ## agent_specs
 
@@ -108,6 +119,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
+| [#2155](https://github.com/ewe-studios/ewe_platform/issues/2155) | medium | Draft standalone locks pass | Refresh the AgentRPC WebAssembly integration lockfile |
 | [#2100](https://github.com/ewe-studios/ewe_platform/issues/2100) | medium | Master evidence verified | Case-duplicate spec 83 learnings files break checkouts on macOS |
 | [#1906](https://github.com/ewe-studios/ewe_platform/issues/1906) | medium | Draft Mac lint passed | Restore the strict AgentRPC package check |
 | [#1843](https://github.com/ewe-studios/ewe_platform/issues/1843) | low | Draft verification passed | Make cf-agent-loop pass standalone strict Wasm Clippy |
@@ -200,7 +212,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 
 Dark Tower boots both guest types and verifies firmware repair. Three startup tests pass for #1707.
 
-The master evidence closes #1704, #1705, and #1707. The staged Arm64 package passes checksum and firmware checks. The installed guest boot still needs a host with Kernel-based Virtual Machine (KVM) access.
+The master evidence closes #1704, #1705, and #1707. The staged Arm64 package passes checksum and firmware checks. The owner accepts the earlier Debian Arm64 nested boot on the Apple M5. The current archive still needs its release install check.
 
 ### Operator and release packages
 
@@ -217,8 +229,8 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 | [#1842](https://github.com/ewe-studios/ewe_platform/issues/1842) | high | Arm64 package verified; boot open | Supply Linux UAPI headers for the static sandbox release operator |
 | [#1840](https://github.com/ewe-studios/ewe_platform/issues/1840) | medium | Public endpoint absent | Public Sandbox Pages installer still serves the old sample-script path |
 | [#1828](https://github.com/ewe-studios/ewe_platform/issues/1828) | high | Draft offline repair verified | Use the trusted private libkrun library directory during the host probe |
-| [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | Published package passed | Released v0.0.8 guest rejects Sandboxfile ADD |
-| [#1665](https://github.com/ewe-studios/ewe_platform/issues/1665) | medium | Published token path verified | Let automated sandbox installs authenticate release metadata |
+| [#1666](https://github.com/ewe-studios/ewe_platform/issues/1666) | medium | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1666#issuecomment-7663539915) | Released v0.0.8 guest rejects Sandboxfile ADD |
+| [#1665](https://github.com/ewe-studios/ewe_platform/issues/1665) | medium | [Closed with evidence](https://github.com/ewe-studios/ewe_platform/issues/1665#issuecomment-7663539176) | Let automated sandbox installs authenticate release metadata |
 | [#1663](https://github.com/ewe-studios/ewe_platform/issues/1663) | low | Unused helper absent | Firecracker build reports an unused network error helper |
 | [#1660](https://github.com/ewe-studios/ewe_platform/issues/1660) | low | Import warning absent | Gate the SandboxHost CLI import for macOS installer builds |
 | [#1701](https://github.com/ewe-studios/ewe_platform/issues/1701) | low | Import warning absent | Gate the sandbox host import by its command users |
@@ -287,18 +299,28 @@ The master evidence closes #1704, #1705, and #1707. The staged Arm64 package pas
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#447](https://github.com/ewe-studios/ewe_platform/issues/447) | high | Both dependency locks audited | Dependencies: a stale rust-version makes the resolver hold back security fixes, so Dependabot fails on every run |
+| [#447](https://github.com/ewe-studios/ewe_platform/issues/447) | high | Wasmtime patched in draft; other advisories open | Dependencies: a stale rust-version makes the resolver hold back security fixes, so Dependabot fails on every run |
 | [#2056](https://github.com/ewe-studios/ewe_platform/issues/2056) | low | Draft Windows cross-check passed | Windows build reports an unused mut in the native staging directory helper |
 | [#2057](https://github.com/ewe-studios/ewe_platform/issues/2057) | low | Draft Windows cross-check passed | Windows build leaves ShutdownRequested unused in the HTTP server |
 | [#1820](https://github.com/ewe-studios/ewe_platform/issues/1820) | low | Isolated targets in use | Investigate Cargo dependency metadata mismatches between shared target snapshots |
 | [#1693](https://github.com/ewe-studios/ewe_platform/issues/1693) | medium | Hosted and Tower checks passed | Install the Protocol Buffers compiler for Linux diagnostic tests |
 | [#1588](https://github.com/ewe-studios/ewe_platform/issues/1588) | medium | Tower strict check passed | Installer Linux test helpers fail the strict lint gate |
 
-## import_1637
+## tower_checks
+
+Complete the release installation fixes before taking over the 26 inherited guest and image issues.
 
 The Mac reproduces #1637 with 150,026,240 bytes. A fresh two-mebibyte control succeeds. The failure offset varies.
 
 Trace transfer and unpack operations. Repeat the original import and both controls with fresh stores before starting the next issue.
+
+### Active release and storage follow-ups
+
+| Issue | Severity | State | Source title |
+| --- | --- | --- |
+| [#2145](https://github.com/ewe-studios/ewe_platform/issues/2145) | high | Release installation repair in progress | Staged AMD64 operator crashes in host name resolution on Arch Linux |
+| [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146) | high | Release archive validation in progress | Sandbox installer rejects the packaged archive root directory |
+| [#2141](https://github.com/ewe-studios/ewe_platform/issues/2141) | medium | Storage repair and memory proof open | Bound memory use in BlobDelta file operations |
 
 ### Image import and storage
 
@@ -322,8 +344,8 @@ Trace transfer and unpack operations. Repeat the original import and both contro
 | [#1016](https://github.com/ewe-studios/ewe_platform/issues/1016) | low | Draft Linux and Mac tests passed | foundation_sandbox: the build cache eviction uses wall time |
 | [#1015](https://github.com/ewe-studios/ewe_platform/issues/1015) | low | Draft cancellation tests passed | foundation_sandbox: dropping a BuildStream cancels only between steps |
 | [#1014](https://github.com/ewe-studios/ewe_platform/issues/1014) | low | Verified error format | foundation_sandbox: the build errors carry the line only as an attachment |
-| [#1616](https://github.com/ewe-studios/ewe_platform/issues/1616) | medium | Feature removed | Nested host image selects x86-64 artifacts on ARM64 |
-| [#1667](https://github.com/ewe-studios/ewe_platform/issues/1667) | medium | Feature removed | Nested sandbox acceptance times out starting the parent container |
+| [#1616](https://github.com/ewe-studios/ewe_platform/issues/1616) | medium | [Closed as retired](https://github.com/ewe-studios/ewe_platform/issues/1616#issuecomment-7663540591) | Nested host image selects x86-64 artifacts on ARM64 |
+| [#1667](https://github.com/ewe-studios/ewe_platform/issues/1667) | medium | [Closed as retired](https://github.com/ewe-studios/ewe_platform/issues/1667#issuecomment-7663541226) | Nested sandbox acceptance times out starting the parent container |
 
 ### Guest control and execution
 
