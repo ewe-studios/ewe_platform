@@ -20,7 +20,7 @@ Use the negotiated index for read-only server startup. Use `NativeCore::remote` 
 
 ## Open a desktop view with GPUI
 
-Enable `desktop` for the native desktop host. GPUI is the Zed user interface framework. Run the desktop host from the main thread and supply the generated theme and bundled splash. [Desktop build requirements](../../examples/gpui/README.md#build-requirements) · [Hello walkthrough](docs/getting-started/index.md#run-the-desktop-hello-application)
+Enable `desktop` for the native desktop host. GPUI is the Zed user interface framework. Run the desktop host from the main thread and supply the generated theme and bundled splash. [Desktop build requirements](../foundation_ui/examples/gpui/README.md#build-requirements) · [Hello walkthrough](docs/getting-started/index.md#run-the-desktop-hello-application)
 
 ## Generate and check bindings
 

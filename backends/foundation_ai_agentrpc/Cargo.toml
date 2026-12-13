@@ -8,6 +8,7 @@ authors.workspace = true
 repository.workspace = true
 description = "Per-machine agent RPC model server: load a model once, serve named agent instances over Connect/gRPC/gRPC-Web with signed-secret-bootstrapped mTLS"
 keywords = ["agent", "rpc", "connectrpc", "grpc", "foundation"]
+exclude = ["/examples/cloud-run-agent"]
 
 [dependencies]
 foundation_core = { path = "../foundation_core", version = "0.0.27" }

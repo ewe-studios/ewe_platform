@@ -1,7 +1,8 @@
 # Resume desktop, browser and mobile user interface work
 
-13 December 2026, 20:08 Hong Kong time. This record covers user interface (UI) work through `7fac425b6`.
-GPUI is the desktop renderer. The Apple mobile operating system is iOS.
+13 December 2026, Hong Kong time. The verified performance delivery is `0c75a075f`.
+This record also covers the user interface (UI) package rename.
+GPUI is the desktop renderer. The Apple mobile operating system is iOS. HTTP means Hypertext Transfer Protocol. HTML means Hypertext Markup Language.
 
 ## Start here
 
@@ -16,19 +17,18 @@ Check the current head before using any hosted result. The [master audit](https:
 
 ## Current assignments
 
-The table identifies owners and their next tasks. The implementation workers are idle. The coordinator manages the handoff.
 See the [delivery handoff](../foundation_ui_platforms/handoff.md#parallel-assignments) before changing shared files.
 
 | Owner | Delivered on #2178 | Next action |
 | --- | --- | --- |
-| `gallery_owner` | `e34546e7d` moves Gallery browser checks to Foundation. `7fac425b6` renders registered images on desktop. | Finish the standalone Rust host, then verify live desktop, iOS and Android in both modes. |
-| `browser_stack` | `dacd33f94` adds request recording, startup scripts, typed observations and animation controls. Five Chromium navigation checks pass. | Support missing browser capabilities in shared libraries. Coordinate document headers with Gallery. |
-| `ui_foundations` | `7b8c9cf75` extracts portable rules. `77fce106e` moves browser controls into `foundation_ui::web`. | Integrate desktop inspection. Gallery released the workspace manifest and lockfile to this owner. |
-| Coordinator | Reviewed both Gallery commits and confirmed their remote file lists. | Review host evidence and the inspection move separately. Keep the platform stories on hold until both tracks pass. |
+| `gallery_owner` | [`0f3916eac`](https://github.com/ewe-studios/ewe_platform/commit/0f3916eac) delivers the standalone Rust Gallery and browser regressions. | Keep the rapid selection change subject to owner approval. Continue the remaining native and mobile Gallery checks. |
+| `browser_stack` | [`81959cee9`](https://github.com/ewe-studios/ewe_platform/commit/81959cee9) adds locator scrolling. [`0c75a075f`](https://github.com/ewe-studios/ewe_platform/commit/0c75a075f) adds Gallery performance diagnostics. | Retain the browser measurements and the separate guarded Mac evidence. |
+| `ui_foundations` | [`487bd53c3`](https://github.com/ewe-studios/ewe_platform/commit/487bd53c3) shares browser Turso storage across tabs. | Resume native and platform checks. |
+| Coordinator | Reviews the shared browser, native inspection and Gallery tracks separately. | Review the proposed rapid selection and shared driver plans. Keep implementation subject to owner approval. |
 
-After both reviews, `ui_foundations` owns integration and the remaining component stories.
-Keep the local inspection sources, tests, guide and workbench edits. They are absent from the remote branch.
-Review the separate ordering change in `backends/foundation_ui_native/tests/mod.rs` before staging it.
+The acceptance performance skills update is signed at `e335c9a95`. [Skills pull request #21](https://github.com/ewe-studios/ewe-skills/pull/21)
+The platform still pins skills revision `e1a767167`. The coordinator assigns the later pointer update separately.
+`ui_foundations` returns to the Foundation UI platform checks.
 
 ## Restart the team
 
@@ -62,12 +62,25 @@ gh pr checks 2178
 gh pr checks 2176
 ```
 
+### Browser and desktop tests
+
+The owner requires headless Mac Chrome for routine browser acceptance. Set `PRIMAL_TEST_HEADFUL=0` or leave it unset.
+Setting it to `1` opens visible windows. The earlier five-case visible run is historical evidence.
+The separate guarded Mac proof ends before window creation or page input. No visible retry is authorized.
+Keep desktop input off the owner's session. Use an approved isolated display for live desktop input.
+
+```sh
+export PRIMAL_TEST_HEADFUL=0
+export PRIMAL_TEST_CHROMIUM_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+```
+
 ### Hosts and storage
 
 | Location | Current state | Restart check |
 | --- | --- | --- |
-| Mac | The old Node.js demo listens at `127.0.0.1:54531` under process 45263. No Gallery test process runs at this check. | Check the listener with `lsof -nP -iTCP:54531 -sTCP:LISTEN`. Leave the demo separate from acceptance tests. |
-| Mac power | Launch service `local.ewe.awake.1797139764` runs `caffeinate -dis` under process 86014. Screen lock settings stay unchanged. | Check `pmset -g assertions` before unattended runs. Process numbers can change. |
+| Mac | The standalone Rust Gallery listens at `127.0.0.1:54682` for the owner's manual check. | Check the listener with `lsof -nP -iTCP:54682 -sTCP:LISTEN`. Keep it separate from acceptance tests. |
+| Kiri | The isolated test display and viewer have stopped. The Kiri engine stays available. | Coordinate a dedicated display before any new guest run. |
+| Mac power | Earlier evidence records launch service `local.ewe.awake.1797139764` running `caffeinate -dis` under process 86014. Screen lock settings stay unchanged. | Check `pmset -g assertions` before unattended runs. Process numbers can change. |
 | Dark Tower | Linux shell access uses `dark-tower-ssh`. The test checkout and direct container certificates are missing. Windows results cover earlier code. | Verify the checkout revision and isolated display before Linux X11, Wayland and Windows tests. Keep certificate checks active. |
 | Mobile | No live Gallery results exist for iOS or Android. Earlier Hello and Greeting runs use separate devices. | Reserve a simulator or emulator per worker. Record its identity, system version, delivery mode and captures. |
 | Hosted checks | GitHub runs checks on each push. | Compare the tested revision with the pull request head. Record skipped checks separately. |
@@ -87,8 +100,8 @@ The registry and Git links point to their directories under `/Volumes/MacSSD/rus
 
 ### Worker restart instructions
 
-**Gallery owner** — `gallery_owner` works in `examples/ui_gallery` and `.workbenches/ewe_desktop_ui`.
-Read the [browser guide](../../examples/ui_gallery/web/README.md) and the [desktop progress record](../ewe_desktop_ui/progress.md).
+**Gallery owner** — `gallery_owner` works in `backends/foundation_ui_native/examples/ui_gallery` and `.workbenches/ewe_desktop_ui`.
+Read the [browser guide](../../backends/foundation_ui_native/examples/ui_gallery/web/README.md) and the [desktop progress record](../ewe_desktop_ui/progress.md).
 Preserve existing captures before another run. Give each run a separate evidence directory.
 Start with the standalone host gap #2185. Coordinate shared browser changes with `browser_stack`.
 
@@ -98,23 +111,30 @@ cargo test --locked --profile uat -p ui_gallery --test units
 cargo test --locked --profile uat -p ui_gallery --features browser-tests --test gallery_spec -- --test-threads=1
 ```
 
-**Browser support** — `browser_stack` works in `backends/foundation_browser` and `backends/foundation_inspect`.
-Review the [inspection record](../foundation_inspect/verification.md) and the [coverage list](../foundation_inspect/coverage.md).
-Verify the five navigation cases before changing shared observations. Repeat Gallery startup checks after browser changes.
-Use the existing Rust browser driver. Keep the application and test code independent of the old Node.js demo.
+**Browser support** works in `backends/foundation_browser` and `backends/foundation_inspect`.
+Read the [inspection verification](../foundation_inspect/verification.md) and [coverage list](../foundation_inspect/coverage.md).
+Use the Rust Foundation browser driver. The eight navigation cases pass in headless Chrome on the Mac.
+See [inspection progress](../foundation_inspect/progress.md#gallery-browser-validation-on-pull-request-2178) for evidence and restart commands.
 
 ```sh
-cargo test --locked -p foundation_browser --features browser-tests --test navigation
-cargo test --locked --profile uat -p ui_gallery --features browser-tests --test gallery_spec startup:: -- --test-threads=1
+PRIMAL_TEST_HEADFUL=0 cargo test --locked -p foundation_browser --features browser-tests --test navigation -- --test-threads=1
+PRIMAL_TEST_HEADFUL=0 cargo test --locked --profile uat -p ui_gallery --features browser-tests --test gallery_spec startup:: -- --test-threads=1
 ```
 
-**Platform owner** — `ui_foundations` works in `backends/foundation_ui`, `backends/foundation_gpui` and `backends/foundation_ui_native`.
-Inspect `backends/foundation_ui/src/gpui/` and `backends/foundation_ui/tests/gpui_inspection/` on the Mac first.
-Read the local file `.workbenches/foundation_ui_platforms/checks/gpui-inspection/check.md`. A fresh clone lacks this file.
-Connect the feature and native callers before running those commands. Check the default, browser and mobile dependency trees.
-Repeat the [portable checks](../foundation_ui_platforms/checks/portable-components/check.md). Use the [native test guide](../../backends/foundation_ui_native/docs/usage/testing.md) for live windows.
-The Apple inspection source package lives in `mobile/ios/Cargo.toml`. Its Rust entry point is `mobile/ios/cargo/src/lib.rs`.
-The macOS runner in `backends/foundation_gpui/src/inspection/process.rs` compiles three embedded Swift files for window selection and capture.
+**Platform owner** works in `backends/foundation_db`, `backends/foundation_ui` and `backends/foundation_ui_native`.
+Use the [browser Turso contract](../foundation_ui_platforms/checks/browser-turso/check.md) for database proof.
+Desktop inspection lives in `backends/foundation_ui/src/gpui/inspection/`.
+Shared native test fixtures live under `foundation_ui_native::infrastructure::testing`.
+Repeat the [portable checks](../foundation_ui_platforms/checks/portable-components/check.md).
+Use the [native test guide](../../backends/foundation_ui_native/docs/usage/testing.md) for live windows.
+
+Commit `749a103ff` renames the Apple observer source package to `ewe_mobile_ios`.
+The Rust package uses that name in `mobile/ios/Cargo.toml`. Its Rust entry point is `mobile/ios/cargo/src/lib.rs`.
+Locked metadata checks pass for the workspace and 42 nested lockfiles. The macOS smoke test compiles the Swift observer and passes.
+The old registry name is `ewe_apple_observer_sources`. The repository rename does not change existing registry releases.
+Check the release order in the native test guide before publication. Keep the local inspection copy on the new package name.
+Android uses Gradle modules in `mobile/android/settings.gradle.kts`. This directory has no matching Rust package to rename.
+The macOS runner in `backends/foundation_ui/src/gpui/inspection/process.rs` compiles three embedded Swift files for window selection and capture.
 
 ### Earlier workers
 
@@ -135,7 +155,7 @@ Resume a role only when its check needs a separate reviewer. Give each reviewer 
 
 Read the [Gallery story][gallery], [required architecture](../ewe_desktop_ui/WORKBENCH.md#required-foundation-architecture) and [browser plan](../ewe_desktop_ui/stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md#required-browser-implementation).
 
-| Check on macOS | Result | Evidence under `.gallery-acceptance.local/` |
+| Earlier check on macOS | Result | Evidence under `.gallery-acceptance.local/` |
 | --- | --- | --- |
 | Chromium | All 48 scenarios pass locally and all 48 pass with the server. Twelve technical checks bring the total to 108. | `gallery-final-108.log` |
 | Dependency cleanup | The focused rerun passes 18 tests. The full run precedes cleanup. | `gallery-final-lock-smoke.log` |
@@ -143,12 +163,22 @@ Read the [Gallery story][gallery], [required architecture](../ewe_desktop_ui/WOR
 | Desktop image resources | One focused test passes. Known keys resolve and unknown keys fail. Live Gallery rendering remains unverified. | `gallery-native-image-test.log` |
 | Captures | Ten new captures use a separate directory. The first migration run overwrote ten earlier browser captures. | `framework/browser/`. No originals surfaced in the local or MacMaster backup checks. |
 
-The Rust test host uses `ServerStub`, `MediaHtmlRoute`, `render_index` and `FoundationUiBootstrap`.
-Local actions use WebAssembly. The server supplies the initial remote frame.
-The port removes `tests/browser/startup.mjs`. The older standalone demo still uses `web/serve.mjs` and `app.js`.
-Use a fresh Chrome profile and tab for each session. Extend `foundation_browser` and `foundation_inspect` for missing test capabilities.
+The 108-test browser result precedes the Turso migration. The new standalone Rust host starts in both delivery modes.
+The Turso adapter contract passes on macOS and in Kiri. It opens an earlier SQLite database and verifies browser restart.
+The manual host serves both [Local](http://127.0.0.1:54682/?mode=local) and [Remote](http://127.0.0.1:54682/?mode=remote).
 
-1. Add document isolation headers for the SQLite worker [#2185](https://github.com/ewe-studios/ewe_platform/issues/2185). Verify the standalone Rust host before retiring the old demo.
+1. Retain standalone Gallery evidence for [#2185](https://github.com/ewe-studios/ewe_platform/issues/2185).
+   The shared Turso adapter serializes access across tabs. Older open workers can still hold an exclusive file handle.
+   Reload after the old worker unloads. The new startup screen reports the storage error and gives a Retry link.
+   Headless Chrome verifies decoded pixels after image-center and source-badge clicks on both manual ports.
+   The final-order deployment passes four focused cases on each port. Three two-order stress repeats pass.
+   The final headless browser suite passes all 118 cases and 50 ten-position thumbnail sweeps.
+   The log is `cargo-final-candidate/run.log` under the same evidence directory.
+   Logs are in `.gallery-acceptance.local/turso-gallery/mac-headless/` under `manual-order-54682` and `manual-order-64085`.
+   Normal reloads transfer the full Gallery and Turso modules. [Asset startup #2214](https://github.com/ewe-studios/ewe_platform/issues/2214)
+   Review duplicate Local image validation during import. [Issue #2216](https://github.com/ewe-studios/ewe_platform/issues/2216)
+   See [inspection progress](../foundation_inspect/progress.md#delivered-revisions-and-local-review).
+
 2. Verify the desktop image change [#2181](https://github.com/ewe-studios/ewe_platform/issues/2181) in a live window. Keep input off the owner's desktop.
 3. Connect private device images [#2189](https://github.com/ewe-studios/ewe_platform/issues/2189). Run all scenarios locally and remotely on each mobile platform.
 4. Update the [scenario checker #2188](https://github.com/ewe-studios/ewe_platform/issues/2188) to distinguish host runs and technical checks. Complete the story lock record.
@@ -158,8 +188,9 @@ Use a fresh Chrome profile and tab for each session. Extend `foundation_browser`
 - The shared core owns checkbox, toggle group and range rules. The default build has no normal dependencies.
 - `foundation_ui_components` preserves existing imports. Four portable and 60 web Rust tests pass. The compatibility documentation test passes.
 - Both WebAssembly configurations pass. The browser suite passes 206 checks and skips one existing fixture. All 42 nested lockfile checks pass.
-- The local GPUI inspection move passes strict lint and saved capture checks only in a temporary fixture.
-- Connect the workspace dependencies, package matrix and native callers. Test feature combinations, isolated Mac input and fresh Linux and Windows runs.
+- Commit `8916f9510` moves desktop inspection. Commit `591ebd949` moves the shared native test fixtures.
+- The [shared driver plan](../foundation_inspect/stories/01-capture-the-running-interface/plans/shared-driver.md) records the proposed input and inspection design.
+- Live isolated Mac input and fresh Linux and Windows platform results remain open.
 - Dark Tower still needs a test checkout. Direct container access lacks certificates. Use the verified shell route. Use Kiri for local Mac containers.
 
 | Area | Verified scope | Remaining work |
@@ -167,7 +198,7 @@ Use a fresh Chrome profile and tab for each session. Extend `foundation_browser`
 | [Components and Base][platform-catalog] | Eight stories cover 28 scenarios. The source map lists 81 Base modules and 86 Component modules. | Use the [nine feature plans][platform-work] and [evidence table][platform-evidence]. Stories 03 to 08 need implementation and host evidence. |
 | Language | The extractor produces message tables in both locale files. The consumer checks source text against rendered operations. | Check mounted labels, focus, private values and the older receiver in local and server modes. |
 | Choose | Chromium passes the server document and full frame switch check. | Run browser-local Rust, desktop and mobile input. Check assistive activation and speech. |
-| [Inspection][inspection-coverage] | Two of 62 rules have implementations. The [verification record][inspection-proof] reports 25 acceptance passes and nine browser replay examples. | Track 60 remaining rules. Retain both iOS Hello reports for [#2164](https://github.com/ewe-studios/ewe_platform/issues/2164). |
+| [Inspection][inspection-coverage] | Two of 62 rules have partial implementations. The [verification record][inspection-proof] reports 25 acceptance passes and nine browser replay examples. | Track 60 remaining rules. Retain both iOS Hello reports for [#2164](https://github.com/ewe-studios/ewe_platform/issues/2164). |
 | Hello and Greeting | All 76 files match the former renderer checkout. | Preserve [host evidence](#delivered-work-and-verification). Recheck affected scenarios after adapter changes. |
 
 ### Merged baseline
@@ -324,7 +355,7 @@ A Server refresh preserves the Local group. A cached Server image still shows it
 Restore the selected image by identity, then restore its previous position when available. Otherwise, select the first available image.
 The sync ring supports scheduled and manual refreshes. The File menu supports adding selected images and scanning a folder.
 
-Continue in the `ui_gallery` package under `examples/ui_gallery`. Complete the Gallery lock record with the host evidence.
+Continue in the `ui_gallery` package under `backends/foundation_ui_native/examples/ui_gallery`. Complete the Gallery lock record with the host evidence.
 The package registers `gallery_spec` at `tests/acceptance/gallery/mod.rs`. The current acceptance drivers cover the browser.
 Reuse the shared host fixtures and keep per-case files, server data, and aliases independent.
 See the [GPUI Kit research](https://github.com/ewe-studios/ewe_platform/blob/master/.workbenches/ewe_desktop_ui/research/gpui-kit.md) in the platform checkout.

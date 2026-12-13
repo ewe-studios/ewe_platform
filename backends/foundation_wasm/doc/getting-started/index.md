@@ -4,11 +4,11 @@
 
 ## Use it in an application
 
-Follow the [Todo browser preparation and server steps](../../../../examples/ui_todo/README.md#run-the-example). Open the served page to load the Rust guest.
+Follow the [Todo browser preparation and server steps](../../../foundation_ui_native/examples/ui_todo/README.md#run-the-example). Open the served page to load the Rust guest.
 
 Use the [guest setup](../../README.md#initialize-todos-webassembly-host-services) to initialize Rust task services. Configure the browser host with the packaged module address and start export. The host calls the export after it supplies the imports.
 Todo selects `web` for `wasm32-unknown-unknown` and starts `init_todo_host`. Open the add dialog to see a host-local action reach Rust.
-[Production browser boot](../../../../examples/ui_todo/web/app.js) · [Guest feature selection](../../../../examples/ui_todo/Cargo.toml)
+[Production browser boot](../../../foundation_ui_native/examples/ui_todo/web/app.js) · [Guest feature selection](../../../foundation_ui_native/examples/ui_todo/Cargo.toml)
 
 For a standalone guest, start with the [host target matrix](../../docs/wasm-target-matrix.md).
 Choose the web target, add `foundation_wasm` with its `web` feature, and expose the Rust function you want the host to call.

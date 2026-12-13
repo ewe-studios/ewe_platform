@@ -26,7 +26,7 @@ downloads, driver requirements, and supported platforms are in the
 | [Import and verify a sandbox image](how-to-import-a-sandbox-image.md) | An Apple M5 imports the 150,026,240-byte replay archive three times. The check verifies all 143 files, the file system, the image listing, and removal. |
 | [Create a named host slave](how-to-create-a-named-host-slave.md) | A hosted Linux run created, executed in, and stopped an owned host process. Duplicate names, a failed launch with no stale reservation, and cleanup passed. [Named slave tests](../../tests/named_slaves/) cover these cases. |
 | [Boot a disk built from archive layers](how-to-boot-a-composed-disk.md) | The preview builds an unmounted disk and checks a fixture file after a real guest boot. |
-| [Run guests with a selected kernel](how-to-run-guests-with-a-selected-kernel.md) | The [Firecracker demo](../../../../examples/firecracker-sandbox-demo/README.md) checks two guests, guest identity, published services, and clean stop. The [agent demo](../../../../examples/sandbox-agent-demo/README.md) checks two-guest workloads on Firecracker and libkrun. [libkrun tests](../../tests/libkrun/e2e.rs) cover the runtime directly. An Apple M5 [builds local image metadata](how-to-run-guests-with-a-selected-kernel.md#record-a-kernel-name-for-a-local-image) with no registered driver. |
+| [Run guests with a selected kernel](how-to-run-guests-with-a-selected-kernel.md) | The [Firecracker demo](../../examples/firecracker-sandbox-demo/README.md) checks two guests, guest identity, published services, and clean stop. The [agent demo](../../examples/sandbox-agent-demo/README.md) checks two-guest workloads on Firecracker and libkrun. [libkrun tests](../../tests/libkrun/e2e.rs) cover the runtime directly. An Apple M5 [builds local image metadata](how-to-run-guests-with-a-selected-kernel.md#record-a-kernel-name-for-a-local-image) with no registered driver. |
 
 ## Release and builds
 
@@ -39,8 +39,8 @@ downloads, driver requirements, and supported platforms are in the
 ## Cloudflare
 
 Use the [Cloudflare container guide](how-to-run-a-cloudflare-sandbox.md).
-The [container example](../../../../examples/cf-sandbox-demo/README.md) and
-[project example](../../../../examples/cf-sandbox-project/README.md) cover related
+The [container example](../../examples/cf-sandbox-demo/README.md) and
+[project example](../../examples/cf-sandbox-project/README.md) cover related
 workflows. [Worker tests](../../tests/e2e_cloudflare/) and
 [product tests](../../tests/e2e_cf_product/) exercise the corresponding paths.
 A local Worker test and a hosted Cloudflare container run are separate checks.
@@ -70,7 +70,7 @@ A hosted check for the same progress sequence remains open.
   A manual network switch with the same enrolled host remains pending.
 - Windows remote operation and Intel Mac runtime packaging have no matching
   operator proof in this index. The deployment guide records its tested clients.
-- The [Cloud Run agent example](../../../../examples/cloud-run-agent/README.md)
+- The [Cloud Run agent example](../../../foundation_ai_agentrpc/examples/cloud-run-agent/README.md)
   runs an agent on Cloud Run. It uses a separate mechanism.
 
 ## Record a usage check

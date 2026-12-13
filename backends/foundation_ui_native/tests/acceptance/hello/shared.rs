@@ -6,7 +6,7 @@ use foundation_netio::shared::http::{SimpleMethod, SimpleResponse};
 use foundation_ui_http::MediaHtmlRoute;
 use foundation_ui_native::{NativeCore, NativePlatform};
 
-use foundation_ui_native::test_infrastructure::{ServerStub, APP_ASSET_PREFIX};
+use foundation_ui_native::infrastructure::testing::{ServerStub, APP_ASSET_PREFIX};
 
 use super::app::{application, web::document as web};
 

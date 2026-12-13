@@ -6,7 +6,7 @@ Prepare the required kernel and guest files before you start a sandbox.
 
 ## Start a Firecracker Python guest
 
-Use the [Firecracker demo recipes](../../../../examples/firecracker-sandbox-demo/README.md) to prepare `vmlinux` and `rootfs.ext4`.
+Use the [Firecracker demo recipes](../../examples/firecracker-sandbox-demo/README.md) to prepare `vmlinux` and `rootfs.ext4`.
 Run from the directory that contains these two files.
 
 ```sh
@@ -44,7 +44,7 @@ The recorded demo check uses a managed control plane and verifies the additional
 
 ## Start an agent guest
 
-Use the [agent demo recipes](../../../../examples/sandbox-agent-demo/README.md) to prepare the matching disk and kernel.
+Use the [agent demo recipes](../../examples/sandbox-agent-demo/README.md) to prepare the matching disk and kernel.
 The image includes an agent fixture that supplies deterministic replies without a model account.
 
 ```sh

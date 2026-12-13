@@ -35,12 +35,76 @@ Use the three approved ring states and the crescent outline from the [design dis
 Use the same light and dark theme for the controls and the badge backgrounds.
 Provide exactly the File actions **Add Images…** and **Add Folder…**.
 
-Put the shared application in `examples/ui_gallery`, package `ui_gallery`, with `examples/ui_todo` as the package precedent.
+Put the shared application in `backends/foundation_ui_native/examples/ui_gallery`, package `ui_gallery`, with `backends/foundation_ui_native/examples/ui_todo` as the package precedent.
 Use the same model, services, and view actions in all hosts. Add native adapters at the host entry points.
 Use the existing local application and remote service transport paths.
 In local mode, the host creates the shared view. In remote mode, the service supplies the shared rendered view and Server references.
 In both modes, the Gallery View Service, private references, and file access stay on the device.
 The view service supplies host-local resources for private images. Keep private paths and bytes out of requests and uploads.
+
+## Required browser implementation
+
+Apply the [Foundation reuse review](../../../checks/05-placement/check.md#foundation-reuse-review). Keep the approved design and user scenarios unchanged.
+The earlier browser runs describe observed behavior. They do not prove delivery through the shared renderer.
+
+| Current gap | Required change | Proof |
+| --- | --- | --- |
+| `tests/browser/startup.mjs` launches Chromium and sends protocol commands. | Use `foundation_browser::web::launch`, `Page` and the shared file chooser. Extend the browser library for request observations. | Verify startup, private import, reopen and absence of uploads in both modes. |
+| `web/serve.mjs` starts a second server. | Use `ServerStub` for fixtures. Use Foundation Rust routes for application delivery. Register the real view and runtime assets. | Start each mode without a Node.js server. Check the initial document, a full frame and a named update. |
+| `web/app.js` builds and updates controls. | Define one Rust `RenderPlatform` view with `html!` and named actions. Use `foundation_wasm_ui` locally and `foundation_ui_http` for server delivery. | Verify the same controls, selection and actions in each mode. Check private image data stays on the device. |
+| Browser file, storage and image operations live in Gallery scripts. | Keep Gallery policy in Rust. Extend shared Wasm bindings and the JavaScript runtime for browser operations. Reuse `foundation_db` storage contracts. | Verify database rollback, reopen, file permission loss, missing images and cache cleanup. |
+| Motion and readiness checks inspect the page directly. | Extend `foundation_inspect` for named image readiness, bounds and motion measurements. Use `foundation_browser` to collect observations and screenshots. | Capture before, during and after movement. Confirm reduced motion separately. |
+
+Use [Greeting's Rust route](../../../../../backends/foundation_ui_native/tests/acceptance/greeting/app/server.rs) and [Hello's web driver](../../../../../backends/foundation_ui_native/tests/acceptance/hello/infra/drivers/web.rs) as references.
+Use the shared tools bundle for inspection. Verify that the production bundle works without measurement code.
+Remove each duplicate path after the shared implementation passes its corresponding checks. Preserve the original evidence for comparison.
+
+## Proposed native and browser SQLite switch
+
+The [shared Rust SQLite plan](01-show-and-browse-the-gallery-rusqlite.md) covers the next storage change.
+See the [storage diagram and screen comparisons](../design/sqlite-storage.md).
+The previous Turso decision below describes the existing release.
+
+## Approved browser storage change
+
+The owner approves the Turso browser storage change on 13 December 2026.
+The owner approves the shared JavaScript binding and selects the [Turso browser example](https://github.com/tursodatabase/turso/blob/main/examples/javascript/database-wasm-vite/index.html) as the reference.
+This change keeps the controls and screen layouts unchanged.
+Use the existing [light](../design/gallery.png), [dark](../design/gallery-desktop-dark.png), and [empty](../design/gallery-empty.png) captures for comparison.
+
+```mermaid
+flowchart LR
+    A[Gallery Rust repository] --> B[foundation_db QueryStore]
+    B --> C[Turso browser package]
+    C --> D[Private storage for this site]
+```
+
+The local and server views use the same database on the device.
+
+1. Add a browser implementation of `QueryStore` to `foundation_db`. Keep the native Turso build separate.
+2. Bind directly to [Turso for browsers](https://www.npmjs.com/package/@tursodatabase/database-wasm) through the shared WebAssembly bindings.
+3. Pin [Turso 0.8.4](https://github.com/tursodatabase/turso/releases/tag/v0.8.4) and verify the package checksum. Serve the package assets locally without Node.js.
+4. Use `connect("ewe-gallery.sqlite3")` on the same site. Report storage errors without switching to memory.
+5. Keep browser handles on their owning thread. Return typed results to Rust callers.
+6. Bind parameters, stream query rows, and preserve integer, binary, text, real and null values.
+7. Use `batch(statements, "immediate")` for each transaction. Confirm rollback when a statement fails.
+8. Preserve existing data. Test an earlier Gallery database copy before changing its storage location or format.
+9. Replace Gallery's `BrowserSql`, database messages, SQLite worker and SQLite download with the shared adapter.
+10. Keep file permissions and cached image bytes separate from database rows.
+
+Set `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` on the Gallery document.
+These headers enable the shared memory that the Turso browser worker uses.
+Use Rust for server logic and WebAssembly for local application logic.
+JavaScript and package artifacts are available for the shared browser runtime and Turso.
+Keep the Gallery application logic, fixtures, and tests in Rust.
+
+Use Rust and `foundation_browser` for acceptance. Keep script evaluation out of the Gallery tests.
+In both modes, import an image, select it, change the theme and close the browser.
+Reopen the same test profile and site. Check the selection, order, theme and local image access.
+Force a transaction failure and verify that no partial update survives a restart.
+Check private data stays on the device. Run the 48 Gallery scenarios in each mode.
+Use a separate test pointer and verify that the active application keeps focus.
+Keep automated builds headless.
 
 ## Services and data
 
@@ -175,7 +239,7 @@ See the [HTTP conditional request contract](https://www.rfc-editor.org/rfc/rfc91
 
 | Host or scope | Work |
 | --- | --- |
-| Web | Pick files and folders through a browser adapter. Keep origin-scoped SQLite data and image cache on the device. |
+| Web | Pick files and folders through a browser adapter. Keep Turso data and the image cache on the device for each site. |
 | Android | Use the native picker and retain access to selected resources when the provider supports it. Use native SQLite storage. |
 | iOS | Use the system picker and retain authorized access or an allowed app-private reference. Use native SQLite storage. |
 | Desktop | Use native file and directory pickers. Render the shared image node in the production GPUI host. Keep loading off the window thread. |
@@ -184,11 +248,11 @@ See the [HTTP conditional request contract](https://www.rfc-editor.org/rfc/rfc91
 
 The web adapter needs separate tests for picker capability, permission, and origin storage.
 Before reusing a handle, check the available permission. Request renewed access only through a supported user action.
-Test browser support for SQLite Wasm and the Origin Private File System (OPFS) in a worker.
+Test Turso persistence in the Origin Private File System (OPFS) for the current site.
 Check storage availability and reopening in the browser that runs the acceptance case.
 Use a supported file or directory selection input where the handle API is unavailable.
 Treat an inaccessible file as unavailable. Exercise the selection fallback when access cannot be restored.
-[Handle permission](https://developer.mozilla.org/en-US/docs/Web/API/FileSystemHandle/queryPermission) · [SQLite Wasm persistence](https://sqlite.org/wasm/doc/trunk/persistence.md).
+[Handle permission](https://developer.mozilla.org/en-US/docs/Web/API/FileSystemHandle/queryPermission) · [Turso browser package](https://www.npmjs.com/package/@tursodatabase/database-wasm).
 
 Scan folders asynchronously from level zero. Include entries through the configured depth.
 Skip symbolic links, track visited directory identities where available, and skip dot-prefixed files and directories.
@@ -220,10 +284,12 @@ Skip duplicate Local references. Keep the input order and append each eligible b
 ## Acceptance and implementation order
 
 The [feature](../features/01-show-and-browse-the-gallery.md) is the source for scenario names and observable outcomes.
-Use one shared `ewe_specs` suite in `examples/ui_gallery/tests/acceptance/gallery/mod.rs`.
+Use one shared `ewe_specs` suite in `backends/foundation_ui_native/examples/ui_gallery/tests/acceptance/gallery/mod.rs`.
 Register the suite in the package's acceptance target. Keep the specification, domain-specific language (DSL), and observation protocol shared.
 Put the test modules at `tests/acceptance/gallery/{local,remote}/{desktop,web,ios,android}.rs` inside the package.
-Keep each driver in its host module. Put shared fixture support under `tests/infra/shared/`.
+Keep host registrations thin. Place reusable host drivers under `tests/acceptance/gallery/infra/drivers/`.
+Put shared fixtures under `tests/acceptance/gallery/infra/shared/`. Use `mod.rs` and ordinary Rust imports.
+Start a fresh browser profile and tab per scenario. Never use a personal profile.
 Run each scenario in both modes. Keep a fresh fixture per case and controlled persistence across its reopen steps.
 Drive the real host through user actions and read the visible state through its observer.
 Exercise the production file boundary with host-appropriate test resources. Use a controlled Server endpoint for status, delayed bodies, and version changes.
@@ -246,3 +312,27 @@ Record the test commands, outcome, host, revision, and screenshot paths. Run des
 4. Add focused model and storage tests for revision races, cursor boundaries, version handoff, and Local validation.
 5. Run the [scenario parity check](../../../checks/03-scenario-parity/check.md), [Rust checks](../../../checks/10-stack-rust/check.md), and [document check](../../../checks/02-docs/check.md).
 6. Record any remaining checks and the actual evidence in the workbench.
+
+## Rapid thumbnail selection
+
+Review the [click sequence and expected screens](../design/rapid-selection.md) for [issue 2212](https://github.com/ewe-studios/ewe_platform/issues/2212).
+The owner requests immediate selection and permits one pending selection when the application is busy.
+This plan change awaits approval.
+
+- Use the same selection action for all visible points on a thumbnail.
+- Start the first selection immediately. Do not add a timer.
+- Let the Gallery select an explicit latest-input policy for thumbnail actions only.
+- Keep one pending image identity per live Gallery view while the action runs.
+- Replace that identity on each new thumbnail click.
+- When the action ends, use the current view to select the pending image.
+- Discard obsolete input when the view closes. Never use a detached element or a previous list position.
+- Report action failures. Release the pending state after success or failure.
+- Preserve the existing protection for repeated saves and other actions.
+- Keep application logic and acceptance tests in Rust. Use the shared browser runtime for input delivery.
+- Verify the visible image, title, selection marker and saved selection in Local and Remote modes.
+- Check each click position against the image bounds. Include the source badge.
+- Compare single clicks and rapid clicks with the Chrome DevTools Protocol (CDP).
+- Report the time to the decoded visible image, processor use and memory use.
+- Measure empty and populated reloads separately.
+
+CDP is the browser interface that sends test input and returns measurements.

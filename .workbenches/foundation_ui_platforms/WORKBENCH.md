@@ -58,9 +58,9 @@ Read each demonstration before assigning an outcome. A demonstration supplies ex
 It builds on the existing Foundation runtimes for rendering, state and named actions.
 `foundation_ui_native` remains a separate package and keeps all its current responsibilities.
 The component refactor leaves its application entry points and delivery paths intact.
-The current `foundation_ui_components` package becomes `foundation_ui` in the target design.
-The [web component review](web-components.md) describes the current code and the proposed boundaries.
-The package name and code layout remain unchanged until migration.
+`foundation_ui` owns the shared rules and the web implementation.
+The `foundation_ui_components` compatibility package forwards the existing browser imports.
+The [web component review](web-components.md) describes the current code and the platform boundaries.
 
 | Target owner | Responsibility |
 | --- | --- |
@@ -84,7 +84,7 @@ Mobile and desktop can reuse its web method. The selected host determines how to
 | Path | Current responsibility |
 | --- | --- |
 | Desktop, iOS and Android | [NativeCore](../../backends/foundation_ui_native/src/core.rs) selects one of these three platforms and delivers frames. |
-| Browser with local actions | The [browser application](../../examples/ui_todo/src/web.rs) uses `foundation_wasm_ui::actions::LocalApp`. |
+| Browser with local actions | The [browser application](../../backends/foundation_ui_native/examples/ui_todo/src/web.rs) uses `foundation_wasm_ui::actions::LocalApp`. |
 | Server delivery | The [Hello server](../../backends/foundation_ui_native/tests/acceptance/hello/app/server.rs) uses `foundation_ui_http` to serve a browser document or a native frame. |
 
 Keep all three paths during the refactor. Use the existing hosts to verify each component.
@@ -136,6 +136,8 @@ The feature files describe the user outcomes. The plans describe implementation.
 ## Verification
 
 Run the [offline source map check](checks/source-map/check.md) to verify the story records and local source coverage.
+Use the [desktop inspection check](checks/gpui-inspection/check.md) to verify the optional observer and the native fixture exports.
+Use the [browser Turso check](checks/browser-turso/check.md) to verify private database queries and reopen behavior.
 Write one Rust specification per outcome. Run every scenario through each host in local and server modes.
 Keep technical setup in the drivers. Use role, accessible name, state, focus and action counts as observations.
 Verify both themes, text direction, scaling and assistive input. Record missing host evidence explicitly.

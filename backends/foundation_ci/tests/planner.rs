@@ -1,4 +1,5 @@
 //! Exercise the installed command paths in a small independent workspace.
+mod examples;
 use std::{
     fs,
     path::Path,
@@ -181,13 +182,13 @@ fn plan_selects_a_wasm_group_with_test_off_for_the_build() {
         "[defaults]\nmacos-shards=1\n\
          [packages.tiny-core]\n\
          [packages.tiny-app]\n\
-         [groups.wasm-group]\ndirectory='wasm-group'\nrecipe='example-applications'\nbuild-members=[]\n\
+         [groups.wasm-group]\nmanifests=['wasm-group/Cargo.toml']\nrecipe='example-applications'\nbuild-members=[]\n\
          [packages.wasm-group]\ntest='off'\nfmt='off'\nclippy='off'\nbuild='enforce'\n\
          windows-tests='none'\nwindows-reason='needs the Windows wasm toolchain'\n\
          [groups.contract]\ndirectory='contract'\nrecipe='manifest-contract'\nbuild-members=[]\n\
          [packages.contract]\ntest='off'\n",
     );
-    fs::create_dir_all(root.join("wasm-group")).unwrap();
+    write(root, "wasm-group/Cargo.toml", "[workspace]");
     fs::create_dir_all(root.join("contract")).unwrap();
     let result = command(
         root,
@@ -411,9 +412,9 @@ fn plan_checks_powerset_exclusion_names() {
 fn build_groups_follow_configured_paths_and_member_references() {
     let dir = fixture();
     let root = dir.path();
-    std::fs::create_dir_all(root.join("other/examples")).unwrap();
+    write(root, "other/examples/Cargo.toml", "[workspace]");
     std::fs::create_dir_all(root.join("core/integration/wasm")).unwrap();
-    let policy = "[groups.demo]\ndirectory='other/examples'\nrecipe='example-applications'\nbuild-members=['tiny-app']\n[groups.suites]\ndirectory='core/integration/wasm'\nrecipe='wasm-runtime-tests'\nbuild-members=[]\n[packages.suites]\nwindows-tests='none'\nreason='browser dependency'\n";
+    let policy = "[groups.demo]\nmanifests=['other/examples/Cargo.toml']\nrecipe='example-applications'\nbuild-members=['tiny-app']\n[groups.suites]\ndirectory='core/integration/wasm'\nrecipe='wasm-runtime-tests'\nbuild-members=[]\n[packages.suites]\nwindows-tests='none'\nreason='browser dependency'\n";
     write(root, "ci/packages.toml", policy);
     let result = command(
         root,

@@ -3,7 +3,7 @@
 use std::{env, process::Command};
 
 use foundation_mobile::inspection::classify_border_color;
-use foundation_ui_native::test_infrastructure::desktop::{
+use foundation_ui_native::infrastructure::testing::desktop::{
     DesktopForm, DesktopFormOptions, FormObservation as DesktopObservation,
 };
 

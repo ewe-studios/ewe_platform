@@ -2,4 +2,4 @@
 export { CheckRunner } from "./runner.js";
 export { SkippedHeadingCheck } from "./skipped-heading.js";
 export { BrowserFacts } from "./browser-facts.js";
-export { observeElements, waitForTextChange } from "./named-elements.js";
+export { decodeImages, observeCollection, observeElements, observeImages, pauseAnimations, waitForTextChange } from "./named-elements.js";

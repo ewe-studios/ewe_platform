@@ -1,0 +1,113 @@
+[package]
+name = "ui_gallery"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+autotests = false
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[dependencies]
+async-trait.workspace = true
+derive_more.workspace = true
+foundation_context.workspace = true
+foundation_db.workspace = true
+foundation_errstacks = { workspace = true, optional = true }
+foundation_ui_runtime = { workspace = true, optional = true }
+foundation_ui_wire = { workspace = true, optional = true }
+futures-util.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+clap = { workspace = true, optional = true }
+foundation_core = { workspace = true, features = ["multi"], optional = true }
+foundation_db = { workspace = true, features = ["rusqlite"] }
+foundation_netio = { workspace = true, features = ["multi", "ssl"], optional = true }
+foundation_ui_http = { workspace = true, optional = true }
+foundation_wasm_jsruntime = { workspace = true, optional = true }
+tracing-subscriber = { workspace = true, optional = true }
+url = { workspace = true, optional = true }
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+async-channel = { workspace = true, optional = true }
+foundation_core = { workspace = true, features = ["js-foundation-wasm"], optional = true }
+foundation_wasm_ui = { workspace = true, optional = true }
+js-sys = { workspace = true, optional = true }
+sha2 = { workspace = true, optional = true }
+wasm-bindgen = { workspace = true, optional = true }
+wasm-bindgen-futures = { workspace = true, optional = true }
+web-sys = { workspace = true, optional = true, features = [
+  "AbortController", "AbortSignal", "Blob", "Document", "DomException",
+  "Element", "Event", "EventTarget", "File", "FileList", "FileSystemDirectoryHandle", "FileSystemGetDirectoryOptions",
+  "FileSystemFileHandle", "FileSystemGetFileOptions", "FileSystemHandle", "FileSystemHandleKind",
+  "FileSystemWritableFileStream", "Headers", "HtmlElement", "HtmlInputElement", "IdbDatabase",
+  "IdbFactory", "IdbObjectStore", "IdbOpenDbRequest", "IdbRequest", "IdbTransaction",
+  "IdbTransactionMode", "ImageBitmap", "Location", "Navigator", "ReadableStream",
+  "ReadableStreamDefaultReader", "RequestCache", "RequestCredentials", "RequestInit", "Response",
+  "StorageManager", "Url", "UrlSearchParams", "Window", "WritableStream",
+] }
+
+[features]
+browser-tests = ["server"]
+surface = ["dep:foundation_errstacks", "dep:foundation_ui_runtime", "dep:foundation_ui_wire"]
+server = [
+  "surface",
+  "dep:clap",
+  "dep:foundation_core",
+  "dep:foundation_netio",
+  "dep:foundation_ui_http",
+  "dep:foundation_wasm_jsruntime",
+  "dep:tracing-subscriber",
+  "dep:url",
+]
+web = [
+  "surface",
+  "dep:async-channel",
+  "dep:foundation_core",
+  "dep:foundation_wasm_ui",
+  "dep:js-sys",
+  "dep:sha2",
+  "dep:wasm-bindgen",
+  "dep:wasm-bindgen-futures",
+  "dep:web-sys",
+  "foundation_context/wasm-bindgen",
+  "foundation_db/rusqlite-browser",
+]
+
+[dev-dependencies]
+base64.workspace = true
+blocking.workspace = true
+ewe_specs.workspace = true
+foundation_browser.workspace = true
+foundation_core.workspace = true
+foundation_ui_native = { workspace = true, features = ["test-infrastructure"] }
+futures-lite.workspace = true
+sha2.workspace = true
+tracing-test.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "gallery"
+path = "src/bin/gallery.rs"
+required-features = ["server"]
+
+[[test]]
+name = "gallery_spec"
+path = "tests/acceptance/gallery/mod.rs"
+required-features = ["browser-tests"]
+
+[[test]]
+name = "units"
+path = "tests/units/mod.rs"
+
+[[test]]
+name = "gallery_performance"
+path = "tests/performance/gallery.rs"
+required-features = ["browser-tests"]

@@ -72,4 +72,4 @@ Removing the stream element releases the connection. A local frame mount with `t
 
 Todo mounts `/open-count` and `/live` in its application router. Its browser entry chooses the initial and live routes.
 Use your own endpoint names. There is no implicit `/__primal/live` in an application.
-[Todo route registration](../../../examples/ui_todo/src/server.rs) · [Todo browser entry](../../../examples/ui_todo/web/app.js)
+[Todo route registration](../../foundation_ui_native/examples/ui_todo/src/server.rs) · [Todo browser entry](../../foundation_ui_native/examples/ui_todo/web/app.js)

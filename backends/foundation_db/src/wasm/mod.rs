@@ -3,6 +3,13 @@
 #[cfg(feature = "browser-storage")]
 pub mod browser;
 
+#[cfg(all(
+    feature = "browser-turso",
+    target_os = "unknown",
+    not(target_feature = "atomics")
+))]
+pub mod browser_turso;
+
 #[cfg(feature = "wasm-bindgen-bindings")]
 pub mod bindgen;
 
@@ -22,3 +29,31 @@ pub use wasm_storage::DoSqlExecutor;
 /// workers-rs interop: `From<worker::D1Database>` for `D1Database`.
 #[cfg(feature = "workers-rs")]
 pub mod workers_rs;
+
+#[cfg(all(
+    feature = "rusqlite-browser",
+    target_os = "unknown",
+    not(target_feature = "atomics")
+))]
+mod rusqlite;
+
+#[cfg(all(
+    feature = "rusqlite-browser",
+    target_os = "unknown",
+    not(target_feature = "atomics")
+))]
+mod worker_owner;
+
+#[cfg(all(
+    feature = "rusqlite-browser",
+    target_os = "unknown",
+    not(target_feature = "atomics")
+))]
+pub use rusqlite::RusqliteStore;
+
+#[cfg(all(
+    feature = "rusqlite-worker",
+    target_os = "unknown",
+    not(target_feature = "atomics")
+))]
+pub use rusqlite::worker::SqliteWorker;

@@ -54,17 +54,17 @@ crate::todo_rpc::register_todos(&mut rpc, Arc::new(services::Todos));
 The application mounts each procedure path on its HTTP server.
 Start the Todo server and pass the identifier of a stored item to read its title.
 Use the [first Connect consumer](doc/getting-started/index.md) for a complete native client and server that negotiate UI capabilities.
-[Native client](../../examples/ui_todo/src/mobile.rs#L142-L183), [server registration](../../examples/ui_todo/src/server.rs#L105-L125)
+[Native client](../foundation_ui_native/examples/ui_todo/src/mobile.rs#L142-L183), [server registration](../foundation_ui_native/examples/ui_todo/src/server.rs#L105-L125)
 
 ## Call an application procedure
 
 The todo example defines `Todos.GetTodo`. Its request contains an identifier. Its reply contains an identifier and a title.
 The native call exposes a typed error when the server cannot find the item.
 
-Start the [Todo server](../../examples/ui_todo/README.md#run-the-example).
+Start the [Todo server](../foundation_ui_native/examples/ui_todo/README.md#run-the-example).
 Pass a stored item's identifier to the Rust `get_todo` entry point above.
 The server returns the same identifier and its title. It returns the `NotFound` status for a missing record.
-[Native client type](../foundation_ui_native/src/rpc.rs), [Swift binding](../../examples/ui_todo/ios/Bridge/EweTodoCore.swift), [server procedure](../../examples/ui_todo/src/server/services.rs)
+[Native client type](../foundation_ui_native/src/rpc.rs), [Swift binding](../foundation_ui_native/examples/ui_todo/ios/Bridge/EweTodoCore.swift), [server procedure](../foundation_ui_native/examples/ui_todo/src/server/services.rs)
 
 ## Stream and cancel
 
@@ -90,11 +90,11 @@ Send the accepted hello again with each action. The server checks both frames.
 The dispatcher selects the action handler and gives it the current request context.
 The server must reply to the hello. It can omit the reply frame for an action.
 
-The UI procedure schema is [actions.proto](proto/actions.proto). The ordinary todo schema is [todos.proto](../../examples/ui_todo/proto/todos.proto).
+The UI procedure schema is [actions.proto](proto/actions.proto). The ordinary todo schema is [todos.proto](../foundation_ui_native/examples/ui_todo/proto/todos.proto).
 Use the generated `ActionsClient` with `ConnectActionTransport` to attach it to a Rust `NetworkApp`.
 In the Todo browser host, open the page with `?rpc` to use Fetch.
 On iOS, set `EWE_TODO_RPC=1`. On Android, set the intent extra `rpc=true`.
-[Todo browser entry point](../../examples/ui_todo/web/app.js), [run Todo](../../examples/ui_todo/README.md#run-the-example)
+[Todo browser entry point](../foundation_ui_native/examples/ui_todo/web/app.js), [run Todo](../foundation_ui_native/examples/ui_todo/README.md#run-the-example)
 
 ## Doc
 

@@ -8,7 +8,9 @@
 
 #[cfg(unix)]
 use foundation_browser::test::{Harness, TestConfig};
-use foundation_browser::{BrowserDriver, LaunchConfig};
+use std::{path::PathBuf, time::Duration};
+
+use foundation_browser::{BrowserDriver, BrowserError, LaunchConfig};
 use foundation_context::Ctx;
 
 #[test]
@@ -91,6 +93,79 @@ fn locator_geometry_attributes_style_and_input() {
         .eval("document.getElementById('in').value")
         .expect("read value");
     assert_eq!(val.as_str(), Some("hello"), "input received typed text");
+}
+
+#[test]
+fn locator_scrolls_clipped_target_without_changing_focus() {
+    let driver = BrowserDriver::launch(
+        LaunchConfig::chromium()
+            .headless(!foundation_browser::web::is_headful())
+            .ctx(Ctx::host()),
+    )
+    .expect("launch Chromium");
+    let page = driver.new_page().expect("attach a page");
+    page.goto(
+        "data:text/html,<input id='editor'>\
+         <div id='panel' style='width:120px;height:120px;overflow:auto;scroll-behavior:smooth'>\
+         <div style='width:1600px;height:900px'></div>\
+         <input id='choice' type='checkbox' style='margin-left:1400px'>\
+         </div>",
+    )
+    .expect("open the scroll fixture");
+    page.locator("#editor")
+        .fill("keep focus")
+        .expect("focus the editor");
+    let target = page.locator("#choice");
+    let panel = page.locator("#panel").bounding_box().expect("panel bounds");
+    let (x, y) = target.bounding_box().expect("offscreen target").center();
+    assert!(x > panel.x + panel.width && y > panel.y + panel.height);
+    assert_eq!(page.locator("#editor:focus").count().unwrap(), 1);
+
+    target.scroll_into_view().expect("scroll to the target");
+    let (x, y) = target.bounding_box().expect("visible target").center();
+    assert!(x > panel.x && x < panel.x + panel.width);
+    assert!(y > panel.y && y < panel.y + panel.height);
+    assert_eq!(page.locator("#editor:focus").count().unwrap(), 1);
+    target.click().expect("click the scrolled target");
+    assert_eq!(page.locator("#choice:checked").count().unwrap(), 1);
+
+    assert!(matches!(
+        page.locator("#missing").scroll_into_view(),
+        Err(BrowserError::SelectorNotFound(selector)) if selector == "#missing"
+    ));
+}
+
+#[test]
+fn chromium_selects_files_through_the_picker() {
+    let driver =
+        BrowserDriver::launch(LaunchConfig::chromium().ctx(Ctx::host())).expect("launch Chromium");
+    let page = driver.new_page().expect("attach a page");
+    page.goto(
+        "data:text/html,<button>Choose files</button><input type='file' multiple hidden><script>document.querySelector('button').onclick=()=>document.querySelector('input').click();</script>",
+    )
+    .expect("open the file picker fixture");
+    let timeout = Duration::from_secs(5);
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    for invalid in [
+        PathBuf::from("Cargo.toml"),
+        root.join("tests/../Cargo.toml"),
+    ] {
+        let error = page
+            .choose_files(&[invalid], timeout, || page.locator("button").click())
+            .expect_err("reject the path before opening the chooser");
+        assert!(
+            matches!(error, BrowserError::Io(ref error) if error.kind() == std::io::ErrorKind::InvalidInput)
+        );
+    }
+
+    let files = [root.join("Cargo.toml"), root.join("tests/smoke.rs")];
+    page.choose_files(&files, timeout, || page.locator("button").click())
+        .expect("select files through the browser");
+    let result = page
+        .eval("Promise.all([...document.querySelector('input').files].map(file => file.text()))")
+        .expect("read the selected files");
+    let contents = files.map(|file| std::fs::read_to_string(file).expect("read the fixture file"));
+    assert_eq!(result, serde_json::json!(contents));
 }
 
 #[cfg(unix)]
@@ -208,11 +283,6 @@ const MESSAGES: [&str; 4] = [
 const WINDOW: Option<(u32, u32)> = Some((800, 800));
 
 #[cfg(unix)]
-fn is_headful() -> bool {
-    std::env::var("PRIMAL_TEST_HEADFUL").is_ok()
-}
-
-#[cfg(unix)]
 fn watch_pause(headful: bool) {
     if headful {
         std::thread::sleep(std::time::Duration::from_millis(1400));
@@ -273,7 +343,7 @@ fn drive_greeting(
 #[cfg(unix)]
 #[test]
 fn frame_updates_a_real_browser() {
-    let headful = is_headful();
+    let headful = foundation_browser::web::is_headful();
     let harness = Harness::setup(TestConfig {
         html: protocol_page("Live frames", true, ""),
         headless: !headful,
@@ -293,7 +363,7 @@ fn frame_updates_a_real_browser() {
 #[cfg(unix)]
 #[test]
 fn mode1_html_streams_to_real_browser() {
-    let headful = is_headful();
+    let headful = foundation_browser::web::is_headful();
     // The server can deliver HTML directly: the server streams markup, the runtime's
     // routeHtml morphs it into a stable `#stage`. No App / encoder here — the
     // broadcaster's text frame is the whole story.
@@ -441,7 +511,7 @@ fn firefox_locator_geometry_attributes_style_and_input() {
                <input id='in'>\
                <script>document.getElementById('b').addEventListener('click',function(){this.dataset.state='on';this.textContent='Clicked'});</script>"
             .into(),
-        headless: !is_headful(),
+        headless: !foundation_browser::web::is_headful(),
         window_size: WINDOW,
         ..TestConfig::default()
     }) else {
@@ -481,7 +551,7 @@ fn firefox_locator_geometry_attributes_style_and_input() {
 #[cfg(unix)]
 #[test]
 fn firefox_frame_updates_a_real_browser() {
-    let headful = is_headful();
+    let headful = foundation_browser::web::is_headful();
     let Some(harness) = firefox_or_skip(TestConfig {
         html: protocol_page("Firefox live frames", true, ""),
         headless: !headful,
@@ -505,13 +575,13 @@ fn firefox_mode1_html_streams_to_real_browser() {
     let page = protocol_page("firefox · html", false, "<div id=\"stage\"></div>");
     let Some(harness) = firefox_or_skip(TestConfig {
         html: page,
-        headless: !is_headful(),
+        headless: !foundation_browser::web::is_headful(),
         window_size: WINDOW,
         ..TestConfig::default()
     }) else {
         return;
     };
-    let headful = is_headful();
+    let headful = foundation_browser::web::is_headful();
     harness.run("firefox_mode1_html", |server, page| {
         for msg in MESSAGES {
             server.push_html(&format!(
@@ -617,7 +687,7 @@ fn compare_runtime_frame(runtime: &str) {
         html: include_str!("fixtures/wire-parity.html")
             .replace("foundation-ui-runtime.js", runtime),
         static_dir: Some(backends.into()),
-        static_mount: "/foundation_wasm_ui".into(),
+        static_mount: "/".into(),
         ..TestConfig::default()
     })
     .unwrap();

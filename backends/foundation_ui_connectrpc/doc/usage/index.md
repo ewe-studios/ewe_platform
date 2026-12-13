@@ -52,13 +52,13 @@ fn register(router: &mut Router, dispatcher: Arc<Dispatcher>) {
 ```
 
 Mount the router handler on the generated procedure path. The same router can serve application data procedures.
-[Application router](../../../../examples/ui_todo/src/server.rs)
+[Application router](../../../foundation_ui_native/examples/ui_todo/src/server.rs)
 
 ## Call an ordinary data procedure
 
-Start the [Todo server](../../../../examples/ui_todo/README.md#run-the-example).
+Start the [Todo server](../../../foundation_ui_native/examples/ui_todo/README.md#run-the-example).
 Pass a stored item’s version 4 universally unique identifier to the native `get_todo` function.
 It calls the generated `TodosClient` and returns the item’s identifier and title.
 For a malformed identifier, the native function returns `TodoServiceError::Failed` before it sends a request.
 For a valid identifier with no stored item, the server returns `NotFound`. The native function reports `TodoServiceError::NotFound`.
-[Native Rust caller](../../../../examples/ui_todo/src/mobile.rs#L142-L183), [server handler](../../../../examples/ui_todo/src/server/services.rs)
+[Native Rust caller](../../../foundation_ui_native/examples/ui_todo/src/mobile.rs#L142-L183), [server handler](../../../foundation_ui_native/examples/ui_todo/src/server/services.rs)

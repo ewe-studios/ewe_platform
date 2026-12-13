@@ -8,6 +8,7 @@ authors.workspace = true
 repository.workspace = true
 description = "One core library that starts sandboxes and runs commands in them: the contract (domain types, errors, limits and the two RPC services)"
 keywords = ["sandbox", "firecracker", "cloudflare", "rpc", "foundation"]
+exclude = ["/examples/cf-sandbox-project", "/examples/firecracker-sandbox-demo", "/examples/sandbox-agent-demo"]
 
 [dependencies]
 foundation_sandbox_release.workspace = true

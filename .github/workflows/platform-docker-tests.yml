@@ -28,7 +28,6 @@ on:
       - 'backends/foundation_platform/**'
       - 'backends/foundation_testbed/**'
       - 'backends/foundation_macros/**'
-      - 'examples/platform_*/**'
       - 'docker-compose.yaml'
       - 'backends/foundation_ci/src/execution/vm_host.rs'
       - '.github/workflows/platform-docker-tests.yml'
@@ -170,5 +169,5 @@ jobs:
       - name: Run foundation_macros tests
         run: cargo test --profile uat -p foundation_macros
 
-      - name: Check foundation_ui_components
-        run: cargo check --profile uat -p foundation_ui_components
+      - name: Check Foundation web components
+        run: cargo check --profile uat -p foundation_ui --features web

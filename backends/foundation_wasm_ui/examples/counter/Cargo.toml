@@ -1,0 +1,32 @@
+[package]
+name = "counter"
+version = "0.0.1"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
+
+[workspace]
+resolver = "3"
+
+[workspace.package]
+edition = "2021"
+rust-version = "1.98"
+license = "Apache-2.0"
+authors = ["EweStudios Consulting Limited"]
+repository = "https://github.com/ewe-studios/ewe_platform"
+keywords = ["ewe_platform", "ewestudios-platform", "ewestudios_platform"]
+
+[workspace.lints.rust]
+missing_docs = { level = "allow" }
+missing_debug_implementations = { level = "allow" }
+
+[workspace.lints.clippy]
+pedantic = { level = "warn" }

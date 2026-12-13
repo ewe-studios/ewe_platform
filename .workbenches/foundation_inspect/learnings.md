@@ -1,5 +1,59 @@
 # Foundation Inspect learnings
 
+## Distinguish loader and image copies
+
+Turso packages a WebAssembly (Wasm) binary as Base64 text inside its browser module.
+The raw binary compiles with browser host imports absent. A usable database still needs the packaged host and worker.
+Gallery uses Blob URLs for the displayed images. Warm selections of validated Local images send small view frames.
+Local import hashes each file before append. Reconciliation then reads the same files again. [Issue #2216](https://github.com/ewe-studios/ewe_platform/issues/2216)
+Normal Chrome reloads request the asset bodies with GET. The responses lack validators and a cache policy. [Issue #2214](https://github.com/ewe-studios/ewe_platform/issues/2214)
+
+## Measure startup and image input separately
+
+Largest contentful paint can measure an empty placeholder before the Remote browser database is ready.
+Measure startup readiness separately from paint. Require image decode for a populated view.
+Normal reloads transfer both large application modules again. The remaining delay spans startup, storage and render.
+The action check measures trusted click to a decoded image within the viewport. It also compares whole browser process usage.
+Resident memory sums shared mappings across processes. The browser page heap has a separate measurement.
+Headless Vivaldi starts its browser endpoint but times out on ordinary page sessions. [Issue #2210](https://github.com/ewe-studios/ewe_platform/issues/2210)
+
+## Scroll and input are separate
+
+A locator can resolve a control whose center lies outside the visible area.
+Scroll explicitly before a pointer action. Use the nearest edge on each axis and preserve keyboard focus.
+The Chrome fixture verifies focus and click delivery in a clipped container. [Issue #2206](https://github.com/ewe-studios/ewe_platform/issues/2206)
+
+## Gallery browser isolation
+
+- The route can set both browser isolation headers on a successful document. The Gallery uses them for shared memory in its SQLite worker.
+- The socket test observes the headers after the writer applies chunked framing.
+- Native clients still receive the full view frame selected by the request.
+- Set `PRIMAL_TEST_HEADFUL=1` for a visible browser test window.
+- Use the installed Chrome application on the Mac. The cached executable can complete the tests without an on-screen window.
+- SQLite starts a second worker for private file storage. Give its script response the Cross-Origin-Embedder-Policy header.
+- The static route adds the worker header without changing the media type, file length, or body stream.
+
+## Browser input and window activation
+
+- Browser protocol mouse events use page viewport coordinates.
+- The current Chrome launch opens a normal window. Target creation can bring that window to the foreground.
+- Browser launch and target creation have separate activation controls. Headless preflight confirms the target control in Chrome 158.
+- The isolated Linux guest captures frames without using the Mac desktop or its pointer.
+- Browser tests create a fresh profile. Teardown removes this profile and its origin storage.
+- A migration test can copy an earlier database into the test origin. Open the new engine at that same origin.
+- Browser protocol evaluation waits for returned promises. Start a held read without returning its pending promise.
+- The visible Mac guard detects pointer movement before target creation. It limits shutdown to the process with the unique test profile.
+- The guard detects a movement. It cannot identify what moved the pointer. No page input or window receipt follows the stop.
+- A headless preflight proves protocol support. A completed guarded run must prove visible focus and pointer isolation.
+
+## Rule inventory
+
+- The local check index and definition files agree on all 62 rules. The workbench matches their identifiers, surfaces and severities.
+- The definitions carry the exact units, threshold comparisons and exemptions. A fixture pair tests the boundary in the applicable unit.
+- The skipped-heading rule grants a limited footer transition. A later skip in the same footer can produce a finding.
+- The source limits the separator scan. The Ewe evaluator reports a capped scan as unknown when the count is incomplete.
+- Preserve source declarations, accessibility facts, renderer measurements, pixels and timed samples in distinct evidence fields.
+
 ## Android device evidence
 
 - The Android accessibility report supplies named control text and bounds in screen pixels.

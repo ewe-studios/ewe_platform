@@ -41,4 +41,4 @@ Two guests use the same downloaded image. Each guest gets a separate writable la
    Check each service locally in its guest. Then reach each published port from the host.
 8. Stop the first guest. Check that the second service still responds. Stop the second guest and check both run directories.
 
-See the [example guide](../../examples/firecracker-sandbox-demo/README.md).
+See the [example guide](../../backends/foundation_sandbox/examples/firecracker-sandbox-demo/README.md).

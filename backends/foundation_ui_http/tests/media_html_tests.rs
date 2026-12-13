@@ -1,7 +1,7 @@
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use foundation_i18n::{MessageKey, RenderLanguage, Resolver};
 use foundation_netio::shared::http::{HttpRequestReader, IncomingRequestParts};
-use foundation_ui_http::{http, Html, MediaHtmlRoute, ViewError, ViewRequest};
+use foundation_ui_http::{http, DocumentIsolation, Html, MediaHtmlRoute, ViewError, ViewRequest};
 use foundation_ui_runtime::{
     action::{ActionResult, Context, Interaction},
     html,
@@ -409,6 +409,41 @@ fn album_view(album: &AlbumId, state: &AlbumState) -> Html {
 }
 
 #[test]
+fn request_document_keeps_its_route_config_out_of_frames() {
+    let route = || {
+        MediaHtmlRoute::new(render_album).with_request_document(|view, url| {
+            foundation_ui_http::module_document(
+                view,
+                "Album",
+                "/app/",
+                "bundle.js",
+                &[("data-foundation-initial-route", url.url.as_str())],
+            )
+        })
+    };
+    let target = "/?album=7&presentation=remote";
+    let response = request_route(route(), target, &["text/html"], None);
+    let markup = String::from_utf8(response.body).unwrap();
+    assert!(
+        markup.contains("data-foundation-initial-route=\"/?album=7&amp;presentation=remote\""),
+        "{markup}"
+    );
+    assert!(markup.contains("Album 7: Field recordings"), "{markup}");
+
+    let response = request_route(route(), target, &["application/vnd.ewe.frame"], None);
+    assert!(
+        response.head.contains("application/vnd.ewe.frame"),
+        "{}",
+        response.head
+    );
+    let attribute = b"data-foundation-initial-route";
+    assert!(!response
+        .body
+        .windows(attribute.len())
+        .any(|window| window == attribute));
+}
+
+#[test]
 fn media_selection_preserves_typed_request_content_with_or_without_a_wrapper() {
     let calls = Arc::new(AtomicUsize::new(0));
     let render_calls = Arc::clone(&calls);
@@ -472,4 +507,74 @@ fn media_selection_preserves_typed_request_content_with_or_without_a_wrapper() {
             .collect();
         assert_eq!(labels, [expected]);
     }
+}
+
+#[test]
+fn isolation_applies_only_to_streamed_html_documents() {
+    let isolated_route = || {
+        MediaHtmlRoute::new(render_album)
+            .with_document(document)
+            .with_document_isolation(DocumentIsolation::RequireCorp)
+    };
+    let target = "/?album=7";
+
+    let response = request_route(isolated_route(), target, &["text/html"], None);
+    let head = response.head.to_ascii_lowercase();
+    assert!(head.starts_with("http/1.1 200"));
+    assert!(head.contains("cross-origin-opener-policy: same-origin"));
+    assert!(head.contains("cross-origin-embedder-policy: require-corp"));
+    assert!(head.contains("content-type: text/html"));
+    assert!(head.contains("vary: accept, x-ewe-hello"));
+    assert!(head.contains("transfer-encoding: chunked"));
+    assert!(!head.contains("content-length:"));
+    let body = String::from_utf8(response.body).unwrap();
+    assert!(body.starts_with("<!DOCTYPE html><html"));
+    assert!(body.contains("Album 7: Field recordings"));
+
+    let frame = request_route(
+        isolated_route(),
+        target,
+        &["application/vnd.ewe.frame"],
+        Some(Platform::Ios),
+    );
+    let head = frame.head.to_ascii_lowercase();
+    assert!(head.starts_with("http/1.1 200"));
+    assert!(head.contains("content-type: application/vnd.ewe.frame"));
+    assert!(head.contains("vary: accept, x-ewe-hello"));
+    assert!(head.contains("transfer-encoding: chunked"));
+    assert!(!head.contains("content-length:"));
+    assert!(!head.contains("cross-origin-"));
+    let decoded = read_frame(&frame.body, &WireLimits::default()).unwrap();
+    let messages = decoded.kind_as_frame_message().unwrap().messages().unwrap();
+    let place = messages.get(0).operation().unwrap().ui_as_place().unwrap();
+    assert_eq!(place.kind(), PlacementKind::FullView);
+
+    let rejected = request_route(isolated_route(), target, &["application/json"], None);
+    let head = rejected.head.to_ascii_lowercase();
+    assert!(head.starts_with("http/1.1 406"));
+    assert!(head.contains("vary: accept, x-ewe-hello"));
+    assert!(head.contains("content-length: 0"));
+    assert!(!head.contains("transfer-encoding:"));
+    assert!(!head.contains("content-type:"));
+    assert!(!head.contains("cross-origin-"));
+    assert_eq!(rejected.body, [] as [u8; 0]);
+
+    let fragment = request_route(
+        MediaHtmlRoute::new(render_album).with_document_isolation(DocumentIsolation::RequireCorp),
+        target,
+        &["text/html"],
+        None,
+    );
+    assert!(!fragment.head.to_ascii_lowercase().contains("cross-origin-"));
+
+    let default_document = request_route(
+        MediaHtmlRoute::new(render_album).with_document(document),
+        target,
+        &["text/html"],
+        None,
+    );
+    assert!(!default_document
+        .head
+        .to_ascii_lowercase()
+        .contains("cross-origin-"));
 }

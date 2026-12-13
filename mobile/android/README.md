@@ -51,7 +51,7 @@ setContent {
 ```
 
 `LocalEweScreen` takes a factory with no transport and a function that returns the first frame.
-The application registers its local actions in the Rust core. The [on-device todo](../../examples/ui_todo/android/todo_on_device/) supplies both functions.
+The application registers its local actions in the Rust core. The [on-device todo](../../backends/foundation_ui_native/examples/ui_todo/android/todo_on_device/) supplies both functions.
 Each host owns its core and store. The host closes the core and subscriptions when the screen leaves the composition.
 
 Applications that manage their own store and bridge can use the lower-level renderer.
@@ -163,8 +163,8 @@ mise exec -- mobile/android/gradlew -p mobile/android publishToMavenLocal \
   -Dmaven.repo.local="$PWD/target/native-ui/maven"
 ```
 
-The [package-only starter](../../examples/mobile_starter/android/) builds with the staged or released dependency.
-The [todo apps](../../examples/ui_todo/android/) use the same renderer with different task stores.
+The [package-only starter](../../backends/foundation_ui_native/examples/mobile_starter/android/) builds with the staged or released dependency.
+The [todo apps](../../backends/foundation_ui_native/examples/ui_todo/android/) use the same renderer with different task stores.
 
 The reader uses FlatBuffers 25.9.23. The published Java runtime ends at 25.2.10 on Maven Central.
 The core includes the upstream Java source and license from commit `187240970746d00bbd26b0f5873ed54d2477f9f3`.

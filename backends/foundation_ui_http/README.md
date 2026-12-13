@@ -39,7 +39,7 @@ curl --fail --dump-header /dev/stderr http://127.0.0.1:8180/open-count | xxd -l 
 
 Look for `application/vnd.ewe.frame` in the headers and `EWF1` in the encoded view.
 Use the [first HTTP consumer](doc/getting-started/index.md) to start a smaller server and read its response in a browser.
-[Host setup](../../examples/ui_todo/README.md#run-the-example), [count handler](../../examples/ui_todo/src/server.rs#L47-L52), [mount call](../../examples/ui_todo/src/server.rs#L129-L133)
+[Host setup](../foundation_ui_native/examples/ui_todo/README.md#run-the-example), [count handler](../foundation_ui_native/examples/ui_todo/src/server.rs#L47-L52), [mount call](../foundation_ui_native/examples/ui_todo/src/server.rs#L129-L133)
 
 ## Read application services in a route
 

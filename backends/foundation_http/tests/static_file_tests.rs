@@ -291,6 +291,51 @@ fn static_file_serves_mjs_as_a_module_script() {
     h.stop();
 }
 
+#[test]
+#[foundation_macros::timeout(30_000)]
+#[serial(http_test)]
+fn static_file_isolates_only_the_configured_worker() {
+    let _pool = initialize_pool(300, Some(2));
+    let dir = TempDir::new("worker_isolation");
+    let script = b"self.onmessage = () => self.postMessage('ready');";
+    let path = dir.path().join("worker.js");
+    std::fs::write(&path, script).expect("write worker");
+    let h = start_server_with(dir.path(), StaticFileConfig::new(), |app| {
+        let worker: Arc<dyn Serve> = Arc::new(
+            StaticFileHandler::file(&path, StaticFileConfig::new().with_chunk_size(8))
+                .with_worker_isolation(),
+        );
+        app.router.add_route_any("/isolated-worker.js", &worker);
+    });
+
+    for (route, isolated) in [("/isolated-worker.js", true), ("/worker.js", false)] {
+        let mut stream = TcpStream::connect(h.addr).expect("connect");
+        let (head, mut body) = request_head(&mut stream, route);
+        let normalized = head.to_ascii_lowercase();
+        assert!(head.starts_with("HTTP/1.1 200"), "{head}");
+        assert!(
+            normalized.contains("content-type: text/javascript"),
+            "{head}"
+        );
+        assert_eq!(content_length(&head), script.len());
+        assert_eq!(
+            normalized.contains("cross-origin-embedder-policy: require-corp"),
+            isolated,
+            "{head}"
+        );
+        assert!(!normalized.contains("transfer-encoding:"), "{head}");
+        assert!(
+            !normalized.contains("cross-origin-opener-policy:"),
+            "{head}"
+        );
+        let mut rest = vec![0; script.len() - body.len()];
+        stream.read_exact(&mut rest).expect("read worker body");
+        body.extend_from_slice(&rest);
+        assert_eq!(body, script);
+    }
+    h.stop();
+}
+
 /// While slow clients download a large file, a request to another route is
 /// answered at once: the file writes do not occupy the workers. The smallest
 /// valtron pool has two task workers, so four stalled downloads outnumber them.

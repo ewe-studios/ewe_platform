@@ -1,6 +1,6 @@
 //! Render a Foundation view in a native desktop window.
 
-use std::{cell::Cell, collections::BTreeMap, future::Future, rc::Rc, sync::Arc};
+use std::{cell::Cell, collections::BTreeMap, future::Future, path::Path, rc::Rc, sync::Arc};
 
 use super::{
     stream::stream_error, style, verify_reply_frame, DesktopError, DesktopNode, DesktopStreams,
@@ -10,13 +10,14 @@ use crate::{EventInput, HostTransport, NativeCore, NativePlatform};
 use foundation_resources::BundledLaunchAssets;
 pub use foundation_theme::GeneratedTheme;
 use foundation_theme::NativeUtilities;
+use foundation_ui_runtime::action::{ActionRef, Origin};
 use foundation_ui_wire::{Axis, NodeKind, OwnedFrame, Platform, WireLimits};
 use futures_util::StreamExt as _;
 use gpui::{
     div, img, relative, AnyElement, AppContext as _, BackgroundExecutor, Context, Entity, Image,
-    ImageFormat, InteractiveElement, IntoElement, KeyBinding, ParentElement, QuitMode, Render,
-    RenderImage, Rgba, Role, StatefulInteractiveElement, Styled, Task, Toggled, Window,
-    WindowAppearance,
+    ImageFormat, InteractiveElement, IntoElement, KeyBinding, ObjectFit, ParentElement, QuitMode,
+    Render, RenderImage, Rgba, Role, StatefulInteractiveElement, Styled, StyledImage, Task,
+    Toggled, Window, WindowAppearance,
 };
 
 pub use gpui::{point, px, size, Bounds, TitlebarOptions, WindowBounds, WindowOptions};
@@ -28,6 +29,13 @@ pub struct LaunchAssets {
     image: Image,
     background: [Rgba; 2],
     label: String,
+    image_paths: Option<ImagePathLookup>,
+}
+
+type ImagePathLookup = Rc<dyn Fn(&str) -> Option<Arc<Path>>>;
+
+fn image_path(lookup: Option<&ImagePathLookup>, node: &DesktopNode) -> Option<Arc<Path>> {
+    lookup?(node.image_source()?)
 }
 
 impl LaunchAssets {
@@ -38,7 +46,26 @@ impl LaunchAssets {
             image: Image::from_bytes(ImageFormat::Png, bundle.png.to_vec()),
             background: [gpui::rgb(bundle.light), gpui::rgb(bundle.dark)],
             label: label.into(),
+            image_paths: None,
         }
+    }
+
+    /// Add a lookup for image resources that the desktop application approves.
+    ///
+    /// Return a pre-registered path for each key. The renderer reads the file in the background.
+    #[must_use]
+    pub fn with_image_paths(
+        mut self,
+        lookup: impl Fn(&str) -> Option<Arc<Path>> + 'static,
+    ) -> Self {
+        self.image_paths = Some(Rc::new(lookup));
+        self
+    }
+
+    /// Get the registered path for a desktop image node.
+    #[must_use]
+    pub fn image_path(&self, node: &DesktopNode) -> Option<Arc<Path>> {
+        image_path(self.image_paths.as_ref(), node)
     }
 }
 
@@ -64,12 +91,15 @@ pub fn run_action(
     launch: LaunchAssets,
 ) -> Result<(), DesktopError> {
     run_window(options, theme, launch, move |_| async move {
+        let local_images =
+            ActionRef::parse(&reference).is_ok_and(|action| action.origin == Origin::Host);
         let view = DesktopView::from_action(&core, reference).await?;
         Ok(Content {
             view,
             core: Some(core),
             remote: BTreeMap::new(),
             streams: None,
+            local_images,
         })
     })
 }
@@ -97,6 +127,7 @@ pub fn run_index<V: foundation_ui_runtime::view::RenderPlatform<State = (), Inpu
             core: Some(core),
             remote: BTreeMap::new(),
             streams: None,
+            local_images: true,
         })
     })
 }
@@ -127,6 +158,7 @@ pub fn run_remote_view(
             core: None,
             remote: BTreeMap::new(),
             streams: Some(Rc::new(streams)),
+            local_images: false,
         })
     })
 }
@@ -179,6 +211,7 @@ fn open_remote(
             core: Some(core),
             remote: BTreeMap::new(),
             streams: streams.map(Rc::new),
+            local_images: false,
         })
     })
 }
@@ -226,6 +259,8 @@ pub fn run_combined_action(
     launch: LaunchAssets,
 ) -> Result<(), DesktopError> {
     run_window(options, theme, launch, move |_| async move {
+        let local_images =
+            ActionRef::parse(&reference).is_ok_and(|action| action.origin == Origin::Host);
         let view = DesktopView::from_action(&core, reference).await?;
         let mut remote = BTreeMap::new();
         for region in regions {
@@ -256,6 +291,7 @@ pub fn run_combined_action(
             core: Some(core),
             remote,
             streams: None,
+            local_images,
         })
     })
 }
@@ -282,6 +318,7 @@ pub fn run_frame(
             core: None,
             remote: BTreeMap::new(),
             streams: None,
+            local_images: true,
         }))
     })
 }
@@ -356,7 +393,12 @@ where
                     Ok(content) => {
                         let _closed_window = window.update(cx, |view, window, cx| {
                             let utilities = Rc::clone(&view.utilities);
-                            let surface = content.mount(utilities, cx);
+                            let paths = if content.local_images {
+                                launch.image_paths
+                            } else {
+                                None
+                            };
+                            let surface = content.mount(utilities, paths, cx);
                             surface.update(cx, |surface, cx| surface.reconcile_streams(window, cx));
                             view.content = Some(surface);
                             cx.notify();
@@ -383,6 +425,7 @@ struct Content {
     core: Option<Arc<NativeCore>>,
     remote: BTreeMap<String, InitialRegion>,
     streams: Option<Rc<DesktopStreams>>,
+    local_images: bool,
 }
 
 struct InitialRegion {
@@ -404,7 +447,12 @@ impl Drop for MountedRegion {
 }
 
 impl Content {
-    fn mount(self, utilities: Rc<NativeUtilities>, cx: &mut Context<View>) -> Entity<Surface> {
+    fn mount(
+        self,
+        utilities: Rc<NativeUtilities>,
+        image_paths: Option<ImagePathLookup>,
+        cx: &mut Context<View>,
+    ) -> Entity<Surface> {
         let mut regions = BTreeMap::new();
         for (name, region) in self.remote {
             let mounted = Rc::new(Cell::new(true));
@@ -414,6 +462,7 @@ impl Content {
                 regions: BTreeMap::new(),
                 mounted: Some(Rc::clone(&mounted)),
                 utilities: Rc::clone(&utilities),
+                image_paths: None,
                 inputs: BTreeMap::new(),
                 focus: BTreeMap::new(),
                 focused_once: false,
@@ -437,6 +486,7 @@ impl Content {
             regions,
             mounted: None,
             utilities,
+            image_paths,
             inputs: BTreeMap::new(),
             focus: BTreeMap::new(),
             focused_once: false,
@@ -462,6 +512,7 @@ struct Surface {
     regions: BTreeMap<String, MountedRegion>,
     mounted: Option<Rc<Cell<bool>>>,
     utilities: Rc<NativeUtilities>,
+    image_paths: Option<ImagePathLookup>,
     inputs: BTreeMap<u32, String>,
     focus: BTreeMap<u32, gpui::FocusHandle>,
     focused_once: bool,
@@ -813,6 +864,16 @@ fn element(
     let mut view = div().id(node.id() as usize);
     if let Some(name) = node.name() {
         view = view.accessibility_id(name.to_owned());
+    }
+    if node.kind() == NodeKind::IMAGE {
+        let mut image = style::apply(view.role(Role::Image), node, &surface.utilities, dark);
+        if let Some(label) = node.label() {
+            image = image.aria_label(label.to_owned());
+        }
+        if let Some(path) = image_path(surface.image_paths.as_ref(), node) {
+            image = image.child(img(path).size_full().object_fit(ObjectFit::Cover));
+        }
+        return Some(image.into_any_element());
     }
     if node.kind() == NodeKind::TEXT_INPUT {
         let id = node.id();

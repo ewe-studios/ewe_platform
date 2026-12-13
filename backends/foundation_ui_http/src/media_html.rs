@@ -11,10 +11,24 @@ use std::{future::Future, sync::Arc};
 
 const INDEX_VARY: &str = "Accept, X-Ewe-Hello";
 
+/// Selects the browser policy for an HTML document that uses shared memory.
+#[derive(Clone, Copy, Debug)]
+pub enum DocumentIsolation {
+    /// Isolates the opener to the same origin and requires permission for cross-origin resources.
+    RequireCorp,
+}
+
 /// Selects the representation of content supplied by an application renderer.
 pub struct MediaHtmlRoute<F> {
     render: Arc<F>,
-    wrap_html: Option<fn(Html) -> Html>,
+    wrap_html: Option<DocumentWrapper>,
+    document_isolation: Option<DocumentIsolation>,
+}
+
+#[derive(Clone, Copy)]
+enum DocumentWrapper {
+    Static(fn(Html) -> Html),
+    Request(fn(Html, &http::SimpleUrl) -> Html),
 }
 
 impl<F, Fut> MediaHtmlRoute<F>
@@ -28,13 +42,28 @@ where
         Self {
             render: Arc::new(render),
             wrap_html: None,
+            document_isolation: None,
         }
     }
 
     /// Applies the application's wrapper to the HTML representation.
     #[must_use]
     pub fn with_document(mut self, wrap_html: fn(Html) -> Html) -> Self {
-        self.wrap_html = Some(wrap_html);
+        self.wrap_html = Some(DocumentWrapper::Static(wrap_html));
+        self
+    }
+
+    /// Wrap an HTML view with document settings from its request URL.
+    #[must_use]
+    pub fn with_request_document(mut self, wrap_html: fn(Html, &http::SimpleUrl) -> Html) -> Self {
+        self.wrap_html = Some(DocumentWrapper::Request(wrap_html));
+        self
+    }
+
+    /// Sets the isolation policy for successful HTML documents.
+    #[must_use]
+    pub fn with_document_isolation(mut self, isolation: DocumentIsolation) -> Self {
+        self.document_isolation = Some(isolation);
         self
     }
 
@@ -55,13 +84,20 @@ where
         let Some(representation) = representation(&request.headers) else {
             return Ok(SimpleResponse::new(Status::NotAcceptable, headers, None));
         };
+        let request_document = match (representation, self.wrap_html) {
+            (IndexRepresentation::Html, Some(DocumentWrapper::Request(wrap))) => {
+                Some((wrap, request.request_url.clone()))
+            }
+            _ => None,
+        };
         let request = ViewRequest::new(ctx, request)?;
         let session = request.session();
         let content = (self.render)(request).await?;
         let response = match representation {
-            IndexRepresentation::Html => Response::html(match self.wrap_html {
-                Some(wrap) => wrap(content),
-                None => content,
+            IndexRepresentation::Html => Response::html(match (self.wrap_html, request_document) {
+                (Some(DocumentWrapper::Static(wrap)), _) => wrap(content),
+                (_, Some((wrap, url))) => wrap(content, &url),
+                _ => content,
             }),
             IndexRepresentation::Frame => Response::frame(content),
         };
@@ -71,6 +107,16 @@ where
             SimpleHeader::CONTENT_TYPE,
             vec![response.media_type().to_owned()],
         );
+        if let (true, Some(DocumentIsolation::RequireCorp)) = (document, self.document_isolation) {
+            headers.insert(
+                SimpleHeader::custom("Cross-Origin-Opener-Policy"),
+                vec!["same-origin".into()],
+            );
+            headers.insert(
+                SimpleHeader::custom("Cross-Origin-Embedder-Policy"),
+                vec!["require-corp".into()],
+            );
+        }
         let body = session.body(response);
         let body = if document { body.for_document() } else { body };
         Ok(SimpleResponse::new(Status::OK, headers, Some(body)))
@@ -91,6 +137,7 @@ where
         let route = Self {
             render: Arc::clone(&self.render),
             wrap_html: self.wrap_html,
+            document_isolation: self.document_isolation,
         };
         ConnectionResult::Async(Box::pin(async move {
             match route.respond(&ctx, request).await {

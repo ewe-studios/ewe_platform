@@ -8,7 +8,7 @@ Use the [Todo token builder](../../README.md#share-todos-color-and-spacing) in a
 On the web, generate a stylesheet with `todo_theme().to_css()` and stage it as a resource. Todo stages `theme.css`.
 On mobile, enable `native-manifest` and pass `todo_theme().native_manifest()` to the renderer through the native bridge.
 Change the primary color or one spacing value and rebuild the selected package to see the new value in its output.
-[Todo build script](../../../../examples/ui_todo/build.rs) · [Todo native entry](../../../../examples/ui_todo/src/mobile.rs)
+[Todo build script](../../../foundation_ui_native/examples/ui_todo/build.rs) · [Todo native entry](../../../foundation_ui_native/examples/ui_todo/src/mobile.rs)
 
 The sample below lets you inspect the stylesheet before you package it.
 

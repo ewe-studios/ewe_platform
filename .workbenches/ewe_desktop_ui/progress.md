@@ -12,7 +12,7 @@ The story approval checker matches the scope quote to the owner’s message.
 
 The [feature](stories/03-browse-image-gallery/features/01-show-and-browse-the-gallery.md) records 48 scenarios.
 The [plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md) records the design and test approach.
-Use `examples/ui_gallery` for the `ui_gallery` package.
+Use `backends/foundation_ui_native/examples/ui_gallery` for the `ui_gallery` package.
 The package registers the `gallery_spec` target.
 The first macOS run compiles and executes two empty Gallery cases. Both fail because the product launcher is absent.
 After the HTTP shell exists, real Chromium opens both modes. Both fail because the empty state stays hidden.
@@ -31,14 +31,34 @@ Both browser modes remove a missing private image outside the current validation
 The motion check captures the Gallery before, during, and after a slide in both modes.
 The logs and captures are in `.gallery-acceptance.local/browser/`.
 
-The remaining 38 scenario methods, desktop and mobile hosts, and Gallery lock record are pending.
+The current Chromium suite passes 32 cases from 16 shared methods on macOS.
+The six new methods cover source order, the source boundary, duplicate filenames, source badges, dark badge appearance, and thumbnail scrolling.
+They select actual files through the Gallery File menu and Chromium file input.
+The cached badge case reopens the gallery and checks that no image request follows the new snapshot request.
+The browser driver verifies actual selected file contents and rejects paths with parent components. [Issue #2179](https://github.com/ewe-studios/ewe_platform/issues/2179).
+The browser suite log is `.gallery-acceptance.local/gallery-browser-source-final.log`.
+All ten Gallery unit cases pass in the same run.
+All 19 browser driver smoke cases pass after the frame parity fixture uses the current runtime path.
+The browser driver log is `.gallery-acceptance.local/browser-smoke-runtime-final.log`. [Issue #2180](https://github.com/ewe-studios/ewe_platform/issues/2180).
+
+The Gallery browser suite now has 30 shared methods and passes all 60 cases on macOS.
+It restores the saved theme and image after Server order changes and keeps each gallery's state separately.
+The file checks cover selected files, invalid files, repeated files, ordered batches, and the first image in an empty Gallery.
+The folder checks cover both scan limits, excluded entries, and navigation while an actual image stream waits.
+The run log is `.gallery-acceptance.local/gallery-browser-folder.log`.
+The WebAssembly binding lives under `src/web/`. The shared source fixture lives under `tests/acceptance/gallery/infra/shared/`.
+The regenerated binding still imports `/platform.js`.
+After the move, all 60 browser cases and ten Gallery unit cases pass.
+The full run log is `.gallery-acceptance.local/gallery-browser-module-full.log`.
+
+The remaining 18 scenario methods, desktop and mobile hosts, and Gallery lock record are pending.
 Shared native rendering and frame transport still need host evidence.
 
 Prepare the browser host from the assigned worktree on macOS.
 
 ```sh
 export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-ui-platforms/cache
-bash examples/ui_gallery/web/build.sh
+bash backends/foundation_ui_native/examples/ui_gallery/web/build.sh
 cargo test --offline --locked --profile uat -p ui_gallery --features browser-tests --test gallery_spec -- --test-threads=1
 ```
 
@@ -1024,7 +1044,7 @@ The `EweIOSObservations` Swift library owns XCTest observation. `foundation_mobi
 `foundation_ui_native::test_infrastructure::RemoteFixture` owns remote application setup, publication, traffic checks, and shutdown.
 `foundation_ui_native::tasks::fixture::prepare_target` caches prepared mobile artifacts.
 The Hello test files keep the fixture application, identifiers, expected text, timeouts, and scenario steps.
-The desktop observer now uses the canonical Swift sources from `ewe_apple_observer_sources`.
+The desktop observer now uses the canonical Swift sources from `ewe_mobile_ios`.
 
 Verification:
 - `cargo check -p foundation_gpui --features inspection`: pass.
@@ -1037,6 +1057,13 @@ Verification:
 Remaining:
 - The desktop press and type steps need the observer change from the concurrent inspection branch.
 - The Linux inspection capability cases run only on a Linux display session.
+
+## Rename the Apple Rust package
+
+The `ewe_mobile_ios` package bundles the shared Swift types and macOS window observer for the Rust test hosts.
+Locked Cargo metadata confirms its package name and both direct consumers.
+The package file list contains the Rust entry point and all three Swift source files.
+The macOS desktop observer smoke test passes. It builds the bundled observer and reaps the child after an observation failure.
 
 ## Inject the context clock into the Linux inspection
 
@@ -1135,3 +1162,139 @@ Hello and Greeting retain their application checks. The implementation and live 
 The shared checkout contains the Greeting plan and isolated input draft. The draft still needs review.
 
 See the [resume record](../resumables/gpui-ui.progress.md) for the checkout and local evidence paths.
+
+## Foundation reuse review
+
+The [Gallery plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md#required-browser-implementation) records the remaining browser migration.
+The earlier results cover the existing browser implementation. Shared runtime and inspection verification remain open.
+See the [required review](checks/05-placement/check.md#foundation-reuse-review).
+
+## Gallery through the shared Rust browser host
+
+The Gallery fixture starts the shared Rust test server and a new Chromium profile for each scenario.
+The local host mounts the named view in WebAssembly (Wasm). The remote host reads its initial frame from the Rust route.
+Both modes apply device-local changes through named actions. The Rust service keeps private file references on the device.
+The browser fixture reads image readiness, thumbnail order and motion through the shared browser tools.
+
+The macOS browser run passes all 48 shared scenarios in both modes. The run has 96 passing tests.
+The Gallery unit suite passes all 10 tests.
+The WebAssembly module builds in the checkout's separate framework output directory.
+The existing live demo keeps its original artifacts.
+The Rust startup checks cover both runtime bundles, SQLite rollback, private import, missing resources, and slide captures.
+The combined Chromium target passes all 108 checks. It includes the 96 scenario runs and 12 startup checks.
+The new browser captures are in `.gallery-acceptance.local/framework/browser/`.
+
+The Rust launcher needs document isolation headers for the SQLite worker. [Issue #2185](https://github.com/ewe-studios/ewe_platform/issues/2185).
+Desktop and mobile Gallery host registrations remain open.
+See the [Gallery plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md#required-browser-implementation).
+
+The browser checks cover the open, scheduled, and requested refresh triggers.
+They hold a new image response and verify that the Server group changes together.
+They also verify automatic retry, failure message lifetime, and changed or deleted private files.
+The parity gate cannot represent both browser registrations for each scenario title. [Issue #2188](https://github.com/ewe-studios/ewe_platform/issues/2188).
+
+The focused macOS desktop renderer test resolves a host-approved image key and rejects an unknown key.
+The native frame carries the image key without its file path. [Issue #2181](https://github.com/ewe-studios/ewe_platform/issues/2181).
+The desktop renderer still has eight existing strict lint findings. [Issue #2192](https://github.com/ewe-studios/ewe_platform/issues/2192).
+The iOS host needs a private image lookup. The Android Gallery needs to supply the existing image loader. [Issue #2189](https://github.com/ewe-studios/ewe_platform/issues/2189).
+
+## Gallery standalone host and visible browser check
+
+The local change adds a `gallery` command that serves the local document and the Server frame through Foundation routes.
+Its preparation script verifies the pinned SQLite archive before it extracts the browser files.
+The local change removes the Node.js launcher and the duplicate view. These changes await review and delivery.
+The first Rust launch reaches Chrome in both modes. Both startup checks report that SQLite cannot open its browser database.
+The nested worker response lacks the embedder policy in that run. The updated Foundation file route sends the policy.
+A browser rerun of this change remains open.
+
+Chrome 158 on macOS 27.2.1 passes 48 local scenarios, two Server scenarios, and ten technical checks.
+The owner reports cursor interference during the visible run. The test stops during the third Server scenario.
+Core Graphics records 61 on-screen windows from the test profiles before shutdown.
+The Rust tests leave ten captures in `.gallery-acceptance.local/standalone-2185/browser/fixture-visible/`.
+The corresponding test and window logs are in `.gallery-acceptance.local/standalone-2185/logs/`.
+
+The preparation check and all ten Gallery unit tests pass.
+The standalone command returns both document forms, the Server frame, and the empty snapshot.
+Both SQLite worker responses carry the isolation policy. A second request for the same empty snapshot returns `304 Not Modified`.
+The Rust relay check passes. It verifies an unchanged snapshot, the exact image bytes, and the response for a missing image.
+Both production startup cases and 46 Server scenarios remain open.
+Verify that test input leaves the owner’s pointer and active window unchanged before resuming visible runs.
+
+## Browser database decision
+
+The owner approves local Turso browser storage and a shared JavaScript binding. See the [approved plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md#approved-browser-storage-change).
+The existing browser database and prepared files stay available for the migration check.
+The local change removes Gallery’s bootstrap script, browser effect script, and SQLite worker.
+Gallery now declares a mount with Rust. The shared runtime reads the mount to start the WebAssembly application.
+Gallery uses Rust browser operations for file selection, image transfers, private image storage, and rendering resources.
+The shared Turso adapter keeps the SQL tables and the database name in the same browser origin.
+The Rust browser tests use shared controls for the clock, a held file read, and private files.
+The macOS command serves the verified Turso bundle and the two Gallery documents with both isolation headers.
+The Server frame streams without document isolation headers.
+The Gallery WebAssembly build, the package-only lint, ten unit tests, and the Server relay check pass.
+All 22 Foundation document and route integration tests pass.
+The dependency-wide WebAssembly lint stops in `foundation_wasm`. [Issue #2203](https://github.com/ewe-studios/ewe_platform/issues/2203).
+The shared Turso check opens an earlier Gallery database in a fresh Chromium profile on Linux and macOS.
+The macOS Gallery acceptance now runs in headless Chrome with fresh profiles. The earlier Kiri Gallery run stops before it opens a browser.
+
+## Standalone Gallery on macOS
+
+The standalone Rust command serves both modes on `127.0.0.1:54682` with a verified Turso package.
+Separate fresh profiles open File and import from both picker controls in each mode.
+The picker tests supply private file and directory handles to the browser API.
+The manual picker logs and captures stay in `.gallery-acceptance.local/turso-gallery/mac-headless/manual-picker-png2/`.
+Two tabs on the same site expose a Turso access conflict. The second tab reports a startup error and erroneously reports readiness.
+Seventeen startup checks pass with headless Chrome on macOS. They include both modes after an unavailable database stops startup.
+Both modes restore the selected private image and theme after reopening. The test now clicks within the configured desktop view.
+The shared adapter coordinates database access across tabs. Both launch orders pass in headless Chrome on macOS.
+Each tab imports an image. The first tab shows both images after it reopens while the second tab remains open.
+The updated artifacts run on the same loopback address. The owner can reload existing tabs to release the earlier browser worker.
+The first combined run passes 114 of 115 checks. One Server-first tab case times out during startup without an error message.
+The next build displays a loading message, startup error details and a Retry link in both modes. [Issue #2205](https://github.com/ewe-studios/ewe_platform/issues/2205).
+
+The running macOS hosts serve a button that covers the image and source badge in each thumbnail.
+The Gallery browser checks exercise the center, four inset corners, four inset edge midpoints and the badge.
+A different image is selected before each position check when another image is available.
+The focused twelve-case run passes. Both manual addresses also pass direct pixel checks in Local and Server modes. [Issue #2211](https://github.com/ewe-studios/ewe_platform/issues/2211).
+
+The next browser build assigns Local image positions during the same database write that adds the images.
+The data store check passes interleaved writes through two stores. It verifies the added counts and steps through all saved positions. [Issue #2208](https://github.com/ewe-studios/ewe_platform/issues/2208).
+
+The final-order WebAssembly module runs on both macOS loopback addresses. Four focused browser checks pass at each address after the update.
+All 118 browser checks pass with headless Chrome on macOS. The shared scenarios perform 50 ten-position thumbnail checks.
+All eleven Gallery unit checks and 22 Foundation document and route checks pass. Strict package lint passes for native Rust and WebAssembly.
+The interrupted response test preserves an error when the Server closes a transfer after sending part of the body. [Issue #2209](https://github.com/ewe-studios/ewe_platform/issues/2209).
+
+The Gallery relay test uses the Foundation server stub to send 13 of 32 declared bytes.
+The real Gallery command forwards those 13 bytes. The client reports the missing chunk size before the transfer can succeed.
+The shared stub checks cover invalid prefixes, bodyless responses, a complete response, and a held response. [Issue #2217](https://github.com/ewe-studios/ewe_platform/issues/2217).
+The four server stub tests and 22 Gallery startup and relay checks pass on macOS.
+The follow-up uses equality checks for two empty-value assertions. Strict native integration lint and all six affected tests pass. [Issue #2219](https://github.com/ewe-studios/ewe_platform/issues/2219).
+
+## Gallery storage proposal, 13 December 2026
+
+The [storage plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery-rusqlite.md) covers memory, native files and private browser storage.
+The owner approves implementation. The owner permits a fresh development database. Run the storage and performance checks before updating the local demos. The rapid selection proposal stays separate.
+
+## Gallery database checks, 14 December 2026
+
+The shared store passes six native cases on macOS and Linux. Two headless Chrome checks pass.
+The Gallery build puts SQLite in one worker. The client and worker contain no Turso package.
+The first two full browser runs each pass 117 of 121 cases. The failing cases differ between runs.
+The team checks large imports, missing server cache entries and thumbnail scroll position with controlled tests.
+
+The combined build passes all 125 headless Chrome checks on macOS in 418.36 seconds.
+The [notification check](checks/gallery-thumbnail-notification/check.md) verifies that the selected thumbnail stays in place.
+Each mode uses three warm reloads, 20 thumbnail center clicks, 20 Previous clicks and 40 alternating thumbnail clicks.
+Timing starts before dispatch and ends at the first matching decoded image.
+
+| Measurement | Local | Remote |
+| --- | ---: | ---: |
+| Warm reload with saved images, in milliseconds | 152–182 | 153–285 |
+| Thumbnail clicks at ten points, 95th percentile in milliseconds | 71.79 | 73.16 |
+| Previous clicks, 95th percentile in milliseconds | 66.07 | 65.21 |
+| Processor use during input, as a share of one core | 31.45% | 32.57% |
+| Peak sum of browser resident memory in bytes | 1,319,747,584 | 1,210,646,528 |
+
+The memory sum counts shared pages once for each process that maps them.
+The click test waits for each image. It does not verify rapid clicks during pending actions.

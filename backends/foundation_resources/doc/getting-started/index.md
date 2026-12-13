@@ -86,7 +86,7 @@ Change `assets/title.txt` to `Garden Notes` and run the command again. The new t
 
 The Todo build registers generated version text and theme styles before it selects the target builder.
 Its host uses the staged files when it serves the web package or supplies a native resource reader.
-See [the Todo build](../../../../examples/ui_todo/build.rs), [its resource declarations](../../../../examples/ui_todo/resources.toml), and [the Android reader setup](../../../../examples/ui_todo/android/todo_on_device/app/src/main/kotlin/ewe/todo/local/MainActivity.kt).
+See [the Todo build](../../../foundation_ui_native/examples/ui_todo/build.rs), [its resource declarations](../../../foundation_ui_native/examples/ui_todo/resources.toml), and [the Android reader setup](../../../foundation_ui_native/examples/ui_todo/android/todo_on_device/app/src/main/kotlin/ewe/todo/local/MainActivity.kt).
 
 Use a separate destination for each target. The resource target `desktop` selects a file layout.
 See the [application generator manual](../../../../bin/ewe_ui/doc/index.md) for project targets.

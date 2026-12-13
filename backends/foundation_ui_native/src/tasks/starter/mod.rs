@@ -52,7 +52,8 @@ struct Server {
 }
 
 async fn fixture(root: &Path) -> Result<Fixture, TaskError> {
-    let path = root.join("examples/mobile_starter/starter-check.toml");
+    let path =
+        root.join("backends/foundation_ui_native/examples/mobile_starter/starter-check.toml");
     let text = blocking::unblock(move || {
         std::fs::read_to_string(&path).map_err(|error| {
             TaskError::operation(format!(

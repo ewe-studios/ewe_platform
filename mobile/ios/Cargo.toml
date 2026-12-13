@@ -1,12 +1,12 @@
 [package]
-name = "ewe_apple_observer_sources"
+name = "ewe_mobile_ios"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 repository.workspace = true
 license.workspace = true
-description = "Canonical Swift sources for Apple test observers."
+description = "Shared Swift types and macOS window inspection for tests."
 include = [
   "Cargo.toml",
   "cargo/src/lib.rs",

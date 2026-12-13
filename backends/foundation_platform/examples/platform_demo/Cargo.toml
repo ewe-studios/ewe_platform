@@ -1,0 +1,21 @@
+[package]
+name = "platform_demo"
+version = "0.1.0"
+publish = false
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+foundation_core = { path = "../../../foundation_core", version = "0.0.27" }
+foundation_context = { path = "../../../foundation_context", version = "0.0.5" }
+foundation_platform = { path = "../.." }
+tauri = { version = "2.13.0", features = [] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[build-dependencies]
+foundation_platform = { path = "../.." }
+
+[lints]
+workspace = true

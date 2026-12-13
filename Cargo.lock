@@ -787,7 +787,7 @@ dependencies = [
  "nom 7.1.3",
  "num-traits",
  "rusticata-macros",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "time",
 ]
 
@@ -1153,7 +1153,7 @@ dependencies = [
  "num-traits",
  "pastey 0.1.1",
  "rayon",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "v_frame",
  "y4m",
 ]
@@ -1373,7 +1373,7 @@ dependencies = [
  "glow 0.17.0",
  "lru 0.16.4",
  "rustc-hash 2.1.3",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "unicode-width 0.2.3",
 ]
 
@@ -1385,7 +1385,7 @@ checksum = "f21ff1fc630079352bae9b024f85519bf1f641cf7f326623f4c0b59f7ea834fd"
 dependencies = [
  "compact_str 0.9.1",
  "miniz_oxide 0.9.1",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -1401,7 +1401,7 @@ dependencies = [
  "console_error_panic_hook",
  "glow 0.17.0",
  "js-sys",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "unicode-width 0.2.3",
  "wasm-bindgen",
  "wasm-bindgen-futures",
@@ -1939,7 +1939,7 @@ dependencies = [
  "serde",
  "serde_json",
  "smoothutf8",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -1965,7 +1965,7 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 2.0.119",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -1991,7 +1991,7 @@ dependencies = [
  "jiff 0.2.38",
  "serde",
  "serde_json",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -2163,7 +2163,7 @@ dependencies = [
  "rand_distr",
  "rayon",
  "safetensors",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tokenizers 0.23.2",
  "yoke 0.8.4",
  "zerocopy 0.8.55",
@@ -2191,7 +2191,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-metal 0.3.2",
  "once_cell",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tracing",
 ]
 
@@ -2208,7 +2208,7 @@ dependencies = [
  "rayon",
  "safetensors",
  "serde",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -2349,7 +2349,7 @@ dependencies = [
  "semver",
  "serde",
  "serde_json",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -2453,7 +2453,7 @@ dependencies = [
  "serde_json",
  "serde_with",
  "smol_str",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -2480,7 +2480,7 @@ dependencies = [
  "serde_with",
  "smol_str",
  "stacker",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "unicode-security",
 ]
 
@@ -2749,7 +2749,7 @@ version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0fa961b519f0b462e3a3b4a34b64d119eeaca1d59af726fe450bbba07a9fc0a1"
 dependencies = [
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -3577,7 +3577,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "walkdir",
  "which 7.0.3",
 ]
@@ -3824,7 +3824,7 @@ version = "1.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "10d60334b3b2e7c9d91ef8150abfb6fa4c1c39ebbcf4a81c2e346aad939fee3e"
 dependencies = [
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -3860,7 +3860,7 @@ dependencies = [
  "sourcemap",
  "static_assertions",
  "sys_traits",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tokio",
  "url",
  "uuid",
@@ -3931,7 +3931,7 @@ dependencies = [
  "percent-encoding",
  "rustls-webpki 0.103.16",
  "serde_json",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tokio",
  "tokio-rustls 0.26.4",
  "tokio-socks",
@@ -3963,7 +3963,7 @@ dependencies = [
  "rayon",
  "same-file",
  "serde",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tokio",
  "windows-sys 0.59.0",
 ]
@@ -4037,7 +4037,7 @@ dependencies = [
  "serde",
  "sha2 0.10.9",
  "socket2 0.5.10",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tokio",
  "tokio-vsock",
  "url",
@@ -4059,7 +4059,7 @@ dependencies = [
  "strum_macros 0.27.2",
  "syn 2.0.119",
  "syn-match",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -4071,7 +4071,7 @@ dependencies = [
  "deno_error",
  "percent-encoding",
  "sys_traits",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "url",
 ]
 
@@ -4098,7 +4098,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sys_traits",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "unicode-normalization",
  "url",
  "which 8.0.5",
@@ -4113,7 +4113,7 @@ checksum = "9fe81e522022d35e0d83f177e705c4367c12acb340c43c2aede85ac8252bd5ed"
 dependencies = [
  "libc",
  "signal-hook",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tokio",
  "windows-sys 0.59.0",
 ]
@@ -4155,7 +4155,7 @@ dependencies = [
  "rustls-tokio-stream",
  "rustls-webpki 0.103.16",
  "serde",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tokio",
  "webpki-roots 1.0.12",
 ]
@@ -4171,7 +4171,7 @@ dependencies = [
  "serde",
  "serde_json",
  "socket2 0.6.5",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tokio",
  "tracing",
 ]
@@ -4213,7 +4213,7 @@ dependencies = [
  "flate2",
  "futures",
  "serde",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tokio",
  "unicode-normalization",
  "urlpattern 0.4.2",
@@ -4249,7 +4249,7 @@ dependencies = [
  "hyper 1.11.1",
  "hyper-util",
  "once_cell",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tokio",
 ]
 
@@ -4675,7 +4675,7 @@ dependencies = [
  "reqwest 0.12.28",
  "serde",
  "serde_json",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tokio",
 ]
 
@@ -5129,7 +5129,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "ewe_apple_observer_sources"
+name = "ewe_mobile_ios"
 version = "0.1.0"
 
 [[package]]
@@ -5463,7 +5463,7 @@ dependencies = [
  "serde",
  "signal-hook-registry",
  "smallvec",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
@@ -5656,7 +5656,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "54f0d287c53ffd184d04d8677f590f4ac5379785529e5e08b1c8083acdd5c198"
 dependencies = [
  "memchr",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -5998,7 +5998,6 @@ name = "foundation_auth_ui"
 version = "0.0.7"
 dependencies = [
  "foundation_signals",
- "foundation_ui_components",
  "foundation_ui_traits",
  "foundation_wasm_ui",
  "serde",
@@ -6944,6 +6943,7 @@ dependencies = [
 name = "foundation_db"
 version = "0.0.14"
 dependencies = [
+ "async-channel",
  "async-lock",
  "async-stream",
  "async-trait",
@@ -6967,10 +6967,14 @@ dependencies = [
  "libc",
  "libsql",
  "ntest",
+ "rusqlite",
  "serde",
+ "serde-wasm-bindgen",
  "serde_json",
  "serial_test",
  "sha2 0.11.1",
+ "sqlite-wasm-rs",
+ "sqlite-wasm-vfs",
  "tempfile",
  "tracing",
  "tracing-test",
@@ -6979,6 +6983,44 @@ dependencies = [
  "wasm-bindgen-futures",
  "worker",
  "zeroize",
+]
+
+[[package]]
+name = "foundation_db_browser_rusqlite_tests"
+version = "0.0.0"
+dependencies = [
+ "foundation_browser",
+ "foundation_core",
+ "foundation_db",
+ "foundation_ui_native",
+ "futures-lite",
+ "tempfile",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
+name = "foundation_db_browser_turso_tests"
+version = "0.0.0"
+dependencies = [
+ "foundation_browser",
+ "foundation_core",
+ "foundation_db",
+ "foundation_ui_native",
+ "futures-lite",
+ "libsql",
+ "tempfile",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
+name = "foundation_db_sqlite_worker"
+version = "0.0.0"
+dependencies = [
+ "foundation_db",
 ]
 
 [[package]]
@@ -7330,25 +7372,6 @@ dependencies = [
  "buffa-types",
  "serde",
  "sha2 0.11.1",
-]
-
-[[package]]
-name = "foundation_gpui"
-version = "0.0.1"
-dependencies = [
- "async-io",
- "async-process",
- "atspi",
- "blocking",
- "ewe_apple_observer_sources",
- "foundation_context",
- "foundation_inspect",
- "futures-lite",
- "image",
- "serde",
- "serde_json",
- "tempfile",
- "tracing",
 ]
 
 [[package]]
@@ -8213,15 +8236,36 @@ dependencies = [
 ]
 
 [[package]]
-name = "foundation_ui_components"
+name = "foundation_ui"
 version = "0.1.5"
 dependencies = [
+ "async-io",
+ "async-process",
+ "atspi",
+ "blocking",
+ "ewe_mobile_ios",
+ "foundation_context",
+ "foundation_inspect",
  "foundation_signals",
  "foundation_ui_traits",
  "foundation_ui_wire",
  "foundation_wasm_ui",
+ "futures-lite",
+ "image",
+ "serde",
+ "serde_json",
+ "serial_test",
+ "tempfile",
  "toml 0.9.6",
  "tracing",
+ "tracing-test",
+]
+
+[[package]]
+name = "foundation_ui_components"
+version = "0.1.5"
+dependencies = [
+ "foundation_ui",
 ]
 
 [[package]]
@@ -8304,14 +8348,12 @@ dependencies = [
  "blocking",
  "clap",
  "derive_more",
- "ewe_apple_observer_sources",
  "ewe_specs",
  "foundation_browser",
  "foundation_connectrpc",
  "foundation_context",
  "foundation_core",
  "foundation_db",
- "foundation_gpui",
  "foundation_http",
  "foundation_inspect",
  "foundation_mobile",
@@ -8320,6 +8362,7 @@ dependencies = [
  "foundation_tasks",
  "foundation_testing",
  "foundation_theme",
+ "foundation_ui",
  "foundation_ui_connectrpc",
  "foundation_ui_gpu",
  "foundation_ui_http",
@@ -9338,7 +9381,7 @@ dependencies = [
  "hashbrown 0.16.1",
  "log",
  "presser",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "windows",
 ]
 
@@ -9395,7 +9438,7 @@ dependencies = [
  "spin 0.10.1",
  "strum 0.28.0",
  "taffy",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tiny-skia-path",
  "ttf-parser",
  "unicode-segmentation",
@@ -9493,7 +9536,7 @@ dependencies = [
  "parking_lot",
  "pathfinder_geometry",
  "smallvec",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "zed-font-kit",
 ]
 
@@ -10110,7 +10153,7 @@ dependencies = [
  "rand 0.9.5",
  "ring",
  "serde",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tinyvec",
  "tokio",
  "tracing",
@@ -10134,7 +10177,7 @@ dependencies = [
  "resolv-conf",
  "serde",
  "smallvec",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tokio",
  "tracing",
 ]
@@ -11064,7 +11107,7 @@ dependencies = [
  "encoding_rs",
  "enumflags2",
  "infrastructure_llama_bindings",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tracing",
  "tracing-core",
  "tracing-subscriber",
@@ -11511,7 +11554,7 @@ dependencies = [
  "libloading 0.8.9",
  "log",
  "simd_cesu8",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "walkdir",
  "windows-link",
 ]
@@ -11584,7 +11627,7 @@ dependencies = [
  "jsonptr",
  "serde",
  "serde_json",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -11629,7 +11672,7 @@ dependencies = [
  "serde",
  "serde_json",
  "superboring",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "zeroize",
 ]
 
@@ -11655,7 +11698,7 @@ checksum = "12a3d6645acdef96d256c1f9fd3be7ecfa60d8457520a50bbd1600b6053f8173"
 dependencies = [
  "hashbrown 0.16.1",
  "portable-atomic",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -12059,6 +12102,18 @@ dependencies = [
  "tracing",
  "uuid",
  "zerocopy 0.7.35",
+]
+
+[[package]]
+name = "libsqlite3-sys"
+version = "0.41.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7afda52a0fe64b054cb7027592478e1121f85e3a81cb767e9920eeb4578572aa"
+dependencies = [
+ "cc",
+ "pkg-config",
+ "sqlite-wasm-rs",
+ "vcpkg",
 ]
 
 [[package]]
@@ -12707,7 +12762,7 @@ dependencies = [
  "objc2-ui-kit",
  "png",
  "serde",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "windows-sys 0.60.2",
 ]
 
@@ -12756,7 +12811,7 @@ dependencies = [
  "once_cell",
  "rustc-hash 1.1.0",
  "spirv",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "unicode-ident",
 ]
 
@@ -12782,7 +12837,7 @@ dependencies = [
  "once_cell",
  "rustc-hash 1.1.0",
  "spirv",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "unicode-ident",
 ]
 
@@ -12795,7 +12850,7 @@ dependencies = [
  "hashbrown 0.17.1",
  "indexmap 2.14.2",
  "rustc-hash 1.1.0",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -14962,7 +15017,7 @@ dependencies = [
  "rustc-hash 2.1.3",
  "rustls 0.23.48",
  "socket2 0.6.5",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tokio",
  "tracing",
  "web-time",
@@ -14986,7 +15041,7 @@ dependencies = [
  "rustls 0.23.48",
  "rustls-pki-types",
  "slab",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tinyvec",
  "tracing",
  "web-time",
@@ -15212,7 +15267,7 @@ dependencies = [
  "palette",
  "serde",
  "strum 0.28.0",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "unicode-segmentation",
  "unicode-truncate",
  "unicode-width 0.2.3",
@@ -15261,7 +15316,7 @@ dependencies = [
  "compact_str 0.9.1",
  "console_error_panic_hook",
  "ratatui",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "unicode-width 0.2.3",
  "web-sys",
 ]
@@ -15296,7 +15351,7 @@ dependencies = [
  "rand 0.9.5",
  "rand_chacha 0.9.0",
  "simd_helpers",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "v_frame",
  "wasm-bindgen",
 ]
@@ -15444,7 +15499,7 @@ checksum = "a4e608c6638b9c18977b00b475ac1f28d14e84b27d8d42f70e0bf1e3dec127ac"
 dependencies = [
  "getrandom 0.2.17",
  "libredox",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -15772,6 +15827,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "rsqlite-vfs"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "353b74f9810d5b085b6c42c9d86a5f0fdb795553235cdd48753b32e3809d18a7"
+dependencies = [
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "rtoolbox"
 version = "0.0.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -15779,6 +15843,19 @@ checksum = "9a1efe12a1469752d0e6ff5ebec0b6ef4924cc5c4c71046b0ec730040535819d"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "rusqlite"
+version = "0.44.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "18c59678a9392184cbb205d0b162dd5a96950101ed44679c7afbe676dd6e2cb9"
+dependencies = [
+ "bitflags 2.13.2",
+ "fallible-iterator 0.3.0",
+ "fallible-streaming-iterator",
+ "libsqlite3-sys",
+ "smallvec",
 ]
 
 [[package]]
@@ -16531,7 +16608,7 @@ dependencies = [
  "num-bigint 0.4.8",
  "serde",
  "smallvec",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -17149,6 +17226,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "sqlite-wasm-rs"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "041d3b724dec5e8a8d664028967a027b9a02b304101e83f4db79af17efc8d860"
+dependencies = [
+ "cc",
+ "js-sys",
+ "rsqlite-vfs",
+ "wasm-bindgen",
+]
+
+[[package]]
+name = "sqlite-wasm-vfs"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "11859fbd5ce417c37e9e8c1993b55b9dc21ea7dd6452ba9097115f06e54a7e4a"
+dependencies = [
+ "futures-util",
+ "js-sys",
+ "rsqlite-vfs",
+ "thiserror 2.0.21",
+ "wasm-bindgen",
+ "web-sys",
+]
+
+[[package]]
 name = "ssh-cipher"
 version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -17238,7 +17341,7 @@ dependencies = [
  "git2",
  "glob",
  "log",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "wildmatch",
 ]
 
@@ -18254,7 +18357,7 @@ dependencies = [
  "tauri-runtime",
  "tauri-runtime-wry",
  "tauri-utils",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tokio",
  "tray-icon",
  "url",
@@ -18303,7 +18406,7 @@ dependencies = [
  "sha2 0.11.1",
  "syn 2.0.119",
  "tauri-utils",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "uuid",
  "walkdir",
 ]
@@ -18340,7 +18443,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tauri-utils",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "url",
  "webkit2gtk",
  "webview2-com",
@@ -18402,7 +18505,7 @@ dependencies = [
  "serde_json",
  "serde_with",
  "swift-rs",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "toml 1.2.1+spec-1.1.0",
  "url",
  "urlpattern 0.6.0",
@@ -18427,7 +18530,7 @@ version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f37a6c354fd28fc9e322ed9bd47e3959576dad28c9d58ea1cf888cce1c7ccb36"
 dependencies = [
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "windows",
  "windows-version",
 ]
@@ -18568,11 +18671,11 @@ dependencies = [
 
 [[package]]
 name = "thiserror"
-version = "2.0.19"
+version = "2.0.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "09a43598840e33d5b0331f38c5e30d13bb11c11210a4b58f0d9b18a5a5eefcd9"
+checksum = "09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e"
 dependencies = [
- "thiserror-impl 2.0.19",
+ "thiserror-impl 2.0.21",
 ]
 
 [[package]]
@@ -18588,9 +18691,9 @@ dependencies = [
 
 [[package]]
 name = "thiserror-impl"
-version = "2.0.19"
+version = "2.0.21"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "43cbfe0cf76104d42a574802844187e84a305e531ed54455f11fbde0f10541cd"
+checksum = "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -18773,7 +18876,7 @@ dependencies = [
  "serde",
  "serde_json",
  "spm_precompiled",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "unicode-normalization-alignments",
  "unicode-segmentation",
  "unicode_categories",
@@ -18806,7 +18909,7 @@ dependencies = [
  "serde",
  "serde_json",
  "spm_precompiled",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "unicode-normalization-alignments",
  "unicode-segmentation",
  "unicode_categories",
@@ -19199,7 +19302,7 @@ checksum = "050686193eb999b4bb3bc2acfa891a13da00f79734704c4b8b4ef1a10b368a3c"
 dependencies = [
  "crossbeam-channel",
  "symlink",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "time",
  "tracing-subscriber",
 ]
@@ -19305,7 +19408,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "png",
  "serde",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "windows-sys 0.60.2",
 ]
 
@@ -19421,7 +19524,7 @@ version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f1cf9c519a3a971e845a42c870930557cb53c2368c5737d4c78f8fbfd0444e98"
 dependencies = [
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",
  "turso_core",
@@ -19490,7 +19593,7 @@ dependencies = [
  "strum 0.26.3",
  "strum_macros 0.26.4",
  "tempfile",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tracing",
  "tracing-subscriber",
  "turso_ext",
@@ -19535,7 +19638,7 @@ dependencies = [
  "miette",
  "strum 0.26.3",
  "strum_macros 0.26.4",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "turso_macros",
 ]
 
@@ -19583,7 +19686,7 @@ dependencies = [
  "roaring",
  "serde",
  "serde_json",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tracing",
  "turso_core",
  "turso_parser",
@@ -19668,14 +19771,23 @@ version = "0.1.0"
 dependencies = [
  "async-channel",
  "async-trait",
+ "base64 0.22.1",
  "blocking",
+ "clap",
  "derive_more",
  "ewe_specs",
  "foundation_browser",
  "foundation_context",
  "foundation_core",
  "foundation_db",
+ "foundation_errstacks",
+ "foundation_netio",
+ "foundation_ui_http",
  "foundation_ui_native",
+ "foundation_ui_runtime",
+ "foundation_ui_wire",
+ "foundation_wasm_jsruntime",
+ "foundation_wasm_ui",
  "futures-lite",
  "futures-util",
  "js-sys",
@@ -19683,9 +19795,12 @@ dependencies = [
  "serde_json",
  "sha2 0.11.1",
  "tracing",
+ "tracing-subscriber",
  "tracing-test",
+ "url",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]
@@ -19729,7 +19844,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tracing-subscriber",
  "uniffi",
  "wasm-bindgen",
@@ -20603,7 +20718,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a10e6b67c951a84de7029487e0e0a496860dae49f6699edd279d5ff35b8fbf54"
 dependencies = [
  "deno_error",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
@@ -20808,7 +20923,7 @@ dependencies = [
  "pulley-interpreter",
  "smallvec",
  "target-lexicon",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "wasmparser 0.236.1",
  "wasmtime-environ",
  "wasmtime-internal-math",
@@ -20944,7 +21059,7 @@ dependencies = [
  "rustix 1.1.6",
  "rustix-linux-procfs",
  "system-interface",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tokio",
  "tracing",
  "url",
@@ -21126,7 +21241,7 @@ checksum = "974fa1e325e6cc5327de8887f189a441fcff4f8eedcd31ec87f0ef0cc5283fbc"
 dependencies = [
  "bytes",
  "http 1.5.0",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "url",
 ]
 
@@ -21310,7 +21425,7 @@ version = "0.39.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b3a07132775117d6065853d9d1178157b8c90e228de47129d6bce2c7edebedfb"
 dependencies = [
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "windows",
  "windows-core",
 ]
@@ -21414,7 +21529,7 @@ dependencies = [
  "raw-window-handle",
  "rustc-hash 1.1.0",
  "smallvec",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "wgpu-core-deps-apple 30.0.2",
  "wgpu-core-deps-windows-linux-android",
  "wgpu-hal 30.0.2",
@@ -21446,7 +21561,7 @@ dependencies = [
  "rustc-hash 1.1.0",
  "scopeguard",
  "smallvec",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "wgpu-core-deps-apple 31.0.1",
  "wgpu-core-deps-emscripten",
  "wgpu-core-deps-linux-android-bsd",
@@ -21561,7 +21676,7 @@ dependencies = [
  "renderdoc-sys",
  "smallvec",
  "static_assertions",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "wgpu-naga-bridge 30.0.2",
  "wgpu-types 30.0.2",
  "windows",
@@ -21610,7 +21725,7 @@ dependencies = [
  "scopeguard",
  "smallvec",
  "static_assertions",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "wasm-bindgen",
  "wayland-sys",
  "web-sys",
@@ -21762,7 +21877,7 @@ dependencies = [
  "anyhow",
  "async-trait",
  "bitflags 2.13.2",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "tracing",
  "wasmtime",
  "wiggle-macro",
@@ -21844,7 +21959,7 @@ dependencies = [
  "regalloc2",
  "smallvec",
  "target-lexicon",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "wasmparser 0.236.1",
  "wasmtime-environ",
  "wasmtime-internal-cranelift",
@@ -22516,7 +22631,7 @@ dependencies = [
  "sha2 0.11.1",
  "soup3",
  "tao-macros",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "url",
  "webkit2gtk",
  "webkit2gtk-sys",
@@ -22637,7 +22752,7 @@ dependencies = [
  "oid-registry 0.8.1",
  "ring",
  "rusticata-macros",
- "thiserror 2.0.19",
+ "thiserror 2.0.21",
  "time",
 ]
 

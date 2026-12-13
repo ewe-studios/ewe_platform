@@ -22,7 +22,7 @@ fn open_count(count: usize) -> Html {
 ```
 
 This combines Todo's count and label helpers. The macro converts the string to an `Html` child through `IntoHtml`. The identifier stays on the footer when the view lowers it to rendering operations. With an input of `1`, the rendered footer reads `1 open todo`. The traits crate needs no host feature. Add the traits and runtime crates as direct dependencies to use the same macro.
-[Todo footer and use sites](../../examples/ui_todo/src/shared/mod.rs) · [Template tree types](src/html.rs)
+[Todo footer and use sites](../foundation_ui_native/examples/ui_todo/src/shared/mod.rs) · [Template tree types](src/html.rs)
 
 [Manual](doc/index.md)
 

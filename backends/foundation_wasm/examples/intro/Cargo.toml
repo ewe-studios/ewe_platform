@@ -1,0 +1,37 @@
+[package]
+name = "intro"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+keywords = ["Wasm_demo", "intro"]
+
+[dependencies]
+foundation_nostd = { path = "../../../foundation_nostd", version = "0.0.10" }
+foundation_wasm = { path = "../..", version = "0.0.12", features = ["web"] }
+
+
+[lib]
+crate-type = ["cdylib"]
+
+[lints]
+workspace = true
+
+[workspace]
+resolver = "3"
+
+[workspace.package]
+edition = "2021"
+rust-version = "1.98"
+license = "Apache-2.0"
+authors = ["EweStudios Consulting Limited"]
+repository = "https://github.com/ewe-studios/ewe_platform"
+
+[workspace.lints.rust]
+missing_docs = { level = "allow" }
+missing_debug_implementations = { level = "allow" }
+
+[workspace.lints.clippy]
+pedantic = { level = "warn" }

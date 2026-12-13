@@ -9,7 +9,7 @@
 //! use foundation_toolings::harness::Miniflare;
 //!
 //! let mf = Miniflare::builder()
-//!     .worker_dir("examples/cf-login-app")
+//!     .worker_dir("backends/foundation_auth/examples/cf-login-app")
 //!     .d1_database("DB")
 //!     .r2_bucket("STORAGE")
 //!     .build(Ctx::host())

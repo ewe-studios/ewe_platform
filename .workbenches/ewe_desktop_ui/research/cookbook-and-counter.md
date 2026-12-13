@@ -18,7 +18,7 @@ This note records the earlier exploration.
 
 In the counter, `add_one` changes the count and requests a redraw. The pointer click and the keyboard action both call it.
 A menu can request an operation. The receiving view owns the update, so a reader can find the behavior in one place.
-[Counter source, lines 17–21 and 81–97](../../../examples/gpui/src/main.rs) · [Action and form evidence](../stories/02-submit-greeting/research/01-view-actions-and-form-state.md)
+[Counter source, lines 17–21 and 81–97](../../../backends/foundation_ui/examples/gpui/src/main.rs) · [Action and form evidence](../stories/02-submit-greeting/research/01-view-actions-and-form-state.md)
 
 ## 2. Switching screens can preserve their state
 

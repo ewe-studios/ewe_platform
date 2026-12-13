@@ -33,7 +33,7 @@ fi
 recipe=$(mktemp -d "$out/kernel-build.XXXXXX")
 trap 'rm -rf -- "$recipe"' EXIT
 kernel_recipe="$demo/kernels/$driver"
-if [[ $driver == firecracker ]]; then kernel_recipe="$repo/examples/sandbox-agent-demo"; fi
+if [[ $driver == firecracker ]]; then kernel_recipe="$repo/backends/foundation_sandbox/examples/sandbox-agent-demo"; fi
 cp "$kernel_recipe/"{Kernelfile,demo.config} "$recipe/"
 (
     cd "$recipe"

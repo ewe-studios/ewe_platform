@@ -15592,6 +15592,87 @@
         createApp,
         registerFrameApp
     };
+    async function openDocumentApp(mount) {
+        const configuration = mount.dataset;
+        let ready = false;
+        let startupError;
+        const report = (error)=>{
+            const message = String(error?.detail ?? error?.message ?? error?.code ?? error);
+            if (!ready) startupError ??= new Error(message);
+            configuration.error = message;
+            console.error(error);
+        };
+        const binding = await import(configuration.foundationBindings);
+        const window1 = mount.ownerDocument.defaultView;
+        const app = createApp({
+            mount,
+            view: configuration.foundationView,
+            moduleLoader: new globalThis.FoundationWasmRuntime.WasmLoader(),
+            moduleUrl: configuration.foundationModule,
+            start: configuration.foundationStart,
+            bindings: binding,
+            initialRoute: configuration.foundationInitialRoute,
+            transport: false,
+            onError: report
+        });
+        const manager = await app.boot();
+        const update = ()=>manager.trigger(configuration.foundationUpdate, mount);
+        let render = Promise.resolve();
+        let pending = false;
+        function onChange() {
+            if (ready) render = render.then(update).catch(report);
+            else pending = true;
+        }
+        const event = configuration.foundationChangeEvent;
+        if (event) mount.ownerDocument.addEventListener(event, onChange);
+        async function close() {
+            if (event) mount.ownerDocument.removeEventListener(event, onChange);
+            try {
+                await app.close();
+            } catch (error) {
+                report(error);
+            }
+        }
+        try {
+            if (startupError) throw startupError;
+            if (configuration.foundationOpen) {
+                await manager.trigger(configuration.foundationOpen, mount);
+                manager.deps.frames.flush();
+            }
+            while(pending && !startupError){
+                pending = false;
+                await update();
+                manager.deps.frames.flush();
+            }
+            if (startupError) throw startupError;
+            ready = true;
+            configuration.ready = "true";
+            window1.addEventListener("pagehide", (event)=>{
+                if (!event.persisted) void close();
+            });
+        } catch (error) {
+            await close();
+            throw error;
+        }
+    }
+    const mount = globalThis.document?.querySelector("[data-foundation-module]");
+    if (mount) {
+        const startup = mount.ownerDocument.querySelector("[data-foundation-startup]");
+        openDocumentApp(mount).then(()=>{
+            mount.inert = false;
+            if (startup) startup.hidden = true;
+        }).catch((error)=>{
+            const message = String(error?.detail ?? error?.message ?? error?.code ?? error);
+            mount.dataset.error = message;
+            if (startup) {
+                startup.querySelector("[data-foundation-loading]").hidden = true;
+                startup.querySelector("[data-foundation-error-detail]").textContent = message;
+                startup.querySelector("[data-foundation-failure]").hidden = false;
+                mount.hidden = true;
+            }
+            console.error(error);
+        });
+    }
     (function() {
         'use strict';
         var PLATFORM_SCHEMES = [
@@ -15692,9 +15773,7 @@
         }
         return identity;
     }
-    function readElement(root, selector) {
-        const element = root.querySelector(selector);
-        if (!element) return null;
+    function elementFacts(element) {
         const { x, y, width, height } = element.getBoundingClientRect();
         return {
             text: element.textContent,
@@ -15711,8 +15790,57 @@
         const doc = root.ownerDocument ?? root;
         return {
             document: String(doc.defaultView.performance.timeOrigin),
-            elements: selectors.map((selector)=>readElement(root, selector))
+            elements: selectors.map((selector)=>{
+                const element = root.querySelector(selector);
+                return element ? elementFacts(element) : null;
+            })
         };
+    }
+    function observeCollection(selector, selectedSelector, root = document) {
+        const matches = [
+            ...root.querySelectorAll(selector)
+        ];
+        const selected = matches.findIndex((element)=>element.matches(selectedSelector));
+        return {
+            elements: matches.map((element)=>({
+                    ...elementFacts(element),
+                    name: element.getAttribute("aria-label") ?? element.id
+                })),
+            selected: selected === -1 ? null : selected
+        };
+    }
+    function imageFingerprint(image) {
+        try {
+            const canvas = image.ownerDocument.createElement("canvas");
+            canvas.width = canvas.height = 8;
+            const pixels = canvas.getContext("2d");
+            if (!pixels) return null;
+            pixels.drawImage(image, 0, 0, 8, 8);
+            return Array.from(pixels.getImageData(0, 0, 8, 8).data);
+        } catch (error) {
+            if (error.name !== "SecurityError") throw error;
+            return null;
+        }
+    }
+    function observeImages(selector, { samplePixels = false, root = document } = {}) {
+        return [
+            ...root.querySelectorAll(selector)
+        ].map((image)=>{
+            const { bounds, identity } = elementFacts(image);
+            const style = image.ownerDocument.defaultView.getComputedStyle(image);
+            const decoded = image.complete && image.naturalWidth > 0;
+            return {
+                bounds,
+                identity,
+                decoded,
+                source: image.currentSrc,
+                natural_width: image.naturalWidth,
+                natural_height: image.naturalHeight,
+                opacity: Number(style.opacity),
+                filter: style.filter,
+                pixels: decoded && samplePixels ? imageFingerprint(image) : null
+            };
+        });
     }
     function waitForTextChange(selector, previous, { timeoutMs = 5000, root = document } = {}) {
         const hasChanged = ()=>{
@@ -15743,10 +15871,58 @@
             check();
         });
     }
-    globalThis.FoundationUiObservation = Object.freeze({
-        observeElements,
-        waitForTextChange
-    });
+    async function decodeImages(selector, root = document) {
+        await Promise.all([
+            ...root.querySelectorAll(selector)
+        ].map((image)=>image.decode()));
+    }
+    function pauseAnimations(selector, { count, atMs, timeoutMs, root = document }) {
+        const view = (root.ownerDocument ?? root).defaultView;
+        return new Promise((resolve)=>{
+            let frame;
+            const timer = view.setTimeout(()=>{
+                view.cancelAnimationFrame(frame);
+                resolve(null);
+            }, timeoutMs);
+            function sample() {
+                const elements = [
+                    ...root.querySelectorAll(selector)
+                ];
+                const animations = elements.flatMap((element)=>element.getAnimations());
+                if (elements.length === count && animations.length === count) {
+                    view.clearTimeout(timer);
+                    for (const animation of animations){
+                        animation.pause();
+                        animation.currentTime = atMs;
+                    }
+                    resolve(()=>animations.forEach((animation)=>animation.play()));
+                } else {
+                    frame = view.requestAnimationFrame(sample);
+                }
+            }
+            frame = view.requestAnimationFrame(sample);
+        });
+    }
+    function createObservationTools() {
+        let resumeCapture;
+        return Object.freeze({
+            decodeImages,
+            observeCollection,
+            observeElements,
+            observeImages,
+            waitForTextChange,
+            async pauseAnimations (selector, options) {
+                resumeCapture?.();
+                resumeCapture = await pauseAnimations(selector, options);
+                return resumeCapture !== null;
+            },
+            resumeAnimations () {
+                resumeCapture?.();
+                resumeCapture = undefined;
+            }
+        });
+    }
+    globalThis.FoundationUiObservation = createObservationTools();
     function installPrimalTest(win = globalThis) {
         const now = ()=>typeof performance !== "undefined" ? performance.now() : Date.now();
         const frames = ()=>win.__primalFrames ?? {

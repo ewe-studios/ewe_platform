@@ -16,19 +16,22 @@ mod core;
 pub mod desktop;
 pub mod graphics;
 mod host;
+#[cfg(all(feature = "test-infrastructure", not(target_family = "wasm")))]
+pub mod infrastructure;
 #[cfg(not(target_family = "wasm"))]
 pub mod resources;
 pub mod rpc;
 #[cfg(feature = "storage")]
 pub mod storage;
-#[cfg(all(feature = "test-infrastructure", not(target_family = "wasm")))]
-pub mod test_infrastructure;
 pub mod websocket;
 pub use core::{CoreConfig, NativeCore, NativeCoreBuilder, NativePlatform};
 pub use host::{
     action_sender, CoreError, EventInput, FrameListener, HostTransport, HostTransportProvider,
     NativeSender, ServiceError,
 };
+/// Keep the previous import path for shared test fixtures.
+#[cfg(all(feature = "test-infrastructure", not(target_family = "wasm")))]
+pub use infrastructure::testing as test_infrastructure;
 
 #[cfg(feature = "app")]
 mod sink;

@@ -8,4 +8,6 @@ pub mod tinytemplate;
 
 pub use error::BoxedError;
 pub use files::*;
+/// The template macro uses this version to create its environment.
+pub use minijinja;
 pub use package::*;

@@ -2,6 +2,113 @@
 
 The [approved specification](../../specifications/runtime-design-checks.md) defines the inspection contracts.
 
+## Gallery browser validation on pull request 2178
+
+- All eight shared browser tests pass in headless Chrome on macOS. The run takes 37.83 seconds.
+- The tests cover typed document state, private storage, timers, deferred reads, and browser profile reuse.
+- The focused headless check confirms the directory picker returns the prepared private directory.
+- The check rejects a missing directory and restores the original picker after one call.
+- The profile test closes and restarts Chrome. It rejects a concurrent launch and removes the profile after its last handle drops.
+- The Kiri Linux guest verifies visible Chrome on an isolated X Virtual Framebuffer (Xvfb) display.
+- Seven of eight cases pass in Kiri. The last case waits on its held read during test setup.
+- The corrected read test passes in the eight-case macOS run. The Kiri viewer and dedicated display have stopped.
+- The Gallery route passes 20 Hypertext Transfer Protocol (HTTP) integration tests on macOS.
+- The worker isolation route passes 13 static-file tests. It preserves the media type, length, and body bytes.
+
+### Delivered revisions and local review
+
+- `8916f9510` moves desktop inspection into Foundation UI. `591ebd949` moves the shared native test fixtures.
+- `d4759d4f3` adds typed browser controls and test profiles. `db491db06` adds the directory picker fixture.
+- `fa8b80ded` adds the browser Turso adapter. Its direct contract passes in headless macOS Chrome and on the isolated Kiri display.
+- The direct contract verifies an earlier Gallery database, typed rows, errors, rollback and browser restart.
+- Gallery integration remains in the worktree. The Rust host replies at the [local-only manual Gallery address](http://127.0.0.1:54682/?mode=local).
+- Both manual delivery pages return status 200 and both isolation headers.
+- In a fresh headless Chrome profile, open Local first and Remote in a second tab at the same origin.
+- Local opens the File menu. Remote reports an exclusive database file access error and cannot open File.
+- Closing the first document and reloading Remote restores its File menu. A fresh Remote-only profile also works.
+- The reproduction uses default Chrome permissions and opens no native picker dialog.
+- The log is `.gallery-acceptance.local/two-tab-default-origin-recovery.log`. [Issue #2205](https://github.com/ewe-studios/ewe_platform/issues/2205) tracks the fix.
+- The [shared driver plan](stories/01-capture-the-running-interface/plans/shared-driver.md) awaits review.
+
+### Explicit locator scroll
+
+- Three locator tests pass on macOS. The new Chrome case uses headless mode.
+- The case scrolls a clipped checkbox on both axes, preserves editor focus and clicks the checkbox.
+- It also verifies the missing target error. The test log is `.gallery-acceptance.local/headless-locator-scroll.log`.
+- Strict Clippy passes for the browser smoke target.
+- Use `PRIMAL_TEST_HEADFUL=0 cargo test --locked -p foundation_browser --features browser-tests --test smoke locator_ -- --test-threads=1`.
+- Gallery acceptance needs explicit scroll before clicking thumbnails. [Issue #2206](https://github.com/ewe-studios/ewe_platform/issues/2206)
+
+### Gallery browser performance
+
+- The opt-in Gallery test uses Chrome DevTools Protocol (CDP) and a fresh headless profile for each delivery mode.
+- It records largest contentful paint, readiness, image decode, processor time and process resident memory.
+- The Local empty placeholder is `span#empty-message`. The populated paint candidate is `img#current-photo`.
+- The true reload run records three empty and three populated reloads per mode. It also restarts the browser with saved images.
+- Local warm empty paint takes 412 to 542 milliseconds. Local warm populated decode takes 912 to 1290 milliseconds.
+- The action run measures 20 thumbnail and 20 Previous clicks per mode and port.
+- Thumbnail median time ranges from 81 to 98 milliseconds. The 95th percentile ranges from 98 to 131 milliseconds.
+- The registered test calls Foundation to read decoded images and navigation timing. It sends trusted input through the Rust browser driver.
+- Local logs are under `.gallery-acceptance.local/manual-gallery-perf/`. [Asset startup issue #2214](https://github.com/ewe-studios/ewe_platform/issues/2214)
+
+```sh
+export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-ui-platforms/cache
+export PRIMAL_TEST_CHROMIUM_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+export GALLERY_PERF_PORTS=54682,64085
+export GALLERY_PERF_OUTPUT="$PWD/.gallery-acceptance.local/manual-gallery-perf"
+mkdir -p "$GALLERY_PERF_OUTPUT"
+PRIMAL_TEST_HEADFUL=0 cargo test --locked --profile uat -p ui_gallery --features browser-tests --test gallery_performance -- --ignored --nocapture --test-threads=1
+```
+
+### WebAssembly startup and image copies
+
+- The final-order Gallery WebAssembly (Wasm) module uses 7,439,061 bytes. Both manual addresses serve revision `713de7662b57`.
+- The Turso package uses 15,994,351 bytes. Its Base64 literal decodes to the 11,611,277-byte upstream Wasm binary.
+- Four cold raw samples give median compile times of 13.65 milliseconds for Gallery and 18.30 milliseconds for Turso.
+- The actual Gallery stream combines transfer, compile and link. The synchronous Gallery initializer runs in 11 to 15 milliseconds.
+- A packaged Turso import takes 386 milliseconds in the reproduced sample. Opening persistent storage takes 76 milliseconds.
+- A normal Chrome reload uses GET with status 200. The Wasm and Turso responses lack validators and cache policy.
+- The reload transfers both full module bodies. [Asset startup #2214](https://github.com/ewe-studios/ewe_platform/issues/2214)
+- Warm Local-image thumbnail navigation copies 384 input bytes and 12,528 output bytes in both delivery modes.
+- The three-image import copies 1,566,848 image bytes into Gallery Wasm. Reload copies 783,424 image bytes once for validation.
+- At 2,457,600 bytes the worker medians are 1.072 milliseconds for clone, 0.072 for transfer and 0.067 for shared memory.
+- Those worker times include the message receipt and two byte reads. They exclude allocation and worker initialization.
+- Both opt-in checks pass on macOS. Strict Clippy passes for the test target.
+- The private evidence directory is `.gallery-acceptance.local/wasm-measurements/`.
+- It contains `reproduce.md`, the scoped production probe, module hashes, sample durations and the separate copy results.
+
+```sh
+export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-ui-platforms/cache
+export PRIMAL_TEST_CHROMIUM_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+export FOUNDATION_WASM_DIAGNOSTICS_DIR="$PWD/.gallery-acceptance.local/wasm-measurements"
+export FOUNDATION_WASM_DIAGNOSTICS_BINARIES=gallery-final.wasm,turso-embedded.wasm
+export FOUNDATION_WASM_DIAGNOSTICS_PAYLOADS=158648,258064,366712,2457600,7439061,11611277
+export FOUNDATION_WASM_DIAGNOSTICS_SAMPLES=4
+cargo test --locked -p foundation_browser --features browser-tests --test wasm_diagnostics -- --ignored --nocapture --test-threads=1
+```
+
+### Visible Mac pointer proof
+
+- Headless preflight confirms that the installed Chrome supports opening a window without requesting focus.
+- Three earlier attempts stop during launch checks or driver setup. They send no page input.
+- The final attempt detects physical pointer movement before target creation. The guard stops only its test profile process.
+- The run produces no visible-window receipt, page input receipt or captures. The guard reports no focus change before the stop.
+- The headless test log is `.gallery-acceptance.local/headless-navigation.log`.
+- The final technical test log is `.gallery-acceptance.local/mac-pointer-guarded-demo.log`.
+- The final guard log is `.gallery-acceptance.local/mac-pointer-proof-20261213-211359/guard.log`.
+
+The navigation check uses the installed Mac Chrome application.
+
+```sh
+export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-ui-platforms/cache
+export PRIMAL_TEST_CHROMIUM_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+PRIMAL_TEST_HEADFUL=0 cargo test --locked -p foundation_browser --features browser-tests --test navigation -- --test-threads=1
+```
+
+The guarded run uses the local-only fixture `backends/foundation_browser/tests/mac_pointer.rs` and a 45-second guard deadline.
+Its protocol command timeout is three seconds.
+`cargo test --locked -p foundation_browser --features browser-tests --test mac_pointer visible_chrome_preserves_system_pointer_and_focus -- --nocapture` exits with status 101.
+
 ## Current validation on master
 
 - The [coverage matrix](coverage.md) matches all 62 pinned source identifiers, surfaces, and severities.
@@ -107,7 +214,7 @@ Run the profile checks against the regenerated bundle.
 - `cargo test -p foundation_inspect --features browser-tests`.
 - `python3 backends/foundation_resources/tests/browser_module_path.py --chrome "$CHROME"`.
 - `python3 bin/ewe_ui/tests/web.py <ewe_ui> "$CHROME" --archive <runtime.tgz> --workspace .`.
-- Prepare `examples/ui_todo/Cargo.toml`. Then run the `browser_resources` and `todo_browser_tests` targets.
+- Prepare `backends/foundation_ui_native/examples/ui_todo/Cargo.toml`. Then run the `browser_resources` and `todo_browser_tests` targets.
 - Run `cargo fmt --check` and clippy for the touched crates.
 - Run the Linux (X11 and Wayland) and Windows commands in the task report.
 

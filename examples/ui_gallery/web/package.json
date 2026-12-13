@@ -1,8 +1,0 @@
-{
-  "name": "ewe-gallery-web",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "@sqlite.org/sqlite-wasm": "3.55.0-build1"
-  }
-}

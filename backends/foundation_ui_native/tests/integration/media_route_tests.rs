@@ -4,7 +4,7 @@ use crate::infra::fixtures::media_route;
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
 use foundation_core::valtron::valtron_test;
 use foundation_netio::{shared::http::SimpleHeader, PreparedRequestBuilder};
-use foundation_ui_native::{test_infrastructure::ServerStub, NativePlatform};
+use foundation_ui_native::{infrastructure::testing::ServerStub, NativePlatform};
 use foundation_ui_runtime::network::client_hello;
 use foundation_ui_wire::{
     read_frame, writer::ClientCaps, Frame, PlacementKind, Platform, PropId, WireLimits,
@@ -78,7 +78,7 @@ async fn one_index_route_negotiates_documents_and_frames() {
                 assert!(renders_text, "the native frame renders the same text");
                 assert!(has_live_mount(&frame), "the remote view requests updates");
             }
-            _ => assert!(bytes.is_empty()),
+            _ => assert_eq!(bytes.as_slice(), b""),
         }
     }
     stub.shutdown().await.expect("stop the fixture server");

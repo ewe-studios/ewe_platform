@@ -29,7 +29,7 @@ fn replace_open_count(ctx: &Context, open_items: usize) -> ActionResult {
 ```
 
 This specializes Todo's shared `replace` helper to one output. The action context provides the receiver for the current view. The leading `#` selects an element with that identifier. Todo's replacement keeps its `id`, so the next update can find it. The browser enables `action-browser` through Todo's `web` feature. The mobile host enables `action-mobile` through `mobile`.
-[Production count update and replacement](../../examples/ui_todo/src/shared/mod.rs) · [Todo features](../../examples/ui_todo/Cargo.toml)
+[Production count update and replacement](../foundation_ui_native/examples/ui_todo/src/shared/mod.rs) · [Todo features](../foundation_ui_native/examples/ui_todo/Cargo.toml)
 
 [Manual](doc/index.md)
 

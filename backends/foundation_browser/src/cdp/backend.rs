@@ -3,13 +3,18 @@
 //! Maps the operation set to `Page.*` / `Runtime.*` / `Input.*` over a flattened
 //! target session (`sessionId` threaded through every call).
 
-use std::time::Duration;
+use std::{
+    io,
+    path::{Component, PathBuf},
+    time::Duration,
+};
 
 use base64::Engine as _;
 use foundation_context::Ctx;
 use serde_json::{json, Value};
 
 use crate::backend::Backend;
+use crate::browser::{BrowserRequest, RequestRecording};
 use crate::cdp::attach_page;
 use crate::error::{BrowserError, Result};
 use crate::jsonrpc::{RpcEngine, WireProtocol};
@@ -31,7 +36,15 @@ impl<'e> CdpBackend<'e> {
         ctx: &'e Ctx,
         navigate_timeout: Duration,
     ) -> Result<Self> {
-        let session = attach_page(engine)?;
+        Self::for_session(engine, ctx, navigate_timeout, attach_page(engine)?)
+    }
+
+    pub(crate) fn for_session(
+        engine: &'e RpcEngine,
+        ctx: &'e Ctx,
+        navigate_timeout: Duration,
+        session: String,
+    ) -> Result<Self> {
         engine.call(
             "Page.setLifecycleEventsEnabled",
             json!({ "enabled": true }),
@@ -51,6 +64,45 @@ impl<'e> CdpBackend<'e> {
 }
 
 impl Backend for CdpBackend<'_> {
+    fn set_viewport(&self, width: u32, height: u32) -> Result<()> {
+        self.call(
+            "Emulation.setDeviceMetricsOverride",
+            json!({ "width": width, "height": height, "deviceScaleFactor": 1, "mobile": false }),
+        )?;
+        Ok(())
+    }
+
+    fn add_init_script(&self, script: &str) -> Result<()> {
+        self.call(
+            "Page.addScriptToEvaluateOnNewDocument",
+            json!({ "source": script }),
+        )?;
+        Ok(())
+    }
+
+    fn record_requests(&self) -> Result<RequestRecording<'_>> {
+        #[derive(serde::Deserialize)]
+        struct RequestEvent {
+            request: BrowserRequest,
+        }
+
+        let events = self
+            .engine
+            .subscribe_session("Network.requestWillBeSent", &self.session);
+        self.call("Network.enable", json!({}))?;
+        Ok(RequestRecording::new(move || {
+            self.evaluate("void 0")?;
+            events
+                .receiver
+                .try_iter()
+                .map(|event| {
+                    let event: RequestEvent = serde_json::from_value(event)?;
+                    Ok(event.request)
+                })
+                .collect()
+        }))
+    }
+
     fn navigate(&self, url: &str) -> Result<()> {
         // Chromium can send the load event before it answers the command.
         let events = self
@@ -130,6 +182,11 @@ impl Backend for CdpBackend<'_> {
             .unwrap_or(Value::Null))
     }
 
+    fn activate(&self) -> Result<()> {
+        self.call("Page.bringToFront", json!({}))?;
+        Ok(())
+    }
+
     fn screenshot_png(&self) -> Result<Vec<u8>> {
         let res = self.call("Page.captureScreenshot", json!({ "format": "png" }))?;
         let data =
@@ -183,6 +240,67 @@ impl Backend for CdpBackend<'_> {
         up["type"] = json!("keyUp");
         self.call("Input.dispatchKeyEvent", up)?;
         Ok(())
+    }
+
+    fn choose_files(
+        &self,
+        paths: &[PathBuf],
+        timeout: Duration,
+        open: &mut dyn FnMut() -> Result<()>,
+    ) -> Result<()> {
+        let files = paths
+            .iter()
+            .map(|path| {
+                path.to_str()
+                    .filter(|_| {
+                        path.is_absolute()
+                            && !path.components().any(|part| part == Component::ParentDir)
+                    })
+                    .ok_or_else(|| {
+                        io::Error::new(
+                            io::ErrorKind::InvalidInput,
+                            "Use an absolute UTF-8 path without parent components",
+                        )
+                    })
+            })
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let events = self
+            .engine
+            .subscribe_session("Page.fileChooserOpened", &self.session);
+        self.call(
+            "Page.setInterceptFileChooserDialog",
+            json!({ "enabled": true }),
+        )?;
+
+        let selected = (|| {
+            open()?;
+            let chooser = events.receiver.recv_timeout(timeout).map_err(|_| {
+                if let Some(reason) = self.engine.closed_reason() {
+                    return BrowserError::ConnectionLost { reason };
+                }
+                BrowserError::Timeout {
+                    op: "open file chooser".into(),
+                    after_ms: timeout.as_millis().try_into().unwrap_or(u64::MAX),
+                }
+            })?;
+            let node = chooser
+                .get("backendNodeId")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| BrowserError::Protocol {
+                    code: 0,
+                    message: "The chooser did not open from a file input".into(),
+                })?;
+            self.call(
+                "DOM.setFileInputFiles",
+                json!({ "backendNodeId": node, "files": files }),
+            )?;
+            Ok(())
+        })();
+        let reset = self.call(
+            "Page.setInterceptFileChooserDialog",
+            json!({ "enabled": false }),
+        );
+        selected.and(reset.map(|_| ()))
     }
 }
 

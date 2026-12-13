@@ -33,7 +33,7 @@ The temporary Worker and its run-owned container app had to be deleted after the
 Provider readback confirms both deletions. The public probe returns status 404 and error 1042.
 The later Task 05 cleanup removes all four remaining container applications. Provider readback confirms an empty inventory.
 [Cleanup receipt](../../tasks/05-cloudflare/task.md#cleanup-receipt)
-See [the sandbox demo guide](../../../../examples/cf-sandbox-demo/README.md).
+See [the sandbox demo guide](../../../../backends/foundation_sandbox/examples/cf-sandbox-demo/README.md).
 
 ## Master issue review
 

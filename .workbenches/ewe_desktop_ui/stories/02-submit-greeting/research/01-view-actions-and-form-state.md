@@ -15,7 +15,7 @@ Recovered from the owner discussion.
 Where should the form keep its text and submission behavior when the user interacts with it?
 
 The counter keeps its count and update method on the view. Both the pointer click and the named keyboard action call `add_one`.
-The method changes the count and requests a redraw. A menu can also request an operation while the receiving view owns the update. [Counter source, lines 11–21 and 60–97](../../../../../examples/gpui/src/main.rs)
+The method changes the count and requests a redraw. A menu can also request an operation while the receiving view owns the update. [Counter source, lines 11–21 and 60–97](../../../../../backends/foundation_ui/examples/gpui/src/main.rs)
 
 The owner said a receiver should declare a stable identifier and the sender should name it.
 For example, a menu can send `Increment` to `left-counter` while `right-counter` has focus.

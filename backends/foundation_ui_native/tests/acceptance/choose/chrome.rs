@@ -11,7 +11,7 @@ use foundation_browser::{
 use foundation_context::Ctx;
 use foundation_core::valtron::valtron_test;
 use foundation_ui_http::{Html, MediaHtmlRoute, ViewError};
-use foundation_ui_native::test_infrastructure::{
+use foundation_ui_native::infrastructure::testing::{
     ServerStub, SimpleMethod, SimpleResponse, Status, APP_ASSET_PREFIX,
 };
 use foundation_ui_runtime::view::render_index;

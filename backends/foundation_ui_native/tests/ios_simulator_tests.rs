@@ -75,7 +75,7 @@ async fn observation_failure_stops_the_simulator_process() {
 #[foundation_core::valtron::valtron_test]
 async fn simulator_mailbox_reports_invalid_observations_and_returns_typed_values() {
     use foundation_netio::{default_http_client, PreparedRequestBuilder};
-    use foundation_ui_native::test_infrastructure::ios::Mailbox;
+    use foundation_ui_native::infrastructure::testing::ios::Mailbox;
 
     let host = Ctx::host();
     foundation_core::env::install(&host, foundation_core::env::system).unwrap();
@@ -115,7 +115,7 @@ async fn simulator_mailbox_reports_invalid_observations_and_returns_typed_values
 async fn simulator_finish_exports_only_requested_captures_after_success() {
     use std::{path::Path, sync::Mutex};
 
-    use foundation_ui_native::test_infrastructure::ios::{AttachmentExport, Mailbox};
+    use foundation_ui_native::infrastructure::testing::ios::{AttachmentExport, Mailbox};
 
     struct XcodeProcess {
         commands: Arc<Mutex<Vec<ProcessCommand>>>,

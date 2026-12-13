@@ -46,7 +46,7 @@ struct Home: View {
 }
 ```
 
-The starter uses the server registry for all business actions. Open `examples/mobile_starter/ios/Starter.xcodeproj` for a complete application. Its package reference points to version 0.1.1.
+The starter uses the server registry for all business actions. Open `backends/foundation_ui_native/examples/mobile_starter/ios/Starter.xcodeproj` for a complete application. Its package reference points to version 0.1.1.
 
 The server accepts the native hello at `POST /action` and returns its capabilities. The initial route returns one EWF1 frame. A tap sends the registered action name, control identifier, input value and attached state. The server returns its render instructions. Each HTTP action response starts with a four-byte little-endian frame length.
 
@@ -206,9 +206,9 @@ From the repository root, run `native-task task run native:todo:prepare-ios`.
 The script builds a device and simulator package with the reusable renderer and the todo bridge.
 The bridge links to the same native core in one archive.
 
-- [Todo Server](../../examples/ui_todo/ios/todo_server/README.md) uses a loopback server.
-- [Todo On Device](../../examples/ui_todo/ios/todo_on_device/README.md) keeps the Rust task store in the app.
-- [Starter](../../examples/mobile_starter/ios/README.md) imports only `EweUI`.
+- [Todo Server](../../backends/foundation_ui_native/examples/ui_todo/ios/todo_server/README.md) uses a loopback server.
+- [Todo On Device](../../backends/foundation_ui_native/examples/ui_todo/ios/todo_on_device/README.md) keeps the Rust task store in the app.
+- [Starter](../../backends/foundation_ui_native/examples/mobile_starter/ios/README.md) imports only `EweUI`.
 
 Build and test the library at the repository root.
 

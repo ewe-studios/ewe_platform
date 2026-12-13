@@ -31,7 +31,7 @@ class BehaviourChecks(unittest.TestCase):
 
     def test_ios_cli_rejects_a_native_dialog_with_an_unbound_behaviour(self):
         root = Path(__file__).resolve().parents[3]
-        source = root / "backends/foundation_ui_components/behaviours.toml"
+        source = root / "backends/foundation_ui/behaviours.toml"
         matrix, count = re.subn(
             r"(?ms)^\[components\.dialog\]\n.*?^native = false$",
             '[components.dialog]\nbehaviours = ["dialog", "focus_trap", "transition"]\nnative = true',

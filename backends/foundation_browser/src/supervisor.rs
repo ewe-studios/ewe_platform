@@ -1,22 +1,20 @@
 //! # Browser process supervision (spec-43 phase-1 §4)
 //!
-//! WHY: A test owns a real browser process. Launch must be hermetic (a throwaway
-//! profile), the CDP endpoint must be discovered reliably, and teardown must kill
-//! the process + remove the profile **no matter how the test ends** — so this is
-//! an RAII guard whose `Drop` reaps everything (never panicking).
+//! A test owns a browser process and a private profile. The default profile lasts one launch.
+//! A test fixture can retain a profile across a restart.
 //!
-//! WHAT: [`BrowserProcess`] — spawn, discover `ws_url`, kill on drop.
-//!
-//! HOW: Launch Chromium with `--remote-debugging-port=0` + a temp `--user-data-dir`;
-//! Chromium writes `DevToolsActivePort` (`<port>\n<ws-path>`) into that dir when
-//! ready. Poll for it (deadline), build `ws://127.0.0.1:<port><path>`. On `Drop`:
-//! `kill` + `wait` (reap the child), then remove the temp profile.
+//! Chromium selects a remote debugging port when it starts. The process guard reads the endpoint from
+//! `DevToolsActivePort`. The guard reaps the browser when it drops. The last profile handle removes
+//! the test directory.
 
-use std::io::Read;
+use std::io::{self, Read};
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{
+    atomic::{AtomicBool, AtomicU64, Ordering},
+    Arc,
+};
 use std::time::Duration;
 
 use foundation_compact::time::unix_millis;
@@ -26,10 +24,73 @@ use crate::cdp::launch::{resolve_browser, Browser, LaunchConfig};
 use crate::error::{BrowserError, Result};
 use crate::pause::{pause, WaitConfig};
 
-/// A launched browser process + its discovered CDP/BiDi endpoint.
+/// A fresh, reusable profile for one test fixture.
+#[derive(Clone, Debug)]
+pub struct TestBrowserProfile(Arc<ProfileDirectory>);
+
+#[derive(Debug)]
+struct ProfileDirectory {
+    path: PathBuf,
+    in_use: AtomicBool,
+}
+
+impl TestBrowserProfile {
+    /// Create a fresh profile under the fixture directory.
+    ///
+    /// The last handle removes the profile after the browser exits.
+    ///
+    /// # Errors
+    /// The fixture directory does not permit creating a profile.
+    pub fn create(parent: impl AsRef<Path>, ctx: &Ctx) -> Result<Self> {
+        let path = parent.as_ref().join(profile_name(ctx));
+        std::fs::create_dir(&path)?;
+        Ok(Self(Arc::new(ProfileDirectory {
+            path,
+            in_use: AtomicBool::new(false),
+        })))
+    }
+
+    /// Return the directory that this fixture owns.
+    #[must_use]
+    pub fn path(&self) -> &Path {
+        &self.0.path
+    }
+
+    fn acquire(&self) -> Result<ProfileLease> {
+        if self.0.in_use.swap(true, Ordering::AcqRel) {
+            return Err(BrowserError::Launch("The test profile is in use".into()));
+        }
+        Ok(ProfileLease(self.clone()))
+    }
+}
+
+impl Drop for ProfileDirectory {
+    fn drop(&mut self) {
+        if let Err(error) = std::fs::remove_dir_all(&self.path) {
+            tracing::warn!(%error, path = %self.path.display(), "Could not remove the browser test profile");
+        }
+    }
+}
+
+struct ProfileLease(TestBrowserProfile);
+
+impl ProfileLease {
+    fn path(&self) -> &Path {
+        self.0.path()
+    }
+}
+
+impl Drop for ProfileLease {
+    fn drop(&mut self) {
+        let TestBrowserProfile(profile) = &self.0;
+        profile.in_use.store(false, Ordering::Release);
+    }
+}
+
+/// A launched browser process and its protocol endpoint.
 pub struct BrowserProcess {
     child: Child,
-    profile_dir: PathBuf,
+    _profile: ProfileLease,
     ws_url: String,
 }
 
@@ -42,11 +103,13 @@ impl BrowserProcess {
     /// [`BrowserError::Launch`] on spawn/discovery failure.
     pub fn launch(config: &LaunchConfig, ctx: &Ctx) -> Result<Self> {
         let binary = resolve_browser(config)?;
-        let profile_dir = unique_profile_dir(ctx);
-        std::fs::create_dir_all(&profile_dir)?;
+        let profile = match &config.test_profile {
+            Some(profile) => profile.acquire()?,
+            None => TestBrowserProfile::create(std::env::temp_dir(), ctx)?.acquire()?,
+        };
         match config.browser {
-            Browser::Chromium => Self::launch_chromium(&binary, config, profile_dir, ctx),
-            Browser::Firefox => Self::launch_firefox(&binary, config, profile_dir, ctx),
+            Browser::Chromium => Self::launch_chromium(&binary, config, profile, ctx),
+            Browser::Firefox => Self::launch_firefox(&binary, config, profile, ctx),
         }
     }
 
@@ -55,9 +118,15 @@ impl BrowserProcess {
     fn launch_chromium(
         binary: &Path,
         config: &LaunchConfig,
-        profile_dir: PathBuf,
+        profile: ProfileLease,
         ctx: &Ctx,
     ) -> Result<Self> {
+        let profile_dir = profile.path();
+        match std::fs::remove_file(profile_dir.join("DevToolsActivePort")) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.into()),
+        }
         let mut args = config.base_args();
         args.push(format!("--user-data-dir={}", profile_dir.display()));
         args.push("--remote-debugging-port=0".to_string());
@@ -66,14 +135,14 @@ impl BrowserProcess {
         tracing::debug!(?binary, ?args, "launching chromium");
         let child = spawn(binary, &args, None)?;
 
-        let ws_url = match discover_ws_url(&profile_dir, Duration::from_secs(20), &config.wait, ctx)
+        let ws_url = match discover_ws_url(profile_dir, Duration::from_secs(20), &config.wait, ctx)
         {
             Ok(url) => url,
-            Err(e) => return Err(reap(child, &profile_dir, e)),
+            Err(e) => return Err(reap(child, e)),
         };
         Ok(Self {
             child,
-            profile_dir,
+            _profile: profile,
             ws_url,
         })
     }
@@ -85,13 +154,11 @@ impl BrowserProcess {
     fn launch_firefox(
         binary: &Path,
         config: &LaunchConfig,
-        profile_dir: PathBuf,
+        profile: ProfileLease,
         ctx: &Ctx,
     ) -> Result<Self> {
-        let port = match free_port() {
-            Ok(p) => p,
-            Err(e) => return Err(reap_dir(&profile_dir, e)),
-        };
+        let profile_dir = profile.path();
+        let port = free_port()?;
         let mut args = vec!["-no-remote".to_string(), "-profile".to_string()];
         args.push(profile_dir.display().to_string());
         if config.headless {
@@ -104,23 +171,50 @@ impl BrowserProcess {
         tracing::debug!(?binary, ?args, "launching firefox");
         // Firefox requires its home to belong to the launch user. Use the
         // private profile on Linux, including in a hosted container.
-        let home = cfg!(target_os = "linux").then_some(profile_dir.as_path());
+        let home = cfg!(target_os = "linux").then_some(profile_dir);
         let child = spawn(binary, &args, home)?;
         // The Remote Agent takes a beat to bind the port. Wait until it accepts a
         // TCP connection BEFORE handing back the URL — the engine's connect is
         // lazy and would otherwise fail permanently against a not-yet-listening
         // port (Chromium avoids this: it writes DevToolsActivePort only once ready).
         if let Err(e) = wait_for_port(port, Duration::from_secs(20), &config.wait, ctx) {
-            return Err(reap(child, &profile_dir, e));
+            return Err(reap(child, e));
         }
         // Firefox's BiDi-direct endpoint is `/session` (the root path returns 200
         // and is not a BiDi socket). `session.new` opens a session over it.
         let ws_url = format!("ws://127.0.0.1:{port}/session");
         Ok(Self {
             child,
-            profile_dir,
+            _profile: profile,
             ws_url,
         })
+    }
+
+    pub(crate) fn wait_for_exit(
+        &mut self,
+        timeout: Duration,
+        wait: &WaitConfig,
+        ctx: &Ctx,
+    ) -> Result<()> {
+        let start = ctx.clock().now();
+        loop {
+            if let Some(status) = self.child.try_wait()? {
+                return if status.success() {
+                    Ok(())
+                } else {
+                    Err(BrowserError::Launch(format!(
+                        "Browser exited with {status}"
+                    )))
+                };
+            }
+            if ctx.clock().now().saturating_duration_since(start) >= timeout {
+                return Err(BrowserError::Timeout {
+                    op: "close browser".into(),
+                    after_ms: u64::try_from(timeout.as_millis()).unwrap_or(u64::MAX),
+                });
+            }
+            pause(ctx, wait.poll_interval, wait);
+        }
     }
 
     /// The browser-level CDP WebSocket URL to connect the engine to.
@@ -132,12 +226,14 @@ impl BrowserProcess {
 
 impl Drop for BrowserProcess {
     fn drop(&mut self) {
-        if let Err(e) = self.child.kill() {
-            tracing::warn!("failed to kill browser process: {e}");
+        if matches!(self.child.try_wait(), Ok(Some(_))) {
+            return;
         }
-        let _ = self.child.wait();
-        if let Err(e) = std::fs::remove_dir_all(&self.profile_dir) {
-            tracing::warn!("failed to remove browser profile dir: {e}");
+        if let Err(error) = self.child.kill() {
+            tracing::warn!(%error, "Could not stop the browser process");
+        }
+        if let Err(error) = self.child.wait() {
+            tracing::warn!(%error, "Could not reap the browser process");
         }
     }
 }
@@ -156,17 +252,15 @@ fn spawn(binary: &Path, args: &[String], home: Option<&Path>) -> Result<Child> {
         .map_err(|e| BrowserError::Launch(format!("spawn {}: {e}", binary.display())))
 }
 
-/// Kill+reap a child and remove its profile, returning the original error.
-fn reap(mut child: Child, profile_dir: &std::path::Path, err: BrowserError) -> BrowserError {
-    let _ = child.kill();
-    let _ = child.wait();
-    reap_dir(profile_dir, err)
-}
-
-/// Remove a profile dir, returning the original error.
-fn reap_dir(profile_dir: &std::path::Path, err: BrowserError) -> BrowserError {
-    let _ = std::fs::remove_dir_all(profile_dir);
-    err
+/// Stop the process after a failed launch and return the original error.
+fn reap(mut child: Child, error: BrowserError) -> BrowserError {
+    if let Err(stop_error) = child.kill() {
+        tracing::debug!(%stop_error, "Browser process stopped before reaping");
+    }
+    if let Err(wait_error) = child.wait() {
+        tracing::warn!(%wait_error, "Could not reap the browser process");
+    }
+    error
 }
 
 /// Poll until `127.0.0.1:port` accepts a TCP connection (the browser's remote
@@ -217,12 +311,13 @@ static PROFILE_COUNTER: AtomicU64 = AtomicU64::new(0);
 #[doc(hidden)]
 #[must_use]
 pub fn unique_profile_dir(ctx: &Ctx) -> PathBuf {
+    std::env::temp_dir().join(profile_name(ctx))
+}
+
+fn profile_name(ctx: &Ctx) -> String {
     let millis = unix_millis(ctx.clock().wall_now());
     let sequence = PROFILE_COUNTER.fetch_add(1, Ordering::Relaxed);
-    std::env::temp_dir().join(format!(
-        "primal-browser-{}-{millis}-{sequence}",
-        std::process::id()
-    ))
+    format!("primal-browser-{}-{millis}-{sequence}", std::process::id())
 }
 
 /// Poll the `DevToolsActivePort` file Chromium writes into the profile dir;

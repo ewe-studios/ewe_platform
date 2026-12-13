@@ -103,7 +103,7 @@ On macOS, the verified signature carries the hypervisor entitlement.
 To build the Linux host command from a clean checkout, install Rust through
 rustup. The repository selects its toolchain. Install the Protocol Buffers
 compiler at the pin in [mise.lock](../mise.lock) and add it to PATH. The
-[demo build](../examples/firecracker-sandbox-demo/README.md#build-the-host-and-guest-programs)
+[demo build](../backends/foundation_sandbox/examples/firecracker-sandbox-demo/README.md#build-the-host-and-guest-programs)
 shows the checked compiler download for x86-64 Linux. With the repository's
 mise setup, `mise exec protoc --` selects it for the command.
 
@@ -765,7 +765,7 @@ Enable `deployment-registry-do-sql` for that adapter.
 
 ## Deploy two generic Cloudflare workloads
 
-Use the [two-workload example](../examples/cf-sandbox-project/README.md) with matching preview commands.
+Use the [two-workload example](../backends/foundation_sandbox/examples/cf-sandbox-project/README.md) with matching preview commands.
 It uses a Sandboxfile per workload and builds one ext4 disk per program.
 The example verifies each disk checksum and extracts the executable into a Docker build context.
 The project task deploys two named container images through the Rust provider.
@@ -879,9 +879,9 @@ The v0.0.8 package creates the ext4 base. Its guest rejects that ADD request.
 [Released ADD limitation](https://github.com/ewe-studios/ewe_platform/issues/1666)
 
 
-Use the [complete x86-64 walkthrough](../examples/firecracker-sandbox-demo/README.md)
+Use the [complete x86-64 walkthrough](../backends/foundation_sandbox/examples/firecracker-sandbox-demo/README.md)
 for the Linux build, the two guest services, and cleanup. It builds a kernel
-from checked source with the [pinned Firecracker configuration](../examples/firecracker-sandbox-demo/kernel/README.md).
+from checked source with the [pinned Firecracker configuration](../backends/foundation_sandbox/examples/firecracker-sandbox-demo/kernel/README.md).
 It prepares an empty Ubuntu root tree with Python and public certificates.
 `agent_sandbox image create --from-dir` converts that tree to an ext4 image
 without a Sandboxfile. The build records kernel provenance and a checksum

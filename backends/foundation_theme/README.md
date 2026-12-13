@@ -24,7 +24,7 @@ pub fn todo_theme() -> GeneratedTheme {
 ```
 
 The first color is the light value. The second is the dark value. Todo's build script stages `theme.css` with `todo_theme().to_css()`. The mobile bridge calls `todo_theme().native_manifest()` under the theme's `native-manifest` feature. The same spacing and color values reach both outputs.
-[Todo theme](../../examples/ui_todo/src/theme.rs) · [Browser stylesheet staging](../../examples/ui_todo/build.rs) · [Native manifest](../../examples/ui_todo/src/mobile.rs)
+[Todo theme](../foundation_ui_native/examples/ui_todo/src/theme.rs) · [Browser stylesheet staging](../foundation_ui_native/examples/ui_todo/build.rs) · [Native manifest](../foundation_ui_native/examples/ui_todo/src/mobile.rs)
 
 [Manual](doc/index.md)
 

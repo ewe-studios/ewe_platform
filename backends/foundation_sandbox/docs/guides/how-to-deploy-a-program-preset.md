@@ -39,7 +39,7 @@ ewe_sandbox install --driver docker --release-catalog ./dist/sandbox-release-cat
 
 ## Deploy the service
 
-Use the example's [server.py](../../../../examples/firecracker-sandbox-demo/server.py) in the project directory.
+Use the example's [server.py](../../examples/firecracker-sandbox-demo/server.py) in the project directory.
 The program serves its configured name at `/identity`.
 Start a local Docker control plane in one terminal.
 

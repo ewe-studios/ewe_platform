@@ -1,0 +1,16 @@
+[workspace]
+resolver = "3"
+members = ["../embeddings", "../mtmd", "../reranker", "../simple"]
+
+[workspace.dependencies]
+anyhow = "1.0"
+clap = { version = "4.6", features = ["derive", "string"] }
+encoding_rs = "0.8.35"
+tracing-subscriber = { version = "0.3", features = ["json"] }
+
+[workspace.lints.rust]
+missing_docs = { level = "allow" }
+missing_debug_implementations = { level = "allow" }
+
+[workspace.lints.clippy]
+pedantic = { level = "warn" }

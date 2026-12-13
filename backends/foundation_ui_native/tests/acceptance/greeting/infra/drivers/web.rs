@@ -5,7 +5,7 @@ use std::{path::Path, time::Duration};
 use foundation_browser::web::{self, Runtime};
 use foundation_browser::{BrowserDriver, Page};
 use foundation_context::Ctx;
-use foundation_ui_native::test_infrastructure::ServerStub;
+use foundation_ui_native::infrastructure::testing::ServerStub;
 
 use crate::{
     app,

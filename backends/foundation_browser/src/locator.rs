@@ -98,6 +98,26 @@ impl<'p> Locator<'p> {
             .ok_or_else(|| BrowserError::SelectorNotFound(self.selector.clone()))
     }
 
+    /// Scroll the element into view immediately using the nearest edge on each axis.
+    ///
+    /// This operation preserves keyboard focus.
+    ///
+    /// # Errors
+    /// Returns [`BrowserError::SelectorNotFound`] for a missing element or an evaluate error.
+    pub fn scroll_into_view(&self) -> Result<()> {
+        let found = self.page.eval(&format!(
+            "(() => {{ const el=document.querySelector({sel}); if(!el) return false; \
+             el.scrollIntoView({{block:'nearest', inline:'nearest', behavior:'instant'}}); \
+             return true; }})()",
+            sel = self.sel()
+        ))?;
+        if found.as_bool() == Some(true) {
+            Ok(())
+        } else {
+            Err(BrowserError::SelectorNotFound(self.selector.clone()))
+        }
+    }
+
     /// The element's `textContent`.
     ///
     /// # Errors
@@ -168,6 +188,22 @@ impl<'p> Locator<'p> {
     pub fn click(&self) -> Result<()> {
         let (x, y) = self.bounding_box()?.center();
         self.page.backend().click_at(x, y)
+    }
+
+    /// Click at an offset in CSS pixels from the top left of the element.
+    ///
+    /// # Errors
+    /// The element is absent, the offset is outside its bounds, or input fails.
+    pub fn click_at_offset(&self, x: f64, y: f64) -> Result<()> {
+        let rect = self.bounding_box()?;
+        if !((0.0..rect.width).contains(&x) && (0.0..rect.height).contains(&y)) {
+            return Err(BrowserError::Assertion {
+                selector: self.selector.clone(),
+                expected: "a click offset inside the element".into(),
+                actual: format!("({x}, {y}) in {} by {} pixels", rect.width, rect.height),
+            });
+        }
+        self.page.backend().click_at(rect.x + x, rect.y + y)
     }
 
     /// Move the pointer to the element's centre (trusted).

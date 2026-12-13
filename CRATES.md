@@ -58,7 +58,8 @@ Generated clients and verification fixtures have their own groups below.
 - [`foundation_resources`](backends/foundation_resources/Cargo.toml) — Stage application assets and read them through the host context.
 - [`foundation_runtimes`](backends/foundation_runtimes/Cargo.toml) — Embed runtime assets for use by other packages.
 - [`foundation_theme`](backends/foundation_theme/Cargo.toml) — Generate browser styles and native theme data from design tokens.
-- [`foundation_ui_components`](backends/foundation_ui_components/Cargo.toml) — Composable controls with behavior and accessibility metadata.
+- [`foundation_ui`](backends/foundation_ui/Cargo.toml) — Shared component rules and browser controls.
+- [`foundation_ui_components`](backends/foundation_ui_components/Cargo.toml) — Compatibility exports for existing browser component imports.
 - [`foundation_ui_connectrpc`](backends/foundation_ui_connectrpc/Cargo.toml) — Transport user interface frames through a generated Connect service.
 - [`foundation_ui_gpu`](backends/foundation_ui_gpu/Cargo.toml) — Run local graphics work on a host-owned execution queue.
 - [`foundation_ui_http`](backends/foundation_ui_http/Cargo.toml) — Serve views, actions, and updates over HTTP.

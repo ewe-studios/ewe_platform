@@ -28,6 +28,11 @@ pub use d1_kvstore::D1Store;
 #[cfg(feature = "r2")]
 pub use r2_blobstore::R2Store;
 
+#[cfg(all(feature = "rusqlite", not(target_family = "wasm")))]
+mod rusqlite_store;
+#[cfg(all(feature = "rusqlite", not(target_family = "wasm")))]
+pub use rusqlite_store::RusqliteStore;
+
 pub mod json_file;
 #[cfg(feature = "libsql-local")]
 pub mod rows_stream;

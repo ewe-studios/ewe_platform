@@ -54,7 +54,7 @@ pub(super) async fn run(ctx: TaskContext, args: Options) -> TaskResult {
                 ".kotlin",
                 "--exclude",
                 "local.properties",
-                "examples/mobile_starter/android/",
+                "backends/foundation_ui_native/examples/mobile_starter/android/",
             ])
             .arg(&starter),
     )

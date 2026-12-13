@@ -43,6 +43,7 @@ pub struct DesktopNode {
     name: Option<String>,
     label: Option<String>,
     text: Option<String>,
+    image_source: Option<String>,
     kind: NodeKind,
     axis: Axis,
     alignment: Option<Alignment>,
@@ -437,6 +438,7 @@ fn register_node(
                 name: None,
                 label: None,
                 text: None,
+                image_source: None,
                 kind,
                 axis: Axis::Vertical,
                 alignment: None,
@@ -472,6 +474,7 @@ fn apply(
                 node.kind,
                 NodeKind::STACK
                     | NodeKind::TEXT
+                    | NodeKind::IMAGE
                     | NodeKind::BUTTON
                     | NodeKind::TOGGLE
                     | NodeKind::TEXT_INPUT
@@ -503,6 +506,9 @@ fn apply(
                     node.name = Some(name);
                 }
                 (PropId::A11Y_LABEL, PropValueT::Text(value)) => node.label = value.v,
+                (PropId::SOURCE, PropValueT::Text(value)) if node.kind == NodeKind::IMAGE => {
+                    node.image_source = value.v;
+                }
                 (PropId::AXIS, PropValueT::Axis(value))
                     if matches!(value.v, Axis::Vertical | Axis::Horizontal) =>
                 {
@@ -593,7 +599,7 @@ fn apply(
         }
         _ => {
             return Err(DesktopError::Unsupported {
-                operation: "Expected text, stack or button construction",
+                operation: "Unsupported desktop node construction",
             });
         }
     }
@@ -675,6 +681,12 @@ impl DesktopNode {
     #[must_use]
     pub fn text(&self) -> Option<&str> {
         self.text.as_deref()
+    }
+
+    /// The resource key assigned to an image by its author.
+    #[must_use]
+    pub fn image_source(&self) -> Option<&str> {
+        self.image_source.as_deref()
     }
 
     /// The Foundation node type.

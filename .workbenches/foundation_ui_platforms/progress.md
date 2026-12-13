@@ -76,7 +76,49 @@ The browser suites still pass 206 tests with one legacy fixture skip. See [issue
 
 ## Component ownership
 
-The owner agrees that `foundation_ui` owns shared components and platform adapters. The design keeps browser, server and native delivery. The owner confirms that `foundation_ui_native` stays separate and retains its current responsibilities. The rename and migration remain pending. See the [decision](WORKBENCH.md#component-ownership).
+The owner agrees that `foundation_ui` owns shared components and platform adapters. The design keeps browser, server and native delivery. The owner confirms that `foundation_ui_native` stays separate and retains its current responsibilities. See the [decision](WORKBENCH.md#component-ownership).
+
+The shared branch `feature/ui-gallery-foundations` starts from `00b57f359`. It carries the foundation and Gallery tracks in [pull request 2178](https://github.com/ewe-studios/ewe_platform/pull/2178).
+`shared/ui_base` now supplies checkbox state, toggle selection and range calculations. The browser components use these rules.
+The checkbox action test checks the named input and its form name and value. It drives a change through the existing callback.
+The [portable component check](checks/portable-components/check.md) passes 60 Rust cases on macOS. Two existing documentation examples stay ignored.
+The browser suites pass 206 cases with one legacy fixture skip. Formatting, strict component linting and the WebAssembly compile check pass.
+The source map passes for 28 scenarios and 47 documents using the pinned Kit revision.
+
+### Web package migration
+
+`foundation_ui` now owns `shared/ui_base` and the optional `web` module. The default dependency tree contains only `foundation_ui`.
+The compatibility package keeps the previous component imports. The new crate supplies the browser implementation, tests and behavior matrix.
+On macOS, all four portable cases pass without browser dependencies. The web run passes 60 Rust cases and the compatibility example passes.
+Formatting and strict Clippy pass for both configurations. Two existing web documentation examples stay ignored.
+The native web build and all three WebAssembly configurations compile. The default native host also compiles.
+The placement check passes for the component library, compatibility package and authentication package.
+The browser suites pass 206 cases with one legacy fixture skip. Both mobile behavior matrix checks and two Python cases pass.
+All 42 nested lockfiles resolve with locked Cargo metadata. Only the workspace lockfile changes. Both changed workflows pass the workflow lint check.
+The authentication package drops its unused component dependency. See [issue 456](https://github.com/ewe-studios/ewe_platform/issues/456).
+The authentication package compiles with all features. The compiler reports its unused browser runtime dependency. See [issue 2182](https://github.com/ewe-studios/ewe_platform/issues/2182).
+The platform inspection and native adapter moves remain open.
+
+### Verify the component migration
+
+The browser guides and the authentication package documentation now point new consumers to `foundation_ui::web`.
+The compatibility package still exports the previous imports. No application or manifest needs to change for these guide updates.
+
+On macOS, formatting and both strict lint checks pass. Four shared tests and 60 web tests pass.
+The compatibility documentation example passes. Two existing web examples stay ignored.
+The browser WebAssembly checks, no-default native compile, and both mobile behavior checks pass.
+The browser, Apple mobile, and Android component dependency trees omit desktop inspection.
+The no-default native and Apple mobile fixture dependency trees also omit it. The saved desktop capture test passes.
+
+Three application tests pass. They verify generated host combinations, server startup errors, and the existing browser build hook.
+The existing Todo browser application compiles for WebAssembly.
+The generated browser crates for the on-device and server hosts pass `cargo check` with checkout dependencies.
+Both crates also build WebAssembly with the locally staged `foundation_resources` 0.2.1 archive. The other Foundation dependencies use checkout sources.
+The public Cargo registry lacks 0.2.1. The release gap remains open in [issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440).
+The registry fixture and native package checks remain open. This worktree has no fixture configuration or staged native candidate.
+
+The source map passes against an export of pinned Kit revision `e4017e99`. The external checkout uses a different revision.
+Evidence is in `.artefacts/foundation-ui-platforms/portable-resume/`.
 
 ## Platform inspection plan
 
@@ -84,6 +126,52 @@ The [runtime catalog](runtime-catalog.md) assigns inspection to four platform mo
 Hello and Greeting retain their application checks. The implementation and live host checks remain open.
 
 All nine feature plans now identify their runtime checks. The catalog covers mobile libraries, device tools and generated applications.
+
+The `gpui-inspection` feature now exposes desktop window inspection from `foundation_ui`. Both native test features use that module.
+The observer scripts keep their original bytes. The move also fixes two Clippy diagnostics from the old package. See [issue 2184](https://github.com/ewe-studios/ewe_platform/issues/2184).
+
+All eight build and fixture commands in the [desktop inspection check](checks/gpui-inspection/check.md) exit successfully on macOS 27.2.1, arm64.
+The saved capture case checks the first pixel, last pixel and one invalid position. The native test executable links.
+The default package has no normal dependencies. The browser, iOS and Android trees omit desktop inspection.
+
+All 16 commands in the [portable check](checks/portable-components/check.md) exit successfully.
+Rust checks pass four shared cases, 60 web cases and one compatibility case. JavaScript passes 206 cases with one documented fixture skip.
+The authentication package emits its existing unused dependency warning. See [issue 2182](https://github.com/ewe-studios/ewe_platform/issues/2182).
+The command output is under `.artefacts/foundation-ui-platforms/gpui-inspection-integration/` in the assigned worktree.
+
+Use Gallery alone for live acceptance in both local and server modes. Its desktop registration remains open.
+Dark Tower accepts the configured Secure Shell (SSH) connection. Sway, Xvfb, xprop, grim, xdotool and wtype are installed.
+
+## Move the native test infrastructure
+
+Use `foundation_ui_native::infrastructure::testing` for shared native test fixtures.
+The `test-infrastructure` feature still enables these fixtures. The previous public import path aliases the same module.
+The native test imports and [test guide](../../backends/foundation_ui_native/docs/usage/testing.md) use the new path.
+The move also resolves eight lint findings in the relocated fixtures.
+
+Formatting, strict lint for the test fixture feature, and the default native build pass on macOS.
+The native acceptance targets compile. Three loopback server fixture tests pass. The Gallery acceptance target compiles with the new fixture imports.
+The broader lint check reports 15 findings in existing native task code. See [issue 2202](https://github.com/ewe-studios/ewe_platform/issues/2202).
+The all-target inspection build reports a feature-gated dependency warning. See [issue 2201](https://github.com/ewe-studios/ewe_platform/issues/2201).
+Use the output under `.artefacts/foundation-ui-platforms/native-infrastructure-testing/` to review the checks.
+
+## Browser Turso storage
+
+The optional `browser-turso` feature provides `BrowserTursoStore` for a browser origin.
+The adapter uses the pinned Turso 0.8.4 browser bundle. The native Turso package keeps its current version.
+Rust passes signed integers and binary values directly to Turso. The row stream releases its statement when it ends or drops.
+
+The browser guest build and focused strict lint pass.
+The [browser Turso check](checks/browser-turso/check.md) passes on macOS and Linux with separate fixture profiles.
+Headless Google Chrome on macOS passes in 2.81 seconds. Google Chrome on the isolated Kiri display passes in 43.67 seconds.
+The check covers the earlier Gallery database, typed rows, stream errors, rollback and a browser restart.
+The logs are in `.artefacts/foundation-ui-platforms/browser-turso/`.
+The broader WebAssembly lint reports existing findings in `foundation_core`. See [issue 741](https://github.com/ewe-studios/ewe_platform/issues/741).
+
+The shared adapter coordinates two tabs on one origin. See [issue 2205](https://github.com/ewe-studios/ewe_platform/issues/2205).
+The browser waits for a lock before it opens the private file. It closes the file before it releases the lock.
+Both headless macOS tests pass. The new test verifies timeout, cursor release, rollback, and recovery after the browser process stops.
+Gallery integration has its own acceptance results.
 
 ## Native acceptance checkout
 
@@ -101,6 +189,26 @@ The record separates the 20 passing Gallery browser cases from the 38 remaining 
 The platform checkout now holds the desktop, component and inspection workbenches. The resume record lists the preserved drafts and test evidence.
 
 See the [resume record](../resumables/gpui-ui.progress.md) for the checkout and local evidence paths.
+
+## Shared SQLite handle, 13 December 2026
+
+The owner approves a shared handle for browser tabs. The [storage plan](../ewe_desktop_ui/stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery-rusqlite.md) defines the supported locations.
+Six native checks pass on macOS. Two headless Chrome checks pass with the Rust coordinator.
+The browser tests cover memory isolation, concurrent writes, owner loss and restart.
+The Gallery team checks the same provider in both delivery modes.
+
+The native package passes strict Clippy and the default feature check on macOS.
+A separate mixed-feature test confirms that the SQLite guard rejects the file open and libsql still executes a query.
+The linker reports duplicate symbols in that test. Gallery's native dependency graph contains bundled SQLite and excludes libsql.
+The package inventory includes both new browser crates and enables their WebAssembly build checks.
+See the [browser check](checks/browser-rusqlite/check.md) and the [SQLite usage guide](../../backends/foundation_db/docs/rusqlite.md).
+
+## Native SQLite completion order, 14 December 2026
+
+Six native checks pass on macOS and Linux. Strict Clippy passes on macOS.
+The Linux check runs in the existing x86-64 Kiri container.
+The queue capacity test covers cursor completion, query errors and repeated writes.
+See [issue 2223](https://github.com/ewe-studios/ewe_platform/issues/2223).
 
 ## Worker hosts
 

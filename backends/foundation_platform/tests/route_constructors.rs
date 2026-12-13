@@ -95,7 +95,7 @@ fn mobile_directory_serves_app_index_html() {
 
     // The actual file on disk.
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples/platform_android/src-tauri/public");
+        .join("examples/platform_android/src-tauri/public");
     let location = root.join(&file);
     assert!(location.exists(), "expected file at {location:?}");
 
@@ -124,7 +124,7 @@ fn mobile_directory_serves_app_bundle_js() {
     assert_eq!(file, "app/bundle.js");
 
     let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../examples/platform_android/src-tauri/public");
+        .join("examples/platform_android/src-tauri/public");
     let location = root.join(&file);
     assert!(location.exists(), "expected file at {location:?}");
 

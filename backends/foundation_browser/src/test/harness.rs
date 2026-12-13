@@ -98,6 +98,7 @@ impl TestConfig {
         LaunchConfig {
             browser: self.browser,
             headless: self.headless,
+            test_profile: None,
             extra_args,
             ctx: Some(self.ctx.clone()),
             wait: crate::pause::WaitConfig::default(),

@@ -8,13 +8,13 @@ use std::{
 use foundation_context::Ctx;
 use foundation_core::env as host_env;
 use foundation_tasks::{TaskContext, TaskEnv};
+use foundation_ui_native::infrastructure::testing::ios::{AttachmentExport, Mailbox, TestSession};
+use foundation_ui_native::infrastructure::testing::ServerStub;
 use foundation_ui_native::tasks::{
     device::ios::{self, Simulator},
     fixture::FixtureTarget,
     NativeBuildEnv,
 };
-use foundation_ui_native::test_infrastructure::ios::{AttachmentExport, Mailbox, TestSession};
-use foundation_ui_native::test_infrastructure::ServerStub;
 
 use crate::infra::shared::mobile;
 use crate::{

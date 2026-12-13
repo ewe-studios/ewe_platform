@@ -24,18 +24,24 @@ pub(crate) mod backend;
 pub(crate) mod bidi;
 pub mod browser;
 pub mod cdp;
+pub mod controls;
 pub mod error;
 pub mod geometry;
 pub mod jsonrpc;
 pub mod locator;
+pub mod observation;
 pub mod pause;
 pub mod runtime;
+pub mod storage;
 pub mod supervisor;
 #[cfg(unix)]
 pub mod test;
 pub mod web;
 
-pub use browser::{BrowserDriver, DocumentObservation, ElementObservation, Page};
+pub use browser::{
+    BrowserDriver, BrowserRequest, CollectionElement, CollectionObservation, DocumentObservation,
+    ElementObservation, ImageObservation, Page, RequestRecording,
+};
 pub use cdp::launch::{resolve_browser, Browser, LaunchConfig};
 pub use error::{BrowserError, Result};
 pub use geometry::Rect;
@@ -47,3 +53,5 @@ pub use pause::WaitConfig;
 /// teardown (see the macro docs).
 #[cfg(unix)]
 pub use foundation_macros::wasm_ui_server;
+
+pub use supervisor::TestBrowserProfile;

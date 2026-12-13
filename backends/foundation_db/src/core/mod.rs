@@ -5,6 +5,15 @@ pub mod cleanup;
 pub mod do_sql;
 pub mod errors;
 pub(crate) mod rate_limit;
+#[cfg(any(
+    all(feature = "rusqlite", not(target_family = "wasm")),
+    all(
+        feature = "rusqlite-browser",
+        target_arch = "wasm32",
+        target_os = "unknown"
+    )
+))]
+pub(crate) mod rusqlite;
 pub mod storage_provider;
 
 pub mod backends;

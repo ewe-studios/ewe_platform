@@ -1,0 +1,39 @@
+[package]
+name = "foundation_db_browser_rusqlite_tests"
+version = "0.0.0"
+edition.workspace = true
+rust-version.workspace = true
+publish = false
+autotests = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "tests/guest/mod.rs"
+
+[features]
+live-browser = []
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+foundation_db = { workspace = true, features = ["rusqlite-browser"] }
+foundation_core.workspace = true
+futures-lite.workspace = true
+wasm-bindgen.workspace = true
+wasm-bindgen-futures.workspace = true
+web-sys = { workspace = true, features = ["AddEventListenerOptions", "Blob", "BroadcastChannel",
+    "Document", "Element", "EventTarget", "File", "FileSystemDirectoryHandle", "FileSystemFileHandle",
+    "FileSystemHandle", "FileSystemWritableFileStream", "Location", "MessageEvent", "Navigator",
+    "Node", "StorageManager", "Window", "WritableStream"] }
+
+[target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
+foundation_browser.workspace = true
+foundation_core = { workspace = true, features = ["multi"] }
+foundation_ui_native = { workspace = true, features = ["test-infrastructure"] }
+tempfile.workspace = true
+
+[[test]]
+name = "browser_rusqlite"
+path = "tests/host/mod.rs"
+required-features = ["live-browser"]
+
+[lints]
+workspace = true

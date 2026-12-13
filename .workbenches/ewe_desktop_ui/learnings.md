@@ -533,6 +533,8 @@ The test files keep only the fixture inputs and the scenario steps.
 The remote fixture and the prepared-target cache moved to the shared test infrastructure.
 The desktop fixture now uses the canonical Apple observer sources.
 The canonical sources keep the Hello capture, identity, and error behavior.
+The `ewe_mobile_ios` Cargo package bundles the shared Swift types and macOS window observer.
+Android exposes its platform code through Gradle modules.
 The desktop input steps depend on the observer change in the concurrent inspection branch.
 A separate Cargo home keeps the build lock separate from the shared cache.
 The worktree target keeps the build output with the branch.
@@ -867,8 +869,150 @@ Check each host separately. The Kit mobile guide reports limited chat evidence.
 The current `foundation_gpui` package supplies window inspection. The native desktop host uses upstream GPUI for rendering.
 Platform adapters can share measurements without duplicating browser sessions, test runners or design rules.
 
+## Select Gallery files through Chromium
+
+Chromium reports a file chooser event when the Gallery File menu opens its file input.
+The driver subscribes before the click and supplies the file paths to the reported input.
+Chromium returns an empty selection for paths with parent components.
+Build the fixture directory from the workspace root and reject such paths before opening the chooser.
+The browser check reads the contents of two selected files. [Issue #2179](https://github.com/ewe-studios/ewe_platform/issues/2179).
+
+The thumbnail row can clip entries from a single page.
+Measure the thumbnail against the row edges before scrolling it into view.
+Select it and check the current image and the selected thumbnail together.
+
+The browser frame parity fixture reads the runtime from `foundation_wasm_jsruntime`.
+The WebAssembly (Wasm) fixture remains in `foundation_wasm_ui`.
+The static handler includes the request path when it looks up a file.
+Mount both asset paths from the common parent. [Issue #2180](https://github.com/ewe-studios/ewe_platform/issues/2180).
+
+## Reopen private Gallery state and observe a folder scan
+
+A browser reopen uses the same profile and origin as its earlier visit.
+Use a fresh profile for each scenario. Reuse it only during that scenario's reopen steps.
+Change the Server snapshot validator before reopening to exercise saved selection against the new order.
+The position text confirms an identity moved or a fallback position took effect.
+
+Choose a real directory through Chromium's file input.
+Hold one selected image stream to check that navigation works during the scan.
+Release its stream and check that the new image follows the existing entries.
+Check that the final selection matches the selection made during the scan.
+
 ## Shared platform checkout
 
 The Gallery evidence includes local files that Git ignores. Verify their contents before retiring a checkout.
 
 See the [resume record](../resumables/gpui-ui.progress.md) for the checkout and local evidence paths.
+
+## Foundation reuse review
+
+A Rust test can launch a second server or exercise an independent browser renderer. Passing scenarios alone do not establish framework coverage.
+Trace the application and observation paths separately. Extend the shared library when it lacks a capability.
+See the [required review](checks/05-placement/check.md#foundation-reuse-review).
+
+## Observe the named Gallery update before using its controls
+
+The File button applies a named update that opens its menu.
+Wait for the named menu action to become visible before sending the click that opens the file picker.
+Wait for the import result to render before measuring the updated thumbnails.
+
+An outgoing slide remains in the document until the next update.
+Wait for the destination title before pausing the current pair of animations.
+Measure both slide positions relative to the stage. Resume the animations before checking the final view.
+
+The remote browser uses the standard initial frame loader. The local browser creates the same view through its action registry.
+Both read private images through device-local resources.
+
+## Publish Gallery refresh results after the image range is ready
+
+The repository publishes the new Server references in one transaction.
+An immediate view update could remove the old image before the new image became ready.
+Publish the visible group after the refresh loads its bounded image range.
+Hold one real image response to check the earlier and later visible groups. [Issue #2186](https://github.com/ewe-studios/ewe_platform/issues/2186).
+
+An automatic retry belongs to the same refresh. Keep the original failure message deadline.
+Place the message above the stage so a click reaches its named control.
+The browser checks measure the lifetime and confirm that dismissal preserves the selection. [Issue #2187](https://github.com/ewe-studios/ewe_platform/issues/2187).
+
+The browser file input supplies a file copy. A retained handle lets the host read the current file.
+The change and deletion tests use live file handles in the browser's private file system.
+
+The browser returns an empty source when a saved Local rendering resource is gone.
+Report that result to the Gallery View Service to remove the unavailable item and update the count. [Issue #2190](https://github.com/ewe-studios/ewe_platform/issues/2190).
+
+Use a new output directory when replacing a browser capture runner.
+The first Rust run replaced ten legacy files with identical names. Its later runs use a separate directory.
+
+Start browser startup and scenario cases with the same Valtron test entry.
+Run synchronous browser operations through the blocking boundary.
+The mixed integration run stopped progressing when the startup cases used the plain test entry. [Issue #2191](https://github.com/ewe-studios/ewe_platform/issues/2191).
+
+## Keep browser window tests off the owner's desktop
+
+An isolated Chrome profile separates browser storage. It still opens a window in the active desktop session.
+The Gallery driver sends input through the Chrome DevTools Protocol (CDP). The owner reports cursor interference during the visible run.
+Stop the test process and its own Chrome children when the owner reports interference. Keep the captured results.
+Verify that test input leaves the owner’s pointer and active window unchanged before resuming visible runs.
+
+## Keep browser database files during the Turso change
+
+The standalone Gallery needs isolation policy on the document and both SQLite worker scripts.
+The browser driver can confirm document isolation. An HTTP check also confirms the nested worker response and its unchanged bytes.
+The owner selects Turso for the browser. The browser package also uses shared memory and a worker for private storage.
+The rollout check must open a copy of an earlier database on the same site. Browser storage separates sites by scheme, host, and port.
+Keep the private image files and stored file handles with that browser profile.
+The Turso 0.8.4 package includes a browser module with its worker and WebAssembly bytes.
+The preparation script verifies the package archive and copies that module to the Gallery assets.
+The runtime reads named mount attributes. Rust selects the mode and supplies the Server frame route in the document.
+The browser image writer validates a staging file before it replaces the ready cache file.
+
+## Check Gallery startup with two tabs on one site
+
+A new browser profile can open the Gallery in either mode. Both modes then use the same private database.
+The first tab's Turso worker keeps exclusive access to the database file. The second tab cannot open that file.
+Navigating the first tab away releases the file. Reloading the second tab then restores its controls.
+The shared browser runtime receives startup errors in render frames. It must apply those frames before it reports readiness.
+The shared Turso adapter coordinates access for each operation. It releases the file before the next operation can open it.
+Test both launch orders in one profile. Import an image in each tab and verify both images after reopening. [Issue #2205](https://github.com/ewe-studios/ewe_platform/issues/2205).
+
+The short default headless view places thumbnails below the visible area.
+The test clicks the thumbnail's center, so the selection fails before the page reopens.
+Set the desktop test size. Scroll the thumbnail into view before sending the click. [Issue #2206](https://github.com/ewe-studios/ewe_platform/issues/2206).
+
+The transparent thumbnail button keeps its intrinsic height when the style only sets the inset.
+The source badge and image receive clicks outside the button. Set both dimensions to cover the full thumbnail.
+Select a different image before each location check. Also check that repeated taps on the current image preserve its identity. [Issue #2211](https://github.com/ewe-studios/ewe_platform/issues/2211).
+
+Assign Local image order in the write statement. Two browser tabs can read the same tail before either one writes.
+Return the affected image identities from the statement. The native row count also includes trigger changes. [Issue #2208](https://github.com/ewe-studios/ewe_platform/issues/2208).
+
+The Chrome test driver activates a focused Gallery button with Space. Its Enter event does not activate that button.
+This result describes the test driver's key event. [Issue #2213](https://github.com/ewe-studios/ewe_platform/issues/2213).
+
+The standalone asset routes accept GET and return the complete representation for a conditional request.
+The default snapshot returns an entity tag (ETag). A matching conditional GET returns `304 Not Modified`.
+The routes do not register HEAD. Foundation already has a body-free HEAD path for streamed files.
+Chrome reload uses GET. Track HEAD behavior separately from browser cache validation. [Issue #2215](https://github.com/ewe-studios/ewe_platform/issues/2215) · [Issue #2214](https://github.com/ewe-studios/ewe_platform/issues/2214).
+
+The Foundation server stub can stop a held response after its headers. Use its interrupted response to send part of the body.
+The stub declares the full length, writes the selected prefix, and closes the connection.
+The Gallery regression receives the exact prefix from the real command. The next read reports a missing chunk size. [Issue #2217](https://github.com/ewe-studios/ewe_platform/issues/2217).
+
+## Gallery storage selection, 13 December 2026
+
+The owner requests explicit storage selection. A browser memory store must retain its connection between requests.
+A private browser store must release its file handles before another tab opens it.
+Check native library combinations before enabling the new provider. See [issue 2221](https://github.com/ewe-studios/ewe_platform/issues/2221).
+
+## Gallery storage and pointer checks, 14 December 2026
+
+- The Gallery import limit exceeds the default database batch limit. Set the limit from the Gallery configuration.
+  Keep all references and snapshot metadata in one transaction. See [issue 2222](https://github.com/ewe-studios/ewe_platform/issues/2222).
+- A refresh can remove a cached server file before the next frame.
+  Treat a missing server file as a cache miss. Keep other storage errors visible.
+  See [issue 2224](https://github.com/ewe-studios/ewe_platform/issues/2224).
+- Removing a notification by replacing the whole view moves a scrolled thumbnail from 1100 to 1455 pixels.
+  Remove the named notification alone when the remaining view stays the same.
+  See [issue 2225](https://github.com/ewe-studios/ewe_platform/issues/2225).
+- Both delivery modes retain all 1,001 image identifiers and positions after a browser restart with the upstream server offline.
+  The last image has position 1000 because the first position is zero.

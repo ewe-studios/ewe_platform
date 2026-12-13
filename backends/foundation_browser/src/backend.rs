@@ -15,9 +15,12 @@
 //! `input.performActions`. Both hold a borrowed `&RpcEngine` + their per-page id
 //! (CDP `sessionId` / `BiDi` browsing-context id).
 
+use std::{path::PathBuf, time::Duration};
+
 use serde_json::Value;
 
-use crate::error::Result;
+use crate::browser::RequestRecording;
+use crate::error::{BrowserError, Result};
 
 /// A browser backend: the protocol-specific operations `Page`/`Locator` need.
 ///
@@ -29,6 +32,30 @@ pub(crate) trait Backend {
 
     /// Evaluate a JS expression and return its value as JSON (awaiting promises).
     fn evaluate(&self, expression: &str) -> Result<Value>;
+
+    fn record_requests(&self) -> Result<RequestRecording<'_>> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "record page requests",
+        })
+    }
+
+    fn add_init_script(&self, _script: &str) -> Result<()> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "add page initialization script",
+        })
+    }
+
+    fn set_viewport(&self, _width: u32, _height: u32) -> Result<()> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "set desktop viewport",
+        })
+    }
+
+    /// Select this tab in the browser.
+    fn activate(&self) -> Result<()>;
 
     /// Capture a full-page PNG screenshot (raw bytes).
     fn screenshot_png(&self) -> Result<Vec<u8>>;
@@ -44,4 +71,12 @@ pub(crate) trait Backend {
 
     /// Trusted key press (named keys like `Enter`/`ArrowDown`, or a single char).
     fn press_key(&self, key: &str) -> Result<()>;
+
+    /// Open a file chooser and supply paths to its file input.
+    fn choose_files(
+        &self,
+        paths: &[PathBuf],
+        timeout: Duration,
+        open: &mut dyn FnMut() -> Result<()>,
+    ) -> Result<()>;
 }

@@ -31,8 +31,8 @@ The local Workerd check verifies a bounded diagnostic when the control response 
 The demo deploy task accepts `EWE_DEMO_NAME` for a separate Worker and container application.
 Its temporary configuration also uses the named Worker address for agent calls.
 
-For agent turns, use the [Cloudflare model demo](../../../../examples/cf-sandbox-demo/README.md).
-For separate custom workloads, use the [Cloudflare project example](../../../../examples/cf-sandbox-project/README.md).
+For agent turns, use the [Cloudflare model demo](../../examples/cf-sandbox-demo/README.md).
+For separate custom workloads, use the [Cloudflare project example](../../examples/cf-sandbox-project/README.md).
 See the [Cloudflare acceptance record](README.md#cloudflare) for deployment and local test coverage.
 
 ## Create progress and disconnects

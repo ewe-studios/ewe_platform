@@ -1,19 +1,16 @@
 use ewe_templates_macro::template;
-use minijinja::context;
+use serde_json::{json, Value};
 
 fn main() {
-    let data = context!(code => 200, name => "Alex", country => "Nigeria");
+    let data: Value = json!({
+        "code": 200,
+        "name": "Alex",
+        "country": "Nigeria",
+    });
 
-    let template = template!(jinja, {
+    let template = template!(tiny, {
          [hello, 20],
     });
 
-    print!(
-        "Content: {:?}",
-        template
-            .get_template("hello")
-            .unwrap()
-            .render(data)
-            .unwrap()
-    );
+    print!("Content: {:?}", template.render("hello", &data));
 }

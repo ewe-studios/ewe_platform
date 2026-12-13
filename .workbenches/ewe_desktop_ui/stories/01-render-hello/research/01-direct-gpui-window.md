@@ -15,7 +15,7 @@ Recovered from the owner discussion.
 How much does the standalone Zed user interface framework (GPUI) counter prove for opening the shared Hello view?
 
 The example pins `gpui` and `gpui_platform` to Zed revision `46375fbf64574f01dc08fd2d2998aa7bbb7f0377`.
-It creates a native window with a GPUI view and its own count. [Manifest, lines 8–12](../../../../../examples/gpui/Cargo.toml) · [Counter source, lines 88–123](../../../../../examples/gpui/src/main.rs)
+It creates a native window with a GPUI view and its own count. [Manifest, lines 8–12](../../../../../backends/foundation_ui/examples/gpui/Cargo.toml) · [Counter source, lines 88–123](../../../../../backends/foundation_ui/examples/gpui/src/main.rs)
 
 The recorded Apple silicon macOS run verified launch, pointer input, keyboard activation, an accessibility click, and a reset on relaunch.
 The accessibility tree exposed the heading, count, and button. The test target contains zero automated tests.

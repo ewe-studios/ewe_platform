@@ -1,0 +1,30 @@
+[package]
+name = "platform_android"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.92"
+
+[lib]
+name = "platform_android_lib"
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[dependencies]
+foundation_core = { path = "../../../../foundation_core", version = "0.0.27", features = ["multi"] }
+foundation_context = { path = "../../../../foundation_context", version = "0.0.5" }
+foundation_platform = { path = "../../.." }
+foundation_ui_traits = { path = "../../../../foundation_ui_traits" }
+foundation_wasm = { path = "../../../../foundation_wasm" }
+foundation_macros = { path = "../../../../foundation_macros" }
+foundation_nostd = { path = "../../../../foundation_nostd" }
+foundation_wasm_ui = { path = "../../../../foundation_wasm_ui" }
+foundation_wasm_jsruntime = { path = "../../../../foundation_wasm_jsruntime", version = "0.0.1" }
+tauri = { version = "2.13.0", features = [] }
+serde = "1"
+serde_json = "1"
+
+[build-dependencies]
+foundation_platform = { path = "../../.." }
+tauri-build = { version = "2", features = [] }
+
+# Opt out of parent workspace — Tauri v2 nested crate for mobile builds
+[workspace]

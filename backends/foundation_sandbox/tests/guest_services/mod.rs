@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use foundation_sandbox::shared::services::{GuestServiceManifest, RestartPolicy};
 
-const MANIFEST: &str = include_str!("../../../../examples/cf-sandbox-demo/guest-services.json");
+const MANIFEST: &str = include_str!("../../examples/cf-sandbox-demo/guest-services.json");
 
 #[test]
 fn reads_the_demo_route_and_restart_policy() {

@@ -106,6 +106,5 @@ is in place.
   `html!` form.
 - Rendering a `Slot` twice yields two independent instances — not idempotent.
 
-See also: **[html! macro](./html-macro.md)** ·
-**[`foundation_ui_components`](../../foundation_ui_components/README.md)** for
-ready-made headless components built this way.
+See the [`html!` macro guide](./html-macro.md) for template syntax.
+Enable the `web` feature on `foundation_ui` to use the [ready-made browser components](../../foundation_ui/README.md).

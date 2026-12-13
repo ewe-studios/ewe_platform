@@ -6,7 +6,7 @@ import re
 import tomllib
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MATRIX = ROOT / "backends/foundation_ui_components/behaviours.toml"
+DEFAULT_MATRIX = ROOT / "backends/foundation_ui/behaviours.toml"
 
 
 def check(matrix, platform, package):

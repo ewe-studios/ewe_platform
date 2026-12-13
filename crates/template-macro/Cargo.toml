@@ -30,3 +30,26 @@ trybuild = "1.0.83"
 
 [lints]
 workspace = true
+
+[workspace]
+resolver = "3"
+members = ["examples/hello", "examples/multi_template"]
+
+[workspace.package]
+edition = "2021"
+rust-version = "1.98"
+license = "Apache-2.0"
+authors = ["EweStudios Consulting Limited"]
+repository = "https://github.com/ewe-studios/ewe_platform"
+keywords = ["ewe_platform", "ewestudios-platform", "ewestudios_platform"]
+
+[workspace.dependencies]
+ewe_templates_macro = { path = ".", version = "0.0.1" }
+foundation_packager = { path = "../../backends/foundation_packager", version = "0.1.9" }
+
+[workspace.lints.rust]
+missing_docs = { level = "allow" }
+missing_debug_implementations = { level = "allow" }
+
+[workspace.lints.clippy]
+pedantic = { level = "warn" }

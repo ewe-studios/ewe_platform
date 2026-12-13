@@ -45,7 +45,20 @@ pub mod native;
 // Wasm — optional wasm-bindgen bridge for Cloudflare Workers (D1/R2/KV)
 #[cfg(all(
     target_family = "wasm",
-    any(feature = "wasm-bindgen-bindings", feature = "browser-storage")
+    any(
+        feature = "wasm-bindgen-bindings",
+        feature = "browser-storage",
+        all(
+            feature = "rusqlite-browser",
+            target_os = "unknown",
+            not(target_feature = "atomics")
+        ),
+        all(
+            feature = "browser-turso",
+            target_os = "unknown",
+            not(target_feature = "atomics")
+        )
+    )
 ))]
 pub mod wasm;
 
@@ -94,3 +107,21 @@ pub use wasm::bindgen::{
 
 // State store module
 pub use core::state;
+
+#[cfg(any(
+    all(feature = "rusqlite", not(target_family = "wasm")),
+    all(
+        feature = "rusqlite-browser",
+        target_arch = "wasm32",
+        target_os = "unknown"
+    )
+))]
+pub use core::rusqlite::{RusqliteConfig, RusqliteLocation};
+
+#[cfg(all(
+    feature = "rusqlite-browser",
+    target_arch = "wasm32",
+    target_os = "unknown",
+    not(target_feature = "atomics")
+))]
+pub use wasm::RusqliteStore;

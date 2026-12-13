@@ -79,10 +79,44 @@ A shared web method does not imply a browser target in `NativeCore`. See the [de
 
 Sharing the rendering runtime lets applications adopt cross-platform controls without changing their host.
 
+Checkbox state and selection use application keys. Browser callbacks, submitted attributes and accessible tokens stay with the web control.
+The slider and the two indicators use the same percentage calculation for their displayed values.
+The reactive markup contains field attributes before the receiver applies their values. Check the receiver operations for the values.
+The local Kit checkout moved past the source map revision. Use an exact Git archive of the recorded revision to check the original source links.
+
+The default `foundation_ui` build needs only the shared rules. The `web` feature adds browser dependencies.
+The old package can forward types and functions through re-exports. Existing callers use the same types as the new web imports.
+The browser comparison test reads the Rust behavior source. Move its lookup with the source so the same assertions still run.
+The Rust cases read wire names from the published name tables in their own test target.
+When moving a workspace crate in a shared checkout, keep both manifests ready for the next Cargo command.
+
 ## Inspection ownership
 
-The current `foundation_gpui` package supplies window inspection. The native desktop host uses upstream GPUI for rendering.
+The `foundation_ui::gpui::inspection` module supplies window inspection. The native desktop host uses upstream GPUI for rendering.
 Platform adapters can share measurements without duplicating browser sessions, test runners or design rules.
+The desktop observer embeds its scripts by paths relative to the Rust source. Move the source and its script directory together.
+The saved capture test can check window pixel sampling without opening an application window.
+Use desktop target dependency tables and an optional feature to keep the observer out of portable builds.
+The compile check verifies the native test exports. The live Gallery test must verify local and server window behavior.
+
+## Native test infrastructure
+
+The test modules can move under `infrastructure::testing` without changing the fixture types.
+The previous import path aliases the new module under the same feature and target gates.
+
+## Browser Turso storage
+
+Turso's prepared iterator holds the connection lock while it has rows.
+Return the iterator when the Rust stream drops so the next operation can use the connection.
+Use the safe integer mode and raw rows to retain signed integer values and repeated column names in order.
+Restart the browser with the same test profile and server origin to check persistence on disk.
+Use a newly created fixture profile and seed the database before the first connection.
+This verifies the file format and preserves any personal browser profile.
+
+Turso keeps exclusive access to both the private database file and its write-ahead log.
+Two tabs can use one file when each opens it under the same lock and closes it before release.
+A dropped Rust cursor gives up its connection reference. Its browser cleanup retains the lock until the file closes.
+Waiting for that cleanup prevents an immediate close from failing solely because the cancellation still runs.
 
 ## Native acceptance checkout
 
@@ -99,6 +133,35 @@ The main branch now contains the inspection coverage and device evidence.
 A clean Git status can hide local captures and design drafts. Compare file paths and checksums before moving the evidence.
 
 See the [resume record](../resumables/gpui-ui.progress.md) for the checkout and local evidence paths.
+
+## Verify component migration boundaries
+
+The browser checkbox and toggle group use shared state transitions.
+The slider uses the shared percentage calculation. The browser input and gesture behavior still own value movement.
+Generated project composition and its build command can pass before a registry supplies the pinned libraries.
+Check package resolution separately from source generation. Compile the source consumer separately from the staged package.
+The [continuous integration package check](../../backends/foundation_ci/src/execution/package.rs) creates Cargo archives with checkout overrides.
+Extract the archive and check the resolved manifest path to verify which package the generated application builds.
+The [template registry check](../../bin/platform/tests/templates_build.rs) needs `EWE_TEST_REGISTRY_CONFIG` to build against a registry fixture.
+Use the pinned Kit commit for the source map. An export verifies it without changing the external checkout.
+
+## SQLite owner and client, 13 December 2026
+
+A shared engine feature includes SQLite in both browser modules.
+Separate client and worker features keep SQLite in the dedicated worker.
+A temporary table proves that both tabs use the same connection.
+An owner can exit after a write starts. The client reports an unknown outcome and avoids an automatic retry.
+Native applications must keep libsql and bundled SQLite in separate executable files. See [issue 2221](https://github.com/ewe-studios/ewe_platform/issues/2221).
+The client rejects a reply from an earlier owner with the same request number.
+Two failed opens of a damaged browser database leave its bytes unchanged.
+
+## Release SQLite capacity before completion
+
+Linux can receive the last cursor reply before the worker releases its queue slot.
+A caller at capacity one then gets a queue error after it drains the cursor.
+Release the statement, queue slot and connection lease before sending the terminal reply.
+Apply the same ordering to write results and query startup errors.
+See [issue 2223](https://github.com/ewe-studios/ewe_platform/issues/2223).
 
 ## Worker hosts
 

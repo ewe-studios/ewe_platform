@@ -122,6 +122,7 @@ impl StaticFileConfig {
 pub struct StaticFileHandler {
     root: PathBuf,
     single_file: bool,
+    worker_isolation: bool,
     config: StaticFileConfig,
 }
 
@@ -148,6 +149,7 @@ impl StaticFileHandler {
         Self {
             root: root.into(),
             single_file: false,
+            worker_isolation: false,
             config,
         }
     }
@@ -158,8 +160,16 @@ impl StaticFileHandler {
         Self {
             root: path.into(),
             single_file: true,
+            worker_isolation: false,
             config,
         }
+    }
+
+    /// Require permission for cross-origin resources loaded by the browser worker.
+    #[must_use]
+    pub fn with_worker_isolation(mut self) -> Self {
+        self.worker_isolation = true;
+        self
     }
 
     /// The limits this handler uses.
@@ -225,7 +235,13 @@ impl StaticFileHandler {
 
         // The head is small; render it now so a render failure closes the
         // connection before any byte is written.
-        let headers = [(SimpleHeader::CONTENT_TYPE, mime_type(path).to_string())];
+        let mut headers = vec![(SimpleHeader::CONTENT_TYPE, mime_type(path).to_string())];
+        if self.worker_isolation {
+            headers.push((
+                SimpleHeader::custom("Cross-Origin-Embedder-Policy"),
+                "require-corp".into(),
+            ));
+        }
         let head = match render_head(200, &headers, usize::try_from(len).unwrap_or(usize::MAX)) {
             Ok(head) => head,
             Err(e) => {

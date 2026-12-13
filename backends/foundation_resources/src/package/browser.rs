@@ -1,5 +1,5 @@
 //! Produce browser artifacts before committing an application's staged resource tree.
-use super::BrowserPackage;
+use super::{BrowserPackage, WorkspaceCompanion};
 use crate::build::Staged;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -79,6 +79,12 @@ fn config_digest(config: &BrowserPackage<'_>) -> io::Result<[u8; 32]> {
     ))?;
     let mut hash = Sha256::new();
     hash.update(bytes);
+    if config.binding_output.is_some() || !config.workspace_companions.is_empty() {
+        hash.update(serde_json::to_vec(&(
+            config.binding_output,
+            &config.workspace_companions,
+        ))?);
+    }
     for (name, contents) in foundation_wasm_ui::build_hook::application_tool_sources() {
         hash.update(name);
         hash.update([0]);
@@ -146,11 +152,12 @@ pub(super) fn build(
     {
         return Err(invalid("Browser preparation settings changed"));
     }
-    for bundle in [PRODUCTION_BUNDLE, TOOLS_BUNDLE] {
-        if !data.outputs.iter().any(|(name, _, _)| name == bundle) {
-            return Err(invalid("Prepared browser scripts are incomplete"));
+    for name in required_outputs(options) {
+        if !data.outputs.iter().any(|(output, _, _)| *output == name) {
+            return Err(invalid("Prepared browser outputs are incomplete"));
         }
     }
+    validate_outputs(data.outputs.iter().map(|(name, _, _)| name.as_str()))?;
     for (path, checksum) in data.inputs {
         println!("cargo:rerun-if-changed={}", path.display());
         if digest(&path).ok().as_ref() != Some(&checksum) {
@@ -193,10 +200,12 @@ pub(super) fn build(
         }
     }
     let staged = stage_artifacts(artifacts, &output, stage, validate_layout(options)?)?;
-    println!(
-        "cargo:rustc-env=EWE_BROWSER_BUNDLE={}",
-        selected_bundle(compact)
-    );
+    if options.entry.is_some() {
+        println!(
+            "cargo:rustc-env=EWE_BROWSER_BUNDLE={}",
+            selected_bundle(compact)
+        );
+    }
     Ok(staged)
 }
 
@@ -265,7 +274,7 @@ pub(super) fn prepare(
     // producer's shared Cargo aliases across successive browser builds.
     fs::create_dir_all(&metadata.target_directory)?;
     let _build_lock = receipt_lock(&metadata.target_directory.join(".ewe-browser-producer"))?;
-    let packages = metadata.packages;
+    let packages = &metadata.packages;
     let app = packages
         .iter()
         .find(|p| {
@@ -275,11 +284,13 @@ pub(super) fn prepare(
                     .is_ok_and(|path| path == manifest)
         })
         .ok_or_else(|| io::Error::other(format!("Cargo did not report {}", manifest.display())))?;
+    let companions = resolve_workspace_companions(options, &metadata)?;
     let private = tempfile::tempdir_in(output)?;
     let versions = vec![version(&cargo)?, version(&bindgen)?];
     let inputs = RefCell::new(BTreeSet::from([
         manifest.clone(),
         metadata.workspace_root.join("Cargo.lock"),
+        metadata.workspace_root.join("Cargo.toml"),
     ]));
     let settings = manifest.with_file_name("browser.toml");
     if settings.is_file() {
@@ -290,7 +301,7 @@ pub(super) fn prepare(
         bindgen,
         offline,
         inputs: &inputs,
-        target: metadata.target_directory,
+        target: metadata.target_directory.clone(),
         private_bindings: private.path().join("browser-bindings"),
     };
     let mut artifacts = Vec::new();
@@ -304,19 +315,35 @@ pub(super) fn prepare(
             &inputs,
         )?);
     }
-    let tree = private.path().join("modules");
-    let entry = stage_sources(
-        options,
-        package,
-        private.path(),
-        &tree,
-        asset_directory,
-        &inputs,
-        offline,
-    )?;
-    artifacts.extend(produce_bundles(
-        options, &tools, &packages, app, &tree, &entry, compact,
-    )?);
+    if let Some(entry) = options.entry {
+        let tree = private.path().join("modules");
+        let entry = stage_sources(
+            options,
+            SourceLayout {
+                package,
+                private: private.path(),
+                tree: &tree,
+                entry,
+                asset_directory,
+            },
+            &inputs,
+            offline,
+        )?;
+        artifacts.extend(produce_bundles(
+            options, &tools, packages, app, &tree, &entry, compact,
+        )?);
+    } else if let Some(output) = options.binding_output {
+        let files = produce_application(options, &tools, app, private.path())?;
+        artifacts.push((output.to_owned(), files.bindings));
+        artifacts.push((options.module_path.to_owned(), files.wasm));
+    }
+    for (index, (companion, worker)) in companions.into_iter().enumerate() {
+        let directory = private.path().join(format!("workspace-module-{index}"));
+        artifacts.extend(produce_workspace_module(
+            &tools, worker, companion, &directory,
+        )?);
+    }
+    validate_outputs(artifacts.iter().map(|(name, _)| name.as_str()))?;
     let host_bindings = &tools.private_bindings;
     let generated = tempfile::Builder::new()
         .prefix("bundle-")
@@ -399,24 +426,10 @@ fn produce_modules(
     tree: &Path,
 ) -> io::Result<Vec<(String, PathBuf)>> {
     let mut artifacts = Vec::new();
-    let temporary = private.join("bindings");
-    let app_stem = tools.produce(app, options.feature, "bundler", &temporary)?;
+    let files = produce_application(options, tools, app, private)?;
     fs::create_dir_all(tree.join("bindings"))?;
-    let bindings = format!("{app_stem}_bg.js");
-    let host_bindings = &tools.private_bindings;
-    fs::create_dir_all(host_bindings)?;
-    foundation_wasm_ui::build_hook::bindings(
-        &temporary.join(&bindings),
-        &host_bindings.join(&bindings),
-    )?;
-    fs::copy(
-        host_bindings.join(&bindings),
-        tree.join("bindings").join(&bindings),
-    )?;
-    artifacts.push((
-        options.module_path.to_owned(),
-        temporary.join(format!("{app_stem}_bg.wasm")),
-    ));
+    fs::copy(&files.bindings, tree.join("bindings").join(files.name))?;
+    artifacts.push((options.module_path.to_owned(), files.wasm));
     if options.connect {
         let rpc = choose(packages, "foundation_ui_connectrpc")?;
         add_companion(tools, rpc, "browser", "rpc", tree, &mut artifacts)?;
@@ -441,6 +454,89 @@ fn produce_modules(
         add_companion(tools, app, feature, directory, tree, &mut artifacts)?;
     }
     Ok(artifacts)
+}
+
+struct ApplicationFiles {
+    name: String,
+    bindings: PathBuf,
+    wasm: PathBuf,
+}
+
+fn produce_application(
+    options: &BrowserPackage<'_>,
+    tools: &Tools<'_>,
+    app: &Package,
+    private: &Path,
+) -> io::Result<ApplicationFiles> {
+    let temporary = private.join("bindings");
+    let stem = tools.produce(app, options.feature, "bundler", None, &temporary)?;
+    let name = format!("{stem}_bg.js");
+    fs::create_dir_all(&tools.private_bindings)?;
+    let bindings = tools.private_bindings.join(&name);
+    foundation_wasm_ui::build_hook::bindings(&temporary.join(&name), &bindings)?;
+    Ok(ApplicationFiles {
+        name,
+        bindings,
+        wasm: temporary.join(format!("{stem}_bg.wasm")),
+    })
+}
+
+fn produce_workspace_module(
+    tools: &Tools<'_>,
+    package: &Package,
+    companion: &WorkspaceCompanion<'_>,
+    directory: &Path,
+) -> io::Result<Vec<(String, PathBuf)>> {
+    tools.produce(
+        package,
+        companion.feature,
+        "web",
+        Some(companion.output_name),
+        directory,
+    )?;
+    Ok(binding_files(directory, directory)?
+        .into_iter()
+        .map(|(name, path)| (companion.output(&name), path))
+        .collect())
+}
+
+pub(super) fn required_outputs(options: &BrowserPackage<'_>) -> Vec<String> {
+    let mut outputs = vec![options.module_path.to_owned()];
+    if let Some(binding) = options.binding_output {
+        outputs.push(binding.to_owned());
+    } else {
+        outputs.extend([PRODUCTION_BUNDLE, TOOLS_BUNDLE].map(str::to_owned));
+    }
+    if options.page.is_some() {
+        outputs.push("index.html".to_owned());
+    }
+    for companion in &options.workspace_companions {
+        for suffix in [".js", "_bg.wasm"] {
+            outputs.push(companion.output(&format!("{}{suffix}", companion.output_name)));
+        }
+    }
+    outputs
+}
+
+pub(super) fn validate_outputs<'a>(names: impl IntoIterator<Item = &'a str>) -> io::Result<()> {
+    let mut paths = BTreeSet::new();
+    for name in names {
+        crate::ResourceName::new(name).map_err(io::Error::other)?;
+        if !paths.insert(name.to_ascii_lowercase()) {
+            return Err(io::Error::other(format!("Duplicate browser output {name}")));
+        }
+    }
+    for path in &paths {
+        if path
+            .match_indices('/')
+            .any(|(index, _)| paths.contains(&path[..index]))
+        {
+            return Err(io::Error::other(format!(
+                "Overlapping browser output {path}"
+            )));
+        }
+    }
+    Ok(())
 }
 
 fn publish_receipt(
@@ -602,21 +698,33 @@ fn write_page(
     Ok(("index.html".to_owned(), index))
 }
 
+struct SourceLayout<'a> {
+    package: &'a Path,
+    private: &'a Path,
+    tree: &'a Path,
+    entry: &'a Path,
+    asset_directory: Option<&'a str>,
+}
+
 fn stage_sources(
     options: &BrowserPackage<'_>,
-    package: &Path,
-    private: &Path,
-    tree: &Path,
-    asset_directory: Option<&str>,
+    layout: SourceLayout<'_>,
     inputs: &RefCell<BTreeSet<PathBuf>>,
     offline: bool,
 ) -> io::Result<PathBuf> {
+    let SourceLayout {
+        package,
+        private,
+        tree,
+        entry,
+        asset_directory,
+    } = layout;
     if let Some(lock) = options.npm_lock {
         npm_runtime(package, lock, private, tree, inputs, offline)?;
     } else {
         foundation_wasm_ui::build_hook::application_sources(tree)?;
     }
-    let entry = package.join(options.entry).canonicalize()?;
+    let entry = package.join(entry).canonicalize()?;
     if !entry.starts_with(package) {
         return Err(io::Error::other("Application entry escapes its package"));
     }
@@ -792,7 +900,7 @@ fn add_companion(
     assets: &mut Vec<(String, PathBuf)>,
 ) -> io::Result<()> {
     let out = tree.join(folder);
-    let name = tools.produce(package, feature, "web", &out)?;
+    let name = tools.produce(package, feature, "web", None, &out)?;
     let private = tools.private_bindings.join(folder);
     fs::create_dir_all(&private)?;
     let source_root = out.canonicalize()?;
@@ -857,12 +965,14 @@ fn copy_sources(
 #[derive(Deserialize)]
 struct Metadata {
     packages: Vec<Package>,
+    workspace_members: BTreeSet<String>,
     workspace_root: PathBuf,
     target_directory: PathBuf,
 }
 
 #[derive(Deserialize)]
 struct Package {
+    id: String,
     name: String,
     manifest_path: PathBuf,
     targets: Vec<Target>,
@@ -872,6 +982,27 @@ struct Package {
 struct Target {
     name: String,
     crate_types: Vec<String>,
+}
+
+fn resolve_workspace_companions<'a, 'b>(
+    options: &'a BrowserPackage<'_>,
+    metadata: &'b Metadata,
+) -> io::Result<Vec<(&'a WorkspaceCompanion<'a>, &'b Package)>> {
+    options
+        .workspace_companions
+        .iter()
+        .map(|companion| {
+            workspace_package(metadata, companion.package).map(|package| (companion, package))
+        })
+        .collect()
+}
+
+fn workspace_package<'a>(metadata: &'a Metadata, name: &str) -> io::Result<&'a Package> {
+    metadata
+        .packages
+        .iter()
+        .find(|package| package.name == name && metadata.workspace_members.contains(&package.id))
+        .ok_or_else(|| io::Error::other(format!("Missing browser workspace package {name}")))
 }
 
 fn choose<'a>(packages: &'a [Package], name: &str) -> io::Result<&'a Package> {
@@ -934,6 +1065,7 @@ impl Tools<'_> {
         package: &Package,
         feature: &str,
         mode: &str,
+        output_name: Option<&str>,
         dest: &Path,
     ) -> io::Result<String> {
         let lib = package
@@ -983,6 +1115,9 @@ impl Tools<'_> {
             .arg(wasm)
             .args(["--target", mode, "--no-typescript", "--out-dir"])
             .arg(dest);
+        if let Some(name) = output_name {
+            command.args(["--out-name", name]);
+        }
         run(
             &mut command,
             &format!("Generate browser bindings for {}", package.name),

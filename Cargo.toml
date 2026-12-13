@@ -8,17 +8,20 @@ members = [
   # backends/* also matches backends/cloudflare, which is a container directory
   # without a manifest. foundation_* keeps the flat crates without that container.
   "backends/foundation_*",
+  "backends/foundation_db/integration/browser_turso",
+  "backends/foundation_db/integration/browser_rusqlite",
+  "backends/foundation_db/sqlite_worker",
   "backends/foundation_ui_native/tests/acceptance/hello/app/android",
   "backends/foundation_ui_native/tests/acceptance/greeting/app/android",
   "backends/cloudflare/*",
   "infrastructure/*",
-  "examples/platform_demo",
-  "examples/ui_gallery",
-  "examples/ui_todo",
-  "examples/ui_todo/tools/tasks",
+  "backends/foundation_platform/examples/platform_demo",
+  "backends/foundation_ui_native/examples/ui_gallery",
+  "backends/foundation_ui_native/examples/ui_todo",
+  "backends/foundation_ui_native/examples/ui_todo/tools/tasks",
   "apps/answerme-agent",
-  # "examples/platform_android/src-tauri",  # excluded: has its own workspace root
-  # "examples/platform_android",  # excluded: has its own workspace root in src-tauri/
+  # "backends/foundation_platform/examples/platform_android/src-tauri",  # excluded: has its own workspace root
+  # "backends/foundation_platform/examples/platform_android",  # excluded: has its own workspace root in src-tauri/
   "tests",  # Workspace integration tests
   "integration/*", # Standalone integration packages that prove a feature boundary
   # Build the DOM return fixture with the workspace lock for the JavaScript tests.
@@ -48,8 +51,32 @@ exclude = [
   # (spec 92 feature 00, task T3).
   "infrastructure/kms",
   # examples are self-contained crates — build individually as needed
-  "examples/*",
-  "examples/*/src-tauri",
+  "backends/foundation_ai/examples/cf-agent-loop",
+  "backends/foundation_ai/examples/cf-cloud-provider",
+  "backends/foundation_ai_agentrpc/examples/agent-rpc-web",
+  "backends/foundation_ai_agentrpc/examples/cf-agent-rpc",
+  "backends/foundation_auth/examples/cf-login-app",
+  "backends/foundation_core/examples/cf-valtron-counter",
+  "backends/foundation_http/examples/wello",
+  "backends/foundation_platform/examples/platform_android",
+  "backends/foundation_platform/examples/platform_android/src-tauri",
+  "backends/foundation_platform/examples/platform_ios",
+  "backends/foundation_platform/examples/platform_ios/src-tauri",
+  "backends/foundation_sandbox/examples/cf-sandbox-demo",
+  "backends/foundation_testbed/examples/testbed/tauri-app",
+  "backends/foundation_toolings/examples/devbinary",
+  "backends/foundation_ui/examples/gpui",
+  "backends/foundation_ui_native/examples/ui_todo/src-tauri",
+  "backends/foundation_ui_wire/examples/wire_text_update",
+  "backends/foundation_wasm/examples/intro",
+  "backends/foundation_wasm_ui/examples/counter",
+  "backends/foundation_wasm_ui/examples/todo",
+  "crates/template-macro/examples/hello",
+  "crates/template-macro/examples/multi_template",
+  "infrastructure/llama-cpp/examples/embeddings",
+  "infrastructure/llama-cpp/examples/mtmd",
+  "infrastructure/llama-cpp/examples/reranker",
+  "infrastructure/llama-cpp/examples/simple",
   "backends/docs",
   "backends/docs/*",
   "backends/node_modules",
@@ -78,7 +105,6 @@ keywords = ["ewe_platform", "ewestudios-platform", "ewestudios_platform"]
 
 [workspace.dependencies]
 ewe_specs = "0.4.2"
-foundation_gpui = { path = "backends/foundation_gpui", version = "0.0.1", default-features = false }
 # Use one GPUI revision so Cargo passes the selected core source to the Apple shader build.
 # GPUI requires jiff 1. Buffa Types still requires jiff 0.2.
 gpui = { version = "=0.3.0", git = "https://github.com/zed-industries/gpui", rev = "fea8ce27073b335f000ebc81ffcea82dd0711a47" }
@@ -114,6 +140,7 @@ foundation_deployment_aws = { path = "backends/foundation_deployment_aws", versi
 foundation_deployment_gcp = { path = "backends/foundation_deployment_gcp", version = "0.0.1" }
 foundation_gcp_kms_types = { path = "backends/foundation_gcp_kms_types", version = "0.0.1" }
 foundation_errstacks = { path = "backends/foundation_errstacks", version = "0.0.4" }
+foundation_ui = { path = "backends/foundation_ui", version = "0.1.5", default-features = false }
 foundation_ui_connectrpc = { path = "backends/foundation_ui_connectrpc", version = "0.1.1" }
 foundation_ui_runtime = { path = "backends/foundation_ui_runtime", version = "0.0.9" }
 foundation_ui_template = { path = "backends/foundation_ui_template", version = "0.0.1" }
@@ -173,12 +200,17 @@ prost = "0.14"
 prost-types = "0.14"
 futures-lite = "2.6"
 async-channel = "2.5"
+rusqlite = { version = "=0.44.0", default-features = false, features = ["hooks"] }
+serde-wasm-bindgen = "0.6.5"
+sqlite-wasm-rs = { version = "=0.7.0", default-features = false }
+sqlite-wasm-vfs = { version = "=0.3.0", default-features = false }
 blocking = "1.6"
 base64 = "0.22"
 uniffi = { version = "=0.32.2", default-features = false }
 async-trait = "0.1"
 foundation_macros = { path = "backends/foundation_macros", version = "0.0.27" }
 foundation_browser = { path = "backends/foundation_browser", version = "0.0.10" }
+foundation_wasm_ui = { path = "backends/foundation_wasm_ui", version = "0.1.14" }
 foundation_wasm_jsruntime = { path = "backends/foundation_wasm_jsruntime", version = "0.0.1" }
 foundation_testing = { path = "backends/foundation_testing", version = "0.0.9" }
 # Path-only so Cargo removes test-only publication edges.
@@ -223,8 +255,8 @@ time = "0.3"
 # delta stores that depend on `foundation_db`.
 foundation_vfs = { path = "backends/foundation_vfs", version = "0.0.2" }
 foundation_resources = { path = "backends/foundation_resources", version = "0.2.1", default-features = false }
-# Publish the Apple observer source package before foundation_ui_native.
-ewe_apple_observer_sources = { path = "mobile/ios", version = "0.1.0" }
+# Publish the Apple observer source package before foundation_ui.
+ewe_mobile_ios = { path = "mobile/ios", version = "0.1.0" }
 foundation_ui_native = { path = "backends/foundation_ui_native", version = "0.1.6", default-features = false }
 
 # Virtual file system (VFS) implementations. The `vfs` feature builds on wasm
