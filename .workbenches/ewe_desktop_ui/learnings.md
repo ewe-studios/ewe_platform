@@ -961,3 +961,7 @@ The browser driver can confirm document isolation. An HTTP check also confirms t
 The owner selects Turso for the browser. The browser package also uses shared memory and a worker for private storage.
 The rollout check must open a copy of an earlier database on the same site. Browser storage separates sites by scheme, host, and port.
 Keep the private image files and stored file handles with that browser profile.
+The Turso 0.8.4 package includes a browser module with its worker and WebAssembly bytes.
+The preparation script verifies the package archive and copies that module to the Gallery assets.
+The runtime reads named mount attributes. Rust selects the mode and supplies the Server frame route in the document.
+The browser image writer validates a staging file before it replaces the ready cache file.

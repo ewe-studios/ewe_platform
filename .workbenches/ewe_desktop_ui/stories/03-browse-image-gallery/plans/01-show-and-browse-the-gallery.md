@@ -59,10 +59,11 @@ Use [Greeting's Rust route](../../../../../backends/foundation_ui_native/tests/a
 Use the shared tools bundle for inspection. Verify that the production bundle works without measurement code.
 Remove each duplicate path after the shared implementation passes its corresponding checks. Preserve the original evidence for comparison.
 
-## Browser storage change for review
+## Approved browser storage change
 
-The owner selects Turso for the browser. This section awaits implementation approval.
-The earlier approval covers the original plan. This change keeps the controls and screen layouts unchanged.
+The owner approves the Turso browser storage change on 13 December 2026.
+The owner approves the shared JavaScript binding and selects the [Turso browser example](https://github.com/tursodatabase/turso/blob/main/examples/javascript/database-wasm-vite/index.html) as the reference.
+This change keeps the controls and screen layouts unchanged.
 Use the existing [light](../design/gallery.png), [dark](../design/gallery-desktop-dark.png), and [empty](../design/gallery-empty.png) captures for comparison.
 
 ```mermaid
@@ -84,6 +85,12 @@ The local and server views use the same database on the device.
 8. Preserve existing data. Test an earlier Gallery database copy before changing its storage location or format.
 9. Replace Gallery's `BrowserSql`, database messages, SQLite worker and SQLite download with the shared adapter.
 10. Keep file permissions and cached image bytes separate from database rows.
+
+Set `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` on the Gallery document.
+These headers enable the shared memory that the Turso browser worker uses.
+Use Rust for server logic and WebAssembly for local application logic.
+JavaScript and package artifacts are available for the shared browser runtime and Turso.
+Keep the Gallery application logic, fixtures, and tests in Rust.
 
 Use Rust and `foundation_browser` for acceptance. Keep script evaluation out of the Gallery tests.
 In both modes, import an image, select it, change the theme and close the browser.

@@ -1222,7 +1222,16 @@ Verify that test input leaves the owner’s pointer and active window unchanged 
 
 ## Browser database decision
 
-The owner selects Turso for browser storage. The [updated plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md#browser-storage-change-for-review) awaits implementation approval.
+The owner approves local Turso browser storage and a shared JavaScript binding. See the [approved plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md#approved-browser-storage-change).
 The existing browser database and prepared files stay available for the migration check.
-Gallery still owns a bootstrap script, browser effect bindings, and a SQLite worker.
-The Rust browser tests still need shared controls for the clock, a held file read, private files, and the database checks.
+The local change removes Gallery’s bootstrap script, browser effect script, and SQLite worker.
+Gallery now declares a mount with Rust. The shared runtime reads the mount to start the WebAssembly application.
+Gallery uses Rust browser operations for file selection, image transfers, private image storage, and rendering resources.
+The shared Turso adapter keeps the SQL tables and the database name in the same browser origin.
+The Rust browser tests use shared controls for the clock, a held file read, and private files.
+The macOS command serves the verified Turso bundle and the two Gallery documents with both isolation headers.
+The Server frame streams without document isolation headers.
+The Gallery WebAssembly build, the package-only lint, ten unit tests, and the Server relay check pass.
+All 22 Foundation document and route integration tests pass.
+The dependency-wide WebAssembly lint stops in `foundation_wasm`. [Issue #2203](https://github.com/ewe-studios/ewe_platform/issues/2203).
+Visible Gallery acceptance with Turso runs on the separate Kiri display. The migrated database and Gallery browser results are still open.
