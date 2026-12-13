@@ -198,7 +198,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | [#906](https://github.com/ewe-studios/ewe_platform/issues/906) | medium | Closed on master | foundation_agent_rpc: accept_access_secrets has no test |
 | [#802](https://github.com/ewe-studios/ewe_platform/issues/802) | medium | Certificate compatibility approved | foundation_agent_rpc: the legacy certificate service refuses RefreshAccess |
 | [#682](https://github.com/ewe-studios/ewe_platform/issues/682) | low | Activity recording approved | foundation_agent_rpc no longer records a client's last-seen time |
-| [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | medium | Existing proof | foundation_auth hides the key-list parser that a Worker needs for AGENT_RPC_SECRET_PUBLIC_KEYS |
+| [#930](https://github.com/ewe-studios/ewe_platform/issues/930) | medium | Closed on master | foundation_auth hides the key-list parser that a Worker needs for AGENT_RPC_SECRET_PUBLIC_KEYS |
 | [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002) | medium | Topic verified | foundation_agent_rpc: the thin orchestrator keeps instances per isolate |
 | [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) | low | Gap confirmed | foundation_agent_rpc: the D1 object_key index needs a migration note |
 | [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004) | low | Explicit owner selection approved | foundation_agent_rpc: the test reset hook needs one owner |
@@ -214,7 +214,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | [#677](https://github.com/ewe-studios/ewe_platform/issues/677) | medium | Gap confirmed | foundation_ai: provider backends still mint IDs from the global scru128 generator |
 | [#191](https://github.com/ewe-studios/ewe_platform/issues/191) | low | Gap confirmed | foundation_ai: BashTool timeout stops waiting but never kills the child process |
 | [#470](https://github.com/ewe-studios/ewe_platform/issues/470) | low | Gap confirmed | foundation_ai keeps two #[deprecated] builder shims |
-| [#626](https://github.com/ewe-studios/ewe_platform/issues/626) | medium | Existing proof | gemm-f16 inline assembly fails on macOS arm64: instruction requires fullfp16 |
+| [#626](https://github.com/ewe-studios/ewe_platform/issues/626) | medium | Closed on master | gemm-f16 inline assembly fails on macOS arm64: instruction requires fullfp16 |
 | [#405](https://github.com/ewe-studios/ewe_platform/issues/405) | low | Closed on master | infrastructure_llama_bindings: build.rs produces 51 clippy warnings under -D warnings |
 
 ### Agent builds and tests
@@ -273,7 +273,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | [#1632](https://github.com/ewe-studios/ewe_platform/issues/1632) | low | Topic verified | Remove WebAssembly warnings surfaced by the sandbox Worker build |
 | [#1628](https://github.com/ewe-studios/ewe_platform/issues/1628) | medium | Needs platform proof | Standalone Cloudflare examples use a missing Cargo profile |
 | [#1573](https://github.com/ewe-studios/ewe_platform/issues/1573) | medium | Needs platform proof | Gate Cloudflare test helpers by their sandbox consumers |
-| [#961](https://github.com/ewe-studios/ewe_platform/issues/961) | low | Existing proof | ci: the sandbox-cloudflare job may need more than 60 minutes |
+| [#961](https://github.com/ewe-studios/ewe_platform/issues/961) | low | Closed on master | ci: the sandbox-cloudflare job may need more than 60 minutes |
 | [#960](https://github.com/ewe-studios/ewe_platform/issues/960) | low | Needs platform proof | foundation_sandbox: the product PID 1 test depends on /bin/ps, which ubuntu:24.04 may omit |
 | [#959](https://github.com/ewe-studios/ewe_platform/issues/959) | low | Topic verified | foundation_sandbox: the product donor check uses the image layer, not docker export |
 
@@ -294,7 +294,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | --- | --- | --- | --- |
 | [#1592](https://github.com/ewe-studios/ewe_platform/issues/1592) | medium | Needs platform proof | Windows checkout changes vendored Cloud KMS protocol hashes |
 | [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | high | Needs platform proof | Shared Cloud KMS bindings create a package publishing cycle |
-| [#1582](https://github.com/ewe-studios/ewe_platform/issues/1582) | high | Existing proof | Live Google key creation omits the cryptoKeys collection path |
+| [#1582](https://github.com/ewe-studios/ewe_platform/issues/1582) | high | Closed on master | Live Google key creation omits the cryptoKeys collection path |
 | [#1499](https://github.com/ewe-studios/ewe_platform/issues/1499) | medium | Needs platform proof | foundation_gcp_kms proto_manifest test fails on Windows |
 | [#1487](https://github.com/ewe-studios/ewe_platform/issues/1487) | low | Closed on master | The localgcp provider cannot run two deployments in one process |
 | [#1485](https://github.com/ewe-studios/ewe_platform/issues/1485) | medium | Closed on master | foundation_deployment and foundation_gcp_kms are absent from the CI matrix |
@@ -347,11 +347,17 @@ The generated Cloudflare groups now have separate packages. Strict lint passes f
 The repository closes #325 and #323.
 The Windows line-ending conversion reproduces the generated types assertion in #524. That issue stays open.
 The login example issue #1469 and Foundation DB issue #1076 belong to separate package scopes.
-The Cloudflare test file still holds inline modules under #457. The lint issue #1421 still needs its targeted check.
+The Cloudflare test file still holds inline modules under #457. The original #1421 lint findings have both been corrected in master.
 
 The three failed Plan jobs for #2121, #2123, and #2143 stop at the same stale AgentRPC lockfile.
 The standalone lock fixes contain no version upgrades.
-The corrected online gate proceeds through all nine changed locks.
+The online check passes across all nested lockfiles on #2157 after the linked Firecracker source preparation.
+The same check passes on #2143 with ten minimal lock changes and no version upgrades.
 The disk-image branch merges latest master, keeps both guide entries, and passes all ten local acceptance tests.
 
 [AgentRPC lock issue](https://github.com/ewe-studios/ewe_platform/issues/2155)
+
+Master exposes and tests the public key list parser. Apple Silicon builds the patched half-precision kernels.
+The sandbox Cloudflare job has a 90-minute budget. The repository closes #930, #626, and #961.
+The three local Google Cloud ownership and cleanup scenarios pass against the required collection request.
+The repository closes #1582 and the exact historical strict lint finding in #1421.
