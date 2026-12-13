@@ -76,4 +76,4 @@ The browser suites still pass 206 tests with one legacy fixture skip. See [issue
 
 ## Component ownership
 
-The owner agrees that `foundation_ui` owns shared components and platform adapters. The design keeps browser, server and native delivery. The final hosting package layout remains open. The rename and migration remain pending. See the [decision](WORKBENCH.md#component-ownership).
+The owner agrees that `foundation_ui` owns shared components and platform adapters. The design keeps browser, server and native delivery. The owner confirms that `foundation_ui_native` stays separate and retains its current responsibilities. The rename and migration remain pending. See the [decision](WORKBENCH.md#component-ownership).

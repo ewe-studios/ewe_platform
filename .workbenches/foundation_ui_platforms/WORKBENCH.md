@@ -52,7 +52,10 @@ Read each demonstration before assigning an outcome. A demonstration supplies ex
 
 ### Component ownership
 
-The owner agrees to one component library for all four platforms.
+`foundation_ui` is the cross-platform component library for web, desktop, iOS and Android.
+It builds on the existing Foundation runtimes for rendering, state and named actions.
+`foundation_ui_native` remains a separate package and keeps all its current responsibilities.
+The component refactor leaves its application entry points and delivery paths intact.
 The current `foundation_ui_components` package becomes `foundation_ui` in the target design.
 The [web component review](web-components.md) describes the current code and the proposed boundaries.
 The package name and code layout remain unchanged until migration.
@@ -78,7 +81,7 @@ Mobile and desktop can reuse its web method. The selected host determines how to
 | Browser with local actions | The [browser application](../../examples/ui_todo/src/web.rs) uses `foundation_wasm_ui::actions::LocalApp`. |
 | Server delivery | The [Hello server](../../backends/foundation_ui_native/tests/acceptance/hello/app/server.rs) uses `foundation_ui_http` to serve a browser document or a native frame. |
 
-Keep all three paths during the refactor. The component ownership decision leaves the hosting package layout open.
+Keep all three paths during the refactor. Use the existing hosts to verify each component.
 
 These paths identify responsibilities. The migration plan must specify which packages compile the adapters.
 Keep browser receivers, desktop window types and mobile framework types outside the shared rules.

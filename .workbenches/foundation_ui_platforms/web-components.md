@@ -31,6 +31,9 @@ Both libraries use GPUI, the desktop rendering framework. Apply the separation t
 **Who commits the value?** The application owns the accepted value. Shared rules validate a requested change.
 The adapter presents the result. It also keeps local focus, selection and gestures.
 
+**Does `foundation_ui` replace `foundation_ui_native`?** No. The component library builds on the existing Foundation runtimes.
+Applications keep their existing entry points in `foundation_ui_native`.
+
 **What does the host own?** Each host starts its application and delivers events.
 The [host paths](WORKBENCH.md#current-host-paths) include local browser actions and server rendering as well as native frames.
 The component library owns control behavior and its platform presentation.
