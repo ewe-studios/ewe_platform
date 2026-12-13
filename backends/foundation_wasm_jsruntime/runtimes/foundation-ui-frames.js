@@ -769,8 +769,16 @@ export class FrameApplicator {
       const replacement = this.node(reader.rootNode(), true);
       // Keep the focused field, its text, and its selection across a named swap.
       if (this.preserveNamedInput(target, replacement)) return;
+      const restoreFocus = this.document.activeElement === target &&
+        [wire.SelectorKind.Id, wire.SelectorKind.TypedId].includes(selector?.kind) &&
+        target.tagName === "BUTTON" && replacement.tagName === "BUTTON" &&
+        target.id === replacement.id && target.getAttribute("role") === replacement.getAttribute("role");
       this.discard(target);
       target.replaceWith(replacement);
+      if (restoreFocus && this.document.activeElement === this.document.body &&
+          !replacement.matches(":disabled") && !replacement.closest("[hidden], [inert]")) {
+        replacement.focus({ preventScroll: true });
+      }
       return;
     }
     this.applyNested(reader, index);

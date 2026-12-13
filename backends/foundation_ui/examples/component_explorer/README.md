@@ -1,0 +1,78 @@
+# Component explorer
+
+Open a case to use a shared Foundation control through its application state and named actions.
+The catalog lists the seven language cases from [Read in my language](../../../../.workbenches/foundation_ui_platforms/stories/01-read-in-my-language/STORY.md).
+Each case opens directly at `/language/<case-name>`.
+
+## Run the server
+
+Run this command from the repository root. On macOS, use the configured Cargo storage for this worktree.
+
+```sh
+CARGO_BUILD_JOBS=2 cargo run --locked -p component_explorer -- 127.0.0.1:8191
+```
+
+Open the address printed by the server. Select a case in the catalog.
+The browser can also open `/language/focused-command` directly. Choose French and observe the **Fichier** command.
+The private file name remains **File**. The title, headings and photo count use French.
+Open the command to see the file menu count. Select **Composants** to return to the French catalog.
+Choose another language to read the same interface in English, Japanese or Arabic.
+Return to the catalog and open another case. The chosen language stays active in that view.
+A fresh visit to `/language/updated-list` starts in French so you can exercise the refresh immediately.
+
+## Run the generated local browser host
+
+Run the standard build from this example directory.
+On the Mac worktree, link `web/target` to the assigned Cargo target for this build.
+Remove the temporary link after the build.
+
+```sh
+CARGO_BUILD_JOBS=2 ewe_ui build --target web
+```
+
+Serve the generated `web/dist` files and open the catalog. [Web preview guide](../../../../bin/ewe_ui/docs/operations/running.md#serve-a-generated-web-build)
+The acceptance check serves the same files on an isolated loopback address.
+
+## Run the generated iOS host
+
+Use full Xcode and an installed iPhone simulator runtime. Keep the explorer server running.
+Xcode 27 shows the simulator in Apple Device Hub. Select the explorer device by name. [Apple Device Hub guide](https://developer.apple.com/documentation/xcode/interacting-with-your-app-in-device-hub)
+Select the generated `component_explorer` scheme and the test simulator.
+Set these values in the scheme environment.
+
+| Variable | Value |
+| --- | --- |
+| `EWE_SERVER` | `http://127.0.0.1:8191` |
+| `EWE_INDEX_PATH` | `/language/focused-command` |
+| `EWE_SERVER_ACTIONS` | `component_catalog,open_language,change_language,refresh_language_files,open_language_file` |
+
+For a shell launch, pass the same values with the `SIMCTL_CHILD_` prefix to `xcrun simctl launch`.
+See the [generated iOS project guide](ios/README.md) and [Android project guide](android/README.md).
+
+## Run the local desktop host
+
+Run this command from the repository root on a desktop with the GPUI prerequisites.
+
+```sh
+CARGO_BUILD_JOBS=2 cargo run --locked -p component_explorer \
+  --no-default-features --features desktop --bin component_explorer_desktop
+```
+
+The launcher uses the catalog action and application state on the device.
+
+## Check the cases
+
+The Rust integration suite opens every case through the registered application actions and reads the returned frames.
+The Chromium checks open the cases in both server and local WebAssembly modes.
+They also check all four languages across the case, menu and catalog.
+The command keeps keyboard focus during a language change. The chosen language stays active after a file refresh and catalog navigation.
+
+```sh
+CARGO_BUILD_JOBS=2 cargo test --locked -p component_explorer --test integration
+CARGO_BUILD_JOBS=2 cargo test --locked -p component_explorer --test acceptance -- --ignored --test-threads=1
+```
+
+Build the local browser host before you run both browser checks.
+Chromium is headless by default. Use `PRIMAL_TEST_HEADFUL=1` in an isolated display for a visible browser run.
+Set `EWE_LANGUAGE_CAPTURES` to a directory inside the assigned worktree to keep the browser screenshots.
+The [story evidence](../../../../.workbenches/foundation_ui_platforms/stories/01-read-in-my-language/evidence.md) records each result and the missing host checks.

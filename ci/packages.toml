@@ -533,6 +533,11 @@ clippy-deny-warnings = true
 # (ewe-studios/ewe_platform#49).
 runs = ["", "--no-default-features"]
 
+[packages.component_explorer]
+# Default Rust tests exercise the application frames on every operating system.
+# Live acceptance requires a prepared browser or an isolated desktop display.
+runs = [""]
+
 [packages.ui_todo]
 browser-preparation = true
 # The `actions` test needs the host role, which `browser-tests` enables.

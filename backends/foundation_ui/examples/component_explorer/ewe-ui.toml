@@ -1,0 +1,26 @@
+native_resource_handoff = true
+name = "component_explorer"
+targets = [
+    "web",
+    "android",
+    "ios",
+]
+app_id = "io.ewe.examples.componentexplorer"
+host = "server"
+shared = "application"
+
+[android]
+directory = "android"
+module = "app"
+launch_component = ".MainActivity"
+architectures = [
+    "arm64-v8a",
+    "x86_64",
+]
+framework_libraries = ["libfoundation_ui_native.so"]
+
+[ios]
+directory = "ios"
+project = "component_explorer.xcodeproj"
+scheme = "component_explorer"
+product = "component_explorer"

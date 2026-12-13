@@ -1,0 +1,9 @@
+:root {
+  color-scheme: light dark;
+  font: 1rem system-ui, sans-serif;
+}
+
+body {
+  margin: 0;
+  padding: clamp(1rem, 4vw, 3rem);
+}

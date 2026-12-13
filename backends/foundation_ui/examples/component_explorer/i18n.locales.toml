@@ -1,0 +1,89 @@
+[File]
+fr = "Fichier"
+ja = "ファイル"
+ar = "ملف"
+
+["Photo {current} of {total}"]
+fr = "Photo {current} sur {total}"
+ja = "{total}枚中{current}枚目"
+ar = "الصورة {current} من {total}"
+
+[Language]
+fr = "Langue"
+ja = "言語"
+ar = "اللغة"
+
+[Components]
+fr = "Composants"
+ja = "コンポーネント"
+ar = "المكوّنات"
+
+[Files]
+fr = "Fichiers"
+ja = "ファイル一覧"
+ar = "الملفات"
+
+["Refresh file list"]
+fr = "Actualiser la liste des fichiers"
+ja = "ファイル一覧を更新"
+ar = "تحديث قائمة الملفات"
+
+["Language options"]
+fr = "Langues disponibles"
+ja = "選べる言語"
+ar = "اللغات المتاحة"
+
+["Language and commands"]
+fr = "Langue et commandes"
+ja = "言語とコマンド"
+ar = "اللغة والأوامر"
+
+["Message catalog"]
+fr = "Catalogue de messages"
+ja = "メッセージカタログ"
+ar = "كتالوج الرسائل"
+
+["Selected photo: {photo}"]
+fr = "Photo sélectionnée : {photo}"
+ja = "選択中の写真：{photo}枚目"
+ar = "الصورة المحددة: {photo}"
+
+["File menu opens: {count}"]
+fr = "Ouvertures du menu Fichier : {count}"
+ja = "［ファイル］メニューを開いた回数：{count}回"
+ar = "عدد مرات فتح قائمة «ملف»: {count}"
+
+["Change language while working"]
+fr = "Changer de langue en cours de travail"
+ja = "作業中に言語を切り替える"
+ar = "تغيير اللغة أثناء العمل"
+
+["Read a command without a translation"]
+fr = "Lire une commande sans traduction"
+ja = "翻訳のないコマンドを読む"
+ar = "قراءة أمر بلا ترجمة"
+
+["Continue after an update"]
+fr = "Continuer après une mise à jour"
+ja = "更新後も作業を続ける"
+ar = "متابعة العمل بعد التحديث"
+
+["Keep my place when the language changes"]
+fr = "Garder ma place quand la langue change"
+ja = "言語が変わっても作業位置を保つ"
+ar = "الاحتفاظ بموضعي عند تغيير اللغة"
+
+["Read a count in its natural order"]
+fr = "Lire un compteur dans son ordre naturel"
+ja = "件数を自然な語順で読む"
+ar = "قراءة العدد بترتيب طبيعي"
+
+["Keep a personal name intact"]
+fr = "Conserver un nom personnel"
+ja = "自分で付けた名前をそのまま保つ"
+ar = "الإبقاء على الاسم الشخصي كما هو"
+
+["Continue when a translation is unavailable"]
+fr = "Continuer si une traduction manque"
+ja = "翻訳がなくても作業を続ける"
+ar = "متابعة العمل عند غياب الترجمة"

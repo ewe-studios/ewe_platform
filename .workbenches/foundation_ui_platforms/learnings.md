@@ -166,3 +166,31 @@ See [issue 2223](https://github.com/ewe-studios/ewe_platform/issues/2223).
 ## Worker hosts
 
 The shell can find the OrbStack client even when Docker selects Kiri. Check the executable and socket before local container work.
+
+## Render each language case with one snapshot
+
+`html!` marks authored literals so the renderer can apply the catalog. A detached snapshot only changes calls that receive it.
+Give a full frame and its named updates a render context with the selected language. Reuse the action receiver for the resulting operations.
+An initial HTTP request has its own context. Give that context the same snapshot before it selects the HTML or frame output.
+Keep file names as runtime text. Use `text!` for full messages with parameters and for dynamic case titles.
+Store an explicit language choice separately from the initial case language.
+A direct visit sets the case default. Navigation through the catalog keeps the current view's choice.
+The two French fallback cases omit specific messages. The normal catalog still contains those translations.
+
+A named browser swap can remove the focused button. Carry focus only to the enabled replacement with the same name and control role.
+Keep the current focus when it belongs to another control. Removed or disabled buttons leave the focus to the host.
+
+On Xcode 27, Apple Device Hub displays the iOS simulator. Select the explorer simulator by its exact device name.
+Place the scroll container inside the navigation stack. This keeps the content near the top of a narrow screen.
+
+The standard browser build expects static binding imports in application entries. It rejects the bootstrap's computed module import.
+Use the generated binding pattern and the shared application runtime. See [issue 2251](https://github.com/ewe-studios/ewe_platform/issues/2251).
+
+UniFFI preparation can fail when its template processor traverses the linked Cargo registry.
+The iOS fixture uses the same crate source through a direct path. The assigned Cargo home and target remain in use. See [issue 2101](https://github.com/ewe-studios/ewe_platform/issues/2101).
+
+Cargo checks the package tree when the catalog build watches its root directory.
+Remove the temporary nested browser target link after packaging. See [issue 2257](https://github.com/ewe-studios/ewe_platform/issues/2257).
+
+The Android device manager can include the SDK version twice in the system image path.
+Check that the fixture image path resolves under its selected SDK. See [issue 2258](https://github.com/ewe-studios/ewe_platform/issues/2258).

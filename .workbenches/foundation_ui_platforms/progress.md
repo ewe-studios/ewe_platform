@@ -213,3 +213,30 @@ See [issue 2223](https://github.com/ewe-studios/ewe_platform/issues/2223).
 ## Worker hosts
 
 Workers use Dark Tower for Linux and Windows by default. Local Mac containers use [Kiri](../../docs/build-storage.md#local-mac-containers).
+
+## Component Stories language cases, 14 December 2026
+
+The owner moves Story 01 before shared switch acceptance. Story 02 remains on hold.
+The component explorer registers the seven language cases and serves each one by name.
+The catalog contains English source text and 54 translations across French, Japanese and Arabic.
+A fresh case can set its initial language. An explicit language choice survives navigation through the catalog.
+The candidate source export resolves with its lockfile and excludes the paused Switch files and dependencies.
+Generate its web, iOS and Android starter projects with `ewe_ui new`. The starter has separate server and on-device modes.
+The live iOS server host uses the generated application. Its local server remains available from the worktree.
+
+The macOS catalog, extraction and consumer checks pass 32 tests. The runtime language suite passes five tests.
+The HTTP initial document check passes. Explorer frame integration passes all seven cases on each of three protocol targets.
+The generated iOS simulator build and live French interaction pass the visible steps in the [evidence record](stories/01-read-in-my-language/evidence.md).
+Two headless Chromium checks pass for the seven language cases and four interface languages.
+They exercise the local WebAssembly build and the real server, including a file refresh and catalog navigation.
+The server check also covers disabled and removed controls.
+The macOS desktop launcher passes its build check with the desktop feature and without default features.
+Strict Clippy passes for all explorer targets. The parent package archive list excludes the explorer.
+The generated on-device iOS fixture runs with a separate application identifier.
+Both iOS delivery modes run all seven cases. The server preview resumes afterward.
+Dark appearance and larger text pass on the iOS server view. Arabic layout direction remains open.
+The generated Android server and on-device applications run all seven cases on isolated API 36 emulators.
+The local build calls the same Rust registry through the generated native bindings.
+The overlap, speech and native desktop interaction remain open in the evidence record.
+
+See [layout issue 2245](https://github.com/ewe-studios/ewe_platform/issues/2245), [focus issue 2246](https://github.com/ewe-studios/ewe_platform/issues/2246), and [language issue 2247](https://github.com/ewe-studios/ewe_platform/issues/2247).

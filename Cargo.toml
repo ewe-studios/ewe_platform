@@ -16,6 +16,7 @@ members = [
   "backends/cloudflare/*",
   "infrastructure/*",
   "backends/foundation_platform/examples/platform_demo",
+  "backends/foundation_ui/examples/component_explorer",
   "backends/foundation_ui_native/examples/ui_gallery",
   "backends/foundation_ui_native/examples/ui_todo",
   "backends/foundation_ui_native/examples/ui_todo/tools/tasks",

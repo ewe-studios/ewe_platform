@@ -1,0 +1,74 @@
+# Language acceptance evidence
+
+Use the [component explorer](../../../../backends/foundation_ui/examples/component_explorer/README.md) to open a case by name.
+The [two features](STORY.md) define the seven scenarios. A complete result needs a live host and both delivery modes.
+A build, frame test or event bridge test supplies technical evidence for part of a scenario.
+
+## Scenario record
+
+Each host column records local and server delivery in that order.
+**Pass** means the scenario has live evidence in that mode. **Partial** means some live steps have evidence. **Open** means live evidence is pending.
+
+| Case | Earlier technical evidence | Browser | macOS | Linux X11 | Linux Wayland | Windows | iOS | Android |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `focused-command` | Full frame and browser document translate the command and accessible label. The private file value stays literal. | Partial / Partial | Open / Open | Open / Open | Open / Open | Open / Open | Partial / Partial | Partial / Partial |
+| `missing-command` | The resolver uses the source pattern when a catalog lookup fails. | Pass / Pass | Open / Open | Open / Open | Open / Open | Open / Open | Pass / Pass | Pass / Pass |
+| `updated-list` | The named update resolves authored messages and preserves their action references. | Pass / Pass | Open / Open | Open / Open | Open / Open | Open / Open | Pass / Pass | Pass / Pass |
+| `concurrent-list` | The frame renderer reads one immutable language snapshot for each placement. | Partial / Partial | Open / Open | Open / Open | Open / Open | Open / Open | Partial / Partial | Partial / Partial |
+| `photo-order` | The generated catalog and resolver produce the reordered Japanese counter. | Pass / Pass | Open / Open | Open / Open | Open / Open | Open / Open | Pass / Pass | Pass / Pass |
+| `private-name` | The consumer compiles a template with private text that contains braces. The frame preserves those characters. | Pass / Pass | Open / Open | Open / Open | Open / Open | Open / Open | Pass / Pass | Pass / Pass |
+| `missing-counter` | The resolver preserves named argument values when a translation is absent. The catalog keeps the source string. | Pass / Pass | Open / Open | Open / Open | Open / Open | Open / Open | Pass / Pass | Pass / Pass |
+
+The first request to each of the seven explorer routes returned Hypertext Transfer Protocol (HTTP) status 200 on macOS.
+All seven cases pass frame integration for Desktop, iOS and Android protocol targets. The test calls `NativeCore` and reads `RefStore` frames.
+Both headless Chromium checks pass on macOS. They exercise all seven cases through server and local WebAssembly delivery.
+The focused command keeps keyboard focus when French replaces its label.
+An unrelated update keeps current focus. A disabled or removed button does not receive restored focus.
+The browser exposes Fichier as the accessible name. Assistive speech still needs a check.
+The catalog has 18 authored messages with French, Japanese and Arabic translations.
+The translation check verifies all message parameters. The local WebAssembly build and native frame integration pass with this catalog.
+Both headless browser tests check all four languages in the real explorer. They check the headings, captions, command, menu and catalog.
+The file name stays literal. The command keeps focus during each language change.
+An explicit choice, including English, stays active when the catalog opens the list update case.
+
+The generated Apple iOS host runs live in Device Hub on the iPhone 18 Pro simulator with iOS 27.0.
+A tap on Français changes the command, sections, titles and photo count. The file name stays `File`.
+A tap on Fichier opens the menu once. Refresh changes `Notes` to `Archive`.
+The catalog stays French. Reopen the case and choose English to see the original labels and the same file name.
+The iOS run covers those visible steps of `focused-command`.
+The accessibility snapshot reports Fichier as an enabled button. It reports File as static text.
+Native keyboard focus and spoken output remain open.
+The on-device iOS fixture builds both library slices and runs on the same simulator.
+Real taps verify its catalog, French labels, private file name, menu activation and file refresh.
+Both iOS hosts run all seven cases. The server app resumes its original French case after the checks.
+
+The generated Android applications run all seven cases in both delivery modes on Android application programming interface (API) 36 emulators.
+The hosts use the staged 0.1.6 mobile library. The on-device build runs the same Rust application through its generated library.
+The screen and accessibility tree show the visible results after real taps.
+The check covers the French catalog and English return. It covers fallback, the Japanese count, and the file name with braces.
+Android keyboard focus and spoken output remain open.
+
+The iOS server view keeps the French command in light and dark appearance. The large text check increases its accessible frame height.
+The case heading wraps at the larger text size. The check restores the original display settings.
+Selecting Arabic changes the command text while the screen keeps left-to-right layout. See [issue 2259](https://github.com/ewe-studios/ewe_platform/issues/2259).
+Other display settings, reduced motion and spoken accessibility still need live checks.
+Chromium, iOS and Android check the file-list and locale changes in order. The overlap case still needs simultaneous requests.
+Two server views currently share state. See [issue 2252](https://github.com/ewe-studios/ewe_platform/issues/2252).
+
+## Logs
+
+The worktree keeps the current command output and captures under `.artefacts/foundation-ui-platforms/language/`.
+Use `ios-french-final-localized.png`, `ios-french-final-menu.png`, `ios-french-final-refresh.png`, and `ios-french-final-catalog.png` to review the iOS states.
+Use `ios-french-final-return-english.png` to review the change back to English.
+The Apple Device Hub window is in `ios-french-final-native-window.png`.
+The device accessibility snapshot is in `ios-french-accessibility.json`.
+The on-device iOS build and install logs start with `story-01-ios-native-`.
+The on-device command captures start with `ios-on-device-`. Both iOS case runs are in `story-01-ios-case-matrix.log`.
+The final restored server view is `ios-server-restored-after-cases.png`.
+The dark appearance, text size and direction captures start with `ios-french-dark`, `ios-french-large-text` and `ios-arabic-direction`.
+The Chromium captures use `local-` and `server-` names under `browser-captures/`.
+The Android capture and accessibility files start with `android-`.
+The action results are in `story-01-android-observations.log` and `story-01-android-on-device-observations.log`.
+The macOS desktop launcher passes a build check. Native desktop interaction remains open on macOS, Linux X11, Linux Wayland and Windows.
+The configured Dark Tower address does not resolve from this Mac shell.
+The current builder and check results are in the [platform progress](../../progress.md).

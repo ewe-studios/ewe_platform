@@ -13934,8 +13934,17 @@
                 this.applyNested(reader, index);
                 const replacement = this.node(reader.rootNode(), true);
                 if (this.preserveNamedInput(target, replacement)) return;
+                const restoreFocus = this.document.activeElement === target && [
+                    mod.SelectorKind.Id,
+                    mod.SelectorKind.TypedId
+                ].includes(selector?.kind) && target.tagName === "BUTTON" && replacement.tagName === "BUTTON" && target.id === replacement.id && target.getAttribute("role") === replacement.getAttribute("role");
                 this.discard(target);
                 target.replaceWith(replacement);
+                if (restoreFocus && this.document.activeElement === this.document.body && !replacement.matches(":disabled") && !replacement.closest("[hidden], [inert]")) {
+                    replacement.focus({
+                        preventScroll: true
+                    });
+                }
                 return;
             }
             this.applyNested(reader, index);

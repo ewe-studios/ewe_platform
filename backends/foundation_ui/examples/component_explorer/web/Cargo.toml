@@ -1,0 +1,23 @@
+[package]
+name = "ewe_browser_app"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+web = ["dep:component_explorer", "dep:foundation_core", "dep:foundation_wasm_ui", "dep:wasm-bindgen"]
+
+[target.'cfg(target_family = "wasm")'.dependencies]
+component_explorer = { path = "..", default-features = false, optional = true }
+foundation_core = { path = "../../../../foundation_core", features = ["js-foundation-wasm"], optional = true }
+foundation_wasm_ui = { path = "../../../../foundation_wasm_ui", default-features = false, optional = true }
+wasm-bindgen = { version = "0.2", optional = true }
+
+[build-dependencies]
+foundation_resources = { path = "../../../../foundation_resources", version = "=0.2.1", default-features = false, features = ["browser-package"] }
+app_identity = { path = "../application", default-features = false }
+
+[workspace]

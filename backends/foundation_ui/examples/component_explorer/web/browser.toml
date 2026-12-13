@@ -1,0 +1,3 @@
+entry = "client/app.js"
+page = "public/index.html"
+asset_directory = "."
