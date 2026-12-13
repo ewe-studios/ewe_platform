@@ -194,3 +194,20 @@ The control plane and slave default to DEBUG. To enable more detail for the cont
 start it with `ewe_sandbox serve --log-level trace`.
 To enable more detail for slaves that it starts, use `ewe_sandbox serve --slave-log-level trace`.
 For a standalone slave, add `--log-level trace` to the `ewe_sandbox slave` command.
+
+## Run a program through a guest link
+
+On a Linux execution host, use a preview operator with the updated guest executable.
+Install the Alpine guest image as described in the driver section above.
+Run the Alpine `echo` applet, which links to BusyBox inside the guest.
+
+```sh
+ewe_sandbox run --image ewe/alpine:3.22.8 -- /bin/echo guest-link
+```
+
+The guest prints `guest-link`. The one-shot command stops the guest.
+The guest file service also resolves absolute links inside the same guest root.
+A runtime that cannot enforce this boundary refuses the file request.
+
+The Linux Arm64 and emulated AMD64 guest tests cover valid links, refusal, and a matching file outside the guest.
+See the [executable checks](../../tests/slave/exec.rs) and [file checks](../../tests/slave/files.rs).

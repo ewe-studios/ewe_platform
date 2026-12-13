@@ -1188,8 +1188,20 @@ fn resolve_program(
         .map_or("", |(_, value)| value.as_str());
     for directory in path.split(':').filter(|entry| !entry.is_empty()) {
         let guest = format!("{}/{}", directory.trim_end_matches('/'), argv0);
-        if check_executable(exec_root, &guest).is_ok() {
-            return Ok(guest);
+        match check_executable(exec_root, &guest) {
+            Ok(()) => return Ok(guest),
+            Err(error)
+                if matches!(
+                    error.current_context(),
+                    SandboxError::SlaveError {
+                        errno: Some(libc::EOPNOTSUPP),
+                        ..
+                    }
+                ) =>
+            {
+                return Err(error);
+            }
+            Err(_) => {}
         }
     }
     Err(slave_error(
@@ -1229,6 +1241,13 @@ pub fn check_executable(exec_root: &Path, guest: &str) -> SandboxResult<()> {
     })?;
     let fd = sys::open_in_root(root.as_raw_fd(), &c_path, libc::O_PATH, 0).map_err(|error| {
         let code = match error.raw_os_error() {
+            Some(libc::EOPNOTSUPP) => {
+                return slave_error(
+                    SlaveErrorCode::Io,
+                    error.raw_os_error(),
+                    "the runtime cannot guarantee guest path confinement",
+                );
+            }
             Some(libc::EACCES) => SlaveErrorCode::PermissionDenied,
             _ => SlaveErrorCode::NotFound,
         };

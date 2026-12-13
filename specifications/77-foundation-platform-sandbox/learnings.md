@@ -3181,3 +3181,11 @@ The stamp includes device, inode, size and both file change times.
 The verifier streams and checks the same open file. It updates the receipt only after the digest matches.
 An unchanged receipt avoids reading the disk again. Use explicit verification to hash the current bytes.
 Portable export hashes its staged disk before publication under every policy.
+
+## Guest path check under emulation
+
+The old fallback resolved symbolic links through the process root when the confined kernel call was unavailable.
+The replacement opens each component without following links. It reads link targets through held descriptors.
+Absolute targets restart at the guest root. Parent components cannot leave that root.
+The resolver checks parent identities and uses a held object to reopen a file for reading.
+A missing process descriptor filesystem prevents that reopen and returns an explicit error.

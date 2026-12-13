@@ -2218,3 +2218,10 @@ Apple Silicon passes all 92 image tests and the explicit image verification comm
 The suite checks receipt reuse, byte changes, file replacement and a rejected corrupt portable export.
 The command reports failure for corrupt data under the manual policy.
 See the [verification guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#verify-a-stored-image) and [issue #980](https://github.com/ewe-studios/ewe_platform/issues/980).
+
+## Guest path check under emulation
+
+Native Linux Arm64 and emulated AMD64 pass all 69 guest tests, including the three original link checks.
+A separate emulated check forces the kernel call to report unavailable. The resolver reads only the guest copy.
+A disposable root without the process descriptor filesystem returns an operation-not-supported error.
+[Guest link guide](../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#run-a-program-through-a-guest-link) · [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144)
