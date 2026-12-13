@@ -394,19 +394,21 @@ Run [scenario parity](../../../checks/03-scenario-parity/check.md) and the [Rust
 The expected evidence is one passing result per scenario on each supported host, with capture evidence for the visual cases.
 The `gallery_spec` Cargo test in the `ui_gallery` package uses the `browser-tests` feature.
 The acceptance entry point is `examples/ui_gallery/tests/acceptance/gallery/mod.rs`.
-The baseline fails before the browser can show a Gallery. The current host passes 32 tests in headless Chromium on macOS.
-The table lists 16 scenario methods. Each runs with the `local::web::web::` and `remote::web::web::` prefixes.
+The baseline fails before the browser can show a Gallery. The current host passes 60 tests in headless Chromium on macOS.
+The table lists 30 scenario methods. Each runs with the `local::web::web::` and `remote::web::web::` prefixes.
 The local browser mounts the named shell. The remote HTTP response includes the same shell.
 Both modes use the shared Rust services in WebAssembly (Wasm) and a real Server snapshot endpoint.
 The source scenarios use the File menu and Chromium file input to import real files.
 The cached badge scenario reopens the gallery and receives a snapshot with no changed images.
+The restore scenarios use browser storage and a changed Server snapshot.
+The folder scenarios use Chromium's directory input, real files, and symbolic links.
 
 A separate browser check imports and reopens a private file in both modes. It checks that the file stays on the device.
 Another check removes a private image resource outside the current validation range and verifies selection and the updated count.
 The browser captures show a slide before motion, during motion, and after motion in both modes.
 These checks are separate from the registered scenarios.
 
-Full scenario parity needs 32 more scenario methods. Desktop, iOS, and Android still need host registrations.
+Full scenario parity needs 18 more scenario methods. Desktop, iOS, and Android still need host registrations.
 The shared native renderer and frame transport still need verification.
 See the [browser run guide](../../../../../examples/ui_gallery/web/README.md) for exact commands.
 
@@ -428,6 +430,20 @@ See the [browser run guide](../../../../../examples/ui_gallery/web/README.md) fo
 | Keep Server and Local images with the same filename | `keep_server_and_local_images_with_the_same_filename` |
 | Recognise the source of an image | `recognise_the_source_of_an_image` |
 | Read the source badge after a theme change | `read_the_source_badge_after_a_theme_change` |
+| Change the theme with the crescent | `change_the_theme_with_the_crescent` |
+| Restore the same image after its position changes | `restore_the_same_image_after_its_position_changes` |
+| Restore the previous position when the image is gone | `restore_the_previous_position_when_the_image_is_gone` |
+| Restore the first image when the previous position is gone | `restore_the_first_image_when_the_previous_position_is_gone` |
+| Keep my place in each gallery | `keep_my_place_in_each_gallery` |
+| Add several selected images | `add_several_selected_images` |
+| Exclude a selected Local file that cannot load | `exclude_a_selected_local_file_that_cannot_load` |
+| Select the same Local file again | `select_the_same_local_file_again` |
+| Add the first image to an empty gallery | `add_the_first_image_to_an_empty_gallery` |
+| Keep browsing during a folder scan | `keep_browsing_during_a_folder_scan` |
+| Apply the default depth limit for a folder scan | `apply_the_default_depth_limit_for_a_folder_scan` |
+| Apply a different depth limit for a folder scan | `apply_a_different_depth_limit_for_a_folder_scan` |
+| Skip symbolic links, hidden names, and existing images | `skip_symbolic_links_hidden_names_and_existing_images` |
+| Append each Local batch in the order received | `append_each_local_batch_in_the_order_received` |
 
 ## Research
 

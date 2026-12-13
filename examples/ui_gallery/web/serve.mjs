@@ -14,6 +14,7 @@ const { values: options } = parseArgs({
     port: { type: "string", default: "8080" },
     "wasm-dir": { type: "string" },
     "snapshot-endpoint": { type: "string" },
+    "folder-depth": { type: "string" },
     "request-timeout-ms": { type: "string", default: "120000" },
   },
 });
@@ -26,6 +27,11 @@ if (upstream && !["http:", "https:"].includes(upstream.protocol)) {
 }
 const timeout = Number(options["request-timeout-ms"]);
 if (!Number.isSafeInteger(timeout) || timeout <= 0) throw new Error("Use a positive request timeout.");
+const depthText = options["folder-depth"];
+if (depthText !== undefined && (!/^\d+$/.test(depthText) || Number(depthText) > 4294967295)) {
+  throw new Error("Use a non-negative folder depth within the unsigned 32-bit range.");
+}
+const settings = depthText === undefined ? "" : '<meta name="gallery-folder-depth" content="' + depthText + '">';
 
 const [document, shell] = await Promise.all([
   readFile(resolve(directory, "index.html"), "utf8"),
@@ -104,7 +110,8 @@ async function route(request, response) {
 
   if (path === "/") {
     const view = url.searchParams.get("mode") === "remote" ? shell : "";
-    answer(response, 200, "text/html; charset=utf-8", document.replace("<!--gallery-shell-->", view));
+    answer(response, 200, "text/html; charset=utf-8",
+      document.replace("<!--gallery-settings-->", settings).replace("<!--gallery-shell-->", view));
   } else if (/^\/api\/gallery\/[\w.-]+\/snapshot$/.test(path)) {
     response.setHeader("Cache-Control", "no-store");
     if (upstream) await relay(request, response, upstream);

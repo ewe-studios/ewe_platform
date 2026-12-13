@@ -130,10 +130,70 @@ pub(crate) struct SourceFrame {
     pub(crate) thumbnails: Vec<NamedImage>,
     pub(crate) badge: SourceBadge,
     pub(crate) theme: Theme,
+    pub(crate) position: String,
+}
+
+pub(crate) struct RestoreBrowse {
+    pub(crate) gallery: String,
+    pub(crate) before: Vec<String>,
+    pub(crate) after: Vec<String>,
+    pub(crate) selection: NamedImage,
+    pub(crate) dark: bool,
+}
+
+pub(crate) struct SeparateGalleries {
+    pub(crate) first: String,
+    pub(crate) second: String,
+    pub(crate) server: Vec<String>,
+    pub(crate) first_selection: NamedImage,
+    pub(crate) second_selection: NamedImage,
+}
+
+pub(crate) struct ImportBrowse {
+    pub(crate) gallery: String,
+    pub(crate) existing: Vec<String>,
+    pub(crate) offered: Vec<String>,
+    pub(crate) invalid: Vec<String>,
+    pub(crate) batches: Vec<Vec<String>>,
+}
+
+pub(crate) struct ImportObservation {
+    pub(crate) before: Option<SourceFrame>,
+    pub(crate) empty: Option<EmptyGallery>,
+    pub(crate) after: SourceFrame,
+    pub(crate) message: Option<String>,
+}
+
+pub(crate) struct FolderBrowse {
+    pub(crate) gallery: String,
+    pub(crate) depth: Option<u32>,
+    pub(crate) existing: Vec<String>,
+    pub(crate) files: Vec<String>,
+    pub(crate) links: Vec<FolderLink>,
+    pub(crate) during: Option<FolderNavigation>,
+}
+
+pub(crate) struct FolderLink {
+    pub(crate) name: &'static str,
+    pub(crate) target: &'static str,
+}
+
+pub(crate) struct FolderNavigation {
+    pub(crate) delayed_file: String,
+    pub(crate) selection: NamedImage,
+}
+
+pub(crate) struct FolderObservation {
+    pub(crate) after: SourceFrame,
+    pub(crate) during: Option<SourceFrame>,
 }
 
 pub(crate) trait GalleryProtocol {
     async fn open_without_images(&mut self, gallery: &str) -> EmptyGallery;
     async fn browse(&mut self, request: BrowseRequest) -> BrowseObservation;
     async fn browse_sources(&mut self, request: SourceBrowse) -> Vec<SourceFrame>;
+    async fn reopen(&mut self, request: RestoreBrowse) -> [SourceFrame; 2];
+    async fn reopen_each(&mut self, request: SeparateGalleries) -> [SourceFrame; 2];
+    async fn import_files(&mut self, request: ImportBrowse) -> ImportObservation;
+    async fn scan_folder(&mut self, request: FolderBrowse) -> FolderObservation;
 }

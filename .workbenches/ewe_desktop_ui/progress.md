@@ -41,7 +41,17 @@ All ten Gallery unit cases pass in the same run.
 All 19 browser driver smoke cases pass after the frame parity fixture uses the current runtime path.
 The browser driver log is `.gallery-acceptance.local/browser-smoke-runtime-final.log`. [Issue #2180](https://github.com/ewe-studios/ewe_platform/issues/2180).
 
-The remaining 32 scenario methods, desktop and mobile hosts, and Gallery lock record are pending.
+The Gallery browser suite now has 30 shared methods and passes all 60 cases on macOS.
+It restores the saved theme and image after Server order changes and keeps each gallery's state separately.
+The file checks cover selected files, invalid files, repeated files, ordered batches, and the first image in an empty Gallery.
+The folder checks cover both scan limits, excluded entries, and navigation while an actual image stream waits.
+The run log is `.gallery-acceptance.local/gallery-browser-folder.log`.
+The WebAssembly binding lives under `src/web/`. The shared source fixture lives under `tests/acceptance/gallery/infra/shared/`.
+The regenerated binding still imports `/platform.js`.
+After the move, all 60 browser cases and ten Gallery unit cases pass.
+The full run log is `.gallery-acceptance.local/gallery-browser-module-full.log`.
+
+The remaining 18 scenario methods, desktop and mobile hosts, and Gallery lock record are pending.
 Shared native rendering and frame transport still need host evidence.
 
 Prepare the browser host from the assigned worktree on macOS.

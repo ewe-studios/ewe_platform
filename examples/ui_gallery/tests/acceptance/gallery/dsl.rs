@@ -3,8 +3,10 @@
 use ewe_specs::Alias;
 
 use crate::protocol::{
-    BrowseObservation, BrowseRequest, Control, EmptyGallery, GalleryProtocol, NamedImage,
-    Navigation, SourceBadge, SourceBrowse, SourceFrame, SourceStep,
+    BrowseObservation, BrowseRequest, Control, EmptyGallery, FolderBrowse, FolderLink,
+    FolderNavigation, FolderObservation, GalleryProtocol, ImportBrowse, ImportObservation,
+    NamedImage, Navigation, RestoreBrowse, SeparateGalleries, SourceBadge, SourceBrowse,
+    SourceFrame, SourceStep,
 };
 
 pub(crate) struct GalleryDsl<'a, D> {
@@ -101,6 +103,88 @@ impl<'a, D: GalleryProtocol> GalleryDsl<'a, D> {
             })
             .await
     }
+
+    pub(crate) async fn when_i_return_after_a_server_update(
+        &mut self,
+        before: &[&str],
+        after: &[&str],
+        selection: &str,
+        dark: bool,
+    ) -> [SourceFrame; 2] {
+        self.driver
+            .reopen(RestoreBrowse {
+                gallery: self.gallery.name().to_owned(),
+                before: before.iter().map(ToString::to_string).collect(),
+                after: after.iter().map(ToString::to_string).collect(),
+                selection: NamedImage::server(selection),
+                dark,
+            })
+            .await
+    }
+
+    pub(crate) async fn when_i_return_to_two_galleries(&mut self) -> [SourceFrame; 2] {
+        self.driver
+            .reopen_each(SeparateGalleries {
+                first: self.gallery.name().to_owned(),
+                second: Alias::new("other-gallery").name().to_owned(),
+                server: vec!["Coast".into(), "Forest".into()],
+                first_selection: NamedImage::server("Forest"),
+                second_selection: NamedImage::local("Dunes"),
+            })
+            .await
+    }
+
+    pub(crate) async fn when_i_pick_local_images(
+        &mut self,
+        existing: &[&str],
+        offered: &[&str],
+        invalid: &[&str],
+        batches: &[&[&str]],
+    ) -> ImportObservation {
+        let names = |names: &[&str]| names.iter().map(ToString::to_string).collect();
+        self.driver
+            .import_files(ImportBrowse {
+                gallery: self.gallery.name().to_owned(),
+                existing: names(existing),
+                offered: names(offered),
+                invalid: names(invalid),
+                batches: batches.iter().map(|batch| names(batch)).collect(),
+            })
+            .await
+    }
+
+    pub(crate) async fn when_i_add_a_folder(
+        &mut self,
+        depth: Option<u32>,
+        existing: &[&str],
+        files: Vec<String>,
+        links: Vec<FolderLink>,
+        during: Option<FolderNavigation>,
+    ) -> FolderObservation {
+        self.driver
+            .scan_folder(FolderBrowse {
+                gallery: self.gallery.name().to_owned(),
+                depth,
+                existing: existing.iter().map(ToString::to_string).collect(),
+                files,
+                links,
+                during,
+            })
+            .await
+    }
+}
+
+pub(crate) fn then_local_images_remain_in_order(observed: &ImportObservation, names: &[&str]) {
+    let expected: Vec<_> = names.iter().map(|name| NamedImage::local(name)).collect();
+    assert_eq!(observed.after.thumbnails, expected);
+    assert_eq!(observed.after.current, observed.after.selected);
+    if let Some(before) = &observed.before {
+        assert_eq!(observed.after.current, before.current);
+    }
+}
+
+pub(crate) fn image_at_folder_level(level: usize, filename: &str) -> String {
+    format!("{}{filename}", "nested/".repeat(level))
 }
 
 pub(crate) fn then_i_see_the_images_in_order(frames: &[SourceFrame], expected: &[NamedImage]) {

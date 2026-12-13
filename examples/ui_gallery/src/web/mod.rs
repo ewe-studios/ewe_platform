@@ -1,6 +1,5 @@
 //! Bind the Gallery application services to browser effects.
 
-#[path = "snapshot.rs"]
 mod snapshot;
 
 use std::sync::Arc;
@@ -529,8 +528,14 @@ pub struct BrowserGallery {
 #[wasm_bindgen]
 impl BrowserGallery {
     /// Open the gallery with the browser's private storage and file access.
-    pub async fn start(gallery: String) -> Result<BrowserGallery, JsValue> {
-        let config = GalleryConfig::default();
+    pub async fn start(
+        gallery: String,
+        folder_depth: Option<u32>,
+    ) -> Result<BrowserGallery, JsValue> {
+        let mut config = GalleryConfig::default();
+        if let Some(depth) = folder_depth {
+            config = config.with_folder_depth(depth);
+        }
         configure_timeout(u32::try_from(config.request_timeout.as_millis()).map_err(ui_error)?);
         let ctx = foundation_context::env::try_host(Arc::new(BrowserTimer)).map_err(ui_error)?;
         let host = Arc::new(BrowserHost {

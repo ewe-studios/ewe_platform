@@ -6,21 +6,22 @@ use std::{
     io::{BufRead, BufReader, Read},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
-    sync::{mpsc, Arc},
+    sync::mpsc,
     time::Duration,
 };
 
 use ewe_specs::AsyncFixture;
 use foundation_browser::{web, Page};
-use foundation_ui_native::test_infrastructure::{
-    ServerStub, SimpleHeader, SimpleHeaders, SimpleMethod, SimpleResponse, Status,
-};
 use serde_json::json;
 use ui_gallery::{ImageOrigin, ServerReference};
 
-use crate::protocol::{
-    BrowseObservation, BrowseRequest, Control, EmptyGallery, GalleryProtocol, Layout, MotionFrame,
-    NamedImage, SourceAction, SourceBrowse, SourceFrame,
+use crate::{
+    infra::shared::source::GallerySource,
+    protocol::{
+        BrowseObservation, BrowseRequest, Control, EmptyGallery, FolderBrowse, FolderObservation,
+        GalleryProtocol, ImportBrowse, ImportObservation, Layout, MotionFrame, NamedImage,
+        RestoreBrowse, SeparateGalleries, SourceAction, SourceBrowse, SourceFrame,
+    },
 };
 
 type DriverError = Box<dyn std::error::Error + Send + Sync>;
@@ -51,16 +52,7 @@ impl<const REMOTE: bool> GalleryProtocol for BrowserGallery<REMOTE> {
     async fn open_without_images(&mut self, gallery: &str) -> EmptyGallery {
         let gallery = gallery.to_owned();
         blocking::unblock(move || {
-            with_gallery::<REMOTE, _>(&gallery, &[], |page, _, _| {
-                let message = page.locator("#empty");
-                message.expect().to_be_visible()?;
-                Ok(EmptyGallery {
-                    message: page.locator("#empty p").text()?.trim().to_owned(),
-                    images: page
-                        .locator("#stage .slide:not([aria-hidden=true]) .photo")
-                        .count()?,
-                })
-            })
+            with_gallery::<REMOTE, _>(&gallery, &[], |page, _, _| read_empty_gallery(page))
         })
         .await
         .expect("open the production Gallery and observe its empty state")
@@ -76,6 +68,30 @@ impl<const REMOTE: bool> GalleryProtocol for BrowserGallery<REMOTE> {
         blocking::unblock(move || observe_sources::<REMOTE>(&request))
             .await
             .expect("browse Server and Local images through the production Gallery")
+    }
+
+    async fn reopen(&mut self, request: RestoreBrowse) -> [SourceFrame; 2] {
+        blocking::unblock(move || observe_restoration::<REMOTE>(&request))
+            .await
+            .expect("restore the Gallery from browser storage after the Server order changes")
+    }
+
+    async fn reopen_each(&mut self, request: SeparateGalleries) -> [SourceFrame; 2] {
+        blocking::unblock(move || observe_two_galleries::<REMOTE>(&request))
+            .await
+            .expect("restore two Galleries from browser storage")
+    }
+
+    async fn import_files(&mut self, request: ImportBrowse) -> ImportObservation {
+        blocking::unblock(move || observe_import::<REMOTE>(&request))
+            .await
+            .expect("import private images through the actual Gallery File menu")
+    }
+
+    async fn scan_folder(&mut self, request: FolderBrowse) -> FolderObservation {
+        blocking::unblock(move || observe_folder_scan::<REMOTE>(&request))
+            .await
+            .expect("scan the selected folder through the actual Gallery File menu")
     }
 }
 
@@ -94,24 +110,21 @@ const ARTWORK: [&[u8]; 3] = [
     )),
 ];
 
-fn headers(content_type: &str) -> SimpleHeaders {
-    SimpleHeaders::from([(SimpleHeader::CONTENT_TYPE, vec![content_type.into()])])
-}
-
-fn register_images(
-    source: &ServerStub,
+fn publish_images(
+    source: &GallerySource,
     pictures: &[String],
-    path: &str,
+    validator: &str,
 ) -> Result<(), DriverError> {
     let mut images = Vec::with_capacity(pictures.len());
-    for (name, artwork) in pictures.iter().zip(ARTWORK.into_iter().cycle()) {
+    for name in pictures {
         let url = format!("/images/{name}.jpg");
-        source.register_response(
-            SimpleMethod::GET,
-            &url,
-            SimpleResponse::new(Status::OK, headers("image/jpeg"), Arc::from(artwork)),
-            false,
-        )?;
+        let artwork = match name.to_ascii_lowercase().as_str() {
+            "coast" => ARTWORK[0],
+            "forest" => ARTWORK[1],
+            "dunes" => ARTWORK[2],
+            _ => ARTWORK[name.bytes().map(usize::from).sum::<usize>() % ARTWORK.len()],
+        };
+        source.provide_image(&url, artwork);
         images.push(ServerReference {
             id: name.clone(),
             name: name.clone(),
@@ -120,49 +133,50 @@ fn register_images(
         });
     }
 
-    let payload: Arc<[u8]> = serde_json::to_vec(&json!({"images": images}))?.into();
-    let validator = "\"gallery-first\"";
-    let snapshot_headers = SimpleHeaders::from([
-        (SimpleHeader::CONTENT_TYPE, vec!["application/json".into()]),
-        (SimpleHeader::ETAG, vec![validator.into()]),
-    ]);
-    source.register_view(
-        SimpleMethod::GET,
-        path,
-        move |_, request| {
-            let unchanged = request.headers.iter().any(|(header, values)| {
-                header.to_string().eq_ignore_ascii_case("if-none-match")
-                    && values.iter().any(|value| value == validator)
-            });
-            let response = if unchanged {
-                SimpleResponse::new(Status::NotModified, snapshot_headers.clone(), Arc::from([]))
-            } else {
-                SimpleResponse::new(Status::OK, snapshot_headers.clone(), Arc::clone(&payload))
-            };
-            std::future::ready(Ok::<_, std::convert::Infallible>(response))
-        },
-        false,
-    )?;
+    source.publish(validator, &images)?;
     Ok(())
 }
 
 fn with_gallery<const REMOTE: bool, T>(
     gallery: &str,
     images: &[String],
-    observe: impl FnOnce(&Page<'_>, &str, &ServerStub) -> Result<T, DriverError>,
+    observe: impl FnOnce(&Page<'_>, &str, &GallerySource) -> Result<T, DriverError>,
+) -> Result<T, DriverError> {
+    with_gallery_depth::<REMOTE, _>(gallery, images, None, observe)
+}
+
+fn with_gallery_depth<const REMOTE: bool, T>(
+    gallery: &str,
+    images: &[String],
+    depth: Option<u32>,
+    observe: impl FnOnce(&Page<'_>, &str, &GallerySource) -> Result<T, DriverError>,
+) -> Result<T, DriverError> {
+    with_gallery_page::<REMOTE, _>(gallery, images, depth, |page, url, source| {
+        open_gallery(page, url)?;
+        observe(page, url, source)
+    })
+}
+
+fn with_gallery_page<const REMOTE: bool, T>(
+    gallery: &str,
+    images: &[String],
+    depth: Option<u32>,
+    observe: impl FnOnce(&Page<'_>, &str, &GallerySource) -> Result<T, DriverError>,
 ) -> Result<T, DriverError> {
     let ctx = foundation_core::env::host();
-    let source = ServerStub::start(ctx.clone(), None)?;
-    let snapshot = format!("/api/gallery/{gallery}/snapshot");
-    register_images(&source, images, &snapshot)?;
+    let source = GallerySource::start(ctx.clone(), &format!("/api/gallery/{gallery}/snapshot"))?;
+    publish_images(&source, images, "\"gallery-first\"")?;
 
-    let (_application, endpoint) = start_application(&format!("{}{snapshot}", source.endpoint()))?;
+    let (_application, endpoint) = start_application(&source.url(), depth)?;
     let browser = web::launch(ctx)?;
     let page = browser.new_page()?;
-    let mode = if REMOTE { "remote" } else { "local" };
-    let url = format!("{endpoint}/?mode={mode}&gallery={gallery}&picker=input");
-    open_gallery(&page, &url)?;
+    let url = gallery_url::<REMOTE>(&endpoint, gallery);
     observe(&page, &url, &source)
+}
+
+fn gallery_url<const REMOTE: bool>(endpoint: &str, gallery: &str) -> String {
+    let mode = if REMOTE { "remote" } else { "local" };
+    format!("{endpoint}/?mode={mode}&gallery={gallery}&picker=input")
 }
 
 fn open_gallery(page: &Page<'_>, url: &str) -> Result<(), DriverError> {
@@ -233,24 +247,16 @@ fn observe_sources<const REMOTE: bool>(
     request: &SourceBrowse,
 ) -> Result<Vec<SourceFrame>, DriverError> {
     with_gallery::<REMOTE, _>(&request.gallery, &request.server, |page, url, source| {
-        page.locator("#sync")
-            .expect()
-            .to_have_attribute("data-sync", "synced")?;
+        wait_for_sync(page)?;
         wait_for_thumbnails(page, ImageOrigin::Server, request.server.len())?;
-        let files = GalleryFiles::create(source.endpoint(), &request.local)?;
-        page.choose_files(&files.paths, Duration::from_secs(5), || {
-            page.locator("#file").click()?;
-            page.locator("#add-images").click()
-        })?;
+        let _files = pick_images(page, source, &request.local)?;
         wait_for_thumbnails(page, ImageOrigin::Local, request.local.len())?;
         if request.reopen {
-            let previous = source.requests().len();
+            let previous = source.server().requests().len();
             open_gallery(page, url)?;
-            page.locator("#sync")
-                .expect()
-                .to_have_attribute("data-sync", "synced")?;
+            wait_for_sync(page)?;
             wait_for_thumbnails(page, ImageOrigin::Local, request.local.len())?;
-            let requests = source.requests();
+            let requests = source.server().requests();
             assert_eq!(requests.len(), previous + 1, "{requests:?}");
             assert!(requests[previous].request_url.path().ends_with("/snapshot"));
         }
@@ -273,6 +279,259 @@ fn observe_sources<const REMOTE: bool>(
             frames.push(read_sources(page)?);
         }
         Ok(frames)
+    })
+}
+
+fn wait_for_sync(page: &Page<'_>) -> Result<(), DriverError> {
+    page.locator("#sync")
+        .expect()
+        .to_have_attribute("data-sync", "synced")?;
+    Ok(())
+}
+
+fn pick_images(
+    page: &Page<'_>,
+    source: &GallerySource,
+    names: &[String],
+) -> Result<Option<GalleryFiles>, DriverError> {
+    if names.is_empty() {
+        return Ok(None);
+    }
+    let files = GalleryFiles::create(source.server().endpoint(), names)?;
+    select_files(page, &files.paths)?;
+    Ok(Some(files))
+}
+
+fn select_files(page: &Page<'_>, paths: &[PathBuf]) -> Result<(), DriverError> {
+    choose_paths(page, paths, "#add-images")?;
+    wait_for_import(page)
+}
+
+fn choose_paths(page: &Page<'_>, paths: &[PathBuf], command: &str) -> Result<(), DriverError> {
+    page.choose_files(paths, Duration::from_secs(5), || {
+        page.locator("#file").click()?;
+        page.locator(command).click()
+    })?;
+    Ok(())
+}
+
+fn wait_for_import(page: &Page<'_>) -> Result<(), DriverError> {
+    page.locator("#file")
+        .expect()
+        .to_have_attribute("aria-busy", "false")?;
+    Ok(())
+}
+
+fn read_empty_gallery(page: &Page<'_>) -> Result<EmptyGallery, DriverError> {
+    page.locator("#empty").expect().to_be_visible()?;
+    Ok(EmptyGallery {
+        message: page.locator("#empty p").text()?.trim().to_owned(),
+        images: page
+            .locator("#stage .slide:not([aria-hidden=true]) .photo")
+            .count()?,
+    })
+}
+
+fn observe_import<const REMOTE: bool>(
+    request: &ImportBrowse,
+) -> Result<ImportObservation, DriverError> {
+    with_gallery::<REMOTE, _>(&request.gallery, &[], |page, _, source| {
+        wait_for_sync(page)?;
+        let names: Vec<_> = request
+            .existing
+            .iter()
+            .chain(&request.offered)
+            .cloned()
+            .collect();
+        let files = GalleryFiles::create(source.server().endpoint(), &names)?;
+        for name in &request.invalid {
+            fs::write(files.path(name), b"Invalid image data")?;
+        }
+
+        let (before, empty) = if request.existing.is_empty() {
+            (None, Some(read_empty_gallery(page)?))
+        } else {
+            let paths: Vec<_> = request
+                .existing
+                .iter()
+                .map(|name| files.path(name))
+                .collect();
+            select_files(page, &paths)?;
+            (Some(read_sources(page)?), None)
+        };
+        for batch in &request.batches {
+            let paths: Vec<_> = batch.iter().map(|name| files.path(name)).collect();
+            select_files(page, &paths)?;
+        }
+        let message = web::visible_text(page, "#toast-message")?;
+        Ok(ImportObservation {
+            before,
+            empty,
+            after: read_sources(page)?,
+            message,
+        })
+    })
+}
+
+fn observe_folder_scan<const REMOTE: bool>(
+    request: &FolderBrowse,
+) -> Result<FolderObservation, DriverError> {
+    with_gallery_depth::<REMOTE, _>(&request.gallery, &[], request.depth, |page, _, source| {
+        wait_for_sync(page)?;
+        let files = GalleryFiles::create(source.server().endpoint(), &[])?;
+        let folder = files.directory.join("selected");
+        fs::create_dir(&folder)?;
+        for (name, artwork) in request.files.iter().zip(ARTWORK.into_iter().cycle()) {
+            let path = folder.join(name);
+            if let Some(parent) = path.parent() {
+                fs::create_dir_all(parent)?;
+            }
+            fs::write(path, artwork)?;
+        }
+        for link in &request.links {
+            create_symlink(&folder.join(link.target), &folder.join(link.name))?;
+        }
+        if !request.existing.is_empty() {
+            let paths: Vec<_> = request
+                .existing
+                .iter()
+                .map(|name| folder.join(format!("{name}.jpg")))
+                .collect();
+            select_files(page, &paths)?;
+        }
+
+        if let Some(during) = &request.during {
+            install_scan_pause(page, &during.delayed_file)?;
+        }
+        choose_paths(page, &[folder], "#add-folder")?;
+        let during = if let Some(during) = &request.during {
+            page.eval("galleryScan.started")?;
+            page.locator("#file")
+                .expect()
+                .to_have_attribute("aria-busy", "true")?;
+            page.locator("#next").click()?;
+            wait_for_named_image(page, &during.selection)?;
+            let frame = read_sources(page)?;
+            page.eval("galleryScan.release()")?;
+            Some(frame)
+        } else {
+            None
+        };
+        wait_for_import(page)?;
+        Ok(FolderObservation {
+            after: read_sources(page)?,
+            during,
+        })
+    })
+}
+
+#[cfg(unix)]
+fn create_symlink(target: &Path, link: &Path) -> std::io::Result<()> {
+    std::os::unix::fs::symlink(target, link)
+}
+
+#[cfg(windows)]
+fn create_symlink(target: &Path, link: &Path) -> std::io::Result<()> {
+    if target.is_dir() {
+        std::os::windows::fs::symlink_dir(target, link)
+    } else {
+        std::os::windows::fs::symlink_file(target, link)
+    }
+}
+
+fn install_scan_pause(page: &Page<'_>, delayed_file: &str) -> Result<(), DriverError> {
+    page.eval(&format!(
+        r"(name => {{
+          const open = File.prototype.stream;
+          const started = Promise.withResolvers();
+          const resume = Promise.withResolvers();
+          File.prototype.stream = function () {{
+            const stream = open.call(this);
+            if (this.name !== name) return stream;
+            File.prototype.stream = open;
+            return stream.pipeThrough(new TransformStream({{
+              async transform(chunk, controller) {{
+                started.resolve();
+                await resume.promise;
+                controller.enqueue(chunk);
+              }},
+            }}));
+          }};
+          window.galleryScan = {{ started: started.promise, release: resume.resolve }};
+        }})({})",
+        json!(delayed_file),
+    ))?;
+    Ok(())
+}
+
+fn choose_thumbnail(page: &Page<'_>, image: &NamedImage) -> Result<(), DriverError> {
+    let control = named_thumbnail(image);
+    scroll_to_thumbnail(page, &control)?;
+    page.locator(&control).click()?;
+    wait_for_named_image(page, image)
+}
+
+fn wait_for_server_order(page: &Page<'_>, names: &[String]) -> Result<(), DriverError> {
+    wait_for_thumbnails(page, ImageOrigin::Server, names.len())?;
+    for (index, name) in names.iter().enumerate() {
+        let expected = named_thumbnail(&NamedImage::server(name));
+        page.locator(&format!("{expected}:nth-child({})", index + 1))
+            .expect()
+            .to_be_visible()?;
+    }
+    Ok(())
+}
+
+fn observe_restoration<const REMOTE: bool>(
+    request: &RestoreBrowse,
+) -> Result<[SourceFrame; 2], DriverError> {
+    with_gallery::<REMOTE, _>(&request.gallery, &request.before, |page, url, source| {
+        wait_for_sync(page)?;
+        wait_for_server_order(page, &request.before)?;
+        choose_thumbnail(page, &request.selection)?;
+        if request.dark {
+            page.locator("#theme").click()?;
+            page.locator("#theme")
+                .expect()
+                .to_have_attribute("aria-pressed", "true")?;
+        }
+        let before = read_sources(page)?;
+        publish_images(source, &request.after, "\"gallery-restored\"")?;
+        open_gallery(page, url)?;
+        wait_for_sync(page)?;
+        wait_for_server_order(page, &request.after)?;
+        Ok([before, read_sources(page)?])
+    })
+}
+
+fn observe_two_galleries<const REMOTE: bool>(
+    request: &SeparateGalleries,
+) -> Result<[SourceFrame; 2], DriverError> {
+    with_gallery::<REMOTE, _>(&request.first, &request.server, |page, first, source| {
+        wait_for_sync(page)?;
+        wait_for_server_order(page, &request.server)?;
+        choose_thumbnail(page, &request.first_selection)?;
+
+        let (endpoint, _) = first.split_once('?').expect("gallery address and query");
+        let second = gallery_url::<REMOTE>(endpoint.trim_end_matches('/'), &request.second);
+        open_gallery(page, &second)?;
+        wait_for_sync(page)?;
+        let _files = pick_images(
+            page,
+            source,
+            std::slice::from_ref(&request.second_selection.name),
+        )?;
+        wait_for_thumbnails(page, ImageOrigin::Local, 1)?;
+        choose_thumbnail(page, &request.second_selection)?;
+
+        open_gallery(page, first)?;
+        wait_for_sync(page)?;
+        wait_for_server_order(page, &request.server)?;
+        let first_frame = read_sources(page)?;
+        open_gallery(page, &second)?;
+        wait_for_sync(page)?;
+        wait_for_thumbnails(page, ImageOrigin::Local, 1)?;
+        Ok([first_frame, read_sources(page)?])
     })
 }
 
@@ -367,6 +626,7 @@ const READ_SOURCES: &str = r##"
     selected: named(thumbnails.find(button => button.getAttribute("aria-current") === "true")),
     thumbnails: thumbnails.map(named),
     theme: document.documentElement.dataset.theme,
+    position: document.querySelector("#photo-count").textContent,
     badge: {
       label: badge.getAttribute("aria-label"),
       icon: badge.querySelector("use").getAttribute("href"),
@@ -407,6 +667,10 @@ impl GalleryFiles {
             fixture.paths.push(path);
         }
         Ok(fixture)
+    }
+
+    fn path(&self, name: &str) -> PathBuf {
+        self.directory.join(format!("{name}.jpg"))
     }
 }
 
@@ -508,21 +772,26 @@ impl Drop for ApplicationProcess {
     }
 }
 
-fn start_application(source: &str) -> Result<(ApplicationProcess, String), DriverError> {
+fn start_application(
+    source: &str,
+    depth: Option<u32>,
+) -> Result<(ApplicationProcess, String), DriverError> {
     let package = Path::new(env!("CARGO_MANIFEST_DIR"));
     let server = package.join("web/serve.mjs");
     let default_artifacts = package.join("../../.gallery-acceptance.local/pkg");
     let artifacts = std::env::var_os("EWE_GALLERY_WASM_DIR")
         .map_or(default_artifacts, std::path::PathBuf::from);
-    let mut application = ApplicationProcess(
-        Command::new("node")
-            .arg(&server)
-            .args(["--bind", "127.0.0.1", "--port", "0", "--wasm-dir"])
-            .arg(artifacts)
-            .args(["--snapshot-endpoint", source])
-            .stdout(Stdio::piped())
-            .spawn()?,
-    );
+    let mut command = Command::new("node");
+    command
+        .arg(&server)
+        .args(["--bind", "127.0.0.1", "--port", "0", "--wasm-dir"])
+        .arg(artifacts)
+        .args(["--snapshot-endpoint", source])
+        .stdout(Stdio::piped());
+    if let Some(depth) = depth {
+        command.args(["--folder-depth", &depth.to_string()]);
+    }
+    let mut application = ApplicationProcess(command.spawn()?);
     let stdout = application
         .0
         .stdout

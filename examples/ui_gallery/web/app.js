@@ -60,6 +60,7 @@ function createSurface() {
   let page;
   let paging = false;
   let painted = false;
+  let renderPending = Promise.resolve();
   const missingLocal = new Map();
   const reportedLocal = new Set();
 
@@ -249,11 +250,14 @@ function createSurface() {
     menu(false);
     element.file.focus();
     if (!preparePicker(kind, useInputPicker)) return;
+    element.file.setAttribute("aria-busy", "true");
     try {
       if (kind === "folder") await controller.addFolder();
       else await controller.addImages();
+      await renderPending;
     } finally {
       clearPicker();
+      element.file.setAttribute("aria-busy", "false");
     }
   });
 
@@ -323,7 +327,9 @@ function createSurface() {
     }
   });
 
-  document.addEventListener("gallery-state", ({ detail }) => render(detail).catch(showError));
+  document.addEventListener("gallery-state", ({ detail }) => {
+    renderPending = render(detail).catch(showError);
+  });
   return (value) => {
     controller = value;
     if (painted) element.gallery.dataset.ready = "true";
@@ -345,7 +351,8 @@ async function start() {
   const connect = createSurface();
   const { default: initialize, BrowserGallery } = await import("/pkg/ui_gallery.js");
   await initialize();
-  connect(await BrowserGallery.start(gallery));
+  const depth = document.querySelector('meta[name="gallery-folder-depth"]')?.content;
+  connect(await BrowserGallery.start(gallery, depth === undefined ? undefined : Number(depth)));
 }
 
 start().catch(showError);

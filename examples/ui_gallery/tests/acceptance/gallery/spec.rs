@@ -5,7 +5,10 @@ use ui_gallery::Theme;
 
 use crate::{
     dsl::{self, GalleryDsl},
-    protocol::{Control, GalleryProtocol, NamedImage, SourceAction, SourceStep},
+    protocol::{
+        Control, FolderLink, FolderNavigation, GalleryProtocol, NamedImage, SourceAction,
+        SourceStep,
+    },
 };
 
 pub(crate) mod valtron {
@@ -251,6 +254,281 @@ where
         assert_eq!(observed[1].theme, Theme::Dark);
         assert_eq!(observed[1].badge.background, "rgba(26, 19, 31, 0.76)");
         dsl::then_i_see_the_source_badge(&observed[1].badge, "Local image", "#folder-icon");
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn change_the_theme_with_the_crescent(&mut self) {
+        let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
+        let observed = gallery
+            .when_i_browse_both_sources(
+                &["Coast", "Forest"],
+                &[],
+                false,
+                vec![SourceStep::new(
+                    SourceAction::ChangeTheme,
+                    NamedImage::server("Coast"),
+                )],
+            )
+            .await;
+        dsl::then_i_see_the_images_in_order(
+            &observed,
+            &[NamedImage::server("Coast"), NamedImage::server("Coast")],
+        );
+        assert_eq!(observed[0].theme, Theme::Light);
+        assert_eq!(observed[1].theme, Theme::Dark);
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn restore_the_same_image_after_its_position_changes(&mut self) {
+        let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
+        let observed = gallery
+            .when_i_return_after_a_server_update(
+                &["Coast", "Forest", "Dunes"],
+                &["Forest", "Dunes", "Coast"],
+                "Forest",
+                true,
+            )
+            .await;
+        dsl::then_i_see_the_images_in_order(
+            &observed,
+            &[NamedImage::server("Forest"), NamedImage::server("Forest")],
+        );
+        assert_eq!(observed[0].position, "2 of 3");
+        assert_eq!(observed[1].position, "1 of 3");
+        assert_eq!(observed[1].theme, Theme::Dark);
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn restore_the_previous_position_when_the_image_is_gone(&mut self) {
+        let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
+        let observed = gallery
+            .when_i_return_after_a_server_update(
+                &["Coast", "Forest", "Dunes"],
+                &["Coast", "Dunes"],
+                "Forest",
+                false,
+            )
+            .await;
+        dsl::then_i_see_the_images_in_order(
+            &observed,
+            &[NamedImage::server("Forest"), NamedImage::server("Dunes")],
+        );
+        assert_eq!(observed[0].position, "2 of 3");
+        assert_eq!(observed[1].position, "2 of 2");
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn restore_the_first_image_when_the_previous_position_is_gone(&mut self) {
+        let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
+        let observed = gallery
+            .when_i_return_after_a_server_update(
+                &["Coast", "Forest", "Dunes"],
+                &["Coast", "Forest"],
+                "Dunes",
+                false,
+            )
+            .await;
+        dsl::then_i_see_the_images_in_order(
+            &observed,
+            &[NamedImage::server("Dunes"), NamedImage::server("Coast")],
+        );
+        assert_eq!(observed[0].position, "3 of 3");
+        assert_eq!(observed[1].position, "1 of 2");
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn keep_my_place_in_each_gallery(&mut self) {
+        let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
+        let observed = gallery.when_i_return_to_two_galleries().await;
+        dsl::then_i_see_the_images_in_order(
+            &observed,
+            &[NamedImage::server("Forest"), NamedImage::local("Dunes")],
+        );
+        assert_eq!(observed[0].position, "2 of 2");
+        assert_eq!(observed[1].position, "3 of 3");
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn add_several_selected_images(&mut self) {
+        let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
+        let observed = gallery
+            .when_i_pick_local_images(
+                &["Dunes"],
+                &["Cliff", "Beach", "Canyon"],
+                &[],
+                &[&["Cliff", "Beach"]],
+            )
+            .await;
+        dsl::then_local_images_remain_in_order(&observed, &["Dunes", "Cliff", "Beach"]);
+        assert_eq!(observed.after.current, NamedImage::local("Dunes"));
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn exclude_a_selected_local_file_that_cannot_load(&mut self) {
+        let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
+        let observed = gallery
+            .when_i_pick_local_images(
+                &[],
+                &["Cliff", "Damaged"],
+                &["Damaged"],
+                &[&["Cliff", "Damaged"]],
+            )
+            .await;
+        dsl::then_local_images_remain_in_order(&observed, &["Cliff"]);
+        assert_eq!(observed.message.as_deref(), Some("Unable to load Damaged"));
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn select_the_same_local_file_again(&mut self) {
+        let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
+        let observed = gallery
+            .when_i_pick_local_images(&["Dunes"], &[], &[], &[&["Dunes"]])
+            .await;
+        dsl::then_local_images_remain_in_order(&observed, &["Dunes"]);
+        assert_eq!(observed.after.current, NamedImage::local("Dunes"));
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn add_the_first_image_to_an_empty_gallery(&mut self) {
+        let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
+        let observed = gallery
+            .when_i_pick_local_images(&[], &["Dunes"], &[], &[&["Dunes"]])
+            .await;
+        dsl::then_i_see_the_empty_gallery(observed.empty.as_ref().expect("the Gallery was empty"));
+        dsl::then_local_images_remain_in_order(&observed, &["Dunes"]);
+        assert_eq!(observed.after.current, NamedImage::local("Dunes"));
+        dsl::then_i_see_the_source_badge(&observed.after.badge, "Local image", "#folder-icon");
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn append_each_local_batch_in_the_order_received(&mut self) {
+        let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
+        let observed = gallery
+            .when_i_pick_local_images(
+                &["Dunes"],
+                &["Cliff", "Beach", "Lake"],
+                &[],
+                &[&["Cliff", "Beach"], &["Lake"]],
+            )
+            .await;
+        dsl::then_local_images_remain_in_order(&observed, &["Dunes", "Cliff", "Beach", "Lake"]);
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn keep_browsing_during_a_folder_scan(&mut self) {
+        let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
+        let observed = gallery
+            .when_i_add_a_folder(
+                None,
+                &["Dunes", "Lake"],
+                vec!["Dunes.jpg".into(), "Lake.jpg".into(), "Cliff.jpg".into()],
+                vec![],
+                Some(FolderNavigation {
+                    delayed_file: "Cliff.jpg".into(),
+                    selection: NamedImage::local("Lake"),
+                }),
+            )
+            .await;
+        let during = observed
+            .during
+            .expect("the scan is active during navigation");
+        assert_eq!(
+            during.thumbnails,
+            [NamedImage::local("Dunes"), NamedImage::local("Lake")]
+        );
+        assert_eq!(during.current, NamedImage::local("Lake"));
+        assert_eq!(
+            observed.after.thumbnails,
+            [
+                NamedImage::local("Dunes"),
+                NamedImage::local("Lake"),
+                NamedImage::local("Cliff"),
+            ],
+        );
+        assert_eq!(observed.after.current, during.current);
+        assert_eq!(observed.after.selected, during.current);
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn apply_the_default_depth_limit_for_a_folder_scan(&mut self) {
+        let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
+        let observed = gallery
+            .when_i_add_a_folder(
+                None,
+                &[],
+                vec![
+                    dsl::image_at_folder_level(15, "Cliff.jpg"),
+                    dsl::image_at_folder_level(16, "Beach.jpg"),
+                ],
+                vec![],
+                None,
+            )
+            .await;
+        assert_eq!(observed.after.thumbnails, [NamedImage::local("Cliff")]);
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn apply_a_different_depth_limit_for_a_folder_scan(&mut self) {
+        let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
+        let observed = gallery
+            .when_i_add_a_folder(
+                Some(2),
+                &[],
+                vec![
+                    dsl::image_at_folder_level(2, "Cliff.jpg"),
+                    dsl::image_at_folder_level(3, "Beach.jpg"),
+                ],
+                vec![],
+                None,
+            )
+            .await;
+        assert_eq!(observed.after.thumbnails, [NamedImage::local("Cliff")]);
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn skip_symbolic_links_hidden_names_and_existing_images(&mut self) {
+        let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
+        let observed = gallery
+            .when_i_add_a_folder(
+                None,
+                &["Dunes"],
+                vec![
+                    "Dunes.jpg".into(),
+                    "Cliff.jpg".into(),
+                    ".Secret.jpg".into(),
+                    ".private/Hidden.jpg".into(),
+                ],
+                vec![
+                    FolderLink {
+                        name: "Linked.jpg",
+                        target: "Cliff.jpg",
+                    },
+                    FolderLink {
+                        name: "loop",
+                        target: ".",
+                    },
+                ],
+                None,
+            )
+            .await;
+        assert_eq!(
+            observed.after.thumbnails,
+            [NamedImage::local("Dunes"), NamedImage::local("Cliff")],
+        );
     }
 }
 

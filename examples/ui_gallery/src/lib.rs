@@ -15,5 +15,4 @@ pub use error::GalleryError;
 pub use view::GalleryViewService;
 
 #[cfg(all(target_family = "wasm", feature = "web"))]
-#[path = "../web/bindings.rs"]
 mod web;

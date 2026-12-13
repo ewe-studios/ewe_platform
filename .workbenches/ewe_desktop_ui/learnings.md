@@ -884,6 +884,18 @@ The WebAssembly (Wasm) fixture remains in `foundation_wasm_ui`.
 The static handler includes the request path when it looks up a file.
 Mount both asset paths from the common parent. [Issue #2180](https://github.com/ewe-studios/ewe_platform/issues/2180).
 
+## Reopen private Gallery state and observe a folder scan
+
+A browser reopen uses the same profile and origin as its earlier visit.
+Use a fresh profile for each scenario. Reuse it only during that scenario's reopen steps.
+Change the Server snapshot validator before reopening to exercise saved selection against the new order.
+The position text confirms an identity moved or a fallback position took effect.
+
+Choose a real directory through Chromium's file input.
+Hold one selected image stream to check that navigation works during the scan.
+Release its stream and check that the new image follows the existing entries.
+Check that the final selection matches the selection made during the scan.
+
 ## Shared platform checkout
 
 The Gallery evidence includes local files that Git ignores. Verify their contents before retiring a checkout.
