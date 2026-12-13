@@ -778,3 +778,19 @@ It removes one firmware file, repairs the runtime from the private copy, and boo
 The filesystem boundary check fails on the previous code and passes with the fixture key injected.
 
 [Staged release guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#apple-silicon-execution-host) · [#2136](https://github.com/ewe-studios/ewe_platform/issues/2136)
+
+### Signed preview package
+
+All 39 signed package tests pass on macOS.
+Dark Tower installs the exact AMD64 preview archive from the failed hosted boot job.
+The installed operator digest matches the hosted archive member.
+[Installed preview guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#install-the-signed-preview-package) · [Hosted boot failure](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114/job/150761265740) · [#2146](https://github.com/ewe-studios/ewe_platform/issues/2146)
+
+### Physical Arm64 release package boot
+
+The Apple M5 runs a disposable Debian 13 Arm64 host with nested virtualization.
+The Linux kernel creates a virtual machine through the Kernel-based Virtual Machine (KVM) device.
+The staged Arm64 operator boots the Alpine and agent preset disks with jailed Firecracker and libkrun.
+The guests report Arm64, Alpine 3.22.8, and the expected kernel releases 6.1.155 and 6.12.62.
+The agent command runs inside each preset guest. The original disk digests match after both runs.
+[Nested Arm64 setup](../../ci/sandbox-agent-demo/nested-arm64.md) · [Hosted Arm64 package](https://github.com/ewe-studios/ewe_platform/actions/runs/49004728114/job/150731052673)

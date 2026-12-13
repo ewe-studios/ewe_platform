@@ -229,6 +229,10 @@ class SignedInstall(unittest.TestCase):
             ).encode()
         with tarfile.open(archive, "w:gz") as tar:
             if not single:
+                root = tarfile.TarInfo(name)
+                root.type = tarfile.DIRTYPE
+                root.mode = 0o755
+                tar.addfile(root)
                 sums = []
                 for member in names:
                     digest = digest_bytes(contents[member])
@@ -415,6 +419,17 @@ class SignedInstall(unittest.TestCase):
                 runtime = (version_dir / "lib/ewe-sandbox/runtime.toml").read_text()
                 self.assertEqual(runtime, 'mode = "static"\nfirmware_abi = 5\n')
                 self.assertTrue((version_dir / "lib/ewe-sandbox" / firmware).is_file())
+
+    def test_manual_preview_uses_current_package_layout(self):
+        tag = "agent_sandbox-v0.0.0"
+        archive, manifest, signature = self.signed_archive(tag, static=True, legacy=False)
+        result = self.run_install(tag, archive, manifest, signature)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.current(), Path(tag))
+        self.assertEqual(
+            sorted(path.name for path in (self.versions / tag / "bin").iterdir()),
+            ["ewe_sandbox"],
+        )
 
     def test_new_shared_package_requires_its_runtime_library(self):
         for version, target, library in (
