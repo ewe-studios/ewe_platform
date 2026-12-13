@@ -4,7 +4,9 @@
 
 ## Active unit
 
-Prepare [Task 02](tasks/02-integrate-sandbox-import/task.md) for owner approval.
+Implement the approved [Task 02](tasks/02-integrate-sandbox-import/task.md) on `feature/sandbox-diskimage-integration`.
+The owner approved revision `6a835841f268de7a876a30ca029164f596a55f27` on 13 December 2026.
+Map importer routes, archive compatibility, cache keys, and publication before source changes.
 
 ## Done
 
@@ -22,12 +24,13 @@ Prepare [Task 02](tasks/02-integrate-sandbox-import/task.md) for owner approval.
 
 ## Next
 
-Confirm the production plan with the owner. Use the existing import and store entry points.
+Complete the route map, then connect supported archive streams to the existing store entry point.
 
-## Blockers
+## Known gaps
 
-The Linux comparison uses the staged repair for the earlier guest import failure.
-The production plan and archive format policy await owner approval.
+The host builder rejects unknown extensions and sparse archive records.
+The guest extractor keeps the security capability attribute and ignores other extended attributes.
+The host builder drops fractional modification time. Resolve each format difference before changing the default.
 [Issue 2135](https://github.com/ewe-studios/ewe_platform/issues/2135)
 
 ## Last check report

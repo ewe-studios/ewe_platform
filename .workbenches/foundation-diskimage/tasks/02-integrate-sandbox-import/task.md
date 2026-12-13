@@ -1,12 +1,16 @@
 ---
 id: task-02
-status: pending
+status: active
 depends-on: [task-01, story-01]
 blocks: []
 checks: [import-default, archive-formats, containment, cancellation, native-image, guest-boot, comparison]
+owner-approval: 2026-12-13 at revision 6a835841f268de7a876a30ca029164f596a55f27
 ---
 
 # Integrate the disk image builder with sandbox imports
+
+The owner approved implementation on 13 December 2026 at revision `6a835841f268de7a876a30ca029164f596a55f27`.
+Implementation uses the existing `feature/sandbox-diskimage-integration` branch.
 
 ## Outcome
 

@@ -36,3 +36,9 @@ The guest extractor preserves the security capability attribute and ignores othe
 It rejects old GNU sparse headers.
 The prototype rejects unknown archive extensions. It currently drops fractional modification time.
 Add explicit format checks before making the host builder the default.
+
+## Production importer approval
+
+The owner approved Task 02 revision `6a835841f268de7a876a30ca029164f596a55f27` on 13 December 2026.
+The production route must preserve the current store, cache, cancellation, and verification boundaries.
+The next check maps source formats and cache keys before source changes.
