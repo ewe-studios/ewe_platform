@@ -3,21 +3,22 @@
 Use the [component explorer](../../../../backends/foundation_ui/examples/component_explorer/README.md) to open a case by name.
 The [two features](STORY.md) define the seven scenarios. A complete result needs a live host and both delivery modes.
 A build, frame test or event bridge test supplies technical evidence for part of a scenario.
+See the [desktop evidence](desktop-evidence.md) and [mobile check record](../../checks/mobile-language/progress.md) for device steps and logs.
 
 ## Scenario record
 
 Each host column records local and server delivery in that order.
 **Pass** means the scenario has live evidence in that mode. **Partial** means some live steps have evidence. **Open** means live evidence is pending.
 
-| Case | Earlier technical evidence | Browser | macOS | Linux X11 | Linux Wayland | Windows | iOS | Android |
+| Case | Earlier technical evidence | Browser | macOS panel | Linux X11 | Linux Wayland | Windows | iOS | Android |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `focused-command` | Full frame and browser document translate the command and accessible label. The private file value stays literal. | Partial / Partial | Open / Open | Open / Open | Open / Open | Open / Open | Partial / Partial | Partial / Partial |
-| `missing-command` | The resolver uses the source pattern when a catalog lookup fails. | Pass / Pass | Open / Open | Open / Open | Open / Open | Open / Open | Pass / Pass | Pass / Pass |
-| `updated-list` | The named update resolves authored messages and preserves their action references. | Pass / Pass | Open / Open | Open / Open | Open / Open | Open / Open | Pass / Pass | Pass / Pass |
-| `concurrent-list` | The frame renderer reads one immutable language snapshot for each placement. | Partial / Pass | Open / Open | Open / Open | Open / Open | Open / Open | Partial / Partial | Partial / Partial |
-| `photo-order` | The generated catalog and resolver produce the reordered Japanese counter. | Pass / Pass | Open / Open | Open / Open | Open / Open | Open / Open | Pass / Pass | Pass / Pass |
-| `private-name` | The consumer compiles a template with private text that contains braces. The frame preserves those characters. | Pass / Pass | Open / Open | Open / Open | Open / Open | Open / Open | Pass / Pass | Pass / Pass |
-| `missing-counter` | The resolver preserves named argument values when a translation is absent. The catalog keeps the source string. | Pass / Pass | Open / Open | Open / Open | Open / Open | Open / Open | Pass / Pass | Pass / Pass |
+| `focused-command` | Full frame and browser document translate the command and accessible label. The private file value stays literal. | Partial / Partial | Partial / Partial | Partial / Partial | Partial / Partial | Open / Open | Partial / Partial | Partial / Partial |
+| `missing-command` | The resolver uses the source pattern when a catalog lookup fails. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Open / Open | Pass / Pass | Pass / Pass |
+| `updated-list` | The named update resolves authored messages and preserves their action references. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Open / Open | Pass / Pass | Pass / Pass |
+| `concurrent-list` | The frame renderer reads one immutable language snapshot for each placement. | Partial / Pass | Partial / Partial | Partial / Partial | Partial / Partial | Open / Open | Partial / Partial | Partial / Partial |
+| `photo-order` | The generated catalog and resolver produce the reordered Japanese counter. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Open / Open | Pass / Pass | Pass / Pass |
+| `private-name` | The consumer compiles a template with private text that contains braces. The frame preserves those characters. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Open / Open | Pass / Pass | Pass / Pass |
+| `missing-counter` | The resolver preserves named argument values when a translation is absent. The catalog keeps the source string. | Pass / Pass | Pass / Pass | Pass / Pass | Pass / Pass | Open / Open | Pass / Pass | Pass / Pass |
 
 The first request to each of the seven explorer routes returned Hypertext Transfer Protocol (HTTP) status 200 on macOS.
 All seven cases pass frame integration for Desktop, iOS and Android protocol targets. The test calls `NativeCore` and reads `RefStore` frames.
@@ -38,6 +39,9 @@ The catalog stays French. Reopen the case and choose English to see the original
 The iOS run covers those visible steps of `focused-command`.
 The accessibility snapshot reports Fichier as an enabled button. It reports File as static text.
 Native keyboard focus and spoken output remain open.
+Both iOS modes move the command to the right in Arabic. A tap in French opens the menu once.
+The simulator accepts key input. No result yet shows the File command retain keyboard focus or activate by Enter.
+VoiceOver speech requires a separate Apple device check.
 The on-device iOS fixture builds both library slices and runs on the same simulator.
 Real taps verify its catalog, French labels, private file name, menu activation and file refresh.
 Both iOS hosts run all seven cases. The server app resumes its original French case after the checks.
@@ -47,11 +51,15 @@ The preview returns to English, then stays open in French with Fichier, Archive 
 The current preview uses vocabulary 14. The command moves from 101.7 points in Japanese to 246.7 points in Arabic.
 The browser and iOS preview retain the original file name when the layout changes.
 
-The generated Android applications run all seven cases in both delivery modes on Android application programming interface (API) 36 emulators.
-The hosts use the staged 0.1.6 mobile library. The on-device build runs the same Rust application through its generated library.
+The initial Android case runs use the staged 0.1.6 mobile library on Android application programming interface (API) 36 emulators.
+The updated direction and focus runs use the current renderer and Rust library with wire vocabulary 14.
+The on-device build runs the same Rust application through its generated library.
 The screen and accessibility tree show the visible results after real taps.
 The check covers the French catalog and English return. It covers fallback, the Japanese count, and the file name with braces.
-Android keyboard focus and spoken output remain open.
+In both Android modes, Tab selects File, a tap on Français keeps its keyboard focus, and Enter opens the menu once.
+The Arabic command moves to the right while the private name stays literal.
+TalkBack reports Fichier in both modes and the speech engine reports success.
+The engine used an English voice. French pronunciation remains open.
 
 The iOS server view keeps the French command in light and dark appearance. The large text check increases its accessible frame height.
 The case heading wraps at the larger text size. The check restores the original display settings.
@@ -69,6 +77,12 @@ It delivers the language reply and the streamed file update in both orders.
 The command becomes Fichier and retains focus. The list ends at Archive and the file named File keeps its name.
 Before the fix, a delayed language reply replaced Archive with Notes. See [issue 2270](https://github.com/ewe-studios/ewe_platform/issues/2270).
 Live overlap in local browser mode and on native hosts remains open.
+
+The macOS panel and isolated Linux X11 and Wayland runs check all seven cases in both modes.
+Each uses the named desktop focus handle and sends Enter to its own window. The operating system reports the translated accessible name.
+The desktop list and language actions run in sequence. The named command keeps focus and the file change stays visible.
+Desktop speech, the normal macOS application window and a signed-in Windows session remain open.
+The macOS AppKit panel preserves the foreground application and physical input, as checked by the guard.
 
 Two browser tabs on one server keep separate language, menu and list state.
 The server frame tests cover missing, invalid, expired and evicted view tokens. A forced collision preserves the first document.
@@ -96,6 +110,4 @@ The server browser overlap reproduction and verification logs start with `story-
 Earlier runs reached the end of the server scenarios and failed during browser shutdown. See [issue 2272](https://github.com/ewe-studios/ewe_platform/issues/2272).
 The Android capture and accessibility files start with `android-`.
 The action results are in `story-01-android-observations.log` and `story-01-android-on-device-observations.log`.
-The macOS desktop launcher passes a build check. Native desktop interaction remains open on macOS, Linux X11, Linux Wayland and Windows.
-The configured Dark Tower address does not resolve from this Mac shell.
 The current builder and check results are in the [platform progress](../../progress.md).
