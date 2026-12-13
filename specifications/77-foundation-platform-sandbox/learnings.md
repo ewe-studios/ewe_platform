@@ -3203,3 +3203,10 @@ The successful run takes 143.1419 seconds.
 A working directory outside the context can fail at the output lock after image commit.
 Run from the context until the output path is checked before the build.
 [Output path issue](https://github.com/ewe-studios/ewe_platform/issues/2168)
+
+## Docker container information
+
+Docker Engine includes the creation time in the first inspection.
+Read it from that response to keep the saved information accurate without a second request.
+Docker can set the running flag while the container is paused. Use the state text from the current inspection.
+Return an inspection failure to the caller and keep the saved information available.

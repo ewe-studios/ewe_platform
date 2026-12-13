@@ -2240,3 +2240,12 @@ Build commit starts at 136.7895 seconds. The command publishes and exits at 143.
 The resulting portable disk passes all five read-only file system checks.
 Removal keeps the original Docker image and leaves no private guest control group.
 [Local Docker build guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#build-a-sandbox-image-from-a-local-docker-image)
+
+## Docker container information
+
+The Docker handle saves the engine creation time and state at launch or attach.
+The synchronous information method returns that snapshot. The asynchronous inspection method reads the current state.
+On native AMD64 Arch Linux, 19 Docker simulation tests pass.
+The Docker Engine 29.7.2 test starts and stops an Alpine sandbox.
+It verifies creation time, live state, the saved state, and the typed error after removal.
+[Container inspection guide](../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#read-a-docker-containers-current-state) · [Issue 945](https://github.com/ewe-studios/ewe_platform/issues/945)

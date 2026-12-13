@@ -89,6 +89,15 @@ The [staged release guide](../../../../backends/foundation_sandbox/docs/guides/h
 The [artifact-only hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/49051188536) checks the consolidated release.
 The producer artifact and the approved dual-architecture Docker registry reference are still required.
 
+### Docker container information
+
+The Dark Tower run uses AMD64 Arch Linux and Docker Engine 29.7.2.
+It tests the change on master baseline `11ac769c1`.
+The 19 simulation tests pass. They verify creation time on launch and attach, stopped and paused states, and a daemon error.
+The live test starts and stops an Alpine sandbox. It verifies a current state read and the typed error after the Docker removal.
+The records are in `docker-info-11ac769c/sim-final.log` and `docker-info-11ac769c/docker-e2e.log` in the assigned Tower workspace.
+[Container inspection guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#read-a-docker-containers-current-state) · [Issue 945](https://github.com/ewe-studios/ewe_platform/issues/945)
+
 ## Current work
 
 Pull request 2121 contains the #1637 fix and guide at `451f9744b`. The remote files match the reviewed files.

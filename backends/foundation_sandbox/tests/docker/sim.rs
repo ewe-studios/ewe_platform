@@ -351,6 +351,98 @@ fn pull_when_missing() {
     assert!(api.has_container("ewe-sbx-000000000001"));
 }
 
+/// WHY: Callers need the Docker creation time without a daemon request for each snapshot.
+/// WHAT: The managed container snapshot keeps the launch inspection timestamp.
+#[test]
+fn managed_container_snapshot_uses_docker_creation_time() {
+    let (ctx, _files, config) = simulated("container_snapshot");
+    let api = FakeDockerApi::new();
+    let driver = driver(&api, config);
+    let start = ctx.clock().now();
+    let substrate = result_of(run_launch(
+        &driver,
+        &ctx,
+        spec("alpine:3.22"),
+        start + Duration::from_secs(10),
+    ))
+    .expect("the Docker launch succeeds");
+    let calls = api.calls().len();
+    let container = substrate
+        .handle
+        .container()
+        .expect("the Docker container handle");
+    let snapshot = container.info();
+
+    assert_eq!(snapshot.created_unix_ms, 1_797_037_323_456);
+    assert_eq!(snapshot.status, ContainerStatus::Running);
+    assert_eq!(
+        api.calls().len(),
+        calls,
+        "the snapshot uses the existing inspect reply"
+    );
+}
+
+/// WHY: A caller can inspect current state while retaining the launch snapshot.
+/// WHAT: An inspect after stop observes the stopped container and its creation time.
+#[test]
+fn managed_container_inspect_observes_stop_and_keeps_snapshot() {
+    let (ctx, _files, config) = simulated("container_inspect_stop");
+    let api = FakeDockerApi::new();
+    let driver = driver(&api, config);
+    let substrate = result_of(run_launch(
+        &driver,
+        &ctx,
+        spec("alpine:3.22"),
+        ctx.clock().now() + Duration::from_secs(10),
+    ))
+    .expect("the Docker launch succeeds");
+    let container = substrate
+        .handle
+        .container()
+        .expect("the Docker container handle");
+    let snapshot = container.info();
+    crate::pool::block_on(container.stop(Duration::from_secs(1))).unwrap();
+    let calls = api.calls().len();
+
+    let inspected = crate::pool::block_on(container.inspect()).unwrap();
+    assert_eq!(inspected.status, ContainerStatus::Stopped);
+    assert_eq!(inspected.created_unix_ms, snapshot.created_unix_ms);
+    assert_eq!(container.info(), snapshot);
+    assert_eq!(api.calls().len(), calls + 1);
+}
+
+/// WHY: Docker can report a paused container with the running flag set.
+/// WHAT: Inspection uses Docker's status text and preserves typed daemon errors.
+#[test]
+fn managed_container_inspect_reports_paused_and_daemon_failure() {
+    let (ctx, _files, config) = simulated("container_inspect_status");
+    let api = FakeDockerApi::new();
+    let driver = driver(&api, config);
+    let substrate = result_of(run_launch(
+        &driver,
+        &ctx,
+        spec("alpine:3.22"),
+        ctx.clock().now() + Duration::from_secs(10),
+    ))
+    .expect("the Docker launch succeeds");
+    let container = substrate
+        .handle
+        .container()
+        .expect("the Docker container handle");
+
+    api.set_inspect_status("paused");
+    let paused = crate::pool::block_on(container.inspect()).unwrap();
+    assert_eq!(paused.status, ContainerStatus::Paused);
+
+    api.fail(Op::Inspect, Failure::Status(503, "try again".to_string()));
+    let error = crate::pool::block_on(container.inspect()).unwrap_err();
+    assert!(matches!(
+        error.current_context(),
+        SandboxError::SubstrateApi { status: 503, .. }
+    ));
+    assert_eq!(container.info().status, ContainerStatus::Running);
+}
+
 #[test]
 fn pull_404() {
     let (ctx, fs, config) = simulated("pull_404");
@@ -641,6 +733,8 @@ fn attach_cases() {
     let attached =
         crate::pool::block_on(docker_driver.attach(ctx.clone(), &record)).expect("attach succeeds");
     let substrate = attached.expect("a running container with the label is found");
+    let container = substrate.handle.container().expect("the attached container");
+    assert_eq!(container.info().created_unix_ms, 1_797_037_323_456);
     assert_eq!(
         substrate.endpoint,
         SlaveEndpoint::Unix {
@@ -756,6 +850,7 @@ fn docker_container_control_sim() {
         .expect("the container starts");
     assert_eq!(handle.info().driver, DriverId::Docker);
     assert_eq!(handle.info().status, ContainerStatus::Running);
+    assert_eq!(handle.info().created_unix_ms, 1_797_037_323_456);
     let capabilities = handle.capabilities();
     assert!(capabilities.exec);
     assert!(!capabilities.port_fetch);
