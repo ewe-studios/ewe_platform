@@ -25,7 +25,7 @@ mod host {
         /// Listen port. Use zero to select a free port.
         #[arg(long, default_value_t = 8080)]
         port: u16,
-        /// Directory with the built WebAssembly and Turso bundle.
+        /// Directory with the built browser application and database worker.
         #[arg(long)]
         wasm_dir: Option<PathBuf>,
         /// HTTP or HTTPS address of the Server gallery snapshot.

@@ -12,7 +12,7 @@ use foundation_context::{
     env::{EntropySource, Timer, TimerFuture},
     Ctx, Instant,
 };
-use foundation_db::wasm::browser_turso::BrowserTursoStore;
+use foundation_db::{RusqliteConfig, RusqliteStore};
 use futures_util::{stream, StreamExt};
 use sha2::{Digest, Sha256};
 use wasm_bindgen::JsValue;
@@ -23,7 +23,7 @@ use crate::{
         GalleryEnv, GalleryObserver, GalleryStream, GalleryTask, GalleryTasks, ImageBody,
         LocalImageSource, LocalRead, ServerImageCache, ServerSnapshotSource, SnapshotResponse,
     },
-    storage::SqlGalleryStore,
+    storage::{SqlGalleryStore, SNAPSHOT_BATCH_OVERHEAD},
     AssetKey, GalleryConfig, GalleryError, GalleryId, GalleryViewService, GalleryViewState,
     LocalCandidate, LocalFingerprint, ServerReference,
 };
@@ -251,7 +251,13 @@ impl BrowserGallery {
             entropy,
             latest: Arc::clone(&latest),
         });
-        let provider = BrowserTursoStore::connect("ewe-gallery.sqlite3", crate::TURSO_BROWSER_PATH)
+        let batch_limit = config
+            .max_snapshot_references
+            .saturating_add(SNAPSHOT_BATCH_OVERHEAD);
+        let database = RusqliteConfig::opfs("ewe-gallery.sqlite3")
+            .with_worker_module(format!("/app/{}", crate::SQLITE_WORKER_FILE))
+            .with_max_batch_len(batch_limit);
+        let provider = RusqliteStore::open(database, ctx.clone())
             .await
             .map_err(ui_error)?;
         let store = Arc::new(

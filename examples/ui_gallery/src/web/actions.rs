@@ -12,7 +12,7 @@ use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
 use foundation_ui_runtime::{
     action::{ActionError, ActionRegistry, ActionResult, Context, Interaction},
-    view::{full_view, place, template_types::Html, RenderPlatform, Target, ViewIds},
+    view::{full_view, place, RenderPlatform, Target, ViewIds},
 };
 use foundation_ui_wire::{ErrorCode, PlacementKind};
 use foundation_wasm_ui::actions::LocalApp;
@@ -21,7 +21,7 @@ use web_sys::UrlSearchParams;
 
 use crate::{
     surface::{GalleryCommand, GallerySurface, Slide},
-    GalleryConfig, GalleryError, GalleryId, GalleryItem, ImageOrigin, Theme,
+    GalleryConfig, GalleryError, GalleryId, GalleryViewState, ImageOrigin, Theme,
 };
 
 use super::{
@@ -34,13 +34,21 @@ struct Settings {
     folder_depth: Option<u32>,
 }
 
+struct Presented {
+    state: GalleryViewState,
+    source: Option<String>,
+    file_menu: bool,
+    importing: bool,
+    toast_visible: bool,
+}
+
 struct BrowserSession {
     host: Ctx,
     settings: Settings,
     gallery: Mutex<Option<BrowserGallery>>,
     file_menu: AtomicBool,
     importing: AtomicBool,
-    presented: SyncMutex<Option<(GalleryItem, String)>>,
+    presented: SyncMutex<Option<Presented>>,
 }
 
 impl BrowserSession {
@@ -60,13 +68,53 @@ impl BrowserSession {
         Ok(())
     }
 
-    async fn render(&self) -> Result<Html, ErrorTrace<ActionError>> {
+    fn remove_expired_message(
+        &self,
+        ctx: &Context,
+        state: &GalleryViewState,
+        file_menu: bool,
+        importing: bool,
+    ) -> Result<bool, ErrorTrace<ActionError>> {
+        // A full swap resets the thumbnail scroll position and detaches active buttons.
+        if state.message.is_none() {
+            let mut presented = self
+                .presented
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner);
+            if let Some(previous) = presented.as_mut().filter(|previous| {
+                previous.toast_visible
+                    && previous.file_menu == file_menu
+                    && previous.importing == importing
+                    && previous.state == *state
+            }) {
+                place(
+                    ctx,
+                    ctx.receiver(),
+                    PlacementKind::Remove,
+                    Target::Named("#toast".into()),
+                    None,
+                    None,
+                    None::<&()>,
+                )?;
+                previous.toast_visible = false;
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    async fn render(&self, ctx: &Context, initial: bool) -> ActionResult {
         let device = self.device().await.map_err(gallery_error)?;
-        let state = device
+        let mut state = device
             .latest
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone();
+        let file_menu = self.file_menu.load(Ordering::Acquire);
+        let importing = self.importing.load(Ordering::Acquire);
+        if !initial && self.remove_expired_message(ctx, &state, file_menu, importing)? {
+            return Ok(());
+        }
         let entries = state.visible.items.iter().chain(state.selection.iter());
         let mut sources = HashMap::new();
         let mut retained = HashSet::new();
@@ -92,20 +140,20 @@ impl BrowserSession {
                     .map_err(gallery_error)?;
             }
         }
-        let selected = state.selection.as_ref().and_then(|image| {
-            sources
-                .get(&image.id)
-                .map(|source| (image.clone(), source.clone()))
-        });
+        let source = state
+            .selection
+            .as_ref()
+            .and_then(|image| sources.get(&image.id))
+            .cloned();
         let mut presented = self
             .presented
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        let previous = std::mem::replace(&mut *presented, selected.clone());
-        let slide = match (selected.as_ref(), previous.as_ref(), state.transition) {
-            (Some((selected, _)), Some((image, source)), Some(direction))
-                if selected.id != image.id =>
-            {
+        let previous = presented
+            .as_ref()
+            .and_then(|old| old.state.selection.as_ref().zip(old.source.as_deref()));
+        let slide = match (state.selection.as_ref(), previous, state.transition) {
+            (Some(selected), Some((image, source)), Some(direction)) if selected.id != image.id => {
                 retained.insert(image.asset.0.clone());
                 Some(Slide {
                     image,
@@ -116,14 +164,38 @@ impl BrowserSession {
             _ => None,
         };
         files::retain_assets(&retained);
-        Ok(GallerySurface {
+        let html = GallerySurface {
             state: &state,
             assets: &sources,
-            file_menu: self.file_menu.load(Ordering::Acquire),
-            importing: self.importing.load(Ordering::Acquire),
+            file_menu,
+            importing,
             slide,
         }
-        .render())
+        .render();
+        if initial {
+            full_view(ctx, ctx.receiver(), &html, None::<&()>)?;
+        } else {
+            place(
+                ctx,
+                ctx.receiver(),
+                PlacementKind::Swap,
+                Target::Named("#gallery".into()),
+                None,
+                Some(html),
+                None::<&()>,
+            )?;
+        }
+        // Transitions apply once. Compare the next frame without the notification.
+        state.transition = None;
+        let toast_visible = state.message.take().is_some();
+        *presented = Some(Presented {
+            state,
+            source,
+            file_menu,
+            importing,
+            toast_visible,
+        });
+        Ok(())
     }
 
     async fn perform(&self, command: GalleryCommand) -> Result<(), GalleryError> {
@@ -196,7 +268,7 @@ impl RenderPlatform for Open {
     async fn web(&self, ctx: &Context, _: Interaction<()>) -> ActionResult {
         let session = session(ctx)?;
         session.start().await?;
-        full_view(ctx, ctx.receiver(), &session.render().await?, None::<&()>)
+        session.render(ctx, true).await
     }
 }
 
@@ -206,20 +278,8 @@ struct Draw;
 impl RenderPlatform for Draw {
     async fn web(&self, ctx: &Context, _: Interaction<()>) -> ActionResult {
         let session = session(ctx)?;
-        draw(ctx, &session).await
+        session.render(ctx, false).await
     }
-}
-
-async fn draw(ctx: &Context, session: &BrowserSession) -> ActionResult {
-    place(
-        ctx,
-        ctx.receiver(),
-        PlacementKind::Swap,
-        Target::Named("#gallery".into()),
-        None,
-        Some(session.render().await?),
-        None::<&()>,
-    )
 }
 
 struct Command;
@@ -236,7 +296,7 @@ impl RenderPlatform for Command {
         );
         session.perform(command).await.map_err(gallery_error)?;
         if menu {
-            draw(ctx, &session).await?;
+            session.render(ctx, false).await?;
         }
         Ok(())
     }

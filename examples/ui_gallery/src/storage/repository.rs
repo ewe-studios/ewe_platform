@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use foundation_db::DataValue;
 use futures_util::StreamExt;
 
-use super::{advance_order, key, statement, text, SqlGalleryStore};
+use super::{advance_order, key, statement, text, SqlGalleryStore, SNAPSHOT_BATCH_OVERHEAD};
 use crate::{
     ports::{
         AnchoredPage, GalleryRepository, LocalRead, PendingImage, PendingScope, SelectionRequest,
@@ -101,7 +101,8 @@ impl GalleryRepository for SqlGalleryStore {
             }
         }
 
-        let mut batch = Vec::with_capacity(references.len().saturating_add(3));
+        let mut batch =
+            Vec::with_capacity(references.len().saturating_add(SNAPSHOT_BATCH_OVERHEAD));
         batch.push(statement(
             "INSERT INTO gallery_order (gallery, revision) VALUES (?, 0)
              ON CONFLICT (gallery) DO NOTHING",

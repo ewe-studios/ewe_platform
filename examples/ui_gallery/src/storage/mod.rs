@@ -12,6 +12,9 @@ use crate::{ports::GalleryViewStateStore, GalleryError, GalleryId, SavedViewStat
 
 type Statement = (String, Vec<DataValue>);
 
+/// Statements that update snapshot metadata and remove old image rows.
+pub(crate) const SNAPSHOT_BATCH_OVERHEAD: usize = 3;
+
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS gallery_order (
     gallery TEXT PRIMARY KEY,

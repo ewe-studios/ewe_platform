@@ -1,6 +1,7 @@
 //! Check browser startup, storage, private files, and animation captures.
 
 use std::{
+    fmt::Write,
     io::{BufRead, BufReader},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
@@ -8,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use foundation_browser::Page;
+use foundation_browser::{web, BrowserDriver, LaunchConfig, Page, TestBrowserProfile};
 use foundation_netio::{
     http::{ClientRequestBuilder, NativeHttpClient},
     shared::{
@@ -18,7 +19,8 @@ use foundation_netio::{
 };
 use futures_util::StreamExt;
 use serde_json::{json, Value};
-use ui_gallery::surface::GalleryCommand;
+use sha2::{Digest, Sha256};
+use ui_gallery::{surface::GalleryCommand, ServerReference};
 
 use super::{
     choose_thumbnail, gallery_url, open_gallery, publish_images, select_files,
@@ -51,14 +53,17 @@ fn mode<const REMOTE: bool>() -> &'static str {
     }
 }
 
-fn capture<const REMOTE: bool>(page: &Page<'_>, phase: &str) -> Result<(), DriverError> {
+fn capture_directory() -> PathBuf {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let file = format!("{phase}-{}.png", mode::<REMOTE>());
-    let directory = std::env::var_os("EWE_GALLERY_CAPTURES").map_or_else(
+    std::env::var_os("EWE_GALLERY_CAPTURES").map_or_else(
         || workspace.join(".gallery-acceptance.local/framework/browser"),
         PathBuf::from,
-    );
-    page.screenshot(directory.join(file))?;
+    )
+}
+
+fn capture<const REMOTE: bool>(page: &Page<'_>, phase: &str) -> Result<(), DriverError> {
+    let file = format!("{phase}-{}.png", mode::<REMOTE>());
+    page.screenshot(capture_directory().join(file))?;
     Ok(())
 }
 
@@ -127,10 +132,65 @@ fn production_runtime_starts_and_handles_input<const REMOTE: bool>() -> Result<(
     assert!(requests
         .iter()
         .any(|request| { request.url.ends_with("/app/bundle.js") && request.method == "GET" }));
-    assert!(requests
-        .iter()
-        .all(|request| !request.url.ends_with("/app/bundle.tools.js")));
+    assert!(requests.iter().all(|request| {
+        !request.url.ends_with("/app/bundle.tools.js") && !request.url.contains("/turso/")
+    }));
     capture::<REMOTE>(&page, "standalone")
+}
+
+fn standalone_applies_large_snapshot<const REMOTE: bool>() -> Result<(), DriverError> {
+    let ctx = foundation_core::env::host();
+    let source = GallerySource::start(ctx.clone())?;
+    let default_limit = foundation_db::RusqliteConfig::memory().max_batch_len();
+    let images: Vec<_> = (0..=default_limit)
+        .map(|index| ServerReference {
+            id: format!("image-{index}"),
+            name: format!("Image {index}"),
+            version: "first".into(),
+            location: "/images/large-snapshot.jpg".into(),
+        })
+        .collect();
+    source.provide_image("/images/large-snapshot.jpg", super::ARTWORK[0]);
+    source.publish("\"large-snapshot\"", &images)?;
+    let snapshot = format!(
+        "{}/api/gallery/large-snapshot/snapshot",
+        source.server().endpoint()
+    );
+    let (_host, endpoint) = GalleryProcess::start(Some(&snapshot))?;
+    let browser = web::launch(ctx)?;
+    let page = browser.new_page()?;
+    let url = gallery_url::<REMOTE>(&endpoint, "large-snapshot");
+    let deadline = std::env::var("EWE_GALLERY_LARGE_SYNC_TIMEOUT_MS")
+        .map_or(Ok(Duration::from_secs(30)), |value| {
+            value.parse::<u64>().map(Duration::from_millis)
+        })?;
+    let started = Instant::now();
+    open_gallery(&page, &url)?;
+    let ready = Instant::now();
+    page.locator("#sync.synced")
+        .expect()
+        .timeout(deadline)
+        .to_be_visible()?;
+    tracing::info!(
+        delivery = mode::<REMOTE>(),
+        entries = images.len(),
+        navigation_to_synced_ms = started.elapsed().as_millis(),
+        ready_to_synced_ms = ready.elapsed().as_millis(),
+        "The large Server snapshot completes synchronization"
+    );
+    page.locator("#photo-title")
+        .expect()
+        .to_have_text("Image 0")?;
+    source.set_offline(true);
+    source.remove_image("/images/large-snapshot.jpg");
+    open_gallery(&page, &url)?;
+    page.locator("#photo-title")
+        .expect()
+        .to_have_text("Image 0")?;
+    page.locator("#current-photo[src^='blob:']")
+        .expect()
+        .to_be_visible()?;
+    Ok(())
 }
 
 fn standalone_file_menu<const REMOTE: bool>() -> Result<(), DriverError> {
@@ -320,25 +380,85 @@ fn failed_startup_is_not_ready<const REMOTE: bool>() -> Result<(), DriverError> 
     capture::<REMOTE>(&page, "standalone-startup-error")?;
 
     // Restore the dependency, then retry through the document control.
-    super::register_turso_asset(source.server())?;
+    super::register_sqlite_worker(source.server())?;
     page.locator("[data-foundation-failure] a").click()?;
-    page.locator("#application[data-ready=true]")
-        .expect()
-        .to_be_visible()?;
-    page.locator("#application")
-        .expect()
+    let app = page.locator("#application[data-ready=true]");
+    app.expect().to_be_visible()?;
+    page.locator("#file").click()?;
+    if let Err(failure) = page.locator("#file-menu").expect().to_be_visible() {
+        let error = app.attribute("data-error")?;
+        let sync = page.locator("#sync").attribute("class")?;
+        capture::<REMOTE>(&page, "standalone-startup-retry-input-failed")?;
+        return Err(format!(
+            "First File click after Ready failed. Error {error:?}. Sync class {sync:?}. {failure}"
+        )
+        .into());
+    }
+    app.expect()
         .to_have_attribute("data-gallery-mode", mode::<REMOTE>())?;
     page.locator("[data-foundation-startup]")
         .expect()
         .to_be_hidden()?;
-    page.locator("#file").click()?;
-    page.locator("#file-menu").expect().to_be_visible()?;
     Ok(())
+}
+
+fn restores_after_a_server_cache_file_retires<const REMOTE: bool>() -> Result<(), DriverError> {
+    const GALLERY: &str = "retired-cache";
+    with_gallery_page::<REMOTE, _>(
+        GALLERY,
+        &["Coast".into(), "Forest".into()],
+        None,
+        |page, url, source| {
+            open_gallery(page, url)?;
+            wait_for_sync(page)?;
+            page.locator("#photo-title")
+                .expect()
+                .to_have_text("Coast")?;
+
+            publish_images(source, &["Forest".into()], "\"retired-cache\"")?;
+            let release = source.pause_snapshot();
+            // The saved view still refers to Coast while the replacement snapshot waits.
+            let digest = Sha256::digest(serde_json::to_vec(&[GALLERY, "Coast", "1"])?);
+            let mut file = String::with_capacity(digest.len() * 2);
+            for byte in digest {
+                write!(file, "{byte:02x}")?;
+            }
+            page.origin_storage()
+                .remove_file("ewe-gallery-media", &file)?;
+            let reopened = open_gallery(page, url);
+            release
+                .try_send(())
+                .map_err(|_| "Release the replacement snapshot")?;
+            reopened?;
+
+            wait_for_sync(page)?;
+            page.locator("#photo-title")
+                .expect()
+                .to_have_text("Forest")?;
+            page.locator("#current-photo[src^='blob:']")
+                .expect()
+                .to_be_visible()?;
+            assert_eq!(page.locator("#application").attribute("data-error")?, None);
+            capture::<REMOTE>(page, "reopen-after-cached-image-retires")
+        },
+    )
 }
 
 fn standalone_two_tabs<const REMOTE: bool>() -> Result<(), DriverError> {
     let (_host, endpoint) = standalone_endpoint()?;
-    let browser = foundation_browser::web::launch(foundation_core::env::host())?;
+    let directory = capture_directory().join("profiles");
+    std::fs::create_dir_all(&directory)?;
+    let ctx = foundation_core::env::host();
+    let profile = TestBrowserProfile::create(directory, &ctx)?;
+    let launch = || {
+        BrowserDriver::launch(
+            LaunchConfig::chromium()
+                .headless(!web::is_headful())
+                .test_profile(profile.clone())
+                .ctx(ctx.clone()),
+        )
+    };
+    let browser = launch()?;
     let first = browser.new_page()?;
     first.set_viewport(DESKTOP_WIDTH, DESKTOP_HEIGHT)?;
     let first_url = standalone_url::<REMOTE>(&endpoint);
@@ -373,15 +493,31 @@ fn standalone_two_tabs<const REMOTE: bool>() -> Result<(), DriverError> {
 
     open_gallery(&first, &first_url)?;
     wait_for_sync(&first)?;
+    expect_shared_local_images(&first)?;
+    second.locator("#file").click()?;
+    second.locator("#file-menu").expect().to_be_visible()?;
+    capture::<REMOTE>(&first, "standalone-two-tabs")?;
+
+    drop(second);
+    drop(first);
+    browser.close()?;
+    let browser = launch()?;
+    let reopened = browser.new_page()?;
+    reopened.set_viewport(DESKTOP_WIDTH, DESKTOP_HEIGHT)?;
+    open_gallery(&reopened, &first_url)?;
+    wait_for_sync(&reopened)?;
+    expect_shared_local_images(&reopened)?;
+    capture::<REMOTE>(&reopened, "standalone-after-browser-restart")
+}
+
+fn expect_shared_local_images(page: &Page<'_>) -> Result<(), DriverError> {
     for name in ["Red", "Green"] {
         let selector =
             format!("#thumbnails .thumbnail.local .thumbnail-select[aria-label='Show {name}']");
-        first.locator(&selector).expect().to_be_visible()?;
+        page.locator(&selector).expect().to_be_visible()?;
     }
-    assert_eq!(first.locator("#application").attribute("data-error")?, None);
-    second.locator("#file").click()?;
-    second.locator("#file-menu").expect().to_be_visible()?;
-    capture::<REMOTE>(&first, "standalone-two-tabs")
+    assert_eq!(page.locator("#application").attribute("data-error")?, None);
+    Ok(())
 }
 
 pub(super) struct GalleryProcess(Child);
@@ -435,6 +571,52 @@ impl Drop for GalleryProcess {
         }
         if let Err(error) = self.0.wait() {
             tracing::warn!(%error, "Could not reap the Gallery process");
+        }
+    }
+}
+
+#[crate::spec::valtron::test]
+async fn standalone_serves_sqlite_worker() {
+    let (_host, endpoint) = GalleryProcess::start(None).expect("start the Gallery host");
+    let client = NativeHttpClient::new(SystemDnsResolver);
+    let worker_policy = SimpleHeader::custom("Cross-Origin-Embedder-Policy");
+    for (path, expected_status, content_type) in [
+        ("/app/rusqlite.js", Status::OK, Some("text/javascript")),
+        (
+            "/app/rusqlite_bg.wasm",
+            Status::OK,
+            Some("application/wasm"),
+        ),
+        ("/turso/main.es.js", Status::NotFound, None),
+    ] {
+        let (response, _, _) = client
+            .request(
+                ClientRequestBuilder::new(SimpleMethod::GET, &format!("{endpoint}{path}"))
+                    .expect("build the Gallery asset request"),
+            )
+            .expect("prepare the Gallery asset request")
+            .send_detached_async()
+            .await
+            .expect("read the Gallery asset response");
+        let (status, headers, _) = response.into_parts();
+        assert_eq!(status, expected_status, "{path}");
+        if let Some(content_type) = content_type {
+            assert!(
+                headers
+                    .get(&SimpleHeader::CONTENT_TYPE)
+                    .is_some_and(|values| {
+                        values
+                            .iter()
+                            .any(|value| value.split(';').next() == Some(content_type))
+                    }),
+                "{path} has unexpected content type"
+            );
+        }
+        if path == "/app/rusqlite.js" {
+            assert_eq!(
+                headers.get(&worker_policy),
+                Some(&vec!["require-corp".into()])
+            );
         }
     }
 }
@@ -724,10 +906,12 @@ modes!(
     startup,
     failed_startup_is_not_ready,
     production_runtime_starts_and_handles_input,
+    standalone_applies_large_snapshot,
     standalone_file_menu,
     standalone_thumbnail_controls,
     standalone_two_tabs,
     restores_gallery_state_after_reopen,
+    restores_after_a_server_cache_file_retires,
     captures_slide,
     recovers_missing_distant_image,
     reopens_private_file_without_upload,

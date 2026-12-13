@@ -247,21 +247,31 @@ fn cached_url(asset: &str, blob: &Blob) -> Result<String, GalleryError> {
     })
 }
 
+async fn cached_server_file(key: &str) -> Result<Option<File>, GalleryError> {
+    let directory = private_media().await?;
+    let file = async {
+        let handle = JsFuture::from(directory.get_file_handle(key))
+            .await?
+            .dyn_into()?;
+        read_file(&handle).await
+    }
+    .await;
+    match file {
+        Ok(file) => Ok(Some(file)),
+        Err(error) if error_is(&error, &["NotFoundError"]) => Ok(None),
+        Err(error) => Err(storage_error(&error)),
+    }
+}
+
 pub(super) async fn asset_url(asset: &str) -> Result<Option<String>, GalleryError> {
     if let Some(url) = OBJECT_URLS.with_borrow(|urls| urls.get(asset).cloned()) {
         return Ok(Some(url));
     }
     let (origin, key, media_type) = parse_asset(asset)?;
     let blob = if origin == "server" {
-        let directory = private_media().await?;
-        let handle = JsFuture::from(directory.get_file_handle(&key))
-            .await
-            .map_err(|error| storage_error(&error))?
-            .dyn_into()
-            .map_err(|error| storage_error(&error))?;
-        let file = read_file(&handle)
-            .await
-            .map_err(|error| storage_error(&error))?;
+        let Some(file) = cached_server_file(&key).await? else {
+            return Ok(None);
+        };
         file.slice_with_f64_and_f64_and_content_type(0.0, file.size(), &media_type)
             .map_err(|error| image_error(&error))?
     } else {

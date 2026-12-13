@@ -1275,3 +1275,26 @@ The follow-up uses equality checks for two empty-value assertions. Strict native
 
 The [storage plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery-rusqlite.md) covers memory, native files and private browser storage.
 The owner approves implementation. The owner permits a fresh development database. Run the storage and performance checks before updating the local demos. The rapid selection proposal stays separate.
+
+## Gallery database checks, 14 December 2026
+
+The shared store passes six native cases on macOS and Linux. Two headless Chrome checks pass.
+The Gallery build puts SQLite in one worker. The client and worker contain no Turso package.
+The first two full browser runs each pass 117 of 121 cases. The failing cases differ between runs.
+The team checks large imports, missing server cache entries and thumbnail scroll position with controlled tests.
+
+The combined build passes all 125 headless Chrome checks on macOS in 418.36 seconds.
+The [notification check](checks/gallery-thumbnail-notification/check.md) verifies that the selected thumbnail stays in place.
+Each mode uses three warm reloads, 20 thumbnail center clicks, 20 Previous clicks and 40 alternating thumbnail clicks.
+Timing starts before dispatch and ends at the first matching decoded image.
+
+| Measurement | Local | Remote |
+| --- | ---: | ---: |
+| Warm reload with saved images, in milliseconds | 152–182 | 153–285 |
+| Thumbnail clicks at ten points, 95th percentile in milliseconds | 71.79 | 73.16 |
+| Previous clicks, 95th percentile in milliseconds | 66.07 | 65.21 |
+| Processor use during input, as a share of one core | 31.45% | 32.57% |
+| Peak sum of browser resident memory in bytes | 1,319,747,584 | 1,210,646,528 |
+
+The memory sum counts shared pages once for each process that maps them.
+The click test waits for each image. It does not verify rapid clicks during pending actions.

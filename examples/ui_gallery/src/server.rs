@@ -14,8 +14,10 @@ pub const ASSETS: &str = "/app/";
 pub const RUNTIME: &str = "bundle.js";
 /// The runtime with the shared inspection tools.
 pub const INSPECTION_RUNTIME: &str = "bundle.tools.js";
-/// Same-origin URL for the Turso module and its embedded worker.
-pub const TURSO_MODULE: &str = crate::TURSO_BROWSER_PATH;
+/// Module used by the browser database worker.
+pub const SQLITE_WORKER_MODULE: &str = crate::SQLITE_WORKER_FILE;
+/// WebAssembly file loaded by the browser database worker module.
+pub const SQLITE_WORKER_WASM: &str = "rusqlite_bg.wasm";
 
 /// Render the initial view for the selected browser mode.
 ///

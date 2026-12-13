@@ -22,7 +22,7 @@ pub use view::GalleryViewService;
     all(feature = "server", not(target_family = "wasm")),
     all(feature = "web", target_family = "wasm"),
 ))]
-const TURSO_BROWSER_PATH: &str = "/turso/main.es.js";
+const SQLITE_WORKER_FILE: &str = "rusqlite.js";
 
 #[cfg(all(target_family = "wasm", feature = "web"))]
 mod web;

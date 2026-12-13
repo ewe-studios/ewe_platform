@@ -28,7 +28,9 @@ use foundation_ui_http::{
 use foundation_wasm_jsruntime::{DirectoryData, Embedded};
 use url::Url;
 
-use super::{document, render, stylesheet, ASSETS, RUNTIME, TURSO_MODULE};
+use super::{
+    document, render, stylesheet, ASSETS, RUNTIME, SQLITE_WORKER_MODULE, SQLITE_WORKER_WASM,
+};
 use upstream::Upstream;
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -36,7 +38,7 @@ type Error = Box<dyn std::error::Error + Send + Sync>;
 /// Sources and settings for the standalone Gallery host.
 #[derive(Debug)]
 pub struct HostConfig {
-    /// Directory with the built browser application and Turso bundle.
+    /// Directory with the built browser application and database worker.
     pub wasm_dir: PathBuf,
     /// Snapshot source. Without a source, the Server group is empty.
     pub snapshot_endpoint: Option<Url>,
@@ -52,7 +54,7 @@ pub fn wasm_dir() -> PathBuf {
     std::env::var_os("EWE_GALLERY_WASM_DIR").map_or_else(
         || {
             Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../.gallery-acceptance.local/framework/turso/pkg")
+                .join("../../.gallery-acceptance.local/framework/gallery/pkg")
         },
         PathBuf::from,
     )
@@ -104,7 +106,7 @@ pub fn app(ctx: Ctx, config: &HostConfig) -> Result<HttpApp<Arc<dyn Serve>>, Err
             foundation_ui_http::http::get(StaticAssetHandler::new(body, kind)),
         )?;
     }
-    for file in ["bindings.js", "gallery.wasm"] {
+    for file in ["bindings.js", "gallery.wasm", SQLITE_WORKER_WASM] {
         let path = config.wasm_dir.join(file);
         require_file(&path)?;
         router.at(
@@ -115,11 +117,13 @@ pub fn app(ctx: Ctx, config: &HostConfig) -> Result<HttpApp<Arc<dyn Serve>>, Err
             )),
         )?;
     }
-    let turso = config.wasm_dir.join(TURSO_MODULE.trim_start_matches('/'));
-    require_file(&turso)?;
+    let worker = config.wasm_dir.join(SQLITE_WORKER_MODULE);
+    require_file(&worker)?;
     router.at(
-        TURSO_MODULE,
-        foundation_ui_http::http::get(StaticFileHandler::file(turso, StaticFileConfig::default())),
+        &format!("{ASSETS}{SQLITE_WORKER_MODULE}"),
+        foundation_ui_http::http::get(
+            StaticFileHandler::file(worker, StaticFileConfig::default()).with_worker_isolation(),
+        ),
     )?;
 
     let upstream = config

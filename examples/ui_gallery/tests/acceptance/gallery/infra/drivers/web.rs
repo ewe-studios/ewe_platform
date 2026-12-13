@@ -1,6 +1,7 @@
 //! Drive the Gallery application in headless Chromium.
 
 mod local_files;
+mod notification;
 mod recovery;
 mod refresh;
 mod startup;
@@ -247,7 +248,7 @@ fn with_gallery_runtime_page<const REMOTE: bool, T>(
     let source = GallerySource::start(ctx.clone())?;
     publish_images(&source, images, "\"gallery-first\"")?;
     register_browser_application(source.server(), runtime)?;
-    register_turso_asset(source.server())?;
+    register_sqlite_worker(source.server())?;
 
     let browser = web::launch(ctx)?;
     let page = browser.new_page()?;
@@ -308,17 +309,29 @@ fn register_browser_application(
     Ok(())
 }
 
-fn register_turso_asset(server: &ServerStub) -> Result<(), DriverError> {
-    let module = server::wasm_dir().join(server::TURSO_MODULE.trim_start_matches('/'));
-    server.register_response(
+fn register_sqlite_worker(stub: &ServerStub) -> Result<(), DriverError> {
+    let artifacts = server::wasm_dir();
+    let module = fs::read(artifacts.join(server::SQLITE_WORKER_MODULE))?;
+    stub.register_response(
         SimpleMethod::GET,
-        server::TURSO_MODULE,
+        &format!("{}{}", server::ASSETS, server::SQLITE_WORKER_MODULE),
         SimpleResponse::new(
             Status::OK,
-            SimpleHeaders::from([(SimpleHeader::CONTENT_TYPE, vec!["text/javascript".into()])]),
-            Arc::from(fs::read(module)?),
+            SimpleHeaders::from([
+                (SimpleHeader::CONTENT_TYPE, vec!["text/javascript".into()]),
+                (
+                    SimpleHeader::custom("Cross-Origin-Embedder-Policy"),
+                    vec!["require-corp".into()],
+                ),
+            ]),
+            Arc::from(module),
         ),
         false,
+    )?;
+    stub.register_asset(
+        server::SQLITE_WORKER_WASM,
+        "application/wasm",
+        fs::read(artifacts.join(server::SQLITE_WORKER_WASM))?,
     )?;
     Ok(())
 }

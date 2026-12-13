@@ -1,8 +1,8 @@
 # Run Gallery in a browser
 
 Use the workspace Rust toolchain and configured Cargo storage.
-The preparation script installs the pinned WebAssembly (Wasm) tools and verifies the pinned Turso archive with its SHA-512 checksum.
-It prepares the Gallery and Turso assets in `.gallery-acceptance.local/framework/turso/pkg/`.
+The preparation script installs the pinned WebAssembly (Wasm) tools and builds the Gallery and its SQLite worker from the Rust lockfile.
+It writes both sets of assets to `.gallery-acceptance.local/framework/gallery/pkg/`.
 
 ```sh
 bash ci/prepare-gallery-browser.sh
@@ -47,9 +47,10 @@ Run only the browser startup and storage checks with this command.
 cargo test --locked --profile uat -p ui_gallery --features browser-tests --test gallery_spec startup:: -- --test-threads=1
 ```
 
-These checks exercise the production runtime, Turso reopen, slide captures, missing images, and private file import without upload.
+These checks exercise the production runtime, SQLite reopen, slide captures, missing images, and private file import without upload.
+Set `EWE_GALLERY_LARGE_SYNC_TIMEOUT_MS` to change the large snapshot check's 30-second sync limit.
 The two-tab cases open both modes in one profile and import a different image from each tab.
-After reopening the first tab, both images remain available from the shared database.
-The origin private file system (OPFS) holds the Turso database and image cache.
+Both images remain available after reopening the first tab and after restarting the browser.
+The origin private file system (OPFS) holds the SQLite database and image cache.
 Find Portable Network Graphics (PNG) captures in `.gallery-acceptance.local/framework/browser/`.
 Set `EWE_GALLERY_CAPTURES` to an existing directory to preserve captures from earlier runs.

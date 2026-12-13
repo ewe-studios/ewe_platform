@@ -5,6 +5,7 @@
 //! The browser opens a fresh profile per port and delivery mode.
 //! `GALLERY_PERF_RELOADS` defaults to one warm reload per fixture.
 //! `GALLERY_PERF_SAMPLES` defaults to twenty actions per action type.
+//! Each sample includes a round trip by thumbnail. The hit point changes on each round trip.
 //! Set `GALLERY_PERF_STARTUP_ONLY` to skip repeated input.
 //! Set `GALLERY_PERF_MODES` to `local`, `remote`, or both separated by a comma.
 //!
@@ -219,6 +220,49 @@ fn measure(page: &Page<'_>, selector: &str, target: &str, timeout: Duration) -> 
     total
 }
 
+/// Time each direction separately. Setup and title checks stay outside the timed interval.
+fn thumbnail_round_trip(page: &Page<'_>, sample: usize, timeout: Duration) -> [f64; 2] {
+    let points = [
+        ("center", 0.5, 0.5),
+        ("top-left", 0.1, 0.15),
+        ("top-right", 0.9, 0.15),
+        ("bottom-left", 0.1, 0.85),
+        ("bottom-right", 0.9, 0.85),
+        ("top", 0.5, 0.15),
+        ("right", 0.9, 0.5),
+        ("bottom", 0.5, 0.85),
+        ("left", 0.1, 0.5),
+        ("badge", 0.5, 0.5),
+    ];
+    let (point, x, y) = points[sample % points.len()];
+    let child = if point == "badge" {
+        ".source-tag"
+    } else {
+        "img"
+    };
+    [(IMAGES[0], IMAGES[1]), (IMAGES[1], IMAGES[0])].map(|(from, to)| {
+        page.locator("#photo-title").expect().to_have_text(from).unwrap();
+        let thumbnail = format!("#thumbnails .thumbnail.local:has(.thumbnail-select[aria-label='Show {to}'])");
+        let selector = format!("{thumbnail} > {child}");
+        let target = page.locator(&selector);
+        target.scroll_into_view().unwrap();
+        let bounds = target.bounding_box().unwrap();
+        let image = format!("#current-photo[aria-label={}]", json!(to));
+        let start = Instant::now();
+        target.click_at_offset(x * bounds.width, y * bounds.height).unwrap();
+        let dispatch = start.elapsed();
+        page.wait_for_decoded_image(&image, timeout).unwrap();
+        let total = start.elapsed().as_secs_f64() * 1000.;
+        page.locator("#photo-title").expect().to_have_text(to).unwrap();
+        page.locator(&format!("{thumbnail}.is-current")).expect().to_be_visible().unwrap();
+        println!(
+            "action=thumbnail point={point} sample={sample} from={from} to={to} dispatch_ms={:.2} decoded_visible_ms={total:.2}",
+            dispatch.as_secs_f64() * 1000.
+        );
+        total
+    })
+}
+
 fn print_quantiles(label: &str, samples: &mut [f64]) {
     samples.sort_by(f64::total_cmp);
     let median = f64::midpoint(samples[(samples.len() - 1) / 2], samples[samples.len() / 2]);
@@ -372,38 +416,41 @@ fn measure_actions(
     let initial_metrics = metrics(engine, session);
     let (stop, stopped) = mpsc::channel();
     let start = Instant::now();
-    let (mut thumbnail_times, mut arrow_times, peak, sample_count) = thread::scope(|scope| {
-        let stop = stop;
-        let sampler = scope.spawn(move || {
-            let mut count = 0;
-            let mut peak = BTreeMap::new();
-            while stopped
-                .recv_timeout(Duration::from_millis(80))
-                .is_err_and(|error| error == mpsc::RecvTimeoutError::Timeout)
-            {
-                let current = rss(root);
-                count += 1;
-                if current.values().sum::<u64>() > peak.values().sum::<u64>() {
-                    peak = current;
+    let (mut thumbnail_times, mut arrow_times, mut alternating_times, peak, sample_count) =
+        thread::scope(|scope| {
+            let stop = stop;
+            let sampler = scope.spawn(move || {
+                let mut count = 0;
+                let mut peak = BTreeMap::new();
+                while stopped
+                    .recv_timeout(Duration::from_millis(80))
+                    .is_err_and(|error| error == mpsc::RecvTimeoutError::Timeout)
+                {
+                    let current = rss(root);
+                    count += 1;
+                    if current.values().sum::<u64>() > peak.values().sum::<u64>() {
+                        peak = current;
+                    }
                 }
+                (peak, count)
+            });
+            let mut thumbnails = Vec::with_capacity(count);
+            let mut arrows = Vec::with_capacity(count);
+            let mut alternating = Vec::with_capacity(count);
+            for sample in 0..count {
+                thumbnails.push(measure(
+                    page,
+                    ".thumbnail:has([aria-label='Show Forest']) > img",
+                    "Forest",
+                    timeout,
+                ));
+                arrows.push(measure(page, "#previous", "Coast", timeout));
+                alternating.extend(thumbnail_round_trip(page, sample, timeout));
             }
-            (peak, count)
+            stop.send(()).unwrap();
+            let (peak, sample_count) = sampler.join().unwrap();
+            (thumbnails, arrows, alternating, peak, sample_count)
         });
-        let mut thumbnails = Vec::with_capacity(count);
-        let mut arrows = Vec::with_capacity(count);
-        for _ in 0..count {
-            thumbnails.push(measure(
-                page,
-                ".thumbnail:has([aria-label='Show Forest']) > img",
-                "Forest",
-                timeout,
-            ));
-            arrows.push(measure(page, "#previous", "Coast", timeout));
-        }
-        stop.send(()).unwrap();
-        let (peak, sample_count) = sampler.join().unwrap();
-        (thumbnails, arrows, peak, sample_count)
-    });
     let end = browser_processes(engine);
     let end_rss = rss(root);
     let end_metrics = metrics(engine, session);
@@ -429,6 +476,7 @@ fn measure_actions(
     println!("performance idle={initial_metrics:?} end={end_metrics:?}");
     print_quantiles("image-center", &mut thumbnail_times);
     print_quantiles("previous", &mut arrow_times);
+    print_quantiles("thumbnail-alternating", &mut alternating_times);
 }
 
 fn restart_populated(profile: &TestBrowserProfile, url: &str) {

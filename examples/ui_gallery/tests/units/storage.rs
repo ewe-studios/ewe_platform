@@ -1,7 +1,9 @@
 use std::sync::{mpsc, Arc, Mutex};
 
 use foundation_context::Ctx;
-use foundation_db::{AsyncQueryStream, DataValue, QueryStore, StorageResult, TursoStorage};
+use foundation_db::{
+    AsyncQueryStream, DataValue, QueryStore, RusqliteConfig, RusqliteStore, StorageResult,
+};
 use futures_lite::future::{block_on, zip};
 use tracing_test::traced_test;
 use ui_gallery::{
@@ -14,7 +16,9 @@ use ui_gallery::{
 };
 
 pub(super) async fn store() -> SqlGalleryStore {
-    let db = TursoStorage::open(":memory:", Ctx::host()).await.unwrap();
+    let db = RusqliteStore::open(RusqliteConfig::memory(), Ctx::host())
+        .await
+        .unwrap();
     SqlGalleryStore::new(Arc::new(db)).await.unwrap()
 }
 
@@ -44,7 +48,7 @@ pub(super) fn local(id: &str, name: &str) -> LocalReference {
 }
 
 struct PausedWriter {
-    database: Arc<TursoStorage>,
+    database: Arc<RusqliteStore>,
     gate: Mutex<Option<(mpsc::Sender<()>, mpsc::Receiver<()>)>>,
 }
 
@@ -92,7 +96,11 @@ impl QueryStore for PausedWriter {
 #[test]
 fn interleaved_local_imports_keep_each_image_reachable() {
     block_on(async {
-        let database = Arc::new(TursoStorage::open(":memory:", Ctx::host()).await.unwrap());
+        let database = Arc::new(
+            RusqliteStore::open(RusqliteConfig::memory(), Ctx::host())
+                .await
+                .unwrap(),
+        );
         let (reached, wait_for_first) = mpsc::channel();
         let (release_first, release) = mpsc::channel();
         let first = SqlGalleryStore::new(Arc::new(PausedWriter {

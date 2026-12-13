@@ -1003,3 +1003,16 @@ The Gallery regression receives the exact prefix from the real command. The next
 The owner requests explicit storage selection. A browser memory store must retain its connection between requests.
 A private browser store must release its file handles before another tab opens it.
 Check native library combinations before enabling the new provider. See [issue 2221](https://github.com/ewe-studios/ewe_platform/issues/2221).
+
+## Gallery storage and pointer checks, 14 December 2026
+
+- The Gallery import limit exceeds the default database batch limit. Set the limit from the Gallery configuration.
+  Keep all references and snapshot metadata in one transaction. See [issue 2222](https://github.com/ewe-studios/ewe_platform/issues/2222).
+- A refresh can remove a cached server file before the next frame.
+  Treat a missing server file as a cache miss. Keep other storage errors visible.
+  See [issue 2224](https://github.com/ewe-studios/ewe_platform/issues/2224).
+- Removing a notification by replacing the whole view moves a scrolled thumbnail from 1100 to 1455 pixels.
+  Remove the named notification alone when the remaining view stays the same.
+  See [issue 2225](https://github.com/ewe-studios/ewe_platform/issues/2225).
+- Both delivery modes retain all 1,001 image identifiers and positions after a browser restart with the upstream server offline.
+  The last image has position 1000 because the first position is zero.
