@@ -46,6 +46,17 @@ The ten container tests cover remote command input and signals. The client and s
 The four transport tests cover the documented private port client path.
 Docker and Cloudflare use their own provider identifiers. Standalone Cloudflare builds use the Cargo development profile.
 
+GitHub closed #1499 and #1592 after the Windows Server 2022 checkout.
+Git 2.56.0 with automatic line-ending conversion preserved all ten exact master protocol checksums.
+The Apple Silicon Rust manifest test also passed. The Windows fixture was removed.
+The locked metadata gives an acyclic order for the Cloud KMS types, deployment, Auth, and backend. GitHub closed #1586.
+
+GitHub closed #1847 after review of the two live timeout cleanup receipts and the native overlap regression.
+The authority removed all candidate scripts and staging for both projects. The overlap regression passed 25 consecutive runs.
+The paired winner proof stays open under #1873.
+GitHub closed #1656 and #1573 after checking the feature gates and regression receipts.
+The focused Apple Silicon harness passes without the reported warnings. The equivalent helper gate passed Linux strict lint.
+
 Issue #191 needs approval for the public context boundary before a change to shell tool execution.
 The existing task runner can stop a process tree. The shell tool needs its injected timer and task context.
 Issue #931 still needs a typed model secret field and an agreed migration for existing configuration.
@@ -279,7 +290,7 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167) | high | Local Worker and native checks pass; hosted Access unavailable | Pass the verified Access principal to named Cloudflare workload handlers |
 | [#1784](https://github.com/ewe-studios/ewe_platform/issues/1784) | high | Needs hosted proof | Connect named sandbox deploy to Cloudflare workload formats |
 | [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) | medium | Needs hosted proof | Handle initial Workers route propagation after named deployment |
-| [#1847](https://github.com/ewe-studios/ewe_platform/issues/1847) | high | Existing proof | Order Worker publication cleanup after the receipt settles |
+| [#1847](https://github.com/ewe-studios/ewe_platform/issues/1847) | high | Closed on master | Order Worker publication cleanup after the receipt settles |
 | [#1937](https://github.com/ewe-studios/ewe_platform/issues/1937) | medium | Closed on master | Report the registry stage when a Cloudflare image push times out |
 | [#1659](https://github.com/ewe-studios/ewe_platform/issues/1659) | low | Closed on master | Two-agent demo can call Create before its control socket accepts requests |
 | [#1647](https://github.com/ewe-studios/ewe_platform/issues/1647) | low | Closed on master | The Cloudflare demo buffers a control error before applying its limit |
@@ -297,10 +308,10 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 | [#1802](https://github.com/ewe-studios/ewe_platform/issues/1802) | low | Needs platform proof | Synchronize the generated Cloudflare public import order |
 | [#1702](https://github.com/ewe-studios/ewe_platform/issues/1702) | medium | Needs platform proof | Cloudflare generation removes the typed DNS patch |
 | [#1695](https://github.com/ewe-studios/ewe_platform/issues/1695) | medium | Closed on master | Generate a usable Cloudflare DNS batch patch item |
-| [#1656](https://github.com/ewe-studios/ewe_platform/issues/1656) | low | Topic verified | Focused macOS sandbox tests report unused Cloudflare helpers |
+| [#1656](https://github.com/ewe-studios/ewe_platform/issues/1656) | low | Closed on master | Focused macOS sandbox tests report unused Cloudflare helpers |
 | [#1632](https://github.com/ewe-studios/ewe_platform/issues/1632) | low | Closed on master | Remove WebAssembly warnings surfaced by the sandbox Worker build |
 | [#1628](https://github.com/ewe-studios/ewe_platform/issues/1628) | medium | Closed on master | Standalone Cloudflare examples use a missing Cargo profile |
-| [#1573](https://github.com/ewe-studios/ewe_platform/issues/1573) | medium | Needs platform proof | Gate Cloudflare test helpers by their sandbox consumers |
+| [#1573](https://github.com/ewe-studios/ewe_platform/issues/1573) | medium | Closed on master | Gate Cloudflare test helpers by their sandbox consumers |
 | [#961](https://github.com/ewe-studios/ewe_platform/issues/961) | low | Closed on master | ci: the sandbox-cloudflare job may need more than 60 minutes |
 | [#960](https://github.com/ewe-studios/ewe_platform/issues/960) | low | Closed on master | foundation_sandbox: the product PID 1 test depends on /bin/ps, which ubuntu:24.04 may omit |
 | [#959](https://github.com/ewe-studios/ewe_platform/issues/959) | low | Closed on master | foundation_sandbox: the product donor check uses the image layer, not docker export |
@@ -320,10 +331,10 @@ It passed install, reuse, interrupted update, bad signature rejection, offline r
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#1592](https://github.com/ewe-studios/ewe_platform/issues/1592) | medium | Needs platform proof | Windows checkout changes vendored Cloud KMS protocol hashes |
-| [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | high | Needs platform proof | Shared Cloud KMS bindings create a package publishing cycle |
+| [#1592](https://github.com/ewe-studios/ewe_platform/issues/1592) | medium | Closed on master | Windows checkout changes vendored Cloud KMS protocol hashes |
+| [#1586](https://github.com/ewe-studios/ewe_platform/issues/1586) | high | Closed on master | Shared Cloud KMS bindings create a package publishing cycle |
 | [#1582](https://github.com/ewe-studios/ewe_platform/issues/1582) | high | Closed on master | Live Google key creation omits the cryptoKeys collection path |
-| [#1499](https://github.com/ewe-studios/ewe_platform/issues/1499) | medium | Needs platform proof | foundation_gcp_kms proto_manifest test fails on Windows |
+| [#1499](https://github.com/ewe-studios/ewe_platform/issues/1499) | medium | Closed on master | foundation_gcp_kms proto_manifest test fails on Windows |
 | [#1487](https://github.com/ewe-studios/ewe_platform/issues/1487) | low | Closed on master | The localgcp provider cannot run two deployments in one process |
 | [#1485](https://github.com/ewe-studios/ewe_platform/issues/1485) | medium | Closed on master | foundation_deployment and foundation_gcp_kms are absent from the CI matrix |
 | [#1484](https://github.com/ewe-studios/ewe_platform/issues/1484) | medium | Gap confirmed | The AWS and GCP KMS backends read credentials from global variables |
