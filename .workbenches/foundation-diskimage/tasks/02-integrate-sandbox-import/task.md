@@ -24,13 +24,52 @@ flowchart LR
   B -->|Yes| C[Use the store entry]
   B -->|No| D[Read the archive layers]
   D --> E{Supported archive}
-  E -->|Yes| F[Compose a private disk]
+  E -->|Yes| M[Decode file metadata and sparse maps]
+  M --> F[Compose a private disk with file attributes]
   E -->|No| G[Apply the documented compatibility result]
   F --> H[Verify and commit the disk]
   H --> I[Start an isolated guest for commands]
 ```
 
 The importer prepares a disk before the execution driver starts a guest for commands.
+
+## Offline file metadata
+
+On 13 December 2026 the owner selects native file capability support in the offline builder.
+The owner directs implementation of the metadata support discussed with Task 02.
+An extended attribute stores a named byte value on a file.
+Linux stores file privileges in the extended attribute `security.capability`.
+A sparse file has ranges of zeros that need no data blocks.
+
+- Decode binary attribute values from archive records without changing their bytes.
+- Store Linux attributes inside the fourth extended filesystem (ext4) image only.
+- Never apply archive privileges to a file on the host.
+- Preserve fractional modification times to nanosecond precision within the filesystem range.
+- Check sparse ranges against the logical size and expansion limit before allocating blocks.
+- Reject malformed, conflicting, oversized or unsupported encodings before publication.
+- Keep the existing guest route for its agreed uses. File capabilities alone must not require a guest.
+
+The following scenarios extend the archive and containment checks.
+
+```gherkin
+Scenario: Import a program with Linux file capabilities
+  Given an archive has a program with a binary security.capability value and a user attribute
+  When the offline builder creates the image
+  Then an independent reader finds both original values in the image
+  And the builder leaves the host permissions unchanged
+
+Scenario: Keep file identity and precision
+  Given two hard links name one sparse file with a fractional modification time
+  When the offline builder creates the image
+  Then both links share the data, attributes and modification time
+  And an independent reader finds the original data ranges and zero gaps
+
+Scenario: Reject invalid metadata
+  Given an archive contains conflicting attribute values or overlapping sparse ranges
+  When the offline builder reads the archive
+  Then the builder returns a specific error
+  And the previous image remains unchanged
+```
 
 ## Existing story
 
