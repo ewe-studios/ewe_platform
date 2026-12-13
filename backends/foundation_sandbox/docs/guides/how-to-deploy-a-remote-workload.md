@@ -53,16 +53,21 @@ ewe_sandbox deploy cloudflare --name ewe-python-project \
 ```
 
 The deployment command publishes the prepared container and records its base and approved commands.
+This command verifies the bearer control plane. The current named client requires Cloudflare Access.
 
-### Deploy from the client
+### Register an Access control plane
 
-On the client, register the existing project with its private control-plane token file.
+Use a [personal Cloudflare Worker](how-to-provision-a-personal-cloudflare-worker.md) with an approved owner.
+Register its HTTPS endpoint on the client and complete the browser sign-in.
 
 ```sh
 ewe_sandbox hosts add cloudflare edge \
-  --endpoint https://edge.example.com \
-  --token-file /path/to/private/control-token
+  --endpoint https://edge.example.com --with-cf-access
 ```
+
+The current preview needs the verified Access identity in the workload stage and activation handlers.
+The steps below describe the expected deployment after that connection is available.
+See the [open workload identity check](https://github.com/ewe-studios/ewe_platform/issues/2167).
 
 Create `my-app/` separately from the provisioning directory. Put this `Sandboxfile` in it.
 
