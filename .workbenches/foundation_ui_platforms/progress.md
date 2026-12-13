@@ -112,8 +112,10 @@ The no-default native and Apple mobile fixture dependency trees also omit it. Th
 
 Three application tests pass. They verify generated host combinations, server startup errors, and the existing browser build hook.
 The existing Todo browser application compiles for WebAssembly.
-Both generated browser manifests need `foundation_resources` from a registry. It is absent from the configured offline cache.
-The generated application builds against staged packages remain open.
+The generated browser crates for the on-device and server hosts pass `cargo check` with checkout dependencies.
+Both crates also build WebAssembly with the locally staged `foundation_resources` 0.2.1 archive. The other Foundation dependencies use checkout sources.
+The public Cargo registry lacks 0.2.1. The release gap remains open in [issue 1440](https://github.com/ewe-studios/ewe_platform/issues/1440).
+The registry fixture and native package checks remain open. This worktree has no fixture configuration or staged native candidate.
 
 The source map passes against an export of pinned Kit revision `e4017e99`. The external checkout uses a different revision.
 Evidence is in `.artefacts/foundation-ui-platforms/portable-resume/`.

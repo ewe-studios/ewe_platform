@@ -140,4 +140,7 @@ The browser checkbox and toggle group use shared state transitions.
 The slider uses the shared percentage calculation. The browser input and gesture behavior still own value movement.
 Generated project composition and its build command can pass before a registry supplies the pinned libraries.
 Check package resolution separately from source generation. Compile the source consumer separately from the staged package.
+The [continuous integration package check](../../backends/foundation_ci/src/execution/package.rs) creates Cargo archives with checkout overrides.
+Extract the archive and check the resolved manifest path to verify which package the generated application builds.
+The [template registry check](../../bin/platform/tests/templates_build.rs) needs `EWE_TEST_REGISTRY_CONFIG` to build against a registry fixture.
 Use the pinned Kit commit for the source map. An export verifies it without changing the external checkout.
