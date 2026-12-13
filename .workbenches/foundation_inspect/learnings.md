@@ -1,5 +1,14 @@
 # Foundation Inspect learnings
 
+## Measure startup and image input separately
+
+Largest contentful paint can measure an empty placeholder before the Remote browser database is ready.
+Measure startup readiness separately from paint. Require image decode for a populated view.
+Normal reloads transfer both large application modules again. The remaining delay spans startup, storage and render.
+The action check measures trusted click to a decoded image within the viewport. It also compares whole browser process usage.
+Resident memory sums shared mappings across processes. The browser page heap has a separate measurement.
+Headless Vivaldi starts its browser endpoint but times out on ordinary page sessions. [Issue #2210](https://github.com/ewe-studios/ewe_platform/issues/2210)
+
 ## Scroll and input are separate
 
 A locator can resolve a control whose center lies outside the visible area.

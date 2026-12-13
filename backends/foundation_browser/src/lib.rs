@@ -29,6 +29,7 @@ pub mod error;
 pub mod geometry;
 pub mod jsonrpc;
 pub mod locator;
+pub mod observation;
 pub mod pause;
 pub mod runtime;
 pub mod storage;

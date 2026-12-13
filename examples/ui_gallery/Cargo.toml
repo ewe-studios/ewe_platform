@@ -53,6 +53,7 @@ web = [
 ]
 
 [dev-dependencies]
+base64.workspace = true
 blocking.workspace = true
 ewe_specs.workspace = true
 foundation_browser.workspace = true
@@ -72,3 +73,8 @@ required-features = ["browser-tests"]
 [[test]]
 name = "units"
 path = "tests/units/mod.rs"
+
+[[test]]
+name = "gallery_performance"
+path = "tests/performance/gallery.rs"
+required-features = ["browser-tests"]

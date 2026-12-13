@@ -19684,6 +19684,7 @@ version = "0.1.0"
 dependencies = [
  "async-channel",
  "async-trait",
+ "base64 0.22.1",
  "blocking",
  "derive_more",
  "ewe_specs",

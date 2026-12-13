@@ -39,6 +39,27 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 - Use `PRIMAL_TEST_HEADFUL=0 cargo test --locked -p foundation_browser --features browser-tests --test smoke locator_ -- --test-threads=1`.
 - Gallery acceptance needs explicit scroll before clicking thumbnails. [Issue #2206](https://github.com/ewe-studios/ewe_platform/issues/2206)
 
+### Gallery browser performance
+
+- The opt-in Gallery test uses Chrome DevTools Protocol (CDP) and a fresh headless profile for each delivery mode.
+- It records largest contentful paint, readiness, image decode, processor time and process resident memory.
+- The Local empty placeholder is `span#empty-message`. The populated paint candidate is `img#current-photo`.
+- The true reload run records three empty and three populated reloads per mode. It also restarts the browser with saved images.
+- Local warm empty paint takes 412 to 542 milliseconds. Local warm populated decode takes 912 to 1290 milliseconds.
+- The action run measures 20 thumbnail and 20 Previous clicks per mode and port.
+- Thumbnail median time ranges from 81 to 98 milliseconds. The 95th percentile ranges from 98 to 131 milliseconds.
+- The registered test calls Foundation to read decoded images and navigation timing. It sends trusted input through the Rust browser driver.
+- Local logs are under `.gallery-acceptance.local/manual-gallery-perf/`. [Asset startup issue #2214](https://github.com/ewe-studios/ewe_platform/issues/2214)
+
+```sh
+export CARGO_HOME=/Volumes/MacSSD/worktrees/foundation-ui-platforms/cache
+export PRIMAL_TEST_CHROMIUM_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+export GALLERY_PERF_PORTS=54682,64085
+export GALLERY_PERF_OUTPUT="$PWD/.gallery-acceptance.local/manual-gallery-perf"
+mkdir -p "$GALLERY_PERF_OUTPUT"
+PRIMAL_TEST_HEADFUL=0 cargo test --locked --profile uat -p ui_gallery --features browser-tests --test gallery_performance -- --ignored --nocapture --test-threads=1
+```
+
 ### Visible Mac pointer proof
 
 - Headless preflight confirms that the installed Chrome supports opening a window without requesting focus.
