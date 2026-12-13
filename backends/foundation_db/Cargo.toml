@@ -133,6 +133,7 @@ wasm-bindgen-bindings = ["dep:wasm-bindgen", "dep:js-sys", "foundation_core/js-w
 wasm-bindgen-storage = ["wasm-bindgen-bindings", "wasm", "dep:wasm-bindgen-futures"]
 
 browser-storage = ["dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures", "wasm"]
+browser-turso = ["dep:js-sys", "dep:wasm-bindgen", "dep:wasm-bindgen-futures"]
 
 # workers-rs interop: From<worker::D1Database> for foundation_db::D1Database.
 # The interop casts to the wasm-bindgen binding types, so it needs them.

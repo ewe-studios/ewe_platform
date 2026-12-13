@@ -6981,6 +6981,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "foundation_db_browser_turso_tests"
+version = "0.0.0"
+dependencies = [
+ "foundation_browser",
+ "foundation_core",
+ "foundation_db",
+ "foundation_ui_native",
+ "futures-lite",
+ "libsql",
+ "tempfile",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+]
+
+[[package]]
 name = "foundation_deployment"
 version = "0.0.8"
 dependencies = [

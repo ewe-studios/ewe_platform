@@ -3,6 +3,13 @@
 #[cfg(feature = "browser-storage")]
 pub mod browser;
 
+#[cfg(all(
+    feature = "browser-turso",
+    target_os = "unknown",
+    not(target_feature = "atomics")
+))]
+pub mod browser_turso;
+
 #[cfg(feature = "wasm-bindgen-bindings")]
 pub mod bindgen;
 

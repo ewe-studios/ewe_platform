@@ -134,6 +134,19 @@ The broader lint check reports 15 findings in existing native task code. See [is
 The all-target inspection build reports a feature-gated dependency warning. See [issue 2201](https://github.com/ewe-studios/ewe_platform/issues/2201).
 Use the output under `.artefacts/foundation-ui-platforms/native-infrastructure-testing/` to review the checks.
 
+## Browser Turso storage
+
+The optional `browser-turso` feature provides `BrowserTursoStore` for a browser origin.
+The adapter uses the pinned Turso 0.8.4 browser bundle. The native Turso package keeps its current version.
+Rust passes signed integers and binary values directly to Turso. The row stream releases its statement when it ends or drops.
+
+The browser guest build and focused strict lint pass.
+The [browser Turso check](checks/browser-turso/check.md) passes on macOS and Linux with separate fixture profiles.
+Headless Google Chrome on macOS passes in 2.81 seconds. Google Chrome on the isolated Kiri display passes in 43.67 seconds.
+The check covers the earlier Gallery database, typed rows, stream errors, rollback and a browser restart.
+The logs are in `.artefacts/foundation-ui-platforms/browser-turso/`.
+The broader WebAssembly lint reports existing findings in `foundation_core`. See [issue 741](https://github.com/ewe-studios/ewe_platform/issues/741).
+
 ## Native acceptance checkout
 
 The platform branch contains all 76 Hello and Greeting acceptance files from `gpui-renderer` at `0d2e437fa`.

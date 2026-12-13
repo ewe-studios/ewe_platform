@@ -8,6 +8,7 @@ members = [
   # backends/* also matches backends/cloudflare, which is a container directory
   # without a manifest. foundation_* keeps the flat crates without that container.
   "backends/foundation_*",
+  "backends/foundation_db/integration/browser_turso",
   "backends/foundation_ui_native/tests/acceptance/hello/app/android",
   "backends/foundation_ui_native/tests/acceptance/greeting/app/android",
   "backends/cloudflare/*",

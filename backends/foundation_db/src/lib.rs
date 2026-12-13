@@ -45,7 +45,15 @@ pub mod native;
 // Wasm — optional wasm-bindgen bridge for Cloudflare Workers (D1/R2/KV)
 #[cfg(all(
     target_family = "wasm",
-    any(feature = "wasm-bindgen-bindings", feature = "browser-storage")
+    any(
+        feature = "wasm-bindgen-bindings",
+        feature = "browser-storage",
+        all(
+            feature = "browser-turso",
+            target_os = "unknown",
+            not(target_feature = "atomics")
+        )
+    )
 ))]
 pub mod wasm;
 

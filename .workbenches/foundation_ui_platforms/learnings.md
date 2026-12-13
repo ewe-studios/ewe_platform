@@ -104,6 +104,15 @@ The compile check verifies the native test exports. The live Gallery test must v
 The test modules can move under `infrastructure::testing` without changing the fixture types.
 The previous import path aliases the new module under the same feature and target gates.
 
+## Browser Turso storage
+
+Turso's prepared iterator holds the connection lock while it has rows.
+Return the iterator when the Rust stream drops so the next operation can use the connection.
+Use the safe integer mode and raw rows to retain signed integer values and repeated column names in order.
+Restart the browser with the same test profile and server origin to check persistence on disk.
+Use a newly created fixture profile and seed the database before the first connection.
+This verifies the file format and preserves any personal browser profile.
+
 ## Native acceptance checkout
 
 The Hello and Greeting Git trees match across both checkouts. The parent test directory differs because the platform branch adds Choose.
