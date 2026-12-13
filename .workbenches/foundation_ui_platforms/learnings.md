@@ -83,3 +83,8 @@ Sharing the rendering runtime lets applications adopt cross-platform controls wi
 
 The current `foundation_gpui` package supplies window inspection. The native desktop host uses upstream GPUI for rendering.
 Platform adapters can share measurements without duplicating browser sessions, test runners or design rules.
+
+## Native acceptance checkout
+
+The Hello and Greeting Git trees match across both checkouts. The parent test directory differs because the platform branch adds Choose.
+Compare individual suites and their registration before copying tests. Check ignored research backups separately.

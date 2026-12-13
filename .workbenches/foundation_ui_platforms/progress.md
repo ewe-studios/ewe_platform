@@ -84,3 +84,9 @@ The [runtime catalog](runtime-catalog.md) assigns inspection to four platform mo
 Hello and Greeting retain their application checks. The implementation and live host checks remain open.
 
 All nine feature plans now identify their runtime checks. The catalog covers mobile libraries, device tools and generated applications.
+
+## Native acceptance checkout
+
+The platform branch contains all 76 Hello and Greeting acceptance files from `gpui-renderer` at `0d2e437fa`.
+The native manifest and shared test helpers match. The platform branch also registers Choose.
+The [resume record](../resumables/gpui-ui.progress.md) directs workers to this checkout.
