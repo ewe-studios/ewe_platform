@@ -78,21 +78,21 @@ def lock_runtime_archive(web, archive, registry):
         digest = hashlib.file_digest(payload, "sha512").digest()
     integrity = "sha512-" + base64.b64encode(digest).decode("ascii")
 
-    manifest = web / "package.json"
-    data = json.loads(manifest.read_bytes())
-    data["dependencies"][name] = version
-    manifest.write_text(json.dumps(data))
-
-    lock = web / "package-lock.json"
-    data = json.loads(lock.read_bytes())
-    packages = data["packages"]
-    packages[""]["dependencies"][name] = version
-    packages[f"node_modules/{name}"].update(
-        version=version,
-        resolved=f"http://127.0.0.1:{registry.server_port}/{archive.name}",
-        integrity=integrity,
-    )
-    lock.write_text(json.dumps(data))
+    # Only the archive check opts into the external runtime.
+    with (web / "browser.toml").open("a") as settings:
+        settings.write('\nnpm_lock = "package-lock.json"\n')
+    dependencies = {name: version}
+    (web / "package.json").write_text(json.dumps({"private": True, "dependencies": dependencies}))
+    packages = {
+        "": {"dependencies": dependencies},
+        f"node_modules/{name}": {
+            "version": version,
+            "resolved": f"http://127.0.0.1:{registry.server_port}/{archive.name}",
+            "integrity": integrity,
+        },
+    }
+    lock = {"lockfileVersion": 3, "requires": True, "packages": packages}
+    (web / "package-lock.json").write_text(json.dumps(lock))
 
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -115,6 +115,9 @@ with tempfile.TemporaryDirectory() as tmp:
         registry = serve(archive.parent)
         lock_runtime_archive(web, archive, registry)
     env = dict(os.environ, npm_config_cache=str(root / "npm-cache"))
+    if registry:
+        # The archive comes from this registry. Keep npm URL restrictions active.
+        env["npm_config_registry"] = f"http://127.0.0.1:{registry.server_port}/"
     env.pop("CARGO_NET_OFFLINE", None)
     env.pop("EWE_UI_OFFLINE", None)
     cmd = [binary, "build", "--target", "web"]
@@ -131,7 +134,7 @@ with tempfile.TemporaryDirectory() as tmp:
     user_file.write_text("Keep this file across publications.")
     for name in expected:
         (assets / name).unlink()
-    (web / "package-lock.json").touch()
+    (web / ("package-lock.json" if options.archive else "browser.toml")).touch()
     subprocess.run(cmd + ["--offline"], cwd=project, env=env, check=True)
     assert expected == {name: (assets / name).read_bytes() for name in expected}
     assert user_file.read_text() == "Keep this file across publications."

@@ -5,7 +5,7 @@ Declare the selected target in that file. The command prints the target, profile
 
 | Target | Required tools | Output |
 | --- | --- | --- |
-| Web | Rust with the `wasm32-unknown-unknown` target, matching wasm-bindgen tools, and npm | `web/dist` with the browser files |
+| Web | Rust with the `wasm32-unknown-unknown` target and matching wasm-bindgen tools | `web/dist` with the browser files |
 | Android | Java Development Kit (JDK), Android Software Development Kit (SDK), and the project Gradle wrapper | Debug Android application package (APK) or signed release Android App Bundle (AAB) |
 | iOS | Xcode on macOS with an installed iOS simulator runtime | Debug or Release simulator application under `ios/build/Build/Products` |
 
@@ -22,7 +22,7 @@ ewe_ui build --target android
 ewe_ui build --target ios --release
 ```
 
-Use `--offline` after Cargo and npm dependencies are in the local caches. The option applies to web builds.
+The starter uses the browser runtime from Rust. Use `--offline` after Cargo caches the dependencies. The option applies to web builds.
 
 A web build emits `bundle.js` and `bundle.tools.js` from the same application entry.
 Development uses `bundle.tools.js`, which also includes the browser inspection tools.

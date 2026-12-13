@@ -15,4 +15,14 @@ foundation_resources = { version = "={{ RUST_CRATES.foundation_resources }}", de
 [build-dependencies]
 foundation_resources = { version = "={{ RUST_CRATES.foundation_resources }}", default-features = false, features = ["build"{% if MOBILE_LAUNCH %}, "mobile-launch"{% endif %}] }
 
-[workspace]
+[dev-dependencies]
+foundation_core = { version = "={{ RUST_CRATES.foundation_core }}", features = ["multi"] }
+{% if "web" in RESOURCE_TARGETS %}foundation_browser = "={{ RUST_CRATES.foundation_browser }}"
+{% endif %}{% if MOBILE_LAUNCH %}foundation_tasks = "={{ RUST_CRATES.foundation_tasks }}"
+foundation_ui_native = { version = "={{ RUST_CRATES.foundation_ui_native }}", default-features = false, features = ["tasks"] }
+{% endif %}
+{% for suite in ["units", "integration", "acceptance"] %}[[test]]
+name = "{{ suite }}"
+path = "tests/{{ suite }}/mod.rs"
+
+{% endfor %}[workspace]

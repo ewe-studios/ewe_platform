@@ -14,13 +14,70 @@ fn assert_ios_launch_files(root: &Path) {
     let project = root.join("ios/FieldNotes.xcodeproj/project.pbxproj");
     let project = std::fs::read_to_string(project).unwrap();
     assert!(project.contains("EweLaunch/Launch.xcassets"));
+    assert!(project.contains("com.apple.product-type.bundle.ui-testing"));
+    assert!(project.contains("SUPPORTED_PLATFORMS = iphonesimulator;"));
+    assert!(project.contains(r#"TEST_TARGET_NAME = "FieldNotes";"#));
+    let scheme = std::fs::read_to_string(
+        root.join("ios/FieldNotes.xcodeproj/xcshareddata/xcschemes/FieldNotes.xcscheme"),
+    )
+    .unwrap();
+    assert!(scheme.contains(r#"BuildableName="CounterUITests.xctest""#));
+    assert!(scheme.contains("EWE_COUNTER_VALUES"));
     assert!(project.contains("INFOPLIST_FILE = App/Info.plist;"));
     let launch = std::fs::read_to_string(root.join("ios/App/Info.plist")).unwrap();
     assert!(launch.contains("<key>UILaunchScreen</key>"));
     assert!(launch.contains("<string>EweSplash</string>"));
 }
 
+fn assert_sample_tests(root: &Path, mask: u8, server: bool) {
+    let app = root.join("application");
+    let manifest = std::fs::read_to_string(app.join("Cargo.toml")).unwrap();
+    let guide = std::fs::read_to_string(app.join("TESTING.md")).unwrap();
+    for suite in ["units", "integration", "acceptance"] {
+        let path = format!("tests/{suite}/mod.rs");
+        assert!(app.join(&path).is_file());
+        assert!(manifest.contains(&format!(r#"path = "{path}""#)));
+    }
+    let dev = manifest.split_once("[dev-dependencies]").unwrap().1;
+    assert_eq!(dev.contains("foundation_browser ="), mask & 1 != 0);
+    assert_eq!(dev.contains("foundation_ui_native ="), mask & 6 != 0);
+    assert_eq!(dev.contains("foundation_tasks ="), mask & 6 != 0);
+    let tests = app.join("tests/acceptance");
+    let declarations = std::fs::read_to_string(tests.join("drivers/mod.rs")).unwrap();
+    let scenario = std::fs::read_to_string(tests.join("counter.rs")).unwrap();
+    assert!(scenario.contains(r#"counts: &["0", "1", "2"]"#));
+    for (bit, target) in ["web", "android", "ios"].into_iter().enumerate() {
+        let selected = mask & (1 << bit) != 0;
+        let path = tests.join(format!("drivers/{target}.rs"));
+        assert_eq!(path.is_file(), selected);
+        assert_eq!(
+            declarations.contains(&format!("pub mod {target};")),
+            selected
+        );
+        assert_eq!(
+            scenario.contains(&format!("drivers::{target}::run")),
+            selected
+        );
+        assert_eq!(
+            guide.contains(&format!("--exact counter::{target}")),
+            selected
+        );
+        if selected {
+            let driver = std::fs::read_to_string(path).unwrap();
+            assert_eq!(
+                driver.contains("EWE_COUNTER_SERVER"),
+                server && target != "web"
+            );
+        }
+    }
+    assert_eq!(
+        root.join("ios/CounterUITests.swift").is_file(),
+        mask & 4 != 0
+    );
+}
+
 fn assert_resource_builds(root: &Path, mask: u8) {
+    assert_sample_tests(root, mask, false);
     assert!(root.join("application/src/lib.rs").is_file());
     let resources = std::fs::read_to_string(root.join("application/resources.toml")).unwrap();
     let targets: Vec<_> = ["web", "android", "ios"]
@@ -56,7 +113,10 @@ fn assert_resource_builds(root: &Path, mask: u8) {
     if mask & 1 != 0 {
         let web_build = std::fs::read_to_string(root.join("web/build.rs")).unwrap();
         assert!(web_build.contains(".build_browser_from_manifest()"));
-        assert!(root.join("web/browser.toml").is_file());
+        let browser = std::fs::read_to_string(root.join("web/browser.toml")).unwrap();
+        assert!(!browser.contains("npm_lock"));
+        assert!(!root.join("web/package-lock.json").exists());
+        assert!(!root.join("web/package.json").exists());
         let web_manifest = std::fs::read_to_string(root.join("web/Cargo.toml")).unwrap();
         assert!(web_manifest.contains(r#"web = ["dep:app_identity", "dep:wasm-bindgen"]"#));
         assert!(web_manifest.contains(
@@ -181,6 +241,7 @@ fn server_mobile_projects_use_the_shared_startup_error() {
         String::from_utf8_lossy(&result.stderr)
     );
     let root = tmp.path().join("RemoteNotes");
+    assert_sample_tests(&root, 6, true);
     let android = std::fs::read_to_string(
         root.join("android/app/src/main/kotlin/ewe/starter/MainActivity.kt"),
     )
