@@ -9,7 +9,7 @@ The tables use original issue titles from GitHub.
 ## Current owner
 
 The inherited audit covers 26 follow-up issues. The closed parent issue #1637 is a historical record.
-GitHub confirms 19 closed follow-ups and seven open follow-ups.
+GitHub confirms 20 closed follow-ups and six open follow-ups.
 The remaining sections keep the original test evidence.
 
 | Issue | Severity | State | Source title |
@@ -22,7 +22,7 @@ The remaining sections keep the original test evidence.
 ## Master closure audit
 
 The audit uses master revision `89f1b1a30a6e6a5a8f664bb6b27f036329de84ca`.
-GitHub confirms five completed closures.
+GitHub confirms six completed closures.
 
 - [#854](https://github.com/ewe-studios/ewe_platform/issues/854) uses injected file operations for the archive mode and removal.
   The five prior archive tests include preserved executable modes. The code uses the injected staging filesystem.
@@ -38,10 +38,26 @@ GitHub confirms five completed closures.
 The #891 request identifier reaches the command session. The test verifies a signal sent with that identifier.
 The first wire event still does not carry an identifier. Preserve the open issue for this case.
 The #2141 range operations and rename still read all file chunks. Retain this issue independently of #2142.
-The other open items are #1137, #1685, #1799, #944, and #945.
-The fresh #1685 export retains the historical Docker tag and matches its 251,666,944-byte archive size.
+The other open items are #1137, #1799, #944, and #945.
+
+### Native Docker source replay
+
+The #1685 Docker export retains the historical tag and matches its 251,666,944-byte archive size.
 The export takes 1.3324 seconds. Docker client peak memory is 33,112 kibibytes.
-This sample covers export time. The separate Sandboxfile guest import remains open.
+The Dark Tower replay uses the static GNU operator at `eaf15050f` and Firecracker 1.18.0.
+The import and build executor files match master. The first build starts outside the context.
+It commits at 134.5447 seconds and then returns an export path error.
+A repeat from the context publishes the cached result in 6.415 seconds.
+A cold run from the context starts with an empty image store and the verified kernel and guest cache.
+It reaches build commit at 136.7895 seconds and exits successfully at 143.1419 seconds.
+The private virtualization control group peaks at 671,113,216 bytes.
+The four-gibibyte portable disk passes all five read-only file system checks.
+The disk digest is `cac8362c0887ff91600284be8884aefb7b883a17163871a0065da8f78e81d212`.
+The image removal succeeds. The original Docker image remains available. The private control group is gone.
+[Build guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#build-a-sandbox-image-from-a-local-docker-image) · [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685)
+
+Tower checks tracks the new output path issue independently of the inherited audit.
+[Low-severity output path issue](https://github.com/ewe-studios/ewe_platform/issues/2168)
 
 ## Release checks
 
@@ -207,7 +223,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
 | [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637) | high | Verified on Mac | Native libkrun image tar import times out during transfer |
-| [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685) | medium | Original export measured. Native guest import open. | Profile the slow Sandboxfile import of a local Docker image |
+| [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685) | medium | Closed after cold native Firecracker replay | Profile the slow Sandboxfile import of a local Docker image |
 | [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799) | medium | External HFS Plus proof pending | Measure slow macOS image commit fallback on external HFS Plus |
 | [#999](https://github.com/ewe-studios/ewe_platform/issues/999) | low | Formatter setup documented | foundation_sandbox: a real image import needs mkfs.ext4, which a macOS host lacks |
 | [#998](https://github.com/ewe-studios/ewe_platform/issues/998) | low | Fix verified | foundation_sandbox: ImageSource::Alpine accepts only two pinned versions |

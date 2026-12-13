@@ -3194,3 +3194,12 @@ A missing process descriptor filesystem prevents that reopen and returns an expl
 
 Keep operating system file stamp extraction inside the native virtual filesystem.
 The image store compares typed stamps and retains its portable receipt format.
+
+### Measure Docker export and sandbox build separately
+
+The 251,666,944-byte Docker export takes 1.3324 seconds on Dark Tower.
+The cold sandbox build imports the same data, stops its guest, commits the image, and publishes a portable disk.
+The successful run takes 143.1419 seconds.
+A working directory outside the context can fail at the output lock after image commit.
+Run from the context until the output path is checked before the build.
+[Output path issue](https://github.com/ewe-studios/ewe_platform/issues/2168)

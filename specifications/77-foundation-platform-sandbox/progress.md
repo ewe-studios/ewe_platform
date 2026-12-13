@@ -2231,3 +2231,12 @@ A disposable root without the process descriptor filesystem returns an operation
 The Apple Silicon storage boundary check and all ten image store tests pass.
 The native virtual filesystem supplies the identity and change fields without changes to the receipt.
 [Image verification guide](../../backends/foundation_sandbox/docs/guides/how-to-import-a-sandbox-image.md#verify-a-stored-image) · [#2154](https://github.com/ewe-studios/ewe_platform/issues/2154)
+
+### Native Docker source build
+
+Dark Tower builds the original #1685 Docker fixture with the static GNU preview and Firecracker 1.18.0.
+The cold command uses a fresh image store and the checked kernel and guest files.
+Build commit starts at 136.7895 seconds. The command publishes and exits at 143.1419 seconds.
+The resulting portable disk passes all five read-only file system checks.
+Removal keeps the original Docker image and leaves no private guest control group.
+[Local Docker build guide](../../backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md#build-a-sandbox-image-from-a-local-docker-image)
