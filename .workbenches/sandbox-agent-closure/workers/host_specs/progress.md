@@ -1,6 +1,6 @@
 # host_specs progress
 
-13 December 2026 · 61 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+13 December 2026 · 62 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
 Use `release-producer` on branch `fix/two-sandbox-executables`. Integrate through pull request 2121.
 The tables use original issue titles from GitHub.
@@ -177,6 +177,12 @@ The original three link tests still run. A new test distinguishes guest bytes fr
 Forcing the kernel call to fail verifies the fallback. Removing the process descriptor view verifies its refusal.
 [Guest link guide](../../../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#run-a-program-through-a-guest-link)
 
+## Storage boundary check on 13 December 2026
+
+The hosted sandbox check reports #2154 after image verification imports platform metadata directly.
+The file stamp now comes from the native virtual filesystem.
+The storage boundary and all ten image store tests pass on Apple Silicon. The hosted rerun remains open.
+
 ## Evidence log
 
 Record the issue, machine, revision, check, result and next action after each batch.
@@ -246,6 +252,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
+| [#2154](https://github.com/ewe-studios/ewe_platform/issues/2154) | medium | Draft tests pass; hosted rerun open | Keep image verification metadata inside the native file boundary |
 | [#2144](https://github.com/ewe-studios/ewe_platform/issues/2144) | high | Draft native and emulated tests pass | Preserve guest-root path containment under Linux emulation |
 | [#980](https://github.com/ewe-studios/ewe_platform/issues/980) | low | Draft image and command tests pass | foundation_sandbox: ImageStore::resolve does not re-check the root image digest |
 | [#1736](https://github.com/ewe-studios/ewe_platform/issues/1736) | high | Mac Create tests passed | macOS sandbox Create tests hang in the CLI profile |
