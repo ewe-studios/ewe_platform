@@ -570,3 +570,13 @@ The exact master Worker also verifies that its D1 client registration and creden
 The fixture removes the local storage directory.
 
 [#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) · [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002)
+
+### Native certificate activity and compatibility
+
+The Apple Silicon certificate test uses the current native host from master revision `11ac769c1`.
+The first authenticated call records activity. A call at 59 seconds keeps that value. A call at 60 seconds updates it.
+Revocation rejects the next call on the same connection. Issue 682 closes.
+Seven legacy certificate tests and eleven current enrollment and host tests pass.
+The operator guide directs new client-key enrollment and access refresh to the current native host.
+
+[#682](https://github.com/ewe-studios/ewe_platform/issues/682) · [#802](https://github.com/ewe-studios/ewe_platform/issues/802)
