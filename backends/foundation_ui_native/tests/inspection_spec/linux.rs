@@ -5,7 +5,7 @@
 use std::{process::Command, time::Duration};
 
 use ewe_specs::{scenario, specification, Fixture};
-use foundation_gpui::inspection::{
+use foundation_ui::gpui::inspection::{
     DesktopError, ElementBounds, ElementRole, ElementSelector, PixelSample, WindowInspector,
 };
 

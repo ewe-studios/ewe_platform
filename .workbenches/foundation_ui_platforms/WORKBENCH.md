@@ -136,6 +136,7 @@ The feature files describe the user outcomes. The plans describe implementation.
 ## Verification
 
 Run the [offline source map check](checks/source-map/check.md) to verify the story records and local source coverage.
+Use the [desktop inspection check](checks/gpui-inspection/check.md) to verify the optional observer and the native fixture exports.
 Write one Rust specification per outcome. Run every scenario through each host in local and server modes.
 Keep technical setup in the drivers. Use role, accessible name, state, focus and action counts as observations.
 Verify both themes, text direction, scaling and assistive input. Record missing host evidence explicitly.

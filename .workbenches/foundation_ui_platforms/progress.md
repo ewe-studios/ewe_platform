@@ -106,6 +106,21 @@ Hello and Greeting retain their application checks. The implementation and live 
 
 All nine feature plans now identify their runtime checks. The catalog covers mobile libraries, device tools and generated applications.
 
+The `gpui-inspection` feature now exposes desktop window inspection from `foundation_ui`. Both native test features use that module.
+The observer scripts keep their original bytes. The move also fixes two Clippy diagnostics from the old package. See [issue 2184](https://github.com/ewe-studios/ewe_platform/issues/2184).
+
+All eight build and fixture commands in the [desktop inspection check](checks/gpui-inspection/check.md) exit successfully on macOS 27.2.1, arm64.
+The saved capture case checks the first pixel, last pixel and one invalid position. The native test executable links.
+The default package has no normal dependencies. The browser, iOS and Android trees omit desktop inspection.
+
+All 16 commands in the [portable check](checks/portable-components/check.md) exit successfully.
+Rust checks pass four shared cases, 60 web cases and one compatibility case. JavaScript passes 206 cases with one documented fixture skip.
+The authentication package emits its existing unused dependency warning. See [issue 2182](https://github.com/ewe-studios/ewe_platform/issues/2182).
+The command output is under `.artefacts/foundation-ui-platforms/gpui-inspection-integration/` in the assigned worktree.
+
+Use Gallery alone for live acceptance in both local and server modes. Its desktop registration remains open.
+Dark Tower accepts the configured Secure Shell (SSH) connection. Sway, Xvfb, xprop, grim, xdotool and wtype are installed.
+
 ## Native acceptance checkout
 
 The platform branch contains all 76 Hello and Greeting acceptance files from `gpui-renderer` at `0d2e437fa`.

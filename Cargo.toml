@@ -78,7 +78,6 @@ keywords = ["ewe_platform", "ewestudios-platform", "ewestudios_platform"]
 
 [workspace.dependencies]
 ewe_specs = "0.4.2"
-foundation_gpui = { path = "backends/foundation_gpui", version = "0.0.1", default-features = false }
 # Use one GPUI revision so Cargo passes the selected core source to the Apple shader build.
 # GPUI requires jiff 1. Buffa Types still requires jiff 0.2.
 gpui = { version = "=0.3.0", git = "https://github.com/zed-industries/gpui", rev = "fea8ce27073b335f000ebc81ffcea82dd0711a47" }
@@ -225,7 +224,7 @@ time = "0.3"
 # delta stores that depend on `foundation_db`.
 foundation_vfs = { path = "backends/foundation_vfs", version = "0.0.2" }
 foundation_resources = { path = "backends/foundation_resources", version = "0.2.1", default-features = false }
-# Publish the Apple observer source package before foundation_gpui and foundation_ui_native.
+# Publish the Apple observer source package before foundation_ui.
 ewe_mobile_ios = { path = "mobile/ios", version = "0.1.0" }
 foundation_ui_native = { path = "backends/foundation_ui_native", version = "0.1.6", default-features = false }
 

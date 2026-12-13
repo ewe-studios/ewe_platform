@@ -7332,25 +7332,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "foundation_gpui"
-version = "0.0.1"
-dependencies = [
- "async-io",
- "async-process",
- "atspi",
- "blocking",
- "ewe_mobile_ios",
- "foundation_context",
- "foundation_inspect",
- "futures-lite",
- "image",
- "serde",
- "serde_json",
- "tempfile",
- "tracing",
-]
-
-[[package]]
 name = "foundation_html"
 version = "0.0.9"
 dependencies = [
@@ -8215,11 +8196,23 @@ dependencies = [
 name = "foundation_ui"
 version = "0.1.5"
 dependencies = [
+ "async-io",
+ "async-process",
+ "atspi",
+ "blocking",
+ "ewe_mobile_ios",
+ "foundation_context",
+ "foundation_inspect",
  "foundation_signals",
  "foundation_ui_traits",
  "foundation_ui_wire",
  "foundation_wasm_ui",
+ "futures-lite",
+ "image",
+ "serde",
+ "serde_json",
  "serial_test",
+ "tempfile",
  "toml 0.9.6",
  "tracing",
  "tracing-test",
@@ -8312,14 +8305,12 @@ dependencies = [
  "blocking",
  "clap",
  "derive_more",
- "ewe_mobile_ios",
  "ewe_specs",
  "foundation_browser",
  "foundation_connectrpc",
  "foundation_context",
  "foundation_core",
  "foundation_db",
- "foundation_gpui",
  "foundation_http",
  "foundation_inspect",
  "foundation_mobile",
@@ -8328,6 +8319,7 @@ dependencies = [
  "foundation_tasks",
  "foundation_testing",
  "foundation_theme",
+ "foundation_ui",
  "foundation_ui_connectrpc",
  "foundation_ui_gpu",
  "foundation_ui_http",

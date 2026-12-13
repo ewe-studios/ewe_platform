@@ -7,12 +7,12 @@ use std::{
 
 use ewe_specs::{scenario, specification, Fixture};
 use foundation_core::valtron::block_on_future_scoped;
-use foundation_gpui::inspection::{
-    DesktopApplication, ElementRole, ElementSelector, TextChange, WindowRequest,
-};
 use foundation_inspect::{
     shared::{evaluate, RuleSettings, Status},
     window::{CaptureScope, CoordinateSpace, Fact, Unavailable, WindowFacts, WindowSource},
+};
+use foundation_ui::gpui::inspection::{
+    DesktopApplication, ElementRole, ElementSelector, TextChange, WindowRequest,
 };
 
 struct Example {

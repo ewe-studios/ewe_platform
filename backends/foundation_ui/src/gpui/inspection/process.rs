@@ -119,6 +119,7 @@ impl DesktopApplication {
     }
 
     /// Return the owned process identifier.
+    #[must_use]
     pub fn id(&self) -> u32 {
         self.child.id()
     }
@@ -170,15 +171,16 @@ impl DesktopApplication {
         let tools = Arc::clone(&self.tools);
         let pid = self.id();
         blocking::unblock(move || {
-            let mut observer = observer_command(&tools);
-            observer.arg(pid.to_string());
+            let mut command = observer_command(&tools);
+            command.arg(pid.to_string());
             let mut config = tempfile::NamedTempFile::new_in(tools.path())?;
             serde_json::to_writer(config.as_file_mut(), &request)?;
             config.as_file_mut().flush()?;
-            observer.arg(config.path());
-            let output = run(&mut observer, "Native window observer")?;
-            let observed: WindowObservation = serde_json::from_slice(&output)?;
-            if observed.window == 0 || request.window.is_some_and(|id| id != observed.window) {
+            command.arg(config.path());
+            let output = run(&mut command, "Native window observer")?;
+            let observation: WindowObservation = serde_json::from_slice(&output)?;
+            if observation.window == 0 || request.window.is_some_and(|id| id != observation.window)
+            {
                 return Err(DesktopError::InvalidWindow);
             }
             if let Some(path) = request.capture {
@@ -191,7 +193,7 @@ impl DesktopApplication {
                     return Err(DesktopError::InvalidCapture);
                 }
             }
-            Ok(observed)
+            Ok(observation)
         })
         .await
     }

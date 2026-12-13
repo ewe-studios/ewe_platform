@@ -92,8 +92,12 @@ When moving a workspace crate in a shared checkout, keep both manifests ready fo
 
 ## Inspection ownership
 
-The current `foundation_gpui` package supplies window inspection. The native desktop host uses upstream GPUI for rendering.
+The `foundation_ui::gpui::inspection` module supplies window inspection. The native desktop host uses upstream GPUI for rendering.
 Platform adapters can share measurements without duplicating browser sessions, test runners or design rules.
+The desktop observer embeds its scripts by paths relative to the Rust source. Move the source and its script directory together.
+The saved capture test can check window pixel sampling without opening an application window.
+Use desktop target dependency tables and an optional feature to keep the observer out of portable builds.
+The compile check verifies the native test exports. The live Gallery test must verify local and server window behavior.
 
 ## Native acceptance checkout
 

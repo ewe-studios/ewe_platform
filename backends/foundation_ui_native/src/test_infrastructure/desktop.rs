@@ -12,7 +12,7 @@ pub use form::{DesktopForm, DesktopFormOptions, FormObservation};
 
 type Error = Box<dyn std::error::Error + Send + Sync>;
 
-pub use foundation_gpui::inspection::{
+pub use foundation_ui::gpui::inspection::{
     BorderSample, DesktopError, ElementBounds, ElementObservation, ElementRole, ElementSelector,
     PixelSample, TextChange, WindowCapture, WindowInspector, WindowObservation, WindowRequest,
     WindowStep,
