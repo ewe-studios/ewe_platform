@@ -1,69 +1,81 @@
 # Resume desktop, browser and mobile user interface work
 
-13 December 2026. GPUI is the desktop renderer. The main branch now contains both user interface (UI) changes.
+13 December 2026, 20:05 Hong Kong time. This record covers user interface (UI) work through `7fac425b6`.
+GPUI is the desktop renderer. The Apple mobile operating system is iOS.
 
 ## Start here
 
-Use one checkout for all user interface work. Open `.worktrees/foundation-ui-platforms` from the main repository.
-Keep the three workbenches separate. Coordinate edits and use one consolidated pull request for shared changes.
+Use `.worktrees/foundation-ui-platforms` on `feature/ui-gallery-foundations` for all three workbenches.
+The [consolidated pull request #2178](https://github.com/ewe-studios/ewe_platform/pull/2178) is a mergeable draft. Hosted checks restarted after the latest push.
+Check the current head before using any hosted result. The [master audit](https://github.com/ewe-studios/ewe_platform/actions/runs/49066955974) at `00b57f359` is pending.
+[Worker hosts and Mac containers #2176](https://github.com/ewe-studios/ewe_platform/pull/2176) is open and mergeable. Fifteen checks pass and ten skip.
 
 - [Components, language and platform adapters](../foundation_ui_platforms/WORKBENCH.md)
 - [Inspection rules and device evidence](../foundation_inspect/WORKBENCH.md)
 - [Hello, Greeting and Gallery](../ewe_desktop_ui/WORKBENCH.md)
 
-| Work | Checkout under `.worktrees/` | Merged pull request and master revision | Next check |
-| --- | --- | --- | --- |
-| Components, language support and native acceptance | `foundation-ui-platforms` | [#2151](https://github.com/ewe-studios/ewe_platform/pull/2151) · `5a206e2c5` | Check hosted results. Verify language changes and the setting switch on each host. |
-| Inspection rules and replay | `foundation-ui-platforms` | [#2166](https://github.com/ewe-studios/ewe_platform/pull/2166) · `4c3d0fb43` | Check hosted results. Retain the two Apple mobile (iOS) reports for [#2164](https://github.com/ewe-studios/ewe_platform/issues/2164). |
-
-Both pull requests now belong to the merged baseline. Check the latest runs on `master` before starting new work.
-The coordinator owns the handoff. Check current assignments before editing shared files.
 ## Current assignments
 
-Use `feature/ui-gallery-foundations` for [draft pull request 2178](https://github.com/ewe-studios/ewe_platform/pull/2178). See the [handoff](../foundation_ui_platforms/handoff.md#parallel-assignments) for scope and checks.
+The table identifies owners and their next tasks. The last worker runs have finished.
+See the [delivery handoff](../foundation_ui_platforms/handoff.md#parallel-assignments) before changing shared files.
 
-- `gallery_owner` finishes Gallery Story 03 and collects local and server evidence on each host.
-- `ui_foundations` builds shared component infrastructure and consolidates the platform crates in parallel.
-- Hold platform stories until both tracks pass review. Then `ui_foundations` owns the remaining stories, components and integration.
+| Owner | Delivered on #2178 | Next action |
+| --- | --- | --- |
+| `gallery_owner` | `e34546e7d` moves Gallery browser checks to Foundation. `7fac425b6` renders registered images on desktop. | Finish the standalone Rust host, then verify live desktop, iOS and Android in both modes. |
+| `browser_stack` | `dacd33f94` adds request recording, startup scripts, typed observations and animation controls. Five Chromium navigation checks pass. | Support missing browser capabilities in shared libraries. Coordinate document headers with Gallery. |
+| `ui_foundations` | `7b8c9cf75` extracts portable rules. `77fce106e` moves browser controls into `foundation_ui::web`. | Integrate desktop inspection. Gallery released the workspace manifest and lockfile to this owner. |
+| Coordinator | Reviewed both Gallery commits and confirmed their remote file lists. | Review host evidence and the inspection move separately. Keep the platform stories on hold until both tracks pass. |
 
-[Pull request 2086][pr] and [pull request 2123][followup-pr] already merge into `master` at `855ad2c6c` and `89f1b1a30`, respectively.
-Do not push new work to any merged pull request.
-The [planning job](https://github.com/ewe-studios/ewe_platform/actions/runs/49050798342) on 2123 fails on the guest lockfile. [Issue 2155](https://github.com/ewe-studios/ewe_platform/issues/2155) is closed.
-The component workbench records a local pass for all 42 nested manifests. Check the current hosted runs separately.
+After both reviews, `ui_foundations` owns integration and the remaining component stories.
+Keep the local inspection sources, tests, guide and workbench edits. They are absent from the remote branch.
+Review the separate ordering change in `backends/foundation_ui_native/tests/mod.rs` before staging it.
 
 ## Work to resume
+
+### Gallery and browser verification
+
+Read the [Gallery story][gallery], [required architecture](../ewe_desktop_ui/WORKBENCH.md#required-foundation-architecture) and [browser plan](../ewe_desktop_ui/stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md#required-browser-implementation).
+
+| Check on macOS | Result | Evidence under `.gallery-acceptance.local/` |
+| --- | --- | --- |
+| Chromium | All 48 scenarios pass locally and all 48 pass with the server. Twelve technical checks bring the total to 108. | `gallery-final-108.log` |
+| Dependency cleanup | The focused rerun passes 18 tests. The full run precedes cleanup. | `gallery-final-lock-smoke.log` |
+| Native services | Ten tests pass. These exercise service logic. | [Desktop progress][progress] |
+| Desktop image resources | One focused test passes. Known keys resolve and unknown keys fail. Live Gallery rendering remains unverified. | `gallery-native-image-test.log` |
+| Captures | Ten new captures use a separate directory. The first migration run overwrote ten earlier browser captures. | `framework/browser/`. No originals surfaced in the local or MacMaster backup checks. |
+
+The Rust test host uses `ServerStub`, `MediaHtmlRoute`, `render_index` and `FoundationUiBootstrap`.
+Local actions use WebAssembly. The server supplies the initial remote frame.
+The port removes `tests/browser/startup.mjs`. The older standalone demo still uses `web/serve.mjs` and `app.js`.
+Use a fresh Chrome profile and tab for each session. Extend `foundation_browser` and `foundation_inspect` for missing test capabilities.
+
+1. Add document isolation headers for the SQLite worker [#2185](https://github.com/ewe-studios/ewe_platform/issues/2185). Verify the standalone Rust host before retiring the old demo.
+2. Verify the desktop image change [#2181](https://github.com/ewe-studios/ewe_platform/issues/2181) in a live window. Keep input off the owner's desktop.
+3. Connect private device images [#2189](https://github.com/ewe-studios/ewe_platform/issues/2189). Run all scenarios locally and remotely on each mobile platform.
+4. Update the [scenario checker #2188](https://github.com/ewe-studios/ewe_platform/issues/2188) to distinguish host runs and technical checks. Complete the story lock record.
+
+### Components and inspection
+
+- The shared core owns checkbox, toggle group and range rules. The default build has no normal dependencies.
+- `foundation_ui_components` preserves existing imports. Four portable and 60 web Rust tests pass. The compatibility documentation test passes.
+- Both WebAssembly configurations pass. The browser suite passes 206 checks and skips one existing fixture. All 42 nested lockfile checks pass.
+- The local GPUI inspection move passes strict lint and saved capture checks only in a temporary fixture.
+- Connect the workspace dependencies, package matrix and native callers. Test feature combinations, isolated Mac input and fresh Linux and Windows runs.
+- Dark Tower still needs a test checkout. Direct container access lacks certificates. Use the verified shell route. Use Kiri for local Mac containers.
 
 | Area | Verified scope | Remaining work |
 | --- | --- | --- |
 | [Components and Base][platform-catalog] | Eight stories cover 28 scenarios. The source map lists 81 Base modules and 86 Component modules. | Use the [nine feature plans][platform-work] and [evidence table][platform-evidence]. Stories 03 to 08 need implementation and host evidence. |
 | Language | The extractor produces message tables in both locale files. The consumer checks source text against rendered operations. | Check mounted labels, focus, private values and the older receiver in local and server modes. |
 | Choose | Chromium passes the server document and full frame switch check. | Run browser-local Rust, desktop and mobile input. Check assistive activation and speech. |
-| [Gallery][gallery] | The latest import run passes 26 of 48 scenarios in both Chromium modes. Ten native service tests pass. | Cover the remaining 22 scenarios from that run. Verify desktop and mobile rendering, file selection and frame delivery. Verify hosted results after [the workflow change](https://github.com/ewe-studios/ewe_platform/pull/2173). |
-| [Inspection][inspection-coverage] | The catalog lists 62 rules. Two have implementations. The [verification record][inspection-proof] reports 25 acceptance passes and nine browser replay examples. | Track the other 60 rules separately. Collect fresh device reports. Use an isolated desktop for live input. |
-| Hello and Greeting | All 76 files match the former renderer checkout. The manifest, helpers and inspection suite match. | Preserve the [host evidence](#delivered-work-and-verification). Recheck affected scenarios after adapter changes. |
+| [Inspection][inspection-coverage] | Two of 62 rules have implementations. The [verification record][inspection-proof] reports 25 acceptance passes and nine browser replay examples. | Track 60 remaining rules. Retain both iOS Hello reports for [#2164](https://github.com/ewe-studios/ewe_platform/issues/2164). |
+| Hello and Greeting | All 76 files match the former renderer checkout. | Preserve [host evidence](#delivered-work-and-verification). Recheck affected scenarios after adapter changes. |
 
-### Required browser migration
+### Merged baseline
 
-Read the [desktop workbench rules](../ewe_desktop_ui/WORKBENCH.md#required-foundation-architecture) and [Gallery migration table](../ewe_desktop_ui/stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md#required-browser-implementation) before resuming.
-The previous browser counts describe the earlier implementation. Shared runtime coverage remains open.
-Use the Hello and Greeting pattern. Extend Foundation inspection and browser libraries before adding host capabilities.
-Remove the duplicate browser driver and Node.js server after equivalent checks pass.
-
-### Verified checkpoints
-
-- `7b8c9cf75` extracts checkbox, toggle group and range rules into `shared/ui_base`. Existing web controls use them.
-- On macOS, 60 Rust tests pass. The browser suites pass 206 tests and skip one legacy fixture. Two documentation tests remain ignored.
-- The native build, WebAssembly compile check, formatting and strict component lint checks pass.
-- `4188018d9` adds six Gallery scenarios and the Chromium file chooser. All 32 browser cases and 19 browser driver checks pass.
-- The later local run covers theme, selection recovery and file imports. It passes 26 local and 26 server cases.
-- Read `.gallery-acceptance.local/gallery-browser-import.log` for that run. The earlier commit covers 16 shared scenarios.
-- The Gallery scenario check remains incomplete. Verify host registration and each missing scenario before closing the story.
-
-### Next work by owner
-
-- `gallery_owner` verifies folder scanning next. The desktop renderer still needs ordinary image support. Mobile hosts need private image adapters.
-- `ui_foundations` moves web controls into `foundation_ui` and keeps compatibility for current imports. Coordinate workspace manifest edits with Gallery tests.
-- Keep the desktop inspection move separate from Gallery image rendering. Use Dark Tower for Linux and Windows.
+[Pull request 2086][pr] and [2123][followup-pr] merged at `855ad2c6c` and `89f1b1a30`.
+[Components #2151](https://github.com/ewe-studios/ewe_platform/pull/2151) and [inspection #2166](https://github.com/ewe-studios/ewe_platform/pull/2166) merged at `5a206e2c5` and `4c3d0fb43`.
+The [earlier planning failure](https://github.com/ewe-studios/ewe_platform/actions/runs/49050798342) concerns the guest lockfile. [Issue 2155](https://github.com/ewe-studios/ewe_platform/issues/2155) is closed.
 
 ### Architecture and ownership
 
@@ -87,7 +99,7 @@ Reuse `foundation_browser`, `foundation_testbed` and `foundation_inspect`. Exten
 | Former checkout | Preserved material |
 | --- | --- |
 | `consolidated-ui` | `.historical-ui-sync-60469ec6.local/` holds the original drafts. The shared agent repository retains revision `9f4c19875`. |
-| `hello-test-extraction` | `.gallery-acceptance.local/` holds 90 files, including the browser logs, captures and workflow patch. |
+| `hello-test-extraction` | `.gallery-acceptance.local/` holds the browser logs, captures and workflow patch. |
 | `foundation-inspect` | `.inspection-verification.local/` holds 25 files, including the inspection capture and verification logs. |
 | `android-device-host` and `fix-time-sources` | The main branch includes their device and clock work. Neither checkout has separate test evidence. |
 
@@ -145,6 +157,16 @@ For exact commands, follow the [acceptance registration and pairing check][parit
 
 ## Issue queue
 
+The [current issues](https://github.com/ewe-studios/ewe_platform/issues?q=is%3Aissue%20is%3Aopen%20sort%3Acreated-desc) from #2179 through #2192 remain open without GitHub assignees.
+The worker assignments above apply within this project.
+
+| Work | Status |
+| --- | --- |
+| Browser | Verify closure for file selection #2179 and the runtime fixture #2180. Track the unused authentication runtime #2182 separately. |
+| Gallery | #2178 includes atomic publication #2186, dismissible failures #2187, missing resources #2190 and the shared executor #2191. Verify closure after merge. |
+| Host coverage | Desktop #2181, headers #2185, scenario checks #2188 and mobile #2189 need the checks above. |
+| Tooling | Track the clock guard #2183. Verify the local inspection lint fix #2184. Eight renderer findings block strict desktop lint #2192. |
+
 GitHub assigns #2101 and #2106 to `influx6`. Issues #2093, #2112 and #2117 remain open without assignees.
 
 | Outcome | Issue | Severity | State and next check |
@@ -170,7 +192,7 @@ Confirm that the normal entry point supports isolated runs before closing the is
 
 ## Unassigned issues
 
-GitHub lists all 59 issues below as open and unassigned. Entries group work by the user outcome. Reports need current evidence before assignment.
+The earlier inventory lists 59 issues. Recheck each issue before assignment. Entries group work by the user outcome. Reports need current evidence before assignment.
 
 | Outcome | Open issues |
 | --- | --- |

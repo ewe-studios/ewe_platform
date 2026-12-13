@@ -1,13 +1,19 @@
 # Delivery handoff
 
+See the [13 December resume record](../resumables/gpui-ui.progress.md#current-assignments) for owners, verification logs and open issues.
+[Draft pull request #2178](https://github.com/ewe-studios/ewe_platform/pull/2178) includes the browser port and desktop image support through `7fac425b6`.
+Chromium passes 48 local scenarios, 48 server scenarios and 12 technical checks. Live desktop and mobile Gallery runs remain open.
+The desktop inspection move remains local. Gallery released the workspace manifest and lockfile to `ui_foundations`.
+
 ## Parallel assignments
 
-Both workers use `.worktrees/foundation-ui-platforms` on `feature/ui-gallery-foundations`. The branch starts at `00b57f359`.
+All workers use `.worktrees/foundation-ui-platforms` on `feature/ui-gallery-foundations`. The branch starts at `00b57f359`.
 Use Dark Tower for Linux and Windows. Use only Kiri for local Mac containers.
 
 | Owner | Scope | Completion evidence |
 | --- | --- | --- |
 | `gallery_owner` | Finish [Gallery Story 03](../ewe_desktop_ui/stories/03-browse-image-gallery/STORY.md) in `examples/ui_gallery`. Maintain the desktop workbench. | Record all 48 scenarios, local and server results on each host, captures and the story lock record. |
+| `browser_stack` | Support shared browser tests and inspection. | Verify shared capabilities in Chromium with a fresh profile. |
 | `ui_foundations` | Implement the [shared component foundations](runtime-catalog.md) and consolidate crates. Maintain the platform workbench. | Verify portable rules, existing web consumers, platform boundaries, optional inspection and generated applications. |
 
 Apply the [Foundation reuse review](../ewe_desktop_ui/checks/05-placement/check.md#foundation-reuse-review) to each platform adapter.
@@ -30,7 +36,7 @@ Repeat the Gallery checks after integration. Record failures or missing host res
 [Pull request 2151](https://github.com/ewe-studios/ewe_platform/pull/2151) supplies the merged baseline.
 The [release conditions](RELEASE.md) apply to each story. The [progress record](progress.md) records completed checks.
 
-## Hosted checks
+## Historical hosted checks
 
 The checks below belong to commit `eeec76f64`. Read the pull request for later commits and results.
 These checks run before [pull request 2123](https://github.com/ewe-studios/ewe_platform/pull/2123) merges.
