@@ -1145,3 +1145,9 @@ Hello and Greeting retain their application checks. The implementation and live 
 The shared checkout contains the Greeting plan and isolated input draft. The draft still needs review.
 
 See the [resume record](../resumables/gpui-ui.progress.md) for the checkout and local evidence paths.
+
+## Foundation reuse review
+
+The [Gallery plan](stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md#required-browser-implementation) records the remaining browser migration.
+The earlier results cover the existing browser implementation. Shared runtime and inspection verification remain open.
+See the [required review](checks/05-placement/check.md#foundation-reuse-review).

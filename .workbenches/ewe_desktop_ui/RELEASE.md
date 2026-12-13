@@ -16,6 +16,11 @@ Pending the feature plans.
 
 Pending the release decision.
 
+## Required evidence
+
+Apply the [Foundation reuse review](checks/05-placement/check.md#foundation-reuse-review) before accepting a host.
+A passing test against a separate renderer proves only that implementation. Repeat it through the shared runtime before closing the story.
+
 ## Approval
 
 Implementation requires explicit owner approval of each feature plan and its design assets.

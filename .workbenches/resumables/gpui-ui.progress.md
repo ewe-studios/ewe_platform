@@ -42,6 +42,13 @@ The component workbench records a local pass for all 42 nested manifests. Check 
 | [Inspection][inspection-coverage] | The catalog lists 62 rules. Two have implementations. The [verification record][inspection-proof] reports 25 acceptance passes and nine browser replay examples. | Track the other 60 rules separately. Collect fresh device reports. Use an isolated desktop for live input. |
 | Hello and Greeting | All 76 files match the former renderer checkout. The manifest, helpers and inspection suite match. | Preserve the [host evidence](#delivered-work-and-verification). Recheck affected scenarios after adapter changes. |
 
+### Required browser migration
+
+Read the [desktop workbench rules](../ewe_desktop_ui/WORKBENCH.md#required-foundation-architecture) and [Gallery migration table](../ewe_desktop_ui/stories/03-browse-image-gallery/plans/01-show-and-browse-the-gallery.md#required-browser-implementation) before resuming.
+The previous browser counts describe the earlier implementation. Shared runtime coverage remains open.
+Use the Hello and Greeting pattern. Extend Foundation inspection and browser libraries before adding host capabilities.
+Remove the duplicate browser driver and Node.js server after equivalent checks pass.
+
 ### Verified checkpoints
 
 - `7b8c9cf75` extracts checkbox, toggle group and range rules into `shared/ui_base`. Existing web controls use them.

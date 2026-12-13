@@ -19,10 +19,32 @@ Keep shared rendering across desktop, web, and mobile. Let applications select p
 | Rust | The executable specification, shared application code, and native desktop host. [Greeting acceptance entry point](../../backends/foundation_ui_native/tests/acceptance/greeting/mod.rs) |
 | Swift | The iOS host and its device observations. [iOS screen](../../mobile/ios/Sources/EweUI/Screen.swift) · [Greeting observations](../../backends/foundation_ui_native/tests/acceptance/greeting/ios/RenderTests.swift) |
 | Kotlin | The Android host and its device observations. [Android screen](../../mobile/android/ui/src/main/kotlin/ewe/ui/compose/EweScreen.kt) |
-| JavaScript | The browser host runtime and its browser fixtures. [Browser frame runtime](../../backends/foundation_wasm_jsruntime/runtimes/foundation-ui-frames.js) |
+| JavaScript | The shared browser runtime, its inspection tools and a small application bootstrap. [Browser frame runtime](../../backends/foundation_wasm_jsruntime/runtimes/foundation-ui-frames.js) |
 
 Write the feature scenarios in Gherkin. Implement the executable acceptance scenarios only in Rust.
 Use host languages to operate or observe the host for the shared Rust specification.
+
+## Required Foundation architecture
+
+Before changing a host or driver, trace [Hello](../../backends/foundation_ui_native/tests/acceptance/hello/mod.rs) and [Greeting](../../backends/foundation_ui_native/tests/acceptance/greeting/mod.rs).
+Record the existing capability, the missing behavior, the responsible library and the test in the feature plan.
+Extend that library when a capability is missing. Prove the change through its public interface and the real host.
+
+| Responsibility | Required path |
+| --- | --- |
+| Application | Use Rust views, named actions and named updates. Follow the [Greeting view](../../backends/foundation_ui_native/tests/acceptance/greeting/app/application.rs). |
+| Delivery | Use the [Rust server fixture](../../backends/foundation_ui_native/tests/acceptance/greeting/app/server.rs) and [document renderer](../../backends/foundation_ui_native/tests/acceptance/hello/app/web/document.rs). Keep the same application view across hosts. |
+| Browser runtime | Use Rust and WebAssembly (Wasm) with `foundation_wasm_ui` and `foundation_wasm_jsruntime`. Reuse the [bootstrap](../../backends/foundation_ui_native/tests/acceptance/greeting/app/web/bootstrap.js). |
+| Browser control | Use [`foundation_browser`](../../backends/foundation_browser/src/web.rs) for launch, input, waits and captures. Keep Chrome DevTools Protocol (CDP) operations inside that library. |
+| Inspection | Extend [`foundation_inspect`](../foundation_inspect/WORKBENCH.md) for reusable observations and rules. Host adapters supply measured facts. The Rust specification defines expected outcomes. |
+| Test lifecycle | Reuse [`foundation_testbed`](../../backends/foundation_testbed/src/wasm/browser.rs) for existing Wasm test tasks. Keep the application fixture in the story. |
+
+Use a fresh Chrome profile and a new tab for each case. Only a deliberate reopen step can reuse that case's profile.
+Never attach a test to a user's browser session.
+Do not create application servers, renderers, browser drivers or inspection suites in Node.js, Python or another parallel stack.
+Keep browser-specific operations in the shared JavaScript runtime. Keep application decisions in Rust.
+Use normal Rust module declarations. Keep shared story fixtures under the story's `infra/shared/` directory.
+Do not use `#[path]` or `include!` to assemble Rust modules.
 
 ## Order
 
@@ -51,6 +73,7 @@ Skill paths are relative to `.agents/ewe-skills/skills/`.
 
 ## Gates
 
+- Apply the [Foundation reuse review](checks/05-placement/check.md#foundation-reuse-review) before implementation, handoff and release.
 - Pass the matrix checks before starting a dependent story.
 - Obtain the owner's approval before recording a research note.
 - Close the story questions before starting a feature.

@@ -889,3 +889,9 @@ Mount both asset paths from the common parent. [Issue #2180](https://github.com/
 The Gallery evidence includes local files that Git ignores. Verify their contents before retiring a checkout.
 
 See the [resume record](../resumables/gpui-ui.progress.md) for the checkout and local evidence paths.
+
+## Foundation reuse review
+
+A Rust test can launch a second server or exercise an independent browser renderer. Passing scenarios alone do not establish framework coverage.
+Trace the application and observation paths separately. Extend the shared library when it lacks a capability.
+See the [required review](checks/05-placement/check.md#foundation-reuse-review).

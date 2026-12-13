@@ -42,6 +42,23 @@ In local mode, the host creates the shared view. In remote mode, the service sup
 In both modes, the Gallery View Service, private references, and file access stay on the device.
 The view service supplies host-local resources for private images. Keep private paths and bytes out of requests and uploads.
 
+## Required browser implementation
+
+Apply the [Foundation reuse review](../../../checks/05-placement/check.md#foundation-reuse-review). Keep the approved design and user scenarios unchanged.
+The earlier browser runs describe observed behavior. They do not prove delivery through the shared renderer.
+
+| Current gap | Required change | Proof |
+| --- | --- | --- |
+| `tests/browser/startup.mjs` launches Chromium and sends protocol commands. | Use `foundation_browser::web::launch`, `Page` and the shared file chooser. Extend the browser library for request observations. | Verify startup, private import, reopen and absence of uploads in both modes. |
+| `web/serve.mjs` starts a second server. | Use `ServerStub` for fixtures. Use Foundation Rust routes for application delivery. Register the real view and runtime assets. | Start each mode without a Node.js server. Check the initial document, a full frame and a named update. |
+| `web/app.js` builds and updates controls. | Define one Rust `RenderPlatform` view with `html!` and named actions. Use `foundation_wasm_ui` locally and `foundation_ui_http` for server delivery. | Verify the same controls, selection and actions in each mode. Check private image data stays on the device. |
+| Browser file, storage and image operations live in Gallery scripts. | Keep Gallery policy in Rust. Extend shared Wasm bindings and the JavaScript runtime for browser operations. Reuse `foundation_db` storage contracts. | Verify database rollback, reopen, file permission loss, missing images and cache cleanup. |
+| Motion and readiness checks inspect the page directly. | Extend `foundation_inspect` for named image readiness, bounds and motion measurements. Use `foundation_browser` to collect observations and screenshots. | Capture before, during and after movement. Confirm reduced motion separately. |
+
+Use [Greeting's Rust route](../../../../../backends/foundation_ui_native/tests/acceptance/greeting/app/server.rs) and [Hello's web driver](../../../../../backends/foundation_ui_native/tests/acceptance/hello/infra/drivers/web.rs) as references.
+Use the shared tools bundle for inspection. Verify that the production bundle works without measurement code.
+Remove each duplicate path after the shared implementation passes its corresponding checks. Preserve the original evidence for comparison.
+
 ## Services and data
 
 ```mermaid
@@ -223,7 +240,9 @@ The [feature](../features/01-show-and-browse-the-gallery.md) is the source for s
 Use one shared `ewe_specs` suite in `examples/ui_gallery/tests/acceptance/gallery/mod.rs`.
 Register the suite in the package's acceptance target. Keep the specification, domain-specific language (DSL), and observation protocol shared.
 Put the test modules at `tests/acceptance/gallery/{local,remote}/{desktop,web,ios,android}.rs` inside the package.
-Keep each driver in its host module. Put shared fixture support under `tests/infra/shared/`.
+Keep host registrations thin. Place reusable host drivers under `tests/acceptance/gallery/infra/drivers/`.
+Put shared fixtures under `tests/acceptance/gallery/infra/shared/`. Use `mod.rs` and ordinary Rust imports.
+Start a fresh browser profile and tab per scenario. Never use a personal profile.
 Run each scenario in both modes. Keep a fresh fixture per case and controlled persistence across its reopen steps.
 Drive the real host through user actions and read the visible state through its observer.
 Exercise the production file boundary with host-appropriate test resources. Use a controlled Server endpoint for status, delayed bodies, and version changes.

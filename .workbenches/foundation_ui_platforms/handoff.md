@@ -10,6 +10,8 @@ Use Dark Tower for Linux and Windows. Use only Kiri for local Mac containers.
 | `gallery_owner` | Finish [Gallery Story 03](../ewe_desktop_ui/stories/03-browse-image-gallery/STORY.md) in `examples/ui_gallery`. Maintain the desktop workbench. | Record all 48 scenarios, local and server results on each host, captures and the story lock record. |
 | `ui_foundations` | Implement the [shared component foundations](runtime-catalog.md) and consolidate crates. Maintain the platform workbench. | Verify portable rules, existing web consumers, platform boundaries, optional inspection and generated applications. |
 
+Apply the [Foundation reuse review](../ewe_desktop_ui/checks/05-placement/check.md#foundation-reuse-review) to each platform adapter.
+Use existing inspection tools and extend missing capabilities at their shared source.
 Keep Gallery independent of unfinished adapters. Preserve the current public entry points during migration.
 The coordinator assigns one editor at a time for shared manifests, lockfiles, host code and build checks.
 Each worker submits only their own files for review. Push one verified commit at a time.
