@@ -2,13 +2,13 @@
 
 13 December 2026 · [Merged pull request 2169](https://github.com/ewe-studios/ewe_platform/pull/2169) · master `60469ec6c` · follow-up `consolidation/sandbox-handoff-refresh`
 
-The initial review covers 149 open GitHub issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2139. The guest, package, storage, and lockfile checks add #2141, #2144 through #2146, #2154, #2155, and #2167. The Windows generator audit adds #524. The Docker build audit adds #2168. GitHub reports 174 unique issues, with 106 open and 68 closed. Each issue has one owner.
+The initial review covers 149 open GitHub issues. The platform checks add #2116, #2118, #2120, #2125, and #2128 through #2139. The guest, package, storage, and lockfile checks add #2141, #2144 through #2146, #2154, #2155, and #2167. The Windows generator audit adds #524. The Docker build audit adds #2168. GitHub reports 174 unique issues, with 105 open and 69 closed. Each issue has one owner.
 The table uses original GitHub titles. Each link opens the source report.
 A report can describe an old failure. Check the current code before a repair.
 
 ## Resume on either machine
 
-[Current draft pull request #2170](https://github.com/ewe-studios/ewe_platform/pull/2170)
+[Handoff-only draft pull request #2170](https://github.com/ewe-studios/ewe_platform/pull/2170)
 
 1. Fetch master and the consolidated branch.
 2. Read this handoff from the consolidated branch. Use the assigned worker directory and read its progress record.
@@ -60,7 +60,7 @@ Keep cancellation guards for operations that require a live caller.
 
 | Worker | Mac directory | Active branch | Total | Open | Closed |
 | --- | --- | --- | --- | --- | --- |
-| [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/agent-reset-cancellation` | 82 | 58 | 24 |
+| [agent_specs](../sandbox-agent-closure/workers/agent_specs/progress.md) | `fix-personal-grants` | `fix/agent-reset-cancellation` | 82 | 57 | 25 |
 | [host_specs](../sandbox-agent-closure/workers/host_specs/progress.md) | `release-producer` | `fix/447-sandbox-dependency-maintenance` | 63 | 40 | 23 |
 | [tower_checks](../sandbox-agent-closure/workers/import_1637/progress.md) | `foundation-diskimage` | `fix/blob-delta-bounded-io` | 29 | 8 | 21 |
 
@@ -148,7 +148,7 @@ Mac enrollment and bearer tests pass for the code on master. The new model catal
 | [#1559](https://github.com/ewe-studios/ewe_platform/issues/1559) | high | Open | Local Worker verified | Cloudflare product stream test times out during the sandbox proof |
 | [#866](https://github.com/ewe-studios/ewe_platform/issues/866) | medium | Open | Needs current Linux proof | HTTP/1.1 streaming path loses a wake: frames wait while the connection stays parked |
 | [#989](https://github.com/ewe-studios/ewe_platform/issues/989) | low | Closed | Closed on master | foundation_connectrpc: the router treats request_url.url as a path and answers an empty 404 |
-| [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | medium | Open | Verified unary transport cancellation on master through #2169. Accepted background work is separate. | Stop pending ConnectRPC unary calls when the caller cancels |
+| [#1564](https://github.com/ewe-studios/ewe_platform/issues/1564) | medium | Closed | Verified unary transport cancellation on master through #2169. Accepted background work is separate. | Stop pending ConnectRPC unary calls when the caller cancels |
 | [#890](https://github.com/ewe-studios/ewe_platform/issues/890) | medium | Open | Existing proof | foundation_sandbox: the port client send and send_sse methods return unsupported |
 | [#888](https://github.com/ewe-studios/ewe_platform/issues/888) | medium | Open | Existing evidence verified | foundation_sandbox: the internal ContainerService cannot feed or signal a remote command |
 
