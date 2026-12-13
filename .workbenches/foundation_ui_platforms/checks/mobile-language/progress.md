@@ -1,0 +1,100 @@
+# Mobile language checks
+
+Use the [language story](../../stories/01-read-in-my-language/STORY.md) and the [command plan](../../stories/01-read-in-my-language/plans/01-command.md).
+The checks cover an app with a local action handler and an app with a server action handler.
+[Issue 2259](https://github.com/ewe-studios/ewe_platform/issues/2259) tracks direction, focus and speech.
+
+## Initial Android check
+
+A dedicated Android 16 emulator runs the on-device application with English selected.
+The first Tab key selects Components. The second Tab key selects the File command.
+A tap on Français updates both the visible text and the accessible name to Fichier.
+The private file keeps the name File. The command loses keyboard focus.
+
+In Arabic, the command shows ملف and its left edge stays at 36 pixels.
+The private file stays at the same left edge. The display is 480 pixels wide.
+
+TalkBack is the Android screen reader. Its developer settings can show the words it sends to the speech engine.
+The test enables this display only on the dedicated emulator.
+After two Tab keys in French, the command has the green TalkBack focus indicator.
+The speech display shows Fichier. The engine reports successful speech for seven characters and the English voice.
+The check proves the spoken text. It cannot verify French pronunciation.
+
+The worktree keeps the device evidence under `.artefacts/foundation-ui-platforms/story-mobile/`.
+Compare `before-tab2.xml`, `before-fr.xml`, `before-ar.png`, `speak-before-fr.png` and `before-speech-FR.log`.
+
+## Renderer checks
+
+All nine Swift renderer tests pass on macOS.
+All four Android property tests pass on the Java Virtual Machine (JVM).
+Both suites check that a replacement with the same command name keeps its identity.
+Both check left-to-right and right-to-left direction and an unspecified direction.
+
+## Apple server check
+
+A private simulator app uses the current Rust core and Swift renderer.
+The server sends language and direction with vocabulary 14.
+The test reads the named command through the simulator accessibility tree.
+
+| Language | Command | Left edge in points |
+| --- | --- | ---: |
+| English | File | 75 |
+| French | Fichier | 51.67 |
+| Arabic | ملف | 246.67 |
+| French again | Fichier | 51.67 |
+
+The private name stays File. One tap opens the translated menu once.
+See `ios-server-steps2.log` and `ios-server-activated.png`.
+
+The simulator accepts key events with Full Keyboard Access enabled.
+The check cannot confirm that Tab selects the command or Space opens its menu.
+The check restores the previous keyboard settings and French preview.
+A physical Apple device must confirm VoiceOver speech.
+
+## Android verification after the change
+
+The Android 16 emulator runs both applications with the new renderer and native library.
+The server and local action handlers return the same result.
+
+1. Press Tab twice. The accessibility tree reports keyboard focus on `file-command`.
+2. Tap Français. The same command retains keyboard focus and shows Fichier.
+3. Press Enter once. The translated menu opens once.
+4. Tap العربية. The command moves to the right. The private name stays File.
+5. Tap Français again. Both elements return to their original left edge.
+
+| Language | Command bounds in pixels | Private name bounds in pixels |
+| --- | --- | --- |
+| English | 36 to 110 | 36 to 59 |
+| French | 36 to 130 | 36 to 59 |
+| Arabic | 375 to 444 | 421 to 444 |
+| French again | 36 to 130 | 36 to 59 |
+
+The screen width is 480 pixels. Both outer margins measure 36 pixels.
+See `android-server-steps5.log`, `android-local-steps4.log` and the matching accessibility trees and screen captures.
+
+## Android speech
+
+Both applications run again with TalkBack and the Google speech engine.
+A separate run avoids an accessibility tree request that can disconnect TalkBack.
+The engine first stops responding under high Mac load. It restarts before the checks below.
+
+| Mode | Focus indicator and TalkBack speech display | Successful engine event |
+| --- | --- | --- |
+| Local | `local-delay-up.png` shows Fichier | `android-local-speech.log` at 07:35:13 |
+| Server | `server-up3.png` shows Fichier | `android-server-speech.log` at 07:35:54 |
+
+Both screens show a green outline around the French command.
+In each case, the event reports seven characters from the TalkBack process.
+The engine reports an English voice. The check does not establish French pronunciation.
+
+## Focus safety
+
+The local Android app starts with touch input. Selecting French by touch leaves all commands without keyboard focus.
+Two Tab keys select File. A third selects the refresh command.
+Switching to English keeps focus on refresh. File cannot reclaim it.
+The test returns to the catalog, opens the case again and selects French by touch.
+No command has keyboard focus. See `android-safety.log` and `safety-local-*.xml`.
+
+A disabled or removed command leaves the focus registration scope.
+The property test calls the same removal method before the next language change.
+This check covers the owner logic. The example does not disable the command on the emulator.

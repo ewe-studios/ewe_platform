@@ -45,6 +45,9 @@ import SwiftUI
     @State var input = ""
     @Environment(\.eweSheetDraft) private var sheetDraft
     var body: some View {
+      rendered.modifier(NodeLanguage(node: n))
+    }
+    private var rendered: AnyView {
       #if os(iOS)
         if n.props[.hidden] != .bool(true), let presentation = screen.presentation(n) {
           return AnyView(presentation.modifier(EweNodeStyle(theme: screen.theme, node: n)))
@@ -211,7 +214,32 @@ import SwiftUI
     return view
   }
 }
+/// Apply explicit frame settings to this subtree. Unspecified values continue to inherit.
+@MainActor struct NodeLanguage: ViewModifier {
+  let node: NodeRecord
+  func body(content: Content) -> some View {
+    let locale = node.renderLocale
+    let direction = node.renderDirection
+    return content
+      .transformEnvironment(\.locale) { if let locale { $0 = locale } }
+      .transformEnvironment(\.layoutDirection) { if let direction { $0 = direction } }
+  }
+}
+
 extension NodeRecord {
+  var renderLocale: Locale? {
+    guard case .text(let language) = props[.lang], !language.isEmpty else { return nil }
+    return Locale(identifier: language)
+  }
+
+  var renderDirection: LayoutDirection? {
+    switch props[.dir] {
+    case .text("rtl"): .rightToLeft
+    case .text("ltr"): .leftToRight
+    default: nil
+    }
+  }
+
   enum RenderIdentity: Hashable {
     case namedControl(NodeKind, String)
     case instance(ObjectIdentifier)
@@ -219,7 +247,7 @@ extension NodeRecord {
 
   /// Keep a named control mounted when a swap changes its properties.
   var renderIdentity: RenderIdentity {
-    if kind == .textInput || kind == .searchInput || kind == .toggle,
+    if [.textInput, .searchInput, .toggle, .button, .stack, .scroll].contains(kind),
       case .text(let name) = props[.id] {
       return .namedControl(kind, name)
     }
