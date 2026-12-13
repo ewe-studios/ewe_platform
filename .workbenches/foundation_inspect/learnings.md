@@ -5,7 +5,8 @@
 - The route can set both browser isolation headers on a successful document. The Gallery uses them for shared memory in its SQLite worker.
 - The socket test observes the headers after the writer applies chunked framing.
 - Native clients still receive the full view frame selected by the request.
-- Set the browser launch configuration to headful for a visible window.
+- Set `PRIMAL_TEST_HEADFUL=1` for a visible browser test window.
+- Use the installed Chrome application on the Mac. The cached executable can complete the tests without an on-screen window.
 
 ## Android device evidence
 

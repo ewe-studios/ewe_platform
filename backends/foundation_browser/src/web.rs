@@ -38,12 +38,20 @@ impl Runtime {
     }
 }
 
+/// Return whether local browser tests must open a visible window.
+///
+/// Set `PRIMAL_TEST_HEADFUL=1` to use the active display. Set it to `0` or leave it unset for headless tests.
+#[must_use]
+pub fn is_headful() -> bool {
+    std::env::var_os("PRIMAL_TEST_HEADFUL").is_some_and(|value| value == "1")
+}
+
 /// Launch a browser for a Foundation application test.
 ///
 /// # Errors
 /// The browser is missing or the launch failed.
 pub fn launch(ctx: Ctx) -> Result<BrowserDriver<'static>> {
-    BrowserDriver::launch(LaunchConfig::default().ctx(ctx))
+    BrowserDriver::launch(LaunchConfig::default().ctx(ctx).headless(!is_headful()))
 }
 
 /// Return the source bytes of a bundled Foundation runtime.

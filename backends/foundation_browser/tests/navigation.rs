@@ -74,6 +74,7 @@ fn a_sibling_tab_cannot_finish_a_pending_document() {
     let service = ScratchService::start();
     let driver = BrowserDriver::launch(
         LaunchConfig::chromium()
+            .headless(!web::is_headful())
             .ctx(Ctx::host())
             .navigate_timeout(Duration::from_secs(5)),
     )
@@ -103,6 +104,7 @@ fn a_new_document_in_the_same_tab_cannot_finish_the_requested_document() {
     let service = ScratchService::start();
     let driver = BrowserDriver::launch(
         LaunchConfig::chromium()
+            .headless(!web::is_headful())
             .ctx(Ctx::host())
             .navigate_timeout(Duration::from_secs(5)),
     )
@@ -143,6 +145,7 @@ fn reload_fragment_navigation_and_connection_failure() {
     let service = ScratchService::start();
     let driver = BrowserDriver::launch(
         LaunchConfig::chromium()
+            .headless(!web::is_headful())
             .ctx(Ctx::host())
             .navigate_timeout(Duration::from_secs(5)),
     )
@@ -180,8 +183,12 @@ fn reload_fragment_navigation_and_connection_failure() {
 #[test]
 fn request_recording_and_init_script_stay_with_the_page() {
     let service = ScratchService::start();
-    let driver =
-        BrowserDriver::launch(LaunchConfig::chromium().ctx(Ctx::host())).expect("launch Chromium");
+    let driver = BrowserDriver::launch(
+        LaunchConfig::chromium()
+            .headless(!web::is_headful())
+            .ctx(Ctx::host()),
+    )
+    .expect("launch Chromium");
     let page = driver.new_page().expect("attach the observed tab");
     let peer = driver.new_page().expect("attach the peer tab");
     page.add_init_script("globalThis.fixtureStarted = true")
@@ -219,8 +226,12 @@ fn request_recording_and_init_script_stay_with_the_page() {
 #[test]
 fn observes_named_items_images_and_a_paused_animation() {
     let service = ScratchService::start();
-    let driver =
-        BrowserDriver::launch(LaunchConfig::chromium().ctx(Ctx::host())).expect("launch Chromium");
+    let driver = BrowserDriver::launch(
+        LaunchConfig::chromium()
+            .headless(!web::is_headful())
+            .ctx(Ctx::host()),
+    )
+    .expect("launch Chromium");
     let page = driver.new_page().expect("attach the observed tab");
     page.goto(&service.url("/observe")).expect("load the tools");
     page.decode_images("img").expect("decode the fixture image");

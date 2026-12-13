@@ -4,7 +4,7 @@ The [approved specification](../../specifications/runtime-design-checks.md) defi
 
 ## Gallery browser validation on pull request 2178
 
-- All five headless Chromium navigation tests pass on macOS. A visible rerun is pending.
+- All five navigation tests pass in visible Chrome on macOS. The window observer confirms five on-screen windows.
 - The Gallery route passes 20 Hypertext Transfer Protocol (HTTP) integration tests on macOS.
 - The socket test verifies isolation headers for the streamed browser document. It also decodes a native frame and checks the empty rejection.
 - The standalone Gallery host still needs an independent startup run in a visible Chromium window. [Issue 2185](https://github.com/ewe-studios/ewe_platform/issues/2185)

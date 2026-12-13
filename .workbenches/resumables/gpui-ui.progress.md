@@ -22,12 +22,12 @@ See the [delivery handoff](../foundation_ui_platforms/handoff.md#parallel-assign
 | Owner | Delivered on #2178 | Next action |
 | --- | --- | --- |
 | `gallery_owner` | `e34546e7d` moves Gallery browser checks to Foundation. `7fac425b6` renders registered images on desktop. | Finish and verify the standalone Rust host for #2185. Coordinate the visible browser runs with browser support. |
-| `browser_stack` | `dacd33f94` adds request recording, startup scripts, typed observations and animation controls. The route supports typed browser document isolation. Five headless Chromium navigation checks pass. | Add a visible test switch and repeat navigation. Verify the standalone Gallery startup independently. |
-| `ui_foundations` | `7b8c9cf75` extracts portable rules. `77fce106e` moves browser controls into `foundation_ui::web`. | Move desktop inspection into Foundation UI. This owner controls the workspace manifest and lockfile. |
+| `browser_stack` | `dacd33f94` adds request recording, startup scripts, typed observations and animation controls. The route supports typed browser document isolation. Five navigation checks pass in visible Chrome. | Verify the standalone Gallery startup independently in both browser delivery modes. |
+| `ui_foundations` | `7b8c9cf75` extracts portable rules. `77fce106e` moves browser controls into `foundation_ui::web`. | `8916f9510` moves desktop inspection into Foundation UI. Verify names and run the remaining platform checks. |
 | Coordinator | Reviewed both Gallery commits and confirmed their remote file lists. | Review host evidence and the inspection move separately. Keep the platform stories on hold until both tracks pass. |
 
 After both reviews, `ui_foundations` owns integration and the remaining component stories.
-Keep the local inspection sources, tests, guide and workbench edits. They are absent from the remote branch.
+Commit `8916f9510` includes the inspection sources, tests, guide and workbench edits on the remote branch.
 Review the separate ordering change in `backends/foundation_ui_native/tests/mod.rs` before staging it.
 
 ## Restart the team
@@ -65,7 +65,16 @@ gh pr checks 2176
 ### Visible tests
 
 The owner requires visible windows for browser and desktop tests. Run them on the active display.
-Use headful Chromium. Coordinate with the other workers before opening test windows.
+Set `PRIMAL_TEST_HEADFUL=1` to open visible Chromium windows on the Mac.
+Set `PRIMAL_TEST_HEADFUL=0` or leave it unset for headless Chromium.
+Select the installed Chrome application with `PRIMAL_TEST_CHROMIUM_BIN`. The cached executable can run without creating an on-screen window.
+
+```sh
+export PRIMAL_TEST_HEADFUL=1
+export PRIMAL_TEST_CHROMIUM_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+```
+
+Coordinate with the other workers before opening test windows.
 Keep the browser and desktop test runs separate in time.
 
 ### Hosts and storage
@@ -108,10 +117,13 @@ cargo test --locked --profile uat -p ui_gallery --features browser-tests --test 
 Review the [inspection record](../foundation_inspect/verification.md) and the [coverage list](../foundation_inspect/coverage.md).
 Verify the five navigation cases before changing shared observations. Repeat Gallery startup checks after browser changes.
 Use the existing Rust browser driver. Keep the application and test code independent of the old Node.js demo.
+All five navigation tests pass with Chrome visible on the active Mac display.
+Core Graphics records five on-screen windows. The process arguments contain no headless flag.
+See `.gallery-acceptance.local/browser-headful-navigation/` for the test and window logs.
 
 ```sh
-cargo test --locked -p foundation_browser --features browser-tests --test navigation
-cargo test --locked --profile uat -p ui_gallery --features browser-tests --test gallery_spec startup:: -- --test-threads=1
+PRIMAL_TEST_HEADFUL=1 cargo test --locked -p foundation_browser --features browser-tests --test navigation -- --test-threads=1
+PRIMAL_TEST_HEADFUL=1 cargo test --locked --profile uat -p ui_gallery --features browser-tests --test gallery_spec startup:: -- --test-threads=1
 ```
 
 **Platform owner** — `ui_foundations` works in `backends/foundation_ui`, `backends/foundation_gpui` and `backends/foundation_ui_native`.
