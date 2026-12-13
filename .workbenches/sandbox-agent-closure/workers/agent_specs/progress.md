@@ -1,6 +1,6 @@
 # agent_specs progress
 
-13 December 2026 · 83 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
+13 December 2026 · 84 issues · [Shared backlog](../../../../.workbenches/resumables/sandbox-ai-rpc.progress.md)
 
 Use `fix-personal-grants`. Integrate the current receipts through pull request 2177.
 The tables use original issue titles from GitHub.
@@ -57,7 +57,7 @@ The paired winner proof stays open under #1873.
 GitHub closed #1656 and #1573 after checking the feature gates and regression receipts.
 The focused Apple Silicon harness passes without the reported warnings. The equivalent helper gate passed Linux strict lint.
 
-GitHub reports 27 open issues and 56 closed issues across these 83 assignments.
+GitHub reports 28 open issues and 56 closed issues across these 84 assignments.
 Pull request 2177 contains the verified migration and key enrollment changes for #1005 and #802.
 Both issues stay open until master contains those changes.
 
@@ -69,11 +69,16 @@ The current structured string already maps to a Secrets Store binding.
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
 | [#2174](https://github.com/ewe-studios/ewe_platform/issues/2174) | low | Regression verified on Apple Silicon | The runtime ownership guard scans the prepared Firecracker submodule |
+| [#2183](https://github.com/ewe-studios/ewe_platform/issues/2183) | low | Guard verified on Apple Silicon | Clock parameter guard retains a stale environment example entry |
 
 The old guard reports 25 violations after it reads the pinned Firecracker submodule.
 The updated guard passes with 17 allowlisted reads and zero violations in that prepared checkout.
 The new integration fixture also tests an empty submodule and rejects a direct read in the first-party linked host.
 Issue #2174 stays open until the verified code reaches master.
+The executor wake and entropy guards also pass.
+The clock parameter guard rejected a stale allowlist entry on master and the candidate.
+Removing the entry makes the clock guard pass. Issue #2183 waits for the fix on master.
+
 
 ## Evidence log
 
