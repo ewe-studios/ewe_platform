@@ -14,22 +14,26 @@
 //! fallback interval and complete with a 200, not fail with `Unsupported`. The
 //! second test pins the interval as configuration.
 
-use std::io::{self, Read, Write};
+use std::io::{self, Cursor, Read, Write};
 use std::net::Shutdown;
 use std::os::unix::io::{AsRawFd, RawFd};
 use std::os::unix::net::SocketAddr as UnixSocketAddr;
 use std::os::unix::net::UnixStream;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bytes::Bytes;
 use foundation_core::io::ioutils::SharedByteBufferStream;
+use foundation_core::io::readers::BatchReader;
 use foundation_http::native::serve::Serve;
 use foundation_http::shared::serve::ServeOutcome;
+use foundation_netio::native::connection::{ConnWaker, OverlayReadWrite};
 use foundation_netio::netcap::{CompletionReadWrite, Connection, RawStream, SocketAddr};
 use foundation_netio::shared::http::{
     Proto, SendSafeBody, SimpleHeader, SimpleIncomingRequest, SimpleMethod,
 };
+use futures::FutureExt as _;
 
 use foundation_connectrpc::shared::codec::CodecFor;
 use foundation_connectrpc::{
@@ -121,6 +125,113 @@ fn echo_serve() -> ConnectRpcServe {
         HandlerOptions::new(),
     );
     ConnectRpcServe::new(router.into_handler())
+}
+
+#[derive(Debug, Clone)]
+struct BodyArrivalSocket(Arc<Mutex<BodyArrivalState>>);
+
+#[derive(Debug)]
+struct BodyArrivalState {
+    prefix: Cursor<Vec<u8>>,
+    tail: Cursor<Vec<u8>>,
+    read_waker_registered: bool,
+    response: Vec<u8>,
+}
+
+impl Read for BodyArrivalSocket {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        let mut state = self.0.lock().expect("socket state");
+        let count = state.prefix.read(buffer)?;
+        if count > 0 {
+            return Ok(count);
+        }
+        if !state.read_waker_registered {
+            return Err(io::ErrorKind::WouldBlock.into());
+        }
+        state.tail.read(buffer)
+    }
+}
+
+impl Write for BodyArrivalSocket {
+    fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
+        self.0.lock().expect("socket state").response.write(buffer)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl OverlayReadWrite for BodyArrivalSocket {
+    fn clone_box(&self) -> Box<dyn OverlayReadWrite> {
+        Box::new(self.clone())
+    }
+
+    fn local_addr(&self) -> std::net::SocketAddr {
+        ([127, 0, 0, 1], 1).into()
+    }
+
+    fn peer_addr(&self) -> std::net::SocketAddr {
+        ([127, 0, 0, 1], 2).into()
+    }
+
+    fn set_read_waker(&self, _waker: ConnWaker) {
+        // The tail arrives before the registration can deliver a notification.
+        self.0.lock().expect("socket state").read_waker_registered = true;
+    }
+
+    fn set_write_waker(&self, _waker: ConnWaker) {}
+
+    fn readable(&self) -> bool {
+        let state = self.0.lock().expect("socket state");
+        state.prefix.position() < state.prefix.get_ref().len() as u64 || state.read_waker_registered
+    }
+
+    fn writable(&self) -> bool {
+        true
+    }
+}
+
+#[test]
+fn request_body_arrives_during_read_waker_registration() {
+    let socket = BodyArrivalSocket(Arc::new(Mutex::new(BodyArrivalState {
+        prefix: Cursor::new(br#"{"text":"hel"#.to_vec()),
+        tail: Cursor::new(br#"lo"}"#.to_vec()),
+        read_waker_registered: false,
+        response: Vec::new(),
+    })));
+    let body = BatchReader::new(socket.clone()).map(|sample| sample.map_err(Into::into));
+    let request = SimpleIncomingRequest::builder()
+        .with_parsed_url(ECHO)
+        .with_proto(Proto::HTTP11)
+        .with_method(SimpleMethod::POST)
+        .add_header_raw(SimpleHeader::CONTENT_TYPE, "application/json")
+        .with_body(SendSafeBody::Stream(Some(Box::new(body))))
+        .build()
+        .expect("request");
+    let stream = RawStream::from_connection(Connection::Overlay(Box::new(socket.clone())))
+        .expect("overlay stream");
+    let result = echo_serve().serve(
+        foundation_context::Ctx::host(),
+        request,
+        SharedByteBufferStream::rwrite(stream),
+    );
+    let Ok(response) = result.split() else {
+        panic!("the unary response must run asynchronously");
+    };
+
+    let outcome = response.now_or_never();
+    let state = socket.0.lock().expect("socket state");
+    assert!(
+        state.read_waker_registered,
+        "the body read must wait for its tail"
+    );
+    assert!(
+        matches!(outcome, Some(ServeOutcome::Keep)),
+        "readable tail must complete without another wake"
+    );
+    assert!(state.response.starts_with(b"HTTP/1.1 200"));
+    assert!(state.response.ends_with(br#"{"text":"echo:hello"}"#));
 }
 
 fn find_subsequence(haystack: &[u8], needle: &[u8]) -> Option<usize> {

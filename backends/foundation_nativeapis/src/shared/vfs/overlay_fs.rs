@@ -7,12 +7,13 @@
 //! overlay in `SyncFs`.
 
 use std::collections::HashSet;
-use std::io::SeekFrom;
+use std::io::{ErrorKind, SeekFrom};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use foundation_errstacks::ErrorTrace;
+use futures_util::lock::{Mutex as AsyncMutex, MutexGuard as AsyncMutexGuard};
 
 use super::async_traits::{
     AsyncDeltaStore, AsyncSeekableVfsFile, AsyncVfsDirectory, AsyncVfsFile, AsyncVfsFileSystem,
@@ -28,6 +29,9 @@ struct OverlayCore<B, D> {
     base: Arc<B>,
     delta: Arc<D>,
     version: AtomicU64,
+    mutations: AsyncMutex<()>,
+    staged_copy: AsyncMutex<Option<String>>,
+    copy_sequence: AtomicU64,
 }
 
 pub struct OverlayFileSystem<B: AsyncVfsFileSystem + 'static, D: AsyncDeltaStore + 'static> {
@@ -46,6 +50,9 @@ impl<B: AsyncVfsFileSystem + 'static, D: AsyncDeltaStore + 'static> OverlayFileS
                 base,
                 delta,
                 version: AtomicU64::new(0),
+                mutations: AsyncMutex::new(()),
+                staged_copy: AsyncMutex::new(None),
+                copy_sequence: AtomicU64::new(0),
             }),
         }
     }
@@ -75,7 +82,7 @@ impl<B: AsyncVfsFileSystem + 'static, D: AsyncDeltaStore + 'static> OverlayCore<
         // A delta entry at the exact path always wins: the overlay creates
         // delta entries only after it handles whiteouts, so a delta entry
         // means "created after any deletion that made the whiteout".
-        if self.delta.exists_async(path.to_string()).await? {
+        if self.in_delta(path).await? {
             return Ok(true);
         }
         if self
@@ -110,7 +117,29 @@ impl<B: AsyncVfsFileSystem + 'static, D: AsyncDeltaStore + 'static> OverlayCore<
     }
 
     async fn in_delta(&self, path: &str) -> VfsResult<bool> {
+        let staged = self.staged_copy.lock().await;
+        if staged.as_deref() == Some(path) {
+            return Ok(false);
+        }
         self.delta.exists_async(path.to_string()).await
+    }
+
+    async fn discard_staged_copy(&self) -> VfsResult<()> {
+        let mut staged = self.staged_copy.lock().await;
+        if let Some(path) = &*staged {
+            if self.delta.exists_async(path.clone()).await? {
+                self.delta.remove_async(path.clone()).await?;
+            }
+            staged.take();
+        }
+        Ok(())
+    }
+
+    async fn mutate(&self) -> VfsResult<AsyncMutexGuard<'_, ()>> {
+        let guard = self.mutations.lock().await;
+        // A dropped future can leave a staged file. Remove it before the next change.
+        self.discard_staged_copy().await?;
+        Ok(guard)
     }
 
     async fn ensure_delta_parents(&self, path: &str) -> VfsResult<()> {
@@ -131,21 +160,95 @@ impl<B: AsyncVfsFileSystem + 'static, D: AsyncDeltaStore + 'static> OverlayCore<
         }
     }
 
-    /// Copies a base file to the same path in the delta.
+    /// Copies a base file in bounded chunks and publishes it after the last write.
+    /// The mutation lock serializes changes through this overlay.
     async fn copy_up_to(&self, from: &str, to: &str) -> VfsResult<()> {
-        let data = self.base.read_file_async(from.to_string()).await?;
-        let base_meta = self.base.stat_async(from.to_string()).await?;
-        self.ensure_parents_of(to).await?;
-        let file = self
-            .delta
-            .create_async(to.to_string(), base_meta.permissions)
+        let src = self
+            .base
+            .open_async(from.to_string(), OpenMode::Read)
             .await?;
-        if let Err(e) = file.write_at_async(data, 0).await {
-            // Remove the partial copy; the write error is the one to report.
-            let _ = self.delta.remove_async(to.to_string()).await;
-            return Err(e);
+        let size = src.size_async().await?;
+        let mode = self.base.stat_async(from.to_string()).await?.permissions;
+        let chunk_size = self
+            .base
+            .copy_chunk_size()
+            .min(self.delta.copy_chunk_size())
+            .max(1);
+
+        let staged = loop {
+            let sequence = self.copy_sequence.fetch_add(1, Ordering::Relaxed);
+            let path = format!("/.ewe-copy-{sequence}");
+            if path != to
+                && !self.base.exists_async(path.clone()).await?
+                && !self.delta.exists_async(path.clone()).await?
+            {
+                break path;
+            }
+        };
+        *self.staged_copy.lock().await = Some(staged.clone());
+
+        let result = async {
+            let dst = match self.delta.create_async(staged.clone(), mode).await {
+                Ok(file) => file,
+                Err(error) => {
+                    if matches!(error.current_context(), VfsError::AlreadyExists { .. })
+                        || matches!(error.current_context(), VfsError::Io { source } if source.kind() == ErrorKind::AlreadyExists)
+                    {
+                        // Another holder of the delta owns the file.
+                        self.staged_copy.lock().await.take();
+                    }
+                    return Err(error);
+                }
+            };
+            let mut offset = 0;
+            while offset < size {
+                let remaining = size - offset;
+                let requested = chunk_size.min(usize::try_from(remaining).unwrap_or(usize::MAX));
+                let data = src.read_at_async(requested, offset).await?;
+                let count = data.len();
+                if count == 0 {
+                    return Err(VfsError::Io {
+                        source: std::io::Error::new(
+                            ErrorKind::UnexpectedEof,
+                            "incomplete base file",
+                        ),
+                    }
+                    .into());
+                }
+                if count > requested {
+                    return Err(VfsError::Backend {
+                        message: "base read exceeded the requested length".into(),
+                    }
+                    .into());
+                }
+                let written = dst.write_at_async(data, offset).await?;
+                if written == 0 || written > count {
+                    return Err(VfsError::Io {
+                        source: std::io::Error::new(ErrorKind::WriteZero, "incomplete delta write"),
+                    }
+                    .into());
+                }
+                // A short write leaves the remaining bytes for the next read.
+                offset += written as u64;
+            }
+            drop(dst);
+            self.ensure_parents_of(to).await?;
+            self.delta.rename_async(staged, to.to_string()).await
         }
-        Ok(())
+        .await;
+
+        match result {
+            Ok(()) => {
+                self.staged_copy.lock().await.take();
+                Ok(())
+            }
+            Err(error) => match self.discard_staged_copy().await {
+                Ok(()) => Err(error.attach(format!("copy {from} to {to}"))),
+                Err(cleanup) => {
+                    Err(error.attach(format!("copy {from} to {to}, cleanup failed: {cleanup}")))
+                }
+            },
+        }
     }
 
     async fn stat(&self, path: String) -> VfsResult<VfsMetadata> {
@@ -168,6 +271,7 @@ impl<B: AsyncVfsFileSystem + 'static, D: AsyncDeltaStore + 'static> OverlayCore<
     }
 
     async fn chmod(&self, path: String, mode: u32) -> VfsResult<()> {
+        let _guard = self.mutate().await?;
         self.require_visible(&path).await?;
         if !self.in_delta(&path).await? {
             let meta = self.base.stat_async(path.clone()).await?;
@@ -181,12 +285,14 @@ impl<B: AsyncVfsFileSystem + 'static, D: AsyncDeltaStore + 'static> OverlayCore<
     }
 
     async fn symlink(&self, target: String, link: String) -> VfsResult<()> {
+        let _guard = self.mutate().await?;
         self.require_absent(&link).await?;
         self.ensure_parents_of(&link).await?;
         self.delta.symlink_async(target, link).await
     }
 
     async fn rename(&self, from: String, to: String) -> VfsResult<()> {
+        let _guard = self.mutate().await?;
         self.require_visible(&from).await?;
         self.require_absent(&to).await?;
         let in_delta = self.in_delta(&from).await?;
@@ -206,6 +312,7 @@ impl<B: AsyncVfsFileSystem + 'static, D: AsyncDeltaStore + 'static> OverlayCore<
     }
 
     async fn remove(&self, path: String) -> VfsResult<()> {
+        let _guard = self.mutate().await?;
         self.require_visible(&path).await?;
         let in_delta = self.in_delta(&path).await?;
         let in_base = self.base.exists_async(path.clone()).await?;
@@ -221,12 +328,13 @@ impl<B: AsyncVfsFileSystem + 'static, D: AsyncDeltaStore + 'static> OverlayCore<
 
     /// Makes sure a writable open finds the file in the delta.
     async fn prepare_open(&self, path: &str, mode: OpenMode) -> VfsResult<bool> {
-        self.require_visible(path).await?;
-        let in_delta = self.in_delta(path).await?;
         if mode == OpenMode::Read {
-            return Ok(in_delta);
+            self.require_visible(path).await?;
+            return self.in_delta(path).await;
         }
-        if !in_delta {
+        let _guard = self.mutate().await?;
+        self.require_visible(path).await?;
+        if !self.in_delta(path).await? {
             self.copy_up_to(path, path).await?;
         }
         Ok(true)
@@ -257,6 +365,7 @@ impl<B: AsyncVfsFileSystem + 'static, D: AsyncDeltaStore + 'static> OverlayCore<
     }
 
     async fn create(&self, path: String, mode: u32) -> VfsResult<OverlayFile<B::File, D::File>> {
+        let _guard = self.mutate().await?;
         self.require_absent(&path).await?;
         self.ensure_parents_of(&path).await?;
         self.next_version();
@@ -266,6 +375,7 @@ impl<B: AsyncVfsFileSystem + 'static, D: AsyncDeltaStore + 'static> OverlayCore<
     }
 
     async fn mkdir(&self, path: String) -> VfsResult<()> {
+        let _guard = self.mutate().await?;
         self.require_absent(&path).await?;
         self.ensure_parents_of(&path).await?;
         self.next_version();
@@ -282,6 +392,7 @@ impl<B: AsyncVfsFileSystem + 'static, D: AsyncDeltaStore + 'static> OverlayCore<
     }
 
     async fn write_file(&self, path: String, data: Vec<u8>) -> VfsResult<()> {
+        let _guard = self.mutate().await?;
         self.next_version();
         if !self.in_delta(&path).await? {
             if self.base.exists_async(path.clone()).await? {
@@ -304,9 +415,12 @@ impl<B: AsyncVfsFileSystem + 'static, D: AsyncDeltaStore + 'static> OverlayCore<
                 .delta
                 .open_directory_async(dir_path.to_string())
                 .await?;
+            let staged = self.staged_copy.lock().await;
             for entry in delta_dir.list_async().await? {
-                seen_names.insert(entry.name.clone());
-                entries.push(entry);
+                if staged.as_deref() != Some(&join_child(dir_path, &entry.name)) {
+                    seen_names.insert(entry.name.clone());
+                    entries.push(entry);
+                }
             }
         }
 
@@ -630,10 +744,14 @@ impl<B: AsyncVfsFileSystem + 'static, D: AsyncDeltaStore + 'static> AsyncVfsFile
     }
 
     async fn path_by_inode_async(&self, ino: u64) -> VfsResult<String> {
-        match self.core.delta.path_by_inode_async(ino).await {
-            Ok(path) => Ok(path),
-            Err(_) => self.core.base.path_by_inode_async(ino).await,
+        let staged = self.core.staged_copy.lock().await;
+        if let Ok(path) = self.core.delta.path_by_inode_async(ino).await {
+            if staged.as_deref() != Some(path.as_str()) {
+                return Ok(path);
+            }
         }
+        drop(staged);
+        self.core.base.path_by_inode_async(ino).await
     }
 
     async fn stat_by_inode_async(&self, ino: u64) -> VfsResult<VfsMetadata> {

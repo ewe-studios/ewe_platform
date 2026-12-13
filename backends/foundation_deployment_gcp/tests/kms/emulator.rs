@@ -50,9 +50,28 @@ async fn gcp_emulator_deployment_makes_and_removes_the_keys() {
     let endpoint = deployed.endpoint().to_string();
     assert!(answers(&endpoint), "the localgcp service answers");
 
+    let second = deployment.deploy(1, client.clone()).await;
     deployment
-        .destroy(0, client)
+        .destroy(0, client.clone())
         .await
-        .expect("destroy the GCP Cloud KMS emulator");
-    assert!(!answers(&endpoint), "the localgcp service is gone");
+        .expect("destroy the first GCP Cloud KMS emulator");
+    let second = second.expect("deploy the second GCP Cloud KMS emulator");
+    let second_endpoint = second.endpoint();
+    let first_stopped = !answers(&endpoint);
+    let second_still_running = answers(second_endpoint);
+
+    deployment
+        .destroy(1, client)
+        .await
+        .expect("destroy the second GCP Cloud KMS emulator");
+    assert_ne!(endpoint, second_endpoint);
+    assert!(first_stopped, "the first localgcp service is gone");
+    assert!(
+        second_still_running,
+        "the second localgcp service still answers"
+    );
+    assert!(
+        !answers(second_endpoint),
+        "the second localgcp service is gone"
+    );
 }

@@ -130,7 +130,7 @@ Links to other entities: drive "rootfs", is_read_only true, is_root_device false
 
 Entity: FcHandle
 Conserved value:         the process exit is reported the same to every waiter
-Bound:                   terminate ends in grace + 1 s
+Bound:                   terminate allows grace and HostConfig.terminate_grace
 Inverse pairs:           none
 Idempotent verbs:        kill; cleanup; exited (many waiters)
 Ordering pairs:          terminate / kill (competing: both end the process; `forced` is true if a signal ended it)
@@ -469,7 +469,7 @@ count above 1. (The manager's `validate` knows only `max_vcpus`.)
 | Method | Work |
 |---|---|
 | `exited()` | Awaits `vmm.wait()`; maps to `SubstrateExit { code, signal, forced: false }`. |
-| `terminate(grace)` | Awaits the first of the exit and a timer of `grace`. On the timer: `SIGTERM`; wait up to 1 s; `SIGKILL`; wait for the exit. `forced` is true when a signal was sent. |
+| `terminate(grace)` | Awaits the first of the exit and a timer of `grace`. When the timer expires, send `SIGTERM`. Wait for `HostConfig.terminate_grace`. Then send `SIGKILL` and wait for exit. `forced` is true when a signal was sent. |
 | `kill()` | `SIGKILL`; wait for the exit; `forced: true`. On a process that already exited: returns the stored exit. |
 | `log_tail(max)` | The last `max / 2` bytes of `console.log` and of `vmm.log`, joined with a line `--- vmm.log ---`. |
 | `cleanup()` | If the process runs: `kill()`. Remove the run directory. A missing directory is `Ok`. |

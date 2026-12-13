@@ -266,9 +266,8 @@ entry do not corrupt it, and the loser removes its temporary copy.
 
 ### 3.2 `fetch`
 
-- Uses `foundation_netio` (`HttpClientBuilder`, `DynNetClient`). Read how
-  `backends/foundation_deployment_platform/src/qemu/download.rs` downloads images, and use
-  the same client calls.
+- Uses the streamed `foundation_netio` exchange.
+  Follow the native [artifact fetch code](../../../../backends/foundation_sandbox/src/native/artifacts/fetch.rs).
 - Checks the status first. A status that is not 200 reads at most `max_error_message`
   bytes for the message (root rule 4).
 - Streams the body to the temporary file in chunks. It feeds each chunk to a SHA-256

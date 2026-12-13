@@ -43,7 +43,7 @@ echo "the build is ready: build/index.js and the container context"
 """
 
 [tasks.deploy]
-description = "Build and deploy the persistent ewe-sandbox-demo, then print its URL"
+description = "Build and deploy the demo, then print its URL"
 depends = ["build"]
 run = """
 set -euo pipefail
@@ -59,8 +59,53 @@ if [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ] && [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; th
     exit 2
 fi
 
+worker_name="${EWE_DEMO_NAME:-ewe-sandbox-demo}"
+config="wrangler.toml"
+cleanup_config() {
+    if [ "${config}" != "wrangler.toml" ]; then
+        rm -f -- "${config}"
+    fi
+}
+trap cleanup_config EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+if [ "${worker_name}" != "ewe-sandbox-demo" ]; then
+    config=$(python3 - "${worker_name}" <<'PY'
+import json
+import sys
+import tempfile
+import tomllib
+from pathlib import Path
+from urllib.parse import urlsplit, urlunsplit
+
+source = Path("wrangler.toml").read_text()
+config = tomllib.loads(source)
+name = sys.argv[1]
+worker = config["name"]
+container = config["containers"][0]["name"]
+public_url = config["vars"]["AGENT_RPC_PUBLIC_URL"]
+url = urlsplit(public_url)
+if not url.netloc.startswith(worker + "."):
+    raise SystemExit("The configured public URL must begin with the persistent Worker name.")
+preview_url = urlunsplit(url._replace(netloc=name + url.netloc[len(worker):]))
+for field, original, replacement in (
+    ("name", worker, name),
+    ("name", container, name + "-container"),
+    ("AGENT_RPC_PUBLIC_URL", public_url, preview_url),
+):
+    setting = f"{field} = {json.dumps(original)}"
+    if source.count(setting) != 1:
+        raise SystemExit(f"The demo setting {field} is missing or ambiguous.")
+    source = source.replace(setting, f"{field} = {json.dumps(replacement)}", 1)
+with tempfile.NamedTemporaryFile(mode="w", dir=".", prefix=".wrangler-deploy-", suffix=".toml", delete=False) as output:
+    output.write(source)
+    print(output.name)
+PY
+)
+fi
+
 set +e
-deploy_log=$(wrangler deploy --config wrangler.toml 2>&1)
+deploy_log=$(wrangler deploy --config "${config}" 2>&1)
 status=$?
 set -e
 printf '%s\\n' "${deploy_log}"
@@ -69,7 +114,7 @@ if [ "${status}" -ne 0 ]; then
 fi
 
 if [ -n "${OPENROUTER_API_KEY:-}" ]; then
-    printf '%s' "${OPENROUTER_API_KEY}" | wrangler secret put OPENROUTER_API_KEY --config wrangler.toml
+    printf '%s' "${OPENROUTER_API_KEY}" | wrangler secret put OPENROUTER_API_KEY --config "${config}"
 else
     echo "OPENROUTER_API_KEY is absent: the OpenRouter tab shows the missing secret" >&2
 fi
@@ -79,7 +124,7 @@ if [ -z "${url}" ]; then
     subdomain=$(wrangler whoami 2>/dev/null \
         | sed -nE 's/.*Workers\\.dev subdomain: *([A-Za-z0-9-]+).*/\\1/p' | head -1)
     if [ -n "${subdomain}" ]; then
-        url="https://ewe-sandbox-demo.${subdomain}.workers.dev"
+        url="https://${worker_name}.${subdomain}.workers.dev"
     fi
 fi
 if [ -n "${url}" ]; then

@@ -285,6 +285,16 @@ async fn install_release_artifacts(
         kernelfile::KernelDriver, release::ReleaseSource, ArtifactStore,
     };
 
+    let store = ArtifactStore::new(task.context().clone(), host.config.cache_dir.clone());
+    #[cfg(feature = "testing")]
+    let store = match task
+        .context()
+        .get::<runtime_release::ReleaseEndpoints>()
+        .and_then(|fixture| fixture.guest_downloads.clone())
+    {
+        Some(downloads) => store.with_release_root(downloads),
+        None => store,
+    };
     let embedded = crate::native::artifacts::release::embedded_catalog();
     let build_tag = option_env!("FOUNDATION_SANDBOX_RELEASE_TAG").map(str::to_owned);
     let embedded_tag = embedded.as_deref().and_then(|bytes| {
@@ -300,7 +310,10 @@ async fn install_release_artifacts(
         };
         ReleaseSource::EmbeddedCatalog { tag, bytes }
     } else if let Some(tag) = build_tag.clone() {
-        ReleaseSource::Published(tag)
+        match store.installed_release_catalog_data(Some(&tag)).await {
+            Ok((_, bytes)) => ReleaseSource::EmbeddedCatalog { tag, bytes },
+            Err(_) => ReleaseSource::Published(tag),
+        }
     } else {
         return Ok(());
     };
@@ -310,7 +323,6 @@ async fn install_release_artifacts(
             Some(tag.clone())
         }
     };
-    let store = ArtifactStore::new(task.context().clone(), host.config.cache_dir.clone());
     let drivers = match (selected, args.driver) {
         (InstallDriver::Firecracker, None) => {
             &[KernelDriver::Firecracker, KernelDriver::Libkrun][..]

@@ -625,6 +625,10 @@ impl HttpClientConnection {
         )))
     }
 
+    /// Connect to an HTTPS server without an enabled TLS backend.
+    ///
+    /// # Errors
+    /// Returns `HttpClientError::NotSupported` because TLS is disabled.
     #[cfg(not(any(
         feature = "ssl-rustls",
         feature = "ssl-openssl",
@@ -1214,6 +1218,10 @@ impl<R: DnsResolver> HttpConnectionPool<R> {
         })
     }
 
+    /// Connect through an HTTPS proxy without an enabled TLS backend.
+    ///
+    /// # Errors
+    /// Returns `HttpClientError::NotSupported` because TLS is disabled.
     #[cfg(not(any(
         feature = "ssl-rustls",
         feature = "ssl-openssl",

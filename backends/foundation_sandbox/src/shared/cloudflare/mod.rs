@@ -69,12 +69,14 @@ impl<S> SendStream<S> {
 impl<S: futures::Stream> futures::Stream for SendStream<S> {
     type Item = S::Item;
 
+    #[allow(unsafe_code, reason = "the stream stays in its pinned field")]
     fn poll_next(
         self: std::pin::Pin<&mut Self>,
         context: &mut std::task::Context<'_>,
     ) -> std::task::Poll<Option<Self::Item>> {
-        // SAFETY: the wrapper is boxed and pinned, so the inner stream never
-        // moves after this point.
+        // SAFETY: Pin holds the wrapper in place. This method borrows the
+        // stream field in place, and the wrapper has no Drop implementation
+        // or field replacement API. The wrapper is Unpin only when S is Unpin.
         let this = unsafe { self.get_unchecked_mut() };
         let inner = unsafe { std::pin::Pin::new_unchecked(&mut *this.0) };
         inner.poll_next(context)

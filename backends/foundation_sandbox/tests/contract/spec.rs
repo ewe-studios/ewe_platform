@@ -55,6 +55,17 @@ fn assert_unsupported_network(result: SandboxResult<()>) {
     ));
 }
 
+#[test]
+fn spec_validate_checks_the_processor_limit() {
+    let caps = capabilities();
+    let mut request = spec();
+    request.vcpus = caps.max_vcpus;
+    assert!(request.validate(&caps).is_ok());
+
+    request.vcpus += 1;
+    assert_invalid(request.validate(&caps), "vcpus");
+}
+
 /// I4 and the two validate scenarios: one case for each rule.
 #[allow(
     clippy::too_many_lines,

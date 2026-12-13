@@ -6,7 +6,7 @@
 //!
 //! WHAT: This crate is the **top combiner**. It wraps `boringtun`'s Noise state machine
 //! ([`shared::tunnel`]), derives keys from a seed ([`shared::keys`]), and drives tunnels
-//! over the [`foundation_nativeapis`] data plane. Bootstrap, SWIM gossip, mesh
+//! over the `foundation_nativeapis` data plane. Bootstrap, SWIM gossip, mesh
 //! orchestration, relay, and the config surface layer on top in later features.
 //!
 //! HOW: Sans-I/O cores (`Tunn`, smoltcp, SWIM) are *driven*, never self-running — a

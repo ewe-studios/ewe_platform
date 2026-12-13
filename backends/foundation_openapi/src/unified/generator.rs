@@ -2589,7 +2589,7 @@ impl UnifiedGenerator {
         if prop_name != field_name {
             attrs.push(format!("#[serde(rename = \"{prop_name}\")]"));
         }
-        if !is_required && self.strict.skip_optional_none {
+        if !is_required && (self.strict.skip_optional_none || prop_schema.omit_if_absent) {
             attrs.push("#[serde(skip_serializing_if = \"Option::is_none\")]".to_string());
         }
         Field {

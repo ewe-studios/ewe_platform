@@ -212,10 +212,18 @@ impl ContainerOps for DockerContainerOps {
                 .exec_start(&created.id, false)
                 .await
                 .map_err(map_error)?;
+            let pid = match api.exec_inspect(&created.id).await {
+                Ok(info) => info.pid.and_then(|pid| u32::try_from(pid).ok()).unwrap_or(0),
+                Err(error) => {
+                    tracing::debug!(%error, "cannot inspect the started Docker command");
+                    0
+                }
+            };
             let exec_id = ExecId::generate(&ctx);
             let ops = Arc::new(DockerExecOps {
                 api,
                 docker_id: created.id,
+                pid,
                 stream: Mutex::new(Some(stream)),
                 exit: Mutex::new(None),
             });
@@ -279,6 +287,7 @@ impl ContainerOps for DockerContainerOps {
 struct DockerExecOps {
     api: Arc<dyn DockerApi>,
     docker_id: String,
+    pid: u32,
     stream: Mutex<Option<DockerLogStream>>,
     exit: Mutex<Option<ExitStatus>>,
 }
@@ -347,7 +356,7 @@ impl DockerExecOps {
 
 impl ExecHandleOps for DockerExecOps {
     fn pid(&self) -> u32 {
-        0
+        self.pid
     }
 
     fn stdin(&self) -> Option<ExecStdin> {

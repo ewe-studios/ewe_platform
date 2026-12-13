@@ -114,6 +114,9 @@ pub struct HostConfig {
     ///
     /// Default 30 seconds. A cold signed Apple Silicon runner can need 14 seconds to load.
     pub libkrun_probe_timeout: Duration,
+    /// The time a host process can exit after a termination signal.
+    /// The default is one second, the existing Firecracker and libkrun grace.
+    pub terminate_grace: Duration,
     /// The path of `mkfs.ext4` (feature 12). `None` searches the host.
     pub mkfs_ext4_path: Option<PathBuf>,
     /// The driver order. The default is Firecracker, libkrun and Docker.
@@ -128,6 +131,10 @@ pub(crate) fn default_libkrun_probe_timeout() -> Duration {
     Duration::from_secs(30)
 }
 
+pub(crate) fn default_terminate_grace() -> Duration {
+    Duration::from_secs(1)
+}
+
 impl Default for HostConfig {
     fn default() -> Self {
         Self {
@@ -139,11 +146,21 @@ impl Default for HostConfig {
             krun_runner_path: None,
             libkrun_path: None,
             libkrun_probe_timeout: default_libkrun_probe_timeout(),
+            terminate_grace: default_terminate_grace(),
             mkfs_ext4_path: None,
             driver_order: default_driver_order(),
             artifact_limits: ArtifactLimits::default(),
             image_limits: crate::shared::limits::ImageLimits::default(),
         }
+    }
+}
+
+impl HostConfig {
+    /// Sets the time between host process termination and forced stop.
+    #[must_use]
+    pub fn with_terminate_grace(mut self, grace: Duration) -> Self {
+        self.terminate_grace = grace;
+        self
     }
 }
 

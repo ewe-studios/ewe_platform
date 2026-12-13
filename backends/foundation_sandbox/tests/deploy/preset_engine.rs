@@ -51,17 +51,37 @@ impl HttpClient for Api {
         request: PreparedRequest,
     ) -> Result<SimpleResponse<SendSafeBody>, HttpClientError> {
         self.requests.fetch_add(1, Ordering::SeqCst);
-        let request_line = format!("{} {}", request.method, request.url.path());
-        assert!(
-            request_line.starts_with("GET ")
-                && request_line.ends_with(&format!("/accounts/{ACCOUNT}/workers/subdomain")),
-            "{request_line}"
-        );
-        let body = r#"{"success":true,"errors":[],"messages":[],"result":{"subdomain":"test"}}"#;
+        let method = request.method.to_string();
+        let path = request.url.path();
+        let result = if method == "POST"
+            && path.ends_with(&format!(
+                "/accounts/{ACCOUNT}/containers/registries/registry.cloudflare.com/credentials"
+            )) {
+            serde_json::json!({
+                "account_id": ACCOUNT,
+                "registry_host": "registry.cloudflare.com",
+                "username": "fixture-user",
+                "password": "fixture-registry-secret"
+            })
+        } else {
+            assert!(
+                method == "GET"
+                    && path.ends_with(&format!("/accounts/{ACCOUNT}/workers/subdomain")),
+                "{method} {path}"
+            );
+            serde_json::json!({"subdomain":"test"})
+        };
+        let body = serde_json::to_vec(&serde_json::json!({
+            "success": true,
+            "errors": [],
+            "messages": [],
+            "result": result,
+        }))
+        .unwrap();
         Ok(SimpleResponse::new(
             Status::OK,
             SimpleHeaders::new(),
-            SendSafeBody::Bytes(body.as_bytes().to_vec()),
+            SendSafeBody::Bytes(body),
         ))
     }
 
@@ -206,6 +226,76 @@ fn a_local_image_inspects_the_docker_engine() {
             "the local image inspects Docker after the account check"
         );
     });
+}
+
+#[test]
+fn a_registry_layer_commit_timeout_reports_only_safe_details() {
+    use std::io::{BufRead, BufReader, Write};
+    use std::net::TcpListener;
+    use std::time::Duration;
+
+    use foundation_deployment_docker::client::DockerClient;
+
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind the Docker fixture");
+    let address = listener.local_addr().unwrap().to_string();
+    let daemon = std::thread::spawn(move || {
+        for (request_part, body) in [
+            ("/version", r#"{"ApiVersion":"1.47","MinAPIVersion":"1.24"}"#.to_owned()),
+            (
+                "/json",
+                serde_json::json!({"Id": format!("sha256:{}", "a".repeat(64)), "Os": "linux", "Architecture": "amd64"}).to_string(),
+            ),
+            (
+                "/push?",
+                format!("{}\n{}\n",
+                    serde_json::json!({"status":"Pushing"}),
+                    serde_json::json!({"errorDetail":{"message":"failed to commit layer: Put https://registry.invalid/v2/demo/blobs/uploads/test?signature=fixture-signed-secret: context deadline exceeded"}}),
+                ),
+            ),
+        ] {
+            let (mut connection, _) = listener.accept().expect("accept a Docker call");
+            connection.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+            let mut lines = BufReader::new(&mut connection).lines();
+            let request = lines.next().unwrap().unwrap();
+            assert!(request.contains(request_part), "unexpected request {request}");
+            for line in lines.take(32) {
+                if line.unwrap().is_empty() {
+                    break;
+                }
+            }
+            write!(connection, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+        }
+    });
+    let error = crate::pool::block_on(async move {
+        let api = Arc::new(Api::default());
+        let engine = DockerClient::connect_tcp(&address);
+        let host = cloudflare_project_host_for_image(
+            Some(engine),
+            api.client(),
+            account(),
+            WORKER,
+            &ContainerImage::LocalImage("guest:latest".to_owned()),
+        )
+        .await
+        .expect("inspect the staged guest image");
+        host.deployment
+            .images
+            .unwrap()
+            .push("registry.cloudflare.com/fixture:latest")
+            .await
+            .expect_err("the registry times out during the layer commit")
+    });
+    daemon
+        .join()
+        .expect("the Docker fixture answers every call");
+    let message = error.to_string();
+    assert!(
+        message.contains("registry layer commit timed out"),
+        "{message}"
+    );
+    assert!(message.contains("retryable"), "{message}");
+    assert!(!message.contains("fixture-signed-secret"), "{message}");
+    assert!(!message.contains("fixture-registry-secret"), "{message}");
 }
 
 /// A preset Worker does not serve the sandbox control plane.

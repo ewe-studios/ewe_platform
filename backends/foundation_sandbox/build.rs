@@ -46,13 +46,15 @@ fn main() {
 fn configure_static_libkrun() {
     println!("cargo:rustc-check-cfg=cfg(sandbox_static_libkrun)");
     println!("cargo:rerun-if-env-changed=FOUNDATION_SANDBOX_STATIC_LIBKRUN_DIR");
-    let Some(directory) = std::env::var_os("FOUNDATION_SANDBOX_STATIC_LIBKRUN_DIR") else {
-        return;
-    };
+    let directory = std::env::var_os("FOUNDATION_SANDBOX_STATIC_LIBKRUN_DIR");
+    #[cfg(not(feature = "libkrun-runner"))]
     assert!(
-        cfg!(feature = "libkrun-runner"),
+        directory.is_none(),
         "static libkrun needs the operator's libkrun process mode"
     );
+    let Some(directory) = directory else {
+        return;
+    };
     let directory = std::path::PathBuf::from(directory);
     let library = directory.join("libkrun.a");
     assert!(

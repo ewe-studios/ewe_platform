@@ -72,7 +72,7 @@ loom = { version = "0.7.3", optional = true }
 # Ed25519 / RSA-PSS signatures over bootstrap secrets (same ring as rustls).
 ring = "0.17"
 # Bootstrap payload as a QR code (terminal + SVG renderers; no image codecs).
-qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+qrcode = { version = "0.14", optional = true, default-features = false, features = ["svg"] }
 
 # The Worker and the browser. Both are wasm32 only.
 [target.'cfg(target_family = "wasm")'.dependencies]
@@ -131,6 +131,7 @@ model = ["dep:foundation_ai", "dep:foundation_netio", "foundation_netio/std"]
 # the SQLite trust store, and the threaded RPC transport. A deterministic
 # simulation build leaves this off (hosts.md section 3).
 multi = [
+  "dep:qrcode",
   "dep:foundation_nativeapis",
   "dep:foundation_ai",
   "foundation_core/multi",

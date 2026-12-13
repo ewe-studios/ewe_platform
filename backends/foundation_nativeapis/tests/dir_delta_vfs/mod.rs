@@ -263,3 +263,40 @@ async fn subdirectories_hide_whiteout_sentinels() {
         .unwrap()
         .is_none());
 }
+
+#[valtron_test]
+async fn test_large_native_copy_up_preserves_file_bytes() {
+    use foundation_nativeapis::shared::vfs::{AsyncVfsFile, OpenMode};
+    use std::io::{Seek, SeekFrom, Write};
+
+    let tmp = TempDir::new("large_copy_up");
+    let base_dir = tmp.path().join("base");
+    let shadow_dir = tmp.path().join("shadow");
+    fs::create_dir(&base_dir).unwrap();
+    let length = 143 * 1024 * 1024;
+    let marker = b"end of base file";
+    let tail_offset = length - marker.len() as u64;
+    let mut source = fs::File::create(base_dir.join("large")).unwrap();
+    source.set_len(length).unwrap();
+    source.write_all(b"start").unwrap();
+    source.seek(SeekFrom::Start(tail_offset)).unwrap();
+    source.write_all(marker).unwrap();
+    drop(source);
+
+    let base = NativeFs::new(&base_dir).unwrap();
+    let delta = DirectoryDelta::new(&shadow_dir).unwrap();
+    let overlay = OverlayFileSystem::new(base, delta);
+    let file = overlay
+        .open_async("/large".into(), OpenMode::ReadWrite)
+        .await
+        .unwrap();
+
+    assert_eq!(file.size_async().await.unwrap(), length);
+    assert_eq!(file.read_at_async(5, 0).await.unwrap(), b"start");
+    assert_eq!(file.read_at_async(32, length / 2).await.unwrap(), [0; 32]);
+    assert_eq!(
+        file.read_at_async(marker.len(), tail_offset).await.unwrap(),
+        marker
+    );
+    assert_eq!(fs::read_dir(shadow_dir).unwrap().count(), 1);
+}

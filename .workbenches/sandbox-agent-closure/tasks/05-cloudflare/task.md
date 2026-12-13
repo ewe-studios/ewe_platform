@@ -1,0 +1,46 @@
+# Cloudflare sandbox capabilities and temporary demonstrations
+
+The owner approves decisions 14 through 21 on 13 December 2026.
+Use the existing sandbox interfaces. Return a typed capability error when the provider cannot enforce a requested behaviour.
+Check support before creating resources. Keep unrelated deployments intact.
+
+## Capability checks
+
+| Issue | Required behaviour | Acceptance check |
+| --- | --- | --- |
+| #952 | Select a distinct image for each container class. | Start two classes. Verify each image by its digest and its distinct response. |
+| #953 | Provide interactive terminals when available. | Check input, output, resize and exit. Verify the configured disconnect policy. |
+| #954 | Authenticate access to private sandbox services. | Verify the owner receives the expected reply. Reject anonymous requests and requests from another owner. |
+| #955 | Export and restore portable filesystem snapshots. | Restore into a new sandbox. Compare contents, ownership and permissions. Report unavailable runtime snapshots explicitly. |
+| #956 | Restrict outbound requests to configured destinations. | Permit an approved destination. Reject an unlisted destination and a redirect to it. |
+| #957 | Support storage buckets and directory backups. | Back up a directory and restore it into a fresh sandbox. Compare contents and reject access by another owner. |
+
+## Temporary demonstrations
+
+For #1482, run the health probe during each demonstration. Remove the need for a permanent public endpoint.
+Use unique names and record the resources that this run creates. Check readiness and run the sandbox workflow.
+Remove only those resources after success, failure or explicit cancellation. Verify their absence and surface cleanup failures.
+A failed deployment must never delete an existing resource with the same name.
+Apply the [cancellation policy](../04-agent-lifecycle/task.md#approved-cancellation-policy) when the caller loses its connection.
+
+## Existing applications
+
+The owner authorizes the removal of the four remaining applications only after dependency checks.
+Check the account, application identities, live instances and namespace references before deletion.
+Keep registry images and separate storage. Verify removal by listing applications and checking each identifier.
+Keep this one-time cleanup separate from the automatic demonstration workflow.
+
+### Cleanup receipt
+
+On 13 December 2026, the Trinoxf account listed no Worker scripts, Worker services, Pages projects, or Durable Object namespaces.
+The account has no Workers for Platforms dispatch access. All four associated namespace lookups returned HTTP 404.
+All 11 visible instance records showed inactive. All six application placements reported a stopped container.
+
+| Application identifier | Delete | Readback |
+| --- | --- | --- |
+| `a03c5fb6-2ed4-401d-b666-6a351c397cc1` | HTTP 200 | HTTP 404 (1609) |
+| `a0373d58-70f3-46be-81eb-aa1937b49fa8` | HTTP 200 | HTTP 404 (1609) |
+| `a03b734f-5661-4d14-a14e-92b7f9321b77` | HTTP 200 | HTTP 404 (1609) |
+| `a0367f31-5ff2-4bc9-a110-5df0bee10f49` | HTTP 200 | HTTP 404 (1609) |
+
+The refreshed application inventory was empty. The cleanup called only the four application deletion endpoints.

@@ -19,6 +19,9 @@ use std::{
     time::Duration,
 };
 
+#[cfg(feature = "images")]
+use std::os::unix::fs::PermissionsExt as _;
+
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 
@@ -111,6 +114,7 @@ impl Policy {
 pub(crate) struct BuildSnapshot {
     device: u64,
     inode: u64,
+    group: u32,
 }
 
 #[cfg(feature = "images")]
@@ -128,18 +132,27 @@ impl BuildSnapshot {
         Ok(Self {
             device: metadata.dev(),
             inode: metadata.ino(),
+            group: metadata.gid(),
         })
     }
 
+    pub(crate) fn verify_restored(self, metadata: &fs::Metadata) -> io::Result<()> {
+        if Self::new(metadata)? != self {
+            return Err(invalid("the private disk changed"));
+        }
+        Ok(())
+    }
+
     fn lease(self, source: &Path, identity: u32) -> io::Result<File> {
+        if identity == 0 || identity == u32::MAX {
+            return Err(invalid("invalid private disk lease identity"));
+        }
         let disk = OpenOptions::new()
             .read(true)
             .write(true)
             .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
             .open(source)?;
-        if Self::new(&disk.metadata()?)? != self {
-            return Err(invalid("the jail build disk changed before launch"));
-        }
+        self.verify_restored(&disk.metadata()?)?;
         std::os::unix::fs::fchown(&disk, Some(identity), None)?;
         Ok(disk)
     }
@@ -374,7 +387,7 @@ fn wait_launch(process: &mut Child, control: &UnixStream) -> io::Result<ExitStat
     }
 }
 
-fn monitor_pid(root: &Path, cgroup: &Path) -> io::Result<(u32, OwnedFd)> {
+fn monitor_pid(root: &Path, cgroup: &Path, identity: u32) -> io::Result<(u32, OwnedFd)> {
     let pid = fs::read_to_string(root.join(PID_FILE))?
         .trim()
         .parse::<u32>()
@@ -391,6 +404,19 @@ fn monitor_pid(root: &Path, cgroup: &Path) -> io::Result<(u32, OwnedFd)> {
         return Err(invalid(
             "Firecracker monitor is outside the assigned control group",
         ));
+    }
+    let status = fs::read_to_string(format!("/proc/{pid}/status"))?;
+    for prefix in ["Uid:", "Gid:"] {
+        let ids = status.lines().find_map(|line| line.strip_prefix(prefix));
+        if identity == 0
+            || !ids.is_some_and(|ids| {
+                let mut ids = ids.split_whitespace();
+                (0..4).all(|_| ids.next().and_then(|id| id.parse().ok()) == Some(identity))
+                    && ids.next().is_none()
+            })
+        {
+            return Err(invalid("Firecracker monitor does not use the reserved identity"));
+        }
     }
     Ok((pid, fd))
 }
@@ -486,7 +512,7 @@ fn supervise(
             "upstream Firecracker jailer exited with {status}"
         )));
     }
-    let (pid, monitor) = monitor_pid(root, cgroup)?;
+    let (pid, monitor) = monitor_pid(root, cgroup, identity)?;
     *ready = control.write_all(&pid.to_ne_bytes()).is_ok();
     if !*ready || poll(control, Some(&monitor), -1)?.0 {
         fs::write(cgroup.join("cgroup.kill"), b"1")?;
@@ -512,8 +538,18 @@ fn open_disk(launch: &Launch, identity: u32) -> io::Result<File> {
 
 fn stop_group(cgroup: &Path) -> io::Result<()> {
     fs::write(cgroup.join("cgroup.kill"), b"1")?;
-    // SAFETY: Wait only for descendants adopted by the per-guest supervisor.
-    unsafe { while libc::waitpid(-1, std::ptr::null_mut(), 0) > 0 {} }
+    loop {
+        // SAFETY: Wait only for descendants adopted by the per-guest supervisor.
+        if unsafe { libc::waitpid(-1, std::ptr::null_mut(), 0) } > 0 {
+            continue;
+        }
+        let error = io::Error::last_os_error();
+        match error.raw_os_error() {
+            Some(libc::ECHILD) => break,
+            Some(libc::EINTR) => {}
+            _ => return Err(error),
+        }
+    }
     fs::remove_dir(cgroup)
 }
 
@@ -575,6 +611,7 @@ pub(crate) fn run_supervisor() -> i32 {
                 let lease = ids.join(identity.to_string());
                 match fs::create_dir(&lease) {
                     Ok(()) => {
+                        let mut reusable = true;
                         let result = (|| {
                             fs::create_dir(&root)?;
                             fs::create_dir(&staging)?;
@@ -592,17 +629,22 @@ pub(crate) fn run_supervisor() -> i32 {
                                 ),
                                 Err(error) => Err(io::Error::new(error.kind(), error.to_string())),
                             };
-                            let stopped = stop_group(&cgroup);
+                            reusable = false;
+                            stop_group(&cgroup)?;
                             #[cfg(feature = "images")]
-                            if let (Ok(()), Some(_), Ok(disk)) =
-                                (&stopped, launch.build_snapshot, disk)
-                            {
-                                std::os::unix::fs::fchown(&disk, Some(0), None)?;
+                            if let (Some(snapshot), Ok(disk)) = (launch.build_snapshot, disk) {
+                                std::os::unix::fs::fchown(&disk, Some(0), Some(snapshot.group))?;
+                                disk.set_permissions(fs::Permissions::from_mode(0o600))?;
+                                snapshot.verify_restored(&disk.metadata()?)?;
                             }
-                            result.and_then(|status| stopped.map(|()| status))
+                            reusable = true;
+                            result
                         })();
-                        let remove_lease = fs::remove_dir(&lease);
-                        return result.and_then(|status| remove_lease.map(|()| status));
+                        if reusable {
+                            let remove_lease = fs::remove_dir(&lease);
+                            return result.and_then(|status| remove_lease.map(|()| status));
+                        }
+                        return result;
                     }
                     Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
                     Err(error) => return Err(error),

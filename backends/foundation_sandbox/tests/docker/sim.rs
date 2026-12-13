@@ -80,6 +80,7 @@ fn host_config() -> HostConfig {
         krun_runner_path: None,
         libkrun_path: None,
         libkrun_probe_timeout: HostConfig::default().libkrun_probe_timeout,
+        terminate_grace: foundation_sandbox::shared::host::HostConfig::default().terminate_grace,
         mkfs_ext4_path: None,
         driver_order: vec![DriverId::Docker],
         artifact_limits: ArtifactLimits::default(),
@@ -780,6 +781,7 @@ fn docker_container_control_sim() {
 
     let mut exec = crate::pool::block_on(handle.exec(Command::new(["echo", "hello"])))
         .expect("the exec starts");
+    assert_eq!(exec.pid(), 42, "the handle reports the inspected process");
     let mut stdout = Vec::new();
     let mut exit = None;
     let mut events = exec.events();

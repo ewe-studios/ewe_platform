@@ -104,14 +104,18 @@ fn extract_lib_names(out_dir: &Path, build_shared_libs: bool) -> Vec<String> {
                     if path.extension() == Some(std::ffi::OsStr::new("a")) {
                         let target = path.parent().unwrap().join(format!("lib{stem_str}.a"));
                         std::fs::rename(&path, &target).unwrap_or_else(|e| {
-                            panic!("Failed to rename {path:?} to {target:?}: {e:?}");
+                            panic!(
+                                "Failed to rename {} to {}: {e}",
+                                path.display(),
+                                target.display()
+                            );
                         });
                     }
                     stem_str
                 };
                 lib_names.push(lib_name.to_string());
             }
-            Err(e) => println!("cargo:warning=error={}", e),
+            Err(e) => println!("cargo:warning=error={e}"),
         }
     }
     lib_names
@@ -137,7 +141,7 @@ fn extract_lib_assets(out_dir: &Path) -> Vec<PathBuf> {
             Ok(path) => {
                 files.push(path);
             }
-            Err(e) => eprintln!("cargo:warning=error={}", e),
+            Err(e) => eprintln!("cargo:warning=error={e}"),
         }
     }
 
@@ -160,7 +164,7 @@ fn macos_link_search_path() -> Option<String> {
     for line in stdout.lines() {
         if line.contains("libraries: =") {
             let path = line.split('=').nth(1)?;
-            return Some(format!("{}/lib/darwin", path));
+            return Some(format!("{path}/lib/darwin"));
         }
     }
 
@@ -191,10 +195,7 @@ fn validate_android_ndk(ndk_path: &str) -> Result<(), String> {
 }
 
 fn is_hidden(e: &DirEntry) -> bool {
-    e.file_name()
-        .to_str()
-        .map(|s| s.starts_with('.'))
-        .unwrap_or_default()
+    e.file_name().to_str().is_some_and(|s| s.starts_with('.'))
 }
 
 /// Top-level directory of the git checkout that holds `manifest_dir`.
@@ -280,8 +281,7 @@ fn restore_submodule(root: &Path, local_git_dir: &Path) -> bool {
         .env("GIT_ALLOW_PROTOCOL", "file")
         .env("GIT_TERMINAL_PROMPT", "0")
         .status()
-        .map(|status| status.success())
-        .unwrap_or(false)
+        .is_ok_and(|status| status.success())
 }
 
 /// Make sure the llama.cpp sources exist, and name the exact fix when they do not.
@@ -321,6 +321,10 @@ fn ensure_llama_sources(llama_src: &Path, manifest_dir: &Path) {
     );
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "keep the platform build configuration order in one entry point"
+)]
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
 
@@ -338,7 +342,7 @@ fn main() {
         }
     }
 
-    let cmake_prefix_path = env::var("CMAKE_PREFIX_PATH").unwrap_or("".into());
+    let cmake_prefix_path = env::var("CMAKE_PREFIX_PATH").unwrap_or_default();
 
     let manifest_dir = env::var("CARGO_MANIFEST_DIR").expect("Failed to get CARGO_MANIFEST_DIR");
     // A published tarball holds `llama.cpp/` next to this build script, so no
@@ -398,13 +402,10 @@ fn main() {
 
     let build_shared_libs = cfg!(feature = "dynamic-link");
 
-    let build_shared_libs = std::env::var("LLAMA_BUILD_SHARED_LIBS")
-        .map(|v| v == "1")
-        .unwrap_or(build_shared_libs);
+    let build_shared_libs =
+        std::env::var("LLAMA_BUILD_SHARED_LIBS").map_or(build_shared_libs, |v| v == "1");
     let profile = env::var("LLAMA_LIB_PROFILE").unwrap_or("Release".to_string());
-    let static_crt = env::var("LLAMA_STATIC_CRT")
-        .map(|v| v == "1")
-        .unwrap_or(false);
+    let static_crt = env::var("LLAMA_STATIC_CRT").is_ok_and(|v| v == "1");
 
     println!("cargo:rerun-if-env-changed=LLAMA_LIB_PROFILE");
     println!("cargo:rerun-if-env-changed=LLAMA_BUILD_SHARED_LIBS");
@@ -431,8 +432,7 @@ fn main() {
         let rebuild = entry
             .file_name()
             .to_str()
-            .map(|f| f.starts_with("CMake"))
-            .unwrap_or_default()
+            .is_some_and(|f| f.starts_with("CMake"))
             || rebuild_on_children_of
                 .iter()
                 .any(|src_folder| entry.path().starts_with(src_folder));
@@ -494,16 +494,16 @@ fn main() {
                         .or_else(|_| env::var("ANDROID_SDK_ROOT"))
                         .unwrap_or_else(|_| format!("{}/Android/Sdk", home.display()));
 
-                    let ndk_dir = format!("{}/ndk", android_home);
+                    let ndk_dir = format!("{android_home}/ndk");
                     if let Ok(entries) = std::fs::read_dir(&ndk_dir) {
                         let mut versions: Vec<_> = entries
-                            .filter_map(|e| e.ok())
-                            .filter(|e| e.file_type().map(|t| t.is_dir()).unwrap_or(false))
-                            .filter_map(|e| e.file_name().to_str().map(|s| s.to_string()))
+                            .filter_map(std::result::Result::ok)
+                            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+                            .filter_map(|e| e.file_name().to_str().map(std::string::ToString::to_string))
                             .collect();
                         versions.sort();
                         if let Some(latest) = versions.last() {
-                            return Ok(format!("{}/{}", ndk_dir, latest));
+                            return Ok(format!("{ndk_dir}/{latest}"));
                         }
                     }
                 }
@@ -512,9 +512,8 @@ fn main() {
             .unwrap_or_else(|_| {
                 panic!(
                     "Android NDK not found. Please set one of: ANDROID_NDK, NDK_ROOT, ANDROID_NDK_ROOT\n\
-                     Current target: {}\n\
-                     Download from: https://developer.android.com/ndk/downloads",
-                    target_triple
+                     Current target: {target_triple}\n\
+                     Download from: https://developer.android.com/ndk/downloads"
                 );
             });
 
@@ -545,35 +544,31 @@ fn main() {
         } else if target_triple.contains("i686") {
             "i686-linux-android"
         } else {
-            panic!("Unsupported Android target: {}", target_triple);
+            panic!("Unsupported Android target: {target_triple}");
         };
 
         // Setup Android toolchain paths
-        let toolchain_path = format!("{}/toolchains/llvm/prebuilt/{}", android_ndk, host_tag);
-        let sysroot = format!("{}/sysroot", toolchain_path);
+        let toolchain_path = format!("{android_ndk}/toolchains/llvm/prebuilt/{host_tag}");
+        let sysroot = format!("{toolchain_path}/sysroot");
 
         // Validate toolchain existence
-        if !std::path::Path::new(&toolchain_path).exists() {
-            panic!(
-                "Android NDK toolchain not found at: {}\n\
-                 Please ensure you have the correct Android NDK for your platform.",
-                toolchain_path
-            );
-        }
+        assert!(
+            std::path::Path::new(&toolchain_path).exists(),
+            "Android NDK toolchain not found at: {toolchain_path}\n\
+             Please ensure you have the correct Android NDK for your platform."
+        );
 
         // Find clang builtin includes
         let clang_builtin_includes = {
-            let clang_lib_path = format!("{}/lib/clang", toolchain_path);
+            let clang_lib_path = format!("{toolchain_path}/lib/clang");
             std::fs::read_dir(&clang_lib_path).ok().and_then(|entries| {
                 entries
-                    .filter_map(|e| e.ok())
+                    .filter_map(std::result::Result::ok)
                     .find(|entry| {
-                        entry.file_type().map(|t| t.is_dir()).unwrap_or(false)
-                            && entry
-                                .file_name()
-                                .to_str()
-                                .map(|name| name.chars().next().unwrap_or('0').is_ascii_digit())
-                                .unwrap_or(false)
+                        entry.file_type().is_ok_and(|t| t.is_dir())
+                            && entry.file_name().to_str().is_some_and(|name| {
+                                name.chars().next().unwrap_or('0').is_ascii_digit()
+                            })
                     })
                     .and_then(|entry| {
                         let include_path =
@@ -589,8 +584,8 @@ fn main() {
 
         // Configure bindgen for Android
         bindings_builder = bindings_builder
-            .clang_arg(format!("--sysroot={}", sysroot))
-            .clang_arg(format!("-D__ANDROID_API__={}", android_api))
+            .clang_arg(format!("--sysroot={sysroot}"))
+            .clang_arg(format!("-D__ANDROID_API__={android_api}"))
             .clang_arg("-D__ANDROID__");
 
         // Add include paths in correct order
@@ -602,9 +597,9 @@ fn main() {
 
         bindings_builder = bindings_builder
             .clang_arg("-isystem")
-            .clang_arg(format!("{}/usr/include/{}", sysroot, android_target_prefix))
+            .clang_arg(format!("{sysroot}/usr/include/{android_target_prefix}"))
             .clang_arg("-isystem")
-            .clang_arg(format!("{}/usr/include", sysroot))
+            .clang_arg(format!("{sysroot}/usr/include"))
             .clang_arg("-include")
             .clang_arg("stdbool.h")
             .clang_arg("-include")
@@ -614,7 +609,7 @@ fn main() {
         if env::var("CARGO_SUBCOMMAND").as_deref() == Ok("ndk") {
             std::env::set_var(
                 "BINDGEN_EXTRA_CLANG_ARGS",
-                format!("--target={}", target_triple),
+                format!("--target={target_triple}"),
             );
         }
     }
@@ -657,7 +652,7 @@ fn main() {
 
         // Add MSVC compatibility flags
         bindings_builder = bindings_builder
-            .clang_arg(format!("--target={}", target_triple))
+            .clang_arg(format!("--target={target_triple}"))
             .clang_arg("-fms-compatibility")
             .clang_arg("-fms-extensions");
 
@@ -709,7 +704,7 @@ fn main() {
     // Note: even if `system-ggml` cargo feature is enabled, we force OFF here to
     // avoid finding broken external configs. The build always uses bundled llama.cpp.
     if let Ok(home) = env::var("HOME") {
-        let external_llama = format!("{}/apps/llama.cpp", home);
+        let external_llama = format!("{home}/apps/llama.cpp");
         if std::path::Path::new(&external_llama).exists() {
             config.define("CMAKE_IGNORE_PREFIX_PATH", &external_llama);
             config.define("LLAMA_USE_SYSTEM_GGML", "OFF");
@@ -745,7 +740,7 @@ fn main() {
                 .split('\x1f')
                 .find(|f| f.contains("target-cpu="))
                 .and_then(|f| f.split("target-cpu=").nth(1))
-                .map(|s| s.to_string())
+                .map(std::string::ToString::to_string)
         });
 
     if target_cpu == Some("native".into()) {
@@ -760,8 +755,8 @@ fn main() {
         // if `target-cpu` is set set, also set -march for llama.cpp to the same value
         if let Some(ref cpu) = target_cpu {
             debug_log!("Setting baseline architecture: -march={}", cpu);
-            config.cflag(format!("-march={}", cpu));
-            config.cxxflag(format!("-march={}", cpu));
+            config.cflag(format!("-march={cpu}"));
+            config.cxxflag(format!("-march={cpu}"));
         }
 
         // I expect this env var to always be present
@@ -810,9 +805,8 @@ fn main() {
                         "Unrecognized cpu feature: '{}' - skipping GGML config for it.",
                         feature
                     );
-                    continue;
                 }
-            };
+            }
         }
     }
 
@@ -858,7 +852,7 @@ fn main() {
 
         // Validate NDK installation
         if let Err(error) = validate_android_ndk(&android_ndk) {
-            panic!("Android NDK validation failed: {}", error);
+            panic!("Android NDK validation failed: {error}");
         }
 
         // Rerun build script if NDK environment variables change
@@ -867,14 +861,15 @@ fn main() {
         println!("cargo:rerun-if-env-changed=ANDROID_NDK_ROOT");
 
         // Set CMake toolchain file for Android
-        let toolchain_file = format!("{}/build/cmake/android.toolchain.cmake", android_ndk);
+        let toolchain_file = format!("{android_ndk}/build/cmake/android.toolchain.cmake");
         config.define("CMAKE_TOOLCHAIN_FILE", &toolchain_file);
 
         // Configure Android platform (API level)
         let android_platform = env::var("ANDROID_PLATFORM").unwrap_or_else(|_| {
-            env::var("ANDROID_API_LEVEL")
-                .map(|level| format!("android-{}", level))
-                .unwrap_or_else(|_| "android-28".to_string())
+            env::var("ANDROID_API_LEVEL").map_or_else(
+                |_| "android-28".to_string(),
+                |level| format!("android-{level}"),
+            )
         });
 
         println!("cargo:rerun-if-env-changed=ANDROID_PLATFORM");
@@ -892,9 +887,8 @@ fn main() {
             "x86"
         } else {
             panic!(
-                "Unsupported Android target: {}\n\
-                 Supported targets: aarch64-linux-android, armv7-linux-androideabi, i686-linux-android, x86_64-linux-android",
-                target_triple
+                "Unsupported Android target: {target_triple}\n\
+                 Supported targets: aarch64-linux-android, armv7-linux-androideabi, i686-linux-android, x86_64-linux-android"
             );
         };
 
@@ -1201,9 +1195,9 @@ fn main() {
         println!("cargo:rustc-link-lib={llama_libs_kind}=ggml-cpu");
     }
     for lib in llama_libs {
-        let link = format!("cargo:rustc-link-lib={}={}", llama_libs_kind, lib);
+        let link = format!("cargo:rustc-link-lib={llama_libs_kind}={lib}");
         debug_log!("LINK {link}",);
-        println!("{link}",);
+        println!("{link}");
     }
 
     // OpenMP
@@ -1236,7 +1230,7 @@ fn main() {
                     // More details at https://github.com/alexcrichton/curl-rust/issues/279.
                     if let Some(path) = macos_link_search_path() {
                         println!("cargo:rustc-link-lib=clang_rt.osx");
-                        println!("cargo:rustc-link-search={}", path);
+                        println!("cargo:rustc-link-search={path}");
                     }
                 }
                 AppleVariant::Other => (),
@@ -1293,10 +1287,10 @@ fn main() {
     }
 }
 
-/// The NCCL library CMake found for ggml-cuda, from its `CMakeCache.txt`
+/// The NCCL library `CMake` found for ggml-cuda, from its `CMakeCache.txt`
 /// (`NCCL_LIBRARY:FILEPATH=...`, set by llama.cpp's `FindNCCL.cmake`). `None`
 /// when the entry is missing, empty or `NCCL_LIBRARY-NOTFOUND`, in which case
-/// CMake compiled ggml-cuda without NCCL.
+/// `CMake` compiled ggml-cuda without NCCL.
 fn nccl_library_from_cmake_cache(cache: &str) -> Option<PathBuf> {
     cache
         .lines()
@@ -1306,7 +1300,7 @@ fn nccl_library_from_cmake_cache(cache: &str) -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-/// Link the NCCL library at `path` the way CMake found it: a static archive
+/// Link the NCCL library at `path` the way `CMake` found it: a static archive
 /// (`libnccl_static.a`) statically, anything else (`libnccl.so`) dynamically.
 fn link_nccl(path: &Path) {
     if let Some(dir) = path.parent() {
@@ -1316,7 +1310,7 @@ fn link_nccl(path: &Path) {
         .file_name()
         .and_then(|f| f.to_str())
         .unwrap_or_default();
-    if file.ends_with(".a") {
+    if path.extension().is_some_and(|extension| extension == "a") {
         let name = file.trim_start_matches("lib").trim_end_matches(".a");
         println!("cargo:rustc-link-lib=static={name}");
     } else {

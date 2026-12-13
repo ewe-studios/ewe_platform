@@ -38,6 +38,9 @@ agent_sandbox run --driver docker --image alpine:3.22 -- /bin/echo hello
 
 The guest prints `hello`. The one-shot command stops the container on exit.
 
+In Rust, `ContainerHandle::exec` reports the process identifier from the Docker Engine when it is available.
+The [Docker simulation](../../tests/docker/sim.rs) verifies the identifier and output on Apple Silicon.
+
 ## Firecracker on AMD64 Linux
 
 Use a host with Kernel-based Virtual Machine (KVM) and tunnel device access.
@@ -70,12 +73,14 @@ The guest prints `ready` and stops when the command ends.
 
 If diagnosis reports a missing private file, run `ewe_sandbox install --driver libkrun` and repeat diagnosis.
 Install uses the verified repair copy when the release endpoint is unavailable.
+It also uses the verified guest catalog and archives from the previous installation.
 It checks the staged runtime before it activates the replacement.
 To remove the infrastructure from a disposable account, first stop all its libkrun guests.
 Remove only that account's `infra` directory.
 
 The [signed download check](../../tests/install/private_runtime_download.py) starts with only the operator in a disposable home.
 It serves prebuilt runtime data from a signed loopback fixture and checks compatibility, reuse, rollback, repair, and boot.
+On Apple Silicon, firmware repair and guest boot passed while both release services refused requests.
 The [local package check](../../tests/install/private_runtime.rs) verifies an existing package and repairs its runtime after relocation.
 For a root directory or a custom kernel, see [Run guests with a selected kernel](how-to-run-guests-with-a-selected-kernel.md).
 
@@ -99,6 +104,29 @@ The command prints the Linux machine name. The host driver runs with the service
 The final command stops the owned process. Press Ctrl-C in the control-plane terminal.
 
 See the [local acceptance record](README.md#local-operations) for verified release and preview paths.
+
+## Set a command deadline from Rust
+
+Use a running Linux guest and a preview build with guest deadline support.
+On the execution host, set the `timeout` field before you pass a `Command` to the sandbox.
+
+```rust
+let mut command = Command::new(["/bin/sleep", "3"]);
+command.timeout = Some(std::time::Duration::from_millis(100));
+let execution = sandbox.exec(command).await?;
+let result = execution.wait().await;
+```
+
+An overdue command returns `SandboxError::ExecTimeout`. The guest stops and reaps it.
+Stop the sandbox when no other command needs it.
+The [Linux Arm64 check](../../tests/slave/exec.rs) verifies expiry with the response stream open.
+
+## Set the wait before a forced stop
+
+On the execution host, set `EWE_SANDBOX_TERMINATE_GRACE_MS` before you start the operator.
+Firecracker and libkrun use it as the time between the termination signal and forced stop.
+The default is 1,000 milliseconds. The sandbox shutdown grace applies before the termination signal.
+The driver tests verify separate waits of 10 and 20 milliseconds on Linux and Apple Silicon.
 
 ## Find the local control plane
 
@@ -166,3 +194,20 @@ The control plane and slave default to DEBUG. To enable more detail for the cont
 start it with `ewe_sandbox serve --log-level trace`.
 To enable more detail for slaves that it starts, use `ewe_sandbox serve --slave-log-level trace`.
 For a standalone slave, add `--log-level trace` to the `ewe_sandbox slave` command.
+
+## Run a program through a guest link
+
+On a Linux execution host, use a preview operator with the updated guest executable.
+Install the Alpine guest image as described in the driver section above.
+Run the Alpine `echo` applet, which links to BusyBox inside the guest.
+
+```sh
+ewe_sandbox run --image ewe/alpine:3.22.8 -- /bin/echo guest-link
+```
+
+The guest prints `guest-link`. The one-shot command stops the guest.
+The guest file service also resolves absolute links inside the same guest root.
+A runtime that cannot enforce this boundary refuses the file request.
+
+The Linux Arm64 and emulated AMD64 guest tests cover valid links, refusal, and a matching file outside the guest.
+See the [executable checks](../../tests/slave/exec.rs) and [file checks](../../tests/slave/files.rs).
