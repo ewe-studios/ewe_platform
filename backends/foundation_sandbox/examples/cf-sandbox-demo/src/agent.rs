@@ -264,13 +264,15 @@ pub async fn openrouter_turn(
         provider: "openrouter".to_string(),
         model_id: config.openrouter_model.clone(),
         base_url: Some(config.openrouter_base_url.clone()),
-        api_key_secret: config.openrouter_secret.clone(),
+        api_key_secret: foundation_ai_agentrpc::core::config::SecretRef::WorkerSecret {
+            name: config.openrouter_secret.clone(),
+        },
         account_id: None,
     };
     let secret = config.openrouter_secret.clone();
     let catalog = RemoteCatalog::from_config(
         &[model],
-        &|name| (name == secret).then(|| key.clone()),
+        &|name| (name.binding() == secret).then(|| key.clone()),
         &http,
         &ctx,
     )

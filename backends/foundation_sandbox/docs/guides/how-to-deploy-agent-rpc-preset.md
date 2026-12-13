@@ -48,10 +48,13 @@ Create `agent-serve.json` in your project directory.
     "name": "assistant",
     "model_id": "provider/model",
     "provider": "openrouter",
-    "api_key_secret": "MODEL"
+    "api_key_secret": {"kind":"worker_secret","name":"MODEL"}
   }
 }
 ```
+
+Use the typed object for `api_key_secret`. See the
+[model secret migration guide](../../../foundation_ai_agentrpc/README.md#migrate-model-secret-references).
 
 Replace `provider/model` with an approved model identifier.
 If you declare a provider address, use the exact address in the policy.

@@ -1,5 +1,12 @@
 # LEARNINGS — Agent RPC
 
+## Model secret reference parser
+
+The native service and Worker use the same model configuration type.
+The sandbox preset uses its parser for the model reference during admission.
+The parser rejects old strings, unknown fields, and invalid names. Errors give the required structure and omit the input.
+An equal reference can share a deployment binding. A different source for that binding causes a configuration error.
+
 _Renamed from spec 65 to spec 83 on 2026-11-14, after specs 80 and 81 became its prerequisites._
 
 _Updated after each milestone/task (see

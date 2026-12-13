@@ -185,7 +185,7 @@ async function checkRestoredAgent(phase) {
       SANDBOX_TOKEN: "test",
       AGENT_RPC_PUBLIC_URL: "http://localhost",
       AGENT_RPC_MODELS: JSON.stringify([{
-        name: "fake", provider: "openrouter", model_id: "fake", api_key_secret: "TEST_KEY",
+        name: "fake", provider: "openrouter", model_id: "fake", api_key_secret: {kind:"worker_secret",name:"TEST_KEY"},
       }]),
       TEST_KEY: "test",
     },

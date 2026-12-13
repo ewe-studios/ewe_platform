@@ -29,14 +29,17 @@ pub use crate::core::config::SecretRef;
 pub async fn read_api_keys(
     bindings: &worker::Env,
     models: &[ApiModelConfig],
-) -> AgentRpcResult<HashMap<String, Zeroizing<String>>> {
+) -> AgentRpcResult<HashMap<SecretRef, Zeroizing<String>>> {
+    if models.iter().any(|model| !model.api_key_secret.is_valid()) {
+        return Err(AgentRpcError::Config(SecretRef::INVALID.into()).into());
+    }
     let mut keys = HashMap::new();
     for model in models {
-        let reference = SecretRef::parse(&model.api_key_secret)?;
-        if keys.contains_key(reference.binding()) {
+        let reference = &model.api_key_secret;
+        if keys.contains_key(reference) {
             continue;
         }
-        let value = match &reference {
+        let value = match reference {
             SecretRef::WorkerSecret { name } => {
                 let secret = bindings.secret(name).map_err(|_| {
                     AgentRpcError::Config(format!(
@@ -49,9 +52,9 @@ pub async fn read_api_keys(
                 let store = bindings.secret_store(binding).map_err(|_| {
                     AgentRpcError::Config(format!("the Secrets Store binding {binding} is missing"))
                 })?;
-                let value = store.get().await.map_err(|error| {
+                let value = store.get().await.map_err(|_| {
                     AgentRpcError::Config(format!(
-                        "the Secrets Store binding {binding} could not be read: {error}"
+                        "the Secrets Store binding {binding} could not be read"
                     ))
                 })?;
                 let Some(value) = value else {
@@ -63,7 +66,7 @@ pub async fn read_api_keys(
                 Zeroizing::new(value)
             }
         };
-        keys.insert(reference.binding().to_string(), value);
+        keys.insert(reference.clone(), value);
     }
     Ok(keys)
 }

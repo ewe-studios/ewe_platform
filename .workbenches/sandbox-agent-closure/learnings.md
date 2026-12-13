@@ -1,5 +1,12 @@
 # Verification findings
 
+## Model secret reference migration
+
+The sandbox preset reads the guest manifest before it starts the service.
+It now uses the same model secret parser as the native service and the Cloudflare Worker.
+The Worker caches each key by reference kind and binding name.
+A deployment has one source per name. If two references disagree about that source, the plan returns an error. [#2262](https://github.com/ewe-studios/ewe_platform/issues/2262)
+
 ## Follow-up checks on 14 December 2026
 
 The curated queue has 188 unique issues. It has 84 open issues and 104 closed issues, including three retired reports. Follow-ups #2196 through #2204 and #2218, #2226, and #2228 belong to `agent_specs`, `tower_checks`, and `host_specs`.

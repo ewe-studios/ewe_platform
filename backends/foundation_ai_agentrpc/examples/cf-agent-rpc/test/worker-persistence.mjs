@@ -93,7 +93,7 @@ async function start(state) {
         { kid: "fixture", alg: "ed25519", public_key: rawPublicKey.toString("base64url") },
       ]),
       AGENT_RPC_MODELS: JSON.stringify([
-        { name: "mock", provider: "openrouter", model_id: "mock", api_key_secret: "TEST_KEY" },
+        { name: "mock", provider: "openrouter", model_id: "mock", api_key_secret: {kind:"worker_secret",name:"TEST_KEY"} },
       ]),
       AGENT_RPC_ARCHIVE_KEK: "42".repeat(32),
       TEST_KEY: "local-fixture-only",
