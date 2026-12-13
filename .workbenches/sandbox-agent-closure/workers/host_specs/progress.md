@@ -27,6 +27,7 @@ The combined #944/#945 test also passes on Apple Silicon with Kiri Docker 27.5.1
 The initial debug guest exceeds the five-second upload budget. A copy with debug sections removed passes in 2.92 seconds.
 The test checks the current container state, both command outcomes, and the stopped container.
 All 19 Docker simulation tests pass on the same source.
+Master `00b57f359` contains the verified managed cancellation change. GitHub records #944 as closed and completed.
 
 
 Dark Tower boots both guest types and verifies firmware repair. Three startup tests pass for #1707.
