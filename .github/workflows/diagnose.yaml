@@ -64,6 +64,13 @@ jobs:
           fetch-depth: 1
           submodules: false
 
+      - name: Set Windows Cargo and Git paths
+        if: runner.os == 'Windows'
+        run: |
+          git config --global core.longpaths true
+          echo "CARGO_HOME=D:/c" >> "$GITHUB_ENV"
+          echo "CARGO_NET_GIT_FETCH_WITH_CLI=true" >> "$GITHUB_ENV"
+
       - name: Install the pinned toolchain
         run: |
           py=$(command -v python3 || command -v python)
@@ -71,17 +78,20 @@ jobs:
           if ! rustup toolchain list | grep -q "^${toolchain}"; then
             rustup toolchain install "$toolchain" --profile minimal --no-self-update
           fi
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            rustup component add rustfmt --toolchain "$toolchain"
+          fi
           echo "RUSTUP_TOOLCHAIN=$toolchain" >> "$GITHUB_ENV"
 
       - name: Install the pinned Protocol Buffers compiler
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' || runner.os == 'Windows'
         run: bash ci/install-pinned-protoc.sh
 
       - name: Run the test
         run: |
           py=$(command -v python3 || command -v python)
           "$py" - <<'PY'
-          import os, shlex, subprocess, sys, tomllib
+          import os, re, shlex, subprocess, sys, tomllib
           cfg = tomllib.load(open(".github/diagnose.toml", "rb"))
           env = {**os.environ, **{k: str(v) for k, v in cfg.get("env", {}).items()}}
           base = ["cargo", "test", "-p", cfg["package"], *shlex.split(cfg.get("args", ""))]
@@ -93,7 +103,10 @@ jobs:
           for attempt in range(1, repeat + 1):
               proc = subprocess.run(cmd, env=env, capture_output=True, text=True, errors="replace")
               print(f"attempt {attempt}/{repeat}: exit {proc.returncode}", flush=True)
-              if proc.returncode != 0:
+              matches = re.findall(r"(?m)^running (\d+) tests?\s*$", proc.stdout)
+              count = sum(int(match) for match in matches)
+              print(f"matched tests: {count}", flush=True)
+              if proc.returncode != 0 or count == 0:
                   print(f"::group::full output of failed attempt {attempt}")
                   print(proc.stdout)
                   print(proc.stderr)
