@@ -209,3 +209,7 @@ Six native checks pass on macOS and Linux. Strict Clippy passes on macOS.
 The Linux check runs in the existing x86-64 Kiri container.
 The queue capacity test covers cursor completion, query errors and repeated writes.
 See [issue 2223](https://github.com/ewe-studios/ewe_platform/issues/2223).
+
+## Worker hosts
+
+Workers use Dark Tower for Linux and Windows by default. Local Mac containers use [Kiri](../../docs/build-storage.md#local-mac-containers).

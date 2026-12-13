@@ -88,6 +88,29 @@ cargo test --locked -p foundation_toolings --features cf-worker-tests --test cf_
 The fixture gives each run separate local database and object storage state.
 It checks each owner's instance after reset, destroys both instances, and removes the local state.
 
+## Upgrade the instance index
+
+Keep the existing D1 and Durable Object bindings when deploying a Worker that migrates the index.
+Back up the existing database and prevent the older Worker revision from writing during the upgrade.
+The new Worker applies the index migration on its first request. A later restart verifies the same version.
+Each migrated record keeps its original object address. A new record uses a scoped address.
+
+The oldest Worker held some session settings in memory.
+Its index and stored object data remain available after migration.
+A cold object can restore sessions only from data that the older Worker persisted.
+
+Build the Worker on the test machine. Set `EWE_WRANGLER_BIN` to the pinned Wrangler JavaScript entry file.
+Run the local regression from this directory.
+
+```sh
+worker-build --release --no-opt
+node test/worker-persistence.mjs
+```
+
+The test checks the composite and scoped index layouts and a fresh database.
+It restarts the Worker with the same local storage. A registered client remains valid and a revoked credential stays rejected.
+The fixture removes the local database and object storage on exit.
+
 ## Verify Workers AI over Connect and gRPC-Web
 
 Use a disposable Worker with a Workers AI model and its own instance store.

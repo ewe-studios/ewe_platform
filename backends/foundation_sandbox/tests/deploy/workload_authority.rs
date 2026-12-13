@@ -299,7 +299,7 @@ fn project_publisher_streams_through_authenticated_http() {
     use foundation_http::{Serve, ShutdownSignal};
     use foundation_sandbox::project_deploy::workload_authority::WorkerPublicationRpc;
     use foundation_sandbox::shared::rpc::worker_publication::{
-        WorkerPublicationBegin, procedure, register_worker_publication_service,
+        procedure, register_worker_publication_service, WorkerPublicationBegin,
     };
     use foundation_sandbox::shared::worker_publication_client::WorkerPublisher;
     use foundation_sandbox::shared::worker_workload::WorkerPublicationTarget;
@@ -405,8 +405,8 @@ mod provider {
         error::WebSocketError,
     };
     use std::collections::{BTreeSet, VecDeque};
-    use std::sync::Mutex;
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Mutex;
 
     pub(super) struct FixtureCredential;
 
@@ -447,20 +447,17 @@ mod provider {
                 .as_deref()
                 .and_then(|host| host.strip_suffix(".test-account.workers.dev"))
             {
-                assert!(
-                    self.live
-                        .lock()
-                        .unwrap()
-                        .iter()
-                        .any(|path| path.ends_with(script))
-                );
+                assert!(self
+                    .live
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .any(|path| path.ends_with(script)));
                 assert_eq!(request.method.to_string(), "GET");
                 assert_eq!(request.url.path(), "/");
-                assert!(
-                    !request
-                        .headers
-                        .contains_key(&foundation_netio::shared::http::SimpleHeader::AUTHORIZATION)
-                );
+                assert!(!request
+                    .headers
+                    .contains_key(&foundation_netio::shared::http::SimpleHeader::AUTHORIZATION));
                 let attempt = self.route_checks.fetch_add(1, Ordering::Relaxed);
                 let gate = self.route.lock().unwrap().take();
                 if let Some(gate) = gate {
@@ -726,6 +723,10 @@ fn provider_exchanges(receipt: &str) -> [(String, &'static str); 6] {
 }
 
 #[cfg(feature = "native-lan")]
+#[allow(
+    clippy::too_many_lines,
+    reason = "the fixture checks publication and cleanup on one authority"
+)]
 async fn publish_then_clean(
     caller: &foundation_sandbox::shared::worker_publication_client::WorkerPublisher,
     timing: PublicationTiming,
@@ -855,7 +856,7 @@ fn overlapping_receipts_keep_independent_candidates_and_cleanup() {
         WorkerPublicationBegin, WorkerPublicationCleanup, WorkerPublicationInput,
         WorkerPublicationService,
     };
-    use futures::future::{Either, select};
+    use futures::future::{select, Either};
 
     let _pool = foundation_core::valtron::initialize_pool(155, Some(4));
     let ctx = Ctx::host();
@@ -930,19 +931,15 @@ fn overlapping_receipts_keep_independent_candidates_and_cleanup() {
         let Either::Left((Ok(published), _)) = select(publish_second, wake).await else {
             panic!("the second receipt must publish while the first receipt is paused");
         };
-        assert!(
-            published
-                .msg
-                .address
-                .contains("test-project-candidate-0123456789ac.")
-        );
+        assert!(published
+            .msg
+            .address
+            .contains("test-project-candidate-0123456789ac."));
         let second_only = check.live.lock().unwrap().clone();
         assert_eq!(second_only.len(), 1);
-        assert!(
-            second_only
-                .iter()
-                .all(|path| path.ends_with("0123456789ac"))
-        );
+        assert!(second_only
+            .iter()
+            .all(|path| path.ends_with("0123456789ac")));
         assert!(futures::poll!(&mut clean_first).is_pending());
 
         release.send(()).unwrap();
@@ -1022,7 +1019,7 @@ async fn cancel_publish_and_cleanup(
         WorkerPublicationBegin, WorkerPublicationCleanup, WorkerPublicationInput,
         WorkerPublicationService,
     };
-    use futures::future::{Either, select};
+    use futures::future::{select, Either};
 
     let bytes = b"export default {};";
     let workload = workload(bytes, WorkerBase::Wrangler("4.168.0".into()));

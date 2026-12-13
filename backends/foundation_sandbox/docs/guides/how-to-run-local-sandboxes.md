@@ -41,6 +41,25 @@ The guest prints `hello`. The one-shot command stops the container on exit.
 In Rust, `ContainerHandle::exec` reports the process identifier from the Docker Engine when it is available.
 The [Docker simulation](../../tests/docker/sim.rs) verifies the identifier and output on Apple Silicon.
 
+### Read a Docker container's current state
+
+Use a preview Rust build with the Docker feature enabled. Run this code on the host that manages the sandbox.
+Use the handle returned when you start or attach to the Docker sandbox.
+
+```rust
+if let Some(container) = sandbox.container() {
+    let snapshot = container.info();
+    let current = container.inspect().await?;
+    assert_eq!(snapshot.created_unix_ms, current.created_unix_ms);
+}
+```
+
+`info()` reads the saved information without a Docker request. The time is in milliseconds since the Unix epoch.
+`inspect()` asks Docker Engine for the current state. It returns the engine error if the request fails.
+Stop the sandbox with its existing handle when your work ends.
+The [Docker acceptance test](../../tests/docker/e2e.rs) checks both reads and the error after removal.
+The [Docker simulation](../../tests/docker/sim.rs) checks stopped and paused states.
+
 ## Firecracker on AMD64 Linux
 
 Use a host with Kernel-based Virtual Machine (KVM) and tunnel device access.
@@ -52,6 +71,8 @@ ewe_sandbox run --driver firecracker -- /bin/echo 'Hello from a Firecracker gues
 ```
 
 The driver reports `firecracker: ok`. The guest prints the exact line and stops.
+The guest reports an invalid listen address on its serial console and powers off.
+The [bad-listener startup test](../../tests/firecracker/e2e.rs#L511) verifies the diagnostic on Linux.
 
 ## libkrun on Linux and Apple Silicon macOS
 

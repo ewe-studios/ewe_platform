@@ -352,6 +352,15 @@ impl std::fmt::Debug for DockerClient {
     }
 }
 
+impl ContainerInspectResponse {
+    /// The Engine creation time in Unix milliseconds.
+    #[must_use]
+    pub fn created_unix_ms(&self) -> Option<u64> {
+        let timestamp = chrono::DateTime::parse_from_rfc3339(self.created.as_deref()?).ok()?;
+        u64::try_from(timestamp.timestamp_millis()).ok()
+    }
+}
+
 impl DockerClient {
     /// Connect to the Docker daemon over the given Unix socket path.
     ///

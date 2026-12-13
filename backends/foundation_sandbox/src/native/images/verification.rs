@@ -16,7 +16,7 @@ use crate::shared::images::ImageManifest;
 use crate::shared::limits::ImageVerification;
 
 const RECEIPT: &str = ".verification-v1";
-const RECEIPT_LIMIT: u64 = 2048;
+const RECEIPT_LIMIT: usize = 2048;
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
 struct DiskStamp {
@@ -172,11 +172,13 @@ async fn read_receipt(files: &NativeFs, path: &Path) -> Option<Receipt> {
         .ok()?
         .read_with_async(|reader| {
             let mut bytes = Vec::new();
-            reader.take(RECEIPT_LIMIT + 1).read_to_end(&mut bytes)?;
+            reader
+                .take(RECEIPT_LIMIT as u64 + 1)
+                .read_to_end(&mut bytes)?;
             Ok(bytes)
         })
         .await
         .ok()
-        .filter(|bytes| bytes.len() <= RECEIPT_LIMIT as usize)
+        .filter(|bytes| bytes.len() <= RECEIPT_LIMIT)
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
 }

@@ -8,6 +8,10 @@ use std::process::{Command, Output};
 
 #[test]
 #[ignore = "requires a staged operator release and libkrun virtualization"]
+#[allow(
+    clippy::too_many_lines,
+    reason = "the same installation is verified before and after repair"
+)]
 fn install_and_repair_a_packaged_runtime() {
     let package = std::env::var_os("EWE_TEST_PRIVATE_KRUN_PACKAGE")
         .expect("set EWE_TEST_PRIVATE_KRUN_PACKAGE to an unpacked verified candidate");

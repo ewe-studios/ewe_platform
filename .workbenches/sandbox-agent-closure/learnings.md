@@ -1,5 +1,16 @@
 # Verification findings
 
+## Follow-up checks on 13 December 2026
+
+The curated queue has 185 unique issues. It has 81 open issues and 104 closed issues, including three retired reports. Follow-up work adds #2196 through #2204. The coordinator assigns them to `agent_specs`, `tower_checks`, and `host_specs`.
+
+Tower's saved #2195 receipts confirm 16 passing invalid-listener trials. The invalid CLI argument and ordinary command checks also pass. The hosted run at `d2461ebd7` exposed a missing standalone diagnostic before listener parsing. A patched static guest built from source checkpoint `5fad9ac22` has SHA-256 `12726a5babf57f67ab80faea37bd6fd3174ecf32ace802a104ace725db1d55c7`. The standalone assertion, bad-listener guest test, and healthy command test pass with that guest. The replacement hosted run remains pending.
+
+The Tower minimal and libkrun Clippy logs pass. An earlier combined test-target log fails with six lint errors. Keep #2132 open until its exact hosted profiles finish.
+
+Dark Tower passes the focused Cloudflare zones check at `511340bb8` and master `f8b59f815`. Both generated hashes match, and the typed DNS patch remains. Wider Clippy checks remain separate.
+
+
 The release build compiles the runner. Task 01 requires the installer to download verified binaries for the host platform.
 Moving the source package checks runtime independence. A clean first install needs a separate download check.
 
@@ -94,3 +105,13 @@ The `cli` feature is not a standalone build: it omits the command roles.
 The `native-lan` and `native-wireguard` features compile alone.
 Their transport helpers are gated on the operator CLI role that reads them (#1980).
 The powerset excludes only `cli`; the `operator-cli` profile checks the transport features with the roles.
+
+
+## Runtime ownership after Firecracker preparation
+
+Firecracker preparation installs upstream source under `infrastructure/firecracker`.
+The first-party time guard then reports 25 upstream reads with the original scanner.
+The guard excludes this exact path and still checks the linked host source.
+The prepared checkout passes with 17 allowlisted reads and zero violations.
+The integration test checks both submodule states and rejects a first-party direct read.
+[Issue 2174](https://github.com/ewe-studios/ewe_platform/issues/2174)

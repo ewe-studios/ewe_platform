@@ -849,3 +849,20 @@ The catalog matches the verified local rehearsal byte for byte.
 Its Secure Hash Algorithm 256 (SHA-256) digest is `86ebadde34edaf8dbdf4acac87af9b0a118d7e808d2ce38197d9ee5a3ca0513c`.
 The catalog uses the local Docker fixture reference. Hosted version 6 still needs the approved registry reference and producer artifact.
 [Catalog issue](https://github.com/ewe-studios/ewe_platform/issues/2076) · [Artifact-only workflow](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975)
+
+### Protected home for the installed artifact boot
+
+The hosted rehearsal builds all four packages and assembles a version 3 catalog with four guests and four kernels.
+Its 19 asset checksums pass. The release attachment job skips.
+Signed package installation and Firecracker installation pass in the hosted boot job.
+The privileged libkrun installer rejects the runner-owned home under `/tmp`.
+The boot job now gives privileged commands one root-owned home under its protected directory in `/var/lib`.
+The job uses that home to check the cached catalog and guest cleanup.
+The explicit rejection of the unsafe package location stays in the job.
+Dark Tower checks the complete hosted artifact set and installs the signed package as its build user.
+The Tower root directory has mode 0555. The package installer requires mode 0755 for a privileged install.
+The replay places the verified package in a protected private mount for the root runtime check.
+The original home fails. The protected home passes both driver installations and the exact catalog comparison.
+The host boots the two drivers. The Firecracker Sandboxfile build prints the example greeting.
+The proof finds no stale guest records, jail entries, or control groups.
+[Boot job](https://github.com/ewe-studios/ewe_platform/actions/runs/49058127975/job/151002780087) · [Installation guide](../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md#linux-execution-host) · [#2194](https://github.com/ewe-studios/ewe_platform/issues/2194)

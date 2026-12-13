@@ -52,7 +52,7 @@ A hosted check for the same progress sequence remains open.
 
 | Check | Guide and scope |
 | --- | --- |
-| [Docker integration tests](../../tests/docker/) | [Local Docker](how-to-run-local-sandboxes.md#docker-on-linux). The tests exercise container execution. |
+| [Docker integration tests](../../tests/docker/) | [Local Docker](how-to-run-local-sandboxes.md#docker-on-linux). The tests exercise container execution and [current state inspection](how-to-run-local-sandboxes.md#read-a-docker-containers-current-state). |
 | [Firecracker integration tests](../../tests/firecracker/) | [Local Firecracker](how-to-run-local-sandboxes.md#firecracker-on-amd64-linux). Live microVM checks require Linux with KVM. |
 | [Signed private firmware test](../../tests/install/private_runtime_download.py) | [Local libkrun](how-to-run-local-sandboxes.md#libkrun-on-linux-and-apple-silicon-macos). The test covers first install, version selection, reuse, repair, and guest boot. |
 | [Local package installation test](../../tests/install/private_runtime.rs) | [Local libkrun](how-to-run-local-sandboxes.md#libkrun-on-linux-and-apple-silicon-macos). The test covers package relocation, firmware repair, and guest boot. |

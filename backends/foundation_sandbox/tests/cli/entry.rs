@@ -17,7 +17,7 @@ fn version_prints_the_installed_operator_version() {
     assert!(output.status.success(), "{output:?}");
     let stdout = String::from_utf8(output.stdout).expect("the operator version is text");
     assert_eq!(
-        stdout.trim_end().split_whitespace().last(),
+        stdout.split_whitespace().last(),
         Some(env!("CARGO_PKG_VERSION"))
     );
     assert!(output.stderr.is_empty(), "{:?}", output.stderr);
@@ -178,7 +178,10 @@ fn image_verify_rejects_corruption_with_manual_policy() {
     std::fs::write(&disk, b"bad!").expect("same-length corruption");
     let corrupt = verify();
     assert_eq!(corrupt.status.code(), Some(125), "{corrupt:?}");
-    assert!(String::from_utf8_lossy(&corrupt.stderr).contains("hash"), "{corrupt:?}");
+    assert!(
+        String::from_utf8_lossy(&corrupt.stderr).contains("hash"),
+        "{corrupt:?}"
+    );
 }
 
 #[cfg(all(target_os = "linux", feature = "slave"))]

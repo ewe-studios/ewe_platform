@@ -226,7 +226,6 @@ impl ImportStream {
         }
     }
 
-
     /// The next event, `None` after the stream ends.
     pub async fn next(&mut self) -> Option<ImportEvent> {
         StreamExt::next(self).await
@@ -492,8 +491,11 @@ impl ImageImporter {
     /// Creates the blank work image and starts the fill sandbox on it.
     async fn start_fill(&self, size_mib: u32, fill: &mut Fill) -> SandboxResult<SandboxHandle> {
         #[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
-        let work = if crate::native::firecracker::jailer::policy(&self.ctx, Default::default())
-            .is_ok_and(|policy| policy.is_some())
+        let work = if crate::native::firecracker::jailer::policy(
+            &self.ctx,
+            crate::shared::spec::FirecrackerLaunch::default(),
+        )
+        .is_ok_and(|policy| policy.is_some())
         {
             let (work, directory) = self.store.create_private_blank(size_mib).await?;
             let metadata = files(&self.ctx)?

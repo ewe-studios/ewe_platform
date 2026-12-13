@@ -353,7 +353,10 @@ fn verification_policies_check_the_current_disk() {
     let previous = std::fs::read(&receipt).expect("verified receipt");
     std::fs::write(&disk, b"other bytes").expect("same-size edit");
     let error = crate::pool::block_on(reopened.resolve(&image)).expect_err("edited disk rejected");
-    assert!(matches!(error.current_context(), SandboxError::ArtifactHashMismatch { .. }));
+    assert!(matches!(
+        error.current_context(),
+        SandboxError::ArtifactHashMismatch { .. }
+    ));
     assert_eq!(std::fs::read(&receipt).expect("receipt"), previous);
 
     let limits = ImageLimits::default().with_verification(ImageVerification::Manual);

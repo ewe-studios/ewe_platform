@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use super::support::{
-    SlaveProcess, TempDir, drain, exec_request, exit_of, plain_prepare, stdout_of, wait_until,
+    drain, exec_request, exit_of, plain_prepare, stdout_of, wait_until, SlaveProcess, TempDir,
 };
 
 #[test]

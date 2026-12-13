@@ -162,3 +162,7 @@ A caller at capacity one then gets a queue error after it drains the cursor.
 Release the statement, queue slot and connection lease before sending the terminal reply.
 Apply the same ordering to write results and query startup errors.
 See [issue 2223](https://github.com/ewe-studios/ewe_platform/issues/2223).
+
+## Worker hosts
+
+The shell can find the OrbStack client even when Docker selects Kiri. Check the executable and socket before local container work.

@@ -248,7 +248,7 @@ impl<F: AsyncVfsFileSystem + DeploymentFileLocks> HostRegistry for FileHostRegis
             return Err(NamedHostError::HostIdentityChanged { name: name.clone() });
         }
         let (HostEndpoint::Cloudflare { url: old_url }
-            | HostEndpoint::CloudflareAccess { url: old_url }) = &previous.registration.endpoint
+        | HostEndpoint::CloudflareAccess { url: old_url }) = &previous.registration.endpoint
         else {
             return Err(NamedHostError::HostConflict { name: name.clone() });
         };

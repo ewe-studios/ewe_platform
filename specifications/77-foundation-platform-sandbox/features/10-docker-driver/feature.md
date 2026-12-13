@@ -478,3 +478,14 @@ infrastructure/sandbox_control_image/test/run.sh
 - `agent-sandbox` has the Docker driver when built with the feature, and `doctor` shows
   its report.
 - The control-plane image and compose file work, and the README has the trust note.
+
+## Follow-up 945. Container information
+
+- Keep the synchronous container information from the launch or attach inspection.
+- Use the Docker creation time from the inspected container.
+- Add an asynchronous inspection result for the current state.
+- Report daemon and response errors to the caller.
+- Verify that reading the snapshot makes no daemon request.
+- Verify that a stopped or paused container has its current state in the inspection result.
+
+[Issue 945](https://github.com/ewe-studios/ewe_platform/issues/945)

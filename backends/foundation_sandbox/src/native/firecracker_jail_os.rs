@@ -415,7 +415,9 @@ fn monitor_pid(root: &Path, cgroup: &Path, identity: u32) -> io::Result<(u32, Ow
                     && ids.next().is_none()
             })
         {
-            return Err(invalid("Firecracker monitor does not use the reserved identity"));
+            return Err(invalid(
+                "Firecracker monitor does not use the reserved identity",
+            ));
         }
     }
     Ok((pid, fd))
@@ -568,6 +570,10 @@ fn supervisor_channel() -> io::Result<UnixStream> {
     Ok(unsafe { UnixStream::from_raw_fd(CONTROL_DESCRIPTOR) })
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "the supervisor keeps setup and process cleanup in one ordered scope"
+)]
 pub(crate) fn run_supervisor() -> i32 {
     let mut control = match supervisor_channel() {
         Ok(control) => control,

@@ -146,28 +146,46 @@ pub(super) fn file_error(op: &str, path: &Path, error: impl std::fmt::Display) -
     }
 }
 
-pub(super) async fn write_output(files: &NativeFs, path: &Path, bytes: Vec<u8>) -> SandboxResult<()> {
-    let file = files.replace_path_async(path.to_path_buf(), 0o666).await
+pub(super) async fn write_output(
+    files: &NativeFs,
+    path: &Path,
+    bytes: Vec<u8>,
+) -> SandboxResult<()> {
+    let file = files
+        .replace_path_async(path.to_path_buf(), 0o666)
+        .await
         .map_err(|error| file_error("open build output", path, error))?;
-    file.write_all_at_async(bytes, 0).await
+    file.write_all_at_async(bytes, 0)
+        .await
         .map_err(|error| file_error("write build output", path, error).into())
 }
 
-pub(super) async fn publication_lease(files: &NativeFs, path: &Path) -> SandboxResult<NativeFileLock> {
-    files.try_owned_lock_path_async(path.to_path_buf()).await
+pub(super) async fn publication_lease(
+    files: &NativeFs,
+    path: &Path,
+) -> SandboxResult<NativeFileLock> {
+    files
+        .try_owned_lock_path_async(path.to_path_buf())
+        .await
         .map_err(|error| file_error("lock build output", path, error))?
-        .ok_or_else(|| file_error("lock build output", path, "another writer holds the lock").into())
+        .ok_or_else(|| {
+            file_error("lock build output", path, "another writer holds the lock").into()
+        })
 }
 
 pub(super) async fn hash_output(files: &NativeFs, path: &Path) -> SandboxResult<(String, u64)> {
     use foundation_nativeapis::shared::vfs::OpenMode;
     use sha2::{Digest as _, Sha256};
 
-    let file = files.open_path_async(path.to_path_buf(), OpenMode::Read).await
+    let file = files
+        .open_path_async(path.to_path_buf(), OpenMode::Read)
+        .await
         .map_err(|error| file_error("open build output", path, error))?;
     file.read_with_async(|reader| {
         let mut digest = Sha256::new();
         let size = std::io::copy(reader, &mut digest)?;
         Ok((format!("{:x}", digest.finalize()), size))
-    }).await.map_err(|error| file_error("hash build output", path, error).into())
+    })
+    .await
+    .map_err(|error| file_error("hash build output", path, error).into())
 }

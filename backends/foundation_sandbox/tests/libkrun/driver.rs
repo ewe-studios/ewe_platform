@@ -497,12 +497,9 @@ fn a_slow_probe_completes_within_the_host_startup_budget() {
     }));
 
     let report = crate::pool::block_on(LibkrunDriver::new().probe(ctx));
-    assert!(report
-        .checks
-        .iter()
-        .any(|check| check.name == "libkrun"
-            && check.ok
-            && check.message.contains("at most 1024 vCPUs")));
+    assert!(report.checks.iter().any(|check| check.name == "libkrun"
+        && check.ok
+        && check.message.contains("at most 1024 vCPUs")));
     assert_eq!(report.capabilities.max_vcpus, u8::MAX);
     assert!(report
         .checks
@@ -622,7 +619,9 @@ fn handle_model() {
     let (ctx, _clock, timer) = crate::control::support::recording_ctx(15);
     let config = foundation_sandbox::shared::host::HostConfig::default()
         .with_terminate_grace(Duration::from_millis(20));
-    ctx.store(foundation_sandbox::shared::host::SandboxHost::native(config));
+    ctx.store(foundation_sandbox::shared::host::SandboxHost::native(
+        config,
+    ));
     let fs = seeded_fs();
     fs.insert_dir(run_dir());
     let spawner = FakeProcessSpawner::new();

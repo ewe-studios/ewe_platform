@@ -7,6 +7,7 @@
 
 use std::sync::Arc;
 
+use foundation_ai_agentrpc::core::model::RemoteCatalog;
 use foundation_ai_agentrpc::host::native::{
     is_loopback_bind, NativeHost, NativeHostConfig, NativeSecurity,
 };
@@ -75,10 +76,15 @@ async fn native_insecure_plaintext_refuses_a_non_loopback_bind_before_it_binds()
 #[valtron_test]
 async fn native_missing_operator_key_names_the_command_that_makes_it() {
     let dir = tempfile::tempdir().expect("tempdir");
+    let context = ctx();
+    let http = foundation_netio::HttpClientBuilder::new().build();
+    let catalog = RemoteCatalog::from_config(&[], &|_| None, &http, &context)
+        .expect("an empty remote fixture catalog");
     let config = NativeHostConfig::default()
         .with_state_dir(dir.path())
-        .with_bind("127.0.0.1:0");
-    let error = NativeHost::start(config, ctx())
+        .with_bind("127.0.0.1:0")
+        .with_catalog(Arc::new(catalog));
+    let error = NativeHost::start(config, context)
         .await
         .expect_err("a missing signing key must stop the start");
     let message = error.current_context().to_string();

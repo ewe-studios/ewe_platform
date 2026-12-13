@@ -569,3 +569,33 @@ Each explicit owner reset preserves the saved instance. Both owners can then des
 Both index results are empty. The test process removes its local persistence directory.
 
 [#1004](https://github.com/ewe-studios/ewe_platform/issues/1004)
+
+### Worker index and credential persistence
+
+Apple Silicon reproduces the old index on exact master revision `11ac769c1`.
+The candidate migrates the composite and scoped indexes and preserves their object addresses.
+The second Worker verifies the same index version and destroys the legacy object through the public service.
+A new registration with the same name uses the scoped object address.
+The exact master Worker also verifies that its D1 client registration and credential revocation survive a restart.
+The fixture removes the local storage directory.
+
+[#1005](https://github.com/ewe-studios/ewe_platform/issues/1005) · [#1002](https://github.com/ewe-studios/ewe_platform/issues/1002)
+
+### Native certificate activity and compatibility
+
+The Apple Silicon certificate test uses the current native host from master revision `11ac769c1`.
+The first authenticated call records activity. A call at 59 seconds keeps that value. A call at 60 seconds updates it.
+Revocation rejects the next call on the same connection. Issue 682 closes.
+Seven legacy certificate tests and eleven current enrollment and host tests pass.
+The operator guide directs new client-key enrollment and access refresh to the current native host.
+
+[#682](https://github.com/ewe-studios/ewe_platform/issues/682) · [#802](https://github.com/ewe-studios/ewe_platform/issues/802)
+
+### Remote-only key diagnostic fixture
+
+The remote-only Apple Silicon package passes strict Clippy with `multi`.
+The native configuration and bootstrap suites pass all eleven tests after the diagnostic fixture correction.
+The standalone WebAssembly Worker passes locked offline all-target Clippy.
+The hosted Linux runner passed the original unary and streaming sandbox checks at `9aee08fbe`.
+
+[#2175](https://github.com/ewe-studios/ewe_platform/issues/2175)

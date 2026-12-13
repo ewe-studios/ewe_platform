@@ -20,6 +20,7 @@ use std::sync::{mpsc, Mutex, PoisonError};
 #[cfg(unix)]
 use std::task::Poll;
 
+use crate::shared::limits::{ImageLimits, ImageVerification};
 #[cfg(any(feature = "artifacts", feature = "slave", feature = "testing"))]
 use foundation_connectrpc::shared::transport::Transport;
 #[cfg(any(feature = "artifacts", feature = "slave", feature = "testing"))]
@@ -49,10 +50,10 @@ use crate::shared::BoxFuture;
     all(feature = "libkrun", any(target_os = "linux", target_os = "macos"))
 ))]
 pub(crate) fn terminate_grace(ctx: &Ctx) -> std::time::Duration {
-    ctx.get::<SandboxHost>().map_or_else(
-        crate::shared::host::default_terminate_grace,
-        |host| host.config.terminate_grace,
-    )
+    ctx.get::<SandboxHost>()
+        .map_or_else(crate::shared::host::default_terminate_grace, |host| {
+            host.config.terminate_grace
+        })
 }
 
 /// Build a control plane from the configured native host and driver order.
@@ -972,7 +973,6 @@ impl HostConfig {
             .map(PathBuf::from)
             .or_else(|| find_on_path(fs, &env, "mkfs.ext4"))
             .or_else(|| existing_program(fs, PathBuf::from("/usr/sbin/mkfs.ext4")));
-        use crate::shared::limits::{ImageLimits, ImageVerification};
         let image_verification = match env("EWE_SANDBOX_IMAGE_VERIFICATION").as_deref() {
             None | Some("on-change") => ImageVerification::OnChange,
             Some("manual") => ImageVerification::Manual,

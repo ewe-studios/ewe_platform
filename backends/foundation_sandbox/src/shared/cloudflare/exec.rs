@@ -17,7 +17,7 @@ use foundation_connectrpc::{Code, ConnectError, EndStreamResponse};
 use foundation_errstacks::ErrorTrace;
 use futures::{Stream, StreamExt};
 
-use crate::shared::cloudflare::{ContainerApi, PortRequest, ServiceBinding, port_fetch_error};
+use crate::shared::cloudflare::{port_fetch_error, ContainerApi, PortRequest, ServiceBinding};
 use crate::shared::container::PortResponse;
 use crate::shared::driver::SlaveEndpoint;
 use crate::shared::error::{SandboxError, SandboxResult};

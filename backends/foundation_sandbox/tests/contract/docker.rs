@@ -4,7 +4,6 @@
 //! Transmission Control Protocol (TCP) link needs one, so `network_none` is
 //! false there and `validate` refuses `NetworkMode::None`.
 
-
 use foundation_sandbox::native::docker::driver::{DockerDriver, DockerDriverConfig, DockerLink};
 use foundation_sandbox::shared::error::SandboxError;
 use foundation_sandbox::shared::spec::{NetworkMode, RootFs, SandboxSpec};

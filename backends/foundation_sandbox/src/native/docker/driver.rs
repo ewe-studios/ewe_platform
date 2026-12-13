@@ -1141,6 +1141,8 @@ async fn build_substrate(
         .and_then(|config| config.image.clone())
         .unwrap_or_default();
     let handle = DockerHandle {
+        created_unix_ms: control::inspect_creation_time(inspected)?,
+        status: control::inspect_status(inspected)?,
         removal_timeout,
         ..DockerHandle::new(Arc::clone(api), ctx.clone(), container, run_dir, image)
     };
@@ -1483,6 +1485,8 @@ pub struct DockerHandle {
     container: String,
     run_dir: Option<PathBuf>,
     image: String,
+    created_unix_ms: u64,
+    status: ContainerStatus,
     forced: AtomicBool,
     removal_timeout: Duration,
 }
@@ -1503,6 +1507,8 @@ impl DockerHandle {
             container,
             run_dir,
             image,
+            created_unix_ms: 0,
+            status: ContainerStatus::Running,
             forced: AtomicBool::new(false),
             removal_timeout: SandboxLimits::default().rpc_timeout,
         }
@@ -1615,8 +1621,8 @@ impl SubstrateHandle for DockerHandle {
             id: id.clone(),
             driver: DriverId::Docker,
             image: self.image.clone(),
-            status: ContainerStatus::Running,
-            created_unix_ms: 0,
+            status: self.status,
+            created_unix_ms: self.created_unix_ms,
             resources: ContainerResources::default(),
         };
         let ops = Arc::new(control::DockerContainerOps::new(

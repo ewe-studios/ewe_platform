@@ -2313,16 +2313,16 @@ The test invokes the native publication interface. The named client still requir
 
 [#1881](https://github.com/ewe-studios/ewe_platform/issues/1881) · [Operator guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-worker-to-project.md#check-the-four-source-formats-on-two-projects)
 
-### Current hosted Python client identity
+### Earlier hosted Python client identity
 
 A verified Apple Silicon preview from `07eaaaa82` provisions a disposable Python 3.12.16 control plane.
 The packaged Linux guest and Worker come from the same preview build.
 The client registers it with a legacy bearer. The ordinary named Deploy returns exit 1 and requires Cloudflare Access.
 The test removes the Worker, container application and owned registry image tags. Provider readback confirms their absence.
 
-The Access Worker removes the external bearer after it verifies the owner.
-The workload stage and activation handlers still require the bearer secret.
-The hosted named program and two-owner proofs both remain open.
+That preview strips the external bearer after it verifies the owner. Its handlers still require the bearer secret.
+Master #2172 carries the verified Access principal to private stage and activation handlers.
+The ordinary named program and two-owner proofs remain open. They require two reachable control planes and approved Access identities.
 
 [Remote workload guide](../../backends/foundation_sandbox/docs/guides/how-to-deploy-a-remote-workload.md#register-an-access-control-plane) · [#2167](https://github.com/ewe-studios/ewe_platform/issues/2167)
 
@@ -2330,7 +2330,8 @@ The hosted named program and two-owner proofs both remain open.
 
 A Git checkout with automatic Windows line ending conversion reproduces the old shared-types assertion failure.
 The corrected attributes preserve the original bytes of all 155 Cloudflare source and manifest files in that check.
-All four Cloudflare generator tests pass on Apple Silicon. The hosted Windows rerun remains pending.
+All four Cloudflare generator tests pass on Apple Silicon and native Windows Server 2022.
+Git 2.56.0 on Windows preserves line feeds in all 155 files. GitHub closes #524 after master verification.
 
 [#524](https://github.com/ewe-studios/ewe_platform/issues/524)
 

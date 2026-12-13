@@ -21,10 +21,9 @@ use foundation_deployment_docker::streaming::decoder::LogOutput;
 use serde_json::json;
 
 use crate::native::docker::api::{
-    DockerApi, LABEL_CONTAINER_CONTROL, create_body, is_not_found, map_error,
+    create_body, is_not_found, map_error, DockerApi, LABEL_CONTAINER_CONTROL,
 };
 use crate::native::driver_files::{file_error, files};
-use crate::shared::BoxFuture;
 use crate::shared::command::{Command, ExecEvent, ExitStatus};
 use crate::shared::container::{
     ContainerCapabilities, ContainerControl, ContainerHandle, ContainerId, ContainerInfo,
@@ -35,6 +34,7 @@ use crate::shared::error::{SandboxError, SandboxResult};
 use crate::shared::handles::{ExecEvents, ExecHandle, ExecHandleOps, ExecStdin};
 use crate::shared::ids::{DriverId, ExecId};
 use crate::shared::spec::NetworkMode;
+use crate::shared::BoxFuture;
 
 /// How many log lines the control reads for one error message.
 ///
@@ -78,25 +78,35 @@ impl ContainerControl for DockerContainerControl {
             }
             let body = control_body(&spec);
             let created = api.create_container(&body, None).await.map_err(map_error)?;
-            if let Err(error) = api.start_container(&created.id).await {
-                let _ = api.remove_container(&created.id, true).await;
-                return Err(map_error(error).into());
+            let setup: SandboxResult<ContainerInfo> = async {
+                let id = ContainerId::new(created.id.clone())?;
+                api.start_container(&created.id).await.map_err(map_error)?;
+                let inspected = api
+                    .inspect_container(id.as_str())
+                    .await
+                    .map_err(map_error)?;
+                let mut info = info_from_inspect(&id, &inspected)?;
+                info.resources = spec.resources;
+                Ok(info)
             }
-            let id = ContainerId::new(created.id.clone())?;
-            let info = ContainerInfo {
-                id: id.clone(),
-                driver: DriverId::Docker,
-                image: spec.image.clone(),
-                status: ContainerStatus::Running,
-                created_unix_ms: created_unix_ms(&ctx),
-                resources: spec.resources.clone(),
+            .await;
+            let info = match setup {
+                Ok(info) => info,
+                Err(error) => {
+                    if let Err(cleanup) = api.remove_container(&created.id, true).await {
+                        if !is_not_found(&cleanup) {
+                            tracing::warn!(%cleanup, "could not remove the container after failed setup");
+                        }
+                    }
+                    return Err(error);
+                }
             };
             let ops = Arc::new(DockerContainerOps {
                 api,
                 ctx: ops_ctx,
                 info,
             });
-            Ok(ContainerHandle::new(id, ops))
+            Ok(ContainerHandle::new(ops.info.id.clone(), ops))
         })
     }
 
@@ -116,7 +126,7 @@ impl ContainerControl for DockerContainerControl {
             if !container_runs(&inspected) {
                 return Ok(None);
             }
-            let info = info_from_inspect(&ctx, &id, &inspected);
+            let info = info_from_inspect(&id, &inspected)?;
             let ops = Arc::new(DockerContainerOps { api, ctx, info });
             Ok(Some(ContainerHandle::new(id, ops)))
         })
@@ -157,6 +167,22 @@ impl DockerContainerOps {
 impl ContainerOps for DockerContainerOps {
     fn info(&self) -> ContainerInfo {
         self.info.clone()
+    }
+
+    fn inspect(&self) -> BoxFuture<'_, SandboxResult<ContainerInfo>> {
+        Box::pin(async move {
+            let inspected = self
+                .api
+                .inspect_container(self.info.id.as_str())
+                .await
+                .map_err(map_error)?;
+            let mut info = self.info.clone();
+            if info.created_unix_ms == 0 {
+                info.created_unix_ms = inspect_creation_time(&inspected)?;
+            }
+            info.status = inspect_status(&inspected)?;
+            Ok(info)
+        })
     }
 
     fn capabilities(&self) -> ContainerCapabilities {
@@ -213,7 +239,10 @@ impl ContainerOps for DockerContainerOps {
                 .await
                 .map_err(map_error)?;
             let pid = match api.exec_inspect(&created.id).await {
-                Ok(info) => info.pid.and_then(|pid| u32::try_from(pid).ok()).unwrap_or(0),
+                Ok(info) => info
+                    .pid
+                    .and_then(|pid| u32::try_from(pid).ok())
+                    .unwrap_or(0),
                 Err(error) => {
                     tracing::debug!(%error, "cannot inspect the started Docker command");
                     0
@@ -416,11 +445,9 @@ fn control_body(spec: &ContainerSpec) -> foundation_deployment_docker::client::C
                     .collect(),
             )
         },
-        labels: Some(json!(
-            labels
-                .into_iter()
-                .collect::<std::collections::BTreeMap<String, String>>()
-        )),
+        labels: Some(json!(labels
+            .into_iter()
+            .collect::<std::collections::BTreeMap<String, String>>())),
         ..ContainerConfig::default()
     };
     let host = HostConfig {
@@ -456,13 +483,50 @@ fn container_runs(inspected: &ContainerInspectResponse) -> bool {
         .unwrap_or(false)
 }
 
+fn invalid_inspect(message: impl Into<String>) -> SandboxError {
+    SandboxError::Io {
+        op: "inspect Docker container".to_string(),
+        message: message.into(),
+    }
+}
+
+/// Reads the creation time from the Engine's inspect response.
+pub(super) fn inspect_creation_time(inspected: &ContainerInspectResponse) -> SandboxResult<u64> {
+    inspected
+        .created_unix_ms()
+        .ok_or_else(|| invalid_inspect("the Engine did not report a valid creation time").into())
+}
+
+/// Reads Docker's state. The running flag can also be set for a paused container.
+pub(super) fn inspect_status(
+    inspected: &ContainerInspectResponse,
+) -> SandboxResult<ContainerStatus> {
+    let status = inspected
+        .state
+        .as_ref()
+        .and_then(|state| state.status.as_deref())
+        .ok_or_else(|| invalid_inspect("the Engine did not report a container state"))?;
+    match status {
+        "created" => Ok(ContainerStatus::Starting),
+        "running" => Ok(ContainerStatus::Running),
+        "paused" => Ok(ContainerStatus::Paused),
+        "restarting" => Ok(ContainerStatus::Restarting),
+        "removing" => Ok(ContainerStatus::Removing),
+        "exited" => Ok(ContainerStatus::Stopped),
+        "dead" => Ok(ContainerStatus::Failed),
+        _ => Err(invalid_inspect(format!(
+            "the Engine reported an unknown container state: {status}"
+        ))
+        .into()),
+    }
+}
+
 /// The container info of one inspect answer.
 fn info_from_inspect(
-    ctx: &Ctx,
     id: &ContainerId,
     inspected: &ContainerInspectResponse,
-) -> ContainerInfo {
-    ContainerInfo {
+) -> SandboxResult<ContainerInfo> {
+    Ok(ContainerInfo {
         id: id.clone(),
         driver: DriverId::Docker,
         image: inspected
@@ -470,10 +534,10 @@ fn info_from_inspect(
             .as_ref()
             .and_then(|config| config.image.clone())
             .unwrap_or_default(),
-        status: ContainerStatus::Running,
-        created_unix_ms: created_unix_ms(ctx),
+        status: inspect_status(inspected)?,
+        created_unix_ms: inspect_creation_time(inspected)?,
         resources: ContainerResources::default(),
-    }
+    })
 }
 
 /// The container info of one list entry, or `None` for an entry without an ID.
