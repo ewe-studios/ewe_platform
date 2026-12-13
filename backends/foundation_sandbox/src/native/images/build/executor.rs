@@ -12,6 +12,7 @@
 //! (invariant I4).
 
 use std::collections::HashSet;
+use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::Arc;
@@ -19,7 +20,9 @@ use std::task::{Context as TaskContext, Poll};
 
 use foundation_context::Ctx;
 use foundation_errstacks::ErrorTrace;
-use futures::{SinkExt as _, Stream, StreamExt};
+use futures::channel::oneshot;
+use futures::future::{Either, Shared, select};
+use futures::{FutureExt as _, SinkExt as _, Stream, StreamExt};
 
 use crate::native::artifacts::{manifest, ArtifactStore};
 use crate::native::driver_files::{files, path_exists};
@@ -108,17 +111,38 @@ pub enum BuildEvent {
 
 /// The progress stream of one build.
 ///
-/// It ends after one [`BuildEvent::Done`]. The build runs on the valtron pool
-/// to its end, so dropping the stream stops the reports but leaves the steps
-/// and their snapshots in a consistent state.
+/// It ends after one [`BuildEvent::Done`]. Dropping the stream cancels active
+/// guest work. The builder keeps the snapshots of completed steps.
 pub struct BuildStream {
     events: futures::channel::mpsc::Receiver<BuildEvent>,
-    cancel: Arc<std::sync::atomic::AtomicBool>,
+    cancel: Option<oneshot::Sender<()>>,
 }
 
 impl Drop for BuildStream {
     fn drop(&mut self) {
-        self.cancel.store(true, std::sync::atomic::Ordering::SeqCst);
+        if let Some(cancel) = self.cancel.take() {
+            let _ = cancel.send(());
+        }
+    }
+}
+
+type BuildCancellation = Shared<oneshot::Receiver<()>>;
+
+fn check_build_cancelled(cancel: &BuildCancellation) -> SandboxResult<()> {
+    if cancel.clone().now_or_never().is_some() {
+        return Err(SandboxError::StreamLost.into());
+    }
+    Ok(())
+}
+
+async fn until_build_cancelled<T>(
+    cancel: &BuildCancellation,
+    operation: impl Future<Output = SandboxResult<T>>,
+) -> SandboxResult<T> {
+    futures::pin_mut!(operation);
+    match select(cancel.clone(), operation).await {
+        Either::Left(_) => Err(SandboxError::StreamLost.into()),
+        Either::Right((result, _)) => result,
     }
 }
 
@@ -242,13 +266,12 @@ impl ImageBuilder {
         let (sender, events) = futures::channel::mpsc::channel(capacity);
         let mut on_failure = sender.clone();
         let builder = self.clone();
-        let cancel = Arc::new(std::sync::atomic::AtomicBool::new(false));
-        let task_cancel = Arc::clone(&cancel);
+        let (cancel, cancelled) = oneshot::channel();
         let future = async move {
             let sink = ProgressSink(Some(sender.clone()));
             let mut sender = sender;
             let result = builder
-                .build_inner(file, context, options, output_dir, sink, task_cancel)
+                .build_inner(file, context, options, output_dir, sink, cancelled.shared())
                 .await;
             let _ = sender.send(BuildEvent::Done(Box::new(result))).await;
         };
@@ -262,7 +285,10 @@ impl ImageBuilder {
             .into();
             let _ = on_failure.try_send(BuildEvent::Done(Box::new(Err(error))));
         }
-        BuildStream { events, cancel }
+        BuildStream {
+            events,
+            cancel: Some(cancel),
+        }
     }
 
     /// The build story of section 6.6.
@@ -273,8 +299,9 @@ impl ImageBuilder {
         options: BuildOptions,
         output_dir: Option<PathBuf>,
         progress: ProgressSink,
-        cancel: Arc<std::sync::atomic::AtomicBool>,
+        cancel: BuildCancellation,
     ) -> SandboxResult<ImageRef> {
+        check_build_cancelled(&cancel)?;
         let first = file
             .steps
             .first()
@@ -318,9 +345,6 @@ impl ImageBuilder {
                 .await;
         }
 
-        let driver = self
-            .choose_driver(&file, options.firecracker_launch)
-            .await?;
         let native_files = files(&self.ctx)?;
         let cache = StepCache::new(
             self.ctx.clone(),
@@ -343,19 +367,17 @@ impl ImageBuilder {
             ),
             _ => None,
         };
+        let mut driver = None;
         // Steps 2 and later: metadata or a changing step.
         for (position, step) in file.steps.iter().enumerate().skip(1) {
-            if cancel.load(std::sync::atomic::Ordering::SeqCst) {
-                return Err(SandboxError::StreamLost.into());
-            }
+            check_build_cancelled(&cancel)?;
             self.run_step(
-                &file, position, step, &context, &options, &cache, &driver, &progress, &mut state,
+                &file, position, step, &context, &options, &cache, &mut driver, &progress,
+                &mut state, &cancel,
             )
             .await?;
         }
-        if cancel.load(std::sync::atomic::Ordering::SeqCst) {
-            return Err(SandboxError::StreamLost.into());
-        }
+        check_build_cancelled(&cancel)?;
         self.commit(
             &file,
             &options,
@@ -424,9 +446,10 @@ impl ImageBuilder {
         context: &std::path::Path,
         options: &BuildOptions,
         cache: &StepCache,
-        driver: &DriverId,
+        driver: &mut Option<DriverId>,
         progress: &ProgressSink,
         state: &mut BuildState,
+        cancel: &BuildCancellation,
     ) -> SandboxResult<()> {
         let total = u32::try_from(file.steps.len()).unwrap_or(u32::MAX);
         let index = u32::try_from(position + 1).unwrap_or(u32::MAX);
@@ -495,10 +518,22 @@ impl ImageBuilder {
         match plan {
             None => apply_metadata(&mut state.metadata, &step.kind)?,
             Some(action) => {
+                let selected = match *driver {
+                    Some(selected) => selected,
+                    None => {
+                        let selected = until_build_cancelled(
+                            cancel,
+                            self.choose_driver(file, options.firecracker_launch),
+                        )
+                        .await?;
+                        *driver = Some(selected);
+                        selected
+                    }
+                };
                 let snapshot = self
                     .run_changing_step(
                         cache,
-                        driver,
+                        &selected,
                         &step.kind,
                         &state.metadata,
                         &state.snapshot,
@@ -508,6 +543,7 @@ impl ImageBuilder {
                         index,
                         options,
                         progress,
+                        cancel,
                     )
                     .await
                     .map_err(|error| with_line(error, step.line))?;
@@ -582,7 +618,7 @@ impl ImageBuilder {
         options: &BuildOptions,
         output_dir: Option<&Path>,
         progress: &ProgressSink,
-        cancel: &std::sync::atomic::AtomicBool,
+        cancel: &BuildCancellation,
     ) -> SandboxResult<ImageRef> {
         let arch = GuestArch::host();
         let source = manifest::alpine_minirootfs(arch);
@@ -598,9 +634,7 @@ impl ImageBuilder {
             let artifacts =
                 ArtifactStore::new(self.ctx.clone(), self.host.config.cache_dir.clone());
             let root = artifacts.alpine_rootfs_dir(arch).await?;
-            if cancel.load(std::sync::atomic::Ordering::SeqCst) {
-                return Err(SandboxError::StreamLost.into());
-            }
+            check_build_cancelled(cancel)?;
             progress.committing().await;
             let work = self
                 .store
@@ -637,7 +671,7 @@ impl ImageBuilder {
         options: &BuildOptions,
         output_dir: Option<&Path>,
         progress: &ProgressSink,
-        cancel: &std::sync::atomic::AtomicBool,
+        cancel: &BuildCancellation,
     ) -> SandboxResult<ImageRef> {
         let files = files(&self.ctx)?;
         self.store.initialize().await?;
@@ -664,9 +698,7 @@ impl ImageBuilder {
             apply_metadata(&mut metadata, &step.kind)?;
             key = keys::step_key(&key, line, None);
         }
-        if cancel.load(std::sync::atomic::Ordering::SeqCst) {
-            return Err(SandboxError::StreamLost.into());
-        }
+        check_build_cancelled(cancel)?;
         progress.committing().await;
         let key = image_key(&key, &metadata.canonical_json());
         let work = self
@@ -825,6 +857,7 @@ impl ImageBuilder {
         index: u32,
         options: &BuildOptions,
         progress: &ProgressSink,
+        cancel: &BuildCancellation,
     ) -> SandboxResult<SnapshotName> {
         let previous = self.snapshot_path(snapshot).await?;
         #[cfg(all(target_os = "linux", feature = "firecracker", feature = "cli"))]
@@ -854,7 +887,7 @@ impl ImageBuilder {
             .kernel
             .as_ref()
             .map(|name| KernelSource::Named(name.clone()));
-        let sandbox = match self.control.create(spec).await {
+        let sandbox = match until_build_cancelled(cancel, self.control.create(spec)).await {
             Ok(sandbox) => sandbox,
             Err(error) => {
                 super::super::remove_work_file(files(&self.ctx)?.as_ref(), &work).await;
@@ -862,11 +895,13 @@ impl ImageBuilder {
             }
         };
 
-        let applied = self
-            .apply_action(
+        let applied = until_build_cancelled(
+            cancel,
+            self.apply_action(
                 &sandbox, kind, action, metadata, line, index, options, progress,
-            )
-            .await;
+            ),
+        )
+        .await;
         if let Err(error) = applied {
             let _ = sandbox.kill().await;
             super::super::remove_work_file(files(&self.ctx)?.as_ref(), &work).await;
@@ -887,6 +922,10 @@ impl ImageBuilder {
                 message: "the sandbox was killed; the image may not be clean".to_string(),
             }
             .into());
+        }
+        if let Err(error) = check_build_cancelled(cancel) {
+            super::super::remove_work_file(files(&self.ctx)?.as_ref(), &work).await;
+            return Err(error);
         }
         cache.store_snapshot(key, &work).await?;
         Ok(SnapshotName::Step(key.to_string()))

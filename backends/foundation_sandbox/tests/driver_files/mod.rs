@@ -53,7 +53,7 @@ impl DriverFiles {
         self.path(path).is_dir()
     }
 
-    #[cfg(any(feature = "libkrun", all(target_os = "linux", feature = "firecracker")))]
+    #[cfg(all(target_os = "linux", feature = "firecracker"))]
     pub(crate) fn has_file(&self, path: &Path) -> bool {
         self.path(path).is_file()
     }

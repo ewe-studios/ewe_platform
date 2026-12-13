@@ -222,9 +222,10 @@ impl KrunLibrary {
                 message: "expected an absolute library path".into(),
             });
         }
-        let mut krun = Self::load(Some(selected), with_disks)?;
-        krun._firmware = Some(firmware);
-        Ok(krun)
+        Ok(Self {
+            _firmware: Some(firmware),
+            ..Self::load(Some(selected), with_disks)?
+        })
     }
 }
 
@@ -385,14 +386,14 @@ impl KrunLibrary {
     /// # Errors
     /// [`LoadError::MissingSymbol`] when the library has no
     /// `krun_get_max_vcpus`.
-    pub fn max_vcpus(&self) -> Result<u8, LoadError> {
+    pub fn max_vcpus(&self) -> Result<u32, LoadError> {
         let get = self
             .symbols
             .max_vcpus
             .ok_or_else(|| LoadError::MissingSymbol("krun_get_max_vcpus".into()))?;
         // SAFETY: the symbol has the signature in `include/libkrun.h` line
         // 1140. It takes no argument and reads no state of the caller.
-        Ok(u8::try_from(unsafe { get() }).unwrap_or(0))
+        Ok(u32::try_from(unsafe { get() }).unwrap_or(0))
     }
 
     /// The one line of `agent_sandbox krun --probe`.

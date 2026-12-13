@@ -1,9 +1,8 @@
 //! The file calls: the uploads and the reads.
 //!
 //! A path is absolute, or it joins the work directory of the sandbox and cannot
-//! leave it (issue #1154). Every open goes through `openat2` with
-//! `RESOLVE_IN_ROOT` on a directory descriptor of the root, so a symbolic link,
-//! also an absolute one, resolves inside the root.
+//! leave it (issue #1154). The confined resolver starts at the root directory
+//! descriptor. Absolute links also resolve under that descriptor.
 
 use std::collections::HashMap;
 use std::ffi::CString;
@@ -420,6 +419,13 @@ fn upload_not_found(id: &UploadId) -> ErrorTrace<SandboxError> {
 
 /// The error of one file call.
 fn file_error(operation: &str, error: &io::Error) -> ErrorTrace<SandboxError> {
+    if error.raw_os_error() == Some(libc::EOPNOTSUPP) {
+        return slave_error(
+            SlaveErrorCode::Io,
+            error.raw_os_error(),
+            "the runtime cannot guarantee guest path confinement",
+        );
+    }
     slave_error(
         SlaveErrorCode::Io,
         error.raw_os_error(),
@@ -432,7 +438,7 @@ fn read_error(path: &str, error: &io::Error) -> ErrorTrace<SandboxError> {
     let code = match error.raw_os_error() {
         Some(libc::ENOENT) => SlaveErrorCode::NotFound,
         Some(libc::EACCES) => SlaveErrorCode::PermissionDenied,
-        _ => SlaveErrorCode::Io,
+        _ => return file_error(&format!("open {path}"), error),
     };
     slave_error(code, error.raw_os_error(), format!("open {path}: {error}"))
 }

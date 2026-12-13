@@ -1848,6 +1848,10 @@ A forced assertion mismatch reproduces the reporting deadlock on Linux before th
 The old fixture takes the same lock while it formats the failed assertion.
 The corrected fixture exits with the assertion error.
 The unmodified Linux baseline passes repeated runs. The original macOS scheduling trigger remains unproven.
+
+An Apple Silicon retest passed ten default-thread process runs and one serial run.
+All 108 native server-sent event tests passed together with the default thread count.
+Each focused run checks two tests and has an external timeout.
 [macOS reconnect fixture](https://github.com/ewe-studios/ewe_platform/issues/1684) · [Closure checklist](../../.workbenches/sandbox-agent-closure/closure-checklist.md)
 
 ## Google Cloud key teardown with empty request framing
@@ -2522,3 +2526,77 @@ unwrap the optional Env timer. The host builders install through one helper.
 - `foundation_netio`: the chunked trailer parser keeps later trailer fields
   after a stray blank line. It does not consume the next response. A regression
   test covers the case. The full `foundation_netio_tests` target passes.
+
+
+## December 12 Cloud KMS method names
+
+Feature 03 now names the Cloud KMS methods that the gRPC adapter calls.
+The implemented method names match the vendored protocol.
+[Issue #1119](https://github.com/ewe-studios/ewe_platform/issues/1119).
+
+
+## Temporary restoration of the deliberately removed demo
+
+The owner confirms the prior removal was deliberate and authorizes a temporary restore for testing.
+The WebAssembly build passes after the demo uses the context's fallible timer accessor.
+The temporary app binds the surviving image digest to the new Durable Object namespace.
+Deployment `0db1b355-342e-49da-8455-0065240303b5` serves Worker version `58cfac7b-98e8-442f-8f4e-2d6fb35a6814`.
+The homepage and probe answer 200. The sandbox command, file round-trip, and Workers AI turn pass.
+The sandbox stops and leaves an empty list.
+The Worker and temporary app are removed. Provider readback confirms both are absent.
+The old container application stays separate. The public probe then returns the expected status 404.
+[Demo build issue](https://github.com/ewe-studios/ewe_platform/issues/2125)
+
+
+## Bound Cloudflare demo control replies
+
+The demo reads only the configured diagnostic prefix from an error response.
+Local Workerd reproduces the old wait and verifies that the fixed request completes.
+A small successful JSON response still decodes. A successful response over the limit gives an error.
+[Control response issue](https://github.com/ewe-studios/ewe_platform/issues/1647)
+
+
+## Use the selected demo name for Wrangler deployment
+
+The deploy task uses the selected name for the Worker, container, and public agent address.
+The default, named, and failed-deploy checks pass with a Wrangler stub.
+The deploy and the secret setup use the same configuration. The temporary file is removed afterward.
+[Demo name issue](https://github.com/ewe-studios/ewe_platform/issues/1266)
+
+### Manual key service command review
+
+The live GitHub workflow enables both Key Management Service (KMS) provider features.
+The manual command has a different resource lifecycle and test count.
+Issue #2133 records the difference. Choose one provisioning owner before changing teardown in #1114 or #1483.
+This check used source review and made no live provider calls.
+
+[#2133](https://github.com/ewe-studios/ewe_platform/issues/2133)
+
+### Two local key service instances
+
+The Google Cloud Key Management Service (KMS) test provider gives unused localgcp listeners ephemeral ports.
+On Apple Silicon, the localgcp 0.6.0 provider test created keys in two running emulators.
+It stopped the first instance and confirmed the second still answered. Then it stopped the second instance.
+No live provider was used.
+
+[#1487](https://github.com/ewe-studios/ewe_platform/issues/1487)
+
+### Upstream emulator limitation
+
+The localgcp 0.6.0 release and upstream main still have the behavior reported in #1117.
+The existing wrong-key regression remains in the Google Cloud Key Management Service (KMS) backend tests.
+The test verifies the application's envelope integrity check. Cloud service refusal is a separate requirement.
+No matching upstream issue was found. This repository's issue remains open.
+
+[#1117](https://github.com/ewe-studios/ewe_platform/issues/1117) · [Upstream release](https://github.com/slokam-ai/localgcp/releases/tag/v0.6.0)
+
+The existing Google Cloud Key Management Service backend regression passes on Apple Silicon with localgcp 0.6.0.
+The output identifies the application's authenticated encryption check as the rejection point.
+The emulator stops at test completion.
+
+[#1117](https://github.com/ewe-studios/ewe_platform/issues/1117)
+
+A direct remote procedure call on Apple Silicon confirms the localgcp 0.6.0 limitation.
+The right key returns the original message when the caller changes the authenticated data.
+The wrong key returns different bytes with a successful status.
+The existing envelope test still rejects the wrong-key result. The test stops the emulator.

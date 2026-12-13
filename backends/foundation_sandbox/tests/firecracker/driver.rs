@@ -124,6 +124,7 @@ fn host_config() -> foundation_sandbox::shared::host::HostConfig {
         libkrun_path: None,
         libkrun_probe_timeout: foundation_sandbox::shared::host::HostConfig::default()
             .libkrun_probe_timeout,
+        terminate_grace: foundation_sandbox::shared::host::HostConfig::default().terminate_grace,
         mkfs_ext4_path: None,
         driver_order: vec![DriverId::Firecracker],
         artifact_limits: ArtifactLimits::default(),
@@ -905,7 +906,10 @@ fn sweep_removes_old_without_pid() {
 fn handle_model() {
     let _guard = serial();
     // A short grace answers at once, so terminate sends SIGTERM.
-    let (ctx, _clock, _timer) = sim_ctx(25, Duration::from_millis(100));
+    let (ctx, _clock, timer) = sim_ctx(25, Duration::from_millis(100));
+    let config = foundation_sandbox::shared::host::HostConfig::default()
+        .with_terminate_grace(Duration::from_millis(20));
+    ctx.store(foundation_sandbox::shared::host::SandboxHost::native(config));
     let fs = seeded_fs();
     fs.insert_dir(run_dir());
     let spawner = FakeProcessSpawner::new();
@@ -937,6 +941,10 @@ fn handle_model() {
     assert_eq!(exit.signal, Some(libc::SIGTERM));
     let signals = control.signals();
     assert_eq!(signals, vec![libc::SIGTERM]);
+    assert_eq!(
+        timer.take_waits(),
+        [Duration::from_millis(10), Duration::from_millis(20)]
+    );
 
     // A kill after the exit sends no signal and returns the stored exit.
     let exit = crate::pool::block_on(handle.kill()).expect("kill after exit");

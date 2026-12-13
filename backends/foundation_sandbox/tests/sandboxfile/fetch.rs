@@ -137,6 +137,7 @@ fn build_fetch_hash() {
         Some(2),
         "the error names the step line"
     );
+    assert!(format!("{error:#}").contains("Attachment: line 2"));
     assert!(
         !harness.cache.join("fetch").join(&wrong).exists(),
         "the file with the wrong hash is not cached"

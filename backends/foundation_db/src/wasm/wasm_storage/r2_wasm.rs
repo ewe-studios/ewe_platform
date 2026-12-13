@@ -10,7 +10,6 @@ use crate::core::storage_provider::{
 };
 use crate::wasm::bindgen::{R2Bucket, R2MultipartUpload, R2Object};
 use foundation_compact::SendWrapper;
-use futures_core::Stream;
 use js_sys::{Array, ArrayBuffer, Uint8Array};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
@@ -294,7 +293,7 @@ impl BlobStore for R2WasmStorage {
                 .unchecked_into();
             parts_count.store(0, Ordering::Release);
 
-            let mut parts = Array::new();
+            let parts = Array::new();
             let mut buffer: Vec<u8> = Vec::with_capacity(part_size);
             let mut number: u16 = 1;
             loop {

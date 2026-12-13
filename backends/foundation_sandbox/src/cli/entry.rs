@@ -20,7 +20,7 @@ struct Runtime {
 }
 
 #[derive(Parser)]
-#[command(name = "agent_sandbox", about = "Create sandboxes and run commands")]
+#[command(name = "agent_sandbox", about = "Create sandboxes and run commands", version)]
 struct Cli {
     /// Select this personal Worker's owner when multiple registrations share a name.
     #[cfg(feature = "deploy-cloudflare-cli")]

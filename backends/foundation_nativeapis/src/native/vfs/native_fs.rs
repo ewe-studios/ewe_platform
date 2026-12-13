@@ -34,6 +34,37 @@ use crate::shared::vfs::types::{
 #[cfg(unix)]
 use std::os::unix::fs::{FileExt, MetadataExt, PermissionsExt};
 
+/// Identity and change information for a regular file on a Unix filesystem.
+#[cfg(unix)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NativeFileStamp {
+    /// The filesystem device number.
+    pub device: u64,
+    /// The file identification number on this device.
+    pub inode: u64,
+    /// The logical size in bytes.
+    pub size: u64,
+    /// The modification time in seconds and nanoseconds.
+    pub modified: (i64, i64),
+    /// The metadata change time in seconds and nanoseconds.
+    pub changed: (i64, i64),
+}
+
+#[cfg(unix)]
+impl NativeFileStamp {
+    /// Converts metadata from a regular file. Other file types have no stamp.
+    #[must_use]
+    pub fn from_metadata(metadata: &std::fs::Metadata) -> Option<Self> {
+        metadata.is_file().then(|| Self {
+            device: metadata.dev(),
+            inode: metadata.ino(),
+            size: metadata.len(),
+            modified: (metadata.mtime(), metadata.mtime_nsec()),
+            changed: (metadata.ctime(), metadata.ctime_nsec()),
+        })
+    }
+}
+
 /// Configuration for [`NativeFs`]'s offload pool (rule 8: limits are config,
 /// not constants).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -587,15 +618,19 @@ impl NativeFs {
         self.pool
             .offload(move || {
                 let directory = root.resolve_native(&path, false)?;
-                let mut builder = std::fs::DirBuilder::new();
                 #[cfg(unix)]
                 {
                     use std::os::unix::fs::DirBuilderExt as _;
-                    builder.mode(mode);
+                    std::fs::DirBuilder::new()
+                        .mode(mode)
+                        .create(&directory)
+                        .map_err(io_err)?;
                 }
                 #[cfg(not(unix))]
-                let _ = mode;
-                builder.create(&directory).map_err(io_err)?;
+                {
+                    let _ = mode;
+                    std::fs::create_dir(&directory).map_err(io_err)?;
+                }
                 Ok(NativeStagingDirectory(Arc::new(StagingPath {
                     path: directory,
                     remove_on_drop: AtomicBool::new(true),
@@ -707,6 +742,39 @@ impl NativeFs {
         let files = self.clone();
         self.pool
             .offload(move || files.open_path(&path, mode))
+            .await
+    }
+
+    /// Opens a regular file for reading without following its final link.
+    /// # Errors
+    /// Returns an error for links, special files, and filesystem failures.
+    #[cfg(unix)]
+    pub async fn open_regular_read_async(&self, path: PathBuf) -> VfsResult<NativeFile> {
+        use std::os::unix::fs::OpenOptionsExt as _;
+
+        let root = self.root.clone();
+        let pool = self.pool.clone();
+        self.pool
+            .offload(move || {
+                let native = root.resolve_native(&path, false)?;
+                let file = std::fs::OpenOptions::new()
+                    .read(true)
+                    .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+                    .open(&native)
+                    .map_err(io_err)?;
+                if !file.metadata().map_err(io_err)?.is_file() {
+                    return Err(ErrorTrace::new(VfsError::NotAFile {
+                        path: path.to_string_lossy().into_owned(),
+                    }));
+                }
+                Ok(NativeFile {
+                    file,
+                    path: native,
+                    mode: OpenMode::Read,
+                    pool,
+                    stage: root.stage.clone(),
+                })
+            })
             .await
     }
 
@@ -1404,6 +1472,31 @@ impl NativeFile {
         let mut reader = self.into_reader();
         pool.offload(move || parse(&mut reader).map_err(io_err))
             .await
+    }
+
+    /// Runs a streaming reader and inspects the same descriptor before and after.
+    /// # Errors
+    /// Returns an error if descriptor inspection, reading, or the offload fails.
+    pub async fn read_with_metadata_async<T, F>(
+        self,
+        read: F,
+    ) -> VfsResult<(std::fs::Metadata, T, std::fs::Metadata)>
+    where
+        T: Send + 'static,
+        F: FnOnce(&mut dyn std::io::Read) -> std::io::Result<T> + Send + 'static,
+    {
+        let pool = self.pool.clone();
+        let mut reader = NativeFileReader {
+            file: self.file,
+            _stage: self.stage,
+        };
+        pool.offload(move || {
+            let before = reader.file.metadata().map_err(io_err)?;
+            let value = read(&mut reader).map_err(io_err)?;
+            let after = reader.file.metadata().map_err(io_err)?;
+            Ok((before, value, after))
+        })
+        .await
     }
 
     /// Obtains an exclusive lock on this open file without blocking the caller.

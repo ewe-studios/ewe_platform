@@ -30,7 +30,7 @@ pub enum ReleaseSource {
     Published(String),
     /// The local catalog file. Keep its checksum and archives beside it.
     Staged(PathBuf),
-    /// Catalog bytes built into this operator. The archives use the same tag.
+    /// Catalog bytes from the operator build or a verified local installation.
     EmbeddedCatalog {
         /// Release tag shared with the published archives.
         tag: String,
@@ -221,6 +221,15 @@ impl ArtifactStore {
         &self,
         expected_tag: Option<&str>,
     ) -> SandboxResult<Catalog> {
+        let (catalog, _) = self.installed_release_catalog_data(expected_tag).await?;
+        Ok(catalog)
+    }
+
+    /// Read the installed catalog and the exact verified bytes.
+    pub(crate) async fn installed_release_catalog_data(
+        &self,
+        expected_tag: Option<&str>,
+    ) -> SandboxResult<(Catalog, Vec<u8>)> {
         let files = self.native_files()?;
         let _guard = publication_lease(&files, &self.root.join("release.publish.guard")).await?;
         let directory = self.root.join(VERIFIED_CATALOG);
@@ -229,10 +238,8 @@ impl ArtifactStore {
             .read_release_metadata(&files, &directory.join(CATALOG_SUMS))
             .await?;
         let digest = checksum(&sums, CATALOG_FILE)?;
-        let (catalog, _) = self
-            .verified_catalog(&files, &path, &digest, expected_tag)
-            .await?;
-        Ok(catalog)
+        self.verified_catalog(&files, &path, &digest, expected_tag)
+            .await
     }
 
     /// Read the release catalog for preset resolution.

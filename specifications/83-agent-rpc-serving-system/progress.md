@@ -525,3 +525,37 @@ The Worker database contains zero instance rows after the test.
 The two personal Worker check verifies distinct Access applications and identity denials.
 It needs two approved sign-ins and independently provisioned model routes for the hosted run.
 [Personal Worker proof](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md#verify-two-personal-agent-workers)
+
+
+## December 12 Worker storage modes
+
+Feature 05 now records where each Worker mode keeps instances and revocations.
+The thin orchestrator keeps those records in one isolate.
+The full host uses the D1 database and Durable Objects for records that must survive a restart.
+The existing constructors and the demo guide describe this behavior.
+[Issue #1002](https://github.com/ewe-studios/ewe_platform/issues/1002).
+
+
+## December 12 operator help
+
+The native operator prints usage and returns status zero for `--help` and `-h`.
+Apple Silicon ran the command test and verified status two for an unknown command.
+[Issue #1643](https://github.com/ewe-studios/ewe_platform/issues/1643).
+
+
+## December 12 strict operator lint
+
+The Apple Silicon checks pass for the default, minimal, and GGUF profiles.
+The personal Worker fixture keeps its pair future on the heap.
+The GGUF check uses the pinned llama.cpp sources and the package-only Clippy gate.
+[Strict package check](https://github.com/ewe-studios/ewe_platform/issues/1906)
+
+### Personal Worker prerequisites
+
+The configured Wrangler session can deploy Worker scripts to the approved account.
+The Access organization request returns HTTP 403 with provider error 10000.
+The identity provider list is empty.
+This check has no two approved owner sign-ins or separate model route credentials.
+The two-owner test remains open. The check creates no personal Worker or Access policy.
+
+[Personal Worker guide](../../backends/foundation_sandbox/docs/guides/how-to-provision-a-personal-cloudflare-worker.md)

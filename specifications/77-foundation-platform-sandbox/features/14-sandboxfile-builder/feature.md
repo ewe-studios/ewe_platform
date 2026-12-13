@@ -320,7 +320,7 @@ one that the running build named.
 
 - The builder downloads with feature 03's `fetch` (streamed to a temporary file, hashed,
   size limit `ArtifactLimits.max_download_bytes`, status first). The hash must equal the
-  step's; if not, `ArtifactHashMismatch`, and the reason has the line.
+  step's. A mismatch returns `ArtifactHashMismatch` with the step line attachment.
 - A redirect is followed at most 5 times, never from `https` to `http`.
 - The verified file is cached under `<cache_dir>/fetch/<sha256>`; a second build reads it
   from there.
@@ -366,14 +366,17 @@ impl ImageBuilder {
 }
 ```
 
-Before any work: `control.probe()`. The build needs a usable driver with `Writable` in
-`root_modes`; if a step has `--network host`, with `network_host` too. The builder picks
-the first driver in the control plane's order that has what the file needs and sets
-`spec.driver` to it for every build sandbox. None: `NoDriver`, or `UnsupportedNetwork`
-with the line of the first network step. (In this spec, a guest network on a microVM
-exists only on libkrun; so a file with a network step builds on libkrun with block
-support. The README states this limit, and requirements section 7.3 lists guest networks
-for Firecracker as later work.)
+Before the first uncached step that changes the disk, the builder calls `control.probe()`.
+It selects a usable driver with `Writable` in `root_modes`.
+A file with `--network host` also needs `network_host`.
+The first driver that meets these requirements serves each build guest.
+A metadata-only build from a local image uses the stored disk and skips driver probing.
+A base image import can use its own guest before build steps start.
+
+The selection failure is `NoDriver` or `UnsupportedNetwork`.
+`UnsupportedNetwork` and `ArtifactHashMismatch` keep their shared error types.
+Their `BuildStepLine` attachment supplies the line number in the full build error message.
+Tests check the attachment and the full error text.
 
 For each step, in order (a `#[task]` state machine; one state for each row):
 
@@ -397,13 +400,15 @@ Fault table:
 
 | Step that fails | What the builder does | What the caller sees | What is left behind |
 |---|---|---|---|
-| Parse, probe, driver choice | Nothing started. | `InvalidSpec`, `NoDriver`, `UnsupportedNetwork` | nothing new |
+| Parse | Stops before the build starts. | `InvalidSpec` | nothing new |
+| Driver choice | Stops before the guest starts. | `NoDriver` or `UnsupportedNetwork` | completed prior work |
 | The base | Nothing more. | the importer's error | nothing new |
 | `ADD` path check or limits | No sandbox for that step. | `InvalidSpec` or `ArtifactTooLarge`, with the line | the snapshots of earlier steps |
 | `FETCH` download or hash | No sandbox for that step. | the fetch error, with the line | the same |
 | The build sandbox does not start | Removes the work file. | the start error | the same |
 | The step fails in the guest | `kill()` the sandbox; removes the work file. | `BuildStepFailed`, or the unpack error | the same |
-| The build is dropped or the process dies | The sandbox dies with the control plane; the work file stays in `images/work/` until `ImageStore` removes old work files. | (gone) | the snapshots of the steps that finished |
+| The caller drops the progress stream | Cancels guest work. Kills a live guest and removes its work file. | stream closed | earlier snapshots |
+| The build process dies | The sandbox dies with the control plane. The store removes an expired work file when it starts. | process gone | earlier snapshots and work until cleanup |
 
 ### 6.7 Command line
 

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Boot the exported guest image twice and check both agent services.
+# Guide: backends/foundation_sandbox/docs/guides/how-to-run-guests-with-a-selected-kernel.md
 set -euo pipefail
 
 if [[ $# != 2 ]]; then
@@ -145,12 +146,34 @@ trap 'exit 143' TERM
 printf 'Verified exported guest disk: %s\n' "$image_digest"
 "$cli" serve --listen "$address" --driver-order "$driver" >"$work/control.log" 2>&1 &
 server_pid=$!
-for _ in {1..100}; do
-    [[ -S $work/control.sock ]] && break
-    kill -0 "$server_pid"
-    sleep 0.1
-done
-test -S "$work/control.sock"
+python3 - "$cli" "$address" "$server_pid" "$work/control-ready.log" <<'PYTHON'
+import os
+import subprocess
+import sys
+import time
+
+command, address, server_pid, log_path = sys.argv[1:]
+deadline = time.monotonic() + 10
+with open(log_path, "w") as log:
+    while (remaining := deadline - time.monotonic()) > 0:
+        try:
+            os.kill(int(server_pid), 0)
+        except ProcessLookupError:
+            raise SystemExit("The sandbox control process exited before List succeeded.")
+        try:
+            reply = subprocess.run(
+                [command, "list", "--connect", address],
+                stdout=log,
+                stderr=subprocess.STDOUT,
+                timeout=remaining,
+            )
+        except subprocess.TimeoutExpired:
+            break
+        if reply.returncode == 0:
+            sys.exit(0)
+        time.sleep(min(0.1, max(0, deadline - time.monotonic())))
+raise SystemExit("The sandbox control process did not answer List within ten seconds.")
+PYTHON
 
 create() {
     sandbox create --connect "$address" --driver "$driver" \

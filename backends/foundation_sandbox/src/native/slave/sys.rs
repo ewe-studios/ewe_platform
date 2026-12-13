@@ -2,7 +2,8 @@
 //! [`std::io::Result`] and every `unsafe` block is here or in the `fork` child
 //! block of [`crate::native::slave::exec`].
 
-use std::ffi::CString;
+use std::collections::VecDeque;
+use std::ffi::{CStr, CString};
 use std::io;
 use std::mem::size_of;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
@@ -332,7 +333,7 @@ pub fn open_null() -> io::Result<OwnedFd> {
 ///
 /// # Errors
 /// The operating system error of `open`.
-pub fn open_path(path: &CString, flags: i32, mode: u32) -> io::Result<OwnedFd> {
+pub fn open_path(path: &CStr, flags: i32, mode: u32) -> io::Result<OwnedFd> {
     loop {
         // SAFETY: `path` is a valid zero-terminated string and `mode` is unused
         // unless `O_CREAT` is set.
@@ -360,7 +361,7 @@ pub fn open_path(path: &CString, flags: i32, mode: u32) -> io::Result<OwnedFd> {
 pub fn open_in_root(root: RawFd, path: &CString, flags: i32, mode: u32) -> io::Result<OwnedFd> {
     match open_in_root_openat2(root, path, flags, mode) {
         Err(error) if error.raw_os_error() == Some(libc::ENOSYS) => {
-            open_in_root_manual(root, path, flags)
+            open_in_root_manual(root, path, flags, mode)
         }
         result => result,
     }
@@ -372,7 +373,7 @@ fn open_in_root_openat2(root: RawFd, path: &CString, flags: i32, mode: u32) -> i
         flags: u64::try_from(i64::from(flags | libc::O_CLOEXEC))
             .map_err(|_| error_of(libc::EINVAL))?,
         mode: u64::from(mode),
-        resolve: libc::RESOLVE_IN_ROOT,
+        resolve: libc::RESOLVE_IN_ROOT | libc::RESOLVE_NO_MAGICLINKS,
     };
     // SAFETY: the three arguments have the types of `openat2`, and `how` is the
     // kernel layout of `struct open_how`.
@@ -392,21 +393,133 @@ fn open_in_root_openat2(root: RawFd, path: &CString, flags: i32, mode: u32) -> i
     Ok(unsafe { OwnedFd::from_raw_fd(fd as RawFd) })
 }
 
-/// [`open_in_root`] without `openat2`.
-///
-/// The path is absolute. Strip the leading slash and open it below `root` with
-/// a plain `openat`. That follows symbolic links against the process root,
-/// which is correct when the slave runs inside the container whose root is
-/// `root`: the guest root and the process root are the same. The `openat2`
-/// path still handles a host-side guest root, where an absolute link target
-/// must stay inside the guest (issue #1445).
-fn open_in_root_manual(root: RawFd, path: &CString, flags: i32) -> io::Result<OwnedFd> {
-    let relative = path
-        .as_bytes()
-        .strip_prefix(b"/")
-        .unwrap_or(path.as_bytes());
-    let name = CString::new(relative).map_err(|_| error_of(libc::EINVAL))?;
-    openat(root, &name, flags, 0)
+/// Follow one component at a time from the guest root without kernel link traversal.
+fn open_in_root_manual(root: RawFd, path: &CStr, flags: i32, mode: u32) -> io::Result<OwnedFd> {
+    // This fallback only opens existing objects through held descriptors.
+    if mode != 0 || flags & !(libc::O_PATH | libc::O_DIRECTORY) != 0 {
+        return Err(error_of(libc::EOPNOTSUPP));
+    }
+    if path.to_bytes().is_empty() || path.to_bytes().len() >= libc::PATH_MAX as usize {
+        return Err(error_of(if path.to_bytes().is_empty() {
+            libc::ENOENT
+        } else {
+            libc::ENAMETOOLONG
+        }));
+    }
+    let dot = c".";
+    let mut directories = vec![openat(root, dot, libc::O_PATH | libc::O_DIRECTORY, 0)?];
+    let mut components: VecDeque<_> = path
+        .to_bytes()
+        .split(|byte| *byte == b'/')
+        .map(<[u8]>::to_vec)
+        .collect();
+    let mut links = 0;
+    let resolved = loop {
+        let current = directories.last().expect("the guest root remains open");
+        let Some(component) = components.pop_front() else {
+            break openat(
+                current.as_raw_fd(),
+                dot,
+                libc::O_PATH | libc::O_DIRECTORY,
+                0,
+            )?;
+        };
+        match component.as_slice() {
+            b"" | b"." => continue,
+            b".." => {
+                if directories.len() > 1 {
+                    directories.pop();
+                }
+                continue;
+            }
+            _ => {}
+        }
+        let name = CString::new(component).map_err(|_| error_of(libc::EINVAL))?;
+        let entry = openat(
+            current.as_raw_fd(),
+            &name,
+            libc::O_PATH | libc::O_NOFOLLOW,
+            0,
+        )?;
+        let entry_type = fstat(entry.as_raw_fd())?.st_mode & libc::S_IFMT;
+        if entry_type == libc::S_IFLNK {
+            // Match the Linux limit on the number of symbolic links in a path.
+            links += 1;
+            if links > 40
+                || file_system_type(entry.as_raw_fd())? == i128::from(libc::PROC_SUPER_MAGIC)
+            {
+                return Err(error_of(libc::ELOOP));
+            }
+            let target = read_link(entry.as_raw_fd())?;
+            if target.starts_with(b"/") {
+                directories.truncate(1);
+            }
+            for part in target.split(|byte| *byte == b'/').rev() {
+                components.push_front(part.to_vec());
+            }
+        } else if entry_type == libc::S_IFDIR {
+            directories.push(entry);
+        } else if components.is_empty() && flags & libc::O_DIRECTORY == 0 {
+            break entry;
+        } else {
+            return Err(error_of(libc::ENOTDIR));
+        }
+    };
+    // Reject a directory that moved outside the held parent during the walk.
+    for edge in directories.windows(2).rev() {
+        let expected = fstat(edge[0].as_raw_fd())?;
+        let parent = openat(
+            edge[1].as_raw_fd(),
+            c"..",
+            libc::O_PATH | libc::O_DIRECTORY,
+            0,
+        )?;
+        let actual = fstat(parent.as_raw_fd())?;
+        if (actual.st_dev, actual.st_ino) != (expected.st_dev, expected.st_ino) {
+            return Err(error_of(libc::EAGAIN));
+        }
+    }
+    if flags & libc::O_PATH != 0 {
+        return Ok(resolved);
+    }
+
+    // Reopen the held object for reading without following its original name again.
+    let proc_fds = open_path(c"/proc/self/fd", libc::O_PATH | libc::O_DIRECTORY, 0)
+        .map_err(|_| error_of(libc::EOPNOTSUPP))?;
+    if file_system_type(proc_fds.as_raw_fd())? != i128::from(libc::PROC_SUPER_MAGIC) {
+        return Err(error_of(libc::EOPNOTSUPP));
+    }
+    let descriptor =
+        CString::new(resolved.as_raw_fd().to_string()).expect("a descriptor is numeric");
+    openat(proc_fds.as_raw_fd(), &descriptor, flags, 0)
+}
+
+/// Read the target of the held symbolic link.
+fn read_link(fd: RawFd) -> io::Result<Vec<u8>> {
+    let mut target = vec![0; libc::PATH_MAX as usize];
+    // SAFETY: fd identifies the open link and the buffer is writable.
+    let length =
+        unsafe { libc::readlinkat(fd, c"".as_ptr(), target.as_mut_ptr().cast(), target.len()) };
+    if length < 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let length = usize::try_from(length).map_err(|_| error_of(libc::EINVAL))?;
+    if length == target.len() {
+        return Err(error_of(libc::ENAMETOOLONG));
+    }
+    target.truncate(length);
+    Ok(target)
+}
+
+/// Return the Linux filesystem type of an open descriptor.
+fn file_system_type(fd: RawFd) -> io::Result<i128> {
+    let mut stat = std::mem::MaybeUninit::<libc::statfs>::uninit();
+    // SAFETY: the descriptor is open and the stat buffer is writable.
+    if unsafe { libc::fstatfs(fd, stat.as_mut_ptr()) } == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: fstatfs initializes the buffer on success.
+    Ok(i128::from(unsafe { stat.assume_init() }.f_type))
 }
 
 /// Opens the directory `name` below `dir`.
@@ -433,7 +546,7 @@ pub fn openat_dir(dir: RawFd, name: &CString) -> io::Result<OwnedFd> {
 ///
 /// # Errors
 /// The operating system error of `openat`.
-pub fn openat(dir: RawFd, name: &CString, flags: i32, mode: u32) -> io::Result<OwnedFd> {
+pub fn openat(dir: RawFd, name: &CStr, flags: i32, mode: u32) -> io::Result<OwnedFd> {
     loop {
         // SAFETY: `name` is a valid zero-terminated string and `dir` is open.
         let fd = unsafe { libc::openat(dir, name.as_ptr(), flags | libc::O_CLOEXEC, mode) };

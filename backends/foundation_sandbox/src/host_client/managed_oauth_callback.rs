@@ -28,16 +28,23 @@ pub struct BrowserLogin {
 
 impl Default for BrowserLogin {
     fn default() -> Self {
-        let protocol = crate::shared::limits::SandboxLimits::default();
-        Self {
-            request_limit: protocol.max_error_message,
-            request_timeout: protocol.rpc_timeout,
-            login_timeout: Duration::from_secs(180),
-        }
+        Self::from_limits(&crate::shared::limits::SandboxLimits::default(), 180)
     }
 }
 
 impl BrowserLogin {
+    /// Build the browser callback limits from the configured time in seconds.
+    pub(crate) fn from_limits(
+        limits: &crate::shared::limits::SandboxLimits,
+        login_seconds: u64,
+    ) -> Self {
+        Self {
+            request_limit: limits.max_error_message,
+            request_timeout: limits.rpc_timeout,
+            login_timeout: Duration::from_secs(login_seconds),
+        }
+    }
+
     /// Start the operator sign-in flow with the desktop browser.
     ///
     /// The operator CLI role reads this method. A standalone `native-lan`

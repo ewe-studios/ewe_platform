@@ -382,6 +382,12 @@ impl SandboxSpec {
         if self.vcpus < 1 {
             return Err(invalid("vcpus", "vcpus must be at least 1"));
         }
+        if self.vcpus > caps.max_vcpus {
+            return Err(invalid(
+                "vcpus",
+                &format!("the driver allows at most {} vCPUs", caps.max_vcpus),
+            ));
+        }
         if self.memory_mib < 64 {
             return Err(invalid("memory_mib", "memory_mib must be at least 64"));
         }

@@ -1142,6 +1142,8 @@ A channel transfers each captured request and avoids a second lock in the failur
 The fixture waits for the first event before a socket reset. The reset can discard queued bytes.
 The asynchronous stream follows executor waits and retry delays.
 The fixture uses an elapsed-time limit instead of a poll count.
+The Apple Silicon retest exercises scheduling in separate process runs and in the full event-source module.
+Those runs confirm the corrected fixture completes under both schedules.
 [macOS reconnect fixture](https://github.com/ewe-studios/ewe_platform/issues/1684)
 
 ## Empty request framing during Google Cloud key teardown
@@ -1661,3 +1663,66 @@ Issue #1986 tracks the `bindgen` `syn` edge. Pull request #1975 fixes it.
   reads the next buffered line after a blank line. It continues when that line
   is a trailer field (it has a colon). It stops for any other line, such as the
   next response status line. The next response stays unread.
+
+
+## Cloud KMS method names
+
+The Rust key interface and the provider use different method names.
+The Cloud KMS adapter passes a caller-provided data key to Encrypt.
+Its key metadata call uses GetCryptoKey.
+Use the vendored protocol to verify names in the operator specification.
+
+
+## Reuse the image when a Worker receives a new namespace
+
+A surviving container application can still reference a removed Durable Object namespace.
+Cloudflare rejects deployment when the application name is already bound to that namespace.
+A distinct temporary application can use the existing image digest and bind to the new namespace.
+Deleting the Worker leaves the application in the account. Remove the owned application by its verified identifier.
+The Worker injects an event-loop timer. `Ctx::try_timer` reports a missing timer without a panic.
+
+
+## End a failed control read at its byte limit
+
+A control response can leave its body open after it sends the required diagnostic bytes.
+The demo checks the status before reading. It stops reading an error at the configured limit.
+The successful JSON path checks whether the response exceeds its separate read allowance.
+
+
+## Keep each deploy target with its credentials and audience
+
+Renaming the Worker also changes its container name and agent public address.
+Use the same private temporary configuration for deployment and secret setup.
+Remove the temporary file on both success and failure.
+
+### Manual live key service command
+
+The manual command provisions keys before it runs the authentication tests.
+The command enables only the testing feature and expects four tests.
+The current source has one live test for each provider.
+Each test provisions and removes its own resources when its provider feature is active.
+Enabling the two features in the manual command could provision a second set of keys.
+
+[#2133](https://github.com/ewe-studios/ewe_platform/issues/2133)
+
+### localgcp listener isolation
+
+On macOS, the second default localgcp 0.6.0 process exited because port 4443 was in use.
+The option for additional services controls Docker services. It cannot disable native listeners.
+The pinned release accepts port zero for unused listeners. The operating system assigns a free port.
+
+[localgcp 0.6.0 command options](https://github.com/slokam-ai/localgcp/blob/v0.6.0/README.md#cli-reference)
+
+### Emulator integrity checks
+
+The latest localgcp release stays at 0.6.0.
+The pinned upstream main snapshot does not pass additional authenticated data (AAD) to the symmetric store.
+The store uses exclusive OR. The wrong key can return different bytes with a successful response.
+The local envelope regression checks that the application rejects those bytes.
+Cloud Key Management Service (KMS) requires the same AAD for encryption and decryption.
+
+[Upstream service](https://github.com/slokam-ai/localgcp/blob/851a7e08bb0981b207139131c8207f1bd10cd5b2/internal/kms/service.go#L157-L190) · [Cloud KMS documentation](https://cloud.google.com/kms/docs/additional-authenticated-data)
+
+A direct decrypt check distinguishes the emulator's successful response from the application's envelope rejection.
+The same test uses the right key with changed authenticated data and the wrong key with the original data.
+Both calls return a successful response from localgcp 0.6.0.

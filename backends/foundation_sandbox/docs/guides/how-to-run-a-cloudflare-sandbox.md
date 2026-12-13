@@ -21,8 +21,15 @@ ewe_sandbox stop --connect "$worker" --token-file "$token" "$id"
 ```
 
 The guest prints `hello`. The stop ends the container sandbox.
+The product-image check reads `/proc/1/cmdline` to confirm the sandbox guest starts as process 1.
 Keep the caller token out of command arguments and logs.
 If you provisioned a disposable deployment, remove its Worker and container application after the test.
+
+The model demo limits the error text it reads from a failed control request.
+The local Workerd check verifies a bounded diagnostic when the control response stays open.
+
+The demo deploy task accepts `EWE_DEMO_NAME` for a separate Worker and container application.
+Its temporary configuration also uses the named Worker address for agent calls.
 
 For agent turns, use the [Cloudflare model demo](../../../../examples/cf-sandbox-demo/README.md).
 For separate custom workloads, use the [Cloudflare project example](../../../../examples/cf-sandbox-project/README.md).
@@ -62,6 +69,10 @@ The provider starts a rolling update on the existing container application.
 It waits for Cloudflare to report the requested image, instance size, and a healthy instance.
 If the command stops, run it again with the same image.
 It resumes a matching update. A conflicting update returns an error and keeps its current owner.
+
+If the Docker image push fails, read the reported stage and failure category.
+An interrupted or timed out layer commit reports a retryable error.
+The message contains no signed upload address or registry credential.
 
 The Cloudflare scheduler must first distribute a newly published image.
 The default placement deadline is ten minutes. The default polling interval is two seconds.

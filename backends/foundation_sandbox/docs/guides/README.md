@@ -23,8 +23,9 @@ downloads, driver requirements, and supported platforms are in the
 | Guide | Verification |
 | --- | --- |
 | [Run local sandboxes](how-to-run-local-sandboxes.md) | A fresh Linux home ran a named Docker create, execute, and stop. [Native host tests](../../tests/native_host/) and [named lifecycle tests](../../tests/named_slaves/) cover local driver and routing behavior. |
+| [Import and verify a sandbox image](how-to-import-a-sandbox-image.md) | An Apple M5 imports the 150,026,240-byte replay archive three times. The check verifies all 143 files, the file system, the image listing, and removal. |
 | [Create a named host slave](how-to-create-a-named-host-slave.md) | A hosted Linux run created, executed in, and stopped an owned host process. Duplicate names, a failed launch with no stale reservation, and cleanup passed. [Named slave tests](../../tests/named_slaves/) cover these cases. |
-| [Run guests with a selected kernel](how-to-run-guests-with-a-selected-kernel.md) | The [Firecracker demo](../../../../examples/firecracker-sandbox-demo/README.md) checks two guests, guest identity, published services, and clean stop. The [agent demo](../../../../examples/sandbox-agent-demo/README.md) checks two-guest workloads on Firecracker and libkrun. [libkrun tests](../../tests/libkrun/e2e.rs) cover the runtime directly. |
+| [Run guests with a selected kernel](how-to-run-guests-with-a-selected-kernel.md) | The [Firecracker demo](../../../../examples/firecracker-sandbox-demo/README.md) checks two guests, guest identity, published services, and clean stop. The [agent demo](../../../../examples/sandbox-agent-demo/README.md) checks two-guest workloads on Firecracker and libkrun. [libkrun tests](../../tests/libkrun/e2e.rs) cover the runtime directly. An Apple M5 [builds local image metadata](how-to-run-guests-with-a-selected-kernel.md#record-a-kernel-name-for-a-local-image) with no registered driver. |
 
 ## Release and builds
 
@@ -32,7 +33,7 @@ downloads, driver requirements, and supported platforms are in the
 | --- | --- |
 | [Run the linked Firecracker host](how-to-run-linked-firecracker.md) | Build a staged Linux package and check the linked monitor and production filters. |
 | [Install staged release artifacts](how-to-install-staged-release-artifacts.md) | The AMD64 guest and Firecracker kernel installed into a clean Linux home. A named guest using both versioned references reported Linux 6.1.155 and Alpine 3.22.8. [Install tests](../../tests/install/) cover catalog acceptance and verification failures. |
-| [Install private libkrun on Apple Silicon](how-to-install-staged-release-artifacts.md#apple-silicon-execution-host) | The Apple M5 check verifies installation, reuse, boot after a package move, and repair. |
+| [Install private libkrun on Apple Silicon](how-to-install-staged-release-artifacts.md#apple-silicon-execution-host) | The Apple M5 checks verify package and standalone installation, reuse, boot, and repair. |
 
 ## Cloudflare
 
@@ -79,7 +80,7 @@ index or the guide. Include the machines, prerequisites, direct commands,
 expected output, and cleanup. State which commands ran and which configuration
 they used. Identify staged assets, simulated checks, and pending live evidence.
 
-[Deploy a Worker to a Cloudflare project](how-to-deploy-worker-to-project.md).
+[Deploy a Worker to a Cloudflare project](how-to-deploy-worker-to-project.md). The hosted route receipt records the initial provider error and the application response.
 This preview covers the prepared Worker format and the project publication authority.
 Hosted named publication still needs its acceptance checks.
 
