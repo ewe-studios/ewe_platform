@@ -215,3 +215,18 @@ The recent-blob test passes in 20.21 seconds on Apple Silicon macOS.
 All seven registry tests pass in 162.42 seconds.
 The retention assertions remain unchanged.
 [Issue 2228](https://github.com/ewe-studios/ewe_platform/issues/2228) records the original test cost.
+
+## Linux release-layer repair
+
+Candidate commit `cb0da4755bc25e79af480080128dcc9af4ca0f6d` restores cached-layer reading in Linux release Python staging.
+The route applies the configured archive limit and decodes gzip layers.
+The Mac-focused importer suite passes 14 tests in 73.37 seconds.
+The native Linux UAT importer suite passes 14 tests in 8.41 seconds after compilation.
+Both runs use the `images testing` feature set and one test thread.
+The Linux run uses the isolated EweStore lane and the host e2fsprogs tools.
+The changed Rust file passes `rustfmt --check` and `git diff --check`.
+The workspace-wide format check still reports unrelated existing differences.
+Issues [2228](https://github.com/ewe-studios/ewe_platform/issues/2228) and [2234](https://github.com/ewe-studios/ewe_platform/issues/2234) remain open until integration reaches master.
+
+The Mac guest import is still running.
+The Linux and Windows guest proofs remain open.

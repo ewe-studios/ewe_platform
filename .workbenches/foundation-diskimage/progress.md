@@ -1,12 +1,12 @@
 # Progress
 
-13 December 2026
+14 December 2026
 
 ## Active unit
 
-Implement the approved [Task 02](tasks/02-integrate-sandbox-import/task.md) on `feature/sandbox-diskimage-integration`.
+Continue the approved [Task 02](tasks/02-integrate-sandbox-import/task.md) on `feature/sandbox-diskimage-integration`.
 The owner approved revision `6a835841f268de7a876a30ca029164f596a55f27` on 13 December 2026.
-Map importer routes, archive compatibility, cache keys, and publication before source changes.
+The current integration candidate is `cb0da4755bc25e79af480080128dcc9af4ca0f6d`.
 
 ## Done
 
@@ -28,11 +28,16 @@ Map importer routes, archive compatibility, cache keys, and publication before s
 - Added a bounded independent ext4 traversal. It reads nested file extents before publication and reports unsupported timestamps as typed verification errors.
 - Passed 14 focused importer tests, the registry import and fault-matrix tests, and the sandbox image feature check on macOS.
 - Passed all seven registry tests after the two blob-retention cases switched to explicit 16 MiB images.
+- Restored the bounded cached-layer reader and gzip decoder in the Linux release Python staging route.
+- Passed 14 focused importer tests on Apple Silicon and 14 on native Linux.
+- Pushed the Linux route fix in `cb0da4755bc25e79af480080128dcc9af4ca0f6d`.
+- Kept issues [2228](https://github.com/ewe-studios/ewe_platform/issues/2228) and [2234](https://github.com/ewe-studios/ewe_platform/issues/2234) open until the consolidated change reaches master.
 - Updated the sandbox image guide for host import and independent verification.
 
 ## Next
 
-Run native Linux and Windows checks and real guest boots on the integrated candidate.
+Finish native Linux and macOS guest proofs, then verify Windows output on the integrated candidate.
+Update the sandbox guide and record each verified platform result.
 Add staged-ext4 corruption coverage if the verifier test seam is approved.
 
 ## Known gaps

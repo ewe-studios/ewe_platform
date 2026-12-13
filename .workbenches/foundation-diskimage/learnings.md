@@ -83,3 +83,11 @@ The registry retention checks need small images because they test cache eviction
 The default image size is 4,096 MiB, so two default imports build eight GiB of disks.
 Use an explicit test capacity while keeping the blob retention assertions unchanged.
 See [issue 2228](https://github.com/ewe-studios/ewe_platform/issues/2228).
+
+Linux-only release staging must be compiled on Linux.
+macOS importer tests do not compile that conditional route.
+The release path previously called a removed reader helper.
+Open each cached layer through the native file system, enforce the archive limit, and decode gzip layers.
+The Linux importer suite caught a moved-path error in the first repair attempt.
+The corrected route passes the focused Linux importer suite.
+See [issue 2234](https://github.com/ewe-studios/ewe_platform/issues/2234).
