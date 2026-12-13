@@ -522,3 +522,8 @@ The linked Linux operator has its own resolution. A workspace lock update does n
 The updated Noise protocol library requires a newer ChaCha20-Poly1305 implementation.
 The older encryption consumers still select their supported version.
 The remaining linked findings come through elliptic-curve version 0.13 and the WireGuard key exchange dependency.
+
+## Property list dependency update
+
+The older XML parser comes from the property list package.
+A compatible plist update removes the older parser from both affected locks.

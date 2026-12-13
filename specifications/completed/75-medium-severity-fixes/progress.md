@@ -813,3 +813,10 @@ The workspace lock updates the compatible transport and format dependencies.
 Apple Silicon passes 1,765 network, WireGuard, and remote procedure call tests. Three existing cases stay ignored.
 The same audit reports 29 workspace findings after the update. The linked Linux lock reports two findings.
 The remaining packages require separate upstream dependency changes in [#447](https://github.com/ewe-studios/ewe_platform/issues/447).
+
+## Property list dependency update
+
+The workspace and standalone Android example resolve plist 1.10.5 with quick-xml 0.42.0.
+Apple Silicon passes 232 platform tests. Ten existing cases stay ignored.
+The locked Android dependency graph passes. The workspace audit falls to 27 findings, with none for quick-xml.
+[#447](https://github.com/ewe-studios/ewe_platform/issues/447)
