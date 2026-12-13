@@ -270,3 +270,15 @@ The image tag, temporary jail, and control group are removed after the boot.
 No Docker service was used.
 Evidence is in `/home/darkvoid/EweStore/workspace-tests/task02-accept-dec946bd0/evidence/`.
 The active Windows guests were left untouched. Windows output comparison remains open.
+
+## Importer boundary repair candidate
+
+The `fix/2260-importer-async` candidate starts from master `c090346bc`.
+The importer awaits `foundation_diskimage::build` through the existing cancellation race.
+The disk builder uses `blocking::unblock` for filesystem work.
+The `boundary::blocking_only_at_boundaries` test passes 1 test on the candidate.
+The focused importer suite passes 15 tests, including stalled-body cancellation and cleanup.
+The focused registry suite passes 7 tests, including both blob-retention cases.
+These results cover the timestamp reader and registry cache fixes present at the candidate base.
+The Linux-only release layer check and Windows output comparison still need their host lanes.
+See [issue 2260](https://github.com/ewe-studios/ewe_platform/issues/2260).
