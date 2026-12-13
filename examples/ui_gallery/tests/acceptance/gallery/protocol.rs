@@ -1,6 +1,7 @@
 //! The observable Gallery state that a host driver returns.
 
 use serde::Deserialize;
+use ui_gallery::{ImageOrigin, Theme};
 
 pub(crate) struct EmptyGallery {
     pub(crate) message: String,
@@ -59,9 +60,80 @@ pub(crate) struct MotionFrame {
 pub(crate) struct BrowseObservation {
     pub(crate) layout: Layout,
     pub(crate) motion: Vec<MotionFrame>,
+    pub(crate) scrolled_to_thumbnail: bool,
+}
+
+#[derive(Debug, PartialEq, Eq, Deserialize)]
+pub(crate) struct NamedImage {
+    pub(crate) name: String,
+    pub(crate) origin: ImageOrigin,
+}
+
+impl NamedImage {
+    pub(crate) fn server(name: &str) -> Self {
+        Self {
+            name: name.into(),
+            origin: ImageOrigin::Server,
+        }
+    }
+
+    pub(crate) fn local(name: &str) -> Self {
+        Self {
+            name: name.into(),
+            origin: ImageOrigin::Local,
+        }
+    }
+}
+
+pub(crate) enum SourceAction {
+    Next,
+    Previous,
+    Select(NamedImage),
+    ChangeTheme,
+}
+
+pub(crate) struct SourceStep {
+    pub(crate) action: SourceAction,
+    pub(crate) destination: NamedImage,
+}
+
+impl SourceStep {
+    pub(crate) fn new(action: SourceAction, destination: NamedImage) -> Self {
+        Self {
+            action,
+            destination,
+        }
+    }
+}
+
+pub(crate) struct SourceBrowse {
+    pub(crate) gallery: String,
+    pub(crate) server: Vec<String>,
+    pub(crate) local: Vec<String>,
+    pub(crate) reopen: bool,
+    pub(crate) steps: Vec<SourceStep>,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct SourceBadge {
+    pub(crate) label: String,
+    pub(crate) icon: String,
+    pub(crate) background: String,
+    pub(crate) lower_right: bool,
+    pub(crate) visible: bool,
+}
+
+#[derive(Debug, Deserialize)]
+pub(crate) struct SourceFrame {
+    pub(crate) current: NamedImage,
+    pub(crate) selected: NamedImage,
+    pub(crate) thumbnails: Vec<NamedImage>,
+    pub(crate) badge: SourceBadge,
+    pub(crate) theme: Theme,
 }
 
 pub(crate) trait GalleryProtocol {
     async fn open_without_images(&mut self, gallery: &str) -> EmptyGallery;
     async fn browse(&mut self, request: BrowseRequest) -> BrowseObservation;
+    async fn browse_sources(&mut self, request: SourceBrowse) -> Vec<SourceFrame>;
 }

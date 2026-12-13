@@ -50,6 +50,15 @@ pub enum BrowserError {
         message: String,
     },
 
+    /// The selected browser cannot perform the operation.
+    #[display("{browser} does not support {operation}")]
+    Unsupported {
+        /// Browser name.
+        browser: &'static str,
+        /// Requested operation.
+        operation: &'static str,
+    },
+
     /// An operation exceeded its deadline.
     #[display("operation '{op}' timed out after {after_ms}ms")]
     Timeout {

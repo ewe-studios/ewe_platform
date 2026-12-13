@@ -394,17 +394,19 @@ Run [scenario parity](../../../checks/03-scenario-parity/check.md) and the [Rust
 The expected evidence is one passing result per scenario on each supported host, with capture evidence for the visual cases.
 The `gallery_spec` Cargo test in the `ui_gallery` package uses the `browser-tests` feature.
 The acceptance entry point is `examples/ui_gallery/tests/acceptance/gallery/mod.rs`.
-The baseline fails before the browser can show a Gallery. The new host passes 20 tests in headless Chromium on macOS.
-The table lists ten scenario methods. Each runs with the `local::web::web::` and `remote::web::web::` prefixes.
+The baseline fails before the browser can show a Gallery. The current host passes 32 tests in headless Chromium on macOS.
+The table lists 16 scenario methods. Each runs with the `local::web::web::` and `remote::web::web::` prefixes.
 The local browser mounts the named shell. The remote HTTP response includes the same shell.
 Both modes use the shared Rust services in WebAssembly (Wasm) and a real Server snapshot endpoint.
+The source scenarios use the File menu and Chromium file input to import real files.
+The cached badge scenario reopens the gallery and receives a snapshot with no changed images.
 
 A separate browser check imports and reopens a private file in both modes. It checks that the file stays on the device.
 Another check removes a private image resource outside the current validation range and verifies selection and the updated count.
 The browser captures show a slide before motion, during motion, and after motion in both modes.
 These checks are separate from the registered scenarios.
 
-Full scenario parity needs 38 more scenario methods. Desktop, iOS, and Android still need host registrations.
+Full scenario parity needs 32 more scenario methods. Desktop, iOS, and Android still need host registrations.
 The shared native renderer and frame transport still need verification.
 See the [browser run guide](../../../../../examples/ui_gallery/web/README.md) for exact commands.
 
@@ -417,9 +419,15 @@ See the [browser run guide](../../../../../examples/ui_gallery/web/README.md) fo
 | Select an image by its thumbnail | `select_an_image_by_its_thumbnail` |
 | Select an earlier image by its thumbnail | `select_an_earlier_image_by_its_thumbnail` |
 | Select the current thumbnail again | `select_the_current_thumbnail_again` |
+| Select an image beyond the first visible thumbnails | `select_an_image_beyond_the_first_visible_thumbnails` |
 | Previous is unavailable at the first image | `previous_is_unavailable_at_the_first_image` |
 | Next is unavailable at the last image | `next_is_unavailable_at_the_last_image` |
 | Both arrows are unavailable for a single image | `both_arrows_are_unavailable_for_a_single_image` |
+| Browse Server images before Local images | `browse_server_images_before_local_images` |
+| Cross the Server and Local boundary in both directions | `cross_the_server_and_local_boundary_in_both_directions` |
+| Keep Server and Local images with the same filename | `keep_server_and_local_images_with_the_same_filename` |
+| Recognise the source of an image | `recognise_the_source_of_an_image` |
+| Read the source badge after a theme change | `read_the_source_badge_after_a_theme_change` |
 
 ## Research
 

@@ -3,6 +3,8 @@
 //! Maps the operation set to `browsingContext.*` / `script.*` /
 //! `input.performActions`, and converts `BiDi` `RemoteValue`s back to plain JSON.
 
+use std::{path::PathBuf, time::Duration};
+
 use base64::Engine as _;
 use serde_json::{json, Map, Value};
 
@@ -38,6 +40,18 @@ impl<'e> BiDiBackend<'e> {
 }
 
 impl Backend for BiDiBackend<'_> {
+    fn choose_files(
+        &self,
+        _paths: &[PathBuf],
+        _timeout: Duration,
+        _open: &mut dyn FnMut() -> Result<()>,
+    ) -> Result<()> {
+        Err(BrowserError::Unsupported {
+            browser: "Firefox",
+            operation: "file chooser interception",
+        })
+    }
+
     fn navigate(&self, url: &str) -> Result<()> {
         self.call(
             "browsingContext.navigate",

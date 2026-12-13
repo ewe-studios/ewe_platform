@@ -31,7 +31,17 @@ Both browser modes remove a missing private image outside the current validation
 The motion check captures the Gallery before, during, and after a slide in both modes.
 The logs and captures are in `.gallery-acceptance.local/browser/`.
 
-The remaining 38 scenario methods, desktop and mobile hosts, and Gallery lock record are pending.
+The current Chromium suite passes 32 cases from 16 shared methods on macOS.
+The six new methods cover source order, the source boundary, duplicate filenames, source badges, dark badge appearance, and thumbnail scrolling.
+They select actual files through the Gallery File menu and Chromium file input.
+The cached badge case reopens the gallery and checks that no image request follows the new snapshot request.
+The browser driver verifies actual selected file contents and rejects paths with parent components. [Issue #2179](https://github.com/ewe-studios/ewe_platform/issues/2179).
+The browser suite log is `.gallery-acceptance.local/gallery-browser-source-final.log`.
+All ten Gallery unit cases pass in the same run.
+All 19 browser driver smoke cases pass after the frame parity fixture uses the current runtime path.
+The browser driver log is `.gallery-acceptance.local/browser-smoke-runtime-final.log`. [Issue #2180](https://github.com/ewe-studios/ewe_platform/issues/2180).
+
+The remaining 32 scenario methods, desktop and mobile hosts, and Gallery lock record are pending.
 Shared native rendering and frame transport still need host evidence.
 
 Prepare the browser host from the assigned worktree on macOS.

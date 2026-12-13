@@ -867,6 +867,23 @@ Check each host separately. The Kit mobile guide reports limited chat evidence.
 The current `foundation_gpui` package supplies window inspection. The native desktop host uses upstream GPUI for rendering.
 Platform adapters can share measurements without duplicating browser sessions, test runners or design rules.
 
+## Select Gallery files through Chromium
+
+Chromium reports a file chooser event when the Gallery File menu opens its file input.
+The driver subscribes before the click and supplies the file paths to the reported input.
+Chromium returns an empty selection for paths with parent components.
+Build the fixture directory from the workspace root and reject such paths before opening the chooser.
+The browser check reads the contents of two selected files. [Issue #2179](https://github.com/ewe-studios/ewe_platform/issues/2179).
+
+The thumbnail row can clip entries from a single page.
+Measure the thumbnail against the row edges before scrolling it into view.
+Select it and check the current image and the selected thumbnail together.
+
+The browser frame parity fixture reads the runtime from `foundation_wasm_jsruntime`.
+The WebAssembly (Wasm) fixture remains in `foundation_wasm_ui`.
+The static handler includes the request path when it looks up a file.
+Mount both asset paths from the common parent. [Issue #2180](https://github.com/ewe-studios/ewe_platform/issues/2180).
+
 ## Shared platform checkout
 
 The Gallery evidence includes local files that Git ignores. Verify their contents before retiring a checkout.

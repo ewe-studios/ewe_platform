@@ -10,7 +10,7 @@
 //! engine ([`crate::jsonrpc`]); `new_page` builds the protocol [`Backend`] —
 //! CDP (Chromium) or `BiDi` (Firefox) — behind one `Page` API.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use foundation_context::Ctx;
@@ -268,6 +268,22 @@ impl Page<'_> {
     /// Protocol error, or a thrown exception surfaced as [`BrowserError::Protocol`].
     pub fn eval(&self, expression: &str) -> Result<Value> {
         self.backend.evaluate(expression)
+    }
+
+    /// Run the user action that opens a file input chooser and select the given paths.
+    ///
+    /// Supply absolute paths without parent components. Use a directory path for a directory input.
+    /// The timeout bounds the wait for the chooser to open.
+    ///
+    /// # Errors
+    /// Returns a callback, path, protocol, timeout, or unsupported-operation error.
+    pub fn choose_files(
+        &self,
+        paths: &[PathBuf],
+        timeout: Duration,
+        mut open: impl FnMut() -> Result<()>,
+    ) -> Result<()> {
+        self.backend.choose_files(paths, timeout, &mut open)
     }
 
     /// Read element text, bounds, and identity from the Ewe browser runtime.

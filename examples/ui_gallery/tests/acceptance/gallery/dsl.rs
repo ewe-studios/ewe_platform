@@ -3,7 +3,8 @@
 use ewe_specs::Alias;
 
 use crate::protocol::{
-    BrowseObservation, BrowseRequest, Control, EmptyGallery, GalleryProtocol, Navigation,
+    BrowseObservation, BrowseRequest, Control, EmptyGallery, GalleryProtocol, NamedImage,
+    Navigation, SourceBadge, SourceBrowse, SourceFrame, SourceStep,
 };
 
 pub(crate) struct GalleryDsl<'a, D> {
@@ -66,6 +67,64 @@ impl<'a, D: GalleryProtocol> GalleryDsl<'a, D> {
         assert_eq!(observation.layout.current, name);
         assert_eq!(observation.layout.selected_thumbnail, name);
     }
+
+    pub(crate) async fn when_i_select_a_distant_thumbnail(&mut self) -> BrowseObservation {
+        let images: Vec<_> = (0..12).map(|index| format!("photo-{index}")).collect();
+        let destination = images.last().expect("a distant thumbnail").clone();
+        self.driver
+            .browse(BrowseRequest {
+                gallery: self.gallery.name().to_owned(),
+                start: 0,
+                action: Some(Navigation {
+                    control: Control::Thumbnail(images.len() - 1),
+                    destination,
+                }),
+                images,
+            })
+            .await
+    }
+
+    pub(crate) async fn when_i_browse_both_sources(
+        &mut self,
+        server: &[&str],
+        local: &[&str],
+        reopen: bool,
+        steps: Vec<SourceStep>,
+    ) -> Vec<SourceFrame> {
+        self.driver
+            .browse_sources(SourceBrowse {
+                gallery: self.gallery.name().to_owned(),
+                server: server.iter().map(ToString::to_string).collect(),
+                local: local.iter().map(ToString::to_string).collect(),
+                reopen,
+                steps,
+            })
+            .await
+    }
+}
+
+pub(crate) fn then_i_see_the_images_in_order(frames: &[SourceFrame], expected: &[NamedImage]) {
+    assert_eq!(frames.len(), expected.len(), "{frames:?}");
+    for (frame, image) in frames.iter().zip(expected) {
+        assert_eq!(&frame.current, image, "{frame:?}");
+        assert_eq!(&frame.selected, image, "{frame:?}");
+    }
+}
+
+pub(crate) fn then_i_see_the_source_badge(badge: &SourceBadge, label: &str, icon: &str) {
+    assert_eq!(badge.label, label, "{badge:?}");
+    assert_eq!(badge.icon, icon, "{badge:?}");
+    assert!(badge.visible && badge.lower_right, "{badge:?}");
+    let alpha = badge
+        .background
+        .strip_prefix("rgba(")
+        .and_then(|color| color.strip_suffix(')'))
+        .and_then(|color| color.rsplit_once(','))
+        .and_then(|(_, alpha)| alpha.trim().parse::<f64>().ok());
+    assert!(
+        alpha.is_some_and(|alpha| alpha > 0.0 && alpha < 1.0),
+        "{badge:?}"
+    );
 }
 
 pub(crate) fn then_i_see_the_empty_gallery(observation: &EmptyGallery) {

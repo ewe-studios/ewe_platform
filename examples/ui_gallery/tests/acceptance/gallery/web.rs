@@ -1,9 +1,10 @@
 //! Drive the Gallery application in headless Chromium.
 
 use std::{
+    fs,
     future::Future,
     io::{BufRead, BufReader, Read},
-    path::Path,
+    path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{mpsc, Arc},
     time::Duration,
@@ -15,9 +16,11 @@ use foundation_ui_native::test_infrastructure::{
     ServerStub, SimpleHeader, SimpleHeaders, SimpleMethod, SimpleResponse, Status,
 };
 use serde_json::json;
+use ui_gallery::{ImageOrigin, ServerReference};
 
 use crate::protocol::{
     BrowseObservation, BrowseRequest, Control, EmptyGallery, GalleryProtocol, Layout, MotionFrame,
+    NamedImage, SourceAction, SourceBrowse, SourceFrame,
 };
 
 type DriverError = Box<dyn std::error::Error + Send + Sync>;
@@ -48,7 +51,7 @@ impl<const REMOTE: bool> GalleryProtocol for BrowserGallery<REMOTE> {
     async fn open_without_images(&mut self, gallery: &str) -> EmptyGallery {
         let gallery = gallery.to_owned();
         blocking::unblock(move || {
-            with_gallery::<REMOTE, _>(&gallery, &[], |page| {
+            with_gallery::<REMOTE, _>(&gallery, &[], |page, _, _| {
                 let message = page.locator("#empty");
                 message.expect().to_be_visible()?;
                 Ok(EmptyGallery {
@@ -67,6 +70,12 @@ impl<const REMOTE: bool> GalleryProtocol for BrowserGallery<REMOTE> {
         blocking::unblock(move || observe_browsing::<REMOTE>(request))
             .await
             .expect("browse the production Gallery and observe the selected image")
+    }
+
+    async fn browse_sources(&mut self, request: SourceBrowse) -> Vec<SourceFrame> {
+        blocking::unblock(move || observe_sources::<REMOTE>(&request))
+            .await
+            .expect("browse Server and Local images through the production Gallery")
     }
 }
 
@@ -97,24 +106,41 @@ fn register_images(
     let mut images = Vec::with_capacity(pictures.len());
     for (name, artwork) in pictures.iter().zip(ARTWORK.into_iter().cycle()) {
         let url = format!("/images/{name}.jpg");
-        images.push(json!({"id": name, "name": name, "version": "1", "url": url}));
         source.register_response(
             SimpleMethod::GET,
             &url,
             SimpleResponse::new(Status::OK, headers("image/jpeg"), Arc::from(artwork)),
             false,
         )?;
+        images.push(ServerReference {
+            id: name.clone(),
+            name: name.clone(),
+            version: "1".into(),
+            location: url,
+        });
     }
 
-    let payload = serde_json::to_vec(&json!({"images": images}))?;
+    let payload: Arc<[u8]> = serde_json::to_vec(&json!({"images": images}))?.into();
+    let validator = "\"gallery-first\"";
     let snapshot_headers = SimpleHeaders::from([
         (SimpleHeader::CONTENT_TYPE, vec!["application/json".into()]),
-        (SimpleHeader::ETAG, vec!["\"gallery-first\"".into()]),
+        (SimpleHeader::ETAG, vec![validator.into()]),
     ]);
-    source.register_response(
+    source.register_view(
         SimpleMethod::GET,
         path,
-        SimpleResponse::new(Status::OK, snapshot_headers, Arc::from(payload)),
+        move |_, request| {
+            let unchanged = request.headers.iter().any(|(header, values)| {
+                header.to_string().eq_ignore_ascii_case("if-none-match")
+                    && values.iter().any(|value| value == validator)
+            });
+            let response = if unchanged {
+                SimpleResponse::new(Status::NotModified, snapshot_headers.clone(), Arc::from([]))
+            } else {
+                SimpleResponse::new(Status::OK, snapshot_headers.clone(), Arc::clone(&payload))
+            };
+            std::future::ready(Ok::<_, std::convert::Infallible>(response))
+        },
         false,
     )?;
     Ok(())
@@ -123,7 +149,7 @@ fn register_images(
 fn with_gallery<const REMOTE: bool, T>(
     gallery: &str,
     images: &[String],
-    observe: impl FnOnce(&Page<'_>) -> Result<T, DriverError>,
+    observe: impl FnOnce(&Page<'_>, &str, &ServerStub) -> Result<T, DriverError>,
 ) -> Result<T, DriverError> {
     let ctx = foundation_core::env::host();
     let source = ServerStub::start(ctx.clone(), None)?;
@@ -134,17 +160,23 @@ fn with_gallery<const REMOTE: bool, T>(
     let browser = web::launch(ctx)?;
     let page = browser.new_page()?;
     let mode = if REMOTE { "remote" } else { "local" };
-    page.goto(&format!("{endpoint}/?mode={mode}&gallery={gallery}"))?;
+    let url = format!("{endpoint}/?mode={mode}&gallery={gallery}&picker=input");
+    open_gallery(&page, &url)?;
+    observe(&page, &url, &source)
+}
+
+fn open_gallery(page: &Page<'_>, url: &str) -> Result<(), DriverError> {
+    page.goto(url)?;
     page.locator("#gallery[data-ready=true]")
         .expect()
         .to_be_visible()?;
-    observe(&page)
+    Ok(())
 }
 
 fn observe_browsing<const REMOTE: bool>(
     request: BrowseRequest,
 ) -> Result<BrowseObservation, DriverError> {
-    with_gallery::<REMOTE, _>(&request.gallery, &request.images, |page| {
+    with_gallery::<REMOTE, _>(&request.gallery, &request.images, |page, _, _| {
         page.locator("#thumbnails .thumbnail")
             .expect()
             .to_have_count(request.images.len())?;
@@ -156,20 +188,141 @@ fn observe_browsing<const REMOTE: bool>(
         }
 
         let mut motion = Vec::new();
+        let mut scrolled_to_thumbnail = false;
         if let Some(action) = request.action {
             page.eval(START_MOTION)?;
             let control = match action.control {
                 Control::Next => "#next".to_owned(),
                 Control::Previous => "#previous".to_owned(),
-                Control::Thumbnail(index) => thumbnail(&request.images[index]),
+                Control::Thumbnail(index) => {
+                    let control = thumbnail(&request.images[index]);
+                    scrolled_to_thumbnail = scroll_to_thumbnail(page, &control)?;
+                    control
+                }
             };
             page.locator(&control).click()?;
             wait_for_image(page, &action.destination)?;
             motion = serde_json::from_value::<Vec<MotionFrame>>(page.eval(STOP_MOTION)?)?;
         }
         let layout = serde_json::from_value::<Layout>(page.eval(READ_LAYOUT)?)?;
-        Ok(BrowseObservation { layout, motion })
+        Ok(BrowseObservation {
+            layout,
+            motion,
+            scrolled_to_thumbnail,
+        })
     })
+}
+
+fn scroll_to_thumbnail(page: &Page<'_>, selector: &str) -> Result<bool, DriverError> {
+    let expression = format!(
+        r##"(selector => {{
+          const thumbnail = document.querySelector(selector);
+          const strip = document.querySelector("#thumbnails");
+          const thumbnailBox = thumbnail.getBoundingClientRect();
+          const stripBox = strip.getBoundingClientRect();
+          if (thumbnailBox.right <= stripBox.right && thumbnailBox.left >= stripBox.left) return false;
+          thumbnail.scrollIntoView({{ block: "nearest", inline: "center" }});
+          return true;
+        }})({})"##,
+        json!(selector),
+    );
+    Ok(serde_json::from_value(page.eval(&expression)?)?)
+}
+
+fn observe_sources<const REMOTE: bool>(
+    request: &SourceBrowse,
+) -> Result<Vec<SourceFrame>, DriverError> {
+    with_gallery::<REMOTE, _>(&request.gallery, &request.server, |page, url, source| {
+        page.locator("#sync")
+            .expect()
+            .to_have_attribute("data-sync", "synced")?;
+        wait_for_thumbnails(page, ImageOrigin::Server, request.server.len())?;
+        let files = GalleryFiles::create(source.endpoint(), &request.local)?;
+        page.choose_files(&files.paths, Duration::from_secs(5), || {
+            page.locator("#file").click()?;
+            page.locator("#add-images").click()
+        })?;
+        wait_for_thumbnails(page, ImageOrigin::Local, request.local.len())?;
+        if request.reopen {
+            let previous = source.requests().len();
+            open_gallery(page, url)?;
+            page.locator("#sync")
+                .expect()
+                .to_have_attribute("data-sync", "synced")?;
+            wait_for_thumbnails(page, ImageOrigin::Local, request.local.len())?;
+            let requests = source.requests();
+            assert_eq!(requests.len(), previous + 1, "{requests:?}");
+            assert!(requests[previous].request_url.path().ends_with("/snapshot"));
+        }
+
+        let mut frames = vec![read_sources(page)?];
+        for step in &request.steps {
+            let control = match &step.action {
+                SourceAction::Next => "#next".into(),
+                SourceAction::Previous => "#previous".into(),
+                SourceAction::Select(image) => named_thumbnail(image),
+                SourceAction::ChangeTheme => "#theme".into(),
+            };
+            page.locator(&control).click()?;
+            if matches!(step.action, SourceAction::ChangeTheme) {
+                page.locator("#theme")
+                    .expect()
+                    .to_have_attribute("aria-pressed", "true")?;
+            }
+            wait_for_named_image(page, &step.destination)?;
+            frames.push(read_sources(page)?);
+        }
+        Ok(frames)
+    })
+}
+
+fn origin_selector(origin: ImageOrigin) -> &'static str {
+    match origin {
+        ImageOrigin::Server => "[data-origin=server]",
+        ImageOrigin::Local => "[data-origin=local]",
+    }
+}
+
+fn named_thumbnail(image: &NamedImage) -> String {
+    format!(
+        "#thumbnails .thumbnail{}[aria-label={}]",
+        origin_selector(image.origin),
+        json!(format!("Show {}", image.name)),
+    )
+}
+
+fn wait_for_thumbnails(
+    page: &Page<'_>,
+    origin: ImageOrigin,
+    count: usize,
+) -> Result<(), DriverError> {
+    let check = page
+        .locator(&format!(
+            "#thumbnails .thumbnail{}",
+            origin_selector(origin)
+        ))
+        .expect()
+        .to_have_count(count);
+    if let Err(error) = check {
+        let startup = page.locator("#startup-error").text()?;
+        let toast = page.locator("#toast-message").text()?;
+        return Err(format!("{error}; startup: {startup:?}; message: {toast:?}").into());
+    }
+    Ok(())
+}
+
+fn wait_for_named_image(page: &Page<'_>, image: &NamedImage) -> Result<(), DriverError> {
+    let active = format!(
+        "#stage .slide:not([aria-hidden=true]){} .photo[alt={}]",
+        origin_selector(image.origin),
+        json!(image.name),
+    );
+    let selected = format!("{}[aria-current=true]", named_thumbnail(image));
+    wait_for_selection(page, &active, &selected)
+}
+
+fn read_sources(page: &Page<'_>) -> Result<SourceFrame, DriverError> {
+    Ok(serde_json::from_value(page.eval(READ_SOURCES)?)?)
 }
 
 fn thumbnail(image: &str) -> String {
@@ -181,16 +334,88 @@ fn wait_for_image(page: &Page<'_>, image: &str) -> Result<(), DriverError> {
         "#stage .slide:not([aria-hidden=true])[data-image={}] .photo",
         json!(image)
     );
-    page.locator(&active).expect().to_be_visible()?;
+    let selected = format!("{}[aria-current=true]", thumbnail(image));
+    wait_for_selection(page, &active, &selected)
+}
+
+fn wait_for_selection(page: &Page<'_>, active: &str, selected: &str) -> Result<(), DriverError> {
+    page.locator(active).expect().to_be_visible()?;
     page.eval(&format!(
         "document.querySelector({}).decode()",
         json!(active)
     ))?;
     page.locator("#stage .slide").expect().to_have_count(1)?;
-    page.locator(&format!("{}[aria-current=true]", thumbnail(image)))
-        .expect()
-        .to_be_visible()?;
+    page.locator(selected).expect().to_be_visible()?;
     Ok(())
+}
+
+const READ_SOURCES: &str = r##"
+(() => {
+  const active = document.querySelector("#stage .slide:not([aria-hidden=true])");
+  const image = active.querySelector(".photo");
+  const badge = active.querySelector(".source-tag");
+  const imageBox = image.getBoundingClientRect();
+  const badgeBox = badge.getBoundingClientRect();
+  const style = getComputedStyle(badge);
+  const thumbnails = [...document.querySelectorAll("#thumbnails .thumbnail")];
+  const named = button => ({
+    name: button.getAttribute("aria-label").slice("Show ".length),
+    origin: button.dataset.origin,
+  });
+  return {
+    current: { name: image.alt, origin: active.dataset.origin },
+    selected: named(thumbnails.find(button => button.getAttribute("aria-current") === "true")),
+    thumbnails: thumbnails.map(named),
+    theme: document.documentElement.dataset.theme,
+    badge: {
+      label: badge.getAttribute("aria-label"),
+      icon: badge.querySelector("use").getAttribute("href"),
+      background: style.backgroundColor,
+      lower_right: badgeBox.left >= imageBox.left + imageBox.width / 2 &&
+        badgeBox.top >= imageBox.top + imageBox.height / 2 &&
+        badgeBox.right <= imageBox.right && badgeBox.bottom <= imageBox.bottom,
+      visible: badge.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+        badgeBox.width > 0 && badgeBox.height > 0,
+    },
+  };
+})()
+"##;
+
+struct GalleryFiles {
+    directory: PathBuf,
+    paths: Vec<PathBuf>,
+}
+
+impl GalleryFiles {
+    fn create(endpoint: &str, names: &[String]) -> Result<Self, DriverError> {
+        let port = endpoint.rsplit(':').next().expect("fixture endpoint port");
+        let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(2)
+            .expect("workspace root");
+        let base = root.join(".gallery-acceptance.local");
+        fs::create_dir_all(&base)?;
+        let directory = base.join(format!("files-{port}"));
+        fs::create_dir(&directory)?;
+        let mut fixture = Self {
+            directory,
+            paths: Vec::with_capacity(names.len()),
+        };
+        for (name, artwork) in names.iter().zip(ARTWORK.into_iter().cycle().skip(2)) {
+            let path = fixture.directory.join(format!("{name}.jpg"));
+            fs::write(&path, artwork)?;
+            fixture.paths.push(path);
+        }
+        Ok(fixture)
+    }
+}
+
+impl Drop for GalleryFiles {
+    fn drop(&mut self) {
+        if let Err(error) = fs::remove_dir_all(&self.directory) {
+            tracing::warn!(path = %self.directory.display(), %error, "Remove Gallery fixture files");
+        }
+    }
 }
 
 const START_MOTION: &str = r##"

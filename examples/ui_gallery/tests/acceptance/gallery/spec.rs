@@ -1,10 +1,11 @@
 //! The shared executable Gallery scenarios.
 
 use ewe_specs::{scenario, specification, AsyncFixture};
+use ui_gallery::Theme;
 
 use crate::{
     dsl::{self, GalleryDsl},
-    protocol::{Control, GalleryProtocol},
+    protocol::{Control, GalleryProtocol, NamedImage, SourceAction, SourceStep},
 };
 
 pub(crate) mod valtron {
@@ -119,6 +120,137 @@ where
         dsl::then_previous_is_disabled(&observed);
         dsl::then_next_is_disabled(&observed);
         gallery.then_image_is_current(&observed, 0);
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn select_an_image_beyond_the_first_visible_thumbnails(&mut self) {
+        let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
+        let observed = gallery.when_i_select_a_distant_thumbnail().await;
+        assert!(observed.scrolled_to_thumbnail);
+        assert_eq!(observed.layout.current, "photo-11");
+        assert_eq!(observed.layout.selected_thumbnail, "photo-11");
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn browse_server_images_before_local_images(&mut self) {
+        let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
+        let observed = gallery
+            .when_i_browse_both_sources(
+                &["Coast", "Forest"],
+                &["Dunes", "Lake"],
+                false,
+                vec![
+                    SourceStep::new(SourceAction::Next, NamedImage::server("Forest")),
+                    SourceStep::new(SourceAction::Next, NamedImage::local("Dunes")),
+                    SourceStep::new(SourceAction::Next, NamedImage::local("Lake")),
+                ],
+            )
+            .await;
+        let expected = [
+            NamedImage::server("Coast"),
+            NamedImage::server("Forest"),
+            NamedImage::local("Dunes"),
+            NamedImage::local("Lake"),
+        ];
+        dsl::then_i_see_the_images_in_order(&observed, &expected);
+        assert_eq!(observed[0].thumbnails, expected);
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn cross_the_server_and_local_boundary_in_both_directions(&mut self) {
+        let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
+        let observed = gallery
+            .when_i_browse_both_sources(
+                &["Forest"],
+                &["Dunes"],
+                false,
+                vec![
+                    SourceStep::new(SourceAction::Next, NamedImage::local("Dunes")),
+                    SourceStep::new(SourceAction::Previous, NamedImage::server("Forest")),
+                ],
+            )
+            .await;
+        dsl::then_i_see_the_images_in_order(
+            &observed,
+            &[
+                NamedImage::server("Forest"),
+                NamedImage::local("Dunes"),
+                NamedImage::server("Forest"),
+            ],
+        );
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn keep_server_and_local_images_with_the_same_filename(&mut self) {
+        let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
+        let observed = gallery
+            .when_i_browse_both_sources(
+                &["Coast"],
+                &["Coast"],
+                false,
+                vec![SourceStep::new(
+                    SourceAction::Next,
+                    NamedImage::local("Coast"),
+                )],
+            )
+            .await;
+        let expected = [NamedImage::server("Coast"), NamedImage::local("Coast")];
+        dsl::then_i_see_the_images_in_order(&observed, &expected);
+        assert_eq!(observed[0].thumbnails, expected);
+        dsl::then_i_see_the_source_badge(&observed[0].badge, "Server image", "#cloud-icon");
+        dsl::then_i_see_the_source_badge(&observed[1].badge, "Local image", "#folder-icon");
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn recognise_the_source_of_an_image(&mut self) {
+        let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
+        let observed = gallery
+            .when_i_browse_both_sources(
+                &["Coast"],
+                &["Dunes"],
+                true,
+                vec![SourceStep::new(
+                    SourceAction::Select(NamedImage::local("Dunes")),
+                    NamedImage::local("Dunes"),
+                )],
+            )
+            .await;
+        dsl::then_i_see_the_images_in_order(
+            &observed,
+            &[NamedImage::server("Coast"), NamedImage::local("Dunes")],
+        );
+        dsl::then_i_see_the_source_badge(&observed[0].badge, "Server image", "#cloud-icon");
+        dsl::then_i_see_the_source_badge(&observed[1].badge, "Local image", "#folder-icon");
+    }
+
+    #[scenario]
+    #[valtron::test]
+    pub async fn read_the_source_badge_after_a_theme_change(&mut self) {
+        let mut gallery = GalleryDsl::new(self.fixture.protocol_driver());
+        let observed = gallery
+            .when_i_browse_both_sources(
+                &[],
+                &["Dunes"],
+                false,
+                vec![SourceStep::new(
+                    SourceAction::ChangeTheme,
+                    NamedImage::local("Dunes"),
+                )],
+            )
+            .await;
+        dsl::then_i_see_the_images_in_order(
+            &observed,
+            &[NamedImage::local("Dunes"), NamedImage::local("Dunes")],
+        );
+        assert_eq!(observed[0].theme, Theme::Light);
+        assert_eq!(observed[1].theme, Theme::Dark);
+        assert_eq!(observed[1].badge.background, "rgba(26, 19, 31, 0.76)");
+        dsl::then_i_see_the_source_badge(&observed[1].badge, "Local image", "#folder-icon");
     }
 }
 

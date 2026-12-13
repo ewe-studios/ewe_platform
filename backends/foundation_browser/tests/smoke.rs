@@ -8,7 +8,9 @@
 
 #[cfg(unix)]
 use foundation_browser::test::{Harness, TestConfig};
-use foundation_browser::{BrowserDriver, LaunchConfig};
+use std::{path::PathBuf, time::Duration};
+
+use foundation_browser::{BrowserDriver, BrowserError, LaunchConfig};
 use foundation_context::Ctx;
 
 #[test]
@@ -91,6 +93,39 @@ fn locator_geometry_attributes_style_and_input() {
         .eval("document.getElementById('in').value")
         .expect("read value");
     assert_eq!(val.as_str(), Some("hello"), "input received typed text");
+}
+
+#[test]
+fn chromium_selects_files_through_the_picker() {
+    let driver =
+        BrowserDriver::launch(LaunchConfig::chromium().ctx(Ctx::host())).expect("launch Chromium");
+    let page = driver.new_page().expect("attach a page");
+    page.goto(
+        "data:text/html,<button>Choose files</button><input type='file' multiple hidden><script>document.querySelector('button').onclick=()=>document.querySelector('input').click();</script>",
+    )
+    .expect("open the file picker fixture");
+    let timeout = Duration::from_secs(5);
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    for invalid in [
+        PathBuf::from("Cargo.toml"),
+        root.join("tests/../Cargo.toml"),
+    ] {
+        let error = page
+            .choose_files(&[invalid], timeout, || page.locator("button").click())
+            .expect_err("reject the path before opening the chooser");
+        assert!(
+            matches!(error, BrowserError::Io(ref error) if error.kind() == std::io::ErrorKind::InvalidInput)
+        );
+    }
+
+    let files = [root.join("Cargo.toml"), root.join("tests/smoke.rs")];
+    page.choose_files(&files, timeout, || page.locator("button").click())
+        .expect("select files through the browser");
+    let result = page
+        .eval("Promise.all([...document.querySelector('input').files].map(file => file.text()))")
+        .expect("read the selected files");
+    let contents = files.map(|file| std::fs::read_to_string(file).expect("read the fixture file"));
+    assert_eq!(result, serde_json::json!(contents));
 }
 
 #[cfg(unix)]
@@ -617,7 +652,7 @@ fn compare_runtime_frame(runtime: &str) {
         html: include_str!("fixtures/wire-parity.html")
             .replace("foundation-ui-runtime.js", runtime),
         static_dir: Some(backends.into()),
-        static_mount: "/foundation_wasm_ui".into(),
+        static_mount: "/".into(),
         ..TestConfig::default()
     })
     .unwrap();

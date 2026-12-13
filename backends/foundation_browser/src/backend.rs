@@ -15,6 +15,8 @@
 //! `input.performActions`. Both hold a borrowed `&RpcEngine` + their per-page id
 //! (CDP `sessionId` / `BiDi` browsing-context id).
 
+use std::{path::PathBuf, time::Duration};
+
 use serde_json::Value;
 
 use crate::error::Result;
@@ -44,4 +46,12 @@ pub(crate) trait Backend {
 
     /// Trusted key press (named keys like `Enter`/`ArrowDown`, or a single char).
     fn press_key(&self, key: &str) -> Result<()>;
+
+    /// Open a file chooser and supply paths to its file input.
+    fn choose_files(
+        &self,
+        paths: &[PathBuf],
+        timeout: Duration,
+        open: &mut dyn FnMut() -> Result<()>,
+    ) -> Result<()>;
 }

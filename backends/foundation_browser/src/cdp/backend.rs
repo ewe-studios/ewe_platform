@@ -3,7 +3,11 @@
 //! Maps the operation set to `Page.*` / `Runtime.*` / `Input.*` over a flattened
 //! target session (`sessionId` threaded through every call).
 
-use std::time::Duration;
+use std::{
+    io,
+    path::{Component, PathBuf},
+    time::Duration,
+};
 
 use base64::Engine as _;
 use foundation_context::Ctx;
@@ -183,6 +187,67 @@ impl Backend for CdpBackend<'_> {
         up["type"] = json!("keyUp");
         self.call("Input.dispatchKeyEvent", up)?;
         Ok(())
+    }
+
+    fn choose_files(
+        &self,
+        paths: &[PathBuf],
+        timeout: Duration,
+        open: &mut dyn FnMut() -> Result<()>,
+    ) -> Result<()> {
+        let files = paths
+            .iter()
+            .map(|path| {
+                path.to_str()
+                    .filter(|_| {
+                        path.is_absolute()
+                            && !path.components().any(|part| part == Component::ParentDir)
+                    })
+                    .ok_or_else(|| {
+                        io::Error::new(
+                            io::ErrorKind::InvalidInput,
+                            "Use an absolute UTF-8 path without parent components",
+                        )
+                    })
+            })
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        let events = self
+            .engine
+            .subscribe_session("Page.fileChooserOpened", &self.session);
+        self.call(
+            "Page.setInterceptFileChooserDialog",
+            json!({ "enabled": true }),
+        )?;
+
+        let selected = (|| {
+            open()?;
+            let chooser = events.receiver.recv_timeout(timeout).map_err(|_| {
+                if let Some(reason) = self.engine.closed_reason() {
+                    return BrowserError::ConnectionLost { reason };
+                }
+                BrowserError::Timeout {
+                    op: "open file chooser".into(),
+                    after_ms: timeout.as_millis().try_into().unwrap_or(u64::MAX),
+                }
+            })?;
+            let node = chooser
+                .get("backendNodeId")
+                .and_then(Value::as_u64)
+                .ok_or_else(|| BrowserError::Protocol {
+                    code: 0,
+                    message: "The chooser did not open from a file input".into(),
+                })?;
+            self.call(
+                "DOM.setFileInputFiles",
+                json!({ "backendNodeId": node, "files": files }),
+            )?;
+            Ok(())
+        })();
+        let reset = self.call(
+            "Page.setInterceptFileChooserDialog",
+            json!({ "enabled": false }),
+        );
+        selected.and(reset.map(|_| ()))
     }
 }
 
