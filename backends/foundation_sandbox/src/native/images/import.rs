@@ -828,7 +828,17 @@ impl ImageImporter {
                 .client
                 .fetch_blob(&plan.reference, descriptor, &mut |_| {})
                 .await?;
-            let reader = self.layer_reader(&path, *kind).await?;
+            let reader = files(&self.ctx)?
+                .open_path_async(path.clone(), OpenMode::Read)
+                .await
+                .map_err(|error| file_error("read a cached release image layer", &path, error))?
+                .into_reader();
+            let reader =
+                ArchiveReader::new(reader, self.host.config.image_limits.max_archive_bytes);
+            let reader: Box<dyn std::io::Read + Send> = match kind {
+                LayerKind::Plain => Box::new(reader),
+                LayerKind::Gzip => Box::new(flate2::read::GzDecoder::new(reader)),
+            };
             unpack_release_layer(reader, root.to_owned(), stage.clone(), limits).await?;
         }
         Ok(identified.manifest)
