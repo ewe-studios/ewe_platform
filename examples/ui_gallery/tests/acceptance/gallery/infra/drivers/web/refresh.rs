@@ -19,30 +19,6 @@ use super::{
     wait_for_thumbnails, with_gallery, with_gallery_page, DriverError, ARTWORK,
 };
 
-// This fixture advances the browser clock and releases its fifteen-minute timer.
-const CLOCK: &str = r"
-(() => {
-  const now = performance.now.bind(performance);
-  const setTimeout = window.setTimeout.bind(window);
-  const waiting = [];
-  let offset = 0;
-  Object.defineProperty(performance, 'now', {value: () => now() + offset});
-  window.setTimeout = (callback, delay, ...args) => {
-    if (delay >= 899_000 && delay <= 900_000 && typeof callback === 'function') {
-      waiting.push(() => callback(...args));
-      return -waiting.length;
-    }
-    return setTimeout(callback, delay, ...args);
-  };
-  window.advanceGalleryClock = () => {
-    const ready = waiting.shift();
-    if (!ready) throw new Error('The Gallery did not start its fifteen-minute timer');
-    offset += 900_000;
-    ready();
-  };
-})();
-";
-
 pub(super) fn observe<const REMOTE: bool>(
     request: &RefreshBrowse,
 ) -> Result<RefreshObservation, DriverError> {
@@ -51,9 +27,9 @@ pub(super) fn observe<const REMOTE: bool>(
         &request.images,
         None,
         |page, url, source| {
-            if request.trigger == RefreshTrigger::Scheduled {
-                page.add_init_script(CLOCK)?;
-            }
+            let timer = (request.trigger == RefreshTrigger::Scheduled)
+                .then(|| page.control_timers(Duration::from_secs(899)..=Duration::from_mins(15)))
+                .transpose()?;
             open_gallery(page, url)?;
             wait_for_sync(page)?;
             wait_for_thumbnails(page, ImageOrigin::Server, request.images.len())?;
@@ -62,7 +38,8 @@ pub(super) fn observe<const REMOTE: bool>(
             match request.trigger {
                 RefreshTrigger::Open => open_gallery(page, url)?,
                 RefreshTrigger::Scheduled => {
-                    page.eval("advanceGalleryClock()")?;
+                    let timer = timer.ok_or("The scheduled check needs a controlled clock")?;
+                    assert_eq!(timer.advance(Duration::from_mins(15))?, 1);
                 }
                 RefreshTrigger::Manual => page.locator("#sync").click()?,
                 RefreshTrigger::Retry => return Err("Use a failed snapshot to test retry".into()),

@@ -409,6 +409,41 @@ fn album_view(album: &AlbumId, state: &AlbumState) -> Html {
 }
 
 #[test]
+fn request_document_keeps_its_route_config_out_of_frames() {
+    let route = || {
+        MediaHtmlRoute::new(render_album).with_request_document(|view, url| {
+            foundation_ui_http::module_document(
+                view,
+                "Album",
+                "/app/",
+                "bundle.js",
+                &[("data-foundation-initial-route", url.url.as_str())],
+            )
+        })
+    };
+    let target = "/?album=7&presentation=remote";
+    let response = request_route(route(), target, &["text/html"], None);
+    let markup = String::from_utf8(response.body).unwrap();
+    assert!(
+        markup.contains("data-foundation-initial-route=\"/?album=7&amp;presentation=remote\""),
+        "{markup}"
+    );
+    assert!(markup.contains("Album 7: Field recordings"), "{markup}");
+
+    let response = request_route(route(), target, &["application/vnd.ewe.frame"], None);
+    assert!(
+        response.head.contains("application/vnd.ewe.frame"),
+        "{}",
+        response.head
+    );
+    let attribute = b"data-foundation-initial-route";
+    assert!(!response
+        .body
+        .windows(attribute.len())
+        .any(|window| window == attribute));
+}
+
+#[test]
 fn media_selection_preserves_typed_request_content_with_or_without_a_wrapper() {
     let calls = Arc::new(AtomicUsize::new(0));
     let render_calls = Arc::clone(&calls);

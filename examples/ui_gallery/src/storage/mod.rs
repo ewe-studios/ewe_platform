@@ -38,7 +38,21 @@ CREATE INDEX IF NOT EXISTS gallery_image_order ON gallery_image (gallery, origin
 CREATE TABLE IF NOT EXISTS gallery_view (
     gallery TEXT PRIMARY KEY,
     state TEXT NOT NULL
-);";
+);
+CREATE TRIGGER IF NOT EXISTS gallery_local_added
+AFTER INSERT ON gallery_image
+WHEN NEW.origin = 1 AND NEW.asset IS NOT NULL
+BEGIN
+    INSERT INTO gallery_order (gallery, revision) VALUES (NEW.gallery, 1)
+    ON CONFLICT (gallery) DO UPDATE SET revision = gallery_order.revision + 1;
+END;
+CREATE TRIGGER IF NOT EXISTS gallery_local_restored
+AFTER UPDATE OF ordinal ON gallery_image
+WHEN NEW.origin = 1 AND OLD.asset IS NULL AND NEW.asset IS NOT NULL
+BEGIN
+    INSERT INTO gallery_order (gallery, revision) VALUES (NEW.gallery, 1)
+    ON CONFLICT (gallery) DO UPDATE SET revision = gallery_order.revision + 1;
+END;";
 
 /// A gallery repository and separate view state store on a transactional SQLite provider.
 pub struct SqlGalleryStore {

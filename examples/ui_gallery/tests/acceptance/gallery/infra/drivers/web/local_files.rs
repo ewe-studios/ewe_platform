@@ -1,7 +1,6 @@
 //! Change or delete a real browser file retained through its private handle.
 
 use foundation_browser::Page;
-use serde_json::json;
 use ui_gallery::{surface::GalleryCommand, ImageId, ImageOrigin};
 
 use crate::protocol::{LocalChangeObservation, NamedImage, SourceFrame};
@@ -65,10 +64,7 @@ pub(super) fn deleted<const REMOTE: bool>(gallery: &str) -> Result<[SourceFrame;
 
         let address = source.server().endpoint();
         page.goto(&format!("{address}/app/theme.css"))?;
-        page.eval(&format!(
-            "navigator.storage.getDirectory().then(root => root.getDirectoryHandle({})).then(dir => dir.removeEntry('Dunes.jpg'))",
-            json!(DIRECTORY),
-        ))?;
+        page.origin_storage().remove_file(DIRECTORY, "Dunes.jpg")?;
         open_gallery(page, url)?;
         wait_for_sync(page)?;
         wait_for_named_image(page, &NamedImage::local("Cliff"))?;
@@ -93,33 +89,14 @@ fn selection_id(page: &Page<'_>) -> Result<ImageId, DriverError> {
 }
 
 fn write_file(page: &Page<'_>, name: &str, source: &str) -> Result<(), DriverError> {
-    page.eval(&format!(
-        r"(async (directory, name, source) => {{
-            const root = await navigator.storage.getDirectory();
-            const fixture = await root.getDirectoryHandle(directory, {{ create: true }});
-            const handle = await fixture.getFileHandle(name, {{ create: true }});
-            const data = await fetch(source);
-            if (!data.ok || !data.body) throw new Error('Cannot supply the fixture file');
-            await data.body.pipeTo(await handle.createWritable());
-        }})({}, {}, {})",
-        json!(DIRECTORY),
-        json!(name),
-        json!(source),
-    ))?;
+    page.origin_storage()
+        .write_file_from_url(DIRECTORY, name, source)?;
     Ok(())
 }
 
 fn pick_handles(page: &Page<'_>, names: &[&str]) -> Result<(), DriverError> {
-    page.eval(&format!(
-        r"(async (directory, names) => {{
-            const root = await navigator.storage.getDirectory();
-            const fixture = await root.getDirectoryHandle(directory);
-            const handles = await Promise.all(names.map(name => fixture.getFileHandle(name)));
-            window.showOpenFilePicker = async () => handles;
-        }})({}, {})",
-        json!(DIRECTORY),
-        json!(names),
-    ))?;
+    page.origin_storage()
+        .provide_picker_files(DIRECTORY, names)?;
     page.locator("#file").click()?;
     let command = page.locator("#add-images");
     command.expect().to_be_visible()?;

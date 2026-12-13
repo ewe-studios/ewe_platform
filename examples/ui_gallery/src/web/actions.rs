@@ -1,7 +1,7 @@
 //! Connect Gallery view commands to the standard browser action dispatcher.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     sync::{
         atomic::{AtomicBool, Ordering},
         Arc, Mutex as SyncMutex, PoisonError,
@@ -17,31 +17,18 @@ use foundation_ui_runtime::{
 use foundation_ui_wire::{ErrorCode, PlacementKind};
 use foundation_wasm_ui::actions::LocalApp;
 use futures_util::lock::Mutex;
-use serde::Deserialize;
-use wasm_bindgen::prelude::*;
+use web_sys::UrlSearchParams;
 
 use crate::{
     surface::{GalleryCommand, GallerySurface, Slide},
     GalleryConfig, GalleryError, GalleryId, GalleryItem, ImageOrigin, Theme,
 };
 
-use super::{js_error, BrowserGallery, BrowserTimer};
+use super::{
+    browser::{js_error, publish_state, window},
+    files, picker, BrowserGallery, BrowserTimer,
+};
 
-#[wasm_bindgen(raw_module = "./platform.js")]
-extern "C" {
-    #[wasm_bindgen(js_name = gallerySettings)]
-    fn gallery_settings() -> String;
-    #[wasm_bindgen(catch, js_name = assetUrl)]
-    async fn asset_url(asset: &str) -> Result<JsValue, JsValue>;
-    #[wasm_bindgen(js_name = retainAssets)]
-    fn retain_assets(assets: js_sys::Array);
-    #[wasm_bindgen(js_name = preparePicker)]
-    fn prepare_picker(kind: &str, use_input: bool) -> bool;
-    #[wasm_bindgen(js_name = clearPicker)]
-    fn clear_picker();
-}
-
-#[derive(Deserialize)]
 struct Settings {
     gallery: GalleryId,
     folder_depth: Option<u32>,
@@ -82,16 +69,16 @@ impl BrowserSession {
             .clone();
         let entries = state.visible.items.iter().chain(state.selection.iter());
         let mut sources = HashMap::new();
-        let retained = js_sys::Array::new();
+        let mut retained = HashSet::new();
         for entry in entries {
             if sources.contains_key(&entry.id) {
                 continue;
             }
-            let source = asset_url(&entry.asset.0)
+            let source = files::asset_url(&entry.asset.0)
                 .await
-                .map_err(|error| action_error(ErrorCode::ActionFailed, js_error(&error)))?;
-            if let Some(source) = source.as_string().filter(|source| !source.is_empty()) {
-                retained.push(&JsValue::from_str(&entry.asset.0));
+                .map_err(gallery_error)?;
+            if let Some(source) = source {
+                retained.insert(entry.asset.0.clone());
                 sources.insert(entry.id.clone(), source);
             } else if entry.id.origin == ImageOrigin::Local {
                 device
@@ -119,7 +106,7 @@ impl BrowserSession {
             (Some((selected, _)), Some((image, source)), Some(direction))
                 if selected.id != image.id =>
             {
-                retained.push(&JsValue::from_str(&image.asset.0));
+                retained.insert(image.asset.0.clone());
                 Some(Slide {
                     image,
                     source,
@@ -128,7 +115,7 @@ impl BrowserSession {
             }
             _ => None,
         };
-        retain_assets(retained);
+        files::retain_assets(&retained);
         Ok(GallerySurface {
             state: &state,
             assets: &sources,
@@ -164,13 +151,13 @@ impl BrowserSession {
             GalleryCommand::AddImages | GalleryCommand::AddFolder => {
                 self.file_menu.store(false, Ordering::Release);
                 self.importing.store(true, Ordering::Release);
-                super::publish_state("{}");
+                publish_state();
                 let result = if matches!(command, GalleryCommand::AddImages) {
                     view.add_images(gallery).await
                 } else {
                     view.add_folder(gallery).await
                 };
-                clear_picker();
+                picker::clear();
                 self.importing.store(false, Ordering::Release);
                 result?;
             }
@@ -255,12 +242,6 @@ impl RenderPlatform for Command {
     }
 }
 
-/// Open the platform picker within the browser's current user action.
-#[wasm_bindgen]
-pub fn begin_gallery_picker(folder: bool, use_input: bool) -> bool {
-    prepare_picker(if folder { "folder" } else { "images" }, use_input)
-}
-
 /// Install the Gallery action registry for the shared browser runtime.
 #[unsafe(no_mangle)]
 pub extern "C" fn init_gallery_host() -> u32 {
@@ -274,7 +255,24 @@ pub extern "C" fn init_gallery_host() -> u32 {
 }
 
 fn install() -> Result<(), Box<dyn std::error::Error>> {
-    let settings = serde_json::from_str(&gallery_settings())?;
+    let query = window()
+        .and_then(|window| window.location().search())
+        .and_then(|search| UrlSearchParams::new_with_str(&search))
+        .map_err(|error| js_error(&error))?;
+    let settings = Settings {
+        gallery: GalleryId(
+            query
+                .get("gallery")
+                .filter(|name| !name.is_empty())
+                .unwrap_or_else(|| "gallery".into()),
+        ),
+        folder_depth: query
+            .get("folder-depth")
+            .map(|depth| depth.parse())
+            .transpose()?,
+    };
+    picker::install(query.get("picker").as_deref() == Some("input"))
+        .map_err(|error| js_error(&error))?;
     let ctx = foundation_context::env::try_host(Arc::new(BrowserTimer))?;
     ctx.store(ViewIds::range(1, u32::MAX));
     ctx.store(BrowserSession {

@@ -10,7 +10,7 @@ use std::{
 };
 
 use foundation_core::valtron::{Pipe, PipeReceiver, PipeSender};
-use foundation_ui_native::test_infrastructure::{
+use foundation_ui_native::infrastructure::testing::{
     Ctx, ServerStub, SimpleHeader, SimpleHeaders, SimpleMethod, SimpleResponse, Status,
 };
 use ui_gallery::ServerReference;

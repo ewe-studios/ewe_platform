@@ -190,6 +190,22 @@ impl<'p> Locator<'p> {
         self.page.backend().click_at(x, y)
     }
 
+    /// Click at an offset in CSS pixels from the top left of the element.
+    ///
+    /// # Errors
+    /// The element is absent, the offset is outside its bounds, or input fails.
+    pub fn click_at_offset(&self, x: f64, y: f64) -> Result<()> {
+        let rect = self.bounding_box()?;
+        if !((0.0..rect.width).contains(&x) && (0.0..rect.height).contains(&y)) {
+            return Err(BrowserError::Assertion {
+                selector: self.selector.clone(),
+                expected: "a click offset inside the element".into(),
+                actual: format!("({x}, {y}) in {} by {} pixels", rect.width, rect.height),
+            });
+        }
+        self.page.backend().click_at(rect.x + x, rect.y + y)
+    }
+
     /// Move the pointer to the element's centre (trusted).
     ///
     /// # Errors

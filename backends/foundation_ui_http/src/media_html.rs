@@ -21,8 +21,14 @@ pub enum DocumentIsolation {
 /// Selects the representation of content supplied by an application renderer.
 pub struct MediaHtmlRoute<F> {
     render: Arc<F>,
-    wrap_html: Option<fn(Html) -> Html>,
+    wrap_html: Option<DocumentWrapper>,
     document_isolation: Option<DocumentIsolation>,
+}
+
+#[derive(Clone, Copy)]
+enum DocumentWrapper {
+    Static(fn(Html) -> Html),
+    Request(fn(Html, &http::SimpleUrl) -> Html),
 }
 
 impl<F, Fut> MediaHtmlRoute<F>
@@ -43,7 +49,14 @@ where
     /// Applies the application's wrapper to the HTML representation.
     #[must_use]
     pub fn with_document(mut self, wrap_html: fn(Html) -> Html) -> Self {
-        self.wrap_html = Some(wrap_html);
+        self.wrap_html = Some(DocumentWrapper::Static(wrap_html));
+        self
+    }
+
+    /// Wrap an HTML view with document settings from its request URL.
+    #[must_use]
+    pub fn with_request_document(mut self, wrap_html: fn(Html, &http::SimpleUrl) -> Html) -> Self {
+        self.wrap_html = Some(DocumentWrapper::Request(wrap_html));
         self
     }
 
@@ -71,13 +84,20 @@ where
         let Some(representation) = representation(&request.headers) else {
             return Ok(SimpleResponse::new(Status::NotAcceptable, headers, None));
         };
+        let request_document = match (representation, self.wrap_html) {
+            (IndexRepresentation::Html, Some(DocumentWrapper::Request(wrap))) => {
+                Some((wrap, request.request_url.clone()))
+            }
+            _ => None,
+        };
         let request = ViewRequest::new(ctx, request)?;
         let session = request.session();
         let content = (self.render)(request).await?;
         let response = match representation {
-            IndexRepresentation::Html => Response::html(match self.wrap_html {
-                Some(wrap) => wrap(content),
-                None => content,
+            IndexRepresentation::Html => Response::html(match (self.wrap_html, request_document) {
+                (Some(DocumentWrapper::Static(wrap)), _) => wrap(content),
+                (_, Some((wrap, url))) => wrap(content, &url),
+                _ => content,
             }),
             IndexRepresentation::Frame => Response::frame(content),
         };

@@ -1,8 +1,12 @@
 //! Serve the Gallery document and shared browser assets.
 
 use crate::surface::GalleryIndex;
-use foundation_ui_http::{Html, ViewError, ViewRequest};
+use foundation_ui_http::{http::SimpleUrl, Html, ViewError, ViewRequest};
 use foundation_ui_runtime::view::render_index;
+
+mod host;
+
+pub use host::{app, wasm_dir, HostConfig};
 
 /// The browser route prefix for Gallery assets.
 pub const ASSETS: &str = "/app/";
@@ -10,24 +14,15 @@ pub const ASSETS: &str = "/app/";
 pub const RUNTIME: &str = "bundle.js";
 /// The runtime with the shared inspection tools.
 pub const INSPECTION_RUNTIME: &str = "bundle.tools.js";
-/// The module that runs SQLite in a dedicated browser worker.
-pub const SQLITE_WORKER: &[u8] = include_bytes!("../web/sqlite-worker.js");
-/// The browser file and storage effects used by the Gallery host.
-pub const PLATFORM: &[u8] = include_bytes!("../web/platform.js");
+/// Same-origin URL for the Turso module and its embedded worker.
+pub const TURSO_MODULE: &str = crate::TURSO_BROWSER_PATH;
 
 /// Render the initial view for the selected browser mode.
 ///
 /// # Errors
 /// Returns a rendering error if the shared Gallery view cannot be lowered.
 pub async fn render(request: ViewRequest) -> Result<Html, ViewError> {
-    let remote = request
-        .request
-        .request_url
-        .queries
-        .as_ref()
-        .and_then(|query| query.get("mode"))
-        .is_some_and(|mode| mode == "remote");
-    if !remote {
+    if !remote_mode(&request.request.request_url) {
         return Ok(Html::new());
     }
     render_index(&GalleryIndex, &request.render_context())
@@ -35,26 +30,41 @@ pub async fn render(request: ViewRequest) -> Result<Html, ViewError> {
         .map_err(|error| ViewError::Render(error.to_string()))
 }
 
+fn remote_mode(url: &SimpleUrl) -> bool {
+    url.queries
+        .as_ref()
+        .and_then(|query| query.get("mode"))
+        .is_some_and(|mode| mode == "remote")
+}
+
 /// Wrap the initial view with the production runtime.
 #[must_use]
-pub fn document(view: Html) -> Html {
-    wrap_document(view, RUNTIME)
+pub fn document(view: Html, url: &SimpleUrl) -> Html {
+    wrap_document(view, url, RUNTIME)
 }
 
 /// Wrap the initial view with the inspection runtime.
 #[must_use]
-pub fn inspection_document(view: Html) -> Html {
-    wrap_document(view, INSPECTION_RUNTIME)
+pub fn inspection_document(view: Html, url: &SimpleUrl) -> Html {
+    wrap_document(view, url, INSPECTION_RUNTIME)
 }
 
-fn wrap_document(view: Html, runtime: &str) -> Html {
-    foundation_ui_http::document(
-        view,
-        "Gallery",
-        ASSETS,
-        runtime,
-        include_str!("../web/bootstrap.js"),
-    )
+fn wrap_document(view: Html, url: &SimpleUrl, runtime: &str) -> Html {
+    let remote = remote_mode(url);
+    let mut configuration = vec![
+        ("data-foundation-view", "gallery"),
+        ("data-foundation-module", "/app/gallery.wasm"),
+        ("data-foundation-bindings", "/app/bindings.js"),
+        ("data-foundation-start", "init_gallery_host"),
+        ("data-foundation-open", "host:gallery_open"),
+        ("data-foundation-update", "host:gallery_draw"),
+        ("data-foundation-change-event", "gallery-state"),
+        ("data-gallery-mode", if remote { "remote" } else { "local" }),
+    ];
+    if remote {
+        configuration.push(("data-foundation-initial-route", url.url.as_str()));
+    }
+    foundation_ui_http::module_document(view, "Gallery", ASSETS, runtime, &configuration)
 }
 
 /// Assemble the base Foundation and Gallery styles.

@@ -15,8 +15,92 @@ pub fn document(
     runtime: &str,
     app_module: &str,
 ) -> Html {
-    let css = format!("{assets}theme.css");
     let module = format!("import '{assets}{runtime}';\n{app_module}");
+    shell(
+        view,
+        title,
+        assets,
+        &[("id", "application")],
+        None,
+        element("script", &[("type", "module")], vec![Html::text(module)]),
+    )
+}
+
+/// Wrap a view in a document that loads an external browser runtime module.
+///
+/// The mount has the application identifier and the supplied configuration attributes.
+#[must_use]
+pub fn module_document(
+    view: Html,
+    title: &'static str,
+    assets: &str,
+    runtime: &str,
+    configuration: &[(&'static str, &str)],
+) -> Html {
+    let runtime = format!("{assets}{runtime}");
+    let mut mount = Vec::with_capacity(configuration.len() + 2);
+    mount.extend([("id", "application"), ("inert", "")]);
+    mount.extend_from_slice(configuration);
+    shell(
+        view,
+        title,
+        assets,
+        &mount,
+        Some(startup_status(title)),
+        element(
+            "script",
+            &[("type", "module"), ("src", &runtime)],
+            Vec::new(),
+        ),
+    )
+}
+
+fn startup_status(title: &str) -> Html {
+    let loading = element(
+        "p",
+        &[("data-foundation-loading", ""), ("role", "status")],
+        vec![Html::text(format!("Loading {title}…"))],
+    );
+    let failure = element(
+        "section",
+        &[
+            ("data-foundation-failure", ""),
+            ("hidden", ""),
+            ("role", "alert"),
+        ],
+        vec![
+            element(
+                "p",
+                &[],
+                vec![Html::text(format!("{title} could not start."))],
+            ),
+            element("p", &[("data-foundation-error-detail", "")], Vec::new()),
+            element(
+                "p",
+                &[],
+                vec![Html::text(format!(
+                    "Close other {title} tabs, then try again."
+                ))],
+            ),
+            element("a", &[("href", "")], vec![Html::text("Retry")]),
+        ],
+    );
+    element(
+        "aside",
+        &[("data-foundation-startup", "")],
+        vec![loading, failure],
+    )
+}
+
+fn shell(
+    view: Html,
+    title: &'static str,
+    assets: &str,
+    mount: &[(&'static str, &str)],
+    startup: Option<Html>,
+    script: Html,
+) -> Html {
+    let css = format!("{assets}theme.css");
     let head = element(
         "head",
         &[],
@@ -34,14 +118,10 @@ pub fn document(
             element("link", &[("rel", "stylesheet"), ("href", &css)], Vec::new()),
         ],
     );
-    let body = element(
-        "body",
-        &[],
-        vec![
-            element("main", &[("id", "application")], vec![view]),
-            element("script", &[("type", "module")], vec![Html::text(module)]),
-        ],
-    );
+    let mut body = Vec::with_capacity(3);
+    body.extend(startup);
+    body.extend([element("main", mount, vec![view]), script]);
+    let body = element("body", &[], body);
     element("html", &[("lang", "en")], vec![head, body])
 }
 

@@ -965,3 +965,34 @@ The Turso 0.8.4 package includes a browser module with its worker and WebAssembl
 The preparation script verifies the package archive and copies that module to the Gallery assets.
 The runtime reads named mount attributes. Rust selects the mode and supplies the Server frame route in the document.
 The browser image writer validates a staging file before it replaces the ready cache file.
+
+## Check Gallery startup with two tabs on one site
+
+A new browser profile can open the Gallery in either mode. Both modes then use the same private database.
+The first tab's Turso worker keeps exclusive access to the database file. The second tab cannot open that file.
+Navigating the first tab away releases the file. Reloading the second tab then restores its controls.
+The shared browser runtime receives startup errors in render frames. It must apply those frames before it reports readiness.
+The shared Turso adapter coordinates access for each operation. It releases the file before the next operation can open it.
+Test both launch orders in one profile. Import an image in each tab and verify both images after reopening. [Issue #2205](https://github.com/ewe-studios/ewe_platform/issues/2205).
+
+The short default headless view places thumbnails below the visible area.
+The test clicks the thumbnail's center, so the selection fails before the page reopens.
+Set the desktop test size. Scroll the thumbnail into view before sending the click. [Issue #2206](https://github.com/ewe-studios/ewe_platform/issues/2206).
+
+The transparent thumbnail button keeps its intrinsic height when the style only sets the inset.
+The source badge and image receive clicks outside the button. Set both dimensions to cover the full thumbnail.
+Select a different image before each location check. Also check that repeated taps on the current image preserve its identity. [Issue #2211](https://github.com/ewe-studios/ewe_platform/issues/2211).
+
+Assign Local image order in the write statement. Two browser tabs can read the same tail before either one writes.
+Return the affected image identities from the statement. The native row count also includes trigger changes. [Issue #2208](https://github.com/ewe-studios/ewe_platform/issues/2208).
+
+The Chrome test driver activates a focused Gallery button with Space. Its Enter event does not activate that button.
+This result describes the test driver's key event. [Issue #2213](https://github.com/ewe-studios/ewe_platform/issues/2213).
+
+The standalone asset routes accept GET and return the complete representation for a conditional request.
+The default snapshot returns an entity tag (ETag). A matching conditional GET returns `304 Not Modified`.
+The routes do not register HEAD. Foundation already has a body-free HEAD path for streamed files.
+Chrome reload uses GET. Track HEAD behavior separately from browser cache validation. [Issue #2215](https://github.com/ewe-studios/ewe_platform/issues/2215) · [Issue #2214](https://github.com/ewe-studios/ewe_platform/issues/2214).
+
+The Foundation server stub can stop a held response after its headers. It does not have a fault that sends a partial body.
+The relay regression uses a direct HTTP handler to send a prefix and close. Record the fixture reuse separately. [Issue #2217](https://github.com/ewe-studios/ewe_platform/issues/2217).

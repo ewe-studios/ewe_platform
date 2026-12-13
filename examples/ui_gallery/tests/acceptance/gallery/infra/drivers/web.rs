@@ -4,6 +4,7 @@ mod local_files;
 mod recovery;
 mod refresh;
 mod startup;
+mod upstream;
 
 use std::{
     fs,
@@ -15,10 +16,11 @@ use std::{
 
 use ewe_specs::AsyncFixture;
 use foundation_browser::{web, Page, Rect};
-use foundation_ui_http::{MediaHtmlRoute, ViewError};
-use foundation_ui_native::test_infrastructure::{
+use foundation_ui_http::{DocumentIsolation, MediaHtmlRoute, ViewError};
+use foundation_ui_native::infrastructure::testing::{
     ServerStub, SimpleHeader, SimpleHeaders, SimpleMethod, SimpleResponse, Status,
 };
+use foundation_wasm_jsruntime::{DirectoryData, Embedded};
 use serde_json::json;
 use ui_gallery::{server, ImageOrigin, ServerReference};
 
@@ -35,6 +37,8 @@ use crate::{
 };
 
 type DriverError = Box<dyn std::error::Error + Send + Sync>;
+const DESKTOP_WIDTH: u32 = 1440;
+const DESKTOP_HEIGHT: u32 = 960;
 
 pub(crate) struct BrowserFixture<const REMOTE: bool> {
     driver: BrowserGallery<REMOTE>,
@@ -243,9 +247,11 @@ fn with_gallery_runtime_page<const REMOTE: bool, T>(
     let source = GallerySource::start(ctx.clone())?;
     publish_images(&source, images, "\"gallery-first\"")?;
     register_browser_application(source.server(), runtime)?;
+    register_turso_asset(source.server())?;
 
     let browser = web::launch(ctx)?;
     let page = browser.new_page()?;
+    page.set_viewport(DESKTOP_WIDTH, DESKTOP_HEIGHT)?;
     let mut url = gallery_url::<REMOTE>(source.server().endpoint(), gallery);
     if let Some(depth) = depth {
         use std::fmt::Write as _;
@@ -262,15 +268,18 @@ fn register_browser_application(
         web::Runtime::Production => server::document,
         web::Runtime::Tools => server::inspection_document,
     };
-    let route = Arc::new(MediaHtmlRoute::new(server::render).with_document(document));
+    let route = Arc::new(
+        MediaHtmlRoute::new(server::render)
+            .with_request_document(document)
+            .with_document_isolation(DocumentIsolation::RequireCorp),
+    );
     server.register_view(
         SimpleMethod::GET,
         "/",
         move |ctx, request| {
             let route = Arc::clone(&route);
             async move {
-                let (status, mut headers, body) = route.respond(&ctx, request).await?.into_parts();
-                headers.extend(isolation_headers());
+                let (status, headers, body) = route.respond(&ctx, request).await?.into_parts();
                 let mut bytes = Vec::new();
                 if let Some(body) = body {
                     body.write_body(&mut bytes)?;
@@ -280,14 +289,12 @@ fn register_browser_application(
         },
         false,
     )?;
-    let module = web::runtime_source(runtime);
-    server.register_asset(runtime.file(), "text/javascript", module.to_vec())?;
+    let module = Embedded
+        .read_utf8_for(runtime.file())
+        .ok_or("The Foundation runtime is missing")?;
+    server.register_asset(runtime.file(), "text/javascript", module)?;
     server.register_asset("theme.css", "text/css", server::stylesheet().into_bytes())?;
-    server.register_asset("platform.js", "text/javascript", server::PLATFORM.to_vec())?;
-
-    let package = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let default = package.join("../../.gallery-acceptance.local/framework/pkg");
-    let artifacts = std::env::var_os("EWE_GALLERY_WASM_DIR").map_or(default, PathBuf::from);
+    let artifacts = server::wasm_dir();
     server.register_asset(
         "gallery.wasm",
         "application/wasm",
@@ -298,61 +305,19 @@ fn register_browser_application(
         "text/javascript",
         fs::read(artifacts.join("bindings.js"))?,
     )?;
-    register_asset(
-        server,
-        "/sqlite-worker.js",
-        "text/javascript",
-        Arc::from(server::SQLITE_WORKER),
-    )?;
-    for asset in fs::read_dir(artifacts.join("sqlite"))? {
-        let asset = asset?;
-        let name = asset
-            .file_name()
-            .into_string()
-            .map_err(|_| "Invalid SQLite asset name")?;
-        let media_type = if Path::new(&name)
-            .extension()
-            .is_some_and(|ext| ext.eq_ignore_ascii_case("wasm"))
-        {
-            "application/wasm"
-        } else {
-            "text/javascript"
-        };
-        register_asset(
-            server,
-            &format!("/sqlite/{name}"),
-            media_type,
-            fs::read(asset.path())?.into(),
-        )?;
-    }
     Ok(())
 }
 
-fn isolation_headers() -> SimpleHeaders {
-    SimpleHeaders::from([
-        (
-            SimpleHeader::custom("Cross-Origin-Opener-Policy"),
-            vec!["same-origin".into()],
-        ),
-        (
-            SimpleHeader::custom("Cross-Origin-Embedder-Policy"),
-            vec!["require-corp".into()],
-        ),
-    ])
-}
-
-fn register_asset(
-    server: &ServerStub,
-    path: &str,
-    media_type: &str,
-    body: Arc<[u8]>,
-) -> Result<(), DriverError> {
-    let mut headers = isolation_headers();
-    headers.insert(SimpleHeader::CONTENT_TYPE, vec![media_type.into()]);
+fn register_turso_asset(server: &ServerStub) -> Result<(), DriverError> {
+    let module = server::wasm_dir().join(server::TURSO_MODULE.trim_start_matches('/'));
     server.register_response(
         SimpleMethod::GET,
-        path,
-        SimpleResponse::new(Status::OK, headers, body),
+        server::TURSO_MODULE,
+        SimpleResponse::new(
+            Status::OK,
+            SimpleHeaders::from([(SimpleHeader::CONTENT_TYPE, vec!["text/javascript".into()])]),
+            Arc::from(fs::read(module)?),
+        ),
         false,
     )?;
     Ok(())
@@ -365,14 +330,15 @@ fn gallery_url<const REMOTE: bool>(endpoint: &str, gallery: &str) -> String {
 
 fn open_gallery(page: &Page<'_>, url: &str) -> Result<(), DriverError> {
     page.goto(url)?;
-    let ready = page
-        .locator("#application[data-ready=true]")
+    let completed = page
+        .locator("#application:is([data-ready=true],[data-error])")
         .expect()
-        .to_be_visible();
-    if let Err(error) = ready {
-        let startup = page.locator("#application").attribute("data-error")?;
-        return Err(format!("{error}. Gallery startup error {startup:?}").into());
+        .timeout(Duration::from_secs(15))
+        .to_have_count(1);
+    if let Some(error) = page.locator("#application").attribute("data-error")? {
+        return Err(format!("Gallery startup failed. {error}").into());
     }
+    completed?;
     Ok(())
 }
 
@@ -391,14 +357,17 @@ fn observe_browsing<const REMOTE: bool>(
 
         let mut motion = Vec::new();
         let mut scrolled_to_thumbnail = false;
+        let mut thumbnail_clicked = None;
         if let Some(action) = request.action {
             let before = current_image_identity(page)?;
             match action.control {
                 Control::Next => page.locator("#next").click()?,
                 Control::Previous => page.locator("#previous").click()?,
                 Control::Thumbnail(index) => {
-                    let control = named_thumbnail(&NamedImage::server(&request.images[index]));
-                    scrolled_to_thumbnail = activate_thumbnail(page, &control)?;
+                    let image = NamedImage::server(&request.images[index]);
+                    scrolled_to_thumbnail = activate_thumbnail(page, &named_thumbnail(&image))?;
+                    let repeated = action.destination == request.images[request.start];
+                    thumbnail_clicked = Some((image, repeated));
                 }
             }
             if action.destination != request.images[request.start] {
@@ -414,6 +383,9 @@ fn observe_browsing<const REMOTE: bool>(
             }
         }
         let layout = read_layout(page)?;
+        if let Some((image, repeated)) = thumbnail_clicked {
+            exercise_thumbnail_positions(page, &image, repeated)?;
+        }
         Ok(BrowseObservation {
             layout,
             motion,
@@ -424,18 +396,12 @@ fn observe_browsing<const REMOTE: bool>(
 
 fn activate_thumbnail(page: &Page<'_>, selector: &str) -> Result<bool, DriverError> {
     let control = page.locator(selector);
-    let strip = page.locator("#thumbnails").bounding_box()?;
-    let before = control.bounding_box()?;
-    if within_horizontal_bounds(before, strip) {
-        control.click()?;
-        return Ok(false);
-    }
-    control.press("Enter")?;
-    let scrolled = within_horizontal_bounds(control.bounding_box()?, strip);
-    if scrolled {
-        control.click()?;
-    }
-    Ok(scrolled)
+    let strip = page.locator("#thumbnails");
+    let was_in_bounds = within_horizontal_bounds(control.bounding_box()?, strip.bounding_box()?);
+    control.scroll_into_view()?;
+    let is_in_bounds = within_horizontal_bounds(control.bounding_box()?, strip.bounding_box()?);
+    control.click()?;
+    Ok(!was_in_bounds && is_in_bounds)
 }
 
 fn within_horizontal_bounds(inner: Rect, outer: Rect) -> bool {
@@ -655,18 +621,20 @@ fn observe_folder_scan<const REMOTE: bool>(
             select_files(page, &paths)?;
         }
 
-        if let Some(during) = &request.during {
-            install_scan_pause(page, &during.delayed_file)?;
-        }
+        let held_read = request
+            .during
+            .as_ref()
+            .map(|during| page.defer_file_read(&during.delayed_file))
+            .transpose()?;
         choose_paths(page, &[folder], "#add-folder")?;
-        let during = if let Some(during) = &request.during {
-            page.eval("galleryScan.started")?;
+        let during = if let (Some(during), Some(held_read)) = (&request.during, held_read) {
+            held_read.wait_until_started()?;
             page.locator("#file.importing").expect().to_be_visible()?;
             page.locator("#next").click()?;
             wait_for_named_image(page, &during.selection)?;
             page.locator("#outgoing-slide").expect().to_be_hidden()?;
             let frame = read_sources(page)?;
-            page.eval("galleryScan.release()")?;
+            held_read.release()?;
             Some(frame)
         } else {
             None
@@ -693,35 +661,110 @@ fn create_symlink(target: &Path, link: &Path) -> std::io::Result<()> {
     }
 }
 
-fn install_scan_pause(page: &Page<'_>, delayed_file: &str) -> Result<(), DriverError> {
-    page.eval(&format!(
-        r"(name => {{
-          const open = File.prototype.stream;
-          const started = Promise.withResolvers();
-          const resume = Promise.withResolvers();
-          File.prototype.stream = function () {{
-            const stream = open.call(this);
-            if (this.name !== name) return stream;
-            File.prototype.stream = open;
-            return stream.pipeThrough(new TransformStream({{
-              async transform(chunk, controller) {{
-                started.resolve();
-                await resume.promise;
-                controller.enqueue(chunk);
-              }},
-            }}));
-          }};
-          window.galleryScan = {{ started: started.promise, release: resume.resolve }};
-        }})({})",
-        json!(delayed_file),
-    ))?;
-    Ok(())
-}
-
 fn choose_thumbnail(page: &Page<'_>, image: &NamedImage) -> Result<(), DriverError> {
     let control = named_thumbnail(image);
     activate_thumbnail(page, &control)?;
-    wait_for_named_image(page, image)
+    wait_for_named_image(page, image)?;
+    exercise_thumbnail_positions(page, image, false)
+}
+
+fn exercise_thumbnail_positions(
+    page: &Page<'_>,
+    image: &NamedImage,
+    repeat_current: bool,
+) -> Result<(), DriverError> {
+    const POINTS: [(f64, f64); 9] = [
+        (0.5, 0.5),
+        (0.10, 0.15),
+        (0.90, 0.15),
+        (0.10, 0.85),
+        (0.90, 0.85),
+        (0.5, 0.15),
+        (0.90, 0.5),
+        (0.5, 0.85),
+        (0.10, 0.5),
+    ];
+    let control = named_thumbnail(image);
+    let thumbnail = format!(
+        "#thumbnails .thumbnail{}:has(> .thumbnail-select[aria-label={}])",
+        origin_selector(image.origin),
+        json!(format!("Show {}", image.name))
+    );
+    let picture = page.locator(&format!("{thumbnail} img"));
+    let badge = page.locator(&format!("{thumbnail} .source-tag"));
+    let alternate = page.locator("#thumbnails .thumbnail:not(.is-current) .thumbnail-select");
+    let reset = if alternate.count()? == 0 {
+        None
+    } else {
+        let value = json!(alternate
+            .attribute("value")?
+            .ok_or("The alternate thumbnail has no action value")?);
+        Some((
+            format!("#thumbnails .thumbnail-select[value={value}]"),
+            format!("#thumbnails .thumbnail.is-current .thumbnail-select[value={value}]"),
+        ))
+    };
+    if reset.is_none() && page.locator(THUMBNAILS).count()? != 1 {
+        return Err(format!("No alternate selection for thumbnail {}", image.name).into());
+    }
+
+    for point in POINTS.into_iter().map(Some).chain([None]) {
+        assert!(page.wait_for_reactive(100, 5000)?);
+        if let Some((alternate, selected)) = &reset {
+            activate_thumbnail(page, alternate)?;
+            if let Err(error) = page.locator(selected).expect().to_be_visible() {
+                let title = page.locator("#photo-title").text()?;
+                let runtime = page.locator("#application").attribute("data-error")?;
+                return Err(format!(
+                    "Reset before {} at {point:?}. {error}. Current {title:?}. Runtime {runtime:?}",
+                    image.name
+                )
+                .into());
+            }
+            assert!(page.wait_for_reactive(100, 5000)?);
+        }
+        activate_thumbnail_area(page, &control, &picture, &badge, point)?;
+        wait_for_named_image(page, image)
+            .map_err(|error| format!("Thumbnail {} at {point:?}. {error}", image.name))?;
+        if repeat_current {
+            page.locator("#outgoing-slide").expect().to_be_hidden()?;
+            let identity = current_image_identity(page)?;
+            activate_thumbnail_area(page, &control, &picture, &badge, point)?;
+            assert!(page.wait_for_reactive(100, 5000)?);
+            assert_eq!(
+                current_image_identity(page)?,
+                identity,
+                "Thumbnail at {point:?}"
+            );
+            page.locator("#outgoing-slide").expect().to_be_hidden()?;
+        }
+    }
+    eprintln!(
+        "Thumbnail {}: center, four corners, four edges and badge",
+        image.name
+    );
+    Ok(())
+}
+
+fn activate_thumbnail_area(
+    page: &Page<'_>,
+    control: &str,
+    picture: &foundation_browser::Locator<'_>,
+    badge: &foundation_browser::Locator<'_>,
+    point: Option<(f64, f64)>,
+) -> Result<(), DriverError> {
+    page.locator(control).scroll_into_view()?;
+    if let Some((x, y)) = point {
+        let bounds = picture.bounding_box()?;
+        let strip = page.locator("#thumbnails").bounding_box()?;
+        if !within_horizontal_bounds(bounds, strip) {
+            return Err("The thumbnail image is clipped after scrolling".into());
+        }
+        picture.click_at_offset(bounds.width * x, bounds.height * y)?;
+    } else {
+        badge.click()?;
+    }
+    Ok(())
 }
 
 fn wait_for_server_order(page: &Page<'_>, names: &[String]) -> Result<(), DriverError> {

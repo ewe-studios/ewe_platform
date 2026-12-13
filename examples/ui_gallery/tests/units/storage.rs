@@ -1,8 +1,8 @@
-use std::sync::Arc;
+use std::sync::{mpsc, Arc, Mutex};
 
 use foundation_context::Ctx;
-use foundation_db::TursoStorage;
-use futures_lite::future::block_on;
+use foundation_db::{AsyncQueryStream, DataValue, QueryStore, StorageResult, TursoStorage};
+use futures_lite::future::{block_on, zip};
 use tracing_test::traced_test;
 use ui_gallery::{
     ports::{
@@ -41,6 +41,97 @@ pub(super) fn local(id: &str, name: &str) -> LocalReference {
         },
         asset: AssetKey(format!("local:{id}")),
     }
+}
+
+struct PausedWriter {
+    database: Arc<TursoStorage>,
+    gate: Mutex<Option<(mpsc::Sender<()>, mpsc::Receiver<()>)>>,
+}
+
+impl PausedWriter {
+    async fn wait(&self) {
+        let gate = self.gate.lock().unwrap().take();
+        if let Some((reached, release)) = gate {
+            reached.send(()).unwrap();
+            blocking::unblock(move || release.recv().unwrap()).await;
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl QueryStore for PausedWriter {
+    async fn query(&self, sql: &str, params: &[DataValue]) -> StorageResult<AsyncQueryStream> {
+        if sql.trim_start().starts_with("INSERT") {
+            self.wait().await;
+        }
+        self.database.query(sql, params).await
+    }
+
+    async fn execute(&self, sql: &str, params: &[DataValue]) -> StorageResult<u64> {
+        self.wait().await;
+        self.database.execute(sql, params).await
+    }
+
+    async fn execute_batch(&self, sql: &str) -> StorageResult<()> {
+        self.database.execute_batch(sql).await
+    }
+
+    async fn execute_batch_statements(
+        &self,
+        statements: &[(String, Vec<DataValue>)],
+    ) -> StorageResult<()> {
+        self.wait().await;
+        self.database.execute_batch_statements(statements).await
+    }
+
+    fn batch_is_transactional(&self) -> bool {
+        true
+    }
+}
+
+#[test]
+fn interleaved_local_imports_keep_each_image_reachable() {
+    block_on(async {
+        let database = Arc::new(TursoStorage::open(":memory:", Ctx::host()).await.unwrap());
+        let (reached, wait_for_first) = mpsc::channel();
+        let (release_first, release) = mpsc::channel();
+        let first = SqlGalleryStore::new(Arc::new(PausedWriter {
+            database: Arc::clone(&database),
+            gate: Mutex::new(Some((reached, release))),
+        }))
+        .await
+        .unwrap();
+        let second = SqlGalleryStore::new(database).await.unwrap();
+        let gallery = GalleryId::from("shared");
+        let shared = local("shared", "Shared");
+        let first_batch = [local("late", "Late"), shared.clone()];
+        let second_batch = [local("early", "Early"), shared.clone()];
+
+        let (first_count, second_count) = zip(first.append_local(&gallery, &first_batch), async {
+            blocking::unblock(move || wait_for_first.recv().unwrap()).await;
+            let count = second.append_local(&gallery, &second_batch).await;
+            release_first.send(()).unwrap();
+            count
+        })
+        .await;
+        assert_eq!(first_count.unwrap(), 1);
+        assert_eq!(second_count.unwrap(), 2);
+        assert_eq!(first.append_local(&gallery, &[shared]).await.unwrap(), 0);
+
+        let mut page = first.page(&gallery, &PageRequest::First, 1).await.unwrap();
+        for (expected, store) in [("early", &second), ("shared", &first), ("late", &second)] {
+            assert_eq!(page.items[0].id, ImageId::local(expected));
+            let Some(cursor) = page.next else {
+                assert_eq!(expected, "late");
+                return;
+            };
+            page = store
+                .page(&gallery, &PageRequest::After(cursor), 1)
+                .await
+                .unwrap();
+        }
+        panic!("The Gallery has an unexpected fourth image");
+    });
 }
 
 #[test]

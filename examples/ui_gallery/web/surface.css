@@ -1,3 +1,6 @@
+[data-foundation-startup] { max-inline-size: 52rem; margin: 2rem auto; padding-inline: 1rem; }
+[data-foundation-error-detail] { overflow-wrap: anywhere; }
+
 #application > .app {
   color: var(--ink);
   background: var(--canvas);
@@ -21,6 +24,9 @@
 #gallery .thumbnail-select {
   position: absolute;
   inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
   border: 0;
   background: transparent;
 }

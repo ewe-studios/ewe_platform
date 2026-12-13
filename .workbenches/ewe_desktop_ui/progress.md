@@ -1234,4 +1234,33 @@ The Server frame streams without document isolation headers.
 The Gallery WebAssembly build, the package-only lint, ten unit tests, and the Server relay check pass.
 All 22 Foundation document and route integration tests pass.
 The dependency-wide WebAssembly lint stops in `foundation_wasm`. [Issue #2203](https://github.com/ewe-studios/ewe_platform/issues/2203).
-Visible Gallery acceptance with Turso runs on the separate Kiri display. The migrated database and Gallery browser results are still open.
+The shared Turso check opens an earlier Gallery database in a fresh Chromium profile on Linux and macOS.
+The macOS Gallery acceptance now runs in headless Chrome with fresh profiles. The earlier Kiri Gallery run stops before it opens a browser.
+
+## Standalone Gallery on macOS
+
+The standalone Rust command serves both modes on `127.0.0.1:54682` with a verified Turso package.
+Separate fresh profiles open File and import from both picker controls in each mode.
+The picker tests supply private file and directory handles to the browser API.
+The manual picker logs and captures stay in `.gallery-acceptance.local/turso-gallery/mac-headless/manual-picker-png2/`.
+Two tabs on the same site expose a Turso access conflict. The second tab reports a startup error and erroneously reports readiness.
+Seventeen startup checks pass with headless Chrome on macOS. They include both modes after an unavailable database stops startup.
+Both modes restore the selected private image and theme after reopening. The test now clicks within the configured desktop view.
+The shared adapter coordinates database access across tabs. Both launch orders pass in headless Chrome on macOS.
+Each tab imports an image. The first tab shows both images after it reopens while the second tab remains open.
+The updated artifacts run on the same loopback address. The owner can reload existing tabs to release the earlier browser worker.
+The first combined run passes 114 of 115 checks. One Server-first tab case times out during startup without an error message.
+The next build displays a loading message, startup error details and a Retry link in both modes. [Issue #2205](https://github.com/ewe-studios/ewe_platform/issues/2205).
+
+The running macOS hosts serve a button that covers the image and source badge in each thumbnail.
+The Gallery browser checks exercise the center, four inset corners, four inset edge midpoints and the badge.
+A different image is selected before each position check when another image is available.
+The focused twelve-case run passes. Both manual addresses also pass direct pixel checks in Local and Server modes. [Issue #2211](https://github.com/ewe-studios/ewe_platform/issues/2211).
+
+The next browser build assigns Local image positions during the same database write that adds the images.
+The data store check passes interleaved writes through two stores. It verifies the added counts and steps through all saved positions. [Issue #2208](https://github.com/ewe-studios/ewe_platform/issues/2208).
+
+The final-order WebAssembly module runs on both macOS loopback addresses. Four focused browser checks pass at each address after the update.
+All 118 browser checks pass with headless Chrome on macOS. The shared scenarios perform 50 ten-position thumbnail checks.
+All eleven Gallery unit checks and 22 Foundation document and route checks pass. Strict package lint passes for native Rust and WebAssembly.
+The interrupted response test preserves an error when the Server closes a transfer after sending part of the body. [Issue #2209](https://github.com/ewe-studios/ewe_platform/issues/2209).

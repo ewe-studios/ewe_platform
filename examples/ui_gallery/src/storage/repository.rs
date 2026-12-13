@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 
 use foundation_db::DataValue;
+use futures_util::StreamExt;
 
 use super::{advance_order, key, statement, text, SqlGalleryStore};
 use crate::{
@@ -25,6 +26,35 @@ ON CONFLICT (gallery, origin, id) DO UPDATE SET
     epoch = excluded.epoch,
     exhausted = CASE WHEN gallery_image.version = excluded.version
                      THEN gallery_image.exhausted ELSE 0 END";
+
+const LOCAL_APPEND: &str = "
+INSERT INTO gallery_image (gallery, origin, id, ordinal, name, asset, local_data)
+WITH candidates AS (
+    SELECT key AS position, json_extract(value, '$[0]') AS id,
+           json_extract(value, '$[1]') AS name, json_extract(value, '$[2]') AS asset,
+           json_extract(value, '$[3]') AS local_data
+    FROM json_each(?2)
+), additions AS (
+    SELECT id, name, asset, local_data, row_number() OVER (ORDER BY position) AS offset
+    FROM candidates
+    WHERE NOT EXISTS (
+        SELECT 1 FROM gallery_image AS current
+        WHERE current.gallery = ?1 AND current.origin = 1
+              AND current.id = candidates.id AND current.asset IS NOT NULL
+    )
+), tail AS (
+    SELECT coalesce(max(ordinal), -1) AS ordinal
+    FROM gallery_image WHERE gallery = ?1 AND origin = 1
+)
+SELECT ?1, 1, id,
+       CASE WHEN tail.ordinal <= 9223372036854775807 - offset THEN tail.ordinal + offset END,
+       name, asset, local_data
+FROM additions CROSS JOIN tail WHERE true
+ON CONFLICT (gallery, origin, id) DO UPDATE SET
+    ordinal = excluded.ordinal, name = excluded.name, asset = excluded.asset,
+    local_data = excluded.local_data
+WHERE gallery_image.asset IS NULL
+RETURNING id";
 
 #[cfg_attr(target_family = "wasm", async_trait::async_trait(?Send))]
 #[cfg_attr(not(target_family = "wasm"), async_trait::async_trait)]
@@ -240,57 +270,31 @@ impl GalleryRepository for SqlGalleryStore {
         batch: &[LocalReference],
     ) -> Result<usize, GalleryError> {
         let _lock = self.gate.lock().await;
-        let mut ordinal = self
-            .one(
-                "SELECT coalesce(max(ordinal), -1) FROM gallery_image WHERE gallery = ? AND origin = 1",
-                &[key(gallery)],
-            )
-            .await?
-            .ok_or_else(|| GalleryError::Storage("Missing Local order".into()))?
-            .get::<i64>(0)?;
-        let mut statements = Vec::with_capacity(batch.len().saturating_add(1));
+        let mut candidates = Vec::with_capacity(batch.len());
         let mut seen = HashSet::new();
         for image in batch {
             if !seen.insert(&image.file.id) {
                 continue;
             }
-            let current = self
-                .one(
-                    "SELECT asset FROM gallery_image WHERE gallery = ? AND origin = 1 AND id = ?",
-                    &[key(gallery), text(&image.file.id)],
-                )
-                .await?;
-            if current
-                .map(|row| row.get::<Option<String>>(0))
-                .transpose()?
-                .flatten()
-                .is_some()
-            {
-                continue;
-            }
-            ordinal = ordinal
-                .checked_add(1)
-                .ok_or(GalleryError::Limit("Local order"))?;
-            statements.push(statement(
-                "INSERT INTO gallery_image (gallery, origin, id, ordinal, name, asset, local_data)
-                 VALUES (?, 1, ?, ?, ?, ?, ?)
-                 ON CONFLICT (gallery, origin, id) DO UPDATE SET
-                   ordinal = excluded.ordinal, name = excluded.name, asset = excluded.asset,
-                   local_data = excluded.local_data",
-                vec![
-                    key(gallery),
-                    text(&image.file.id),
-                    DataValue::Integer(ordinal),
-                    text(&image.file.name),
-                    text(&image.asset.0),
-                    DataValue::Text(serde_json::to_string(image)?),
-                ],
+            candidates.push((
+                &image.file.id,
+                &image.file.name,
+                &image.asset.0,
+                serde_json::to_string(image)?,
             ));
         }
-        let added = statements.len();
-        if added != 0 {
-            statements.push(advance_order(gallery));
-            self.batch(&statements).await?;
+        if candidates.is_empty() {
+            return Ok(0);
+        }
+        let candidates = DataValue::Text(serde_json::to_string(&candidates)?);
+        let mut rows = self
+            .db
+            .query(LOCAL_APPEND, &[key(gallery), candidates])
+            .await?;
+        let mut added = 0;
+        while let Some(row) = rows.next().await {
+            row?;
+            added += 1;
         }
         Ok(added)
     }

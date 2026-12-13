@@ -19686,6 +19686,7 @@ dependencies = [
  "async-trait",
  "base64 0.22.1",
  "blocking",
+ "clap",
  "derive_more",
  "ewe_specs",
  "foundation_browser",
@@ -19693,10 +19694,12 @@ dependencies = [
  "foundation_core",
  "foundation_db",
  "foundation_errstacks",
+ "foundation_netio",
  "foundation_ui_http",
  "foundation_ui_native",
  "foundation_ui_runtime",
  "foundation_ui_wire",
+ "foundation_wasm_jsruntime",
  "foundation_wasm_ui",
  "futures-lite",
  "futures-util",
@@ -19705,9 +19708,12 @@ dependencies = [
  "serde_json",
  "sha2 0.11.1",
  "tracing",
+ "tracing-subscriber",
  "tracing-test",
+ "url",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+ "web-sys",
 ]
 
 [[package]]

@@ -18,5 +18,11 @@ pub use domain::*;
 pub use error::GalleryError;
 pub use view::GalleryViewService;
 
+#[cfg(any(
+    all(feature = "server", not(target_family = "wasm")),
+    all(feature = "web", target_family = "wasm"),
+))]
+const TURSO_BROWSER_PATH: &str = "/turso/main.es.js";
+
 #[cfg(all(target_family = "wasm", feature = "web"))]
 mod web;
