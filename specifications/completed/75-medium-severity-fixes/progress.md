@@ -806,3 +806,10 @@ The workspace and both mobile example locks select Wasmtime 36.0.24.
 On Apple Silicon, 18 Wasmtime tests and 232 platform tests pass. Eleven existing cases stay ignored.
 The Android target and the full iOS example dependency graph resolve the patched engine.
 The fixed database revision reports zero Wasmtime findings. Other dependencies remain open under [#447](https://github.com/ewe-studios/ewe_platform/issues/447).
+
+## Compatible transport dependency updates
+
+The workspace lock updates the compatible transport and format dependencies.
+Apple Silicon passes 1,765 network, WireGuard, and remote procedure call tests. Three existing cases stay ignored.
+The same audit reports 29 workspace findings after the update. The linked Linux lock reports two findings.
+The remaining packages require separate upstream dependency changes in [#447](https://github.com/ewe-studios/ewe_platform/issues/447).
