@@ -19,6 +19,8 @@ use foundation_signals::{Context, SignalGetter};
 use foundation_ui_traits::Html;
 use foundation_wasm_ui::{html, SharedInstructionReceiver, Slot};
 
+use crate::shared::ui_base::range_percent;
+
 /// Static config for a progress/meter.
 pub struct ProgressConfig {
     /// Minimum (default 0.0).
@@ -40,13 +42,6 @@ impl Default for ProgressConfig {
             aria_label: None,
         }
     }
-}
-
-fn percent(value: f64, min: f64, max: f64) -> f64 {
-    if max <= min {
-        return 0.0;
-    }
-    (((value - min) / (max - min)) * 100.0).clamp(0.0, 100.0)
 }
 
 /// Progress bar over `Option<f64>` (`None` = indeterminate).
@@ -74,9 +69,9 @@ pub fn progress(
              aria-valuemax={max}
              aria-valuenow={v_now.get()}
              data-indeterminate={v_indet.get().is_none().then_some("")}
-             data-progressing={v_prog.get().is_some_and(|v| percent(v, min, max) < 100.0).then_some("")}
-             data-complete={v_complete.get().is_some_and(|v| percent(v, min, max) >= 100.0).then_some("")}
-             style={v_style.get().map(|v| alloc::format!("--progress-value:{}", percent(v, min, max)))}>
+             data-progressing={v_prog.get().is_some_and(|v| range_percent(v, min, max) < 100.0).then_some("")}
+             data-complete={v_complete.get().is_some_and(|v| range_percent(v, min, max) >= 100.0).then_some("")}
+             style={v_style.get().map(|v| alloc::format!("--progress-value:{}", range_percent(v, min, max)))}>
             <div class="progress-track"><div class="progress-indicator"></div></div>
             <Fragment>{label_html.clone()}</Fragment>
         </div>
@@ -104,7 +99,7 @@ pub fn meter(
              aria-valuemin={min}
              aria-valuemax={max}
              aria-valuenow={v_now.get()}
-             style={alloc::format!("--meter-value:{}", percent(v_style.get(), min, max))}>
+             style={alloc::format!("--meter-value:{}", range_percent(v_style.get(), min, max))}>
             <div class="meter-track"><div class="meter-indicator"></div></div>
             <Fragment>{label_html.clone()}</Fragment>
         </div>

@@ -24,6 +24,7 @@ use foundation_ui_traits::Html;
 use foundation_wasm_ui::{html, SharedInstructionReceiver};
 
 use crate::machinery::composite::composite_behavior;
+use crate::shared::ui_base::toggle_selection;
 
 /// Orientation for the toggle group (drives arrow-key axis in M5 + CSS).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -122,14 +123,7 @@ pub fn toggle_group(
             let value = item.value.clone();
             c.callback(move |_| {
                 let mut current = get.get();
-                if let Some(pos) = current.iter().position(|v| v == &value) {
-                    current.remove(pos);
-                } else if multiple {
-                    current.push(value.clone());
-                } else {
-                    current.clear();
-                    current.push(value.clone());
-                }
+                toggle_selection(&mut current, &value, multiple);
                 set.set(current);
             })
         };

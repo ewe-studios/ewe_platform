@@ -19,6 +19,8 @@
 
 extern crate alloc;
 
+pub mod shared;
+
 // Machinery modules
 pub mod behaviour;
 pub mod field_state;

@@ -78,6 +78,14 @@ The browser suites still pass 206 tests with one legacy fixture skip. See [issue
 
 The owner agrees that `foundation_ui` owns shared components and platform adapters. The design keeps browser, server and native delivery. The owner confirms that `foundation_ui_native` stays separate and retains its current responsibilities. The rename and migration remain pending. See the [decision](WORKBENCH.md#component-ownership).
 
+The shared branch `feature/ui-gallery-foundations` starts from `00b57f359`. It carries the foundation and Gallery tracks in [pull request 2178](https://github.com/ewe-studios/ewe_platform/pull/2178).
+`shared/ui_base` now supplies checkbox state, toggle selection and range calculations. The browser components use these rules.
+The checkbox action test checks the named input and its form name and value. It drives a change through the existing callback.
+The [portable component check](checks/portable-components/check.md) passes 60 Rust cases on macOS. Two existing documentation examples stay ignored.
+The browser suites pass 206 cases with one legacy fixture skip. Formatting, strict component linting and the WebAssembly compile check pass.
+The source map passes for 28 scenarios and 47 documents using the pinned Kit revision.
+The next step moves the component and inspection sources into `foundation_ui`.
+
 ## Platform inspection plan
 
 The [runtime catalog](runtime-catalog.md) assigns inspection to four platform modules in `foundation_ui`.

@@ -409,21 +409,40 @@ fn switch_reflects_checked_as_presence_pair() {
 }
 
 #[test]
+#[tracing_test::traced_test]
 fn checkbox_three_state_drives_aria_and_data() {
     let (app, sent) = App::mock();
     let (ctx, rcv) = app.context();
     let (state, set_state) = ctx.signal(CheckState::Indeterminate);
 
-    let _h = checkbox(
+    let markup = checkbox(
         &ctx,
         &rcv,
-        CheckboxConfig::default(),
+        CheckboxConfig {
+            id: Some(Cow::Borrowed("message-alerts")),
+            name: Cow::Borrowed("alerts"),
+            value: Cow::Borrowed("messages"),
+            ..CheckboxConfig::default()
+        },
         &state,
-        set_state.clone(),
+        set_state,
         CheckboxSlots::default(),
     );
+    let input = &markup.children[0];
+    let action = attr(input, "primal:setter").unwrap().parse().unwrap();
     app.stabilize().unwrap();
     let ops = all_ops(&sent);
+    for (name, value) in [
+        ("id", "message-alerts"),
+        ("name", "alerts"),
+        ("value", "messages"),
+    ] {
+        assert!(ops.iter().any(|op| matches!(op,
+            OperationT { web: Web::WebSetAttribute(row), .. }
+                if wire_name(row.attr_id, row.custom_attr.as_deref(), foundation_ui_traits::ATTR_NAMES) == Some(name)
+                    && row.value.as_deref() == Some(value)
+        )), "field attribute {name}={value}");
+    }
     assert!(
         ops.iter().any(|op| matches!(op,
         OperationT { web: Web::WebSetAttribute(ref row), .. }
@@ -434,8 +453,11 @@ fn checkbox_three_state_drives_aria_and_data() {
         OperationT { web: Web::WebSetAttribute(ref row), .. }
             if wire_name(row.attr_id, row.custom_attr.as_deref(), foundation_ui_traits::ATTR_NAMES) == Some("data-indeterminate") && row.value.as_deref().unwrap_or_default() == "")));
 
-    set_state.set(CheckState::Checked);
+    assert!(app
+        .signals()
+        .invoke_callback(action, EventData::with_value("change", "messages")));
     app.stabilize().unwrap();
+    assert_eq!(state.get(), CheckState::Checked);
     let ops = all_ops(&sent);
     assert!(ops.iter().any(|op| matches!(op,
         OperationT { web: Web::WebSetAttribute(ref row), .. }

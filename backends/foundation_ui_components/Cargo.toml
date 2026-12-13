@@ -21,4 +21,10 @@ tracing = { version = "0.1", default-features = false }
 workspace = true
 
 [dev-dependencies]
+serial_test.workspace = true
 toml = { workspace = true }
+tracing-test.workspace = true
+
+[[test]]
+name = "ui_base"
+path = "tests/shared/mod.rs"

@@ -79,6 +79,11 @@ A shared web method does not imply a browser target in `NativeCore`. See the [de
 
 Sharing the rendering runtime lets applications adopt cross-platform controls without changing their host.
 
+Checkbox state and selection use application keys. Browser callbacks, submitted attributes and accessible tokens stay with the web control.
+The slider and the two indicators use the same percentage calculation for their displayed values.
+The reactive markup contains field attributes before the receiver applies their values. Check the receiver operations for the values.
+The local Kit checkout moved past the source map revision. Use an exact Git archive of the recorded revision to check the original source links.
+
 ## Inspection ownership
 
 The current `foundation_gpui` package supplies window inspection. The native desktop host uses upstream GPUI for rendering.

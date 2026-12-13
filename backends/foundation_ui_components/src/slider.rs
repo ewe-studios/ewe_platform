@@ -21,6 +21,7 @@ use foundation_ui_traits::Html;
 use foundation_wasm_ui::{html, SharedInstructionReceiver};
 
 use crate::machinery::gestures::slider_drag_behavior;
+use crate::shared::ui_base::range_percent;
 use crate::toggle_group::Orientation;
 
 /// Static config for a slider.
@@ -59,13 +60,6 @@ impl Default for SliderConfig {
             aria_label: None,
         }
     }
-}
-
-fn percent(value: f64, min: f64, max: f64) -> f64 {
-    if max <= min {
-        return 0.0;
-    }
-    (((value - min) / (max - min)) * 100.0).clamp(0.0, 100.0)
 }
 
 /// Slider component over a single `f64` value.
@@ -108,11 +102,11 @@ pub fn slider(
              data-disabled={disabled.then_some("")}
              data-min={min} data-max={max} data-step={step} data-large-step={large_step}
              style={alloc::format!("--slider-value:{};--slider-percent:{}",
-                    v_style.get(), percent(v_style.get(), min, max))}>
+                    v_style.get(), range_percent(v_style.get(), min, max))}>
             <div class="slider-control" data-slider-control="true">
                 <div class="slider-track"><div class="slider-indicator"></div></div>
                 <div class="slider-thumb"
-                     style={alloc::format!("--slider-percent:{}", percent(v_thumb.get(), min, max))}>
+                     style={alloc::format!("--slider-percent:{}", range_percent(v_thumb.get(), min, max))}>
                     <input type="range" class="slider-input"
                            data-slider-input="true"
                            min={min} max={max} step={step}

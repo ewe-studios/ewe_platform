@@ -22,17 +22,7 @@ use foundation_signals::{ComputedGetter, Context, SignalGetter, SignalSetter};
 use foundation_ui_traits::Html;
 use foundation_wasm_ui::{html, SharedInstructionReceiver, Slot};
 
-/// Tri-state checkbox value.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum CheckState {
-    /// Checked.
-    Checked,
-    /// Unchecked.
-    #[default]
-    Unchecked,
-    /// Mixed (e.g. a select-all parent with some children checked).
-    Indeterminate,
-}
+pub use crate::shared::ui_base::CheckState;
 
 impl CheckState {
     /// The `aria-checked` token (`true`/`false`/`mixed`).
@@ -98,13 +88,7 @@ pub fn checkbox(
 
     let advance = {
         let state = state.clone();
-        ctx.callback(move |_| {
-            let next = match state.get() {
-                CheckState::Checked => CheckState::Unchecked,
-                CheckState::Unchecked | CheckState::Indeterminate => CheckState::Checked,
-            };
-            set.set(next);
-        })
+        ctx.callback(move |_| set.set(state.get().activate()))
     };
 
     let s_checked = state.clone();
@@ -178,14 +162,5 @@ pub fn parent_check_state(
     all_values: Vec<String>,
 ) -> ComputedGetter<CheckState> {
     let values = values.clone();
-    ctx.computed(move || {
-        let selected = values.get();
-        if selected.is_empty() {
-            CheckState::Unchecked
-        } else if all_values.iter().all(|v| selected.contains(v)) {
-            CheckState::Checked
-        } else {
-            CheckState::Indeterminate
-        }
-    })
+    ctx.computed(move || CheckState::for_group(&values.get(), &all_values))
 }

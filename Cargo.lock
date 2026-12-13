@@ -8220,8 +8220,10 @@ dependencies = [
  "foundation_ui_traits",
  "foundation_ui_wire",
  "foundation_wasm_ui",
+ "serial_test",
  "toml 0.9.6",
  "tracing",
+ "tracing-test",
 ]
 
 [[package]]
