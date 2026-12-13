@@ -8,8 +8,9 @@ The tables use original issue titles from GitHub.
 
 ## Current owner
 
-Tower checks owns 26 inherited issues and three follow-up issues.
-GitHub confirms 19 closed inherited issues and seven open inherited issues.
+Tower checks owns 26 inherited records and three release or storage follow-ups.
+The historical audit covers 26 follow-ups after the closed parent issue #1637.
+GitHub confirms 19 closed and seven open in that audit.
 The remaining sections keep the original test evidence.
 
 | Issue | Severity | State | Source title |
@@ -23,7 +24,7 @@ Tower verifies the local version 6 inputs for #2076. The host queue retains the 
 ## Master closure audit
 
 The audit uses master revision `89f1b1a30a6e6a5a8f664bb6b27f036329de84ca`.
-GitHub confirms the three completed closures.
+GitHub confirms five completed closures.
 
 - [#854](https://github.com/ewe-studios/ewe_platform/issues/854) uses injected file operations for the archive mode and removal.
   The five prior archive tests include preserved executable modes. The code uses the injected staging filesystem.
@@ -31,15 +32,24 @@ GitHub confirms the three completed closures.
   The image store uses this field for the ext4 formatter deadline.
 - [#884](https://github.com/ewe-studios/ewe_platform/issues/884) removes a refused Unix socket only if its identity stays the same.
   The prior macOS tests cover stale and live sockets, regular files, and a replacement file.
+- [#867](https://github.com/ewe-studios/ewe_platform/issues/867) passes all 391 serial tests on native AMD64 Linux in 97.71 seconds.
+  The original `slave::exec::drain_timeout` case passes in the full run.
+- [#1498](https://github.com/ewe-studios/ewe_platform/issues/1498) passes all 391 parallel tests on the same native Linux build in 111.36 seconds.
+  The four affected cases also pass three runs with four test threads.
 
 The #891 request identifier reaches the command session. The test verifies a signal sent with that identifier.
 The first wire event still does not carry an identifier. Preserve the open issue for this case.
 The #2141 range operations and rename still read all file chunks. Retain this issue independently of #2142.
+The other open items are #1137, #1685, #1799, #944, and #945.
+The fresh #1685 export retains the historical Docker tag and matches its 251,666,944-byte archive size.
+The export takes 1.3324 seconds. Docker client peak memory is 33,112 kibibytes.
+This sample covers export time. The separate Sandboxfile guest import remains open.
 
 ## Release checks
 
 The signed preview installs and boots on Dark Tower Arch Linux. The static operator resolves the release server through getent.
 An isolated check without getent preserves local installation with verified firmware and catalog.
+The same Arch-built operator installs and boots with Debian 13 GNU C Library 2.41 and Dark Tower virtualization.
 The local version 6 preset catalog installs with its checked archives and disposable signature.
 The [staged release guide](../../../../backends/foundation_sandbox/docs/guides/how-to-install-staged-release-artifacts.md) gives the install commands.
 The [artifact-only hosted run](https://github.com/ewe-studios/ewe_platform/actions/runs/49051188536) checks the consolidated release.
@@ -199,7 +209,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
 | [#1637](https://github.com/ewe-studios/ewe_platform/issues/1637) | high | Verified on Mac | Native libkrun image tar import times out during transfer |
-| [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685) | medium | Linux host proof pending | Profile the slow Sandboxfile import of a local Docker image |
+| [#1685](https://github.com/ewe-studios/ewe_platform/issues/1685) | medium | Original export measured. Native guest import open. | Profile the slow Sandboxfile import of a local Docker image |
 | [#1799](https://github.com/ewe-studios/ewe_platform/issues/1799) | medium | External HFS Plus proof pending | Measure slow macOS image commit fallback on external HFS Plus |
 | [#999](https://github.com/ewe-studios/ewe_platform/issues/999) | low | Formatter setup documented | foundation_sandbox: a real image import needs mkfs.ext4, which a macOS host lacks |
 | [#998](https://github.com/ewe-studios/ewe_platform/issues/998) | low | Fix verified | foundation_sandbox: ImageSource::Alpine accepts only two pinned versions |
@@ -223,7 +233,7 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 
 | Issue | Severity | State | Source title |
 | --- | --- | --- | --- |
-| [#1498](https://github.com/ewe-studios/ewe_platform/issues/1498) | medium | Named cases verified | foundation_sandbox: the serve and slave tests fail intermittently under the parallel CI test step |
+| [#1498](https://github.com/ewe-studios/ewe_platform/issues/1498) | medium | Closed after native Linux parallel tests | foundation_sandbox: the serve and slave tests fail intermittently under the parallel CI test step |
 | [#1137](https://github.com/ewe-studios/ewe_platform/issues/1137) | low | Test deadline configurable; emulation gap open | sandbox slave tests fail under emulation on a fixed 5 s call deadline |
 | [#945](https://github.com/ewe-studios/ewe_platform/issues/945) | low | Refresh interface review | foundation_sandbox: DockerHandle::container() reports stale creation time and state |
 | [#944](https://github.com/ewe-studios/ewe_platform/issues/944) | low | Process ID fixed; signal design open | foundation_sandbox: DockerContainerOps::exec reports pid 0 and refuses signal |
@@ -233,4 +243,4 @@ Keep blocked issues open. Confirm the remote change and GitHub state before you 
 | [#891](https://github.com/ewe-studios/ewe_platform/issues/891) | low | Request identifier kept. First wire event proof open. | foundation_sandbox: ContainerControlService::exec rebuilds the Command and discards exec_id |
 | [#884](https://github.com/ewe-studios/ewe_platform/issues/884) | low | Closed on master | foundation_sandbox: the Unix socket bind deletes the socket file on any connect error |
 | [#872](https://github.com/ewe-studios/ewe_platform/issues/872) | medium | Fix verified | foundation_sandbox: SandboxSpec::validate does not enforce Capabilities::max_vcpus |
-| [#867](https://github.com/ewe-studios/ewe_platform/issues/867) | medium | Closed on master | The Linux test run with --test-threads=1 hangs at the first slave test |
+| [#867](https://github.com/ewe-studios/ewe_platform/issues/867) | medium | Closed after native Linux serial tests | The Linux test run with --test-threads=1 hangs at the first slave test |
