@@ -2248,3 +2248,12 @@ Apple Silicon Docker runs a Linux Arm64 guest and passes the managed cancellatio
 The selected command exits on signal 9. Another command exits with its expected code.
 The test stops the sandbox and checks the guest command path.
 See [Cancel one command](../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#cancel-one-command-in-a-managed-sandbox).
+
+## Docker container information
+
+The Docker handle saves the engine creation time and state at launch or attach.
+The synchronous information method returns that snapshot. The asynchronous inspection method reads the current state.
+On native AMD64 Arch Linux, 19 Docker simulation tests pass.
+The Docker Engine 29.7.2 test starts and stops an Alpine sandbox.
+It verifies creation time, live state, the saved state, and the typed error after removal.
+[Container inspection guide](../../backends/foundation_sandbox/docs/guides/how-to-run-local-sandboxes.md#read-a-docker-containers-current-state) · [Issue 945](https://github.com/ewe-studios/ewe_platform/issues/945)

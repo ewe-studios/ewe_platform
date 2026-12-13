@@ -168,6 +168,7 @@ struct FakeState {
     names: HashMap<String, String>,
     next_id: u64,
     failures: HashMap<Op, Failure>,
+    inspect_status: Option<String>,
     log_frames: Vec<(u8, Vec<u8>)>,
     exec_frames: Vec<(u8, Vec<u8>)>,
     exec_exit: i32,
@@ -199,6 +200,7 @@ impl FakeDockerApi {
                 names: HashMap::new(),
                 next_id: 0,
                 failures: HashMap::new(),
+                inspect_status: None,
                 log_frames: Vec::new(),
                 exec_frames: Vec::new(),
                 exec_exit: 0,
@@ -236,6 +238,11 @@ impl FakeDockerApi {
         self.with(|state| {
             state.failures.insert(op, failure);
         });
+    }
+
+    /// Sets the status text reported by inspect.
+    pub fn set_inspect_status(&self, status: &str) {
+        self.with(|state| state.inspect_status = Some(status.to_string()));
     }
 
     /// Sets the stdout and stderr frames of the container log.
@@ -293,9 +300,9 @@ impl FakeDockerApi {
         state.containers.contains_key(name) || state.names.contains_key(name)
     }
 
-    fn with(&self, action: impl FnOnce(&mut FakeState)) {
+    fn with<T>(&self, action: impl FnOnce(&mut FakeState) -> T) -> T {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        action(&mut state);
+        action(&mut state)
     }
 
     fn record(&self, call: Call) {
@@ -515,7 +522,10 @@ impl DockerApi for FakeDockerApi {
                 return Err(error);
             }
             match self.find(id) {
-                Some((name, container)) => Ok(inspect_of(&name, &container)),
+                Some((name, container)) => {
+                    let status = self.with(|state| state.inspect_status.clone());
+                    Ok(inspect_of(&name, &container, status))
+                }
                 None => Err(DockerError::Api {
                     status: 404,
                     message: format!("no such container: {id}"),
@@ -803,7 +813,11 @@ impl Iterator for ChunkIterator {
 }
 
 /// The inspect answer of one fake container.
-fn inspect_of(name: &str, container: &FakeContainer) -> ContainerInspectResponse {
+fn inspect_of(
+    name: &str,
+    container: &FakeContainer,
+    status: Option<String>,
+) -> ContainerInspectResponse {
     let ports = container.host_port.map(|port| {
         json!({
             "1024/tcp": [{
@@ -815,9 +829,13 @@ fn inspect_of(name: &str, container: &FakeContainer) -> ContainerInspectResponse
     ContainerInspectResponse {
         id: Some(name.to_string()),
         name: Some(format!("/{name}")),
+        created: Some("2026-12-12T01:02:03.456789123Z".to_string()),
         image: Some(container.image.clone()),
         state: Some(ContainerState {
             running: Some(container.running),
+            status: Some(status.unwrap_or_else(|| {
+                if container.running { "running" } else { "exited" }.to_owned()
+            })),
             exit_code: Some(container.exit_code),
             ..ContainerState::default()
         }),

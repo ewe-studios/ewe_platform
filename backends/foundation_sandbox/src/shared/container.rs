@@ -92,6 +92,12 @@ pub enum ContainerStatus {
     Starting,
     /// The container is running.
     Running,
+    /// The runtime paused the container.
+    Paused,
+    /// The runtime is restarting the container.
+    Restarting,
+    /// The runtime is removing the container.
+    Removing,
     /// The container stopped.
     Stopped,
     /// The container failed.
@@ -201,10 +207,21 @@ impl ContainerHandle {
         &self.id
     }
 
-    /// What this control knows about the container.
+    /// Reads the available information without waiting for the runtime.
+    ///
+    /// Docker returns the information saved when this handle was created.
     #[must_use]
     pub fn info(&self) -> ContainerInfo {
         self.ops.info()
+    }
+
+    /// Reads the container's current information from its runtime.
+    ///
+    /// # Errors
+    ///
+    /// Returns the runtime error or an unsupported capability error.
+    pub async fn inspect(&self) -> SandboxResult<ContainerInfo> {
+        self.ops.inspect().await
     }
 
     /// What the runtime can do.
@@ -285,8 +302,18 @@ impl ContainerHandle {
 ///
 /// A runtime implements this trait. A caller uses [`ContainerHandle`].
 pub trait ContainerOps: Send + Sync + 'static {
-    /// What this control knows about the container.
+    /// Reads the available information without waiting for the runtime.
     fn info(&self) -> ContainerInfo;
+
+    /// Reads the container's current information from its runtime.
+    fn inspect(&self) -> BoxFuture<'_, SandboxResult<ContainerInfo>> {
+        Box::pin(async {
+            Err(SandboxError::UnsupportedCapability {
+                capability: "container inspection".into(),
+            }
+            .into())
+        })
+    }
 
     /// What the runtime can do.
     fn capabilities(&self) -> ContainerCapabilities;

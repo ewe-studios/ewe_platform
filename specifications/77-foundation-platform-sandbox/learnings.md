@@ -3210,3 +3210,10 @@ A process identifier can be reused after the wait system call reaps the child.
 Keep the child registry locked while it validates a signal target or collects an exit.
 Cancel pending launches during shutdown. Keep background programs running across response loss.
 The guest can discard disconnected output while it continues to drain the pipes.
+
+## Docker container information
+
+Docker Engine includes the creation time in the first inspection.
+Read it from that response to keep the saved information accurate without a second request.
+Docker can set the running flag while the container is paused. Use the state text from the current inspection.
+Return an inspection failure to the caller and keep the saved information available.
