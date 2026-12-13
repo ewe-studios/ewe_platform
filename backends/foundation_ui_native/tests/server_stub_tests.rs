@@ -131,7 +131,7 @@ async fn prepares_new_http_responses_while_a_subscription_is_open() {
         foundation_context::timer::with_timeout(next_event_data(&mut subscription), timeout, &ctx)
             .await
             .expect("receive the update on the original connection");
-    assert!(!data.is_empty());
+    assert_ne!(data, "");
     let publications = stub.publications();
     assert_eq!(publications.len(), 1);
     assert_eq!(publications[0].sequence, 1);

@@ -1269,4 +1269,4 @@ The Gallery relay test uses the Foundation server stub to send 13 of 32 declared
 The real Gallery command forwards those 13 bytes. The client reports the missing chunk size before the transfer can succeed.
 The shared stub checks cover invalid prefixes, bodyless responses, a complete response, and a held response. [Issue #2217](https://github.com/ewe-studios/ewe_platform/issues/2217).
 The four server stub tests and 22 Gallery startup and relay checks pass on macOS.
-The native integration lint reports two existing empty-value assertions. [Issue #2219](https://github.com/ewe-studios/ewe_platform/issues/2219).
+The follow-up uses equality checks for two empty-value assertions. Strict native integration lint and all six affected tests pass. [Issue #2219](https://github.com/ewe-studios/ewe_platform/issues/2219).

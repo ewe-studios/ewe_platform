@@ -78,7 +78,7 @@ async fn one_index_route_negotiates_documents_and_frames() {
                 assert!(renders_text, "the native frame renders the same text");
                 assert!(has_live_mount(&frame), "the remote view requests updates");
             }
-            _ => assert!(bytes.is_empty()),
+            _ => assert_eq!(bytes.as_slice(), b""),
         }
     }
     stub.shutdown().await.expect("stop the fixture server");
