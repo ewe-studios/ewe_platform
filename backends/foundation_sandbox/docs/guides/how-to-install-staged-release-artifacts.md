@@ -131,6 +131,24 @@ The tagged operator uses the catalog for its own release tag during runtime setu
 The release also includes `sandbox-named-host-slave-examples.tar.gz`.
 The archive has the verified registration and local creation guides.
 
+### Install the signed preview package
+
+On the Linux execution host, use the installer, package, manifest, signature, and public key from the same preview.
+For the manual release workflow, use its preview tag and the package for the host architecture.
+Run these commands from the directory that contains the files:
+
+```sh
+bash ./install-release.sh --tag agent_sandbox-v0.0.0 \
+  --archive ./agent_sandbox-agent_sandbox-v0.0.0-x86_64-unknown-linux-gnu.tar.gz \
+  --manifest ./operator-release.json --signature ./operator-release.json.sig \
+  --public-key ./release-key.pub --download-only
+ewe_sandbox --help
+```
+
+The installer reports the installed command path and selects the verified preview package.
+Use the [release installer options](../../../../docs/release-signing.md) to select a separate installation directory.
+Dark Tower verifies this command with the AMD64 archive from workflow run 49004728114 and a disposable signing key.
+
 To check an assembled candidate directory locally, run the offline release task:
 
 ```sh

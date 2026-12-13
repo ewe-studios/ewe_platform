@@ -547,3 +547,12 @@ The loopback test harness now supplies the public key text.
 The production operator still uses its compiled public verification key.
 
 [#2136](https://github.com/ewe-studios/ewe_platform/issues/2136)
+
+### Validate the package command output
+
+The package command writes a directory header for the archive root.
+The signed installer admits that exact directory and checks the files below it.
+The manual tag `agent_sandbox-v0.0.0` uses the current package layout.
+Published releases through `agent_sandbox-v0.0.9` keep their legacy inventory rules.
+The installer fixture includes the root directory header.
+[#2146](https://github.com/ewe-studios/ewe_platform/issues/2146)
